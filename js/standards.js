@@ -13,6 +13,8 @@ import { today, short, daysLeftInNineWeeks, nineWeeksOf, TERM_NAME } from "./sch
 import { nextUp } from "./standardsNext.js?v=58";
 import { MY_CLASSES, IS_CALERA, courseOf, watchLists, saveList } from "./myStandards.js?v=1";
 import { parseStandardsList } from "./courseRules.js?v=1";
+import { STANDARDS } from "../data/standards.js?v=60";
+const SITE_CODES = new Set(Object.values(STANDARDS).flatMap((g) => (g.standards || []).map((x) => x.code)));   // these have a Plan page (std.html)
 
 const demo = new URLSearchParams(location.search).has("demo");
 const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
@@ -97,6 +99,7 @@ function stdRow(s, u) {
     const spec = u && u.specs[0];
     if (spec) { const m = /(no|yes|neutral|natural) calculator|calculator may or may not/i.exec(spec); if (m) top.appendChild(chip("note", /^no/i.test(m[0]) ? "No calculator" : /yes/i.test(m[0]) ? "Calculator" : "Calculator optional")); }
     top.appendChild(copyBtn(s.code + " " + s.text + (s.parts.length ? "\n" + s.parts.map((p) => p.l + ". " + p.text).join("\n") : "")));
+    if (SITE_CODES.has(s.code)) { const plan = el("a", "st-copy st-plan", "Plan"); plan.href = "std.html?code=" + encodeURIComponent(s.code) + (demo ? "&demo" : ""); plan.title = "Targets, vocabulary, misconceptions and a worked example for " + s.code; top.appendChild(plan); }
     row.appendChild(top);
     row.appendChild(el("p", "st-text", s.text));
     if (s.parts.length) {
