@@ -15,8 +15,8 @@ import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=2";
-import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=3";
+import { allPapers } from "./weekPapers.js?v=4";
+import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=5";
 import * as Drive from "./drive.js?v=2";
 import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=5";
 
@@ -28,7 +28,7 @@ const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.s
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const LABEL = { "8th": "8th Grade", "7th": "7th Grade", "8th-acc": "8th Accelerated" };
 
-let index = { weeks: [] }, id = "", week = null, plan = null, cls = "8th", dirty = false, my = 0, uid = "", parentSet = { questions: "" }, co = {}, coSet = {}, bank = [];
+let wfAt = 0, index = { weeks: [] }, id = "", week = null, plan = null, cls = "8th", dirty = false, my = 0, uid = "", parentSet = { questions: "" }, co = {}, coSet = {}, bank = [];
 const canPublish = () => !!(store.rooms && uid);
 
 /* ---------- which weeks ---------- */
@@ -90,7 +90,7 @@ function checks(w, p) {
                 else if (!wr.length) noWrong.push(n + 1);
                 else if (wr.some((v) => String((v && v.a) || v).trim() === String(x.a).trim())) bad(L + ": a likely wrong answer on card " + (n + 1) + " equals the answer.");
             });
-            if (noWrong.length) warn(L + ": " + (noWrong.length === sd.cards.length ? "no speed dating card has" : "speed dating " + (noWrong.length === 1 ? "card " : "cards ") + noWrong.join(", ") + (noWrong.length === 1 ? " has" : " have")) + " likely wrong answers for the key." + (sd.cards.some((x) => x && x.src === "bank") ? " Bank problems carry answers only; add the common mistakes by hand or ask Claude." : ""));
+            if (noWrong.length) warn(L + ": " + (noWrong.length === sd.cards.length ? "no speed dating card has" : "speed dating " + (noWrong.length === 1 ? "card " : "cards ") + noWrong.join(", ") + (noWrong.length === 1 ? " has no" : " have no")) + " likely wrong answers for the key." + (sd.cards.some((x) => x && x.src === "bank") ? " Bank problems carry answers only; add the common mistakes by hand or ask Claude." : ""));
         }
         // Quiz or test, the modified group's papers, and sub days: the papers Week Builder prints (js/moreSheets.js)
         const qz = c.quiz, sameAns = (x, v) => String((v && v.a) || v).trim() === String(x.a).trim();
@@ -152,8 +152,11 @@ function checks(w, p) {
     const rp = repeats(w, bank);
     if (rp.same.length) rp.same.slice(0, 6).forEach((x) => bad((LABEL[x.cls] || x.cls) + ": the same " + x.kind.toLowerCase() + " question is in the week twice: \u201c" + plain(x.q).slice(0, 70) + "\u201d."));
     if (rp.earlier.length) out.push(["info", rp.earlier.length + (rp.earlier.length === 1 ? " question was" : " questions were") + " already used in an earlier week (fine as spiral review; the key should say so)."]);
+    // Nov 28 audit: the plan can change after Claude built the week (a quiz day moved, a standard added).
+    if (p && p.at && wfAt && p.at > wfAt + 60000) warn("You changed the plan on " + new Date(p.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + ", after this week was built. Check the days you changed, or ask Claude to build the week again.");
     const ck = w.checked;
-    if (ck && ck.n) ok(ck.n + " answers recomputed by Claude" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ".");
+    if (ck && ck.n && ck.src === "bank") ok(ck.n + " answers come straight from the checked question bank (built on the site" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ").");
+    else if (ck && ck.n) ok(ck.n + " answers recomputed by Claude" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ".");
     else warn("The answers do not carry Claude's check yet. Ask Claude to check this week before approving.");
     if (edited) warn(edited + (edited === 1 ? " answer was" : " answers were") + " changed by hand after the check. Look at " + (edited === 1 ? "it" : "them") + " once more.");
     if (!out.some((x) => x[0] !== "ok")) ok("Every day has its agenda, target and bellringers, and the dates match the calendar.");
@@ -213,6 +216,12 @@ function drawActions() {
         const op = el("a", "btn ghost", "Open Board Builder slides"); op.href = "studio.html" + (demo ? "?demo" : "") + "#slides"; op.style.textDecoration = "none";
         const ra = el("div", "rv-acts"); ra.append(mk, op); sl.appendChild(ra); box.appendChild(sl);
     }
+    if (!approved() && week.built && week.built.by === "site" && plan) {
+        const rb = el("button", "btn ghost", "Build again from the plan"); rb.type = "button";
+        rb.title = "Makes the week again from your plan as it is now. Changes you made on this page are replaced.";
+        rb.onclick = () => { if (confirm("Build the week again from your plan? Changes you made on this page are replaced.")) buildOnSite(rb); };
+        box.appendChild(rb);
+    }
     const pr = el("a", "btn ghost", "Change one paper in Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; box.appendChild(pr);
     drawPaper(); drawPages(); drawClose();
 }
@@ -231,6 +240,7 @@ async function makeSlides() {
     finally { slideBusy = false; drawActions(); }
 }
 /* Paper for this week: every student paper and key, in Drive order. Print a class's set in one go, or save it all to Drive as Google Docs. */
+const TEACHER_ONLY = new Set(["subplan"]);   // not a key, but the teacher's copy only
 let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {};
 function drawPaper() {
     const box = $("paper"); if (!box) return; box.textContent = ""; if (!week) return;
@@ -239,13 +249,16 @@ function drawPaper() {
     box.appendChild(el("p", "rv-extras", "Everything to print, in your Drive order: 0 Weekly first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
     const list = el("div", "pk-classes");
     groups.forEach((g) => {
+        // Nov 28 audit: one "student papers" job mixed the class set with the modified group's papers and the sub plan, so printing
+        // it at the class's copy count printed the sub plan and the Alternate Assignments 55 times. Three jobs now, one copy count each.
         const card = el("section", "pw-class pk-class"), stu = g.papers.filter((p) => !p.key), keys = g.papers.filter((p) => p.key);
+        const set = stu.filter((p) => !p.alt && !TEACHER_ONLY.has(p.id)), alts = stu.filter((p) => p.alt), mine = keys.concat(stu.filter((p) => TEACHER_ONLY.has(p.id)));
         card.appendChild(el("h3", null, LABEL[g.cid] || g.label));
         if (!g.papers.length) { card.appendChild(el("p", "rv-extras", "No papers in this class's week yet.")); list.appendChild(card); return; }
-        card.appendChild(el("p", "pk-count", stu.length + (stu.length === 1 ? " paper" : " papers") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
+        card.appendChild(el("p", "pk-count", set.length + (set.length === 1 ? " paper" : " papers") + " for the class" + (alts.length ? ", " + alts.length + " for the modified group" : "") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
         // How many copies (Nov 28, Eddie: "are the clicks to print ... seamless"): the print window cannot be told, so the card says it
         { const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => [p[0], (ROSTERS[p[0]] || []).filter(Boolean).length]), n = pers.reduce((a, p) => a + p[1], 0);
-          if (n) { const c = el("p", "pk-copies"); c.append(el("b", null, n + " copies"), document.createTextNode(" of each student paper (" + pers.map((p) => p[0] + " " + p[1]).join(" · ") + ")" + (g.papers.some((p) => p.alt) ? ". Alternate Assignments: one for each student in your modified group." : "."))); card.appendChild(c); } }
+          if (n) { const c = el("p", "pk-copies"); c.append(el("b", null, n + " copies"), document.createTextNode(" of the class set (" + pers.map((p) => p[0] + " " + p[1]).join(" · ") + ")" + (alts.length ? ". Modified group: one for each student in it." : ".") + " Keys and the sub plan: one copy.")); card.appendChild(c); } }
         const det = el("details", "pk-list"); det.appendChild(el("summary", null, "See the files"));
         const ol = el("ol"); g.papers.forEach((p) => { const li = el("li", p.key ? "pk-key" : "", p.file); if (p.alt) li.appendChild(el("span", "pk-alt", "Alternate Assignments")); ol.appendChild(li); }); det.appendChild(ol); card.appendChild(det);
         const acts = el("div", "rv-acts");
@@ -262,8 +275,9 @@ function drawPaper() {
             };
             acts.appendChild(b);
         };
-        one("Print student papers", stu, "Student papers", "btn go");
-        one("Print keys", keys, "Teacher keys", "btn");
+        one("Print class set", set, "Class set", "btn go");
+        if (alts.length) one("Print modified group", alts, "Modified group", "btn");
+        one(mine.length > keys.length ? "Print keys and sub plan" : "Print keys", mine, "Teacher copies", "btn");
         {   // Download as Word (Nov 28, phase 2): every paper and key for this class as .docx files in one .zip
             const b = el("button", "btn ghost pk-word", "Word files"); b.type = "button"; b.disabled = !g.papers.length || paperBusy;
             b.title = "Download every paper and key for this class as Word files (.docx), in one .zip, to edit";
@@ -453,6 +467,12 @@ function emptyState() {
     if (!plan) { s.appendChild(el("p", "pw-sendp", "There is no plan for this week yet. Start in Plan the Week, send it to Claude, and the finished week shows up here.")); const a = el("a", "btn go big", "Plan the Week"); a.href = "plan.html?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); }
     else if (plan.status !== "sent") { s.appendChild(el("p", "pw-sendp", "The plan for " + plan.label + " is saved but not sent to Claude yet.")); const a = el("a", "btn go big", "Finish the plan"); a.href = "plan.html?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); }
     else { s.appendChild(el("p", "pw-sendp", "Claude has the plan for " + plan.label + " but has not saved the week yet. When it does, it shows up here on its own. Paste this to Claude if you have not:")); const c = el("div", "pw-prompt"); c.appendChild(el("code", null, (plan.brief && plan.brief.prompt) || "")); s.appendChild(c); }
+    if (plan) {   // Nov 28: the week can be built here, from the plan and the question bank, with no Claude
+        const b = el("button", "btn go big", "Build this week on the site"); b.type = "button";
+        b.onclick = () => buildOnSite(b);
+        const or = el("p", "rv-extras", "Or let Claude build it:"); or.style.marginTop = "14px";
+        s.prepend(b, el("p", "rv-extras", "Makes every day, the bellringers, speed dating, the guided notes, the homework packet, the study guide and the quiz from your plan and the checked question bank, in a few seconds. You check it here before anything goes on the board."), or);
+    }
     // Until Claude can save straight into Anchor, the week can come in as the file Claude hands over.
     const lab = el("label", "btn ghost rv-file"); lab.textContent = "Load a week file"; const inp = el("input"); inp.type = "file"; inp.accept = ".json,application/json"; inp.hidden = true; lab.appendChild(inp);
     inp.onchange = async () => {
@@ -470,6 +490,15 @@ function emptyState() {
     s.appendChild(pb);
     box.appendChild(s);
 }
+/** Build the week on the site (js/siteWeek.js): the plan + the question bank, saved like any week file, then checked here. */
+async function buildOnSite(btn) {
+    if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
+    try {
+        const S = await import("./siteWeek.js?v=3"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        week = r.week; await saveWeek(); draw();
+        status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
+    } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }
+}
 /** A week file as text (from a file or pasted from a Claude chat). Code fences and text around the JSON are dropped. */
 async function loadWeekText(text) {
     let w = null; const t = String(text || ""), a = t.indexOf("{"), b = t.lastIndexOf("}");
@@ -483,7 +512,7 @@ function draw() { drawPick(); summary(); $("checks").textContent = ""; $("action
 async function saveWeek() {
     status("Saving…");
     try {
-        await store.save("weekfiles/" + id, { json: JSON.stringify(week), at: Date.now() }); dirty = false; $("saveBtn").hidden = true;
+        const at = Date.now(); await store.save("weekfiles/" + id, { json: JSON.stringify(week), at }); wfAt = at; dirty = false; $("saveBtn").hidden = true;
         if (approved() && canPublish()) { await publishWeek(store, uid, week, plan); await saveBankWeek(store, uid, week, true); }   // keep the Class Pages and the question bank in step
         status(demo ? "This device only" : "Saved", "ok"); drawChecks();
     }
@@ -517,7 +546,7 @@ function openWeek(wid) {
         if (me !== my || s.pending || dirty) return;
         if (got >= 2 && document.activeElement && $("content").contains(document.activeElement)) return;
         let w = null; try { w = s.exists && s.data && s.data.json ? JSON.parse(s.data.json) : null; } catch (e) { w = null; }
-        week = w; if (got >= 2) draw(); else both();
+        week = w; wfAt = (w && s.data && +s.data.at) || 0; if (got >= 2) draw(); else both();
     }, both);
 }
 

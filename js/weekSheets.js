@@ -113,6 +113,15 @@ export function bellringerKey(week, cid) {
     return sheet;
 }
 
+/* The key's check line. Problems from the question bank (src "bank", a site-built week) were checked when the bank was built. */
+function checkLine(list, what) {
+    const total = list.length, written = list.filter((p) => p && p.check).length, bank = list.filter((p) => p && !p.check && p.src === "bank" && !p.edited).length, edited = list.filter((p) => p && p.edited).length;
+    const bits = [];
+    if (written || !bank) bits.push(written + " of " + total + " " + what + " were recomputed by a written check when the week file was built.");
+    if (bank) bits.push((written ? bank : bank + " of " + total) + " " + (written ? "more " : "") + (bank === 1 ? "is a problem" : "are problems") + " from the checked question bank, with the bank's answer.");
+    if (edited) bits.push(edited + " were changed by hand since and are NOT re-checked.");
+    return bits.join(" ");
+}
 /* ---------- homework packet (8th) / extra practice (7th) ----------
    Same week-file shape as tools/weekly_kit (docs.homework): homework { title, subtitle, directions, space,
    pagePerDay, days: [{ day: "Monday", heading, example: { q, steps[] }, problems: [{ q, a, work, check, edited }] }] }. */
@@ -152,7 +161,7 @@ export function homeworkKey(week, cid) {
         tr.appendChild(richEl("td", null, p.a || "")); tr.appendChild(richEl("td", null, p.work || "")); t.appendChild(tr);
     }));
     sheet.appendChild(t);
-    sheet.appendChild(el("p", "sh-verify", checked + " of " + total + " answers were recomputed by a written check when the week file was built." + (edited ? " " + edited + " were changed by hand since and are NOT re-checked." : "")));
+    sheet.appendChild(el("p", "sh-verify", checkLine((h.days || []).flatMap((d) => d.problems || []), "answers")));
     return sheet;
 }
 
@@ -243,7 +252,8 @@ export function notesSheet(week, cid, i, key) {
         let missing = 0;
         n.exit.forEach((p, k) => {
             const q = para("sh-prac" + (key ? "" : " room3"), "X" + (k + 1) + ". ", p.q);
-            if (key) { if (p.a) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(rich(p.a)); q.appendChild(b); } else missing++; }
+            const a = p.a || (key && Array.isArray(n.exitKey) ? n.exitKey[k] : "");   // site-built notes keep exit answers in exitKey (js/siteWeek.js)
+            if (key) { if (a) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(rich(a)); q.appendChild(b); } else missing++; }
             sheet.appendChild(q);
         });
         if (!key) sheet.appendChild(el("p", null, "Confidence: ☐ Got it   ☐ Mostly   ☐ Need help"));
@@ -378,7 +388,7 @@ export function speedDatingKey(week, cid) {
     if (s.reviewNotes && s.reviewNotes.length) { sheet.appendChild(el("h2", null, "Class error review notes")); s.reviewNotes.forEach((x) => sheet.appendChild(richLine("sh-work", x, "• "))); }
     const checked = cards.filter((cd) => cd.check).length, edited = cards.filter((cd) => cd.edited).length;
     sheet.appendChild(el("h2", null, "Verification"));
-    sheet.appendChild(el("p", "sh-verify", checked + " of " + cards.length + " card answers were recomputed by a written check when the week file was built." + (edited ? " " + edited + " were changed by hand since and are NOT re-checked." : "")));
+    sheet.appendChild(el("p", "sh-verify", checkLine(cards, "card answers")));
     if (cards.length !== 40) sheet.appendChild(el("p", "sh-verify warn", "This deck has " + cards.length + " cards. The weekly kit expects exactly 40."));
     return sheet;
 }

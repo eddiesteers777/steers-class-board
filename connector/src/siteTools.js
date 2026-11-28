@@ -109,6 +109,25 @@ async function findPlan(store, week) {
     return { id: w, doc };
 }
 
+/* What a week file holds, so a Claude chat that has only this connector builds papers the site can print (Nov 28 audit: the
+   brief named only the homework shape, so the rest was guesswork). Same fields as tools/weekly_kit/README.md and
+   tools/board/word-fixture.json (one class with every paper type); Week Review's checks (js/review.js) are the rules listed. */
+export const WEEK_FORMAT = [
+    "HOW TO WRITE THE WEEK FILE (the site prints every paper from these fields; leave out a section the class does not have this week):",
+    "- Top: { id, label, dates, monday, classes: { \"8th\", \"7th\", \"8th-acc\" }, checked: { n, at } }. Every class has weekLT and days[5].",
+    "- Day: { name, date (\"November 30\"), agendaLine, short, agenda[], supplies[], reminders[], lt (\"I can ...\"), problems[] (bellringers) }. A no-school day says No School in agendaLine.",
+    "- Problem: { q, a, work, std }. Math markup: {a/b} is a stacked fraction (also {x^{2}/y}), x^{2} an exponent, § a dollar sign, − × ÷ for minus, times, divide.",
+    "- Guided notes, day.notes: { title, subtitle, standard, targets[], warmup[{q,a}], vocab: { bank[], items[] with [blanks] }, bigIdea[], steps[], examples: [{ title, q, intro[], steps: [{ m, why }] }], guided: { q, steps: [{ m, why }] }, practice: [{ label, space, problems: [{ n: \"A1\", q, a }] }], errors: [{ q, correct, fix }], exit: [{ q, a }] }. The site prints them on four pages: notes and examples, more examples and guided practice, practice and error analysis, exit ticket.",
+    "- 8th Grade's modified group (4 students) gets day.modNotes on every notes day: { title, ican[], idea, steps[], examples: [{ title, q, steps[], answer, turn: { q, a, work } }], practice: [{ q, a, work }], errors[] }.",
+    "- homework: { title, subtitle, directions, file (\"Homework Packet (Due Friday)\" with the due day from the class's homework line), days: [{ day: \"Monday\", heading, example: { q, steps[] }, problems: [{ q, a, work }] }] }. 8th also modHomework: { title, days: [{ day: 0, example: { q, steps[], answer }, problems[] }], errors[] }.",
+    "- studyGuide (4 pages): { title, subtitle, ican, examples: [{ heading, boxes: [[line]] }], practice: [{ title, directions, height, parts: [{ label, problems[] }] }], errors: [{ name, q, shown, correct, fix }], checklist[] }. 8th test weeks also modStudyGuide with exactly 3 parts: { title, ican, words[[]], chart[[]], parts: [{ heading, example: { q, steps[], answer }, problems[], scoreNote }] }.",
+    "- speedDating: { title, prefix (\"2 Tuesday\"), standardNote, cards: exactly 40 different { q, a, work, skill, std, wrong: [{ a, why }] } (the likely wrong answers go on the key; never equal to the answer), example: { q, steps[] }, early: [problems], errorItem: { q, a, work }, setup: [[item, plan]], reviewNotes[] }. All 40 cards print on page 1, so keep each card short.",
+    "- quiz (quiz or test): { kind: \"quiz\" or \"test\", title, day (0 = Monday), calculator, directions, items: [{ q, a, work, choices[4], pts, std, wrong: [{ a, why }] }], scoring }. The answer must be one of its choices. 8th adds quiz.modified: { title, items: [{ q, choices[3], a, std }], bonus: exactly 6 { q, choices, a, std } }.",
+    "- A day the plan marks I'm out: sub: { day, minutes, periods[], calculator, worksheet: { title, pages: exactly 4 { heading, notes[], example: { q, work, answer }, problems: [{ q, a, work }] }, exit: [{ q, a }] } }. 8th Accelerated never shares a paper with 8th Grade.",
+    "- No answers in a student field: exit ticket answers live only in exit[].a (the key). Links in links[] are student files only, never keys, tests or a Jeopardy board.",
+    "- Solve every answer yourself before saving and put the count in checked.n.",
+].join("\n");
+
 export async function readWeekPlan(store, { week } = {}) {
     const { id, doc } = await findPlan(store, week), plan = doc.data;
     const [file, index] = await Promise.all([store.get("weekfiles/" + id), store.get("weekfiles/index")]);
@@ -118,7 +137,11 @@ export async function readWeekPlan(store, { week } = {}) {
         plan.brief ? "The teacher sent this plan to Claude. Build the week from \"brief\" and follow its rules, then save it with save_week_file (week_id " + id + ")." : "The teacher has not pressed Send to Claude yet, so there is no brief; the plan below may still change.",
         approved ? "A week file for " + id + " is already approved and on the board. Only replace it if the teacher asks." : file ? "A week file for " + id + " is saved and waiting for Week Review." : "No week file saved for " + id + " yet.",
     ];
-    return head.join("\n") + "\n\n" + asJson(plan);
+    // Nov 28 audit: a plan changed after Send kept its old brief (live Week 6). Newer plans refresh the brief and stamp brief.updated.
+    const sentAt = +plan.sentAt || 0, at = +plan.at || 0;
+    if (plan.brief && at > sentAt + 60000 && !plan.brief.updated) head.push("The teacher changed the plan after pressing Send, and this brief is from before that change. Where the brief and the plan's own fields (classes.<class>.plans, assess, day, homework) disagree, follow the plan's fields.");
+    if (file && at > (+file.data.at || 0) + 60000) head.push("The plan was changed after the saved week file was built. Build the week again from the plan as it is now.");
+    return head.join("\n") + "\n\n" + (plan.brief ? WEEK_FORMAT + "\n\n" : "") + asJson(plan);
 }
 
 /** The same check the site uses before it shows a week (js/weeksLive.js okWeek). */
