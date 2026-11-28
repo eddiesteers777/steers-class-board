@@ -1,0 +1,54 @@
+// Build the week on the site (js/siteWeek.js, Nov 28): a made-up plan in Plan the Week's shape goes in, a week file comes out
+// that Week Review accepts. No browser, nothing saved. node tools/board/siteweek.test.mjs
+import assert from "node:assert/strict";
+const { buildWeekFromPlan, walkLines } = await import("../../js/siteWeek.js");
+const { loadStdBank } = await import("../../js/stdBank.js?v=6");
+const bank = new Map((await loadStdBank()).map((x) => [x.id, x]));
+let checks = 0; const ok = (c, m) => { assert.ok(c, m); checks++; };
+
+const days = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map((date) => ({ date, school: true, event: "", type: "" }));
+const cls = (topic, standards, plans, homework, quizDay) => ({ topic, standards, plans, homework, notes: "", spiral: [], day: [], assess: { kind: "quiz", day: quizDay, teacherWrites: false }, activity: { type: "Speed dating", day: "Tue" } });
+const plan = { id: "week6", label: "Week 6", dates: "November 30–December 4", monday: "2026-11-30", nineWeeks: 2, days, status: "sent",
+    classes: {
+        "8th": cls("Topic 3: Functions", ["8.13", "8.25", "8.14"], ["Guided notes", "Speed dating", "Practice + study guide", "Practice", "Quiz"], "Homework Packet, Monday to Wednesday problems, due Friday", "Fri"),
+        "7th": cls("Topic 2: Expressions", ["7.5", "7.7", "7.6"], ["Guided notes", "Speed dating", "Practice + study guide", "Quiz", "Review"], "Extra Practice, Monday to Wednesday, 3 problems a day", "Thu"),
+        "8th-acc": cls("Unit 3: Inequalities", ["8.25", "Alg I.11", "8.13"], ["Guided notes", "Speed dating", "Practice + study guide", "Practice + study guide", "Quiz"], "Homework Packet, Monday to Wednesday problems, due Thursday", "Fri") } };
+// the teacher's own picks on Monday stay exactly as picked
+const pick = [...bank.values()].find((x) => x.std === "8.14" && x.lvl === 1);
+plan.classes["8th"].day[0] = { bell: [{ id: pick.id, q: pick.q, a: pick.a, std: pick.std }], lt: "I can evaluate a function." };
+
+const { week, notes } = await buildWeekFromPlan(plan), again = (await buildWeekFromPlan(plan)).week;
+ok(JSON.stringify(week.classes) === JSON.stringify(again.classes), "building again gives the same week");
+ok(week.id === "week6" && week.monday === "2026-11-30" && week.checked.src === "bank" && week.checked.n > 100, "id, Monday and the bank stamp");
+ok(Array.isArray(notes), "notes come back");
+const C = week.classes;
+ok(Object.keys(C).join() === "8th,7th,8th-acc", "three classes in board order");
+Object.entries(C).forEach(([k, c]) => {
+    ok(c.days.length === 5 && c.days.every((d) => d.agendaLine && d.lt && d.problems.length >= 1), k + ": 5 days, each with an agenda line, a target and bellringers");
+    ok(c.days[0].date === "November 30" && c.days[4].date === "December 4", k + ": dates match the calendar");
+    const all = [...c.days.flatMap((d) => d.problems), ...c.quiz.items, ...c.speedDating.cards, ...c.homework.days.flatMap((d) => d.problems)];
+    ok(all.every((x) => x.bankId && bank.get(x.bankId) && bank.get(x.bankId).a === x.a && bank.get(x.bankId).q === x.q), k + ": every problem and answer is the bank's own");
+    ok(c.quiz.items.length === 10 && c.quiz.items.every((x) => String(x.a).split(/\s*;\s*/).every((v) => x.choices.includes(v))), k + ": 10 quiz questions, each answer among its choices");
+    ok(c.quiz.items.every((x) => (x.wrong || []).every((w) => w.a !== x.a)), k + ": no likely wrong answer equals the answer");
+    const qs = c.speedDating.cards.map((x) => String(x.q).trim().toLowerCase());
+    ok(qs.length === 40 && new Set(qs).size === 40, k + ": 40 different speed dating cards");
+    ok(c.speedDating.cards.every((x) => String(x.q).length <= 120), k + ": every card is short enough for page 1");
+    ok(c.homework.days.length === 3 && c.homework.days.every((d) => d.problems.length === (k === "7th" ? 3 : 4)), k + ": homework Monday to Wednesday, the right count a day");
+    const lines = c.homework.days.filter((d) => d.example).flatMap((d) => d.example.steps);
+    ok(lines.every((l) => !/undefined|\[object|NaN/.test(l)), k + ": worked example lines read cleanly");
+});
+ok(C["8th"].homework.file === "Homework Packet (Due Friday)" && C["8th-acc"].homework.file === "Homework Packet (Due Thursday)", "the homework name carries each class's due day");
+ok(C["8th"].days[4].agendaLine.includes("Homework Packet due") && C["8th"].days[4].reminders.includes("Quiz today"), "Friday says quiz today and homework due");
+ok(C["7th"].quiz.day === 3 && C["7th"].days[3].agendaLine.startsWith("Quiz"), "7th's quiz sits on Thursday as planned");
+ok(C["8th"].days[0].problems[0].bankId === pick.id && C["8th"].days[0].lt === "I can evaluate a function.", "the teacher's picks and target are kept");
+const m = C["8th"].quiz.modified;
+ok(m && m.items.length === 6 && m.items.every((x) => x.choices.length === 3 && x.choices.includes(x.a)), "8th modified quiz: 6 questions with exactly 3 choices");
+ok(m.bonus.length === 6 && m.bonus.every((x) => x.choices.length <= 3 && x.choices.includes(x.a)), "8th modified quiz: 6 bonus questions");
+ok(C["8th"].modHomework && C["8th"].modHomework.days.length === 3, "8th modified homework packet");
+ok(!C["7th"].quiz.modified && !C["8th-acc"].quiz.modified, "only 8th has a modified quiz");
+const ids = (c) => new Set([...c.quiz.items, ...c.speedDating.cards, ...c.homework.days.flatMap((d) => d.problems)].map((x) => x.bankId));
+const a = ids(C["8th"]), b = ids(C["8th-acc"]);
+ok([...b].every((x) => !a.has(x)), "8th Accelerated shares no quiz, card or homework problem with 8th Grade");
+const w = walkLines(bank.get("7.6-07"));
+ok(w && w[0].m.includes("(2x + 7) − (5x − 1)") && w[w.length - 1].m.includes("−3x + 8"), "Show Steps lines read as math, start to answer");
+console.log("site-built week: " + checks + " checks passed");

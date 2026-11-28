@@ -90,7 +90,7 @@ function checks(w, p) {
                 else if (!wr.length) noWrong.push(n + 1);
                 else if (wr.some((v) => String((v && v.a) || v).trim() === String(x.a).trim())) bad(L + ": a likely wrong answer on card " + (n + 1) + " equals the answer.");
             });
-            if (noWrong.length) warn(L + ": " + (noWrong.length === sd.cards.length ? "no speed dating card has" : "speed dating " + (noWrong.length === 1 ? "card " : "cards ") + noWrong.join(", ") + (noWrong.length === 1 ? " has" : " have")) + " likely wrong answers for the key." + (sd.cards.some((x) => x && x.src === "bank") ? " Bank problems carry answers only; add the common mistakes by hand or ask Claude." : ""));
+            if (noWrong.length) warn(L + ": " + (noWrong.length === sd.cards.length ? "no speed dating card has" : "speed dating " + (noWrong.length === 1 ? "card " : "cards ") + noWrong.join(", ") + (noWrong.length === 1 ? " has no" : " have no")) + " likely wrong answers for the key." + (sd.cards.some((x) => x && x.src === "bank") ? " Bank problems carry answers only; add the common mistakes by hand or ask Claude." : ""));
         }
         // Quiz or test, the modified group's papers, and sub days: the papers Week Builder prints (js/moreSheets.js)
         const qz = c.quiz, sameAns = (x, v) => String((v && v.a) || v).trim() === String(x.a).trim();
@@ -155,7 +155,8 @@ function checks(w, p) {
     // Nov 28 audit: the plan can change after Claude built the week (a quiz day moved, a standard added).
     if (p && p.at && wfAt && p.at > wfAt + 60000) warn("You changed the plan on " + new Date(p.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + ", after this week was built. Check the days you changed, or ask Claude to build the week again.");
     const ck = w.checked;
-    if (ck && ck.n) ok(ck.n + " answers recomputed by Claude" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ".");
+    if (ck && ck.n && ck.src === "bank") ok(ck.n + " answers come straight from the checked question bank (built on the site" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ").");
+    else if (ck && ck.n) ok(ck.n + " answers recomputed by Claude" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ".");
     else warn("The answers do not carry Claude's check yet. Ask Claude to check this week before approving.");
     if (edited) warn(edited + (edited === 1 ? " answer was" : " answers were") + " changed by hand after the check. Look at " + (edited === 1 ? "it" : "them") + " once more.");
     if (!out.some((x) => x[0] !== "ok")) ok("Every day has its agenda, target and bellringers, and the dates match the calendar.");
@@ -214,6 +215,12 @@ function drawActions() {
         const mk = el("button", "btn ghost", "Make slides for lessons that have none"); mk.type = "button"; mk.disabled = slideBusy; mk.onclick = () => makeSlides();
         const op = el("a", "btn ghost", "Open Board Builder slides"); op.href = "studio.html" + (demo ? "?demo" : "") + "#slides"; op.style.textDecoration = "none";
         const ra = el("div", "rv-acts"); ra.append(mk, op); sl.appendChild(ra); box.appendChild(sl);
+    }
+    if (!approved() && week.built && week.built.by === "site" && plan) {
+        const rb = el("button", "btn ghost", "Build again from the plan"); rb.type = "button";
+        rb.title = "Makes the week again from your plan as it is now. Changes you made on this page are replaced.";
+        rb.onclick = () => { if (confirm("Build the week again from your plan? Changes you made on this page are replaced.")) buildOnSite(rb); };
+        box.appendChild(rb);
     }
     const pr = el("a", "btn ghost", "Change one paper in Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; box.appendChild(pr);
     drawPaper(); drawPages(); drawClose();
@@ -460,6 +467,12 @@ function emptyState() {
     if (!plan) { s.appendChild(el("p", "pw-sendp", "There is no plan for this week yet. Start in Plan the Week, send it to Claude, and the finished week shows up here.")); const a = el("a", "btn go big", "Plan the Week"); a.href = "plan.html?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); }
     else if (plan.status !== "sent") { s.appendChild(el("p", "pw-sendp", "The plan for " + plan.label + " is saved but not sent to Claude yet.")); const a = el("a", "btn go big", "Finish the plan"); a.href = "plan.html?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); }
     else { s.appendChild(el("p", "pw-sendp", "Claude has the plan for " + plan.label + " but has not saved the week yet. When it does, it shows up here on its own. Paste this to Claude if you have not:")); const c = el("div", "pw-prompt"); c.appendChild(el("code", null, (plan.brief && plan.brief.prompt) || "")); s.appendChild(c); }
+    if (plan) {   // Nov 28: the week can be built here, from the plan and the question bank, with no Claude
+        const b = el("button", "btn go big", "Build this week on the site"); b.type = "button";
+        b.onclick = () => buildOnSite(b);
+        const or = el("p", "rv-extras", "Or let Claude build it:"); or.style.marginTop = "14px";
+        s.prepend(b, el("p", "rv-extras", "Makes every day, the bellringers, speed dating, the homework packet and the quiz from your plan and the checked question bank, in a few seconds. Guided notes and the study guide still come from Claude for now. You check it here before anything goes on the board."), or);
+    }
     // Until Claude can save straight into Anchor, the week can come in as the file Claude hands over.
     const lab = el("label", "btn ghost rv-file"); lab.textContent = "Load a week file"; const inp = el("input"); inp.type = "file"; inp.accept = ".json,application/json"; inp.hidden = true; lab.appendChild(inp);
     inp.onchange = async () => {
@@ -476,6 +489,15 @@ function emptyState() {
     };
     s.appendChild(pb);
     box.appendChild(s);
+}
+/** Build the week on the site (js/siteWeek.js): the plan + the question bank, saved like any week file, then checked here. */
+async function buildOnSite(btn) {
+    if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
+    try {
+        const S = await import("./siteWeek.js?v=1"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        week = r.week; await saveWeek(); draw();
+        status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
+    } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }
 }
 /** A week file as text (from a file or pasted from a Claude chat). Code fences and text around the JSON are dropped. */
 async function loadWeekText(text) {
