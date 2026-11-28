@@ -14,8 +14,8 @@ import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, eventsOn, nineWeeks
 import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
 import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=58";
 import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=3";
-import { openBankPicker, bankFor } from "./bankPick.js?v=2";
-import { rich } from "./weekSheets.js?v=60";
+import { openBankPicker, bankFor } from "./bankPick.js?v=3";
+import { rich } from "./weekSheets.js?v=61";
 import { loadStdBank } from "./stdBank.js?v=6";
 import { bellWeek } from "./acapFormats.js?v=2";
 import { icon } from "./icons.js";

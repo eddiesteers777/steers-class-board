@@ -125,6 +125,34 @@ simpler, one less thing.
     color, so a page without the skin looks exactly as before. New page CSS should use these names, not raw hex.
   - Anything drawn as the board (`#stage`, the tool shelf, Spotlight, slide drawings, look previews) is pinned back to
     the board palette, so the scheme and Night never change what students see. Printing is always light.
+- **Glass teaching screens (Nov 28, Eddie: "make them match slides").** The Remote and the Board Builder wear the same dark
+  glass as Slides and Spotlight: the navy glow behind (in the teacher's site colors), a floating glass header, the controls on
+  a glass rail, the day strip and Back / Next on a glass bar (`css/glass.css`). A page opts in with `<html data-glass>`, and
+  `js/scheme.js` then always uses the Night colors there, so every card, menu and field reads on dark. Home, the planning and
+  student pages, and the projected board keep their own looks.
+- **Phone dock (Nov 28).** On a phone, Back and Next sit in a glass bar pinned to the bottom of the screen, with Blank (the
+  empty whiteboard; tap again to go back) and Timer (the timer panel on or off) beside them (`css/console.css`, `js/boardApp.js`).
+  A Chromebook keeps Back and Next under the board, with no Blank or Timer there. The phone stays awake while a teacher page is
+  open (the wake lock, since Nov 16).
+- **Class Tracker in light glass (Nov 28, Eddie: "keep it light and not dark").** The Tracker gets the same premium finish
+  in light: a soft glow behind the page, frosted white glass for the header, tabs, cards and buttons (`css/tracker.css`, Light
+  mode only; Night keeps its colors).
+- **"Called on" banner looks (Nov 28).** The board's banner for a Tracker pick has looks (Frosted glass, the default; Night
+  glass; Aurora; Gold; Spotlight, big in the middle with the board dimmed; Classic), a size and a place. They are picked on
+  the Tracker's Pick tab under "How it looks on the board", with a live preview drawn by the same code as the board
+  (`js/callout.js` previewCallout), saved on the device and in `settings/callout`, and sent with every pick as { lk, sz, pos }.
+  "Try it on the board" shows the words "Sample name", never a student.
+  **Celebrations (Nov 28):** "Got it right!" throws one of Confetti, Fireworks, Star burst, Balloons, Sparkle rain or Golden
+  glow (or Mix it up, a different one each time), each with its own sound made in the browser (`js/sound.js` ce_* cues;
+  confetti keeps the win fanfare). Picked on the same Tracker fold ("When they get it right"); a tap previews it and plays its
+  sound on that device; sent with every cheer as { ce }. Reduced motion keeps only the calm glow.
+- **Spotlight teach mode (Nov 28, Eddie: "make the spotlight view better for the board to use in class").** Spotlight is
+  for teaching in front of students. After 4 s with no touch every control fades and the slide is all the class sees (the
+  pointer hides too); the next touch brings them back, and a faint "3 of 8" stays in the corner. A big Back and a big amber
+  Next ("Next step" while a slide has pieces left, shown as dots in the counter); swipe the board or tap its left or right
+  edge to move. + Screen and Remove live in the ⋯ menu. The toolbar is a short class toolkit (Focus, Music, Timer, Name
+  picker, Target, Traffic light by default); All tools opens the rest and Pin tools sets the toolkit (saved on the device).
+  Focus dims the board except a circle the teacher drags (this screen only, not the projected board). `js/spotlight.js`.
 - **Never show the wrong thing while loading.** Show the shape of the screen (a skeleton) until
   the real state arrives. No spinners, and never a flash of another day or period.
 - **Never claim what the site cannot know.** No "current period" without bell times. If the

@@ -13,7 +13,7 @@
 ========================================== */
 import * as Drive from "./drive.js?v=2";
 import { nineWeeksOf } from "./schoolCal.js?v=59";
-import { TAG } from "./weekPapers.js?v=1";
+import { TAG } from "./weekPapers.js?v=2";
 
 const ORD = ["", "1st", "2nd", "3rd", "4th"];
 const frame = () => new Promise((ok) => requestAnimationFrame(() => ok()));
@@ -49,6 +49,26 @@ export async function printPapers(week, papers, title) {
         setTimeout(done, 1500);   // some browsers block in print() and never send afterprint
     });
     document.title = was; delete document.body.dataset.print; stage().textContent = "";
+}
+
+/* ---------- the class's papers as Word files (Nov 28, Download as Word phase 2) ---------- */
+/** Every paper as a .docx (js/wordDoc.js), in one .zip: the modified group's in "Alternate Assignments/".
+    onStep(n, total) after each paper. Resolves { blob, made, failed: [file] }. */
+export async function wordSet(week, papers, onStep = () => {}) {
+    const W = await import("./wordDoc.js?v=2"), files = [], failed = [];
+    let n = 0;
+    for (const p of papers) {
+        n++;
+        try {
+            const [box] = await lay(week, [p]), sheet = box.querySelector(".sheet");
+            if (!sheet) throw new Error("not readable");
+            const doc = await W.sheetToDocx(sheet, { title: p.file });
+            files.push([(p.alt ? "Alternate Assignments/" : "") + W.fileName(p.file), new Uint8Array(await doc.arrayBuffer())]);
+        } catch (e) { failed.push(p.file); }
+        onStep(n, papers.length);
+    }
+    stage().textContent = "";
+    return { blob: new Blob([W.zip(files)], { type: "application/zip" }), made: files.length, failed };
 }
 
 /* ---------- one sheet as a Google Doc ---------- */

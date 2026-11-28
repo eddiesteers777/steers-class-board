@@ -17,7 +17,7 @@ import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
 import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=44";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
-import * as snd from "./sound.js?v=62";
+import * as snd from "./sound.js?v=63";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=1";
@@ -25,7 +25,7 @@ import { senseIdle } from "./roomSense.js?v=1";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=30";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=63";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=90";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=91";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=20";
 import { findItem } from "./findPanel.js?v=15";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -33,8 +33,8 @@ import { notesFrames } from "./notesFrames.js?v=1";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=18";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=5";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=5";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=6";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=6";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=2";
 
 const $ = (id) => document.getElementById(id);
@@ -197,6 +197,8 @@ function dayBoard() {
     const k = lessonKeyNow(); if (k === lessonKey) return; lessonKey = k;
     const id = S.tools.dayb && S.tools.dayb[k], sc = id && S.tools.scenes.find((x) => x.id === id);
     if (sc) { if (!sceneActive(S, sc)) applyScene(S, sc, Object.assign({}, toolApi, { push: () => {} })); return; }   // the caller saves it
+    // Start each class on the seating chart (Nov 28): the class finds its seats first; Next goes on to the slides.
+    if (S.seatFirst && screenOk("seats") && !["live", "game"].includes(S.screen)) { S.screen = "seats"; S.slide = 0; S.sstep = 0; S.show = false; return; }
     // A lesson with its own slides (or every-day slides) opens on them, unless a game or the seating chart is up.
     if (slHas(k) && screenOk("deck") && !["live", "game", "seats"].includes(S.screen)) { S.screen = "deck"; S.slide = 0; S.sstep = 0; S.show = false; }
 }
@@ -438,6 +440,12 @@ function screensUi() {
         host.after(mf);
     }
     mf.hidden = !more.length;
+    if (order.includes("seats") && mode !== "board") {   // Start each class on the seating chart (Nov 28)
+        let sf = $("seatFirst");
+        if (!sf) { sf = el("label", "seatfirst"); sf.id = "seatFirst"; const cb = el("input"); cb.type = "checkbox"; cb.id = "seatFirstBox";
+            cb.onchange = () => { S.seatFirst = cb.checked; push(); }; sf.append(cb, el("span", null, "Start each class on the seating chart")); (mf.nextSibling ? mf.parentNode.insertBefore(sf, mf.nextSibling) : mf.after(sf)); }
+        const cb = $("seatFirstBox"); if (cb && cb.checked !== !!S.seatFirst) cb.checked = !!S.seatFirst;
+    }
     seg($("screensMore"), named(more), S.screen, pickScreen, scrIcon);
     // The board on one of these: say so on the closed fold, so the screen up is never hidden
     const on = more.includes(S.screen) ? screenName(S.screen) : "", sm = $("scrMoreSum");
@@ -617,6 +625,9 @@ function buildControls() {
     WEEKS.forEach((x) => { const o = el("option", null, x.label + " · " + (isPhone() ? String(x.dates || "").replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/g, "$1") : x.dates)); o.value = x.id; sel.appendChild(o); });
     sel.value = w.id; $("weekField").hidden = WEEKS.length < 2;
     const fn = $("flowNext"); if (fn) { fn.textContent = stepLabel(); fn.disabled = fn.textContent === "Next" && !nextScreen(1); $("flowBack").disabled = S.screen === screenOrder()[0]; }
+    const fbk = $("flowBlank"), ftm = $("flowTimer");
+    if (fbk) { const on = S.screen === "blank"; fbk.classList.toggle("on", on); fbk.setAttribute("aria-pressed", String(on)); }
+    if (ftm) { const on = !!S.tools.on.ptimer; ftm.hidden = !panelOk("ptimer"); ftm.classList.toggle("on", on); ftm.setAttribute("aria-pressed", String(on)); }
     quickBar();
     const bn = $("bnNext"), bb = $("bnBack");
     if (bn) { const nl = stepLabel(), bl = backLabel(); bn.title = nl; bn.setAttribute("aria-label", nl); bn.disabled = $("flowNext").disabled; bb.title = bl; bb.setAttribute("aria-label", bl); bb.disabled = $("flowBack").disabled; }
@@ -1898,7 +1909,7 @@ function applyState(d) {
     if (!W().classes[S.cls]) { S.cls = Object.keys(W().classes)[0]; const m = PERIODS.find((p) => p[1] === S.cls); if (m) S.period = m[0]; }
     if (!SCREENS.some((x) => x[0] === S.screen)) S.screen = "today";
     if (typeof d.day === "number" && d.day >= 0 && d.day < 5) S.day = d.day;
-    if (typeof d.prob === "number") S.prob = d.prob; S.show = !!d.show;
+    if (typeof d.prob === "number") S.prob = d.prob; S.show = !!d.show; S.seatFirst = !!d.seatFirst;
     S.note = Math.max(0, Math.floor(+d.note || 0)); S.step = Math.max(0, Math.floor(+d.step || 0));
     S.slide = Math.max(0, Math.min(60, Math.floor(+d.slide || 0))); S.sstep = Math.max(0, Math.min(30, Math.floor(+d.sstep || 0)));
     { const m = mergeTools(d.tools); Object.keys(S.tools).forEach((k) => delete S.tools[k]); Object.assign(S.tools, m); } // keep the same object: widgets hold a reference to it
@@ -1970,8 +1981,13 @@ function flow(n) {
    nowhere to go, move to the next (or previous) screen in the Screens list, so the board never needs the side panel. */
 const subHides = (id) => mode === "sub" && (id === "game" || id === "live" || id === "seats" || id === "steps" || (id === "deck" && !studio));
 const screenOrder = () => SCREENS.filter((x) => !subHides(x[0])).map((x) => x[0]);
+/** The lesson has slides of its own (not only every-day ones): its list once loaded, else the index. */
+function ownSlides() { if (!slOn) return false; if (slLoaded()) return ((SL.lesson && SL.lesson.slides) || []).some((x) => !x.hide); return slHas(); }
 function nextScreen(n) {   // skips Slides, Guided Notes and Speed Dating on days that have none
-    const d = D(), skip = { notes: !notesFrames(d).length, speed: !isSpeedDay(), deck: !slHas(), canvas: true };
+    // Nov 28 (Eddie: "is it seamless"): a lesson with its own slides already holds Today, the bellringers and the Guided Notes,
+    // so Next and Back skip those screens (and the Agenda) instead of playing them twice. They stay one tap away in More screens.
+    const d = D(), held = screenOrder().includes("deck") && ownSlides();
+    const skip = { notes: !notesFrames(d).length || held, speed: !isSpeedDay(), deck: !slHas(), canvas: true, today: held, agenda: held, bell: held };
     const o = screenOrder().filter((id) => id === S.screen || !skip[id]), j = o.indexOf(S.screen) + n;
     return j >= 0 && j < o.length ? o[j] : null;
 }
@@ -2077,6 +2093,22 @@ export async function startApp(opts) {
     if (mode === "remote" && !guest && !studio && !tvView && $("screens")) mountAttendance({ el, S, push: () => push(), mode: () => mode, signedIn: () => signedIn, store: () => store, rosters: () => ROSTERS, periods: () => PERIODS, today: () => localIso() }, $("screens"));   // Who's out (Remote only, Phase 2)
     if (!guest) planFold = mountPlanFold(planApi, $("planAnchor") || $("soundMenu") || $("toolsMenu"));
     $("flowNext").onclick = () => step(1); $("flowBack").onclick = () => step(-1);
+    // The phone dock (Nov 28, Eddie: "8, 9, and 10 now"): on a phone, Back and Next sit pinned at the bottom of the screen
+    // with Blank and Timer beside them (css/glass.css). Blank shows the empty whiteboard and a second tap goes back to
+    // where the board was; Timer puts the timer panel on or off. Hidden on a Chromebook, where the rail has both.
+    {
+        const fl = document.querySelector(".flowbar .flow");
+        if (fl && mode !== "board") {
+            const mk = (id, svg, label, fn) => { const b = el("button", "fx"); b.id = id; b.type = "button"; b.innerHTML = svg + "<span>" + label + "</span>"; b.title = label; b.onclick = fn; fl.appendChild(b); return b; };
+            const blankIc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+            let blankFrom = "";
+            mk("flowBlank", blankIc, "Blank", () => {
+                if (S.screen === "blank") { if (blankFrom && blankFrom !== "blank") pickScreen(blankFrom); else { backToToday(); push(); } blankFrom = ""; }
+                else { blankFrom = S.screen; pickScreen("blank"); }
+            });
+            mk("flowTimer", pIcon("ptimer"), "Timer", () => { panelToggle(S.tools, "ptimer"); push(); });
+        }
+    }
     {   // Phone: swipe the board picture left for Next, right for Back (the picture shows the result at once)
         const w = $("wrap"); let sx = 0, sy = 0, st = 0, on = false;
         w.addEventListener("pointerdown", (e) => { on = phoneMirror() && e.pointerType !== "mouse" && !e.target.closest("button,input,select,a,textarea,.stk,.float h3,.grip"); sx = e.clientX; sy = e.clientY; st = Date.now(); }, true);
@@ -2176,7 +2208,7 @@ export async function startApp(opts) {
     if (!guest && !(opts && opts.store)) quickUid = user.uid;
     if (quickQ && quickQ.uid !== user.uid) { try { localStorage.removeItem(QUICK_KEY); } catch (e) { /* fine */ } location.reload(); return; }   // another account's copy: start clean
     if (!guest && !tvView && user.uid) { try { localStorage.setItem("anchor:subTeacher", user.uid); } catch (e) { /* storage off: the sub link needs ?t= */ } }   // so the guest sub page on this computer can show this teacher's approved weeks
-    if (!guest) import("./callout.js?v=2").then((m) => m.mountCallout({ store, cue: (n) => snd.cue(n) })).catch(() => {});   // "Called on" banner from the phone's Class Tracker
+    if (!guest) import("./callout.js?v=5").then((m) => m.mountCallout({ store, cue: (n) => snd.cue(n) })).catch(() => {});   // "Called on" banner from the phone's Class Tracker
     signedIn = true; inkKey = ""; slStart(); $("who").textContent = tvView ? "Linked screen" : guest ? ((opts && opts.who) || "Guest teacher view, no sign-in") : (user.name ? "Signed in as " + user.name : "Signed in");
     if (!guest && "BroadcastChannel" in window) {
         try {
