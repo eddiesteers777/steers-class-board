@@ -33,8 +33,8 @@ import { notesFrames } from "./notesFrames.js?v=1";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=18";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=5";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=5";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=6";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=6";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=2";
 
 const $ = (id) => document.getElementById(id);
@@ -197,6 +197,8 @@ function dayBoard() {
     const k = lessonKeyNow(); if (k === lessonKey) return; lessonKey = k;
     const id = S.tools.dayb && S.tools.dayb[k], sc = id && S.tools.scenes.find((x) => x.id === id);
     if (sc) { if (!sceneActive(S, sc)) applyScene(S, sc, Object.assign({}, toolApi, { push: () => {} })); return; }   // the caller saves it
+    // Start each class on the seating chart (Nov 28): the class finds its seats first; Next goes on to the slides.
+    if (S.seatFirst && screenOk("seats") && !["live", "game"].includes(S.screen)) { S.screen = "seats"; S.slide = 0; S.sstep = 0; S.show = false; return; }
     // A lesson with its own slides (or every-day slides) opens on them, unless a game or the seating chart is up.
     if (slHas(k) && screenOk("deck") && !["live", "game", "seats"].includes(S.screen)) { S.screen = "deck"; S.slide = 0; S.sstep = 0; S.show = false; }
 }
@@ -438,6 +440,12 @@ function screensUi() {
         host.after(mf);
     }
     mf.hidden = !more.length;
+    if (order.includes("seats") && mode !== "board") {   // Start each class on the seating chart (Nov 28)
+        let sf = $("seatFirst");
+        if (!sf) { sf = el("label", "seatfirst"); sf.id = "seatFirst"; const cb = el("input"); cb.type = "checkbox"; cb.id = "seatFirstBox";
+            cb.onchange = () => { S.seatFirst = cb.checked; push(); }; sf.append(cb, el("span", null, "Start each class on the seating chart")); (mf.nextSibling ? mf.parentNode.insertBefore(sf, mf.nextSibling) : mf.after(sf)); }
+        const cb = $("seatFirstBox"); if (cb && cb.checked !== !!S.seatFirst) cb.checked = !!S.seatFirst;
+    }
     seg($("screensMore"), named(more), S.screen, pickScreen, scrIcon);
     // The board on one of these: say so on the closed fold, so the screen up is never hidden
     const on = more.includes(S.screen) ? screenName(S.screen) : "", sm = $("scrMoreSum");
@@ -1901,7 +1909,7 @@ function applyState(d) {
     if (!W().classes[S.cls]) { S.cls = Object.keys(W().classes)[0]; const m = PERIODS.find((p) => p[1] === S.cls); if (m) S.period = m[0]; }
     if (!SCREENS.some((x) => x[0] === S.screen)) S.screen = "today";
     if (typeof d.day === "number" && d.day >= 0 && d.day < 5) S.day = d.day;
-    if (typeof d.prob === "number") S.prob = d.prob; S.show = !!d.show;
+    if (typeof d.prob === "number") S.prob = d.prob; S.show = !!d.show; S.seatFirst = !!d.seatFirst;
     S.note = Math.max(0, Math.floor(+d.note || 0)); S.step = Math.max(0, Math.floor(+d.step || 0));
     S.slide = Math.max(0, Math.min(60, Math.floor(+d.slide || 0))); S.sstep = Math.max(0, Math.min(30, Math.floor(+d.sstep || 0)));
     { const m = mergeTools(d.tools); Object.keys(S.tools).forEach((k) => delete S.tools[k]); Object.assign(S.tools, m); } // keep the same object: widgets hold a reference to it
@@ -1973,8 +1981,13 @@ function flow(n) {
    nowhere to go, move to the next (or previous) screen in the Screens list, so the board never needs the side panel. */
 const subHides = (id) => mode === "sub" && (id === "game" || id === "live" || id === "seats" || id === "steps" || (id === "deck" && !studio));
 const screenOrder = () => SCREENS.filter((x) => !subHides(x[0])).map((x) => x[0]);
+/** The lesson has slides of its own (not only every-day ones): its list once loaded, else the index. */
+function ownSlides() { if (!slOn) return false; if (slLoaded()) return ((SL.lesson && SL.lesson.slides) || []).some((x) => !x.hide); return slHas(); }
 function nextScreen(n) {   // skips Slides, Guided Notes and Speed Dating on days that have none
-    const d = D(), skip = { notes: !notesFrames(d).length, speed: !isSpeedDay(), deck: !slHas(), canvas: true };
+    // Nov 28 (Eddie: "is it seamless"): a lesson with its own slides already holds Today, the bellringers and the Guided Notes,
+    // so Next and Back skip those screens (and the Agenda) instead of playing them twice. They stay one tap away in More screens.
+    const d = D(), held = screenOrder().includes("deck") && ownSlides();
+    const skip = { notes: !notesFrames(d).length || held, speed: !isSpeedDay(), deck: !slHas(), canvas: true, today: held, agenda: held, bell: held };
     const o = screenOrder().filter((id) => id === S.screen || !skip[id]), j = o.indexOf(S.screen) + n;
     return j >= 0 && j < o.length ? o[j] : null;
 }

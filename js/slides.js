@@ -609,12 +609,42 @@ export function frameSlide(f) {
  * The lesson's plan as slides the teacher can change: Today, each bellringer problem with its answer, then each Guided Notes frame.
  * L: the class's week (days, label), i: the day, frames: notesFrames for that day (PDF pages are skipped: they stay on Guided Notes).
  */
+/* The day's activity (Nov 28, Eddie: "do the slides generate automatically for that day like ... speed dating"): speed dating,
+   a quiz or test, a study guide or a sub day gets one slide after the bellringers, read from the agenda line the same way the
+   board spots a speed dating day. General steps only, nothing the teacher has not said; every word can be changed in Slides. */
+export function activityKind(d) {
+    const line = String((d && d.agendaLine) || ""), t = line + " " + ((d && d.agenda) || []).join(" ");
+    if (/speed dating/i.test(t)) return "speed";
+    if (/\btest\b/i.test(line)) return "test";
+    if (/\bquiz\b/i.test(line)) return "quiz";
+    if (/study guide/i.test(t)) return "sg";
+    if (/\bsub\b/i.test(line)) return "sub";
+    return "";
+}
+const ACTIVITY = {
+    speed: ["Speed Dating", "How it works", ["Sit across from your partner.", "Solve the card together and check each other's work.", "When the timer rings, rotate to the next seat."]],
+    test: ["Test Today", "Before we start", ["Clear your desk.", "Work on your own and show your work.", "When you finish, check your answers, turn it in, then read quietly."]],
+    quiz: ["Quiz Today", "Before we start", ["Clear your desk.", "Work on your own and show your work.", "When you finish, check your answers, turn it in, then read quietly."]],
+    sg: ["Study Guide", "Work time", ["Start with the problems you are least sure about.", "Check your answers with a partner.", "Stuck? Raise your hand and keep going on the next one."]],
+    sub: ["Today's Work", "With your guest teacher", ["Work on today's worksheet.", "Show your work on every problem.", "Turn it in before you leave."]],
+};
+/** The activity slide for a day, or null when the day has none of these. */
+export function activitySlide(d) {
+    const k = activityKind(d); if (!k) return null;
+    const [title, head, steps] = ACTIVITY[k], ag = ((d && d.agenda) || []).filter(Boolean).slice(0, 6);
+    return S1(banner(title, String((d && d.agendaLine) || "").slice(0, 80)).concat([
+        card(40, 180, 980, 680, head, "<ol>" + steps.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ol>", { fs: 46 }),
+        card(1044, 180, 516, 330, "Today", ag.length ? ag.map((x) => esc(x)).join("<br>") : "{{agenda}}", { fs: 32 }),
+        card(1044, 530, 516, 330, "Learning Target", "{{lt}}", { fs: 34, gl: 2 }),
+    ]));
+}
 export function fromPlan(L, i, frames, opts) {
     const d = L && L.days && L.days[i], o = opts || {}, out = [];
     if (o.today !== false) out.push(todaySlide());
     if (o.agenda) out.push(agendaSlide(L));
     const ps = (d && d.problems) || [];
     ps.forEach((p, j) => { if (p && p.q) out.push(problemSlide("Bellringer", "Problem " + (j + 1) + " of " + ps.length, p.q, p.a || "")); });
+    { const act = activitySlide(d); if (act) out.push(act); }
     (frames || []).forEach((f) => { if (f && !f.pdf) out.push(frameSlide(f)); });
     return out.slice(0, MAX_SLIDES);
 }

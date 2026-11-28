@@ -230,3 +230,6 @@ body.builder label.field select{max-width:100%;min-width:0}
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .bhead,.meta label{font-size:max(12px,.75rem)}
+/* how many copies to print (Nov 28) */
+.pk-copies{margin:2px 0 8px;font-size:13px;line-height:1.45;color:var(--c-mute)}
+.pk-copies b{color:var(--c-ink);font-weight:700}

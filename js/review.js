@@ -6,7 +6,7 @@
    saving (the week carries a "checked" stamp); the page shows that stamp and flags any answer edited after it.
    ?demo keeps everything on this device. ?week=week6 opens a given week.
 ========================================== */
-import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
+import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=58";
 import { publishWeek, unpublishWeek, classUrl, parentMessage } from "./publish.js?v=61";
@@ -18,7 +18,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 import { allPapers } from "./weekPapers.js?v=1";
 import { printPapers, saveToDrive } from "./weekPack.js?v=1";
 import * as Drive from "./drive.js?v=2";
-import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=4";
+import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=5";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
@@ -231,7 +231,7 @@ async function makeSlides() {
     finally { slideBusy = false; drawActions(); }
 }
 /* Paper for this week: every student paper and key, in Drive order. Print a class's set in one go, or save it all to Drive as Google Docs. */
-let paperBusy = false, paperNote = "", paperLinks = {};
+let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {};
 function drawPaper() {
     const box = $("paper"); if (!box) return; box.textContent = ""; if (!week) return;
     const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href });
@@ -243,6 +243,9 @@ function drawPaper() {
         card.appendChild(el("h3", null, LABEL[g.cid] || g.label));
         if (!g.papers.length) { card.appendChild(el("p", "rv-extras", "No papers in this class's week yet.")); list.appendChild(card); return; }
         card.appendChild(el("p", "pk-count", stu.length + (stu.length === 1 ? " paper" : " papers") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
+        // How many copies (Nov 28, Eddie: "are the clicks to print ... seamless"): the print window cannot be told, so the card says it
+        { const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => [p[0], (ROSTERS[p[0]] || []).filter(Boolean).length]), n = pers.reduce((a, p) => a + p[1], 0);
+          if (n) { const c = el("p", "pk-copies"); c.append(el("b", null, n + " copies"), document.createTextNode(" of each student paper (" + pers.map((p) => p[0] + " " + p[1]).join(" · ") + ")" + (g.papers.some((p) => p.alt) ? ". Alternate Assignments: one for each student in your modified group." : "."))); card.appendChild(c); } }
         const det = el("details", "pk-list"); det.appendChild(el("summary", null, "See the files"));
         const ol = el("ol"); g.papers.forEach((p) => { const li = el("li", p.key ? "pk-key" : "", p.file); if (p.alt) li.appendChild(el("span", "pk-alt", "Alternate Assignments")); ol.appendChild(li); }); det.appendChild(ol); card.appendChild(det);
         const acts = el("div", "rv-acts");
@@ -508,6 +511,7 @@ else {
     $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
     status(demo ? "This device only" : "Live", "ok"); uid = user.uid || "";
     if (store.rooms && uid && store.rooms.watchAll) store.rooms.watchAll("teacher/" + uid + "/bank", (docs) => { bank = docs.flatMap((d) => (d.data && d.data.items) || []); if (week && !dirty) drawChecks(); }, () => {});
+    store.watch("rosters/all", (s) => { if (s.pending) return; const p = (s.exists && s.data && s.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k]; }); if (week && !paperBusy) drawPaper(); }, () => {});
     store.watch("settings/closeout", (s) => { if (s.pending) return; coSet = (s.exists && s.data) || {}; if (week) drawClose(); }, () => {});
     store.watch("settings/parent", (s) => { if (s.pending) return; parentSet = Object.assign({ questions: "" }, (s.exists && s.data) || {}); if (week && approved() && !($("pages").contains(document.activeElement))) drawPages(); }, () => {});
     let first = true;
