@@ -252,7 +252,8 @@ export function notesSheet(week, cid, i, key) {
         let missing = 0;
         n.exit.forEach((p, k) => {
             const q = para("sh-prac" + (key ? "" : " room3"), "X" + (k + 1) + ". ", p.q);
-            if (key) { if (p.a) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(rich(p.a)); q.appendChild(b); } else missing++; }
+            const a = p.a || (key && Array.isArray(n.exitKey) ? n.exitKey[k] : "");   // site-built notes keep exit answers in exitKey (js/siteWeek.js)
+            if (key) { if (a) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(rich(a)); q.appendChild(b); } else missing++; }
             sheet.appendChild(q);
         });
         if (!key) sheet.appendChild(el("p", null, "Confidence: ☐ Got it   ☐ Mostly   ☐ Need help"));

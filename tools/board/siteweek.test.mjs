@@ -27,7 +27,7 @@ Object.entries(C).forEach(([k, c]) => {
     ok(c.days.length === 5 && c.days.every((d) => d.agendaLine && d.lt && d.problems.length >= 1), k + ": 5 days, each with an agenda line, a target and bellringers");
     ok(c.days[0].date === "November 30" && c.days[4].date === "December 4", k + ": dates match the calendar");
     const all = [...c.days.flatMap((d) => d.problems), ...c.quiz.items, ...c.speedDating.cards, ...c.homework.days.flatMap((d) => d.problems)];
-    ok(all.every((x) => x.bankId && bank.get(x.bankId) && bank.get(x.bankId).a === x.a && bank.get(x.bankId).q === x.q), k + ": every problem and answer is the bank's own");
+    ok(all.every((x) => x.bankId && bank.get(x.bankId) && bank.get(x.bankId).a === x.a && x.q.startsWith(bank.get(x.bankId).q)), k + ": every problem and answer is the bank's own");
     ok(c.quiz.items.length === 10 && c.quiz.items.every((x) => String(x.a).split(/\s*;\s*/).every((v) => x.choices.includes(v))), k + ": 10 quiz questions, each answer among its choices");
     ok(c.quiz.items.every((x) => (x.wrong || []).every((w) => w.a !== x.a)), k + ": no likely wrong answer equals the answer");
     const qs = c.speedDating.cards.map((x) => String(x.q).trim().toLowerCase());
@@ -69,4 +69,27 @@ ok(mg.parts.every((p, i) => p.problems.every((x) => x.std === ["8.13", "8.25", "
 const modNever = new Set(bankIds(C["8th"].quiz).concat(bankIds(C["8th"].modHomework)));
 ok(bankIds(mg).every((x) => !modNever.has(x)), "8th modified study guide repeats no quiz or modified homework problem");
 ok(!C["7th"].modStudyGuide && !C["8th-acc"].modStudyGuide, "only 8th has a modified study guide");
+// Guided notes (phase 3): Monday is "Guided notes" in every class
+const { STD_NOTES } = await import("../../data/stdNotes.js?v=1");
+for (const [code, e] of Object.entries(STD_NOTES)) {
+    const br = e.vocab.flatMap((v) => [...v.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1].toLowerCase()));
+    assert.ok(br.length === e.bank.length && e.bank.every((w) => br.filter((b) => b === w.toLowerCase()).length === 1), code + ": every word-bank word is one blank");
+    assert.ok(e.targets.length && e.big.length && e.steps.length && e.mistakes.length === 2 && e.mod, code + ": targets, big idea, steps, 2 mistakes, modified line");
+}
+ok(Object.keys(STD_NOTES).length >= 52, "notes words written for every 7th and 8th standard");
+for (const [k, c] of Object.entries(C)) {
+    const n = c.days[0].notes;
+    ok(n && n.vocab && n.bigIdea.length && n.steps.length && n.targets.length, k + ": Monday notes have targets, vocabulary, big idea and steps");
+    ok(n.warmup.length === 3 && n.examples.length >= 2 && n.guided && n.practice.reduce((t, p) => t + p.problems.length, 0) >= 4 && n.errors.length === 2 && n.exit.length === 2, k + ": warm-up, 2+ examples, guided practice, practice, 2 error detectives, 2 exit problems");
+    ok(n.exit.every((x) => !x.a) && n.exitKey.length === 2 && n.exitKey.every(Boolean), k + ": exit answers only in the paper key");
+    const bp = [...n.warmup, ...n.practice.flatMap((p) => p.problems)];
+    ok(bp.every((x) => bank.get(x.bankId) && bank.get(x.bankId).a === x.a), k + ": notes answers are the bank's own");
+    const qz = new Set(bankIds(c.quiz).concat(bankIds(c.homework)));
+    ok(bankIds(n).every((x) => !qz.has(x)), k + ": the notes share no problem with the quiz or homework");
+    ok(n.errors.filter((e) => e.correct).length === 1, k + ": one correct error detective");
+    ok(!c.days.slice(1).some((d) => d.notes), k + ": notes only on the Guided notes day");
+}
+const mn = C["8th"].days[0].modNotes;
+ok(mn && mn.idea && mn.steps.length && mn.examples.length >= 1 && mn.examples.every((e) => e.turn && e.turn.a) && mn.practice.length === 4 && mn.errors.length === 2, "8th modified notes: idea, steps, examples with a your-turn, 4 problems, 2 watch-outs");
+ok(!C["7th"].days[0].modNotes && !C["8th-acc"].days[0].modNotes, "only 8th has modified notes");
 console.log("site-built week: " + checks + " checks passed");

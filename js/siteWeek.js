@@ -10,7 +10,9 @@
    Phase 2: the study guide (worked examples, two practice pages grouped by the standard each part really practises,
    Error Detectives from the bank's wrong choices, a checklist) and, for 8th, the modified group's 3-part guide.
    A guide never repeats a quiz or homework problem; when the bank runs short it may reuse a speed dating card.
-   Guided notes still come from Claude until phase 3.
+   Phase 3: guided notes on each "Guided notes" day (8th also the modified notes): targets, vocabulary, big idea, steps and
+   common mistakes come from data/stdNotes.js (written once per standard); warm-up, worked examples, guided practice,
+   practice, Error Detectives and the exit ticket come from the bank. Exit ticket answers stay off the week.
 
    Every problem is a standards-bank problem (checked when the bank was built), so every answer is the bank's key.
    Worked examples and "work" lines come from Show Steps (js/walk.js), which checks each line against the key.
@@ -21,6 +23,7 @@ import { loadWalkItems, walkOf } from "./walkBank.js?v=14";
 import { inClass } from "./stdBank.js?v=6";
 import { STD_EXAMPLES } from "../data/stdExamples.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
+import { STD_NOTES } from "../data/stdNotes.js?v=1";
 
 export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -82,7 +85,12 @@ function three(x, rnd) {
     out.splice(at, 0, x.a); return out;
 }
 const wrongOf = (x) => (Array.isArray(x.choices) ? x.choices.filter((c) => c !== x.a).slice(0, 3).map((a) => ({ a, why: "" })) : []);
-const prob = (x, extra) => Object.assign({ q: x.q, a: x.a, work: workOf(x), std: x.std, src: "bank", bankId: x.id }, extra || {});
+const mcOnly = (x) => /^\s*which\b/i.test(x.q);   // "Which of these…" reads wrong without its choices
+/** The question as printed: a "Which…" question carries its choices when the paper has no choice boxes of its own. */
+const asked = (x) => (mcOnly(x) && Array.isArray(x.choices) && x.choices.length ? x.q + "   " + x.choices.map((c, k) => "ABCD"[k] + ") " + c).join("   ") : x.q);
+/** Good for Error Detectives: a short answer a student could have written down (not a "which" or an "explain"). */
+const detectiveOk = (x) => mcOk(x) && !mcOnly(x) && String(x.a).length <= 24 && !/\b(explain|why|justify|describe)\b/i.test(x.q);
+const prob = (x, extra) => Object.assign({ q: extra && extra.choices ? x.q : asked(x), a: x.a, work: workOf(x), std: x.std, src: "bank", bankId: x.id }, extra || {});
 
 /* ---------- words ---------- */
 const topicShort = (t) => String(t || "").replace(/^(Topic|Unit)\s+[\w.]+:\s*/i, "").trim() || "Review";
@@ -180,10 +188,10 @@ function studyGuideFor(cid, c, codes, grab, rnd, assess, dateOf) {
     g.practice.push({ title: "Practice 1", directions: "Show your work in each box.", height: 0.7, parts: parts.slice(0, cut) });
     if (parts.slice(cut).length) g.practice.push({ title: "Practice 2", directions: "Show your work in each box.", height: 0.7, parts: parts.slice(cut) });
     // Page 4: Error Detectives from the bank's wrong choices (three mistakes, one correct), then the checklist
-    let errs = grab(codes, 4, [2, 1], (x) => mcOk(x) && shortQ(130)(x));
-    if (errs.length < 4 && unit.length) errs = errs.concat(grab(unit, 4 - errs.length, [2, 1], (x) => mcOk(x) && shortQ(130)(x)));
+    let errs = grab(codes, 4, [2, 1], (x) => detectiveOk(x) && shortQ(130)(x));
+    if (errs.length < 4 && unit.length) errs = errs.concat(grab(unit, 4 - errs.length, [2, 1], (x) => detectiveOk(x) && shortQ(130)(x)));
     g.errors = errs.map((x, k) => { const wrong = x.choices.filter((v) => v !== x.a), right = k === 2 || !wrong.length;
-        return { name: NAMES[k % NAMES.length], q: x.q, shown: "My answer: " + (right ? x.a : wrong[Math.floor(rnd() * wrong.length)]), correct: right, fix: right ? "Correct: " + x.a + "." : "The answer is " + x.a + ". " + (firstSentence((walkLines(x) || [])[1] && walkLines(x)[1].why) || ""), std: x.std, bankId: x.id, src: "bank" }; });
+        return { name: NAMES[k % NAMES.length], q: x.q, shown: "My answer: " + String(right ? x.a : wrong[Math.floor(rnd() * wrong.length)]).replace(/\.$/, ""), correct: right, fix: right ? "Correct: " + x.a + "." : "The answer is " + x.a + ". " + (firstSentence((walkLines(x) || [])[1] && walkLines(x)[1].why) || ""), std: x.std, bankId: x.id, src: "bank" }; });
     return g;
 }
 /** The modified group's study guide: exactly 3 parts (one page each), on-ramp problems with a worked example. */
@@ -198,12 +206,66 @@ function modStudyGuideFor(cid, c, codes, grab) {
     return { title: "Study Guide: " + topicShort(c.topic), ican: codes.map((x) => ican(x, cid)).filter(Boolean)[0]?.replace(/^I can\s*/i, "") || "", words: [], chart: [], parts };
 }
 
+/* ---------- guided notes (phase 3) ---------- */
+// On paper a problem may carry its own picture ([[graph …]], [[map …]], [[table …]] draw in js/figures.js); it may not point at one it lacks.
+const paperOk = (n) => (x) => String(x.q).length <= n && (/\[\[/.test(x.q) || !/\b(graph|table|diagram|mapping|figure|shown|below|above)\b/i.test(x.q));
+const notesExample = (x) => { const w = walkLines(x) || []; return paperOk(200)(x) && !/^\s*which\b/i.test(x.q) && !String((w[0] || {}).m || "").startsWith("=") && (w.length >= 3 || (w.length === 2 && !!w[1].why)); };
+/** Eddie's own example for a standard (data/stdExamples.js) as a notes example: the math when there is some, his words as the why. */
+const ownExample = (code) => { const e = STD_EXAMPLES[code]; if (!e || !e.problem || !(e.steps || []).length) return null;
+    return { title: "Start here", q: e.problem, steps: e.steps.map((st) => ({ m: st.show || st.say, why: st.show ? st.say : "" })), src: "teacher" }; };
+const stepsOf = (x) => (walkLines(x) || []).slice(1).map((l) => ({ m: l.m, why: l.why || "" }));
+const stdText = (code) => { const s = Object.values(STANDARDS).flatMap((g) => (g && g.standards) || []).find((x) => x.code === code); return s ? code + " " + s.text : code; };
+/**
+ * One day's guided notes in the week-file shape (tools/weekly_kit/README.md): the words from data/stdNotes.js, every problem
+ * and answer from the bank. Exit ticket answers stay off the week (Week Review's rule); the key names their bank problems.
+ */
+function notesFor(cid, code, dayName, dateStr, pick, warmCodes, rnd) {
+    const W = STD_NOTES[code], title = headOf(code);
+    const n = { title, subtitle: (LABEL[cid] || cid) + " Math • " + dayName + " " + dateStr, standard: stdText(code), src: "site" };
+    n.targets = W ? W.targets.slice() : [String(ican(code, cid)).replace(/^I can\s*/i, "")].filter(Boolean);
+    n.warmup = pick(warmCodes, 3, [1, 2], (x) => cardOk(x) && !mcOnly(x) && String(x.q).length <= 70 && String(x.a).length <= 24).map((x) => ({ q: x.q, a: x.a, src: "bank", bankId: x.id, std: x.std }));
+    if (W) { n.vocab = { bank: W.bank.slice(), items: W.vocab.slice() }; n.bigIdea = W.big.slice(); n.steps = W.steps.slice(); }
+    const own = ownExample(code);
+    n.examples = (own ? [own] : []).concat(pick([code], own ? 2 : 3, [1, 2, 3], notesExample).sort((a, b) => a.lvl - b.lvl)
+        .map((x) => ({ title: ["Start here", "On level", "Stretch"][x.lvl - 1] || "", q: x.q, steps: stepsOf(x), src: "bank", bankId: x.id })));
+    // Guided practice: a problem with Show Steps, first step given; a concept standard (few multi-step problems) gets one blank line for the answer.
+    const g = pick([code], 1, [2, 1, 3], notesExample)[0] || pick([code], 1, [2, 1], (x) => paperOk(160)(x) && !mcOnly(x))[0];
+    if (g) { const st = stepsOf(g); n.guided = { q: g.q, steps: st.length >= 2 ? st.map((x, k) => (k === 0 ? { m: x.m, full: x.m, why: x.why } : { m: "", full: x.m, why: x.why })) : [{ m: "", full: g.a, why: (st[0] && st[0].why) || "" }], src: "bank", bankId: g.id }; }
+    const pa = pick([code], 3, [1, 2], paperOk(180)), pb = pick([code], 3, [2, 3], paperOk(180));
+    n.practiceDirections = "Show your work.";
+    n.practice = [["Part A: Practice together", pa], ["Part B: On your own", pb]].filter(([, l]) => l.length).map(([label, l], k) => ({ label, space: 2, showWork: k === 0,
+        problems: l.sort((a, b) => a.lvl - b.lvl).map((x, j) => Object.assign(prob(x), { n: "AB"[k] + (k * 3 + j + 1) })) }));
+    const errs = pick([code], 2, [2, 1], (x) => detectiveOk(x) && paperOk(140)(x));   // a "which" question (choices written in) only when short of others
+    if (errs.length < 2) errs.push(...pick([code], 2 - errs.length, [2, 1], (x) => mcOk(x) && mcOnly(x) && asked(x).length <= 170 && String(x.a).length <= 40));
+    n.errors = errs.map((x, k) => { const wrong = x.choices.filter((v) => v !== x.a), right = k === 1 || !wrong.length, nm = NAMES[(k + 2) % NAMES.length];
+        return { q: nm + " solved: " + asked(x) + "  " + nm + "'s answer: " + String(right ? x.a : wrong[Math.floor(rnd() * wrong.length)]).replace(/\.$/, "") + ".", correct: right,
+            fix: right ? "Correct: " + x.a + "." : "The answer is " + x.a + ". " + (firstSentence((walkLines(x) || [])[1] && walkLines(x)[1].why) || ""), src: "bank", bankId: x.id, std: x.std }; });
+    const ex = pick([code], 2, [2, 1], paperOk(140));
+    n.exit = ex.map((x) => ({ q: asked(x), src: "bank", bankId: x.id, std: x.std }));   // no answers on the exit items themselves (the board shows these)
+    n.exitKey = ex.map((x) => x.a);   // the paper key only; the week file lives in the teacher's Firestore, not the public repo
+    return n;
+}
+/** The modified group's notes (8th): plain idea and steps, two examples each with a "your turn", 4 on-ramp problems, the common mistakes. */
+function modNotesFor(code, pick) {
+    const W = STD_NOTES[code];
+    const ex = pick([code], 2, [1, 2], (x) => x.lvl <= 2 && paperOk(140)(x) && !mcOnly(x) && (walkLines(x) || []).length >= 2);
+    const own = ownExample(code), exs = (own && ex.length < 2 ? [{ q: own.q, steps: own.steps.slice(0, 4).map((st) => st.m), answer: "", src: "teacher" }] : [])
+        .concat(ex.map((x) => ({ q: x.q, steps: stepsOf(x).slice(0, 4).map((st) => st.m), answer: x.a, src: "bank", bankId: x.id })));
+    const turns = pick([code], exs.length, [1, 2], (x) => paperOk(120)(x) && x.lvl <= 2 && !mcOnly(x));
+    const practice = pick([code], 4, [1, 2], (x) => paperOk(110)(x) && x.lvl <= 2);
+    return { title: headOf(code), src: "site", ican: W ? W.targets.slice(0, 2) : [String(ican(code, "8th")).replace(/^I can\s*/i, "")].filter(Boolean),
+        idea: W ? W.mod : firstSentence(STD_EXAMPLES[code] && STD_EXAMPLES[code].plain) || "", steps: W ? W.steps.slice(0, 3) : [],
+        examples: exs.map((x, k) => { const t = turns[k]; return Object.assign(x, { title: ["Start here", "Try another"][k] || "", turn: t ? { q: asked(t), a: t.a, work: workOf(t), src: "bank", bankId: t.id } : undefined }); }),
+        practice: practice.map((x) => ({ q: asked(x), a: x.a, work: workOf(x), src: "bank", bankId: x.id, std: x.std })),
+        errors: W ? W.mistakes.slice() : [] };
+}
+
 /* ---------- one class ---------- */
 function buildClass(plan, cid, pool, taken) {
     const c = plan.classes[cid], rnd = seeded(plan.id + ":" + cid), used = new Set(), school = plan.days.map((d) => !!d.school);
     const codes = (c.standards || []).slice(), review = (c.spiral || []).filter((x) => !codes.includes(x));
     const mine = pool.filter((x) => inClass(x, cid) && !taken.has(x.id));
-    const plans = (c.plans || []).slice(0, 5), notes = [];
+    const plans = (c.plans || []).slice(0, 5), notes = [], noteIds = new Set();
     const assess = c.assess && c.assess.kind && c.assess.kind !== "none" ? { kind: c.assess.kind, day: DK.indexOf(c.assess.day) } : null;
     const hw = homeworkPlan(c.homework, cid, school);
     // New-content days take the week's standards in order; the rest look at the whole week.
@@ -237,6 +299,29 @@ function buildClass(plan, cid, pool, taken) {
         out.days.push({ name, title: name, date, agendaLine: line, short: kind.toLowerCase(), bell: "Bellringer Sheet", agenda: line.replace(/\s*\([^)]*\)$/, "").split(/\s+\+\s+/), supplies: sup, reminders: rem.slice(0, 2), lt, problems: bells[i] });
     });
     out.weekLT = ican(codes.find((x) => STD_EXAMPLES[x]) || codes[0], cid) || "I can " + topicShort(c.topic).toLowerCase() + ".";
+    // Guided notes on each "Guided notes" day, first: the teaching day gets the bank's best worked examples, and the quiz,
+    // homework, cards and study guide then skip whatever the notes used. Notes may match the other 8th class's notes
+    // (different students), so they draw from the whole class pool and never block 8th Accelerated's quiz or homework.
+    const noteDays = plans.map((k, i) => (k === "Guided notes" && school[i] && plan.days[i].type !== "out" ? i : -1)).filter((i) => i >= 0);
+    if (noteDays.length) {
+        // Notes take problems without choices first, so the quiz and the cards keep the multiple choice ones (their wrong
+        // choices fill the keys' likely wrong answers).
+        const all = pool.filter((x) => inClass(x, cid)), take2 = (list, k, set, lv, ok = () => true) => { const got = take(all, list, k, set, rnd, lv, (x) => ok(x) && !mcOk(x)); if (got.length < k) got.push(...take(all, list, k - got.length, set, rnd, lv, ok)); return got; };
+        const pick = (list, k, lv, ok) => { const got = take2(list, k, used, lv, ok); got.forEach((x) => noteIds.add(x.id)); return got; };
+        // The modified group gets its own notes, so they may repeat the regular notes' problems (never a bellringer).
+        const modUsed = new Set(used), modPick = (list, k, lv, ok) => { const got = take2(list, k, modUsed, lv, ok); got.forEach((x) => { noteIds.add(x.id); used.add(x.id); }); return got; };
+        const lw = (plan.brief && plan.brief.classes && plan.brief.classes[cid] && plan.brief.classes[cid].lastWeek) || {};
+        const warm = review.length ? review : (lw.standards || []).filter((x) => !codes.includes(x));
+        noteDays.forEach((i) => {
+            const code = focus[i]; if (!code) return;
+            const [, m, d] = String(plan.days[i].date).split("-").map(Number);
+            const nt = notesFor(cid, code, DAYS[i], m + "/" + d, pick, warm.length ? warm : codes, rnd);
+            if ((nt.examples || []).length < 2) notes.push(LABEL[cid] + ", " + DAYS[i] + ": the bank had only " + nt.examples.length + " worked example" + (nt.examples.length === 1 ? "" : "s") + " for " + code + ", so look over the notes.");
+            if (!STD_NOTES[code]) notes.push(LABEL[cid] + ", " + DAYS[i] + ": no vocabulary or big idea is written for " + code + " yet (data/stdNotes.js), so those notes start at the worked examples.");
+            out.days[i].notes = nt;
+            if (cid === "8th") out.days[i].modNotes = modNotesFor(code, modPick);
+        });
+    }
     // Quiz or test: multiple choice from the bank, about 3 on-ramp, 5 on level, 2 stretch in every 10.
     if (assess && assess.day >= 0 && !c.assess.teacherWrites && school[assess.day]) {
         const n = assess.kind === "test" ? 20 : 10, want = [[1, Math.round(n * 0.3)], [2, Math.round(n * 0.5)], [3, n - Math.round(n * 0.3) - Math.round(n * 0.5)]];
@@ -276,12 +361,16 @@ function buildClass(plan, cid, pool, taken) {
                 return { day: i, example: ex ? { q: ex.q, steps: walkLines(ex).map((l) => l.m), answer: ex.a } : undefined, problems: ps.map((x) => prob(x)) }; }) };
     }
     // Speed dating (after the quiz and homework, before the study guide): 40 different short problems, week standards first, then review, then the rest of the unit.
-    const beforeCards = new Set(used);   // the study guides may reuse a card, never a quiz or homework problem
+    const beforeCards = new Set([...used].filter((x) => !noteIds.has(x)));   // when short, the study guides may reuse a card or a notes problem, never a quiz or homework problem
     if (sdDay >= 0 && school[sdDay]) {
         const unit = ((STANDARDS[cid] || {}).units || []).find((u) => u.standards.some((x) => codes.includes(x.code)));
         const tiers = [codes, review, unit ? unit.standards.map((x) => x.code).filter((x) => !codes.includes(x) && !review.includes(x)) : []];
         let cards = [];   // cards with multiple choice first: their wrong choices become the key's likely wrong answers
-        [(x) => cardOk(x) && mcOk(x), cardOk].forEach((ok) => tiers.forEach((t) => { if (cards.length < 40 && t.length) cards = cards.concat(take(mine, t, 40 - cards.length, used, rnd, [2, 1, 3], ok)); }));
+        [(x) => cardOk(x) && mcOk(x) && !mcOnly(x), (x) => cardOk(x) && !mcOnly(x), (x) => cardOk(x) && asked(x).length <= 120].forEach((ok) => tiers.forEach((t) => { if (cards.length < 40 && t.length) cards = cards.concat(take(mine, t, 40 - cards.length, used, rnd, [2, 1, 3], ok)); }));
+        if (cards.length < 40) {   // still short: a review day may bring back a problem from this week's notes (never a quiz or homework one)
+            const soft = new Set([...used].filter((x) => !noteIds.has(x)));
+            tiers.forEach((t) => { if (cards.length < 40 && t.length) { const got = take(mine, t, 40 - cards.length, soft, rnd, [2, 1, 3], (x) => cardOk(x) && (!mcOnly(x) || asked(x).length <= 120)); got.forEach((x) => used.add(x.id)); cards = cards.concat(got); } });
+        }
         const seen = new Set(); cards = cards.filter((x) => { const k = String(x.q).trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
         if (cards.length >= 40) out.speedDating = { title: topicShort(c.topic), prefix: (sdDay + 1) + " " + DAYS[sdDay], rounds: 8, standardNote: "Built on Anchor Board from the standards bank: " + codes.join(", ") + ".",
             cards: cards.slice(0, 40).map((x) => Object.assign(prob(x), { skill: skillOf(x.std, cid) || x.std, wrong: wrongOf(x) })) };
@@ -297,7 +386,7 @@ function buildClass(plan, cid, pool, taken) {
         out.studyGuide = Object.assign(studyGuideFor(cid, c, codes, grabber(mine, used, beforeCards, rnd), rnd, assess, (i) => { const [, m, d] = String(plan.days[i].date).split("-").map(Number); return m + "/" + d; }), sgDay >= 0 ? { prefix: "0 Weekly" } : {});
         if (cid === "8th") out.modStudyGuide = modStudyGuideFor(cid, c, codes, grabber(mine, used, modSoft, rnd));
     }
-    used.forEach((x) => taken.add(x));
+    used.forEach((x) => { if (!noteIds.has(x)) taken.add(x); });
     return { cls: out, notes };
 }
 
