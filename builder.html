@@ -34,6 +34,8 @@
             <label class="field"><span>Class</span><select id="classSel" aria-label="Class"></select></label>
             <button class="btn go" id="printSheet" type="button">Print student sheet</button>
             <button class="btn" id="printKey" type="button">Print teacher key</button>
+            <button class="btn ghost wordbtn" id="wordSheet" type="button" title="Download the student sheet as a Word file (.docx) to edit">Word: student sheet</button>
+            <button class="btn ghost wordbtn" id="wordKey" type="button" title="Download the teacher key as a Word file (.docx) to edit">Word: teacher key</button>
         </div>
         <p class="bnote" id="note">Changes here are for the printed sheets. The board keeps showing the published week until the week is published again. The site cannot check math: any answer you change is marked on the key as not re-checked.</p>
 
@@ -258,6 +260,17 @@
         $("classSel").onchange = () => { cid = $("classSel").value; draw(); };
         $("printSheet").onclick = () => { if (problemsReady()) print("sheet"); };
         $("printKey").onclick = () => { if (problemsReady()) print("key"); };
+        /* Download as Word (Nov 28, phase 1): the sheet drawn on this page, as an editable .docx (js/wordDoc.js). */
+        async function word(which, btn) {
+            if (!problemsReady()) return;
+            const sh = $(which === "key" ? "paperKey" : "paperSheet").querySelector(".sheet"); if (!sh) return;
+            const name = which === "key" ? "0 Weekly - TEACHER KEY - Bellringer (" + cls().label + ")" : "0 Weekly - Bellringer (Mon-Fri) (" + cls().label + ")";
+            const was = btn.textContent; btn.disabled = true; btn.textContent = "Making the Word file…";
+            try { const W = await import("./js/wordDoc.js?v=1"); W.saveFile(await W.sheetToDocx(sh, { title: name }), W.fileName(name)); status("Word file saved to your Downloads", "ok"); }
+            catch (e) { status("The Word file could not be made: " + e.message, "bad"); }
+            finally { btn.disabled = false; btn.textContent = was; }
+        }
+        $("wordSheet").onclick = (e) => word("sheet", e.currentTarget); $("wordKey").onclick = (e) => word("key", e.currentTarget);
         $("printSG").onclick = () => print("sg"); $("printSGKey").onclick = () => print("sgkey"); $("printSD").onclick = () => print("sd"); $("printSDKey").onclick = () => print("sdkey");
         $("printNotes").onclick = () => print("notes"); $("printNotesKey").onclick = () => print("noteskey");
         $("notesDay").onchange = preview;
