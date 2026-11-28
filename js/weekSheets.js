@@ -192,6 +192,7 @@ export function notesSheet(week, cid, i, key) {
     const top = [];
     if (n.standard) top.push(para(null, "Standard: ", n.standard));
     if (n.targets && n.targets.length) top.push(para(null, "Learning Targets: ", "I can… " + n.targets.join("  •  ")));
+    if (n.hook) top.push(para(null, "Where it's used: ", n.hook));   // site-built notes, from the content bank (Nov 28)
     if (top.length) sheet.appendChild(boxed(top));
     if (n.warmup && n.warmup.length) {
         sheet.appendChild(el("h2", null, "Warm-Up")); const p = el("p", "sh-warm" + (key ? "" : " room"));

@@ -10,8 +10,8 @@
 ========================================== */
 import { SCHOOL_YEAR, addDays, mondayOf, isSchoolDay, nineWeeksOf } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=58";
-import { allPapers } from "./weekPapers.js?v=4";
-import { plannedDecks } from "./weekSlides.js?v=5";
+import { allPapers } from "./weekPapers.js?v=5";
+import { plannedDecks } from "./weekSlides.js?v=6";
 
 const isSchoolWeek = (m) => [0, 1, 2, 3, 4].some((i) => isSchoolDay(addDays(m, i)));
 /** { id, label, monday } for the school week that starts on Monday m (ids follow the site: week6, q3w2). */

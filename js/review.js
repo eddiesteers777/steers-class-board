@@ -15,10 +15,10 @@ import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=4";
+import { allPapers } from "./weekPapers.js?v=5";
 import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=5";
 import * as Drive from "./drive.js?v=2";
-import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=5";
+import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=6";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
@@ -494,7 +494,7 @@ function emptyState() {
 async function buildOnSite(btn) {
     if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
     try {
-        const S = await import("./siteWeek.js?v=3"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        const S = await import("./siteWeek.js?v=4"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
         week = r.week; await saveWeek(); draw();
         status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
     } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }

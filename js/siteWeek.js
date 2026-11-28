@@ -13,6 +13,9 @@
    Phase 3: guided notes on each "Guided notes" day (8th also the modified notes): targets, vocabulary, big idea, steps and
    common mistakes come from data/stdNotes.js (written once per standard); warm-up, worked examples, guided practice,
    practice, Error Detectives and the exit ticket come from the bank. Exit ticket answers stay off the week.
+   Content bank (Nov 28, data/stdContent/ via js/stdContent.js): learning targets, "Where it's used", the "Start here"
+   worked example with its check, vocabulary where stdNotes has none, and the modified key's likely errors come from the
+   per-standard content bank. Eddie's own words (data/stdExamples.js, any line in data/stdNotes.js) always win.
 
    Every problem is a standards-bank problem (checked when the bank was built), so every answer is the bank's key.
    Worked examples and "work" lines come from Show Steps (js/walk.js), which checks each line against the key.
@@ -23,7 +26,8 @@ import { loadWalkItems, walkOf } from "./walkBank.js?v=14";
 import { inClass } from "./stdBank.js?v=6";
 import { STD_EXAMPLES } from "../data/stdExamples.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { STD_NOTES } from "../data/stdNotes.js?v=1";
+import { STD_NOTES } from "../data/stdNotes.js?v=2";
+import { targetsOf, icanOf, vocabOf, mistakesOf, hookOf, exampleOf } from "./stdContent.js?v=1";
 
 export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -107,6 +111,7 @@ const headOf = (code) => {
 };
 function ican(code, cls) {
     const ex = STD_EXAMPLES[code]; if (ex && ex.plain) return ex.plain.replace(/,? because.*$/i, ".").replace(/\.\.$/, ".");
+    const own = icanOf(code); if (own) return own;   // the content bank's first student target
     const s = ((STANDARDS[cls] || {}).standards || []).find((x) => x.code === code); if (!s) return "";
     const t = String(s.text || "").replace(/\.$/, "").split(/[,;]/)[0]; return "I can " + t.charAt(0).toLowerCase() + t.slice(1) + ".";
 }
@@ -147,6 +152,8 @@ const LET = ["A", "B", "C", "D"];
 function exampleFor(code, grab) {
     const ex = STD_EXAMPLES[code];
     if (ex && ex.problem && (ex.steps || []).length) return { q: ex.problem, lines: ex.steps.map((st) => (st.show ? st.show + "  (" + String(st.say || "").replace(/\.$/, "") + ")" : st.say)).filter(Boolean), answer: "" };
+    const cb = contentExample(code);   // the content bank's worked example
+    if (cb) return { q: cb.q, lines: cb.steps.map((l) => l.m + (l.why ? "  (" + l.why + ")" : "")).concat(["Check: " + cb.check]), answer: cb.answer };
     const x = grab([code], 1, [1, 2], goodExample)[0]; if (!x) return null;
     return { q: x.q, lines: walkLines(x).map((l) => l.m + (l.why ? "  (" + l.why.replace(/\.$/, "") + ")" : "")), answer: x.a, item: x };
 }
@@ -213,6 +220,8 @@ const notesExample = (x) => { const w = walkLines(x) || []; return paperOk(200)(
 /** Eddie's own example for a standard (data/stdExamples.js) as a notes example: the math when there is some, his words as the why. */
 const ownExample = (code) => { const e = STD_EXAMPLES[code]; if (!e || !e.problem || !(e.steps || []).length) return null;
     return { title: "Start here", q: e.problem, steps: e.steps.map((st) => ({ m: st.show || st.say, why: st.show ? st.say : "" })), src: "teacher" }; };
+/** The content bank's worked example, when it fits a notes page (question and rows short enough). */
+const contentExample = (code) => { const e = exampleOf(code, 8); return e && e.q.length <= 320 ? e : null; };
 const stepsOf = (x) => (walkLines(x) || []).slice(1).map((l) => ({ m: l.m, why: l.why || "" }));
 const stdText = (code) => { const s = Object.values(STANDARDS).flatMap((g) => (g && g.standards) || []).find((x) => x.code === code); return s ? code + " " + s.text : code; };
 /**
@@ -222,10 +231,13 @@ const stdText = (code) => { const s = Object.values(STANDARDS).flatMap((g) => (g
 function notesFor(cid, code, dayName, dateStr, pick, warmCodes, rnd) {
     const W = STD_NOTES[code], title = headOf(code);
     const n = { title, subtitle: (LABEL[cid] || cid) + " Math • " + dayName + " " + dateStr, standard: stdText(code), src: "site" };
-    n.targets = W ? W.targets.slice() : [String(ican(code, cid)).replace(/^I can\s*/i, "")].filter(Boolean);
+    const tg = (W && W.targets) || targetsOf(code);
+    n.targets = tg.length ? tg.slice() : [String(ican(code, cid)).replace(/^I can\s*/i, "")].filter(Boolean);
+    const hook = hookOf(code); if (hook) n.hook = hook;   // "Where it's used", from the content bank
     n.warmup = pick(warmCodes, 3, [1, 2], (x) => cardOk(x) && !mcOnly(x) && String(x.q).length <= 70 && String(x.a).length <= 24).map((x) => ({ q: x.q, a: x.a, src: "bank", bankId: x.id, std: x.std }));
     if (W) { n.vocab = { bank: W.bank.slice(), items: W.vocab.slice() }; n.bigIdea = W.big.slice(); n.steps = W.steps.slice(); }
-    const own = ownExample(code);
+    else { const v = vocabOf(code); if (v) n.vocab = v; }   // no notes words written: the content bank's definitions
+    const cb = contentExample(code), own = ownExample(code) || (cb && { title: "Start here", q: cb.q, steps: cb.steps.concat([{ m: cb.check, why: "Check" }]), src: "content", std: code });
     n.examples = (own ? [own] : []).concat(pick([code], own ? 2 : 3, [1, 2, 3], notesExample).sort((a, b) => a.lvl - b.lvl)
         .map((x) => ({ title: ["Start here", "On level", "Stretch"][x.lvl - 1] || "", q: x.q, steps: stepsOf(x), src: "bank", bankId: x.id })));
     // Guided practice: a problem with Show Steps, first step given; a concept standard (few multi-step problems) gets one blank line for the answer.
@@ -253,11 +265,12 @@ function modNotesFor(code, pick) {
         .concat(ex.map((x) => ({ q: x.q, steps: stepsOf(x).slice(0, 4).map((st) => st.m), answer: x.a, src: "bank", bankId: x.id })));
     const turns = pick([code], exs.length, [1, 2], (x) => paperOk(120)(x) && x.lvl <= 2 && !mcOnly(x));
     const practice = pick([code], 4, [1, 2], (x) => paperOk(110)(x) && x.lvl <= 2);
-    return { title: headOf(code), src: "site", ican: W ? W.targets.slice(0, 2) : [String(ican(code, "8th")).replace(/^I can\s*/i, "")].filter(Boolean),
+    const tg = (W && W.targets) || targetsOf(code);
+    return { title: headOf(code), src: "site", ican: tg.length ? tg.slice(0, 2) : [String(ican(code, "8th")).replace(/^I can\s*/i, "")].filter(Boolean),
         idea: W ? W.mod : firstSentence(STD_EXAMPLES[code] && STD_EXAMPLES[code].plain) || "", steps: W ? W.steps.slice(0, 3) : [],
         examples: exs.map((x, k) => { const t = turns[k]; return Object.assign(x, { title: ["Start here", "Try another"][k] || "", turn: t ? { q: asked(t), a: t.a, work: workOf(t), src: "bank", bankId: t.id } : undefined }); }),
         practice: practice.map((x) => ({ q: asked(x), a: x.a, work: workOf(x), src: "bank", bankId: x.id, std: x.std })),
-        errors: W ? W.mistakes.slice() : [] };
+        errors: (W && W.mistakes) || mistakesOf(code, 2) };
 }
 
 /* ---------- one class ---------- */
@@ -317,7 +330,7 @@ function buildClass(plan, cid, pool, taken) {
             const [, m, d] = String(plan.days[i].date).split("-").map(Number);
             const nt = notesFor(cid, code, DAYS[i], m + "/" + d, pick, warm.length ? warm : codes, rnd);
             if ((nt.examples || []).length < 2) notes.push(LABEL[cid] + ", " + DAYS[i] + ": the bank had only " + nt.examples.length + " worked example" + (nt.examples.length === 1 ? "" : "s") + " for " + code + ", so look over the notes.");
-            if (!STD_NOTES[code]) notes.push(LABEL[cid] + ", " + DAYS[i] + ": no vocabulary or big idea is written for " + code + " yet (data/stdNotes.js), so those notes start at the worked examples.");
+            if (!STD_NOTES[code]) notes.push(LABEL[cid] + ", " + DAYS[i] + ": no big idea or steps are written for " + code + " yet (data/stdNotes.js), so those notes have the content bank's vocabulary and no big idea box.");
             out.days[i].notes = nt;
             if (cid === "8th") out.days[i].modNotes = modNotesFor(code, modPick);
         });
