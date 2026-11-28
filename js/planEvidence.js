@@ -39,10 +39,11 @@ export function watchEvidence(store, onChange) {
     }, () => { D.pidx = true; soon(); });
 }
 
-/** The standards a week covered for one class: every code on its bellringers, notes and quiz items. */
+/** The standards a week covered for one class: every code on its bellringers, notes and quiz items.
+    Codes split on commas or semicolons, or a space before a number ("8.25 8.28"), so "Alg I.11" stays one code (Nov 28 audit). */
 export function weekStandards(week, cls) {
     const c = week && week.classes && week.classes[cls]; if (!c) return [];
-    const out = new Set(), add = (x) => { if (x && x.std) String(x.std).split(/[,;\s]+/).filter(Boolean).forEach((s) => out.add(s)); };
+    const out = new Set(), add = (x) => { if (x && x.std) String(x.std).split(/\s*[,;]\s*|\s+(?=\d)/).map((s) => s.trim()).filter(Boolean).forEach((s) => out.add(s)); };
     (c.days || []).forEach((d) => { (d.problems || []).forEach(add); });
     ((c.quiz && c.quiz.items) || []).forEach(add);
     return [...out];

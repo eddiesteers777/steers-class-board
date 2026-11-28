@@ -13,7 +13,7 @@ import { toLoginIfSignedOut } from "./signedOut.js?v=1";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
 import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
 import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=58";
-import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=3";
+import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
 import { openBankPicker, bankFor } from "./bankPick.js?v=3";
 import { rich } from "./weekSheets.js?v=61";
 import { loadStdBank } from "./stdBank.js?v=6";
@@ -106,6 +106,9 @@ function freshPlan(m) {
 function touch() { dirty = true; status("Saving…"); clearTimeout(saveT); saveT = setTimeout(save, 600); summary(); }
 async function save() {
     if (!plan) return; plan.at = Date.now();
+    // Nov 28 audit: a change made after Send used to stay out of the brief, so Claude would build the old plan (live Week 6: the page says 7th's
+    // quiz is Friday, but the brief still said Thursday). The brief now follows the plan; "updated" says when.
+    if (plan.status === "sent" && plan.brief && plan.at - (plan.sentAt || 0) > 5000) { try { plan.brief = Object.assign(brief(), { made: plan.brief.made, updated: new Date().toISOString() }); } catch (e) { /* keeps the last brief */ } }
     try { await store.save("plans/" + plan.id, JSON.parse(JSON.stringify(plan))); dirty = false; status(demo ? "This device only" : "Saved", "ok"); quickSave(); return true; }   // JSON copy: Firestore refuses undefined values
     catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); return false; }
 }
@@ -115,7 +118,7 @@ function brief() {
     const last = [...WEEKS].filter((w) => w.monday && w.monday < plan.monday).pop();
     const out = {
         version: 2, made: new Date().toISOString(),
-        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework (8th: Homework Packet, Monday to Wednesday, due Thursday; 7th: Extra Practice, Monday to Wednesday) in classes[cls].homework as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
+        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework in classes[cls].homework as each class's homework line says (which days, and the due day; set homework.file to the paper's name with that day, like \"Homework Packet (Due Friday)\") as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
         week: { id: plan.id, label: plan.label, nineWeeks: plan.nineWeeks, monday: plan.monday, dates: plan.dates,
             days: plan.days.map((d, i) => Object.assign({ day: DAYS[i], date: d.date, school: d.school, event: d.event || "", type: d.school ? (d.type || "regular") : "no school" },
                 d.school && d.type ? { periods: d.periods || ALLPERIODS, minutes: d.minutes || (d.type === "out" ? 55 : null) } : {})) },

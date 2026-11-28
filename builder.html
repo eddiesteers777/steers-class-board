@@ -97,7 +97,7 @@
         import { watchPrivateWeeks } from "./js/weeksLive.js?v=58";
         let WEEKS = PUBLISHED;
         import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet, pageCheck } from "./js/moreSheets.js?v=64";
-        import { papersFor } from "./js/weekPapers.js?v=2";
+        import { papersFor, homeworkFile } from "./js/weekPapers.js?v=3";
         import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=61";
         // ?demo runs on this device only, like the guest teacher page: nothing is saved to any account.
         const demo = new URLSearchParams(location.search).has("demo");
@@ -201,7 +201,7 @@
         function moreList(c) {
             const out = MORE.slice(), at = MORE.findIndex((m) => m[0] === "modhw");
             if (c.homework && (c.homework.days || []).length) {   // the class's own homework packet (8th) or extra practice (7th), first
-                const name = c.homework.file || (cid === "7th" ? "Extra Practice" : "Homework Packet (Due Thursday)"), word = cid === "7th" ? "extra practice" : "homework packet";
+                const name = homeworkFile(c, cid), word = cid === "7th" ? "extra practice" : "homework packet";
                 out.unshift(["hw", word.charAt(0).toUpperCase() + word.slice(1), () => true, (w, k) => homeworkSheet(w, k), "0 Weekly - " + name, null],
                     ["hwkey", word.charAt(0).toUpperCase() + word.slice(1) + " key", () => true, (w, k) => homeworkKey(w, k), "0 Weekly - TEACHER KEY - " + name.replace(/\s*\(Due[^)]*\)/i, ""), null]);
             }

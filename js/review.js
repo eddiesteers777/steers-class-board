@@ -15,8 +15,8 @@ import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=2";
-import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=3";
+import { allPapers } from "./weekPapers.js?v=3";
+import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=4";
 import * as Drive from "./drive.js?v=2";
 import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=5";
 
@@ -28,7 +28,7 @@ const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.s
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const LABEL = { "8th": "8th Grade", "7th": "7th Grade", "8th-acc": "8th Accelerated" };
 
-let index = { weeks: [] }, id = "", week = null, plan = null, cls = "8th", dirty = false, my = 0, uid = "", parentSet = { questions: "" }, co = {}, coSet = {}, bank = [];
+let wfAt = 0, index = { weeks: [] }, id = "", week = null, plan = null, cls = "8th", dirty = false, my = 0, uid = "", parentSet = { questions: "" }, co = {}, coSet = {}, bank = [];
 const canPublish = () => !!(store.rooms && uid);
 
 /* ---------- which weeks ---------- */
@@ -152,6 +152,8 @@ function checks(w, p) {
     const rp = repeats(w, bank);
     if (rp.same.length) rp.same.slice(0, 6).forEach((x) => bad((LABEL[x.cls] || x.cls) + ": the same " + x.kind.toLowerCase() + " question is in the week twice: \u201c" + plain(x.q).slice(0, 70) + "\u201d."));
     if (rp.earlier.length) out.push(["info", rp.earlier.length + (rp.earlier.length === 1 ? " question was" : " questions were") + " already used in an earlier week (fine as spiral review; the key should say so)."]);
+    // Nov 28 audit: the plan can change after Claude built the week (a quiz day moved, a standard added).
+    if (p && p.at && wfAt && p.at > wfAt + 60000) warn("You changed the plan on " + new Date(p.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + ", after this week was built. Check the days you changed, or ask Claude to build the week again.");
     const ck = w.checked;
     if (ck && ck.n) ok(ck.n + " answers recomputed by Claude" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ".");
     else warn("The answers do not carry Claude's check yet. Ask Claude to check this week before approving.");
@@ -231,6 +233,7 @@ async function makeSlides() {
     finally { slideBusy = false; drawActions(); }
 }
 /* Paper for this week: every student paper and key, in Drive order. Print a class's set in one go, or save it all to Drive as Google Docs. */
+const TEACHER_ONLY = new Set(["subplan"]);   // not a key, but the teacher's copy only
 let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {};
 function drawPaper() {
     const box = $("paper"); if (!box) return; box.textContent = ""; if (!week) return;
@@ -239,13 +242,16 @@ function drawPaper() {
     box.appendChild(el("p", "rv-extras", "Everything to print, in your Drive order: 0 Weekly first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
     const list = el("div", "pk-classes");
     groups.forEach((g) => {
+        // Nov 28 audit: one "student papers" job mixed the class set with the modified group's papers and the sub plan, so printing
+        // it at the class's copy count printed the sub plan and the Alternate Assignments 55 times. Three jobs now, one copy count each.
         const card = el("section", "pw-class pk-class"), stu = g.papers.filter((p) => !p.key), keys = g.papers.filter((p) => p.key);
+        const set = stu.filter((p) => !p.alt && !TEACHER_ONLY.has(p.id)), alts = stu.filter((p) => p.alt), mine = keys.concat(stu.filter((p) => TEACHER_ONLY.has(p.id)));
         card.appendChild(el("h3", null, LABEL[g.cid] || g.label));
         if (!g.papers.length) { card.appendChild(el("p", "rv-extras", "No papers in this class's week yet.")); list.appendChild(card); return; }
-        card.appendChild(el("p", "pk-count", stu.length + (stu.length === 1 ? " paper" : " papers") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
+        card.appendChild(el("p", "pk-count", set.length + (set.length === 1 ? " paper" : " papers") + " for the class" + (alts.length ? ", " + alts.length + " for the modified group" : "") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
         // How many copies (Nov 28, Eddie: "are the clicks to print ... seamless"): the print window cannot be told, so the card says it
         { const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => [p[0], (ROSTERS[p[0]] || []).filter(Boolean).length]), n = pers.reduce((a, p) => a + p[1], 0);
-          if (n) { const c = el("p", "pk-copies"); c.append(el("b", null, n + " copies"), document.createTextNode(" of each student paper (" + pers.map((p) => p[0] + " " + p[1]).join(" · ") + ")" + (g.papers.some((p) => p.alt) ? ". Alternate Assignments: one for each student in your modified group." : "."))); card.appendChild(c); } }
+          if (n) { const c = el("p", "pk-copies"); c.append(el("b", null, n + " copies"), document.createTextNode(" of the class set (" + pers.map((p) => p[0] + " " + p[1]).join(" · ") + ")" + (alts.length ? ". Modified group: one for each student in it." : ".") + " Keys and the sub plan: one copy.")); card.appendChild(c); } }
         const det = el("details", "pk-list"); det.appendChild(el("summary", null, "See the files"));
         const ol = el("ol"); g.papers.forEach((p) => { const li = el("li", p.key ? "pk-key" : "", p.file); if (p.alt) li.appendChild(el("span", "pk-alt", "Alternate Assignments")); ol.appendChild(li); }); det.appendChild(ol); card.appendChild(det);
         const acts = el("div", "rv-acts");
@@ -262,8 +268,9 @@ function drawPaper() {
             };
             acts.appendChild(b);
         };
-        one("Print student papers", stu, "Student papers", "btn go");
-        one("Print keys", keys, "Teacher keys", "btn");
+        one("Print class set", set, "Class set", "btn go");
+        if (alts.length) one("Print modified group", alts, "Modified group", "btn");
+        one(mine.length > keys.length ? "Print keys and sub plan" : "Print keys", mine, "Teacher copies", "btn");
         {   // Download as Word (Nov 28, phase 2): every paper and key for this class as .docx files in one .zip
             const b = el("button", "btn ghost pk-word", "Word files"); b.type = "button"; b.disabled = !g.papers.length || paperBusy;
             b.title = "Download every paper and key for this class as Word files (.docx), in one .zip, to edit";
@@ -483,7 +490,7 @@ function draw() { drawPick(); summary(); $("checks").textContent = ""; $("action
 async function saveWeek() {
     status("Saving…");
     try {
-        await store.save("weekfiles/" + id, { json: JSON.stringify(week), at: Date.now() }); dirty = false; $("saveBtn").hidden = true;
+        const at = Date.now(); await store.save("weekfiles/" + id, { json: JSON.stringify(week), at }); wfAt = at; dirty = false; $("saveBtn").hidden = true;
         if (approved() && canPublish()) { await publishWeek(store, uid, week, plan); await saveBankWeek(store, uid, week, true); }   // keep the Class Pages and the question bank in step
         status(demo ? "This device only" : "Saved", "ok"); drawChecks();
     }
@@ -517,7 +524,7 @@ function openWeek(wid) {
         if (me !== my || s.pending || dirty) return;
         if (got >= 2 && document.activeElement && $("content").contains(document.activeElement)) return;
         let w = null; try { w = s.exists && s.data && s.data.json ? JSON.parse(s.data.json) : null; } catch (e) { w = null; }
-        week = w; if (got >= 2) draw(); else both();
+        week = w; wfAt = (w && s.data && +s.data.at) || 0; if (got >= 2) draw(); else both();
     }, both);
 }
 
