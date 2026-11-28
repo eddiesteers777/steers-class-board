@@ -13,10 +13,10 @@ import { publishWeek, unpublishWeek, classUrl, parentMessage } from "./publish.j
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
-import { bankFor, openBankPicker } from "./bankPick.js?v=2";
+import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=1";
-import { printPapers, saveToDrive } from "./weekPack.js?v=1";
+import { allPapers } from "./weekPapers.js?v=2";
+import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=2";
 import * as Drive from "./drive.js?v=2";
 import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=5";
 
@@ -264,6 +264,22 @@ function drawPaper() {
         };
         one("Print student papers", stu, "Student papers", "btn go");
         one("Print keys", keys, "Teacher keys", "btn");
+        {   // Download as Word (Nov 28, phase 2): every paper and key for this class as .docx files in one .zip
+            const b = el("button", "btn ghost pk-word", "Word files"); b.type = "button"; b.disabled = !g.papers.length || paperBusy;
+            b.title = "Download every paper and key for this class as Word files (.docx), in one .zip, to edit";
+            b.onclick = async () => {
+                if (paperBusy) return; paperBusy = true; drawPaper();
+                const btn = () => document.querySelector('#paper .pk-word[data-cid="' + g.cid + '"]');
+                try {
+                    const res = await wordSet(week, g.papers, (n, t) => { const x = btn(); if (x) x.textContent = "Making Word files " + n + " of " + t + "…"; });
+                    const W = await import("./wordDoc.js?v=2");
+                    W.saveFile(res.blob, String((week.label || id) + " - " + (LABEL[g.cid] || g.label) + " - Word files.zip").replace(/[\\/:*?"<>|]+/g, "-"));
+                    status(res.failed.length ? res.made + " Word files saved; these could not be made: " + res.failed.join(", ") : res.made + " Word files saved to your Downloads (one .zip)", res.failed.length ? "bad" : "ok");
+                } catch (e) { status("Could not make the Word files (" + ((e && e.message) || "error") + ")", "bad"); }
+                finally { paperBusy = false; drawPaper(); }
+            };
+            b.dataset.cid = g.cid; acts.appendChild(b);
+        }
         if (paperLinks[g.cid]) { const a = el("a", "btn ghost", "Open in Drive"); a.href = "https://drive.google.com/drive/folders/" + encodeURIComponent(paperLinks[g.cid]); a.target = "_blank"; a.rel = "noopener"; a.style.textDecoration = "none"; acts.appendChild(a); }
         card.appendChild(acts); list.appendChild(card);
     });

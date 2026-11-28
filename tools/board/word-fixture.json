@@ -1,0 +1,2232 @@
+{
+ "id": "week6",
+ "label": "Week 6",
+ "dates": "November 30–December 4",
+ "monday": "2026-11-30",
+ "classes": {
+  "8th": {
+   "label": "8th Grade",
+   "cls": "Steers - 8th Grade",
+   "weekLT": "I can use the exponent rules and scientific notation, and find slope.",
+   "days": [
+    {
+     "name": "Monday",
+     "title": "Monday",
+     "date": "November 30",
+     "agendaLine": "Product and Quotient Rules: Guided Notes",
+     "short": "Product and quotient rules",
+     "bell": "Bellringer Sheet",
+     "agenda": [
+      "Product and Quotient Rules: Guided Notes"
+     ],
+     "supplies": [
+      "Bellringer",
+      "Pencil",
+      "Guided Notes"
+     ],
+     "reminders": [
+      "Homework Packet due Thursday"
+     ],
+     "lt": "I can multiply and divide powers with the same base.",
+     "problems": [
+      {
+       "q": "Simplify: 2^{3} × 2^{4}",
+       "a": "2^{7} = 128",
+       "work": "Same base: add exponents 3 + 4 = 7.",
+       "check": "2**3*2**4==2**7==128",
+       "std": "8.3"
+      },
+      {
+       "q": "Simplify: x^{5} × x^{3}",
+       "a": "x^{8}",
+       "check": "5+3==8",
+       "std": "8.3"
+      },
+      {
+       "q": "Evaluate: (−3)^{2}",
+       "a": "9",
+       "work": "(−3)(−3) = 9",
+       "check": "(-3)**2==9",
+       "std": "8.3"
+      },
+      {
+       "q": "Solve: 4x − 7 = 13",
+       "a": "x = 5",
+       "work": "4x = 20, so x = 5",
+       "check": "4*5-7==13",
+       "std": "8.11"
+      }
+     ],
+     "notes": {
+      "title": "Product and Quotient Rules",
+      "subtitle": "8th Grade Math • Monday 11/30",
+      "standard": "8.3 Develop and apply properties of integer exponents to generate equivalent expressions.",
+      "targets": [
+       "multiply powers with the same base.",
+       "divide powers with the same base.",
+       "explain why the rules work."
+      ],
+      "warmup": [
+       {
+        "q": "2^{3}",
+        "a": "8",
+        "check": "2**3==8"
+       },
+       {
+        "q": "(−4)^{2}",
+        "a": "16",
+        "check": "(-4)**2==16"
+       },
+       {
+        "q": "{1/2} × {1/2} × {1/2}",
+        "a": "{1/8}",
+        "check": "F(1,2)**3==F(1,8)"
+       }
+      ],
+      "vocab": {
+       "bank": [
+        "base",
+        "exponent",
+        "power",
+        "product"
+       ],
+       "items": [
+        "In 5^{3}, 5 is the [base].",
+        "In 5^{3}, 3 is the [exponent].",
+        "5^{3} is a [power].",
+        "A [product] is the answer to a multiplication."
+       ]
+      },
+      "bigIdea": [
+       "When the bases match, count the factors.",
+       "x^{2} × x^{3} = (x · x)(x · x · x) = x^{5}, so we add the exponents."
+      ],
+      "steps": [
+       "Check that the bases are the same.",
+       "Multiplying: add the exponents.",
+       "Dividing: subtract the exponents (top minus bottom)."
+      ],
+      "examples": [
+       {
+        "title": "Product rule",
+        "q": "Simplify 4^{3} × 4^{6}.",
+        "steps": [
+         {
+          "m": "4^{3 + 6}",
+          "why": "Same base: add the exponents."
+         },
+         {
+          "m": "4^{9}",
+          "why": "3 + 6 = 9"
+         }
+        ]
+       },
+       {
+        "title": "Quotient rule",
+        "q": "Simplify {x^{11}/x^{4}}.",
+        "steps": [
+         {
+          "m": "x^{11 − 4}",
+          "why": "Same base: subtract the exponents."
+         },
+         {
+          "m": "x^{7}",
+          "why": "11 − 4 = 7"
+         }
+        ]
+       },
+       {
+        "title": "With coefficients",
+        "q": "Simplify (3x^{2})(5x^{6}).",
+        "steps": [
+         {
+          "m": "(3 × 5)(x^{2} × x^{6})",
+          "why": "Group numbers and powers."
+         },
+         {
+          "m": "15x^{8}",
+          "why": "3 × 5 = 15; 2 + 6 = 8"
+         }
+        ]
+       }
+      ],
+      "guided": {
+       "q": "Simplify {12y^{9}/4y^{3}}.",
+       "steps": [
+        {
+         "m": "{12/4} × y^{9 − ___}",
+         "full": "{12/4} × y^{9 − 3}",
+         "why": "Divide the numbers; subtract the exponents."
+        },
+        {
+         "m": "",
+         "full": "3y^{6}",
+         "why": "12 ÷ 4 = 3; 9 − 3 = 6"
+        }
+       ]
+      },
+      "practiceDirections": "Simplify each expression.",
+      "practice": [
+       {
+        "label": "Part A: Product rule",
+        "space": 2,
+        "problems": [
+         {
+          "q": "7^{2} × 7^{5}",
+          "a": "7^{7}",
+          "check": "2+5==7",
+          "n": "A1"
+         },
+         {
+          "q": "b^{3} × b^{8}",
+          "a": "b^{11}",
+          "check": "3+8==11",
+          "n": "A2"
+         },
+         {
+          "q": "(2c^{4})(6c^{3})",
+          "a": "12c^{7}",
+          "check": "2*6==12 and 4+3==7",
+          "n": "A3"
+         }
+        ]
+       },
+       {
+        "label": "Part B: Quotient rule",
+        "space": 2,
+        "problems": [
+         {
+          "q": "{9^{8}/9^{3}}",
+          "a": "9^{5}",
+          "check": "8-3==5",
+          "n": "B4"
+         },
+         {
+          "q": "{d^{15}/d^{6}}",
+          "a": "d^{9}",
+          "check": "15-6==9",
+          "n": "B5"
+         },
+         {
+          "q": "{20x^{7}/5x^{2}}",
+          "a": "4x^{5}",
+          "check": "20//5==4 and 7-2==5",
+          "n": "B6"
+         }
+        ]
+       }
+      ],
+      "errors": [
+       {
+        "q": "Ella wrote 3^{4} × 3^{2} = 9^{6}.",
+        "correct": false,
+        "fix": "Keep the base 3. The answer is 3^{6}."
+       },
+       {
+        "q": "Ben wrote {a^{10}/a^{5}} = a^{5}.",
+        "correct": true,
+        "fix": "10 − 5 = 5."
+       }
+      ],
+      "exit": [
+       {
+        "q": "Simplify: m^{6} × m^{4}",
+        "a": "m^{10}",
+        "check": "6+4==10"
+       },
+       {
+        "q": "Simplify: {15n^{9}/3n^{2}}",
+        "a": "5n^{7}",
+        "check": "15//3==5 and 9-2==7"
+       }
+      ]
+     },
+     "modNotes": {
+      "title": "Product and Quotient Rules",
+      "ican": [
+       "add exponents when I multiply the same base.",
+       "subtract exponents when I divide the same base."
+      ],
+      "idea": "Same base? Multiply means ADD the exponents. Divide means SUBTRACT the exponents.",
+      "steps": [
+       "Check the bases match.",
+       "Add or subtract the exponents.",
+       "Keep the base."
+      ],
+      "examples": [
+       {
+        "title": "Multiply",
+        "q": "Simplify 2^{3} × 2^{4}.",
+        "steps": [
+         "Same base 2.",
+         "Add: 3 + 4 = 7."
+        ],
+        "answer": "2^{7}",
+        "turn": {
+         "q": "Simplify 5^{2} × 5^{6}.",
+         "a": "5^{8}",
+         "work": "2 + 6 = 8"
+        }
+       },
+       {
+        "title": "Divide",
+        "q": "Simplify {x^{8}/x^{3}}.",
+        "steps": [
+         "Same base x.",
+         "Subtract: 8 − 3 = 5."
+        ],
+        "answer": "x^{5}",
+        "turn": {
+         "q": "Simplify {y^{9}/y^{4}}.",
+         "a": "y^{5}",
+         "work": "9 − 4 = 5"
+        }
+       }
+      ],
+      "practice": [
+       {
+        "q": "a^{2} × a^{3}",
+        "a": "a^{5}",
+        "work": "2 + 3 = 5"
+       },
+       {
+        "q": "3^{4} × 3^{1}",
+        "a": "3^{5}",
+        "work": "4 + 1 = 5"
+       },
+       {
+        "q": "{m^{7}/m^{2}}",
+        "a": "m^{5}",
+        "work": "7 − 2 = 5"
+       },
+       {
+        "q": "{6^{9}/6^{3}}",
+        "a": "6^{6}",
+        "work": "9 − 3 = 6"
+       }
+      ],
+      "errors": [
+       "Multiplying the exponents instead of adding them.",
+       "Multiplying the bases (2^{3} × 2^{4} = 4^{7})."
+      ]
+     }
+    },
+    {
+     "name": "Tuesday",
+     "title": "Tuesday",
+     "date": "December 1",
+     "agendaLine": "Zero and Negative Exponents: Guided Notes",
+     "short": "Zero and negative exponents",
+     "bell": "Bellringer Sheet",
+     "agenda": [
+      "Zero and Negative Exponents: Guided Notes"
+     ],
+     "supplies": [
+      "Bellringer",
+      "Pencil",
+      "Guided Notes"
+     ],
+     "reminders": [
+      "Homework Packet due Thursday"
+     ],
+     "lt": "I can use zero and negative exponents.",
+     "problems": [
+      {
+       "q": "Simplify: {x^{9}/x^{4}}",
+       "a": "x^{5}",
+       "check": "9-4==5",
+       "std": "8.3"
+      },
+      {
+       "q": "Simplify: (y^{3})^{4}",
+       "a": "y^{12}",
+       "check": "3*4==12",
+       "std": "8.3"
+      },
+      {
+       "q": "Evaluate: 5^{0}",
+       "a": "1",
+       "check": "5**0==1",
+       "std": "8.3"
+      },
+      {
+       "q": "Find the slope of the line through (1, 2) and (3, 8).",
+       "a": "m = 3",
+       "work": "m = {8 − 2/3 − 1} = {6/2} = 3",
+       "check": "F(8-2,3-1)==3",
+       "std": "8.9"
+      }
+     ],
+     "notes": {
+      "title": "Zero and Negative Exponents",
+      "subtitle": "8th Grade Math • Tuesday 12/1",
+      "standard": "8.3 Develop and apply properties of integer exponents to generate equivalent expressions.",
+      "targets": [
+       "explain why any nonzero number to the zero power is 1.",
+       "rewrite a negative exponent as a fraction.",
+       "use the power rule."
+      ],
+      "warmup": [
+       {
+        "q": "Simplify: {x^{5}/x^{2}}",
+        "a": "x^{3}",
+        "check": "5-2==3"
+       },
+       {
+        "q": "Simplify: (a^{2})^{3}",
+        "a": "a^{6}",
+        "check": "2*3==6"
+       }
+      ],
+      "vocab": {
+       "bank": [
+        "reciprocal",
+        "zero",
+        "negative"
+       ],
+       "items": [
+        "Any nonzero number to the [zero] power is 1.",
+        "A [negative] exponent means flip to the reciprocal.",
+        "The [reciprocal] of {2/3} is {3/2}."
+       ]
+      },
+      "bigIdea": [
+       "Follow the pattern: 2^{3} = 8, 2^{2} = 4, 2^{1} = 2, 2^{0} = 1, 2^{−1} = {1/2}.",
+       "Each step down divides by 2."
+      ],
+      "examples": [
+       {
+        "title": "Zero exponent",
+        "q": "Evaluate 9^{0}.",
+        "steps": [
+         {
+          "m": "9^{0} = 1",
+          "why": "Any nonzero base to the zero power is 1."
+         }
+        ]
+       },
+       {
+        "title": "Negative exponent",
+        "q": "Evaluate 3^{−4}.",
+        "steps": [
+         {
+          "m": "{1/3^{4}}",
+          "why": "Write the reciprocal with a positive exponent."
+         },
+         {
+          "m": "{1/81}",
+          "why": "3^{4} = 81"
+         }
+        ]
+       },
+       {
+        "title": "Fraction base",
+        "q": "Evaluate ({1/2})^{−3}.",
+        "steps": [
+         {
+          "m": "({2/1})^{3}",
+          "why": "Flip the fraction; the exponent turns positive."
+         },
+         {
+          "m": "8",
+          "why": "2^{3} = 8"
+         }
+        ]
+       }
+      ],
+      "guided": {
+       "q": "Simplify {x^{2}/x^{7}} and write it with a positive exponent.",
+       "steps": [
+        {
+         "m": "x^{2 − 7} = x^{−5}",
+         "full": "x^{2 − 7} = x^{−5}",
+         "why": "Quotient rule."
+        },
+        {
+         "m": "",
+         "full": "{1/x^{5}}",
+         "why": "Negative exponent: reciprocal."
+        }
+       ]
+      },
+      "practicePageBreak": false,
+      "practice": [
+       {
+        "label": "Evaluate or simplify",
+        "space": 2,
+        "problems": [
+         {
+          "q": "12^{0}",
+          "a": "1",
+          "check": "12**0==1",
+          "n": "1"
+         },
+         {
+          "q": "5^{−2}",
+          "a": "{1/25}",
+          "check": "F(1,25)==F(1,5**2)",
+          "n": "2"
+         },
+         {
+          "q": "({2/3})^{−2}",
+          "a": "{9/4}",
+          "check": "F(2,3)**-2==F(9,4)",
+          "n": "3"
+         },
+         {
+          "q": "(y^{−2})^{3}",
+          "a": "{1/y^{6}}",
+          "check": "-2*3==-6",
+          "n": "4"
+         },
+         {
+          "q": "{10^{3}/10^{5}}",
+          "a": "{1/100}",
+          "check": "F(10**3,10**5)==F(1,100)",
+          "n": "5"
+         }
+        ]
+       }
+      ],
+      "errors": [
+       {
+        "q": "Kai wrote 2^{−3} = −8.",
+        "correct": false,
+        "fix": "A negative exponent is a reciprocal: {1/8}."
+       }
+      ],
+      "exitOwnPage": false,
+      "exit": [
+       {
+        "q": "Evaluate: 4^{−3}",
+        "a": "{1/64}",
+        "check": "F(1,4**3)==F(1,64)"
+       },
+       {
+        "q": "Evaluate: 6^{0} + 2^{−1}",
+        "a": "1{1/2}",
+        "check": "6**0+F(1,2)==F(3,2)"
+       }
+      ]
+     },
+     "modNotes": {
+      "title": "Zero and Negative Exponents",
+      "ican": [
+       "know that a number to the zero power is 1.",
+       "write a negative exponent as a fraction."
+      ],
+      "idea": "x^{0} = 1. A negative exponent flips the number: x^{−n} = {1/x^{n}}.",
+      "examples": [
+       {
+        "title": "Zero power",
+        "q": "Evaluate 8^{0}.",
+        "steps": [
+         "Any nonzero number to the zero power is 1."
+        ],
+        "answer": "1",
+        "turn": {
+         "q": "Evaluate 15^{0}.",
+         "a": "1"
+        }
+       },
+       {
+        "title": "Negative exponent",
+        "q": "Evaluate 2^{−3}.",
+        "steps": [
+         "Flip: {1/2^{3}}.",
+         "2^{3} = 8."
+        ],
+        "answer": "{1/8}",
+        "turn": {
+         "q": "Evaluate 3^{−2}.",
+         "a": "{1/9}",
+         "work": "{1/3^{2}} = {1/9}"
+        }
+       }
+      ],
+      "practice": [
+       {
+        "q": "4^{0}",
+        "a": "1"
+       },
+       {
+        "q": "10^{−2}",
+        "a": "{1/100}",
+        "work": "{1/10^{2}}"
+       },
+       {
+        "q": "5^{−1}",
+        "a": "{1/5}"
+       },
+       {
+        "q": "2^{−4}",
+        "a": "{1/16}",
+        "work": "{1/2^{4}}"
+       }
+      ],
+      "errors": [
+       "Writing 2^{−3} as −8.",
+       "Writing 4^{0} as 0."
+      ]
+     }
+    },
+    {
+     "name": "Wednesday",
+     "title": "Wednesday",
+     "date": "December 2",
+     "agendaLine": "Speed Dating Review",
+     "short": "Speed dating",
+     "bell": "Bellringer Sheet",
+     "agenda": [
+      "Speed Dating Review"
+     ],
+     "supplies": [
+      "Bellringer",
+      "Pencil"
+     ],
+     "reminders": [
+      "Homework Packet due Thursday"
+     ],
+     "lt": "I can review exponents, scientific notation and slope.",
+     "problems": [
+      {
+       "q": "Evaluate: 2^{−3}",
+       "a": "{1/8}",
+       "work": "2^{−3} = {1/2^{3}} = {1/8}",
+       "check": "F(1,2**3)==F(1,8)",
+       "std": "8.3"
+      },
+      {
+       "q": "Simplify: {6^{5}/6^{7}}",
+       "a": "{1/36}",
+       "work": "6^{5 − 7} = 6^{−2} = {1/36}",
+       "check": "F(6**5,6**7)==F(1,36)",
+       "std": "8.3"
+      },
+      {
+       "q": "Write 45,000 in scientific notation.",
+       "a": "4.5 × 10^{4}",
+       "check": "4.5*10**4==45000",
+       "std": "8.5"
+      },
+      {
+       "q": "Solve: {x/3} + 2 = 7",
+       "a": "x = 15",
+       "work": "{x/3} = 5, so x = 15",
+       "check": "F(15,3)+2==7",
+       "std": "8.11"
+      }
+     ]
+    },
+    {
+     "name": "Thursday",
+     "title": "Thursday",
+     "date": "December 3",
+     "agendaLine": "Quiz: Exponents and Scientific Notation",
+     "short": "Quiz",
+     "bell": "Bellringer Sheet",
+     "agenda": [
+      "Quiz: Exponents and Scientific Notation"
+     ],
+     "supplies": [
+      "Bellringer",
+      "Pencil"
+     ],
+     "reminders": [],
+     "lt": "I can show what I know about exponents and scientific notation.",
+     "problems": [
+      {
+       "q": "Write 3.2 × 10^{−3} in standard form.",
+       "a": "0.0032",
+       "check": "F(32,10)*F(1,10**3)==F(32,10000)",
+       "std": "8.5"
+      },
+      {
+       "q": "Multiply: (2 × 10^{3})(4 × 10^{5})",
+       "a": "8 × 10^{8}",
+       "check": "2*10**3*4*10**5==8*10**8",
+       "std": "8.6"
+      },
+      {
+       "q": "Find the slope of the line shown in the table. [[table {\"cols\":[\"x\",\"y\"],\"rows\":[[1,3],[2,5],[3,7]]}]]",
+       "a": "m = 2",
+       "work": "y goes up 2 each time x goes up 1.",
+       "check": "F(5-3,2-1)==2",
+       "std": "8.9"
+      },
+      {
+       "q": "Simplify: ({2/3})^{2}",
+       "a": "{4/9}",
+       "check": "F(2,3)**2==F(4,9)",
+       "std": "8.3"
+      }
+     ]
+    },
+    {
+     "name": "Friday",
+     "title": "Friday",
+     "date": "December 4",
+     "agendaLine": "Sub Day: Review Worksheet",
+     "short": "Review (sub)",
+     "bell": "Bellringer Sheet",
+     "agenda": [
+      "Sub Day: Review Worksheet"
+     ],
+     "supplies": [
+      "Bellringer",
+      "Pencil"
+     ],
+     "reminders": [],
+     "lt": "I can practice exponents, scientific notation and slope on my own.",
+     "problems": [
+      {
+       "q": "Solve: 3(x + 2) = 21",
+       "a": "x = 5",
+       "work": "x + 2 = 7, so x = 5",
+       "check": "3*(5+2)==21",
+       "std": "8.11"
+      },
+      {
+       "q": "Simplify: (2x^{3})^{2}",
+       "a": "4x^{6}",
+       "check": "2**2==4 and 3*2==6",
+       "std": "8.3"
+      },
+      {
+       "q": "Which is greater: 3 × 10^{4} or 9 × 10^{3}?",
+       "a": "3 × 10^{4}",
+       "work": "30,000 > 9,000",
+       "check": "3*10**4>9*10**3",
+       "std": "8.5"
+      }
+     ]
+    }
+   ],
+   "homework": {
+    "title": "Weekly Homework Packet",
+    "subtitle": "8th Grade Mathematics • Week 6 • Due Thursday 12/3",
+    "directions": "Do each day's problems that night. Look at the worked example first. Show your work.",
+    "space": 18,
+    "days": [
+     {
+      "day": "Monday",
+      "heading": "Monday Problems: Product and Quotient Rules",
+      "example": {
+       "q": "Simplify 3^{2} × 3^{5}.",
+       "steps": [
+        "Same base, so add the exponents: 2 + 5 = 7.",
+        "3^{2} × 3^{5} = 3^{7}"
+       ]
+      },
+      "problems": [
+       {
+        "q": "Simplify: a^{4} × a^{6}",
+        "a": "a^{10}",
+        "work": "Add exponents: 4 + 6 = 10",
+        "check": "4+6==10"
+       },
+       {
+        "q": "Simplify: {m^{12}/m^{5}}",
+        "a": "m^{7}",
+        "work": "Subtract exponents: 12 − 5 = 7",
+        "check": "12-5==7"
+       },
+       {
+        "q": "Simplify, then evaluate: 4^{2} × 4^{3}",
+        "a": "4^{5} = 1,024",
+        "work": "4^{2 + 3} = 4^{5} = 1,024",
+        "check": "4**2*4**3==4**5==1024"
+       },
+       {
+        "q": "Simplify: (2x^{2})(5x^{3})",
+        "a": "10x^{5}",
+        "work": "2 × 5 = 10; x^{2 + 3} = x^{5}",
+        "check": "2*5==10 and 2+3==5"
+       }
+      ]
+     },
+     {
+      "day": "Tuesday",
+      "heading": "Tuesday Problems: Power Rule and Zero Exponents",
+      "example": {
+       "q": "Simplify (x^{2})^{5}.",
+       "steps": [
+        "Power of a power: multiply the exponents, 2 × 5 = 10.",
+        "(x^{2})^{5} = x^{10}"
+       ]
+      },
+      "problems": [
+       {
+        "q": "Simplify: (k^{3})^{3}",
+        "a": "k^{9}",
+        "work": "3 × 3 = 9",
+        "check": "3*3==9"
+       },
+       {
+        "q": "Evaluate: 7^{0}",
+        "a": "1",
+        "work": "Any nonzero number to the zero power is 1.",
+        "check": "7**0==1"
+       },
+       {
+        "q": "Simplify: (3y^{4})^{2}",
+        "a": "9y^{8}",
+        "work": "3^{2} = 9; y^{4 × 2} = y^{8}",
+        "check": "3**2==9 and 4*2==8"
+       },
+       {
+        "q": "Simplify: {{1/2}/{3/4}}",
+        "a": "{2/3}",
+        "work": "{1/2} × {4/3} = {4/6} = {2/3}",
+        "check": "F(1,2)/F(3,4)==F(2,3)"
+       }
+      ]
+     },
+     {
+      "day": "Wednesday",
+      "heading": "Wednesday Problems: Scientific Notation",
+      "example": {
+       "q": "Write 0.00061 in scientific notation.",
+       "steps": [
+        "Move the decimal 4 places right to get 6.1.",
+        "Moving right means a negative exponent: 6.1 × 10^{−4}."
+       ]
+      },
+      "problems": [
+       {
+        "q": "Write 5,200,000 in scientific notation.",
+        "a": "5.2 × 10^{6}",
+        "work": "Move the decimal 6 places left.",
+        "check": "F(52,10)*10**6==5200000"
+       },
+       {
+        "q": "Write 0.0009 in scientific notation.",
+        "a": "9 × 10^{−4}",
+        "work": "Move the decimal 4 places right.",
+        "check": "F(9,10**4)==F(9,10000)"
+       },
+       {
+        "q": "Write 7.04 × 10^{3} in standard form.",
+        "a": "7,040",
+        "work": "Move the decimal 3 places right.",
+        "check": "F(704,100)*10**3==7040"
+       },
+       {
+        "q": "Evaluate: 2^{−4}",
+        "a": "{1/16}",
+        "work": "{1/2^{4}} = {1/16}",
+        "check": "F(1,2**4)==F(1,16)"
+       }
+      ]
+     }
+    ]
+   },
+   "studyGuide": {
+    "title": "Study Guide: Exponents and Scientific Notation",
+    "subtitle": "8th Grade Math • Quiz Thursday 12/3",
+    "ican": "use the exponent rules to simplify expressions, and write, compare, multiply and divide numbers in scientific notation.",
+    "examples": [
+     {
+      "heading": "Part 1: Exponent Rules",
+      "boxes": [
+       [
+        "Product rule: same base, add the exponents. x^{3} × x^{4} = x^{7}",
+        "Quotient rule: same base, subtract the exponents. {x^{9}/x^{2}} = x^{7}",
+        "Power rule: multiply the exponents. (x^{3})^{2} = x^{6}"
+       ],
+       [
+        "Zero exponent: 8^{0} = 1",
+        "Negative exponent: write the reciprocal. 5^{−2} = {1/5^{2}} = {1/25}",
+        "A fraction to a power: ({2/5})^{2} = {4/25}"
+       ]
+      ]
+     },
+     {
+      "heading": "Part 2: Scientific Notation",
+      "boxes": [
+       [
+        "A number in scientific notation looks like a × 10^{n}, where 1 ≤ a < 10.",
+        "Big number: 72,000 = 7.2 × 10^{4}. Small number: 0.0036 = 3.6 × 10^{−3}."
+       ],
+       [
+        "Multiply: (2 × 10^{3})(3 × 10^{4}) = 6 × 10^{7}. Multiply the numbers, add the exponents.",
+        "Divide: {9 × 10^{8}/3 × 10^{2}} = 3 × 10^{6}. Divide the numbers, subtract the exponents."
+       ]
+      ]
+     }
+    ],
+    "practice": [
+     {
+      "title": "Practice 1: Exponent Rules",
+      "directions": "Simplify. Write answers with positive exponents.",
+      "height": 0.62,
+      "parts": [
+       {
+        "label": "Part A: Product and quotient rules",
+        "problems": [
+         {
+          "q": "5^{3} × 5^{4}",
+          "a": "5^{7}",
+          "check": "3+4==7"
+         },
+         {
+          "q": "x^{2} × x^{9}",
+          "a": "x^{11}",
+          "check": "2+9==11"
+         },
+         {
+          "q": "{y^{10}/y^{2}}",
+          "a": "y^{8}",
+          "check": "10-2==8"
+         },
+         {
+          "q": "{8^{6}/8^{4}}",
+          "a": "8^{2} = 64",
+          "check": "F(8**6,8**4)==64"
+         },
+         {
+          "q": "(3a^{2})(4a^{5})",
+          "a": "12a^{7}",
+          "check": "3*4==12 and 2+5==7"
+         }
+        ]
+       },
+       {
+        "label": "Part B: Power, zero and negative exponents",
+        "problems": [
+         {
+          "q": "(n^{4})^{5}",
+          "a": "n^{20}",
+          "check": "4*5==20"
+         },
+         {
+          "q": "(−2)^{0}",
+          "a": "1",
+          "check": "(-2)**0==1"
+         },
+         {
+          "q": "3^{−2}",
+          "a": "{1/9}",
+          "check": "F(1,3**2)==F(1,9)"
+         },
+         {
+          "q": "{x^{3}/x^{8}}",
+          "a": "{1/x^{5}}",
+          "check": "3-8==-5"
+         },
+         {
+          "q": "({3/5})^{2}",
+          "a": "{9/25}",
+          "check": "F(3,5)**2==F(9,25)"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "Practice 2: Scientific Notation",
+      "directions": "Write each answer in scientific notation unless it says standard form.",
+      "height": 0.62,
+      "parts": [
+       {
+        "label": "Part A: Write, convert and compare",
+        "problems": [
+         {
+          "q": "Write 640,000 in scientific notation.",
+          "a": "6.4 × 10^{5}",
+          "check": "F(64,10)*10**5==640000"
+         },
+         {
+          "q": "Write 0.000072 in scientific notation.",
+          "a": "7.2 × 10^{−5}",
+          "check": "F(72,10)/10**5==F(72,1000000)"
+         },
+         {
+          "q": "Write 3.9 × 10^{4} in standard form.",
+          "a": "39,000",
+          "check": "F(39,10)*10**4==39000"
+         },
+         {
+          "q": "Write 1.25 × 10^{−2} in standard form.",
+          "a": "0.0125",
+          "check": "F(125,100)/10**2==F(125,10000)"
+         },
+         {
+          "q": "Which is greater: 4.1 × 10^{−3} or 3.9 × 10^{−2}?",
+          "a": "3.9 × 10^{−2}",
+          "work": "0.039 > 0.0041",
+          "check": "F(39,10)/10**2>F(41,10)/10**3"
+         }
+        ]
+       },
+       {
+        "label": "Part B: Multiply and divide",
+        "problems": [
+         {
+          "q": "(3 × 10^{4})(2 × 10^{5})",
+          "a": "6 × 10^{9}",
+          "check": "3*10**4*2*10**5==6*10**9"
+         },
+         {
+          "q": "(5 × 10^{6})(4 × 10^{2})",
+          "a": "2 × 10^{9}",
+          "work": "20 × 10^{8} = 2 × 10^{9}",
+          "check": "5*10**6*4*10**2==2*10**9"
+         },
+         {
+          "q": "{8 × 10^{9}/2 × 10^{3}}",
+          "a": "4 × 10^{6}",
+          "check": "F(8*10**9,2*10**3)==4*10**6"
+         },
+         {
+          "q": "(6 × 10^{−2})(3 × 10^{5})",
+          "a": "1.8 × 10^{4}",
+          "work": "18 × 10^{3} = 1.8 × 10^{4}",
+          "check": "F(6,100)*3*10**5==F(18,10)*10**4"
+         },
+         {
+          "q": "A virus is 2 × 10^{−7} m long. A cell is 6 × 10^{−5} m long. How many times longer is the cell?",
+          "a": "3 × 10^{2} (300 times)",
+          "work": "{6 × 10^{−5}/2 × 10^{−7}} = 3 × 10^{2}",
+          "check": "F(6,10**5)/F(2,10**7)==300"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "errors": [
+     {
+      "name": "Maya",
+      "q": "Simplify x^{4} × x^{3}.",
+      "shown": "x^{4} × x^{3} = x^{12}",
+      "correct": false,
+      "fix": "She multiplied the exponents. Same base means add them: x^{7}."
+     },
+     {
+      "name": "Luis",
+      "q": "Simplify (y^{2})^{3}.",
+      "shown": "(y^{2})^{3} = y^{6}",
+      "correct": true,
+      "fix": "Correct. Power of a power: 2 × 3 = 6."
+     },
+     {
+      "name": "Ava",
+      "q": "Write 0.0045 in scientific notation.",
+      "shown": "0.0045 = 4.5 × 10^{3}",
+      "correct": false,
+      "fix": "The number is less than 1, so the exponent is negative: 4.5 × 10^{−3}."
+     },
+     {
+      "name": "Noah",
+      "q": "Evaluate 4^{−2}.",
+      "shown": "4^{−2} = −16",
+      "correct": false,
+      "fix": "A negative exponent means the reciprocal, not a negative number: {1/4^{2}} = {1/16}."
+     }
+    ],
+    "checklist": [
+     "I can use the product and quotient rules.",
+     "I can use the power rule and zero exponents.",
+     "I can rewrite negative exponents as fractions.",
+     "I can write numbers in scientific notation and standard form.",
+     "I can multiply and divide in scientific notation."
+    ]
+   },
+   "speedDating": {
+    "title": "Exponents, Scientific Notation and Slope",
+    "prefix": "3 Wednesday",
+    "standardNote": "Standards 8.3, 8.5 and 8.9.",
+    "cards": [
+     {
+      "q": "Simplify: x^{2} × x^{5}",
+      "a": "x^{7}",
+      "work": "Same base, add the exponents: 2 + 5 = 7",
+      "check": "2+5==7",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "x^{10}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: y^{3} × y^{6}",
+      "a": "y^{9}",
+      "work": "Same base, add the exponents: 3 + 6 = 9",
+      "check": "3+6==9",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "y^{18}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: a^{4} × a^{7}",
+      "a": "a^{11}",
+      "work": "Same base, add the exponents: 4 + 7 = 11",
+      "check": "4+7==11",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "a^{28}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: m^{5} × m^{3}",
+      "a": "m^{8}",
+      "work": "Same base, add the exponents: 5 + 3 = 8",
+      "check": "5+3==8",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "m^{15}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: n^{6} × n^{2}",
+      "a": "n^{8}",
+      "work": "Same base, add the exponents: 6 + 2 = 8",
+      "check": "6+2==8",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "n^{12}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: k^{7} × k^{4}",
+      "a": "k^{11}",
+      "work": "Same base, add the exponents: 7 + 4 = 11",
+      "check": "7+4==11",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "k^{28}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: p^{8} × p^{3}",
+      "a": "p^{11}",
+      "work": "Same base, add the exponents: 8 + 3 = 11",
+      "check": "8+3==11",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "p^{24}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: t^{2} × t^{9}",
+      "a": "t^{11}",
+      "work": "Same base, add the exponents: 2 + 9 = 11",
+      "check": "2+9==11",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "t^{18}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: w^{5} × w^{5}",
+      "a": "w^{10}",
+      "work": "Same base, add the exponents: 5 + 5 = 10",
+      "check": "5+5==10",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "w^{25}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: z^{3} × z^{8}",
+      "a": "z^{11}",
+      "work": "Same base, add the exponents: 3 + 8 = 11",
+      "check": "3+8==11",
+      "skill": "Product rule",
+      "wrong": [
+       {
+        "a": "z^{24}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 2^{−2}",
+      "a": "{1/4}",
+      "work": "Reciprocal: {1/2^{2}} = {1/4}",
+      "check": "F(1,2**2)==F(1,4)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−4",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 2^{−5}",
+      "a": "{1/32}",
+      "work": "Reciprocal: {1/2^{5}} = {1/32}",
+      "check": "F(1,2**5)==F(1,32)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−32",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 3^{−3}",
+      "a": "{1/27}",
+      "work": "Reciprocal: {1/3^{3}} = {1/27}",
+      "check": "F(1,3**3)==F(1,27)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−27",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 4^{−2}",
+      "a": "{1/16}",
+      "work": "Reciprocal: {1/4^{2}} = {1/16}",
+      "check": "F(1,4**2)==F(1,16)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−16",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 5^{−2}",
+      "a": "{1/25}",
+      "work": "Reciprocal: {1/5^{2}} = {1/25}",
+      "check": "F(1,5**2)==F(1,25)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−25",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 10^{−3}",
+      "a": "{1/1000}",
+      "work": "Reciprocal: {1/10^{3}} = {1/1000}",
+      "check": "F(1,10**3)==F(1,1000)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−1000",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 6^{−2}",
+      "a": "{1/36}",
+      "work": "Reciprocal: {1/6^{2}} = {1/36}",
+      "check": "F(1,6**2)==F(1,36)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−36",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 7^{−2}",
+      "a": "{1/49}",
+      "work": "Reciprocal: {1/7^{2}} = {1/49}",
+      "check": "F(1,7**2)==F(1,49)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−49",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 9^{−2}",
+      "a": "{1/81}",
+      "work": "Reciprocal: {1/9^{2}} = {1/81}",
+      "check": "F(1,9**2)==F(1,81)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−81",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 3^{−4}",
+      "a": "{1/81}",
+      "work": "Reciprocal: {1/3^{4}} = {1/81}",
+      "check": "F(1,3**4)==F(1,81)",
+      "skill": "Negative exponents",
+      "wrong": [
+       {
+        "a": "−81",
+        "why": "made the answer negative"
+       }
+      ]
+     },
+     {
+      "q": "Write 83,000 in scientific notation.",
+      "a": "8.3 × 10^{4}",
+      "work": "Move the decimal 4 places left.",
+      "check": "F(83,10)*10**4==83000",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "8.3 × 10^{−4}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 0.0051 in scientific notation.",
+      "a": "5.1 × 10^{−3}",
+      "work": "Move the decimal 3 places right.",
+      "check": "F(51,10)/10**3==F(51,10000)",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "5.1 × 10^{3}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 2,400,000 in scientific notation.",
+      "a": "2.4 × 10^{6}",
+      "work": "Move the decimal 6 places left.",
+      "check": "F(24,10)*10**6==2400000",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "2.4 × 10^{−6}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 0.00007 in scientific notation.",
+      "a": "7 × 10^{−5}",
+      "work": "Move the decimal 5 places right.",
+      "check": "F(7,10**5)==F(7,100000)",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "7 × 10^{5}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 900 in scientific notation.",
+      "a": "9 × 10^{2}",
+      "work": "Move the decimal 2 places left.",
+      "check": "9*10**2==900",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "9 × 10^{−2}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 0.36 in scientific notation.",
+      "a": "3.6 × 10^{−1}",
+      "work": "Move the decimal 1 place right.",
+      "check": "F(36,10)/10==F(36,100)",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "3.6 × 10^{1}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 15,600 in scientific notation.",
+      "a": "1.56 × 10^{4}",
+      "work": "Move the decimal 4 places left.",
+      "check": "F(156,100)*10**4==15600",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "1.56 × 10^{−4}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 0.000802 in scientific notation.",
+      "a": "8.02 × 10^{−4}",
+      "work": "Move the decimal 4 places right.",
+      "check": "F(802,100)/10**4==F(802,1000000)",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "8.02 × 10^{4}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 61,000,000 in scientific notation.",
+      "a": "6.1 × 10^{7}",
+      "work": "Move the decimal 7 places left.",
+      "check": "F(61,10)*10**7==61000000",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "6.1 × 10^{−7}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Write 0.0099 in scientific notation.",
+      "a": "9.9 × 10^{−3}",
+      "work": "Move the decimal 3 places right.",
+      "check": "F(99,10)/10**3==F(99,10000)",
+      "skill": "Scientific notation",
+      "wrong": [
+       {
+        "a": "9.9 × 10^{3}",
+        "why": "wrong sign on the exponent"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (1, 2) and (3, 8).",
+      "a": "m = 3",
+      "work": "{6/2} = 3",
+      "check": "F(8-(2),3-(1))==F(3,1)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "{1/3}",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (0, 5) and (2, 1).",
+      "a": "m = −2",
+      "work": "{−4/2} = −2",
+      "check": "F(1-(5),2-(0))==F(-2,1)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "−{1/2}",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (2, 3) and (6, 5).",
+      "a": "m = {1/2}",
+      "work": "{2/4} = {1/2}",
+      "check": "F(5-(3),6-(2))==F(1,2)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "2",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (−1, 4) and (3, 4).",
+      "a": "m = 0",
+      "work": "{0/4} = 0",
+      "check": "F(4-(4),3-(-1))==F(0,1)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "no slope",
+        "why": "sign error, or mixed up a flat line (slope 0) with a vertical line"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (1, 1) and (4, 10).",
+      "a": "m = 3",
+      "work": "{9/3} = 3",
+      "check": "F(10-(1),4-(1))==F(3,1)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "{1/3}",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (0, 0) and (3, 2).",
+      "a": "m = {2/3}",
+      "work": "{2/3} = {2/3}",
+      "check": "F(2-(0),3-(0))==F(2,3)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "{3/2}",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (2, 7) and (4, 3).",
+      "a": "m = −2",
+      "work": "{−4/2} = −2",
+      "check": "F(3-(7),4-(2))==F(-2,1)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "−{1/2}",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (−2, −3) and (2, 5).",
+      "a": "m = 2",
+      "work": "{8/4} = 2",
+      "check": "F(5-(-3),2-(-2))==F(2,1)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "{1/2}",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (1, −4) and (5, −2).",
+      "a": "m = {1/2}",
+      "work": "{2/4} = {1/2}",
+      "check": "F(-2-(-4),5-(1))==F(1,2)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "2",
+        "why": "put run over rise"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (3, 6) and (6, 0).",
+      "a": "m = −2",
+      "work": "{−6/3} = −2",
+      "check": "F(0-(6),6-(3))==F(-2,1)",
+      "skill": "Slope",
+      "wrong": [
+       {
+        "a": "−{1/2}",
+        "why": "put run over rise"
+       }
+      ]
+     }
+    ],
+    "example": {
+     "q": "Simplify {x^{3} × x^{5}/x^{2}}.",
+     "steps": [
+      "Top: x^{3} × x^{5} = x^{8}.",
+      "Divide: {x^{8}/x^{2}} = x^{6}."
+     ]
+    },
+    "early": [
+     {
+      "q": "Simplify: {a^{4} × a^{6}/a^{3}}",
+      "a": "a^{7}",
+      "work": "a^{10} ÷ a^{3} = a^{7}",
+      "check": "4+6-3==7",
+      "wrong": [
+       {
+        "a": "a^{8}",
+        "why": "multiplied 4 × 6 then divided by 3"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: {2^{−2}/2^{−5}}",
+      "a": "8",
+      "work": "2^{−2 − (−5)} = 2^{3} = 8",
+      "check": "F(2**5,2**2)==8",
+      "wrong": [
+       {
+        "a": "{1/128}",
+        "why": "added the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Multiply: (4 × 10^{−3})(2.5 × 10^{6})",
+      "a": "1 × 10^{4}",
+      "work": "10 × 10^{3} = 1 × 10^{4}",
+      "check": "F(4,10**3)*F(25,10)*10**6==10**4",
+      "wrong": [
+       {
+        "a": "10 × 10^{3}",
+        "why": "not in scientific notation"
+       }
+      ]
+     },
+     {
+      "q": "Find the slope through (−3, 1) and (3, −3).",
+      "a": "m = −{2/3}",
+      "work": "{−4/6} = −{2/3}",
+      "check": "F(-3-1,3-(-3))==F(-2,3)",
+      "wrong": [
+       {
+        "a": "−{3/2}",
+        "why": "put run over rise"
+       }
+      ]
+     }
+    ],
+    "errorItem": {
+     "q": "Jordan says (3 × 10^{4})(3 × 10^{5}) = 9 × 10^{20}. Find and fix the mistake.",
+     "a": "9 × 10^{9}",
+     "work": "He multiplied the exponents. Add them: 4 + 5 = 9.",
+     "check": "3*10**4*3*10**5==9*10**9"
+    },
+    "setup": [
+     [
+      "Cards",
+      "Cut page 1 into 40 cards. Hand one card to each student."
+     ],
+     [
+      "Rounds",
+      "8 rounds, 3 minutes each."
+     ],
+     [
+      "Check",
+      "Each student gets their own card checked before round 1."
+     ]
+    ],
+    "reviewNotes": [
+     "Most common: multiplying exponents in the product rule.",
+     "Second: a negative exponent made into a negative number.",
+     "Slope: run over rise instead of rise over run."
+    ]
+   },
+   "quiz": {
+    "title": "Quiz: Exponents and Scientific Notation",
+    "kind": "quiz",
+    "day": 3,
+    "calculator": false,
+    "directions": "Show your work. For multiple choice, circle the best answer.",
+    "items": [
+     {
+      "q": "Simplify: x^{4} × x^{5}",
+      "a": "x^{9}",
+      "work": "Add exponents.",
+      "choices": [
+       "x^{20}",
+       "x^{9}",
+       "2x^{9}",
+       "x^{1}"
+      ],
+      "pts": 2,
+      "std": "8.3",
+      "wrong": [
+       {
+        "a": "x^{20}",
+        "why": "multiplied the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: {y^{12}/y^{3}}",
+      "a": "y^{9}",
+      "work": "Subtract exponents.",
+      "choices": [
+       "y^{4}",
+       "y^{15}",
+       "y^{9}",
+       "y^{36}"
+      ],
+      "pts": 2,
+      "std": "8.3",
+      "wrong": [
+       {
+        "a": "y^{4}",
+        "why": "divided the exponents"
+       }
+      ]
+     },
+     {
+      "q": "Evaluate: 4^{−2}",
+      "a": "{1/16}",
+      "work": "{1/4^{2}} = {1/16}",
+      "pts": 2,
+      "std": "8.3",
+      "wrong": [
+       {
+        "a": "−16",
+        "why": "made it negative"
+       }
+      ]
+     },
+     {
+      "q": "Simplify: ({{2/3}/{1/3}})^{3}",
+      "a": "8",
+      "work": "{{2/3}/{1/3}} = 2, and 2^{3} = 8",
+      "pts": 2,
+      "std": "8.3"
+     },
+     {
+      "q": "Which expressions equal 2^{6}? Select all that apply.",
+      "a": "2^{2} × 2^{4}; (2^{3})^{2}",
+      "work": "2 + 4 = 6; 3 × 2 = 6",
+      "choices": [
+       "2^{2} × 2^{4}",
+       "(2^{3})^{2}",
+       "2^{3} + 2^{3}",
+       "{2^{12}/2^{2}}"
+      ],
+      "select": true,
+      "pts": 3,
+      "std": "8.3",
+      "wrong": [
+       {
+        "a": "2^{3} + 2^{3}",
+        "why": "adding powers is not multiplying"
+       }
+      ]
+     },
+     {
+      "q": "Write 0.00058 in scientific notation.",
+      "a": "5.8 × 10^{−4}",
+      "pts": 2,
+      "std": "8.5"
+     },
+     {
+      "q": "Multiply: (4 × 10^{5})(3 × 10^{2})",
+      "a": "1.2 × 10^{8}",
+      "work": "12 × 10^{7} = 1.2 × 10^{8}",
+      "pts": 2,
+      "std": "8.6",
+      "wrong": [
+       {
+        "a": "12 × 10^{7}",
+        "why": "not in scientific notation"
+       }
+      ]
+     },
+     {
+      "q": "What is the slope of the line through the two points shown? [[graph {\"x\":[-5,5],\"y\":[-5,5],\"pts\":[[1,2],[3,-1]]}]]",
+      "a": "−{3/2}",
+      "work": "{−1 − 2/3 − 1} = {−3/2}",
+      "choices": [
+       "{3/2}",
+       "−{2/3}",
+       "−{3/2}",
+       "{2/3}"
+      ],
+      "pts": 2,
+      "std": "8.9",
+      "wrong": [
+       {
+        "a": "−{2/3}",
+        "why": "run over rise"
+       }
+      ]
+     }
+    ],
+    "scoring": "17 points total. 15 or more: Secure. 9 to 14: Developing. Below 9: reteach on Friday.",
+    "modified": {
+     "title": "Quiz: Exponents (A)",
+     "items": [
+      {
+       "q": "Simplify: 3^{2} × 3^{4}",
+       "choices": [
+        "3^{8}",
+        "3^{6}",
+        "9^{6}"
+       ],
+       "a": "3^{6}",
+       "std": "8.3",
+       "wrong": [
+        {
+         "a": "3^{8}"
+        }
+       ]
+      },
+      {
+       "q": "Simplify: {x^{7}/x^{2}}",
+       "choices": [
+        "x^{5}",
+        "x^{9}",
+        "x^{14}"
+       ],
+       "a": "x^{5}",
+       "std": "8.3"
+      },
+      {
+       "q": "Evaluate: 9^{0}",
+       "choices": [
+        "0",
+        "9",
+        "1"
+       ],
+       "a": "1",
+       "std": "8.3",
+       "wrong": [
+        {
+         "a": "0"
+        }
+       ]
+      },
+      {
+       "q": "Evaluate: 2^{−2}",
+       "choices": [
+        "{1/4}",
+        "−4",
+        "4"
+       ],
+       "a": "{1/4}",
+       "std": "8.3",
+       "wrong": [
+        {
+         "a": "−4"
+        }
+       ]
+      },
+      {
+       "q": "Simplify: (a^{3})^{2}",
+       "choices": [
+        "a^{5}",
+        "a^{9}",
+        "a^{6}"
+       ],
+       "a": "a^{6}",
+       "std": "8.3"
+      },
+      {
+       "q": "Write 3,000 in scientific notation.",
+       "choices": [
+        "3 × 10^{3}",
+        "30 × 10^{2}",
+        "3 × 10^{4}"
+       ],
+       "a": "3 × 10^{3}",
+       "std": "8.5"
+      }
+     ],
+     "bonus": [
+      {
+       "q": "Solve: 2x + 5 = 17",
+       "choices": [
+        "x = 6",
+        "x = 11",
+        "x = 8"
+       ],
+       "a": "x = 6",
+       "std": "8.11"
+      },
+      {
+       "q": "Find the slope of the line in the table. [[table {\"cols\":[\"x\",\"y\"],\"rows\":[[1,3],[2,5],[3,7]]}]]",
+       "choices": [
+        "2",
+        "3",
+        "{1/2}"
+       ],
+       "a": "2",
+       "std": "8.9"
+      }
+     ]
+    }
+   },
+   "modStudyGuide": {
+    "title": "Study Guide: Exponents",
+    "ican": "use exponent rules and write numbers in scientific notation.",
+    "words": [
+     [
+      "base",
+      "the number being multiplied, like 5 in 5^{3}"
+     ],
+     [
+      "exponent",
+      "how many times to multiply the base"
+     ],
+     [
+      "reciprocal",
+      "a number flipped over, like {1/4} for 4"
+     ],
+     [
+      "scientific notation",
+      "a × 10^{n} with 1 ≤ a < 10"
+     ]
+    ],
+    "chart": [
+     [
+      "Multiply, same base",
+      "Add the exponents."
+     ],
+     [
+      "Divide, same base",
+      "Subtract the exponents."
+     ],
+     [
+      "Zero exponent",
+      "The answer is 1."
+     ],
+     [
+      "Negative exponent",
+      "Flip to {1/base^{n}}."
+     ]
+    ],
+    "parts": [
+     {
+      "heading": "Multiply and Divide Powers",
+      "example": {
+       "q": "Simplify 4^{2} × 4^{5}.",
+       "steps": [
+        "Same base 4.",
+        "Add: 2 + 5 = 7."
+       ],
+       "answer": "4^{7}"
+      },
+      "problems": [
+       {
+        "q": "x^{3} × x^{3}",
+        "a": "x^{6}",
+        "work": "3 + 3 = 6",
+        "wrong": [
+         {
+          "a": "x^{9}",
+          "why": "multiplied"
+         }
+        ]
+       },
+       {
+        "q": "{n^{10}/n^{4}}",
+        "a": "n^{6}",
+        "work": "10 − 4 = 6"
+       },
+       {
+        "q": "7^{2} × 7^{2}",
+        "a": "7^{4}",
+        "work": "2 + 2 = 4"
+       }
+      ],
+      "scoreNote": "1 point each."
+     },
+     {
+      "heading": "Zero and Negative Exponents",
+      "example": {
+       "q": "Evaluate 5^{−2}.",
+       "steps": [
+        "Flip: {1/5^{2}}.",
+        "5^{2} = 25."
+       ],
+       "answer": "{1/25}"
+      },
+      "problems": [
+       {
+        "q": "3^{0}",
+        "a": "1",
+        "wrong": [
+         {
+          "a": "0",
+          "why": "zero power is 1, not 0"
+         }
+        ]
+       },
+       {
+        "q": "2^{−3}",
+        "a": "{1/8}",
+        "work": "{1/2^{3}}"
+       },
+       {
+        "q": "10^{−1}",
+        "a": "{1/10}"
+       }
+      ]
+     },
+     {
+      "heading": "Scientific Notation",
+      "example": {
+       "q": "Write 6,000 in scientific notation.",
+       "steps": [
+        "Move the decimal 3 places left: 6.",
+        "6 × 10^{3}."
+       ],
+       "answer": "6 × 10^{3}"
+      },
+      "problems": [
+       {
+        "q": "Write 40,000 in scientific notation.",
+        "a": "4 × 10^{4}"
+       },
+       {
+        "q": "Write 5 × 10^{2} in standard form.",
+        "a": "500"
+       },
+       {
+        "q": "Write 0.03 in scientific notation.",
+        "a": "3 × 10^{−2}"
+       }
+      ]
+     }
+    ]
+   },
+   "modHomework": {
+    "title": "Modified Homework Packet: Week of November 30",
+    "days": [
+     {
+      "day": 0,
+      "example": {
+       "q": "Simplify 2^{2} × 2^{3}.",
+       "steps": [
+        "Add: 2 + 3 = 5."
+       ],
+       "answer": "2^{5}"
+      },
+      "problems": [
+       {
+        "q": "x^{4} × x^{2}",
+        "a": "x^{6}",
+        "work": "4 + 2 = 6"
+       },
+       {
+        "q": "5^{3} × 5^{3}",
+        "a": "5^{6}",
+        "work": "3 + 3 = 6"
+       },
+       {
+        "q": "{a^{6}/a^{2}}",
+        "a": "a^{4}",
+        "work": "6 − 2 = 4"
+       }
+      ]
+     },
+     {
+      "day": 1,
+      "example": {
+       "q": "Evaluate 4^{−1}.",
+       "steps": [
+        "Flip: {1/4}."
+       ],
+       "answer": "{1/4}"
+      },
+      "problems": [
+       {
+        "q": "6^{0}",
+        "a": "1"
+       },
+       {
+        "q": "3^{−3}",
+        "a": "{1/27}",
+        "work": "{1/3^{3}}"
+       },
+       {
+        "q": "(y^{2})^{4}",
+        "a": "y^{8}",
+        "work": "2 × 4 = 8"
+       }
+      ]
+     },
+     {
+      "day": 2,
+      "example": {
+       "q": "Write 700 in scientific notation.",
+       "steps": [
+        "Move the decimal 2 places left."
+       ],
+       "answer": "7 × 10^{2}"
+      },
+      "problems": [
+       {
+        "q": "Write 8,000 in scientific notation.",
+        "a": "8 × 10^{3}"
+       },
+       {
+        "q": "Write 2 × 10^{4} in standard form.",
+        "a": "20,000"
+       },
+       {
+        "q": "Write 0.5 in scientific notation.",
+        "a": "5 × 10^{−1}"
+       }
+      ]
+     }
+    ],
+    "errors": [
+     "Multiplying the exponents on Monday.",
+     "Writing 3^{−3} as −27 on Tuesday."
+    ]
+   },
+   "sub": {
+    "day": 4,
+    "minutes": 55,
+    "calculator": false,
+    "copies": 60,
+    "worksheet": {
+     "title": "Review: Exponents and Scientific Notation",
+     "pages": [
+      {
+       "heading": "Exponent Rules",
+       "notes": [
+        "Multiply same base: add exponents.",
+        "Divide same base: subtract exponents."
+       ],
+       "example": {
+        "q": "Simplify y^{4} × y^{5}.",
+        "work": "4 + 5 = 9",
+        "answer": "y^{9}"
+       },
+       "problems": [
+        {
+         "q": "Simplify: c^{3} × c^{7}",
+         "a": "c^{10}",
+         "work": "3 + 7 = 10"
+        },
+        {
+         "q": "Simplify: {r^{9}/r^{5}}",
+         "a": "r^{4}",
+         "work": "9 − 5 = 4"
+        },
+        {
+         "q": "Simplify: (2x^{3})^{3}",
+         "a": "8x^{9}",
+         "work": "2^{3} = 8; 3 × 3 = 9"
+        },
+        {
+         "q": "Simplify: (4p^{2})(3p^{5})",
+         "a": "12p^{7}"
+        }
+       ]
+      },
+      {
+       "heading": "Zero and Negative Exponents",
+       "notes": [
+        "x^{0} = 1.",
+        "x^{−n} = {1/x^{n}}."
+       ],
+       "example": {
+        "q": "Evaluate 6^{−2}.",
+        "work": "{1/6^{2}}",
+        "answer": "{1/36}"
+       },
+       "problems": [
+        {
+         "q": "Evaluate: 11^{0}",
+         "a": "1"
+        },
+        {
+         "q": "Evaluate: 2^{−5}",
+         "a": "{1/32}"
+        },
+        {
+         "q": "Evaluate: ({3/4})^{−1}",
+         "a": "{4/3}"
+        },
+        {
+         "q": "Simplify: {x^{4}/x^{9}}",
+         "a": "{1/x^{5}}"
+        }
+       ]
+      },
+      {
+       "heading": "Scientific Notation",
+       "notes": [
+        "a × 10^{n} with 1 ≤ a < 10.",
+        "Small numbers get negative exponents."
+       ],
+       "example": {
+        "q": "Write 0.0042 in scientific notation.",
+        "work": "Move the decimal 3 places right.",
+        "answer": "4.2 × 10^{−3}"
+       },
+       "problems": [
+        {
+         "q": "Write 93,000,000 in scientific notation.",
+         "a": "9.3 × 10^{7}"
+        },
+        {
+         "q": "Write 0.00016 in scientific notation.",
+         "a": "1.6 × 10^{−4}"
+        },
+        {
+         "q": "Write 2.7 × 10^{5} in standard form.",
+         "a": "270,000"
+        },
+        {
+         "q": "Multiply: (3 × 10^{2})(3 × 10^{6})",
+         "a": "9 × 10^{8}"
+        }
+       ]
+      },
+      {
+       "heading": "Slope",
+       "notes": [
+        "Slope = {rise/run} = {change in y/change in x}."
+       ],
+       "example": {
+        "q": "Find the slope through (0, 1) and (2, 5).",
+        "work": "{5 − 1/2 − 0} = {4/2}",
+        "answer": "2"
+       },
+       "problems": [
+        {
+         "q": "Find the slope through (1, 3) and (4, 9).",
+         "a": "2",
+         "work": "{6/3} = 2"
+        },
+        {
+         "q": "Find the slope through (0, 4) and (6, 0).",
+         "a": "−{2/3}",
+         "work": "{−4/6} = −{2/3}"
+        }
+       ]
+      }
+     ],
+     "exit": [
+      {
+       "q": "Simplify: m^{2} × m^{8}",
+       "a": "m^{10}"
+      },
+      {
+       "q": "Write 0.007 in scientific notation.",
+       "a": "7 × 10^{−3}"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

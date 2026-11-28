@@ -196,7 +196,7 @@ export function notesSheet(week, cid, i, key) {
     }
     if (n.bigIdea && n.bigIdea.length) {
         sheet.appendChild(el("h2", null, "The Big Idea"));
-        const lines = [para(null, null, "")]; lines[0].appendChild(el("b", null, n.bigIdea[0]));
+        const lines = [para(null, null, "")], big = el("b"); big.appendChild(rich(n.bigIdea[0])); lines[0].appendChild(big);   // math in the first line draws too (was plain text, Nov 28)
         n.bigIdea.slice(1).forEach((t) => lines.push(para(null, null, t)));
         if (n.steps && n.steps.length) { lines.push(para(null, "Steps:", "")); n.steps.forEach((t, k) => lines.push(para(null, null, (k + 1) + ". " + t))); }
         sheet.appendChild(boxed(lines));
