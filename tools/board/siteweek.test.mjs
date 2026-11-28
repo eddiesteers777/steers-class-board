@@ -51,4 +51,22 @@ const a = ids(C["8th"]), b = ids(C["8th-acc"]);
 ok([...b].every((x) => !a.has(x)), "8th Accelerated shares no quiz, card or homework problem with 8th Grade");
 const w = walkLines(bank.get("7.6-07"));
 ok(w && w[0].m.includes("(2x + 7) − (5x − 1)") && w[w.length - 1].m.includes("−3x + 8"), "Show Steps lines read as math, start to answer");
+// Study guide (phase 2): 4 pages, every part's problems match its heading, never a quiz or homework problem
+const bankIds = (o) => { const l = []; JSON.stringify(o || {}, (k, v) => { if (k === "bankId") l.push(v); return v; }); return l; };
+for (const [k, c] of Object.entries(C)) {
+    const g = c.studyGuide;
+    ok(g && g.examples.length === 3 && g.practice.length === 2 && g.errors.length === 4, k + ": study guide has 3 examples, 2 practice pages and 4 error detectives");
+    const ps = g.practice.flatMap((p) => p.parts.flatMap((x) => x.problems));
+    ok(ps.length >= 12 && ps.every((x) => bank.get(x.bankId).a === x.a), k + ": at least 12 practice problems, answers from the bank");
+    ok(g.practice.flatMap((p) => p.parts).filter((x) => !/Mixed review/.test(x.label)).every((x) => new Set(x.problems.map((y) => y.std)).size === 1), k + ": each named part practises one standard");
+    ok(g.errors.filter((e) => e.correct).length === 1 && g.errors.every((e) => e.correct || !e.shown.endsWith(": " + e.fix.replace(/^The answer is (.*?)\. .*$/, "$1"))), k + ": one correct detective, the rest show a wrong answer");
+    const never = new Set(bankIds(c.quiz).concat(bankIds(c.homework))), mine = bankIds(g);
+    ok(mine.every((x) => !never.has(x)) && new Set(mine).size === mine.length, k + ": the study guide repeats no quiz or homework problem, nor itself");
+}
+const mg = C["8th"].modStudyGuide;
+ok(mg && mg.parts.length === 3 && mg.parts.every((p) => p.example && p.problems.length === 3), "8th modified study guide: 3 parts, each with an example and 3 problems");
+ok(mg.parts.every((p, i) => p.problems.every((x) => x.std === ["8.13", "8.25", "8.14"][i])), "8th modified study guide: each page's problems match its example's standard");
+const modNever = new Set(bankIds(C["8th"].quiz).concat(bankIds(C["8th"].modHomework)));
+ok(bankIds(mg).every((x) => !modNever.has(x)), "8th modified study guide repeats no quiz or modified homework problem");
+ok(!C["7th"].modStudyGuide && !C["8th-acc"].modStudyGuide, "only 8th has a modified study guide");
 console.log("site-built week: " + checks + " checks passed");

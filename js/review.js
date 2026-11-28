@@ -471,7 +471,7 @@ function emptyState() {
         const b = el("button", "btn go big", "Build this week on the site"); b.type = "button";
         b.onclick = () => buildOnSite(b);
         const or = el("p", "rv-extras", "Or let Claude build it:"); or.style.marginTop = "14px";
-        s.prepend(b, el("p", "rv-extras", "Makes every day, the bellringers, speed dating, the homework packet and the quiz from your plan and the checked question bank, in a few seconds. Guided notes and the study guide still come from Claude for now. You check it here before anything goes on the board."), or);
+        s.prepend(b, el("p", "rv-extras", "Makes every day, the bellringers, speed dating, the homework packet, the study guide and the quiz from your plan and the checked question bank, in a few seconds. Guided notes still come from Claude for now. You check it here before anything goes on the board."), or);
     }
     // Until Claude can save straight into Anchor, the week can come in as the file Claude hands over.
     const lab = el("label", "btn ghost rv-file"); lab.textContent = "Load a week file"; const inp = el("input"); inp.type = "file"; inp.accept = ".json,application/json"; inp.hidden = true; lab.appendChild(inp);
@@ -494,7 +494,7 @@ function emptyState() {
 async function buildOnSite(btn) {
     if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
     try {
-        const S = await import("./siteWeek.js?v=1"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        const S = await import("./siteWeek.js?v=2"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
         week = r.week; await saveWeek(); draw();
         status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
     } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }
