@@ -8,8 +8,9 @@
      with the modified group's papers in "Alternate Assignments". A Doc already saved for that paper is left
      alone (the teacher may have edited it), so saving again only adds what is missing.
    Drive uses the "drive.file" permission (js/drive.js): Anchor Board sees only the files it made.
-   Google Docs cannot hold a drawn stacked fraction from a web page, so fractions in the Docs read ³⁄₄;
-   the printed papers keep real stacked fractions.
+   Nov 28 (Download as Word, phase 3): each paper goes up as the same Word file the Word buttons make (js/wordDoc.js)
+   and Google turns it into a Doc, so fractions stay stacked (Word equations become Docs equations). If Google will
+   not take one, that paper goes up the older way, as a web page, where fractions read ³⁄₄ (res.plain counts them).
 ========================================== */
 import * as Drive from "./drive.js?v=2";
 import { nineWeeksOf } from "./schoolCal.js?v=59";
@@ -55,7 +56,7 @@ export async function printPapers(week, papers, title) {
 /** Every paper as a .docx (js/wordDoc.js), in one .zip: the modified group's in "Alternate Assignments/".
     onStep(n, total) after each paper. Resolves { blob, made, failed: [file] }. */
 export async function wordSet(week, papers, onStep = () => {}) {
-    const W = await import("./wordDoc.js?v=2"), files = [], failed = [];
+    const W = await import("./wordDoc.js?v=3"), files = [], failed = [];
     let n = 0;
     for (const p of papers) {
         n++;
@@ -144,7 +145,7 @@ export function folderPath(week, cid, alt) {
 export async function saveToDrive(week, groups, backup, onStep = () => {}) {
     onStep("Finding the Anchor Board folder in Drive");
     const { S, root } = await backup.driveRoot();
-    const files = S.lessons || (S.lessons = {}), res = { made: 0, kept: 0, failed: [], folders: {} };
+    const files = S.lessons || (S.lessons = {}), res = { made: 0, kept: 0, plain: 0, failed: [], folders: {} };
     const all = groups.flatMap((g) => g.papers.map((p) => ({ g, p }))), total = all.length;
     let n = 0, since = 0;
     for (const { g, p } of all) {
@@ -156,8 +157,16 @@ export async function saveToDrive(week, groups, backup, onStep = () => {}) {
         onStep("Saving " + n + " of " + total + ": " + p.file);
         try {
             const [box] = await lay(week, [p]), sheet = box.querySelector(".sheet") || box;
-            const html = await docHtml(sheet);
-            const f = await Drive.save(new Blob([html], { type: "text/html" }), { name: p.file, parent, as: Drive.DOC });
+            let f;
+            try {
+                const W = await import("./wordDoc.js?v=3");
+                f = await Drive.save(await W.sheetToDocx(sheet, { title: p.file }), { name: p.file, parent, as: Drive.DOC });   // .docx -> Google Doc
+            } catch (e) {
+                if (e && e.code && /^drive\/(expired|offline|blocked|off|full)$/.test(e.code)) throw e;
+                const html = await docHtml(sheet);   // the older way: a web page, fractions as ³⁄₄
+                f = await Drive.save(new Blob([html], { type: "text/html" }), { name: p.file, parent, as: Drive.DOC });
+                res.plain++;
+            }
             files[key] = f.id; res.made++; since++;
             if (since >= 6) { await backup.keepDrive(S); since = 0; }   // so a stopped save does not lose track of what is there
         } catch (e) {

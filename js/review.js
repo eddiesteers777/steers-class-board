@@ -16,7 +16,7 @@ import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { allPapers } from "./weekPapers.js?v=2";
-import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=2";
+import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=3";
 import * as Drive from "./drive.js?v=2";
 import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=5";
 
@@ -272,7 +272,7 @@ function drawPaper() {
                 const btn = () => document.querySelector('#paper .pk-word[data-cid="' + g.cid + '"]');
                 try {
                     const res = await wordSet(week, g.papers, (n, t) => { const x = btn(); if (x) x.textContent = "Making Word files " + n + " of " + t + "…"; });
-                    const W = await import("./wordDoc.js?v=2");
+                    const W = await import("./wordDoc.js?v=3");
                     W.saveFile(res.blob, String((week.label || id) + " - " + (LABEL[g.cid] || g.label) + " - Word files.zip").replace(/[\\/:*?"<>|]+/g, "-"));
                     status(res.failed.length ? res.made + " Word files saved; these could not be made: " + res.failed.join(", ") : res.made + " Word files saved to your Downloads (one .zip)", res.failed.length ? "bad" : "ok");
                 } catch (e) { status("Could not make the Word files (" + ((e && e.message) || "error") + ")", "bad"); }
@@ -289,7 +289,7 @@ function drawPaper() {
     if (demo) sv.title = "Not in test mode";
     sv.onclick = () => saveWeekToDrive(groups);
     drive.appendChild(sv);
-    drive.appendChild(el("p", "rv-extras pk-note", paperNote || "Makes a Google Doc for each paper in Anchor Board > Lessons > class > nine weeks > week, so you can open, change or share them. A paper already saved there is left as it is, so saving again only adds what is missing. Fractions in the Docs read ¾ style; the printed papers keep stacked fractions."));
+    drive.appendChild(el("p", "rv-extras pk-note", paperNote || "Makes a Google Doc for each paper in Anchor Board > Lessons > class > nine weeks > week, so you can open, change or share them. A paper already saved there is left as it is, so saving again only adds what is missing. Fractions stay stacked, made from the same Word files as the Word buttons."));
     box.appendChild(drive);
     if (!demo) Drive.prepare();
 }
@@ -303,7 +303,7 @@ async function saveWeekToDrive(groups) {
         if (!Drive.connected()) await Drive.connect({ pick: !S || !S.account, hint: (S && S.account) || "" });
         const r = await saveToDrive(week, groups, B, say);
         paperLinks = r.folders;
-        say("Saved to Google Drive: " + r.made + (r.made === 1 ? " new Doc" : " new Docs") + (r.kept ? ", " + r.kept + " already there and left as they were" : "") + "." + (r.failed.length ? " Could not save: " + r.failed.join(", ") + ". Tap again to try those." : ""));
+        say("Saved to Google Drive: " + r.made + (r.made === 1 ? " new Doc" : " new Docs") + (r.kept ? ", " + r.kept + " already there and left as they were" : "") + "." + (r.plain ? " " + r.plain + (r.plain === 1 ? " was" : " were") + " saved the older way, with fractions as ¾." : "") + (r.failed.length ? " Could not save: " + r.failed.join(", ") + ". Tap again to try those." : ""));
     } catch (e) {
         say(e && e.code && String(e.code).startsWith("drive/") ? Drive.sayError(e) : "Stopped: " + ((e && e.message) || "something went wrong") + ". Tap again to finish; what is already saved stays.");
     } finally { paperBusy = false; const keep = paperNote; drawPaper(); paperNote = keep; say(keep); }
