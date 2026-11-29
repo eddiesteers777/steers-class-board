@@ -172,7 +172,7 @@
         // A new teacher who hasn't been through setup yet goes there first (setup.html): only on a starter choice the server confirmed.
         if (PACK !== "calera" && SETUP && !SETUP.done && packInfo().confirmed) location.replace("setup.html");
         if (PACK === "calera") { const sl = document.getElementById("setupLink"); if (sl) sl.hidden = true, sl.style.display = "none"; }
-        import { watchPrivateWeeks } from "./js/weeksLive.js?v=58";
+        import { watchPrivateWeeks } from "./js/weeksLive.js?v=59";
         import { closeoutItems, closeoutSummary, closeoutDue } from "./js/closeout.js?v=3";
         import { mountWeekFlow } from "./js/weekFlow.js?v=8";
         import { runAutoStandards } from "./js/autoStandards.js?v=1";
@@ -185,7 +185,7 @@
             const sl = document.querySelector('a.hm-sl[href="plan.html"]');
             if (sl) { sl.href = "standards.html"; sl.title = "Standards"; sl.hidden = false; sl.style.display = ""; sl.querySelector("b").textContent = "Standards"; sl.querySelector("small").textContent = "Each class's standards, with what you've taught"; }
         }
-        import * as store from "./js/boardStore.js?v=58";
+        import * as store from "./js/boardStore.js?v=60";
         import { LIBRARY } from "./data/library.js?v=57";
         import { SCHOOL_YEAR, SCHOOL_DAYS, today as todayFn, addDays, mondayOf, eventsOn, isSchoolDay as schoolDay, dayNumber, nineWeeksOf, daysLeftInNineWeeks, short, CAL_SOURCE, TERM_NAME } from "./js/schoolCal.js?v=59";
         const DAYKEYS = ["mon", "tue", "wed", "thu", "fri"], $ = (id) => document.getElementById(id);
@@ -524,7 +524,7 @@
         if (!user) toLoginIfSignedOut();
         else {
             // The site owner manages early access on Teacher access (access.html); nobody else sees the row.
-            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=1").then((m) => m.checkAccess(u))).then((a) => {
+            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=2").then((m) => m.checkAccess(u))).then((a) => {
                 const al = document.getElementById("accessLink"); if (al && a === "owner") { al.hidden = false; al.style.display = ""; }
             }).catch(() => {});
             // Starter, but this account has real Calera work (rosters, week files, plans): offer it back instead of the sample.

@@ -17,7 +17,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 const SITE_CODES = new Set(Object.values(STANDARDS).flatMap((g) => (g.standards || []).map((x) => x.code)));   // these have a Plan page (std.html)
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

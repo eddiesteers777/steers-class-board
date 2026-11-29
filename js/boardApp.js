@@ -7,7 +7,7 @@
 ========================================== */
 import { parseFigure, figureEl } from "./figures.js?v=1";
 import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS } from "../data/weeks.js?v=64";
-import { watchPrivateWeeks } from "./weeksLive.js?v=58";
+import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 // The public demo page passes its own sample week and periods (opts.weeks, opts.periods).
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
@@ -2086,7 +2086,7 @@ export async function startApp(opts) {
     setFloatDefault((k, T) => { const p = toolApi.defaultPos(k); let n = 0; while (n < 8 && Object.keys(T.pos).some((o) => o !== k && Math.abs(T.pos[o].x - p.x) < 4 && Math.abs(T.pos[o].y - p.y) < 4)) { p.x = Math.min(80, p.x + 5); p.y = Math.min(70, p.y + 6); n++; } return p; });
     if (opts && Array.isArray(opts.weeks) && opts.weeks.length) WEEKS = opts.weeks;
     if (opts && Array.isArray(opts.periods) && opts.periods.length) PERIODS = opts.periods;
-    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=59");   // loads while the page sets up and draws
+    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=60");   // loads while the page sets up and draws
     const guest = mode === "sub";
     mountGames({ S, header, store: () => store, writer, now, beep: () => snd.cue("done"), unlockSound, rosters: () => ROSTERS, redraw: () => { sig = ""; render(); }, mode: () => mode, signedIn: () => signedIn });
     mountLive({ S, header, store: () => store, rosters: () => ROSTERS, redraw: () => { sig = ""; render(); }, mode: () => mode, signedIn: () => signedIn });
@@ -2181,6 +2181,8 @@ export async function startApp(opts) {
     { const p = el("div", "connpill"); p.id = "connPill"; p.setAttribute("role", "status"); p.hidden = true; document.body.appendChild(p); }
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && synced) { tick(); tickTools(toolApi); tickPanels(toolApi); tickGames(); soundTick(); } });   // a tab back in view shows the right time at once
     document.body.classList.add("syncing");
+    // Nov 29: a page the rules refuse never reloads itself: each reload only asks again, and every refused ask is a charged read.
+    const refusedHere = () => !!(store && store.hasNoAccess && store.hasNoAccess());
     const arrived = () => { if (synced) return; synced = true; document.body.classList.remove("syncing"); sig = ""; };
     // Draw the last board this device saw right away (see quickLoad); Firestore's copy replaces it when it arrives.
     const quickQ = !guest && !(opts && opts.store) ? quickLoad() : null, quick = quickQ && quickQ.d;
@@ -2201,7 +2203,7 @@ export async function startApp(opts) {
             if (document.visibilityState === "hidden") return;
             const back = Date.now(); clearTimeout(healT);
             healT = setTimeout(async () => {
-                if (serverAt >= back || document.visibilityState === "hidden" || !navigator.onLine) return;
+                if (serverAt >= back || document.visibilityState === "hidden" || !navigator.onLine || refusedHere()) return;
                 if (store && signedIn && await store.reachable("board/state", 2500)) { serverAt = Date.now(); return; }
                 if (serverAt >= back || document.visibilityState === "hidden" || !navigator.onLine) return;
                 try { if (Date.now() - (+sessionStorage.getItem(HEAL_KEY) || 0) < 60000) return; sessionStorage.setItem(HEAL_KEY, String(Date.now())); } catch (e) { return; }
@@ -2304,7 +2306,7 @@ export async function startApp(opts) {
         if (document.visibilityState === "hidden") return;
         // Not connected only after 15 s with no server answer (was 5 s, which a phone's normal start could pass).
         if ((cacheSince && Date.now() - cacheSince > 15000) || (awaySince && Date.now() - awaySince > 15000)) lost();
-        if (!synced || errored || ++checks % 18) return;   // a server read about every 90 s while in view (was 30 s; Nov 29, the free daily database limit)
+        if (!synced || errored || refusedHere() || ++checks % 18) return;   // a server read about every 90 s while in view (was 30 s; Nov 29, the free daily database limit)
         // One missed check only wakes the connection; "Not connected" needs two in a row (a phone's slow answer is not a lost board).
         if (!(await store.reachable("board/state"))) { if (++misses >= 2) lost(); store.kick && store.kick(); } else { misses = 0; serverAt = Date.now(); }
     }, 5000);
@@ -2349,7 +2351,7 @@ export async function startApp(opts) {
         stateIn = true; arrived(); lost(); render();
         // The projected board has no one at its keyboard: if listening keeps failing while the device is online,
         // reload it (at most once every 5 minutes). The saved state comes straight back.
-        if (mode === "board" && fails >= 4 && navigator.onLine) {
+        if (mode === "board" && fails >= 4 && navigator.onLine && !refusedHere() && !(e && /permission-denied|unauthenticated/.test(e.code || ""))) {
             try { const k = "anchorboard-reloaded", at = +sessionStorage.getItem(k) || 0; if (Date.now() - at > 300000) { sessionStorage.setItem(k, String(Date.now())); location.reload(); } } catch { /* storage blocked: keep retrying */ }
         }
     });

@@ -149,7 +149,7 @@ $("back").href = "standards.html" + (demo ? "?demo" : "");
 const start = qs.get("code") || "7.1";
 await draw(start);
 
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else { $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name; status(demo ? "This device only" : "Ready", "ok"); }
