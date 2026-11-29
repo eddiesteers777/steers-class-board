@@ -20,6 +20,10 @@ import { addStepAndEdit } from "./bellPlan.js?v=6";
 import { effectSample } from "./effects.js?v=3";
 import { STICKER_SETS, WORDS, WORD_COLORS, MAX_STICKERS, makeSticker, stickerFace, cleanSticker } from "./stickers.js?v=1";
 
+/* The slide editor. Nov 29 (Eddie: the Slides page "takes a while to load"): studio.html starts its download the moment the
+   page opens on Slides, so it arrives while the board signs in instead of after. Keep its v= the same as this one. */
+const EDITOR = "./slideEditor.js?v=50";
+
 const $ = (id) => document.getElementById(id);
 let A = null;          // the board app's studio API (boardApp.js studioApi)
 let pick = null;       // { kind: "panel" | "sticker", id } — what was last picked on the board
@@ -71,7 +75,7 @@ function setMode(m, at) {
     if (mode === "slides") {
         app.hidden = false;
         if (!A.synced()) { wantSlides = at || {}; return; }   // open on the lesson the board is on, once that has arrived
-        import("./slideEditor.js?v=49").then((mod) => { editor = mod; if (mode === "slides") mod.openEditor(A, app, at && at.week ? at : null); })
+        import(EDITOR).then((mod) => { editor = mod; if (mode === "slides") mod.openEditor(A, app, at && at.week ? at : null); })
             .catch(() => { app.textContent = "The slide editor did not load. Check the connection and reload the page."; });
     } else {
         app.hidden = true; wantSlides = null;

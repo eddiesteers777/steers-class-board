@@ -1,5 +1,6 @@
 // Lesson slides rules: safe text, cleaning, live fields, the plan as slides. Run: node tools/board/slides.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { sanitizeHtml, textOf, plainHtml, cleanEl, cleanSlide, cleanDeck, cleanIndex, cleanBg, fillLive, liveContext, fromPlan, frameSlide, problemSlide,
     todaySlide, isOldToday, newToday, agendaSlide, LAYOUTS, newEl, showList, revealSteps, countShown, shapePath, SHAPES, inkFor, inkOn, MAX_SLIDES, MAX_ELS, DAILY, isLessonKey, boxOf,
     cleanPanels, panelWords, bankSlide, bankText, walkSlide, walkStep, GRIDS, gridCells, gridSlide, FRAME, GRADS, gradCss, isAurora, THEMES, cleanTheme, themeId } from "../../js/slides.js";
@@ -179,5 +180,12 @@ t("Aurora glass (Nov 27): its own background glow, light ink, and a theme that b
     assert.deepEqual(cleanTheme(th[2]), th[2]); assert.equal(themeId(th[2]), "aurora");
     const ids = THEMES.map((x) => x[0]); assert.equal(new Set(ids).size, ids.length, "theme ids are unique");
     THEMES.forEach(([id, , t2]) => { if (t2) assert.equal(themeId(t2), id, "every ready-made theme is found again: " + id); });
+});
+t("Slides page load (Nov 29): the early editor download in studio.html asks for the same file studio.js opens", () => {
+    const html = readFileSync(new URL("../../studio.html", import.meta.url), "utf8"), js = readFileSync(new URL("../../js/studio.js", import.meta.url), "utf8");
+    const early = (html.match(/"js\/(slideEditor\.js\?v=\d+)"/) || [])[1], used = (js.match(/const EDITOR = "\.\/(slideEditor\.js\?v=\d+)"/) || [])[1];
+    assert.ok(early && used, "both are there"); assert.equal(early, used);
+    const store = (html.match(/modulepreload" href="js\/(boardStore\.js\?v=\d+)"/) || [])[1], app = readFileSync(new URL("../../js/boardApp.js", import.meta.url), "utf8");
+    assert.ok(store && app.includes("./" + store), "the boardStore preload matches the file boardApp imports");
 });
 console.log("Lesson slides: " + n + " checks passed");

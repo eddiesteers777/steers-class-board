@@ -7,7 +7,17 @@
     <meta name="robots" content="noindex">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap">
+    <!-- Start the connections and the sign-in/database code at once, so they load alongside the board code (2026-11-21; Slides page Nov 29). -->
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <link rel="modulepreload" href="js/boardStore.js?v=59">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
+    <script>/* Slides tab: fetch the editor code now, not after the board syncs (keep v= in step with EDITOR in js/studio.js) */ if (/^#slides/.test(location.hash)) { var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "js/slideEditor.js?v=50"; document.head.appendChild(l); }</script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap" media="print" onload="this.media='all'">
     <script src="js/scheme.js?v=3"></script>
     <link rel="stylesheet" href="css/board.css?v=63">
     <link rel="stylesheet" href="css/console.css?v=71">
@@ -95,8 +105,8 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=195";
-        import { studio } from "./js/studio.js?v=56";
+        import { startApp } from "./js/boardApp.js?v=196";
+        import { studio } from "./js/studio.js?v=57";
         const q = new URLSearchParams(location.search);
         if (q.has("demo")) {
             // ?demo: the made-up sample week on this device only, nothing saved (for trying it and for tests).
@@ -104,5 +114,6 @@
             startApp({ mode: "sub", store, weeks: [demoWeek], periods: [["1st", "demo"]], who: "Demo · sample week, nothing saved", studio });
         } else startApp({ mode: "remote", studio });
     </script>
+    <script src="js/offline.js?v=1" defer></script>
 </body>
 </html>
