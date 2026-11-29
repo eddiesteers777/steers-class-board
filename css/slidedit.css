@@ -744,3 +744,5 @@ body.phone.slidemode .cbar #liveStatusBtn .lsscr{width:40px;height:40px;border-r
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .sfb span,.sfh small,.slwkt small,.sover .ssafe span,body.slidemode .sbar2 .tb{font-size:max(12px,.75rem)}
+/* Nov 29: a glass block's Style button keeps the block bar on one row on a Chromebook-size screen: the word shows from 1500 px wide, the palette icon below. */
+@media (max-width:1499px){#slCtx .tb.tstyle>span,#slCtx .tb.tstyle>.icc{display:none}}
