@@ -30,6 +30,7 @@ import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sen
 import { findItem } from "./findPanel.js?v=15";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=2";
+import { planLink } from "./planLink.js?v=1";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=18";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
@@ -311,7 +312,25 @@ const slLive = () => { const w = W(), d = D(); return liveContext(w, L(), d, S.d
 function slEnter(n) { const list = slList(); S.screen = "deck"; S.show = false; if (n > 0 || !list.length) { S.slide = 0; S.sstep = 0; } else { S.slide = list.length - 1; S.sstep = revealSteps(list[S.slide]); } }
 /** Back from the lesson's first screens: to the end of the slides when the lesson has them, else Today. */
 function backToToday() { if (slHas()) slEnter(-1); else S.screen = "today"; }
+/* Nov 29 (Eddie): a slide made from the plan for a bellringer problem or a Guided Notes step plays as the whiteboard
+   with the problem card floating on top, the way Week 5 looked with no slides (js/planLink.js finds them). */
+let deckWb = null;
+function deckLink() { if (S.screen !== "deck") return null; const dn = deckNow(); return dn ? planLink(dn.s, D()) : null; }
+/** Go to the slide that stands for bellringer problem i or notes frame i. */
+function deckGo(kind, i) {
+    const list = slList(), d = D(), j = list.findIndex((x) => { const k = planLink(x, d); return k && k.kind === kind && k.i === i; });
+    if (j < 0) return; S.slide = j; S.sstep = 0; S.show = false; push();
+}
+function drawDeckWb(st, dn, lk) {
+    const steps = revealSteps(dn.s), at = Math.min(S.sstep, steps), keep = [S.prob, S.note, S.step, S.show];
+    if (lk.kind === "bell") { S.prob = lk.i; S.show = at >= 1; }
+    else { const f = notesFrames(D())[lk.i], n = f && !f.open ? f.lines.length : 0; S.note = lk.i; S.step = Math.min(at, n); S.show = at > n; }
+    deckWb = { steps, shown: S.show };
+    try { drawWb(st, lk.kind); } finally { deckWb = null; [S.prob, S.note, S.step, S.show] = keep; }
+    slLast = "";
+}
 function drawDeck(st) {
+    { const dn0 = deckNow(), lk = dn0 ? planLink(dn0.s, D()) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
     const box = el("div", "deckx"), host = el("div", "deckhost"); box.appendChild(host); st.appendChild(box);
     const dn = deckNow();
     if (!dn) {
@@ -1134,7 +1153,7 @@ function seatViewBar() {
    and pages run along the bottom. Card place, size and pages are shared, so the board follows the Remote. */
 const WB_SCREENS = { bell: 1, blank: 1, notes: 1, fix: 1 };
 /** Which whiteboard is up: one of WB_SCREENS, "vr" while going over a Student Game's missed questions, or "". */
-const wbKind = () => (WB_SCREENS[S.screen] ? S.screen : S.screen === "live" && liveReview() ? "vr" : "");
+const wbKind = () => (WB_SCREENS[S.screen] ? S.screen : S.screen === "live" && liveReview() ? "vr" : ((deckLink() || {}).kind || ""));
 const CARD_W = [0.3, 0.38, 0.5];
 function wbStrip(title, sub, extra) {
     const h = el("div", "wbstrip"), im = el("img"); im.src = lookSeal(); im.alt = ""; h.appendChild(im);
@@ -1149,7 +1168,8 @@ function drawWb(st, kind) {
     if (kind === "bell") {
         sub = d.name + (ps.length ? " · Problem " + (Math.min(S.prob, ps.length - 1) + 1) + " of " + ps.length : "");
         extra = el("div", "wbdots"); extra.setAttribute("role", "group"); extra.setAttribute("aria-label", "Problems");
-        ps.forEach((p, i) => { const b = el("button", i === S.prob ? "on" : (i < S.prob ? "done" : "")); b.type = "button"; b.setAttribute("aria-label", "Problem " + (i + 1)); b.setAttribute("aria-pressed", String(i === S.prob)); b.onclick = () => { S.prob = i; S.show = false; push(); }; extra.appendChild(b); });
+        const dk = deckWb;
+        ps.forEach((p, i) => { const b = el("button", i === S.prob ? "on" : (i < S.prob ? "done" : "")); b.type = "button"; b.setAttribute("aria-label", "Problem " + (i + 1)); b.setAttribute("aria-pressed", String(i === S.prob)); b.onclick = dk ? () => deckGo("bell", i) : () => { S.prob = i; S.show = false; push(); }; extra.appendChild(b); });
     } else if (kind === "notes") {
         const n = d && d.notes, fr = notesFrames(d); sub = n ? n.title : (d ? d.name : "");
         if (fr.length) { const at = Math.min(S.note, fr.length - 1); extra = el("div", "wbprog"); extra.setAttribute("role", "progressbar"); extra.setAttribute("aria-label", "Notes progress"); extra.setAttribute("aria-valuemin", "1"); extra.setAttribute("aria-valuemax", String(fr.length)); extra.setAttribute("aria-valuenow", String(at + 1));
@@ -1208,8 +1228,9 @@ function bellCard(d, ps) {
     body.appendChild(richEl("p", "wbq", p.q));
     if (S.show) body.appendChild(richEl("p", "wbans", p.a));
     const row = el("div", "wbcrow");
-    const sb = el("button", "wbbtn dark"); sb.type = "button"; sb.innerHTML = wbIcon(S.show ? "eyeOff" : "eye") + "<span>" + (S.show ? "Hide answer" : "Show answer") + "</span>"; sb.onclick = () => { S.show = !S.show; push(); }; row.appendChild(sb);
-    if (S.prob < ps.length - 1) { const nb = el("button", "wbbtn"); nb.type = "button"; nb.textContent = "Next problem"; nb.onclick = () => { S.prob++; S.show = false; push(); }; row.appendChild(nb); }
+    const dk = deckWb, at = S.prob;   // on a slide: the answer is the slide's next step, and the next problem is its slide
+    const sb = el("button", "wbbtn dark"); sb.type = "button"; sb.innerHTML = wbIcon(S.show ? "eyeOff" : "eye") + "<span>" + (S.show ? "Hide answer" : "Show answer") + "</span>"; sb.onclick = dk ? () => { S.sstep = dk.shown ? 0 : dk.steps; push(); } : () => { S.show = !S.show; push(); }; row.appendChild(sb);
+    if (S.prob < ps.length - 1) { const nb = el("button", "wbbtn"); nb.type = "button"; nb.textContent = "Next problem"; nb.onclick = dk ? () => deckGo("bell", at + 1) : () => { S.prob++; S.show = false; push(); }; row.appendChild(nb); }
     body.appendChild(row); return c;
 }
 function notesCard(d) {
