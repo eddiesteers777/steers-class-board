@@ -2249,7 +2249,7 @@ export async function startApp(opts) {
     }
     writeState = writer("board/state");
     if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 20 s, and answer the Remote's "Check now"
-        import("./presence.js?v=4").then((m) => {
+        import("./presence.js?v=5").then((m) => {
             presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now,
                 snap: () => ({ screen: S.screen, screenName: screenName(S.screen), period: S.period, day: DK[S.day] || "", week: S.week,
                     panels: PANEL_LIST.filter(([k]) => S.tools.on[k]).map((x) => x[1]), look: [S.look.theme, S.look.bg, S.look.fx].join(" "), conn: ($("status") || {}).textContent || "" }) });
@@ -2304,7 +2304,7 @@ export async function startApp(opts) {
         if (document.visibilityState === "hidden") return;
         // Not connected only after 15 s with no server answer (was 5 s, which a phone's normal start could pass).
         if ((cacheSince && Date.now() - cacheSince > 15000) || (awaySince && Date.now() - awaySince > 15000)) lost();
-        if (!synced || errored || ++checks % 6) return;   // a server read about every 30 s while in view
+        if (!synced || errored || ++checks % 18) return;   // a server read about every 90 s while in view (was 30 s; Nov 29, the free daily database limit)
         // One missed check only wakes the connection; "Not connected" needs two in a row (a phone's slow answer is not a lost board).
         if (!(await store.reachable("board/state"))) { if (++misses >= 2) lost(); store.kick && store.kick(); } else { misses = 0; serverAt = Date.now(); }
     }, 5000);
