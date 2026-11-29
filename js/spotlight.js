@@ -13,6 +13,11 @@
 
    Each Spotlight screen keeps its own panels, look and drawing (boardApp.js spotApi; state in wb.spot).
    Frosted glass: translucent layers with a backdrop blur, a light top edge and a soft shadow.
+
+   The Remote opens this same view on a Chromebook (Nov 29, Eddie: "basically the same view as the spotlight view"). There
+   api.onRemote is true and api.spot runs the live lesson (js/boardApp.js lessonSpot): Back and Next step through the day's
+   screens and slides, the count opens the lesson (period, day, screens, slides), and Draw writes on the whiteboard screens.
+   Top left goes back to the Remote's controls instead of the Board Builder.
 ========================================== */
 import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=80";
 import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=44";
@@ -102,13 +107,14 @@ function build() {
     built = true; host.textContent = "";
     // top left: back
     const top = el("div", "spg sptop");
-    top.append(button("spb spback", svg(IC.back, 2.2) + "<span>Board Builder</span>", "Back to the Board Builder", () => onBack && onBack()));
+    top.append(A.onRemote ? button("spb spback", svg(IC.back, 2.2) + "<span>Controls</span>", "Back to the Remote's controls: screens, panels, tally and more", () => onBack && onBack())
+        : button("spb spback", svg(IC.back, 2.2) + "<span>Board Builder</span>", "Back to the Board Builder", () => onBack && onBack()));
     host.appendChild(top);
 
     // top right: full screen / back to normal, then put Spotlight on the live board (it follows every change from then on)
     const live = el("div", "spg splive");
     live.append(button("spb spfull", svg(IC.full), "Full screen", toggleFull), el("i", "spsep"),
-        button("spb splivebtn", "<i></i><span>Show on board</span>", "Show this on the live board", () => { A.spot.open(); flash("On the live board"); }));
+        button("spb splivebtn", "<i></i><span>Show on board</span>", "Show this on the live board", () => { if (A.onRemote) { flash(A.status().ok ? "The board shows this lesson" : A.status().text); return; } A.spot.open(); flash("On the live board"); }));
     host.appendChild(live);
 
     // bottom right: the screens
@@ -119,6 +125,12 @@ function build() {
     const more = el("div", "spg spmore"); more.id = "spMore"; more.hidden = true; more.setAttribute("role", "menu");
     more.append(button("spb spadd", svg(IC.plus, 2.2) + "<span>Add a screen after this one</span>", "Add a screen after this one", () => { more.hidden = true; if (A.spot.add()) flash("New screen"); }),
         button("spb spdel", svg(IC.trash) + "<span>Remove this screen</span>", "Remove this screen", removeScreen));
+    if (A.onRemote) {   // the Remote: nothing to add or remove here, but the lesson's slides and the Board Builder are one tap away
+        more.querySelectorAll(".spadd,.spdel").forEach((b) => { b.hidden = true; });
+        more.append(button("spb", svg(IC.edit) + "<span>Edit this lesson's slides</span>", "Open this lesson in Slides", () => { location.href = A.slEditHref(); }),
+            button("spb", svg(IC.spot) + "<span>Board Builder</span>", "Look, panels, stickers and Spotlight screens", () => { location.href = "studio.html"; }),
+            button("spb", svg(IC.grid) + "<span>Classic Remote</span>", "The Remote with its side panel (this Chromebook remembers)", () => onBack && onBack()));
+    }
     const moreBtn = button("spb spmorebtn", svg(IC.more || '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>', 2.2), "Add or remove a screen", () => { more.hidden = !more.hidden; moreBtn.setAttribute("aria-expanded", String(!more.hidden)); });
     moreBtn.setAttribute("aria-expanded", "false");
     scr.append(button("spb sparrow spback2", svg(IC.prev, 2.4), "Back a screen", () => go(-1)), button("spb spcount", "", "All screens and slides", () => openSheet(sheet === "screens" ? "" : "screens")),
@@ -179,6 +191,7 @@ function build() {
     full.append(el("i", "spsep thin"), allb, pinb);
     // Focus (phase 3): dims the board except a circle you drag; this screen only
     const fob = button("spt sptfocus", svg('<circle cx="12" cy="12" r="4"/><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>', 2) + "<span>Focus</span>", "Dim the board except a circle you move over what matters", () => setFocus(!focusOn));
+    if (A.onRemote) fob.hidden = true;   // Focus dims this screen only, and the class watches the board, not the Remote
     full.insertBefore(fob, full.firstChild.nextSibling);
     dock.appendChild(full);
     dock.appendChild(el("i", "spsep"));
@@ -337,15 +350,18 @@ function keys(e) {
 function paintFull() { const b = host && host.querySelector(".spfull"); if (!b) return; const f = isFull(); b.innerHTML = svg(f ? IC.unfull : IC.full); b.title = f ? "Leave full screen" : "Full screen"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", String(f)); setTimeout(() => A && A.fit(), 80); }
 function paint() {
     const S = A.S, T = S.tools, drawing = A.spot.draw(), p = A.spot.pages();
-    const sig = JSON.stringify([S.screen, T.on, T.min, Object.keys(T.pos), drawing, tucked, sheet, picked, p, allTools, pinMode, FAV.join(), photoGroupNow(), sheet === "screens" || sheet === "slides" ? String(T.slp) + A.spot.slides().map((x) => x.id).join(",") + A.spot.slidesReady() + JSON.stringify(A.S.wb.spot) : "", A.spot.slideIdOf(p.n), A.spot.reveal ? A.spot.reveal() : 0, A.spot.tool(), A.spot.pen(), A.spot.size(), S.look, Date.now() - delArm < 3000, picked && T.pos[picked] ? T.pos[picked].s : 0]);
+    const sig = JSON.stringify([S.screen, T.on, T.min, Object.keys(T.pos), drawing, tucked, sheet, picked, p, allTools, pinMode, FAV.join(), photoGroupNow(), sheet === "screens" || sheet === "slides" ? String(T.slp) + A.spot.slides().map((x) => x.id).join(",") + A.spot.slidesReady() + JSON.stringify(A.S.wb.spot) : "", A.spot.slideIdOf(p.n), A.spot.reveal ? A.spot.reveal() : 0, A.spot.tool(), A.spot.pen(), A.spot.size(), S.look, Date.now() - delArm < 3000, picked && T.pos[picked] ? T.pos[picked].s : 0,
+        A.onRemote ? [A.spot.canDraw(), A.nextLabel(), A.screenName(), A.status(), S.period, S.day, S.slide, S.sstep] : ""]);
     if (sig === lastSig) return; lastSig = sig;
+    if (A.onRemote && drawing && !A.spot.canDraw()) { A.spot.draw(false); lastSig = ""; paint(); return; }   // a screen with no whiteboard
     host.classList.toggle("tucked", tucked); document.body.classList.toggle("spotdraw", drawing);
     // a photo background runs edge to edge behind the board, with no frame around it
     { const ph = /^ph-[a-z]+-[a-z]+$/.test(S.look.bg || "") ? S.look.bg.slice(3) : ""; document.body.classList.toggle("spphoto", !!ph);
         // a full address: a url() inside a CSS variable is read from the stylesheet's folder
         if (ph) document.body.style.setProperty("--spph", 'url("' + new URL("photos/" + ph + ".webp", location.href).href + '")'); else document.body.style.removeProperty("--spph"); }
     // toolbar
-    host.querySelectorAll(".spm").forEach((b) => { const on = (b.dataset.m === "draw") === drawing; b.setAttribute("aria-pressed", String(on)); b.classList.toggle("on", on); });
+    host.querySelectorAll(".spm").forEach((b) => { const on = (b.dataset.m === "draw") === drawing; b.setAttribute("aria-pressed", String(on)); b.classList.toggle("on", on);
+        if (A.onRemote && b.dataset.m === "draw") { const ok = A.spot.canDraw(); b.disabled = !ok; b.title = ok ? "Draw on the whiteboard" : "Draw works on the whiteboard screens: Bellringer, Guided Notes, Whiteboard"; } });
     host.classList.toggle("spall", allTools); host.classList.toggle("sppinning", pinMode);
     { const ab = host.querySelector(".sptall"); ab.classList.toggle("on", allTools); ab.setAttribute("aria-pressed", String(allTools)); ab.querySelector("span").textContent = allTools ? "Fewer" : "All tools"; ab.title = allTools ? "Back to your toolkit" : "Show every tool";
       const pb = host.querySelector(".sptpin"); pb.hidden = !allTools; pb.classList.toggle("on", pinMode); pb.setAttribute("aria-pressed", String(pinMode)); }
@@ -366,12 +382,26 @@ function paint() {
         if (rv.steps && rv.steps <= 12) { const sm = c.querySelector(".sprv"); if (sm) { sm.textContent = ""; sm.classList.add("spdots"); for (let i = 0; i < rv.steps; i++) sm.appendChild(el("i", i < rv.at ? "on" : "")); sm.title = rv.at + " of " + rv.steps + " shown"; } }
         { const pgEl = $("spPage"); if (pgEl) pgEl.textContent = p.count > 1 ? (p.n + 1) + " of " + p.count : ""; }
         c.classList.toggle("on", sheet === "screens"); c.title = isSl ? "This screen shows a slide. Tap to see every screen and slide." : "All screens and slides";
-        const ar = host.querySelectorAll(".sparrow"); ar[0].disabled = p.n <= 0 && rv.at <= 0; ar[1].disabled = p.n >= p.count - 1 && !more;
+        const ar = host.querySelectorAll(".sparrow");
+        if (A.onRemote) {   // the live lesson: where the board is, and Next says what comes next (the classic Remote's own label)
+            const deck = S.screen === "deck" && p.count > 0 && isSl, nm = deck ? "Slide " + (p.n + 1) + " / " + p.count : A.screenName() || "Lesson";
+            const dots = c.querySelector(".spdots"); c.innerHTML = (deck ? '<i class="spslb">' + svg(IC.slides) + "</i>" : "") + "<b></b>"; c.querySelector("b").textContent = nm; if (dots) c.appendChild(dots);
+            if (!deck && rv.steps) { const sm = c.querySelector(".sprv"); if (sm) sm.remove(); }
+            c.title = "The lesson: period, day, every screen and slide"; c.setAttribute("aria-label", c.title);
+            const nl = A.nextLabel(), w = nl.replace(/^Next: /, "") || "Next";
+            ar[0].disabled = false; ar[1].disabled = nl === "Next" && !more;
+            ar[1].title = nl; ar[1].setAttribute("aria-label", nl);
+            { const t = ar[1].querySelector("span"); if (t && t.textContent !== w) t.textContent = w; }
+            { const pgEl = $("spPage"); if (pgEl) pgEl.textContent = nm; }
+        } else {
+        ar[0].disabled = p.n <= 0 && rv.at <= 0; ar[1].disabled = p.n >= p.count - 1 && !more;
         ar[1].title = more ? "Show the next piece of this slide" : "Next screen"; ar[1].setAttribute("aria-label", ar[1].title);
         { const t = ar[1].querySelector("span"), w = more ? "Next step" : "Next"; if (t && t.textContent !== w) t.textContent = w; }
         host.querySelector(".spadd").disabled = p.count >= p.max;
-        const del = host.querySelector(".spdel"); del.hidden = p.count < 2; del.classList.toggle("armed", Date.now() - delArm < 3000); }
-    { const b = host.querySelector(".splivebtn"), on = S.screen === "canvas"; b.classList.toggle("onair", on);
+        const del = host.querySelector(".spdel"); del.hidden = p.count < 2; del.classList.toggle("armed", Date.now() - delArm < 3000); } }
+    if (A.onRemote) { const b = host.querySelector(".splivebtn"), st = A.status(), t = st.ok ? "Live on the board" : st.text || "Connecting\u2026"; b.classList.toggle("onair", st.ok); b.classList.toggle("spwait", !st.ok);
+        const sp = b.querySelector("span"); if (sp.textContent !== t) sp.textContent = t; b.title = st.ok ? "The board follows this Remote" : t; b.setAttribute("aria-label", b.title); }
+    else { const b = host.querySelector(".splivebtn"), on = S.screen === "canvas"; b.classList.toggle("onair", on);
         const t = on ? "Live on the board" : "Show on board"; const sp = b.querySelector("span"); if (sp.textContent !== t) sp.textContent = t;
         b.title = on ? "The live board is showing Spotlight. Every change shows there right away." : "The live board moved to another screen. Tap to bring it back to Spotlight."; b.setAttribute("aria-label", b.title); }
     if (drawing && focusOn) { focusOn = false; }
@@ -417,7 +447,7 @@ function paintSheet() {
     const was = sh.querySelector(".spshbody"), keepTop = was && sh.dataset.k === want ? was.scrollTop : 0;
     sh.textContent = ""; sh.dataset.k = want;
     const head = el("div", "spsh");
-    if (want === "screens" || want === "slides") { screensSheet(sh, head, keepTop, want === "slides"); return; }
+    if (want === "screens" || want === "slides") { if (A.onRemote) lessonSheet(sh, head, keepTop, want === "slides"); else screensSheet(sh, head, keepTop, want === "slides"); return; }
     if (want === "look") {
         const ic = el("span", "spshi"); ic.innerHTML = svg(IC.bg); head.append(ic, el("b", null, "Background"));
         head.appendChild(button("spb spclose", svg(IC.x, 2.2), "Close", () => openSheet("")));
@@ -498,6 +528,48 @@ function screensSheet(sh, head, keepTop, slidesFirst) {
     }
     if (keepTop) body.scrollTop = keepTop;
     // the thumbs are drawn 150 wide: stretch each one to its tile
+    requestAnimationFrame(() => body.querySelectorAll(".spspv .slthumb").forEach((t) => { const w = t.parentElement.clientWidth; if (w) t.style.transform = "scale(" + (w / 150) + ")"; }));
+}
+/* ---------- The lesson, on the Remote (api.onRemote) ----------
+   What the classic Remote's side panel holds for running class, as one glass sheet: the period, the day, every screen of the
+   lesson, and its slides. A tap moves the live board at once. */
+function lessonSheet(sh, head, keepTop, slidesFirst) {
+    const S = A.S, list = A.spot.slides();
+    const ic = el("span", "spshi"); ic.innerHTML = svg(slidesFirst ? IC.slides : IC.grid); head.append(ic, el("b", null, slidesFirst ? "Slides" : "This lesson"));
+    head.appendChild(button("spb spclose", svg(IC.x, 2.2), "Close", () => openSheet(""))); sh.appendChild(head);
+    sh.className = "spg spsheet wide spscreens";
+    const body = el("div", "spshbody"); sh.appendChild(body);
+    const s1 = el("div", "spspart"), s2 = el("div", "spspart"); body.append(...(slidesFirst ? [s2, s1] : [s1, s2]));
+    // the period and the day
+    const per = A.periods();
+    if (per.length > 1) {
+        s1.appendChild(el("p", "lookh", "Period"));
+        const r = el("div", "spchips"); per.forEach(([v, t]) => { const b = button("spchip", "", t, () => { A.setPeriod(v); flash(t); }); b.textContent = t.split(",")[0]; b.setAttribute("aria-pressed", String(v === S.period)); r.appendChild(b); });
+        s1.appendChild(r);
+    }
+    s1.appendChild(el("p", "lookh", "Day"));
+    { const r = el("div", "spchips"); A.dayNames().forEach((n, i) => { const b = button("spchip", "", n, () => { A.goDay(i); flash(n); }); b.textContent = n.slice(0, 3); b.setAttribute("aria-pressed", String(i === S.day)); r.appendChild(b); }); s1.appendChild(r); }
+    // every screen of the lesson
+    s1.appendChild(el("p", "lookh", "Screens"));
+    { const r = el("div", "spchips"); A.lessonScreens().forEach(([id, n]) => { const b = button("spchip", "", n, () => { A.pickScreen(id); flash(n); }); b.textContent = n; b.setAttribute("aria-pressed", String(id === S.screen)); r.appendChild(b); }); s1.appendChild(r); }
+    // the slides
+    const h = el("div", "spslh"); h.appendChild(el("p", "lookh", "Slides for " + (A.dayName ? A.dayName() : "this lesson"))); s2.appendChild(h);
+    if (!list.length) {
+        s2.appendChild(el("p", "spnote", A.spot.slidesReady() ? "This lesson has no slides yet. Make them in the Board Builder's Slides tab." : "Getting the slides…"));
+        s2.appendChild(button("spchip wide", svg(IC.edit) + "<span>Make slides for this lesson</span>", "Open this lesson in Slides", () => { location.href = A.slEditHref(); }));
+    } else {
+        const g = el("div", "spstiles"); s2.appendChild(g);
+        list.forEach((x, i) => {
+            const on = S.screen === "deck" && S.slide === i;
+            const b = button("spstile slide" + (on ? " on" : ""), "", "Slide " + (i + 1), () => { A.spot.openSlide(x.id); flash("Slide " + (i + 1)); });
+            const pv = el("span", "spspv"); pv.appendChild(A.spot.thumb(x.s, 150));
+            b.append(el("span", "spsnum", String(i + 1)), pv, el("span", "spsnm", on ? "On the board" : x.daily ? "Every day" : "Tap to show"));
+            g.appendChild(b);
+        });
+        const r = el("div", "spchips"); r.appendChild(button("spchip wide", svg(IC.edit) + "<span>Edit these slides</span>", "Open this lesson in Slides", () => { location.href = A.slEditHref(); })); s2.appendChild(r);
+    }
+    if (keepTop) body.scrollTop = keepTop;
+    else if (S.screen === "deck" && list.length) requestAnimationFrame(() => { const t = body.querySelector(".spstile.on"); if (t) t.scrollIntoView({ block: "nearest" }); });
     requestAnimationFrame(() => body.querySelectorAll(".spspv .slthumb").forEach((t) => { const w = t.parentElement.clientWidth; if (w) t.style.transform = "scale(" + (w / 150) + ")"; }));
 }
 /** Over to the Slides tab, on this lesson, with that slide open. */
