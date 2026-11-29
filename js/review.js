@@ -9,7 +9,7 @@
 import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=58";
-import { publishWeek, unpublishWeek, classUrl, parentMessage } from "./publish.js?v=61";
+import { publishWeek, unpublishWeek, classUrl, parentMessage } from "./publish.js?v=62";
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";

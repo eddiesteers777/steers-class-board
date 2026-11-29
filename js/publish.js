@@ -11,7 +11,8 @@
 import { myName, CALERA_NAME } from "./teacherName.js?v=1";
 let ME = CALERA_NAME;   // signs the parent message; the Calera account is Mr. Steers, a new teacher their setup name
 myName().then((n) => { ME = n; }).catch(() => {});
-const DROP = new Set(["a", "ans", "answer", "answers", "work", "wrong", "key", "checked", "orig", "edited", "speedDating", "exitAnswers", "teacher", "teacherNotes"]);
+// exitKey: site-built exit ticket answers (js/siteWeek.js); fix/correct: Error Detective verdicts, which only keys print.
+const DROP = new Set(["a", "ans", "answer", "answers", "work", "wrong", "key", "checked", "orig", "edited", "speedDating", "exitAnswers", "exitKey", "fix", "correct", "teacher", "teacherNotes"]);
 
 /** A deep copy with every answer-bearing field removed. */
 export function strip(x) {
