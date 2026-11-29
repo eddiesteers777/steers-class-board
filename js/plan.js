@@ -309,6 +309,69 @@ function daySheet(i) {
     });
 }
 
+/* ---------- standard cards (Nov 28, Eddie picked option C: "Let's go with C") ----------
+   One card per picked standard under the chips, swiped sideways: the full Alabama wording and its parts, the
+   bank's problem count, one "Try one" problem with the answer hidden until tapped, and a link to Plan a Standard.
+   The wording is drawn at once from data/standards.js. The bank files (7th, 8th, Algebra I) load after the page
+   draws, only the ones the picked standards need, and then the cards fill in. On a computer, pointing at a chip
+   slides its card into view. Tapping a chip still turns the standard on or off. */
+const BANKFILE = (code) => (/^7\./.test(code) ? "g7" : /^8\./.test(code) ? "g8" : /^Alg I\./.test(code) ? "alg1" : "");
+const bankStd = {}, bankWait = {}, shown = new Set(), stripAt = {};
+function bankFile(f) {
+    if (!bankWait[f]) bankWait[f] = import("../data/stdbank/" + f + ".js?v=4").then((m) => {
+        m.default.items.forEach((x) => { (bankStd[x.std] = bankStd[x.std] || []).push(x); });
+        bankStd["@" + f] = true; drawClasses();
+    }, () => { bankStd["!" + f] = true; });
+    return bankWait[f];
+}
+function tryOne(items) {
+    const short = (x) => String(x.q).length <= 150;
+    return items.find((x) => x.lvl === 2 && short(x)) || items.find(short) || items[0];
+}
+function stdCards(cls, picked, chips) {
+    const wrap = el("div", "wp-sc"), strip = el("div", "wp-scs"), dots = el("div", "wp-scd");
+    strip.setAttribute("role", "list"); strip.setAttribute("aria-label", "This week's standards in full");
+    picked.forEach((st) => {
+        const f = BANKFILE(st.code); if (f && !bankStd["@" + f] && !bankStd["!" + f]) bankFile(f);
+        const items = bankStd[st.code] || [], card = el("article", "wp-scc"); card.dataset.code = st.code; card.setAttribute("role", "listitem");
+        const top = el("div", "wp-sct"); top.appendChild(el("b", "wp-scn", st.code));
+        if (st.critical) { const t = el("span", "wp-sccrit"); t.innerHTML = IC("star"); t.appendChild(document.createTextNode("Critical")); top.appendChild(t); }
+        if (items.length) top.appendChild(el("small", null, items.length + " problems"));
+        card.appendChild(top);
+        card.appendChild(el("p", "wp-sctx", st.text));
+        (st.parts || []).forEach((p) => { const t = p.text || p.t; if (t) card.appendChild(el("p", "wp-scp", (p.l ? p.l + ". " : "") + t)); });
+        const one = items.length ? tryOne(items) : null;
+        if (one) {
+            const tb = el("div", "wp-sctry"), q = el("p"); q.appendChild(el("span", "wp-scl", "Try one")); q.appendChild(rich(one.q)); tb.appendChild(q);
+            const key = cls + "|" + st.code;
+            if (shown.has(key)) { const a = el("p", "wp-sca"); a.appendChild(rich(one.a)); tb.appendChild(a); }
+            else { const b = btn("wp-screv", "", () => { shown.add(key); stripAt[cls] = strip.scrollLeft; drawClasses(); }); b.textContent = "Show answer"; tb.appendChild(b); }
+            card.appendChild(tb);
+        } else if (f && !bankStd["@" + f] && !bankStd["!" + f]) card.appendChild(el("p", "wp-scwait", "Loading an example…"));
+        const ft = el("div", "wp-scf");
+        if (items.length) ft.appendChild(el("span", null, [1, 2, 3].map((l) => items.filter((x) => x.lvl === l).length).join(" / ") + " by level"));
+        else ft.appendChild(el("span"));
+        const a = el("a", null, "Plan "); a.href = "std.html?code=" + encodeURIComponent(st.code) + (demo ? "&demo" : ""); a.insertAdjacentHTML("beforeend", IC("chevronRight")); a.setAttribute("aria-label", "Plan " + st.code + " on its own page");
+        ft.appendChild(a); card.appendChild(ft);
+        strip.appendChild(card);
+    });
+    wrap.appendChild(strip);
+    if (picked.length > 1) {
+        picked.forEach((st, k) => { const d = btn(k ? "" : "on", "", () => { const c = strip.children[k]; strip.scrollTo({ left: c.offsetLeft - strip.firstChild.offsetLeft, behavior: "smooth" }); }, "Show " + st.code); dots.appendChild(d); });
+        wrap.appendChild(dots);
+        const mark = () => { const w = strip.firstChild.offsetWidth || 1; const k = Math.min(picked.length - 1, Math.round(strip.scrollLeft / (w + 10))); [...dots.children].forEach((d, j) => d.classList.toggle("on", j === k)); stripAt[cls] = strip.scrollLeft; };
+        strip.addEventListener("scroll", mark, { passive: true });
+        requestAnimationFrame(() => { if (stripAt[cls]) strip.scrollLeft = stripAt[cls]; mark(); });
+    }
+    // A computer's pointer on a chip slides its card into view and lights it. Phones have no hover, so nothing changes there.
+    if (window.matchMedia && matchMedia("(hover: hover)").matches) chips.querySelectorAll(".wp-chip[data-code]").forEach((b) => {
+        const card = strip.querySelector('[data-code="' + CSS.escape(b.dataset.code) + '"]'); if (!card) return;
+        b.addEventListener("mouseenter", () => { card.classList.add("hl"); strip.scrollTo({ left: card.offsetLeft - strip.firstChild.offsetLeft, behavior: "smooth" }); });
+        b.addEventListener("mouseleave", () => card.classList.remove("hl"));
+    });
+    return wrap;
+}
+
 /* ---------- a class card ---------- */
 function drawClass(cls, label, periods) {
     const c = plan.classes[cls], card = el("section", "pw-class wp-c"), s = suggest(cls);
@@ -322,12 +385,12 @@ function drawClass(cls, label, periods) {
     const chips = el("div", "wp-chips");
     [...new Set([...s.options.slice(0, 5), ...c.standards])].forEach((code) => {
         const st = stdOf(cls, code), b = chip(code, c.standards.includes(code), () => { c.standards = c.standards.includes(code) ? c.standards.filter((x) => x !== code) : [...c.standards, code]; touch(); drawClasses(); }, "", st && st.critical ? "star" : "");
-        if (st) b.title = st.text; chips.appendChild(b);
+        b.dataset.code = code; if (st) b.title = st.text; chips.appendChild(b);
     });
     chips.appendChild(chip("All standards", false, () => stdSheet(cls, label), "more", "plus"));
     sw.appendChild(chips);
     const picked = c.standards.map((code) => stdOf(cls, code)).filter(Boolean);
-    if (picked.length) { const p = el("p", "wp-std"); picked.slice(0, 3).forEach((x, k) => { if (k) p.appendChild(document.createTextNode(" · ")); p.appendChild(el("b", null, x.code + " ")); p.appendChild(document.createTextNode(clip(x.text, 46))); }); if (picked.length > 3) p.appendChild(document.createTextNode(" · +" + (picked.length - 3))); sw.appendChild(p); }
+    if (picked.length) sw.appendChild(stdCards(cls, picked, chips));
     else sw.appendChild(el("p", "wp-std warn", "Pick at least one standard."));
     card.appendChild(sw);
 

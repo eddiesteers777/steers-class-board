@@ -323,3 +323,36 @@ html[data-mode="dark"] .wp-sheet{background:color-mix(in srgb,var(--c-surface) 8
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .wp-day b span,.wp-day em,.wp-dp small,.wp-dp span,.wp-lab{font-size:max(12px,.75rem)}
+
+/* Standard cards under the chips (Nov 28, Eddie picked option C): swipe sideways, one card per picked standard. */
+.wp-sc{display:flex;flex-direction:column;gap:6px;min-width:0;margin-top:4px}
+.wp-scs{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 6px;scroll-padding:0 16px;scrollbar-width:none;overscroll-behavior-x:contain}
+.wp-scs::-webkit-scrollbar{display:none}
+.wp-scc{flex:0 0 84%;max-width:360px;scroll-snap-align:start;border:1px solid var(--k-line2);border-radius:16px;background:color-mix(in srgb,var(--c-surface) 82%,transparent);padding:12px 14px;display:flex;flex-direction:column;gap:9px;box-shadow:0 6px 16px -12px rgba(var(--s-rgb),.4);transition:border-color .15s,box-shadow .15s}
+.wp-scc:only-child{flex-basis:100%;max-width:none}
+.wp-scc.hl{border-color:var(--s-acc,#1B4FBF);box-shadow:0 0 0 2px color-mix(in srgb,var(--s-acc,#1B4FBF) 20%,transparent)}
+.wp-sct{display:flex;align-items:center;gap:8px;min-width:0}
+.wp-scn{font-family:var(--display);font-weight:800;font-size:1.05rem;color:var(--s-acc,#1B4FBF)}
+.wp-sct small{margin-left:auto;font-size:.74rem;font-weight:700;color:var(--c-mute);white-space:nowrap}
+.wp-sccrit{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#8A5A00;background:#FFF1D6;border-radius:999px;padding:2px 8px}
+.wp-sccrit .ui-icon svg{width:11px;height:11px}
+.wp-sctx{margin:0;font-size:.86rem;line-height:1.42;color:var(--c-ink)}
+.wp-scp{margin:0;font-size:.8rem;line-height:1.4;color:var(--c-mute)}
+.wp-sctry{border-radius:12px;background:var(--s-tint,#E7EEFB);padding:9px 11px;display:grid;gap:6px;font-size:.85rem;line-height:1.4;color:var(--c-ink)}
+.wp-sctry p{margin:0}
+.wp-scl{display:block;font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--c-mute)}
+.wp-screv{justify-self:start;min-height:32px;font:inherit;font-size:.78rem;font-weight:800;color:var(--s-acc,#1B4FBF);background:var(--c-surface,#fff);border:1px solid var(--s-edge,#A9B3C4);border-radius:999px;padding:0 12px;cursor:pointer}
+.wp-sca{font-weight:800;color:var(--s-acc2,#10358A)}
+.wp-scwait{margin:0;font-size:.8rem;color:var(--c-mute)}
+.wp-scf{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.76rem;color:var(--c-mute);margin-top:auto}
+.wp-scf a{display:inline-flex;align-items:center;gap:2px;min-height:32px;color:var(--s-acc,#1B4FBF);font-weight:800;text-decoration:none;white-space:nowrap}
+.wp-scf a .ui-icon svg{width:15px;height:15px}
+.wp-scd{display:flex;gap:2px;justify-content:center}
+.wp-scd button{width:22px;height:18px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.wp-scd button::before{content:"";width:6px;height:6px;border-radius:9px;background:var(--k-line2);transition:width .2s}
+.wp-scd button.on::before{width:16px;background:var(--s-acc,#1B4FBF)}
+html[data-mode="dark"] .wp-sccrit{color:#F7D28A;background:rgba(242,179,61,.16)}
+html[data-mode="dark"] .wp-sctry{background:color-mix(in srgb,var(--s-acc,#1B4FBF) 18%,transparent)}
+html[data-mode="dark"] .wp-sca{color:var(--s-sky,#9CC2F0)}
+html[data-mode="dark"] .wp-scn,html[data-mode="dark"] .wp-scf a,html[data-mode="dark"] .wp-screv{color:var(--s-sky,#9CC2F0)}
+@media (prefers-reduced-motion:reduce){.wp-scd button::before,.wp-scc{transition:none}}
