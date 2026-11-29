@@ -253,3 +253,31 @@ body.spotmode:not(.spidle) .sppage{opacity:0}
 .spot .spfulltools::-webkit-scrollbar{display:none}
 .spot .spfulltools>*{flex-shrink:0}
 .spot.spall .spfulltools>.sprack{flex:1 1 auto;flex-shrink:1}
+
+/* ---------- The Remote's Spotlight view (Nov 29, Eddie: "basically the same view as the spotlight view") ----------
+   remote.html opens this same view over the live lesson (js/boardApp.js lessonSpot). The classic side panel and top bar are
+   one tap away (Controls). On the whiteboard screens the pen waits for Draw, as in Spotlight, and the pen row replaces the
+   board's own drawing rail. */
+body.spotmode .cbody>.rail{display:none!important}
+body.splesson .cv.drawoff>canvas{pointer-events:none}
+body.spotmode.splesson .cv .wbrail{display:none}
+body.spotdraw.splesson #stage .cv canvas{cursor:crosshair}
+.spot .sparrow.spnext span{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spot .spcount b{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.splesson .splivebtn.spwait{background:transparent;color:var(--g-ink);box-shadow:none}
+body.splesson .splivebtn.spwait i{background:#F2B33D;box-shadow:0 0 0 3px rgba(242,179,61,.22)}
+.spot .spm:disabled{opacity:.35;cursor:default}
+/* the board sits just under the top glass buttons, so they never cover its title; the whiteboard's page buttons and the
+   math tool tray lift above the toolbar */
+body.spotmode.splesson .deck{padding-top:calc(var(--m,18px) + 50px);box-sizing:border-box}
+body.spotmode.splesson .wbpages{bottom:3.7em}
+body.spotmode.splesson .wbpaper .mathmenu{bottom:6.6em}
+/* the lesson sheet reads on a white whiteboard too */
+body.splesson .spsheet{background-color:rgba(12,28,66,.86)}
+body.splesson .spscreens .lookh{margin:14px 0 2px}
+body.splesson .spscreens .spspart:first-child .lookh:first-child{margin-top:2px}
+.spot .sparrow.spnext span{max-width:150px}
+/* the button back into it from the classic Remote; never on a phone, which keeps its own Remote */
+body.phone #spotBtn,body.spotmode #spotBtn{display:none}
+/* the toolbar starts at the left edge, so the whole class toolkit fits beside the lesson's Back / Next pill */
+@media (min-width:1301px){body.splesson .spdock{left:var(--m);transform:none;max-width:calc(100vw - 3 * var(--m) - var(--scrw,320px))}}

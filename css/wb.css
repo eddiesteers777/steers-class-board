@@ -151,12 +151,14 @@ body.spotmode .spotx .wbrail{display:none}
     border:.06em solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none;transition:opacity .4s}
 body.board.idle .spotcount,body.spotmode .spotcount{opacity:0}
 
-/* panels on a Spotlight screen: frosted glass cards that pop in (a panel with its own style, .psty, keeps that style: css/panels.css) */
-#stage:has(.spotx) .card.float:not(.psty){background:rgba(250,252,255,.78);-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
+/* panels on a Spotlight screen: frosted glass cards that pop in (a panel with its own style, .psty, keeps that style: css/panels.css).
+   Nov 29 (Eddie: "the new glassy panels" on the Remote): every screen's floating panels are glass now, on the Remote, the board
+   and the Board Builder alike, so the Remote shows what the class sees. */
+#stage .card.float:not(.psty){background:rgba(250,252,255,.78);-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
     border:.06em solid rgba(255,255,255,.75);box-shadow:inset 0 .06em 0 rgba(255,255,255,.9),0 1em 2.6em rgba(2,8,26,.42);border-radius:.9em}
-#stage:has(.spotx) .float.enter,.float.sppop{animation:spPop .42s cubic-bezier(.18,.9,.22,1.25)}
+#stage:has(.spotx) .float.enter,body.splesson #stage .float.enter,.float.sppop{animation:spPop .42s cubic-bezier(.18,.9,.22,1.25)}
 @keyframes spPop{0%{opacity:0;transform:scale(.6) translateY(1em)}60%{opacity:1}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){.spot *,#stage:has(.spotx) .float.enter,.float.sppop{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.spot *,#stage:has(.spotx) .float.enter,body.splesson #stage .float.enter,.float.sppop{animation:none!important;transition:none!important}}
 /* Send to students on the board (js/liveNotes.js): the class's answers with no names, and two students' work side by side */
 .lngroupsb,.lncompare{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(44em,86%);max-height:88%;display:flex;flex-direction:column;gap:.7em;padding:1.1em 1.3em 1.2em;border-radius:1.2em;color:#F4F7FB;background:linear-gradient(160deg,rgba(8,27,69,.96),rgba(23,63,134,.96));box-shadow:0 1em 3em rgba(8,27,69,.4);backdrop-filter:blur(12px);animation:lnrise .35s ease both}
 .lncompare{width:min(60em,94%)}
