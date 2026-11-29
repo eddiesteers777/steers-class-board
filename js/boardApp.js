@@ -35,7 +35,7 @@ import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=
 import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=18";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=7";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=7";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=8";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=2";
 
 const $ = (id) => document.getElementById(id);
@@ -677,10 +677,15 @@ let mirrorOn = (() => { try { return localStorage.getItem(MIRROR_KEY) !== "off";
    screen is a phone whatever the page width says. */
 let smallTouchIs = null;
 const smallTouch = () => { if (smallTouchIs == null) { try { smallTouchIs = Math.min(screen.width, screen.height) < 600 && (matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0); } catch (e) { smallTouchIs = false; } } return smallTouchIs; };
+/* Nov 29 (slow Slides page): measured once and again only when the window changes size. Reading the page's width
+   while the page is being built made the browser lay it all out each time it asked. */
+let phoneIs = null;
+try { addEventListener("resize", () => { phoneIs = null; }); addEventListener("orientationchange", () => { phoneIs = null; }); } catch (e) { /* not in a browser */ }
 const isPhone = () => {
     if (mode === "board") return false;
+    if (phoneIs != null) return phoneIs;
     const de = document.documentElement, w = de.clientWidth || window.innerWidth, h = de.clientHeight || window.innerHeight;
-    return (Math.min(w, h) < 600 && w < 1000) || smallTouch();
+    return (phoneIs = (Math.min(w, h) < 600 && w < 1000) || smallTouch());
 };
 const phoneMirror = () => mirrorOn && isPhone();
 const PANEL_KEYS = PANEL_LIST.map((x) => x[0]);

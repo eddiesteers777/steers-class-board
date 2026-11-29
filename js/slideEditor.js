@@ -21,7 +21,7 @@
 import { SW, SH, MAX_SLIDES, MAX_DAILY, DAILY, INDEX, deckKey, newId, cleanDeck, cleanSlide, cleanEl, cleanIndex, newEl, mathBox, LAYOUTS, todaySlide, isOldToday, newToday, agendaSlide,
     fromPlan, liveContext, lessonDate, showList, revealSteps, countShown, sanitizeHtml, textOf, PALETTE, FONTS, SHAPES, GRADS, PATTERNS, LIVE, boxOf, shapePath, inkFor,
     PANEL_MINS, cleanPanels, panelWords, bankSlide, walkSlide, FRAME, GRIDS, gridCells, gridSlide, snapToGrid, THEMES, themeId, cleanTheme, BLOCKS, newBlock, freeSpot, gradCss, isAurora } from "./slides.js?v=7";
-import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=7";
+import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=8";
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, swatchBg } from "./panelStyle.js?v=3";
 import { newItem, geom, MENU as MATH_MENU, parseStep, compileExpr, PLOT } from "./mathTools.js?v=1";
 import { STICKER_SETS, WORDS, WORD_COLORS, stickerFace } from "./stickers.js?v=1";
@@ -277,8 +277,26 @@ function filmAnchor(f) {
     const r = vis.getBoundingClientRect();
     return { key: vis.dataset.key, id: vis.dataset.id, off: across ? r.left - fr.left : r.top - fr.top, across };
 }
+/* Nov 29 (Eddie: the Slides page "takes a while to load"): a week of slides is 30 or more pictures. The first few are
+   drawn with the list, so the open slide and the top of the list show at once; the rest follow a few at a time. */
+const FIRST_THUMBS = 8;
+let filmNew = 0, thumbLater = [], thumbGen = 0;
+function fillThumbs() {
+    const gen = ++thumbGen;
+    const step = () => {
+        if (gen !== thumbGen || !active) return;
+        thumbLater.splice(0, 4).forEach(([s, sig, tw, ph]) => {
+            if (!ph.isConnected) return;
+            let t = thumbs.get(s.id); if (!t || t.sig !== sig) { t = { sig, node: thumb(s, viewOpts({ edit: true, mark: false }), tw) }; thumbs.set(s.id, t); }
+            ph.replaceWith(t.node);
+        });
+        if (thumbLater.length) setTimeout(step, 16);
+    };
+    if (thumbLater.length) setTimeout(step, 16);
+}
 function drawFilm() {
     const f = $("slFilm"); if (!f) return;
+    filmNew = 0; thumbLater = [];
     // Nov 24 (Eddie: "every time I select one it goes back to the top"): keep the list where it is across the redraw
     const keepTop = f.scrollTop, keepLeft = f.scrollLeft, anchor = f.childElementCount ? filmAnchor(f) : null;
     f.textContent = ""; spotIds = inSpot();
@@ -317,6 +335,7 @@ function drawFilm() {
             if (out) on.scrollIntoView({ block: "nearest", inline: "nearest" });
         }
     }
+    fillThumbs();
 }
 /** Narrower screens (css/slidedit.css): at 1180px the slide list is thinner; at 860px it runs across under the slide. */
 const narrow = window.matchMedia("(max-width:860px)"), midSize = window.matchMedia("(max-width:1180px)");
@@ -335,8 +354,13 @@ function filmItem(key, s, i) {
     const b = el("button", "sft"); b.type = "button"; b.setAttribute("aria-label", "Slide " + (i + 1) + ": " + slideName(s) + (s.hide ? " (hidden on the board)" : ""));
     b.setAttribute("aria-current", String(cur.key === key && cur.id === s.id));
     const tw = narrow.matches ? 120 : midSize.matches ? 150 : 176, sig = JSON.stringify([s, (A.S.look || {}).theme, (A.S.look || {}).bg, lesson, images ? images.version() : 0, tw]);
-    let t = thumbs.get(s.id); if (!t || t.sig !== sig) { t = { sig, node: thumb(s, viewOpts({ edit: true, mark: false }), tw) }; thumbs.set(s.id, t); }
-    b.appendChild(t.node);
+    let t = thumbs.get(s.id);
+    if (t && t.sig === sig) b.appendChild(t.node);
+    else if (filmNew++ < FIRST_THUMBS || (cur.key === key && cur.id === s.id)) { t = { sig, node: thumb(s, viewOpts({ edit: true, mark: false }), tw) }; thumbs.set(s.id, t); b.appendChild(t.node); }
+    else {   // drawn a moment later (fillThumbs), in a box of the same size so nothing moves
+        const ph = el("div", "slthumb"); ph.style.width = tw + "px"; ph.style.height = Math.round(SH * tw / SW) + "px";
+        b.appendChild(ph); thumbLater.push([s, sig, tw, ph]);
+    }
     const pk = key + "|" + s.id, ticked = picks.has(pk);
     if (ticked) it.classList.add("picked");
     b.onclick = (e) => { if (selMode || e.shiftKey || e.ctrlKey || e.metaKey) togglePick(key, s.id, e.shiftKey); else openSlide(key, s.id); };
