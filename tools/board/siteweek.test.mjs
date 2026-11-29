@@ -70,10 +70,10 @@ const modNever = new Set(bankIds(C["8th"].quiz).concat(bankIds(C["8th"].modHomew
 ok(bankIds(mg).every((x) => !modNever.has(x)), "8th modified study guide repeats no quiz or modified homework problem");
 ok(!C["7th"].modStudyGuide && !C["8th-acc"].modStudyGuide, "only 8th has a modified study guide");
 // Guided notes (phase 3): Monday is "Guided notes" in every class
-const { STD_NOTES } = await import("../../data/stdNotes.js?v=2");
+const { STD_NOTES } = await import("../../data/stdNotes.js?v=3");
 for (const [code, e] of Object.entries(STD_NOTES)) {
-    const br = e.vocab.flatMap((v) => [...v.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1].toLowerCase()));
-    assert.ok(br.length === e.bank.length && e.bank.every((w) => br.filter((b) => b === w.toLowerCase()).length === 1), code + ": every word-bank word is one blank");
+    if (e.vocab) { const br = e.vocab.flatMap((v) => [...v.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1].toLowerCase()));
+        assert.ok(br.length === e.bank.length && e.bank.every((w) => br.filter((b) => b === w.toLowerCase()).length === 1), code + ": every word-bank word is one blank"); }
     assert.ok(e.big.length && e.steps.length && e.mod, code + ": big idea, steps, modified line");
 }
 ok(Object.keys(STD_NOTES).length >= 52, "notes words written for every 7th and 8th standard");
@@ -93,7 +93,7 @@ const mn = C["8th"].days[0].modNotes;
 ok(mn && mn.idea && mn.steps.length && mn.examples.length >= 1 && mn.examples.every((e) => e.turn && e.turn.a) && mn.practice.length === 4 && mn.errors.length === 2, "8th modified notes: idea, steps, examples with a your-turn, 4 problems, 2 watch-outs");
 ok(!C["7th"].days[0].modNotes && !C["8th-acc"].days[0].modNotes, "only 8th has modified notes");
 // Content bank (Nov 28): every site standard has content; targets, hook, the Start here example and likely errors come from it
-const SC = await import("../../js/stdContent.js?v=1"), { STANDARDS } = await import("../../data/standards.js?v=60");
+const SC = await import("../../js/stdContent.js?v=2"), { STANDARDS } = await import("../../data/standards.js?v=60");
 for (const c of SC.COURSES) await SC.loadContent(c);
 const siteCodes = [...new Set(Object.values(STANDARDS).flatMap((g) => (g.standards || []).map((x) => x.code)))];
 ok(siteCodes.length === 393 && siteCodes.every((c) => { const e = SC.contentOf(c); return e && e.teacher.length === 2 && e.student.length === 2 && e.vocab.length && e.mistakes.length >= 2 && e.example.steps.length >= 3 && e.hook; }), "content bank: all 393 site standards, every field filled");
@@ -104,6 +104,13 @@ for (const [k, c] of Object.entries(C)) {
     ok(n.examples[0].src === "content" || n.examples[0].src === "teacher", k + ": Start here is Eddie's own example or the content bank's");
     ok(c.days.filter((d) => d.lt && !d.notes).length >= 0 && c.days[0].lt.length > 10, k + ": Monday has a learning target");
 }
+for (const [k, c] of Object.entries(C)) {
+    const n = c.days[0].notes, v = SC.vocabOf(plan.classes[k].standards[0]);
+    ok(JSON.stringify(n.vocab) === JSON.stringify(v) && n.vocab.items.length >= 3 && n.vocab.items.every((x, j) => x.startsWith("[" + n.vocab.bank[j] + "]: ")), k + ": notes vocabulary is the content bank's, one blank per word");
+    const w = c.studyGuide.words;
+    ok(w.length >= 4 && w.length <= 6 && new Set(w.map((x) => x[0].toLowerCase())).size === w.length && w.every(([t, d]) => t && d && !d.toLowerCase().includes(t.toLowerCase())), k + ": study guide has 4 to 6 key words, no repeats, no giveaways");
+}
+ok(C["8th"].modStudyGuide.words.length >= 3 && C["8th"].modStudyGuide.words.length <= 4, "8th modified study guide: 3 or 4 key words");
 const ce = C["7th"].days[0].notes.examples[0];
 ok(ce.src === "content" && ce.steps.at(-1).why === "Check" && ce.steps.every((r) => !/\d\/\d/.test(r.m.replace(/\{[^}]*\}/g, "").replace(/\/\(/g, ""))), "7th Start here: the content example, fractions stacked, ends with its check");
 ok(JSON.stringify(mn.errors) === JSON.stringify(SC.mistakesOf("8.13", 2)), "8th modified notes key: likely errors are the content bank's misconceptions");
@@ -111,5 +118,5 @@ ok(JSON.stringify(mn.errors) === JSON.stringify(SC.mistakesOf("8.13", 2)), "8th 
 const p2 = JSON.parse(JSON.stringify(plan)); p2.classes["8th-acc"].standards = ["Alg I.20", "Alg I.21"]; p2.classes["8th-acc"].topic = "Unit 4: Inequalities in two variables";
 const r2 = await buildWeekFromPlan(p2), n2 = r2.week.classes["8th-acc"].days[0].notes;
 ok(!STD_NOTES["Alg I.20"] && n2.vocab && n2.vocab.items.length >= 3 && n2.vocab.items.every((v) => /^\[[^\]]+\]: /.test(v)) && !n2.bigIdea, "Alg I.20: vocabulary from the content bank, no big idea box");
-ok(r2.notes.some((x) => x.includes("Alg I.20") && x.includes("content bank")), "Week Review notes say the Alg I.20 big idea is not written yet");
+ok(r2.notes.some((x) => x.includes("Alg I.20") && x.includes("no big idea")), "Week Review notes say the Alg I.20 big idea is not written yet");
 console.log("site-built week: " + checks + " checks passed");

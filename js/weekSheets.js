@@ -310,6 +310,7 @@ export function studyGuideSheet(week, cid) {
         const b = boxed([richLine(null, e.q, e.name + ": "), richLine(null, e.shown), el("p", null, "☐ Correct   ☐ Mistake. Fix it or explain:")]);
         b.classList.add("white"); b.lastChild.appendChild(el("span", "rule w30 inl")); sheet.appendChild(b);
     });
+    if ((g.words || []).length) { sheet.appendChild(el("h2", null, "Key Words")); sheet.appendChild(keyTable(["Word", "What it means"], g.words, ["26%"])); }   // site-built guides, from the content bank (Nov 28); last page, so page 1 keeps its room for examples
     if (g.checklist && g.checklist.length) {
         sheet.appendChild(el("h2", null, "How am I doing?"));
         const t = el("table", "sh-table sh-check");

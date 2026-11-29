@@ -35,6 +35,14 @@ export function vocabOf(code, n = 4) {
     if (!terms.length) return null;
     return { bank: terms.map((v) => v.term), items: terms.map((v) => "[" + v.term + "]: " + fx(v.def)) };
 }
+/** Key words for a set of standards: up to `per` from each (same rule as vocabOf), at most `max` in all, no repeats. [[term, def]] */
+export function wordsOf(codes, per = 2, max = 6) {
+    const out = [], seen = new Set();
+    (codes || []).forEach((code) => { const c = contentOf(code); if (!c) return; let k = 0;
+        c.vocab.forEach((v) => { if (k >= per || out.length >= max || !v.term || !v.def) return; const t = v.term.toLowerCase();
+            if (seen.has(t) || v.def.toLowerCase().includes(t)) return; seen.add(t); out.push([v.term, fx(v.def)]); k++; }); });
+    return out;
+}
 /** Misconceptions for a teacher key: the wrong idea, then the fix. */
 export const mistakesOf = (code, n = 3) => { const c = contentOf(code); return c ? c.mistakes.slice(0, n).map((m) => fx(m.wrong) + " Fix: " + fx(m.fix)) : []; };
 /** Where the math is used. */
