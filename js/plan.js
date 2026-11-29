@@ -148,6 +148,7 @@ function dayPlansFor(c) {
     return (c.day || []).map((d, i) => {
         if (!d || !plan.days[i].school) return null;
         const o = { day: DAYS[i], plan: c.plans[i] };
+        if (d.std && (c.standards || []).includes(d.std)) o.standard = d.std;   // the teacher picked this day's standard
         if ((d.lt || "").trim()) o.target = d.lt.trim();
         if ((d.bell || []).length) o.bellringers = d.bell.map((b) => ({ q: b.q, a: b.a, std: b.std, bankId: b.id }));
         if (d.set) o.reviewGame = d.set.title;
@@ -409,7 +410,8 @@ function drawClass(cls, label, periods) {
         const pd = plan.days[i], d = (c.day || [])[i] || {}, n = (d.bell || []).length;
         const b = btn("wp-dp" + (!pd.school ? " is-off" : /^(Quiz|Test)$/.test(p) ? " is-qz" : pd.type === "out" ? " is-sub" : ""), "", pd.school ? () => planSheet(cls, label, i) : null);
         b.appendChild(el("small", null, DK[i])); b.appendChild(el("span", null, pd.school ? SHORT[p] || p || "Pick" : "Off"));
-        if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
+        if (pd.school && d.std && (c.standards || []).includes(d.std)) b.appendChild(el("i", "wp-dstd", d.std));   // the day's own standard
+        else if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
         if (!pd.school) b.disabled = true; else b.setAttribute("aria-label", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
         row.appendChild(b);
     });
@@ -501,6 +503,18 @@ function pickCodes(cls, c) {
 }
 function dayDrawer(cls, label, i) {
     const c = plan.classes[cls], d = dayOf(c, i), box = el("div", "pw-drawer"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label + " " + DAYS[i] + " day plan");
+    // The day's standard (Nov 29, Eddie: "Can there be a way to choose which standards are on those days"). One of the
+    // week's standards, or the site picks: notes days take the next one not yet taught, other days follow the latest notes.
+    if ((c.standards || []).length) {
+        const sf = el("div", "pw-field"); sf.appendChild(el("span", "pw-lab", "Standard for " + DAYS[i]));
+        const g = el("div", "wp-chips"), cur = (c.standards.includes(d.std) ? d.std : "");
+        const set = (v) => { d.std = v; g.querySelectorAll(".wp-chip").forEach((b) => { const on = b.dataset.code === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); touch(); drawClasses(); };
+        [["", "Let the site choose"]].concat(c.standards.map((code) => [code, code])).forEach(([code, t]) => {
+            const b = chip(t, cur === code, () => set(code)); b.dataset.code = code; const st = stdOf(cls, code); if (st) b.title = st.text; g.appendChild(b);
+        });
+        sf.appendChild(g); sf.appendChild(el("small", "pw-hint", "Notes, practice, the homework example and the agenda line that day follow this standard."));
+        box.appendChild(sf);
+    }
     box.appendChild(field("Learning target for " + DAYS[i], input(d.lt, (v) => { d.lt = v; }, "I can …"), "Leave empty and Claude writes one."));
     // Bellringers
     const bw = el("div", "pw-field"); bw.appendChild(el("span", "pw-lab", "Bellringers"));
