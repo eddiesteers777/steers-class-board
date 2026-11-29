@@ -274,6 +274,31 @@ function modNotesFor(code, pick) {
         errors: (W && W.mistakes) || mistakesOf(code, 2) };
 }
 
+/* ---------- which standard each day teaches ---------- */
+/**
+ * plans: the day plans ("Guided notes", "Practice", …), codes: the week's standards in order, picks: the teacher's
+ * per-day standard (Plan the Week's day panel; anything not in codes is ignored), school: which days are school days.
+ * Notes days without a pick take the next standard nobody has taught or picked yet; every other day follows the
+ * latest notes day (before any notes, the first standard). Returns the focus per day and the standards with no notes day.
+ */
+export function dayFocus(plans, codes, picks, school) {
+    const pk = (picks || []).map((p) => (codes.includes(p) ? p : "")), isNotes = (i) => plans[i] === "Guided notes" && (!school || school[i]);
+    const reserved = new Set(pk.filter((p, i) => p && isNotes(i))), taught = new Set(), focus = [];
+    let last = "", cyc = 0;
+    plans.forEach((k, i) => {
+        let f = pk[i];
+        if (!f && isNotes(i)) {
+            f = codes.find((x) => !taught.has(x) && !reserved.has(x)) || "";
+            if (!f && codes.length) { const at = codes.indexOf(last); f = codes[(at + 1 + cyc++) % codes.length]; }   // more notes days than standards: go round again
+        }
+        if (!f) f = last || codes[0] || "";
+        if (isNotes(i) && f) { taught.add(f); last = f; }
+        focus.push(f);
+    });
+    const anyNotes = plans.some((k, i) => isNotes(i));
+    return { focus, untaught: anyNotes ? codes.filter((x) => !taught.has(x)) : [] };
+}
+
 /* ---------- one class ---------- */
 function buildClass(plan, cid, pool, taken) {
     const c = plan.classes[cid], rnd = seeded(plan.id + ":" + cid), used = new Set(), school = plan.days.map((d) => !!d.school);
@@ -282,9 +307,9 @@ function buildClass(plan, cid, pool, taken) {
     const plans = (c.plans || []).slice(0, 5), notes = [], noteIds = new Set();
     const assess = c.assess && c.assess.kind && c.assess.kind !== "none" ? { kind: c.assess.kind, day: DK.indexOf(c.assess.day) } : null;
     const hw = homeworkPlan(c.homework, cid, school);
-    // New-content days take the week's standards in order; the rest look at the whole week.
-    let nk = 0; const focus = plans.map((k) => (NEW.includes(k) && codes.length ? codes[nk++ % codes.length] : ""));
-    focus.forEach((f, i) => { if (!f) focus[i] = codes[Math.max(0, Math.min(codes.length - 1, nk - 1))] || codes[0] || ""; });
+    // Each day's standard: the teacher's pick, else notes days take the next one not yet taught and other days follow the latest notes.
+    const { focus, untaught } = dayFocus(plans, codes, plans.map((k, i) => ((c.day || [])[i] || {}).std), school);
+    if (untaught.length) notes.push(LABEL[cid] + ": " + untaught.join(", ") + (untaught.length === 1 ? " has" : " have") + " no guided notes day this week. Pick it on a day in Plan the Week, or teach it another way.");
     // Bellringers: the teacher's picks as picked; days without picks get 2 from the week and 2 review.
     const bells = plan.days.map((d, i) => {
         if (!school[i]) return [];
@@ -362,7 +387,7 @@ function buildClass(plan, cid, pool, taken) {
         const word = cid === "7th" ? "Extra Practice" : "Homework Packet";
         const fOf = (n) => (codes.length ? codes[n % codes.length] : ""), rest = (f) => [f].concat(codes.filter((x) => x !== f));
         const days = hw.days.map((i, n) => {
-            const f = fOf(n), ex = take(mine, [f], 1, used, rnd, [1, 2], goodExample)[0];   // the example is always the day's own standard, or none
+            const f = focus[i] || fOf(n), ex = take(mine, [f], 1, used, rnd, [1, 2], goodExample)[0];   // that night's standard (the day's own), and its example, or none
             const steps = ex ? walkLines(ex).map((l) => l.m + (l.why ? "  (" + l.why.replace(/\.$/, "") + ")" : "")) : [];
             const ps = take(mine, [f], hw.per, used, rnd, [1, 2], (x) => x.lvl <= 2); if (ps.length < hw.per) ps.push(...take(mine, rest(f), hw.per - ps.length, used, rnd, [1, 2, 3]));
             return { day: DAYS[i], heading: DAYS[i] + " Problems" + (skillOf(f) ? ": " + skillOf(f) : ""), example: ex ? { q: ex.q, steps: steps.concat(["Answer: " + ex.a]) } : undefined, problems: ps.map((x) => prob(x)) };
@@ -370,7 +395,7 @@ function buildClass(plan, cid, pool, taken) {
         out.homework = { title: cid === "7th" ? "Weekly Extra Practice" : "Weekly Homework Packet", subtitle: LABEL[cid] + " Mathematics" + (hw.due ? " • Due " + hw.due : ""),
             directions: "Do each day's problems that night. Read the worked example first, then show your work.", file: cid === "7th" ? "Extra Practice" : word + " (Due " + (hw.due || "Thursday") + ")", days };
         if (cid === "8th") out.modHomework = { title: "Modified Homework Packet", file: "Modified Homework Packet (Due " + (hw.due || "Thursday") + ")", errors: [],
-            days: hw.days.map((i, n) => { const f = fOf(n), ex = take(mine, [f], 1, used, rnd, [1, 2], goodExample)[0];
+            days: hw.days.map((i, n) => { const f = focus[i] || fOf(n), ex = take(mine, [f], 1, used, rnd, [1, 2], goodExample)[0];
                 const ps = take(mine, rest(f), 3, used, rnd, [1, 2], (x) => x.lvl <= 2);
                 return { day: i, example: ex ? { q: ex.q, steps: walkLines(ex).map((l) => l.m), answer: ex.a } : undefined, problems: ps.map((x) => prob(x)) }; }) };
     }
