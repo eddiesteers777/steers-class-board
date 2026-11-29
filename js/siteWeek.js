@@ -26,8 +26,8 @@ import { loadWalkItems, walkOf } from "./walkBank.js?v=14";
 import { inClass } from "./stdBank.js?v=6";
 import { STD_EXAMPLES } from "../data/stdExamples.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { STD_NOTES } from "../data/stdNotes.js?v=2";
-import { targetsOf, icanOf, vocabOf, mistakesOf, hookOf, exampleOf } from "./stdContent.js?v=1";
+import { STD_NOTES } from "../data/stdNotes.js?v=3";
+import { targetsOf, icanOf, vocabOf, wordsOf, mistakesOf, hookOf, exampleOf } from "./stdContent.js?v=2";
 
 export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -171,7 +171,7 @@ function studyGuideFor(cid, c, codes, grab, rnd, assess, dateOf) {
     const tp = topicShort(c.topic), label = LABEL[cid] || cid, skill = headOf;
     const when = assess && assess.day >= 0 ? " • " + (assess.kind === "test" ? "Test " : "Quiz ") + DAYS[assess.day] + " " + dateOf(assess.day) : "";
     const icans = codes.map((x) => ican(x, cid)).filter(Boolean);
-    const g = { title: "Study Guide: " + tp, subtitle: label + " Math" + when, ican: icans.map((t) => t.replace(/^I can\s*/i, "").replace(/\.$/, "")).join("; ") + ".", examples: [], practice: [], errors: [], checklist: icans };
+    const g = { title: "Study Guide: " + tp, subtitle: label + " Math" + when, words: wordsOf(codes, 2, 6), ican: icans.map((t) => t.replace(/^I can\s*/i, "").replace(/\.$/, "")).join("; ") + ".", examples: [], practice: [], errors: [], checklist: icans };
     // Page 1: one worked example per standard (up to 3)
     codes.slice(0, 3).forEach((code, k) => {
         const ex = exampleFor(code, grab); if (!ex) return;
@@ -210,7 +210,7 @@ function modStudyGuideFor(cid, c, codes, grab) {
         return { heading: headOf(code), check: headOf(code), example: ex ? { q: ex.q, steps: ex.lines.slice(0, 5), answer: ex.answer } : undefined,
             problems: ps.map((p) => prob(p)), scoreNote: "1 point each." };
     });
-    return { title: "Study Guide: " + topicShort(c.topic), ican: codes.map((x) => ican(x, cid)).filter(Boolean)[0]?.replace(/^I can\s*/i, "") || "", words: [], chart: [], parts };
+    return { title: "Study Guide: " + topicShort(c.topic), ican: codes.map((x) => ican(x, cid)).filter(Boolean)[0]?.replace(/^I can\s*/i, "") || "", words: wordsOf(list.filter((x, k) => list.indexOf(x) === k), 2, 4), chart: [], parts };
 }
 
 /* ---------- guided notes (phase 3) ---------- */
@@ -235,8 +235,9 @@ function notesFor(cid, code, dayName, dateStr, pick, warmCodes, rnd) {
     n.targets = tg.length ? tg.slice() : [String(ican(code, cid)).replace(/^I can\s*/i, "")].filter(Boolean);
     const hook = hookOf(code); if (hook) n.hook = hook;   // "Where it's used", from the content bank
     n.warmup = pick(warmCodes, 3, [1, 2], (x) => cardOk(x) && !mcOnly(x) && String(x.q).length <= 70 && String(x.a).length <= 24).map((x) => ({ q: x.q, a: x.a, src: "bank", bankId: x.id, std: x.std }));
-    if (W) { n.vocab = { bank: W.bank.slice(), items: W.vocab.slice() }; n.bigIdea = W.big.slice(); n.steps = W.steps.slice(); }
-    else { const v = vocabOf(code); if (v) n.vocab = v; }   // no notes words written: the content bank's definitions
+    // Vocabulary: the content bank's definitions as fill-ins (Nov 28, Eddie: "Do it"); a bank/vocab pair written in stdNotes still wins.
+    const v = W && W.vocab ? { bank: W.bank.slice(), items: W.vocab.slice() } : vocabOf(code); if (v) n.vocab = v;
+    if (W) { n.bigIdea = W.big.slice(); n.steps = W.steps.slice(); }
     const cb = contentExample(code), own = ownExample(code) || (cb && { title: "Start here", q: cb.q, steps: cb.steps.concat([{ m: cb.check, why: "Check" }]), src: "content", std: code });
     n.examples = (own ? [own] : []).concat(pick([code], own ? 2 : 3, [1, 2, 3], notesExample).sort((a, b) => a.lvl - b.lvl)
         .map((x) => ({ title: ["Start here", "On level", "Stretch"][x.lvl - 1] || "", q: x.q, steps: stepsOf(x), src: "bank", bankId: x.id })));
@@ -330,7 +331,7 @@ function buildClass(plan, cid, pool, taken) {
             const [, m, d] = String(plan.days[i].date).split("-").map(Number);
             const nt = notesFor(cid, code, DAYS[i], m + "/" + d, pick, warm.length ? warm : codes, rnd);
             if ((nt.examples || []).length < 2) notes.push(LABEL[cid] + ", " + DAYS[i] + ": the bank had only " + nt.examples.length + " worked example" + (nt.examples.length === 1 ? "" : "s") + " for " + code + ", so look over the notes.");
-            if (!STD_NOTES[code]) notes.push(LABEL[cid] + ", " + DAYS[i] + ": no big idea or steps are written for " + code + " yet (data/stdNotes.js), so those notes have the content bank's vocabulary and no big idea box.");
+            if (!STD_NOTES[code]) notes.push(LABEL[cid] + ", " + DAYS[i] + ": no big idea or steps are written for " + code + " yet (data/stdNotes.js), so those notes have no big idea box.");
             out.days[i].notes = nt;
             if (cid === "8th") out.days[i].modNotes = modNotesFor(code, modPick);
         });
