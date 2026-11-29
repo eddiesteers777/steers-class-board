@@ -5,21 +5,39 @@
      pub/{uid}                  { weeks: [{ id, label, dates, monday }], classes: { <cls>: { label, cls } } }
    which class.html shows to students and parents without sign-in. The student version keeps only
    what a student sheet shows: no answers, worked solutions, likely wrong answers, keys, speed dating
-   cards or Claude's check stamp, and never any student information (none is in a week file).
+   answers or Claude's check stamp (the student homework packet and speed dating cards go as hw / sd), and never any student information (none is in a week file).
    Firestore rules: pub/{uid}/** is readable by anyone and writable only by that teacher.
 ========================================== */
 import { myName, CALERA_NAME } from "./teacherName.js?v=1";
 let ME = CALERA_NAME;   // signs the parent message; the Calera account is Mr. Steers, a new teacher their setup name
 myName().then((n) => { ME = n; }).catch(() => {});
-const DROP = new Set(["a", "ans", "answer", "answers", "work", "wrong", "key", "checked", "orig", "edited", "speedDating", "exitAnswers", "teacher", "teacherNotes"]);
+const DROP = new Set(["a", "ans", "answer", "answers", "work", "wrong", "key", "checked", "orig", "edited", "speedDating", "exitAnswers", "teacher", "teacherNotes",
+    "exitKey", "correct", "fix"]);   // Nov 29: exit ticket answers (site-built notes) and error detective verdicts/fixes were reaching the public copy
+const BLANK = new Set(["full"]);   // a guided step's filled-in line: the key only. Kept as "" so the student copy still shows the step's starter line (weekSheets notesSheet).
 
 /** A deep copy with every answer-bearing field removed. */
 export function strip(x) {
     if (Array.isArray(x)) return x.map(strip);
     if (!x || typeof x !== "object") return x;
     const out = {};
-    for (const [k, v] of Object.entries(x)) if (!DROP.has(k) && !k.startsWith("_")) out[k] = strip(v);
+    for (const [k, v] of Object.entries(x)) if (BLANK.has(k)) out[k] = ""; else if (!DROP.has(k) && !k.startsWith("_")) out[k] = strip(v);
     return out;
+}
+
+/* Student copies of the homework packet and the speed dating sheets (Nov 29: the class page prints them).
+   Only what the student sheet shows: problem text and the worked example. Never answers, work, likely wrong
+   answers, skills, setup or review notes (those stay on the teacher key). The modified homework is not posted. */
+const qOnly = (list) => (list || []).filter((p) => p && p.q).map((p) => ({ q: p.q }));
+const exOnly = (ex) => (ex && ex.q ? { q: ex.q, steps: (ex.steps || []).slice() } : undefined);
+export function hwStudent(h) {
+    if (!h || typeof h !== "object" || !(h.days || []).some((d) => (d.problems || []).length)) return undefined;
+    return { title: h.title || "", subtitle: h.subtitle || "", directions: h.directions || "", space: h.space, pagePerDay: !!h.pagePerDay,
+        days: h.days.map((d) => ({ day: d.day || "", heading: d.heading || "", example: exOnly(d.example), problems: qOnly(d.problems) })) };
+}
+export function sdStudent(s) {
+    if (!s || typeof s !== "object" || !(s.cards || []).length) return undefined;
+    return { title: s.title || "", prefix: s.prefix || "", rounds: s.rounds, cardSize: s.cardSize, cardHeight: s.cardHeight,
+        cards: qOnly(s.cards), example: exOnly(s.example), early: qOnly(s.early), errorItem: s.errorItem && s.errorItem.q ? { q: s.errorItem.q } : undefined };
 }
 
 const BADLINK = /\b(key|keys|test|jeopardy|answers?)\b/i;
@@ -32,11 +50,15 @@ export function studentClass(c, extra) {
             reminders: d.reminders || [], lt: d.lt || "", bellNote: d.bellNote, problems: (d.problems || []).map((p) => ({ q: p.q })), notes: d.notes || undefined
         })),
         bellringer: c.bellringer, studyGuide: c.studyGuide,
+        hw: hwStudent(c.homework), sd: sdStudent(c.speedDating),
         links: (c.links || []).filter((l) => l && l.u && /^https:\/\//.test(l.u) && !BADLINK.test((l.t || "") + " " + l.u)),
         videos: (c.videos || []).filter((v) => v && (v.id || v.u)).slice(0, 6)
     });
     return Object.assign(s, extra || {});
 }
+
+/** 2: the student week carries hw (homework packet) and sd (speed dating cards and recording sheet). */
+export const PUB_V = 2;
 
 /** Write the student week and update the index. store = boardStore (rooms.save writes full paths). */
 export async function publishWeek(store, uid, week, plan) {
@@ -45,7 +67,7 @@ export async function publishWeek(store, uid, week, plan) {
         const pc = plan && plan.classes && plan.classes[k];
         classes[k] = studentClass(c, { topic: (pc && pc.topic) || "", homework: (pc && pc.homework) || "" });
     });
-    const doc = { id: week.id, label: week.label || week.id, dates: week.dates || "", monday: week.monday || "", at: Date.now(), classes };
+    const doc = { id: week.id, label: week.label || week.id, dates: week.dates || "", monday: week.monday || "", at: Date.now(), pv: PUB_V, classes };
     await store.rooms.save("pub/" + uid + "/weeks/" + week.id, JSON.parse(JSON.stringify(doc)));
     const idx = (await store.rooms.get("pub/" + uid)) || {};
     const weeks = (idx.weeks || []).filter((w) => w.id !== week.id).concat([{ id: doc.id, label: doc.label, dates: doc.dates, monday: doc.monday }])

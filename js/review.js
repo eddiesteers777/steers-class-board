@@ -9,7 +9,7 @@
 import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=58";
-import { publishWeek, unpublishWeek, classUrl, parentMessage } from "./publish.js?v=61";
+import { publishWeek, unpublishWeek, classUrl, parentMessage, PUB_V } from "./publish.js?v=62";
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
@@ -534,11 +534,18 @@ async function setApproved(on) {
 $("saveBtn").onclick = saveWeek;
 window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
+/* An approved week posted before the Class Pages carried homework and speed dating (publish v2, Nov 29)
+   is posted again once, quietly, when Week Review opens it. Nothing else changes. */
+async function refreshPub(me) {
+    if (demo || !week || !approved() || !canPublish()) return;
+    try { const d = await store.rooms.get("pub/" + uid + "/weeks/" + id); if (me !== my || (d && (+d.pv || 0) >= PUB_V)) return; await publishWeek(store, uid, week, plan); } catch (e) { /* the next save posts it */ }
+}
+
 /* ---------- open a week ---------- */
 function openWeek(wid) {
     id = wid; week = null; plan = null; dirty = false; $("saveBtn").hidden = true; const me = ++my;
     history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
-    let got = 0; const both = () => { if (me === my && ++got >= 2) { $("skel").hidden = true; $("view").hidden = false; draw(); } };
+    let got = 0; const both = () => { if (me === my && ++got >= 2) { $("skel").hidden = true; $("view").hidden = false; draw(); refreshPub(me); } };
     $("view").hidden = true; $("skel").hidden = false;
     co = {}; store.watch("closeout/" + id, (s) => { if (me !== my || s.pending) return; co = (s.exists && s.data) || {}; if (got >= 2) drawClose(); }, () => {});
     store.watch("plans/" + id, (s) => { if (me !== my || s.pending) return; plan = (s.exists && s.data) || null; if (got >= 2) { summary(); if (!week) emptyState(); else drawChecks(); } else both(); }, both);

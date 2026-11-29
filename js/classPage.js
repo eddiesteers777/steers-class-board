@@ -1,13 +1,13 @@
 /* ==========================================
    Focal — Class Page (class.html?t=<teacher>&c=<class>). Public, no sign-in.
    What a student or parent sees for one class: this week's plan day by day, the quiz or test, homework,
-   the learning targets, every student paper ready to print (bellringer sheet, guided notes, study guide;
-   never a key), and Extra Help videos. Reads only pub/{teacher}/... (see js/publish.js).
+   the learning targets, every student paper ready to print (bellringer sheet, guided notes, homework,
+   study guide, speed dating cards and recording sheet; never a key), and Extra Help videos. Reads only pub/{teacher}/... (see js/publish.js).
    &w=week6 opens a given week; &p=notes2 opens a paper straight away.
 ========================================== */
 import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import { bellringerSheet, notesSheet, studyGuideSheet, rich } from "./weekSheets.js?v=65";
+import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=65";
 import { vidOf, videoBlock } from "./catchupVideo.js?v=2";
 
 const qs = new URLSearchParams(location.search), T = qs.get("t") || "", C = qs.get("c") || "";
@@ -24,11 +24,13 @@ function fail(msg) { $("skel").hidden = true; const m = $("main"); m.textContent
 
 /* ---------- papers ---------- */
 function openPaper(kind) {
-    const w = { id: week.id, label: week.label, dates: week.dates, monday: week.monday, classes: { [C]: cls } };
+    const w = { id: week.id, label: week.label, dates: week.dates, monday: week.monday, classes: { [C]: Object.assign({}, cls, { homework: cls.hw, speedDating: cls.sd }) } };
     let sheet = null, title = "";
     try {
         if (kind === "bell") { sheet = bellringerSheet(w, C); title = "Bellringer sheet"; }
         else if (kind === "sg") { sheet = studyGuideSheet(w, C); title = "Study guide"; }
+        else if (kind === "hw" && cls.hw) { sheet = homeworkSheet(w, C); title = homeworkTitle(w, C); }
+        else if (kind === "sd" && cls.sd) { sheet = speedDatingSheet(w, C); title = "Speed dating"; }
         else if (/^notes[0-4]$/.test(kind)) { const i = +kind.slice(5); sheet = notesSheet(w, C, i, false); title = DAYS[i] + " guided notes"; }
     } catch (e) { sheet = null; }
     if (!sheet) return;
@@ -98,7 +100,9 @@ function draw() {
     const add = (kind, title, sub) => { const b = el("button", "cp-paperbtn"); b.type = "button"; b.appendChild(el("b", null, title)); b.appendChild(el("span", null, sub)); b.onclick = () => openPaper(kind); grid.appendChild(b); };
     if (cls.days.some((d) => (d.problems || []).length)) add("bell", "Bellringer sheet", "All week, one page");
     cls.days.forEach((d, i) => { if (d.notes) add("notes" + i, (d.notes.title || "Guided notes"), DAYS[i] + "'s guided notes"); });
+    if (cls.hw) add("hw", cls.hw.title || "Homework", cls.hw.subtitle && /\bdue\b/i.test(cls.hw.subtitle) ? cls.hw.subtitle.replace(/^.*\bDue\b/i, "Due") : "This week's homework");
     if (cls.studyGuide) add("sg", cls.studyGuide.title || "Study guide", "For the quiz or test");
+    if (cls.sd) { const di = DAYS.findIndex((x) => new RegExp("\\b" + x + "\\b", "i").test(cls.sd.prefix || "")); add("sd", "Speed dating: " + (cls.sd.title || "review"), (di >= 0 ? DAYS[di] + "'s " : "") + "cards and recording sheet"); }
     (cls.links || []).forEach((l) => { const a = el("a", "cp-paperbtn"); a.href = l.u; a.target = "_blank"; a.rel = "noopener"; a.appendChild(el("b", null, l.t || "Document")); a.appendChild(el("span", null, "Opens in Google Drive")); grid.appendChild(a); });
     if (grid.children.length) { papers.appendChild(grid); m.appendChild(papers); }
 
