@@ -518,6 +518,15 @@ async function saveWeek() {
     }
     catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); }
 }
+/**
+ * Weeks approved before Nov 29 kept site-built exit answers (exitKey) and Error Detective verdicts in their public
+ * Class Page copy (publish.js now drops them). Opening such an approved week re-posts its student copy once, quietly.
+ */
+async function refreshPublic() {
+    if (!week || dirty || !approved() || !canPublish() || !/"(exitKey|fix|correct)"/.test(JSON.stringify(week))) return;
+    const k = "ab-repub-" + id + "-v62"; try { if (localStorage.getItem(k)) return; } catch (e) {}
+    try { await publishWeek(store, uid, week, plan); try { localStorage.setItem(k, "1"); } catch (e) {} } catch (e) {}
+}
 async function setApproved(on) {
     const list = (index.weeks || []).filter((x) => x && x.id !== id);
     list.push({ id, label: week.label || id, dates: week.dates || "", monday: week.monday || "", approved: !!on, at: Date.now() });
@@ -538,7 +547,7 @@ window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault()
 function openWeek(wid) {
     id = wid; week = null; plan = null; dirty = false; $("saveBtn").hidden = true; const me = ++my;
     history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
-    let got = 0; const both = () => { if (me === my && ++got >= 2) { $("skel").hidden = true; $("view").hidden = false; draw(); } };
+    let got = 0; const both = () => { if (me === my && ++got >= 2) { $("skel").hidden = true; $("view").hidden = false; draw(); refreshPublic(); } };
     $("view").hidden = true; $("skel").hidden = false;
     co = {}; store.watch("closeout/" + id, (s) => { if (me !== my || s.pending) return; co = (s.exists && s.data) || {}; if (got >= 2) drawClose(); }, () => {});
     store.watch("plans/" + id, (s) => { if (me !== my || s.pending) return; plan = (s.exists && s.data) || null; if (got >= 2) { summary(); if (!week) emptyState(); else drawChecks(); } else both(); }, both);
