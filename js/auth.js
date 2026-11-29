@@ -241,7 +241,7 @@ onAuthStateChanged(auth, (user) => {
         let waiting = false;
         if (user && !user.isAnonymous && typeof location !== "undefined") {
             try {
-                const [{ checkAccess }, { pageIsOpen }] = await Promise.all([import("./access.js?v=1"), import("./accessRules.js?v=1")]);
+                const [{ checkAccess }, { pageIsOpen }] = await Promise.all([import("./access.js?v=2"), import("./accessRules.js?v=1")]);
                 waiting = (await checkAccess(user)) === "waiting";
                 trail("access", waiting ? "not on the list" : "ok or unsure");
                 if (waiting && !pageIsOpen(location.pathname) && !result.changed) { location.replace("waiting.html"); return; }

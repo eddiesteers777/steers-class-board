@@ -23,28 +23,31 @@ export function mergeWeeks(base, extra) {
 
 /**
  * Watch the approved private weeks. onChange(list) gets the published weeks plus every approved private
- * week that has loaded, oldest first, each time that changes. Returns nothing; failures leave the published list.
+ * week that has loaded, oldest first, each time that changes. Returns stop(); failures leave the published list.
+ * Nov 29: a week that leaves the approved list stops being watched (it used to be watched until the page closed).
  */
 export function watchPrivateWeeks(store, base, onChange) {
-    const loaded = {}, watching = new Set(); let ids = [], last = "";
+    const loaded = {}, watching = new Map(); let ids = [], last = "";
     const emit = () => {
         const list = mergeWeeks(base, ids.map((id) => loaded[id]).filter(Boolean));
         const key = list.map((w) => w.id + "@" + (w._at || "")).join(",");
         if (key !== last) { last = key; onChange(list); }
     };
-    store.watch("weekfiles/index", (snap) => {
+    const stopIndex = store.watch("weekfiles/index", (snap) => {
         if (snap.pending) return;
         const weeks = (snap.exists && snap.data && Array.isArray(snap.data.weeks)) ? snap.data.weeks : [];
         ids = weeks.filter((x) => x && x.approved && typeof x.id === "string").map((x) => x.id);
+        [...watching.keys()].forEach((id) => { if (!ids.includes(id)) { const un = watching.get(id); watching.delete(id); delete loaded[id]; if (typeof un === "function") un(); } });
         ids.forEach((id) => {
-            if (watching.has(id)) return; watching.add(id);
-            store.watch("weekfiles/" + id, (s) => {
+            if (watching.has(id)) return;
+            watching.set(id, store.watch("weekfiles/" + id, (s) => {
                 if (s.pending) return; let w = null;
                 try { w = s.exists && s.data && s.data.json ? JSON.parse(s.data.json) : null; } catch (e) { w = null; }
                 loaded[id] = okWeek(w) ? Object.assign(w, { _at: (s.data && s.data.at) || 0, _private: true }) : null;
                 emit();
-            }, () => { loaded[id] = null; emit(); });
+            }, () => { loaded[id] = null; emit(); }));
         });
         emit();
     }, () => {});
+    return () => { if (typeof stopIndex === "function") stopIndex(); watching.forEach((un) => { if (typeof un === "function") un(); }); watching.clear(); };
 }

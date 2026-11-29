@@ -31,7 +31,7 @@ const remember = (k, v) => { try { if (v === undefined) return localStorage.getI
 
 export async function mountProgress() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     // This teacher's periods and the class each one is (Mr. Steers' five, or a new teacher's own from Setup).
     const PER = demo ? DEMO_PERIODS : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER), PERIODS = PER.map(([p, c]) => [p, (STANDARDS[c] && STANDARDS[c].label) || c]);

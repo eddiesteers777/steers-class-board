@@ -12,7 +12,7 @@ import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
 import { toLoginIfSignedOut } from "./signedOut.js?v=1";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
 import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
-import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=58";
+import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=59";
 import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
 import { openBankPicker, bankFor } from "./bankPick.js?v=3";
 import { rich } from "./weekSheets.js?v=61";
@@ -22,7 +22,7 @@ import { icon } from "./icons.js";
 const bellMsg = {};   // the last "Fill every day" result, per class
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

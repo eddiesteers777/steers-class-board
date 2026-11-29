@@ -30,17 +30,38 @@ export async function ready(opts) {
         if (!(opts && opts.screen)) return null;
         let owner = ""; try { owner = localStorage.getItem(TV_KEY) || ""; } catch { /* storage off: not linked */ }
         if (!/^[\w-]{6,128}$/.test(owner)) return { unlinked: true };
-        uid = owner; screenMe = user.uid;
+        uid = owner; screenMe = user.uid; openGate();
         return { uid, name: "", screen: true };
     }
     uid = user.uid;
+    if (!(await accessOk(user))) return new Promise(() => {});   // the note is on the page; no listener is ever opened
+    openGate();
     return { uid, name: user.displayName || user.email || "" };
+}
+/* Nov 29: no teacher/* listener opens until this account is known to be the owner or on the approved list
+   (js/access.js). An answer this device remembers counts at once, so the board still opens offline; it is checked
+   again in the background. "Can't tell" (offline, slow) is asked again, less and less often, never answered with a
+   listener the rules might refuse. */
+async function accessOk(user) {
+    const A = await import("./access.js?v=2");
+    const ok = (a) => a === "owner" || a === "approved";
+    if (ok(A.rememberedAccess(user.uid))) {
+        A.checkAccess(user).then((a) => { if (a === "waiting") showNoAccess("not-approved"); }).catch(() => {});
+        return true;
+    }
+    for (let i = 0; ; i++) {
+        const a = await A.checkAccess(user, i > 0);
+        if (ok(a)) { clearNoAccess(); return true; }
+        if (a === "waiting") { showNoAccess("not-approved"); return false; }
+        if (i === 1 && navigator.onLine) showNoAccess("unconfirmed");   // still asking, less and less often
+        await new Promise((r) => setTimeout(r, [3000, 10000, 30000, 60000, 300000][Math.min(i, 4)]));
+    }
 }
 
 /** On a linked screen: next(true) while the teacher's link to this screen is there, next(false) once it is gone. */
 export function watchLink(next) {
     if (!screenMe) return () => {};
-    return listen(() => ref(`tv/${screenMe}`), (snap) => { if (!snap.metadata.fromCache) next(snap.exists()); }, (e) => { if (e && e.code === "permission-denied") next(false); });
+    return listen(() => ref(`tv/${screenMe}`), (snap) => { if (!snap.metadata.fromCache) next(snap.exists()); }, (e) => { if (e && e.code === "permission-denied") next(false); }, false);
 }
 /** A linked screen that lost its link forgets it and goes back to the code screen. */
 export function unlinkHere() {
@@ -62,32 +83,74 @@ const ref = (path) => doc(db, `teacher/${uid}/${path}`);
  *   error(e) and then listens again on its own, sooner when the device comes back online or the
  *   tab comes back into view.
  */
-const RETRY = [1000, 2000, 4000, 8000, 15000, 30000];
 export function watch(path, next, error = () => {}) {
-    return listen(() => ref(path), (snap) => next({ exists: snap.exists(), data: snap.data(), pending: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache }), error);
+    return listen(() => ref(path), (snap) => next({ exists: snap.exists(), data: snap.data(), pending: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache }), error, false);
 }
-function listen(target, next, error) {
-    let unsub = null, stopped = false, fails = 0, timer = 0;
+const RETRY = [1000, 2000, 4000, 8000, 15000, 30000, 60000, 120000, 300000];
+/* Nov 29 (the free daily read limit ran out): a listener the rules refuse is never tried again. Every refused try is
+   still charged as a read (the rules look up access/{email}), and retrying every 30 s forever from a few open tabs
+   used up 50,000 reads in a morning. Only errors that can clear up on their own (offline, a dropped connection, the
+   server busy) are retried, backing off to every 5 minutes. A refused listener on the teacher's own data shows the
+   "no access" note instead. A student game room can be refused for a moment while it is being made, so a room
+   listener gets 5 more tries and then stops. */
+let gateOpen = false, openGate = () => {};
+const gate = new Promise((r) => { openGate = () => { gateOpen = true; r(); }; });
+const REFUSED = new Set(["permission-denied", "unauthenticated"]);
+function listen(target, next, error, room) {
+    let unsub = null, stopped = false, fails = 0, refused = 0, timer = 0;
     const start = () => {
         clearTimeout(timer); timer = 0;
-        if (stopped || unsub) return;
+        if (stopped || unsub || (!room && noAccess)) return;
         unsub = onSnapshot(target(), { includeMetadataChanges: true },
-            (snap) => { fails = 0; next(snap); },
+            (snap) => { fails = 0; refused = 0; next(snap); },
             (e) => {
                 unsub = null; fails++;
                 try { error(e, fails); } catch { /* the page's handler must not stop the retry */ }
-                if (!stopped) timer = setTimeout(start, RETRY[Math.min(fails - 1, RETRY.length - 1)]);
+                if (stopped) return;
+                if (e && REFUSED.has(e.code)) {
+                    if (!room) { stopped = true; showNoAccess(e.code); return; }
+                    if (++refused > 5) { stopped = true; return; }
+                }
+                timer = setTimeout(start, RETRY[Math.min(fails - 1, RETRY.length - 1)]);
             });
     };
-    const soon = () => { if (!stopped && !unsub && document.visibilityState !== "hidden") start(); };
+    const soon = () => { if (!stopped && !unsub && gateOpen && document.visibilityState !== "hidden") start(); };
     window.addEventListener("online", soon);
     document.addEventListener("visibilitychange", soon);
-    start();
+    // The teacher's own data waits until ready() has confirmed access (a page asking early once listened to teacher/null/...).
+    if (room || gateOpen) start(); else gate.then(start);
     return () => {
         stopped = true; clearTimeout(timer);
         window.removeEventListener("online", soon); document.removeEventListener("visibilitychange", soon);
         if (unsub) { unsub(); unsub = null; }
     };
+}
+
+/* ---------- no access ----------
+   This Google account can't read the teacher data (not the owner and not on the approved list, or signed out
+   underneath the page). Say so on the page, once, instead of trying again and again. */
+let noAccess = "";
+export const hasNoAccess = () => !!noAccess;
+function clearNoAccess() { if (noAccess !== "unconfirmed") return; noAccess = ""; try { const n = document.getElementById("noAccessNote"); if (n) n.remove(); } catch { /* fine */ } }
+function showNoAccess(code) {
+    if (noAccess || screenMe) return;   // a linked screen handles a lost link itself (watchLink)
+    noAccess = code || "permission-denied";
+    try { window.dispatchEvent(new CustomEvent("anchor:noaccess", { detail: { code: noAccess } })); } catch { /* old browser */ }
+    if (typeof document === "undefined" || document.getElementById("noAccessNote")) return;
+    const put = () => {
+        const n = document.createElement("div");
+        n.id = "noAccessNote"; n.setAttribute("role", "alert");
+        n.style.cssText = "position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483000;max-width:min(560px,calc(100vw - 32px));padding:14px 18px;border-radius:14px;background:#081B45;color:#fff;font:600 15px/1.4 'Instrument Sans',system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid #F2B33D;display:flex;gap:12px;align-items:center;flex-wrap:wrap";
+        const t = document.createElement("span"); t.style.flex = "1 1 240px";
+        t.textContent = noAccess === "unauthenticated" ? "You're signed out, so this page can't load your board. Sign in again to keep going."
+            : noAccess === "unconfirmed" ? "Anchor Board can't confirm this Google account has access, so nothing is loading yet. It will keep checking, or sign in with your teacher account."
+            : "This Google account doesn't have access to Anchor Board, so nothing is loading. Sign in with your teacher account.";
+        const b = document.createElement("button"); b.type = "button"; b.textContent = "Switch account";
+        b.style.cssText = "border:0;border-radius:999px;padding:8px 14px;background:#F2B33D;color:#081B45;font:700 14px 'Instrument Sans',system-ui,sans-serif;cursor:pointer";
+        b.onclick = async () => { try { await logout(); } catch { /* signing out is best effort */ } location.replace("login.html"); };
+        n.append(t, b); document.body.appendChild(n);
+    };
+    if (document.body) put(); else addEventListener("DOMContentLoaded", put);
 }
 
 /** Resolves true when the server answers a read of this document within ms, false otherwise. */
@@ -138,14 +201,14 @@ export const rooms = {
     uid: () => uid,
     /** One document, same snapshot shape as watch(). */
     watch(path, next, error = () => {}) {
-        return listen(() => abs(path), (snap) => next({ exists: snap.exists(), data: snap.data(), pending: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache }), error);
+        return listen(() => abs(path), (snap) => next({ exists: snap.exists(), data: snap.data(), pending: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache }), error, !String(path).startsWith("teacher/"));
     },
     /** Every document in a collection: next([{ id, data }], changedIds). */
     watchAll(path, next, error = () => {}) {
         return listen(() => collection(db, path), (snap) => {
             if (snap.metadata.hasPendingWrites) return;
             next(snap.docs.map((d) => ({ id: d.id, data: d.data() })), snap.docChanges().map((c) => c.doc.id));
-        }, error);
+        }, error, !String(path).startsWith("teacher/"));
     },
     get: async (path) => { const s = await getDoc(abs(path)); return s.exists() ? s.data() : null; },
     save: (path, data, merge) => setDoc(abs(path), data, merge ? { merge: true } : undefined),

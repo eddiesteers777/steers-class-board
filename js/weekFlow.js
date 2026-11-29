@@ -9,7 +9,7 @@
    The week shown is this school week until it is approved, then the next school week.
 ========================================== */
 import { SCHOOL_YEAR, addDays, mondayOf, isSchoolDay, nineWeeksOf } from "./schoolCal.js?v=59";
-import { weekIdFor } from "./weeksLive.js?v=58";
+import { weekIdFor } from "./weeksLive.js?v=59";
 import { allPapers } from "./weekPapers.js?v=5";
 import { plannedDecks } from "./weekSlides.js?v=7";
 

@@ -8,7 +8,7 @@
 ========================================== */
 import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
-import { weekIdFor } from "./weeksLive.js?v=58";
+import { weekIdFor } from "./weeksLive.js?v=59";
 import { publishWeek, unpublishWeek, classUrl, parentMessage, PUB_V } from "./publish.js?v=62";
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
@@ -21,7 +21,7 @@ import * as Drive from "./drive.js?v=2";
 import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=7";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

@@ -36,7 +36,7 @@
     </main>
     <script type="module">
         import { WEEKS as PUBLISHED } from "./data/weeks.js?v=64";
-        import { watchPrivateWeeks } from "./js/weeksLive.js?v=58";
+        import { watchPrivateWeeks } from "./js/weeksLive.js?v=59";
         let WEEKS = PUBLISHED;
         import { LIBRARY } from "./data/library.js?v=57";
         const DK = ["mon", "tue", "wed", "thu", "fri"], $ = (id) => document.getElementById(id);
@@ -107,7 +107,7 @@
         $("find").oninput = draw;
 
         const guest = new URLSearchParams(location.search).has("demo");   // ?demo: look without signing in (the week data is not private)
-        const store = guest ? null : await import("./js/boardStore.js?v=58");
+        const store = guest ? null : await import("./js/boardStore.js?v=60");
         const user = guest ? { name: "" } : await store.ready();
         if (!user) location.replace("login.html");
         else {

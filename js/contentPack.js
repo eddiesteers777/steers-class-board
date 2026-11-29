@@ -91,7 +91,7 @@ async function decide(uid) {
     if (!r.save && found && !trusted(saved)) {
         // Nothing saved and nothing found: ask the approved list whether this is a new teacher the owner let in.
         let access = "unknown";
-        try { const [{ checkAccess }, { auth }] = await Promise.all([import("./access.js?v=1"), import("./firebase.js")]); access = await checkAccess(auth.currentUser); } catch { /* unsure: nothing changes */ }
+        try { const [{ checkAccess }, { auth }] = await Promise.all([import("./access.js?v=2"), import("./firebase.js")]); access = await checkAccess(auth.currentUser); } catch { /* unsure: nothing changes */ }
         r = inferPack(saved, found, access);
     }
     if (r.save) await setDoc(ref, r.pack === "starter" ? { pack: "starter", how: NEW_TEACHER_HOW, at: serverTimestamp() } : { pack: "calera", how: "existing account", at: serverTimestamp() });
