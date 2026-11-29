@@ -1,7 +1,7 @@
 // Lesson slides rules: safe text, cleaning, live fields, the plan as slides. Run: node tools/board/slides.test.mjs
 import assert from "node:assert/strict";
 import { sanitizeHtml, textOf, plainHtml, cleanEl, cleanSlide, cleanDeck, cleanIndex, cleanBg, fillLive, liveContext, fromPlan, frameSlide, problemSlide,
-    todaySlide, agendaSlide, LAYOUTS, newEl, showList, revealSteps, countShown, shapePath, SHAPES, inkFor, inkOn, MAX_SLIDES, MAX_ELS, DAILY, isLessonKey, boxOf,
+    todaySlide, isOldToday, newToday, agendaSlide, LAYOUTS, newEl, showList, revealSteps, countShown, shapePath, SHAPES, inkFor, inkOn, MAX_SLIDES, MAX_ELS, DAILY, isLessonKey, boxOf,
     cleanPanels, panelWords, bankSlide, bankText, walkSlide, walkStep, GRIDS, gridCells, gridSlide, FRAME, GRADS, gradCss, isAurora, THEMES, cleanTheme, themeId } from "../../js/slides.js";
 import demoWeek from "../../data/demo-week.js";
 
@@ -98,7 +98,30 @@ t("the plan as slides: Today, each bellringer problem, each notes frame, answers
 t("every layout and new piece is already clean", () => {
     LAYOUTS.forEach(([id, , make]) => { const s = make(); assert.deepEqual(cleanSlide(JSON.parse(JSON.stringify(s))), s, id); });
     ["text", "title", "card", "sticky", "shape", "line", "table", "math", "logo"].forEach((k) => assert.ok(newEl(k) || k === "math", k));
-    assert.equal(todaySlide().els.filter((e) => e.hd).length, 6);
+    assert.equal(todaySlide().els.filter((e) => e.hd).length, 7);
+    { const s = todaySlide(); assert.deepEqual(cleanSlide(JSON.parse(JSON.stringify(s))), s, "the Today slide is already clean"); }
+});
+t("the Today slide (Nov 29): seven glass sections, the timer block, today picked out in This week, a block's own look", () => {
+    const s = todaySlide(), gl = s.els.filter((e) => e.gl);
+    assert.deepEqual(gl.map((e) => e.hd), ["Bell Ringer", "Agenda", "Supplies", "Reminders", "Bellringer Timer", "This Week", "Learning Target"]);
+    assert.equal(gl.filter((e) => e.tm).length, 1); assert.ok(s.els.some((e) => e.k === "lg"));
+    const ctx = liveContext({}, { days: [{ short: "Notes" }, { short: "Practice" }, { short: "Quiz" }] }, { bell: "B" }, 1, "Nov 30");
+    assert.equal(ctx.di, 1); assert.equal(ctx.bellsec, 300);
+    assert.equal(fillLive("{{week}}", ctx), 'Mon: Notes<br><span class="slnow">Tue: Practice</span><br>Wed: Quiz');
+    const b = cleanEl({ k: "bx", gl: 1, th: { c: "sun", f: "glossy", o: 90, r: "round" }, tm: true, html: "" });
+    assert.deepEqual(b.th, { c: "sun", f: "glossy", o: 90, r: "round" }); assert.equal(b.tm, true);
+    assert.equal(cleanEl({ k: "bx", th: { c: "sun" }, tm: true }).th, undefined, "only glass blocks keep a look");
+    assert.equal(cleanEl({ k: "bx", gl: 1, th: { c: "nope" } }).th, undefined);
+});
+t("an old Today slide, as made, can become the new one; a changed one is left alone", () => {
+    // the Today slide as Week Review made it before Nov 29
+    const G = (x, y, w, h, hd, html) => ({ k: "bx", gl: 1, x, y, w, h, hd, html });
+    const old = cleanSlide({ id: "s1", bg: { t: "board" }, nt: "say hi", els: [Object.assign(G(40, 30, 1520, 118, "", '<b>{{day}} · {{topic}}</b>  <span style="font-size:0.6em">{{date}}</span>'), { hd: "" }),
+        G(40, 180, 500, 330, "Bell Ringer", "{{bell}}"), G(560, 180, 500, 330, "Agenda", "{{agenda}}"), G(1080, 180, 480, 330, "This Week", "{{week}}"),
+        G(40, 530, 500, 330, "Supplies", "{{supplies}}"), G(560, 530, 500, 330, "Reminders", "{{reminders}}"), G(1080, 530, 480, 330, "Learning Target", "{{lt}}")] });
+    assert.equal(isOldToday(old), true); assert.equal(isOldToday(todaySlide()), false);
+    const ed = JSON.parse(JSON.stringify(old)); ed.els[1].html = "Mine"; assert.equal(isOldToday(ed), false);
+    const n = newToday(old); assert.equal(n.id, "s1"); assert.equal(n.nt, "say hi"); assert.equal(n.els.filter((e) => e.tm).length, 1);
 });
 t("every shape draws a path and text sits inside it", () => {
     SHAPES.forEach(([id]) => { const d = shapePath(id, 300, 200); assert.ok(/^M/.test(d) && !/NaN/.test(d), id); });

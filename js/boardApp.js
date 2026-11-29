@@ -34,8 +34,8 @@ import { planLink } from "./planLink.js?v=1";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=18";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=6";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=6";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=7";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=7";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=2";
 
 const $ = (id) => document.getElementById(id);
@@ -329,6 +329,8 @@ function drawDeckWb(st, dn, lk) {
     try { drawWb(st, lk.kind); } finally { deckWb = null; [S.prob, S.note, S.step, S.show] = keep; }
     slLast = "";
 }
+/** A slide's Bellringer Timer block (the Today slide, Nov 29) runs the board's own bellringer countdown, Start and Reset included. */
+function slTimer(root) { const h = root.querySelector(".sltmh"); if (!h || $("tcard")) return; h.textContent = ""; timerParts("bell", h); }
 function drawDeck(st) {
     { const dn0 = deckNow(), lk = dn0 ? planLink(dn0.s, D()) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
     const box = el("div", "deckx"), host = el("div", "deckhost"); box.appendChild(host); st.appendChild(box);
@@ -345,7 +347,7 @@ function drawDeck(st) {
     const fresh = at && was[0] === dn.s.id && +was[1] === at - 1 ? at : 0; slLast = k2;
     const r = renderSlide(dn.s, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
     r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide " + (dn.i + 1) + " of " + dn.list.length);
-    host.appendChild(r); fitSlide(host, r);
+    host.appendChild(r); fitSlide(host, r); slTimer(r);
     const cv = makeCv(); cv.classList.add("deckink"); cv.classList.toggle("drawoff", !slPen); box.appendChild(cv);
     const pen = el("button", "deckpen"); pen.type = "button"; pen.setAttribute("aria-pressed", String(slPen)); pen.title = slPen ? "Stop drawing" : "Draw on this slide"; pen.setAttribute("aria-label", pen.title); pen.innerHTML = wbIcon("pen");
     pen.onclick = () => { slPen = !slPen; sig = ""; render(); }; box.appendChild(pen);
@@ -1717,7 +1719,7 @@ function drawSpot(st) {
         const host = el("div", "deckhost spotslide"); box.appendChild(host); box.classList.add("hasslide");
         const steps = revealSteps(sl), at = Math.min(S.sstep, steps), was = slLast.split(":"), fresh = at && was[0] === sl.id && +was[1] === at - 1 ? at : 0; slLast = sl.id + ":" + at;
         const r = renderSlide(sl, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
-        r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r);
+        r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r);
     } else if (sc && sc.sl && slLoaded()) { const g = el("p", "spotgone", "This slide was deleted in Slides. The screen keeps its panels and drawing."); box.appendChild(g); }
     const cv = makeCv(); cv.classList.add("spotink");
     if (studio && !spotDraw) cv.classList.add("drawoff");

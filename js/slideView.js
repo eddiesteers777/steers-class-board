@@ -3,7 +3,7 @@
    One drawing for every place a slide shows: the board, the Remote's picture, the Board Builder's
    canvas and its little slide pictures. A slide is drawn at 1600 x 900 and scaled to fit (fitSlide).
 ========================================== */
-import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=6";
+import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=7";
 import { PANEL_COLORS } from "./panelStyle.js?v=3";
 import { drawItem, geom } from "./mathTools.js?v=1";
 import { stickerFace } from "./stickers.js?v=1";
@@ -101,7 +101,7 @@ export function paintTheme(n, th, look) {
 }
 /** A glass block (gl): a panel-look card in the slide's theme, its heading in the panel's own style. */
 function drawGlass(e, o) {
-    const d = div("sle slbx slgl" + (e.gl === 2 ? " slacc" : "")), dark = paintTheme(d, o.th, o.look);
+    const d = div("sle slbx slgl" + (e.gl === 2 ? " slacc" : "") + (e.th ? " slown" : "")), dark = paintTheme(d, e.th || o.th, o.look);   // a block's own look wins (Nov 29)
     const ink = e.fc || (dark ? "#f4f7fb" : "#14213d");
     let top = 0;
     const hs = Math.max(24, Math.min(56, Math.round(e.fs * 0.72)));
@@ -110,6 +110,13 @@ function drawGlass(e, o) {
         top = Math.round(hs * 1.9); h.style.height = top + "px"; d.appendChild(h);
     }
     const pad = e.pad, side = Math.round(pad + 6);
+    if (e.tm) {   // the bellringer timer: a still picture here; the board puts its live countdown in .sltmh (js/boardApp.js)
+        const h = div("sltmh"); h.style.left = side + "px"; h.style.right = side + "px"; h.style.top = (e.hd ? top : pad) + "px"; h.style.bottom = pad + "px";
+        h.style.fontSize = e.fs + "px"; h.style.color = ink;
+        const sec = (o.live && o.live.bellsec) || 300, c = div("sltmc"); c.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+        const bar = div("sltmb"), bt = div("sltmbt"); bar.appendChild(div("sltmbf")); bt.appendChild(div("sltmgo")); bt.lastChild.textContent = "Start"; bt.appendChild(div("sltmrs")); bt.lastChild.textContent = "Reset";
+        h.append(c, bar, bt); d.appendChild(h); return d;
+    }
     textIn(d, e, o, { l: side, r: side, t: (e.hd ? top - Math.round(pad * 0.35) : pad), b: pad }, ink, "Double-click to type");
     return d;
 }

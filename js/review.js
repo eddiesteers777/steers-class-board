@@ -18,7 +18,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 import { allPapers } from "./weekPapers.js?v=5";
 import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=5";
 import * as Drive from "./drive.js?v=2";
-import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=6";
+import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=7";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
