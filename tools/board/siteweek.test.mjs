@@ -1,7 +1,7 @@
 // Build the week on the site (js/siteWeek.js, Nov 28): a made-up plan in Plan the Week's shape goes in, a week file comes out
 // that Week Review accepts. No browser, nothing saved. node tools/board/siteweek.test.mjs
 import assert from "node:assert/strict";
-const { buildWeekFromPlan, walkLines } = await import("../../js/siteWeek.js");
+const { buildWeekFromPlan, walkLines, dayFocus } = await import("../../js/siteWeek.js");
 const { loadStdBank } = await import("../../js/stdBank.js?v=6");
 const bank = new Map((await loadStdBank()).map((x) => [x.id, x]));
 let checks = 0; const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -119,4 +119,26 @@ const p2 = JSON.parse(JSON.stringify(plan)); p2.classes["8th-acc"].standards = [
 const r2 = await buildWeekFromPlan(p2), n2 = r2.week.classes["8th-acc"].days[0].notes;
 ok(!STD_NOTES["Alg I.20"] && n2.vocab && n2.vocab.items.length >= 3 && n2.vocab.items.every((v) => /^\[[^\]]+\]: /.test(v)) && !n2.bigIdea, "Alg I.20: vocabulary from the content bank, no big idea box");
 ok(r2.notes.some((x) => x.includes("Alg I.20") && x.includes("no big idea")), "Week Review notes say the Alg I.20 big idea is not written yet");
+// Which standard each day teaches (Nov 29, Eddie: "Can there be a way to choose which standards are on those days")
+const S3 = ["8.13", "8.25", "8.14"], ALL = [true, true, true, true, true];
+let f = dayFocus(["Guided notes", "Practice", "Guided notes", "Speed dating", "Quiz"], S3, [], ALL);
+ok(f.focus.join() === "8.13,8.13,8.25,8.25,8.25" && f.untaught.join() === "8.14", "notes days take untaught standards, practice follows the latest notes, the leftover is named");
+f = dayFocus(["Guided notes", "Practice", "Guided notes", "Speed dating", "Quiz"], S3, ["8.14", "", "8.13"], ALL);
+ok(f.focus.join() === "8.14,8.14,8.13,8.13,8.13" && f.untaught.join() === "8.25", "the teacher's picks win and steer the days after them");
+f = dayFocus(["Guided notes", "Guided notes", "Guided notes", "Practice", "Quiz"], S3, ["", "", "8.13"], ALL);
+ok(f.focus.join() === "8.25,8.14,8.13,8.13,8.13" && !f.untaught.length, "a later picked notes day is kept for its own day");
+f = dayFocus(["Guided notes", "Guided notes", "Guided notes", "Practice", "Quiz"], ["7.6", "7.7"], [], ALL);
+ok(f.focus.slice(0, 3).join() === "7.6,7.7,7.6" && !f.untaught.length, "more notes days than standards goes round again");
+f = dayFocus(["Practice", "Speed dating", "Review", "Quiz", "Review"], S3, ["", "8.25"], ALL);
+ok(f.focus[0] === "8.13" && f.focus[1] === "8.25" && !f.untaught.length, "no notes days: no leftover message, picks still kept");
+ok(dayFocus(["Guided notes"], S3, ["9.99"], [true]).focus[0] === "8.13", "a pick that is not this week's standard is ignored");
+{   // a built week follows the picks: Wednesday notes on 8.14 when the teacher picks it
+    const p2 = JSON.parse(JSON.stringify(plan)); p2.id = "week6b";
+    p2.classes["8th"].plans = ["Guided notes", "Practice", "Guided notes", "Speed dating", "Quiz"];
+    p2.classes["8th"].day = [{ std: "8.25" }, {}, { std: "8.14" }, {}, {}];
+    const r = await buildWeekFromPlan(p2), c8 = r.week.classes["8th"];
+    ok(c8.days[0].notes && /8\.25/.test(c8.days[0].notes.standard) && /8\.14/.test(c8.days[2].notes.standard), "the built notes follow the teacher's picks");
+    ok(c8.homework.days[0].problems.some((x) => x.std === "8.25") && c8.homework.days[2].problems.some((x) => x.std === "8.14"), "each homework night practises that day's standard");
+    ok(r.notes.some((t) => /8\.13 has no guided notes day/.test(t)), "Week Review is told 8.13 has no notes day");
+}
 console.log("site-built week: " + checks + " checks passed");
