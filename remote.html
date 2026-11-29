@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="css/boardnav.css?v=1">
     <link rel="stylesheet" href="css/games.css?v=80">
     <link rel="stylesheet" href="css/buddy.css?v=2">
-    <link rel="stylesheet" href="css/wb.css?v=7">
+    <link rel="stylesheet" href="css/wb.css?v=8">
     <link rel="stylesheet" href="css/panels.css?v=8">
     <link rel="stylesheet" href="css/look.css?v=10">
     <link rel="stylesheet" href="css/boardglass.css?v=3">
@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/glass.css?v=2">
     <link rel="stylesheet" href="css/remotebar.css?v=2">
+    <link rel="stylesheet" href="css/spotlight.css?v=12">
 </head>
 <body class="console">
     <header class="cbar">
@@ -53,6 +54,7 @@
         <label class="field" id="weekField" hidden><span>Week</span><select id="weekSel" aria-label="Week"></select></label>
         <span class="live" id="status" role="status">Connecting…</span>
         <span class="recpill" id="recPill" hidden><i></i><b id="recTime">0:00</b><button id="recPillDone" type="button">Done</button></span>
+        <button class="btn" id="spotBtn" type="button" title="The board big, with the Spotlight toolbar">Spotlight view</button>
         <button class="btn" id="boardBtn" type="button">Board view</button>
         <details class="menu acct"><summary>Menu</summary><div class="pop"><a href="index.html">Home</a><a href="studio.html">Board Builder</a><a href="link.html">Show on another screen</a><a href="rosters.html">Rosters</a><a href="seats.html">Seating charts</a><button id="signOut" type="button">Sign out</button></div></details>
     </header>
@@ -89,9 +91,10 @@
         <p class="ttot" id="tallyTot"></p>
         <p class="tnote" id="tallyNote" role="status"></p>
     </aside>
+    <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=197";
+        import { startApp } from "./js/boardApp.js?v=198";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=58").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());
