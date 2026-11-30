@@ -1,5 +1,5 @@
 /* ==========================================
-   Focal — Class Page (class.html?t=<teacher>&c=<class>). Public, no sign-in.
+   Anchor Board — Class Page (class.html?t=<teacher>&c=<class>). Public, no sign-in.
    What a student or parent sees for one class: this week's plan day by day, the quiz or test, homework,
    the learning targets, every student paper ready to print (bellringer sheet, guided notes, homework,
    study guide, speed dating cards and recording sheet; never a key), and Extra Help videos. Reads only pub/{teacher}/... (see js/publish.js).
@@ -61,47 +61,147 @@ function videoCard(v) {
     const a = el("a", null, "Open on YouTube"); a.href = id ? "https://www.youtube.com/watch?v=" + id : v.u; a.target = "_blank"; a.rel = "noopener"; cap.appendChild(a);
     card.appendChild(cap); return card;
 }
+/* Nov 30 (Eddie: "make the class page better for the perspective of a parent, admin, student"; he picked C):
+   Today on top for students, a Mon-Fri strip whose day opens its plan, papers and catch-up video (missed a day),
+   "For families" in plain words, the papers, "Standards this week" for admins, other weeks. Same 3 reads as before. */
+const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+const offDay = (d) => /no school/i.test((d && d.agendaLine) || "");
+const isTest = (d) => /\b(quiz|test)\b/i.test((d && d.agendaLine) || "");
+let pick = -1;   // the day open under the strip
+
+function when(i, t) {   // "Today", "Tomorrow", else "Thursday"
+    const di = dayIso(week, i); if (!di) return DAYS[i];
+    if (di === t) return "Today";
+    const n = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8) + 1); if (iso(n) === di) return "Tomorrow";
+    return DAYS[i];
+}
+function btn(text, cls, fn) { const b = el("button", "cp-btn" + (cls ? " " + cls : ""), text); b.type = "button"; b.onclick = fn; return b; }
+function bellList(d) { const ol = el("ol"); (d.problems || []).forEach((p) => { const li = el("li"); li.appendChild(rich(p.q)); ol.appendChild(li); }); return ol; }
+
+function todayCard(t) {
+    const ti = cls.days.findIndex((d, i) => dayIso(week, i) === t), d = ti >= 0 ? cls.days[ti] : null;
+    const hero = el("section", "cp-hero");
+    if (d && !offDay(d)) {
+        hero.appendChild(el("p", "cp-kicker", "Today · " + DAYS[ti] + " " + md(week, ti)));
+        const h = el("h1"); h.appendChild(rich(d.agendaLine || d.short || DAYS[ti])); hero.appendChild(h);
+        if (d.lt) { const lt = el("p", "cp-lt"); lt.appendChild(rich("I can " + d.lt.replace(/^I can\s*/i, ""))); hero.appendChild(lt); }
+        const row = el("div", "cp-acts");
+        if (d.notes) row.appendChild(btn("Guided notes", "go", () => openPaper("notes" + ti)));
+        if (/study guide/i.test(d.agendaLine || "") && cls.studyGuide) row.appendChild(btn("Study guide", d.notes ? "" : "go", () => openPaper("sg")));
+        if ((d.problems || []).length) row.appendChild(btn("Bellringer", row.children.length ? "" : "go", () => { pick = ti; drawDay(); $("cp-dayview").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+        if (row.children.length) hero.appendChild(row);
+    } else {
+        hero.appendChild(el("p", "cp-kicker", week.label + " · " + week.dates));
+        hero.appendChild(el("h1", null, cls.topic ? cls.topic.replace(/^(Topic|Unit)\s+\w+:\s*/i, "") : cls.label));
+        if (d && offDay(d)) hero.appendChild(el("p", "cp-lt", "No school today."));
+    }
+    if (cls.weekLT) { const lt = el("p", "cp-lt soft"); lt.appendChild(el("b", null, "This week: ")); lt.appendChild(rich(cls.weekLT)); hero.appendChild(lt); }
+    return hero;
+}
+
+function dueTiles(t) {
+    const row = el("section", "cp-due"); row.setAttribute("aria-label", "Coming up");
+    cls.days.forEach((d, i) => {
+        if (!isTest(d) || dayIso(week, i) < t) return;
+        const f = el("div", "cp-tile hot"); f.appendChild(el("small", null, /\btest\b/i.test(d.agendaLine) ? "Test" : "Quiz"));
+        f.appendChild(el("b", null, when(i, t))); f.appendChild(el("span", null, DAYS[i] + " " + md(week, i))); row.appendChild(f);
+    });
+    const due = cls.hw && cls.hw.subtitle && /\bdue\s+(\w+)/i.exec(cls.hw.subtitle);
+    if (due || cls.homework) {
+        const f = el("div", "cp-tile"); f.appendChild(el("small", null, due ? "Homework due" : "Homework"));
+        if (due) { const di = DAYS.findIndex((x) => x.toLowerCase() === due[1].toLowerCase()); f.appendChild(el("b", null, di >= 0 ? when(di, t) : due[1])); f.appendChild(el("span", null, cls.hw.title || "Homework packet")); }
+        else f.appendChild(el("span", null, cls.homework));
+        row.appendChild(f);
+    }
+    return row.children.length ? row : null;
+}
+
+function weekStrip(t) {
+    const s = el("section", "cp-sec cp-week"); s.appendChild(el("h2", null, "This week"));
+    const strip = el("div", "cp-strip"); strip.setAttribute("role", "tablist"); strip.setAttribute("aria-label", "Days");
+    cls.days.forEach((d, i) => {
+        const di = dayIso(week, i), b = el("button", "cp-dbtn" + (di === t ? " today" : "") + (isTest(d) ? " test" : "") + (offDay(d) ? " off" : "") + (di && di < t ? " past" : ""));
+        b.type = "button"; b.setAttribute("role", "tab"); b.dataset.i = i;
+        b.appendChild(el("b", null, SHORT[i])); b.appendChild(el("span", null, offDay(d) ? "No school" : (d.short || "")));
+        b.onclick = () => { pick = i; drawDay(); };
+        strip.appendChild(b);
+    });
+    s.appendChild(strip);
+    const v = el("div", "cp-dayview"); v.id = "cp-dayview"; v.setAttribute("role", "tabpanel"); s.appendChild(v);
+    return s;
+}
+function drawDay() {
+    const v = $("cp-dayview"); if (!v) return; v.textContent = "";
+    document.querySelectorAll(".cp-dbtn").forEach((b) => { const on = +b.dataset.i === pick; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+    const d = cls.days[pick]; if (!d) return;
+    const h = el("div", "cp-dayh"); h.appendChild(el("b", null, DAYS[pick])); h.appendChild(el("span", null, md(week, pick))); v.appendChild(h);
+    const line = el("p", "cp-line"); line.appendChild(rich(d.agendaLine || "")); v.appendChild(line);
+    if (offDay(d)) return;
+    if (d.lt) { const lt = el("p", "cp-daylt"); lt.appendChild(rich("I can " + d.lt.replace(/^I can\s*/i, ""))); v.appendChild(lt); }
+    const vid = vidOf(cvDoc, C, pick), steps = [];
+    if (vid) steps.push(["Watch the catch-up video", () => videoBlock(el, vid, "Catch-up video: " + DAYS[pick])]);
+    if (d.notes) steps.push([(d.notes.title || "Guided notes") + ": print or open the notes", () => btn("Open guided notes", "go", () => openPaper("notes" + pick))]);
+    if ((d.problems || []).length) steps.push(["Try the bellringer (" + d.problems.length + ")", () => bellList(d)]);
+    if (!steps.length) return;
+    const di = dayIso(week, pick), past = di && di < iso(new Date());
+    if (past) v.appendChild(el("p", "cp-miss", "Missed " + DAYS[pick] + "? Do these in order."));
+    const ol = el("ol", "cp-steps");
+    steps.forEach(([txt, make]) => { const li = el("li"); li.appendChild(el("b", null, txt)); li.appendChild(make()); ol.appendChild(li); });
+    v.appendChild(ol);
+}
+
+function familyCard() {
+    const f = cls.fam; if (!f || !(f.stds || []).length) return null;
+    const s = el("section", "cp-card cp-fam"); s.setAttribute("aria-label", "For families");
+    s.appendChild(el("p", "cp-eyebrow", "For families"));
+    s.appendChild(el("h2", null, cls.topic ? cls.topic.replace(/^(Topic|Unit)\s+\w+:\s*/i, "") : "What we are learning"));
+    const ul = el("ul", "cp-ican"); f.stds.forEach((x) => { if (x.i) { const li = el("li"); li.appendChild(rich(x.i)); ul.appendChild(li); } }); if (ul.children.length) s.appendChild(ul);
+    if (f.ask) {
+        const box = el("div", "cp-ask"); box.appendChild(el("b", null, "Ask tonight"));
+        const q = el("p"); q.appendChild(rich(f.ask.q)); box.appendChild(q);
+        const det = el("details"); det.appendChild(el("summary", null, "See the answer")); const a = el("p"); a.appendChild(rich(f.ask.a)); det.appendChild(a); box.appendChild(det);
+        s.appendChild(box);
+    }
+    if ((f.words || []).length) {
+        const w = el("div", "cp-block"); w.appendChild(el("b", null, "Words to know"));
+        const dl = el("dl"); f.words.forEach(([t, d]) => { dl.appendChild(el("dt", null, t)); const dd = el("dd"); dd.appendChild(rich(d)); dl.appendChild(dd); }); w.appendChild(dl); s.appendChild(w);
+    }
+    if (f.oops) { const w = el("div", "cp-block"); w.appendChild(el("b", null, "Watch for this mistake")); const p = el("p"); p.appendChild(rich(f.oops.w)); w.appendChild(p); const p2 = el("p", "cp-fix"); p2.appendChild(rich(f.oops.f)); w.appendChild(p2); s.appendChild(w); }
+    if (f.hook) { const w = el("div", "cp-block"); w.appendChild(el("b", null, "Where it shows up")); const p = el("p"); p.appendChild(rich(f.hook)); w.appendChild(p); s.appendChild(w); }
+    return s;
+}
+function standardsCard() {
+    const f = cls.fam; if (!f || !(f.stds || []).length) return null;
+    const s = el("section", "cp-card cp-stds");
+    const h = el("div", "cp-sech"); h.appendChild(el("h2", null, "Standards this week")); h.appendChild(el("span", null, "Alabama Course of Study")); s.appendChild(h);
+    f.stds.forEach((x) => { const r = el("div", "cp-std"); r.appendChild(el("b", null, x.c)); const t = el("span"); t.appendChild(rich(x.t || x.i)); r.appendChild(t); s.appendChild(r); });
+    return s;
+}
+async function share() {
+    const url = location.origin + location.pathname + "?t=" + encodeURIComponent(T) + "&c=" + encodeURIComponent(C), b = $("cp-share");
+    try { if (navigator.share) { await navigator.share({ title: document.title, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; setTimeout(() => { b.textContent = "Share"; }, 2000); } catch (e) { prompt("Copy this link", url); }
+}
+
 function draw() {
     const t = iso(new Date()), m = $("main"); m.textContent = "";
     document.title = cls.label + " | " + week.label;
     $("who").textContent = cls.cls || cls.label;
+    if (!$("cp-share")) { const b = el("button", "cp-btn cp-sharebtn", "Share"); b.id = "cp-share"; b.type = "button"; b.onclick = share; document.querySelector(".cbar").appendChild(b); }
 
-    const hero = el("section", "cp-hero");
-    hero.appendChild(el("p", "cp-kicker", week.label + " · " + week.dates));
-    hero.appendChild(el("h1", null, cls.topic ? cls.topic.replace(/^(Topic|Unit)\s+\w+:\s*/i, "") : cls.label));
-    if (cls.weekLT) { const lt = el("p", "cp-lt"); lt.appendChild(el("b", null, "This week: ")); lt.appendChild(rich(cls.weekLT)); hero.appendChild(lt); }
-    const facts = el("div", "cp-facts");
-    const tests = cls.days.map((d, i) => [d, i]).filter(([d]) => /\b(quiz|test)\b/i.test(d.agendaLine || ""));
-    tests.forEach(([d, i]) => { const f = el("div", "cp-fact hot"); f.appendChild(el("b", null, /\btest\b/i.test(d.agendaLine) ? "Test" : "Quiz")); f.appendChild(el("span", null, DAYS[i] + " " + md(week, i))); facts.appendChild(f); });
-    if (cls.homework) { const f = el("div", "cp-fact"); f.appendChild(el("b", null, "Homework")); f.appendChild(el("span", null, cls.homework)); facts.appendChild(f); }
-    if (facts.children.length) hero.appendChild(facts);
-    m.appendChild(hero);
-
-    // Day by day
-    const days = el("section", "cp-days"); days.setAttribute("aria-label", "Day by day");
-    cls.days.forEach((d, i) => {
-        const di = dayIso(week, i), card = el("article", "cp-day" + (di === t ? " today" : "") + (/no school/i.test(d.agendaLine) ? " off" : ""));
-        const h = el("div", "cp-dayh"); h.appendChild(el("b", null, DAYS[i])); h.appendChild(el("span", null, md(week, i))); if (di === t) h.appendChild(el("em", null, "Today")); card.appendChild(h);
-        const line = el("p", "cp-line"); line.appendChild(rich(d.agendaLine || "")); card.appendChild(line);
-        if (d.lt && !/no school/i.test(d.agendaLine)) { const lt = el("p", "cp-daylt"); lt.appendChild(rich("I can " + d.lt.replace(/^I can\s*/i, ""))); card.appendChild(lt); }
-        if (d.notes) { const b = el("button", "cp-btn", "Guided notes"); b.type = "button"; b.onclick = () => openPaper("notes" + i); card.appendChild(b); }
-        { const v = vidOf(cvDoc, C, i); if (v) card.appendChild(videoBlock(el, v, "Missed " + DAYS[i] + "? Watch the catch-up video")); }
-        if ((d.problems || []).length) {
-            const det = el("details", "cp-bell"); det.appendChild(el("summary", null, "Bellringer (" + d.problems.length + ")"));
-            const ol = el("ol"); d.problems.forEach((p) => { const li = el("li"); li.appendChild(rich(p.q)); ol.appendChild(li); }); det.appendChild(ol); card.appendChild(det);
-        }
-        days.appendChild(card);
-    });
-    m.appendChild(days);
+    m.appendChild(todayCard(t));
+    const due = dueTiles(t); if (due) m.appendChild(due);
+    m.appendChild(weekStrip(t));
+    const fam = familyCard(); if (fam) m.appendChild(fam);
 
     // Papers to print
     const papers = el("section", "cp-sec"); papers.appendChild(el("h2", null, "Papers"));
     const grid = el("div", "cp-papers");
     const add = (kind, title, sub) => { const b = el("button", "cp-paperbtn"); b.type = "button"; b.appendChild(el("b", null, title)); b.appendChild(el("span", null, sub)); b.onclick = () => openPaper(kind); grid.appendChild(b); };
-    if (cls.days.some((d) => (d.problems || []).length)) add("bell", "Bellringer sheet", "All week, one page");
-    cls.days.forEach((d, i) => { if (d.notes) add("notes" + i, (d.notes.title || "Guided notes"), DAYS[i] + "'s guided notes"); });
     if (cls.hw) add("hw", cls.hw.title || "Homework", cls.hw.subtitle && /\bdue\b/i.test(cls.hw.subtitle) ? cls.hw.subtitle.replace(/^.*\bDue\b/i, "Due") : "This week's homework");
     if (cls.studyGuide) add("sg", cls.studyGuide.title || "Study guide", "For the quiz or test");
+    cls.days.forEach((d, i) => { if (d.notes) add("notes" + i, (d.notes.title || "Guided notes"), DAYS[i] + "'s guided notes"); });
+    if (cls.days.some((d) => (d.problems || []).length)) add("bell", "Bellringer sheet", "All week, one page");
     if (cls.sd) { const di = DAYS.findIndex((x) => new RegExp("\\b" + x + "\\b", "i").test(cls.sd.prefix || "")); add("sd", "Speed dating: " + (cls.sd.title || "review"), (di >= 0 ? DAYS[di] + "'s " : "") + "cards and recording sheet"); }
     (cls.links || []).forEach((l) => { const a = el("a", "cp-paperbtn"); a.href = l.u; a.target = "_blank"; a.rel = "noopener"; a.appendChild(el("b", null, l.t || "Document")); a.appendChild(el("span", null, "Opens in Google Drive")); grid.appendChild(a); });
     if (grid.children.length) { papers.appendChild(grid); m.appendChild(papers); }
@@ -110,6 +210,7 @@ function draw() {
         const v = el("section", "cp-sec"); v.appendChild(el("h2", null, "Extra help videos"));
         const g = el("div", "cp-videos"); cls.videos.forEach((x) => g.appendChild(videoCard(x))); v.appendChild(g); m.appendChild(v);
     }
+    const st = standardsCard(); if (st) m.appendChild(st);
 
     // Other weeks
     const others = (index.weeks || []).filter((w) => w.id !== week.id).slice(-8).reverse();
@@ -117,6 +218,10 @@ function draw() {
         const s = el("section", "cp-sec"); s.appendChild(el("h2", null, "Other weeks"));
         const row = el("div", "cp-weeks"); others.forEach((w) => { const a = el("a", "cp-chip", w.label + " · " + w.dates); a.href = setQ({ w: w.id, p: null }); row.appendChild(a); }); s.appendChild(row); m.appendChild(s);
     }
+    // The open day: today in the week, else Monday (the first school day).
+    pick = cls.days.findIndex((d, i) => dayIso(week, i) === t);
+    if (pick < 0) pick = Math.max(0, cls.days.findIndex((d) => !offDay(d)));
+    drawDay();
     $("skel").hidden = true;
     const p = qs.get("p"); if (p) openPaper(p);
 }
