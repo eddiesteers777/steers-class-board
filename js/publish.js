@@ -9,6 +9,7 @@
    Firestore rules: pub/{uid}/** is readable by anyone and writable only by that teacher.
 ========================================== */
 import { myName, CALERA_NAME } from "./teacherName.js?v=1";
+import { weekCodes, familyOf } from "./classFamily.js?v=1";
 let ME = CALERA_NAME;   // signs the parent message; the Calera account is Mr. Steers, a new teacher their setup name
 myName().then((n) => { ME = n; }).catch(() => {});
 const DROP = new Set(["a", "ans", "answer", "answers", "work", "wrong", "key", "checked", "orig", "edited", "speedDating", "exitAnswers", "teacher", "teacherNotes",
@@ -57,15 +58,19 @@ export function studentClass(c, extra) {
     return Object.assign(s, extra || {});
 }
 
-/** 2: the student week carries hw (homework packet) and sd (speed dating cards and recording sheet). */
-export const PUB_V = 2;
+/** 2: the student week carries hw (homework packet) and sd (speed dating cards and recording sheet).
+    3: each class carries fam, the "For families" card and "Standards this week" (Nov 30). */
+export const PUB_V = 3;
 
 /** Write the student week and update the index. store = boardStore (rooms.save writes full paths). */
 export async function publishWeek(store, uid, week, plan) {
     const classes = {};
+    let api = null, stds = null;   // loaded only here, so Week Review opens as fast as before
+    try { api = await import("./stdContent.js?v=2"); stds = (await import("../data/standards.js?v=60")).STANDARDS; } catch (e) { api = null; }
     Object.entries(week.classes).forEach(([k, c]) => {
         const pc = plan && plan.classes && plan.classes[k];
-        classes[k] = studentClass(c, { topic: (pc && pc.topic) || "", homework: (pc && pc.homework) || "" });
+        let fam; try { fam = familyOf(weekCodes(c, pc), api, stds); } catch (e) { fam = undefined; }
+        classes[k] = studentClass(c, { topic: (pc && pc.topic) || "", homework: (pc && pc.homework) || "", fam });
     });
     const doc = { id: week.id, label: week.label || week.id, dates: week.dates || "", monday: week.monday || "", at: Date.now(), pv: PUB_V, classes };
     await store.rooms.save("pub/" + uid + "/weeks/" + week.id, JSON.parse(JSON.stringify(doc)));
