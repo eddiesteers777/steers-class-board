@@ -67,7 +67,7 @@ function setMode(m, at) {
         const app = $("slideApp"); if (app) app.hidden = true; wantSlides = null; if (editor) editor.closeEditor();
         if (/^#slides/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* the address is a convenience */ } }
         if (!A.synced()) { wantSpot = true; return; }   // open on the saved board, once it has arrived
-        import("./spotlight.js?v=45").then((mod) => { spot = mod; if (mode === "spot") mod.openSpot(A, $("spotApp"), () => setMode("board")); })
+        import("./spotlight.js?v=46").then((mod) => { spot = mod; if (mode === "spot") mod.openSpot(A, $("spotApp"), () => setMode("board")); })
             .catch(() => { setMode("board"); note("saveNote", "Spotlight did not load. Check the connection and reload the page."); });
         return;
     }
@@ -472,16 +472,16 @@ const LINKS = [["seats.html", "Seating charts", "Desks and names for the Seating
     ["library.html", "Library", "Every week by class and unit"], ["index.html", "Bell times", "On Home, for the period clock and the timeline"]];
 /** One lesson, three ways to show it: the slides, the Spotlight screens, and how they connect. Each opens its tab. */
 function presentCard() {
-    const sl = A.spot.slides(), sc = A.spotScreens(), linked = sc.filter((x) => x.sl).length;
+    const sl = A.spot.slides(), sc = A.spotScreens();
     const box = el("div", "lpres"); box.appendChild(el("p", "lpresh", "Present this lesson"));
     const row = el("div", "lpresrow");
     const tile = (cls, t, sub, fn, label) => { const b = el("button", "lprt " + cls); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.append(el("b", null, t), el("small", null, sub)); b.onclick = fn; row.appendChild(b); return b; };
     tile("lsl", "Slides", !A.spot.slidesReady() ? "Getting them…" : sl.length ? sl.length + (sl.length === 1 ? " slide" : " slides") : "None yet: make some", () => A.goMode("slides"), "Open this lesson's slides");
-    tile("lsp", "Spotlight", sc.length ? sc.length + (sc.length === 1 ? " screen" : " screens") + (linked ? ", " + linked + " from slides" : "") : "Full screen, panels and drawing", () => A.goMode("spot"), "Open Spotlight for this lesson");
+    tile("lsp", "Present", sc.length ? sc.length + (sc.length === 1 ? " added screen" : " added screens") : "Full screen, panels and drawing", () => A.goMode("spot"), "Present this lesson full screen");
     box.appendChild(row);
-    if (sl.length && linked < sl.length) {
-        const b = el("button", "btn ghost lprall", "Bring all " + sl.length + " slides into Spotlight"); b.type = "button";
-        b.onclick = () => { A.spot.addSlides(sl.map((x) => x.id), "first"); A.goMode("spot"); }; box.appendChild(b);
+    if (sl.length) {   // Nov 30: the slides are the lesson in Present, so this starts there instead of copying them in
+        const b = el("button", "btn ghost lprall", "Present from the first slide"); b.type = "button";
+        b.onclick = () => { A.spot.openSlide(sl[0].id); A.goMode("spot"); }; box.appendChild(b);
     }
     return box;
 }

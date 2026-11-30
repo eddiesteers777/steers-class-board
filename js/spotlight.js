@@ -335,7 +335,7 @@ function focusAt(e) { focusX = Math.min(1, Math.max(0, e.clientX / innerWidth));
 function focusSize(f) { focusR = Math.min(0.5, Math.max(0.06, focusR * f)); paintFocus(); }
 let delArm = 0;
 function removeScreen() {
-    if (A.spot.pages().count < 2) { flash("This is the only screen"); return; }
+    if (A.spot.pages().count < 2 && !(A.spot.isAdded && A.spot.isAdded())) { flash("This is the only screen"); return; }
     if (Date.now() - delArm > 3000) { delArm = Date.now(); flash("Tap the trash again to remove this screen"); lastSig = ""; paint(); setTimeout(() => { lastSig = ""; paint(); }, 3100); return; }
     delArm = 0; A.spot.remove(); flash("Screen removed"); const m = $("spMore"); if (m) m.hidden = true;
 }
@@ -406,10 +406,11 @@ function paint() {
         { const pgEl = $("spPage"); if (pgEl) pgEl.textContent = p.count > 1 ? (p.n + 1) + " of " + p.count : ""; }
         c.classList.toggle("on", sheet === "screens"); c.title = isSl ? "This screen shows a slide. Tap to see every screen and slide." : "All screens and slides";
         const ar = host.querySelectorAll(".sparrow");
-        const lessonUp = A.followsLesson && S.screen !== "canvas";
-        host.querySelector(".spadd").hidden = lessonUp;
+        const added = !!(A.spot.isAdded && A.spot.isAdded()), lessonUp = A.followsLesson && (S.screen !== "canvas" || added);
         if (lessonUp) {   // the live lesson: where the board is, and Next says what comes next (the classic Remote's own label)
-            host.querySelector(".spdel").hidden = true;
+            // + Screen adds a blank screen to the lesson right after this spot; Remove only on a screen added that way
+            host.querySelector(".spadd").disabled = false;
+            { const del = host.querySelector(".spdel"); del.hidden = !added; del.classList.toggle("armed", Date.now() - delArm < 3000); }
             const deck = S.screen === "deck" && p.count > 0 && isSl, nm = deck ? "Slide " + (p.n + 1) + " / " + p.count : A.screenName() || "Lesson";
             const dots = c.querySelector(".spdots"); c.innerHTML = (deck ? '<i class="spslb">' + svg(IC.slides) + "</i>" : "") + "<b></b>"; c.querySelector("b").textContent = nm; if (dots) c.appendChild(dots);
             if (!deck && rv.steps) { const sm = c.querySelector(".sprv"); if (sm) sm.remove(); }
