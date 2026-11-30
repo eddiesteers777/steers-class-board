@@ -313,7 +313,10 @@ export async function sheetToDocx(sheet, opts) {
     else walkBlock(doc, sheet, out, { firstOnPage: true });
     await Promise.all(doc.jobs);
     if (out.length) out[0] = out[0].replace("<w:pageBreakBefore/>", "");   // the first line of the paper is already on page 1
-    const body = out.join("").replace(/\u0000PIC(\d+)\u0000/g, (_, n) => doc.drawing(+n));
+    let body = out.join("").replace(/\u0000PIC(\d+)\u0000/g, (_, n) => doc.drawing(+n));
+    // Word must have a paragraph after a closing table; a full-size one spills onto a blank last page (the bellringer sheet ends in a table)
+    const TINY = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+    body = body.replace(/(<\/w:tbl>)(?:<w:p>(?:<w:pPr>(?:(?!<w:r>|<w:p>).)*?<\/w:pPr>)?<\/w:p>|<w:p\/>)*$/, "$1" + TINY);
     const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + "><w:body>" + body
         + '<w:sectPr><w:pgSz w:w="' + PAGE_W + '" w:h="' + PAGE_H + '"/><w:pgMar w:top="' + MARGIN + '" w:right="' + MARGIN + '" w:bottom="' + MARGIN + '" w:left="' + MARGIN + '" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
     const imgs = doc.media.map((p, i) => [p, i + 1]).filter(([p]) => p && p !== "fail");

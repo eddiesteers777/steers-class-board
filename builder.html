@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/builder.css?v=66">
+    <link rel="stylesheet" href="css/builder.css?v=68">
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/topbar.css?v=2">
     <meta name="theme-color" content="#081B45">
@@ -96,9 +96,9 @@
         import { WEEKS as PUBLISHED } from "./data/weeks.js?v=64";
         import { watchPrivateWeeks } from "./js/weeksLive.js?v=59";
         let WEEKS = PUBLISHED;
-        import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet, pageCheck } from "./js/moreSheets.js?v=67";
-        import { papersFor, homeworkFile } from "./js/weekPapers.js?v=5";
-        import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=65";
+        import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet, pageCheck } from "./js/moreSheets.js?v=68";
+        import { papersFor, homeworkFile } from "./js/weekPapers.js?v=6";
+        import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=66";
         // ?demo runs on this device only, like the guest teacher page: nothing is saved to any account.
         const demo = new URLSearchParams(location.search).has("demo");
         const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=60");
@@ -280,7 +280,7 @@
             const box = $(BOX[which] || "paper_" + which), sh = box && box.querySelector(".sheet"); if (!sh) return;
             const name = titleFor(which);
             const was = btn.textContent; btn.disabled = true; btn.textContent = "Making the Word file…";
-            try { const W = await import("./js/wordDoc.js?v=3"); W.saveFile(await W.sheetToDocx(sh, { title: name }), W.fileName(name)); status("Word file saved to your Downloads", "ok"); }
+            try { const W = await import("./js/wordDoc.js?v=4"); W.saveFile(await W.sheetToDocx(sh, { title: name }), W.fileName(name)); status("Word file saved to your Downloads", "ok"); }
             catch (e) { status("The Word file could not be made: " + e.message, "bad"); }
             finally { btn.disabled = false; btn.textContent = was; }
         }

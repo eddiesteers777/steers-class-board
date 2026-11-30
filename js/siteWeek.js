@@ -315,9 +315,15 @@ function buildClass(plan, cid, pool, taken, avoid) {
         if (!school[i]) return [];
         const pd = (c.day || [])[i] || {}, picks = (pd.bell || []).filter((b) => b && b.q);
         picks.forEach((b) => { if (b.id) used.add(b.id); });
-        if (picks.length) return picks.map((b) => ({ q: b.q, a: b.a, std: b.std, src: "bank", bankId: b.id }));
-        const got = take(mine, codes, 2, used, rnd).concat(take(mine, review.length ? review : codes, 2, used, rnd, [1, 2, 3]));
-        return got.map((x) => ({ q: x.q, a: x.a, std: x.std, src: "bank", bankId: x.id }));
+        // A "Which…" bellringer carries its choices (it was printed without them before Nov 30, so it could not be answered).
+        if (picks.length) return picks.map((b) => { const x = b.id && mine.find((y) => y.id === b.id); return { q: x && x.q === b.q ? asked(x) : b.q, a: b.a, std: b.std, src: "bank", bankId: b.id }; });
+        // Review problems: short ones first, so the week fits the bellringer sheet with room to work (Nov 30); longer ones only when the bank runs short.
+        const answerable = (x) => !mcOnly(x) || (Array.isArray(x.choices) && x.choices.length >= 2);   // never a "Which…" with no choices to print
+        const quick = (x) => answerable(x) && String(x.q).length <= 110 && String(asked(x)).length <= 170 && paperOk(110)(x);
+        const two = (codes2, lv) => { const l = take(mine, codes2, 2, used, rnd, lv, quick); return l.length < 2 ? l.concat(take(mine, codes2, 2 - l.length, used, rnd, lv, answerable)) : l; };
+        // (this week's standards keep their usual pick: their short problems are the notes' error detectives and exit tickets)
+        const got = take(mine, codes, 2, used, rnd, undefined, answerable).concat(review.length ? two(review, [1, 2, 3]) : take(mine, codes, 2, used, rnd, [1, 2, 3], answerable));
+        return got.map((x) => ({ q: asked(x), a: x.a, std: x.std, src: "bank", bankId: x.id }));
     });
     const out = { label: LABEL[cid] || c.label || cid, cls: LABEL[cid] || cid, weekLT: "", bellSeconds: 300, links: [], days: [] };
     const sdDay = c.activity && c.activity.type === "Speed dating" ? DK.indexOf(c.activity.day) : -1;
