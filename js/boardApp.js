@@ -106,11 +106,14 @@ const spotId = () => "s" + Date.now().toString(36).slice(-6) + Math.random().toS
 const blankSpot = () => cleanScene({ id: spotId(), n: "Spotlight", screen: "canvas" });
 /** A screen can show one of the lesson's slides under its panels and ink: sl is that slide's id (it follows edits made in Slides). */
 const SL_ID = /^[\w-]{1,40}$/;
+/** A screen added in the middle of the lesson (Spotlight > + Screen) remembers where: at is the lesson spot it follows (posKey). */
+const AT_RE = /^(deck:[\w-]{1,40}|bell:\d{1,2}|notes:\d{1,2}|[a-z]{2,10})$/;
+function withAt(sc, at) { if (typeof at === "string" && AT_RE.test(at)) sc.at = at; return sc; }
 function withSl(sc, sl, pa) { if (typeof sl === "string" && SL_ID.test(sl)) { sc.sl = sl; if (typeof pa === "string" && pa.length < 120) sc.pa = pa; } return sc; }   // pa: the slide's own panels, once opened here
 function cleanSpot(o) {
     const out = {}; if (!o || typeof o !== "object") return out;
     Object.keys(o).filter((k) => /^[\w.-]{1,40}_[\w.-]{1,20}_d[0-4]$/.test(k)).slice(-MAX_SPOT_LESSONS).forEach((k) => {
-        const v = o[k] || {}, s = Array.isArray(v.s) ? v.s.slice(0, MAX_SPOT).map((x) => (x && typeof x === "object" ? withSl(cleanScene(Object.assign({}, x, { id: /^s[a-z0-9]{1,14}$/.test(x.id) ? x.id : spotId(), n: "Spotlight", screen: "canvas" })), x.sl, x.pa) : blankSpot())) : [];
+        const v = o[k] || {}, s = Array.isArray(v.s) ? v.s.slice(0, MAX_SPOT).map((x) => (x && typeof x === "object" ? withAt(withSl(cleanScene(Object.assign({}, x, { id: /^s[a-z0-9]{1,14}$/.test(x.id) ? x.id : spotId(), n: "Spotlight", screen: "canvas" })), x.sl, x.pa), x.at) : blankSpot())) : [];
         if (!s.length) return;
         out[k] = { n: Math.max(0, Math.min(s.length - 1, Math.floor(+v.n || 0))), s };
     });
@@ -168,7 +171,7 @@ function setStatus(t) {
     const pill = $("connPill"); if (pill) { pill.hidden = st === "ok" || !synced; pill.textContent = st === "bad" ? "Offline \u00b7 showing the saved lesson \u00b7 reconnecting\u2026" : "Connecting\u2026"; }
 }
 function push() {
-    if (tvView) return;   // a linked screen never changes the board
+    if (tvView || quietPush) return;   // a linked screen never changes the board
     S.stamp = localIso(); dayBoard(); render();
     // Until the saved state has arrived, only the teacher's own taps are saved: a timer or the bell timeline acting on this
     // device's older copy must not overwrite a newer board.
@@ -396,7 +399,7 @@ function studioApi() {
         // Outline the panel in place: never rebuild the layer here, since this runs on the pointerdown that may start a drag.
         pickPanel: (k) => { pickedPanel = k || ""; document.querySelectorAll("#toolLayer .float").forEach((w) => w.classList.toggle("picked", w.dataset.panel === pickedPanel)); },
         redraw: () => { sig = ""; layerSig = ""; render(); }, fit: () => fit(), defaultPos: (k) => toolApi.defaultPos(k), step: (n) => step(n),
-        spot: spotApi };
+        spot: spotApi, ...lessonFollow() };
 }
 /* ---------- controls ---------- */
 function seg(host, items, current, onPick, icon) {
@@ -1623,7 +1626,7 @@ function spotSnap(id) {
     const T = S.tools, on = {}, min = {}, pos = {};
     Object.keys(T.on).forEach((k) => { on[k] = true; if (T.min[k]) min[k] = true; if (T.pos[k]) pos[k] = T.pos[k]; });
     const was = id && spotDeck() ? spotDeck().s.find((x) => x.id === id) : null;
-    return withSl(cleanScene({ id: id || spotId(), n: "Spotlight", screen: "canvas", on, min, pos, order: T.order.slice(), work: T.on.work ? T.work : "", look: S.look, stk: S.stickers || [] }), was && was.sl, was && was.pa);
+    return withAt(withSl(cleanScene({ id: id || spotId(), n: "Spotlight", screen: "canvas", on, min, pos, order: T.order.slice(), work: T.on.work ? T.work : "", look: S.look, stk: S.stickers || [] }), was && was.sl, was && was.pa), was && was.at);
 }
 /** The slide a Spotlight screen shows, or null (a plain screen, or a slide since deleted in Slides). */
 function spotSlide(sc) { if (!sc || !sc.sl) return null; return slList().find((x) => x.id === sc.sl) || null; }
@@ -1660,8 +1663,83 @@ function spotStep(n) {
     const sl = spotSlide(d.s[d.n]), steps = sl ? revealSteps(sl) : 0, at = Math.min(S.sstep, steps);
     if (n > 0 && at < steps) { S.sstep = at + 1; push(); return true; }
     if (n < 0 && at > 0) { S.sstep = at - 1; push(); return true; }
-    if (d.n + n < 0 || d.n + n >= d.s.length) return false;
+    const here = d.s[d.n], nb = d.s[d.n + n];
+    if (here.at && (!nb || nb.at !== here.at)) { leaveAdded(here.at, n); return true; }   // past the added screens: back into the lesson
+    if (!nb || nb.at) return false;   // the older Spotlight screens never run into ones added to the lesson
     spotGo(d.n + n, n < 0); return true;
+}
+/* ---------- Screens added to the lesson (Nov 30, Eddie: fold Spotlight's screens into the lesson) ----------
+   Spotlight's + Screen on a lesson screen adds a blank screen (this look and these panels, its own drawing) right after it.
+   Next plays it after that spot of the lesson, Back from what follows comes back to it, and Next from it carries on. */
+/** Where the lesson is: a slide, a bellringer problem, a Guided Notes frame or a screen. */
+function posKey() {
+    if (S.screen === "deck") { const dn = deckNow(); return dn && dn.s && SL_ID.test(dn.s.id) ? "deck:" + dn.s.id : "deck"; }
+    if (S.screen === "bell") return "bell:" + S.prob;
+    if (S.screen === "notes") return "notes:" + S.note;
+    return S.screen;
+}
+/** Back to that spot of the lesson, everything on it showing (as Back always arrives). */
+function goPos(key) {
+    const [scr, arg] = key.split(":"); S.show = false;
+    if (scr === "deck") { const list = slList(), j = Math.max(0, list.findIndex((x) => x.id === arg)); S.screen = "deck"; S.slide = j; S.sstep = list[j] ? revealSteps(list[j]) : 0; return; }
+    if (scr === "bell") { S.screen = "bell"; S.prob = +arg || 0; S.show = true; return; }
+    if (scr === "notes") { const fr = notesFrames(D()), i = Math.min(+arg || 0, Math.max(0, fr.length - 1)), f = fr[i]; S.screen = "notes"; S.note = i; S.step = f && !f.open ? f.lines.length : 0; S.show = !!(f && f.ans); return; }
+    S.screen = scr;
+}
+const added = (key) => { const d = spotDeck(); return d ? d.s.map((x, i) => (x.at === key ? i : -1)).filter((i) => i >= 0) : []; };
+/** Where Next (1) or Back (-1) would take the lesson, without moving it: its posKey, or "" when it goes nowhere. */
+let quietPush = false;
+function peekKey(n) {
+    if (["game", "fix", "steps", "canvas"].includes(S.screen)) return "";
+    const keep = { screen: S.screen, prob: S.prob, show: S.show, note: S.note, step: S.step, slide: S.slide, sstep: S.sstep }, before = stateSig();
+    quietPush = true; let k = "";
+    try { flow(n); if (stateSig() === before) { const t = nextScreen(n); if (t) { if (t === "deck") slEnter(n); else S.screen = t; } } k = stateSig() === before ? "" : posKey(); }
+    finally { quietPush = false; Object.assign(S, keep); }
+    return k;
+}
+/** The added screen Next or Back reaches from here, or -1. Next: this spot's first added screen, once the lesson would leave it.
+    Back: the last added screen of the spot the lesson would go back to. */
+function addedStep(n) {
+    if (["game", "fix", "steps", "canvas"].includes(S.screen)) return -1;
+    const here = posKey(), to = peekKey(n);
+    if (n > 0) { const a = added(here); return a.length && to !== here ? a[0] : -1; }
+    if (!to || to === here) return -1; const a = added(to); return a.length ? a[a.length - 1] : -1;
+}
+/** Open added screen i from the lesson (the lesson screen has no panels of its own to keep). */
+function enterAdded(i, back) {
+    const d = spotDeck(); if (!d || !d.s[i]) return; d.n = i; S.screen = "canvas"; S.show = false;
+    applyScene(S, d.s[i], Object.assign({}, toolApi, { push: () => {} })); S.sstep = 0; if (back) { const sl = spotSlide(d.s[i]); S.sstep = sl ? revealSteps(sl) : 0; }
+    push();
+}
+/** Leave the added screens: Back lands on their spot, Next on what follows it. */
+function leaveAdded(key, n) {
+    const d = spotDeck(); if (d) d.s[d.n] = spotSnap(d.s[d.n].id);
+    goPos(key); if (n > 0) { const before = stateSig(); flow(1); if (stateSig() === before) { const t = nextScreen(1); if (t) { if (t === "deck") slEnter(1); else S.screen = t; } } }
+    push();
+}
+/** + Screen on an added screen: another one right after it, at the same spot of the lesson. */
+function addAfterAdded() {
+    const d = spotDeck(), sc = d && d.s[d.n]; if (!sc || !sc.at || d.s.length >= MAX_SPOT) return false;
+    d.s[d.n] = spotSnap(sc.id); const fresh = withAt(spotSnap(), sc.at); fresh.id = spotId(); d.s.splice(d.n + 1, 0, fresh); d.n++; push(); return true;
+}
+/** + Screen on a lesson screen: a blank screen right after this spot (after any added there before), with this look and these panels. */
+function addToLesson() {
+    const k = spotKey(), key = posKey(); if (!AT_RE.test(key)) return false;
+    let d = S.wb.spot[k];
+    if (d && d.s.length >= MAX_SPOT) return false;
+    const fresh = withAt(spotSnap(), key);
+    if (!d) { const ks = Object.keys(S.wb.spot); if (ks.length >= MAX_SPOT_LESSONS) delete S.wb.spot[ks[0]]; d = S.wb.spot[k] = { n: 0, s: [fresh] }; }
+    else { const a = added(key), at = a.length ? a[a.length - 1] + 1 : d.s.length; d.s.splice(at, 0, fresh); d.n = at; }
+    S.screen = "canvas"; S.show = false; S.sstep = 0; push(); return true;
+}
+/** Remove an added screen: the next one at the same spot opens, or the lesson goes back to that spot. */
+function removeAdded() {
+    const d = spotDeck(), sc = d && d.s[d.n]; if (!sc || !sc.at) return false;
+    const key = sc.at, gone = d.n; spotClearInk(sc.id); d.s.splice(gone, 1);
+    if (!d.s.length) { delete S.wb.spot[spotKey()]; goPos(key); push(); return true; }
+    const a = added(key);
+    if (a.length) { d.n = a.find((i) => i >= gone) ?? a[a.length - 1]; applyScene(S, d.s[d.n], Object.assign({}, toolApi, { push: () => {} })); push(); return true; }
+    d.n = Math.min(gone, d.s.length - 1); goPos(key); push(); return true;
 }
 /** A slide can carry panels for Spotlight to open (Slides > Panels: a timer, the learning target, the agenda). They open the
     first time Spotlight reaches the slide, and again only if the slide's panels change, so a panel closed in class stays closed.
@@ -1716,6 +1794,52 @@ const spotApi = {
     /** A screen keeps its panels and drawing but stops showing its slide (or starts showing one). */
     setSlide(id) { const d = spotEnsure(), sc = d.s[d.n]; if (id && SL_ID.test(id)) sc.sl = id; else delete sc.sl; push(); },
 };
+/* ---------- Spotlight over the live lesson (Nov 30, Eddie: "I want the board view that pops up to really just be the spotlight
+   view") ----------
+   Spotlight (Board Builder and Remote alike) is a lens on the lesson, not a separate deck: opening it shows whatever the board
+   shows now, Back and Next run the lesson (its screens, slides and their "on Next" pieces), and the count opens the lesson
+   (period, day, screens, slides). The older Spotlight screens (wb.spot) still open from the lesson sheet and keep their
+   + Screen and Remove. Nothing new is saved or watched. */
+const deckOn = () => (S.screen === "deck" ? deckNow() : null);
+const lessonSpot = {
+    open() { /* the board stays on the lesson's own screen */ },
+    pages: () => { if (S.screen === "canvas") return spotApi.pages(); const dn = deckOn(); return dn ? { n: dn.i, count: dn.list.length, max: dn.list.length } : { n: 0, count: 1, max: 1 }; },
+    go: (i) => { if (S.screen === "canvas") { spotGo(i); return; } const list = slList(); if (!list.length) return; S.screen = "deck"; S.slide = Math.max(0, Math.min(list.length - 1, i)); S.sstep = 0; S.show = false; push(); },
+    step: (n) => step(n),
+    reveal: () => { if (S.screen === "canvas") return spotApi.reveal(); const dn = deckOn(), steps = dn ? revealSteps(dn.s) : 0; return { at: Math.min(S.sstep, steps), steps }; },
+    add: () => { if (S.screen !== "canvas") return addToLesson(); const sc = (spotDeck() || { s: [] }).s[(spotDeck() || {}).n]; if (sc && sc.at) { const k = S.screen; void k; return addAfterAdded(); } return spotApi.add(); },
+    remove: () => { if (S.screen !== "canvas") return false; const d = spotDeck(), sc = d && d.s[d.n]; return sc && sc.at ? removeAdded() : spotApi.remove(); },
+    /** The screen up was added to the lesson (+ Screen): Remove works even when it is the only one. */
+    isAdded: () => { const d = spotDeck(), sc = S.screen === "canvas" && d && d.s[d.n]; return !!(sc && sc.at); },
+    addSlides: () => 0,
+    setSlide(id) { if (S.screen === "canvas") spotApi.setSlide(id); },
+    draw(on) { if (on === undefined) return spotDraw; spotDraw = !!on; const cv = $("cv"); if (cv) cv.classList.toggle("drawoff", !spotDraw); return spotDraw; },
+    /** The screen up has a whiteboard to draw on (a slide or Today does not). */
+    canDraw: () => !!$("cv"),
+    tool: spotApi.tool, setTool: spotApi.setTool, pens: spotApi.pens, pen: spotApi.pen, setPen: spotApi.setPen, size: spotApi.size, setSize: spotApi.setSize,
+    undo: spotApi.undo, math: spotApi.math, clear: spotApi.clear, hasInk: spotApi.hasInk,
+    slides: spotApi.slides, slidesReady: spotApi.slidesReady, thumb: spotApi.thumb,
+    slideOf: (i) => (S.screen === "canvas" ? spotApi.slideOf(i) : S.screen === "deck" ? slList()[i] || null : null),
+    slideIdOf: (i) => { if (S.screen === "canvas") return spotApi.slideIdOf(i); if (S.screen !== "deck") return ""; const x = slList()[i]; return x ? x.id : ""; },
+    openSlide(id) { const j = slList().findIndex((x) => x.id === id); if (j < 0) return false; S.screen = "deck"; S.slide = j; S.sstep = 0; S.show = false; push(); return true; },
+};
+/** The lesson's screens for Spotlight's lesson sheet: [id, name], the same ones the Remote lists (Spotlight screens last, when the lesson has them). */
+function lessonScreens() {
+    const order = screenOrder(), d = D(), off = { notes: !notesFrames(d).length, speed: !isSpeedDay(), deck: !slHas(), canvas: !(spotDeck() && spotDeck().s.some((x) => !x.at)) };
+    return order.filter((id) => !off[id]).map((id) => [id, id === "canvas" ? "Spotlight screens" : screenName(id)]);
+}
+/** What Spotlight needs to follow the lesson; the Board Builder and the Remote both pass it (js/spotlight.js). */
+function lessonFollow() {
+    return {
+        followsLesson: true, spot: lessonSpot,
+        status: () => { const s = $("status"); return s ? { text: s.textContent, ok: s.dataset.state === "ok" } : { text: synced ? "" : "Connecting\u2026", ok: synced }; },
+        nextLabel: () => stepLabel(), screenName: () => (lessonSpot.isAdded() ? "Your screen" : screenName(S.screen)),
+        lessonScreens, pickScreen: (id) => { if (id === "deck") { if (S.screen !== "deck") { slEnter(1); push(); } } else if (id === "canvas") { spotGo((spotDeck() || { n: 0 }).n); } else pickScreen(id); },
+        periods: () => { const o = $("periodSel"); return o && o.options.length ? Array.from(o.options).map((x) => [x.value, x.textContent]) : PERIODS.map((p) => [p[0], p[0] + " period"]); },
+        setPeriod: (v) => { if (v === S.period) return; S.period = v; S.cls = classOf(v); resetPos(); push(); },
+        slEditHref: () => slEditHref(),
+    };
+}
 /* ---------- Spotlight from the Remote ----------
    Nov 29 the Remote got its own Spotlight-style view; Nov 30 Eddie: "I want the remote one to be the same as the spotlight on
    board builder". So the Remote's Spotlight view button opens the Board Builder's Spotlight itself: the same js/spotlight.js,
@@ -1736,7 +1860,7 @@ async function setRemoteSpot(on) {
         spotDraw = false; sig = ""; layerSig = ""; render(); fit(); return;
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
-    try { if (!rspot) rspot = await import("./spotlight.js?v=43"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=46"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -1769,7 +1893,8 @@ const PAPERS = [["", "Plain"], ["grid", "Grid"], ["dots", "Dots"], ["lines", "Li
 function makeCv() {
     const cv = el("div", "cv" + (paper ? " p-" + paper : "")); cv.id = "cv"; canvas = el("canvas"); cv.appendChild(canvas);
     pad = createMathPad(cv, canvas, { change: snap, commit: saveInk, onMode: () => retool() });
-    pad.setItems(padItems); cv.appendChild(rail()); const n = el("p", "inknote"); n.id = "inknote"; n.setAttribute("role", "status"); cv.appendChild(n); return cv;
+    pad.setItems(padItems); if (document.body.classList.contains("spotmode") && !spotDraw) cv.classList.add("drawoff");   // Spotlight: the pen waits for Draw
+    cv.appendChild(rail()); const n = el("p", "inknote"); n.id = "inknote"; n.setAttribute("role", "status"); cv.appendChild(n); return cv;
 }
 function snap() { hist.push(JSON.stringify({ strokes, items: pad ? pad.items() : padItems })); if (hist.length > 60) hist.shift(); }
 function undo() {
@@ -2049,6 +2174,7 @@ function nextScreen(n) {   // skips Slides, Guided Notes and Speed Dating on day
 const screenName = (id) => (SCREENS.find((x) => x[0] === id) || ["", ""])[1];
 const stateSig = () => JSON.stringify([S.screen, S.prob, S.show, S.note, S.step, S.slide, S.sstep, S.fix, S.screen === "game" ? gameSig() : "", S.screen === "steps" ? S.walk : ""]);
 function step(n) {
+    const ad = addedStep(n); if (ad >= 0) { enterAdded(ad, n < 0); return; }
     const before = stateSig();
     flow(n);
     if (stateSig() !== before) return;
@@ -2056,11 +2182,14 @@ function step(n) {
     if (t === "deck") slEnter(n); else { S.screen = t; S.show = false; }
     push();
 }
-function stepLabel() { const l = flowLabel(); if (l !== "Next") return l; const t = nextScreen(1); return t ? "Next: " + screenName(t) : "Next"; }
+function stepLabel() { if (addedStep(1) >= 0) return "Next: Your screen"; const l = flowLabel(); if (l !== "Next") return l; const t = nextScreen(1); return t ? "Next: " + screenName(t) : "Next"; }
 function backLabel() { if (["today", "bell", "notes", "speed", "fix"].includes(S.screen) || (S.screen === "steps" && S.walk.step > 0) || (S.screen === "deck" && (S.slide > 0 || S.sstep > 0)) || (S.screen === "canvas" && ((spotDeck() || { n: 0 }).n > 0 || spotApi.reveal().at > 0))) return "Back"; const t = nextScreen(-1); return t ? "Back: " + screenName(t) : "Back"; }
 function flowLabel() {
     if (S.screen === "game") return gameFlowLabel();
-    if (S.screen === "canvas") { const r = spotApi.reveal(); if (r.at < r.steps) return "Next: Show more"; const d = spotDeck(); return d && d.n < d.s.length - 1 ? "Next: Screen " + (d.n + 2) : "Next"; }
+    if (S.screen === "canvas") { const r = spotApi.reveal(); if (r.at < r.steps) return "Next: Show more"; const d = spotDeck(), sc = d && d.s[d.n], nb = d && d.s[d.n + 1];
+        if (sc && sc.at) { if (nb && nb.at === sc.at) return "Next: Your screen"; const keep = { screen: S.screen, prob: S.prob, show: S.show, note: S.note, step: S.step, slide: S.slide, sstep: S.sstep };
+            goPos(sc.at); let l = flowLabel(); if (l === "Next") { const t = nextScreen(1); l = t ? "Next: " + screenName(t) : "Next"; } Object.assign(S, keep); return l; }
+        return nb && !nb.at ? "Next: Screen " + (d.n + 2) : "Next"; }
     if (S.screen === "deck") { const dn = deckNow(); if (!dn) return "Next"; if (Math.min(S.sstep, revealSteps(dn.s)) < revealSteps(dn.s)) return "Next: Show more"; return dn.i < dn.list.length - 1 ? "Next: Slide " + (dn.i + 2) : "Next"; }
     if (S.screen === "steps") return stepPlayer && stepFor === S.walk.id && S.walk.step < stepPlayer.count - 1 ? "Next: Step " + (S.walk.step + 2) : "Next";
     const d = D(), len = (d && d.problems && d.problems.length) || 0, frames = notesFrames(d), hasNotes = frames.length > 0;
@@ -2129,7 +2258,8 @@ export async function startApp(opts) {
     $("periodSel").onchange = function () { S.period = this.value; S.cls = classOf(this.value); resetPos(); push(); };
     document.addEventListener("click", (e) => { document.querySelectorAll("details.acct[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
     $("weekSel").onchange = function () { autoWeekUntil = 0; S.week = this.value; resetPos(); push(); };
-    $("boardBtn").onclick = () => { document.body.classList.add("board"); unlockSound(); try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ok */ } fit(); soundSync(); };
+    $("boardBtn").onclick = () => { if (mode === "remote" && !studio && !tvView && !isPhone() && $("spotApp")) { setRemoteSpot(true); return; }   // Nov 30, Eddie: Board view is Spotlight now
+        document.body.classList.add("board"); unlockSound(); try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ok */ } fit(); soundSync(); };
     /* One controls screen (Eddie, Nov 24): Show controls on Open Board (board.html) goes to the Remote, the same place as the
        Remote's own Board view > Show controls. Both pages read the same board state, so the Remote opens on the same lesson.
        The browser's Back button returns to the board. A linked TV never shows the button. */
