@@ -396,7 +396,7 @@ function studioApi() {
         // Outline the panel in place: never rebuild the layer here, since this runs on the pointerdown that may start a drag.
         pickPanel: (k) => { pickedPanel = k || ""; document.querySelectorAll("#toolLayer .float").forEach((w) => w.classList.toggle("picked", w.dataset.panel === pickedPanel)); },
         redraw: () => { sig = ""; layerSig = ""; render(); }, fit: () => fit(), defaultPos: (k) => toolApi.defaultPos(k), step: (n) => step(n),
-        spot: spotApi };
+        spot: spotApi, ...lessonFollow() };
 }
 /* ---------- controls ---------- */
 function seg(host, items, current, onPick, icon) {
@@ -1716,6 +1716,50 @@ const spotApi = {
     /** A screen keeps its panels and drawing but stops showing its slide (or starts showing one). */
     setSlide(id) { const d = spotEnsure(), sc = d.s[d.n]; if (id && SL_ID.test(id)) sc.sl = id; else delete sc.sl; push(); },
 };
+/* ---------- Spotlight over the live lesson (Nov 30, Eddie: "I want the board view that pops up to really just be the spotlight
+   view") ----------
+   Spotlight (Board Builder and Remote alike) is a lens on the lesson, not a separate deck: opening it shows whatever the board
+   shows now, Back and Next run the lesson (its screens, slides and their "on Next" pieces), and the count opens the lesson
+   (period, day, screens, slides). The older Spotlight screens (wb.spot) still open from the lesson sheet and keep their
+   + Screen and Remove. Nothing new is saved or watched. */
+const deckOn = () => (S.screen === "deck" ? deckNow() : null);
+const lessonSpot = {
+    open() { /* the board stays on the lesson's own screen */ },
+    pages: () => { if (S.screen === "canvas") return spotApi.pages(); const dn = deckOn(); return dn ? { n: dn.i, count: dn.list.length, max: dn.list.length } : { n: 0, count: 1, max: 1 }; },
+    go: (i) => { if (S.screen === "canvas") { spotGo(i); return; } const list = slList(); if (!list.length) return; S.screen = "deck"; S.slide = Math.max(0, Math.min(list.length - 1, i)); S.sstep = 0; S.show = false; push(); },
+    step: (n) => step(n),
+    reveal: () => { if (S.screen === "canvas") return spotApi.reveal(); const dn = deckOn(), steps = dn ? revealSteps(dn.s) : 0; return { at: Math.min(S.sstep, steps), steps }; },
+    add: () => (S.screen === "canvas" ? spotApi.add() : false),
+    remove: () => (S.screen === "canvas" ? spotApi.remove() : false),
+    addSlides: () => 0,
+    setSlide(id) { if (S.screen === "canvas") spotApi.setSlide(id); },
+    draw(on) { if (on === undefined) return spotDraw; spotDraw = !!on; const cv = $("cv"); if (cv) cv.classList.toggle("drawoff", !spotDraw); return spotDraw; },
+    /** The screen up has a whiteboard to draw on (a slide or Today does not). */
+    canDraw: () => !!$("cv"),
+    tool: spotApi.tool, setTool: spotApi.setTool, pens: spotApi.pens, pen: spotApi.pen, setPen: spotApi.setPen, size: spotApi.size, setSize: spotApi.setSize,
+    undo: spotApi.undo, math: spotApi.math, clear: spotApi.clear, hasInk: spotApi.hasInk,
+    slides: spotApi.slides, slidesReady: spotApi.slidesReady, thumb: spotApi.thumb,
+    slideOf: (i) => (S.screen === "canvas" ? spotApi.slideOf(i) : S.screen === "deck" ? slList()[i] || null : null),
+    slideIdOf: (i) => { if (S.screen === "canvas") return spotApi.slideIdOf(i); if (S.screen !== "deck") return ""; const x = slList()[i]; return x ? x.id : ""; },
+    openSlide(id) { const j = slList().findIndex((x) => x.id === id); if (j < 0) return false; S.screen = "deck"; S.slide = j; S.sstep = 0; S.show = false; push(); return true; },
+};
+/** The lesson's screens for Spotlight's lesson sheet: [id, name], the same ones the Remote lists (Spotlight screens last, when the lesson has them). */
+function lessonScreens() {
+    const order = screenOrder(), d = D(), off = { notes: !notesFrames(d).length, speed: !isSpeedDay(), deck: !slHas(), canvas: !spotDeck() };
+    return order.filter((id) => !off[id]).map((id) => [id, id === "canvas" ? "Spotlight screens" : screenName(id)]);
+}
+/** What Spotlight needs to follow the lesson; the Board Builder and the Remote both pass it (js/spotlight.js). */
+function lessonFollow() {
+    return {
+        followsLesson: true, spot: lessonSpot,
+        status: () => { const s = $("status"); return s ? { text: s.textContent, ok: s.dataset.state === "ok" } : { text: synced ? "" : "Connecting\u2026", ok: synced }; },
+        nextLabel: () => stepLabel(), screenName: () => screenName(S.screen),
+        lessonScreens, pickScreen: (id) => { if (id === "deck") { if (S.screen !== "deck") { slEnter(1); push(); } } else if (id === "canvas") { spotGo((spotDeck() || { n: 0 }).n); } else pickScreen(id); },
+        periods: () => { const o = $("periodSel"); return o && o.options.length ? Array.from(o.options).map((x) => [x.value, x.textContent]) : PERIODS.map((p) => [p[0], p[0] + " period"]); },
+        setPeriod: (v) => { if (v === S.period) return; S.period = v; S.cls = classOf(v); resetPos(); push(); },
+        slEditHref: () => slEditHref(),
+    };
+}
 /* ---------- Spotlight from the Remote ----------
    Nov 29 the Remote got its own Spotlight-style view; Nov 30 Eddie: "I want the remote one to be the same as the spotlight on
    board builder". So the Remote's Spotlight view button opens the Board Builder's Spotlight itself: the same js/spotlight.js,
@@ -1736,7 +1780,7 @@ async function setRemoteSpot(on) {
         spotDraw = false; sig = ""; layerSig = ""; render(); fit(); return;
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
-    try { if (!rspot) rspot = await import("./spotlight.js?v=44"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=45"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -1769,7 +1813,8 @@ const PAPERS = [["", "Plain"], ["grid", "Grid"], ["dots", "Dots"], ["lines", "Li
 function makeCv() {
     const cv = el("div", "cv" + (paper ? " p-" + paper : "")); cv.id = "cv"; canvas = el("canvas"); cv.appendChild(canvas);
     pad = createMathPad(cv, canvas, { change: snap, commit: saveInk, onMode: () => retool() });
-    pad.setItems(padItems); cv.appendChild(rail()); const n = el("p", "inknote"); n.id = "inknote"; n.setAttribute("role", "status"); cv.appendChild(n); return cv;
+    pad.setItems(padItems); if (document.body.classList.contains("spotmode") && !spotDraw) cv.classList.add("drawoff");   // Spotlight: the pen waits for Draw
+    cv.appendChild(rail()); const n = el("p", "inknote"); n.id = "inknote"; n.setAttribute("role", "status"); cv.appendChild(n); return cv;
 }
 function snap() { hist.push(JSON.stringify({ strokes, items: pad ? pad.items() : padItems })); if (hist.length > 60) hist.shift(); }
 function undo() {
@@ -2129,7 +2174,8 @@ export async function startApp(opts) {
     $("periodSel").onchange = function () { S.period = this.value; S.cls = classOf(this.value); resetPos(); push(); };
     document.addEventListener("click", (e) => { document.querySelectorAll("details.acct[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
     $("weekSel").onchange = function () { autoWeekUntil = 0; S.week = this.value; resetPos(); push(); };
-    $("boardBtn").onclick = () => { document.body.classList.add("board"); unlockSound(); try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ok */ } fit(); soundSync(); };
+    $("boardBtn").onclick = () => { if (mode === "remote" && !studio && !tvView && !isPhone() && $("spotApp")) { setRemoteSpot(true); return; }   // Nov 30, Eddie: Board view is Spotlight now
+        document.body.classList.add("board"); unlockSound(); try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ok */ } fit(); soundSync(); };
     /* One controls screen (Eddie, Nov 24): Show controls on Open Board (board.html) goes to the Remote, the same place as the
        Remote's own Board view > Show controls. Both pages read the same board state, so the Remote opens on the same lesson.
        The browser's Back button returns to the board. A linked TV never shows the button. */
