@@ -19,7 +19,8 @@ import { allPapers } from "./weekPapers.js?v=5";
 import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=6";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
-import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=7";
+import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=8";
+import { taughtDays, papersOf, keptIds, mergeWeek, redoWords, liveNotes, DAYS as RDAYS } from "./replan.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
@@ -217,6 +218,7 @@ function drawActions() {
         const op = el("a", "btn ghost", "Open Board Builder slides"); op.href = "studio.html" + (demo ? "?demo" : "") + "#slides"; op.style.textDecoration = "none";
         const ra = el("div", "rv-acts"); ra.append(mk, op); sl.appendChild(ra); box.appendChild(sl);
     }
+    if (approved() && plan) drawReplan(box);
     if (!approved() && week.built && week.built.by === "site" && plan) {
         const rb = el("button", "btn ghost", "Build again from the plan"); rb.type = "button";
         rb.title = "Makes the week again from your plan as it is now. Changes you made on this page are replaced.";
@@ -225,6 +227,69 @@ function drawActions() {
     }
     const pr = el("a", "btn ghost", "Change one paper in Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; box.appendChild(pr);
     drawPaper(); drawPages(); drawClose();
+}
+/* ---------- change the rest of an approved week (Eddie, Nov 30): taught days and printed papers stay ---------- */
+let rpWeek = "", rpTaught = null, rpKeep = null, rpBusy = false, rpNote = "";
+function drawReplan(box) {
+    if (rpWeek !== id || !rpTaught) {
+        rpWeek = id; rpTaught = taughtDays(plan); rpKeep = {}; rpNote = "";
+        papersOf(week, plan, rpTaught).forEach((p) => { rpKeep[p.key] = p.printed; });
+    }
+    const wrap = el("div", "rv-slides rv-replan");
+    wrap.appendChild(el("h3", "rv-h3", "Change the rest of the week"));
+    const changed = plan.at && wfAt && plan.at > wfAt + 60000;
+    wrap.appendChild(el("p", "pw-sendp", (changed ? "Your plan changed after this week was built. " : "") + "Change the plan in Plan the Week, then come back here. Days you already taught and papers you already printed stay exactly as they are. The rest is made again from the plan, slides too."));
+    const school = (plan.days || []).map((d) => !!(d && d.school));
+    wrap.appendChild(el("p", "rv-extras", "Days already taught (tap to change):"));
+    const chips = el("div", "pw-chips");
+    RDAYS.forEach((name, i) => {
+        if (!school[i]) return;
+        const b = el("button", "pw-chip", name.slice(0, 3) + (rpTaught[i] ? " · taught" : " · redo")); b.type = "button";
+        b.setAttribute("aria-pressed", String(rpTaught[i])); b.disabled = rpBusy;
+        b.onclick = () => { rpTaught[i] = !rpTaught[i]; drawActions(); };
+        chips.appendChild(b);
+    });
+    wrap.appendChild(chips);
+    const papers = papersOf(week, plan, rpTaught);
+    if (papers.length) {
+        wrap.appendChild(el("p", "rv-extras", "Already printed? Ticked papers stay as printed, so the board matches the paper in hand:"));
+        const list = el("div", "rv-printed");
+        papers.forEach((p) => {
+            const lab = el("label", "rv-check"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!rpKeep[p.key]; cb.disabled = rpBusy;
+            cb.onchange = () => { rpKeep[p.key] = cb.checked; };
+            lab.append(cb, el("span", null, p.label)); list.appendChild(lab);
+        });
+        wrap.appendChild(list);
+    }
+    const words = redoWords(rpTaught.map((t, i) => t || !school[i]));
+    if (rpNote) wrap.appendChild(el("p", "pw-sendp rv-rpnote", rpNote));
+    const go = el("button", "btn go", words ? "Redo " + words + " from my plan" : "Every day is taught"); go.type = "button";
+    go.disabled = rpBusy || !words || dirty; if (dirty) go.title = "Save your changes first";
+    go.onclick = () => { if (confirm("Redo " + words + " from your plan?\n\nTaught days and their slides stay as they are. Ticked papers stay as printed. Slides you changed yourself in Board Builder stay too.")) replan(); };
+    wrap.appendChild(go);
+    box.appendChild(wrap);
+}
+async function replan() {
+    if (rpBusy || !week || !plan) return; rpBusy = true; rpNote = "Building from your plan…"; drawActions();
+    const school = (plan.days || []).map((d) => !!(d && d.school)), taught = rpTaught.slice(), keep = Object.assign({}, rpKeep);
+    try {
+        const S = await import("./siteWeek.js?v=7");
+        const r = await S.buildWeekFromPlan(Object.assign({ id }, plan), { avoid: keptIds(week, taught, keep) });
+        const before = week; week = mergeWeek(week, r.week, taught, keep);
+        rpNote = "Saving…"; drawActions();
+        if (!(await saveWeek())) { week = before; throw new Error("could not save, nothing was changed"); }   // an approved week: also posts the Class Pages and the question bank
+        const redo = taught.map((t, i) => !t && school[i]);
+        const sr = await redoWeekSlides(store, week, redo, (t) => { rpNote = t; const n = document.querySelector(".rv-rpnote"); if (n) n.textContent = t; });
+        const bits = ["Redid " + redoWords(taught.map((t, i) => t || !school[i])) + " from your plan. Taught days stayed as they were"];
+        const kept = papersOf(week, plan, taught).filter((p) => keep[p.key]).map((p) => p.label.toLowerCase());
+        if (kept.length) bits.push("Kept as printed: " + kept.join(", "));
+        if (sr.made + sr.replaced) bits.push("New slides for " + (sr.made + sr.replaced) + (sr.made + sr.replaced === 1 ? " lesson" : " lessons"));
+        if (sr.edited) bits.push(sr.edited + (sr.edited === 1 ? " lesson has" : " lessons have") + " slides you changed yourself, so " + (sr.edited === 1 ? "it was" : "they were") + " left alone");
+        if (sr.failed) bits.push(sr.failed + (sr.failed === 1 ? " lesson's slides" : " lessons' slides") + " could not be reached. Tap Redo again to try");
+        bits.push(...liveNotes(r.notes, taught, week));
+        rpNote = bits.join(". ") + ".";
+    } catch (e) { rpNote = "Stopped: " + ((e && e.code) || (e && e.message) || "connection") + ". Taught days were not touched."; }
+    rpBusy = false; draw();
 }
 /* Slides: made from the plan for every lesson that has none (js/weekSlides.js). */
 let slideBusy = false, slideNote = "";
@@ -567,7 +632,7 @@ function emptyState() {
 async function buildOnSite(btn) {
     if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
     try {
-        const S = await import("./siteWeek.js?v=6"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        const S = await import("./siteWeek.js?v=7"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
         week = r.week; await saveWeek(); draw();
         status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
     } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }
@@ -587,9 +652,9 @@ async function saveWeek() {
     try {
         const at = Date.now(); await store.save("weekfiles/" + id, { json: JSON.stringify(week), at }); wfAt = at; dirty = false; $("saveBtn").hidden = true;
         if (approved() && canPublish()) { await publishWeek(store, uid, week, plan); await saveBankWeek(store, uid, week, true); }   // keep the Class Pages and the question bank in step
-        status(demo ? "This device only" : "Saved", "ok"); drawChecks();
+        status(demo ? "This device only" : "Saved", "ok"); drawChecks(); return true;
     }
-    catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); }
+    catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); return false; }
 }
 async function setApproved(on) {
     const list = (index.weeks || []).filter((x) => x && x.id !== id);
