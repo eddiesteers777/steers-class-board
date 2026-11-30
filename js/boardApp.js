@@ -1736,7 +1736,7 @@ async function setRemoteSpot(on) {
         spotDraw = false; sig = ""; layerSig = ""; render(); fit(); return;
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
-    try { if (!rspot) rspot = await import("./spotlight.js?v=43"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=44"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;

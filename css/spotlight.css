@@ -261,3 +261,12 @@ body.phone #spotBtn,body.spotmode #spotBtn{display:none}
 /* panel corner handles only under the mouse, while moving, or on the picked panel, as in the Board Builder (css/studio.css) */
 body.spotmode:not(.studio) .float .grip{opacity:0}
 body.spotmode:not(.studio) .float.picked .grip,body.spotmode:not(.studio) .float:hover .grip,body.spotmode:not(.studio) .float.moving .grip{opacity:1}
+/* the toolbar drags sideways with a mouse (js/spotlight.js scrollable) */
+.spot .spfulltools.spdrag,.spot .sprack.spdrag{cursor:grabbing;scroll-behavior:auto}
+.spot .spfulltools.spdrag button,.spot .sprack.spdrag button{pointer-events:none}
+/* All tools (Nov 30): every tool keeps its size and the whole strip scrolls as one, by wheel, drag or swipe (the rack used to
+   shrink to almost nothing beside the other buttons, with no way for a mouse to reach the rest) */
+.spot.spall .spfulltools>.sprack{flex:0 0 auto;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.spot .spfulltools{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
+body.spotmode .spotx .mathpanel{top:64px;max-height:calc(100% - 150px)}
+@media (max-width:699px){body.spotmode .spotx .mathpanel{top:auto}}

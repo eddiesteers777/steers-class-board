@@ -183,12 +183,37 @@ function build() {
     // Focus (phase 3): dims the board except a circle you drag; this screen only
     const fob = button("spt sptfocus", svg('<circle cx="12" cy="12" r="4"/><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>', 2) + "<span>Focus</span>", "Dim the board except a circle you move over what matters", () => setFocus(!focusOn));
     full.insertBefore(fob, full.firstChild.nextSibling);
+    // Nov 30 (Eddie: "I do like the one panel that opens with the graphs, measures, fractions, algebra tiles, shapes, and type"):
+    // the math tools picker, right on the toolbar. A tool added here can be moved in Click mode's Move tool on the pen row.
+    const mtb = button("spt sptmath", wbIcon("math") + "<span>Math tools</span>", "Graphs, measuring, fractions, algebra tiles, shapes and math text", () => { if (sheet) openSheet(""); A.spot.math(); });
+    full.insertBefore(mtb, fob.nextSibling);
     dock.appendChild(full);
+    scrollable(full); scrollable(rack);
     dock.appendChild(el("i", "spsep"));
     dock.appendChild(button("spb sptuck", svg(IC.down, 2.2), "Make the toolbar small", () => setTucked(!tucked)));
     host.appendChild(dock);
 
     const toast = el("p", "sptoast"); toast.id = "spToast"; toast.setAttribute("role", "status"); host.appendChild(toast);
+}
+/* A mouse can scroll the toolbar too (Nov 30, Eddie: "if I have a mouse there is no way for me to scroll to the left or right
+   when I select all tools"): the wheel scrolls it sideways, and a mouse can drag it. A drag never counts as a tap on a tool. */
+function scrollable(box) {
+    box.addEventListener("wheel", (e) => {
+        if (box.scrollWidth <= box.clientWidth + 1) return;
+        const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (!d) return;
+        const before = box.scrollLeft; box.scrollLeft += d * (e.deltaMode === 1 ? 32 : 1);
+        if (box.scrollLeft !== before) { e.preventDefault(); e.stopPropagation(); }
+    }, { passive: false });
+    let dr = null;
+    box.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button !== 0 || box.scrollWidth <= box.clientWidth + 1) return; dr = { x: e.clientX, l: box.scrollLeft, moved: false, id: e.pointerId }; });
+    box.addEventListener("pointermove", (e) => {
+        if (!dr || e.pointerId !== dr.id) return; const dx = e.clientX - dr.x;
+        if (!dr.moved && Math.abs(dx) < 6) return;
+        if (!dr.moved) { dr.moved = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } box.classList.add("spdrag"); }
+        box.scrollLeft = dr.l - dx;
+    });
+    const end = () => { if (dr && dr.moved) { box.classList.remove("spdrag"); const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; box.addEventListener("click", swallow, { capture: true, once: true }); setTimeout(() => box.removeEventListener("click", swallow, true), 0); } dr = null; };
+    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
 }
 const SHORT = { ptimer: "Timer", target: "Target", agenda: "Agenda", period: "Period clock", traffic: "Traffic light", work: "Voice level", stopwatch: "Stopwatch", text: "Message", score: "Scoreboard", goal: "Class goal", pick: "Name picker", groups: "Groups" };
 const shortName = (k, label) => SHORT[k] || label;
