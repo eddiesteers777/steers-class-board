@@ -16,8 +16,9 @@ import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { allPapers } from "./weekPapers.js?v=5";
-import { printPapers, saveToDrive, wordSet } from "./weekPack.js?v=5";
+import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=6";
 import * as Drive from "./drive.js?v=2";
+import * as Gmail from "./gmail.js?v=1";
 import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=7";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -278,17 +279,23 @@ function drawPaper() {
         one("Print class set", set, "Class set", "btn go");
         if (alts.length) one("Print modified group", alts, "Modified group", "btn");
         one(mine.length > keys.length ? "Print keys and sub plan" : "Print keys", mine, "Teacher copies", "btn");
-        {   // Download as Word (Nov 28, phase 2): every paper and key for this class as .docx files in one .zip
+        {   // Download as Word: Nov 30 (Eddie: "download each individual document separately"), one .docx per paper and key, not a .zip
             const b = el("button", "btn ghost pk-word", "Word files"); b.type = "button"; b.disabled = !g.papers.length || paperBusy;
-            b.title = "Download every paper and key for this class as Word files (.docx), in one .zip, to edit";
+            b.title = "Download every paper and key for this class as its own Word file (.docx), to edit";
             b.onclick = async () => {
                 if (paperBusy) return; paperBusy = true; drawPaper();
                 const btn = () => document.querySelector('#paper .pk-word[data-cid="' + g.cid + '"]');
                 try {
-                    const res = await wordSet(week, g.papers, (n, t) => { const x = btn(); if (x) x.textContent = "Making Word files " + n + " of " + t + "…"; });
+                    const res = await wordFiles(week, g.papers, (n, t) => { const x = btn(); if (x) x.textContent = "Making Word files " + n + " of " + t + "…"; });
                     const W = await import("./wordDoc.js?v=3");
-                    W.saveFile(res.blob, String((week.label || id) + " - " + (LABEL[g.cid] || g.label) + " - Word files.zip").replace(/[\\/:*?"<>|]+/g, "-"));
-                    status(res.failed.length ? res.made + " Word files saved; these could not be made: " + res.failed.join(", ") : res.made + " Word files saved to your Downloads (one .zip)", res.failed.length ? "bad" : "ok");
+                    let n = 0;
+                    for (const f of res.files) {   // one at a time, with a short gap, so the browser keeps every one
+                        W.saveFile(f.blob, f.name); n++;
+                        const x = btn(); if (x) x.textContent = "Downloading " + n + " of " + res.files.length + "…";
+                        await new Promise((ok) => setTimeout(ok, 700));
+                    }
+                    const ask = " If Chrome asks to allow this site to download multiple files, tap Allow.";
+                    status(res.failed.length ? n + " Word files downloaded; these could not be made: " + res.failed.join(", ") : n + " Word files downloaded, one per paper." + ask, res.failed.length ? "bad" : "ok");
                 } catch (e) { status("Could not make the Word files (" + ((e && e.message) || "error") + ")", "bad"); }
                 finally { paperBusy = false; drawPaper(); }
             };
@@ -305,7 +312,73 @@ function drawPaper() {
     drive.appendChild(sv);
     drive.appendChild(el("p", "rv-extras pk-note", paperNote || "Makes a Google Doc for each paper in Anchor Board > Lessons > class > nine weeks > week, so you can open, change or share them. A paper already saved there is left as it is, so saving again only adds what is missing. Fractions stay stacked, made from the same Word files as the Word buttons."));
     box.appendChild(drive);
-    if (!demo) Drive.prepare();
+    drawMail(box, groups);
+    if (!demo) { Drive.prepare(); Gmail.prepare(); }
+}
+/* Email the whole week (Nov 30, Eddie: "a send to email button for all of the files each week"). Every paper and key,
+   every class, as Word files attached, sent from the Google account he picks to the address he types (saved in
+   settings/email, never in the code). Free: it goes through his own Gmail, no mail service. */
+let mailSet = { to: "" }, mailNote = "";
+const okAddress = (s) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(String(s || "").trim());
+function drawMail(box, groups) {
+    const wrap = el("div", "pk-drive pk-mail");
+    wrap.appendChild(el("h3", null, "Email the whole week"));
+    const row = el("div", "rv-acts");
+    const inp = el("input", "pk-mailto"); inp.type = "email"; inp.placeholder = "Send to (your email)"; inp.value = mailSet.to || ""; inp.autocomplete = "email";
+    inp.setAttribute("aria-label", "Email address to send the week to");
+    const go = el("button", "btn", "Email every file"); go.type = "button";
+    const can = () => !paperBusy && !demo && okAddress(inp.value) && groups.some((g) => g.papers.length);
+    go.disabled = !can(); if (demo) go.title = "Not in test mode";
+    inp.oninput = () => {
+        mailSet.to = inp.value.trim(); go.disabled = !can();
+        clearTimeout(inp._t); if (!okAddress(mailSet.to)) return;
+        inp._t = setTimeout(() => { if (!demo) store.save("settings/email", { to: mailSet.to }).catch(() => {}); }, 600);
+    };
+    go.onclick = () => emailWeek(groups);
+    row.append(inp, go); wrap.appendChild(row);
+    wrap.appendChild(el("p", "rv-extras pk-mailnote", mailNote || "Sends every paper and key for every class as Word files, from the Google account you pick, to the address above. Keys are included, so send it to yourself only."));
+    box.appendChild(wrap);
+}
+async function emailWeek(groups) {
+    const to = String(mailSet.to || "").trim();
+    if (paperBusy || !okAddress(to)) return; paperBusy = true;
+    const say = (t) => { mailNote = t; const n = document.querySelector("#paper .pk-mailnote"); if (n) n.textContent = t; };
+    drawPaper(); say("Waiting for Google…");
+    try {
+        if (!Gmail.connected()) await Gmail.connect({ pick: true });
+        const total = groups.reduce((n, g) => n + g.papers.length, 0), byClass = [], failed = [];
+        let done = 0;
+        for (const g of groups) {
+            if (!g.papers.length) continue;
+            const r = await wordFiles(week, g.papers, () => { done++; say("Making Word files " + done + " of " + total + "…"); });
+            byClass.push({ name: LABEL[g.cid] || g.label, cid: g.cid, files: r.files }); failed.push(...r.failed);
+        }
+        // One email when it fits; otherwise one per class, and a class too big for one email is split in parts
+        const all = byClass.flatMap((c) => c.files), mails = [];
+        if (Gmail.sizeOf(all) <= Gmail.MAX_BYTES) mails.push({ title: "every paper and key", classes: byClass });
+        else byClass.forEach((c) => {
+            const parts = [[]]; c.files.forEach((f) => { const cur = parts[parts.length - 1]; if (cur.length && Gmail.sizeOf(cur.concat(f)) > Gmail.MAX_BYTES) parts.push([f]); else cur.push(f); });
+            parts.forEach((p, i) => mails.push({ title: c.name + (parts.length > 1 ? " (part " + (i + 1) + " of " + parts.length + ")" : ""), classes: [{ name: c.name, cid: c.cid, files: p }] }));
+        });
+        const label = week.label || id;
+        for (let i = 0; i < mails.length; i++) {
+            const m = mails[i], files = m.classes.flatMap((c) => c.files);
+            say(mails.length > 1 ? "Sending email " + (i + 1) + " of " + mails.length + "…" : "Sending…");
+            const lines = ["Every paper and key for " + label + ", as Word files (" + files.length + " attached).", ""];
+            m.classes.forEach((c) => {
+                lines.push(c.name + ":"); c.files.forEach((f) => lines.push("  " + f.name));
+                if (paperLinks[c.cid]) lines.push("  Google Drive folder: https://drive.google.com/drive/folders/" + encodeURIComponent(paperLinks[c.cid]));
+                lines.push("");
+            });
+            if (failed.length && i === 0) lines.push("Could not be made, so not attached: " + failed.join(", "), "");
+            lines.push("Sent from Anchor Board. Teacher keys are attached, so keep this email to yourself.");
+            await Gmail.send({ to, subject: label + " - " + m.title + " (Anchor Board)", text: lines.join("\n"), files });
+        }
+        if (!demo) store.save("settings/email", { to, last: { week: id, at: Date.now(), files: all.length } }).catch(() => {});
+        say("Sent to " + to + ": " + all.length + " Word files in " + (mails.length === 1 ? "one email" : mails.length + " emails") + "." + (failed.length ? " Could not be made: " + failed.join(", ") + "." : ""));
+    } catch (e) {
+        say(e && e.code && String(e.code).startsWith("mail/") ? Gmail.sayError(e) : "Stopped: " + ((e && e.message) || "something went wrong") + ". Tap again to send.");
+    } finally { paperBusy = false; const keep = mailNote; drawPaper(); mailNote = keep; say(keep); }
 }
 async function saveWeekToDrive(groups) {
     if (paperBusy) return; paperBusy = true;
@@ -565,6 +638,7 @@ else {
     if (store.rooms && uid && store.rooms.watchAll) store.rooms.watchAll("teacher/" + uid + "/bank", (docs) => { bank = docs.flatMap((d) => (d.data && d.data.items) || []); if (week && !dirty) drawChecks(); }, () => {});
     store.watch("rosters/all", (s) => { if (s.pending) return; const p = (s.exists && s.data && s.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k]; }); if (week && !paperBusy) drawPaper(); }, () => {});
     store.watch("settings/closeout", (s) => { if (s.pending) return; coSet = (s.exists && s.data) || {}; if (week) drawClose(); }, () => {});
+    store.watch("settings/email", (s) => { if (s.pending) return; const d = (s.exists && s.data) || {}; if (d.to && !mailSet.to) { mailSet.to = String(d.to); if (week && !paperBusy) drawPaper(); } }, () => {});
     store.watch("settings/parent", (s) => { if (s.pending) return; parentSet = Object.assign({ questions: "" }, (s.exists && s.data) || {}); if (week && approved() && !($("pages").contains(document.activeElement))) drawPages(); }, () => {});
     let first = true;
     store.watch("weekfiles/index", (s) => {

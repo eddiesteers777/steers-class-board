@@ -53,9 +53,10 @@ export async function printPapers(week, papers, title) {
 }
 
 /* ---------- the class's papers as Word files (Nov 28, Download as Word phase 2) ---------- */
-/** Every paper as a .docx (js/wordDoc.js), in one .zip: the modified group's in "Alternate Assignments/".
-    onStep(n, total) after each paper. Resolves { blob, made, failed: [file] }. */
-export async function wordSet(week, papers, onStep = () => {}) {
+/** Every paper as its own .docx (js/wordDoc.js). Nov 30 (Eddie): "download each individual document separately",
+    and the week's email attaches the same files. onStep(n, total) after each paper.
+    Resolves { files: [{ name, blob, alt, key }], failed: [file] }. */
+export async function wordFiles(week, papers, onStep = () => {}) {
     const W = await import("./wordDoc.js?v=3"), files = [], failed = [];
     let n = 0;
     for (const p of papers) {
@@ -63,13 +64,18 @@ export async function wordSet(week, papers, onStep = () => {}) {
         try {
             const [box] = await lay(week, [p]), sheet = box.querySelector(".sheet");
             if (!sheet) throw new Error("not readable");
-            const doc = await W.sheetToDocx(sheet, { title: p.file });
-            files.push([(p.alt ? "Alternate Assignments/" : "") + W.fileName(p.file), new Uint8Array(await doc.arrayBuffer())]);
+            files.push({ name: W.fileName(p.file), blob: await W.sheetToDocx(sheet, { title: p.file }), alt: !!p.alt, key: !!p.key });
         } catch (e) { failed.push(p.file); }
         onStep(n, papers.length);
     }
     stage().textContent = "";
-    return { blob: new Blob([W.zip(files)], { type: "application/zip" }), made: files.length, failed };
+    return { files, failed };
+}
+/** The same files in one .zip (the modified group's in "Alternate Assignments/"). Resolves { blob, made, failed }. */
+export async function wordSet(week, papers, onStep = () => {}) {
+    const W = await import("./wordDoc.js?v=3"), r = await wordFiles(week, papers, onStep), out = [];
+    for (const f of r.files) out.push([(f.alt ? "Alternate Assignments/" : "") + f.name, new Uint8Array(await f.blob.arrayBuffer())]);
+    return { blob: new Blob([W.zip(out)], { type: "application/zip" }), made: r.files.length, failed: r.failed };
 }
 
 /* ---------- one sheet as a Google Doc ---------- */
