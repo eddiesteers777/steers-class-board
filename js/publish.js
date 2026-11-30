@@ -89,23 +89,34 @@ export async function unpublishWeek(store, uid, id) {
 /** The class page address for a class. */
 export const classUrl = (uid, cls) => new URL("class.html?t=" + encodeURIComponent(uid) + "&c=" + encodeURIComponent(cls), location.href).href;
 
-/** The weekly parent message, in the standing Thrillshare format. */
+/** The weekly parent message (Nov 30: matches Eddie's sample: greeting, the topic, the five days, homework, the link,
+    "Thank you," and the name on its own line; the test shows in the day list, not a line of its own). */
 const GRADE = { "7th": "7th grade", "8th": "8th grade", "8th-acc": "8th grade Accelerated" };
 export function parentMessage(week, cls, plan, link, questions) {
     const c = week.classes[cls], pc = plan && plan.classes && plan.classes[cls];
     const md = (i) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(week.monday || ""); if (!m) return ""; const d = new Date(+m[1], +m[2] - 1, +m[3] + i); return (d.getMonth() + 1) + "/" + d.getDate(); };
-    const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"], FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+    const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
     const lines = [];
     lines.push("Hello " + (GRADE[cls] || c.label) + " families,");
-    const topic = (pc && pc.topic) || c.weekLT || "";
-    if (topic) lines.push("This week we are working on " + topic.replace(/^(Topic|Unit)\s+\w+:\s*/i, "") + ".");
-    const tests = c.days.map((d, i) => [d, i]).filter(([d]) => /\b(quiz|test)\b/i.test(d.agendaLine || ""));
-    if (tests.length) lines.push(tests.map(([d, i]) => (/\btest\b/i.test(d.agendaLine) ? "Test" : "Quiz") + " on " + FULL[i] + " " + md(i) + ".").join(" "));
+    const topic = ((pc && pc.topic) || "").replace(/^(Topic|Unit)\s+\w+:\s*/i, "").trim().replace(/\.$/, "");
+    if (topic) lines.push("This week we are working on " + topic + ".");
+    else if (c.weekLT) lines.push("This week: " + c.weekLT.trim());
     lines.push(c.days.map((d, i) => DK[i] + " " + md(i) + ": " + (d.agendaLine || "")).join("\n"));
-    const hw = (pc && pc.homework) || "";
+    const hw = ((pc && pc.homework) || "").trim().replace(/\.$/, "");
     if (hw) lines.push("Homework: " + hw + ".");
     lines.push("This week's plan and every paper: " + link);
     if (questions) lines.push(questions);
-    lines.push("Thank you, " + (ME || "your teacher"));
+    lines.push("Thank you,\n" + (ME || "your teacher"));
     return lines.join("\n\n").replace(/\.\./g, ".");
+}
+/** The same message as HTML for pasting into a rich editor: the topic in bold, the link clickable, line breaks kept.
+    Works on the text as edited in the box. */
+export function parentMessageHtml(text) {
+    const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(text || "").split("\n").map((line) => {
+        let h = esc(line);
+        h = h.replace(/^(This week we are working on )(.+?)(\.?)$/, (m, a, t, dot) => a + "<b>" + t + "</b>" + dot);
+        h = h.replace(/https:\/\/[^\s<]+/g, (u) => '<a href="' + u + '">' + u + "</a>");
+        return h;
+    }).join("<br>");
 }
