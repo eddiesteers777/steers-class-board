@@ -356,3 +356,10 @@ html[data-mode="dark"] .wp-sctry{background:color-mix(in srgb,var(--s-acc,#1B4FB
 html[data-mode="dark"] .wp-sca{color:var(--s-sky,#9CC2F0)}
 html[data-mode="dark"] .wp-scn,html[data-mode="dark"] .wp-scf a,html[data-mode="dark"] .wp-screv{color:var(--s-sky,#9CC2F0)}
 @media (prefers-reduced-motion:reduce){.wp-scd button::before,.wp-scc{transition:none}}
+/* Change the rest of the week (Week Review, Nov 30) */
+.rv-h3{font-family:var(--display);font-size:1.05rem;font-weight:800;margin:4px 0 6px}
+.rv-replan{display:grid;gap:8px}
+.rv-replan .btn{justify-self:start}
+.rv-printed{display:grid;gap:6px}
+.rv-check{display:flex;align-items:center;gap:10px;min-height:40px;font-size:.93rem;cursor:pointer}
+.rv-check input{width:20px;height:20px;accent-color:var(--navy,#081B45)}

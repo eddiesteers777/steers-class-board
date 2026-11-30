@@ -300,8 +300,8 @@ export function dayFocus(plans, codes, picks, school) {
 }
 
 /* ---------- one class ---------- */
-function buildClass(plan, cid, pool, taken) {
-    const c = plan.classes[cid], rnd = seeded(plan.id + ":" + cid), used = new Set(), school = plan.days.map((d) => !!d.school);
+function buildClass(plan, cid, pool, taken, avoid) {
+    const c = plan.classes[cid], rnd = seeded(plan.id + ":" + cid), used = new Set(avoid || []), school = plan.days.map((d) => !!d.school);
     const codes = (c.standards || []).slice(), review = (c.spiral || []).filter((x) => !codes.includes(x));
     const mine = pool.filter((x) => inClass(x, cid) && !taken.has(x.id));
     const plans = (c.plans || []).slice(0, 5), notes = [], noteIds = new Set();
@@ -429,8 +429,9 @@ function buildClass(plan, cid, pool, taken) {
     return { cls: out, notes };
 }
 
-/** The whole week from a saved plan (teacher/{uid}/plans/<id>). Resolves { week, notes }. */
-export async function buildWeekFromPlan(plan) {
+/** The whole week from a saved plan (teacher/{uid}/plans/<id>). Resolves { week, notes }.
+    opts.avoid: bank ids already on paper (a mid-week replan keeps the taught days), never picked again. */
+export async function buildWeekFromPlan(plan, opts = {}) {
     if (!plan || !Array.isArray(plan.days) || !plan.classes) throw new Error("There is no plan for this week yet.");
     const pool = await loadWalkItems(), taken = new Set(), notes = [];
     const week = { id: plan.id, label: plan.label, dates: plan.dates, monday: plan.monday, built: { by: "site", at: Date.now() }, classes: {} };
@@ -438,7 +439,7 @@ export async function buildWeekFromPlan(plan) {
     const ids = ORDER.filter((k) => plan.classes[k]).concat(Object.keys(plan.classes).filter((k) => !ORDER.includes(k)));
     const acc = new Set();
     for (const cid of ids) {
-        const r = buildClass(plan, cid, pool, cid === "8th-acc" ? acc : new Set());
+        const r = buildClass(plan, cid, pool, cid === "8th-acc" ? acc : new Set(), opts.avoid);
         week.classes[cid] = r.cls; notes.push(...r.notes);
         if (cid === "8th") [r.cls.quiz && r.cls.quiz.items, r.cls.quiz && r.cls.quiz.modified && r.cls.quiz.modified.items, r.cls.speedDating && r.cls.speedDating.cards, ...((r.cls.homework && r.cls.homework.days) || []).map((d) => d.problems)].forEach((l) => (l || []).forEach((x) => x.bankId && acc.add(x.bankId)));
     }
