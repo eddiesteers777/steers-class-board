@@ -233,3 +233,7 @@ body.builder label.field select{max-width:100%;min-width:0}
 /* how many copies to print (Nov 28) */
 .pk-copies{margin:2px 0 8px;font-size:13px;line-height:1.45;color:var(--c-mute)}
 .pk-copies b{color:var(--c-ink);font-weight:700}
+/* Email the whole week (Nov 30) */
+.pk-mail h3{margin:6px 0 0}
+.pk-mail .rv-acts{flex-wrap:wrap;align-items:center;width:100%;max-width:560px}
+.pk-mailto{flex:1 1 240px;min-width:0;min-height:44px;box-sizing:border-box;font:inherit;font-size:.93rem;color:var(--c-ink);background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:10px;padding:8px 10px}
