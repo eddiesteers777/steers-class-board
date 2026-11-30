@@ -9,7 +9,7 @@
 import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
-import { publishWeek, unpublishWeek, classUrl, parentMessage, PUB_V } from "./publish.js?v=63";
+import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=64";
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
@@ -479,9 +479,13 @@ function drawClose() {
     });
 }
 /* Class Pages: each class's public link and its parent message, ready to paste into Thrillshare. */
-function copyBtn(text, label) {
+function copyBtn(text, label, html) {
     const b = el("button", "btn", label || "Copy"); b.type = "button";
-    b.onclick = async () => { try { await navigator.clipboard.writeText(typeof text === "function" ? text() : text); const o = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = o), 1600); } catch (e) { status("Copy did not work on this device", "bad"); } };
+    const rich = async (t) => {   // bold and links survive the paste (Thrillshare, email); plain text where the device has no rich copy
+        if (html && window.ClipboardItem && navigator.clipboard.write) { try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html(t)], { type: "text/html" }), "text/plain": new Blob([t], { type: "text/plain" }) })]); return; } catch (e) { /* plain below */ } }
+        await navigator.clipboard.writeText(t);
+    };
+    b.onclick = async () => { try { await rich(typeof text === "function" ? text() : text); const o = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = o), 1600); } catch (e) { status("Copy did not work on this device", "bad"); } };
     return b;
 }
 function drawPages() {
@@ -505,7 +509,7 @@ function drawMsgs() {
         card.appendChild(row);
         const msg = el("textarea", "pw-in rv-msg"); msg.rows = 12; msg.value = parentMessage(week, k, plan, url, parentSet.questions); msg.setAttribute("aria-label", (LABEL[k] || k) + " parent message");
         card.appendChild(msg);
-        const acts = el("div", "rv-acts"); acts.appendChild(copyBtn(() => msg.value, "Copy message"));
+        const acts = el("div", "rv-acts"); acts.appendChild(copyBtn(() => msg.value, "Copy message", parentMessageHtml));
         const th = el("a", "btn ghost", "Open Thrillshare"); th.href = "https://scs-schools.rooms.thrillshare.com/rooms"; th.target = "_blank"; th.rel = "noopener"; th.style.textDecoration = "none"; acts.appendChild(th);
         card.appendChild(acts); list.appendChild(card);
     });
