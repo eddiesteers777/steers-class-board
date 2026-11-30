@@ -165,7 +165,6 @@ function setStatus(t) {
     // data-long: a message to read (not just "Live" or the first "Connecting…"); a phone gives it its own row
     const s = $("status"); if (s) { s.textContent = t; s.dataset.state = st; s.dataset.long = st === "ok" || t.startsWith("Connecting") || t.startsWith("Syncing") ? "" : "1"; }
     // The board view hides the header, so a lost connection shows as a small pill in the corner instead.
-    if (rspotOn && rspot) rspot.renderSpot();   // the Spotlight view's status pill
     const pill = $("connPill"); if (pill) { pill.hidden = st === "ok" || !synced; pill.textContent = st === "bad" ? "Offline \u00b7 showing the saved lesson \u00b7 reconnecting\u2026" : "Connecting\u2026"; }
 }
 function push() {
@@ -950,7 +949,7 @@ function render() {
     if (!synced) { const st = $("screenHost"); if (!st.querySelector(".skel")) { st.textContent = ""; st.appendChild(skeleton()); } return; }
     slWatch(); syncGames(); syncLive(); syncNotes(); syncAttendance(); buildControls(); soundSync(); applyLook(S.look); renderLookFold(); renderEditLink(); drawStickers(); deckNotes();
     if (studio && studio.render) studio.render();
-    if (rspotOn && rspot) setTimeout(() => { if (rspotOn) rspot.renderSpot(); }, 0);   // after the screen is drawn: Draw needs to know if it has a whiteboard
+    if (rspotOn && rspot) rspot.renderSpot();   // Spotlight opened from the Remote, as studio.render does in the Board Builder
     const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
@@ -1717,64 +1716,31 @@ const spotApi = {
     /** A screen keeps its panels and drawing but stops showing its slide (or starts showing one). */
     setSlide(id) { const d = spotEnsure(), sc = d.s[d.n]; if (id && SL_ID.test(id)) sc.sl = id; else delete sc.sl; push(); },
 };
-/* ---------- The Remote's Spotlight view (Eddie, Nov 29: "I want it to be basically the same view as the spotlight view") ----------
-   On a Chromebook the Remote opens in the Board Builder's Spotlight (js/spotlight.js, the same toolbar, glass and pen row),
-   but Next, Back and the screen count run the live lesson: the day's screens, its slides and their "on Next" pieces.
-   Nothing new is saved or watched: it is the same board state as the classic Remote, which stays one tap away (Controls).
-   Never on a phone (its own Remote layout stays) and never in the Board Builder. */
+/* ---------- Spotlight from the Remote ----------
+   Nov 29 the Remote got its own Spotlight-style view; Nov 30 Eddie: "I want the remote one to be the same as the spotlight on
+   board builder". So the Remote's Spotlight view button opens the Board Builder's Spotlight itself: the same js/spotlight.js,
+   the same API (studioApi, spotApi), the same Spotlight screens and slides. Only the top left button says Remote. Opening it
+   puts the board on Spotlight, exactly as the Board Builder's tab does. Never on a phone. */
 let rspot = null, rspotOn = false;
-const RSPOT_KEY = "anchorboard-remote-view";
-const deckOn = () => (S.screen === "deck" ? deckNow() : null);
-const lessonSpot = {
-    open() { /* the board stays on the lesson's own screen */ },
-    pages: () => { if (S.screen === "canvas") return spotApi.pages(); const dn = deckOn(); return dn ? { n: dn.i, count: dn.list.length, max: dn.list.length } : { n: 0, count: 1, max: 1 }; },
-    go: (i) => { if (S.screen === "canvas") { spotGo(i); return; } const list = slList(); if (!list.length) return; S.screen = "deck"; S.slide = Math.max(0, Math.min(list.length - 1, i)); S.sstep = 0; S.show = false; push(); },
-    step: (n) => step(n),
-    reveal: () => { if (S.screen === "canvas") return spotApi.reveal(); const dn = deckOn(), steps = dn ? revealSteps(dn.s) : 0; return { at: Math.min(S.sstep, steps), steps }; },
-    add: () => false, remove: () => false, addSlides: () => 0, setSlide() {},
-    draw(on) { if (on === undefined) return spotDraw; spotDraw = !!on; const cv = $("cv"); if (cv) cv.classList.toggle("drawoff", !spotDraw); return spotDraw; },
-    /** The screen up has a whiteboard to draw on (a slide or Today does not). */
-    canDraw: () => !!$("cv"),
-    tool: spotApi.tool, setTool: spotApi.setTool, pens: spotApi.pens, pen: spotApi.pen, setPen: spotApi.setPen, size: spotApi.size, setSize: spotApi.setSize,
-    undo: spotApi.undo, math: spotApi.math, clear: spotApi.clear, hasInk: spotApi.hasInk,
-    slides: spotApi.slides, slidesReady: spotApi.slidesReady, thumb: spotApi.thumb,
-    slideOf: (i) => (S.screen === "deck" ? slList()[i] || null : null),
-    slideIdOf: (i) => { if (S.screen !== "deck") return ""; const x = slList()[i]; return x ? x.id : ""; },
-    openSlide(id) { const j = slList().findIndex((x) => x.id === id); if (j < 0) return false; S.screen = "deck"; S.slide = j; S.sstep = 0; S.show = false; push(); return true; },
-};
-/** The lesson's screens for the Spotlight view's lesson sheet: [id, name], the same ones the classic Remote lists. */
-function lessonScreens() {
-    const order = screenOrder(), d = D(), off = { notes: !notesFrames(d).length, speed: !isSpeedDay(), deck: !slHas(), canvas: true };
-    return order.filter((id) => !off[id]).map((id) => [id, screenName(id)]);
-}
 function remoteSpotApi() {
     return Object.assign(studioApi(), {
-        onRemote: true, spot: lessonSpot,
-        status: () => { const s = $("status"); return s ? { text: s.textContent, ok: s.dataset.state === "ok" } : { text: "", ok: false }; },
-        nextLabel: () => stepLabel(), screenName: () => screenName(S.screen),
-        lessonScreens, pickScreen: (id) => { if (id === "deck") { if (S.screen !== "deck") { slEnter(1); push(); } } else pickScreen(id); },
-        periods: () => Array.from(($("periodSel") || { options: [] }).options).map((o) => [o.value, o.textContent]),
-        setPeriod: (v) => { if (v === S.period) return; S.period = v; S.cls = classOf(v); resetPos(); push(); },
-        slEditHref: () => slEditHref(),
-        classic: () => setRemoteSpot(false, true),
+        fromRemote: true,
+        // Slides lives in the Board Builder: "Edit this slide" and "Make slides" open it on this lesson
+        goMode: (m) => { if (m === "slides") location.href = slEditHref(); else if (m === "board") setRemoteSpot(false); },
     });
 }
-const rspotWanted = () => { try { return localStorage.getItem(RSPOT_KEY) !== "classic"; } catch (e) { return true; } };
-/** The Remote's Spotlight view on or off. save: remember the choice on this device. */
-async function setRemoteSpot(on, save) {
-    if (save) { try { localStorage.setItem(RSPOT_KEY, on ? "spot" : "classic"); } catch (e) { /* this visit only */ } }
+async function setRemoteSpot(on) {
     if (!on) {
         if (!rspotOn) return;
         rspotOn = false; if (rspot) rspot.closeSpot();
-        spotDraw = false; document.body.classList.remove("splesson"); sig = ""; layerSig = ""; render(); fit(); return;
+        spotDraw = false; sig = ""; layerSig = ""; render(); fit(); return;
     }
-    if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp")) return;
-    try { if (!rspot) rspot = await import("./spotlight.js?v=42"); } catch (e) { return; }   // offline with no saved copy: the classic Remote stays
+    if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
+    try { if (!rspot) rspot = await import("./spotlight.js?v=43"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
-    rspotOn = true; spotDraw = false; document.body.classList.add("splesson");
-    rspot.openSpot(remoteSpotApi(), $("spotApp"), () => setRemoteSpot(false, true));
-    sig = ""; layerSig = ""; render();
+    rspotOn = true; spotDraw = false;
+    rspot.openSpot(remoteSpotApi(), $("spotApp"), () => setRemoteSpot(false));
 }
 /* A removed screen's drawing is emptied (each screen's ink doc is named by the screen's id, so the others never move). */
 function spotClearInk(id) { if (!store || !signedIn) return; writer("ink/" + [S.week, S.period, "d" + S.day, "spot", id].join("_"))({ strokes: [], items: [], paper: "", at: Date.now() }); }
@@ -1788,7 +1754,7 @@ function drawSpot(st) {
         r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r);
     } else if (sc && sc.sl && slLoaded()) { const g = el("p", "spotgone", "This slide was deleted in Slides. The screen keeps its panels and drawing."); box.appendChild(g); }
     const cv = makeCv(); cv.classList.add("spotink");
-    if (studio && !spotDraw) cv.classList.add("drawoff");
+    if ((studio || rspotOn) && !spotDraw) cv.classList.add("drawoff");
     box.appendChild(cv);
     const d = spotDeck(), rv = sl ? revealSteps(sl) : 0;
     if (d && (d.s.length > 1 || rv)) { const c = el("p", "spotcount", (d.s.length > 1 ? (d.n + 1) + " / " + d.s.length : "") + (rv ? (d.s.length > 1 ? " \u00b7 " : "") + (Math.min(S.sstep, rv) < rv ? "more on Next" : "all shown") : "")); box.appendChild(c); }
@@ -1803,8 +1769,7 @@ const PAPERS = [["", "Plain"], ["grid", "Grid"], ["dots", "Dots"], ["lines", "Li
 function makeCv() {
     const cv = el("div", "cv" + (paper ? " p-" + paper : "")); cv.id = "cv"; canvas = el("canvas"); cv.appendChild(canvas);
     pad = createMathPad(cv, canvas, { change: snap, commit: saveInk, onMode: () => retool() });
-    pad.setItems(padItems); if (rspotOn && !spotDraw) cv.classList.add("drawoff");   // the Remote's Spotlight view: the pen waits for Draw, as in Spotlight
-    cv.appendChild(rail()); const n = el("p", "inknote"); n.id = "inknote"; n.setAttribute("role", "status"); cv.appendChild(n); return cv;
+    pad.setItems(padItems); cv.appendChild(rail()); const n = el("p", "inknote"); n.id = "inknote"; n.setAttribute("role", "status"); cv.appendChild(n); return cv;
 }
 function snap() { hist.push(JSON.stringify({ strokes, items: pad ? pad.items() : padItems })); if (hist.length > 60) hist.shift(); }
 function undo() {
@@ -2254,10 +2219,7 @@ export async function startApp(opts) {
         lessonKey = lessonKeyNow(); arrived(); setStatus("Syncing\u2026");
     }
     fit(); render();
-    if (mode === "remote" && !studio && $("spotApp")) {   // the Remote's Spotlight view (Nov 29): on unless this device chose the classic Remote
-        const sb = $("spotBtn"); if (sb) sb.onclick = () => setRemoteSpot(true, true);
-        if (rspotWanted()) setRemoteSpot(true);
-    }
+    if (mode === "remote" && !studio && $("spotApp")) { const sb = $("spotBtn"); if (sb) sb.onclick = () => setRemoteSpot(true); }   // the Board Builder's Spotlight, here
     // Coming back to the tab (another app, the lock screen, another tab): if the server has not answered within a
     // few seconds, reload the page (2026-11-22). A phone often brings a page back with its connection, or its
     // offline copy, frozen in a state that never recovers in that tab; Eddie found a new Safari tab fixed it. A
