@@ -27,6 +27,7 @@ import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
+import { weekSets } from "./weekSets.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -66,6 +67,32 @@ let SETS = null, setsWatched = false, note = "", busy = "", tab = "players", dta
 let saveTimer = 0, lastSave = 0, panelSig = "", panelAt = 0, padWatch = null, padFor = "", PAD = null;
 const setKey = (per) => "anchorboard-vset:" + per;
 /** The teacher's last pick for a period on this device ("" when none). */
+/* Nov 30: each week's own sets ("Week 6 Review, 8th Grade"), made from the week file (js/weekSets.js) and listed beside the
+   saved ones. Nothing is written until a room opens with one; then it is saved like any other set. */
+let BANK = null, bankAsked = false, madeKey = "", MADE = [];
+function wantBank() {
+    if (bankAsked) return; bankAsked = true;
+    Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=4").then((m) => m.default.items, () => [])))
+        .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; madeKey = ""; panelSig = ""; drawLivePanel(true); });
+}
+/** The saved sets plus this week's made ones. */
+function allSets() {
+    if (!SETS) return null;
+    const weeks = (A.weeks && A.weeks()) || [], today = A.today ? A.today() : "";
+    const k = weeks.map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + A.S.week + "|" + today + "|" + SETS.map((s) => s.id + s.title).join(",") + "|" + (BANK ? 1 : 0);
+    if (k !== madeKey) { madeKey = k; try { MADE = weekSets(weeks, A.S.week, today, (A.periods && A.periods()) || [], SETS, BANK); } catch (e) { MADE = []; } }
+    return SETS.concat(MADE.map((x) => x.meta));
+}
+/** Save a made set as an ordinary set (games/s_<id> + games/index) and return it. Saved sets come back as they are. */
+async function keepMade(id) {
+    const made = MADE.find((x) => x.meta.id === id); if (!made) return null;
+    const doc = Object.assign({}, made.doc, { at: Date.now() }), meta = Object.assign({}, made.meta, { at: doc.at });
+    await A.store().save("games/s_" + id, doc);
+    const cur = await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/index");
+    const sets = ((cur && cur.sets) || []).filter((x) => x && x.id && x.id !== id).concat([meta]);
+    await A.store().save("games/index", { sets, at: doc.at });
+    return doc;
+}
 const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
 const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
 const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
@@ -832,11 +859,12 @@ function roomDoc() {
 
 /* ---------- teacher moves ---------- */
 async function openRoom() {
-    const meta = (SETS || []).find((s) => s.id === choice.set); if (!meta || busy) return;
+    const meta = (allSets() || []).find((s) => s.id === choice.set); if (!meta || busy) return;
     busy = "open"; note = ""; panelSig = ""; drawLivePanel(true);
     if (FB) fbOff();   // Vault Raid takes the board
     try {
-        const set = await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
+        const made = MADE.some((x) => x.meta.id === meta.id) && !SETS.some((s) => s.id === meta.id);
+        const set = made ? await keepMade(meta.id) : await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
         const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k))); }));   // fm: an ACAP format (js/acapFormats.js)
         if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
         if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
@@ -999,7 +1027,10 @@ function boardSwitch(p) {
 }
 
 /* ---------- each quarter second ---------- */
+let weeksSeen = "";
 export function tickLive() {
+    // Nov 30: the private weeks (this week's file) can arrive after the set list was drawn; redraw it once they do.
+    if (A && !H && SETS && isRemote() && onLive()) { const k = ((A.weeks && A.weeks()) || []).length + A.S.week; if (k !== weeksSeen) { weeksSeen = k; panelSig = ""; drawLivePanel(true); } }
     if (!A || !H) return;
     const c = document.getElementById("liveClock"), pc = document.getElementById("livePClock");
     const left = H.status === "play" && H.ends ? Math.max(0, H.ends - (H.paused || Date.now())) : -1;
@@ -1345,7 +1376,7 @@ export function drawLivePanel(force) {
     if (!show) { const old = document.getElementById("livePanel"); if (old) old.hidden = true; panelSig = ""; return; }
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;   // many students answering at once: redraw about once a second (tickLive catches up)
-    const sig = liveSig() + "|" + (SETS ? SETS.length : "x") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
+    const sig = liveSig() + "|" + (SETS ? SETS.length : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).length + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
     if (sig === panelSig || typing) return; panelSig = sig; panelAt = Date.now();
     const keep = p.scrollTop; p.textContent = "";
@@ -1502,18 +1533,24 @@ function setupPanel(p) {
     const tt = el("div", "vrhtop"); tt.append(pill); intro.append(tt, el("p", "vrhbig", "Vault Raid"), el("p", "vrhsub", "Chromebooks, a code and a name. No sign-in."), how); p.append(intro);
     p.append(sec("Set up the game"));
     if (!SETS) { p.append(el("p", "gpnote", "Getting your question sets…")); return; }
-    if (!SETS.length) { p.append(el("p", "gpnote", "No question sets are saved yet.")); const a = el("a", "btn go gplink", "Make a question set"); a.href = "maker.html?per=" + encodeURIComponent(A.S.period); p.append(a); return; }
+    wantBank();
+    const ALL = allSets();
+    if (!ALL.length) { p.append(el("p", "gpnote", "No question sets are saved yet.")); const a = el("a", "btn go gplink", "Make a question set"); a.href = "maker.html?per=" + encodeURIComponent(A.S.period); p.append(a); return; }
     // Nov 28: the pick is per period (remembered on this device) and the default prefers this period's class (js/vaultPick.js)
-    const list = setsFor(SETS, A.S.period);
+    const list = setsFor(ALL, A.S.period);
     if (choice.per !== A.S.period) { const first = choice.per === undefined && choice.set; choice.per = A.S.period; if (!first) choice.set = recallSet(A.S.period); }
-    choice.set = pickSet(SETS, A.S.period, A.S.cls, choice.set);
+    choice.set = pickSet(ALL, A.S.period, A.S.cls, choice.set);
     const row = (label, ctl) => { const l = el("label", "gpchk vrfield"); l.append(el("span", null, label), ctl); return l; };
-    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")"); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
+    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")" + (s.auto && !SETS.some((x) => x.id === s.id) ? " · new" : "")); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
     const per = "&per=" + encodeURIComponent(A.S.period), tools = el("optgroup"); tools.label = "Question Maker";
     const edit = el("option", null, "✎ Edit this set's questions"); edit.value = "__edit"; const make = el("option", null, "+ Make a new question set"); make.value = "__new";
     tools.append(edit, make); sel.append(tools);
     sel.value = choice.set; sel.onchange = () => {
-        if (sel.value === "__edit") { location.href = "maker.html?set=" + encodeURIComponent(choice.set) + per; sel.value = choice.set; return; }
+        if (sel.value === "__edit") {
+            const id = choice.set; sel.value = id;
+            if (MADE.some((x) => x.meta.id === id) && !SETS.some((s) => s.id === id)) { sel.disabled = true; keepMade(id).then(() => { location.href = "maker.html?set=" + encodeURIComponent(id) + per; }, () => { sel.disabled = false; note = "Could not save that set. Try again."; panelSig = ""; drawLivePanel(true); }); return; }
+            location.href = "maker.html?set=" + encodeURIComponent(id) + per; return;
+        }
         if (sel.value === "__new") { location.href = "maker.html?" + per.slice(1); sel.value = choice.set; return; }
         choice.set = sel.value; keepSet(A.S.period, choice.set); panelSig = "";
     };
