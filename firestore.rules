@@ -80,8 +80,11 @@ service cloud.firestore {
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || owner() || screenOf(room().owner));   // a linked screen shows the work pad the board shows
         allow list, delete: if owner();
+        // Dec 1: only joining reads the room (a rules read is charged like any other). An answer updates the
+        // student's own entry, which exists only while the room is open (Close the room deletes them all), so
+        // checking the room again on every answer cost one read per answer for nothing.
         allow create, update: if signedIn() && request.auth.uid == who
-          && room().status in ['lobby', 'play']
+          && (resource != null || room().status in ['lobby', 'play'])
           && request.resource.data.keys().hasOnly(['at', 'ni', 'nm', 'code', 'cn', 'a', 'k', 'sb', 'img', 'iq', 'it', 'av', 'pu', 'vs', 'lk'])
           && (!('av' in request.resource.data) || (request.resource.data.av is int && request.resource.data.av >= 0 && request.resource.data.av < 32))
           && (!('vs' in request.resource.data) || (request.resource.data.vs is int && request.resource.data.vs >= 0 && request.resource.data.vs < 16))

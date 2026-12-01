@@ -10,7 +10,7 @@
    own questions and results, never the answers or anyone else's code.
 ========================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import { firebaseConfig } from "./firebaseConfig.js?v=1";
+import { firebaseConfig } from "./firebaseConfig.js?v=2";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=76";
@@ -32,6 +32,39 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing w
     } catch (e) { /* storage blocked */ }
 }
 setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+/* Dec 1: a game can live in the Realtime Database (js/roomsRt.js), which counts no reads on the free plan; the Remote
+   picks it when the site has one. A code is looked up there first, then in Firestore as before. Same shapes either way:
+   rooms/{code}/d { j: the room as JSON }, rooms/{code}/s/{me} { j }, and my own entry rooms/{code}/p/{me}, field by field. */
+const emuOn = () => { try { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!sessionStorage.getItem("anchorboard-emu"); } catch (e) { return false; } };
+const DB_URL = firebaseConfig.databaseURL || (emuOn() ? "https://steers-class-board-default-rtdb.firebaseio.com" : "");
+let RD = null, rdb = null;
+async function rtdb() {
+    if (!DB_URL) return null;
+    if (!rdb) { RD = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js"); rdb = RD.getDatabase(app, DB_URL); if (emuOn()) RD.connectDatabaseEmulator(rdb, "127.0.0.1", 9000); }
+    return rdb;
+}
+const late = (ms) => new Promise((_, no) => setTimeout(() => no(new Error("slow")), ms));
+/** "rt" when this code is a game in the Realtime Database, else "fs". */
+async function whereIs(code) {
+    try { const d = await rtdb(); if (!d) return "fs"; const s = await Promise.race([RD.get(RD.ref(d, "rooms/" + code + "/d")), late(6000)]); return s.exists() ? "rt" : "fs"; }
+    catch (e) { return "fs"; }
+}
+const jsonSnap = (v) => { let d = null; try { d = v && v.j ? JSON.parse(v.j) : null; } catch (e) { d = null; } return { exists: () => d != null, data: () => d }; };
+/** Listen to the room, or to what the Remote sends me: the same snapshot calls (exists(), data()) on either database. */
+function listenTo(kind, code, uid, next, err) {
+    if (ST.be === "rt") {
+        let un = null, stopped = false;
+        rtdb().then((d) => { if (stopped) return; un = RD.onValue(RD.ref(d, kind === "room" ? "rooms/" + code + "/d" : "rooms/" + code + "/s/" + uid), (s) => next(jsonSnap(s.val())), err || (() => {})); });
+        return () => { stopped = true; if (un) un(); };
+    }
+    return onSnapshot(kind === "room" ? doc(db, "rooms", code) : doc(db, "rooms", code, "s", uid), next, err || (() => {}));
+}
+/** Add these fields to my own entry (merged). */
+async function writeMine(data) {
+    if (ST.be === "rt") { const d = await rtdb(); return RD.update(RD.ref(d, "rooms/" + ST.code + "/p/" + ST.uid), data); }
+    return setDoc(doc(db, "rooms", ST.code, "p", ST.uid), data, { merge: true });
+}
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -121,7 +154,7 @@ const mySkin = (m) => { const open = skinsOpenFor(m), i = ST.skin != null ? ST.s
 function pickSkin(i) {
     ST.skin = i; sfx("tap"); draw(true);
     // Its own small write; a site whose rules are older still keeps the look on this device.
-    setDoc(mine(), { at: Date.now(), vs: i }, { merge: true }).catch(() => {});
+    writeMine({ at: Date.now(), vs: i }).catch(() => {});
 }
 
 /* ---------- connecting ---------- */
@@ -141,7 +174,9 @@ async function join(code) {
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
     ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false;
-    unsubRoom = onSnapshot(doc(db, "rooms", code), (s) => {
+    ST.be = await whereIs(code);
+    if (ST.code !== code) return;   // another code was typed meanwhile
+    unsubRoom = listenTo("room", code, ST.uid, (s) => {
         ST.busy = false;
         if (!s.exists()) {
             if (ST.room) { ST.roomGone = true; draw(); return; }
@@ -162,7 +197,7 @@ async function join(code) {
         else if (ST.step === "code") ST.step = "name";
         draw();
     }, () => { ST.busy = false; ST.err = "Couldn't open that game. Check the code."; ST.step = "code"; ST.code = ""; stopAll(); draw(); });
-    unsubMe = onSnapshot(doc(db, "rooms", code, "s", ST.uid), (s) => {
+    unsubMe = listenTo("me", code, ST.uid, (s) => {
         if (!s.exists()) {
             // Closing the room deletes this first and the room a moment later, so wait before saying the name was freed.
             if (ST.hadMe) setTimeout(() => { if (ST.roomGone || ST.me === null || !ST.hadMe) return; ST.me = null; ST.hadMe = false; ST.step = "name"; ST.view = "q"; ST.err = "Your teacher freed your name. Pick it again."; draw(true); }, 2500);
@@ -194,9 +229,8 @@ async function join(code) {
     }, () => {});
 }
 function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
-const mine = () => doc(db, "rooms", ST.code, "p", ST.uid);
 function send(data) {
-    return setDoc(mine(), Object.assign({ at: Date.now() }, data), { merge: true }).catch((e) => {
+    return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {
         ST.busy = false; ST.sentQ = -1; ST.sentK = 0;
         ST.err = (e && e.code) === "permission-denied" ? "The game isn't taking answers right now." : "That didn't send. Check the Wi-Fi and try again.";
         draw();
@@ -559,7 +593,7 @@ setInterval(() => { if (ST.me && !!ST.fogOn !== fogged(ST.me)) stats(); if (ST.v
 /** Character and power-up picks go in their own small write, so a site whose rules are older still lets the game run. */
 function pick(data) {
     Object.assign(ST.picks, data); showPicks();
-    setDoc(mine(), Object.assign({ at: Date.now() }, data), { merge: true }).catch(() => { ST.pickErr = true; showPicks(); });
+    writeMine(Object.assign({ at: Date.now() }, data)).catch(() => { ST.pickErr = true; showPicks(); });
 }
 /** Mark the picks in place, so tapping a character or a power-up doesn't redraw the page. */
 function showPicks() {
@@ -1354,7 +1388,9 @@ const dot = (k) => { const s = el("span", "phd sm m" + k); s.setAttribute("aria-
     if (q && V.validRoomCode(q)) join(q);
     else if (last && V.validRoomCode(last)) {
         // Back after a reload: if this device already has a seat in that game, carry on.
-        signIn().then((uid) => getDoc(doc(db, "rooms", last, "s", uid)))
-            .then((s) => { if (s.exists() && !s.data().err && ST.step === "code" && !ST.code) join(last); }).catch(() => {});
+        signIn().then(async (uid) => {
+            if ((await whereIs(last)) === "rt") { const d = await rtdb(); return jsonSnap((await RD.get(RD.ref(d, "rooms/" + last + "/s/" + uid))).val()); }
+            return getDoc(doc(db, "rooms", last, "s", uid));
+        }).then((s) => { if (s.exists() && !s.data().err && ST.step === "code" && !ST.code) join(last); }).catch(() => {});
     }
 }

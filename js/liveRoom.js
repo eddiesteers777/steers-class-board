@@ -29,6 +29,7 @@ import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
 import { weekSets } from "./weekSets.js?v=2";
 import { morph } from "./morph.js?v=2";
+import { makeRoomsRt } from "./roomsRt.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -77,6 +78,13 @@ function wantBank() {
     Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=4").then((m) => m.default.items, () => [])))
         .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
 }
+/* Dec 1: live rooms in the Realtime Database (js/roomsRt.js), which counts no reads, when this site has one and this
+   teacher may host there; otherwise in Firestore as before. The game remembers which (H.be) so the board and a second
+   Remote use the same one. The check runs in the background once per page, so opening a room never waits for it. */
+let RT = null, rtOk = null;
+const RTA = () => RT || (RT = makeRoomsRt(A.store().rooms));
+const RM = () => (H && H.be === "rt" ? RTA() : A.store().rooms);
+function checkRt() { if (rtOk !== null || !A || !isRemote()) return; rtOk = false; RTA().ready().then((ok) => { rtOk = ok; }, () => { rtOk = false; }); }
 /** The saved sets plus this week's made ones. */
 function allSets() {
     if (!SETS) return null;
@@ -93,7 +101,7 @@ async function keepMade(id) {
     const made = MADE.find((x) => x.meta.id === id); if (!made) return null;
     const doc = Object.assign({}, made.doc, { at: Date.now() }), meta = Object.assign({}, made.meta, { at: doc.at });
     await A.store().save("games/s_" + id, doc);
-    const cur = await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/index");
+    const cur = await RM().get("teacher/" + A.store().rooms.uid() + "/games/index");
     const sets = ((cur && cur.sets) || []).filter((x) => x && x.id && x.id !== id).concat([meta]);
     await A.store().save("games/index", { sets, at: doc.at });
     return doc;
@@ -211,7 +219,7 @@ function takeHost() {
     if (watchingCode !== H.code) {
         stopPlayers(); watchingCode = H.code; PL = {};
         ensureRoom(H.code);
-        unsubP = A.store().rooms.watchAll("rooms/" + H.code + "/p", (docs, changed) => {
+        unsubP = RM().watchAll("rooms/" + H.code + "/p", (docs, changed) => {
             if (!hosting || !H) return;
             docs.forEach((d) => { PL[d.id] = d.data; });
             Object.keys(PL).forEach((id) => { if (!docs.some((d) => d.id === id)) delete PL[id]; });
@@ -226,10 +234,10 @@ function takeHost() {
     Remote can't hear them (permission-denied, since the rules check the room's owner). Put it back. */
 async function ensureRoom(code) {
     let there = true;
-    try { there = !!(await A.store().rooms.get("rooms/" + code)); } catch (e) { there = true; }
+    try { there = !!(await RM().get("rooms/" + code)); } catch (e) { there = true; }
     if (there || !hosting || !H || H.code !== code || !running()) return;
     if (H.status === "lobby") { H.players = {}; H.taken = []; }   // their entries went with the room: they join again
-    try { await A.store().rooms.save("rooms/" + code, roomDoc()); note = ""; saveSoon(true); stopPlayers(); takeHost(); }   // listen again now the room is back
+    try { await RM().save("rooms/" + code, roomDoc()); note = ""; saveSoon(true); stopPlayers(); takeHost(); }   // listen again now the room is back
     catch (e) { note = "This game's room is gone (" + ((e && e.code) || "connection") + "). Close the room and open a new one."; }
     rev++; panelSig = ""; drawLivePanel(true); A.redraw();
 }
@@ -239,12 +247,17 @@ function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode =
     hears the students' answers (an exit ticket started here used to stop after the first question). Dec 1. */
 function claim() { if (H && A && isRemote() && !hosting) takeHost(); }
 
-/** Save the whole game to the teacher's private copy: right away, or bundled within about a second. */
+/** Save the whole game to the teacher's private copy: right away, or bundled. Dec 1 (the free database's daily read
+    limit ran out after a morning of games): every save is read once by each screen showing the game (the board, a
+    second Remote, the phone), so answers during play are bundled for 3 seconds instead of 1.2. Teacher moves still
+    save at once. */
+const BUNDLE_MS = 3000;
 function saveSoon(now) {
     if (!hosting || !H) return;
-    clearTimeout(saveTimer);
-    const go = () => { if (!hosting || !H) return; H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
-    if (now) go(); else saveTimer = setTimeout(go, Math.max(0, 1200 - (Date.now() - lastSave)));
+    if (!now && saveTimer) return;   // already waiting: this change goes out with it
+    clearTimeout(saveTimer); saveTimer = 0;
+    const go = () => { saveTimer = 0; if (!hosting || !H) return; H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
+    if (now) go(); else saveTimer = setTimeout(go, Math.max(0, (H.status === "play" ? BUNDLE_MS : 1200) - (Date.now() - lastSave)));
 }
 function changed(now) { rev++; saveSoon(now); A.redraw(); }
 
@@ -496,7 +509,7 @@ function reviewInkKey(qi) {
 /** The teacher's whiteboard page as a picture: math tools under the ink, cut down to just the part with work on it.
     Transparent where there is no work, so it sits on the student's paper. null when the page is empty. */
 async function teacherWork(key) {
-    let d = null; try { d = await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/ink/" + key); } catch (e) { d = null; }
+    let d = null; try { d = await RM().get("teacher/" + A.store().rooms.uid() + "/ink/" + key); } catch (e) { d = null; }
     const strokes = d && Array.isArray(d.strokes) ? d.strokes : [], items = d && Array.isArray(d.items) ? d.items : [];
     if (!strokes.length && !items.length) return null;
     const ar = +d.ar > 0.3 && +d.ar < 5 ? +d.ar : 1.85, W = 1400, Hh = Math.round(W / ar);
@@ -943,7 +956,7 @@ function review(qi, ans) {
     A.redraw(); drawLivePanel(true);
 }
 
-function sendErr(id, msg) { A.store().rooms.save("rooms/" + H.code + "/s/" + id, { n: Date.now(), err: msg, status: H.status }).catch(() => {}); }
+function sendErr(id, msg) { RM().save("rooms/" + H.code + "/s/" + id, { n: Date.now(), err: msg, status: H.status }).catch(() => {}); }
 
 /** What one student's device is allowed to see. */
 function view(id, order) {
@@ -972,7 +985,7 @@ function flush(sends) {
     order.forEach((x, i) => { const on = comebackRank(i + 1, order) ? 1 : 0; if (on !== (H.players[x.id].cbv || 0)) sends.add(x.id); });
     if (sends.has("room")) list.push({ path: "rooms/" + H.code, data: roomDoc(), merge: false });
     sends.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + H.code + "/s/" + id, data: view(id, order) }); });
-    A.store().rooms.many(list).catch((e) => { note = "Could not reach the students' devices (" + ((e && e.code) || "connection") + ")."; panelSig = ""; });
+    RM().many(list).catch((e) => { note = "Could not reach the students' devices (" + ((e && e.code) || "connection") + ")."; panelSig = ""; });
     changed(false);
 }
 const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"); return s; };
@@ -989,20 +1002,21 @@ async function openRoom() {
     if (FB) fbOff();   // Vault Raid takes the board
     try {
         const made = isMade(meta.id);
-        const set = made ? await keepMade(meta.id) : await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
+        const set = made ? await keepMade(meta.id) : await RM().get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
         const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k))); }));   // fm: an ACAP format (js/acapFormats.js)
         if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
         if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
         const roster = (A.rosters()[A.S.period] || []).filter(Boolean), names = choice.names === "roster" ? V.shortNames(roster) : [];
         if (choice.names === "roster" && !names.length) throw new Error("There is no class list for " + A.S.period + " period. Add one on the Rosters page, or let students type a name.");
         let code = "";
-        for (let i = 0; i < 6 && !code; i++) { const c = V.newRoomCode(); try { if (!(await A.store().rooms.get("rooms/" + c))) code = c; } catch (e) { code = c; } }
+        const be = rtOk ? "rt" : "fs", R0 = be === "rt" ? RTA() : A.store().rooms;
+        for (let i = 0; i < 6 && !code; i++) { const c = V.newRoomCode(); try { if (!(await R0.get("rooms/" + c))) code = c; } catch (e) { code = c; } }
         if (!code) throw new Error("Could not find a free game code. Try again.");
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         H = { v: 1, code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, mode: choice.names, names, taken: [],
             opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
-            host: PAGE, hb: Date.now(), at: Date.now() };
-        await A.store().rooms.save("rooms/" + code, roomDoc());
+            host: PAGE, hb: Date.now(), at: Date.now(), be };
+        await RM().save("rooms/" + code, roomDoc());
         if (H.opts.prof !== false) { try { PF = await loadKids(A.store().rooms, H.per); } catch (e) { PF = {}; } pfFor = code; }
         hosting = true; loaded = true; await A.store().save("games/room", clean(H)); takeHost(); tab = "players";
     } catch (e) { note = (e && e.message && !e.code ? e.message : "Could not open the room (" + ((e && e.code) || "connection") + ")."); H = null; hosting = false; }
@@ -1045,12 +1059,12 @@ async function saveResults() {
     busy = "save"; panelSig = "";
     try {
         const uidPath = "teacher/" + A.store().rooms.uid();
-        const cur = await A.store().rooms.get(uidPath + "/games/results");
+        const cur = await RM().get(uidPath + "/games/results");
         const list = ((cur && cur.list) || []).filter((x) => x && x.id && x.id !== r.id).concat([r]).slice(-1500);
         await A.store().save("games/results", { list, at: Date.now() });
         if (imp.rows.length) {
             await A.store().save("data/i_" + imp.id, imp);
-            const ix = await A.store().rooms.get(uidPath + "/data/index"), imports = ((ix && ix.imports) || []).filter((x) => x && x.id !== imp.id);
+            const ix = await RM().get(uidPath + "/data/index"), imports = ((ix && ix.imports) || []).filter((x) => x && x.id !== imp.id);
             imports.push({ id: imp.id, title: imp.title, std: "", skill: "", date: day, source: "Vault Raid", period: H.per, n: imp.rows.length, items: imp.items.length });
             await A.store().save("data/index", { imports, at: Date.now() });
         }
@@ -1082,7 +1096,7 @@ async function saveProgress() {
     try {
         const doc = progressDoc(); if (!doc.st.length) return;
         await A.store().save("progress/g_" + doc.id, doc);
-        const ix = await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/progress/index");
+        const ix = await RM().get("teacher/" + A.store().rooms.uid() + "/progress/index");
         const games = ((ix && ix.games) || []).filter((x) => x && x.id !== doc.id).concat([{ id: doc.id, date: doc.date, period: doc.period, title: doc.title, n: doc.st.length }]).slice(-2000);
         await A.store().save("progress/index", { games, at: Date.now() });
     } catch (e) { /* the game and its Class Data result are already saved; this extra record can wait for the next save */ }
@@ -1094,8 +1108,8 @@ async function closeRoom() {
         if (H.saved) await saveProgress();   // send-backs and exit tickets after the game: update the effort record before the room's data is deleted
         stopPlayers();
         // A room that is already gone can't be listed (the rules check its owner), so only clear one that is there.
-        let there = true; try { there = !!(await A.store().rooms.get("rooms/" + code)); } catch (e) { there = true; }
-        if (there) { await A.store().rooms.clear("rooms/" + code + "/s"); await A.store().rooms.clear("rooms/" + code + "/p"); await A.store().rooms.del("rooms/" + code); }
+        let there = true; try { there = !!(await RM().get("rooms/" + code)); } catch (e) { there = true; }
+        if (there) { await RM().clear("rooms/" + code + "/s"); await RM().clear("rooms/" + code + "/p"); await RM().del("rooms/" + code); }
         await A.store().save("games/room", { v: 1, status: "none", at: Date.now() });
         H = null; hosting = false; note = ""; peek = ""; endArm = 0;
     } catch (e) { note = "Could not close the room (" + ((e && e.code) || "connection") + "). Try again."; if (H && running()) takeHost(); }
@@ -1114,7 +1128,7 @@ function removePlayer(id) {
     Object.values(H.players).forEach((x) => { delete x.g[id]; });
     if (H.show && H.show.id === id) H.show = null; if (peek === id) peek = "";
     const room = "rooms/" + H.code;
-    A.store().rooms.many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }]).catch(() => {});
+    RM().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }]).catch(() => {});
     changed(true);
 }
 function acceptAnswer(id) {
@@ -1244,7 +1258,7 @@ function watchPad() {
     if (want === padFor) return;
     if (padWatch) { padWatch(); padWatch = null; } padFor = want; PAD = null;
     if (want && isRemote() && hosting) return;   // the Remote already has every pad
-    if (want) padWatch = A.store().rooms.watch(want, (snap) => { if (want !== padFor) return; PAD = snap.exists ? { img: snap.data.img || "", iq: +snap.data.iq || 0, it: +snap.data.it || 0 } : null; rev++; A.redraw(); }, () => {});
+    if (want) padWatch = RM().watch(want, (snap) => { if (want !== padFor) return; PAD = snap.exists ? { img: snap.data.img || "", iq: +snap.data.iq || 0, it: +snap.data.it || 0 } : null; rev++; A.redraw(); }, () => {});
 }
 function padOf(id) { if (isRemote() && hosting) { const d = PL[id]; return d && d.img ? { img: d.img, iq: +d.iq || 0, it: +d.it || 0 } : null; } return id && H.show && H.show.id === id ? PAD : null; }
 const nameOn = (p, i) => (H.opts.board ? p.nm : "Player " + (i + 1));
@@ -1520,6 +1534,7 @@ export function drawLivePanel(force) {
     const show = isRemote() && onLive() && A.signedIn();
     if (show) document.body.classList.add("gaming");
     if (!show) { const old = document.getElementById("livePanel"); if (old) old.hidden = true; panelSig = ""; return; }
+    checkRt();
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;   // many students answering at once: redraw about once a second (tickLive catches up)
     const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
