@@ -28,9 +28,9 @@
     <script src="js/topbar.js?v=2"></script>
     <main>
         <h1>Week Builder</h1>
-        <p class="sub">Pick a week and a class, fix or add bellringer problems, then print the bellringer sheet, its key, the guided notes, the study guide and speed dating straight from this page. Your changes save only to your private account.</p>
+        <p class="sub">Pick a class, fix or add bellringer problems, then print the bellringer sheet, its key, the guided notes, the study guide and speed dating straight from this page. Your changes save only to your private account.</p>
         <div class="bpick">
-            <label class="field"><span>Week</span><select id="weekSel" aria-label="Week"></select></label>
+            <label class="field bw-week"><span>Week</span><select id="weekSel" aria-label="Week"></select></label>
             <label class="field"><span>Class</span><select id="classSel" aria-label="Class"></select></label>
             <button class="btn go" id="printSheet" type="button">Print student sheet</button>
             <button class="btn" id="printKey" type="button">Print teacher key</button>
@@ -124,7 +124,17 @@
             cid = week.classes[keep] ? keep : Object.keys(week.classes)[0]; $("classSel").value = cid;
             $("saved").textContent = saved[id] ? "Showing your saved changes for this week." : "Showing the published week.";
             draw();
+            history.replaceState(null, "", "?week=" + id + (cid ? "&class=" + encodeURIComponent(cid) : "") + (demo ? "&demo" : ""));
+            window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = { id, label: week.label, approved: true } }));
         }
+        // Dec 1: the Plan row's week picker (js/planNav.js) picks the week. A week that is not built yet has nothing to print,
+        // so the Print step for it opens instead.
+        window.planWeekGo = (w) => {
+            if (!w || !w.id) return false;
+            if (dirty && !confirm("Leave without saving your changes?")) return false;
+            if (!published(w.id)) { location.href = "review.html?week=" + w.id + "&step=print" + (demo ? "&demo" : ""); return false; }
+            $("weekSel").value = w.id; openWeek(w.id);
+        };
         function touch() { dirty = true; $("saved").textContent = "Not saved yet."; preview(); }
         function field(id, key, fallback) {
             const b = cls().bellringer || {}; $(id).value = b[key] || ""; $(id).placeholder = fallback;
@@ -342,6 +352,6 @@
             });
         }
     </script>
-    <script type="module">import { mountPlanNav } from "./js/studentsNav.js?v=8"; mountPlanNav("builder.html");</script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=1"; mountPlanNav("builder.html");</script>
 </body>
 </html>

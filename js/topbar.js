@@ -37,7 +37,8 @@
         users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
         year: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/>',
         shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
-        chev: '<path d="M9 6l6 6-6 6"/>'
+        chev: '<path d="M9 6l6 6-6 6"/>',
+        page: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'
     };
     // The same pages, groups and order as Home's Pages card on a phone (Open Board stays off phones). Home comes first here.
     // Each page that belongs to a row (the Students tabs, the Plan tabs, the games) lights that row up.
@@ -94,6 +95,7 @@
             '<section class="tbs-acc" data-k="acct">' + row("acct", I.users, "Classes, school year and data", "Your classes, dates and backup") +
                 '<div class="tbs-body" id="tbsB-acct" role="region" aria-labelledby="tbsH-acct"><div class="tbs-bi">' +
                     link(I.users, "Your classes", "Classes and periods", "setup.html", "tbsSetup") +
+                    link(I.page, "Class Pages", "Syllabus and contact for families", "classinfo.html") +   // Dec 1: moved here from the Plan row
                     link(I.year, "School year", "First and last day", "setup.html#year") +
                     link(I.shield, "Your data and backup", "See, download or delete", "account.html") +
                     link(I.users, "Teacher access", "Who can use Anchor Board", "access.html", "tbsAccess") +

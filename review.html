@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/planner.css?v=60">
-    <link rel="stylesheet" href="css/plan.css?v=68">
+    <link rel="stylesheet" href="css/plan.css?v=70">
     <link rel="stylesheet" href="css/builder.css?v=68">
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/topbar.css?v=2">
@@ -29,8 +29,8 @@
     </header>
     <script src="js/topbar.js?v=2"></script>
     <main>
-        <h1>Week Review</h1>
-        <p class="pw-lead">The week Claude built, checked against your plan and the calendar. Fix any line in place, then approve it to put it on the board.</p>
+        <h1 id="pgTitle">Week Review</h1>
+        <p class="pw-lead" id="pgLead">The week Claude built, checked against your plan and the calendar. Fix any line in place, then approve it to put it on the board.</p>
         <div class="pl-bar" id="weeks"></div>
         <div class="pw-skel" id="skel" aria-hidden="true"><div></div><div></div><div></div></div>
         <div id="view" hidden>
@@ -43,7 +43,7 @@
             <div id="content"></div>
         </div>
     </main>
-    <script type="module" src="js/review.js?v=90"></script>
-    <script type="module">import { mountPlanNav } from "./js/studentsNav.js?v=8"; mountPlanNav("review.html");</script>
+    <script type="module" src="js/review.js?v=91"></script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=1"; mountPlanNav("review.html");</script>
 </body>
 </html>
