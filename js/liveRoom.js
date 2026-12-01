@@ -28,7 +28,7 @@ import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
 import { weekSets } from "./weekSets.js?v=2";
-import { morph } from "./morph.js?v=1";
+import { morph } from "./morph.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
