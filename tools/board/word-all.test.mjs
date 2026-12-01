@@ -81,21 +81,35 @@ expectIds.forEach((id) => assert.ok(which.includes(id), "Week Builder has a Word
 assert.ok(which.some((x) => /^word_modnotes\d$/.test(x)), "a Word button for modified notes"); checks++;
 assert.equal(new Set(got).size, got.length, "every Word file has its own name"); checks++;
 
-/* ---------- Week Review: the class set ---------- */
-const r = await ctx.newPage(); r.on("pageerror", (e) => errs.push("review: " + e.message));
+/* ---------- Week Review: one Word file per paper (Nov 30, Eddie: "download each individual document separately") ----------
+   The page saves each file with a link click; this test records those saves (name and file) instead of letting the browser
+   download 29 files, so Chrome's "allow multiple downloads" question never gets in the way. */
+const rctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+await rctx.addInitScript(() => {
+    const blobs = new Map(), make = URL.createObjectURL.bind(URL); window.__dl = [];
+    URL.createObjectURL = (b) => { const u = make(b); blobs.set(u, b); return u; };
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (this.download && blobs.has(this.href)) { window.__dl.push({ name: this.download, blob: blobs.get(this.href) }); return; } return click.call(this); };
+});
+const r = await rctx.newPage(); r.on("pageerror", (e) => errs.push("review: " + e.message));
 await r.goto("http://127.0.0.1:5000/review.html?week=" + week.id + "&demo"); await r.waitForTimeout(1500);
 await r.click("text=Paste a week"); await r.fill(".rv-paste textarea", JSON.stringify(week)); await r.click(".rv-paste .btn.go"); await r.waitForTimeout(2500);
-const want = await r.evaluate(async (w) => (await import("/js/weekPapers.js?v=2")).papersFor(w, Object.keys(w.classes)[0]).map((x) => ({ file: x.file, alt: x.alt })), week);
-const [d] = await Promise.all([r.waitForEvent("download", { timeout: 180000 }), r.click('.pk-word[data-cid="' + CID + '"]')]);
-const zf = path.join(OUT, d.suggestedFilename()); await d.saveAs(zf);
-assert.equal(d.suggestedFilename(), week.label + " - " + week.classes[CID].label + " - Word files.zip"); checks++;
-const set = unzip(fs.readFileSync(zf)), names = Object.keys(set);
-assert.equal(names.length, want.length, "one Word file per paper and key (" + want.length + ")"); checks++;
-want.forEach((w) => assert.ok(names.includes((w.alt ? "Alternate Assignments/" : "") + w.file + ".docx"), "in the zip: " + w.file)); checks++;
-for (const n of names) { const f = unzip(set[n]); assert.ok(f["word/document.xml"], n + " reads"); }
+const want = await r.evaluate(async (w) => (await import("/js/weekPapers.js?v=6")).papersFor(w, Object.keys(w.classes)[0]).map((x) => x.file), week);
+await r.click('.pk-word[data-cid="' + CID + '"]');
+await r.waitForFunction((n) => window.__dl.length >= n && /Word files downloaded/.test(document.getElementById("status").textContent), want.length, { timeout: 240000 });
+const files = await r.evaluate(async () => Promise.all(window.__dl.map(async (f) => ({ name: f.name, type: f.blob.type, bytes: Array.from(new Uint8Array(await f.blob.arrayBuffer())) }))));
+const names = files.map((f) => f.name);
+assert.equal(files.length, want.length, "one Word file per paper and key (" + want.length + ")"); checks++;
+want.forEach((w) => assert.ok(names.includes(w + ".docx"), "downloaded: " + w)); checks++;
+assert.equal(new Set(names).size, names.length, "every file has its own name"); checks++;
+for (const f of files) {
+    assert.equal(f.type, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", f.name + " is a Word file");
+    const parts = unzip(Buffer.from(f.bytes)); assert.ok(parts["word/document.xml"], f.name + " reads");
+}
 checks++;
-assert.match(await r.$eval("#status", (e) => e.textContent), new RegExp(want.length + " Word files saved")); checks++;
+assert.match(await r.$eval("#status", (e) => e.textContent), new RegExp(want.length + " Word files downloaded, one per paper")); checks++;
+await rctx.close();
 
 assert.deepEqual(errs, []);
-console.log("word, every paper: " + checks + " checks passed (" + got.length + " papers from Week Builder, " + names.length + " in the class set)");
+console.log("word, every paper: " + checks + " checks passed (" + got.length + " papers from Week Builder, " + names.length + " from Week Review)");
 await browser.close();

@@ -51,7 +51,7 @@ assert.equal(await p.$eval("#status", (e) => e.textContent), "Word file saved to
 
 // a made-up week: an exponent, a fraction inside a fraction, a graph and a table picture
 const syn = await p.evaluate(async () => {
-    const S = await import("/js/weekSheets.js?v=66"), W = await import("/js/wordDoc.js?v=3");
+    const S = await import("/js/weekSheets.js?v=66"), W = await import("/js/wordDoc.js?v=4");
     const week = { monday: "2026-11-30", dates: "November 30–December 4", label: "Week 6", classes: { "8th": { label: "8th Grade", days: [
         { problems: [{ q: "Simplify 3^{2} × 3^{−4}.", a: "{1/9}" }, { q: "Which point is on the line? [[graph {\"x\":[-5,5],\"y\":[-5,5],\"pts\":[[1,2],[3,-1]]}]]", a: "(1, 2)" }] },
         { problems: [{ q: "Find {{2/3}/{5/6}}.", a: "{4/5}" }, { q: "Is this a function? [[table {\"cols\":[\"x\",\"y\"],\"rows\":[[1,3],[2,5]]}]]", a: "Yes" }] }, { problems: [] }, { problems: [] }, { problems: [] }] } } };
