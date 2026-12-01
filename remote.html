@@ -93,7 +93,7 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=204";
+        import { startApp } from "./js/boardApp.js?v=206";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=60").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());
