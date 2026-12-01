@@ -9,6 +9,7 @@
 import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
+import { weekById } from "./planWeeks.js?v=1";
 import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=66";
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
@@ -23,8 +24,13 @@ import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v
 import { taughtDays, papersOf, keptIds, mergeWeek, redoWords, liveNotes, DAYS as RDAYS } from "./replan.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
+// Dec 1 (Eddie: "Tabs plus clean-up"): this page is two steps of This Week. Check (review.html) checks and approves the week;
+// Print (review.html?step=print) is the one place to print it. The Plan row's week picker (js/planNav.js) picks the week for both.
+const PRINT = qs.get("step") === "print";
 const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
+document.body.classList.add(PRINT ? "rvs-print" : "rvs-check");
+if (PRINT) { document.title = "Print the Week | Anchor Board"; $("pgTitle").textContent = "Print the Week"; $("pgLead").textContent = "Every paper for the week, class by class, with how many copies. Print it here, send it to Word, or save it to Drive."; }
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -190,11 +196,15 @@ function summary() {
     const box = $("summary"); box.textContent = "";
     const tile = (big, small, accent) => { const t = el("div", "pl-tile" + (accent ? " accent" : "")); t.appendChild(el("b", null, big)); t.appendChild(el("span", null, small)); box.appendChild(t); };
     const c = week ? checks(week, plan) : [], nb = c.filter((x) => x[0] === "bad").length, nw = c.filter((x) => x[0] === "warn").length;
-    tile(week ? (week.label || id) : (plan ? plan.label : id), week ? (week.dates || "") : (plan ? plan.dates : ""), true);
+    const base = weekById(id) || {};
+    tile((week && week.label) || (plan && plan.label) || base.label || "This week", (week && week.dates) || (plan && plan.dates) || base.dates || "", true);
     tile(plan ? (plan.status === "sent" ? "Sent" : "Draft") : "No plan", plan ? (plan.status === "sent" ? "Plan sent to Claude" : "Plan not sent yet") : "Start in Plan the Week");
     tile(week ? (nb ? nb + " to fix" : nw ? nw + " to look at" : "Clean") : "—", week ? "Checks" : "Waiting for Claude");
     tile(approved() ? "On the board" : "Not approved", approved() ? "Board, Planner, Library and Home show it" : "Approve to put it on the board");
+    showWeek();
 }
+const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = { id, sent: !!(plan && plan.status === "sent"), approved: approved() } }));
+window.planWeekGo = (w) => { if (!w || !w.id) return false; if (dirty && !confirm("Leave without saving your changes?")) return false; openWeek(w.id); };
 function drawChecks() {
     const box = $("checks"); box.textContent = ""; if (!week) return;
     const list = el("ul", "rv-checks");
@@ -225,7 +235,6 @@ function drawActions() {
         rb.onclick = () => { if (confirm("Build the week again from your plan? Changes you made on this page are replaced.")) buildOnSite(rb); };
         box.appendChild(rb);
     }
-    const pr = el("a", "btn ghost", "Change one paper in Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; box.appendChild(pr);
     drawPaper(); drawPages(); drawClose();
 }
 /* ---------- change the rest of an approved week (Eddie, Nov 30): taught days and printed papers stay ---------- */
@@ -310,12 +319,18 @@ const TEACHER_ONLY = new Set(["subplan"]);   // not a key, but the teacher's cop
 let SUB_BANK = null, subBankAsked = false;
 let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {};
 function drawPaper() {
-    const box = $("paper"); if (!box) return; box.textContent = ""; if (!week) return;
+    const box = $("paper"); if (!box) return; box.textContent = "";
+    if (!week) {   // Print step before the week is built
+        if (!PRINT) return;
+        const s = el("section", "pw-send"), old = PUBLISHED.some((p) => p.id === id);   // a week put on the board before Week Review prints from the Week Builder
+        s.appendChild(el("p", "pw-sendp", old ? "This week's sheets print from the Week Builder." : "Nothing to print yet. The week's papers show up here once the week is built in Check."));
+        const a = el("a", "btn go big", old ? "Open the Week Builder" : "Go to Check"); a.href = (old ? "builder.html" : "review.html") + "?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); box.appendChild(s); return;
+    }
     if (!SUB_BANK && !subBankAsked && Object.values(week.classes || {}).some((c) => c && c.sub)) {   // Dec 1: a sub day gets a self-checking worksheet from the bank (js/subStyle.js)
         subBankAsked = true; import("./stdBank.js?v=6").then(async (m) => { SUB_BANK = { items: await m.loadStdBank(), inClass: m.inClass }; if (week && !paperBusy) drawPaper(); }).catch(() => {});
     }
     const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href, bank: SUB_BANK && SUB_BANK.items, inClass: SUB_BANK && SUB_BANK.inClass });
-    box.appendChild(el("h2", "rv-h2", "Paper for this week"));
+    if (!PRINT) box.appendChild(el("h2", "rv-h2", "Paper for this week"));
     box.appendChild(el("p", "rv-extras", "Everything to print, in your Drive order: 0 Weekly first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
     const list = el("div", "pk-classes");
     groups.forEach((g) => {
@@ -374,6 +389,7 @@ function drawPaper() {
         card.appendChild(acts); list.appendChild(card);
     });
     box.appendChild(list);
+    { const row = el("div", "rv-acts rv-builder"), pr = el("a", "btn ghost", "Change one paper in the Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; row.appendChild(pr); box.appendChild(row); }   // Dec 1: moved here from Check
     const drive = el("div", "pk-drive");
     const sv = el("button", "btn", "Save the whole week to Google Drive"); sv.type = "button"; sv.disabled = paperBusy || demo || !groups.some((g) => g.papers.length);
     if (demo) sv.title = "Not in test mode";
@@ -653,7 +669,7 @@ async function loadWeekText(text) {
     if (!w || w.id !== id || !w.classes || !Object.values(w.classes).every((c) => Array.isArray(c.days) && c.days.length === 5)) { status(w && w.id && w.id !== id ? "That week is " + w.id + ", not " + id : "That is not a week file", "bad"); return; }
     week = w; await saveWeek(); draw();
 }
-function draw() { drawPick(); summary(); $("checks").textContent = ""; $("actions").textContent = ""; if (week) { drawChecks(); drawClass(); } else emptyState(); }
+function draw() { drawPick(); summary(); $("checks").textContent = ""; $("actions").textContent = ""; if (week) { drawChecks(); drawClass(); } else { emptyState(); drawPaper(); } }
 
 /* ---------- save and approve ---------- */
 async function saveWeek() {
@@ -691,7 +707,8 @@ async function refreshPub(me) {
 /* ---------- open a week ---------- */
 function openWeek(wid) {
     id = wid; week = null; plan = null; dirty = false; $("saveBtn").hidden = true; const me = ++my;
-    history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
+    history.replaceState(null, "", "?week=" + id + (PRINT ? "&step=print" : "") + (demo ? "&demo" : ""));
+    showWeek();
     let got = 0; const both = () => { if (me === my && ++got >= 2) { $("skel").hidden = true; $("view").hidden = false; draw(); refreshPub(me); } };
     $("view").hidden = true; $("skel").hidden = false;
     co = {}; store.watch("closeout/" + id, (s) => { if (me !== my || s.pending) return; co = (s.exists && s.data) || {}; if (got >= 2) drawClose(); }, () => {});

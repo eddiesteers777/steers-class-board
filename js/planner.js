@@ -7,6 +7,7 @@
 ========================================== */
 import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks } from "./weeksLive.js?v=59";
+import { weekOfMonday } from "./planWeeks.js?v=1";
 import { LIBRARY } from "../data/library.js?v=57";
 import { timelineUnit, lanesFor } from "./timelineCore.js?v=3";
 import { SCHOOL_YEAR, iso, parse, addDays, today, weekday, mondayOf, eventsOn, isSchoolDay, dayNumber, nineWeeksOf, daysLeftInNineWeeks, schoolDaysBetween, SCHOOL_DAYS, short } from "./schoolCal.js?v=59";
@@ -84,7 +85,26 @@ function dayStatus(d) {
     else if (isSchoolDay(d) && ev.length) wrap.appendChild(el("span", "pl-dnum", "Day " + dayNumber(d)));
     return wrap;
 }
-/** What one class is doing on one day: the published lesson, or the private plan box. */
+/* Dec 1 (Eddie: "Tabs plus clean-up", one place for each day's plan): a day's plan is typed in Plan the Week. The Calendar
+   shows that line and links there, instead of a second box Plan the Week never read. Lines typed here before stay, read-only. */
+const PW = {}, pwWatched = new Set();
+function pwFor(mon) {
+    const w = weekOfMonday(mon); if (!w) return null;
+    if (!pwWatched.has(w.id)) {
+        pwWatched.add(w.id);
+        store.watch("plans/" + w.id, (s) => {
+            if (s.pending) return; PW[w.id] = (s.exists && s.data && s.data.at) ? s.data : null;
+            const a = document.activeElement; if (loaded && !(a && $("view").contains(a) && /TEXTAREA|INPUT/.test(a.tagName))) draw();
+        }, () => {});
+    }
+    return { id: w.id, plan: PW[w.id] || null };
+}
+const planLink = (id) => "plan.html?week=" + id + (demo ? "&demo" : "");
+function pwLine(d, cls) {
+    const w = pwFor(mondayOf(d)), i = weekday(d) - 1, c = w && w.plan && w.plan.classes && w.plan.classes[cls];
+    return { id: w && w.id, line: c && Array.isArray(c.plans) && c.plans[i] ? String(c.plans[i]) : "" };
+}
+/** What one class is doing on one day: the published lesson, else the line from Plan the Week. */
 function classDay(d, cls, compact) {
     const pub = PUB[d], cell = el("div", "pl-cd");
     if (!isSchoolDay(d)) { cell.classList.add("off"); return cell; }
@@ -101,7 +121,13 @@ function classDay(d, cls, compact) {
         }
         return cell;
     }
-    cell.appendChild(box((dayPlan(d).c || {})[cls], CLASSES.find((c) => c[0] === cls)[1] + " plan for " + short(d), compact ? "Plan…" : "What's the plan?", (v) => setDay(d, (x) => { if (v) x.c[cls] = v; else delete x.c[cls]; })));
+    const { id, line } = pwLine(d, cls), old = (dayPlan(d).c || {})[cls];
+    if (line) { cell.classList.add("pw"); cell.appendChild(el("b", "pl-pubt", line)); }
+    if (old) cell.appendChild(el("p", "pl-old", old));
+    if (id && !compact) {
+        const a = el("a", "pl-plan", line ? "Change in Plan the Week" : "Plan this day in Plan the Week");
+        a.href = planLink(id); cell.appendChild(a);
+    }
     return cell;
 }
 const shownClasses = () => CLASSES.filter((c) => shown.has(c[0]));
@@ -133,6 +159,7 @@ function weekView() {
     if (mon <= SCHOOL_YEAR.last && addDays(mon, 4) >= SCHOOL_YEAR.first && qn) meta.appendChild(el("span", "pl-q", ORD[qn.n] + " nine weeks"));
     meta.appendChild(el("span", "pl-dnum", sd + (sd === 1 ? " school day" : " school days")));
     if (w) { const a = el("a", "pl-pill", "On the board · open in Library"); a.href = "library.html"; meta.appendChild(a); }
+    else { const pw = pwFor(mon); if (pw) { const a = el("a", "pl-pill", pw.plan ? "Change in Plan the Week" : "Plan this week in Plan the Week"); a.href = planLink(pw.id); meta.appendChild(a); } }
     host.appendChild(meta);
     const grid = el("div", "pl-wgrid"); grid.style.setProperty("--rows", shownClasses().length);
     grid.appendChild(el("div", "pl-corner"));
@@ -171,7 +198,7 @@ function monthView() {
             const top = el("div", "pl-mtop"); top.appendChild(el("b", null, String(parse(d).getDate()))); if (dayNumber(d)) top.appendChild(el("span", null, "Day " + dayNumber(d))); cell.appendChild(top);
             eventsOn(d).forEach((e) => cell.appendChild(chip(e.kind, e.text)));
             if (isSchoolDay(d) && inMonth) shownClasses().forEach(([cls, , ab]) => {
-                const pub = PUB[d], pd = pub && pub.week.classes[cls] && pub.week.classes[cls].days[pub.i], txt = pd ? (pd.short || pd.agendaLine) : (dayPlan(d).c || {})[cls];
+                const pub = PUB[d], pd = pub && pub.week.classes[cls] && pub.week.classes[cls].days[pub.i], txt = pd ? (pd.short || pd.agendaLine) : (pwLine(d, cls).line || (dayPlan(d).c || {})[cls]);
                 if (txt) { const l = el("p", "pl-mline" + (pd ? " pub" : "")); l.appendChild(el("i", null, ab)); l.appendChild(document.createTextNode(txt)); cell.appendChild(l); }
             });
             if (dayPlan(d).note) cell.appendChild(el("span", "pl-dot", "Note"));
