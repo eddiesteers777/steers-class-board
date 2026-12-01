@@ -5,6 +5,8 @@ const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = 
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
+// Early access: the test teacher must be on the approved list (written past the rules, emulator only).
+await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/access/teacher@example.com", { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: { email: { stringValue: "teacher@example.com" }, from: { stringValue: "added" } } }) });
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
 async function ctx(w = 1280, h = 900) {
