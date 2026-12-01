@@ -19,7 +19,7 @@
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
 ========================================== */
-import * as V from "./vaultCore.js?v=75";
+import * as V from "./vaultCore.js?v=76";
 import * as F from "./acapFormats.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
@@ -301,7 +301,7 @@ function handle(id, d, sends) {
         else if ((+p.cd || 0) > Date.now()) { /* slowing down after 2 misses in a row */ }
         else if (H.status === "play" && +a.q === p.qn && p.code && !(H.opts.work !== false && !d.img)) {   // work required: an answer with no pad picture is not taken
             p.ta = (+p.ta || 0) + 1; p.f0 = +p.f0 || Date.now(); p.f1 = Date.now();   // effort for Student Progress: every try, first and last answer time
-            const q = qOf(p, p.qn), typed = String(a.t || "").slice(0, 80), ok = V.sameAnswer(typed, q.a, q.al), qi = p.ord[p.qn % p.ord.length];
+            const q = qOf(p, p.qn), typed = String(a.t || "").slice(0, 80), ok = V.checkAnswer(q, typed), qi = p.ord[p.qn % p.ord.length];
             const second = p.rt === p.qn;   // this is their second (or later) try at this question
             let plus = 0, x2 = [], box = null, taxed = null;
             const steps = H.opts.steps !== false ? V.stepsFor(q) : [];
@@ -466,7 +466,7 @@ const REDO_COINS = 15;
 const redoN = () => 100000 + (H.redo ? H.redo.k : 0);   // a question number no regular question uses
 function redoAnswer(id, p, a) {
     const rd = H.redo; if (+a.q !== redoN() || rd.res[id]) return;
-    const q = H.qs[rd.qi], typed = String(a.t || "").slice(0, 80), ok = V.sameAnswer(typed, q.a, q.al);
+    const q = H.qs[rd.qi], typed = String(a.t || "").slice(0, 80), ok = V.checkAnswer(q, typed);
     rd.res[id] = { ok: ok ? 1 : 0, y: typed.slice(0, 40) };
     const plus = ok ? REDO_COINS : 0; p.c += plus;
     p.fb = { q: redoN(), ok, y: typed, a: ok ? "" : q.a, plus, x2: [], box: null, redo: 1 };
@@ -545,7 +545,8 @@ function setPause(on) {
         if (+H.bonus > 0) H.bonus = +H.bonus + gap;
         if (+H.lock > 0) H.lock = +H.lock + gap;
         Object.values(H.players).forEach((p) => {
-            ["cd", "sh", "fog", "jam", "sbc", "sbs"].forEach((k) => { if ((+p[k] || 0) > 0) p[k] = +p[k] + gap; });
+            // qt and su: the step timers (a stuck student's next step, "read the step") wait out the pause too (Dec 1 audit)
+            ["cd", "sh", "fog", "jam", "sbc", "sbs", "qt", "su"].forEach((k) => { if ((+p[k] || 0) > 0) p[k] = +p[k] + gap; });
             if (p.tax) p.tax.until += gap;
         });
         feed("Back to the game!", "start");
@@ -654,7 +655,7 @@ function exitAnswer(id, p, a) {
     const ex = H.exit, mine = ex.res[id] = ex.res[id] || [], i = mine.length;
     if (i >= ex.qis.length || +a.q !== exitN(i)) return;
     const q = exitQ(ex, i), typed = String(a.t || "").slice(0, 80);
-    mine.push({ ok: V.sameAnswer(typed, q.a, q.al) ? 1 : 0, y: typed.slice(0, 40) });
+    mine.push({ ok: V.checkAnswer(q, typed) ? 1 : 0, y: typed.slice(0, 40) });
     p.fb = { q: exitN(i), ok: true, y: typed, a: "", plus: 0, x2: [], box: null, exit: 1, last: mine.length >= ex.qis.length ? 1 : 0 };
 }
 function exitView(id) {
