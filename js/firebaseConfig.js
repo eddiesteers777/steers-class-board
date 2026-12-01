@@ -21,6 +21,8 @@ export const firebaseConfig = {
   authDomain: "steers-class-board.firebaseapp.com",
   projectId: "steers-class-board",
   storageBucket: "steers-class-board.firebasestorage.app",
+  // Live Vault Raid rooms (js/roomsRt.js, database.rules.json). Made by Eddie Dec 1, 2026 (us-central1, locked mode).
+  databaseURL: "https://steers-class-board-default-rtdb.firebaseio.com",
   messagingSenderId: "997357619072",
   appId: "1:997357619072:web:8e47464df7c4e329fd2365"
   // No measurementId: Google Analytics is OFF for this project.
