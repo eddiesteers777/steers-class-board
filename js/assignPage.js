@@ -11,9 +11,9 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=7";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=4";
-import * as V from "./vaultCore.js?v=75";
+import * as C from "./assignCore.js?v=8";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=5";
+import * as V from "./vaultCore.js?v=76";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=6";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";

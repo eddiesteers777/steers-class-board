@@ -8,7 +8,7 @@
    Nothing here reads PowerSchool. The Remote only; the board and the sub page never show it.
 ========================================== */
 import * as A from "./attendanceCore.js?v=1";
-import { shortNames } from "./vaultCore.js?v=75";
+import { shortNames } from "./vaultCore.js?v=76";
 import { PERIOD_KEYS } from "./boardTools.js?v=80";
 import { kidKey } from "./profileCore.js?v=2";
 

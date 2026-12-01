@@ -8,7 +8,7 @@
    again only fills the lessons that have none.
 ========================================== */
 import { fromPlan, cleanDeck, cleanIndex, deckKey, countShown } from "./slides.js?v=7";
-import { notesFrames } from "./notesFrames.js?v=2";
+import { notesFrames } from "./notesFrames.js?v=3";
 
 /** Read a document once from the server (not an old offline copy). undefined when it could not be reached. */
 function readOnce(store, path, ms = 9000) {

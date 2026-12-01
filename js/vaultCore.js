@@ -182,6 +182,7 @@ function norm(s) {
     let t = String(s == null ? "" : s).toLowerCase()
         // Stacked fractions written for the board, {1/10} and 4{2/3}, read as 1/10 and 4 2/3.
         .replace(/(\d)\s*\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/\{([^{}/]+)\/([^{}/]+)\}/g, "$1/$2")
+        .replace(/§/g, "$").replace(/\bsqrt\s*\(\s*([^()]*?)\s*\)/g, "√$1").replace(/\bsqrt\s+/g, "√")   // Dec 1: § is a dollar sign; sqrt(18) is √18
         .replace(/[−‒–—]/g, "-").replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/≠/g, "!=").replace(/[ \s]+/g, " ").replace(/(\d),(?=\d{3}\b)/g, "$1");
     t = supToCaret(t)
         .replace(/\s*\^\s*/g, "^").replace(/\^\((-?\d+)\)/g, "^$1")                     // 3 ^ 3, 3^(3)
@@ -202,7 +203,10 @@ export function numberOf(s) {
 /** Split "12 cm" into ["12", "cm"]; anything else stays whole. */
 function withUnit(s) {
     const m = s.match(/^(-?[\d./ ]*\d)\s*([a-z°%²³^23]+)$/);
-    return m && UNITS.test(m[2]) ? [m[1].trim(), unitName(m[2].replace(/^degrees?$/, "°"))] : [s, ""];
+    if (m && UNITS.test(m[2]) && m[2] !== "i") return [m[1].trim(), unitName(m[2].replace(/^degrees?$/, "°"))];   // 10i is a number (imaginary), not 10 of a unit
+    // Dec 1: a unit of two to four words, "1 1/2 meters per hour", "12 square inches": each word gets its one name (m per hr).
+    const w = s.match(/^(-?[\d./ ]*\d)\s*([a-z]+(?: [a-z]+(?:\^?[23²³])?){1,3})$/);
+    return w && w[2].split(" ").every((x) => UNITS.test(x)) ? [w[1].trim(), w[2].split(" ").map(unitName).join(" ")] : [s, ""];
 }
 /** One name for each unit, so "12 in" and "12 inches" match. */
 const UNIT_NAMES = [["in", /^(in|inch|inches)$/], ["ft", /^(ft|foot|feet)$/], ["yd", /^(yd|yds|yard|yards)$/], ["mi", /^(mi|mile|miles)$/],
@@ -217,6 +221,7 @@ function unitName(u) {
 }
 /** An ordered pair like (2, 3): [2, 3] in that order; null otherwise. */
 function pairOf(s, needParens) {
+    if (!needParens) s = s.replace(/\b[a-z]\s*=\s*/g, "").replace(/\s+and\s+/g, ",");   // Dec 1: "x = 2, y = 3" and "2 and 3" for (2, 3)
     const m = s.replace(/ /g, "").match(needParens ? /^\((-?[\d./]+),(-?[\d./]+)\)$/ : /^\(?(-?[\d./]+),(-?[\d./]+)\)?$/);
     if (!m) return null; const a = numberOf(m[1]), b = numberOf(m[2]);
     return a != null && b != null ? [a, b] : null;
@@ -250,6 +255,9 @@ function sameExpr(t, a) {
     const lt = letters(t), la = letters(a);
     if (!la || lt !== la || la.length > 2 || /[=<>!]/.test(t + a)) return false;
     if (t.includes("(") !== a.includes("(")) return false;
+    // Dec 1: a factored answer keeps its factor: 3(8y + 6) is not 6(4y + 3) when the question asks for the greatest common factor.
+    const fac = (x) => { const m = x.replace(/ /g, "").match(/^(-?\d*\.?\d*)\(/); return m ? (m[1] === "" ? "1" : m[1] === "-" ? "-1" : m[1]) : null; };
+    if (fac(t) !== null && fac(a) !== null && +fac(t) !== +fac(a)) return false;
     if (termCount(t) > termCount(a)) return false;
     return [[1.37, -0.61], [-2.29, 1.83], [0.53, 2.71]].every(([x, y]) => {
         const vals = {}; [...la].forEach((c, j) => { vals[c] = j ? y : x; });
@@ -300,24 +308,51 @@ function solTyped(t) {
     return "";
 }
 /** "6 and 7", "6, 7", "40°, 60°, and 80° (x = 20)" as a sorted list of numbers; null unless it is 2 or more numbers. */
-function listOf(s) {
-    const parts = s.replace(/\([^)]*\)/g, " ").split(/\s*(?:,|;|&|\band\b|\bto\b)\s*/).map((x) => x.trim()).filter(Boolean);
+function listOf(s, keepOrder) {
+    const parts = s.replace(/\([^)]*\)/g, " ").split(/\s*(?:,|;|&|\band\b)\s*/).map((x) => x.trim()).filter(Boolean);
     if (parts.length < 2) return null;
     const v = parts.map((x) => numberOf(withUnit(x.replace(/^[a-z]\s*=\s*/, ""))[0]));
-    return v.every((x) => x != null) ? v.sort((a, b) => a - b) : null;
+    return v.every((x) => x != null) ? (keepOrder ? v : v.sort((a, b) => a - b)) : null;
 }
+/** Dec 1: a list of 3 or more numbers written in order (least to greatest, or greatest to least) is an ordering answer, so the
+    order matters: "−3, −7, 0, 4" is not "−7, −3, 0, 4". Two numbers, or numbers not in order, can be typed in any order. */
+const inOrder = (v) => v.length >= 3 && (v.every((x, i) => !i || x >= v[i - 1]) || v.every((x, i) => !i || x <= v[i - 1]));
+/** Dec 1: a ratio, "2:3" or "2 to 3", as [2, 3] in its order; null otherwise. */
+function ratioOf(s) { const m = s.replace(/ /g, "").match(/^(-?[\d.]+)(?::|to)(-?[\d.]+)$/); return m ? [+m[1], +m[2]] : null; }
+/** Dec 1: an answer that starts with Yes or No ("Yes, because each input has one output"): "yes", "no", or "". */
+function yesNoOf(s) { const m = String(s).trim().match(/^(yes|no)\b(?!\s+(?:real\s+)?solutions?\b)/); return m ? m[1] : ""; }
 /** Is what the student typed the same as the answer (or one of the other answers the teacher accepted)?
     Matches ignoring case, spaces, "x =", trailing units the student left off, equal numbers
     written differently (0.5 and 1/2), exponents typed with ^ (3^3 for 3³), scientific notation
     typed with x or * (8x10^5), lists in any order or with commas ("6, 7" for "6 and 7"), and the
     usual ways of writing how many solutions ("infinite", "no solutions"). */
-export function sameAnswer(typed, answer, also) {
+export function sameAnswer(typed, answer, also, accepted, wrongs) {
     const t = norm(typed); if (!t) return false;
+    // Dec 1: when the question's wrong choices are known, typing one of them is wrong, whatever else would match it
+    // (a "Yes, by the commutative property" choice under a "Yes, by the distributive property" key; a list in the wrong order).
+    if (Array.isArray(wrongs) && wrongs.some((w) => w != null && norm(w) === t && norm(w) !== norm(answer))) return false;
+    // Dec 1: "y = 5" is not "x = 5" (a vertical line is not a horizontal one): when both name a letter, it must be the same letter.
+    const letterOf = (x) => (String(x == null ? "" : x).trim().toLowerCase().match(/^([a-z])\s*=(?![=<>])/) || [])[1] || "";
+    if (letterOf(typed) && letterOf(answer) && letterOf(typed) !== letterOf(answer) && !(also || []).concat(accepted || []).some((x) => letterOf(x) === letterOf(typed))) return false;
+    // Dec 1: a problem with an accepted-answers list (data/stdbank/accepted.js): its answer or a listed form, written the same
+    // way once case, spaces and symbols are tidied; or, for a Yes/No answer, anything starting with the right Yes or No.
+    // No near misses: the lists hold every right way to write it, and a wrong choice one character away stays wrong.
+    if (Array.isArray(accepted) && accepted.length) {
+        const yn = yesNoOf(norm(answer)); if (yn) { const ty = yesNoOf(t); if (ty) return ty === yn; }
+        return [answer].concat(accepted, also || []).some((x) => norm(x) === t);
+    }
     // An answer key with two forms, like "14/3 = 4 2/3", accepts either one.
-    const list = [answer].concat(also || []).flatMap((x) => { const parts = String(x == null ? "" : x).split(/\s+=\s+|\s*=\s*(?=[-−\d{])/); return parts.length > 1 && parts.every((p) => numberOf(withUnit(norm(p))[0]) != null) ? parts : [x]; });
+    const list = [answer].concat(also || []).flatMap((x) => { const parts = String(x == null ? "" : x).split(/\s+=\s+|\s*=\s*(?=[-−\d{])/); return parts.length > 1 && parts.every((p) => numberOf(withUnit(norm(p))[0]) != null) ? parts.concat([x]) : [x]; });   // the whole key too (Dec 1: "1 cm = 40 m" typed in full)
     return list.some((ans) => {
         const a = norm(ans); if (!a) return false;
         const sq = (x) => x.replace(/ /g, "").replace(/°/g, "");
+        // Dec 1: "Yes, because…" answers: the right Yes or No at the start is right; the other one is not.
+        const yn = yesNoOf(a); if (yn) { const ty = yesNoOf(t); if (ty) return ty === yn; }
+        // Dec 1: a ratio keeps its order; "2 to 3" and "2:3" are the same.
+        // "320 to 400 shoppers" is read as its two numbers, in order, too.
+        const ra = ratioOf(a) || ratioOf(a.replace(/\s+[a-z][a-z ]*$/, "")); if (ra) { const rt = ratioOf(t); if (rt) return rt[0] === ra[0] && rt[1] === ra[1]; }
+        // Dec 1: a list in order is an ordering answer: same numbers, same order.
+        const lo = listOf(a, true); if (lo && inOrder(lo)) { const tl = listOf(t, true); if (tl) return tl.length === lo.length && tl.every((v, i) => Math.abs(v - lo[i]) < 1e-9); }
         if (t.replace(/ /g, "") === a.replace(/ /g, "")) return true;
         const ia = ineqOf(a); if (ia) { const it = ineqOf(t); if (it) return it === ia; }
         const sk = solKind(a); if (sk) return solTyped(t) === sk;
@@ -329,6 +364,7 @@ export function sameAnswer(typed, answer, also) {
         const [tn, tu] = withUnit(t), [an, au] = withUnit(a);
         if (tu && au && tu !== au) return false;
         const x = numberOf(tn), y = numberOf(an);
+        if (au === "%" && !tu && x != null && y != null && Math.abs(x - y / 100) < 1e-9) return true;   // Dec 1: 0.5 or 1/2 for 50%
         if (x != null && y != null) return Math.abs(x - y) < 1e-9;
         if (a.includes("^") && sq(t) === sq(a)) return true;
         const pa = pairOf(a, true); if (pa) { const pt = pairOf(t, false); return !!pt && Math.abs(pt[0] - pa[0]) < 1e-9 && Math.abs(pt[1] - pa[1]) < 1e-9; }   // a point: same order
