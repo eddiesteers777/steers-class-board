@@ -5,7 +5,7 @@
    The teacher's syllabus, one per class, saves privately to teacher/{uid}/settings/about:
      { classes: { "7th": ABOUT, "8th": ABOUT, "8th-acc": ABOUT }, at }
    and its public copy, with the learning outcomes filled in, to pub/{uid}/about/{cls} (readable by anyone, like the weeks).
-   ABOUT = { title, teacher, course, email, message, messageUrl, invites, routine: [], grading: [{ tier, pct, what, min }], late: [], soar, champs,
+   ABOUT = { title, teacher, school, course, email, message, messageUrl, invites, routine: [], grading: [{ tier, pct, what, min }], late: [], soar, champs,
              rewards: [], minor: [], major, integrity, supplies: [], textbook, resources: [], pdf }
    The defaults below are Eddie's 7th Grade syllabus (2nd nine weeks, 2026-2027), word for word where it fits a web page;
    8th Grade and 8th Accelerated use the same policies with their own course description and no textbook line.
@@ -19,6 +19,7 @@
 
 const POLICIES = {
     teacher: "Mr. Steers",
+    school: "Calera Middle School",
     email: "esteers4580@shelbyed.org",
     message: "Thrillshare (Rooms)",
     messageUrl: "https://scs-schools.rooms.thrillshare.com/rooms",
@@ -84,7 +85,7 @@ export function cleanAbout(a, cls) {
         tier: s(g && g.tier, 40), pct: Math.max(0, Math.min(100, Math.round(+((g && g.pct) || 0)))), what: s(g && g.what, LINE), min: s(g && g.min, 80),
     })).filter((g) => g.tier || g.what);
     return {
-        title: s(x.title, 80), teacher: s(x.teacher, 60), course: s(x.course), email: okMail(x.email), message: s(x.message, 120), messageUrl: okUrl(x.messageUrl), invites: s(x.invites, LINE),
+        title: s(x.title, 80), teacher: s(x.teacher, 60), school: s(x.school, 80), course: s(x.course), email: okMail(x.email), message: s(x.message, 120), messageUrl: okUrl(x.messageUrl), invites: s(x.invites, LINE),
         routine: list(x.routine), grading, late: list(x.late), soar: s(x.soar), champs: s(x.champs), rewards: list(x.rewards),
         minor: list(x.minor), major: s(x.major, LINE), integrity: s(x.integrity), supplies: list(x.supplies), textbook: s(x.textbook, LINE),
         resources: list(x.resources, 80), pdf: okUrl(x.pdf),

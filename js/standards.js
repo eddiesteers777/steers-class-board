@@ -42,7 +42,7 @@ let progress = {}, dirty = false, saveTimer = 0;
 function save() {
     dirty = true; status("Saving…"); clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-        try { await store.save("standards/progress", progress); dirty = false; status(demo ? "This device only" : "Saved", "ok"); if (!demo) { if (store.rooms && store.rooms.uid && store.rooms.uid()) import("./aboutPublish.js?v=1").then((m) => m.refreshAbout(store, store.rooms.uid())).catch(() => {}); } }   // Class Page "What we are learning" follows the marks (Dec 1)
+        try { await store.save("standards/progress", progress); dirty = false; status(demo ? "This device only" : "Saved", "ok"); if (!demo) { if (store.rooms && store.rooms.uid && store.rooms.uid()) import("./aboutPublish.js?v=2").then((m) => m.refreshAbout(store, store.rooms.uid())).catch(() => {}); } }   // Class Page "What we are learning" follows the marks (Dec 1)
         catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); }
     }, 500);
 }
