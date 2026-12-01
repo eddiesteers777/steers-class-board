@@ -13,7 +13,7 @@
    problems, then the answer key), since neither app takes an import from this site.
 ========================================== */
 import * as C from "./assignCore.js?v=7";
-import { shortNames } from "./vaultCore.js?v=75";
+import { shortNames } from "./vaultCore.js?v=76";
 import { levelsFor } from "./readiness.js?v=1";
 
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

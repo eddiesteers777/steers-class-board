@@ -10,7 +10,7 @@
      teacher/{uid}/games/index    { sets: [{ id, title, cats, clues, final, per, maker, at }] }
    Vault Raid uses every question (js/vaultCore.js gameQuestion); the Review Board shows the first 6 skills x 6.
 ========================================== */
-import * as V from "./vaultCore.js?v=75";
+import * as V from "./vaultCore.js?v=76";
 import * as F from "./acapFormats.js?v=1";
 import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks } from "./weeksLive.js?v=59";
