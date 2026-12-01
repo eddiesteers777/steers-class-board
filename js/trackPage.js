@@ -360,7 +360,7 @@ const CE_ICON = {
 };
 let cheerNext = false, cheerShown = false;
 /** Hear a celebration on this phone or Chromebook (js/sound.js, loaded on the first preview; the board plays it in class). */
-let soundMod = null; const SOUND_V = 63;
+let soundMod = null; const SOUND_V = 64;
 function ceTone(name) { (soundMod || (soundMod = import("./sound.js?v=" + SOUND_V))).then((m) => m.preview(name)).catch(() => {}); }
 /** Change the look; cheer: show the new celebration in the preview instead of a pick. */
 function setLook(x, cheer) {
