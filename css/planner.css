@@ -143,3 +143,9 @@
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .pl-chip,.pl-sug{font-size:max(12px,.75rem)}
+/* Dec 1: a day's plan comes from Plan the Week (js/planner.js classDay). Lines typed here before stay, read-only. */
+.pl-cd.pw .pl-pubt{display:block;font-size:1rem;line-height:1.35;color:var(--c-ink,#0E1B3A)}
+.pl-day .pl-cd.pw .pl-pubt{font-size:1.1rem}
+.pl-old{margin:4px 0 0;font-size:.88rem;line-height:1.35;color:var(--c-mute,#55627F);white-space:pre-wrap}
+.pl-plan{display:inline-block;margin-top:6px;font-weight:600;font-size:.88rem;color:var(--s-acc2,#10358A)}
+.pl-wgrid .pl-plan{margin-top:2px;font-size:.84rem}

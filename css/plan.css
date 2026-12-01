@@ -363,3 +363,9 @@ html[data-mode="dark"] .wp-scn,html[data-mode="dark"] .wp-scf a,html[data-mode="
 .rv-printed{display:grid;gap:6px}
 .rv-check{display:flex;align-items:center;gap:10px;min-height:40px;font-size:.93rem;cursor:pointer}
 .rv-check input{width:20px;height:20px;accent-color:var(--navy,#081B45)}
+/* Dec 1: Week Review is two steps of This Week. Check (review.html) has no paper; Print (?step=print) is only the paper.
+   The week is picked in the Plan row (js/planNav.js). An empty box no longer shows as a blank bar. */
+.pw-send:empty,#checks:empty{display:none}
+body.rvs-check #paper{display:none}
+body.rvs-print #summary,body.rvs-print #checks,body.rvs-print #actions,body.rvs-print #pages,body.rvs-print #closeout,body.rvs-print #content{display:none}
+.rv-builder{margin:2px 0 18px}

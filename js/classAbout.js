@@ -63,6 +63,13 @@ const copy = (x) => JSON.parse(JSON.stringify(x));
 export function defaultAbout(cls) {
     return Object.assign(copy(POLICIES), { title: TITLE[cls] || "Math", course: COURSE[cls] || "", textbook: TEXTBOOK[cls] || "" });
 }
+/** The starting syllabus for a teacher who is not Eddie (Dec 1, keep it sellable): the class's name and nothing else,
+   so a new teacher never starts from another teacher's name, email, school policies or state. */
+export function blankAbout(cls) {
+    const d = defaultAbout(cls), out = {};
+    Object.keys(d).forEach((k) => { out[k] = Array.isArray(d[k]) ? [] : ""; });
+    return Object.assign(out, { title: TITLE[cls] || "Math" });
+}
 
 const STR = 1200, LINE = 400, LIST = 30;
 const s = (v, n = STR) => String(v == null ? "" : v).replace(/[\u0000-\u001F]+/g, " ").trim().slice(0, n);

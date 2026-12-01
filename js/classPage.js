@@ -243,7 +243,7 @@ function aboutCard() {
         part("So far", a.sofar || []); part("Coming up next", a.next || []);
     }));
     if (a.course) s.appendChild(fold("About the course", false, (b) => b.appendChild(para(a.course))));
-    if (a.soar || a.champs) s.appendChild(fold("Expectations: SOAR and CHAMPS", false, (b) => { if (a.soar) b.appendChild(para(a.soar)); if (a.champs) b.appendChild(para(a.champs)); }));
+    if (a.soar || a.champs) s.appendChild(fold(/SOAR|CHAMPS/.test((a.soar || "") + (a.champs || "")) ? "Expectations: SOAR and CHAMPS" : "Expectations", false, (b) => { if (a.soar) b.appendChild(para(a.soar)); if (a.champs) b.appendChild(para(a.champs)); }));
     if ((a.rewards || []).length || (a.minor || []).length || a.major) s.appendChild(fold("Rewards and consequences", false, (b) => {
         if ((a.rewards || []).length) { b.appendChild(el("p", "cp-abk", "Rewards")); b.appendChild(ul(a.rewards)); }
         if ((a.minor || []).length) { b.appendChild(el("p", "cp-abk", "Minor infractions")); b.appendChild(ul(a.minor)); }

@@ -637,13 +637,18 @@ function draw() {
     $("builtNote").hidden = !built(plan.monday); $("bar").hidden = false;
     CLASSES.forEach(([cls]) => normalize(plan.classes[cls]));
     drawDays(); drawSend(); drawClasses();
+    showWeek();
 }
+// The Plan row's week picker (js/planNav.js, Dec 1) is the one week picker for Plan, Check and Print: tell it which week this is.
+const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = plan ? { id: plan.id, sent: plan.status === "sent", approved: built(plan.monday) } : { id: weekIdFor(weekNumber(mon).n, weekNumber(mon).q) } }));
+window.planWeekGo = (w) => { if (!w || !w.monday) return false; openWeek(w.monday); };
 
 /* ---------- open a week ---------- */
 let unwatch = 0;
 function openWeek(m) {
     mon = m; const fresh = freshPlan(m), id = fresh.id; plan = null; const my = ++unwatch;
     history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
+    showWeek();
     const merge = (d) => d && d.classes ? Object.assign(fresh, d, { days: fresh.days.map((x, i) => { const o = (d.days || [])[i] || {}; return Object.assign(x, { type: o.type || "" }, o.periods ? { periods: o.periods } : {}, o.minutes ? { minutes: o.minutes } : {}); }) }) : fresh;
     const q = quickPlans[id];
     if (q && q.classes) { plan = merge(JSON.parse(JSON.stringify(q))); $("skel").hidden = true; $("view").hidden = false; draw(); }   // last saved copy on this phone
