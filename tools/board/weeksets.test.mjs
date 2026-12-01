@@ -1,6 +1,6 @@
 // Each week's own Vault Raid sets (js/weekSets.js). Run: node tools/board/weeksets.test.mjs. Made-up week only.
 import assert from "node:assert/strict";
-import { weekSets, weekSetDoc, toQuestion, inlineChoices, weeksToOffer, weekSetId, MAX_QS } from "../../js/weekSets.js";
+import { weekSets, staleMade, weekSetDoc, toQuestion, inlineChoices, weeksToOffer, weekSetId, MAX_QS } from "../../js/weekSets.js";
 let n = 0; const t = (name, fn) => { fn(); n++; };
 const day = (problems, notes) => ({ problems: problems || [], notes });
 const PER = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
@@ -55,5 +55,22 @@ t("each class gets its own periods; a saved set with the same id or title wins",
     assert.deepEqual(out.map((x) => x.meta.id + ":" + x.meta.per.join("/")), ["wk_week9_8th:1st/2nd/4th", "wk_week9_7th:5th"]);
     assert.equal(out[0].meta.clues, 30); assert.equal(out[0].meta.at, Date.parse("2026-12-21T06:00:00"));
     assert.deepEqual(weekSets([week], "week9", "2026-12-21", PER, [{ id: "wk_week9_8th" }, { id: "z", title: "Week 9 Review, 7th Grade" }], null), []);
+});
+// Dec 1: Eddie changed 7th grade's week, but the saved "Week 9 Review, 7th Grade" kept the old questions.
+t("a made set saved before the week changed is made again; one edited by hand stays", () => {
+    const w = Object.assign({}, week, { _at: 2000 });
+    const savedOld = { id: "wk_week9_7th", title: "Week 9 Review, 7th Grade", auto: "week9", at: 1000 };
+    const out = weekSets([w], "week9", "2026-12-21", PER, [savedOld], null);
+    assert.deepEqual(out.map((x) => x.meta.id + ":" + (x.upd || 0)), ["wk_week9_8th:0", "wk_week9_7th:1"]);
+    assert.equal(out[1].doc.cats.flatMap((c) => c.clues).length, 5, "built from the week as it is now");
+    // saved after the week's last change: the saved copy stays
+    assert.deepEqual(weekSets([w], "week9", "2026-12-21", PER, [Object.assign({}, savedOld, { at: 3000 })], null).map((x) => x.meta.id), ["wk_week9_8th"]);
+    // edited in the Question Maker (no auto on its list entry): kept even though the week changed
+    const edited = { id: "wk_week9_7th", title: "Week 9 Review, 7th Grade", at: 1000 };
+    assert.deepEqual(weekSets([w], "week9", "2026-12-21", PER, [edited], null).map((x) => x.meta.id), ["wk_week9_8th"]);
+    // a hand-made set with the same title still wins
+    assert.deepEqual(weekSets([w], "week9", "2026-12-21", PER, [savedOld, { id: "z", title: "Week 9 Review, 7th Grade", at: 1 }], null).map((x) => x.meta.id), ["wk_week9_8th"]);
+    // a published week (no save time) never counts as changed
+    assert.equal(staleMade(savedOld, week), false); assert.equal(staleMade(savedOld, w), true);
 });
 console.log(n + " checks passed");

@@ -72,7 +72,7 @@ await A1.goto(BASE + "/remote.html?emu&screen=live&period=1st&vset=vt1");
 await A1.waitForSelector("text=Open the room", { timeout: 30000 });
 const box = (t) => A1.locator("label.gpchk", { hasText: t }).locator("input");
 const lenSel = () => A1.locator("#livePanel select").filter({ has: A1.locator("option", { hasText: "Until I end it" }) });
-const redraw = () => A1.evaluate(async () => { const m = await import("/js/liveRoom.js?v=96"); m.drawLivePanel(true); });
+const redraw = () => A1.evaluate(async () => { const m = await import("/js/liveRoom.js?v=97"); m.drawLivePanel(true); });
 for (let i = 0; i < 3; i++) { await redraw(); await sleep(150); }   // the setup panel has been redrawn in place
 // open the extra options if they are tucked away
 const det = A1.locator("#livePanel details").filter({ has: A1.locator("label.gpchk", { hasText: "must show work" }) });

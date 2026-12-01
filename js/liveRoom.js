@@ -27,7 +27,7 @@ import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
-import { weekSets } from "./weekSets.js?v=1";
+import { weekSets } from "./weekSets.js?v=2";
 import { morph } from "./morph.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -83,8 +83,11 @@ function allSets() {
     const weeks = (A.weeks && A.weeks()) || [], today = A.today ? A.today() : "";
     const k = weeks.map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + A.S.week + "|" + today + "|" + SETS.map((s) => s.id + s.title).join(",") + "|" + (BANK ? 1 : 0);
     if (k !== madeKey) { madeKey = k; try { MADE = weekSets(weeks, A.S.week, today, (A.periods && A.periods()) || [], SETS, BANK); } catch (e) { MADE = []; } }
-    return SETS.concat(MADE.map((x) => x.meta));
+    // A made set replaces its own out-of-date saved copy (the week changed after it was saved), so it is listed once.
+    return SETS.filter((s) => !isMade(s.id)).concat(MADE.map((x) => x.meta));
 }
+/** This pick is a made set (new, or remade because its week changed): opening it saves it first. */
+const isMade = (id) => MADE.some((x) => x.meta.id === id);
 /** Save a made set as an ordinary set (games/s_<id> + games/index) and return it. Saved sets come back as they are. */
 async function keepMade(id) {
     const made = MADE.find((x) => x.meta.id === id); if (!made) return null;
@@ -985,7 +988,7 @@ async function openRoom() {
     busy = "open"; note = ""; panelSig = ""; drawLivePanel(true);
     if (FB) fbOff();   // Vault Raid takes the board
     try {
-        const made = MADE.some((x) => x.meta.id === meta.id) && !SETS.some((s) => s.id === meta.id);
+        const made = isMade(meta.id);
         const set = made ? await keepMade(meta.id) : await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
         const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k))); }));   // fm: an ACAP format (js/acapFormats.js)
         if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
@@ -1519,7 +1522,7 @@ export function drawLivePanel(force) {
     if (!show) { const old = document.getElementById("livePanel"); if (old) old.hidden = true; panelSig = ""; return; }
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;   // many students answering at once: redraw about once a second (tickLive catches up)
-    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.length : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).length + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
+    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
     if (sig === panelSig || typing || handsBusy()) return; panelSig = sig; panelAt = Date.now();
     // Built off the page, then only the changes go in (js/morph.js): the scroll spot, pictures and buttons stay put.
@@ -1688,14 +1691,14 @@ function setupPanel(p) {
     if (choice.per !== A.S.period) { const first = choice.per === undefined && choice.set; choice.per = A.S.period; if (!first) choice.set = recallSet(A.S.period); }
     choice.set = pickSet(ALL, A.S.period, A.S.cls, choice.set);
     const row = (label, ctl) => { const l = el("label", "gpchk vrfield"); l.append(el("span", null, label), ctl); return l; };
-    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")" + (s.auto && !SETS.some((x) => x.id === s.id) ? " · new" : "")); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
+    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")" + (isMade(s.id) ? (MADE.find((x) => x.meta.id === s.id).upd ? " · updated" : " · new") : "")); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
     const per = "&per=" + encodeURIComponent(A.S.period), tools = el("optgroup"); tools.label = "Question Maker";
     const edit = el("option", null, "✎ Edit this set's questions"); edit.value = "__edit"; const make = el("option", null, "+ Make a new question set"); make.value = "__new";
     tools.append(edit, make); sel.append(tools);
     sel.value = choice.set; sel.onchange = () => {
         if (sel.value === "__edit") {
             const id = choice.set; sel.value = id;
-            if (MADE.some((x) => x.meta.id === id) && !SETS.some((s) => s.id === id)) { sel.disabled = true; keepMade(id).then(() => { location.href = "maker.html?set=" + encodeURIComponent(id) + per; }, () => { sel.disabled = false; note = "Could not save that set. Try again."; panelSig = ""; drawLivePanel(true); }); return; }
+            if (isMade(id)) { sel.disabled = true; keepMade(id).then(() => { location.href = "maker.html?set=" + encodeURIComponent(id) + per; }, () => { sel.disabled = false; note = "Could not save that set. Try again."; panelSig = ""; drawLivePanel(true); }); return; }
             location.href = "maker.html?set=" + encodeURIComponent(id) + per; return;
         }
         if (sel.value === "__new") { location.href = "maker.html?" + per.slice(1); sel.value = choice.set; return; }
