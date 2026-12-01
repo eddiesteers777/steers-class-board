@@ -38,8 +38,8 @@ const uid = await t.evaluate(async () => {
 });
 // The teacher approves Ben's practice on Student Progress (never opens the Assignments page).
 await t.goto(BASE + "/progress.html?emu&pack=calera");
-await t.waitForSelector("#periodTabs button[data-k='2nd']", { timeout: 30000 });
-await t.click("#periodTabs button[data-k='2nd']"); await t.click('#views button[data-v="ready"]');
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached", timeout: 30000 });
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached" }); await t.evaluate(() => { document.querySelector("#periodTabs button[data-k='2nd']").click(); document.querySelector('#views button[data-v="ready"]').click(); });   // the Students header hides these and drives them
 await t.waitForSelector(".rdGrid", { timeout: 20000 });
 await t.click(".rdGrid .pgName:has-text('Ben S.')"); await t.waitForSelector(".rdNext h3");
 await t.click("text=Approve practice");
@@ -54,7 +54,9 @@ await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname");
 for (let k = 0; k < 6 && !(await s.$(".dq")); k++) { const b = s.locator("button.pbtn.go").first(); if (await b.count()) await b.click(); else { const d = s.locator(".dskill").first(); if (await d.count()) await d.click(); } await s.waitForTimeout(800); }
 for (let k = 0; k < 2; k++) {
     await s.waitForSelector(".dq", { timeout: 15000 });
-    const inps = s.locator("form input:visible"); for (let j = 0; j < await inps.count(); j++) await inps.nth(j).fill("1");   // every box of the answer shape (a fraction or 8 × 10ⁿ has two)
+    const pick = s.locator(".pachoice:visible").first();   // bank problems are multiple choice now
+    if (await pick.count()) await pick.click();
+    else { const inps = s.locator("form input:visible"); for (let j = 0; j < await inps.count(); j++) await inps.nth(j).fill("1"); }   // every box of the answer shape (a fraction or 8 × 10ⁿ has two)
     await s.click("button:has-text('Check')"); await s.waitForTimeout(1200);
     const next = s.locator("button:has-text('Next problem'), button:has-text('Try again')").first(); if (await next.count()) await next.click(); await s.waitForTimeout(500);
 }

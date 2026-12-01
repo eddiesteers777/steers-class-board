@@ -39,8 +39,8 @@ const uid = await t.evaluate(async () => {
     return u;
 });
 await t.goto(BASE + "/progress.html?emu&pack=calera");
-await t.waitForSelector("#periodTabs button[data-k='2nd']", { timeout: 30000 });
-await t.click("#periodTabs button[data-k='2nd']"); await t.click('#views button[data-v="ready"]');
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached", timeout: 30000 });
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached" }); await t.evaluate(() => { document.querySelector("#periodTabs button[data-k='2nd']").click(); document.querySelector('#views button[data-v="ready"]').click(); });   // the Students header hides these and drives them
 await t.waitForSelector(".rdCheck", { timeout: 20000 });
 await t.click(".rdCheck:has-text('Vault Raid spiral') button");
 await t.waitForSelector(".rdSpList li", { timeout: 20000 });
