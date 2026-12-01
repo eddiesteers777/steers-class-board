@@ -9,7 +9,7 @@
 import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
-import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=64";
+import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=65";
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
@@ -493,6 +493,7 @@ function drawPages() {
     box.appendChild(el("h2", "rv-h2", "Class Pages and parent messages"));
     if (!canPublish()) { box.appendChild(el("p", "rv-extras", demo ? "Class Pages are not made in this test mode." : "Class Pages could not be made from this device.")); return; }
     box.appendChild(el("p", "rv-extras", "Each class has one link that always shows the current week, with every student paper and no answers. Put it in Schoology once; it never changes."));
+    { const ab = el("a", "btn ghost", "Edit About this class (syllabus and contact)"); ab.href = "classinfo.html"; ab.style.textDecoration = "none"; box.appendChild(ab); }   // Dec 1
     const qf = el("label", "pw-field"); qf.appendChild(el("span", "pw-lab", "Questions line in every message"));
     const qi = edit(parentSet.questions, (v) => { parentSet.questions = v; }, "Questions line"); qi.placeholder = "Example: Questions? Email me at …";
     qi.oninput = () => { parentSet.questions = qi.value; clearTimeout(qi._t); qi._t = setTimeout(async () => { try { await store.save("settings/parent", parentSet); } catch (e) { /* keeps the text on screen */ } drawMsgs(); }, 600); };

@@ -26,6 +26,7 @@ const PLAN = [
     ["timeline.html", "Timeline", "Teaching order by nine weeks"],
     ["bank.html", "Question Bank", "Every checked question"],
     ["library.html", "Library", "Every week by class and unit"],
+    ["classinfo.html", "Class Pages", "Syllabus and contact for families"],
 ];
 const CALERA_ONLY = ["plan.html", "review.html", "builder.html", "planner.html", "timeline.html", "bank.html"];
 const SECTIONS = { students: ["Students", STUDENTS], plan: ["Plan", PLAN] };

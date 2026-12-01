@@ -10,10 +10,10 @@
    The Calera account's three classes are unchanged.
 ========================================== */
 import { today, short, daysLeftInNineWeeks, nineWeeksOf, TERM_NAME } from "./schoolCal.js?v=59";
-import { nextUp } from "./standardsNext.js?v=58";
-import { MY_CLASSES, IS_CALERA, courseOf, watchLists, saveList } from "./myStandards.js?v=1";
+import { nextUp } from "./standardsNext.js?v=59";
+import { MY_CLASSES, IS_CALERA, courseOf, watchLists, saveList } from "./myStandards.js?v=2";
 import { parseStandardsList } from "./courseRules.js?v=1";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=61";
 const SITE_CODES = new Set(Object.values(STANDARDS).flatMap((g) => (g.standards || []).map((x) => x.code)));   // these have a Plan page (std.html)
 
 const demo = new URLSearchParams(location.search).has("demo");
@@ -42,7 +42,7 @@ let progress = {}, dirty = false, saveTimer = 0;
 function save() {
     dirty = true; status("Saving…"); clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-        try { await store.save("standards/progress", progress); dirty = false; status(demo ? "This device only" : "Saved", "ok"); }
+        try { await store.save("standards/progress", progress); dirty = false; status(demo ? "This device only" : "Saved", "ok"); if (!demo) { if (store.rooms && store.rooms.uid && store.rooms.uid()) import("./aboutPublish.js?v=1").then((m) => m.refreshAbout(store, store.rooms.uid())).catch(() => {}); } }   // Class Page "What we are learning" follows the marks (Dec 1)
         catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); }
     }, 500);
 }

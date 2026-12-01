@@ -66,7 +66,7 @@ export const PUB_V = 3;
 export async function publishWeek(store, uid, week, plan) {
     const classes = {};
     let api = null, stds = null;   // loaded only here, so Week Review opens as fast as before
-    try { api = await import("./stdContent.js?v=2"); stds = (await import("../data/standards.js?v=60")).STANDARDS; } catch (e) { api = null; }
+    try { api = await import("./stdContent.js?v=2"); stds = (await import("../data/standards.js?v=61")).STANDARDS; } catch (e) { api = null; }
     Object.entries(week.classes).forEach(([k, c]) => {
         const pc = plan && plan.classes && plan.classes[k];
         let fam; try { fam = familyOf(weekCodes(c, pc), api, stds); } catch (e) { fam = undefined; }
@@ -79,6 +79,7 @@ export async function publishWeek(store, uid, week, plan) {
         .sort((a, b) => String(a.monday).localeCompare(String(b.monday)));
     const cl = Object.assign({}, idx.classes || {}); Object.entries(classes).forEach(([k, c]) => { cl[k] = { label: c.label, cls: c.cls || "" }; });
     await store.rooms.save("pub/" + uid, { weeks, classes: cl, at: Date.now() });
+    import("./aboutPublish.js?v=1").then((m) => m.refreshAbout(store, uid)).catch(() => {});   // the Class Page's About this class and its learning outcomes (Dec 1)
 }
 export async function unpublishWeek(store, uid, id) {
     await store.rooms.del("pub/" + uid + "/weeks/" + id);

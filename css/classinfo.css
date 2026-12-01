@@ -1,0 +1,35 @@
+/* About this class editor (classinfo.html, Dec 1). */
+.ci-page main{max-width:880px;margin:0 auto;padding:18px 16px 60px}
+.ci-page h1{font-family:var(--display);font-weight:800;margin:4px 0 6px}
+.ci-sub{color:var(--c-mute);line-height:1.5;max-width:72ch;margin:0 0 14px}
+.ci-page .pl-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.ci-show{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;margin:0 0 10px;cursor:pointer}
+.ci-show input{width:20px;height:20px;accent-color:var(--navy,#081B45)}
+.ci-card{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:16px 18px;margin:0 0 14px;display:grid;gap:12px}
+.ci-card h2{font-family:var(--display);font-weight:800;font-size:1.15rem;margin:0}
+.ci-card h3{font-size:1rem;margin:4px 0 0}
+.ci-field{display:grid;gap:4px;border:0;padding:0;margin:0;min-width:0}
+.ci-lab{font-weight:700;font-size:.9rem}
+.ci-hint{font-size:.82rem;color:var(--c-mute);line-height:1.45}
+.ci-in{font:inherit;font-size:.95rem;border:1.5px solid var(--c-line);border-radius:10px;padding:9px 11px;background:var(--c-surface,#fff);color:var(--c-ink);min-height:44px;width:100%;box-sizing:border-box;line-height:1.45}
+.ci-page textarea.ci-in{resize:vertical;min-height:5.5em;height:auto}
+.ci-in:focus{outline:2px solid #2F6FDB;outline-offset:1px}
+.ci-tiers{display:grid;gap:8px}
+.ci-tier{display:flex;gap:8px;align-items:center}
+.ci-tier .ci-in{flex:none}
+.ci-tier .ci-in:nth-child(3){flex:1;min-width:0}
+.ci-sum{margin:2px 0 0;font-size:.85rem;font-weight:700;color:var(--c-mute)}
+.ci-sum.bad{color:#B42318}
+.ci-stds{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ci-stds li{display:grid;grid-template-columns:4.6em 1fr auto;gap:10px;align-items:start;line-height:1.45}
+.ci-stds b{font-variant-numeric:tabular-nums}
+.ci-stds em{font-style:normal;background:#F2B33D;color:#1E1400;font-weight:800;font-size:.72rem;border-radius:999px;padding:2px 8px}
+.ci-empty{margin:0;color:var(--c-mute)}
+.ci-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;background:linear-gradient(to top,var(--c-bg,#EEF1F6) 70%,transparent)}
+.ci-note{font-size:.85rem;color:var(--c-mute)}
+@media (max-width:640px){
+  .ci-tier{flex-wrap:wrap}
+  .ci-tier .ci-in:nth-child(3){flex:1 1 100%;order:3}
+  .ci-stds li{grid-template-columns:4em 1fr}
+  .ci-stds em{grid-column:2;justify-self:start}
+}

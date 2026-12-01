@@ -9,7 +9,7 @@
    what was done lives in settings/autostd, so a mark the teacher takes back stays taken back.
    Marks look like hand marks, plus by: "Anchor": { s: "taught", d: "2026-12-03", by: "Anchor" }.
 ========================================== */
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=61";
 import { addDays } from "./schoolCal.js?v=59";
 
 const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -81,5 +81,6 @@ export async function runAutoStandards(store, today) {
     changes.forEach((c) => { done[c.key] = Date.now(); });
     await store.save("standards/progress", fresh);
     await store.save("settings/autostd", { done, at: Date.now() });
+    if (store.rooms && store.rooms.uid && store.rooms.uid()) import("./aboutPublish.js?v=1").then((m) => m.refreshAbout(store, store.rooms.uid())).catch(() => {});   // Class Page "What we are learning" follows the marks (Dec 1)
     return changes;
 }
