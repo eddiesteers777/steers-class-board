@@ -84,7 +84,8 @@ await p.screenshot({ path: OUT + "/classpage-about-phone.png", fullPage: true })
 
 /* ---------- the editor (demo: this device only) ---------- */
 const ed = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage(); ed.on("pageerror", (e) => errs.push("editor: " + e.message));
-await ed.goto("http://127.0.0.1:5000/classinfo.html?demo"); await ed.waitForSelector("#ciSave");
+// Dec 1 (#205): with no class asked, the editor opens the first class (7th), so ask for 8th
+await ed.goto("http://127.0.0.1:5000/classinfo.html?demo&cls=8th"); await ed.waitForSelector("#ciSave");
 assert.equal(await ed.$eval("#classes [aria-pressed=true]", (b) => b.textContent), "8th Grade"); checks++;
 const val = (label) => ed.$eval(`label.ci-field:has(.ci-lab:text-is("${label}")) .ci-in`, (x) => x.value);
 assert.equal(await val("Email"), "esteers4580@shelbyed.org"); assert.equal(await val("Message me on"), "Thrillshare (Rooms)"); assert.equal(await val("Textbook (leave empty for none)"), ""); checks++;
