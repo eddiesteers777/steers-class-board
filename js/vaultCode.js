@@ -6,7 +6,7 @@
    No sign-in, nothing saved.
 ========================================== */
 import { celebrateFx, calloutCss } from "./callout.js?v=5";
-import { preview, unlock } from "./sound.js?v=63";
+import { preview, unlock } from "./sound.js?v=64";
 
 export async function vaultHash(code) {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("anchor-vault|" + code));
