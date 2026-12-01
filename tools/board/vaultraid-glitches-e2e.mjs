@@ -57,7 +57,7 @@ const uid = await t0.evaluate(async ({ names, clues }) => {
   await F.setDoc(d("settings/pack"), { pack: "calera", how: "test", at: Date.now() });
   await F.setDoc(d("games/room"), { v: 1, status: "none", at: Date.now() });
   await F.setDoc(d("rosters/all"), { periods: { "1st": names }, at: Date.now() });
-  await F.setDoc(d("games/s_vt1"), { title: "Bot Review", cats: [{ n: "Adding", clues }], at: Date.now() });
+  await F.setDoc(d("games/s_vt1"), { title: "Bot Review", cats: [{ n: "AL 7.5", clues: clues.slice(0, 8) }, { n: "AL 7.6", clues: clues.slice(8) }], at: Date.now() });
   await F.setDoc(d("games/index"), { sets: [{ id: "vt1", title: "Bot Review", cats: 1, clues: clues.length, final: false, per: ["1st"], at: Date.now() }], at: Date.now() });
   return u;
 }, { names, clues });
@@ -161,11 +161,32 @@ await sleep(1500); console.log("after Back to final scores:", (await room()).rev
 await A1.reload(); await A1.waitForSelector("#livePanel", { timeout: 30000 });
 await A1.waitForSelector("text=Exit ticket", { timeout: 20000 });
 await A1.click("#livePanel button:has-text('Exit ticket')");
+// Dec 1: the picker. Clear the automatic pick, then pick one question nobody answered (if any) and one from AL 7.6.
+await A1.waitForSelector("text=Pick the exit ticket");
+await A1.click("#livePanel button:has-text('Clear')");
+const nobody = A1.locator("#livePanel .vrexpq.new"), nNew = await nobody.count();
+const firstPick = nNew ? nobody.first() : A1.locator("#livePanel .vrexpq").first();
+const want = [+(await firstPick.getAttribute("data-id")).slice(1)];
+await firstPick.click();
+await A1.locator("#livePanel details.vrexpg", { hasText: "AL 7.6" }).evaluate((d) => { d.open = true; });
+const second = A1.locator("#livePanel details.vrexpg", { hasText: "AL 7.6" }).locator(".vrexpq:not(.on)").last();
+want.push(+(await second.getAttribute("data-id")).slice(1)); await second.click();
+// Phase 2: one fresh question from the standards bank (8th Grade in 1st period)
+await A1.waitForSelector("#livePanel .vrexpbank .vrexpq.fresh", { timeout: 20000 });
+const fresh = A1.locator("#livePanel .vrexpbank .vrexpq.fresh").first(), bankId = (await fresh.getAttribute("data-id")).slice(2);
+await fresh.click(); want.push(-1);
+await A1.waitForSelector("#livePanel button:has-text('Start the exit ticket (3 questions)')");
+await A1.screenshot({ path: OUT + "/exit-picker.png" });
+await A1.click("#livePanel button:has-text('Start the exit ticket (3 questions)')");
+await sleep(1500); const ex = (await room()).exit;
+assert.deepEqual(ex.qis, want, "the exit ticket is the questions picked, in order");
+assert.ok(ex.qs[2].c.startsWith("AL 8."), "the bank question keeps its standard"); console.log("bank question", bankId, ex.qs[2].c, ex.qs[2].q.slice(0, 60), ex.qs[2].ch ? "(mc)" : "");
+console.log("picked", want, nNew + " nobody answered");
 for (const k in answered) delete answered[k];
 const prog = []; for (let i = 0; i < 14; i++) { await sleep(1000); const r = await room(); const ex = r.exit; prog.push(ex ? Object.values(ex.res || {}).map((x) => x.length).reduce((a, b) => a + b, 0) : "-"); }
 const s0 = await get("rooms/" + code + "/s/bot0");
 console.log("exit ticket answers counted over time:", prog.join(","), "| bot0 sees:", s0.exit ? JSON.stringify({ i: s0.exit.i, done: s0.exit.done }) : null);
-assert.equal(prog[prog.length - 1], N * 3, "every student answers all 3 exit ticket questions"); assert.equal(s0.exit && s0.exit.done, 1);
+assert.equal(prog[prog.length - 1], N * 3, "every student answers all 3 picked questions"); assert.equal(s0.exit && s0.exit.done, 1);
 await A1.screenshot({ path: OUT + "/exit-remote.png" });
 run = false; await Promise.all(bots);
 const errs = logs.filter((l) => !/favicon|404|Failed to load resource/.test(l));

@@ -64,17 +64,18 @@ const skOpen = (p) => Math.min(V.SKINS.length, Math.max(V.skinsOpen(Math.max(+p.
 const lkMe = (p) => { const s = livePf(p); return s ? { xp: s.xp, lv: s.lv, b: s.b } : null; };
 /** The roster's short names for the game's period (to match typed names to a profile). */
 const rosterShort = () => V.shortNames((A.rosters()[H.per] || []).filter(Boolean));
+let exPick = null;   // the exit ticket being picked on this Remote: [question numbers], or null when the picker is closed
 let SETS = null, setsWatched = false, note = "", busy = "", tab = "players", dtab = "report", peek = "", endArm = 0, resetArm = 0;
 let saveTimer = 0, lastSave = 0, panelSig = "", panelAt = 0, padWatch = null, padFor = "", PAD = null;
 const setKey = (per) => "anchorboard-vset:" + per;
 /** The teacher's last pick for a period on this device ("" when none). */
 /* Nov 30: each week's own sets ("Week 6 Review, 8th Grade"), made from the week file (js/weekSets.js) and listed beside the
    saved ones. Nothing is written until a room opens with one; then it is saved like any other set. */
-let BANK = null, bankAsked = false, madeKey = "", MADE = [];
+let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null;   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
 function wantBank() {
     if (bankAsked) return; bankAsked = true;
     Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=4").then((m) => m.default.items, () => [])))
-        .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; madeKey = ""; panelSig = ""; drawLivePanel(true); });
+        .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
 }
 /** The saved sets plus this week's made ones. */
 function allSets() {
@@ -627,7 +628,9 @@ function missRow(p, ok) {
 }
 
 /* ---------- exit ticket: the class's most-missed questions, no coins and no hacks ---------- */
-const EXIT_N = 3;
+const EXIT_N = 3, EXIT_MAX = 5;
+/** The exit ticket's i-th question. Dec 1: kept on the ticket itself (qs), so a picked question reads the same later. */
+const exitQ = (ex, i) => (ex.qs && ex.qs[i]) || H.qs[ex.qis[i]];
 const exitN = (i) => 200000 + (H.exit ? H.exit.k : 0) * 10 + i;   // question numbers no regular question uses
 /** The questions for the exit ticket: the most missed first, then the ones the class got right least often. */
 function exitPick() {
@@ -635,30 +638,108 @@ function exitPick() {
     const rest = (H.qst || []).map((st, qi) => ({ qi, r: st.n ? st.ok / st.n : 1 })).filter((x) => !missed.includes(x.qi)).sort((a, b) => a.r - b.r).map((x) => x.qi);
     return missed.concat(rest).slice(0, Math.min(EXIT_N, H.qs.length));
 }
-function startExit() {
+function startExit(picked) {
     if (!H || H.status !== "done") return;
     claim();
-    H.exit = { k: ((H.exit && H.exit.k) || 0) + 1, qis: exitPick(), res: {}, at: Date.now(), done: 0 };
+    const list = (picked && picked.length ? picked : exitPick()).filter((x) => (typeof x === "string" ? bankQ(x) : H.qs[x])).slice(0, EXIT_MAX);
+    const qis = list.map((x) => (typeof x === "string" ? -1 : x));   // -1: a fresh question from the standards bank (not in the game)
+    const qs = list.map((x) => { if (typeof x === "string") return bankQ(x); const q = H.qs[x]; return Object.assign({ q: q.q, a: q.a, al: q.al || [], ch: q.ch || null, c: q.c || "" }, q.fm ? { fm: q.fm } : {}); });
+    H.exit = { k: ((H.exit && H.exit.k) || 0) + 1, qis, qs, res: {}, at: Date.now(), done: 0 }; exPick = null;
     H.review = null; H.redo = H.redo && !H.redo.done ? null : H.redo; H.status = "play"; H.ends = 0; H.bonus = 0; H.show = null; H.paused = 0;
     feed("Exit ticket", "start"); flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
 }
 function exitAnswer(id, p, a) {
     const ex = H.exit, mine = ex.res[id] = ex.res[id] || [], i = mine.length;
     if (i >= ex.qis.length || +a.q !== exitN(i)) return;
-    const q = H.qs[ex.qis[i]], typed = String(a.t || "").slice(0, 80);
+    const q = exitQ(ex, i), typed = String(a.t || "").slice(0, 80);
     mine.push({ ok: V.sameAnswer(typed, q.a, q.al) ? 1 : 0, y: typed.slice(0, 40) });
     p.fb = { q: exitN(i), ok: true, y: typed, a: "", plus: 0, x2: [], box: null, exit: 1, last: mine.length >= ex.qis.length ? 1 : 0 };
 }
 function exitView(id) {
     const ex = H.exit, mine = ex.res[id] || [], i = mine.length;
     if (i >= ex.qis.length) return { done: 1, of: ex.qis.length };
-    const q = H.qs[ex.qis[i]];
+    const q = exitQ(ex, i);
     return { i, of: ex.qis.length, q: { n: exitN(i), c: "Exit ticket", t: q.q, f: F.formOf(q), ch: q.ch || null } };
 }
 function finishExit() {
     const ex = H && H.exit; if (!ex || ex.done) return;
     ex.done = 1; ex.end = Date.now(); H.status = "done";
     flush(everyone()); saveSoon(true); panelSig = ""; dtab = "report"; drawLivePanel(true);
+}
+/** Pick the exit ticket (Eddie, Dec 1: "select question for it so it test on specific standards I want"): every question
+    in the game, grouped by standard (its category), the ones nobody answered first, then the ones the class missed most.
+    Starts with the automatic pick (the most missed); tap to add or take off, up to EXIT_MAX. */
+function exitPicker(p) {
+    const st = (qi) => (H.qst || [])[qi] || { n: 0, ok: 0 }, pick = exPick, groups = new Map();
+    H.qs.forEach((q, qi) => { const k = q.c || "Questions"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(qi); });
+    const rank = (qi) => { const t = st(qi); return t.n ? t.ok / t.n : -1; };   // nobody answered: first
+    const set = (list) => { exPick = list; panelSig = ""; drawLivePanel(true); };
+    p.append(hd("Pick the exit ticket"));
+    p.append(el("p", "gpnote", "Tap up to " + EXIT_MAX + " questions. Grouped by standard, with the ones nobody answered first. No coins, no hacks, and students don't see right or wrong."));
+    const top = el("div", "gpbtns vrexpbar");
+    top.append(btn("btn ghost", "Most missed for me", () => set(exitPick())), btn("btn ghost", "Clear", () => set([])));
+    p.append(top);
+    [...groups.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach((k) => {
+        const list = groups.get(k).slice().sort((a, b) => rank(a) - rank(b) || a - b);
+        const unseen = list.filter((qi) => !st(qi).n).length, chosen = list.filter((qi) => pick.includes(qi)).length;
+        const g = el("details", "vrexpg"); g.dataset.id = "g:" + k; if (chosen || groups.size <= 3) g.open = true;
+        const sm = el("summary"); sm.append(el("b", null, k), el("small", null, list.length + (list.length === 1 ? " question" : " questions") + (unseen ? " · " + unseen + " nobody answered" : "") + (chosen ? " · " + chosen + " picked" : "")));
+        g.append(sm);
+        list.forEach((qi) => {
+            const t = st(qi), on = pick.includes(qi), full = !on && pick.length >= EXIT_MAX;
+            const b = btn("vrexpq" + (on ? " on" : "") + (!t.n ? " new" : ""), null, () => set(on ? pick.filter((x) => x !== qi) : pick.concat([qi])));
+            b.dataset.id = "q" + qi; b.disabled = full; b.setAttribute("aria-pressed", String(on));
+            b.append(el("i", "vrexpbox", on ? String(pick.indexOf(qi) + 1) : ""), mathEl("span", "vrexpt", H.qs[qi].q), el("small", null, t.n ? t.ok + " of " + t.n + " right" : "Nobody answered"));
+            g.append(b);
+        });
+        p.append(g);
+    });
+    bankPicker(p);
+    const go = btn("btn go vrbig", pick.length ? "Start the exit ticket (" + pick.length + (pick.length === 1 ? " question)" : " questions)") : "Pick at least 1 question", () => startExit(pick));
+    go.disabled = !pick.length;
+    p.append(go, btn("btn ghost", "Cancel", () => set(null)));
+}
+/* Phase 2 (Dec 1): fresh questions from the standards bank (data/stdbank), for a standard the game didn't cover or
+   questions the class hasn't seen. Picked as "b:<bank id>". The bank's text is turned into a game question the way the
+   Question Maker does it (js/maker.js fromBank). */
+const LET = "ABCDE";
+const bankText = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/\{([^{}/]+)\/([^{}/]+)\}/g, "$1/$2").replace(/§/g, "$").trim();
+const bankShown = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/§/g, "$");
+function bankQ(key) {
+    const x = BANK && BANK.get(String(key).slice(2)); if (!x) return null;
+    const ch = Array.isArray(x.choices) && x.choices.length >= 2 ? x.choices.map(bankText).slice(0, 5) : null;
+    let a = bankText(x.a); const al = [];
+    if (ch && !ch.includes(a)) { const k = LET.indexOf(a.toUpperCase()); a = k >= 0 && ch[k] ? ch[k] : a; }
+    if (!ch && Array.isArray(x.also)) x.also.forEach((t) => { const v = bankText(t); if (v && v !== a && !al.includes(v) && al.length < 4) al.push(v); });
+    return { q: bankShown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, c: "AL " + x.std + (x.part || "") };
+}
+/** The bank files for the Remote's class: 7th, 8th, or 8th Accelerated (Algebra I plus 8th). */
+const bankFor = () => { if (!BANKF) return []; const c = A.S.cls; return c === "7th" ? BANKF.g7 : c === "8th-acc" ? BANKF.alg1.concat(BANKF.g8) : BANKF.g8; };
+const stdOfCat = (c) => { const m = /^AL\s+(.+?)[a-z]?$/.exec(String(c || "").trim()); return m ? m[1] : ""; };
+const normQ = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+let exStd = "";
+function bankPicker(p) {
+    p.append(sec("Fresh questions from the standards bank"));
+    if (!BANKF) { wantBank(); p.append(el("p", "gpnote", "Getting the standards bank…")); return; }
+    const items = bankFor(), mine = [...new Set(H.qs.map((q) => stdOfCat(q.c)).filter(Boolean))];
+    const all = [...new Set(items.map((x) => x.std))], order = mine.filter((s) => all.includes(s)).concat(all.filter((s) => !mine.includes(s)));
+    if (!order.length) { p.append(el("p", "gpnote", "No bank questions for this class.")); return; }
+    if (!order.includes(exStd)) exStd = order[0];
+    const sel = el("select"); sel.setAttribute("aria-label", "Standard");
+    order.forEach((s) => { const o = el("option", null, s + (mine.includes(s) ? " · in this game" : "")); o.value = s; sel.append(o); });
+    sel.value = exStd; sel.onchange = () => { exStd = sel.value; panelSig = ""; sel.blur(); drawLivePanel(true); };
+    const row = el("label", "gpchk vrfield"); row.append(el("span", null, "Standard"), sel); p.append(row);
+    const seen = new Set(H.qs.map((q) => normQ(q.q)));
+    const list = items.filter((x) => x.std === exStd).sort((a, b) => (a.lvl || 2) - (b.lvl || 2) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+    const g = el("div", "vrexpbank"); g.dataset.id = "bank:" + exStd;
+    list.forEach((x) => {
+        const key = "b:" + x.id, on = exPick.includes(key), full = !on && exPick.length >= EXIT_MAX, q = bankQ(key), inGame = seen.has(normQ(q.q));
+        const b = btn("vrexpq" + (on ? " on" : "") + (inGame ? "" : " fresh"), null, () => { exPick = on ? exPick.filter((y) => y !== key) : exPick.concat([key]); panelSig = ""; drawLivePanel(true); });
+        b.dataset.id = key; b.disabled = full; b.setAttribute("aria-pressed", String(on));
+        b.append(el("i", "vrexpbox", on ? String(exPick.indexOf(key) + 1) : ""), mathEl("span", "vrexpt", q.q), el("small", null, ["", "Level 1 · on-ramp", "Level 2 · on level", "Level 3 · stretch"][x.lvl || 2] + (inGame ? " · in this game" : " · new to them") + (q.ch ? " · multiple choice" : "")));
+        g.append(b);
+    });
+    p.append(g);
 }
 /** Each student's exit ticket: [{ id, nm, ok, of, done }], lowest scores first. */
 function exitRows() {
@@ -669,7 +750,7 @@ function exitRows() {
 function exitPanel(p, live) {
     const ex = H.exit, rows = exitRows(), fin = rows.filter((r) => r.n >= r.of).length;
     p.append(hd(live ? "Exit ticket" : "Exit ticket results"));
-    const ol = el("ol", "vrexitqs"); ex.qis.forEach((qi, i) => { const li = el("li"); li.append(mathEl("span", null, H.qs[qi].q)); const n = rows.filter((r) => r.list[i]).length, ok = rows.filter((r) => r.list[i] && r.list[i].ok).length; li.append(el("small", null, n ? " · " + ok + " of " + n + " right" : "")); ol.append(li); }); p.append(ol);
+    const ol = el("ol", "vrexitqs"); ex.qis.forEach((qi, i) => { const li = el("li"); li.append(mathEl("span", null, exitQ(ex, i).q)); const n = rows.filter((r) => r.list[i]).length, ok = rows.filter((r) => r.list[i] && r.list[i].ok).length; li.append(el("small", null, n ? " · " + ok + " of " + n + " right" : "")); ol.append(li); }); p.append(ol);
     p.append(el("p", "gpnote", fin + " of " + rows.length + " finished. No coins, no hacks, and students don't see right or wrong."));
     const box = el("div", "gprows");
     rows.forEach((r) => {
@@ -1461,7 +1542,7 @@ function buildPanel(p) {
         if (n) p.append(sec("In the room"));
         playerRows(p, false);
     } else if (H.status === "play" && H.exit && !H.exit.done) {
-        hero(p, "redo", "Exit ticket", null, [[n, "students"], [Math.min(EXIT_N, H.qs.length), "questions"], ["0", "coins"]]);
+        hero(p, "redo", "Exit ticket", null, [[n, "students"], [H.exit.qis.length, "questions"], ["0", "coins"]]);
         exitPanel(p, true);
     } else if (H.status === "play" && H.redo && !H.redo.done) {
         const q = H.qs[H.redo.qi], rc = redoCount();
@@ -1516,8 +1597,10 @@ function buildPanel(p) {
         p.append(tabs);
         if (!H.review && !(H.exit && !H.exit.done)) boardSwitch(p);
         if (dtab === "report") {
+            if (exPick) { exitPicker(p); return; }
             if (H.exit && H.exit.done) exitPanel(p, false);
-            else if (Object.keys(H.players).length) p.append(tileBtn("vrwide vrexitbtn", "✎", "Exit ticket", Math.min(EXIT_N, H.qs.length) + " most-missed questions, no coins", startExit));
+            const openPick = () => { exPick = exitPick(); panelSig = ""; drawLivePanel(true); };
+            if (Object.keys(H.players).length) p.append(tileBtn("vrwide vrexitbtn", "✎", H.exit && H.exit.done ? "Another exit ticket" : "Exit ticket", "Pick 1 to " + EXIT_MAX + " questions by standard, no coins", openPick));
             reportPanel(p); saveRow(p);
         }
         else { p.append(hd("Final standings")); saveRow(p); playerRows(p, false, true); }
