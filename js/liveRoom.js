@@ -239,12 +239,17 @@ function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode =
     hears the students' answers (an exit ticket started here used to stop after the first question). Dec 1. */
 function claim() { if (H && A && isRemote() && !hosting) takeHost(); }
 
-/** Save the whole game to the teacher's private copy: right away, or bundled within about a second. */
+/** Save the whole game to the teacher's private copy: right away, or bundled. Dec 1 (the free database's daily read
+    limit ran out after a morning of games): every save is read once by each screen showing the game (the board, a
+    second Remote, the phone), so answers during play are bundled for 3 seconds instead of 1.2. Teacher moves still
+    save at once. */
+const BUNDLE_MS = 3000;
 function saveSoon(now) {
     if (!hosting || !H) return;
-    clearTimeout(saveTimer);
-    const go = () => { if (!hosting || !H) return; H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
-    if (now) go(); else saveTimer = setTimeout(go, Math.max(0, 1200 - (Date.now() - lastSave)));
+    if (!now && saveTimer) return;   // already waiting: this change goes out with it
+    clearTimeout(saveTimer); saveTimer = 0;
+    const go = () => { saveTimer = 0; if (!hosting || !H) return; H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
+    if (now) go(); else saveTimer = setTimeout(go, Math.max(0, (H.status === "play" ? BUNDLE_MS : 1200) - (Date.now() - lastSave)));
 }
 function changed(now) { rev++; saveSoon(now); A.redraw(); }
 
