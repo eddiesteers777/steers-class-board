@@ -139,7 +139,7 @@ function setFloors(next) { floors = next; saveLater("f"); draw(); pick.redraw();
 /* ---------- the two views ---------- */
 const LEDE = {
     map: "Your year as a road: each stop is a unit, in your teaching order. Green stops are taught and the amber pin is where you are now. Tap a standard to see its problems.",
-    cards: "Every Alabama standard in teaching order, one lane per nine weeks. Drag a card by its handle to change the order. Tap the status to mark it. Tap a standard to see its problems and add it to an assignment.",
+    cards: "Every standard in teaching order, one lane per nine weeks. Drag a card by its handle to change the order. Tap the status to mark it. Tap a standard to see its problems and add it to an assignment.",
 };
 function setView(v) {
     if (v === view) return;
