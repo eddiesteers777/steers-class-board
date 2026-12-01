@@ -18,7 +18,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=76";
+import * as V from "./vaultCore.js?v=77";
 import { createStudentPad } from "./studentPad.js?v=1";
 import * as PC from "./pushCore.js?v=5";
 
@@ -209,7 +209,7 @@ function followView(card) {
         if (now.a) box.append(mathEl("p", "lnans", "Answer: " + now.a));
         card.append(box);
     } else card.append(el("h1", null, "You're in, " + ST.me.nm + "!"));
-    card.append(el("p", "plead", "Write it on your paper notes. When your teacher starts a check-in, it pops up here."));
+    card.append(el("p", "plead", now && now.q ? "Write it on your paper notes. When your teacher starts a check-in, it pops up here." : "Keep this page open. When your teacher sends a problem, it pops up here."));
     note(card);
 }
 function setHelp(b) { b.classList.toggle("on", ST.help); b.setAttribute("aria-pressed", String(ST.help)); b.textContent = ST.help ? "✋ Your teacher knows you're stuck" : "✋ I'm stuck"; }

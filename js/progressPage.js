@@ -17,8 +17,8 @@ import * as FT from "./foundational.js?v=2";
 import * as AF from "./acapFormats.js?v=2";
 import { matchRoster } from "./progress.js?v=4";
 import { perKey } from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=76";
-import { cleanItem as C_clean } from "./assignCore.js?v=8";
+import { shortNames } from "./vaultCore.js?v=77";
+import { cleanItem as C_clean } from "./assignCore.js?v=9";
 
 const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
 const MARK = { teaching: "Teaching", taught: "Taught", reteach: "Reteach" };

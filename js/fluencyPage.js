@@ -17,7 +17,7 @@
 import * as F from "./factCore.js?v=1";
 import { createKeeper } from "./fluencyKeep.js?v=2";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=76";
+import { shortNames } from "./vaultCore.js?v=77";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
 

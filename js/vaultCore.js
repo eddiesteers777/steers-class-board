@@ -309,7 +309,7 @@ function solTyped(t) {
 }
 /** "6 and 7", "6, 7", "40°, 60°, and 80° (x = 20)" as a sorted list of numbers; null unless it is 2 or more numbers. */
 function listOf(s, keepOrder) {
-    const parts = s.replace(/\([^)]*\)/g, " ").split(/\s*(?:,|;|&|\band\b)\s*/).map((x) => x.trim()).filter(Boolean);
+    const parts = s.replace(/\([^)]*\)/g, " ").split(/\s*(?:,|;|&|\band\b|\bor\b|\bto\b)\s*/).map((x) => x.trim()).filter(Boolean);
     if (parts.length < 2) return null;
     const v = parts.map((x) => numberOf(withUnit(x.replace(/^[a-z]\s*=\s*/, ""))[0]));
     return v.every((x) => x != null) ? (keepOrder ? v : v.sort((a, b) => a - b)) : null;
@@ -326,6 +326,14 @@ function yesNoOf(s) { const m = String(s).trim().match(/^(yes|no)\b(?!\s+(?:real
     written differently (0.5 and 1/2), exponents typed with ^ (3^3 for 3³), scientific notation
     typed with x or * (8x10^5), lists in any order or with commas ("6, 7" for "6 and 7"), and the
     usual ways of writing how many solutions ("infinite", "no solutions"). */
+/** A game question's answer check. Multiple choice (Dec 1 audit): the student taps a choice, so only the right choice counts.
+    sameAnswer's "same value" rules let wrong choices through ("8" for "8i", "y = 5" for "x = 5", values swapped) and could miss
+    the right one. Anything that isn't one of the choices (select all, put in order, typed) is checked as before. */
+export function checkAnswer(q, typed) {
+    const t = String(typed == null ? "" : typed).trim(), ch = q && Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch.map((c) => String(c).trim()) : null;
+    if (ch && ch.includes(t)) { const a = String(q.a).trim(); if (ch.includes(a)) return t === a || (q.al || []).some((x) => String(x).trim() === t); }
+    return sameAnswer(t, q.a, q.al);
+}
 export function sameAnswer(typed, answer, also, accepted, wrongs) {
     const t = norm(typed); if (!t) return false;
     // Dec 1: when the question's wrong choices are known, typing one of them is wrong, whatever else would match it
@@ -342,7 +350,15 @@ export function sameAnswer(typed, answer, also, accepted, wrongs) {
         return [answer].concat(accepted, also || []).some((x) => norm(x) === t);
     }
     // An answer key with two forms, like "14/3 = 4 2/3", accepts either one.
-    const list = [answer].concat(also || []).flatMap((x) => { const parts = String(x == null ? "" : x).split(/\s+=\s+|\s*=\s*(?=[-−\d{])/); return parts.length > 1 && parts.every((p) => numberOf(withUnit(norm(p))[0]) != null) ? parts.concat([x]) : [x]; });   // the whole key too (Dec 1: "1 cm = 40 m" typed in full)
+    // Dec 1 audit: only when every side is the same plain number ("14/3 = 4 2/3"). A key like "1 cm = 40 m" or "5t² = 80" stays
+    // whole: splitting it marked the exact answer wrong and let half of it ("40 m") count.
+    const list = [answer].concat(also || []).flatMap((x) => {
+        const s = String(x == null ? "" : x), parts = s.split(/\s+=\s+|\s*=\s*(?=[-−\d{])/), vals = parts.map((p) => { const [n, u] = withUnit(norm(p)); return u ? null : numberOf(n); });
+        const out = parts.length > 1 && vals.every((v) => v != null && Math.abs(v - vals[0]) < 1e-9) ? [s].concat(parts) : [s];
+        // "x = ±4": "4 and −4", "x = 4 or x = −4" and "−4, 4" are right too
+        const pm = /^(?:[a-z]\s*=\s*)?±\s*(\d*\.?\d+(?:\/\d+)?)$/.exec(norm(s)); if (pm) out.push(pm[1] + " and -" + pm[1]);
+        return out;
+    });
     return list.some((ans) => {
         const a = norm(ans); if (!a) return false;
         const sq = (x) => x.replace(/ /g, "").replace(/°/g, "");

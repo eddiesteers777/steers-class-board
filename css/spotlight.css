@@ -293,3 +293,23 @@ body.spotmode .spotx .mathpanel{top:64px;max-height:calc(100% - 150px)}
 @media (max-width:699px){body.spotmode .spotx .mathpanel{top:auto}}
 /* the toolbar starts at the left edge, so the whole class toolkit fits beside the lesson's Back / Next pill */
 @media (min-width:1301px){body.splesson .spdock{left:var(--m);transform:none;max-width:calc(100vw - 3 * var(--m) - var(--scrw,320px))}}
+
+/* Bar mode (Dec 1, Eddie: Open Board's whiteboard "still has the old tool bar"): on the projected board (board.html) Spotlight
+   gives only its bottom toolbar and pen row, while a whiteboard is up (body.wbon, js/boardApp.js boardBar). The board keeps
+   its own corners, so Spotlight's Back, Show on board, screens pill and page counter stay out. */
+.spot.spbar .sptop,.spot.spbar .splive,.spot.spbar .spscr,.spot.spbar .sppage,.spot.spbar .spmore{display:none!important}
+body:not(.wbon) .spot.spbar{display:none}
+.spot.spbar{--m:14px}
+.spot.spbar .spdock{max-width:calc(100vw - 2 * (var(--m) + 140px))}
+body.spbar .cv .wbrail{display:none}
+body.spbar .cv.drawoff>canvas{pointer-events:none}
+body.spbar.spotdraw #stage .cv canvas{cursor:crosshair}
+/* the board's quiet fade while nobody touches it (body.idle): the toolbar goes almost clear like the rest; the pen row stays */
+body.board .spot.spbar>.spg{transition:opacity .45s ease}
+body.board.idle .spot.spbar>.spg:not(.sppen):not(.spsheet){opacity:.12}
+/* the board's whiteboard is white: a deeper navy glass so the toolbar reads on it (as the old rail did, boardglass.css 6) */
+.spot.spbar>.spg:not(.spsheet){background-color:rgba(12,28,66,.78)}
+/* the whiteboard's page buttons, its note and the math tools picker move out from under the toolbar: pages top right, picker from the top */
+body.spbar.wbon .cv .wbpages,body.spbar.wbon .wbpages{top:.5em;bottom:auto;left:auto;right:.6em;transform:none}
+body.spbar.wbon .cv .inknote{top:3.2em;bottom:auto;left:auto;right:.6em}
+body.spbar.wbon .wbpaper .mathmenu{top:.6em;bottom:auto;max-height:calc(100% - 1.2em)}

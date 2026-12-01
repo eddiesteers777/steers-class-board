@@ -17,17 +17,17 @@ import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
 import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=44";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
-import * as snd from "./sound.js?v=63";
+import * as snd from "./sound.js?v=64";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=30";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
-import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=64";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=93";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=21";
-import { findItem } from "./findPanel.js?v=15";
+import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=65";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=101";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=22";
+import { findItem, preloadFind } from "./findPanel.js?v=15";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink } from "./planLink.js?v=2";
@@ -953,6 +953,7 @@ function render() {
     slWatch(); syncGames(); syncLive(); syncNotes(); syncAttendance(); buildControls(); soundSync(); applyLook(S.look); renderLookFold(); renderEditLink(); drawStickers(); deckNotes();
     if (studio && studio.render) studio.render();
     if (rspotOn && rspot) rspot.renderSpot();   // Spotlight opened from the Remote, as studio.render does in the Board Builder
+    if (mode === "board") queueMicrotask(boardBar);   // the projected board: Spotlight's toolbar over a whiteboard, once the screen is drawn
     const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
@@ -1818,6 +1819,9 @@ const lessonSpot = {
     canDraw: () => !!$("cv"),
     tool: spotApi.tool, setTool: spotApi.setTool, pens: spotApi.pens, pen: spotApi.pen, setPen: spotApi.setPen, size: spotApi.size, setSize: spotApi.setSize,
     undo: spotApi.undo, math: spotApi.math, clear: spotApi.clear, hasInk: spotApi.hasInk,
+    /** The whiteboard's paper (Plain, Grid, Dots, Lines): [name now, name next], and a tap moves to the next one. Not on Spotlight's own screens. */
+    paper: () => { if (S.screen === "canvas") return null; const i = Math.max(0, PAPERS.findIndex((x) => x[0] === paper)); return [PAPERS[i][1], PAPERS[(i + 1) % PAPERS.length][1]]; },
+    nextPaper() { const i = Math.max(0, PAPERS.findIndex((x) => x[0] === paper)); setPaper(PAPERS[(i + 1) % PAPERS.length][0]); saveInk(); },
     slides: spotApi.slides, slidesReady: spotApi.slidesReady, thumb: spotApi.thumb,
     slideOf: (i) => (S.screen === "canvas" ? spotApi.slideOf(i) : S.screen === "deck" ? slList()[i] || null : null),
     slideIdOf: (i) => { if (S.screen === "canvas") return spotApi.slideIdOf(i); if (S.screen !== "deck") return ""; const x = slList()[i]; return x ? x.id : ""; },
@@ -1860,11 +1864,29 @@ async function setRemoteSpot(on) {
         spotDraw = false; sig = ""; layerSig = ""; render(); fit(); return;
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
-    try { if (!rspot) rspot = await import("./spotlight.js?v=46"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=47"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
     rspot.openSpot(remoteSpotApi(), $("spotApp"), () => setRemoteSpot(false));
+}
+/* ---------- Spotlight's toolbar on the projected board ----------
+   Dec 1, Eddie: the whiteboard on Open Board (going over missed questions with the class, bellringer, notes) "still has the
+   old tool bar"; it should be the same as Spotlight's. board.html keeps its own corners (Panels, Show controls, Full screen,
+   sound, the arrows) and takes Spotlight's bottom toolbar and pen row (js/spotlight.js in bar mode, api.onBoard) in place of
+   the old drawing rail, on every screen with a whiteboard. Draw is on when a whiteboard comes up, as the old rail always was.
+   If spotlight.js can't load (offline, no saved copy), the old rail stays. */
+let bbarOn = false, bbarLoading = false;
+function boardBar() {
+    if (mode !== "board" || tvView || studio) return;
+    const has = !!$("cv"); document.body.classList.toggle("wbon", has);
+    if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
+    if (!has || bbarLoading) return;
+    bbarLoading = true;
+    import("./spotlight.js?v=47").then((m) => {
+        rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
+        bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
+    }).catch(() => { bbarLoading = false; });
 }
 /* A removed screen's drawing is emptied (each screen's ink doc is named by the screen's id, so the others never move). */
 function spotClearInk(id) { if (!store || !signedIn) return; writer("ink/" + [S.week, S.period, "d" + S.day, "spot", id].join("_"))({ strokes: [], items: [], paper: "", at: Date.now() }); }
@@ -1893,7 +1915,7 @@ const PAPERS = [["", "Plain"], ["grid", "Grid"], ["dots", "Dots"], ["lines", "Li
 function makeCv() {
     const cv = el("div", "cv" + (paper ? " p-" + paper : "")); cv.id = "cv"; canvas = el("canvas"); cv.appendChild(canvas);
     pad = createMathPad(cv, canvas, { change: snap, commit: saveInk, onMode: () => retool() });
-    pad.setItems(padItems); if (document.body.classList.contains("spotmode") && !spotDraw) cv.classList.add("drawoff");   // Spotlight: the pen waits for Draw
+    pad.setItems(padItems); if ((document.body.classList.contains("spotmode") || bbarOn) && !spotDraw) cv.classList.add("drawoff");   // Spotlight: the pen waits for Draw
     cv.appendChild(rail()); const n = el("p", "inknote"); n.id = "inknote"; n.setAttribute("role", "status"); cv.appendChild(n); return cv;
 }
 function snap() { hist.push(JSON.stringify({ strokes, items: pad ? pad.items() : padItems })); if (hist.length > 60) hist.shift(); }
@@ -2245,8 +2267,10 @@ export async function startApp(opts) {
     const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=60");   // loads while the page sets up and draws
     const guest = mode === "sub";
     mountGames({ S, header, store: () => store, writer, now, beep: () => snd.cue("done"), unlockSound, rosters: () => ROSTERS, redraw: () => { sig = ""; render(); }, mode: () => mode, signedIn: () => signedIn });
-    mountLive({ S, header, store: () => store, rosters: () => ROSTERS, redraw: () => { sig = ""; render(); }, mode: () => mode, signedIn: () => signedIn, weeks: () => WEEKS, periods: () => PERIODS, today: localIso });
-    mountNotes({ S, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, frames: () => notesFrames(D()), day: D, lesson: L, push, findItem, walkEdits: (id) => WALKED[id] || null });
+    // Dec 1: no forced rebuild here. The game screen's own signature (liveSig) says when it changed, so a busy game
+    // doesn't rebuild the whole board on every answer (the scene stuttered and the music skipped).
+    mountLive({ S, header, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, weeks: () => WEEKS, periods: () => PERIODS, today: localIso });
+    mountNotes({ S, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, frames: () => notesFrames(D()), day: D, lesson: L, push, findItem, findBank: preloadFind, walkEdits: (id) => WALKED[id] || null });
     document.body.classList.toggle("board", mode === "board");
     { const bg = el("div", "stagebg"); bg.id = "stageBg"; bg.setAttribute("aria-hidden", "true"); $("stage").prepend(bg); }   // the board's background pattern (Board look)
     { const sl = el("div", "stickerlayer"); sl.id = "stickerLayer"; const tl = $("toolLayer"); if (tl) tl.before(sl); else $("stage").appendChild(sl); }   // stickers: over the lesson, under the panels
@@ -2327,6 +2351,30 @@ export async function startApp(opts) {
         b.id = "bnBack"; f.id = "bnNext"; b.type = f.type = "button";
         b.onclick = () => step(-1); f.onclick = () => step(1);
         nav.append(b, f); document.body.appendChild(nav);
+    }
+    /* Full screen on/off in Board view (Eddie, Dec 1: after Open Board from Home "there is no option to make it full screen").
+       A browser only goes full screen after a tap, so Open Board can't start that way by itself: this glass pill sits in the
+       top-left row after Show controls, says "Exit full screen" while full, and fades with the others while nobody touches
+       the board. Its styles live here so no page's stylesheet list changes. Hidden where the browser can't go full screen
+       (iPhone), on a linked TV (it has its own button) and in Spotlight (its own button, top right). */
+    if (document.fullscreenEnabled) {
+        const st = el("style"); st.id = "fsCss";
+        st.textContent = "#fsBtn{display:none}"
+            + "body.board #fsBtn{display:inline-flex;align-items:center;gap:8px;position:fixed;top:14px;left:275px;z-index:5;height:44px;padding:0 16px;border-radius:999px;cursor:pointer;"
+            + "font:600 15px/1 var(--ui,system-ui),sans-serif;color:#F4F8FF;opacity:.6;transition:opacity .3s;"
+            + "background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.42);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);"
+            + "border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 14px 40px rgba(2,8,26,.45),0 2px 8px rgba(2,8,26,.22)}"
+            + "body.board #fsBtn:hover,body.board #fsBtn:focus-visible{opacity:1}body.board.idle #fsBtn{opacity:.12}#fsBtn svg{width:18px;height:18px}"
+            + "body.board .sndtap{left:460px}"
+            + "body.tvview #fsBtn,body.spotmode #fsBtn,body.slidemode #fsBtn{display:none!important}";
+        document.head.appendChild(st);
+        const fb = el("button"); fb.id = "fsBtn"; fb.type = "button";
+        const ic = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+        const paint = () => { const on = !!document.fullscreenElement;
+            fb.innerHTML = ic(on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5") + "<span>" + (on ? "Exit full screen" : "Full screen") + "</span>";
+            fb.title = on ? "Back to a normal window" : "Fill the whole screen"; fb.setAttribute("aria-pressed", on ? "true" : "false"); };
+        fb.onclick = () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the browser said no */ } };
+        document.addEventListener("fullscreenchange", paint); paint(); document.body.appendChild(fb);
     }
     {   // Panels and layouts, from the board itself: bottom right, quiet until touched like the arrows
         const pb = el("button", "bpanels"); pb.id = "panelBtn"; pb.type = "button"; pb.innerHTML = pIcon("layout") + "<span>Panels</span>"; pb.onclick = () => openSheet(toolApi); document.body.appendChild(pb);

@@ -399,10 +399,16 @@ function stopTheme() {
     try { m.out.gain.cancelScheduledValues(t); m.out.gain.setValueAtTime(Math.max(0.0001, m.out.gain.value), t); m.out.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); } catch (e) { /* ignore */ }
     setTimeout(() => { try { m.out.disconnect(); } catch (e) { /* ignore */ } }, 1200);
 }
+/* Dec 1: the game songs are written about a second ahead, so a busy moment on a slow Chromebook or board (a big
+   redraw) doesn't make the music skip. If the page was frozen longer than that, the missed notes are dropped and the
+   song carries on from there, instead of the missed notes all playing at once. */
+const AHEAD = 1.0;
+function behind() { if (gm && gm.next < ctx.currentTime - 0.05) gm.next = ctx.currentTime + 0.05; }
 function themeSchedule() {
     if (!gm || !ctx) return;
     if (gm.song !== "vault" && SONGS[gm.song]) return songSchedule(SONGS[gm.song]);
-    const ahead = ctx.currentTime + 0.6, d = gm.out;
+    const ahead = ctx.currentTime + AHEAD, d = gm.out;
+    behind();
     while (gm.next < ahead) {
         const ph = phase === "lobby" || phase === "rush" ? phase : "play", six = 60 / THEME.bpm[ph] / 4, s = gm.step % 16, t = gm.next;
         const bar = gm.bar % 8, ch = THEME.chords[bar], [root, triad] = ch[ch.length > 1 && s >= 8 ? 1 : 0];
@@ -475,7 +481,8 @@ const SONGS = {
     lofi: makeSong({ seed: 9, key: 53, bpm: 76, swing: 0.22, prog: [[0, "M7"], [9, "m7"], [2, "m7"], [7, "sus"], [0, "M9"], [4, "m7"], [5, "M7"], [7, "sus"]], rhythm: "swing", lead: "epiano", bass: "slow", stab: "keys", drums: "soft" }),
 };
 function songSchedule(S) {
-    const ahead = ctx.currentTime + 0.6, d = gm.out;
+    const ahead = ctx.currentTime + AHEAD, d = gm.out;
+    behind();
     while (gm.next < ahead) {
         const ph = phase === "lobby" || phase === "rush" ? phase : "play", bpm = S.bpm * (ph === "rush" ? 1.12 : ph === "lobby" ? 0.92 : 1);
         const six = 60 / bpm / 4, s = gm.step % 16, t = gm.next + (s % 2 === 1 ? six * (S.swing || 0) : 0), bi = gm.bar % 8, [b, triad] = S.chords[bi], full = ph !== "lobby";
