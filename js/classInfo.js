@@ -5,7 +5,8 @@
    the Standards page marks and the Timeline order, and this page shows what the Class Page will list.
    ?demo keeps everything on this device only.
 ========================================== */
-import { ABOUT_CLASSES, defaultAbout, cleanAbout, outcomesFor } from "./classAbout.js?v=1";
+import { ABOUT_CLASSES, defaultAbout, blankAbout, cleanAbout, outcomesFor } from "./classAbout.js?v=2";
+import { PACK } from "../data/weeks.js?v=64";
 import { refreshAbout, nineWeeksStart } from "./aboutPublish.js?v=1";
 import { lanesFor, timelineNext } from "./timelineCore.js?v=4";
 import { STANDARDS } from "../data/standards.js?v=61";
@@ -24,7 +25,8 @@ const iso = (d) => d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) 
 let cls = ABOUT_CLASSES.includes(new URLSearchParams(location.search).get("cls")) ? new URLSearchParams(location.search).get("cls") : "8th";
 let saved = null, progress = {}, timeline = {}, uid = "", dirty = false, saveT = 0, ready = false;
 const about = {};   // the copy being edited, by class
-const cur = () => { if (!about[cls]) { const src = (saved && saved.classes && saved.classes[cls]) || defaultAbout(cls); about[cls] = Object.assign(cleanAbout(src, cls), src.off ? { off: true } : {}); } return about[cls]; };
+const startAbout = PACK === "calera" ? defaultAbout : blankAbout;   // Dec 1: a new teacher starts blank, not from Eddie's syllabus
+const cur = () => { if (!about[cls]) { const src = (saved && saved.classes && saved.classes[cls]) || startAbout(cls); about[cls] = Object.assign(cleanAbout(src, cls), src.off ? { off: true } : {}); } return about[cls]; };
 
 /* ---------- fields ---------- */
 function field(label, key, opts = {}) {
@@ -79,7 +81,7 @@ function draw() {
     show.append(cb, el("span", null, "Show About this class on the " + LABEL[cls] + " Class Page")); f.appendChild(show);
 
     const c1 = el("section", "ci-card"); c1.appendChild(el("h2", null, "How to reach you"));
-    c1.append(field("Your name as families see it", "teacher", { line: true, ph: "Mr. Steers" }), field("Email", "email", { line: true, type: "email", ph: "you@school.org" }), field("Message me on", "message", { line: true, ph: "Thrillshare (Rooms)" }),
+    c1.append(field("Your name as families see it", "teacher", { line: true, ph: PACK === "calera" ? "Mr. Steers" : "Mr. Smith" }), field("Email", "email", { line: true, type: "email", ph: "you@school.org" }), field("Message me on", "message", { line: true, ph: PACK === "calera" ? "Thrillshare (Rooms)" : "Your school's messaging app" }),
         field("Messaging link (optional)", "messageUrl", { line: true, type: "url", hint: "Shows an Open button next to it." }), field("Invites note", "invites", { line: true }),
         field("Full syllabus link (optional)", "pdf", { line: true, type: "url", ph: "https://drive.google.com/…", hint: "A Google Drive link to the PDF, shared so anyone with the link can view. Shows a Full syllabus button." }));
     f.appendChild(c1);
@@ -94,15 +96,15 @@ function draw() {
     f.appendChild(c3);
 
     const c4 = el("section", "ci-card"); c4.appendChild(el("h2", null, "Expectations"));
-    c4.append(field("SOAR", "soar"), field("CHAMPS", "champs"), field("Rewards (one per line)", "rewards"), field("Minor infractions (one step per line)", "minor"), field("Major infractions", "major", { rows: 2 }), field("Academic integrity", "integrity", { rows: 5 }));
+    c4.append(field(PACK === "calera" ? "SOAR" : "School-wide expectations", "soar"), field(PACK === "calera" ? "CHAMPS" : "Classroom expectations", "champs"), field("Rewards (one per line)", "rewards"), field("Minor infractions (one step per line)", "minor"), field("Major infractions", "major", { rows: 2 }), field("Academic integrity", "integrity", { rows: 5 }));
     f.appendChild(c4);
 
     f.appendChild(outcomesPreview());
 
     const bar = el("div", "ci-bar");
     const sv = el("button", "btn go", "Save and update the Class Page"); sv.type = "button"; sv.id = "ciSave"; sv.onclick = () => save(true);
-    const rs = el("button", "btn ghost", "Start over from my syllabus"); rs.type = "button";
-    rs.onclick = () => { if (!confirm("Put the " + LABEL[cls] + " page back to your original syllabus text? Your changes for this class are replaced.")) return; about[cls] = cleanAbout(defaultAbout(cls), cls); touch(); draw(); };
+    const rs = el("button", "btn ghost", PACK === "calera" ? "Start over from my syllabus" : "Start over"); rs.type = "button";
+    rs.onclick = () => { if (!confirm("Put the " + LABEL[cls] + " page back to how it started? Your changes for this class are replaced.")) return; about[cls] = cleanAbout(startAbout(cls), cls); touch(); draw(); };
     bar.append(sv, rs, el("span", "ci-note", demo ? "This device only, nothing is saved." : "Only you can change this. Families see it on the Class Page."));
     f.appendChild(bar);
 }
