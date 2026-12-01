@@ -19,6 +19,9 @@ export const STYLES = [
     { id: "riddle", name: "Secret Message", blurb: "Each answer gives a letter. The letters spell the answer to a math riddle.", sub: true },
     { id: "pixel", name: "Mystery Picture", blurb: "Answers tell which color each square gets. Get them right and a picture appears.", sub: true },
     { id: "bank", name: "Practice + Answer Bank", blurb: "Practice problems with a scrambled answer box, a few extra answers mixed in.", sub: true },
+    { id: "quest", name: "Anchor Quest", blurb: "A choose-your-path adventure. Right answers move the story on; a wrong one lands on a Detour with a hint, then back to try again.", sub: true, phase: 2 },
+    { id: "chart", name: "Chart the Course", blurb: "Connect the answers in order on a sea chart and the line draws a picture. Wrong answers are dots off the drawing.", sub: true, phase: 2 },
+    { id: "vault", name: "Vault Code", blurb: "Each right answer gives one digit of the vault code. Type the code on the board and the vault opens.", sub: true, phase: 2 },
 ];
 
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
@@ -59,7 +62,7 @@ function header(sheet, o, title, directions) {
     if (directions) sheet.appendChild(R("p", "sh-dir", o.key ? "TEACHER KEY. " + directions : directions));
 }
 const sheetOf = (style, key) => el("section", "sheet ws ws-" + style + (key ? " key" : ""));
-const notEnough = (need, have, what) => ({ error: "Only " + have + " problem" + (have === 1 ? "" : "s") + " on these standards fit " + what + " (it needs " + need + "). Add another standard, or try Practice + Answer Bank." });
+const notEnough = (need, have, what, why) => ({ error: "Only " + have + " problem" + (have === 1 ? "" : "s") + " on these standards fit " + what + " (it needs " + need + (why ? " " + why : "") + "). Add another standard, or try Practice + Answer Bank." });
 
 /* ---------- Math Maze ---------- */
 const MAZE = { rows: 5, cols: 4, min: 9, max: 12 };
@@ -173,7 +176,7 @@ export function buildPixel(items, o) {
     const counts = sizes.map((n) => Math.min(4, n)), need = counts.reduce((a, b) => a + b, 0);   // a color never gets more answers than it has squares
     const readable = (v) => /[0-9a-z]/i.test(String(v));   // "<" and "≥" look too alike on a coloring grid
     const probs = distinct(byLevel(items.filter((x) => fits(x, { q: 130, a: 6 }) && readable(x.a)), lv, r), need);
-    if (probs.length < need) return notEnough(need, probs.length, "a Mystery Picture (answers must be short)");
+    if (probs.length < need) return notEnough(need, probs.length, "a Mystery Picture", "with short answers");
     const used = new Set(probs.map((p) => norm(p.a)));
     const wrong = []; for (const p of probs) for (const w of wrongsFor(p, items, r)) { if (wrong.length >= 8) break; if (!used.has(norm(w)) && plainLen(w) <= 6 && readable(w)) { used.add(norm(w)); wrong.push(w); } }
     for (const x of shuffle(items, r)) { if (wrong.length >= 6) break; if (!used.has(norm(x.a)) && plainLen(x.a) <= 6 && readable(x.a)) { used.add(norm(x.a)); wrong.push(x.a); } }
@@ -199,7 +202,7 @@ export function buildPixel(items, o) {
         if (key) sh.appendChild(el("p", "ws-note", "The picture: " + pic.name + ". White squares hold wrong answers (" + wrong.length + " of them), so a colored white square shows a mistake."));
         return sh;
     };
-    return { sheet: make(false), key: make(true), count: probs.length, used: probs, picture: pic.name, data: { pic, cellsLabel, byColor, wrong } };
+    return { sheet: make(false), key: make(true), count: probs.length, used: order.map((w) => w.p), picture: pic.name, data: { pic, cellsLabel, byColor, wrong } };
 }
 
 /* ---------- Practice + Answer Bank ---------- */
@@ -223,9 +226,209 @@ export function buildBank(items, o) {
     return { sheet: make(false), key: make(true), count: probs.length, used: probs, data: { box, probs, extra } };
 }
 
-/** Build a style. items: bank problems for the chosen standards. o: { seed, levels, clsLabel, codes, ican, topic, week }. */
+/* ---------- Phase 2 (Dec 1, Eddie: "lets continue to get creative with worksheet ideas that will be original to anchor board";
+   "go with your phase 2"): Anchor Quest, Chart the Course, Vault Code, and the Lifeline and catch-up QR add-ons. ---------- */
+const LETTERS = ["A", "B", "C", "D", "E"];
+/** A multiple-choice item's choices as [label, text]; bank items whose options are written in the question have choices "A".."D". */
+function mcOf(x) {
+    const ch = (x.choices || []).filter((c) => c != null && String(c).trim() !== "");
+    if (ch.length < 3 || !ch.some((c) => norm(c) === norm(x.a))) return null;
+    const lettersOnly = ch.every((c, i) => String(c).trim() === LETTERS[i]);
+    return { lettersOnly, list: ch.map((c, i) => [LETTERS[i], String(c)]), right: ch.findIndex((c) => norm(c) === norm(x.a)) };
+}
+const mcFits = (x, q) => { const m = x && x.q ? mcOf(x) : null; return !!m && (fits(x, { q, a: 30 }) || (m.lettersOnly && !/\[\[/.test(x.q) && plainLen(x.q) <= q)); };   // multiple choice only
+
+/* Anchor Quest: stations in a story; each choice says which box to go to. */
+const QUESTS = [
+    { title: "The Lost Anchor", lines: ["Your ship's anchor slipped loose in the night. Solve the first clue to start the search.", "You spot the anchor chain in the shallow water.", "A friendly dolphin points you toward the reef.", "The tide is rising. Keep moving!", "Your map shows a sunken rowboat ahead.", "You can see something shining on the sand below.", "One more clue and the anchor is yours."], end: "You found the anchor! Your ship is ready to sail again." },
+    { title: "Race to the Lighthouse", lines: ["A storm is coming and the lighthouse is dark. Solve the first clue to set sail.", "The wind picks up. Hold the wheel steady.", "You pass the rocky point safely.", "Thunder rolls in the distance. Faster!", "You can see the lighthouse on the cliff.", "You climb the winding stairs.", "One more clue to light the lamp."], end: "The lighthouse shines! Every ship makes it home safely." },
+    { title: "Treasure of Anchor Cove", lines: ["An old map shows treasure buried in Anchor Cove. Solve the first clue to begin.", "You row past three palm trees.", "You follow the footprints in the sand.", "A parrot squawks the next direction.", "You find the big X carved in a rock.", "You dig until your shovel hits wood.", "One more clue opens the chest."], end: "The chest creaks open. The treasure is yours!" },
+];
+export function buildQuest(items, o) {
+    const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, S = 6;
+    const pool = byLevel(items.filter((x) => mcFits(x, 120) && (x.steps || []).length && mcOf(x).list.every(([, t]) => plainLen(t) <= 30)), lv, r);
+    const st = distinct(pool, S); if (st.length < S) return notEnough(S, st.length, "an Anchor Quest", "multiple-choice problems with hints");
+    const story = QUESTS[Math.floor(r() * QUESTS.length)];
+    const nums = shuffle([...Array(2 * S + 1).keys()].map((i) => i + 1), r);   // stations, detours and the finish get mixed-up box numbers
+    const sBox = st.map((_, i) => nums[i]), dBox = st.map((_, i) => nums[S + i]), fin = nums[2 * S];
+    const boxes = [];
+    st.forEach((x, i) => {
+        const m = mcOf(x), next = i + 1 < S ? sBox[i + 1] : fin;
+        boxes.push({ n: sBox[i], kind: "station", i, x, line: story.lines[i] || "", routes: m.list.map(([L, t], j) => ({ L, t: m.lettersOnly ? "" : t, go: j === m.right ? next : dBox[i], right: j === m.right })) });
+        boxes.push({ n: dBox[i], kind: "detour", i, hint: x.steps[0], back: sBox[i] });
+    });
+    boxes.push({ n: fin, kind: "finish", line: story.end });
+    boxes.sort((a, b) => a.n - b.n);
+    const make = (key) => {
+        const sh = sheetOf("quest", key);
+        header(sh, Object.assign({}, o, { key }), "Anchor Quest: " + story.title, "Begin at Box " + sBox[0] + ". Solve the problem and follow your answer to the box it names. A Detour means try again. Write your route as you go.");
+        if (!key) { const rt = el("p", "ws-route"); rt.appendChild(el("b", null, "My route: ")); rt.appendChild(document.createTextNode("Box " + sBox[0])); for (let i = 0; i < S; i++) { rt.appendChild(document.createTextNode(" → ")); rt.appendChild(el("span", "rule w3")); } sh.appendChild(rt); }
+        const g = el("div", "ws-quest");
+        boxes.forEach((b) => {
+            const c = el("div", "ws-qbox " + b.kind + (key && b.kind !== "detour" ? " on" : "")); c.appendChild(el("span", "ws-qn", "Box " + b.n));
+            if (b.kind === "station") {
+                if (b.line) c.appendChild(el("p", "ws-qline", b.line));
+                c.appendChild(R("p", "ws-qq", b.x.q));
+                const ul = el("ul", "ws-qch");
+                b.routes.forEach((rt) => { const li = el("li", key && rt.right ? "right" : ""); li.appendChild(el("b", null, rt.L + ". ")); if (rt.t) li.appendChild(rich(rt.t)); li.appendChild(el("span", "ws-go", " → Box " + rt.go)); ul.appendChild(li); });
+                c.appendChild(ul);
+                if (key) c.appendChild(el("p", "ws-mans", "Step " + (b.i + 1) + " of " + S + ". Answer: " + b.x.a));
+            } else if (b.kind === "detour") {
+                c.appendChild(el("p", "ws-qdet", "Detour!"));
+                c.appendChild(R("p", "ws-qhint", "Hint: " + b.hint));
+                c.appendChild(el("p", "ws-qback", "Go back to Box " + b.back + " and try again."));
+            } else { c.appendChild(el("p", "ws-qdet fin", "Finish")); c.appendChild(el("p", "ws-qline", b.line)); }
+            g.appendChild(c);
+        });
+        sh.appendChild(g);
+        if (key) sh.appendChild(el("p", "ws-note", "Route: " + sBox.map((n) => "Box " + n).join(" → ") + " → Box " + fin + " (Finish). Every wrong choice goes to that problem's Detour box, which gives the bank's first hint and sends the student back."));
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: S, used: st, data: { boxes, sBox, dBox, fin } };
+}
+
+/* Chart the Course: answers as dots; joined in problem order they draw a shape. Points on a 100 x 100 chart. */
+export const SHAPES = [
+    { name: "Anchor", pts: [[40, 12], [60, 12], [58, 64], [72, 56], [80, 42], [90, 60], [72, 80], [50, 92], [28, 80], [10, 60], [20, 42], [28, 56], [42, 64]] },
+    { name: "Sailboat", pts: [[50, 8], [64, 34], [78, 60], [88, 60], [76, 80], [24, 80], [12, 60], [30, 60], [50, 60]] },
+    { name: "Lighthouse", pts: [[46, 8], [54, 8], [58, 20], [60, 50], [62, 80], [70, 90], [30, 90], [38, 80], [40, 50], [42, 20]] },
+    { name: "Star", pts: [...Array(10).keys()].map((i) => { const a = -Math.PI / 2 + i * Math.PI / 5, R0 = i % 2 ? 17 : 40; return [Math.round(50 + R0 * Math.cos(a)), Math.round(54 + R0 * Math.sin(a))]; }) },
+    { name: "Heart", pts: [[50, 30], [62, 16], [78, 16], [88, 30], [84, 50], [50, 86], [16, 50], [12, 30], [22, 16], [38, 16]] },
+];
+/** Math markup as plain text for a chart label: {3/4} -> 3/4, x^{2} -> x², § -> $. */
+export function plainMath(t) {
+    const sup = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻", "−": "⁻" };
+    return String(t).replace(/\$/g, "").replace(/§/g, "$").replace(/\^\{([^}]*)\}|\^([−-]?\w+)/g, (m, a, b) => [...(a != null ? a : b)].map((c) => sup[c] || c).join("")).replace(/\{([^{}/]*)\/([^{}]*)\}/g, "$1/$2");
+}
+function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+export function buildChart(items, o) {
+    const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub;
+    const pool = distinct(byLevel(items.filter((x) => fits(x, { q: 120, a: 10 })), lv, r), 20);
+    const ok = SHAPES.filter((s) => s.pts.length <= pool.length);
+    if (!ok.length) return notEnough(SHAPES.reduce((m, s) => Math.min(m, s.pts.length), 99), pool.length, "Chart the Course", "with answers up to 10 characters");
+    const shape = ok[Math.floor(r() * ok.length)], n = shape.pts.length, probs = pool.slice(0, n);
+    const used = new Set(probs.map((x) => norm(x.a))), decoy = [];
+    for (const x of probs) for (const w of wrongsFor(x, items, r)) { if (decoy.length >= 6) break; if (!used.has(norm(w)) && plainLen(w) <= 10) { used.add(norm(w)); decoy.push(w); } }
+    const spots = [];
+    for (let t = 0; t < 900 && spots.length < decoy.length; t++) {   // decoy dots away from the drawing and from every other dot
+        const p = [8 + r() * 84, 8 + r() * 84];
+        const far = shape.pts.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 11) && spots.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 11)
+            && shape.pts.every((q, i) => segDist(p, q, shape.pts[(i + 1) % n]) > 7);
+        if (far) spots.push(p);
+    }
+    // labels: try right, left, above, below each dot; keep the first spot that hits no other dot, label or (on the key) line
+    const allPts = shape.pts.concat(spots), lab = [], boxes = [];
+    const vals = shape.pts.map((_, i) => probs[i].a).concat(spots.map((_, j) => decoy[j]));
+    const hit = (b) => b.x < 1 || b.y < 1 || b.x + b.w > 99 || b.y + b.h > 99 || allPts.some((q) => q[0] > b.x - 1.6 && q[0] < b.x + b.w + 1.6 && q[1] > b.y - 1.6 && q[1] < b.y + b.h + 1.6) || boxes.some((o2) => b.x < o2.x + o2.w && b.x + b.w > o2.x && b.y < o2.y + o2.h && b.y + b.h > o2.y)
+        || shape.pts.some((q, i) => { const e = shape.pts[(i + 1) % n], c = [b.x + b.w / 2, b.y + b.h / 2]; return segDist(c, q, e) < Math.min(b.w, b.h) / 2; });
+    allPts.forEach((p, k) => {
+        const w = plainMath(vals[k]).length * 1.75 + (k < n ? 4 : 0.6), h = 4;
+        const tries = [[p[0] + 2.4, p[1] - 2.6, "start"], [p[0] - 2.4 - w, p[1] - 2.6, "end"], [p[0] - w / 2, p[1] - 7, "middle"], [p[0] - w / 2, p[1] + 2.4, "middle"], [p[0] + 2.4, p[1] + 1, "start"], [p[0] - 2.4 - w, p[1] + 1, "end"]];
+        let pick = tries.map(([x, y, a]) => ({ x, y, w, h, a })).find((b) => !hit(b)) || { x: tries[0][0], y: tries[0][1], w, h, a: "start" };
+        boxes.push(pick); lab.push(pick);
+    });
+    const dots = shape.pts.map((p, i) => ({ p, v: probs[i].a, i })).concat(spots.map((p, j) => ({ p, v: decoy[j], i: -1 })));
+    const NS = "http://www.w3.org/2000/svg", svgEl = (t, a) => { const e = document.createElementNS(NS, t); Object.entries(a || {}).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+    const chart = (key) => {
+        const svg = svgEl("svg", { viewBox: "0 0 100 100", class: "ws-chart", role: "img", "aria-label": key ? "Answer key: the picture is a " + shape.name : "Sea chart with answer dots" });
+        svg.appendChild(svgEl("rect", { x: 0.5, y: 0.5, width: 99, height: 99, rx: 3, fill: "#F4F8FD", stroke: "#8EA9DB", "stroke-width": 0.6 }));
+        for (let k = 10; k < 100; k += 10) { svg.appendChild(svgEl("line", { x1: k, y1: 1, x2: k, y2: 99, stroke: "#DCE6F3", "stroke-width": 0.3 })); svg.appendChild(svgEl("line", { x1: 1, y1: k, x2: 99, y2: k, stroke: "#DCE6F3", "stroke-width": 0.3 })); }
+        if (key) { const pl = svgEl("polygon", { points: shape.pts.map((q) => q.join(",")).join(" "), fill: "rgba(242,179,61,.18)", stroke: "#1F3864", "stroke-width": 0.9, "stroke-linejoin": "round" }); svg.appendChild(pl); }
+        dots.forEach((d) => {
+            svg.appendChild(svgEl("circle", { cx: d.p[0], cy: d.p[1], r: 1.3, fill: key && d.i >= 0 ? "#1F3864" : "#222" }));
+            const L = lab[dots.indexOf(d)], tx = L.a === "start" ? L.x : L.a === "end" ? L.x + L.w : L.x + L.w / 2;
+            const t = svgEl("text", { x: tx, y: L.y + 3.1, "font-size": 3.4, "text-anchor": L.a, fill: "#111", "font-family": "Calibri, Carlito, Arial, sans-serif" });
+            t.textContent = plainMath(d.v) + (key && d.i >= 0 ? "  (" + (d.i + 1) + ")" : ""); svg.appendChild(t);
+        });
+        return svg;
+    };
+    const make = (key) => {
+        const sh = sheetOf("chart", key);
+        header(sh, Object.assign({}, o, { key }), "Chart the Course" + (o.topic ? ": " + o.topic : ""), "Solve the problems in order. Find each answer on the chart and draw a straight line from the last answer to the new one. After the last problem, draw a line back to answer 1. If your answer is not on the chart, check your work. Your lines draw a picture.");
+        const wrap = el("div", "ws-chartwrap");
+        const list = el("ol", "ws-probs ws-chartprobs");
+        probs.forEach((x) => { const li = el("li"); li.appendChild(rich(x.q)); const a = el("div", "ws-pa"); a.appendChild(el("span", null, "Answer: ")); if (key) a.appendChild(rich(x.a)); else a.appendChild(el("span", "rule w8")); li.appendChild(a); list.appendChild(li); });
+        const box = el("div", "ws-chartbox"); box.appendChild(chart(key)); if (key) box.appendChild(el("p", "ws-note", "The picture: " + shape.name + ". " + decoy.length + " dots are wrong answers."));
+        wrap.append(list, box); sh.appendChild(wrap);
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: n, used: probs, picture: shape.name, data: { shape, probs, decoy, dots } };
+}
+
+/* Vault Code: each choice carries a digit; the right ones, in order, open the vault (vaultcode.html, on the board). */
+export function buildVault(items, o) {
+    const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, N = 6;
+    const pool = distinct(byLevel(items.filter((x) => mcFits(x, 160) && mcOf(x).list.every(([, t]) => plainLen(t) <= 30)), lv, r), N);
+    if (pool.length < N) return notEnough(N, pool.length, "a Vault Code", "multiple-choice problems");
+    const rows = pool.map((x) => { const m = mcOf(x), digits = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], r).slice(0, m.list.length); return { x, m, digits, code: digits[m.right] }; });
+    const code = rows.map((w) => w.code).join("");
+    const make = (key) => {
+        const sh = sheetOf("vault", key);
+        header(sh, Object.assign({}, o, { key }), "Vault Code" + (o.topic ? ": " + o.topic : ""), "Solve each problem. The number in the circle next to the right answer is one digit of the vault code. Write the digits in order, then try your code on the board. A wrong code means check your work.");
+        const ol = el("ol", "ws-vault");
+        rows.forEach((w, i) => {
+            const li = el("li"); li.appendChild(R("p", "ws-qq", w.x.q));
+            const ul = el("ul", "ws-vch");
+            w.m.list.forEach(([L, t], j) => { const c = el("li", key && j === w.m.right ? "right" : ""); c.appendChild(el("span", "ws-dig", String(w.digits[j]))); c.appendChild(el("b", null, " " + L + ". ")); if (!w.m.lettersOnly) c.appendChild(rich(t)); ul.appendChild(c); });
+            li.appendChild(ul); li.appendChild(el("span", "ws-vslot", key ? "Digit " + (i + 1) + ": " + w.code : "Digit " + (i + 1) + ": ___"));
+            ol.appendChild(li);
+        });
+        sh.appendChild(ol);
+        const lock = el("div", "ws-lock"); lock.appendChild(el("b", null, "VAULT CODE"));
+        const boxes = el("div", "ws-lockdig"); [...code].forEach((d) => boxes.appendChild(el("span", null, key ? d : ""))); lock.appendChild(boxes); sh.appendChild(lock);
+        if (key) sh.appendChild(el("p", "ws-note", "The code is " + code + ". Open the vault on the board from the Worksheets page (Open the vault)."));
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: N, used: pool, code, data: { rows, code } };
+}
+
+/* ---------- add-ons ---------- */
+/** Lifeline strip: the bank's first hint for each problem, upside down along the bottom, to fold under. */
+function addLifelines(sheet, used) {
+    const hints = used.map((x, i) => [i + 1, (x.steps || [])[0]]).filter(([, h]) => h).slice(0, 12); if (!hints.length) return;
+    const strip = el("div", "ws-life"); strip.appendChild(el("b", null, "Lifelines: fold this strip under. Peek only when you are stuck."));
+    const ol = el("ol"); hints.forEach(([n, h]) => { const li = el("li"); li.value = n; li.appendChild(rich(h)); ol.appendChild(li); }); strip.appendChild(ol);
+    sheet.appendChild(strip);
+}
+/** A small QR code in the corner that opens the class page (catch-up: this week's plan, papers and videos). */
+function addQr(sheet, url, qrcode) {
+    if (!url || !qrcode) return;
+    try {
+        const q = qrcode(0, "M"); q.addData(url); q.make();
+        const n = q.getModuleCount(), NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", "0 0 " + (n + 4) + " " + (n + 4)); svg.setAttribute("class", "ws-qr"); svg.setAttribute("shape-rendering", "crispEdges");
+        let d = ""; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += "M" + (x + 2) + " " + (y + 2) + "h1v1h-1z";
+        const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%"); bg.setAttribute("fill", "#fff");
+        const path = document.createElementNS(NS, "path"); path.setAttribute("d", d); path.setAttribute("fill", "#000"); svg.append(bg, path);
+        const box = el("div", "ws-qrbox"); box.appendChild(el("span", null, "Missed class? Scan for this week's notes, papers and catch-up videos.")); box.appendChild(svg);
+        sheet.appendChild(box);
+    } catch (e) { /* no QR: the sheet works without it */ }
+}
+
+/** "What fits": how many different-answer problems suit a style, how many it needs, and what helps (a guide for new bank questions). */
+const FIT = {
+    maze: [(x) => fits(x, { q: 100, a: 14 }), 19, "short questions and answers"],
+    riddle: [(x) => fits(x, { q: 150, a: 14 }), 8, "answers up to 14 characters"],
+    pixel: [(x) => fits(x, { q: 130, a: 6 }) && /[0-9a-z]/i.test(String(x.a)), 6, "very short answers (up to 6 characters)"],
+    bank: [(x) => fits(x, { q: 170, a: 22 }), 8, "no graphs in the question"],
+    quest: [(x) => mcFits(x, 120) && (x.steps || []).length > 0, 6, "multiple choice with a hint"],
+    chart: [(x) => fits(x, { q: 120, a: 10 }), 9, "answers up to 10 characters"],
+    vault: [(x) => mcFits(x, 160), 6, "multiple-choice problems"],
+};
+export function fitCount(style, items) {
+    const f = FIT[style]; if (!f) return { n: 0, need: 0, ok: false, text: "" };
+    const seen = new Set(); let n = 0; (items || []).forEach((x) => { if (f[0](x) && !seen.has(norm(x.a))) { seen.add(norm(x.a)); n++; } });
+    return { n, need: f[1], ok: n >= f[1], text: n + " fit" + (n >= f[1] ? "" : " · needs about " + f[1] + " with " + f[2]) };
+}
+
+/** Build a style. items: bank problems for the chosen standards. o: { seed, levels, clsLabel, codes, ican, topic, week, lifeline, qrUrl, qrcode }. */
 export function buildStyle(style, items, o) {
-    const f = { maze: buildMaze, riddle: buildRiddle, pixel: buildPixel, bank: buildBank }[style];
+    const f = { maze: buildMaze, riddle: buildRiddle, pixel: buildPixel, bank: buildBank, quest: buildQuest, chart: buildChart, vault: buildVault }[style];
     if (!f) return { error: "Unknown style." };
-    try { return f(items || [], o || {}); } catch (e) { return { error: "Could not build this sheet (" + e.message + ")." }; }
+    try {
+        const b = f(items || [], o || {}); if (b.error) return b;
+        if (o && o.lifeline && style !== "quest" && style !== "maze") addLifelines(b.sheet, b.used);   // numbered like the sheet; a quest has its hints in the Detours, a maze has no problem numbers
+        if (o && o.qrUrl) addQr(b.sheet, o.qrUrl, o.qrcode);
+        return b;
+    } catch (e) { return { error: "Could not build this sheet (" + e.message + ")." }; }
 }

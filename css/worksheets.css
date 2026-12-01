@@ -85,3 +85,50 @@
     @page{size:letter;margin:.5in}
     .sheet.key .ws-maze td.on,.sheet.key .ws-cc.on,.sheet .ws-maze td.start,.sheet .ws-maze td.finish{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ----- Phase 2 (Dec 1): Anchor Quest, Chart the Course, Vault Code, Lifeline strip, catch-up QR ----- */
+.ws-opt{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:.92rem;cursor:pointer;margin-right:14px}
+.ws-opt input{width:18px;height:18px}
+.sheet.ws{position:relative}
+.sheet .ws-qrbox{display:flex;justify-content:flex-end;align-items:center;gap:8pt;margin-top:6pt;font-size:8pt;color:#333;break-inside:avoid}
+.sheet .ws-qrbox .ws-qr{width:.62in;height:.62in;flex:none}
+.sheet .ws-life{margin-top:10pt;border-top:1.5px dashed #777;padding-top:5pt;transform:rotate(180deg);font-size:8.5pt;line-height:1.25;color:#333}
+.sheet .ws-life>b{display:block;font-size:8.5pt;margin-bottom:2pt}
+.sheet .ws-life ol{columns:2;column-gap:.25in;margin:0;padding-left:16pt}
+.sheet .ws-life li{break-inside:avoid;margin-bottom:2pt}
+/* Anchor Quest */
+.sheet .ws-route{font-size:10.5pt;margin:2pt 0 6pt}
+.sheet .ws-quest{display:grid;grid-template-columns:repeat(3,1fr);gap:5pt}
+.sheet .ws-qbox{border:1.5px solid #1F3864;border-radius:7pt;padding:4pt 6pt 5pt;font-size:9.5pt;line-height:1.25;position:relative;break-inside:avoid}
+.sheet .ws-qbox.detour{border-style:dashed;border-color:#B4541E;background:#FFF7F0}
+.sheet .ws-qbox.finish{background:#E6F4EA;border-color:#1F7A47}
+.sheet .ws-qn{display:inline-block;background:#1F3864;color:#fff;font-weight:800;font-size:9pt;border-radius:4pt;padding:0 6pt;margin-bottom:2pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet .ws-qline{font-style:italic;color:#333;margin:0 0 3pt!important;font-size:9pt}
+.sheet .ws-qq{margin:0 0 3pt!important}
+.sheet .ws-qch{list-style:none;margin:0;padding:0}
+.sheet .ws-qch li{margin:1pt 0}
+.sheet .ws-go{font-weight:700;color:#1F3864;white-space:nowrap}
+.sheet.key .ws-qch li.right{background:#E6F4EA;border-radius:3pt}
+.sheet .ws-qdet{font-weight:800;color:#B4541E;margin:0 0 2pt!important;font-size:11pt}
+.sheet .ws-qdet.fin{color:#1F7A47}
+.sheet .ws-qhint{margin:0 0 3pt!important}
+.sheet .ws-qback{font-weight:700;margin:0!important}
+.sheet.key .ws-qbox.on{box-shadow:inset 0 0 0 2px #C98A00}
+/* Chart the Course */
+.sheet .ws-chartwrap{display:grid;grid-template-columns:1fr 4.3in;gap:.2in;align-items:start}
+.sheet .ws-chartprobs{columns:1;padding-left:18pt}
+.sheet .ws-chartprobs li{margin-bottom:8pt}
+.sheet .ws-chart{width:4.3in;height:4.3in;display:block}
+@media (max-width:760px){.sheet .ws-chartwrap{grid-template-columns:1fr}.sheet .ws-chart{width:100%;height:auto}.sheet .ws-quest{grid-template-columns:repeat(2,1fr)}}
+/* Vault Code */
+.sheet .ws-vault{columns:2;column-gap:.3in;padding-left:18pt;margin:4pt 0}
+.sheet .ws-vault>li{break-inside:avoid;margin-bottom:10pt;font-size:10.5pt}
+.sheet .ws-vch{list-style:none;padding:0;margin:2pt 0}
+.sheet .ws-vch li{margin:2pt 0;display:flex;align-items:baseline;gap:2pt;flex-wrap:wrap}
+.sheet .ws-dig{display:inline-grid;place-items:center;width:15pt;height:15pt;border:1.3px solid #1F3864;border-radius:50%;font-weight:800;font-size:9pt;flex:none}
+.sheet.key .ws-vch li.right{background:#E6F4EA;border-radius:3pt}
+.sheet .ws-vslot{font-size:9.5pt;font-weight:700;color:#1F3864}
+.sheet .ws-lock{border:2px solid #1F3864;border-radius:10pt;padding:8pt 10pt;display:flex;align-items:center;gap:14pt;margin-top:6pt;break-inside:avoid}
+.sheet .ws-lock>b{font-size:12pt;letter-spacing:.08em;color:#1F3864}
+.sheet .ws-lockdig{display:flex;gap:6pt}
+.sheet .ws-lockdig span{width:.42in;height:.5in;border:1.5px solid #1F3864;border-radius:6pt;display:grid;place-items:center;font-weight:800;font-size:18pt}

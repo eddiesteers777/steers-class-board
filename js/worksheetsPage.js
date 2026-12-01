@@ -6,7 +6,8 @@
    "What fits" shows how many bank problems on the chosen standards suit each style, so it is clear what new bank
    questions help (Eddie: "I plan to build up the question bank more"). ?demo works on this device only.
 ========================================== */
-import { STYLES, buildStyle, fits, norm } from "./worksheetStyles.js?v=1";
+import { STYLES, buildStyle, fitCount } from "./worksheetStyles.js?v=2";
+import qrcode from "./vendor/qrcode.js?v=1";
 import { loadStdBank, inClass } from "./stdBank.js?v=6";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { icanOf } from "./stdContent.js?v=2";
@@ -26,7 +27,8 @@ const CLASSES = MY_CLASSES.filter((c) => STANDARDS[c.std || c.id]).map((c) => [c
 const LEVEL_OPTS = [["sub", "Sub day: on-ramp + on level"], ["mixed", "Mixed"], ["stretch", "With stretch"]];
 let cls = CLASSES.some((c) => c[0] === keep("ws-cls")) ? keep("ws-cls") : (CLASSES.find((c) => c[0] === "8th") || CLASSES[0] || [""])[0];
 let style = STYLES.some((s) => s.id === keep("ws-style")) ? keep("ws-style") : "maze";
-let levels = "sub", view = "sheet", seedBump = 0, codes = [], picked = false, BANK = [], progress = {}, timeline = {}, last = null;
+let levels = "sub", view = "sheet", seedBump = 0, codes = [], picked = false, BANK = [], progress = {}, timeline = {}, last = null, uid = "";
+let lifeline = keep("ws-life") === "1", qrOn = keep("ws-qr") !== "0";   // add-ons, remembered on this device
 const PH = "Topic, for the title (optional)";
 const stdKey = () => (CLASSES.find((c) => c[0] === cls) || [])[2] || cls;
 const label = () => (CLASSES.find((c) => c[0] === cls) || [])[1] || cls;
@@ -68,13 +70,6 @@ function drawControls() {
         st.appendChild(b);
     });
 }
-/* "What fits": how many different-answer problems on these standards suit each style (bank-building guide). */
-const NEED = { maze: [{ q: 100, a: 14 }, 19, "short questions and answers"], riddle: [{ q: 150, a: 14 }, 8, "answers up to 14 characters"], pixel: [{ q: 130, a: 6 }, 6, "very short answers (up to 6 characters)"], bank: [{ q: 170, a: 22 }, 8, "no graphs in the question"] };
-function fitCount(id, items) {
-    const [lim, need, what] = NEED[id], seen = new Set(); let n = 0;
-    items.forEach((x) => { if (fits(x, lim) && !seen.has(norm(x.a))) { seen.add(norm(x.a)); n++; } });
-    return { ok: n >= need, text: n + " fit" + (n >= need ? "" : " · needs about " + need + " with " + what) };
-}
 function drawStdList() {
     const box = $("stdlist"); box.textContent = "";
     const counts = {}; BANK.filter((x) => inClass(x, stdKey())).forEach((x) => { counts[x.std] = (counts[x.std] || 0) + 1; });
@@ -96,7 +91,8 @@ function build() {
     const msg = $("msg"); msg.textContent = ""; msg.classList.remove("bad");
     if (!codes.length) { last = null; drawPreview(); msg.textContent = "Pick at least one standard."; return; }
     const topic = topicText();
-    last = buildStyle(style, itemsFor(), { seed: seedOf(), levels, clsLabel: label(), codes, ican: codes.map(icanOf).filter(Boolean), topic });
+    const qrUrl = qrOn && uid ? new URL("class.html?t=" + encodeURIComponent(uid) + "&c=" + encodeURIComponent(cls), location.href).href : "";
+    last = buildStyle(style, itemsFor(), { seed: seedOf(), levels, clsLabel: label(), codes, ican: codes.map(icanOf).filter(Boolean), topic, lifeline, qrUrl, qrcode });
     if (last.error) { msg.textContent = last.error; msg.classList.add("bad"); last = null; }
     else msg.textContent = last.count + " problems from your question bank" + (last.picture ? " · the picture is a secret on the student sheet (" + last.picture + " on the key)" : "") + ".";
     drawPreview();
@@ -104,6 +100,7 @@ function build() {
 function drawPreview() {
     const box = $("preview"); box.textContent = "";
     ["printSheet", "printKey", "wordSheet", "wordKey", "again"].forEach((id) => { $(id).disabled = !last; });
+    $("openVault").hidden = !(last && last.code);
     if (!last) return;
     const s = el("div", "ws-paper"); s.appendChild(view === "key" ? last.key : last.sheet); box.appendChild(s);
 }
@@ -129,6 +126,16 @@ async function wordIt(key, btn) {
     } catch (e) { status("The Word file could not be made (" + e.message + ")", "bad"); }
     finally { btn.disabled = false; btn.textContent = was; }
 }
+/* Vault Code: open the vault on the board. The link carries only a check of the code (js/vaultCode.js). */
+async function vaultHash(code) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("anchor-vault|" + code)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 20); }
+$("openVault").onclick = async () => {
+    if (!last || !last.code) return;
+    const url = new URL("vaultcode.html#h=" + (await vaultHash(last.code)) + "&n=" + last.code.length + "&t=" + encodeURIComponent("Vault Code" + (topicText() ? ": " + topicText() : "")), location.href).href;
+    window.open(url, "_blank", "noopener");
+};
+$("lifeline").checked = lifeline; $("qron").checked = qrOn;
+$("lifeline").onchange = () => { lifeline = $("lifeline").checked; keep("ws-life", lifeline ? "1" : "0"); build(); };
+$("qron").onchange = () => { qrOn = $("qron").checked; keep("ws-qr", qrOn ? "1" : "0"); build(); };
 $("printSheet").onclick = () => printIt(false); $("printKey").onclick = () => printIt(true);
 $("wordSheet").onclick = (e) => wordIt(false, e.currentTarget); $("wordKey").onclick = (e) => wordIt(true, e.currentTarget);
 
@@ -137,6 +144,7 @@ const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
     $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    uid = user.uid || "";
     BANK = await loadStdBank();
     let got = 0; const go = () => { if (++got === 2) { if (!picked) codes = startCodes(); status(demo ? "This device only" : "Ready", "ok"); drawAll(); } };
     store.watch("standards/progress", (s) => { if (s.pending) return; progress = (s.exists && s.data) || {}; if (got < 2) go(); }, () => go());
