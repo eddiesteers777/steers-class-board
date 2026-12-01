@@ -26,12 +26,13 @@ function dec(f) {
   if ("mapValue" in f) return Object.fromEntries(Object.entries(f.mapValue.fields || {}).map(([k, x]) => [k, dec(x)]));
   return null;
 }
-async function get(path) { const r = await fetch(EMU + "/" + path, { headers: H }); if (!r.ok) return null; const j = await r.json(); return dec({ mapValue: { fields: j.fields } }); }
-async function patch(path, data) {
+async function getFs(path) { const r = await fetch(EMU + "/" + path, { headers: H }); if (!r.ok) return null; const j = await r.json(); return dec({ mapValue: { fields: j.fields } }); }
+async function patchFs(path, data) {
   const mask = Object.keys(data).map((k) => "updateMask.fieldPaths=" + encodeURIComponent(k)).join("&");
   const r = await fetch(EMU + "/" + path + "?" + mask, { method: "PATCH", headers: H, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, enc(v)])) }) });
   if (!r.ok) throw new Error("patch " + path + " " + r.status + " " + (await r.text()));
 }
+let get = getFs, patch = patchFs;
 const wipe = () => fetch("http://127.0.0.1:8080/emulator/v1/projects/steers-class-board/databases/(default)/documents", { method: "DELETE" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
@@ -62,6 +63,13 @@ const uid = await t0.evaluate(async ({ names, clues }) => {
   return u;
 }, { names, clues });
 await t0.close();
+// RT=1: the game runs in the Realtime Database emulator (port 9000); this teacher is a host, and the bots' rooms/
+// reads and writes go there (owner token, so the rules are skipped as they are for Firestore here).
+const RTDB = "http://127.0.0.1:9000", NS = "?ns=steers-class-board-default-rtdb", OWN = { Authorization: "Bearer owner" };
+await fetch(RTDB + "/hosts/" + uid + ".json" + NS, { method: process.env.RT ? "PUT" : "DELETE", headers: OWN, body: "true" }).catch(() => {});
+const fsGet = get, fsPatch = patch;
+get = async (path) => { if (!process.env.RT || !/^rooms\//.test(path)) return fsGet(path); const v = await (await fetch(RTDB + "/" + path + ".json" + NS, { headers: OWN })).json(); if (v == null) return null; if (v.j) return JSON.parse(v.j); return v; };
+patch = async (path, data) => { if (!process.env.RT || !/^rooms\//.test(path)) return fsPatch(path, data); const r = await fetch(RTDB + "/" + path + ".json" + NS, { method: "PATCH", headers: OWN, body: JSON.stringify(data) }); if (!r.ok) throw new Error("patch " + path + " " + r.status); };
 const solve = (t) => { const m = /What is (\d+) \+ (\d+)/.exec(t || ""); return m ? String(+m[1] + +m[2]) : "0"; };
 const room = () => get("teacher/" + uid + "/games/room");
 
@@ -73,6 +81,7 @@ async function remote(tag) {
 }
 const A1 = await remote("A");
 await A1.waitForSelector("text=Open the room", { timeout: 30000 });
+if (process.env.RT) await sleep(4000);   // the Remote's background check of the live game database
 // keep steps/second chance on (defaults), turn off "must show work" is not needed: bots send a picture
 await A1.click("text=Open the room");
 await A1.waitForSelector("text=Start the game", { timeout: 20000 });

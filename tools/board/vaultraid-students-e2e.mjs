@@ -61,6 +61,12 @@ const uid = await t0.evaluate(async ({ names, clues }) => {
   return u;
 }, { names, clues });
 await t0.close();
+// RT=1: the game runs in the Realtime Database emulator (port 9000, rules from database.rules.json); this teacher is a host.
+const RTDB = "http://127.0.0.1:9000", NS = "?ns=steers-class-board-default-rtdb";
+if (process.env.RT) {
+  const r = await fetch(RTDB + "/hosts/" + uid + ".json" + NS, { method: "PUT", headers: { Authorization: "Bearer owner" }, body: "true" });
+  assert.ok(r.ok, "seed the host: " + r.status);
+}
 const solve = (t) => { const m = /What is (\d+) \+ (\d+)/.exec(t || ""); return m ? String(+m[1] + +m[2]) : "0"; };
 const room = () => get("teacher/" + uid + "/games/room");
 
@@ -72,10 +78,16 @@ async function remote(tag) {
 }
 const A1 = await remote("A");
 await A1.waitForSelector("text=Open the room", { timeout: 30000 });
+if (process.env.RT) await sleep(4000);   // the Remote's background check of the live game database
 // keep steps/second chance on (defaults), turn off "must show work" is not needed: bots send a picture
 await A1.click("text=Open the room");
 await A1.waitForSelector("text=Start the game", { timeout: 20000 });
-const code = (await room()).code; console.log("room", code);
+const code = (await room()).code; console.log("room", code, "in", (await room()).be);
+if (process.env.RT) {
+  assert.equal((await room()).be, "rt", "the room opened in the Realtime Database");
+  const d = await (await fetch(RTDB + "/rooms/" + code + "/d.json" + NS, { headers: { Authorization: "Bearer owner" } })).json();
+  assert.ok(d && d.j && d.owner === uid, "room document there");
+}
 
 // ---- real students: play.html in their own browsers (rules on, anonymous sign-in)
 const kids = [];
@@ -186,5 +198,6 @@ await shot("kid-closed");
 assert.match(await kids[0].evaluate(() => document.querySelector("h1")?.textContent || ""), /closed/i, "students see the game closed");
 const errs = logs.filter((l) => !/favicon|404|Failed to load resource/.test(l)); console.log("errors:", errs.slice(0, 20).join("\n"));
 assert.equal(errs.filter((l) => /PAGEERROR|permission/i.test(l)).length, 0, "no page errors or refused writes");
-console.log("vault raid students e2e passed");
+if (process.env.RT) assert.equal(await (await fetch(RTDB + "/rooms/" + code + ".json" + NS, { headers: { Authorization: "Bearer owner" } })).json(), null, "Close the room deletes the live room, its entries and replies");
+console.log("vault raid students e2e passed" + (process.env.RT ? " (Realtime Database)" : ""));
 await browser.close(); process.exit(0);
