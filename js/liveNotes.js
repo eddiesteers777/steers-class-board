@@ -28,6 +28,7 @@
 import * as V from "./vaultCore.js?v=76";
 import * as PC from "./pushCore.js?v=5";
 import qrcode from "./vendor/qrcode.js?v=1";
+import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -274,7 +275,7 @@ function startCheck(o) {
     // Checking in on the board's own problem: hide its answer and worked steps until the check-in is done.
     const card = boardCard();
     if (q && fromDraft && !draft.own && card && card.src === draft.src && A.push && (A.S.show || (A.S.screen === "notes" && A.S.step > 0))) { A.S.show = false; if (A.S.screen === "notes") A.S.step = 0; A.push(); }
-    if (fromDraft) { draft.own = false; draft.tool = ""; draft.al = []; draft.id = ""; }
+    if (fromDraft) { draft.own = false; draft.tool = ""; draft.al = []; draft.id = ""; bankUI.picked = ""; if (bankNode) paintBank(); }
     open = true; flush(everyone()); saveSoon(true);
     return true;
 }
@@ -603,9 +604,10 @@ export function drawNotesPanel(force) {
         else if (ci) { results(p, ci, false); followUps(p, ci); }
         p.append(el("p", "gph sm", ci && ci.open && ci.ex ? "Add a problem (they keep the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + ")" : ci ? "Next check-in" : "Check in on a problem"));
         const src = boardCard();
-        if (!draft.own && !src) p.append(el("p", "gpnote", "Go to a Guided Notes or Bellringer problem, type your own, or tap Send on a Find panel."));
+        if (!draft.own && !src) p.append(el("p", "gpnote", "Pick one from the problem bank, type your own, or go to a Guided Notes or Bellringer problem."));
+        p.append(bankPicker());
         const qa = el("textarea", "lnq"); qa.rows = 3; qa.placeholder = "The problem students will solve"; qa.value = draft.q; qa.setAttribute("aria-label", "Check-in problem");
-        qa.oninput = () => { draft.q = qa.value; draft.own = true; draft.id = ""; draft.al = []; syncGo(); };
+        qa.oninput = () => { draft.q = qa.value; draft.own = true; bankUI.picked = ""; draft.id = ""; draft.al = []; syncGo(); };
         const ka = el("input", "lnkey"); ka.placeholder = "Answer key (optional)"; ka.value = draft.a; ka.setAttribute("aria-label", "Answer key");
         ka.oninput = () => { draft.a = ka.value; draft.own = true; draft.al = []; };
         p.append(qa);
@@ -636,6 +638,61 @@ export function drawNotesPanel(force) {
     const end = btn("btn ghost gpend", busy === "close" ? "Ending…" : endArm ? "Tap again to end" : "End live notes", () => { if (endArm) closeRoom(); else { endArm = Date.now(); panelSig = ""; drawNotesPanel(true); } }); end.disabled = !!busy; p.append(end);
     p.scrollTop = keep;
 }
+/* ---------- Pick from the problem bank (Eddie, 2026-12-01: "throw problems at my kids' screens" on any day) ----------
+   A search over the whole standards bank right in the Live notes panel. A tap fills the check-in (problem, key, accepted
+   answers, bank id for Show Steps); nothing goes on the projected board. The node is built once and kept between
+   redraws, so what is typed and the results never drop. The bank loads the first time the box is used (js/findPanel.js,
+   the same copy the Find panel and Show Steps use). No database reads: the bank is a site file. */
+let bankNode = null;
+const bankUI = { q: "", course: null, shown: 8, picked: "" };
+function bankPicker() {
+    if (bankNode) { paintBank(); return bankNode; }
+    const box = el("details", "lnbank"); box.id = "lnBank"; box.open = true;
+    box.append(el("summary", null, "Pick from the problem bank"));
+    const inp = el("input", "lnbankq"); inp.type = "search"; inp.placeholder = "A standard (7.9) or a topic (slope)"; inp.setAttribute("aria-label", "Search the problem bank");
+    inp.autocomplete = "off"; inp.spellcheck = false;
+    const chips = el("div", "lnbankc"), list = el("div", "lnbankl"); list.setAttribute("role", "listbox");
+    box.append(inp, chips, list);
+    let t = 0;
+    inp.oninput = () => { bankUI.q = inp.value; bankUI.shown = 8; clearTimeout(t); t = setTimeout(paintBank, 90); };
+    inp.onfocus = () => { if (A.findBank) A.findBank().then(paintBank, paintBank); };
+    bankNode = box; paintBank();
+    return box;
+}
+function paintBank() {
+    const box = bankNode; if (!box || !A) return;
+    const [, inp, chips, list] = box.children;
+    if (bankUI.course == null) bankUI.course = courseFor(A.S.cls);
+    chips.textContent = "";
+    COURSES.forEach(([c, label]) => { const b = btn("lnchip", label, () => { bankUI.course = c; bankUI.shown = 8; paintBank(); }); b.setAttribute("aria-pressed", String(bankUI.course === c)); chips.append(b); });
+    list.textContent = "";
+    const q = bankUI.q.trim();
+    if (!q) { list.append(el("p", "gpnote", "Type a standard or a topic. Tap a problem to get it ready, then send it.")); return; }
+    if (!A.findBank) return;
+    A.findBank().then((ix) => {
+        if (bankUI.q.trim() !== q) return;
+        list.textContent = "";
+        const r = bankSearch(ix, q, { course: bankUI.course, limit: bankUI.shown });
+        if (r.std) list.append(el("p", "lnbankh", r.std.code + (r.part || "") + " · " + r.std.topic + " · " + r.total + " problems"));
+        if (!r.rows.length && r.topics.length) r.topics.forEach((s) => list.append(btn("lnchip lntopic", s.code + " " + s.topic, () => { bankUI.q = s.code; inp.value = s.code; paintBank(); })));
+        else if (!r.rows.length) list.append(el("p", "gpnote", "Nothing matches “" + q + "”" + (bankUI.course ? " in " + (COURSES.find((c) => c[0] === bankUI.course) || [0, ""])[1] : "") + "."));
+        r.rows.forEach(({ item: x }) => {
+            const b = btn("lnbankrow" + (bankUI.picked === x.id ? " on" : ""), null, () => pickBank(x));
+            b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(bankUI.picked === x.id));
+            const top = el("span", "lnbanktop"); top.append(el("b", null, x.std + (x.part || "")), el("span", null, topicOf(x.std)), el("span", "lnlvl l" + (x.lvl || 2), LEVEL_NAMES[x.lvl] || ""));
+            const qd = el("span", "lnbankrq"); qd.append(V.mathText(PC.bankText(String(x.q).replace(/\[\[[\s\S]*?\]\]/g, " ")))); if (/\[\[/.test(x.q)) qd.append(el("i", "lnfig", " Has a graph or table that won't show on Chromebooks"));
+            b.append(top, qd); list.append(b);
+        });
+        if (r.total > r.rows.length) list.append(btn("btn ghost lnmore", "Show more", () => { bankUI.shown += 8; paintBank(); }));
+    }, () => { list.textContent = ""; list.append(el("p", "gpnote bad", "The problem bank didn't load. Check the Wi-Fi and try again.")); });
+}
+const LEVEL_NAMES = { 1: "On-ramp", 2: "On level", 3: "Stretch" };
+function pickBank(x) {
+    const o = PC.fromFind(x); if (!o) return;
+    draft.q = o.q.replace(/\[\[[\s\S]*?\]\]/g, " ").replace(/\s{2,}/g, " ").trim(); draft.a = o.a; draft.al = o.al; draft.id = o.id; draft.own = true; draft.src = "";
+    bankUI.picked = x.id; note = ""; panelSig = ""; drawNotesPanel(true);
+}
+
 function setupPanel(p) {
     p.append(el("p", "gpnote", "Students follow the guided notes on their Chromebooks: they tap their name, see the notes card from the board, and at a check-in solve the problem on a work pad and submit. You see right away who has it and who doesn't. Names show only here, never on the board."));
     const row = (label, ctl) => { const l = el("label", "gpchk vrfield"); l.append(el("span", null, label), ctl); return l; };
