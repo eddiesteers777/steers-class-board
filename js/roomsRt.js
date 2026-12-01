@@ -15,7 +15,7 @@
    database.rules.json has the rules. Nothing here runs unless firebaseConfig has a databaseURL and a test write works.
 ========================================== */
 import { app } from "./firebase.js";
-import { firebaseConfig } from "./firebaseConfig.js?v=2";
+import { firebaseConfig } from "./firebaseConfig.js?v=3";
 
 const SDK = "https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js";
 const emuOn = () => { try { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!sessionStorage.getItem("anchorboard-emu"); } catch (e) { return false; } };
