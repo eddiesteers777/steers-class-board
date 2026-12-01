@@ -32,6 +32,13 @@ jobs:
         run: firebase deploy --only firestore:rules --project steers-class-board
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+      # Live Vault Raid rooms (js/roomsRt.js). Until the Realtime Database is made in the Firebase console there is
+      # nothing to publish to, so this step may fail without stopping the deploy; games then stay in Firestore.
+      - name: Realtime Database rules (live game rooms)
+        continue-on-error: true
+        run: firebase deploy --only database --project steers-class-board
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
       - name: Old focalboard address forwards to anchorboard
         continue-on-error: true
         run: firebase deploy --only hosting:focalboard --project steers-class-board
