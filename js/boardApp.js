@@ -2413,6 +2413,30 @@ export async function startApp(opts) {
         b.onclick = () => step(-1); f.onclick = () => step(1);
         nav.append(b, f); document.body.appendChild(nav);
     }
+    /* Full screen on/off in Board view (Eddie, Dec 1: after Open Board from Home "there is no option to make it full screen").
+       A browser only goes full screen after a tap, so Open Board can't start that way by itself: this glass pill sits in the
+       top-left row after Show controls, says "Exit full screen" while full, and fades with the others while nobody touches
+       the board. Its styles live here so no page's stylesheet list changes. Hidden where the browser can't go full screen
+       (iPhone), on a linked TV (it has its own button) and in Spotlight (its own button, top right). */
+    if (document.fullscreenEnabled) {
+        const st = el("style"); st.id = "fsCss";
+        st.textContent = "#fsBtn{display:none}"
+            + "body.board #fsBtn{display:inline-flex;align-items:center;gap:8px;position:fixed;top:14px;left:275px;z-index:5;height:44px;padding:0 16px;border-radius:999px;cursor:pointer;"
+            + "font:600 15px/1 var(--ui,system-ui),sans-serif;color:#F4F8FF;opacity:.6;transition:opacity .3s;"
+            + "background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.42);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);"
+            + "border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 14px 40px rgba(2,8,26,.45),0 2px 8px rgba(2,8,26,.22)}"
+            + "body.board #fsBtn:hover,body.board #fsBtn:focus-visible{opacity:1}body.board.idle #fsBtn{opacity:.12}#fsBtn svg{width:18px;height:18px}"
+            + "body.board .sndtap{left:460px}"
+            + "body.tvview #fsBtn,body.spotmode #fsBtn,body.slidemode #fsBtn{display:none!important}";
+        document.head.appendChild(st);
+        const fb = el("button"); fb.id = "fsBtn"; fb.type = "button";
+        const ic = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+        const paint = () => { const on = !!document.fullscreenElement;
+            fb.innerHTML = ic(on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5") + "<span>" + (on ? "Exit full screen" : "Full screen") + "</span>";
+            fb.title = on ? "Back to a normal window" : "Fill the whole screen"; fb.setAttribute("aria-pressed", on ? "true" : "false"); };
+        fb.onclick = () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the browser said no */ } };
+        document.addEventListener("fullscreenchange", paint); paint(); document.body.appendChild(fb);
+    }
     {   // Panels and layouts, from the board itself: bottom right, quiet until touched like the arrows
         const pb = el("button", "bpanels"); pb.id = "panelBtn"; pb.type = "button"; pb.innerHTML = pIcon("layout") + "<span>Panels</span>"; pb.onclick = () => openSheet(toolApi); document.body.appendChild(pb);
     }
