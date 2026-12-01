@@ -7,7 +7,7 @@
    Only the Calera account starts from Eddie's syllabus; any other teacher's page shows About only after they save their own.
    Never throws to the caller's work: a failed refresh leaves the last public copy as it was.
 ========================================== */
-import { ABOUT_CLASSES, defaultAbout, outcomesFor, aboutPublic } from "./classAbout.js?v=1";
+import { ABOUT_CLASSES, defaultAbout, outcomesFor, aboutPublic } from "./classAbout.js?v=3";
 
 const iso = (d) => d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
 

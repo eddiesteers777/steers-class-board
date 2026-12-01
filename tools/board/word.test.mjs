@@ -25,7 +25,7 @@ const count = (s, x) => s.split(x).length - 1;
 let checks = 0;
 
 await p.goto("http://127.0.0.1:5000/builder.html?demo"); await p.waitForSelector("#weekSel option", { state: "attached" }); await p.waitForTimeout(800);
-await p.selectOption("#weekSel", "week5"); await p.waitForTimeout(800);
+await p.$eval("#weekSel", (s) => { s.value = "week5"; s.dispatchEvent(new Event("change", { bubbles: true })); }); await p.waitForTimeout(800);   // Dec 1 (#204): the Plan row picks the week, so the page's own picker is hidden
 await p.selectOption("#classSel", "7th"); await p.waitForTimeout(800);
 const got = {};
 for (const id of ["wordSheet", "wordKey"]) {

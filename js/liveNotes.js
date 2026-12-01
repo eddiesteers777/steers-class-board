@@ -25,7 +25,7 @@
    and after a check-in sends a fresh try, or Show Steps, to only the students who didn't get it
    (ci.to and stp.to: who it is for; each student's s doc says whether they are in it).
 ========================================== */
-import * as V from "./vaultCore.js?v=76";
+import * as V from "./vaultCore.js?v=77";
 import * as PC from "./pushCore.js?v=5";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
@@ -112,11 +112,11 @@ function boardCard() {
         const fr = A.frames(); if (!fr.length) return null;
         const i = Math.min(S.note, fr.length - 1), f = fr[i], shown = f.open ? f.lines.length : Math.min(S.step, f.lines.length);
         const q = f.blanks ? (S.show ? String(f.q).replace(/\[([^\]]+)\]/g, "$1") : String(f.q).replace(/\[([^\]]+)\]/g, "_____")) : f.q;
-        return { src: "n" + i, k: f.kind, q: String(q || "").slice(0, 400), l: f.lines.slice(0, shown).map((x) => String(x.m || "").slice(0, 200)), a: S.show && f.ans && !f.blanks ? String(f.ans).slice(0, 200) : "", ans: keyOf(f) };
+        return { src: "n" + i, k: f.kind, q: String(q || "").slice(0, 400), l: f.lines.slice(0, shown).map((x) => String(x.m || "").slice(0, 200)), a: S.show && f.ans && !f.blanks ? String(f.ans).slice(0, 200) : "", ans: keyOf(f), bid: f.bid || "" };
     }
     if (S.screen === "bell") {
         const d = A.day(), ps = (d && d.problems) || [], p = ps[Math.min(S.prob, ps.length - 1)]; if (!p) return null;
-        return { src: "b" + S.prob, k: "Bellringer · Problem " + (Math.min(S.prob, ps.length - 1) + 1), q: String(p.q || "").slice(0, 400), l: [], a: S.show ? String(p.a || "").slice(0, 200) : "", ans: String(p.a || "") };
+        return { src: "b" + S.prob, k: "Bellringer · Problem " + (Math.min(S.prob, ps.length - 1) + 1), q: String(p.q || "").slice(0, 400), l: [], a: S.show ? String(p.a || "").slice(0, 200) : "", ans: String(p.a || ""), bid: p.bankId || "" };
     }
     return null;
 }
@@ -165,7 +165,7 @@ function handle(id, d, sends) {
         if (ci && ci.open && !ci.ex && +a.q === ci.n && inCi(ci, id) && !(ci.work && !d.img)) {
             const y = String(a.t || "").slice(0, 80);
             const prev = ci.res[id] || {};
-            ci.res[id] = { y, ok: prev.set ? prev.ok : (ci.a ? V.sameAnswer(y, ci.a, ci.al) : null), set: prev.set || 0, at: Date.now(), help: prev.help || 0 };
+            ci.res[id] = { y, ok: prev.set ? prev.ok : (ci.a ? V.sameAnswer(y, ci.a, ci.al, ci.acc, ci.wr) : null), set: prev.set || 0, at: Date.now(), help: prev.help || 0 };
             if (ci.res[id].ok && ci.res[id].help) ci.res[id].help = 0;
         }
     }
@@ -277,7 +277,27 @@ function startCheck(o) {
     if (q && fromDraft && !draft.own && card && card.src === draft.src && A.push && (A.S.show || (A.S.screen === "notes" && A.S.step > 0))) { A.S.show = false; if (A.S.screen === "notes") A.S.step = 0; A.push(); }
     if (fromDraft) { draft.own = false; draft.tool = ""; draft.al = []; draft.id = ""; bankUI.picked = ""; if (bankNode) paintBank(); }
     open = true; flush(everyone()); saveSoon(true);
+    if (H.ci.id && H.ci.a) attachAnswers(H.ci);
     return true;
+}
+/* Dec 1: a check-in on a standards-bank problem (a Find panel's Send, or a site-built notes card) checks against that problem's
+   accepted answers (data/stdbank/accepted.js: every right way to write it, an exact match) and never counts one of its wrong
+   choices as right. Only when the check-in's answer is still the bank's answer (the teacher may have typed another).
+   These stay in the teacher's session; the room students read never holds answers. */
+let acceptedP = null;
+async function attachAnswers(ci) {
+    try {
+        acceptedP = acceptedP || import("../data/stdbank/accepted.js?v=1").then((m) => m.default, () => ({}));
+        const [acc, items] = await Promise.all([acceptedP, import("./walkBank.js?v=14").then((m) => m.loadWalkItems())]);
+        const item = items.find((x) => x.id === ci.id); if (!item || !H || H.ci !== ci) return;
+        if (String(item.a).trim() !== String(ci.a).trim() && !V.sameAnswer(item.a, ci.a)) return;
+        ci.acc = (acc[item.id] || []).slice(0, 40);
+        ci.wr = (item.choices || []).filter((c) => c !== item.a && !/^[A-E]$/.test(String(c).trim())).slice(0, 6);
+        let changed = false;   // answers that came in before the lists did
+        Object.values(ci.res).forEach((r) => { if (!r.set && !r.none && r.y) { const ok = V.sameAnswer(r.y, ci.a, ci.al, ci.acc, ci.wr); if (ok !== r.ok) { r.ok = ok; changed = true; } } });
+        if (changed) { flush(everyone()); saveSoon(true); }
+        panelSig = ""; rev++; redraw();
+    } catch (e) { /* the plain checker still works */ }
 }
 /** Add a tool to the check-in that is open (a calculator for the problem students are on), or take it away (""). */
 function setTool(k) {
@@ -570,7 +590,7 @@ export function drawNotesPanel(force) {
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;
     const card = running() && !draft.own ? boardCard() : null;
-    if (card && (!draft.src || draft.src !== card.src)) { draft.src = card.src; draft.q = card.q; draft.a = card.ans; draft.id = ""; draft.al = []; }
+    if (card && (!draft.src || draft.src !== card.src)) { draft.src = card.src; draft.q = card.q; draft.a = card.ans; draft.id = card.bid || ""; draft.al = []; }   // id: the bank problem, for its accepted answers and Show Steps
     const sig = notesSig() + "|" + busy + "|" + note + "|" + peek + "|" + endArm + "|" + JSON.stringify(choice) + "|" + JSON.stringify(draft) + "|" + A.S.screen + A.S.period + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",")
         + "|" + JSON.stringify([gOpen, cmp, H && H.ci ? !!stpCache[H.ci.n] && !!stpCache[H.ci.n].done : 0]);
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);

@@ -16,9 +16,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=76";
-import * as C from "./assignCore.js?v=7";
-import { answerBox } from "./answerBox.js?v=5";
+import * as V from "./vaultCore.js?v=77";
+import * as C from "./assignCore.js?v=9";
+import { answerBox } from "./answerBox.js?v=7";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
