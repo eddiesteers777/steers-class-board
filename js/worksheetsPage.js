@@ -6,9 +6,10 @@
    "What fits" shows how many bank problems on the chosen standards suit each style, so it is clear what new bank
    questions help (Eddie: "I plan to build up the question bank more"). ?demo works on this device only.
 ========================================== */
-import { STYLES, buildStyle, fitCount } from "./worksheetStyles.js?v=3";
+import { STYLES, buildStyle, fitCount } from "./worksheetStyles.js?v=4";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { loadStdBank, inClass } from "./stdBank.js?v=6";
+import { loadPictures } from "./stdPictures.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { icanOf } from "./stdContent.js?v=2";
 import { MY_CLASSES } from "./myStandards.js?v=2";
@@ -27,7 +28,7 @@ const CLASSES = MY_CLASSES.filter((c) => STANDARDS[c.std || c.id]).map((c) => [c
 const LEVEL_OPTS = [["sub", "Sub day: on-ramp + on level"], ["mixed", "Mixed"], ["stretch", "With stretch"]];
 let cls = CLASSES.some((c) => c[0] === keep("ws-cls")) ? keep("ws-cls") : (CLASSES.find((c) => c[0] === "8th") || CLASSES[0] || [""])[0];
 let style = STYLES.some((s) => s.id === keep("ws-style")) ? keep("ws-style") : "maze";
-let levels = "sub", view = "sheet", seedBump = 0, codes = [], picked = false, BANK = [], progress = {}, timeline = {}, last = null, uid = "";
+let levels = "sub", view = "sheet", seedBump = 0, codes = [], picked = false, BANK = [], PICS = [], progress = {}, timeline = {}, last = null, uid = "";
 let lifeline = keep("ws-life") === "1", qrOn = keep("ws-qr") !== "0";   // add-ons, remembered on this device
 const PH = "Topic, for the title (optional)";
 const stdKey = () => (CLASSES.find((c) => c[0] === cls) || [])[2] || cls;
@@ -42,7 +43,7 @@ function startCodes() {
     if (taught.length) return taught.slice(0, 2);
     try { const n = timelineNext(stdKey(), lanesFor(stdKey(), timeline[stdKey()]), progress); return ((n && n.next) || []).slice(0, 2).map((x) => x.code); } catch (e) { return []; }
 }
-const itemsFor = () => BANK.filter((x) => inClass(x, stdKey()) && codes.includes(x.std));
+const itemsFor = (st) => (st === "gallery" ? PICS : BANK).filter((x) => inClass(x, stdKey()) && codes.includes(x.std));   // Graph Gallery reads the bank's picture questions
 /** Spiral Tide's earlier standards: marked Taught (or Reteach) and not this week's, in Timeline order; with no marks,
     the standards before this week's in the Timeline. Up to 8, newest first. */
 function spiralOf() {
@@ -70,11 +71,12 @@ function drawControls() {
         $("topic").placeholder = names.length === 1 ? names[0] : names.length === 2 ? names.join(" and ") : names.length ? "Mixed Review" : PH;
     }
     const st = $("styles"); st.textContent = "";
-    const items = itemsFor();
     STYLES.forEach((s) => {
+        const items = itemsFor(s.id);
         const b = el("button", "ws-style" + (s.id === style ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", s.id === style ? "true" : "false");
         b.appendChild(el("span", "ws-ico ws-ico-" + s.id, "")); b.appendChild(el("b", null, s.name)); b.appendChild(el("span", "ws-blurb", s.blurb));
         let n = fitCount(s.id, items);
+        if (s.id === "gallery" && !n.ok) { const all = PICS.filter((x) => inClass(x, stdKey())), by = [...new Set(all.map((x) => x.std))]; if (by.length) n = { ok: false, text: n.n + " fit here · picture questions are on " + by.slice(0, 6).join(", ") + (by.length > 6 ? "…" : "") }; }
         if (s.spiral) { const sp = spiralOf(); n = { ok: sp.codes.length >= 3, text: sp.codes.length ? sp.codes.length + " earlier standards: " + sp.codes.slice(0, 4).join(", ") + (sp.codes.length > 4 ? "…" : "") : "needs standards marked Taught earlier" }; }
         b.appendChild(el("span", "ws-fit" + (n.ok ? "" : " low"), n.text));
         b.onclick = () => { style = s.id; keep("ws-style", s.id); seedBump = 0; drawAll(); };
@@ -103,7 +105,7 @@ function build() {
     if (!codes.length) { last = null; drawPreview(); msg.textContent = "Pick at least one standard."; return; }
     const topic = topicText();
     const qrUrl = qrOn && uid ? new URL("class.html?t=" + encodeURIComponent(uid) + "&c=" + encodeURIComponent(cls), location.href).href : "";
-    last = buildStyle(style, itemsFor(), { seed: seedOf(), levels, clsLabel: label(), codes, ican: codes.map(icanOf).filter(Boolean), topic, lifeline, qrUrl, qrcode, spiral: style === "spiral" ? spiralOf() : null });
+    last = buildStyle(style, itemsFor(style), { seed: seedOf(), levels, clsLabel: label(), codes, ican: codes.map(icanOf).filter(Boolean), topic, lifeline, qrUrl, qrcode, spiral: style === "spiral" ? spiralOf() : null });
     if (last.error) { msg.textContent = last.error; msg.classList.add("bad"); last = null; }
     else msg.textContent = last.count + " problems from your question bank" + (last.picture ? " · the picture is a secret on the student sheet (" + last.picture + " on the key)" : "") + ".";
     drawPreview();
@@ -156,7 +158,7 @@ if (!user) location.replace("login.html");
 else {
     $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
     uid = user.uid || "";
-    BANK = await loadStdBank();
+    [BANK, PICS] = await Promise.all([loadStdBank(), loadPictures().catch(() => [])]);
     let got = 0; const go = () => { if (++got === 2) { if (!picked) codes = startCodes(); status(demo ? "This device only" : "Ready", "ok"); drawAll(); } };
     store.watch("standards/progress", (s) => { if (s.pending) return; progress = (s.exists && s.data) || {}; if (got < 2) go(); }, () => go());
     store.watch("standards/timeline", (s) => { if (s.pending) return; timeline = (s.exists && s.data) || {}; if (got < 2) go(); }, () => go());

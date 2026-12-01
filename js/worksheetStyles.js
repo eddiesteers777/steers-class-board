@@ -26,7 +26,7 @@ export const STYLES = [
     { id: "shootout", name: "Penalty Shootout", blurb: "Partners face each other across the desk. Each takes 5 shots; the keeper checks with the answers on their half.", sub: true, phase: 3 },
     { id: "mast", name: "Climb the Mast", blurb: "Each row has an on-ramp, on-level and stretch problem worth 1, 2 or 3 points. Pick your climb and reach 10.", sub: true, phase: 3 },
     { id: "spiral", name: "Spiral Tide", blurb: "Spiral review: standards you taught earlier in the year mixed with this week's, each problem tagged with its standard.", sub: true, phase: 3, spiral: true },
-    { id: "gallery", name: "Graph Gallery", blurb: "Picture problems: graphs, tables and mapping diagrams from your bank, with an answer bank to check.", sub: true, phase: 3 },
+    { id: "gallery", name: "Graph Gallery", blurb: "Picture problems from your bank: graphs, tables and mapping diagrams, each with its answer choices to circle.", sub: true, phase: 3 },
 ];
 
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
@@ -513,21 +513,25 @@ export function buildSpiral(items, o) {
     return { sheet: make(false), key: make(true), count: list.length, used: list, data: { list, spCodes } };
 }
 
-/* Graph Gallery: questions with a picture ([[graph]], [[table]], [[map]] in the bank's text), in a grid of cards. */
+/* Graph Gallery: the bank's picture questions ([[graph]], [[table]], [[map]]; js/stdPictures.js) as cards; circle the answer. */
 export function buildGallery(items, o) {
     const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, N = 6;
-    const pics = distinct(byLevel(items.filter((x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q) && plainLen(x.a) <= 22 && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 140 && !NEEDS_CHOICES.test(x.q)), lv, r), N);
+    const ok = (x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160;
+    const seen = new Set(), pics = byLevel(items.filter(ok), lv, r).filter((x) => { const k = x.id || x.q; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, N);
     if (pics.length < 4) return notEnough(4, pics.length, "a Graph Gallery", "picture questions (a graph, table or mapping diagram in the question)");
-    const right = new Set(pics.map((x) => norm(x.a))), box = shuffle(pics.map((x) => x.a).concat(extrasFor(pics, items, r, 3, 22)), r);
     const make = (key) => {
         const sh = sheetOf("gallery", key);
-        header(sh, Object.assign({}, o, { key }), "Graph Gallery" + (o.topic ? ": " + o.topic : ""), "Look closely at each picture. Answer its question, then check your answer in the answer bank.");
+        header(sh, Object.assign({}, o, { key }), "Graph Gallery" + (o.topic ? ": " + o.topic : ""), "Look closely at each picture. Answer its question and circle the letter of your answer. Show your thinking beside the picture.");
         const g = el("div", "ws-gallery");
-        pics.forEach((x, i) => { const c = el("div", "ws-gcard"); c.appendChild(el("span", "ws-qn", String(i + 1))); c.appendChild(R("div", "ws-gq", x.q)); const a = el("div", "ws-pa"); a.appendChild(el("span", null, "Answer: ")); if (key) a.appendChild(rich(x.a)); else a.appendChild(el("span", "rule w8")); c.appendChild(a); g.appendChild(c); });
-        sh.appendChild(g); sh.appendChild(answerBox(key, box, right));
+        pics.forEach((x, i) => {
+            const m = mcOf(x), c = el("div", "ws-gcard"); c.appendChild(el("span", "ws-qn", String(i + 1))); c.appendChild(R("div", "ws-gq", x.q));
+            const ul = el("ul", "ws-vch"); m.list.forEach(([L, t], j) => { const li = el("li", key && j === m.right ? "right" : ""); li.appendChild(el("b", null, L + ". ")); if (!m.lettersOnly) li.appendChild(rich(t)); ul.appendChild(li); }); c.appendChild(ul);
+            g.appendChild(c);
+        });
+        sh.appendChild(g);
         return sh;
     };
-    return { sheet: make(false), key: make(true), count: pics.length, used: pics, data: { pics, box } };
+    return { sheet: make(false), key: make(true), count: pics.length, used: pics, data: { pics } };
 }
 
 /* ---------- add-ons ---------- */
@@ -566,11 +570,11 @@ const FIT = {
     shootout: [(x) => fits(x, { q: 140, a: 22 }), 12, "short answers"],
     mast: [(x) => fits(x, { q: 120, a: 18 }), 9, "on-ramp, on-level and stretch problems on each standard"],
     spiral: [(x) => fits(x, { q: 150, a: 22 }), 3, "standards marked Taught earlier"],
-    gallery: [(x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q), 4, "picture questions (a graph, table or mapping diagram in the question)"],
+    gallery: [(x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q) && !!mcOf(x), 4, "picture questions (a graph, table or mapping diagram in the question)"],
 };
 export function fitCount(style, items) {
     const f = FIT[style]; if (!f) return { n: 0, need: 0, ok: false, text: "" };
-    const seen = new Set(); let n = 0; (items || []).forEach((x) => { if (f[0](x) && !seen.has(norm(x.a))) { seen.add(norm(x.a)); n++; } });
+    const seen = new Set(); let n = 0; (items || []).forEach((x) => { const k = style === "gallery" ? (x.id || x.q) : norm(x.a); if (f[0](x) && !seen.has(k)) { seen.add(k); n++; } });   // gallery cards may share an answer ("Yes")
     return { n, need: f[1], ok: n >= f[1], text: n + " fit" + (n >= f[1] ? "" : " · needs about " + f[1] + " with " + f[2]) };
 }
 
