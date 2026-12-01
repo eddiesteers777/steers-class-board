@@ -132,3 +132,39 @@
 .sheet .ws-lock>b{font-size:12pt;letter-spacing:.08em;color:#1F3864}
 .sheet .ws-lockdig{display:flex;gap:6pt}
 .sheet .ws-lockdig span{width:.42in;height:.5in;border:1.5px solid #1F3864;border-radius:6pt;display:grid;place-items:center;font-weight:800;font-size:18pt}
+
+/* ----- Phase 3 (Dec 1): Two Truths and a Lie, Penalty Shootout, Climb the Mast, Spiral Tide, Graph Gallery ----- */
+.sheet .ws-round{border:1.5px solid #1F3864;border-radius:8pt;padding:5pt 7pt;margin:0 0 7pt;break-inside:avoid}
+.sheet .ws-rh{display:block;color:#1F3864;font-size:10.5pt;margin-bottom:3pt}
+.sheet .ws-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6pt}
+.sheet .ws-tcard{border:1px solid #8EA9DB;border-radius:6pt;padding:4pt 16pt 4pt 6pt;font-size:9.5pt;line-height:1.25;position:relative}
+.sheet .ws-tcard p{margin:0 0 3pt}
+.sheet .ws-tl{position:absolute;top:2pt;right:5pt;font-weight:800;color:#1F3864}
+.sheet .ws-tans{font-weight:700}
+.sheet.key .ws-tcard.lie{background:#FDECEC;border-color:#D93A3A}
+.sheet .ws-tline{font-size:10pt;margin:5pt 0 0!important}
+.sheet .ws-half{border:1.5px solid #1F3864;border-radius:8pt;padding:6pt 8pt;break-inside:avoid}
+.sheet .ws-half.flip{transform:rotate(180deg)}
+.sheet .ws-hh{font-weight:800;color:#1F3864;margin:0 0 3pt!important;font-size:11pt}
+.sheet .ws-shots{columns:2;column-gap:.25in;padding-left:16pt;margin:0}
+.sheet .ws-shots li{break-inside:avoid;margin-bottom:6pt;font-size:10pt}
+.sheet .ws-shots li.sd{color:#333}
+.sheet .ws-sdl{color:#B4541E}
+.sheet .ws-keeper{border:1px dashed #777;border-radius:6pt;padding:3pt 6pt;margin-top:4pt;font-size:9pt}
+.sheet .ws-keeper ol{columns:3;margin:2pt 0 0;padding-left:16pt}
+.sheet .ws-score{display:flex;align-items:center;gap:5pt;margin-top:4pt;font-size:10pt}
+.sheet .ws-ball{width:18pt;height:18pt;border:1.5px solid #222;border-radius:50%;display:inline-grid;place-items:center;font-size:7pt;font-weight:700}
+.sheet .ws-midline{text-align:center;font-size:8pt;color:#777;border-top:1.5px dashed #999;margin:6pt 0;padding-top:1pt}
+.sheet .ws-mast{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:3pt}
+.sheet .ws-mast th{font-size:10pt;color:#1F3864;padding:2pt;border-bottom:1.5px solid #1F3864}
+.sheet .ws-mast th:first-child{width:.8in}
+.sheet .ws-mast td{border:1px solid #8EA9DB;padding:4pt 5pt;vertical-align:top;font-size:9.5pt;line-height:1.25;height:1.25in}
+.sheet .ws-mrow{text-align:center;background:#EEF3FA;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet .ws-mrow b,.sheet .ws-mrow span{display:block}
+.sheet .ws-tally{font-size:10.5pt;margin:6pt 0 2pt}
+.sheet .ws-tag{display:inline-block;font-size:7.5pt;font-weight:700;border:1px solid #8EA9DB;border-radius:3pt;padding:0 4pt;margin-right:4pt;color:#1F3864}
+.sheet .ws-tag.now{background:#FFF4D6;border-color:#E9C46A;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet .ws-gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:6pt;margin:4pt 0}
+.sheet .ws-gcard{border:1.5px solid #1F3864;border-radius:8pt;padding:4pt 6pt;font-size:9.5pt;break-inside:avoid}
+.sheet .ws-gq .fig{width:9em!important;margin:2pt auto}
+@media (max-width:760px){.sheet .ws-cards,.sheet .ws-gallery{grid-template-columns:1fr}}

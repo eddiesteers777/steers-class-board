@@ -9,7 +9,8 @@
    id is the same id Week Builder uses, so printing ticks the same close-out items.
 ========================================== */
 import { DAYS, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey, homeworkTitle } from "./weekSheets.js?v=66";
-import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet } from "./moreSheets.js?v=68";
+import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet } from "./moreSheets.js?v=69";
+import { subStylePaper } from "./subStyle.js?v=1";
 
 export const TAG = { "7th": "7th Grade", "8th": "8th Grade", "8th-acc": "8th Grade Accelerated" };
 const clean = (s) => String(s || "").replace(/[{}^§$]/g, "").replace(/[\\/]+/g, "-").replace(/\s+/g, " ").trim();
@@ -64,8 +65,10 @@ export function papersFor(week, cid, opts = {}) {
     const s = c.sub;
     if (s && isDay(+s.day)) {
         const pre = dayPre(+s.day);
-        add(pre, "subplan", "Sub plan", "Sub Plan", (w) => subPlanSheet(w, cid, { guestUrl: opts.guestUrl || "" }));
+        const fun = opts.bank ? subStylePaper(week, cid, opts.bank, opts.inClass) : null;   // Dec 1: a self-checking Worksheet Styles sheet (js/subStyle.js)
+        add(pre, "subplan", "Sub plan", "Sub Plan", (w) => subPlanSheet(w, cid, { guestUrl: opts.guestUrl || "", funName: fun ? fun.name : "" }));
         if (s.worksheet) add(pre, "subws", "Sub worksheet", "Sub Worksheet", (w) => subWorksheetSheet(w, cid, false), "Sub Worksheet", (w) => subWorksheetSheet(w, cid, true));
+        if (fun) add(pre, "subfun", "Sub day " + fun.name, "Sub Day - " + fun.name, () => fun.sheet(), "Sub Day - " + fun.name, () => fun.key());
         add(pre, "sudoku", "Sudoku early finishers", "Early Finishers - Sudoku", (w) => sudokuSheet(w, cid, false), "Sudoku", (w) => sudokuSheet(w, cid, true));
     }
     // "0 Weekly" first, then Monday to Friday; a key stays right after its item (the sort is stable).

@@ -14,7 +14,7 @@
 ========================================== */
 import * as Drive from "./drive.js?v=2";
 import { nineWeeksOf } from "./schoolCal.js?v=59";
-import { TAG } from "./weekPapers.js?v=6";
+import { TAG } from "./weekPapers.js?v=7";
 
 const ORD = ["", "1st", "2nd", "3rd", "4th"];
 const frame = () => new Promise((ok) => requestAnimationFrame(() => ok()));

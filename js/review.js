@@ -15,8 +15,8 @@ import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=6";
-import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=8";
+import { allPapers } from "./weekPapers.js?v=7";
+import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=9";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
 import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=8";
@@ -307,10 +307,14 @@ async function makeSlides() {
 }
 /* Paper for this week: every student paper and key, in Drive order. Print a class's set in one go, or save it all to Drive as Google Docs. */
 const TEACHER_ONLY = new Set(["subplan"]);   // not a key, but the teacher's copy only
+let SUB_BANK = null, subBankAsked = false;
 let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {};
 function drawPaper() {
     const box = $("paper"); if (!box) return; box.textContent = ""; if (!week) return;
-    const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href });
+    if (!SUB_BANK && !subBankAsked && Object.values(week.classes || {}).some((c) => c && c.sub)) {   // Dec 1: a sub day gets a self-checking worksheet from the bank (js/subStyle.js)
+        subBankAsked = true; import("./stdBank.js?v=6").then(async (m) => { SUB_BANK = { items: await m.loadStdBank(), inClass: m.inClass }; if (week && !paperBusy) drawPaper(); }).catch(() => {});
+    }
+    const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href, bank: SUB_BANK && SUB_BANK.items, inClass: SUB_BANK && SUB_BANK.inClass });
     box.appendChild(el("h2", "rv-h2", "Paper for this week"));
     box.appendChild(el("p", "rv-extras", "Everything to print, in your Drive order: 0 Weekly first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
     const list = el("div", "pk-classes");

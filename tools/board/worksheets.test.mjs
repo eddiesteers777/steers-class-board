@@ -13,14 +13,19 @@ let checks = 0;
 
 /* ---------- the rules, on many builds ---------- */
 const res = await p.evaluate(async () => {
-    const W = await import("/js/worksheetStyles.js?v=2"), { loadStdBank, inClass } = await import("/js/stdBank.js?v=6");
-    const bank = await loadStdBank(), bad = [], made = { maze: 0, riddle: 0, pixel: 0, bank: 0, quest: 0, chart: 0, vault: 0 }, short = [];
+    const W = await import("/js/worksheetStyles.js?v=3"), { loadStdBank, inClass } = await import("/js/stdBank.js?v=6");
+    const bank = await loadStdBank(), bad = [], made = { maze: 0, riddle: 0, pixel: 0, bank: 0, quest: 0, chart: 0, vault: 0, truths: 0, shootout: 0, mast: 0, spiral: 0, gallery: 0 }, short = [];
     const key = (x) => x.std + "|" + x.q;
     const sets = [["8th", ["8.5", "8.11", "8.14"]], ["8th", ["8.14", "8.11"]], ["7th", ["7.4", "7.5"]], ["7th", ["7.6", "7.7", "7.8"]], ["8th-acc", ["8.11", "8.14", "Alg I.11"]]];
     for (const [cls, codes] of sets) {
         const items = bank.filter((x) => inClass(x, cls) && codes.includes(x.std)), real = new Map(items.map((x) => [key(x), x]));
-        for (let seed = 1; seed <= 12; seed++) for (const style of ["maze", "riddle", "pixel", "bank", "quest", "chart", "vault"]) {
-            const b = W.buildStyle(style, items, { seed, levels: seed % 3 ? "sub" : "mixed", clsLabel: cls, codes });
+        for (let seed = 1; seed <= 12; seed++) for (const style of ["maze", "riddle", "pixel", "bank", "quest", "chart", "vault", "truths", "shootout", "mast", "spiral", "gallery"]) {
+            const earlier = bank.filter((x) => inClass(x, cls) && !codes.includes(x.std) && x.std.split(".")[0] === codes[0].split(".")[0]).slice(0, 400);
+            const spiral = { codes: [...new Set(earlier.map((x) => x.std))].slice(0, 5), items: earlier };
+            const figs = style === "gallery" ? items.slice(0, 8).map((x, i) => Object.assign({}, x, { q: "[[table {\"cols\":[\"x\",\"y\"],\"rows\":[[1," + (i + 2) + "],[2," + (i + 4) + "]]}]] " + x.q })) : [];   // the bank has no picture questions yet: test with tables added
+            const b = W.buildStyle(style, style === "gallery" ? figs : items, { seed, levels: seed % 3 ? "sub" : "mixed", clsLabel: cls, codes, spiral });
+            if (style === "gallery") figs.forEach((x) => real.set(key(x), x));
+            earlier.forEach((x) => real.set(key(x), x));
             const tag = style + " " + cls + " " + codes.join(",") + " #" + seed;
             if (b.error) { short.push(tag + ": " + b.error); continue; }
             made[style]++;
@@ -78,6 +83,14 @@ const res = await p.evaluate(async () => {
                 d.rows.forEach((w) => { if (new Set(w.digits).size !== w.digits.length) bad.push(tag + ": repeated digit on one problem"); if (N(w.x.choices[w.m.right]) !== N(w.x.a)) bad.push(tag + ": vault right choice"); });
                 if (d.code !== d.rows.map((w) => w.digits[w.m.right]).join("") || d.code.length !== 6) bad.push(tag + ": code");
             }
+            if (style === "truths") d.rounds.forEach((rd) => {
+                const lie = rd.cards[rd.lieAt]; if (!lie.lie || N(rd.wrong) === N(lie.x.a) || !(lie.x.choices || []).some((c) => N(c) === N(rd.wrong))) bad.push(tag + ": the lie is not one of its own wrong choices");
+                rd.cards.forEach((c, j) => { if (j !== rd.lieAt && N(c.shown) !== N(c.x.a)) bad.push(tag + ": a truth is not true"); });
+            });
+            if (style === "shootout") { const all = d.A.concat(d.B).map((x) => N(x.a)); if (d.A.length !== 6 || d.B.length !== 6 || new Set(all).size !== 12) bad.push(tag + ": 6 different shots each"); }
+            if (style === "mast") { if (d.rows.length < 3) bad.push(tag + ": rungs"); d.rows.forEach((w) => w.row.forEach((x) => { if (x.std !== w.code) bad.push(tag + ": a rung off its standard"); })); d.rows.flatMap((w) => w.row).forEach((x) => { if (!d.box.map(N).includes(N(x.a))) bad.push(tag + ": answer missing from the bank"); }); }
+            if (style === "spiral") { const early = d.list.filter((x) => !codes.includes(x.std)).length; if (early < 4) bad.push(tag + ": too few earlier problems (" + early + ")"); }
+            if (style === "gallery") { if (b.sheet.querySelectorAll(".ws-gcard").length !== d.pics.length || !b.sheet.querySelector(".fig-table, .fig, table")) bad.push(tag + ": picture cards"); }
             const txt = b.sheet.textContent; if (/which of the following/i.test(txt)) bad.push(tag + ": a question that needs its choices");
             if (/undefined|\[object|NaN/.test(txt + b.key.textContent)) bad.push(tag + ": undefined text");
         }
@@ -85,14 +98,15 @@ const res = await p.evaluate(async () => {
     return { bad, made, short };
 });
 assert.deepEqual(res.bad.slice(0, 10), [], res.bad.slice(0, 10).join("\n")); checks++;
-assert.ok(res.made.maze >= 40 && res.made.riddle >= 40 && res.made.pixel >= 30 && res.made.bank >= 50 && res.made.quest >= 30 && res.made.chart >= 40 && res.made.vault >= 40, "most builds succeed: " + JSON.stringify(res.made) + "\n" + res.short.slice(0, 6).join("\n")); checks++;
+assert.ok(res.made.maze >= 40 && res.made.riddle >= 40 && res.made.pixel >= 30 && res.made.bank >= 50 && res.made.quest >= 30 && res.made.chart >= 40 && res.made.vault >= 40 && res.made.truths >= 40 && res.made.shootout >= 50 && res.made.mast >= 30 && res.made.spiral >= 40 && res.made.gallery >= 50, "most builds succeed: " + JSON.stringify(res.made) + "\n" + res.short.slice(0, 6).join("\n")); checks++;
 
 /* ---------- the page ---------- */
 await p.click("#pick");
 await p.$$eval(".ws-std", (labs) => labs.forEach((l) => { const cb = l.querySelector("input"), code = l.querySelector("b").textContent; if (cb.checked !== ["8.14", "8.11", "8.5"].includes(code)) cb.click(); }));
 await p.click("#pick");
 assert.deepEqual(await p.$$eval(".ws-chip b", (x) => x.map((y) => y.textContent)), ["8.5", "8.11", "8.14"]); checks++;
-assert.equal(await p.$$eval(".ws-fit", (x) => x.length), 7, "What fits on every style"); checks++;
+assert.equal(await p.$$eval(".ws-fit", (x) => x.length), 12, "What fits on every style"); checks++;
+assert.match(await p.textContent(".ws-style:has-text('Graph Gallery') .ws-fit"), /0 fit · needs about 4 with picture questions/, "Graph Gallery says what it is waiting for"); checks++;
 assert.match(await p.textContent(".ws-paper .sheet .sh-sub"), /8th Grade · Standards 8\.5, 8\.11, 8\.14/); checks++;
 assert.match(await p.textContent(".ws-paper .sheet .sh-title"), /Math Maze: Mixed Review/); checks++;
 const first = await p.textContent(".ws-paper .sheet"); await p.click("#again"); assert.notEqual(await p.textContent(".ws-paper .sheet"), first, "New version changes the sheet"); checks++;

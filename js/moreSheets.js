@@ -281,9 +281,10 @@ export function subPlanSheet(week, cid, opts) {
     pg.appendChild(el("h2", "sub-h", "Read Aloud"));
     pg.appendChild(el("p", "sub-read", s.readAloud || "Today is a review day. Use your notes and the worked example at the top of each page. Work quietly and show your work for every problem. Write your steps neatly." + (exit ? " When you finish all four parts, do the Exit Ticket at the bottom of page " + (pages || 4) + " and turn it in." : "") + " Please stay in your seat, and raise your hand if you need help."));
     pg.appendChild(el("h2", "sub-h", "Early Finishers"));
-    pg.appendChild(el("p", "sub-note", s.finisher || "Students who finish the worksheet" + (exit ? " and exit ticket" : "") + " may work on the Sudoku sheet. Quiet work only."));
+    const fun = opts && opts.funName ? opts.funName : "";   // Dec 1: the self-checking Worksheet Styles sheet Week Review adds on a sub day (js/subStyle.js)
+    pg.appendChild(el("p", "sub-note", (s.finisher || "Students who finish the worksheet" + (exit ? " and exit ticket" : "") + " may work on the Sudoku sheet. Quiet work only.") + (fun ? " Next, before the Sudoku: the " + fun + " sheet. It checks itself, so no answer key is needed." : "")));
     pg.appendChild(el("h2", "sub-h", "Print Before Class"));
-    pg.appendChild(el("p", "sub-note", s.print || ("One copy per student" + (s.copies ? " (about " + s.copies + ")" : "") + " of the " + wsName + " worksheet (" + (pages || 4) + " pages) and of the Sudoku sheet (2 pages)." + (i === 3 && cid === "8th" ? " Have students turn in the Weekly Homework Packet; keep a spot ready to stack them." : ""))));
+    pg.appendChild(el("p", "sub-note", s.print || ("One copy per student" + (s.copies ? " (about " + s.copies + ")" : "") + " of the " + wsName + " worksheet (" + (pages || 4) + " pages) and of the Sudoku sheet (2 pages)." + (i === 3 && cid === "8th" ? " Have students turn in the Weekly Homework Packet; keep a spot ready to stack them." : "")) + (fun ? " Also one copy per student of the " + fun + " sheet (1 page)." : "")));
     pg.appendChild(el("h2", "sub-h", "Notes for You"));
     const bl = el("p", "sub-blanks"); [["Seating chart:", "w14"], ["Nearby teacher:", "w14"], ["Office ext.:", "w8"]].forEach(([a, w]) => { bl.appendChild(document.createTextNode(a + " ")); bl.appendChild(el("span", "rule " + w)); }); pg.appendChild(bl);
     pg.appendChild(el("p", "sub-close", "Please leave a note on the teacher desk about how each class went. Thank you for being here today."));

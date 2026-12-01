@@ -22,6 +22,11 @@ export const STYLES = [
     { id: "quest", name: "Anchor Quest", blurb: "A choose-your-path adventure. Right answers move the story on; a wrong one lands on a Detour with a hint, then back to try again.", sub: true, phase: 2 },
     { id: "chart", name: "Chart the Course", blurb: "Connect the answers in order on a sea chart and the line draws a picture. Wrong answers are dots off the drawing.", sub: true, phase: 2 },
     { id: "vault", name: "Vault Code", blurb: "Each right answer gives one digit of the vault code. Type the code on the board and the vault opens.", sub: true, phase: 2 },
+    { id: "truths", name: "Two Truths and a Lie", blurb: "Each round shows three worked answers. Two are right and one has a real mistake. Find the lie and fix it.", sub: true, phase: 3 },
+    { id: "shootout", name: "Penalty Shootout", blurb: "Partners face each other across the desk. Each takes 5 shots; the keeper checks with the answers on their half.", sub: true, phase: 3 },
+    { id: "mast", name: "Climb the Mast", blurb: "Each row has an on-ramp, on-level and stretch problem worth 1, 2 or 3 points. Pick your climb and reach 10.", sub: true, phase: 3 },
+    { id: "spiral", name: "Spiral Tide", blurb: "Spiral review: standards you taught earlier in the year mixed with this week's, each problem tagged with its standard.", sub: true, phase: 3, spiral: true },
+    { id: "gallery", name: "Graph Gallery", blurb: "Picture problems: graphs, tables and mapping diagrams from your bank, with an answer bank to check.", sub: true, phase: 3 },
 ];
 
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
@@ -382,6 +387,149 @@ export function buildVault(items, o) {
     return { sheet: make(false), key: make(true), count: N, used: pool, code, data: { rows, code } };
 }
 
+/* ---------- Phase 3 (Dec 1, Eddie: "lets try all of them") ---------- */
+const answerBox = (key, list, rightSet, title) => {
+    const ab = el("div", "ws-code"); ab.appendChild(el("b", null, title || "Answer bank"));
+    const row = el("div", "ws-codes"); list.forEach((v) => { const x = el("span", "ws-cc" + (key && rightSet.has(norm(v)) ? " on" : "")); x.appendChild(rich(v)); row.appendChild(x); }); ab.appendChild(row); return ab;
+};
+function extrasFor(probs, items, r, n, maxLen) {
+    const used = new Set(probs.map((p) => norm(p.a))), out = [];
+    for (const p of shuffle(probs, r)) for (const w of wrongsFor(p, items, r)) { if (out.length >= n) break; if (!used.has(norm(w)) && plainLen(w) <= maxLen) { used.add(norm(w)); out.push(w); } }
+    return out;
+}
+
+/* Two Truths and a Lie: rounds of three worked answers; one shows a real wrong answer from the bank. */
+export function buildTruths(items, o) {
+    const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, R0 = 4;
+    const pool = distinct(byLevel(items.filter((x) => fits(x, { q: 110, a: 22 })), lv, r), 30);
+    const ownWrong = (x) => (x.choices || []).filter((c) => norm(c) && norm(c) !== norm(x.a) && plainLen(c) <= 22 && !/^[A-E]$/.test(String(c).trim()));   // the problem's own wrong choices: real mistakes
+    const liars = pool.filter((x) => ownWrong(x).length);
+    if (liars.length < R0 || pool.length < R0 * 3) return notEnough(R0 * 3, Math.min(pool.length, liars.length * 3), "Two Truths and a Lie", "with wrong answers to show");
+    const lies = liars.slice(0, R0), rest = pool.filter((x) => !lies.includes(x)).slice(0, R0 * 2);
+    if (rest.length < R0 * 2) return notEnough(R0 * 3, R0 + rest.length, "Two Truths and a Lie");
+    const rounds = lies.map((lie, i) => {
+        const ow = ownWrong(lie), wrong = ow[Math.floor(r() * ow.length)], at = Math.floor(r() * 3);
+        const three = [rest[i * 2], rest[i * 2 + 1]]; three.splice(at, 0, lie);
+        return { cards: three.map((x) => ({ x, shown: x === lie ? wrong : x.a, lie: x === lie })), lieAt: at, wrong };
+    });
+    const make = (key) => {
+        const sh = sheetOf("truths", key);
+        header(sh, Object.assign({}, o, { key }), "Two Truths and a Lie" + (o.topic ? ": " + o.topic : ""), "In each round, two answers are right and one is a lie. Check all three. Circle the lie, then write the right answer and the mistake that was made.");
+        rounds.forEach((rd, i) => {
+            const box = el("div", "ws-round"); box.appendChild(el("b", "ws-rh", "Round " + (i + 1)));
+            const g = el("div", "ws-cards");
+            rd.cards.forEach((c, j) => { const card = el("div", "ws-tcard" + (key && c.lie ? " lie" : "")); card.appendChild(el("span", "ws-tl", LETTERS[j])); card.appendChild(R("p", null, c.x.q)); const a = el("p", "ws-tans"); a.appendChild(el("span", null, "Answer: ")); a.appendChild(rich(c.shown)); card.appendChild(a); g.appendChild(card); });
+            box.appendChild(g);
+            const line = el("p", "ws-tline");
+            if (key) { line.appendChild(document.createTextNode("The lie is " + LETTERS[rd.lieAt] + ". The right answer is ")); line.appendChild(rich(rd.cards[rd.lieAt].x.a)); line.appendChild(document.createTextNode(".")); }
+            else { line.appendChild(document.createTextNode("The lie is ")); line.appendChild(el("span", "rule w3")); line.appendChild(document.createTextNode(". The right answer is ")); line.appendChild(el("span", "rule w8")); line.appendChild(document.createTextNode(". The mistake: ")); line.appendChild(el("span", "rule w22")); }
+            box.appendChild(line); sh.appendChild(box);
+        });
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: R0 * 3, used: rounds.flatMap((rd) => rd.cards.map((c) => c.x)), data: { rounds } };
+}
+
+/* Penalty Shootout: two halves facing each other; each half has its player's shots and the answers to the partner's. */
+export function buildShootout(items, o) {
+    const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, N = 6;
+    const pool = distinct(byLevel(items.filter((x) => fits(x, { q: 140, a: 22 })), lv, r), 2 * N);
+    if (pool.length < 2 * N) return notEnough(2 * N, pool.length, "a Penalty Shootout");
+    const A = pool.slice(0, N), B = pool.slice(N, 2 * N);
+    const half = (key, mine, theirs, who, other, flip) => {
+        const h = el("div", "ws-half" + (flip ? " flip" : ""));
+        h.appendChild(el("p", "ws-hh", who + ": your shots" + (flip ? "" : "")));
+        const ol = el("ol", "ws-shots");
+        mine.forEach((x, i) => { const li = el("li", i === N - 1 ? "sd" : ""); if (i === N - 1) li.appendChild(el("b", "ws-sdl", "Sudden death: ")); li.appendChild(rich(x.q)); const a = el("div", "ws-pa"); a.appendChild(el("span", null, "Answer: ")); if (key) a.appendChild(rich(x.a)); else a.appendChild(el("span", "rule w8")); li.appendChild(a); ol.appendChild(li); });
+        h.appendChild(ol);
+        const kc = el("div", "ws-keeper"); kc.appendChild(el("b", null, "Keeper's card: the answers to " + other + "'s shots. Keep it covered!"));
+        const kl = el("ol"); theirs.forEach((x) => { const li = el("li"); li.appendChild(rich(x.a)); kl.appendChild(li); }); kc.appendChild(kl); h.appendChild(kc);
+        const sb = el("div", "ws-score"); sb.appendChild(el("b", null, who + " goals: ")); for (let i = 0; i < N; i++) sb.appendChild(el("span", "ws-ball", i === N - 1 ? "SD" : String(i + 1))); h.appendChild(sb);
+        return h;
+    };
+    const make = (key) => {
+        const sh = sheetOf("shootout", key);
+        header(sh, Object.assign({}, o, { key }), "Penalty Shootout" + (o.topic ? ": " + o.topic : ""), "Sit across from your partner with this page between you. Take turns: the shooter solves the next shot, the keeper checks it on the Keeper's card. A right answer is a goal; color a ball. After 5 shots each, a tie goes to sudden death.");
+        sh.appendChild(half(key, B, A, "Player 2", "Player 1", true));
+        sh.appendChild(el("div", "ws-midline", "fold or sit here"));
+        sh.appendChild(half(key, A, B, "Player 1", "Player 2", false));
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: 2 * N, used: A.concat(B), data: { A, B } };
+}
+
+/* Climb the Mast: a row per standard, on-ramp / on-level / stretch worth 1 / 2 / 3 points. */
+export function buildMast(items, o) {
+    const r = rng(o.seed), rows = [], seen = new Set();
+    const codes = (o.codes || []).length ? o.codes : [...new Set(items.map((x) => x.std))];
+    const order = codes.concat(codes);   // with 1-2 standards, a standard can take two rows
+    for (const code of order) {
+        if (rows.length >= 4) break;
+        const mine = items.filter((x) => x.std === code && fits(x, { q: 120, a: 18 }));
+        const row = [1, 2, 3].map((l) => { const c = shuffle(mine.filter((x) => (x.lvl || 2) === l && !seen.has(norm(x.a))), r)[0] || shuffle(mine.filter((x) => !seen.has(norm(x.a))), r).find((x) => Math.abs((x.lvl || 2) - l) <= 1); if (c) seen.add(norm(c.a)); return c; });
+        if (row.every(Boolean)) rows.push({ code, row });
+        else row.filter(Boolean).forEach((x) => seen.delete(norm(x.a)));
+    }
+    if (rows.length < 3) return notEnough(9, rows.length * 3, "Climb the Mast", "across on-ramp, on-level and stretch");
+    const all = rows.flatMap((w) => w.row), box = shuffle(all.map((x) => x.a).concat(extrasFor(all, items, r, 3, 18)), r), right = new Set(all.map((x) => norm(x.a)));
+    const make = (key) => {
+        const sh = sheetOf("mast", key);
+        header(sh, Object.assign({}, o, { key }), "Climb the Mast" + (o.topic ? ": " + o.topic : ""), "Pick one problem in each row: 1 point (on-ramp), 2 points (on level) or 3 points (stretch). Reach 10 points to get to the crow's nest. You may solve more than one in a row. Check each answer in the answer bank.");
+        const t = el("table", "ws-mast"), hr = el("tr"); ["", "1 point", "2 points", "3 points"].forEach((h) => hr.appendChild(el("th", null, h))); t.appendChild(hr);
+        rows.forEach((w, i) => {
+            const tr = el("tr"); const lab = el("td", "ws-mrow"); lab.appendChild(el("b", null, "Rung " + (rows.length - i))); lab.appendChild(el("span", null, w.code)); tr.appendChild(lab);
+            w.row.forEach((x) => { const td = el("td"); td.appendChild(rich(x.q)); const a = el("div", "ws-pa"); a.appendChild(el("span", null, "Answer: ")); if (key) a.appendChild(rich(x.a)); else a.appendChild(el("span", "rule w8")); td.appendChild(a); tr.appendChild(td); });
+            t.appendChild(tr);
+        });
+        sh.appendChild(t);
+        const tally = el("p", "ws-tally"); tally.appendChild(el("b", null, "My points: ")); tally.appendChild(document.createTextNode(key ? "Most students reach 10 with on-level problems." : "Rung 1 ___ + Rung 2 ___ + Rung 3 ___ + Rung 4 ___ = ___ (goal: 10)")); sh.appendChild(tally);
+        sh.appendChild(answerBox(key, box, right));
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: all.length, used: all, data: { rows, box } };
+}
+
+/* Spiral Tide: earlier standards (o.spiral: { items, codes }) mixed with this week's; each problem tagged with its standard. */
+export function buildSpiral(items, o) {
+    const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, sp = (o.spiral && o.spiral.items) || [], spCodes = (o.spiral && o.spiral.codes) || [];
+    if (!spCodes.length) return { error: "Spiral Tide needs standards taught earlier. Mark standards Taught on the Standards page (approved weeks mark them for you)." };
+    const picks = [], seen = new Set();
+    const take = (list, n) => { const out = distinct(byLevel(list.filter((x) => fits(x, { q: 150, a: 22 })), lv, r), n, seen); out.forEach((x) => { seen.add(norm(x.a)); picks.push(x); }); return out.length; };
+    spCodes.slice(0, 8).forEach((c) => take(sp.filter((x) => x.std === c), 1));
+    if (picks.length < 6) take(sp, 6 - picks.length);
+    take(items, Math.max(3, 10 - picks.length));
+    if (picks.length < 8) return notEnough(8, picks.length, "a Spiral Tide");
+    const list = shuffle(picks, r), right = new Set(list.map((x) => norm(x.a))), box = shuffle(list.map((x) => x.a).concat(extrasFor(list, items.concat(sp), r, 3, 22)), r);
+    const allCodes = [...new Set(list.map((x) => x.std))];
+    const make = (key) => {
+        const sh = sheetOf("spiral", key);
+        header(sh, Object.assign({}, o, { key, codes: allCodes }), "Spiral Tide" + (o.topic ? ": " + o.topic : ""), "Review time: some problems are from earlier this year. The tag on each one tells you its standard. Solve each problem and check your answer in the answer bank.");
+        sh.appendChild(answerBox(key, box, right));
+        const ol = el("ol", "ws-probs ws-bank");
+        list.forEach((x) => { const li = el("li"); const now = (o.codes || []).includes(x.std); li.appendChild(el("span", "ws-tag" + (now ? " now" : ""), x.std + (now ? " · this week" : " · earlier"))); li.appendChild(rich(x.q)); const a = el("div", "ws-pa"); a.appendChild(el("span", null, "Answer: ")); if (key) a.appendChild(rich(x.a)); else a.appendChild(el("span", "rule w8")); li.appendChild(a); ol.appendChild(li); });
+        sh.appendChild(ol);
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: list.length, used: list, data: { list, spCodes } };
+}
+
+/* Graph Gallery: questions with a picture ([[graph]], [[table]], [[map]] in the bank's text), in a grid of cards. */
+export function buildGallery(items, o) {
+    const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, N = 6;
+    const pics = distinct(byLevel(items.filter((x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q) && plainLen(x.a) <= 22 && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 140 && !NEEDS_CHOICES.test(x.q)), lv, r), N);
+    if (pics.length < 4) return notEnough(4, pics.length, "a Graph Gallery", "picture questions (a graph, table or mapping diagram in the question)");
+    const right = new Set(pics.map((x) => norm(x.a))), box = shuffle(pics.map((x) => x.a).concat(extrasFor(pics, items, r, 3, 22)), r);
+    const make = (key) => {
+        const sh = sheetOf("gallery", key);
+        header(sh, Object.assign({}, o, { key }), "Graph Gallery" + (o.topic ? ": " + o.topic : ""), "Look closely at each picture. Answer its question, then check your answer in the answer bank.");
+        const g = el("div", "ws-gallery");
+        pics.forEach((x, i) => { const c = el("div", "ws-gcard"); c.appendChild(el("span", "ws-qn", String(i + 1))); c.appendChild(R("div", "ws-gq", x.q)); const a = el("div", "ws-pa"); a.appendChild(el("span", null, "Answer: ")); if (key) a.appendChild(rich(x.a)); else a.appendChild(el("span", "rule w8")); c.appendChild(a); g.appendChild(c); });
+        sh.appendChild(g); sh.appendChild(answerBox(key, box, right));
+        return sh;
+    };
+    return { sheet: make(false), key: make(true), count: pics.length, used: pics, data: { pics, box } };
+}
+
 /* ---------- add-ons ---------- */
 /** Lifeline strip: the bank's first hint for each problem, upside down along the bottom, to fold under. */
 function addLifelines(sheet, used) {
@@ -414,6 +562,11 @@ const FIT = {
     quest: [(x) => mcFits(x, 120) && (x.steps || []).length > 0, 6, "multiple choice with a hint"],
     chart: [(x) => fits(x, { q: 120, a: 10 }), 9, "answers up to 10 characters"],
     vault: [(x) => mcFits(x, 160), 6, "multiple-choice problems"],
+    truths: [(x) => fits(x, { q: 110, a: 22 }), 12, "short answers and wrong choices"],
+    shootout: [(x) => fits(x, { q: 140, a: 22 }), 12, "short answers"],
+    mast: [(x) => fits(x, { q: 120, a: 18 }), 9, "on-ramp, on-level and stretch problems on each standard"],
+    spiral: [(x) => fits(x, { q: 150, a: 22 }), 3, "standards marked Taught earlier"],
+    gallery: [(x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q), 4, "picture questions (a graph, table or mapping diagram in the question)"],
 };
 export function fitCount(style, items) {
     const f = FIT[style]; if (!f) return { n: 0, need: 0, ok: false, text: "" };
@@ -423,11 +576,11 @@ export function fitCount(style, items) {
 
 /** Build a style. items: bank problems for the chosen standards. o: { seed, levels, clsLabel, codes, ican, topic, week, lifeline, qrUrl, qrcode }. */
 export function buildStyle(style, items, o) {
-    const f = { maze: buildMaze, riddle: buildRiddle, pixel: buildPixel, bank: buildBank, quest: buildQuest, chart: buildChart, vault: buildVault }[style];
+    const f = { maze: buildMaze, riddle: buildRiddle, pixel: buildPixel, bank: buildBank, quest: buildQuest, chart: buildChart, vault: buildVault, truths: buildTruths, shootout: buildShootout, mast: buildMast, spiral: buildSpiral, gallery: buildGallery }[style];
     if (!f) return { error: "Unknown style." };
     try {
         const b = f(items || [], o || {}); if (b.error) return b;
-        if (o && o.lifeline && style !== "quest" && style !== "maze") addLifelines(b.sheet, b.used);   // numbered like the sheet; a quest has its hints in the Detours, a maze has no problem numbers
+        if (o && o.lifeline && !["quest", "maze", "shootout", "mast", "truths"].includes(style)) addLifelines(b.sheet, b.used);   // only where problems are numbered in order   // numbered like the sheet; a quest has its hints in the Detours, a maze has no problem numbers
         if (o && o.qrUrl) addQr(b.sheet, o.qrUrl, o.qrcode);
         return b;
     } catch (e) { return { error: "Could not build this sheet (" + e.message + ")." }; }

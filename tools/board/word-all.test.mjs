@@ -94,7 +94,9 @@ await rctx.addInitScript(() => {
 const r = await rctx.newPage(); r.on("pageerror", (e) => errs.push("review: " + e.message));
 await r.goto("http://127.0.0.1:5000/review.html?week=" + week.id + "&demo"); await r.waitForTimeout(1500);
 await r.click("text=Paste a week"); await r.fill(".rv-paste textarea", JSON.stringify(week)); await r.click(".rv-paste .btn.go"); await r.waitForTimeout(2500);
-const want = await r.evaluate(async (w) => (await import("/js/weekPapers.js?v=6")).papersFor(w, Object.keys(w.classes)[0]).map((x) => x.file), week);
+const want = await r.evaluate(async (w) => { const B = await import("/js/stdBank.js?v=6"), bank = await B.loadStdBank();   // the same list Week Review shows (a sub day adds its Worksheet Styles sheet)
+    return (await import("/js/weekPapers.js?v=7")).papersFor(w, Object.keys(w.classes)[0], { bank, inClass: B.inClass }).map((x) => x.file); }, week);
+await r.waitForFunction((n) => document.querySelectorAll("#paper .pk-list li").length >= n, want.length, { timeout: 30000 });
 await r.click('.pk-word[data-cid="' + CID + '"]');
 await r.waitForFunction((n) => window.__dl.length >= n && /Word files downloaded/.test(document.getElementById("status").textContent), want.length, { timeout: 240000 });
 const files = await r.evaluate(async () => Promise.all(window.__dl.map(async (f) => ({ name: f.name, type: f.blob.type, bytes: Array.from(new Uint8Array(await f.blob.arrayBuffer())) }))));

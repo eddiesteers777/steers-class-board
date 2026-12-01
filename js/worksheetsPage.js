@@ -6,7 +6,7 @@
    "What fits" shows how many bank problems on the chosen standards suit each style, so it is clear what new bank
    questions help (Eddie: "I plan to build up the question bank more"). ?demo works on this device only.
 ========================================== */
-import { STYLES, buildStyle, fitCount } from "./worksheetStyles.js?v=2";
+import { STYLES, buildStyle, fitCount } from "./worksheetStyles.js?v=3";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { loadStdBank, inClass } from "./stdBank.js?v=6";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -43,6 +43,15 @@ function startCodes() {
     try { const n = timelineNext(stdKey(), lanesFor(stdKey(), timeline[stdKey()]), progress); return ((n && n.next) || []).slice(0, 2).map((x) => x.code); } catch (e) { return []; }
 }
 const itemsFor = () => BANK.filter((x) => inClass(x, stdKey()) && codes.includes(x.std));
+/** Spiral Tide's earlier standards: marked Taught (or Reteach) and not this week's, in Timeline order; with no marks,
+    the standards before this week's in the Timeline. Up to 8, newest first. */
+function spiralOf() {
+    const k = stdKey(), p = progress[k] || {}, order = lanesFor(k, timeline[k]).flat();
+    let list = Object.entries(p).filter(([c, m]) => m && /^(taught|reteach)$/.test(m.s || "") && !codes.includes(c)).map(([c]) => c);
+    if (!list.length) { const first = Math.min(...codes.map((c) => order.indexOf(c)).filter((i) => i >= 0)); list = Number.isFinite(first) ? order.slice(0, first) : []; }
+    list = list.sort((a, b) => order.indexOf(b) - order.indexOf(a)).slice(0, 8);
+    return { codes: list, items: BANK.filter((x) => inClass(x, k) && list.includes(x.std)) };
+}
 
 /* ---------- the controls ---------- */
 function seg(id, items, cur, pick) {
@@ -65,7 +74,9 @@ function drawControls() {
     STYLES.forEach((s) => {
         const b = el("button", "ws-style" + (s.id === style ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", s.id === style ? "true" : "false");
         b.appendChild(el("span", "ws-ico ws-ico-" + s.id, "")); b.appendChild(el("b", null, s.name)); b.appendChild(el("span", "ws-blurb", s.blurb));
-        const n = fitCount(s.id, items); b.appendChild(el("span", "ws-fit" + (n.ok ? "" : " low"), n.text));
+        let n = fitCount(s.id, items);
+        if (s.spiral) { const sp = spiralOf(); n = { ok: sp.codes.length >= 3, text: sp.codes.length ? sp.codes.length + " earlier standards: " + sp.codes.slice(0, 4).join(", ") + (sp.codes.length > 4 ? "…" : "") : "needs standards marked Taught earlier" }; }
+        b.appendChild(el("span", "ws-fit" + (n.ok ? "" : " low"), n.text));
         b.onclick = () => { style = s.id; keep("ws-style", s.id); seedBump = 0; drawAll(); };
         st.appendChild(b);
     });
@@ -92,7 +103,7 @@ function build() {
     if (!codes.length) { last = null; drawPreview(); msg.textContent = "Pick at least one standard."; return; }
     const topic = topicText();
     const qrUrl = qrOn && uid ? new URL("class.html?t=" + encodeURIComponent(uid) + "&c=" + encodeURIComponent(cls), location.href).href : "";
-    last = buildStyle(style, itemsFor(), { seed: seedOf(), levels, clsLabel: label(), codes, ican: codes.map(icanOf).filter(Boolean), topic, lifeline, qrUrl, qrcode });
+    last = buildStyle(style, itemsFor(), { seed: seedOf(), levels, clsLabel: label(), codes, ican: codes.map(icanOf).filter(Boolean), topic, lifeline, qrUrl, qrcode, spiral: style === "spiral" ? spiralOf() : null });
     if (last.error) { msg.textContent = last.error; msg.classList.add("bad"); last = null; }
     else msg.textContent = last.count + " problems from your question bank" + (last.picture ? " · the picture is a secret on the student sheet (" + last.picture + " on the key)" : "") + ".";
     drawPreview();
