@@ -8,7 +8,7 @@
    that whiteboard. A slide the teacher made, or one whose question was changed, does not match and stays a slide.
    No page access: plain data in, plain data out.
 ========================================== */
-import { notesFrames } from "./notesFrames.js?v=2";
+import { notesFrames } from "./notesFrames.js?v=3";
 
 const plain = (html) => String(html || "").replace(/<br>|<\/div>|<\/li>|<\/p>/g, " ").replace(/<[^>]*>/g, "")
     .replace(/&nbsp;| /g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");

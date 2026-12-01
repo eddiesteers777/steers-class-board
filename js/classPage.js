@@ -9,7 +9,7 @@ import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=66";
 import { vidOf, videoBlock } from "./catchupVideo.js?v=2";
-import { titleCase } from "./classAbout.js?v=1";
+import { titleCase } from "./classAbout.js?v=3";
 
 const qs = new URLSearchParams(location.search), T = qs.get("t") || "", C = qs.get("c") || "";
 const $ = (id) => document.getElementById(id);
@@ -181,7 +181,7 @@ function familyCard() {
 function standardsCard() {
     const f = cls.fam; if (!f || !(f.stds || []).length) return null;
     const s = el("section", "cp-card cp-stds");
-    const h = el("div", "cp-sech"); h.appendChild(el("h2", null, "Standards this week")); h.appendChild(el("span", null, "Alabama Course of Study")); s.appendChild(h);
+    const h = el("div", "cp-sech"); h.appendChild(el("h2", null, "Standards this week")); s.appendChild(h);
     f.stds.forEach((x) => { const r = el("div", "cp-std"); r.appendChild(el("b", null, x.c)); const t = el("span"); t.appendChild(rich(x.t || x.i)); r.appendChild(t); s.appendChild(r); });
     return s;
 }
@@ -202,7 +202,7 @@ function aboutCard() {
     const a = about; if (!a) return null;
     const s = el("section", "cp-card cp-about"); s.id = "about"; s.setAttribute("aria-label", "About this class");
     const h = el("div", "cp-abhead"); h.appendChild(el("h2", null, "About this class"));
-    h.appendChild(el("p", null, [a.title, a.teacher, "Calera Middle School"].filter(Boolean).join(" · "))); s.appendChild(h);
+    h.appendChild(el("p", null, [a.title, a.teacher, a.school].filter(Boolean).join(" · "))); s.appendChild(h);
     const cards = el("div", "cp-abcontact");
     const card = (label, main, sub, href, link) => {
         const c = el("div", "cp-abc"); c.appendChild(el("small", null, label));
@@ -228,7 +228,7 @@ function aboutCard() {
     }));
     if ((a.late || []).length) s.appendChild(fold("Late work and retakes", false, (b) => b.appendChild(ul(a.late))));
     if ((a.sofar || []).length || (a.next || []).length) s.appendChild(fold("What we are learning this nine weeks", false, (b) => {
-        b.appendChild(el("p", "cp-abnote", "From the Alabama Course of Study, in teaching order."));
+        b.appendChild(el("p", "cp-abnote", "In teaching order."));
         const part = (title, list) => {
             if (!list.length) return; b.appendChild(el("h3", null, title));
             const box = el("div", "cp-abstds");
@@ -243,7 +243,7 @@ function aboutCard() {
         part("So far", a.sofar || []); part("Coming up next", a.next || []);
     }));
     if (a.course) s.appendChild(fold("About the course", false, (b) => b.appendChild(para(a.course))));
-    if (a.soar || a.champs) s.appendChild(fold("Expectations: SOAR and CHAMPS", false, (b) => { if (a.soar) b.appendChild(para(a.soar)); if (a.champs) b.appendChild(para(a.champs)); }));
+    if (a.soar || a.champs) s.appendChild(fold(/SOAR|CHAMPS/.test((a.soar || "") + (a.champs || "")) ? "Expectations: SOAR and CHAMPS" : "Expectations", false, (b) => { if (a.soar) b.appendChild(para(a.soar)); if (a.champs) b.appendChild(para(a.champs)); }));
     if ((a.rewards || []).length || (a.minor || []).length || a.major) s.appendChild(fold("Rewards and consequences", false, (b) => {
         if ((a.rewards || []).length) { b.appendChild(el("p", "cp-abk", "Rewards")); b.appendChild(ul(a.rewards)); }
         if ((a.minor || []).length) { b.appendChild(el("p", "cp-abk", "Minor infractions")); b.appendChild(ul(a.minor)); }

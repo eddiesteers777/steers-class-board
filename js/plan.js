@@ -8,7 +8,8 @@
    ?demo keeps everything on this device. ?week=week6 opens a given week.
 ========================================== */
 import { STANDARDS } from "../data/standards.js?v=60";
-import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
+import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
+import { MY_CLASSES } from "./myStandards.js?v=2";
 import { toLoginIfSignedOut } from "./signedOut.js?v=1";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
 import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
@@ -17,7 +18,7 @@ import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from ".
 import { openBankPicker, bankFor } from "./bankPick.js?v=3";
 import { rich } from "./weekSheets.js?v=61";
 import { loadStdBank } from "./stdBank.js?v=6";
-import { bellWeek } from "./acapFormats.js?v=2";
+import { bellWeek } from "./acapFormats.js?v=3";
 import { icon } from "./icons.js";
 const bellMsg = {};   // the last "Fill every day" result, per class
 
@@ -28,11 +29,12 @@ const el = (t, c, x) => { const n = document.createElement(t); if (c) n.classNam
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const CLASSES = [["8th", "8th Grade", ["1st", "2nd", "4th"]], ["7th", "7th Grade", ["5th"]], ["8th-acc", "8th Accelerated", ["6th"]]];
-const ALLPERIODS = ["1st", "2nd", "4th", "5th", "6th"];
+/* Dec 1: this account's classes and periods (data/weeks.js, js/myStandards.js), so no teacher gets another's class list. */
+const CLASSES = MY_CLASSES.map((c) => [c.id, c.label, PERIODS.filter(([, id]) => id === c.id).map(([p]) => p)]);
+const ALLPERIODS = PERIODS.map(([p]) => p);
 const DAYTYPES = [["", "Regular day"], ["out", "I'm out (sub day)"], ["half", "Half day"], ["bells", "Different bells"]];
 const ACTIVITIES = ["Speed dating", "Review game", "Partner challenge", "Stations", "Gallery walk", "None"];
-const HOMEWORK = { "8th": "Homework Packet, Monday to Wednesday problems, due Thursday", "8th-acc": "Homework Packet, Monday to Wednesday problems, due Thursday", "7th": "Extra Practice, Monday to Wednesday, 3 problems a day" };
+const HOMEWORK = PACK !== "calera" ? {} : { "8th": "Homework Packet, Monday to Wednesday problems, due Thursday", "8th-acc": "Homework Packet, Monday to Wednesday problems, due Thursday", "7th": "Extra Practice, Monday to Wednesday, 3 problems a day" };
 
 let WEEKS = PUBLISHED, progress = {}, planner = { weeks: {} }, rosters = {}, plan = null, mon = "", saveT = 0, dirty = false;
 let evDocs = null, sets = [], asgs = [];
@@ -96,7 +98,7 @@ function freshPlan(m) {
         classes[cls] = {
             topic: focus[cls] || s.unit, standards: s.codes.slice(0, 3), assess,
             activity: { day: "Tue", type: "Speed dating" },
-            plans: days.map((d, i) => pattern(i, assess, !d.school)), homework: HOMEWORK[cls], notes: ""
+            plans: days.map((d, i) => pattern(i, assess, !d.school)), homework: HOMEWORK[cls] || "", notes: ""
         };
     });
     return { id, n, nineWeeks: q, monday: m, label: "Week " + n, dates: fmtRange(m), days, schedule: "", shared: "", classes, status: "draft", at: 0 };
@@ -637,13 +639,18 @@ function draw() {
     $("builtNote").hidden = !built(plan.monday); $("bar").hidden = false;
     CLASSES.forEach(([cls]) => normalize(plan.classes[cls]));
     drawDays(); drawSend(); drawClasses();
+    showWeek();
 }
+// The Plan row's week picker (js/planNav.js, Dec 1) is the one week picker for Plan, Check and Print: tell it which week this is.
+const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = plan ? { id: plan.id, sent: plan.status === "sent", approved: built(plan.monday) } : { id: weekIdFor(weekNumber(mon).n, weekNumber(mon).q) } }));
+window.planWeekGo = (w) => { if (!w || !w.monday) return false; openWeek(w.monday); };
 
 /* ---------- open a week ---------- */
 let unwatch = 0;
 function openWeek(m) {
     mon = m; const fresh = freshPlan(m), id = fresh.id; plan = null; const my = ++unwatch;
     history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
+    showWeek();
     const merge = (d) => d && d.classes ? Object.assign(fresh, d, { days: fresh.days.map((x, i) => { const o = (d.days || [])[i] || {}; return Object.assign(x, { type: o.type || "" }, o.periods ? { periods: o.periods } : {}, o.minutes ? { minutes: o.minutes } : {}); }) }) : fresh;
     const q = quickPlans[id];
     if (q && q.classes) { plan = merge(JSON.parse(JSON.stringify(q))); $("skel").hidden = true; $("view").hidden = false; draw(); }   // last saved copy on this phone

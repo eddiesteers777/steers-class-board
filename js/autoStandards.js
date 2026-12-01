@@ -81,6 +81,6 @@ export async function runAutoStandards(store, today) {
     changes.forEach((c) => { done[c.key] = Date.now(); });
     await store.save("standards/progress", fresh);
     await store.save("settings/autostd", { done, at: Date.now() });
-    if (store.rooms && store.rooms.uid && store.rooms.uid()) import("./aboutPublish.js?v=1").then((m) => m.refreshAbout(store, store.rooms.uid())).catch(() => {});   // Class Page "What we are learning" follows the marks (Dec 1)
+    if (store.rooms && store.rooms.uid && store.rooms.uid()) import("./aboutPublish.js?v=2").then((m) => m.refreshAbout(store, store.rooms.uid())).catch(() => {});   // Class Page "What we are learning" follows the marks (Dec 1)
     return changes;
 }

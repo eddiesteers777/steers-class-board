@@ -92,8 +92,11 @@ await rctx.addInitScript(() => {
     HTMLAnchorElement.prototype.click = function () { if (this.download && blobs.has(this.href)) { window.__dl.push({ name: this.download, blob: blobs.get(this.href) }); return; } return click.call(this); };
 });
 const r = await rctx.newPage(); r.on("pageerror", (e) => errs.push("review: " + e.message));
-await r.goto("http://127.0.0.1:5000/review.html?week=" + week.id + "&demo"); await r.waitForTimeout(1500);
-await r.click("text=Paste a week"); await r.fill(".rv-paste textarea", JSON.stringify(week)); await r.click(".rv-paste .btn.go"); await r.waitForTimeout(2500);
+await r.goto("http://127.0.0.1:5000/review.html?week=" + week.id + "&step=print&demo"   /* Dec 1 (#204): the papers live on the Print step */); await r.waitForTimeout(1500);
+// Paste a week is on the Check step's bar, hidden on Print: press it from script, then paste
+await r.$eval("button:text-is('Paste a week')", (b) => b.click()); await r.waitForSelector(".rv-paste textarea", { state: "attached" });
+await r.$eval(".rv-paste textarea", (t, v) => { t.value = v; t.dispatchEvent(new Event("input", { bubbles: true })); }, JSON.stringify(week));
+await r.$eval(".rv-paste .btn.go", (b) => b.click()); await r.waitForTimeout(2500);
 const want = await r.evaluate(async (w) => { const B = await import("/js/stdBank.js?v=6"), bank = await B.loadStdBank();   // the same list Week Review shows (a sub day adds its Worksheet Styles sheet)
     return (await import("/js/weekPapers.js?v=7")).papersFor(w, Object.keys(w.classes)[0], { bank, inClass: B.inClass }).map((x) => x.file); }, week);
 await r.waitForFunction((n) => document.querySelectorAll("#paper .pk-list li").length >= n, want.length, { timeout: 30000 });

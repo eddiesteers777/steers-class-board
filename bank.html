@@ -29,7 +29,7 @@
     <script src="js/topbar.js?v=2"></script>
     <main>
         <h1>Question Bank</h1>
-        <p class="pw-lead">Every question from the weeks on your board, plus the standards bank (problems for every Alabama standard in 7th, 8th and 8th Accelerated, plus 2nd through 6th grade for students who need an earlier skill, and Geometry, Algebra II, Precalculus, Math Modeling and Finite Math), with its answer. Teacher only: nothing here is ever on the public site. Claude reuses these checked questions for spiral review, Friday bellringers, bonus sets and review games.</p>
+        <p class="pw-lead">Every question from the weeks on your board, plus the standards bank, each with its answer. Teacher only: nothing here is on the public site. Claude reuses these checked questions for spiral review, bellringers, bonus sets and review games.</p>
         <div class="pl-sum" id="summary" aria-live="polite"></div>
         <section class="bk-tools" aria-label="Find questions">
             <label class="pw-field bk-search"><span class="pw-lab">Search</span><input class="pw-in" id="q" type="search" placeholder="Words, numbers or an answer, like slope or 3/4" autocomplete="off"></label>
@@ -59,6 +59,6 @@
         <section class="bk-claude" id="claude"></section>
     </main>
     <script type="module" src="js/bankPage.js?v=13"></script>
-    <script type="module">import { mountPlanNav } from "./js/studentsNav.js?v=8"; mountPlanNav("bank.html");</script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=1"; mountPlanNav("bank.html");</script>
 </body>
 </html>

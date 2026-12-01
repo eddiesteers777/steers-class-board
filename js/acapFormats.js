@@ -17,7 +17,7 @@
    (the class's weakest first), with about 1 in 4 of this week's questions in an ACAP format. Each standard is its own
    category, named with its code, so Vault Raid's saved results land in Student Progress per standard.
 ========================================== */
-import { sameAnswer, formOf as vFormOf } from "./vaultCore.js?v=76";
+import { sameAnswer, formOf as vFormOf } from "./vaultCore.js?v=77";
 
 export const FORMATS = { not: "Which is NOT true", ms: "Select all", ord: "Order the steps", sw: "Show your work" };
 const LET = "ABCDE";

@@ -10,16 +10,16 @@ import { buildProgress, distribution, standardOverTime, needGroups, missedOn, he
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import * as R from "./readiness.js?v=1";
-import * as AA from "./acapAssign.js?v=4";
-import * as K from "./checks.js?v=1";
+import * as AA from "./acapAssign.js?v=5";
+import * as K from "./checks.js?v=2";
 import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
-import * as AF from "./acapFormats.js?v=1";
-import { catchUp } from "./asgSync.js?v=3";
+import * as AF from "./acapFormats.js?v=3";
+import { catchUp } from "./asgSync.js?v=4";
 import { matchRoster } from "./progress.js?v=4";
 import { perKey } from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=76";
-import { cleanItem as C_clean } from "./assignCore.js?v=7";
+import { shortNames } from "./vaultCore.js?v=77";
+import { cleanItem as C_clean } from "./assignCore.js?v=9";
 
 const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
 const MARK = { teaching: "Teaching", taught: "Taught", reteach: "Reteach" };
