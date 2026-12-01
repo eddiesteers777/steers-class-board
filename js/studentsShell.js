@@ -1,0 +1,240 @@
+/* ==========================================
+   Anchor Board — the Students page shell (Dec 1, 2026).
+   Eddie: "the student page more user friendly ... premium feel, functionally better ... simply to navigate (lots of tabs)".
+
+   Before: seven pages (Progress, Profiles, Grades, Assignments, Fact Blitz, Class Data, Student Work), each with the
+   Students tab row on top, then its own period row, then its own view row: three rows of tabs, 25 tab buttons.
+   Now: one hero card in the teacher's colour scheme (title, the one period picker, Find a student) and one row of
+   five tabs: Today, Students, Standards, Work, Grades. A tab with more than one part shows one small switch under it.
+
+   The seven pages stay their own files (old links and bookmarks keep working); this shell sits on top of each:
+   - it hides the page's own title, intro, period row and view row, and drives them (clicking the hidden buttons),
+     so every page keeps its own code and data exactly as it was;
+   - a link to another part is page.html?view=x, and the shell opens that view on load.
+   Only the Students section uses this. The Plan section's tab row (js/studentsNav.js) is not touched.
+========================================== */
+import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
+
+/* [tab key, label, icon, parts]; a part is [page, view (the page's own data-v, "" for none), label]. The first part is where the tab opens. */
+const TABS = [
+    ["today", "Today", "sun", [["progress.html", "today", "Today"]]],
+    ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"]]],
+    ["standards", "Standards", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
+    ["work", "Work", "clip", [["assign.html", "list", "Assignments"], ["fluency.html", "checks", "Fact Blitz"], ["fluency.html", "extra", "Extra time"], ["work.html", "week", "Papers"], ["work.html", "in", "Bring in a stack"]]],
+    ["grades", "Grades", "book", [["grades.html", "table", "Gradebook"], ["grades.html", "add", "Add scores"], ["assign.html", "table", "Assignment table"], ["data.html", "", "Class Data"], ["grades.html", "setup", "Setup"]]]
+];
+const ICON = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+    layers: '<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+    clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 14l2 2 4-4"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 8l1.5 1.5L12 7M14 8h3M8 13l1.5 1.5L12 12M14 13h3"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>'
+};
+const svg = (k, c) => '<svg' + (c ? ' class="' + c + '"' : "") + ' viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + "</svg>";
+
+const CSS = `
+.sxh{position:relative;overflow:hidden;background:var(--s-grad,linear-gradient(135deg,#173F86,#0B2559 55%,#081B45));color:#fff;border-radius:22px;padding:20px 24px;margin:4px 0 0;display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap;
+  box-shadow:0 2px 6px rgba(var(--s-rgb,8,27,69),.18),0 24px 60px -24px rgba(var(--s-rgb,8,27,69),.65);border:1px solid rgba(255,255,255,.08)}
+.sxh::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(700px 260px at 75% -40px,rgba(255,255,255,.16),transparent 70%),linear-gradient(115deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 38%)}
+.sxh>*{position:relative}
+.sxh .sxt{flex:1 1 240px;min-width:0}
+.sxh .sxk{margin:0 0 2px;color:#F2B33D;font-weight:700;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase}
+.sxh h1{margin:0;color:#fff;font-size:2.1rem;line-height:1.1}
+.sxh .sxc{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sxg{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:13px;color:#fff;font:inherit;font-weight:600;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.sxg svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sxg select{appearance:none;-webkit-appearance:none;background:transparent;border:0;color:#fff;font:inherit;font-weight:600;padding:0 22px 0 0;min-height:42px;cursor:pointer;outline:none}
+.sxg select option{color:#0E1B3A}
+.sxg .sxchev{position:absolute;right:12px;pointer-events:none;width:16px;height:16px;opacity:.85}
+.sxg input{background:transparent;border:0;color:#fff;font:inherit;font-weight:500;width:170px;min-height:42px;outline:none;padding:0}
+.sxg input::placeholder{color:rgba(255,255,255,.72)}
+.sxg:focus-within{border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 3px rgba(127,174,221,.45)}
+.sxh .wk-space{margin:0}
+.sxn{display:flex;gap:4px;margin:14px 0 0;padding:4px;border-radius:16px;background:var(--k-glass,rgba(255,255,255,.72));border:1px solid var(--k-line,#DCE2EC);
+  -webkit-backdrop-filter:var(--k-glass-blur,blur(18px));backdrop-filter:var(--k-glass-blur,blur(18px));box-shadow:var(--k-shadow,0 10px 28px -12px rgba(8,27,69,.22));position:sticky;top:64px;z-index:6}
+.sxn a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 6px;border-radius:12px;color:var(--c-mute,#55627F);font-weight:600;text-decoration:none;white-space:nowrap;transition:background .2s,color .2s}
+.sxn a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sxn a:hover{color:var(--c-ink,#0E1B3A);background:var(--k-track,rgba(8,27,69,.06))}
+.sxn a[aria-current]{background:linear-gradient(180deg,color-mix(in srgb,var(--s-hi,#173F86) 85%,var(--s-sky,#7FAEDD)),var(--s-mid,#0B2559));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 18px -10px rgba(var(--s-rgb,8,27,69),.8)}
+.sxn a:focus-visible,.sxs a:focus-visible{outline:3px solid #7FAEDD;outline-offset:2px}
+.sxbar{display:flex;align-items:flex-end;gap:10px 16px;margin:12px 0 0;flex-wrap:wrap}
+.sxbar[hidden]{display:none}
+.sxs{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.sxtools{display:flex;gap:10px;margin-left:auto;align-items:flex-end}
+.sxtools .field{margin:0}
+.sxtools:empty{display:none}
+.sxs a{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:99px;font-weight:600;font-size:.92rem;text-decoration:none;color:var(--c-mute,#55627F);border:1px solid var(--k-line2,#D5DCE9);background:var(--c-surface,#fff);white-space:nowrap}
+.sxs a:hover{color:var(--c-ink,#0E1B3A)}
+.sxs a[aria-current]{color:var(--s-acc2,#10358A);background:var(--s-tint,#E6EEFA);border-color:var(--s-tint2,#BFD0EE)}
+main > .sxbar + *{margin-top:18px}
+body.sx-on main > .sxn + .sxbar[hidden] + *{margin-top:18px}
+body.sx-on .sxhide{display:none!important}
+body.sx-on :is(.pgBarRow,.wk-bar,.cdbar):not(:has(> :not(.sxhide))){display:none}
+body.sx-on .pgBarRow{margin-top:0}
+.sxfind-none{display:none!important}
+@media (max-width:999px){
+  .sxh{padding:16px;border-radius:18px;gap:12px}
+  .sxh h1{font-size:1.7rem}
+  .sxh .sxc{width:100%}
+  .sxh .sxc .sxg{flex:1 1 0;min-width:0}
+  .sxh .sxc #sxPer{flex:0 0 auto}
+  .sxg input{width:100%;min-width:0}
+  .sxg select{width:100%}
+  .sxn{top:66px;margin-top:12px}
+  .sxn a{flex-direction:column;gap:2px;min-height:56px;font-size:.74rem}
+  .sxs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px;
+    -webkit-mask:linear-gradient(90deg,#000 85%,transparent);mask:linear-gradient(90deg,#000 85%,transparent)}
+  .sxs a{flex:none}
+  .sxbar{flex-direction:column;align-items:stretch}
+  .sxs{width:100%}
+  .sxtools{margin-left:0}
+  body.sx-on .pgTiles{grid-template-columns:1fr 1fr;gap:10px}
+  body.sx-on .pgTile{padding:12px 14px}
+}
+html[data-mode="dark"] .sxs a{background:rgba(255,255,255,.04)}
+html[data-mode="dark"] .sxs a[aria-current]{color:#fff;background:color-mix(in srgb,var(--s-sky) 22%,transparent)}
+`;
+
+const $ = (s, r = document) => r.querySelector(s);
+const href = (page, view) => {
+    const p = [];
+    if (new URLSearchParams(location.search).has("demo")) p.push("demo");   // stay in sample data across tabs
+    if (view) p.push("view=" + view);
+    return page + (p.length ? "?" + p.join("&") : "");
+};
+const pressed = (b) => b && (b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-selected") === "true");
+
+/** Draw the shell on one of the Students pages. `here` is the page's file name. */
+export function mountStudentsShell(here) {
+    if ($(".sxn")) return;
+    const main = $("main"); if (!main) return;
+    if (!$("#sxCss")) { const st = document.createElement("style"); st.id = "sxCss"; st.textContent = CSS; document.head.appendChild(st); }
+    document.body.classList.add("sx-on");
+    const q = new URLSearchParams(location.search);
+
+    // the page's own title and intro go; Student Work's scan-space chip moves into the hero
+    const h1 = main.querySelector("h1"), intro = h1 && h1.nextElementSibling && h1.nextElementSibling.matches("p.sub") ? h1.nextElementSibling : null;
+    const wkHero = $(".wk-hero", main), space = $("#space");
+    [h1, intro, wkHero].forEach((e) => e && e.classList.add("sxhide"));
+
+    // hero
+    const hero = document.createElement("section"); hero.className = "sxh";
+    hero.innerHTML = '<div class="sxt"><p class="sxk" id="sxKick">Your classes</p><h1>Students</h1></div><div class="sxc">' +
+        '<label class="sxg" id="sxPer" hidden><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Period</span><select id="sxPerSel"></select>' + svg("chev", "sxchev") + "</label>" +
+        '<label class="sxg" id="sxFind">' + svg("search") + '<input id="sxFindIn" type="search" placeholder="Find a student" aria-label="Find a student" autocomplete="off"></label></div>';
+    if (space) hero.querySelector(".sxc").prepend(space);
+
+    // the five tabs
+    const nav = document.createElement("nav"); nav.className = "sxn"; nav.setAttribute("aria-label", "Students");
+    const tabLinks = TABS.map(([k, label, ic, parts]) => {
+        const a = document.createElement("a"); a.href = href(parts[0][0], parts[0][1]); a.dataset.k = k;
+        a.innerHTML = svg(ic) + "<span>" + label + "</span>"; nav.appendChild(a); return a;
+    });
+    const bar = document.createElement("div"); bar.className = "sxbar";
+    const sub = document.createElement("nav"); sub.className = "sxs"; sub.setAttribute("aria-label", "Part");
+    const tools = document.createElement("div"); tools.className = "sxtools";
+    bar.append(sub, tools);
+    main.prepend(hero, nav, bar);
+    // the page's own settings for what is showing (Needs help below, Grading period) sit at the right of that row
+    [...main.querySelectorAll(":is(.pgBarRow, .cdbar) > label.field")].forEach((f) => { if (f.querySelector("#cut, #term")) tools.appendChild(f); });
+
+    // the page's own view row: hidden, driven from here
+    const views = $("#views") || $("#viewTabs");
+    if (views) views.classList.add("sxhide");
+    const viewBtn = (v) => views && [...views.querySelectorAll("button[data-v]")].find((b) => b.dataset.v === v);
+    const nowView = () => {
+        if (!views) return "";
+        const b = [...views.querySelectorAll("button[data-v]")].find(pressed);
+        return b ? b.dataset.v : "";
+    };
+
+    // which tab and part is showing: this page, its current view
+    const draw = () => {
+        const v = nowView();
+        let tab = TABS.find((t) => t[3].some((p) => p[0] === here && p[1] === v)) || TABS.find((t) => t[3].some((p) => p[0] === here));
+        tabLinks.forEach((a) => (a.dataset.k === tab[0] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+        sub.replaceChildren();
+        const parts = tab[3];
+        sub.hidden = parts.length < 2;
+        bar.hidden = sub.hidden && !tools.children.length;
+        parts.forEach(([pg, pv, label]) => {
+            const a = document.createElement("a"); a.href = href(pg, pv); a.textContent = label;
+            if (pg === here && (pv === v || !pv || !views)) a.setAttribute("aria-current", "page");
+            if (pg === here && pv && viewBtn(pv)) a.onclick = (e) => { e.preventDefault(); viewBtn(pv).click(); history.replaceState(null, "", href(pg, pv)); draw(); };
+            sub.appendChild(a);
+        });
+        // a same-page tab switches without loading the page again
+        tabLinks.forEach((a) => {
+            const t = TABS.find((x) => x[0] === a.dataset.k), [pg, pv] = t[3][0];
+            a.onclick = pg === here && pv && viewBtn(pv) ? (e) => { e.preventDefault(); viewBtn(pv).click(); history.replaceState(null, "", href(pg, pv)); draw(); } : null;
+        });
+        filter();
+    };
+    if (views) {
+        new MutationObserver(draw).observe(views, { subtree: true, attributes: true, attributeFilter: ["aria-pressed", "aria-selected"] });
+        // after the page's own script has wired its buttons (it runs right after this one)
+        const want = q.get("view");
+        // a page may wire its buttons only after its data loads, so wait (up to 8 s) for the button to have its handler
+        if (want && viewBtn(want)) {
+            const t0 = Date.now();
+            const go = () => {
+                const b = viewBtn(want);
+                if (nowView() === want) return draw();
+                if (b && b.onclick) { b.click(); return draw(); }
+                if (Date.now() - t0 < 8000) setTimeout(go, 60);
+            };
+            setTimeout(go, 0);
+        }
+    }
+
+    // one period picker: it mirrors the page's own period buttons (hidden) and clicks them
+    const per = $("#periodTabs"), perWrap = $("#sxPer"), sel = $("#sxPerSel"), kick = $("#sxKick");
+    const syncPer = () => {
+        if (!per) return;
+        const bs = [...per.querySelectorAll("button")];
+        perWrap.hidden = !bs.length;
+        const on = bs.find(pressed);
+        if (sel.options.length !== bs.length || bs.some((b, i) => sel.options[i].text !== b.textContent.trim())) {
+            sel.replaceChildren(...bs.map((b, i) => new Option(b.textContent.trim(), String(i))));
+        }
+        if (on) sel.value = String(bs.indexOf(on));
+        kick.textContent = (on && on.title && on.title !== on.textContent.trim() ? on.title : "") || "Your classes";
+    };
+    if (per) {
+        per.classList.add("sxhide");
+        new MutationObserver(syncPer).observe(per, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+        sel.onchange = () => { const b = per.querySelectorAll("button")[+sel.value]; if (b) { b.click(); if (b.dataset.k) saveSharedPeriod(b.dataset.k); } };
+        syncPer();
+    }
+
+    // Find a student: filters the student list on Scores; from anywhere else it opens Scores with the name filled in
+    const find = $("#sxFindIn");
+    const rows = () => [...document.querySelectorAll("#out .pgRow, #out .pfRow")];
+    function filter() {
+        const t = find.value.trim().toLowerCase();
+        rows().forEach((r) => r.classList.toggle("sxfind-none", !!t && !r.textContent.toLowerCase().includes(t)));
+    }
+    const onScores = () => here === "progress.html" && nowView() === "students";
+    find.oninput = () => { if (onScores() || here === "profiles.html") filter(); };
+    find.onkeydown = (e) => {
+        if (e.key !== "Enter") return;
+        const t = find.value.trim(); if (!t) return;
+        if (onScores()) { const hit = rows().filter((r) => !r.classList.contains("sxfind-none")); if (hit.length === 1) hit[0].click(); return; }
+        location.href = href("progress.html", "students") + "&find=" + encodeURIComponent(t);
+    };
+    if (q.get("find")) {
+        find.value = q.get("find");
+        const out = $("#out");
+        if (out) new MutationObserver(() => {
+            filter();
+            const hit = rows().filter((r) => !r.classList.contains("sxfind-none"));
+            if (hit.length === 1 && !out.dataset.sxOpened) { out.dataset.sxOpened = "1"; hit[0].click(); }
+        }).observe(out, { childList: true });
+    }
+
+    draw();
+    return { sharedPeriod };
+}

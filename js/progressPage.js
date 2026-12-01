@@ -276,9 +276,9 @@ export async function mountProgress() {
         return key;
     }
     function readiness(out, M) {
-        if (!M.bp) { out.appendChild(el("p", "sub", "This class has no ACAP blueprint weights.")); return; }
+        if (!M.bp) { out.appendChild(el("p", "sub", "Test readiness needs a state test blueprint, and this class does not have one yet. Everything else on this page works without it.")); return; }
         const RD = M.ready(), all = [...RD.values()].filter(Boolean), bp = M.bp;
-        out.appendChild(el("h2", null, "ACAP readiness · " + bp.grade + " blueprint"));
+        out.appendChild(el("h2", null, "Test readiness · ACAP " + bp.grade + " blueprint"));
         out.appendChild(el("p", "pgNote", R.NOT_A_PREDICTION + (M.cls === "8th-acc" ? " 8th Accelerated is scored on the Grade 8 blueprint; Algebra I standards are tracked on the other tabs, not weighted here." : "")));
         checksPanel(out, M, all);
         foundPanel(out, M);
@@ -562,7 +562,7 @@ export async function mountProgress() {
     function kidReady(dlg, M, r) {
         const x = M.ready().get(r.s); if (!x) return;
         kidFound(dlg, M, r, x);
-        dlg.appendChild(el("h3", null, "ACAP readiness"));
+        dlg.appendChild(el("h3", null, "Test readiness (ACAP)"));
         const cats = el("div", "rdKCats");
         x.cats.forEach((c) => {
             const row = el("div", "rdKCat"), bar = el("div", "rdBar");
