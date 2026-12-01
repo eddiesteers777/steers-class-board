@@ -16,7 +16,7 @@ import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { allPapers } from "./weekPapers.js?v=6";
-import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=7";
+import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=8";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
 import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=8";
@@ -352,7 +352,7 @@ function drawPaper() {
                 const btn = () => document.querySelector('#paper .pk-word[data-cid="' + g.cid + '"]');
                 try {
                     const res = await wordFiles(week, g.papers, (n, t) => { const x = btn(); if (x) x.textContent = "Making Word files " + n + " of " + t + "…"; });
-                    const W = await import("./wordDoc.js?v=4");
+                    const W = await import("./wordDoc.js?v=5");
                     let n = 0;
                     for (const f of res.files) {   // one at a time, with a short gap, so the browser keeps every one
                         W.saveFile(f.blob, f.name); n++;

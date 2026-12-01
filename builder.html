@@ -280,7 +280,7 @@
             const box = $(BOX[which] || "paper_" + which), sh = box && box.querySelector(".sheet"); if (!sh) return;
             const name = titleFor(which);
             const was = btn.textContent; btn.disabled = true; btn.textContent = "Making the Word file…";
-            try { const W = await import("./js/wordDoc.js?v=4"); W.saveFile(await W.sheetToDocx(sh, { title: name }), W.fileName(name)); status("Word file saved to your Downloads", "ok"); }
+            try { const W = await import("./js/wordDoc.js?v=5"); W.saveFile(await W.sheetToDocx(sh, { title: name }), W.fileName(name)); status("Word file saved to your Downloads", "ok"); }
             catch (e) { status("The Word file could not be made: " + e.message, "bad"); }
             finally { btn.disabled = false; btn.textContent = was; }
         }
@@ -342,6 +342,6 @@
             });
         }
     </script>
-    <script type="module">import { mountPlanNav } from "./js/studentsNav.js?v=7"; mountPlanNav("builder.html");</script>
+    <script type="module">import { mountPlanNav } from "./js/studentsNav.js?v=8"; mountPlanNav("builder.html");</script>
 </body>
 </html>

@@ -57,7 +57,7 @@ export async function printPapers(week, papers, title) {
     and the week's email attaches the same files. onStep(n, total) after each paper.
     Resolves { files: [{ name, blob, alt, key }], failed: [file] }. */
 export async function wordFiles(week, papers, onStep = () => {}) {
-    const W = await import("./wordDoc.js?v=4"), files = [], failed = [];
+    const W = await import("./wordDoc.js?v=5"), files = [], failed = [];
     let n = 0;
     for (const p of papers) {
         n++;
@@ -73,7 +73,7 @@ export async function wordFiles(week, papers, onStep = () => {}) {
 }
 /** The same files in one .zip (the modified group's in "Alternate Assignments/"). Resolves { blob, made, failed }. */
 export async function wordSet(week, papers, onStep = () => {}) {
-    const W = await import("./wordDoc.js?v=4"), r = await wordFiles(week, papers, onStep), out = [];
+    const W = await import("./wordDoc.js?v=5"), r = await wordFiles(week, papers, onStep), out = [];
     for (const f of r.files) out.push([(f.alt ? "Alternate Assignments/" : "") + f.name, new Uint8Array(await f.blob.arrayBuffer())]);
     return { blob: new Blob([W.zip(out)], { type: "application/zip" }), made: r.files.length, failed: r.failed };
 }
@@ -165,7 +165,7 @@ export async function saveToDrive(week, groups, backup, onStep = () => {}) {
             const [box] = await lay(week, [p]), sheet = box.querySelector(".sheet") || box;
             let f;
             try {
-                const W = await import("./wordDoc.js?v=4");
+                const W = await import("./wordDoc.js?v=5");
                 f = await Drive.save(await W.sheetToDocx(sheet, { title: p.file }), { name: p.file, parent, as: Drive.DOC });   // .docx -> Google Doc
             } catch (e) {
                 if (e && e.code && /^drive\/(expired|offline|blocked|off|full)$/.test(e.code)) throw e;

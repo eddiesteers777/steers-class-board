@@ -35,7 +35,7 @@ async function run(refuseWord) {
     const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
     await p.goto("http://127.0.0.1:5000/review.html?demo"); await p.waitForTimeout(1200);
     const res = await p.evaluate(async (w) => {
-        const { saveToDrive } = await import("/js/weekPack.js?v=7"), { allPapers } = await import("/js/weekPapers.js?v=6");
+        const { saveToDrive } = await import("/js/weekPack.js?v=8"), { allPapers } = await import("/js/weekPapers.js?v=6");
         const kept = []; const backup = { driveRoot: async () => ({ S: {}, root: "root-folder" }), keepDrive: async (S) => { kept.push(Object.keys(S.lessons || {}).length); } };
         const steps = []; const r = await saveToDrive(w, allPapers(w), backup, (t) => steps.push(t));
         return { r, kept, steps: steps.length };
