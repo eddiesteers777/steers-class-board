@@ -8,6 +8,9 @@
    properties (onclick and friends) move to the kept node. A <details> keeps the open state the
    teacher gave it, a focused field keeps what is typed, and an <svg> is swapped whole only when
    its markup changes.
+   Kept fields: the build's handlers close over the detached copy (`i.onchange = () => fn(i.checked)`,
+   or a button reading `pick.value`). So the copy's value/checked/selectedIndex are pointed at the
+   live field: reads and writes through the old variable reach what the teacher actually picked.
    ========================================== */
 const HANDLERS = ["onclick", "onchange", "oninput", "onsubmit", "onkeydown", "onpointerdown", "onpointerup"];
 const keyOf = (n) => (n.nodeType === 1 ? (n.getAttribute("data-id") || n.id || "") : "");
@@ -36,11 +39,20 @@ function patch(x, y) {
     for (const { name } of [...x.attributes]) if (!(keepOpen && name === "open") && !y.hasAttribute(name)) x.removeAttribute(name);
     HANDLERS.forEach((h) => { if (x[h] !== y[h]) x[h] = y[h]; });
     const field = /^(INPUT|SELECT|TEXTAREA)$/.test(x.nodeName);
-    if (field && document.activeElement === x) return;   // they're typing or picking: leave it alone
+    if (field && document.activeElement === x) { link(x, y); return; }   // they're typing or picking: leave it alone
     morph(x, y);
     if (field) {
         if (x.value !== y.value) x.value = y.value;
         if (x.nodeName === "INPUT" && x.checked !== y.checked) x.checked = y.checked;
         if (x.disabled !== y.disabled) x.disabled = y.disabled;
+        link(x, y);
     }
+}
+
+// Point the detached copy's live-state properties at the kept field (after it has been synced).
+const LINKED = ["value", "checked", "selectedIndex"];
+function link(x, y) {
+    LINKED.forEach((k) => { if (k in x) Object.defineProperty(y, k, { configurable: true, get: () => x[k], set: (v) => { x[k] = v; } }); });
+    y.focus = (...a) => x.focus(...a);
+    y.blur = () => x.blur();
 }
