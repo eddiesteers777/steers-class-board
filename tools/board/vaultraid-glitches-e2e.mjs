@@ -189,6 +189,15 @@ console.log("exit ticket answers counted over time:", prog.join(","), "| bot0 se
 assert.equal(prog[prog.length - 1], N * 3, "every student answers all 3 picked questions"); assert.equal(s0.exit && s0.exit.done, 1);
 await A1.screenshot({ path: OUT + "/exit-remote.png" });
 run = false; await Promise.all(bots);
+// ---- 4: Close the room on a second Remote while the first is running the game (Dec 1: the game came back a few seconds later)
+await A1.click("#livePanel button:has-text('Finish the exit ticket')").catch(() => {});
+await sleep(1500);
+const C = await remote("C"); await C.waitForSelector("text=Close the room", { timeout: 20000 });
+await C.click("#livePanel button:has-text('Close the room')");
+const closed = []; for (let i = 0; i < 12; i++) { await sleep(1000); const r = await room(); closed.push(r ? r.status : "gone"); }
+console.log("after Close the room on the second Remote:", closed.join(" "));
+assert.ok(closed.slice(2).every((x) => x === "none"), "a closed room stays closed");
+await C.close();
 const errs = logs.filter((l) => !/favicon|404|Failed to load resource/.test(l));
 await browser.close();
 assert.deepEqual(errs, [], "no page errors");

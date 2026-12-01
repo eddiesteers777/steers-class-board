@@ -149,7 +149,9 @@ export function syncLive() {
                 // while this Remote was asleep (Dec 1: the next check-in used to put the final scores back).
                 if (d.host === PAGE) { if ((+d.rv || 0) > (+H.rv || 0)) { H.review = d.review || null; H.rv = +d.rv; if (H.review && H.heat) H.heat.on = false; rev++; panelSig = ""; A.redraw(); drawLivePanel(true); } return; }
                 // The last check-in of a Remote this one took the game over from: keep ours (it stops on its next read).
-                if ((+d.tk || 0) < (+H.tk || 0)) { saveSoon(true); return; }
+                // Only for this same game: a closed room ({ status: "none" }) or a new game always wins (Dec 1: Close the room
+                // on one Remote came back a few seconds later because the other Remote saved its copy again).
+                if (d.code === H.code && d.status && d.status !== "none" && d.v === 1 && (+d.tk || 0) < (+H.tk || 0)) { saveSoon(true); return; }
             }
             const was = hosting; H = d && d.v === 1 && d.status && d.status !== "none" ? d : null; loaded = true;
             // A game nobody has touched for a day was left open by mistake: close it, which deletes the students' names and answers.
@@ -238,7 +240,7 @@ function claim() { if (H && A && isRemote() && !hosting) takeHost(); }
 function saveSoon(now) {
     if (!hosting || !H) return;
     clearTimeout(saveTimer);
-    const go = () => { H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
+    const go = () => { if (!hosting || !H) return; H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
     if (now) go(); else saveTimer = setTimeout(go, Math.max(0, 1200 - (Date.now() - lastSave)));
 }
 function changed(now) { rev++; saveSoon(now); A.redraw(); }
