@@ -75,7 +75,7 @@ for (const [tag, opts] of [["phone", { ...devices["iPhone 13"] }], ["laptop", { 
     const kinds = new Set(); for (let i = 0; i < 12; i++) { await send({ n: "Sample A", cheer: 1, ce: "mix" }); await p.waitForTimeout(80); kinds.add(await p.evaluate(() => [...document.querySelectorAll("#stage .cofx")].pop().dataset.kind)); }
     assert.ok(kinds.size >= 3 && !kinds.has("mix"), "Mix it up picks a different one: " + [...kinds]);
     // every celebration sound exists and plays (Web Audio, made in the browser)
-    const played = await p.evaluate(async () => { const s = await import("/js/sound.js?v=63"); s.unlock(); const out = []; for (const n of ["win", "ce_fireworks", "ce_stars", "ce_balloons", "ce_sparkles", "ce_glow"]) { try { s.preview(n); out.push(n); } catch (e) { out.push("ERR " + n + " " + e.message); } } return out; });
+    const played = await p.evaluate(async () => { const s = await import("/js/sound.js?v=64"); s.unlock(); const out = []; for (const n of ["win", "ce_fireworks", "ce_stars", "ce_balloons", "ce_sparkles", "ce_glow"]) { try { s.preview(n); out.push(n); } catch (e) { out.push("ERR " + n + " " + e.message); } } return out; });
     assert.deepEqual(played, ["win", "ce_fireworks", "ce_stars", "ce_balloons", "ce_sparkles", "ce_glow"], "every celebration sound plays");
 }
 await browser.close();
