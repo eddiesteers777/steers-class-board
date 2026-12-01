@@ -13,7 +13,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=75";
+import * as V from "./vaultCore.js?v=76";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { createMathPad } from "./mathPad.js?v=2";
@@ -170,6 +170,9 @@ async function join(code) {
         }
         const d = s.data();
         if (d.err) { ST.err = d.err; ST.step = "name"; ST.pick = null; ST.busy = false; draw(); return; }
+        // Dec 1 audit: Send it back and the exit ticket open on their question, not behind an old screen (a cracked vault,
+        // a hack result, their last answer's result with a Hack button).
+        { const ph = d.status + (d.exit ? "x" : "") + (d.redo ? "r" : ""); if (ST.phase && ph !== ST.phase && (d.exit || d.redo)) { ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; ST.err = ""; if (d.hit) ST.seenHit = d.hit.at; } ST.phase = ph; }
         ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d);
         if (ST.skinsSeen == null) ST.skinsSeen = V.skinsOpen(d.top);
         if (d.hit && d.hit.at > ST.seenHit && d.need) { ST.view = "hit"; }
@@ -1195,7 +1198,7 @@ function fbView(card) {
     }
     const row = el("div", "prow");
     row.append(btn("pbtn go", f.redo ? "OK" : "Next question", () => { ST.view = "q"; draw(true); }));
-    if (m.h > 0) row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
+    if (m.h > 0 && !m.redo && !m.exit && m.status === "play") row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
     if (!f.redo) row.append(btn("pbtn ghost", "Vault skins", () => { ST.back = "q"; ST.view = "skins"; draw(true); }));
     card.append(row);
 }

@@ -12,9 +12,32 @@ export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-/** Text with stacked fractions and exponents, as a document fragment. */
-export function rich(text) {
-    const s = String(text == null ? "" : text).replace(/\$/g, "").replace(/§/g, "$"); let i = 0;
+/** Text with stacked fractions and exponents, as a document fragment.
+    opts.paper (printed papers, Nov 30, Eddie: "I want the pages to be easy to read"):
+    - "Which…   A) x   B) y" puts each answer choice on its own line, unless opts.inline (speed dating cards);
+    - a run of 2+ spaces ("1 → 5    2 → 7") stays a visible gap instead of collapsing to one space;
+    - a short group in parentheses, like (120 − 4.5 × 12), never splits across two lines. */
+export function rich(text, opts) {
+    const raw = String(text == null ? "" : text);
+    if (opts && opts.paper && !opts.inline) {
+        const parts = []; let rest = raw;   // cut before "A) ", then "B) ", … in order
+        for (const L of "ABCD") { const m = new RegExp("\\s+(?=" + L + "\\)\\s)").exec(rest); if (!m) break; parts.push(rest.slice(0, m.index)); rest = rest.slice(m.index + m[0].length); }
+        parts.push(rest);
+        if (parts.length >= 3 && parts[0].trim()) {   // the question, then A), B), …
+            const frag = rich(parts[0], opts);
+            parts.slice(1).forEach((c) => {
+                const m = /^([A-D]\))\s+([\s\S]*)$/.exec(c);
+                frag.appendChild(el("br")); frag.appendChild(document.createTextNode("\u2003"));
+                frag.appendChild(el("b", null, m[1] + " ")); frag.appendChild(rich(m[2], opts));
+            });
+            return frag;
+        }
+    }
+    let s = raw.replace(/\$/g, "").replace(/§/g, "$"); let i = 0;
+    if (opts && opts.paper && !s.includes("[[")) {   // a picture's own text is left exactly as written
+        s = s.replace(/ {2,}/g, "\u2003");
+        s = s.replace(/\(([^()\[\]{}]{1,22})\)/g, (m, inner) => "(" + inner.replace(/ /g, "\u00A0") + ")");
+    }
     function parse(stop) {
         const frag = document.createDocumentFragment(); let buf = "";
         const flush = () => { if (buf) { frag.appendChild(document.createTextNode(buf)); buf = ""; } };
@@ -49,7 +72,10 @@ export function rich(text) {
     }
     return parse("");
 }
-function richEl(tag, cls, text) { const e = el(tag, cls); e.appendChild(rich(text)); return e; }
+function richEl(tag, cls, text) { const e = el(tag, cls); e.appendChild(prich(text)); return e; }
+/** rich() for a printed paper (see rich's opts.paper). */
+export const paperRich = (text, opts) => rich(text, Object.assign({ paper: true }, opts));
+const prich = paperRich;
 
 /** "11/16/26" for day i of the week that starts on week.monday (YYYY-MM-DD). */
 export function dayDate(week, i) {
@@ -60,28 +86,80 @@ export function dayDate(week, i) {
 
 function head(sheet, title, sub) { sheet.appendChild(el("h1", "sh-title", title)); if (sub) sheet.appendChild(el("p", "sh-sub", sub)); }
 
-/** Student bellringer sheet: one block per day, an answer line under each problem. */
+/** Student bellringer sheet, the whole week on one page (Nov 30, Eddie: "2 columns with the question on the left and
+    the space for work on the right and an answer blank under where the question is"). Each day is a two-column table:
+    the question with its answer line on the left, an empty work box on the right. Rows share the page's height, so
+    a 3-problem week gets big boxes and a 20-problem week still fits. */
 export function bellringerSheet(week, cid) {
-    const c = week.classes[cid], b = c.bellringer || {}, sheet = el("section", "sheet");
+    const c = week.classes[cid], b = c.bellringer || {}, sheet = el("section", "sheet bell2");
     head(sheet, b.title || "Weekly Bellringer: Week of " + String(week.dates || "").split("–")[0], b.subtitle || c.label + " Mathematics");
     const name = el("p", "sh-name");
     [["Name:", "w30"], ["Date:", "w14"], ["Class/Period:", "w8"]].forEach(([t, w]) => { name.appendChild(el("b", null, t + " ")); name.appendChild(el("span", "rule " + w)); });
     sheet.appendChild(name);
-    sheet.appendChild(el("p", "sh-dir", b.directions || "Do these problems at the start of class each day. Show your work."));
-    c.days.forEach((day, i) => {
-        const probs = day.problems || []; if (!probs.length) return;
+    sheet.appendChild(el("p", "sh-dir", b.directions || "Do these problems at the start of class each day. Show your work in the box."));
+    const days = c.days.map((d, i) => [d, i]).filter(([d]) => (d.problems || []).length);
+    // Draw every day first, then fit: days fill page 1 (less the top) and then the back, never splitting a day, and
+    // whatever is left on a page is shared out to that page's rows as more work room (the work box is always at least
+    // as tall as its question). Heights are measured on the page when the paper styles are there, else estimated.
+    const blocks = days.map(([day, i]) => {
         const note = day.bellNote || (i === 4 ? "Review of Earlier Topics" : "");
-        const block = el("div", "sh-day" + (probs.length <= 3 ? " roomy" : ""));
-        block.appendChild(el("h2", null, DAYS[i] + " " + dayDate(week, i) + (note ? " (" + note + ")" : "")));
-        probs.forEach((p, n) => {
-            const item = el("div", "sh-prob"), q = el("p", "sh-q");
-            q.appendChild(el("b", null, (n + 1) + ". ")); q.appendChild(rich(p.q)); item.appendChild(q);
-            const a = el("p", "sh-ans", "Answer: "); a.appendChild(el("span", "rule w22")); item.appendChild(a);
-            block.appendChild(item);
+        const block = el("div", "sh-day"), h = el("h2", null, DAYS[i] + " " + dayDate(week, i) + (note ? " (" + note + ")" : ""));
+        block.appendChild(h);
+        const t = el("table", "sh-bell"), cells = [];
+        day.problems.forEach((p, n) => {
+            const tr = el("tr"), q = el("td", "bq"), w = el("td", "bw");
+            const qp = el("p", "sh-q"); qp.appendChild(el("b", null, (n + 1) + ". ")); qp.appendChild(prich(p.q)); q.appendChild(qp);
+            const a = el("p", "sh-ans"); a.appendChild(el("b", null, "Answer: ")); a.appendChild(el("span", "rule w16")); q.appendChild(a);
+            tr.appendChild(q); tr.appendChild(w); t.appendChild(tr); cells.push(q);
         });
-        sheet.appendChild(block);
+        block.appendChild(t); sheet.appendChild(block);
+        return { block, h, cells, probs: day.problems };
     });
+    if (fitBell(sheet, blocks) > 2) { sheet.classList.add("tight"); fitBell(sheet, blocks); }   // a wordy week: smaller print before a third page
     return sheet;
+}
+
+/* Bellringer fitting (see bellringerSheet). Inches. */
+const BELL_PN = 9.55;   // a later page: 11 in of Letter less 0.7 in margins, a hair spare
+function bellEstimate(p) {   // a row's height without measuring: ~68 characters a line at 10pt, each choice its own line, plus the answer line
+    const parts = String(p.q || "").replace(/\[\[[\s\S]*?\]\]\]?/g, " ").split(/\s+(?=[A-D]\)\s)/);
+    const lines = parts.reduce((n, t, k) => n + Math.max(1, Math.ceil((t.length + (k ? 4 : 3)) / 68)), 0);
+    return lines * 0.167 + 0.4 + (/\{[^{}]*\/[^{}]*\}/.test(p.q) ? 0.08 : 0) + (/\[\[/.test(p.q) ? 1.3 : 0);
+}
+function fitBell(sheet, blocks) {   // returns the number of pages
+    blocks.forEach((b) => b.cells.forEach((c) => { c.style.height = ""; }));
+    const IN = 96; let rows = null, top = 1.05, heads = blocks.map(() => 0.3);
+    if (typeof document !== "undefined" && document.body) {   // measure off screen
+        const hold = el("div"); hold.style.cssText = "position:absolute;left:-12000px;top:0;visibility:hidden;width:8.5in";
+        hold.appendChild(sheet); document.body.appendChild(hold);
+        if (Math.abs(parseFloat(getComputedStyle(sheet).paddingTop) - 0.7 * IN) < 2) {   // the paper styles are loaded
+            const s0 = sheet.getBoundingClientRect().top + 0.7 * IN;
+            top = (blocks[0].block.getBoundingClientRect().top - s0) / IN;
+            rows = blocks.map((b) => b.cells.map((c) => c.parentElement.getBoundingClientRect().height / IN));
+            heads = blocks.map((b) => (b.block.getBoundingClientRect().height - b.cells.reduce((n, c) => n + c.parentElement.getBoundingClientRect().height, 0)) / IN + 0.04);
+        }
+        hold.remove();
+    }
+    if (!rows) rows = blocks.map((b) => b.probs.map(bellEstimate));
+    const sum = (l) => l.reduce((n, x) => n + x, 0);
+    const pages = []; let cur = [], room = 9.6 - Math.max(top, 0.8) - 0.1;
+    blocks.forEach((b, k) => {
+        const h = heads[k] + sum(rows[k]);
+        if (cur.length && h > room) { pages.push(cur); cur = []; room = BELL_PN; }
+        cur.push(k); room -= h;
+    });
+    if (cur.length) pages.push(cur);
+    blocks.forEach((b) => { b.h.classList.remove("newpage"); b.cells.forEach((c) => { c.style.height = ""; }); });
+    pages.forEach((list, pg) => {
+        const cap = pg ? BELL_PN : 9.6 - Math.max(top, 0.8) - 0.1;
+        const used = sum(list.map((k) => heads[k] + sum(rows[k]))), n = sum(list.map((k) => rows[k].length));
+        const extra = Math.min(1.3, Math.max(0, (cap - used) / n));
+        list.forEach((k, j) => {
+            if (pg && !j) blocks[k].h.classList.add("newpage");
+            blocks[k].cells.forEach((c, r) => { c.style.height = Math.max(0.3, rows[k][r] + extra - 0.1).toFixed(2) + "in"; });   // the cell's padding is on top of its height
+        });
+    });
+    return pages.length;
 }
 
 /** Teacher key: answers by day in one table, then any worked lines. */
@@ -104,7 +182,7 @@ export function bellringerKey(week, cid) {
         const work = (day.problems || []).map((p, n) => [n + 1, p]).filter(([, p]) => p.work); if (!work.length) return;
         if (!any) { sheet.appendChild(el("h2", null, "Worked solutions")); any = true; }
         sheet.appendChild(el("p", "sh-wday", DAYS[i]));
-        work.forEach(([n, p]) => { const w = el("p", "sh-work"); w.appendChild(document.createTextNode(n + ". ")); w.appendChild(rich(p.work)); sheet.appendChild(w); });
+        work.forEach(([n, p]) => { const w = el("p", "sh-work"); w.appendChild(document.createTextNode(n + ". ")); w.appendChild(prich(p.work)); sheet.appendChild(w); });
     });
     const all = c.days.flatMap((d) => d.problems || []), edited = all.filter((p) => p.edited).length;
     sheet.appendChild(el("p", "sh-verify", edited
@@ -113,6 +191,15 @@ export function bellringerKey(week, cid) {
     return sheet;
 }
 
+/* The key's check line. Problems from the question bank (src "bank", a site-built week) were checked when the bank was built. */
+function checkLine(list, what) {
+    const total = list.length, written = list.filter((p) => p && p.check).length, bank = list.filter((p) => p && !p.check && p.src === "bank" && !p.edited).length, edited = list.filter((p) => p && p.edited).length;
+    const bits = [];
+    if (written || !bank) bits.push(written + " of " + total + " " + what + " were recomputed by a written check when the week file was built.");
+    if (bank) bits.push((written ? bank : bank + " of " + total) + " " + (written ? "more " : "") + (bank === 1 ? "is a problem" : "are problems") + " from the checked question bank, with the bank's answer.");
+    if (edited) bits.push(edited + " were changed by hand since and are NOT re-checked.");
+    return bits.join(" ");
+}
 /* ---------- homework packet (8th) / extra practice (7th) ----------
    Same week-file shape as tools/weekly_kit (docs.homework): homework { title, subtitle, directions, space,
    pagePerDay, days: [{ day: "Monday", heading, example: { q, steps[] }, problems: [{ q, a, work, check, edited }] }] }. */
@@ -132,7 +219,7 @@ export function homeworkSheet(week, cid) {
         if (ex) { const b = boxed([para(null, "Worked example: ", ex.q), ...(ex.steps || []).map((x) => para(null, "", x))]); b.classList.add("white"); block.appendChild(b); }
         (day.problems || []).forEach((p, k) => {
             const item = el("div", "sh-prob"); item.style.marginBottom = (h.space || 18) + "pt";
-            const q = el("p", "sh-q"); q.appendChild(el("b", null, (k + 1) + ". ")); q.appendChild(rich(p.q)); item.appendChild(q);
+            const q = el("p", "sh-q"); q.appendChild(el("b", null, (k + 1) + ". ")); q.appendChild(prich(p.q)); item.appendChild(q);
             const a = el("p", "sh-ans", "Answer: "); a.appendChild(el("span", "rule w22")); item.appendChild(a);
             block.appendChild(item);
         });
@@ -152,7 +239,7 @@ export function homeworkKey(week, cid) {
         tr.appendChild(richEl("td", null, p.a || "")); tr.appendChild(richEl("td", null, p.work || "")); t.appendChild(tr);
     }));
     sheet.appendChild(t);
-    sheet.appendChild(el("p", "sh-verify", checked + " of " + total + " answers were recomputed by a written check when the week file was built." + (edited ? " " + edited + " were changed by hand since and are NOT re-checked." : "")));
+    sheet.appendChild(el("p", "sh-verify", checkLine((h.days || []).flatMap((d) => d.problems || []), "answers")));
     return sheet;
 }
 
@@ -161,17 +248,17 @@ function blanks(text, key) {   // [word] -> a blank for students, the bold word 
     const frag = document.createDocumentFragment();
     String(text).split(/(\[[^\]]+\])/).forEach((part) => {
         const m = /^\[([^\]]+)\]$/.exec(part);
-        if (!m) frag.appendChild(rich(part)); else if (key) frag.appendChild(el("b", null, m[1])); else frag.appendChild(el("span", "rule w14 inl"));
+        if (!m) frag.appendChild(prich(part)); else if (key) frag.appendChild(el("b", null, m[1])); else frag.appendChild(el("span", "rule w14 inl"));
     });
     return frag;
 }
 function stepTable(rows) {     // math | why. Never splits across a page.
     const t = el("table", "sh-steps");
-    rows.forEach(([m, why]) => { const tr = el("tr"), a = el("td", "m"), b = el("td"); a.appendChild(rich(m)); b.appendChild(rich(why)); tr.appendChild(a); tr.appendChild(b); t.appendChild(tr); });
+    rows.forEach(([m, why]) => { const tr = el("tr"), a = el("td", "m"), b = el("td"); a.appendChild(prich(m)); b.appendChild(prich(why)); tr.appendChild(a); tr.appendChild(b); t.appendChild(tr); });
     return t;
 }
 function boxed(lines) { const d = el("div", "sh-box"); lines.forEach((x) => d.appendChild(x)); return d; }
-function para(cls, bold, text) { const p = el("p", cls); if (bold) p.appendChild(el("b", null, bold)); p.appendChild(rich(text)); return p; }
+function para(cls, bold, text) { const p = el("p", cls); if (bold) p.appendChild(el("b", null, bold)); p.appendChild(prich(text)); return p; }
 
 /** One day's guided notes (student copy, or the teacher key). Same content as the board's Guided Notes screen.
     A published week holds no exit ticket answers and only the filled-in guided steps, so the student copy
@@ -183,11 +270,13 @@ export function notesSheet(week, cid, i, key) {
     const top = [];
     if (n.standard) top.push(para(null, "Standard: ", n.standard));
     if (n.targets && n.targets.length) top.push(para(null, "Learning Targets: ", "I can… " + n.targets.join("  •  ")));
+    if (n.hook) top.push(para(null, "Where it's used: ", n.hook));   // site-built notes, from the content bank (Nov 28)
     if (top.length) sheet.appendChild(boxed(top));
     if (n.warmup && n.warmup.length) {
-        sheet.appendChild(el("h2", null, "Warm-Up")); const p = el("p", "sh-warm" + (key ? "" : " room"));
-        n.warmup.forEach((w, k) => { p.appendChild(el("b", null, "W" + (k + 1) + ". ")); p.appendChild(rich(w.q)); if (key) { p.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(rich(w.a)); p.appendChild(b); } p.appendChild(document.createTextNode("   ")); });
-        sheet.appendChild(p);
+        sheet.appendChild(el("h2", null, "Warm-Up"));   // each W on its own line (Nov 30, Eddie)
+        const wrap = el("div", "sh-warm" + (key ? "" : " room"));
+        n.warmup.forEach((w, k) => { const p = el("p", "sh-witem"); p.appendChild(el("b", null, "W" + (k + 1) + ". ")); p.appendChild(prich(w.q)); if (key) { p.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(prich(w.a)); p.appendChild(b); } wrap.appendChild(p); });
+        sheet.appendChild(wrap);
     }
     if (n.vocab && n.vocab.items) {
         sheet.appendChild(el("h2", null, "Vocabulary: fill in the blanks"));
@@ -196,7 +285,7 @@ export function notesSheet(week, cid, i, key) {
     }
     if (n.bigIdea && n.bigIdea.length) {
         sheet.appendChild(el("h2", null, "The Big Idea"));
-        const lines = [para(null, null, "")]; lines[0].appendChild(el("b", null, n.bigIdea[0]));
+        const lines = [para(null, null, "")], big = el("b"); big.appendChild(prich(n.bigIdea[0])); lines[0].appendChild(big);   // math in the first line draws too (was plain text, Nov 28)
         n.bigIdea.slice(1).forEach((t) => lines.push(para(null, null, t)));
         if (n.steps && n.steps.length) { lines.push(para(null, "Steps:", "")); n.steps.forEach((t, k) => lines.push(para(null, null, (k + 1) + ". " + t))); }
         sheet.appendChild(boxed(lines));
@@ -223,7 +312,7 @@ export function notesSheet(week, cid, i, key) {
             if (part.label) sheet.appendChild(el("p", "sh-part", part.label));
             part.problems.forEach((p) => {
                 const q = para("sh-prac", (p.n || "") + ". ", p.q);
-                if (key) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(rich(p.a)); q.appendChild(b); }
+                if (key) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(prich(p.a)); q.appendChild(b); }
                 else q.style.marginBottom = ((part.space == null ? 2 : part.space) * 13.5 + 2) + "pt";
                 sheet.appendChild(q);
             });
@@ -243,7 +332,8 @@ export function notesSheet(week, cid, i, key) {
         let missing = 0;
         n.exit.forEach((p, k) => {
             const q = para("sh-prac" + (key ? "" : " room3"), "X" + (k + 1) + ". ", p.q);
-            if (key) { if (p.a) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(rich(p.a)); q.appendChild(b); } else missing++; }
+            const a = p.a || (key && Array.isArray(n.exitKey) ? n.exitKey[k] : "");   // site-built notes keep exit answers in exitKey (js/siteWeek.js)
+            if (key) { if (a) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(prich(a)); q.appendChild(b); } else missing++; }
             sheet.appendChild(q);
         });
         if (!key) sheet.appendChild(el("p", null, "Confidence: ☐ Got it   ☐ Mostly   ☐ Need help"));
@@ -263,11 +353,11 @@ function nameRow(sheet, fields) {
 }
 const NAME3 = [["Name:", "w30"], ["Date:", "w14"], ["Period:", "w8"]];
 function pageTitle(sheet, text, first) { const h = el("h2", "sh-ptitle" + (first ? "" : " newpage"), text); sheet.appendChild(h); return h; }
-function richLine(cls, text, prefix) { const p = el("p", cls); if (prefix) p.appendChild(el("b", null, prefix)); p.appendChild(rich(text)); return p; }
+function richLine(cls, text, prefix) { const p = el("p", cls); if (prefix) p.appendChild(el("b", null, prefix)); p.appendChild(prich(text)); return p; }
 function keyTable(head, rows, widths) {
     const t = el("table", "sh-table sh-small"), hr = el("tr");
     head.forEach((h, k) => { const th = el("th", null, h); if (widths && widths[k]) th.style.width = widths[k]; hr.appendChild(th); }); t.appendChild(hr);
-    rows.forEach((r) => { const tr = el("tr"); r.forEach((cell) => { const td = el("td"); (Array.isArray(cell) ? cell : [cell]).forEach((x, k) => { if (k) td.appendChild(el("br")); td.appendChild(rich(x)); }); tr.appendChild(td); }); t.appendChild(tr); });
+    rows.forEach((r) => { const tr = el("tr"); r.forEach((cell) => { const td = el("td"); (Array.isArray(cell) ? cell : [cell]).forEach((x, k) => { if (k) td.appendChild(el("br")); td.appendChild(prich(x)); }); tr.appendChild(td); }); t.appendChild(tr); });
     return t;
 }
 const wrongList = (list) => (list || []).map((w) => w.a + ": " + (w.why || ""));
@@ -289,7 +379,7 @@ export function studyGuideSheet(week, cid) {
         (pr.parts || []).forEach((part) => {
             if (part.label) sheet.appendChild(richLine("sh-part", part.label));
             const t = el("table", "sh-steps sh-pboxes");
-            (part.problems || []).forEach((p) => { n++; const tr = el("tr"), td = el("td"); td.style.height = (part.height || pr.height || 0.62) + "in"; td.appendChild(el("b", null, n + ". ")); td.appendChild(rich(p.q)); tr.appendChild(td); t.appendChild(tr); });
+            (part.problems || []).forEach((p) => { n++; const tr = el("tr"), td = el("td"); td.style.height = (part.height || pr.height || 0.62) + "in"; td.appendChild(el("b", null, n + ". ")); td.appendChild(prich(p.q)); tr.appendChild(td); t.appendChild(tr); });
             sheet.appendChild(t);
         });
     });
@@ -299,10 +389,11 @@ export function studyGuideSheet(week, cid) {
         const b = boxed([richLine(null, e.q, e.name + ": "), richLine(null, e.shown), el("p", null, "☐ Correct   ☐ Mistake. Fix it or explain:")]);
         b.classList.add("white"); b.lastChild.appendChild(el("span", "rule w30 inl")); sheet.appendChild(b);
     });
+    if ((g.words || []).length) { sheet.appendChild(el("h2", null, "Key Words")); sheet.appendChild(keyTable(["Word", "What it means"], g.words, ["26%"])); }   // site-built guides, from the content bank (Nov 28); last page, so page 1 keeps its room for examples
     if (g.checklist && g.checklist.length) {
         sheet.appendChild(el("h2", null, "How am I doing?"));
         const t = el("table", "sh-table sh-check");
-        g.checklist.forEach((s) => { const tr = el("tr"), a = el("td"); a.appendChild(rich(s)); tr.appendChild(a); ["☐ Got it", "☐ Mostly", "☐ Need help"].forEach((x) => tr.appendChild(el("td", "ck", x))); t.appendChild(tr); });
+        g.checklist.forEach((s) => { const tr = el("tr"), a = el("td"); a.appendChild(prich(s)); tr.appendChild(a); ["☐ Got it", "☐ Mostly", "☐ Need help"].forEach((x) => tr.appendChild(el("td", "ck", x))); t.appendChild(tr); });
         sheet.appendChild(t);
         const p = el("p", null, "One thing I still need help with: "); p.appendChild(el("span", "rule w30 inl")); sheet.appendChild(p);
     }
@@ -334,7 +425,7 @@ export function speedDatingSheet(week, cid) {
     const grid = el("table", "sh-cards"); grid.style.fontSize = (s.cardSize || 9) + "pt";
     for (let r = 0; r * 4 < cards.length; r++) {
         const tr = el("tr");
-        for (let q = 0; q < 4; q++) { const k = r * 4 + q, td = el("td"); td.style.height = (s.cardHeight || 0.76) + "in"; if (cards[k]) { td.appendChild(el("b", null, "#" + (k + 1) + "  ")); td.appendChild(rich(cards[k].q)); } tr.appendChild(td); }
+        for (let q = 0; q < 4; q++) { const k = r * 4 + q, td = el("td"); td.style.height = (s.cardHeight || 0.76) + "in"; if (cards[k]) { td.appendChild(el("b", null, "#" + (k + 1) + "  ")); td.appendChild(prich(cards[k].q, { inline: true })); } tr.appendChild(td); }
         grid.appendChild(tr);
     }
     sheet.appendChild(grid);
@@ -378,7 +469,7 @@ export function speedDatingKey(week, cid) {
     if (s.reviewNotes && s.reviewNotes.length) { sheet.appendChild(el("h2", null, "Class error review notes")); s.reviewNotes.forEach((x) => sheet.appendChild(richLine("sh-work", x, "• "))); }
     const checked = cards.filter((cd) => cd.check).length, edited = cards.filter((cd) => cd.edited).length;
     sheet.appendChild(el("h2", null, "Verification"));
-    sheet.appendChild(el("p", "sh-verify", checked + " of " + cards.length + " card answers were recomputed by a written check when the week file was built." + (edited ? " " + edited + " were changed by hand since and are NOT re-checked." : "")));
+    sheet.appendChild(el("p", "sh-verify", checkLine(cards, "card answers")));
     if (cards.length !== 40) sheet.appendChild(el("p", "sh-verify warn", "This deck has " + cards.length + " cards. The weekly kit expects exactly 40."));
     return sheet;
 }

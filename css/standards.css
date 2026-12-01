@@ -98,3 +98,43 @@
 .st-ownbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;color:var(--muted,#55617A);font-weight:600}
 .st-setup{display:flex;flex-direction:column;align-items:center;gap:12px}
 .st-setup p{margin:0}
+
+/* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
+.st-uno{font-size:max(12px,.75rem)}
+
+/* Plan a Standard page (std.html, js/stdPage.js). Class names start sp-. */
+.sp{max-width:980px}
+.sp-bar{gap:8px;margin-bottom:14px}
+.sp-head{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:16px 18px;box-shadow:0 8px 32px rgba(8,27,69,.05)}
+.sp-head.crit{box-shadow:inset 4px 0 0 var(--amber),0 8px 32px rgba(8,27,69,.05)}
+.sp-title{font-family:var(--display);font-size:clamp(1.4rem,4vw,2rem);font-weight:750;letter-spacing:-.015em;line-height:1.15;margin:10px 0 2px}
+.sp-domain{font-size:.82rem;color:var(--c-mute);font-weight:600}
+.sp-hook{margin:14px 0 0;padding:14px 18px;border-radius:16px;background:var(--k-warn-bg,#FFF4D6);color:var(--k-warn-ink,#4A3600);border:1.5px solid rgba(242,179,61,.55)}
+.sp-hook b{display:block;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.sp-hook p{margin:0;line-height:1.5}
+.sp-sec{margin-top:22px}
+.sp-sec h2{font-family:var(--display);font-size:1.2rem;font-weight:700;margin:0 0 10px}
+.sp-sec h3{font-size:.8rem;letter-spacing:.05em;text-transform:uppercase;color:var(--c-mute);margin:0 0 6px}
+.sp-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.sp-card{position:relative;background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:16px;padding:14px 16px}
+.sp-card .st-copy{margin-top:8px}
+.sp-list{margin:0;padding-left:1.2em;display:grid;gap:5px;line-height:1.45}
+.sp-own{margin:8px 0 0;font-size:.9rem;color:var(--c-mute)}
+.sp-vocab{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px;margin:0 0 8px;background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:16px;padding:14px 16px}
+.sp-vocab dt{font-weight:700;color:var(--s-acc2,#10358A)}
+.sp-vocab dd{margin:0;line-height:1.45}
+.sp-mis{margin-bottom:10px}
+.sp-mis p{margin:0 0 6px;line-height:1.45}
+.sp-wrong{font-weight:600}
+.sp-fix{color:var(--k-ok-ink,#0F5132)}
+.sp-q{font-size:1.02rem;line-height:1.5;margin:0 0 10px;font-weight:600}
+.sp-steps{margin:0;padding-left:1.3em;display:grid;gap:10px}
+.sp-steps li{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:14px;padding:10px 14px}
+.sp-math{font-family:var(--display);font-size:1.05rem;margin:4px 0}
+.sp-why{margin:4px 0 0;font-size:.92rem;color:var(--c-mute);line-height:1.45}
+.sp-ans,.sp-check,.sp-pic{margin:10px 0 0;line-height:1.5}
+.sp-pic{font-size:.9rem;color:var(--c-mute)}
+.sp-bank a{font-weight:600}
+@media (max-width:560px){.sp-vocab{grid-template-columns:1fr}.sp-vocab dd{margin-bottom:6px}}
+@media print{.cbar,.sp-bar,.pl-foot,.st-copy,#topbar{display:none!important}.sp-head,.sp-card,.sp-steps li,.sp-vocab{box-shadow:none;break-inside:avoid}body{background:#fff!important}}
+.st-plan{margin-left:0;text-decoration:none;display:inline-flex;align-items:center;color:var(--s-acc2,#10358A);border-color:var(--s-edge,#9FB0CC)}

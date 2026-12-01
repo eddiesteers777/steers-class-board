@@ -8,16 +8,16 @@
      work/p_<pid>      { img (JPEG data URL), w, h, set, at }   one page; { removed: true } once deleted or cleared
      work/k_<period>   { notes: { "<roster name>": "private teacher note" }, at }
 ========================================== */
-import { mountStudentsNav, sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=6";
+import { mountStudentsNav, sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
-import { weekIdFor } from "./weeksLive.js?v=58";
+import { weekIdFor } from "./weeksLive.js?v=59";
 import * as W from "./workCore.js?v=1";
 
 mountStudentsNav("work.html");
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");   // ?demo: this device only, nothing saved
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
 const PERIODS = [["1st", "8th Grade", "8th"], ["2nd", "8th Grade", "8th"], ["4th", "8th Grade", "8th"], ["5th", "7th Grade", "7th"], ["6th", "8th Accelerated", "8th-acc"]];
 const KEY = W.KEY, FREE = 1024 * 1048576, NW = SCHOOL_YEAR.nineWeeks, ORD = ["", "1st", "2nd", "3rd", "4th"];
 const $ = (id) => document.getElementById(id);

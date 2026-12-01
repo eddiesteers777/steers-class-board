@@ -7,8 +7,8 @@
    A lesson that already has slides is never touched, so the teacher's own work stays. Running it
    again only fills the lessons that have none.
 ========================================== */
-import { fromPlan, cleanDeck, cleanIndex, deckKey, countShown } from "./slides.js?v=2";
-import { notesFrames } from "./notesFrames.js?v=1";
+import { fromPlan, cleanDeck, cleanIndex, deckKey, countShown } from "./slides.js?v=7";
+import { notesFrames } from "./notesFrames.js?v=2";
 
 /** Read a document once from the server (not an old offline copy). undefined when it could not be reached. */
 function readOnce(store, path, ms = 9000) {
@@ -54,6 +54,37 @@ export async function buildWeekSlides(store, week, onStep = () => {}) {
         const now = await readOnce(store, "slides/index");   // merge with any change made meanwhile on another page
         const fresh = now === undefined ? idx : cleanIndex(now);
         plan.forEach((p) => { if (idx.n[p.key] && !fresh.n[p.key]) fresh.n[p.key] = idx.n[p.key]; });
+        try { await store.save("slides/index", Object.assign({}, fresh, { at: Date.now() })); } catch { /* the editor rebuilds counts as decks load */ }
+    }
+    return res;
+}
+
+/**
+ * A mid-week replan (js/replan.js): remake the slides for the days being redone. redo: [bool x5].
+ * A taught day is never touched. A redone day's deck is replaced only when it is still the one Week Review made
+ * (by "review"); a deck the teacher changed in Board Builder stays, and is counted in `edited`.
+ * Resolves { made, replaced, edited, failed }.
+ */
+export async function redoWeekSlides(store, week, redo, onStep = () => {}) {
+    const plan = plannedDecks(week).filter((p) => redo[p.day]), res = { made: 0, replaced: 0, edited: 0, failed: 0 };
+    if (!plan.length) return res;
+    const idxRaw = await readOnce(store, "slides/index");
+    if (idxRaw === undefined) { res.failed = plan.length; return res; }
+    const idx = cleanIndex(idxRaw), set = {};
+    for (const [k, p] of plan.entries()) {
+        onStep("Making slides " + (k + 1) + " of " + plan.length);
+        const have = await readOnce(store, "slides/" + p.key);
+        if (have === undefined) { res.failed++; continue; }
+        const old = have && Array.isArray(have.slides) && have.slides.length;
+        if (old && have.by !== "review") { res.edited++; continue; }
+        const deck = cleanDeck({ slides: p.slides });
+        try { await store.save("slides/" + p.key, Object.assign(deck, { at: Date.now(), by: "review" })); set[p.key] = countShown(deck); if (old) res.replaced++; else res.made++; }
+        catch { res.failed++; }
+    }
+    if (Object.keys(set).length) {
+        const now = await readOnce(store, "slides/index");
+        const fresh = now === undefined ? idx : cleanIndex(now);
+        Object.assign(fresh.n, set);
         try { await store.save("slides/index", Object.assign({}, fresh, { at: Date.now() })); } catch { /* the editor rebuilds counts as decks load */ }
     }
     return res;

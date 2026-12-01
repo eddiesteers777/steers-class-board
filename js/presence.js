@@ -1,7 +1,9 @@
 /* ==========================================
    Anchor Board — Live status: which screens are on, and did the board get my change?
-   Every signed-in board page and Remote checks in here every 20 seconds, and right away
-   whenever it shows a new board state:
+   Every signed-in board page and Remote checks in here every 2.5 minutes while it is in view, and right
+   away whenever what it shows changes (a new board state, hidden, full screen). Nov 29: it used to check in
+   every 20 s, in view or not, and each check-in is a database write plus a read on every open Remote; with
+   a few tabs open all day that used up the free daily database limit.
      teacher/{uid}/screens/{device-tab}   one document per open board or Remote tab
      teacher/{uid}/screens/_ping          "Check now" from a Remote; every open screen answers at once
      teacher/{uid}/settings/screenNames   names the teacher gave each device ("Promethean")
@@ -13,11 +15,11 @@
 import { db } from "./firebase.js";
 import { doc, collection, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
-const BEAT = 20000;          // a check-in every 20 s while open
-const FRESH = 50000;         // heard within 50 s: on
-const QUIET = 180000;        // heard within 3 min: quiet (tab in the background, or a slow network)
+const BEAT = 150000;         // a check-in every 2.5 min while in view (and at once when anything shown changes)
+const FRESH = 200000;        // heard within 3 min 20 s: on
+const QUIET = 600000;        // heard within 10 min: quiet (tab in the background, or a slow network)
 const SHOW_FOR = 12 * 3600e3; // older than 12 h: left off the list
-const DROP_AFTER = 3 * 86400e3; // older than 3 days: removed
+const DROP_AFTER = 24 * 3600e3; // older than a day: removed (every Remote reads each one when it opens)
 
 function deviceLabel() {
     const ua = navigator.userAgent || "";
@@ -65,14 +67,16 @@ export function startPresence(api) {
             ct: api.now(), t: serverTimestamp(),
         };
     }
+    let lastBeat = 0;
     function beat() {
-        clearTimeout(soon); soon = 0;
+        clearTimeout(soon); soon = 0; lastBeat = Date.now();
         const b = body(), k = JSON.stringify([b.showing, b.full, b.vis, b.screen, b.period, b.day, b.week, b.panels, b.look, b.conn, b.got.at, b.got.by, b.pong]);
         last = k;
         setDoc(me, b).catch(() => { /* the next check-in tries again */ });
     }
     const beatSoon = () => { if (!soon) soon = setTimeout(beat, 250); };
-    timer = setInterval(beat, BEAT);
+    // Only a tab in view checks in on the clock; a hidden tab said "hidden" when it was hidden and stays quiet.
+    timer = setInterval(() => { if (document.visibilityState !== "hidden" && Date.now() - lastBeat >= BEAT - 1000) beat(); }, 20000);
     document.addEventListener("visibilitychange", beatSoon);
     document.addEventListener("fullscreenchange", beatSoon);
     window.addEventListener("online", beatSoon);

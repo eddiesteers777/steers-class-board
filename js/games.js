@@ -15,7 +15,7 @@
    Class vs. Teacher (the whole class plays together against the teacher).
 ========================================== */
 
-import { shortNames } from "./vaultCore.js?v=75";
+import { shortNames } from "./vaultCore.js?v=76";
 import * as PC from "./profileCore.js?v=2";
 import { credit as creditProfiles } from "./profiles.js?v=2";
 

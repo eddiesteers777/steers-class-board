@@ -6,29 +6,31 @@
    saving (the week carries a "checked" stamp); the page shows that stamp and flags any answer edited after it.
    ?demo keeps everything on this device. ?week=week6 opens a given week.
 ========================================== */
-import { WEEKS as PUBLISHED } from "../data/weeks.js?v=63";
+import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
-import { weekIdFor } from "./weeksLive.js?v=58";
-import { publishWeek, unpublishWeek, classUrl, parentMessage } from "./publish.js?v=61";
+import { weekIdFor } from "./weeksLive.js?v=59";
+import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=66";
 import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
-import { bankFor, openBankPicker } from "./bankPick.js?v=2";
+import { bankFor, openBankPicker } from "./bankPick.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=1";
-import { printPapers, saveToDrive } from "./weekPack.js?v=1";
+import { allPapers } from "./weekPapers.js?v=7";
+import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=9";
 import * as Drive from "./drive.js?v=2";
-import { buildWeekSlides, plannedDecks } from "./weekSlides.js?v=2";
+import * as Gmail from "./gmail.js?v=1";
+import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=8";
+import { taughtDays, papersOf, keptIds, mergeWeek, redoWords, liveNotes, DAYS as RDAYS } from "./replan.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const LABEL = { "8th": "8th Grade", "7th": "7th Grade", "8th-acc": "8th Accelerated" };
 
-let index = { weeks: [] }, id = "", week = null, plan = null, cls = "8th", dirty = false, my = 0, uid = "", parentSet = { questions: "" }, co = {}, coSet = {}, bank = [];
+let wfAt = 0, index = { weeks: [] }, id = "", week = null, plan = null, cls = "8th", dirty = false, my = 0, uid = "", parentSet = { questions: "" }, co = {}, coSet = {}, bank = [];
 const canPublish = () => !!(store.rooms && uid);
 
 /* ---------- which weeks ---------- */
@@ -90,7 +92,7 @@ function checks(w, p) {
                 else if (!wr.length) noWrong.push(n + 1);
                 else if (wr.some((v) => String((v && v.a) || v).trim() === String(x.a).trim())) bad(L + ": a likely wrong answer on card " + (n + 1) + " equals the answer.");
             });
-            if (noWrong.length) warn(L + ": " + (noWrong.length === sd.cards.length ? "no speed dating card has" : "speed dating " + (noWrong.length === 1 ? "card " : "cards ") + noWrong.join(", ") + (noWrong.length === 1 ? " has" : " have")) + " likely wrong answers for the key." + (sd.cards.some((x) => x && x.src === "bank") ? " Bank problems carry answers only; add the common mistakes by hand or ask Claude." : ""));
+            if (noWrong.length) warn(L + ": " + (noWrong.length === sd.cards.length ? "no speed dating card has" : "speed dating " + (noWrong.length === 1 ? "card " : "cards ") + noWrong.join(", ") + (noWrong.length === 1 ? " has no" : " have no")) + " likely wrong answers for the key." + (sd.cards.some((x) => x && x.src === "bank") ? " Bank problems carry answers only; add the common mistakes by hand or ask Claude." : ""));
         }
         // Quiz or test, the modified group's papers, and sub days: the papers Week Builder prints (js/moreSheets.js)
         const qz = c.quiz, sameAns = (x, v) => String((v && v.a) || v).trim() === String(x.a).trim();
@@ -152,8 +154,11 @@ function checks(w, p) {
     const rp = repeats(w, bank);
     if (rp.same.length) rp.same.slice(0, 6).forEach((x) => bad((LABEL[x.cls] || x.cls) + ": the same " + x.kind.toLowerCase() + " question is in the week twice: \u201c" + plain(x.q).slice(0, 70) + "\u201d."));
     if (rp.earlier.length) out.push(["info", rp.earlier.length + (rp.earlier.length === 1 ? " question was" : " questions were") + " already used in an earlier week (fine as spiral review; the key should say so)."]);
+    // Nov 28 audit: the plan can change after Claude built the week (a quiz day moved, a standard added).
+    if (p && p.at && wfAt && p.at > wfAt + 60000) warn("You changed the plan on " + new Date(p.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + ", after this week was built. Check the days you changed, or ask Claude to build the week again.");
     const ck = w.checked;
-    if (ck && ck.n) ok(ck.n + " answers recomputed by Claude" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ".");
+    if (ck && ck.n && ck.src === "bank") ok(ck.n + " answers come straight from the checked question bank (built on the site" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ").");
+    else if (ck && ck.n) ok(ck.n + " answers recomputed by Claude" + (ck.at ? " on " + new Date(ck.at).toLocaleDateString([], { month: "short", day: "numeric" }) : "") + ".");
     else warn("The answers do not carry Claude's check yet. Ask Claude to check this week before approving.");
     if (edited) warn(edited + (edited === 1 ? " answer was" : " answers were") + " changed by hand after the check. Look at " + (edited === 1 ? "it" : "them") + " once more.");
     if (!out.some((x) => x[0] !== "ok")) ok("Every day has its agenda, target and bellringers, and the dates match the calendar.");
@@ -213,8 +218,78 @@ function drawActions() {
         const op = el("a", "btn ghost", "Open Board Builder slides"); op.href = "studio.html" + (demo ? "?demo" : "") + "#slides"; op.style.textDecoration = "none";
         const ra = el("div", "rv-acts"); ra.append(mk, op); sl.appendChild(ra); box.appendChild(sl);
     }
+    if (approved() && plan) drawReplan(box);
+    if (!approved() && week.built && week.built.by === "site" && plan) {
+        const rb = el("button", "btn ghost", "Build again from the plan"); rb.type = "button";
+        rb.title = "Makes the week again from your plan as it is now. Changes you made on this page are replaced.";
+        rb.onclick = () => { if (confirm("Build the week again from your plan? Changes you made on this page are replaced.")) buildOnSite(rb); };
+        box.appendChild(rb);
+    }
     const pr = el("a", "btn ghost", "Change one paper in Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; box.appendChild(pr);
     drawPaper(); drawPages(); drawClose();
+}
+/* ---------- change the rest of an approved week (Eddie, Nov 30): taught days and printed papers stay ---------- */
+let rpWeek = "", rpTaught = null, rpKeep = null, rpBusy = false, rpNote = "";
+function drawReplan(box) {
+    if (rpWeek !== id || !rpTaught) {
+        rpWeek = id; rpTaught = taughtDays(plan); rpKeep = {}; rpNote = "";
+        papersOf(week, plan, rpTaught).forEach((p) => { rpKeep[p.key] = p.printed; });
+    }
+    const wrap = el("div", "rv-slides rv-replan");
+    wrap.appendChild(el("h3", "rv-h3", "Change the rest of the week"));
+    const changed = plan.at && wfAt && plan.at > wfAt + 60000;
+    wrap.appendChild(el("p", "pw-sendp", (changed ? "Your plan changed after this week was built. " : "") + "Change the plan in Plan the Week, then come back here. Days you already taught and papers you already printed stay exactly as they are. The rest is made again from the plan, slides too."));
+    const school = (plan.days || []).map((d) => !!(d && d.school));
+    wrap.appendChild(el("p", "rv-extras", "Days already taught (tap to change):"));
+    const chips = el("div", "pw-chips");
+    RDAYS.forEach((name, i) => {
+        if (!school[i]) return;
+        const b = el("button", "pw-chip", name.slice(0, 3) + (rpTaught[i] ? " · taught" : " · redo")); b.type = "button";
+        b.setAttribute("aria-pressed", String(rpTaught[i])); b.disabled = rpBusy;
+        b.onclick = () => { rpTaught[i] = !rpTaught[i]; drawActions(); };
+        chips.appendChild(b);
+    });
+    wrap.appendChild(chips);
+    const papers = papersOf(week, plan, rpTaught);
+    if (papers.length) {
+        wrap.appendChild(el("p", "rv-extras", "Already printed? Ticked papers stay as printed, so the board matches the paper in hand:"));
+        const list = el("div", "rv-printed");
+        papers.forEach((p) => {
+            const lab = el("label", "rv-check"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!rpKeep[p.key]; cb.disabled = rpBusy;
+            cb.onchange = () => { rpKeep[p.key] = cb.checked; };
+            lab.append(cb, el("span", null, p.label)); list.appendChild(lab);
+        });
+        wrap.appendChild(list);
+    }
+    const words = redoWords(rpTaught.map((t, i) => t || !school[i]));
+    if (rpNote) wrap.appendChild(el("p", "pw-sendp rv-rpnote", rpNote));
+    const go = el("button", "btn go", words ? "Redo " + words + " from my plan" : "Every day is taught"); go.type = "button";
+    go.disabled = rpBusy || !words || dirty; if (dirty) go.title = "Save your changes first";
+    go.onclick = () => { if (confirm("Redo " + words + " from your plan?\n\nTaught days and their slides stay as they are. Ticked papers stay as printed. Slides you changed yourself in Board Builder stay too.")) replan(); };
+    wrap.appendChild(go);
+    box.appendChild(wrap);
+}
+async function replan() {
+    if (rpBusy || !week || !plan) return; rpBusy = true; rpNote = "Building from your plan…"; drawActions();
+    const school = (plan.days || []).map((d) => !!(d && d.school)), taught = rpTaught.slice(), keep = Object.assign({}, rpKeep);
+    try {
+        const S = await import("./siteWeek.js?v=8");
+        const r = await S.buildWeekFromPlan(Object.assign({ id }, plan), { avoid: keptIds(week, taught, keep) });
+        const before = week; week = mergeWeek(week, r.week, taught, keep);
+        rpNote = "Saving…"; drawActions();
+        if (!(await saveWeek())) { week = before; throw new Error("could not save, nothing was changed"); }   // an approved week: also posts the Class Pages and the question bank
+        const redo = taught.map((t, i) => !t && school[i]);
+        const sr = await redoWeekSlides(store, week, redo, (t) => { rpNote = t; const n = document.querySelector(".rv-rpnote"); if (n) n.textContent = t; });
+        const bits = ["Redid " + redoWords(taught.map((t, i) => t || !school[i])) + " from your plan. Taught days stayed as they were"];
+        const kept = papersOf(week, plan, taught).filter((p) => keep[p.key]).map((p) => p.label.toLowerCase());
+        if (kept.length) bits.push("Kept as printed: " + kept.join(", "));
+        if (sr.made + sr.replaced) bits.push("New slides for " + (sr.made + sr.replaced) + (sr.made + sr.replaced === 1 ? " lesson" : " lessons"));
+        if (sr.edited) bits.push(sr.edited + (sr.edited === 1 ? " lesson has" : " lessons have") + " slides you changed yourself, so " + (sr.edited === 1 ? "it was" : "they were") + " left alone");
+        if (sr.failed) bits.push(sr.failed + (sr.failed === 1 ? " lesson's slides" : " lessons' slides") + " could not be reached. Tap Redo again to try");
+        bits.push(...liveNotes(r.notes, taught, week));
+        rpNote = bits.join(". ") + ".";
+    } catch (e) { rpNote = "Stopped: " + ((e && e.code) || (e && e.message) || "connection") + ". Taught days were not touched."; }
+    rpBusy = false; draw();
 }
 /* Slides: made from the plan for every lesson that has none (js/weekSlides.js). */
 let slideBusy = false, slideNote = "";
@@ -231,18 +306,29 @@ async function makeSlides() {
     finally { slideBusy = false; drawActions(); }
 }
 /* Paper for this week: every student paper and key, in Drive order. Print a class's set in one go, or save it all to Drive as Google Docs. */
-let paperBusy = false, paperNote = "", paperLinks = {};
+const TEACHER_ONLY = new Set(["subplan"]);   // not a key, but the teacher's copy only
+let SUB_BANK = null, subBankAsked = false;
+let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {};
 function drawPaper() {
     const box = $("paper"); if (!box) return; box.textContent = ""; if (!week) return;
-    const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href });
+    if (!SUB_BANK && !subBankAsked && Object.values(week.classes || {}).some((c) => c && c.sub)) {   // Dec 1: a sub day gets a self-checking worksheet from the bank (js/subStyle.js)
+        subBankAsked = true; import("./stdBank.js?v=6").then(async (m) => { SUB_BANK = { items: await m.loadStdBank(), inClass: m.inClass }; if (week && !paperBusy) drawPaper(); }).catch(() => {});
+    }
+    const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href, bank: SUB_BANK && SUB_BANK.items, inClass: SUB_BANK && SUB_BANK.inClass });
     box.appendChild(el("h2", "rv-h2", "Paper for this week"));
     box.appendChild(el("p", "rv-extras", "Everything to print, in your Drive order: 0 Weekly first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
     const list = el("div", "pk-classes");
     groups.forEach((g) => {
+        // Nov 28 audit: one "student papers" job mixed the class set with the modified group's papers and the sub plan, so printing
+        // it at the class's copy count printed the sub plan and the Alternate Assignments 55 times. Three jobs now, one copy count each.
         const card = el("section", "pw-class pk-class"), stu = g.papers.filter((p) => !p.key), keys = g.papers.filter((p) => p.key);
+        const set = stu.filter((p) => !p.alt && !TEACHER_ONLY.has(p.id)), alts = stu.filter((p) => p.alt), mine = keys.concat(stu.filter((p) => TEACHER_ONLY.has(p.id)));
         card.appendChild(el("h3", null, LABEL[g.cid] || g.label));
         if (!g.papers.length) { card.appendChild(el("p", "rv-extras", "No papers in this class's week yet.")); list.appendChild(card); return; }
-        card.appendChild(el("p", "pk-count", stu.length + (stu.length === 1 ? " paper" : " papers") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
+        card.appendChild(el("p", "pk-count", set.length + (set.length === 1 ? " paper" : " papers") + " for the class" + (alts.length ? ", " + alts.length + " for the modified group" : "") + " and " + keys.length + (keys.length === 1 ? " key" : " keys")));
+        // How many copies (Nov 28, Eddie: "are the clicks to print ... seamless"): the print window cannot be told, so the card says it
+        { const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => [p[0], (ROSTERS[p[0]] || []).filter(Boolean).length]), n = pers.reduce((a, p) => a + p[1], 0);
+          if (n) { const c = el("p", "pk-copies"); c.append(el("b", null, n + " copies"), document.createTextNode(" of the class set (" + pers.map((p) => p[0] + " " + p[1]).join(" · ") + ")" + (alts.length ? ". Modified group: one for each student in it." : ".") + " Keys and the sub plan: one copy.")); card.appendChild(c); } }
         const det = el("details", "pk-list"); det.appendChild(el("summary", null, "See the files"));
         const ol = el("ol"); g.papers.forEach((p) => { const li = el("li", p.key ? "pk-key" : "", p.file); if (p.alt) li.appendChild(el("span", "pk-alt", "Alternate Assignments")); ol.appendChild(li); }); det.appendChild(ol); card.appendChild(det);
         const acts = el("div", "rv-acts");
@@ -259,8 +345,31 @@ function drawPaper() {
             };
             acts.appendChild(b);
         };
-        one("Print student papers", stu, "Student papers", "btn go");
-        one("Print keys", keys, "Teacher keys", "btn");
+        one("Print class set", set, "Class set", "btn go");
+        if (alts.length) one("Print modified group", alts, "Modified group", "btn");
+        one(mine.length > keys.length ? "Print keys and sub plan" : "Print keys", mine, "Teacher copies", "btn");
+        {   // Download as Word: Nov 30 (Eddie: "download each individual document separately"), one .docx per paper and key, not a .zip
+            const b = el("button", "btn ghost pk-word", "Word files"); b.type = "button"; b.disabled = !g.papers.length || paperBusy;
+            b.title = "Download every paper and key for this class as its own Word file (.docx), to edit";
+            b.onclick = async () => {
+                if (paperBusy) return; paperBusy = true; drawPaper();
+                const btn = () => document.querySelector('#paper .pk-word[data-cid="' + g.cid + '"]');
+                try {
+                    const res = await wordFiles(week, g.papers, (n, t) => { const x = btn(); if (x) x.textContent = "Making Word files " + n + " of " + t + "…"; });
+                    const W = await import("./wordDoc.js?v=5");
+                    let n = 0;
+                    for (const f of res.files) {   // one at a time, with a short gap, so the browser keeps every one
+                        W.saveFile(f.blob, f.name); n++;
+                        const x = btn(); if (x) x.textContent = "Downloading " + n + " of " + res.files.length + "…";
+                        await new Promise((ok) => setTimeout(ok, 700));
+                    }
+                    const ask = " If Chrome asks to allow this site to download multiple files, tap Allow.";
+                    status(res.failed.length ? n + " Word files downloaded; these could not be made: " + res.failed.join(", ") : n + " Word files downloaded, one per paper." + ask, res.failed.length ? "bad" : "ok");
+                } catch (e) { status("Could not make the Word files (" + ((e && e.message) || "error") + ")", "bad"); }
+                finally { paperBusy = false; drawPaper(); }
+            };
+            b.dataset.cid = g.cid; acts.appendChild(b);
+        }
         if (paperLinks[g.cid]) { const a = el("a", "btn ghost", "Open in Drive"); a.href = "https://drive.google.com/drive/folders/" + encodeURIComponent(paperLinks[g.cid]); a.target = "_blank"; a.rel = "noopener"; a.style.textDecoration = "none"; acts.appendChild(a); }
         card.appendChild(acts); list.appendChild(card);
     });
@@ -270,9 +379,75 @@ function drawPaper() {
     if (demo) sv.title = "Not in test mode";
     sv.onclick = () => saveWeekToDrive(groups);
     drive.appendChild(sv);
-    drive.appendChild(el("p", "rv-extras pk-note", paperNote || "Makes a Google Doc for each paper in Anchor Board > Lessons > class > nine weeks > week, so you can open, change or share them. A paper already saved there is left as it is, so saving again only adds what is missing. Fractions in the Docs read ¾ style; the printed papers keep stacked fractions."));
+    drive.appendChild(el("p", "rv-extras pk-note", paperNote || "Makes a Google Doc for each paper in Anchor Board > Lessons > class > nine weeks > week, so you can open, change or share them. A paper already saved there is left as it is, so saving again only adds what is missing. Fractions stay stacked, made from the same Word files as the Word buttons."));
     box.appendChild(drive);
-    if (!demo) Drive.prepare();
+    drawMail(box, groups);
+    if (!demo) { Drive.prepare(); Gmail.prepare(); }
+}
+/* Email the whole week (Nov 30, Eddie: "a send to email button for all of the files each week"). Every paper and key,
+   every class, as Word files attached, sent from the Google account he picks to the address he types (saved in
+   settings/email, never in the code). Free: it goes through his own Gmail, no mail service. */
+let mailSet = { to: "" }, mailNote = "";
+const okAddress = (s) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(String(s || "").trim());
+function drawMail(box, groups) {
+    const wrap = el("div", "pk-drive pk-mail");
+    wrap.appendChild(el("h3", null, "Email the whole week"));
+    const row = el("div", "rv-acts");
+    const inp = el("input", "pk-mailto"); inp.type = "email"; inp.placeholder = "Send to (your email)"; inp.value = mailSet.to || ""; inp.autocomplete = "email";
+    inp.setAttribute("aria-label", "Email address to send the week to");
+    const go = el("button", "btn", "Email every file"); go.type = "button";
+    const can = () => !paperBusy && !demo && okAddress(inp.value) && groups.some((g) => g.papers.length);
+    go.disabled = !can(); if (demo) go.title = "Not in test mode";
+    inp.oninput = () => {
+        mailSet.to = inp.value.trim(); go.disabled = !can();
+        clearTimeout(inp._t); if (!okAddress(mailSet.to)) return;
+        inp._t = setTimeout(() => { if (!demo) store.save("settings/email", { to: mailSet.to }).catch(() => {}); }, 600);
+    };
+    go.onclick = () => emailWeek(groups);
+    row.append(inp, go); wrap.appendChild(row);
+    wrap.appendChild(el("p", "rv-extras pk-mailnote", mailNote || "Sends every paper and key for every class as Word files, from the Google account you pick, to the address above. Keys are included, so send it to yourself only."));
+    box.appendChild(wrap);
+}
+async function emailWeek(groups) {
+    const to = String(mailSet.to || "").trim();
+    if (paperBusy || !okAddress(to)) return; paperBusy = true;
+    const say = (t) => { mailNote = t; const n = document.querySelector("#paper .pk-mailnote"); if (n) n.textContent = t; };
+    drawPaper(); say("Waiting for Google…");
+    try {
+        if (!Gmail.connected()) await Gmail.connect({ pick: true });
+        const total = groups.reduce((n, g) => n + g.papers.length, 0), byClass = [], failed = [];
+        let done = 0;
+        for (const g of groups) {
+            if (!g.papers.length) continue;
+            const r = await wordFiles(week, g.papers, () => { done++; say("Making Word files " + done + " of " + total + "…"); });
+            byClass.push({ name: LABEL[g.cid] || g.label, cid: g.cid, files: r.files }); failed.push(...r.failed);
+        }
+        // One email when it fits; otherwise one per class, and a class too big for one email is split in parts
+        const all = byClass.flatMap((c) => c.files), mails = [];
+        if (Gmail.sizeOf(all) <= Gmail.MAX_BYTES) mails.push({ title: "every paper and key", classes: byClass });
+        else byClass.forEach((c) => {
+            const parts = [[]]; c.files.forEach((f) => { const cur = parts[parts.length - 1]; if (cur.length && Gmail.sizeOf(cur.concat(f)) > Gmail.MAX_BYTES) parts.push([f]); else cur.push(f); });
+            parts.forEach((p, i) => mails.push({ title: c.name + (parts.length > 1 ? " (part " + (i + 1) + " of " + parts.length + ")" : ""), classes: [{ name: c.name, cid: c.cid, files: p }] }));
+        });
+        const label = week.label || id;
+        for (let i = 0; i < mails.length; i++) {
+            const m = mails[i], files = m.classes.flatMap((c) => c.files);
+            say(mails.length > 1 ? "Sending email " + (i + 1) + " of " + mails.length + "…" : "Sending…");
+            const lines = ["Every paper and key for " + label + ", as Word files (" + files.length + " attached).", ""];
+            m.classes.forEach((c) => {
+                lines.push(c.name + ":"); c.files.forEach((f) => lines.push("  " + f.name));
+                if (paperLinks[c.cid]) lines.push("  Google Drive folder: https://drive.google.com/drive/folders/" + encodeURIComponent(paperLinks[c.cid]));
+                lines.push("");
+            });
+            if (failed.length && i === 0) lines.push("Could not be made, so not attached: " + failed.join(", "), "");
+            lines.push("Sent from Anchor Board. Teacher keys are attached, so keep this email to yourself.");
+            await Gmail.send({ to, subject: label + " - " + m.title + " (Anchor Board)", text: lines.join("\n"), files });
+        }
+        if (!demo) store.save("settings/email", { to, last: { week: id, at: Date.now(), files: all.length } }).catch(() => {});
+        say("Sent to " + to + ": " + all.length + " Word files in " + (mails.length === 1 ? "one email" : mails.length + " emails") + "." + (failed.length ? " Could not be made: " + failed.join(", ") + "." : ""));
+    } catch (e) {
+        say(e && e.code && String(e.code).startsWith("mail/") ? Gmail.sayError(e) : "Stopped: " + ((e && e.message) || "something went wrong") + ". Tap again to send.");
+    } finally { paperBusy = false; const keep = mailNote; drawPaper(); mailNote = keep; say(keep); }
 }
 async function saveWeekToDrive(groups) {
     if (paperBusy) return; paperBusy = true;
@@ -284,7 +459,7 @@ async function saveWeekToDrive(groups) {
         if (!Drive.connected()) await Drive.connect({ pick: !S || !S.account, hint: (S && S.account) || "" });
         const r = await saveToDrive(week, groups, B, say);
         paperLinks = r.folders;
-        say("Saved to Google Drive: " + r.made + (r.made === 1 ? " new Doc" : " new Docs") + (r.kept ? ", " + r.kept + " already there and left as they were" : "") + "." + (r.failed.length ? " Could not save: " + r.failed.join(", ") + ". Tap again to try those." : ""));
+        say("Saved to Google Drive: " + r.made + (r.made === 1 ? " new Doc" : " new Docs") + (r.kept ? ", " + r.kept + " already there and left as they were" : "") + "." + (r.plain ? " " + r.plain + (r.plain === 1 ? " was" : " were") + " saved the older way, with fractions as ¾." : "") + (r.failed.length ? " Could not save: " + r.failed.join(", ") + ". Tap again to try those." : ""));
     } catch (e) {
         say(e && e.code && String(e.code).startsWith("drive/") ? Drive.sayError(e) : "Stopped: " + ((e && e.message) || "something went wrong") + ". Tap again to finish; what is already saved stays.");
     } finally { paperBusy = false; const keep = paperNote; drawPaper(); paperNote = keep; say(keep); }
@@ -308,9 +483,13 @@ function drawClose() {
     });
 }
 /* Class Pages: each class's public link and its parent message, ready to paste into Thrillshare. */
-function copyBtn(text, label) {
+function copyBtn(text, label, html) {
     const b = el("button", "btn", label || "Copy"); b.type = "button";
-    b.onclick = async () => { try { await navigator.clipboard.writeText(typeof text === "function" ? text() : text); const o = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = o), 1600); } catch (e) { status("Copy did not work on this device", "bad"); } };
+    const rich = async (t) => {   // bold and links survive the paste (Thrillshare, email); plain text where the device has no rich copy
+        if (html && window.ClipboardItem && navigator.clipboard.write) { try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html(t)], { type: "text/html" }), "text/plain": new Blob([t], { type: "text/plain" }) })]); return; } catch (e) { /* plain below */ } }
+        await navigator.clipboard.writeText(t);
+    };
+    b.onclick = async () => { try { await rich(typeof text === "function" ? text() : text); const o = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = o), 1600); } catch (e) { status("Copy did not work on this device", "bad"); } };
     return b;
 }
 function drawPages() {
@@ -318,6 +497,7 @@ function drawPages() {
     box.appendChild(el("h2", "rv-h2", "Class Pages and parent messages"));
     if (!canPublish()) { box.appendChild(el("p", "rv-extras", demo ? "Class Pages are not made in this test mode." : "Class Pages could not be made from this device.")); return; }
     box.appendChild(el("p", "rv-extras", "Each class has one link that always shows the current week, with every student paper and no answers. Put it in Schoology once; it never changes."));
+    { const ab = el("a", "btn ghost", "Edit About this class (syllabus and contact)"); ab.href = "classinfo.html"; ab.style.textDecoration = "none"; box.appendChild(ab); }   // Dec 1
     const qf = el("label", "pw-field"); qf.appendChild(el("span", "pw-lab", "Questions line in every message"));
     const qi = edit(parentSet.questions, (v) => { parentSet.questions = v; }, "Questions line"); qi.placeholder = "Example: Questions? Email me at …";
     qi.oninput = () => { parentSet.questions = qi.value; clearTimeout(qi._t); qi._t = setTimeout(async () => { try { await store.save("settings/parent", parentSet); } catch (e) { /* keeps the text on screen */ } drawMsgs(); }, 600); };
@@ -334,7 +514,7 @@ function drawMsgs() {
         card.appendChild(row);
         const msg = el("textarea", "pw-in rv-msg"); msg.rows = 12; msg.value = parentMessage(week, k, plan, url, parentSet.questions); msg.setAttribute("aria-label", (LABEL[k] || k) + " parent message");
         card.appendChild(msg);
-        const acts = el("div", "rv-acts"); acts.appendChild(copyBtn(() => msg.value, "Copy message"));
+        const acts = el("div", "rv-acts"); acts.appendChild(copyBtn(() => msg.value, "Copy message", parentMessageHtml));
         const th = el("a", "btn ghost", "Open Thrillshare"); th.href = "https://scs-schools.rooms.thrillshare.com/rooms"; th.target = "_blank"; th.rel = "noopener"; th.style.textDecoration = "none"; acts.appendChild(th);
         card.appendChild(acts); list.appendChild(card);
     });
@@ -434,6 +614,12 @@ function emptyState() {
     if (!plan) { s.appendChild(el("p", "pw-sendp", "There is no plan for this week yet. Start in Plan the Week, send it to Claude, and the finished week shows up here.")); const a = el("a", "btn go big", "Plan the Week"); a.href = "plan.html?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); }
     else if (plan.status !== "sent") { s.appendChild(el("p", "pw-sendp", "The plan for " + plan.label + " is saved but not sent to Claude yet.")); const a = el("a", "btn go big", "Finish the plan"); a.href = "plan.html?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); }
     else { s.appendChild(el("p", "pw-sendp", "Claude has the plan for " + plan.label + " but has not saved the week yet. When it does, it shows up here on its own. Paste this to Claude if you have not:")); const c = el("div", "pw-prompt"); c.appendChild(el("code", null, (plan.brief && plan.brief.prompt) || "")); s.appendChild(c); }
+    if (plan) {   // Nov 28: the week can be built here, from the plan and the question bank, with no Claude
+        const b = el("button", "btn go big", "Build this week on the site"); b.type = "button";
+        b.onclick = () => buildOnSite(b);
+        const or = el("p", "rv-extras", "Or let Claude build it:"); or.style.marginTop = "14px";
+        s.prepend(b, el("p", "rv-extras", "Makes every day, the bellringers, speed dating, the guided notes, the homework packet, the study guide and the quiz from your plan and the checked question bank, in a few seconds. You check it here before anything goes on the board."), or);
+    }
     // Until Claude can save straight into Anchor, the week can come in as the file Claude hands over.
     const lab = el("label", "btn ghost rv-file"); lab.textContent = "Load a week file"; const inp = el("input"); inp.type = "file"; inp.accept = ".json,application/json"; inp.hidden = true; lab.appendChild(inp);
     inp.onchange = async () => {
@@ -451,6 +637,15 @@ function emptyState() {
     s.appendChild(pb);
     box.appendChild(s);
 }
+/** Build the week on the site (js/siteWeek.js): the plan + the question bank, saved like any week file, then checked here. */
+async function buildOnSite(btn) {
+    if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
+    try {
+        const S = await import("./siteWeek.js?v=8"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        week = r.week; await saveWeek(); draw();
+        status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
+    } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }
+}
 /** A week file as text (from a file or pasted from a Claude chat). Code fences and text around the JSON are dropped. */
 async function loadWeekText(text) {
     let w = null; const t = String(text || ""), a = t.indexOf("{"), b = t.lastIndexOf("}");
@@ -464,11 +659,11 @@ function draw() { drawPick(); summary(); $("checks").textContent = ""; $("action
 async function saveWeek() {
     status("Saving…");
     try {
-        await store.save("weekfiles/" + id, { json: JSON.stringify(week), at: Date.now() }); dirty = false; $("saveBtn").hidden = true;
+        const at = Date.now(); await store.save("weekfiles/" + id, { json: JSON.stringify(week), at }); wfAt = at; dirty = false; $("saveBtn").hidden = true;
         if (approved() && canPublish()) { await publishWeek(store, uid, week, plan); await saveBankWeek(store, uid, week, true); }   // keep the Class Pages and the question bank in step
-        status(demo ? "This device only" : "Saved", "ok"); drawChecks();
+        status(demo ? "This device only" : "Saved", "ok"); drawChecks(); return true;
     }
-    catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); }
+    catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); return false; }
 }
 async function setApproved(on) {
     const list = (index.weeks || []).filter((x) => x && x.id !== id);
@@ -486,11 +681,18 @@ async function setApproved(on) {
 $("saveBtn").onclick = saveWeek;
 window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
+/* An approved week posted before the Class Pages carried homework and speed dating (publish v2, Nov 29)
+   is posted again once, quietly, when Week Review opens it. Nothing else changes. */
+async function refreshPub(me) {
+    if (demo || !week || !approved() || !canPublish()) return;
+    try { const d = await store.rooms.get("pub/" + uid + "/weeks/" + id); if (me !== my || (d && (+d.pv || 0) >= PUB_V)) return; await publishWeek(store, uid, week, plan); } catch (e) { /* the next save posts it */ }
+}
+
 /* ---------- open a week ---------- */
 function openWeek(wid) {
     id = wid; week = null; plan = null; dirty = false; $("saveBtn").hidden = true; const me = ++my;
     history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
-    let got = 0; const both = () => { if (me === my && ++got >= 2) { $("skel").hidden = true; $("view").hidden = false; draw(); } };
+    let got = 0; const both = () => { if (me === my && ++got >= 2) { $("skel").hidden = true; $("view").hidden = false; draw(); refreshPub(me); } };
     $("view").hidden = true; $("skel").hidden = false;
     co = {}; store.watch("closeout/" + id, (s) => { if (me !== my || s.pending) return; co = (s.exists && s.data) || {}; if (got >= 2) drawClose(); }, () => {});
     store.watch("plans/" + id, (s) => { if (me !== my || s.pending) return; plan = (s.exists && s.data) || null; if (got >= 2) { summary(); if (!week) emptyState(); else drawChecks(); } else both(); }, both);
@@ -498,7 +700,7 @@ function openWeek(wid) {
         if (me !== my || s.pending || dirty) return;
         if (got >= 2 && document.activeElement && $("content").contains(document.activeElement)) return;
         let w = null; try { w = s.exists && s.data && s.data.json ? JSON.parse(s.data.json) : null; } catch (e) { w = null; }
-        week = w; if (got >= 2) draw(); else both();
+        week = w; wfAt = (w && s.data && +s.data.at) || 0; if (got >= 2) draw(); else both();
     }, both);
 }
 
@@ -508,7 +710,9 @@ else {
     $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
     status(demo ? "This device only" : "Live", "ok"); uid = user.uid || "";
     if (store.rooms && uid && store.rooms.watchAll) store.rooms.watchAll("teacher/" + uid + "/bank", (docs) => { bank = docs.flatMap((d) => (d.data && d.data.items) || []); if (week && !dirty) drawChecks(); }, () => {});
+    store.watch("rosters/all", (s) => { if (s.pending) return; const p = (s.exists && s.data && s.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k]; }); if (week && !paperBusy) drawPaper(); }, () => {});
     store.watch("settings/closeout", (s) => { if (s.pending) return; coSet = (s.exists && s.data) || {}; if (week) drawClose(); }, () => {});
+    store.watch("settings/email", (s) => { if (s.pending) return; const d = (s.exists && s.data) || {}; if (d.to && !mailSet.to) { mailSet.to = String(d.to); if (week && !paperBusy) drawPaper(); } }, () => {});
     store.watch("settings/parent", (s) => { if (s.pending) return; parentSet = Object.assign({ questions: "" }, (s.exists && s.data) || {}); if (week && approved() && !($("pages").contains(document.activeElement))) drawPages(); }, () => {});
     let first = true;
     store.watch("weekfiles/index", (s) => {

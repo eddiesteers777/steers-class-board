@@ -19,13 +19,16 @@
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
 ========================================== */
-import * as V from "./vaultCore.js?v=75";
+import * as V from "./vaultCore.js?v=76";
 import * as F from "./acapFormats.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
+import { setsFor, pickSet } from "./vaultPick.js?v=1";
+import { weekSets } from "./weekSets.js?v=1";
+import { morph } from "./morph.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -61,12 +64,62 @@ const skOpen = (p) => Math.min(V.SKINS.length, Math.max(V.skinsOpen(Math.max(+p.
 const lkMe = (p) => { const s = livePf(p); return s ? { xp: s.xp, lv: s.lv, b: s.b } : null; };
 /** The roster's short names for the game's period (to match typed names to a profile). */
 const rosterShort = () => V.shortNames((A.rosters()[H.per] || []).filter(Boolean));
+let exPick = null;   // the exit ticket being picked on this Remote: [question numbers], or null when the picker is closed
 let SETS = null, setsWatched = false, note = "", busy = "", tab = "players", dtab = "report", peek = "", endArm = 0, resetArm = 0;
 let saveTimer = 0, lastSave = 0, panelSig = "", panelAt = 0, padWatch = null, padFor = "", PAD = null;
+const setKey = (per) => "anchorboard-vset:" + per;
+/** The teacher's last pick for a period on this device ("" when none). */
+/* Nov 30: each week's own sets ("Week 6 Review, 8th Grade"), made from the week file (js/weekSets.js) and listed beside the
+   saved ones. Nothing is written until a room opens with one; then it is saved like any other set. */
+let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null;   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
+function wantBank() {
+    if (bankAsked) return; bankAsked = true;
+    Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=4").then((m) => m.default.items, () => [])))
+        .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
+}
+/** The saved sets plus this week's made ones. */
+function allSets() {
+    if (!SETS) return null;
+    const weeks = (A.weeks && A.weeks()) || [], today = A.today ? A.today() : "";
+    const k = weeks.map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + A.S.week + "|" + today + "|" + SETS.map((s) => s.id + s.title).join(",") + "|" + (BANK ? 1 : 0);
+    if (k !== madeKey) { madeKey = k; try { MADE = weekSets(weeks, A.S.week, today, (A.periods && A.periods()) || [], SETS, BANK); } catch (e) { MADE = []; } }
+    return SETS.concat(MADE.map((x) => x.meta));
+}
+/** Save a made set as an ordinary set (games/s_<id> + games/index) and return it. Saved sets come back as they are. */
+async function keepMade(id) {
+    const made = MADE.find((x) => x.meta.id === id); if (!made) return null;
+    const doc = Object.assign({}, made.doc, { at: Date.now() }), meta = Object.assign({}, made.meta, { at: doc.at });
+    await A.store().save("games/s_" + id, doc);
+    const cur = await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/index");
+    const sets = ((cur && cur.sets) || []).filter((x) => x && x.id && x.id !== id).concat([meta]);
+    await A.store().save("games/index", { sets, at: doc.at });
+    return doc;
+}
+const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
+const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
 const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
 
 export function mountLive(api) { A = api; }
-export const liveSig = () => rev + "#" + loaded + "#" + hosting + "#" + (PAD ? PAD.it : "") + "#" + fbRev;
+export const liveSig = () => stageKey() + "#" + loaded + "#" + hosting + "#" + (PAD ? PAD.it : "") + "#" + fbRev;
+/** What the board's game screen shows right now. During play it changes only when something on screen does (coins,
+    places, the feed, a banner), not on every answer, so the board and the Remote stop rebuilding the whole scene,
+    and its music and moving divers stop catching (Dec 1). Other screens follow every change, as before. */
+let stageK = "", stageAt = 0, stageT = 0;
+function stageKey() {
+    const k = sceneKey(), wait = 1000 - (Date.now() - stageAt);
+    // Many right answers at once: the scene catches up at most once a second (its rows and divers glide for about that long).
+    if (k !== stageK && (k[0] === "r" || stageK[0] === "r" || wait <= 0)) { stageK = k; stageAt = Date.now(); }
+    else if (k !== stageK && !stageT) stageT = setTimeout(() => { stageT = 0; if (A) A.redraw(); }, wait);
+    return stageK;
+}
+function sceneKey() {
+    if (!H || H.status !== "play" || (H.exit && !H.exit.done) || (H.redo && !H.redo.done) || (H.show && P(H.show.id)) || (H.heat && H.heat.on)) return "r" + rev;
+    const now = Date.now(), order = ranked();
+    const top = order.slice(0, 8).map((p) => [p.id, p.nm, p.av, p.c, (+p.st || 0) >= 3 ? 1 : 0, (+p.fog || 0) > now ? 1 : 0, p.lk || "", p.vs || 0, p.at || 0]);
+    const fresh = Object.values(tower.up).some((u) => now - u.at < 8000) || (tower.leadAt && now - tower.leadAt < 4500) ? 1 : 0;
+    return JSON.stringify([H.code, H.title, H.paused ? 1 : 0, bonusOn() ? 1 : 0, lockOn() ? 1 : 0, top, order.length, fresh, (H.feed || []).slice(-6).map((f) => f.t),
+        +H.tr || 0, H.goalHit ? 1 : 0, H.opts.goal, H.opts.board, H.opts.dj, H.opts.djlock, H.dj ? [H.dj.k, H.dj.nm || "", H.dj.at || 0] : 0]);
+}
 const onLive = () => A && A.S.screen === "live";
 const isRemote = () => A.mode() === "remote";
 const running = () => H && (H.status === "lobby" || H.status === "play");
@@ -91,7 +144,15 @@ export function syncLive() {
         unsubH = A.store().watch("games/room", (snap) => {
             if (snap.pending) return;
             const d = snap.exists ? snap.data : null;
-            if (hosting && H && d && d.host === PAGE) return;           // this Remote is the referee: its own copy is newest
+            if (hosting && H && d) {
+                // This Remote is the referee: its own copy is newest, except a question the board picked to go over
+                // while this Remote was asleep (Dec 1: the next check-in used to put the final scores back).
+                if (d.host === PAGE) { if ((+d.rv || 0) > (+H.rv || 0)) { H.review = d.review || null; H.rv = +d.rv; if (H.review && H.heat) H.heat.on = false; rev++; panelSig = ""; A.redraw(); drawLivePanel(true); } return; }
+                // The last check-in of a Remote this one took the game over from: keep ours (it stops on its next read).
+                // Only for this same game: a closed room ({ status: "none" }) or a new game always wins (Dec 1: Close the room
+                // on one Remote came back a few seconds later because the other Remote saved its copy again).
+                if (d.code === H.code && d.status && d.status !== "none" && d.v === 1 && (+d.tk || 0) < (+H.tk || 0)) { saveSoon(true); return; }
+            }
             const was = hosting; H = d && d.v === 1 && d.status && d.status !== "none" ? d : null; loaded = true;
             // A game nobody has touched for a day was left open by mistake: close it, which deletes the students' names and answers.
             if (isRemote() && H && !hosting && Date.now() - Math.max(+H.hb || 0, +H.at || 0) > LEFT_OPEN) { autoClose(); rev++; A.redraw(); return; }
@@ -124,8 +185,13 @@ function ask(op, qi, ans) {
     if (!H) return;
     if ((isRemote() && hosting) || (isRemote() && !hostAlive())) return doMove(op, qi, ans);
     if (!hostAlive() && op === "review") return review(qi, ans);   // no Remote is running it: nobody else is writing
-    A.store().save("games/cmd", { op, qi: qi == null ? -1 : qi, ans: !!ans, n: Date.now(), by: PAGE }).catch((e) => { note = "Could not reach the Remote (" + ((e && e.code) || "connection") + ")."; });
-    if (op === "review") { H.review = qi == null ? null : { qi, ans: !!ans }; rev++; A.redraw(); }   // show it here at once; the Remote's copy follows
+    const n = Date.now();
+    A.store().save("games/cmd", { op, qi: qi == null ? -1 : qi, ans: !!ans, n, by: PAGE }).catch((e) => { note = "Could not reach the Remote (" + ((e && e.code) || "connection") + ")."; });
+    if (op === "review") {
+        H.review = qi == null ? null : { qi, ans: !!ans }; rev++; A.redraw();   // show it here at once; the Remote's copy follows
+        // Dec 1: the Remote that last ran the game may be gone (a closed tab, a phone that slept). If none took the move, save it from here.
+        setTimeout(() => { if (H && +H.cmdN !== n) review(qi, ans); }, 3000);
+    }
 }
 function watchCmd() {
     if (cmdWatched || !isRemote()) return; cmdWatched = true;
@@ -134,11 +200,11 @@ function watchCmd() {
         const d = snap.exists ? snap.data : null, n = d ? +d.n || 0 : 0;
         if (cmdSeen < 0) { cmdSeen = n; return; }   // just opened: never replay an old move
         if (n <= cmdSeen) return; cmdSeen = n;
-        if (hosting && H && d.by !== PAGE) doMove(d.op, +d.qi < 0 ? null : +d.qi, !!d.ans);
+        if (hosting && H && d.by !== PAGE) { H.cmdN = n; doMove(d.op, +d.qi < 0 ? null : +d.qi, !!d.ans); }
     }, () => {});
 }
 function takeHost() {
-    hosting = true; H.host = PAGE; H.hb = Date.now(); saveSoon(true); pfEnsure();
+    hosting = true; H.host = PAGE; H.hb = Date.now(); H.tk = Date.now(); saveSoon(true); pfEnsure();
     if (watchingCode !== H.code) {
         stopPlayers(); watchingCode = H.code; PL = {};
         ensureRoom(H.code);
@@ -165,12 +231,16 @@ async function ensureRoom(code) {
     rev++; panelSig = ""; drawLivePanel(true); A.redraw();
 }
 function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode = ""; PL = {}; }
+/** A teacher move on a Remote that isn't running the game (another tab, the phone, or this Remote after it reloaded)
+    takes the game over first. Then the change sticks (the other Remote's check-ins used to undo it) and this Remote
+    hears the students' answers (an exit ticket started here used to stop after the first question). Dec 1. */
+function claim() { if (H && A && isRemote() && !hosting) takeHost(); }
 
 /** Save the whole game to the teacher's private copy: right away, or bundled within about a second. */
 function saveSoon(now) {
     if (!hosting || !H) return;
     clearTimeout(saveTimer);
-    const go = () => { H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
+    const go = () => { if (!hosting || !H) return; H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/room", clean(H)).catch((e) => { note = "Could not save the game (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
     if (now) go(); else saveTimer = setTimeout(go, Math.max(0, 1200 - (Date.now() - lastSave)));
 }
 function changed(now) { rev++; saveSoon(now); A.redraw(); }
@@ -231,7 +301,7 @@ function handle(id, d, sends) {
         else if ((+p.cd || 0) > Date.now()) { /* slowing down after 2 misses in a row */ }
         else if (H.status === "play" && +a.q === p.qn && p.code && !(H.opts.work !== false && !d.img)) {   // work required: an answer with no pad picture is not taken
             p.ta = (+p.ta || 0) + 1; p.f0 = +p.f0 || Date.now(); p.f1 = Date.now();   // effort for Student Progress: every try, first and last answer time
-            const q = qOf(p, p.qn), typed = String(a.t || "").slice(0, 80), ok = V.sameAnswer(typed, q.a, q.al), qi = p.ord[p.qn % p.ord.length];
+            const q = qOf(p, p.qn), typed = String(a.t || "").slice(0, 80), ok = V.checkAnswer(q, typed), qi = p.ord[p.qn % p.ord.length];
             const second = p.rt === p.qn;   // this is their second (or later) try at this question
             let plus = 0, x2 = [], box = null, taxed = null;
             const steps = H.opts.steps !== false ? V.stepsFor(q) : [];
@@ -396,7 +466,7 @@ const REDO_COINS = 15;
 const redoN = () => 100000 + (H.redo ? H.redo.k : 0);   // a question number no regular question uses
 function redoAnswer(id, p, a) {
     const rd = H.redo; if (+a.q !== redoN() || rd.res[id]) return;
-    const q = H.qs[rd.qi], typed = String(a.t || "").slice(0, 80), ok = V.sameAnswer(typed, q.a, q.al);
+    const q = H.qs[rd.qi], typed = String(a.t || "").slice(0, 80), ok = V.checkAnswer(q, typed);
     rd.res[id] = { ok: ok ? 1 : 0, y: typed.slice(0, 40) };
     const plus = ok ? REDO_COINS : 0; p.c += plus;
     p.fb = { q: redoN(), ok, y: typed, a: ok ? "" : q.a, plus, x2: [], box: null, redo: 1 };
@@ -475,7 +545,8 @@ function setPause(on) {
         if (+H.bonus > 0) H.bonus = +H.bonus + gap;
         if (+H.lock > 0) H.lock = +H.lock + gap;
         Object.values(H.players).forEach((p) => {
-            ["cd", "sh", "fog", "jam", "sbc", "sbs"].forEach((k) => { if ((+p[k] || 0) > 0) p[k] = +p[k] + gap; });
+            // qt and su: the step timers (a stuck student's next step, "read the step") wait out the pause too (Dec 1 audit)
+            ["cd", "sh", "fog", "jam", "sbc", "sbs", "qt", "su"].forEach((k) => { if ((+p[k] || 0) > 0) p[k] = +p[k] + gap; });
             if (p.tax) p.tax.until += gap;
         });
         feed("Back to the game!", "start");
@@ -560,7 +631,9 @@ function missRow(p, ok) {
 }
 
 /* ---------- exit ticket: the class's most-missed questions, no coins and no hacks ---------- */
-const EXIT_N = 3;
+const EXIT_N = 3, EXIT_MAX = 5;
+/** The exit ticket's i-th question. Dec 1: kept on the ticket itself (qs), so a picked question reads the same later. */
+const exitQ = (ex, i) => (ex.qs && ex.qs[i]) || H.qs[ex.qis[i]];
 const exitN = (i) => 200000 + (H.exit ? H.exit.k : 0) * 10 + i;   // question numbers no regular question uses
 /** The questions for the exit ticket: the most missed first, then the ones the class got right least often. */
 function exitPick() {
@@ -568,29 +641,108 @@ function exitPick() {
     const rest = (H.qst || []).map((st, qi) => ({ qi, r: st.n ? st.ok / st.n : 1 })).filter((x) => !missed.includes(x.qi)).sort((a, b) => a.r - b.r).map((x) => x.qi);
     return missed.concat(rest).slice(0, Math.min(EXIT_N, H.qs.length));
 }
-function startExit() {
+function startExit(picked) {
     if (!H || H.status !== "done") return;
-    H.exit = { k: ((H.exit && H.exit.k) || 0) + 1, qis: exitPick(), res: {}, at: Date.now(), done: 0 };
+    claim();
+    const list = (picked && picked.length ? picked : exitPick()).filter((x) => (typeof x === "string" ? bankQ(x) : H.qs[x])).slice(0, EXIT_MAX);
+    const qis = list.map((x) => (typeof x === "string" ? -1 : x));   // -1: a fresh question from the standards bank (not in the game)
+    const qs = list.map((x) => { if (typeof x === "string") return bankQ(x); const q = H.qs[x]; return Object.assign({ q: q.q, a: q.a, al: q.al || [], ch: q.ch || null, c: q.c || "" }, q.fm ? { fm: q.fm } : {}); });
+    H.exit = { k: ((H.exit && H.exit.k) || 0) + 1, qis, qs, res: {}, at: Date.now(), done: 0 }; exPick = null;
     H.review = null; H.redo = H.redo && !H.redo.done ? null : H.redo; H.status = "play"; H.ends = 0; H.bonus = 0; H.show = null; H.paused = 0;
     feed("Exit ticket", "start"); flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
 }
 function exitAnswer(id, p, a) {
     const ex = H.exit, mine = ex.res[id] = ex.res[id] || [], i = mine.length;
     if (i >= ex.qis.length || +a.q !== exitN(i)) return;
-    const q = H.qs[ex.qis[i]], typed = String(a.t || "").slice(0, 80);
-    mine.push({ ok: V.sameAnswer(typed, q.a, q.al) ? 1 : 0, y: typed.slice(0, 40) });
+    const q = exitQ(ex, i), typed = String(a.t || "").slice(0, 80);
+    mine.push({ ok: V.checkAnswer(q, typed) ? 1 : 0, y: typed.slice(0, 40) });
     p.fb = { q: exitN(i), ok: true, y: typed, a: "", plus: 0, x2: [], box: null, exit: 1, last: mine.length >= ex.qis.length ? 1 : 0 };
 }
 function exitView(id) {
     const ex = H.exit, mine = ex.res[id] || [], i = mine.length;
     if (i >= ex.qis.length) return { done: 1, of: ex.qis.length };
-    const q = H.qs[ex.qis[i]];
+    const q = exitQ(ex, i);
     return { i, of: ex.qis.length, q: { n: exitN(i), c: "Exit ticket", t: q.q, f: F.formOf(q), ch: q.ch || null } };
 }
 function finishExit() {
     const ex = H && H.exit; if (!ex || ex.done) return;
     ex.done = 1; ex.end = Date.now(); H.status = "done";
     flush(everyone()); saveSoon(true); panelSig = ""; dtab = "report"; drawLivePanel(true);
+}
+/** Pick the exit ticket (Eddie, Dec 1: "select question for it so it test on specific standards I want"): every question
+    in the game, grouped by standard (its category), the ones nobody answered first, then the ones the class missed most.
+    Starts with the automatic pick (the most missed); tap to add or take off, up to EXIT_MAX. */
+function exitPicker(p) {
+    const st = (qi) => (H.qst || [])[qi] || { n: 0, ok: 0 }, pick = exPick, groups = new Map();
+    H.qs.forEach((q, qi) => { const k = q.c || "Questions"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(qi); });
+    const rank = (qi) => { const t = st(qi); return t.n ? t.ok / t.n : -1; };   // nobody answered: first
+    const set = (list) => { exPick = list; panelSig = ""; drawLivePanel(true); };
+    p.append(hd("Pick the exit ticket"));
+    p.append(el("p", "gpnote", "Tap up to " + EXIT_MAX + " questions. Grouped by standard, with the ones nobody answered first. No coins, no hacks, and students don't see right or wrong."));
+    const top = el("div", "gpbtns vrexpbar");
+    top.append(btn("btn ghost", "Most missed for me", () => set(exitPick())), btn("btn ghost", "Clear", () => set([])));
+    p.append(top);
+    [...groups.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach((k) => {
+        const list = groups.get(k).slice().sort((a, b) => rank(a) - rank(b) || a - b);
+        const unseen = list.filter((qi) => !st(qi).n).length, chosen = list.filter((qi) => pick.includes(qi)).length;
+        const g = el("details", "vrexpg"); g.dataset.id = "g:" + k; if (chosen || groups.size <= 3) g.open = true;
+        const sm = el("summary"); sm.append(el("b", null, k), el("small", null, list.length + (list.length === 1 ? " question" : " questions") + (unseen ? " · " + unseen + " nobody answered" : "") + (chosen ? " · " + chosen + " picked" : "")));
+        g.append(sm);
+        list.forEach((qi) => {
+            const t = st(qi), on = pick.includes(qi), full = !on && pick.length >= EXIT_MAX;
+            const b = btn("vrexpq" + (on ? " on" : "") + (!t.n ? " new" : ""), null, () => set(on ? pick.filter((x) => x !== qi) : pick.concat([qi])));
+            b.dataset.id = "q" + qi; b.disabled = full; b.setAttribute("aria-pressed", String(on));
+            b.append(el("i", "vrexpbox", on ? String(pick.indexOf(qi) + 1) : ""), mathEl("span", "vrexpt", H.qs[qi].q), el("small", null, t.n ? t.ok + " of " + t.n + " right" : "Nobody answered"));
+            g.append(b);
+        });
+        p.append(g);
+    });
+    bankPicker(p);
+    const go = btn("btn go vrbig", pick.length ? "Start the exit ticket (" + pick.length + (pick.length === 1 ? " question)" : " questions)") : "Pick at least 1 question", () => startExit(pick));
+    go.disabled = !pick.length;
+    p.append(go, btn("btn ghost", "Cancel", () => set(null)));
+}
+/* Phase 2 (Dec 1): fresh questions from the standards bank (data/stdbank), for a standard the game didn't cover or
+   questions the class hasn't seen. Picked as "b:<bank id>". The bank's text is turned into a game question the way the
+   Question Maker does it (js/maker.js fromBank). */
+const LET = "ABCDE";
+const bankText = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/\{([^{}/]+)\/([^{}/]+)\}/g, "$1/$2").replace(/§/g, "$").trim();
+const bankShown = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/§/g, "$");
+function bankQ(key) {
+    const x = BANK && BANK.get(String(key).slice(2)); if (!x) return null;
+    const ch = Array.isArray(x.choices) && x.choices.length >= 2 ? x.choices.map(bankText).slice(0, 5) : null;
+    let a = bankText(x.a); const al = [];
+    if (ch && !ch.includes(a)) { const k = LET.indexOf(a.toUpperCase()); a = k >= 0 && ch[k] ? ch[k] : a; }
+    if (!ch && Array.isArray(x.also)) x.also.forEach((t) => { const v = bankText(t); if (v && v !== a && !al.includes(v) && al.length < 4) al.push(v); });
+    return { q: bankShown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, c: "AL " + x.std + (x.part || "") };
+}
+/** The bank files for the Remote's class: 7th, 8th, or 8th Accelerated (Algebra I plus 8th). */
+const bankFor = () => { if (!BANKF) return []; const c = A.S.cls; return c === "7th" ? BANKF.g7 : c === "8th-acc" ? BANKF.alg1.concat(BANKF.g8) : BANKF.g8; };
+const stdOfCat = (c) => { const m = /^AL\s+(.+?)[a-z]?$/.exec(String(c || "").trim()); return m ? m[1] : ""; };
+const normQ = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+let exStd = "";
+function bankPicker(p) {
+    p.append(sec("Fresh questions from the standards bank"));
+    if (!BANKF) { wantBank(); p.append(el("p", "gpnote", "Getting the standards bank…")); return; }
+    const items = bankFor(), mine = [...new Set(H.qs.map((q) => stdOfCat(q.c)).filter(Boolean))];
+    const all = [...new Set(items.map((x) => x.std))], order = mine.filter((s) => all.includes(s)).concat(all.filter((s) => !mine.includes(s)));
+    if (!order.length) { p.append(el("p", "gpnote", "No bank questions for this class.")); return; }
+    if (!order.includes(exStd)) exStd = order[0];
+    const sel = el("select"); sel.setAttribute("aria-label", "Standard");
+    order.forEach((s) => { const o = el("option", null, s + (mine.includes(s) ? " · in this game" : "")); o.value = s; sel.append(o); });
+    sel.value = exStd; sel.onchange = () => { exStd = sel.value; panelSig = ""; sel.blur(); drawLivePanel(true); };
+    const row = el("label", "gpchk vrfield"); row.append(el("span", null, "Standard"), sel); p.append(row);
+    const seen = new Set(H.qs.map((q) => normQ(q.q)));
+    const list = items.filter((x) => x.std === exStd).sort((a, b) => (a.lvl || 2) - (b.lvl || 2) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+    const g = el("div", "vrexpbank"); g.dataset.id = "bank:" + exStd;
+    list.forEach((x) => {
+        const key = "b:" + x.id, on = exPick.includes(key), full = !on && exPick.length >= EXIT_MAX, q = bankQ(key), inGame = seen.has(normQ(q.q));
+        const b = btn("vrexpq" + (on ? " on" : "") + (inGame ? "" : " fresh"), null, () => { exPick = on ? exPick.filter((y) => y !== key) : exPick.concat([key]); panelSig = ""; drawLivePanel(true); });
+        b.dataset.id = key; b.disabled = full; b.setAttribute("aria-pressed", String(on));
+        b.append(el("i", "vrexpbox", on ? String(exPick.indexOf(key) + 1) : ""), mathEl("span", "vrexpt", q.q), el("small", null, ["", "Level 1 · on-ramp", "Level 2 · on level", "Level 3 · stretch"][x.lvl || 2] + (inGame ? " · in this game" : " · new to them") + (q.ch ? " · multiple choice" : "")));
+        g.append(b);
+    });
+    p.append(g);
 }
 /** Each student's exit ticket: [{ id, nm, ok, of, done }], lowest scores first. */
 function exitRows() {
@@ -601,7 +753,7 @@ function exitRows() {
 function exitPanel(p, live) {
     const ex = H.exit, rows = exitRows(), fin = rows.filter((r) => r.n >= r.of).length;
     p.append(hd(live ? "Exit ticket" : "Exit ticket results"));
-    const ol = el("ol", "vrexitqs"); ex.qis.forEach((qi, i) => { const li = el("li"); li.append(mathEl("span", null, H.qs[qi].q)); const n = rows.filter((r) => r.list[i]).length, ok = rows.filter((r) => r.list[i] && r.list[i].ok).length; li.append(el("small", null, n ? " · " + ok + " of " + n + " right" : "")); ol.append(li); }); p.append(ol);
+    const ol = el("ol", "vrexitqs"); ex.qis.forEach((qi, i) => { const li = el("li"); li.append(mathEl("span", null, exitQ(ex, i).q)); const n = rows.filter((r) => r.list[i]).length, ok = rows.filter((r) => r.list[i] && r.list[i].ok).length; li.append(el("small", null, n ? " · " + ok + " of " + n + " right" : "")); ol.append(li); }); p.append(ol);
     p.append(el("p", "gpnote", fin + " of " + rows.length + " finished. No coins, no hacks, and students don't see right or wrong."));
     const box = el("div", "gprows");
     rows.forEach((r) => {
@@ -645,7 +797,7 @@ function setHeat(on, names) {
     boardNow();
 }
 function boardNow() {
-    rev++; panelSig = "";
+    claim(); rev++; panelSig = "";
     if (hosting && running()) saveSoon(true);
     else A.store().save("games/room", clean(H)).catch((e) => { note = "Could not update the board (" + ((e && e.code) || "connection") + ")."; });
     A.redraw(); drawLivePanel(true);
@@ -781,7 +933,9 @@ function byCategory(p) {
 }
 /** Put one question on the board to go over (null: back to the final scores). Saved straight away, even after the game. */
 function review(qi, ans) {
-    H.review = qi == null ? null : { qi, ans: !!ans }; if (qi != null && H.heat) H.heat.on = false; rev++; panelSig = "";
+    claim();
+    H.review = qi == null ? null : { qi, ans: !!ans }; H.rv = (+H.rv || 0) + 1; if (qi != null && H.heat) H.heat.on = false; rev++; panelSig = "";
+    if (hosting) lastSave = Date.now();
     A.store().save("games/room", clean(H)).catch((e) => { note = "Could not update the board (" + ((e && e.code) || "connection") + ")."; });
     A.redraw(); drawLivePanel(true);
 }
@@ -827,11 +981,12 @@ function roomDoc() {
 
 /* ---------- teacher moves ---------- */
 async function openRoom() {
-    const meta = (SETS || []).find((s) => s.id === choice.set); if (!meta || busy) return;
+    const meta = (allSets() || []).find((s) => s.id === choice.set); if (!meta || busy) return;
     busy = "open"; note = ""; panelSig = ""; drawLivePanel(true);
     if (FB) fbOff();   // Vault Raid takes the board
     try {
-        const set = await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
+        const made = MADE.some((x) => x.meta.id === meta.id) && !SETS.some((s) => s.id === meta.id);
+        const set = made ? await keepMade(meta.id) : await A.store().rooms.get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
         const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k))); }));   // fm: an ACAP format (js/acapFormats.js)
         if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
         if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
@@ -840,6 +995,7 @@ async function openRoom() {
         let code = "";
         for (let i = 0; i < 6 && !code; i++) { const c = V.newRoomCode(); try { if (!(await A.store().rooms.get("rooms/" + c))) code = c; } catch (e) { code = c; } }
         if (!code) throw new Error("Could not find a free game code. Try again.");
+        keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         H = { v: 1, code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, mode: choice.names, names, taken: [],
             opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now() };
@@ -864,6 +1020,7 @@ function endGame() {
 }
 async function saveResults() {
     if (!H || H.saved) return;
+    claim();
     const order = ranked(); if (!order.length) return;
     if (!H.rid) H.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const d = new Date(), day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
@@ -993,11 +1150,21 @@ function boardSwitch(p) {
 }
 
 /* ---------- each quarter second ---------- */
+const clockLeft = () => (H && H.status === "play" && H.ends ? Math.max(0, H.ends - (H.paused || Date.now())) : -1);
+/** The game clock as the Remote shows it ("4:05", "Paused · 4:05", "No time limit"). Also used when a clock is built, so it never flashes empty. */
+function clockText() {
+    const left = clockLeft();
+    return H.paused && H.status === "play" && left < 0 ? "Paused" : left < 0 ? (H.status === "play" ? "No time limit" : "") : (H.paused ? "Paused · " : "") + Math.floor(left / 60000) + ":" + ("0" + Math.floor((left % 60000) / 1000)).slice(-2);
+}
+let weeksSeen = "";
 export function tickLive() {
+    // Nov 30: the private weeks (this week's file) can arrive after the set list was drawn; redraw it once they do.
+    if (A && !H && SETS && isRemote() && onLive()) { const k = ((A.weeks && A.weeks()) || []).length + A.S.week; if (k !== weeksSeen) { weeksSeen = k; panelSig = ""; drawLivePanel(true); } }
     if (!A || !H) return;
+    // A banner that times out (a climb arrow, "takes the lead") changes the scene with no new answer: catch it up.
+    if (onLive() && !stageT && H.status === "play" && sceneKey() !== stageK) A.redraw();
     const c = document.getElementById("liveClock"), pc = document.getElementById("livePClock");
-    const left = H.status === "play" && H.ends ? Math.max(0, H.ends - (H.paused || Date.now())) : -1;
-    const txt = H.paused && H.status === "play" && left < 0 ? "Paused" : left < 0 ? (H.status === "play" ? "No time limit" : "") : (H.paused ? "Paused · " : "") + Math.floor(left / 60000) + ":" + ("0" + Math.floor((left % 60000) / 1000)).slice(-2);
+    const left = clockLeft(), txt = clockText();
     if (c) { c.textContent = txt.replace("Paused · ", ""); c.classList.toggle("hot", left >= 0 && left < 30000 && !H.paused); c.classList.toggle("paused", !!H.paused); }
     if (pc) pc.textContent = txt;
     const bl = H.bonus ? Math.max(0, +H.bonus - Date.now()) : 0, bb = document.getElementById("liveBonusBtn"), bs = document.getElementById("liveBonus");
@@ -1158,6 +1325,9 @@ function towerEl(order) {
     if (first !== tower.lead) { if (tower.lead && first) tower.leadAt = now; tower.lead = first; }
     return lead;
 }
+/** A diver's face is drawn once per outfit, not on every redraw (it was most of the scene's cost). */
+const FACES = new Map();
+function faceSvg(lk) { let s = FACES.get(lk); if (!s) { if (FACES.size > 200) FACES.clear(); s = Buddy.svg(lk, { face: true, size: 40 }); FACES.set(lk, s); } return s; }
 function seaEl(order) {
     const sea = el("div", "vrsea"), now = Date.now(), top = order.length ? order[0].c : 0, scale = V.depthScale(top);
     sea.setAttribute("role", "img"); sea.setAttribute("aria-label", "Deep Dive: each diver sinks deeper as they earn coins");
@@ -1179,7 +1349,7 @@ function seaEl(order) {
         const k = V.skin(p.vs)[3], bob = loopAt(el("div", "vrbob"), 3200 + li * 260, li * 500);
         bob.innerHTML = '<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M8 26c0-12 10-20 24-20s24 8 24 20-10 20-24 20S8 38 8 26z" fill="' + k.door + '" stroke="' + k.ring + '" stroke-width="3"/><rect x="28" y="0" width="7" height="9" rx="2" fill="' + k.ring + '"/><path d="M56 22l7-5v18l-7-5z" fill="' + k.ring + '"/><circle cx="30" cy="26" r="12" fill="#E8F6FF" stroke="' + k.ring + '" stroke-width="3"/></svg>';
         const port = el("span", "vrport" + (H.opts.board && p.lk ? " bdport" : ""));
-        if (H.opts.board && p.lk) port.innerHTML = Buddy.svg(p.lk, { face: true, size: 40 }); else port.textContent = H.opts.board ? V.avatar(p.av)[0] : String(i + 1);
+        if (H.opts.board && p.lk) port.innerHTML = faceSvg(p.lk); else port.textContent = H.opts.board ? V.avatar(p.av)[0] : String(i + 1);
         bob.append(port);
         if (i === 0 && p.c > 0) bob.append(el("span", "vrcrown", "👑"));
         if ((+p.fog || 0) > now) bob.append(el("span", "vrink"));
@@ -1249,7 +1419,7 @@ export function drawLiveStage(st) {
     } else if (H.status === "play") {
         const grid = el("div", "vrplay vrdive"), side = el("div", "vrside");
         const order = ranked(), lead = towerEl(order);
-        const clock = el("div", "vrclockbox"); const c = el("p", "vrclock"); c.id = "liveClock"; clock.append(el("p", "vrlab", "Time left"), c); side.append(clock, nowPlaying());
+        const clock = el("div", "vrclockbox"); const c = el("p", "vrclock", clockText().replace("Paused · ", "")); c.id = "liveClock"; clock.append(el("p", "vrlab", "Time left"), c); side.append(clock, nowPlaying());
         const fd = el("div", "vrfeed"); fd.append(el("p", "vrlab", "Latest"));
         (H.feed || []).filter((f) => ["crack", "start", "bonus", "block", "box", "event", "sab", "shout", "goal", "dj"].includes(f.k)).slice(-5).reverse().forEach((f) => fd.append(el("p", "vrf " + f.k, H.opts.board ? f.txt : f.k === "crack" ? "A vault was cracked!" : f.k === "box" ? "Someone opened a mystery box" : f.k === "block" ? "A Shield blocked a crack!" : f.k === "sab" ? "Sabotage!" : f.k === "shout" ? "A shout-out from your teacher!" : f.k === "dj" ? (/picked/.test(f.txt) ? "🎧 A student picked a new song" : /gave/.test(f.txt) ? "🎧 Someone got a DJ Ticket" : f.txt) : f.txt)));
         side.append(fd, el("p", "vrlate", "Joining late? " + joinUrl() + " · code " + H.code));
@@ -1301,9 +1471,19 @@ export function drawLiveStage(st) {
 const PODIUM_MOVES = [{ move: "dance", loop: true, gap: 5.1 }, { move: "cheer", loop: true, gap: 5.55, delay: 2.5 }, { move: "cheer", loop: true, gap: 5.55, delay: 4.6 }];
 
 /* ---------- the Remote's private panel ---------- */
+const hands = { down: false, at: 0 };
+const handsBusy = () => hands.down || Date.now() - hands.at < 700;
 function panelEl() {
     let p = document.getElementById("livePanel");
-    if (!p) { p = el("aside", "gpanel vrpanel"); p.id = "livePanel"; p.setAttribute("aria-label", "Student game controls, only on this Remote"); const body = document.querySelector(".cbody"); if (body) body.append(p); }
+    if (!p) {
+        p = el("aside", "gpanel vrpanel"); p.id = "livePanel"; p.setAttribute("aria-label", "Student game controls, only on this Remote"); const body = document.querySelector(".cbody"); if (body) body.append(p);
+        // While the teacher presses or scrolls, updates wait (the next tick catches up), so nothing moves under their finger.
+        p.addEventListener("pointerdown", () => { hands.down = true; }, true);
+        const up = () => { hands.down = false; };
+        window.addEventListener("pointerup", up, true); window.addEventListener("pointercancel", up, true);
+        ["wheel", "touchmove", "scroll"].forEach((k) => p.addEventListener(k, () => { hands.at = Date.now(); }, { passive: true, capture: true }));
+        window.addEventListener("scroll", () => { if (p.contains(document.activeElement) || p.matches(":hover")) hands.at = Date.now(); }, { passive: true });
+    }
     return p;
 }
 const hd = (text) => el("p", "gph", text);
@@ -1339,10 +1519,13 @@ export function drawLivePanel(force) {
     if (!show) { const old = document.getElementById("livePanel"); if (old) old.hidden = true; panelSig = ""; return; }
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;   // many students answering at once: redraw about once a second (tickLive catches up)
-    const sig = liveSig() + "|" + (SETS ? SETS.length : "x") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
+    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.length : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).length + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
-    if (sig === panelSig || typing) return; panelSig = sig; panelAt = Date.now();
-    const keep = p.scrollTop; p.textContent = "";
+    if (sig === panelSig || typing || handsBusy()) return; panelSig = sig; panelAt = Date.now();
+    // Built off the page, then only the changes go in (js/morph.js): the scroll spot, pictures and buttons stay put.
+    const next = el("div"); buildPanel(next); morph(p, next);
+}
+function buildPanel(p) {
     if (!loaded) { p.append(hd("Student game"), el("p", "gpnote", "Checking for a game…")); return; }
     if (note) p.append(el("p", "gpnote bad", note));
     if (!H) { setupPanel(p); return; }
@@ -1362,7 +1545,7 @@ export function drawLivePanel(force) {
         if (n) p.append(sec("In the room"));
         playerRows(p, false);
     } else if (H.status === "play" && H.exit && !H.exit.done) {
-        hero(p, "redo", "Exit ticket", null, [[n, "students"], [Math.min(EXIT_N, H.qs.length), "questions"], ["0", "coins"]]);
+        hero(p, "redo", "Exit ticket", null, [[n, "students"], [H.exit.qis.length, "questions"], ["0", "coins"]]);
         exitPanel(p, true);
     } else if (H.status === "play" && H.redo && !H.redo.done) {
         const q = H.qs[H.redo.qi], rc = redoCount();
@@ -1378,16 +1561,16 @@ export function drawLivePanel(force) {
         });
         p.append(btn("btn go vrbig", "Stop and show the results", () => ask("finish")), sec("Students"), box);
     } else if (H.status === "play") {
-        const ls = liveStats(), clock = el("b", "vrhclock"); clock.id = "livePClock";
+        const ls = liveStats(), clock = el("b", "vrhclock", clockText()); clock.id = "livePClock";
         hero(p, H.paused ? "paused" : bonusOn() ? "bonus" : "live", H.paused ? "Paused" : bonusOn() ? "Bonus round" : "Live", clock, [[ls.n, "playing"], [ls.pct, "right so far"], [ls.ans, "answers"]]);
         const ctl = el("div", "vrctl");
         ctl.append(tileBtn("vrpausebtn" + (H.paused ? " on" : ""), H.paused ? "▶" : "❚❚", H.paused ? "Resume" : "Pause", H.paused ? "Unfreeze screens" : "Freeze every screen", () => setPause(!H.paused)));
-        const bon = tileBtn("vrbonusbtn" + (bonusOn() ? " on" : ""), "⚡", bonusOn() ? "Bonus on" : "Bonus round", "2× coins · 60 s", startBonus); bon.id = "liveBonusBtn"; bon.disabled = bonusOn(); ctl.append(bon);
+        const bon = tileBtn("vrbonusbtn" + (bonusOn() ? " on" : ""), "⚡", bonusOn() ? "Bonus on" : "Bonus round", bonusOn() ? Math.ceil((H.bonus - Date.now()) / 1000) + " s left" : "2× coins · 60 s", startBonus); bon.id = "liveBonusBtn"; bon.disabled = bonusOn(); ctl.append(bon);
         ctl.append(tileBtn("vrendbtn" + (endArm ? " armed" : ""), "■", endArm ? "Tap again to end" : "End the game", endArm ? "Ends for everyone" : "Tap twice", () => { if (endArm) endGame(); else { endArm = Date.now(); panelSig = ""; drawLivePanel(true); } }));
         p.append(ctl);
         // Game events: shake things up. Each shows on the board and on every student's screen.
         p.append(sec("Game events"));
-        const ev = el("div", "vrctl vrevents"), lk = tileBtn("vrlockbtn" + (lockOn() ? " on" : ""), "🔒", lockOn() ? "Lockdown on" : "Lockdown", "No hacks or sabotage · 60 s", startLock);
+        const ev = el("div", "vrctl vrevents"), lk = tileBtn("vrlockbtn" + (lockOn() ? " on" : ""), "🔒", lockOn() ? "Lockdown on" : "Lockdown", lockOn() ? Math.ceil((H.lock - Date.now()) / 1000) + " s left" : "No hacks or sabotage · 60 s", startLock);
         lk.id = "liveLockBtn"; lk.disabled = lockOn();
         ev.append(lk, tileBtn("vrkeybtn", "🗝", "Key drop", "Everyone gets a hack", keyDrop), tileBtn("vrboxbtn", "🎁", "Mystery drop", "Next right answer opens a box", mysteryDrop),
             tileBtn("vralarmbtn" + (resetArm ? " armed" : ""), "🚨", resetArm ? "Tap again to reset" : "Code reset", resetArm ? "Every vault code resets" : "Everyone picks a new code", () => { if (resetArm) { resetArm = 0; codeReset(); } else { resetArm = Date.now(); panelSig = ""; drawLivePanel(true); } }));
@@ -1417,8 +1600,10 @@ export function drawLivePanel(force) {
         p.append(tabs);
         if (!H.review && !(H.exit && !H.exit.done)) boardSwitch(p);
         if (dtab === "report") {
+            if (exPick) { exitPicker(p); return; }
             if (H.exit && H.exit.done) exitPanel(p, false);
-            else if (Object.keys(H.players).length) p.append(tileBtn("vrwide vrexitbtn", "✎", "Exit ticket", Math.min(EXIT_N, H.qs.length) + " most-missed questions, no coins", startExit));
+            const openPick = () => { exPick = exitPick(); panelSig = ""; drawLivePanel(true); };
+            if (Object.keys(H.players).length) p.append(tileBtn("vrwide vrexitbtn", "✎", H.exit && H.exit.done ? "Another exit ticket" : "Exit ticket", "Pick 1 to " + EXIT_MAX + " questions by standard, no coins", openPick));
             reportPanel(p); saveRow(p);
         }
         else { p.append(hd("Final standings")); saveRow(p); playerRows(p, false, true); }
@@ -1426,7 +1611,6 @@ export function drawLivePanel(force) {
     const foot = el("div", "vrfoot"), close = btn("btn ghost gpend", busy === "close" ? "Closing…" : "Close the room", closeRoom); close.disabled = !!busy;
     foot.append(close, el("p", "gpnote", H.status === "done" ? "Closing the room deletes the names, answers and work from this game." : "Closing the room ends the game for everyone and deletes the names, answers and work."));
     p.append(foot);
-    p.scrollTop = keep;
 }
 function saveRow(p) {
     const n = Object.keys(H.players).length;
@@ -1496,18 +1680,26 @@ function setupPanel(p) {
     const tt = el("div", "vrhtop"); tt.append(pill); intro.append(tt, el("p", "vrhbig", "Vault Raid"), el("p", "vrhsub", "Chromebooks, a code and a name. No sign-in."), how); p.append(intro);
     p.append(sec("Set up the game"));
     if (!SETS) { p.append(el("p", "gpnote", "Getting your question sets…")); return; }
-    if (!SETS.length) { p.append(el("p", "gpnote", "No question sets are saved yet.")); const a = el("a", "btn go gplink", "Make a question set"); a.href = "maker.html?per=" + encodeURIComponent(A.S.period); p.append(a); return; }
-    const mine = SETS.filter((s) => !Array.isArray(s.per) || !s.per.length || s.per.includes(A.S.period)), list = mine.length ? mine : SETS;
-    if (!list.some((s) => s.id === choice.set)) choice.set = list.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0].id;
+    wantBank();
+    const ALL = allSets();
+    if (!ALL.length) { p.append(el("p", "gpnote", "No question sets are saved yet.")); const a = el("a", "btn go gplink", "Make a question set"); a.href = "maker.html?per=" + encodeURIComponent(A.S.period); p.append(a); return; }
+    // Nov 28: the pick is per period (remembered on this device) and the default prefers this period's class (js/vaultPick.js)
+    const list = setsFor(ALL, A.S.period);
+    if (choice.per !== A.S.period) { const first = choice.per === undefined && choice.set; choice.per = A.S.period; if (!first) choice.set = recallSet(A.S.period); }
+    choice.set = pickSet(ALL, A.S.period, A.S.cls, choice.set);
     const row = (label, ctl) => { const l = el("label", "gpchk vrfield"); l.append(el("span", null, label), ctl); return l; };
-    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")"); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
+    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")" + (s.auto && !SETS.some((x) => x.id === s.id) ? " · new" : "")); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
     const per = "&per=" + encodeURIComponent(A.S.period), tools = el("optgroup"); tools.label = "Question Maker";
     const edit = el("option", null, "✎ Edit this set's questions"); edit.value = "__edit"; const make = el("option", null, "+ Make a new question set"); make.value = "__new";
     tools.append(edit, make); sel.append(tools);
     sel.value = choice.set; sel.onchange = () => {
-        if (sel.value === "__edit") { location.href = "maker.html?set=" + encodeURIComponent(choice.set) + per; sel.value = choice.set; return; }
+        if (sel.value === "__edit") {
+            const id = choice.set; sel.value = id;
+            if (MADE.some((x) => x.meta.id === id) && !SETS.some((s) => s.id === id)) { sel.disabled = true; keepMade(id).then(() => { location.href = "maker.html?set=" + encodeURIComponent(id) + per; }, () => { sel.disabled = false; note = "Could not save that set. Try again."; panelSig = ""; drawLivePanel(true); }); return; }
+            location.href = "maker.html?set=" + encodeURIComponent(id) + per; return;
+        }
         if (sel.value === "__new") { location.href = "maker.html?" + per.slice(1); sel.value = choice.set; return; }
-        choice.set = sel.value; panelSig = "";
+        choice.set = sel.value; keepSet(A.S.period, choice.set); panelSig = "";
     };
     const len = el("select"); LENGTHS.forEach(([m, t]) => { const o = el("option", null, t); o.value = String(m); len.append(o); }); len.value = String(choice.mins); len.onchange = () => { choice.mins = +len.value; panelSig = ""; };
     const nm = el("select"); [["roster", "Pick from my class list"], ["typed", "Type their name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; nm.append(o); }); nm.value = choice.names; nm.onchange = () => { choice.names = nm.value; panelSig = ""; };

@@ -7,12 +7,17 @@
    ?demo: made-up names, a this-tab store, nothing is saved.
 ========================================== */
 import * as T from "./trackCore.js?v=2";
+import { LOOKS, CELEBRATIONS, cleanLook, calloutCss, previewCallout, previewCheer } from "./callout.js?v=5";
 import { perKey, kidKey, summary as profileSummary } from "./profileCore.js?v=2";
 
 const Q = new URLSearchParams(location.search), DEMO = Q.has("demo");
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchor:track:" + k); localStorage.setItem("anchor:track:" + k, v); } catch (e) { return null; } return v; };
+/* The board's "Called on" banner look (Nov 28): picked here, saved on this device and in settings/callout, and sent with
+   every pick so the board needs no setting of its own (js/callout.js). */
+let LOOK = cleanLook((() => { try { return JSON.parse(remember("look") || "null"); } catch (e) { return null; } })());
+let lookOpen = false;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* ok */ } };
 const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -48,7 +53,7 @@ function demoStore() {
     };
 }
 async function realStore() {
-    const s = await import("./boardStore.js?v=58");
+    const s = await import("./boardStore.js?v=60");
     const full = (p) => "teacher/" + s.rooms.uid() + "/" + p;
     return {
         ready: s.ready,
@@ -262,6 +267,7 @@ function drawPick() {
     const sw = el("label", "tk-switch"); const cb = el("input"); cb.type = "checkbox"; cb.checked = onBoard(); cb.onchange = () => { remember("onboard", cb.checked ? "1" : "0"); };
     sw.append(cb, el("span", "tk-swk"), el("span", null, "Show the pick on the board"));
     host.appendChild(sw);
+    host.appendChild(lookPanel(list));
     const go = el("button", "tk-primary big", S.pickName ? "Pick again" : "Pick at random"); go.type = "button";
     go.onclick = () => roll();
     host.appendChild(go);
@@ -299,14 +305,79 @@ function drawPick() {
 }
 /* The board's "Called on" banner (js/callout.js). On by default; DEMO never writes. */
 const onBoard = () => remember("onboard") !== "0";
+/** "How it looks on the board": a live preview, the looks, size and place, and a try on the board (sample words only). */
+function lookPanel(list) {
+    calloutCss();
+    const d = el("details", "tk-look"); d.open = lookOpen; d.ontoggle = () => { const was = lookOpen; lookOpen = d.open; if (d.open && !was) play(); };   // only a real open plays: a redraw re-opens it too
+    const name = (LOOKS.find((l) => l[0] === LOOK.lk) || LOOKS[0])[1];
+    d.appendChild(el("summary", null, "How it looks on the board · " + name));
+    const stage = el("div", "tk-costage"); stage.setAttribute("aria-label", "Preview of the board");
+    const sample = list.slice(0, 10).map((n) => n.split(" ")[0]);
+    const play = () => previewCallout(stage, LOOK, sample);
+    const again = el("button", "tk-chip", "Play the preview"); again.type = "button"; again.onclick = play;
+    const grid = el("div", "tk-lookgrid");
+    LOOKS.forEach(([id, nm, line]) => {
+        const b = el("button", "tk-lookb" + (LOOK.lk === id ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(LOOK.lk === id)); b.title = line;
+        const mini = el("span", "tk-lookmini"); const bn = el("span", "callout show lk-" + id); bn.append(el("span", "cok", "Called on"), el("span", "con", "Name")); mini.appendChild(bn);
+        b.append(mini, el("b", null, nm), el("small", null, line));
+        b.onclick = () => setLook({ lk: id }); grid.appendChild(b);
+    });
+    const row = (label, opts, key) => {
+        const r = el("div", "tk-lookrow"); r.appendChild(el("span", null, label));
+        opts.forEach(([v, t]) => { const c = el("button", "tk-chip" + (LOOK[key] === v ? " on" : ""), t); c.type = "button"; c.setAttribute("aria-pressed", String(LOOK[key] === v)); c.disabled = LOOK.lk === "spot"; c.onclick = () => setLook({ [key]: v }); r.appendChild(c); });
+        return r;
+    };
+    const tryb = el("button", "tk-chip", "Try it on the board"); tryb.type = "button"; tryb.disabled = DEMO || !onBoard();
+    tryb.title = "Shows \"Sample name\" on the board in this look, no student names";
+    tryb.onclick = () => readyP.then((st) => st.set("board/callout", Object.assign({ id: T.newId(), n: "Sample name", pool: ["Sample name", "Your class", "Called on", "Sample name"], at: Date.now() }, LOOK))).then(() => toast("Sent to the board.")).catch(() => toast("The board did not get it. Check the connection."));
+    const acts = el("div", "tk-lookrow"); acts.append(again, tryb);
+    d.append(stage, acts, grid, row("Size", [["reg", "Regular"], ["big", "Big"]], "sz"), row("Place", [["top", "Top"], ["mid", "Middle"]], "pos"));
+    if (LOOK.lk === "spot") d.appendChild(el("p", "tk-hint", "Spotlight is always big, in the middle of the board, with the board dimmed behind the name."));
+    // When they get it right (Nov 28): which celebration "Got it right!" throws on the board. Tap one to pick it and see it.
+    const ch = el("p", "tk-lookh", "When they get it right"); ch.appendChild(el("small", null, " · tap one to see and hear it")); d.appendChild(ch);
+    const cg = el("div", "tk-cegrid");
+    CELEBRATIONS.forEach(([id, nm, line]) => {
+        const b = el("button", "tk-ceb" + (LOOK.ce === id ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(LOOK.ce === id)); b.dataset.ce = id;
+        const ic = el("span", "tk-cei"); ic.innerHTML = CE_ICON[id] || ""; b.append(ic, el("b", null, nm), el("small", null, line));
+        b.onclick = () => { if (LOOK.ce !== id) setLook({ ce: id }, true); else previewCheer(stage, LOOK, sample[0], ceTone); };
+        cg.appendChild(b);
+    });
+    d.appendChild(cg);
+    if (cheerNext) { cheerNext = false; requestAnimationFrame(() => previewCheer(stage, LOOK, sample[0], ceTone)); }
+    if (d.open && !cheerShown) requestAnimationFrame(play);
+    cheerShown = false;
+    return d;
+}
+const CE_SVG = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+const CE_ICON = {
+    confetti: CE_SVG('<path d="M4 20l5-13 8 8z"/><path d="M14 4l1 2M19 7l2-1M18 3l-1 2M20 11h2M11 3v2"/>'),
+    fireworks: CE_SVG('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>'),
+    stars: CE_SVG('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'),
+    balloons: CE_SVG('<path d="M12 3a6 6 0 0 0-6 6c0 4 4 7 6 8 2-1 6-4 6-8a6 6 0 0 0-6-6z"/><path d="M12 17l-1 2h2l-1-2M12 19c0 1-1 2 0 3"/>'),
+    sparkles: CE_SVG('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'),
+    glow: CE_SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    mix: CE_SVG('<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
+};
+let cheerNext = false, cheerShown = false;
+/** Hear a celebration on this phone or Chromebook (js/sound.js, loaded on the first preview; the board plays it in class). */
+let soundMod = null; const SOUND_V = 64;
+function ceTone(name) { (soundMod || (soundMod = import("./sound.js?v=" + SOUND_V))).then((m) => m.preview(name)).catch(() => {}); }
+/** Change the look; cheer: show the new celebration in the preview instead of a pick. */
+function setLook(x, cheer) {
+    if (cheer) { cheerNext = true; cheerShown = true; }
+    LOOK = cleanLook(Object.assign({}, LOOK, x)); lookOpen = true;
+    remember("look", JSON.stringify(LOOK));
+    if (!DEMO) readyP.then((st) => st.set("settings/callout", Object.assign({ at: Date.now() }, LOOK))).catch(() => {});
+    draw();
+}
 function toBoard(name, pool) {
     if (DEMO || !onBoard()) return;
     const shuffled = pool.slice().sort(() => Math.random() - 0.5).slice(0, 30);
-    readyP.then((st) => st.set("board/callout", { id: T.newId(), n: name, pool: shuffled, at: Date.now() })).catch(() => toast("The board did not get the pick. Check the connection."));
+    readyP.then((st) => st.set("board/callout", Object.assign({ id: T.newId(), n: name, pool: shuffled, at: Date.now() }, LOOK))).catch(() => toast("The board did not get the pick. Check the connection."));
 }
 function cheer(name) {
     if (DEMO || !onBoard()) return;
-    readyP.then((st) => st.set("board/callout", { id: T.newId(), n: name, cheer: 1, at: Date.now() })).catch(() => toast("The board did not get it. Check the connection."));
+    readyP.then((st) => st.set("board/callout", Object.assign({ id: T.newId(), n: name, cheer: 1, at: Date.now() }, LOOK))).catch(() => toast("The board did not get it. Check the connection."));
 }
 function undoLastPick(n) {
     const last = evs().filter((e) => e.k === "pick" && e.n === n).pop();
@@ -615,7 +686,7 @@ async function start() {
     }
     const storeP = DEMO ? Promise.resolve(demoStore()) : realStore();
     if (DEMO) PERIODS = ["1st", "2nd", "4th", "5th", "6th"].map((p) => [p, ""]);
-    else import("../data/weeks.js?v=63").then((m) => { if (Array.isArray(m.PERIODS) && m.PERIODS.length) { PERIODS = m.PERIODS; choosePeriod(); draw(); quickSave(); } }, () => {});
+    else import("../data/weeks.js?v=64").then((m) => { if (Array.isArray(m.PERIODS) && m.PERIODS.length) { PERIODS = m.PERIODS; choosePeriod(); draw(); quickSave(); } }, () => {});
     choosePeriod();
     [...$("views").children].forEach((b) => { b.onclick = () => { S.view = b.dataset.v; remember("view", S.view); if (S.view !== "class") S.sel = null; draw(); window.scrollTo({ top: 0 }); }; });
     $("sheetClose").onclick = closeSheet;
@@ -642,6 +713,7 @@ async function start() {
         rosterIn = true; choosePeriod();
         draw(); quickSave();
     }, () => {});
+    store.watch("settings/callout", (snap) => { if (snap.pending || !snap.exists) return; const L = cleanLook(snap.data); if (JSON.stringify(L) !== JSON.stringify(LOOK)) { LOOK = L; remember("look", JSON.stringify(L)); if (S.view === "pick") draw(); } }, () => {});
     store.watch("settings/track", (snap) => { if (snap.pending || (snap.fromCache && !snap.exists)) return; TAGS = T.cleanTags(snap.exists ? snap.data : null); draw(); quickSave(); }, () => {});
     if (!DEMO) store.watch("board/state", (snap) => {   // follow the board's period when it changes (never claim a period on our own)
         const p = snap.exists && snap.data && snap.data.period;

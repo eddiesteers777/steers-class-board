@@ -138,6 +138,16 @@ await t("read_week_plan: by id or by any date in the week, with what is saved", 
     const s = site();
     const a = await S.readWeekPlan(s, { week: "week6" });
     assert.match(a, /Week 6 \(Nov 30-Dec 4\), 2nd nine weeks\. Week id: week6\. Plan status: sent\./); assert.match(a, /Build the week from "brief"/); assert.match(a, /No week file saved for week6/);
+    assert.match(a, /HOW TO WRITE THE WEEK FILE/); assert.match(a, /exactly 40 different/); assert.doesNotMatch(a, /changed the plan after/);
+    assert.doesNotMatch(await S.readWeekPlan(s, { week: "week7" }), /HOW TO WRITE/);   // no brief yet: no format
+    // Nov 28 audit: a plan changed after Send (an old brief) and a plan changed after the week was built are both called out
+    s.docs["plans/week6"] = { ...s.docs["plans/week6"], sentAt: 1000, at: 1000 + 3600000 };
+    assert.match(await S.readWeekPlan(s, { week: "week6" }), /changed the plan after pressing Send/);
+    s.docs["plans/week6"].brief = { ...s.docs["plans/week6"].brief, updated: "2026-11-28T20:00:00Z" };
+    assert.doesNotMatch(await S.readWeekPlan(s, { week: "week6" }), /after pressing Send/);
+    s.docs["weekfiles/week6"] = { json: "{}", at: 1000 };
+    assert.match(await S.readWeekPlan(s, { week: "week6" }), /changed after the saved week file was built/);
+    delete s.docs["weekfiles/week6"]; s.docs["plans/week6"] = { ...s.docs["plans/week6"], at: 0 };
     assert.match(await S.readWeekPlan(s, { week: "2026-12-03" }), /Week id: week6/);
     assert.match(await S.readWeekPlan(s, { week: "week7" }), /has not pressed Send to Claude/);
     await assert.rejects(() => S.readWeekPlan(s, { week: "week9" }), /Saved week plans: week6, week7/);

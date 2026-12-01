@@ -197,3 +197,119 @@ body.spotdraw #stage .spotink canvas{cursor:crosshair}
 .spotgone{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:12px 18px;border-radius:14px;background:rgba(5,12,31,.55);color:#fff;font-size:1.1em}
 /* a slide with pieces still to show on Next (Nov 24) */
 .spot .spcount .sprv{font:600 11px/1.1 var(--ui,system-ui);opacity:.78;white-space:nowrap;letter-spacing:0}
+
+/* ---------- Teach mode, phase 1 (Nov 28, Eddie: "make the spotlight view better for the board to use in class") ----------
+   Idle: after 4 s with no touch, every control fades and the slide is all the class sees; the next touch brings them back
+   (js/spotlight.js wake). A big Back and a big amber Next, reachable standing at the board; building (+ Screen, Remove)
+   in the ⋯ menu. */
+body.spotmode .spot>.spg{transition:opacity .45s ease,transform .3s cubic-bezier(.2,.9,.25,1.2)}
+body.spotmode.spidle .spot>.spg:not(.spsheet):not(.sppen){opacity:0;pointer-events:none}
+body.spotmode.spidle,body.spotmode.spidle #stage,body.spotmode.spidle #stage *{cursor:none!important}
+.spot .sparrow{min-width:52px;height:52px;border-radius:15px}
+.spot .sparrow svg{width:24px;height:24px}
+.spot .sparrow.spnext{gap:6px;padding:0 14px 0 18px;font-size:16px;font-weight:800;background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 16px rgba(242,179,61,.35)}
+.spot .sparrow.spnext:hover{background:linear-gradient(180deg,#FFDB8A,#F5BE55)}
+.spot .sparrow.spnext:disabled{opacity:.35}
+.spot .sparrow.spback2{background:rgba(255,255,255,.1)}
+.spot .spmorebtn{min-width:44px;height:44px}
+.spot .spmore{position:absolute;right:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;gap:2px;padding:6px;min-width:250px}
+.spot .spmore[hidden]{display:none}
+.spot .spmore .spb{justify-content:flex-start;height:44px;padding:0 12px;width:100%;font-size:14px}
+.spot .spmore .spdel.armed{background:rgba(229,72,77,.85);color:#fff}
+@media (prefers-reduced-motion:reduce){body.spotmode .spot>.spg{transition:none}}
+
+/* ---------- Teach mode, phase 2: the class toolkit, bigger labels, Pin tools ---------- */
+.spot .spt{width:76px}
+.spot .spt span{font-size:12px;font-weight:700;max-width:72px}
+.spot.sppinning .sprack .spt{outline:1.5px dashed rgba(255,255,255,.35);outline-offset:-4px}
+.spot.sppinning .sprack .spt.pinned{outline:2px solid #F2B33D}
+.spot.sppinning .sprack .spt.pinned::before{content:"";position:absolute;top:4px;left:8px;width:10px;height:10px;border-radius:50%;background:#F2B33D;box-shadow:0 0 6px rgba(242,179,61,.7)}
+.spot .sptall svg{transition:transform .25s}
+.spot.spall .sptall svg{transform:rotate(180deg)}
+.spot .sptpin.on,.spot .sptfocus.on{background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+/* ---------- phase 3: Focus, reveal dots, the corner counter ---------- */
+.spfocus{position:fixed;inset:0;z-index:0;pointer-events:auto;cursor:grab;touch-action:none;
+  background:radial-gradient(circle var(--fr,200px) at var(--fx,50%) var(--fy,45%),transparent 0,transparent calc(var(--fr,200px) - 2px),rgba(3,8,24,.8) var(--fr,200px))}
+.spfocus::after{content:"";position:absolute;left:var(--fx,50%);top:var(--fy,45%);width:calc(var(--fr,200px) * 2);height:calc(var(--fr,200px) * 2);transform:translate(-50%,-50%);border-radius:50%;
+  box-shadow:0 0 0 2px rgba(255,210,113,.75),0 0 30px rgba(255,210,113,.35);pointer-events:none}
+.spfocus[hidden],.spfbar[hidden]{display:none}
+.spfbar{left:50%;top:var(--m);height:var(--top);transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:0 6px}
+.spfbar .spfoff{padding:0 16px;background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00}
+.spot .spcount .spdots{display:inline-flex;gap:3px;align-items:center}
+.spot .spcount .spdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.28)}
+.spot .spcount .spdots i.on{background:#FFD271;box-shadow:0 0 6px rgba(255,210,113,.6)}
+.sppage{position:fixed;left:calc(var(--m) + 6px);bottom:calc(var(--m) + 4px);margin:0;z-index:1;pointer-events:none;font:700 13px var(--ui,system-ui);letter-spacing:.04em;color:rgba(226,236,255,.55);
+  font-variant-numeric:tabular-nums;transition:opacity .45s}
+.sppage:empty{display:none}
+body.spotmode:not(.spidle) .sppage{opacity:0}
+@media (max-width:860px){.sppage{display:none}.spot .spt{width:62px}.spot .spt span{font-size:11px}}
+/* Focus dims the board only: every Spotlight control stays above it */
+.spot>.spg{z-index:2}
+.spot>.spfocus{z-index:1}
+/* the toolkit never collapses: with few tools the rack keeps its size, and on a narrow screen the whole toolbar strip scrolls */
+.spot:not(.spall) .sprack{flex:0 0 auto;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.spot .spfulltools{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.spot .spfulltools::-webkit-scrollbar{display:none}
+.spot .spfulltools>*{flex-shrink:0}
+.spot.spall .spfulltools>.sprack{flex:1 1 auto;flex-shrink:1}
+
+/* ---------- The Remote's Spotlight view (Nov 29, Eddie: "basically the same view as the spotlight view") ----------
+   remote.html opens this same view over the live lesson (js/boardApp.js lessonSpot). The classic side panel and top bar are
+   one tap away (Controls). On the whiteboard screens the pen waits for Draw, as in Spotlight, and the pen row replaces the
+   board's own drawing rail. */
+body.spotmode .cbody>.rail{display:none!important}
+body.splesson .cv.drawoff>canvas{pointer-events:none}
+body.spotmode.splesson .cv .wbrail{display:none}
+body.spotdraw.splesson #stage .cv canvas{cursor:crosshair}
+.spot .sparrow.spnext span{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spot .spcount b{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.splesson .splivebtn.spwait{background:transparent;color:var(--g-ink);box-shadow:none}
+body.splesson .splivebtn.spwait i{background:#F2B33D;box-shadow:0 0 0 3px rgba(242,179,61,.22)}
+.spot .spm:disabled{opacity:.35;cursor:default}
+/* the board sits just under the top glass buttons, so they never cover its title; the whiteboard's page buttons and the
+   math tool tray lift above the toolbar */
+body.spotmode.splesson .deck{padding-top:calc(var(--m,18px) + 50px);box-sizing:border-box}
+body.spotmode.splesson .wbpages{bottom:3.7em}
+body.spotmode.splesson .wbpaper .mathmenu{bottom:6.6em}
+/* the lesson sheet reads on a white whiteboard too */
+body.splesson .spsheet{background-color:rgba(12,28,66,.86)}
+body.splesson .spscreens .lookh{margin:14px 0 2px}
+body.splesson .spscreens .spspart:first-child .lookh:first-child{margin-top:2px}
+.spot .sparrow.spnext span{max-width:150px}
+/* the button back into it from the classic Remote; never on a phone, which keeps its own Remote */
+body.phone #spotBtn,body.spotmode #spotBtn{display:none}
+/* panel corner handles only under the mouse, while moving, or on the picked panel, as in the Board Builder (css/studio.css) */
+body.spotmode:not(.studio) .float .grip{opacity:0}
+body.spotmode:not(.studio) .float.picked .grip,body.spotmode:not(.studio) .float:hover .grip,body.spotmode:not(.studio) .float.moving .grip{opacity:1}
+/* the toolbar drags sideways with a mouse (js/spotlight.js scrollable) */
+.spot .spfulltools.spdrag,.spot .sprack.spdrag{cursor:grabbing;scroll-behavior:auto}
+.spot .spfulltools.spdrag button,.spot .sprack.spdrag button{pointer-events:none}
+/* All tools (Nov 30): every tool keeps its size and the whole strip scrolls as one, by wheel, drag or swipe (the rack used to
+   shrink to almost nothing beside the other buttons, with no way for a mouse to reach the rest) */
+.spot.spall .spfulltools>.sprack{flex:0 0 auto;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.spot .spfulltools{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
+body.spotmode .spotx .mathpanel{top:64px;max-height:calc(100% - 150px)}
+@media (max-width:699px){body.spotmode .spotx .mathpanel{top:auto}}
+/* the toolbar starts at the left edge, so the whole class toolkit fits beside the lesson's Back / Next pill */
+@media (min-width:1301px){body.splesson .spdock{left:var(--m);transform:none;max-width:calc(100vw - 3 * var(--m) - var(--scrw,320px))}}
+
+/* Bar mode (Dec 1, Eddie: Open Board's whiteboard "still has the old tool bar"): on the projected board (board.html) Spotlight
+   gives only its bottom toolbar and pen row, while a whiteboard is up (body.wbon, js/boardApp.js boardBar). The board keeps
+   its own corners, so Spotlight's Back, Show on board, screens pill and page counter stay out. */
+.spot.spbar .sptop,.spot.spbar .splive,.spot.spbar .spscr,.spot.spbar .sppage,.spot.spbar .spmore{display:none!important}
+body:not(.wbon) .spot.spbar{display:none}
+.spot.spbar{--m:14px}
+.spot.spbar .spdock{max-width:calc(100vw - 2 * (var(--m) + 140px))}
+body.spbar .cv .wbrail{display:none}
+body.spbar .cv.drawoff>canvas{pointer-events:none}
+body.spbar.spotdraw #stage .cv canvas{cursor:crosshair}
+/* the board's quiet fade while nobody touches it (body.idle): the toolbar goes almost clear like the rest; the pen row stays */
+body.board .spot.spbar>.spg{transition:opacity .45s ease}
+body.board.idle .spot.spbar>.spg:not(.sppen):not(.spsheet){opacity:.12}
+/* the board's whiteboard is white: a deeper navy glass so the toolbar reads on it (as the old rail did, boardglass.css 6) */
+.spot.spbar>.spg:not(.spsheet){background-color:rgba(12,28,66,.78)}
+/* the whiteboard's page buttons, its note and the math tools picker move out from under the toolbar: pages top right, picker from the top */
+body.spbar.wbon .cv .wbpages,body.spbar.wbon .wbpages{top:.5em;bottom:auto;left:auto;right:.6em;transform:none}
+body.spbar.wbon .cv .inknote{top:3.2em;bottom:auto;left:auto;right:.6em}
+body.spbar.wbon .wbpaper .mathmenu{top:.6em;bottom:auto;max-height:calc(100% - 1.2em)}

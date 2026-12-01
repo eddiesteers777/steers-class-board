@@ -26,6 +26,8 @@ const PLAN = [
     ["timeline.html", "Timeline", "Teaching order by nine weeks"],
     ["bank.html", "Question Bank", "Every checked question"],
     ["library.html", "Library", "Every week by class and unit"],
+    ["worksheets.html", "Worksheets", "Mazes, riddles and more from the bank"],
+    ["classinfo.html", "Class Pages", "Syllabus and contact for families"],
 ];
 const CALERA_ONLY = ["plan.html", "review.html", "builder.html", "planner.html", "timeline.html", "bank.html"];
 const SECTIONS = { students: ["Students", STUDENTS], plan: ["Plan", PLAN] };
@@ -73,7 +75,7 @@ export function mountStudentsNav(here) { mountSectionNav("students", here); }
 export function mountPlanNav(here) {
     const nav = mountSectionNav("plan", here);
     if (!nav || CALERA_ONLY.includes(here)) return;
-    import("../data/weeks.js?v=63").then(({ PACK }) => {
+    import("../data/weeks.js?v=64").then(({ PACK }) => {
         if (PACK === "calera") return;
         nav.querySelectorAll("a").forEach((a) => { if (CALERA_ONLY.includes(a.getAttribute("href").split("?")[0])) a.remove(); });
     }).catch(() => {});

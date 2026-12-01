@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vault Code | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <link rel="stylesheet" href="css/vaultcode.css?v=1">
+    <meta name="theme-color" content="#081B45">
+</head>
+<body class="vc">
+    <main class="vc-main">
+        <p class="vc-kicker" id="title">Vault Code</p>
+        <div class="vc-vault" id="vault" aria-hidden="true">
+            <div class="vc-inside"><span>★</span><b>Unlocked!</b></div>
+            <div class="vc-door"><div class="vc-dial"><i></i></div><div class="vc-bolts"><i></i><i></i><i></i></div></div>
+        </div>
+        <div class="vc-slots" id="slots" aria-live="polite"></div>
+        <p class="vc-msg" id="msg" role="status">Type your class's code.</p>
+        <div class="vc-pad" id="pad" role="group" aria-label="Keypad"></div>
+    </main>
+    <script type="module" src="js/vaultCode.js?v=1"></script>
+</body>
+</html>

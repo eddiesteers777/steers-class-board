@@ -17,7 +17,7 @@
 import * as F from "./factCore.js?v=1";
 import { createKeeper } from "./fluencyKeep.js?v=1";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=75";
+import { shortNames } from "./vaultCore.js?v=76";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
 
@@ -32,14 +32,14 @@ const one = (x) => (Math.round((+x || 0) * 10) / 10).toString();
 
 export async function mountFluency() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const rooms = demo ? demoRooms() : store.rooms;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     // Sign-in and the class list (data/weeks.js) load side by side, not one after the other (Nov 22: the page was slow to open).
     // The page never waits on data/weeks.js (it can take seconds on a slow connection): until it loads, the periods
     // come from the rosters in their own order; then the school's period order and list take over.
     let PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : null;
-    if (!demo) import("../data/weeks.js?v=63").then((m) => { PER = m.PERIODS; soon(); }, () => {});
+    if (!demo) import("../data/weeks.js?v=64").then((m) => { PER = m.PERIODS; soon(); }, () => {});
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;

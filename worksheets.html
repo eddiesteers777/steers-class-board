@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worksheets | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <script src="js/scheme.js?v=3"></script>
+    <link rel="stylesheet" href="css/board.css?v=57">
+    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/theme-rings.css?v=2">
+    <link rel="stylesheet" href="css/planner.css?v=60">
+    <link rel="stylesheet" href="css/builder.css?v=68">
+    <link rel="stylesheet" href="css/worksheets.css?v=3">
+    <link rel="stylesheet" href="css/skin.css?v=3">
+    <link rel="stylesheet" href="css/topbar.css?v=2">
+    <meta name="theme-color" content="#081B45">
+</head>
+<body class="console page planner ws-page">
+    <header class="cbar">
+        <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
+        <span class="live" id="status" role="status">Loading…</span>
+        <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
+    </header>
+    <script src="js/topbar.js?v=2"></script>
+    <main>
+        <h1>Worksheets</h1>
+        <p class="ws-lead">Pick a class and a style. The problems come from your question bank on the standards you are teaching, with the class, standards and "I can" filled in. Every style checks itself, so it works for a sub day.</p>
+        <section class="ws-panel">
+            <div class="ws-row"><span class="ws-k">Class</span><div class="pl-seg" id="classes" role="group" aria-label="Class"></div></div>
+            <div class="ws-row"><span class="ws-k">Standards</span><div class="ws-chips" id="codes"></div><button class="btn ghost sm" id="pick" type="button" aria-expanded="false">Change</button></div>
+            <div class="ws-stdlist" id="stdlist" hidden></div>
+            <div class="ws-row"><span class="ws-k">Level</span><div class="pl-seg" id="levels" role="group" aria-label="Level"></div></div>
+            <div class="ws-row"><label class="ws-k" for="topic">Title</label><input class="ws-in" id="topic" type="text" maxlength="60" placeholder="Topic, for the title (optional)"></div>
+            <div class="ws-row"><span class="ws-k">Add</span><label class="ws-opt"><input type="checkbox" id="lifeline"> Lifeline strip (the bank's hints, folded under)</label><label class="ws-opt"><input type="checkbox" id="qron"> Catch-up QR code (opens the class page)</label></div>
+        </section>
+        <div class="ws-styles" id="styles" role="group" aria-label="Worksheet style"></div>
+        <div class="ws-bar">
+            <div class="pl-seg" id="view" role="group" aria-label="Show"></div>
+            <button class="btn ghost" id="again" type="button">New version</button>
+            <button class="btn go" id="openVault" type="button" hidden>Open the vault on the board</button>
+            <span class="ws-sp"></span>
+            <button class="btn go" id="printSheet" type="button">Print sheet</button>
+            <button class="btn" id="printKey" type="button">Print key</button>
+            <button class="btn ghost" id="wordSheet" type="button">Word: sheet</button>
+            <button class="btn ghost" id="wordKey" type="button">Word: key</button>
+        </div>
+        <p class="ws-msg" id="msg" role="status"></p>
+        <div class="ws-preview" id="preview"></div>
+    </main>
+    <div id="wsPrint" aria-hidden="true"></div>
+    <script type="module" src="js/worksheetsPage.js?v=5"></script>
+    <script type="module">import { mountPlanNav } from "./js/studentsNav.js?v=8"; mountPlanNav("worksheets.html");</script>
+</body>
+</html>

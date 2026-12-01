@@ -70,9 +70,37 @@ simpler, one less thing.
     top of the slide list ticks slides (tap while selecting; Shift- or Ctrl-click any time; Shift ticks a run). The bar
     then has one amber button, **Put N in Spotlight** (a Spotlight screen for each, in list order; ones already there
     keep theirs), and Panels (timer, target, agenda for all, "(some)" when mixed), Duplicate, Copy to… ("Copy N
-    selected"), Hide/Show and Delete. Each is one Undo step across both lists. The layout menu adds 1, 3, 5 or 10 of a
-    layout at once, and the new slides come in ticked, ready for Panels or Spotlight. On a phone the bar is pinned at
+    selected"), Hide/Show and Delete. Each is one Undo step across both lists. The Grid menu adds 1, 3, 5 or 10 of a
+    grid at once, and the new slides come in ticked, ready for Panels or Spotlight. On a phone the bar is pinned at
     the left of the slide strip: the count, Spotlight, and the rest under More.
+  - **Grid, glass blocks and themes (Nov 26, Eddie: "the layouts aren't the premium panel looks ... make it fit and look
+    good on the Spotlight view"; "a lot of premium options that are easily dynamic").** The old layouts are gone. A
+    slide is built on a **Grid** (15, Nov 26 "could we add more layouts?": One, Two, Three, Four, Six, Four across,
+    Big + side, Side + big, Big + three, Two over one, One over two, Question + answer, Title + two, Title + three,
+    Title + big; tools/board/slides.test.mjs checks every grid stays in the frame with no overlaps) inside one frame (`FRAME` in js/slides.js: x 40, y 90, 1520 x 693, gap 24) that stays clear of Spotlight's top
+    corners and its bottom dock; the editor shows that frame faintly ("Spotlight keeps this clear"). Grid has New slide
+    and This slide (re-fits the slide's blocks into the new grid). The slide's pieces are **glass blocks** (`gl: 1`,
+    `gl: 2` for the amber-edged answer, target or missing word), drawn with the same finishes as the panels
+    (js/panelStyle.js), so a slide in Spotlight reads like its panels. Blocks snap to the grid and frame (Alt frees
+    one). **Look** is one menu with two tabs, Theme and Background (one place per job): 18 ready-made themes, each
+    shown as a picture of the slide, plus Make your own (any panel color, finish, corners, how solid) and Use on every
+    slide of this day. A slide's theme is `th` {c, f, o, r}; none means Match my panels (Spotlight's frosted glass),
+    and "My board colors" follows the teacher's color scheme. Themes add no new colors, finishes or corners.
+  - **Glass Studio (Nov 27, Eddie picked option A from the mockups).** While Slides is up the page wears Spotlight's dark glass:
+    the navy glow behind, one glass header bar, the slides on a glass rail, and the tools in one glass dock under the slide (every
+    tool named under its icon, like Spotlight's toolbar). The picked block's own tools float in a one-row glass bar beside it
+    (`#slCtx`: above it, else under it, else in the top strip Spotlight keeps clear); a phone keeps them in the dock, Done first.
+    Notes are a one-line strip that opens while typing. **Spotlight buttons** in the dock marks where Spotlight's corners,
+    toolbar and Next/Back sit over the slide (`SPOT_GHOST` in js/slideEditor.js, about where; remembered on the device).
+    Board mode, Spotlight and the menus keep their own look.
+    The glass follows the teacher's **Site colors** (Nov 27, Eddie: Slides "got disconnected" from the theme): every tint is a
+    `--gs-*` name at the top of the Glass Studio block in css/slidedit.css. Anchor navy keeps the exact approved colors; the
+    other schemes mix the same dark glass from their `--s-*` colors (Plum is plum glass, Forest green glass). Light and Night
+    both keep the dark glass. The slide itself keeps its own Look theme, since that is what students see.
+  - **Aurora glass (Nov 27, Eddie: "yes on aurora glass").** The one approved new background: sky and blue glows with a touch of
+    amber on deep navy (`gradCss("aurora")` in js/slides.js, a gradient id like the others), behind clear navy glass blocks. The
+    theme sets the background too (`THEMES` entries may carry a bg); a new grid slide made from an Aurora slide keeps the glow, and
+    picking another ready-made theme takes it off.
   - **Screens list (Nov 21, Eddie: "get rid of some of those tabs"; Slides is the main one).** Slides comes first as
     a card ("6 slides for Monday", "Slide 2 of 6 on the board"). Tapping it puts the slides on the board and opens a
     list of that day's slides as small pictures (every-day ones tagged); tapping one shows it. Then the screens used
@@ -97,6 +125,34 @@ simpler, one less thing.
     color, so a page without the skin looks exactly as before. New page CSS should use these names, not raw hex.
   - Anything drawn as the board (`#stage`, the tool shelf, Spotlight, slide drawings, look previews) is pinned back to
     the board palette, so the scheme and Night never change what students see. Printing is always light.
+- **Glass teaching screens (Nov 28, Eddie: "make them match slides").** The Remote and the Board Builder wear the same dark
+  glass as Slides and Spotlight: the navy glow behind (in the teacher's site colors), a floating glass header, the controls on
+  a glass rail, the day strip and Back / Next on a glass bar (`css/glass.css`). A page opts in with `<html data-glass>`, and
+  `js/scheme.js` then always uses the Night colors there, so every card, menu and field reads on dark. Home, the planning and
+  student pages, and the projected board keep their own looks.
+- **Phone dock (Nov 28).** On a phone, Back and Next sit in a glass bar pinned to the bottom of the screen, with Blank (the
+  empty whiteboard; tap again to go back) and Timer (the timer panel on or off) beside them (`css/console.css`, `js/boardApp.js`).
+  A Chromebook keeps Back and Next under the board, with no Blank or Timer there. The phone stays awake while a teacher page is
+  open (the wake lock, since Nov 16).
+- **Class Tracker in light glass (Nov 28, Eddie: "keep it light and not dark").** The Tracker gets the same premium finish
+  in light: a soft glow behind the page, frosted white glass for the header, tabs, cards and buttons (`css/tracker.css`, Light
+  mode only; Night keeps its colors).
+- **"Called on" banner looks (Nov 28).** The board's banner for a Tracker pick has looks (Frosted glass, the default; Night
+  glass; Aurora; Gold; Spotlight, big in the middle with the board dimmed; Classic), a size and a place. They are picked on
+  the Tracker's Pick tab under "How it looks on the board", with a live preview drawn by the same code as the board
+  (`js/callout.js` previewCallout), saved on the device and in `settings/callout`, and sent with every pick as { lk, sz, pos }.
+  "Try it on the board" shows the words "Sample name", never a student.
+  **Celebrations (Nov 28):** "Got it right!" throws one of Confetti, Fireworks, Star burst, Balloons, Sparkle rain or Golden
+  glow (or Mix it up, a different one each time), each with its own sound made in the browser (`js/sound.js` ce_* cues;
+  confetti keeps the win fanfare). Picked on the same Tracker fold ("When they get it right"); a tap previews it and plays its
+  sound on that device; sent with every cheer as { ce }. Reduced motion keeps only the calm glow.
+- **Spotlight teach mode (Nov 28, Eddie: "make the spotlight view better for the board to use in class").** Spotlight is
+  for teaching in front of students. After 4 s with no touch every control fades and the slide is all the class sees (the
+  pointer hides too); the next touch brings them back, and a faint "3 of 8" stays in the corner. A big Back and a big amber
+  Next ("Next step" while a slide has pieces left, shown as dots in the counter); swipe the board or tap its left or right
+  edge to move. + Screen and Remove live in the ⋯ menu. The toolbar is a short class toolkit (Focus, Music, Timer, Name
+  picker, Target, Traffic light by default); All tools opens the rest and Pin tools sets the toolkit (saved on the device).
+  Focus dims the board except a circle the teacher drags (this screen only, not the projected board). `js/spotlight.js`.
 - **Never show the wrong thing while loading.** Show the shape of the screen (a skeleton) until
   the real state arrives. No spinners, and never a flash of another day or period.
 - **Never claim what the site cannot know.** No "current period" without bell times. If the
@@ -110,7 +166,7 @@ simpler, one less thing.
   (`touch-action: manipulation` on every element, `css/console.css`), and fields at least 16px so Safari does not
   zoom in on a tap. Phone layout comes from the page's own width and the screen size, never `innerWidth`, which
   follows a zoom.
-- **Restraint.** No new fonts, colours, shadows, gradients or corner styles without asking Eddie (the Nov 23 skin is the approved set).
+- **Restraint.** No new fonts, colours, shadows, gradients or corner styles without asking Eddie (the Nov 23 skin is the approved set, plus the Aurora glow, Nov 27).
 - **Motion is quick and quiet.** About 240–260ms, never bouncy, and off for reduced-motion.
 - **Student privacy.** Nothing a student could be identified by goes on the board unless the
   teacher puts it there (name picker, groups, the Seating Chart screen). No student data in this public repo, ever.
