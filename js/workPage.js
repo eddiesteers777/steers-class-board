@@ -8,13 +8,14 @@
      work/p_<pid>      { img (JPEG data URL), w, h, set, at }   one page; { removed: true } once deleted or cleared
      work/k_<period>   { notes: { "<roster name>": "private teacher note" }, at }
 ========================================== */
-import { mountStudentsNav, sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
+import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
+import { mountStudentsShell } from "./studentsShell.js?v=1";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import * as W from "./workCore.js?v=1";
 
-mountStudentsNav("work.html");
+mountStudentsShell("work.html");
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");   // ?demo: this device only, nothing saved
 const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
