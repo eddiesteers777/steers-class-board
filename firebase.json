@@ -12,6 +12,7 @@
         "**/.*",
         "**/node_modules/**",
         "firestore.rules",
+        "database.rules.json",
         "hosting-redirect/**",
         "**/*.md",
         "**/*.log",
@@ -65,6 +66,7 @@
         "**/.*",
         "**/node_modules/**",
         "firestore.rules",
+        "database.rules.json",
         "hosting-redirect/**",
         "**/*.md",
         "**/*.log",
@@ -110,9 +112,15 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "database": {
+    "rules": "database.rules.json"
+  },
   "emulators": {
     "auth": {
       "port": 9099
+    },
+    "database": {
+      "port": 9000
     },
     "firestore": {
       "port": 8080

@@ -17,7 +17,7 @@ const walk = (dir) => {
     }
 };
 DIRS.forEach(walk);
-for (const name of readdirSync(".")) if (/\.(html|svg|json)$/.test(name) && !SKIP_HTML.has(name) && name !== "firebase.json" && name !== "offline.json") files.push(name);
+for (const name of readdirSync(".")) if (/\.(html|svg|json)$/.test(name) && !SKIP_HTML.has(name) && name !== "firebase.json" && name !== "database.rules.json" && name !== "offline.json") files.push(name);
 
 // Firebase code pinned on gstatic, as the pages import it.
 const fb = new Set();
