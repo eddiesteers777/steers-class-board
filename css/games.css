@@ -931,3 +931,17 @@ div.gpset{cursor:default}
 .lnfollowup{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--k-sub,#F6F9FD);border:1.5px solid var(--c-line)}
 .lnfollowup .gpbtns{flex-wrap:wrap}
 .lntip{font-size:.78rem}
+/* Dec 1: picking the exit ticket on the Remote (liveRoom exitPicker): standards fold open, questions toggle on. */
+.vrpanel .vrexpbar{display:flex;gap:6px;flex-wrap:wrap}
+.vrpanel .vrexpg{border:1px solid var(--k-bd,#D5DEEA);border-radius:14px;background:var(--c-surface,#fff);padding:4px 8px 8px}
+.vrpanel .vrexpg summary{cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:8px 4px;min-height:44px;justify-content:center}
+.vrpanel .vrexpg summary small{color:var(--k-mute,#4A5A78);font-size:.75rem}
+.vrpanel .vrexpq{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 8px;align-items:start;width:100%;text-align:left;margin-top:6px;padding:8px;min-height:44px;border:1.5px solid var(--k-bd,#E1E7F0);border-radius:12px;background:var(--k-sub,#F7F9FC);color:var(--k-ink,#13294B);font:inherit;font-size:.86rem;cursor:pointer}
+.vrpanel .vrexpq small{grid-column:2;color:var(--k-mute,#4A5A78);font-size:.72rem}
+.vrpanel .vrexpq.new small{color:#8A5F00;font-weight:700}
+.vrpanel .vrexpq.on{border-color:#F2B33D;background:var(--k-warn-bg,#FFF8E6);box-shadow:inset 0 0 0 1px #F2B33D}
+.vrpanel .vrexpq:disabled{opacity:.45;cursor:default}
+.vrpanel .vrexpbox{grid-row:1/3;width:24px;height:24px;border-radius:7px;border:2px solid var(--k-bd,#B9C6DA);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:.8rem}
+.vrpanel .vrexpq.on .vrexpbox{background:#F2B33D;border-color:#F2B33D;color:#081B45}
+.vrpanel .vrexpq.fresh small{color:var(--k-ok-ink,#1B6B3A);font-weight:700}
+.vrpanel .vrexpbank{display:flex;flex-direction:column;max-height:420px;overflow:auto;padding-right:2px}
