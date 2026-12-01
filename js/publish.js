@@ -93,7 +93,7 @@ export async function publishWeek(store, uid, week, plan) {
         .sort((a, b) => String(a.monday).localeCompare(String(b.monday)));
     const cl = Object.assign({}, idx.classes || {}); Object.entries(classes).forEach(([k, c]) => { cl[k] = { label: c.label, cls: c.cls || "" }; });
     await store.rooms.save("pub/" + uid, { weeks, classes: cl, at: Date.now() });
-    import("./aboutPublish.js?v=1").then((m) => m.refreshAbout(store, uid)).catch(() => {});   // the Class Page's About this class and its learning outcomes (Dec 1)
+    import("./aboutPublish.js?v=2").then((m) => m.refreshAbout(store, uid)).catch(() => {});   // the Class Page's About this class and its learning outcomes (Dec 1)
 }
 export async function unpublishWeek(store, uid, id) {
     await store.rooms.del("pub/" + uid + "/weeks/" + id);
