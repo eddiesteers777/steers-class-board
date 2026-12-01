@@ -8,6 +8,8 @@ import { defaultAbout, outcomesFor, aboutPublic } from "../../js/classAbout.js";
 import { STANDARDS } from "../../data/standards.js";
 import { lanesFor, timelineNext } from "../../js/timelineCore.js";
 import { icanOf } from "../../js/stdContent.js";
+import * as contentApi from "../../js/stdContent.js";
+import { familyOf } from "../../js/classFamily.js";
 const OUT = process.argv[2] || "./shots"; fs.mkdirSync(OUT, { recursive: true });
 const W5 = (await import("../../data/week5.js")).default;
 const T = "teacher123", progress = { "8th": { "8.25": { s: "taught", d: "2026-11-17" }, "8.13": { s: "teaching", d: "2026-11-30" } } };
@@ -15,7 +17,7 @@ const about8 = aboutPublic(defaultAbout("8th"), "8th", outcomesFor("8th", { prog
 about8.pdf = "https://drive.google.com/file/d/example/view";
 const PUB = {
     ["pub/" + T]: { weeks: [{ id: W5.id, label: W5.label, dates: W5.dates, monday: W5.monday }], classes: { "8th": { label: "8th Grade" } } },
-    ["pub/" + T + "/weeks/" + W5.id]: { id: W5.id, label: W5.label, dates: W5.dates, monday: W5.monday, classes: { "8th": W5.classes["8th"], "7th": W5.classes["7th"] } },
+    ["pub/" + T + "/weeks/" + W5.id]: { id: W5.id, label: W5.label, dates: W5.dates, monday: W5.monday, pv: 4, classes: { "8th": Object.assign({}, W5.classes["8th"], { fam: familyOf(["8.25", "8.11"], contentApi, STANDARDS) }), "7th": W5.classes["7th"] } },
     ["pub/" + T + "/about/8th"]: about8,
     ["pub/" + T + "/about/7th"]: { cls: "7th", off: true },
 };
@@ -45,6 +47,10 @@ const learn = await p.$eval("#about details:nth-of-type(3)", (d) => d.innerText)
 assert.ok(learn.includes("8.25") && learn.includes("8.13") && learn.includes("Now") && learn.includes("Coming up next"), "so far, now and next"); checks++;
 assert.equal(await p.$eval("#about a.cp-btn.go", (a) => a.target + " " + a.href), "_blank https://drive.google.com/file/d/example/view"); checks++;
 assert.equal(await p.$eval("a.cp-abopen", (a) => a.href), "https://scs-schools.rooms.thrillshare.com/rooms", "Open Rooms"); checks++;
+// For families (Dec 1 fix: words are { t, d }) and Standards this week
+const fam = await p.$eval(".cp-fam", (s) => s.innerText).catch(() => "");
+assert.ok(/For families/i.test(fam) && /Words to know/i.test(fam) && /Ask tonight/i.test(fam), "the For families card shows, with its words"); assert.ok(await p.$(".cp-stds"), "Standards this week shows"); checks++;
+const dts = await p.$$eval(".cp-fam dt", (x) => x.map((y) => y.textContent)); assert.ok(dts.length >= 2 && dts.every((t) => t && !/undefined|object/i.test(t)), "each word reads: " + dts.join(", ")); checks++;
 // day labels are Title Case
 const labels = await p.$$eval(".cp-dbtn span", (s) => s.map((x) => x.textContent));
 assert.ok(labels.every((l) => !/^[a-z]/.test(l)), "day labels start with a capital: " + labels.join(", ")); checks++;

@@ -19,6 +19,12 @@ const iso = (d) => d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) 
 const dayIso = (w, i) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(w.monday || ""); return m ? iso(new Date(+m[1], +m[2] - 1, +m[3] + i)) : ""; };
 const md = (w, i) => { const s = dayIso(w, i); return s ? (+s.slice(5, 7)) + "/" + (+s.slice(8)) : ""; };
 
+/* Dec 1: a posted week wraps each list inside a list as { _a: [...] } (Firestore refuses nested lists; js/publish.js packLists). */
+function unpackLists(x) {
+    if (Array.isArray(x)) return x.map(unpackLists);
+    if (x && typeof x === "object") { const k = Object.keys(x); if (k.length === 1 && k[0] === "_a" && Array.isArray(x._a)) return x._a.map(unpackLists); const o = {}; k.forEach((n) => { o[n] = unpackLists(x[n]); }); return o; }
+    return x;
+}
 let index = null, week = null, cls = null, cvDoc = null, about = null;   // about: pub/{uid}/about/{cls}, the syllabus (Dec 1)   // cvDoc: the catch-up videos Mr. Steers checked (pub/{uid}/cv/{weekId})
 
 function fail(msg) { $("skel").hidden = true; const m = $("main"); m.textContent = ""; const b = el("section", "cp-empty"); b.appendChild(el("h1", null, "This page is not ready")); b.appendChild(el("p", null, msg)); m.appendChild(b); }
@@ -164,9 +170,9 @@ function familyCard() {
         const det = el("details"); det.appendChild(el("summary", null, "See the answer")); const a = el("p"); a.appendChild(rich(f.ask.a)); det.appendChild(a); box.appendChild(det);
         s.appendChild(box);
     }
-    if ((f.words || []).length) {
+    if ((f.words || []).length) {   // words are { t, d } (Dec 1); [t, d] in any older copy
         const w = el("div", "cp-block"); w.appendChild(el("b", null, "Words to know"));
-        const dl = el("dl"); f.words.forEach(([t, d]) => { dl.appendChild(el("dt", null, t)); const dd = el("dd"); dd.appendChild(rich(d)); dl.appendChild(dd); }); w.appendChild(dl); s.appendChild(w);
+        const dl = el("dl"); f.words.forEach((w) => { const [t, d] = Array.isArray(w) ? w : [w.t, w.d]; dl.appendChild(el("dt", null, t)); const dd = el("dd"); dd.appendChild(rich(d)); dl.appendChild(dd); }); w.appendChild(dl); s.appendChild(w);
     }
     if (f.oops) { const w = el("div", "cp-block"); w.appendChild(el("b", null, "Watch for this mistake")); const p = el("p"); p.appendChild(rich(f.oops.w)); w.appendChild(p); const p2 = el("p", "cp-fix"); p2.appendChild(rich(f.oops.f)); w.appendChild(p2); s.appendChild(w); }
     if (f.hook) { const w = el("div", "cp-block"); w.appendChild(el("b", null, "Where it shows up")); const p = el("p"); p.appendChild(rich(f.hook)); w.appendChild(p); s.appendChild(w); }
@@ -344,7 +350,7 @@ async function start() {
         let pick = (index.weeks || []).find((w) => w.id === want);
         if (!pick) { pick = index.weeks[0]; for (const w of index.weeks) if (w.monday && dayIso(w, -2) <= t) pick = w; }   // from the Saturday before, a week is "this week"
         const ws = await getDoc(doc(db, "pub/" + T + "/weeks/" + pick.id));
-        week = ws.exists() ? ws.data() : null; cls = week && week.classes && week.classes[C];
+        week = ws.exists() ? unpackLists(ws.data()) : null; cls = week && week.classes && week.classes[C];
         const [cv, ab] = await Promise.all([getDoc(doc(db, "pub/" + T + "/cv/" + pick.id)).catch(() => null), getDoc(doc(db, "pub/" + T + "/about/" + C)).catch(() => null)]);
         cvDoc = cv && cv.exists() ? cv.data() : null;   // no videos is fine
         about = ab && ab.exists() ? ab.data() : null; if (about && about.off) about = null;   // no syllabus is fine too

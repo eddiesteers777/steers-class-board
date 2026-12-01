@@ -14,13 +14,13 @@ export function weekCodes(c, pc) {
     if (!out.length) ((c && c.days) || []).forEach((d) => add(d && d.notes && d.notes.std));
     return out.slice(0, 4);
 }
-/** fam: { stds: [{ c, t, i }], words: [[term, def]], ask: { q, a }, oops: { w, f }, hook } or undefined. api = js/stdContent.js, stds = STANDARDS. */
+/** fam: { stds: [{ c, t, i }], words: [{ t: term, d: definition }], ask: { q, a }, oops: { w, f }, hook } or undefined. api = js/stdContent.js, stds = STANDARDS. */
 export function familyOf(codes, api, stds) {
     if (!codes || !codes.length || !api) return undefined;
     const official = (code) => { for (const g of Object.values(stds || {})) { const s = ((g && g.standards) || []).find((x) => x.code === code); if (s) return s.text || ""; } return ""; };
     const list = codes.map((code) => ({ c: code, t: official(code), i: api.icanOf(code) })).filter((x) => x.t || x.i);
     if (!list.length) return undefined;
-    const fam = { stds: list, words: api.wordsOf(codes, 2, 4) };
+    const fam = { stds: list, words: api.wordsOf(codes, 2, 4).map(([t, d]) => ({ t, d })) };   // Dec 1: { t, d }, not [t, d]: Firestore refuses a list inside a list, which kept every week from posting its family card
     for (const code of codes) {
         const e = (api.contentOf(code) || {}).example;
         if (!fam.ask && e && e.q && e.answer && e.q.length <= 260) fam.ask = { q: api.fx(e.q), a: api.fx(e.answer) };

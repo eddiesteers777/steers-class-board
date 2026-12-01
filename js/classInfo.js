@@ -11,7 +11,7 @@ import { lanesFor, timelineNext } from "./timelineCore.js?v=4";
 import { STANDARDS } from "../data/standards.js?v=61";
 import { icanOf } from "./stdContent.js?v=2";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { classUrl } from "./publish.js?v=65";
+import { classUrl } from "./publish.js?v=66";
 
 const demo = new URLSearchParams(location.search).has("demo");
 const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");

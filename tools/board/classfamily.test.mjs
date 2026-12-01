@@ -20,6 +20,7 @@ t("8th Week 5: both standards with official wording and an I can line", () => {
 });
 t("words, an ask-tonight question with its answer, a mistake and a hook", () => {
     assert.ok(fam.words.length >= 2 && fam.words.length <= 4);
+    assert.ok(fam.words.every((w) => w && typeof w.t === "string" && typeof w.d === "string" && !Array.isArray(w)), "words are { t, d }: Firestore refuses a list inside a list");
     assert.ok(fam.ask && fam.ask.q && fam.ask.a);
     assert.ok(fam.oops && fam.oops.w && fam.oops.f);
     assert.ok(fam.hook.length > 20);
@@ -32,5 +33,12 @@ t("nothing from the week's own problems (quiz, homework, bellringers) reaches th
 t("small enough to ride in the week document", () => assert.ok(JSON.stringify(fam).length < 6000, String(JSON.stringify(fam).length)));
 t("every 7th and 8th standard gives a card", () => {
     for (const g of ["7th", "8th"]) for (const s of STANDARDS[g].standards) { const f = familyOf([s.code], api, STANDARDS); assert.ok(f && f.stds.length === 1, s.code); }
+});
+// Dec 1: Firestore refuses a list inside a list, and one such field kept every week from posting its family card.
+const nested = (x, inList) => Array.isArray(x) ? (inList || x.some((y) => nested(y, true))) : (x && typeof x === "object" ? Object.values(x).some((y) => nested(y, false)) : false);
+t("no list inside a list anywhere in a family card (every class, many standards)", () => {
+    Object.entries(STANDARDS).filter(([k]) => ["7th", "8th", "8th-acc"].includes(k)).forEach(([, c]) => {
+        for (let i = 0; i < c.standards.length; i += 3) { const f = familyOf(c.standards.slice(i, i + 3).map((x) => x.code), api, STANDARDS); assert.equal(nested(f, false), false, JSON.stringify(f && f.words)); }
+    });
 });
 console.log("classfamily.test: " + n + " checks passed");
