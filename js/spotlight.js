@@ -19,12 +19,17 @@
    jumps to another screen, Back and Next step through the day's screens and slides, the count opens the lesson (period, day,
    screens, slides), and Draw writes on any screen with a whiteboard. The Remote's Board view opens it; there the top left
    button says Remote (api.fromRemote).
+
+   Bar mode (Dec 1, api.onBoard): the projected board (board.html) uses only the bottom toolbar and the pen row, in place of its
+   old drawing rail, while a whiteboard is up (body.wbon). The board keeps its own corners, arrows, keys and fade (body.idle), so
+   bar mode adds none of Spotlight's: no Back, no Show on board, no screens pill, no keys, swipes or idle timer of its own.
 ========================================== */
 import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=80";
 import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=44";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { FIND_KEYS } from "./findCore.js?v=2";
 
+let canWas = false;   // bar mode: a whiteboard was up at the last paint
 let A = null, host = null, onBack = null, tucked = false, sheet = "", picked = "", built = false, lastSig = "", musicHooked = false;
 const PREF = "anchorboard-spot-tucked";
 /* Teach mode, phase 2 (Nov 28): the toolbar shows a short class toolkit; "All tools" opens the rest, and "Pin tools" lets the
@@ -70,6 +75,11 @@ export function openSpot(api, hostEl, back) {
     A = api; host = hostEl; onBack = back; sheet = ""; picked = "";
     try { tucked = localStorage.getItem(PREF) === "1"; } catch (e) { tucked = false; }
     if (!built) build();
+    if (A.onBoard) {   // bar mode: the toolbar and pen row only, over the board's own page
+        host.classList.add("spbar"); host.hidden = false; document.body.classList.add("spbar");
+        A.spot.draw(A.spot.canDraw()); canWas = A.spot.canDraw();
+        hookMusic(); lastSig = ""; paint(); return;
+    }
     host.hidden = false; document.body.classList.add("spotmode"); document.body.classList.toggle("splesson", !!A.followsLesson);
     A.spot.open(); A.spot.draw(false);
     window.addEventListener("keydown", keys, true);
@@ -373,9 +383,13 @@ function keys(e) {
 function paintFull() { const b = host && host.querySelector(".spfull"); if (!b) return; const f = isFull(); b.innerHTML = svg(f ? IC.unfull : IC.full); b.title = f ? "Leave full screen" : "Full screen"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", String(f)); setTimeout(() => A && A.fit(), 80); }
 function paint() {
     const S = A.S, T = S.tools, drawing = A.spot.draw(), p = A.spot.pages();
-    const sig = JSON.stringify([S.screen, T.on, T.min, Object.keys(T.pos), drawing, tucked, sheet, picked, p, allTools, pinMode, FAV.join(), photoGroupNow(), sheet === "screens" || sheet === "slides" ? String(T.slp) + A.spot.slides().map((x) => x.id).join(",") + A.spot.slidesReady() + JSON.stringify(A.S.wb.spot) : "", A.spot.slideIdOf(p.n), A.spot.reveal ? A.spot.reveal() : 0, A.spot.tool(), A.spot.pen(), A.spot.size(), S.look, Date.now() - delArm < 3000, picked && T.pos[picked] ? T.pos[picked].s : 0,
+    const sig = JSON.stringify([S.screen, T.on, T.min, Object.keys(T.pos), drawing, tucked, sheet, picked, p, allTools, pinMode, FAV.join(), photoGroupNow(), sheet === "screens" || sheet === "slides" ? String(T.slp) + A.spot.slides().map((x) => x.id).join(",") + A.spot.slidesReady() + JSON.stringify(A.S.wb.spot) : "", A.spot.slideIdOf(p.n), A.spot.reveal ? A.spot.reveal() : 0, A.spot.tool(), A.spot.pen(), A.spot.size(), A.spot.paper ? A.spot.paper() : 0, S.look, Date.now() - delArm < 3000, picked && T.pos[picked] ? T.pos[picked].s : 0,
         A.followsLesson ? [A.spot.canDraw(), A.nextLabel(), A.screenName(), A.status(), S.period, S.day, S.slide, S.sstep] : ""]);
     if (sig === lastSig) return; lastSig = sig;
+    if (A.onBoard) {   // bar mode: a whiteboard coming up starts in Draw, as the board's old rail always did
+        const can = A.spot.canDraw(), fresh = can && !canWas; canWas = can;
+        if (fresh && !drawing) { A.spot.draw(true); lastSig = ""; paint(); return; }
+    }
     if (A.followsLesson && drawing && !A.spot.canDraw()) { A.spot.draw(false); lastSig = ""; paint(); return; }   // a screen with no whiteboard
     host.classList.toggle("tucked", tucked); document.body.classList.toggle("spotdraw", drawing);
     // a photo background runs edge to edge behind the board, with no frame around it
@@ -458,6 +472,9 @@ function paintPen(drawing) {
     row.appendChild(el("i", "spsep"));
     row.append(button("spb sptool amber", wbIcon("math"), "Add a math tool", () => A.spot.math()),
         button("spb sptool", wbIcon("undo"), "Undo", () => A.spot.undo()));
+    // the whiteboard's paper (Plain, Grid, Dots, Lines), as the board's old rail had it; not on Spotlight's own screens
+    const pp = A.spot.paper && A.spot.paper();
+    if (pp) row.appendChild(button("spb sptool", wbIcon("paper"), "Paper: " + pp[0] + " (tap for " + pp[1].toLowerCase() + ")", () => { A.spot.nextPaper(); flash("Paper: " + A.spot.paper()[0]); lastSig = ""; paint(); }));
     const clr = button("spb sptool" + (Date.now() - clearArm < 3000 ? " armed" : ""), wbIcon("trash"), Date.now() - clearArm < 3000 ? "Tap again to clear the drawing" : "Clear the drawing", () => {
         if (Date.now() - clearArm < 3000) { clearArm = 0; A.spot.clear(); flash("Drawing cleared"); }
         else { clearArm = Date.now(); flash("Tap again to clear the drawing"); setTimeout(() => { lastSig = ""; paint(); }, 3100); }
