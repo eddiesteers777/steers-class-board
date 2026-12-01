@@ -7,11 +7,16 @@ const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = 
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
-const c = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-await c.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
-await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
-await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
-const t = await c.newPage(); const logs = [];
+/** A browser profile of its own (its own offline copy), like another Chromebook. */
+const context = async () => {
+    const x = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await x.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
+    await x.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
+    await x.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
+    return x;
+};
+const c = await context();
+let t = await c.newPage(); const logs = [];
 t.on("pageerror", (e) => logs.push("PAGEERROR " + e.message)); t.on("console", (m) => { if (m.type() === "error") logs.push(m.text()); });
 
 // A made-up week that started today: 8th has speed dating + homework, 7th only bellringers, 8th-acc has nothing playable.
@@ -43,6 +48,13 @@ const uid = await t.evaluate(async (week) => {
     await F.setDoc(d("weekfiles/index"), { weeks: [{ id: week.id, label: week.label, dates: week.dates, monday: week.monday, approved: true, at: Date.now() }], at: Date.now() });
     return u;
 }, week);
+/** Write a teacher document straight to the emulator (owner token, no rules), as another device would. */
+const ownerSet = async (u, p, data) => {
+    const val = (v) => typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }) : { stringValue: String(v) };
+    const fields = {}; Object.keys(data).forEach((k) => { fields[k] = val(data[k]); });
+    const r = await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/teacher/" + u + "/" + p, { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+    assert.ok(r.ok, "emulator write " + p + ": " + r.status);
+};
 const read = (p) => t.evaluate(async ([u, p]) => { const { db } = await import("/js/firebase.js"); const F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js"); const s = await F.getDoc(F.doc(db, "teacher/" + u + "/" + p)); return s.exists() ? s.data() : null; }, [uid, p]);
 
 // 1st period (8th Grade): this week's set is listed, new, and picked over last week's
@@ -71,8 +83,41 @@ const which = all.find((q) => /^Which/.test(q.q)); assert.ok(which && which.ch &
 assert.equal(room.qs.length, 14); assert.equal(room.title, "Week T9 Review, 8th Grade");
 await t.screenshot({ path: OUT + "/weeksets-room-open.png" });
 
-// 5th period (7th Grade) sees its own made set; 8th Accelerated has none (nothing playable)
 await t.click("text=Close the room").catch(() => {});
+
+// Dec 1: the week changes after its set was saved (Eddie changed 7th grade's plan; Vault Raid kept the old questions).
+// The saved copy, never edited by hand, is made again from the new week, marked "updated", and saved over on Open the room.
+// (In the emulator Close the room can sit on "Closing…", so the game is ended the way a fresh day starts.)
+// The week is changed and saved from another device, the way Week Review saves it, then the Remote opens.
+const week2 = JSON.parse(JSON.stringify(week)); week2.classes["8th"].homework.days[0].problems = [];   // the homework went away: 9 questions now
+await ownerSet(uid, "games/room", { v: 1, status: "none", at: Date.now() });
+await ownerSet(uid, "weekfiles/" + week2.id, { json: JSON.stringify(week2), at: Date.now() });
+// A Remote on a second Chromebook (its own offline copy), signed in as the same teacher.
+const c2 = await context(), t2 = await c2.newPage(); t2.on("pageerror", (e) => logs.push("PAGEERROR " + e.message));
+await t2.goto(BASE + "/__t.html?emu&pack=calera");
+await t2.evaluate(async () => { const { auth } = await import("/js/firebase.js"); const A = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js");
+    await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "teachws", email: "teacher@example.com", email_verified: true, name: "Test Teacher" }))); });
+await t.close(); t = t2;
+await t.goto(BASE + "/remote.html?emu&screen=live&period=1st");
+await t.waitForSelector("text=Open the room", { timeout: 30000 });
+await t.waitForFunction(() => [...document.querySelectorAll("select option")].some((o) => /^Week T9 Review, 8th Grade \(9\) · updated$/.test(o.textContent)), null, { timeout: 20000 })
+    .catch(async (e) => { console.log("index:", JSON.stringify((await read("games/index")).sets), "week at:", (await read("weekfiles/wkt9")).at); console.log("options now:", await t.evaluate(() => [...document.querySelectorAll("select option")].map((o) => o.textContent).join(" | "))); await t.screenshot({ path: OUT + "/weeksets-fail.png" }); throw e; });
+const o1b = await t.evaluate(() => { const s = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "__new")); return [...s.options].map((o) => o.textContent); });
+console.log("1st period after the week changed:", o1b.join(" | "));
+assert.equal(o1b.filter((x) => /Week T9 Review, 8th Grade/.test(x)).length, 1, "listed once, not the old copy and the new one");
+await t.screenshot({ path: OUT + "/weeksets-updated.png" });
+await t.click("text=Open the room");
+await t.waitForSelector("text=Start the game", { timeout: 20000 });
+const idx2 = await read("games/index"), set2 = await read("games/s_wk_wkt9_8th"), room2 = await read("games/room");
+assert.equal(idx2.sets.filter((x) => x.id === "wk_wkt9_8th").length, 1); assert.equal(idx2.sets.length, 2);
+assert.equal(set2.cats.reduce((n, x) => n + x.clues.length, 0), 9, "saved over with the new week's questions");
+assert.equal(room2.qs.length, 9);
+const kept = idx2.sets.find((x) => x.id === "wk_wkt9_8th"), wk = await read("weekfiles/wkt9");
+assert.ok(kept.auto && kept.at > wk.at, "saved after the week's last change, so it is not marked updated again");
+console.log("saved over with the new week: " + kept.clues + " questions");
+await t.click("text=Close the room").catch(() => {});
+
+// 5th period (7th Grade) sees its own made set; 8th Accelerated has none (nothing playable)
 const t5 = await c.newPage(); t5.on("pageerror", (e) => logs.push("PAGEERROR " + e.message));
 await t5.evaluate(() => {}).catch(() => {});
 await t5.goto(BASE + "/remote.html?emu&screen=live&period=5th");
