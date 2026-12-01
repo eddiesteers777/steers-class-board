@@ -6,7 +6,9 @@
    that week's speed dating cards, homework, guided notes practice and bellringers. Never the quiz or test.
    Nothing is written until the teacher opens a room with one: then it is saved as an ordinary set
    (games/s_<id> + games/index), so it can be edited in the Question Maker and the pick sticks.
-   A saved set with the same id or the same title always wins over the made one.
+   A saved set with the same id or the same title wins over the made one, except (Dec 1, Eddie: "I created a new plan
+   for 7th grade and changed it but it is not showing up in vault raid"): a made set nobody edited by hand (its
+   list entry still has `auto`) is made again when the week file was saved after it, so a changed week shows up.
 ========================================== */
 
 export const MAX_QS = 30;
@@ -122,20 +124,28 @@ export function weeksToOffer(weeks, shownId, today) {
 }
 
 /**
+ * A saved copy of a made set that is out of date: saved by Open the room (its list entry still has `auto`, which
+ * the Question Maker drops when the teacher edits it) before the week file's last save (week._at).
+ */
+export const staleMade = (s, week) => !!(s && s.auto && week && +week._at > (+s.at || 0));
+
+/**
  * The made sets the Remote adds to the teacher's saved ones: one per class in each week to offer, skipping any
- * whose id or title is already saved. Each comes back as { meta, doc }; meta.at is the week's Monday so a set the
+ * whose id or title is already saved, unless that saved copy is a stale made one (then the new one replaces it and
+ * comes back with upd: 1). Each comes back as { meta, doc, upd? }; meta.at is the week's Monday so a set the
  * teacher saves this week still sorts ahead of it. periods: [[period, class], …].
  */
 export function weekSets(weeks, shownId, today, periods, saved, bankById) {
-    const ids = new Set((saved || []).map((s) => s.id)), titles = new Set((saved || []).map((s) => key(s.title)));
     const out = [];
     weeksToOffer(weeks, shownId, today).forEach((w) => {
         const at = w.monday ? Date.parse(w.monday + "T06:00:00") || 0 : 0;
         Object.keys(w.classes || {}).forEach((cls) => {
-            const id = weekSetId(w.id, cls); if (ids.has(id) || titles.has(key(weekSetTitle(w, cls)))) return;
+            const id = weekSetId(w.id, cls), title = key(weekSetTitle(w, cls));
+            const same = (saved || []).filter((s) => s && (s.id === id || key(s.title) === title));
+            if (same.length && !same.every((s) => s.id === id && staleMade(s, w))) return;
             const per = (periods || []).filter((p) => p[1] === cls).map((p) => p[0]);
             const doc = weekSetDoc(w, cls, per, bankById, at); if (!doc) return;
-            out.push({ meta: metaOf(doc), doc });
+            out.push(Object.assign({ meta: metaOf(doc), doc }, same.length ? { upd: 1 } : {}));
         });
     });
     return out;
