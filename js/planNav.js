@@ -6,7 +6,7 @@
      Calendar    the Planner
      Standards   Map (timeline) · Order (timeline cards) · List (standards.html)
      Materials   Question Bank · Worksheets · Library
-   Class Pages moved out of Plan to Settings > Classes, school year and data (js/topbar.js).
+   Class Pages moved out of Plan to Settings > Classes, school year and data (Home, index.html, and the phone Settings, js/topbar.js).
    The pages stay their own files, so old links and bookmarks keep working.
 
    Week picker protocol (This Week only):
