@@ -16,6 +16,8 @@
      tape      Tape diagram         percent of a whole, and ratios as equal units; solved one step at a time (7.RP)
      ratio     Ratio lab            a rate as a ratio table, a double number line and a graph together; the unit rate,
                                     with fractions too; is it proportional? (7.RP.1-3, 8.EE.5)
+     story     Story graph          a walk as a story, a walker and a distance-time graph; increasing, decreasing,
+                                    constant, linear or not; match a story to its graph (8.F.3, 8.F.5)
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
      calc      Basic calculator     + − × ÷ and percent, with the order of operations
@@ -27,7 +29,7 @@
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "ratio", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "ratio", "story", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -1053,8 +1055,116 @@ function cleanRatio(o) {
     return { m: o.m === "test" ? "test" : "rate", x: fr(o.x, D.x), y: fr(o.y, D.y), c: cint(o.c, 0, RT_CTX.length - 1, 0), hide: !!o.hide, rv: !!o.rv, ps, pk: o.pk === "yes" || o.pk === "no" ? o.pk : "" };
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, ratio: ratioDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, ratio: cleanRatio, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+/* ---------- Story graph ----------
+   A walk told three ways: a story in words, a walker on a path from home, and the distance-time graph. The trip is
+   pieces: each walks away, stands still or walks back, slowly (1 m each second) or quickly (2 m each second), for 1 to
+   4 seconds. Each piece is one straight part of the graph: going up, flat or going down. "Match a story" shows a
+   story and three graphs; the class picks the one that fits (8.F.5, 8.F.3: increasing, decreasing, constant, linear
+   or not). Distance stays from 0 to 12 m and the trip lasts 12 seconds at most. */
+export const SG_MAXD = 12, SG_MAXT = 12, SG_MAXP = 6, SG_SPEEDS = [-2, -1, 0, 1, 2];
+export const storyDefault = () => ({ m: "build", d0: 0, ps: [[3, 1], [2, 0], [3, -1]], hg: false, mq: null, pk: -1 });
+const SG_L = "ABCDEF";
+export const sgLetter = (i) => SG_L[i] || "?";
+/** Where the walker is at the start and end of each piece: [[t, d], ...], one more than the pieces. */
+export function sgPoints(d0, ps) { const out = [[0, d0]]; let t = 0, d = d0; ps.forEach(([dt, v]) => { t += dt; d += v * dt; out.push([t, d]); }); return out; }
+export const sgTime = (ps) => ps.reduce((a, q) => a + q[0], 0);
+/** A trip stays on the path (0 to 12 m), lasts 12 seconds at most and has 1 to 6 pieces. */
+export function sgFits(d0, ps) { return ps.length >= 1 && ps.length <= SG_MAXP && sgTime(ps) <= SG_MAXT && sgPoints(d0, ps).every(([, d]) => d >= 0 && d <= SG_MAXD); }
+/** The distance at time t (t can fall inside a piece). */
+export function sgAt(d0, ps, t) { let d = d0, t0 = 0; for (const [dt, v] of ps) { if (t <= t0 + dt) return d + v * (t - t0); d += v * dt; t0 += dt; } return d; }
+const sgSec = (n) => n + (n === 1 ? " second" : " seconds"), sgM = (n) => n + (n === 1 ? " meter" : " meters");
+/** One piece in words: "walks away from home slowly for 3 seconds". */
+export function sgWords(v, dt) { return (v > 0 ? "walks away from home" : v < 0 ? "walks back toward home" : "stands still") + (v ? (Math.abs(v) === 1 ? " slowly" : " quickly") : "") + " for " + sgSec(dt); }
+/** The whole trip as a story. */
+export function sgStory(d0, ps) {
+    const start = d0 ? "Sam starts " + sgM(d0) + " from home, " : "Sam starts at home, ";
+    return start + ps.map(([dt, v], i) => (i === 0 ? "" : i === ps.length - 1 ? "and then " : "then ") + sgWords(v, dt)).join(", ") + ".";
+}
+/** What one piece looks like on the graph, and why. */
+export function sgShape(d0, ps, i) {
+    const [dt, v] = ps[i], P = sgPoints(d0, ps), [t0, a] = P[i], [t1, b] = P[i + 1];
+    const kind = v > 0 ? "increasing" : v < 0 ? "decreasing" : "constant";
+    const rate = Math.abs(v) + (Math.abs(v) === 1 ? " meter" : " meters") + " each second";
+    const why = v > 0 ? "The distance goes up from " + a + " to " + b + " m, " + rate + ", so the graph goes up."
+        : v < 0 ? "The distance goes down from " + a + " to " + b + " m, " + rate + ", so the graph goes down."
+            : "The distance stays at " + a + " m, so the graph is flat.";
+    return { kind, t0, t1, a, b, slope: v, why, steep: Math.abs(v) === 2 ? "steeper" : v ? "less steep" : "" };
+}
+/** Is the whole graph one straight line? Only when every piece has the same rate. */
+export function sgLinear(ps) {
+    const same = ps.every((q) => q[1] === ps[0][1]), at = [];
+    let t = 0; ps.forEach((q, i) => { t += q[0]; if (i < ps.length - 1 && ps[i + 1][1] !== q[1]) at.push(t); });
+    return { ok: same, why: same ? "Linear: the distance changes at the same rate the whole time, so it is one straight line." : "Not linear: the rate changes at " + (at.length > 1 ? at.slice(0, -1).join(", ") + " and " + at[at.length - 1] : at[0]) + " seconds, so the graph bends there." };
+}
+/** Change one piece. f: "v" (direction and speed), "dt" (seconds). Returns why not, or "". */
+export function sgSet(S, i, f, val) {
+    const ps = S.ps.map((q) => q.slice()); if (!ps[i]) return "Pick a piece first.";
+    if (f === "v") ps[i][1] = val; else ps[i][0] = val;
+    if (ps[i][0] < 1 || ps[i][0] > 4) return "A piece lasts 1 to 4 seconds.";
+    if (sgTime(ps) > SG_MAXT) return "The whole trip is 12 seconds at most.";
+    if (!sgFits(S.d0, ps)) return sgPoints(S.d0, ps).some(([, d]) => d < 0) ? "That walks past home. Make a piece shorter or slower." : "That walks off the end of the path.";
+    S.ps = ps; return "";
+}
+/** Add a piece at the end: stand still for 2 seconds (or 1, if that's all the time left). */
+export function sgAdd(S) {
+    if (S.ps.length >= SG_MAXP) return "Six pieces at most.";
+    const left = SG_MAXT - sgTime(S.ps); if (left < 1) return "The trip is already 12 seconds.";
+    S.ps = S.ps.concat([[Math.min(2, left), 0]]); return "";
+}
+export function sgRemove(S, i) {
+    if (S.ps.length <= 1 || !S.ps[i]) return "A trip needs at least one piece.";
+    const ps = S.ps.filter((_, j) => j !== i); if (!sgFits(S.d0, ps)) return "Taking that out walks past home or off the path.";
+    S.ps = ps; return "";
+}
+export function sgStart(S, d0) { d0 = clamp(int(d0, 0), 0, SG_MAXD); if (!sgFits(d0, S.ps)) return "From there the trip walks off the path."; S.d0 = d0; return ""; }
+const sgKey = (d0, ps) => d0 + ":" + ps.map((q) => q.join(",")).join(";");
+/** A story to match: three or four pieces, and two graphs that are close but wrong. */
+export function sgNewMatch(S, rnd = Math.random) {
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = (a) => a[ri(0, a.length - 1)];
+    let d0 = 0, ps = [];
+    for (let tries = 0; tries < 200; tries++) {
+        d0 = rnd() < 0.7 ? 0 : ri(1, 4); ps = []; const n = ri(3, 4);
+        for (let i = 0; i < n; i++) { let v; do { v = pick(SG_SPEEDS); } while (i && v === ps[i - 1][1]); ps.push([ri(1, 3), v]); }
+        if (sgFits(d0, ps) && ps.some((q) => q[1] > 0) && ps.some((q) => !q[1])) break;
+    }
+    const right = sgKey(d0, ps), seen = new Set([right]), wrong = [];
+    const tweaks = [
+        (q) => { const i = ri(0, q.length - 1); if (!q[i][1]) return null; q[i][1] = -q[i][1]; return q; },               // the wrong way
+        (q) => { const i = ri(0, q.length - 1); if (!q[i][1]) return null; q[i][1] = Math.sign(q[i][1]) * (3 - Math.abs(q[i][1])); return q; },   // the wrong speed
+        (q) => { const i = ri(0, q.length - 1), j = q.findIndex((x) => !x[1]); if (j < 0 || i === j) return null; const t = q[i][1]; q[i][1] = 0; q[j][1] = t; return q; },   // stands still at the wrong time
+        (q) => { const i = ri(0, q.length - 2); [q[i], q[i + 1]] = [q[i + 1], q[i]]; return q; },                          // two pieces swapped
+    ];
+    for (let tries = 0; tries < 400 && wrong.length < 2; tries++) {
+        const q = tweaks[ri(0, tweaks.length - 1)](ps.map((x) => x.slice())); if (!q || !sgFits(d0, q)) continue;
+        const key = sgKey(d0, q); if (seen.has(key)) continue; seen.add(key); wrong.push(q);
+    }
+    while (wrong.length < 2) { const q = ps.map((x) => [x[0], x[1] ? 0 : 1]); if (!sgFits(d0, q) || seen.has(sgKey(d0, q))) { wrong.push(ps.map((x) => [x[0], 0])); } else { seen.add(sgKey(d0, q)); wrong.push(q); } }
+    const a = ri(0, 2), opts = wrong.slice(); opts.splice(a, 0, ps);
+    S.mq = { d0, ps, opts, a }; S.pk = -1;
+}
+export function storyChip(S) {
+    if (S.m === "match") return S.mq && S.pk >= 0 ? (S.pk === S.mq.a ? "Matched" : "Try again") : "Match a story";
+    return S.ps.map(([dt, v]) => (v > 0 ? "↗" : v < 0 ? "↘" : "→")).join(" ") + " · " + sgTime(S.ps) + " s";
+}
+function cleanStory(o) {
+    const D = storyDefault(); if (!o || typeof o !== "object") return D;
+    const pcs = (a) => (Array.isArray(a) && a.length >= 1 && a.length <= SG_MAXP && a.every((q) => Array.isArray(q)) ? a.map((q) => [cint(q[0], 1, 4, 1), SG_SPEEDS.includes(+q[1]) ? +q[1] : 0]) : null);
+    const d0 = cint(o.d0, 0, SG_MAXD, 0), ps = pcs(o.ps);
+    const out = { m: o.m === "match" ? "match" : "build", d0: 0, ps: D.ps, hg: !!o.hg, mq: null, pk: -1 };
+    if (ps && sgFits(d0, ps)) { out.d0 = d0; out.ps = ps; }
+    const q = o.mq;
+    if (q && typeof q === "object") {
+        const qd = cint(q.d0, 0, SG_MAXD, 0), qp = pcs(q.ps), opts = Array.isArray(q.opts) && q.opts.length === 3 ? q.opts.map(pcs) : null;
+        if (qp && opts && opts.every(Boolean) && sgFits(qd, qp) && opts.every((x) => sgFits(qd, x))) {
+            const a = cint(q.a, 0, 2, 0);
+            if (sgKey(qd, opts[a]) === sgKey(qd, qp)) { out.mq = { d0: qd, ps: qp, opts, a }; out.pk = cint(o.pk, -1, 2, -1); }
+        }
+    }
+    return out;
+}
+
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, ratio: ratioDefault, story: storyDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, ratio: cleanRatio, story: cleanStory, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1077,6 +1187,7 @@ export function mtChip(k, T) {
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
+    if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };
     if (k === "counters") { const v = ctValue(s); return { v: (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) }; }
