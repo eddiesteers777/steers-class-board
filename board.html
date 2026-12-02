@@ -61,9 +61,11 @@
     </div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=219";
+        import { startApp } from "./js/boardApp.js?v=221";
         startApp({ mode: "board" });
     </script>
+    <!-- Freeze this screen (Dec 2, 2026): top-right pill in Board view, opens freeze.html (no database). -->
+    <script type="module">import("./js/freeze.js?v=1").then((m) => m.mountBoardPill()).catch(() => {});</script>
     <script src="js/offline.js?v=1" defer></script>
 </body>
 </html>
