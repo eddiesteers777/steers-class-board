@@ -363,6 +363,28 @@ t("the ratio lab", () => {
     assert.ok(isTool("ratio")); const st = toolStart("ratio", { mt: { ratio: Object.assign(M.ratioDefault(), { rv: true, pk: "yes", hide: true }) } });
     assert.ok(st);
 });
+t("the story graph", () => {
+    const S = M.storyDefault();
+    assert.equal(M.sgStory(S.d0, S.ps), "Sam starts at home, walks away from home slowly for 3 seconds, then stands still for 2 seconds, and then walks back toward home slowly for 3 seconds.");
+    assert.deepEqual(M.sgPoints(S.d0, S.ps), [[0, 0], [3, 3], [5, 3], [8, 0]]); assert.equal(M.sgTime(S.ps), 8); assert.equal(M.sgAt(S.d0, S.ps, 6.5), 1.5);
+    assert.deepEqual([0, 1, 2].map((i) => M.sgShape(S.d0, S.ps, i).kind), ["increasing", "constant", "decreasing"]);
+    assert.match(M.sgLinear(S.ps).why, /Not linear/); assert.equal(M.sgLinear([[4, 2]]).ok, true);
+    assert.ok(M.sgSet(S, 0, "v", 2) === "" && S.ps[0][1] === 2); assert.equal(M.sgSet(S, 2, "v", -2), ""); assert.ok(M.sgSet(S, 2, "dt", 4) !== "", "a trip can't go past home"); assert.deepEqual(S.ps[2], [3, -2]);
+    assert.equal(M.sgStart(S, 13) !== "", true, "the path stops at 12 m");
+    S.ps = [[1, 0]]; assert.ok(M.sgRemove(S, 0) !== "", "keeps one piece"); for (let i = 0; i < 9; i++) M.sgAdd(S); assert.ok(S.ps.length <= M.SG_MAXP && M.sgTime(S.ps) <= M.SG_MAXT && M.sgFits(S.d0, S.ps));
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 200; i++) {
+        M.sgNewMatch(S, rnd); const q = S.mq; assert.equal(S.pk, -1); assert.equal(q.opts.length, 3);
+        assert.deepEqual(q.opts[q.a], q.ps); assert.equal(new Set(q.opts.map((o) => JSON.stringify(o))).size, 3, "three different graphs");
+        q.opts.forEach((o) => assert.ok(M.sgFits(q.d0, o) && M.sgTime(o) <= M.SG_MAXT));
+    }
+    S.m = "match"; assert.equal(M.mtChip("story", { mt: { story: S } }).v, "Match a story"); S.pk = S.mq.a; assert.equal(M.mtChip("story", { mt: { story: S } }).tone, "green");
+    const c = M.cleanMt({ story: { m: "x", d0: 40, ps: [[9, 5], "no"], hg: 1, mq: { d0: 0, ps: [[1, 1]], opts: [[[1, 1]]], a: 4 }, pk: 9 } }).story;
+    assert.equal(c.m, "build"); assert.equal(c.mq, null); assert.equal(c.pk, -1); assert.ok(M.sgFits(c.d0, c.ps));
+    assert.ok(isTool("story")); assert.equal(G.guessFor("story", S), null, "matching is already predict-then-check");
+    const st = JSON.parse(toolStart("story", { mt: { story: M.storyDefault() } })); assert.equal(st.hg, true, "students sketch first"); assert.equal(st.pk, -1);
+    const sm = JSON.parse(toolStart("story", { mt: { story: S } })); assert.equal(sm.pk, -1, "each student picks their own graph"); assert.deepEqual(sm.mq, S.mq);
+});
 t("predict, then check: reading a student's guess", () => {
     const f = (x) => 2 * x + 1, fn = { t: "fn", f };
     ["y = 2x + 1", "1 + 2x", "f(x) = 2x+1", "2(x + 0.5)", "y=2x+1"].forEach((g) => assert.equal(G.checkGuess(fn, g).ok, true, g));
