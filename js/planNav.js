@@ -5,7 +5,7 @@
                  plus ONE week picker for all three steps (the pages' own week pickers are hidden)
      Calendar    the Planner
      Standards   Map (timeline) · Order (timeline cards) · List (standards.html)
-     Materials   Question Bank · Worksheets · Library
+     Materials   Question Bank · Worksheets · Library · Walkthroughs (Dec 2, audit fix 12: was a button on the Bank's header only)
    Class Pages moved out of Plan to Settings > Classes, school year and data (Home, index.html, and the phone Settings, js/topbar.js).
    The pages stay their own files, so old links and bookmarks keep working.
 
@@ -15,8 +15,9 @@
    A starter account (not the Calera pack) keeps only the pages it can open: Standards List, Worksheets and Library.
 ========================================== */
 import { schoolWeeks, weekById, currentWeek } from "./planWeeks.js?v=1";
+import { scrollHint } from "./scrollHint.js?v=1";
 
-const CALERA_ONLY = ["plan.html", "review.html", "builder.html", "planner.html", "timeline.html", "bank.html"];
+const CALERA_ONLY = ["plan.html", "review.html", "builder.html", "planner.html", "timeline.html", "bank.html", "walk.html"];
 const P = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>";
 const I = {
     week: P('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="M8.5 15l2 2 4-4"/>'),
@@ -32,7 +33,7 @@ const TABS = [
     ["week", "This Week", "Plan, check, print", [["plan", "Plan", "plan.html", "plan.html"], ["check", "Check", "review.html", "review.html"], ["print", "Print", "review.html?step=print", "review.html"]]],
     ["cal", "Calendar", "Day, week, month, year", [["cal", "Calendar", "planner.html", "planner.html"]]],
     ["std", "Standards", "Your year, unit by unit", [["map", "Map", "timeline.html?view=map", "timeline.html"], ["cards", "Order", "timeline.html?view=cards", "timeline.html"], ["list", "List", "standards.html", "standards.html"]]],
-    ["mat", "Materials", "Bank, worksheets, library", [["bank", "Question Bank", "bank.html", "bank.html"], ["ws", "Worksheets", "worksheets.html", "worksheets.html"], ["lib", "Library", "library.html", "library.html"]]],
+    ["mat", "Materials", "Bank, worksheets, library", [["bank", "Question Bank", "bank.html", "bank.html"], ["ws", "Worksheets", "worksheets.html", "worksheets.html"], ["lib", "Library", "library.html", "library.html"], ["walk", "Walkthroughs", "walk.html", "walk.html"]]],
 ];
 const CSS = `
 .pn{max-width:1240px;margin:16px auto 4px;padding:0 18px;box-sizing:border-box}
@@ -73,8 +74,9 @@ body.pn-week .wp-wk,body.pn-week #weeks,body.pn-week .bw-week{display:none!impor
  .pn-t b{font-size:13px}
  .pn-t small{display:none}
  .pn-sub{padding:6px 2px 1px;flex-wrap:wrap;gap:6px}
- .pn-seg{display:flex;width:100%}
- .pn-seg a{flex:1 1 0;justify-content:center;padding:0 6px;font-size:13.5px;min-height:42px}
+ .pn-sub>.shw{width:100%}
+ .pn-seg{display:flex;width:100%;border-radius:12px}
+ .pn-seg a{flex:1 0 auto;justify-content:center;padding:0 12px;font-size:13.5px;min-height:42px}
  .pn-wk{margin-left:0;width:100%;justify-content:space-between}
  .pn-wk button{width:42px;height:42px}
 }
@@ -124,6 +126,7 @@ export function mountPlanNav(here) {
         }
         h += "</div>";
         nav.innerHTML = h;
+        scrollHint(nav.querySelector(".pn-seg"));
         drawWeek();
         // Timeline: Map and Order switch the view in place (the page's own Map/Cards switch is hidden, one place per job)
         if (here === "timeline.html") nav.querySelectorAll('[data-sub="map"],[data-sub="cards"]').forEach((a) => {

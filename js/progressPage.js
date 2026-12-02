@@ -10,6 +10,7 @@ import { buildProgress, distribution, standardOverTime, needGroups, missedOn, he
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import * as R from "./readiness.js?v=1";
+import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=2";
 import * as AA from "./acapAssign.js?v=5";
 import * as K from "./checks.js?v=2";
 import * as FB from "./foundBank.js?v=2";
@@ -118,7 +119,7 @@ export async function mountProgress() {
             P.students.filter((r) => r.onRoster).forEach((r) => { const x = RD.get(r.s); if (x) x.ladder = FT.ladderOf(FT.placementOf(fdoc, r.s), r, trail.get(r.s)); });
             return RD;
         };
-        return { P, cut, cls, C, order, std, ready, bp: R.blueprintFor(cls), mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
+        return { P, cut, cls, C, order, std, ready, bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
     }
 
     function draw() {
@@ -257,8 +258,9 @@ export async function mountProgress() {
             const goal = el("div", "pgRowGoal");
             if (r.target) { goal.appendChild(meter(r.target.earned, r.target.need, r.s + " progress to target")); goal.appendChild(el("small", null, r.target.top ? "At the top already" : r.target.earned >= r.target.need ? "Target met: +" + r.target.earned + " points" : r.target.earned + " of " + r.target.need + " points to target")); }
             else goal.appendChild(el("small", null, r.sets.length ? (3 - r.sets.length) + " more " + (3 - r.sets.length === 1 ? "set" : "sets") + " to set a target" : ""));
-            const need = el("div", "pgRowNeed");
-            need.appendChild(r.weak.length ? el("span", "pgBand b-low", r.weak[0].code + " " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand b-ok", "No standard below " + pct(cut)) : el("small", null, "No standard scores"));
+            // Dec 2 (audit fix 15): the weakest standard is a quiet tint, not a solid red tag on every row.
+            const need = el("div", "pgRowNeed"); need.title = "Lowest standard on the latest scores";
+            need.appendChild(r.weak.length ? el("span", "pgBand soft", r.weak[0].code + " · " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand soft ok", "None below " + pct(cut)) : el("small", null, "No standard scores"));
             const eff = el("div", "pgRowEff"), e = r.effort;
             eff.appendChild(el("small", null, e.games ? e.tries + " tries · " + (e.missed ? "fixed " + e.fixed + " of " + e.missed + " misses" : "no misses") : r.games.played ? r.games.played + " games, no effort detail" : "–"));
             eff.appendChild(el("small", null, "Solved " + (r.lastSolve ? fmtDay(r.lastSolve) : "–") + " · seen " + (r.lastSeen ? fmtDay(r.lastSeen) : "–")));
@@ -267,6 +269,8 @@ export async function mountProgress() {
         out.appendChild(box);
     }
 
+    // The ACAP blueprint is Alabama's: only a class that follows one of the built-in Alabama courses gets it (Calera's always do).
+    function hasBlueprint(cls) { return IS_CALERA || (MY_CLASSES.find((c) => c.id === cls) || {}).std === cls; }
     // ---------- Readiness: ACAP-weighted Not Yet / Developing / Secure by standard ----------
     const ST_CLS = { secure: "rd-s", developing: "rd-d", notyet: "rd-n", none: "rd-0" }, ST_SYM = { secure: "S", developing: "D", notyet: "N", none: "·" };
     const shareTxt = (c, bp) => c.pts + " of " + bp.total + " points (" + Math.round((100 * c.pts) / bp.total) + "%, worked out from the blueprint)";
