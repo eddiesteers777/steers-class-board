@@ -38,7 +38,7 @@ const clean = (o) => JSON.parse(JSON.stringify(o));
 const PAGE = (() => { try { let id = sessionStorage.getItem("focal-notes-host"); if (!id) { id = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("focal-notes-host", id); } return id; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
 const LEFT_OPEN = 24 * 3600 * 1000;   // a room untouched this long is closed the next time the Remote opens
 const HOST_STALE = 20000;
-const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1 };   // where the Live notes panel and the board's check-in ring appear
+const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1, slide: 1 };   // where the Live notes panel and the board's check-in ring appear
 
 let A = null;      // lent by the board app: { S, store, rosters, redraw, mode, signedIn, frames, day }
 let H = null, CODES = {}, loaded = false, rev = 0, hosting = false, unsubH = null, unsubP = null, watchingCode = "";
@@ -115,6 +115,10 @@ function boardCard() {
         const q = f.blanks ? String(f.q).replace(/\[([^\]]+)\]/g, "_____") : f.q;
         return { src: "n" + lk.i, k: f.kind, q: String(q || "").slice(0, 400), l: f.open ? f.lines.slice(0, 12).map((x) => String(x.m || "").slice(0, 200)) : [], a: "", ans: keyOf(f), bid: f.bid || "" };
     }
+    if (lk && lk.kind === "slide" && lk.sc) {   // a problem slide that plays as the whiteboard with its own words
+        const sc = lk.sc;
+        return { src: "s" + lk.id, k: sc.sub ? sc.title + " · " + sc.sub : sc.title, q: String(sc.q || "").slice(0, 400), l: [], a: "", ans: sc.a || "", bid: "", t: sc.title };
+    }
     if (lk && lk.kind === "bell") {
         const d = A.day(), p = ((d && d.problems) || [])[lk.i]; if (!p) return null;
         return { src: "b" + lk.i, k: "Bellringer · Problem " + (lk.i + 1), q: String(p.q || "").slice(0, 400), l: [], a: "", ans: String(p.a || ""), bid: p.bankId || "" };
@@ -140,11 +144,11 @@ function dayProblems() {
     const out = [], strip = (t) => String(t || "").replace(/\[\[[\s\S]*?\]\]/g, " ").replace(/\s{2,}/g, " ").trim();
     const add = (g, k, q, a, bid) => { q = strip(q); if (q) out.push({ g, k, q: q.slice(0, 400), a: String(a || "").slice(0, 200), id: String(bid || "").slice(0, 40) }); };
     ((d.problems) || []).forEach((p, i) => add("Bellringer", "Bellringer " + (i + 1), p.q, p.a, p.bankId));
-    (A.frames() || []).forEach((f) => { if (!f.open && !f.blanks && f.q && /^(Warm-up|Example|Your turn|Practice)|\d+$/.test(f.kind) && !/^(The big idea|Key idea)/.test(f.kind)) add("Guided notes", f.kind, f.q, keyOf(f), f.bid); });
+    (A.frames() || []).forEach((f) => { if (isProblemFrame(f)) add("Guided notes", f.kind, f.q, keyOf(f), f.bid); });
     ((d.notes && d.notes.exit) || []).forEach((p, i, a) => add("Exit ticket", "Exit ticket " + (i + 1) + " of " + a.length, p.q, p.a, p.bankId));
     return out;
 }
-let dayOpen = true;
+let dayOpen = true, moreOpen = false;
 function dayList(p) {
     const list = dayProblems(); if (!list.length) return;
     const box = el("details", "lnbank lnday"); box.open = dayOpen; box.ontoggle = () => { dayOpen = box.open; };
@@ -172,9 +176,41 @@ function keyOf(f) {
 function followBoard() {
     if (!hosting || !running()) return;
     const c = boardCard(), sig = JSON.stringify(c ? [c.k, c.q, c.l, c.a] : null);
+    autoSoon(c);
     if (sig === nowSig) return;
     nowSig = sig; clearTimeout(nowTimer);
     nowTimer = setTimeout(() => { if (!running()) return; H.now = c ? { k: c.k, q: c.q, l: c.l, a: c.a } : null; A.store().rooms.save("rooms/" + H.code, roomDoc()).catch(() => {}); }, 350);
+}
+
+/* ---------- Send on Next (Eddie, 2026-12-02: "have it just go to the next problem when I hit next on my Promethean board or
+   my Chromebook on the Remote") ----------
+   While live notes run, landing on a problem (a bellringer problem, or a Guided Notes warm-up, example, your turn or practice
+   problem, on its own screen or on a slide made from the plan) sends it to every Chromebook as a check-in, with its key.
+   Each problem goes once per lesson: Back to one already sent does not send it again (Today's problems resends it).
+   A tool the students have open stays beside the problem. Off with the switch in the Live notes panel (H.auto = 0). */
+let autoTimer = 0, autoFor = "";
+const lessonKey = () => [A.S.week, A.S.cls, A.S.day].join("|");
+function isProblemFrame(f) { return !!(f && !f.open && !f.blanks && f.q && !/^(The big idea|Key idea|Learning targets|Where it's used|Vocabulary)/.test(f.kind) && /^(Warm-up|Example|Your turn|Practice)|\d+$/.test(f.kind)); }
+function problemOf(c) {
+    if (!c || !c.q) return false;
+    if (c.src[0] === "b") return true;
+    if (c.src[0] === "s") return !/^(Learning targets|Where it's used|Vocabulary|The big idea|Key idea|Exit ticket|Show Steps|Weekly Agenda)/i.test(c.t || c.k || "");
+    const f = (A.frames() || [])[+c.src.slice(1)];
+    return isProblemFrame(f);
+}
+function autoSoon(c) {
+    const key = c && problemOf(c) ? lessonKey() + "|" + c.src : "";
+    if (key === autoFor) return;
+    autoFor = key; clearTimeout(autoTimer);
+    if (!key || H.auto === 0 || (H.asent || []).includes(key)) return;
+    // A short wait, so tapping Next quickly past a problem doesn't send it.
+    autoTimer = setTimeout(() => {
+        if (!hosting || !running() || H.auto === 0 || autoFor !== key || (H.asent || []).includes(key)) return;
+        const now = boardCard(); if (!now || lessonKey() + "|" + now.src !== key) return;
+        H.asent = (H.asent || []).concat([key]).slice(-120);
+        startCheck({ q: now.q, a: now.ans || "", al: [], id: now.bid || "", keep: 1 });   // keep: the board stays as the teacher has it
+        panelSig = ""; rev++; redraw();
+    }, 1200);
 }
 
 /* ---------- the referee ---------- */
@@ -320,7 +356,7 @@ function startCheck(o) {
     H.stp = null; H.board = "ring"; H.show = null; H.cmp = null; peek = ""; note = ""; gOpen = null; cmp = [];
     // Checking in on the board's own problem: hide its answer and worked steps until the check-in is done.
     const card = boardCard();
-    if (q && card && (fromDraft ? !draft.own && card.src === draft.src : card.q === q) && A.push && (A.S.show || (A.S.screen === "notes" && A.S.step > 0))) { A.S.show = false; if (A.S.screen === "notes") A.S.step = 0; A.push(); }
+    if (q && card && !o.keep && (fromDraft ? !draft.own && card.src === draft.src : card.q === q) && A.push && (A.S.show || (A.S.screen === "notes" && A.S.step > 0))) { A.S.show = false; if (A.S.screen === "notes") A.S.step = 0; A.push(); }
     if (fromDraft) { draft.own = false; draft.tool = ""; draft.al = []; draft.id = ""; bankUI.picked = ""; if (bankNode) paintBank(); }
     open = true; flush(everyone()); saveSoon(true);
     if (H.ci.id && H.ci.a) attachAnswers(H.ci);
@@ -540,7 +576,10 @@ export function mountStageLayer(stage) {
 function fillLayer() { ["lnlayer", "lnstage"].forEach((id) => { const l = document.getElementById(id); if (l && A) fillOne(l); }); }
 function fillOne(layer) {
     const kind = layer.dataset.kind, base = H && running() && A.S.period === H.per;
-    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!H.ci && !!H.ci.snt : !!SCREENS_ON[kind]);
+    // The stage layer stays off while a whiteboard's own layer is up (a plan-made slide plays as the whiteboard, Dec 2: the ring
+    // and the join code showed twice).
+    const wbUp = () => { const w = document.getElementById("lnlayer"); return !!(w && w.isConnected && w.dataset.kind && SCREENS_ON[w.dataset.kind]); };
+    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!H.ci && !!H.ci.snt && !wbUp() : !!SCREENS_ON[kind]);
     const ci = on ? H.ci : null, c = ci ? counts(ci) : null, pads = on ? padIds().map((id) => padOf(id)) : [];
     const gs = on && ci && H.board === "groups" ? PC.answerGroups(ci.res, PC.forIds(ci, Object.keys(H.players)), (a, b) => V.sameAnswer(a, b) || V.sameAnswer(b, a)) : null;
     const sig = JSON.stringify(on ? [H.code, H.board, H.show, H.cmp, H.gk, ci && [ci.n, ci.open, ci.a, ci.ex, ci.tool], c, gs && gs.map((g) => [g.y, g.n, g.ok]), Object.keys(H.players).length, pads.map((x) => x && x.it)] : 0);
@@ -666,8 +705,18 @@ export function drawNotesPanel(force) {
     const link = el("input", "lnlink"); link.readOnly = true; link.value = classLink(H.code); link.onclick = () => link.select(); join.append(link);
     join.append(btn("btn ghost", "Copy class link", () => { try { navigator.clipboard.writeText(classLink(H.code)); note = ""; } catch (e) { /* select and copy by hand */ } link.select(); }));
     p.append(join);
+    p.append(check("Send each problem when I press Next", H.auto !== 0, (v) => { H.auto = v ? 1 : 0; if (v) { autoFor = ""; followBoard(); } changed(true); }, "Bellringer and Guided Notes problems go to the Chromebooks as you reach them, on the board, the Remote or the slides. Each one goes once."));
 
-    if (ci && ci.open && !ci.ex) checkPanel(p, ci);
+    if (ci && ci.open && !ci.ex) {
+        checkPanel(p, ci);
+        // With Send on Next, a check-in is nearly always open: the other sends stay one tap away below it.
+        const more = el("details", "gpopts lnmore2"); more.open = moreOpen; more.ontoggle = () => { moreOpen = more.open; };
+        more.append(el("summary", null, "Send something else"));
+        const wr = el("div", "gpbtns lnwbrow"); wr.append(btn("btn ghost lnwbbtn", "Send a blank whiteboard", () => startCheck({ wb: 1, snt: 1 }))); more.append(wr);
+        dayList(more);
+        more.append(el("p", "gpnote", "To send a calculator or another tool, use Tool beside it above, or the send button in the tool's title bar on the board."));
+        p.append(more);
+    }
     else {
         if (ci && ci.open && ci.ex) explorePanel(p, ci);
         else if (ci) { results(p, ci, false); followUps(p, ci); }
