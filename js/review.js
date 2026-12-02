@@ -200,7 +200,7 @@ function summary() {
     tile((week && week.label) || (plan && plan.label) || base.label || "This week", (week && week.dates) || (plan && plan.dates) || base.dates || "", true);
     tile(plan ? (plan.status === "sent" ? "Sent" : "Draft") : "No plan", plan ? (plan.status === "sent" ? "Plan sent to Claude" : "Plan not sent yet") : "Start in Plan the Week");
     tile(week ? (nb ? nb + " to fix" : nw ? nw + " to look at" : "Clean") : "—", week ? "Checks" : "Waiting for Claude");
-    tile(approved() ? "On the board" : "Not approved", approved() ? "Board, Planner, Library and Home show it" : "Approve to put it on the board");
+    tile(approved() ? "On the board" : "Not approved", approved() ? "Board, Calendar, Library and Home show it" : "Approve to put it on the board");
     showWeek();
 }
 const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = { id, sent: !!(plan && plan.status === "sent"), approved: approved() } }));
@@ -215,10 +215,10 @@ function drawActions() {
     const box = $("actions"); box.textContent = ""; if (!week) return;
     const nb = checks(week, plan).filter((x) => x[0] === "bad").length;
     if (approved()) {
-        box.appendChild(el("p", "pw-sendp", "This week is on the board, Planner, Library and Home. Edits you save show there right away."));
+        box.appendChild(el("p", "pw-sendp", "This week is on the board, Calendar, Library and Home. Edits you save show there right away."));
         const off = el("button", "btn ghost", "Take it off the board"); off.type = "button"; off.onclick = () => setApproved(false); box.appendChild(off);
     } else {
-        box.appendChild(el("p", "pw-sendp", nb ? "Fix the items marked Fix, then approve." : "Approving puts this week on the board, Planner, Library and Home for every period."));
+        box.appendChild(el("p", "pw-sendp", nb ? "Fix the items marked Fix, then approve." : "Approving puts this week on the board, Calendar, Library and Home for every period."));
         const ap = el("button", "btn go big", "Approve and put it on the board"); ap.type = "button"; ap.disabled = !!nb || dirty; if (dirty) ap.title = "Save your changes first"; ap.onclick = () => setApproved(true); box.appendChild(ap);
     }
     if (approved() && plannedDecks(week).length) {
@@ -535,6 +535,13 @@ function drawMsgs() {
         card.appendChild(acts); list.appendChild(card);
     });
 }
+const dayOpen = new Set(), foldSeen = new Set();
+function openDayIdx() {
+    if (!week || !week.monday) return 0;
+    const now = today();
+    for (let i = 0; i < 5; i++) if (addDays(week.monday, i) === now) return i;
+    return 0;
+}
 function drawClass() {
     const box = $("content"); box.textContent = ""; if (!week) return;
     const keys = Object.keys(week.classes); if (!keys.includes(cls)) cls = keys[0];
@@ -559,8 +566,12 @@ function drawClass() {
     box.appendChild(top);
     c.days.forEach((d, i) => {
         const date = week.monday ? addDays(week.monday, i) : "", school = date ? isSchoolDay(date) : true;
-        const card = el("section", "pw-class rv-day" + (school ? "" : " off"));
-        const h = el("div", "pw-chead"); h.appendChild(el("h2", null, DAYS[i])); h.appendChild(el("span", "pw-per", d.date || "")); if (pc && pc.plans) h.appendChild(el("span", "rv-plan", "Plan: " + pc.plans[i])); card.appendChild(h);
+        // Dec 2 (audit fix 13): each day folds to one line (day, date, agenda), so Check is a short list. Today opens (Monday before the week starts).
+        const dk = cls + ":" + i; if (!foldSeen.has(dk)) { foldSeen.add(dk); if (i === openDayIdx()) dayOpen.add(dk); }
+        const card = el("details", "pw-class rv-day" + (school ? "" : " off")); card.open = dayOpen.has(dk);
+        card.ontoggle = () => { if (card.open) dayOpen.add(dk); else dayOpen.delete(dk); };
+        const h = el("summary", "pw-chead"); h.appendChild(el("h2", null, DAYS[i])); h.appendChild(el("span", "pw-per", d.date || "")); if (pc && pc.plans) h.appendChild(el("span", "rv-plan", "Plan: " + pc.plans[i]));
+        h.appendChild(el("span", "rv-fold", d.agendaLine || "")); card.appendChild(h);
         const f1 = el("label", "pw-field"); f1.append(el("span", "pw-lab", "Agenda line"), edit(d.agendaLine, (v) => { d.agendaLine = v; }, DAYS[i] + " agenda line")); card.appendChild(f1);
         if (school) {
             const f2 = el("label", "pw-field"); f2.append(el("span", "pw-lab", "Learning target"), edit(d.lt, (v) => { d.lt = v; }, DAYS[i] + " learning target")); card.appendChild(f2);
