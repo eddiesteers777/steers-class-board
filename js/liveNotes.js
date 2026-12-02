@@ -540,7 +540,10 @@ export function mountStageLayer(stage) {
 function fillLayer() { ["lnlayer", "lnstage"].forEach((id) => { const l = document.getElementById(id); if (l && A) fillOne(l); }); }
 function fillOne(layer) {
     const kind = layer.dataset.kind, base = H && running() && A.S.period === H.per;
-    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!H.ci && !!H.ci.snt : !!SCREENS_ON[kind]);
+    // The stage layer stays off while a whiteboard's own layer is up (a plan-made slide plays as the whiteboard, Dec 2: the ring
+    // and the join code showed twice).
+    const wbUp = () => { const w = document.getElementById("lnlayer"); return !!(w && w.isConnected && w.dataset.kind && SCREENS_ON[w.dataset.kind]); };
+    const on = base && (kind === "stage" ? !SCREENS_ON[A.S.screen] && !!H.ci && !!H.ci.snt && !wbUp() : !!SCREENS_ON[kind]);
     const ci = on ? H.ci : null, c = ci ? counts(ci) : null, pads = on ? padIds().map((id) => padOf(id)) : [];
     const gs = on && ci && H.board === "groups" ? PC.answerGroups(ci.res, PC.forIds(ci, Object.keys(H.players)), (a, b) => V.sameAnswer(a, b) || V.sameAnswer(b, a)) : null;
     const sig = JSON.stringify(on ? [H.code, H.board, H.show, H.cmp, H.gk, ci && [ci.n, ci.open, ci.a, ci.ex, ci.tool], c, gs && gs.map((g) => [g.y, g.n, g.ok]), Object.keys(H.players).length, pads.map((x) => x && x.it)] : 0);
