@@ -200,7 +200,7 @@ function summary() {
     tile((week && week.label) || (plan && plan.label) || base.label || "This week", (week && week.dates) || (plan && plan.dates) || base.dates || "", true);
     tile(plan ? (plan.status === "sent" ? "Sent" : "Draft") : "No plan", plan ? (plan.status === "sent" ? "Plan sent to Claude" : "Plan not sent yet") : "Start in Plan the Week");
     tile(week ? (nb ? nb + " to fix" : nw ? nw + " to look at" : "Clean") : "—", week ? "Checks" : "Waiting for Claude");
-    tile(approved() ? "On the board" : "Not approved", approved() ? "Board, Planner, Library and Home show it" : "Approve to put it on the board");
+    tile(approved() ? "On the board" : "Not approved", approved() ? "Board, Calendar, Library and Home show it" : "Approve to put it on the board");
     showWeek();
 }
 const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = { id, sent: !!(plan && plan.status === "sent"), approved: approved() } }));
@@ -215,10 +215,10 @@ function drawActions() {
     const box = $("actions"); box.textContent = ""; if (!week) return;
     const nb = checks(week, plan).filter((x) => x[0] === "bad").length;
     if (approved()) {
-        box.appendChild(el("p", "pw-sendp", "This week is on the board, Planner, Library and Home. Edits you save show there right away."));
+        box.appendChild(el("p", "pw-sendp", "This week is on the board, Calendar, Library and Home. Edits you save show there right away."));
         const off = el("button", "btn ghost", "Take it off the board"); off.type = "button"; off.onclick = () => setApproved(false); box.appendChild(off);
     } else {
-        box.appendChild(el("p", "pw-sendp", nb ? "Fix the items marked Fix, then approve." : "Approving puts this week on the board, Planner, Library and Home for every period."));
+        box.appendChild(el("p", "pw-sendp", nb ? "Fix the items marked Fix, then approve." : "Approving puts this week on the board, Calendar, Library and Home for every period."));
         const ap = el("button", "btn go big", "Approve and put it on the board"); ap.type = "button"; ap.disabled = !!nb || dirty; if (dirty) ap.title = "Save your changes first"; ap.onclick = () => setApproved(true); box.appendChild(ap);
     }
     if (approved() && plannedDecks(week).length) {

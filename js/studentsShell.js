@@ -197,7 +197,9 @@ export function mountStudentsShell(here) {
     // whichever period row the view has, and the line above the title always names the class when it can.
     const perWrap = $("#sxPer"), sel = $("#sxPerSel"), kick = $("#sxKick");
     let LABELS = null;
-    import("../data/weeks.js?v=64").then((m) => { LABELS = new Map((m.PERIODS || []).map(([k, label]) => [k, label])); syncPer(); }).catch(() => {});
+    import("../data/weeks.js?v=64").then((m) => {   // period -> its class's name ("1st" -> "8th Grade"), the same words the other tabs show
+        const names = {}; (m.WEEKS || []).forEach((w) => Object.entries(w.classes || {}).forEach(([c, x]) => { if (!names[c] && x && x.label) names[c] = x.label; }));
+        LABELS = new Map((m.PERIODS || []).map(([k, c]) => [k, names[c] || ""])); syncPer(); }).catch(() => {});
     const perRow = () => { const p = $("#periodTabs"); if (p && !p.hidden && p.querySelector("button")) return p; return main.querySelector(".asPerTabs"); };
     const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
     function syncPer() {
