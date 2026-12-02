@@ -6,12 +6,12 @@
    saving (the week carries a "checked" stamp); the page shows that stamp and flags any answer edited after it.
    ?demo keeps everything on this device. ?week=week6 opens a given week.
 ========================================== */
-import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
+import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import { weekById } from "./planWeeks.js?v=1";
 import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=66";
-import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
+import { closeoutItems, drawCloseout } from "./closeout.js?v=4";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
@@ -331,7 +331,7 @@ function drawPaper() {
     }
     const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href, bank: SUB_BANK && SUB_BANK.items, inClass: SUB_BANK && SUB_BANK.inClass });
     if (!PRINT) box.appendChild(el("h2", "rv-h2", "Paper for this week"));
-    box.appendChild(el("p", "rv-extras", "Everything to print, in your Drive order: 0 Weekly first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
+    box.appendChild(el("p", "rv-extras", "Everything prints in order: the papers for the whole week first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
     const list = el("div", "pk-classes");
     groups.forEach((g) => {
         // Nov 28 audit: one "student papers" job mixed the class set with the modified group's papers and the sub plan, so printing
@@ -512,7 +512,7 @@ function drawPages() {
     const box = $("pages"); box.textContent = ""; if (!week || !approved()) return;
     box.appendChild(el("h2", "rv-h2", "Class Pages and parent messages"));
     if (!canPublish()) { box.appendChild(el("p", "rv-extras", demo ? "Class Pages are not made in this test mode." : "Class Pages could not be made from this device.")); return; }
-    box.appendChild(el("p", "rv-extras", "Each class has one link that always shows the current week, with every student paper and no answers. Put it in Schoology once; it never changes."));
+    box.appendChild(el("p", "rv-extras", "Each class has one link that always shows the current week, with every student paper and no answers. Put it in " + (PACK === "calera" ? "Schoology" : "your class website or LMS") + " once; it never changes."));
     { const ab = el("a", "btn ghost", "Edit About this class (syllabus and contact)"); ab.href = "classinfo.html"; ab.style.textDecoration = "none"; box.appendChild(ab); }   // Dec 1
     const qf = el("label", "pw-field"); qf.appendChild(el("span", "pw-lab", "Questions line in every message"));
     const qi = edit(parentSet.questions, (v) => { parentSet.questions = v; }, "Questions line"); qi.placeholder = "Example: Questions? Email me at …";
@@ -531,7 +531,7 @@ function drawMsgs() {
         const msg = el("textarea", "pw-in rv-msg"); msg.rows = 12; msg.value = parentMessage(week, k, plan, url, parentSet.questions); msg.setAttribute("aria-label", (LABEL[k] || k) + " parent message");
         card.appendChild(msg);
         const acts = el("div", "rv-acts"); acts.appendChild(copyBtn(() => msg.value, "Copy message", parentMessageHtml));
-        const th = el("a", "btn ghost", "Open Thrillshare"); th.href = "https://scs-schools.rooms.thrillshare.com/rooms"; th.target = "_blank"; th.rel = "noopener"; th.style.textDecoration = "none"; acts.appendChild(th);
+        if (PACK === "calera") { const th = el("a", "btn ghost", "Open Thrillshare"); th.href = "https://scs-schools.rooms.thrillshare.com/rooms"; th.target = "_blank"; th.rel = "noopener"; th.style.textDecoration = "none"; acts.appendChild(th); }
         card.appendChild(acts); list.appendChild(card);
     });
 }

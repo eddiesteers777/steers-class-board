@@ -8,6 +8,7 @@
    ?demo keeps everything on this device only. ?cls=7th opens a class.
 ========================================== */
 import { STANDARDS } from "../data/standards.js?v=60";
+import { PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, today, short, daysLeftInNineWeeks, nineWeeksOf } from "./schoolCal.js?v=59";
 import * as T from "./timelineCore.js?v=3";
 import { drawMap } from "./timelineMap.js?v=2";
@@ -204,7 +205,7 @@ function draw() {
     const def = T.isDefault(cls, L);
     $("orderNote").textContent = def ? (T.isLocked(cls) ? "Locked order v" + T.PLAN[cls].v : "District unit order, split across the year") : "Your order" + (order[cls] && order[cls].at ? " · changed " + new Date(order[cls].at).toLocaleDateString([], { month: "short", day: "numeric" }) : "");
     $("reset").hidden = def;
-    $("reset").textContent = T.isLocked(cls) ? "Reset to the locked order" : "Reset to the district order";
+    $("reset").textContent = T.isLocked(cls) ? "Reset to the locked order" : (PACK === "calera" ? "Reset to the district order" : "Reset to the course order");
     nextPanel(L);
 }
 

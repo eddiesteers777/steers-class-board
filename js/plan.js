@@ -710,7 +710,12 @@ else {
         if (!plan.at && !dirty && !busy()) openWeek(mon); else drawClasses();
     }, () => {});
     watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; if (plan) summary(); });
-    watchEvidence(store, (d) => { evDocs = d; if (plan) drawEvidenceAll(); });
+    // the first time scores are ready, redraw the class cards too, so each Review row swaps "Reading your scores…" for what was flagged
+    watchEvidence(store, (d) => {
+        const first = !(evDocs && evDocs.ready) && d.ready; evDocs = d; if (!plan) return;
+        const a = document.activeElement, typing = a && $("classes").contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName);
+        if (first && !typing) drawClasses(); else drawEvidenceAll();
+    });
     store.watch("games/index", (s) => { if (s.pending) return; sets = ((s.exists && s.data && s.data.sets) || []).filter((x) => x && x.id); }, () => {});
     store.watch("asg/index", (s) => { if (s.pending) return; asgs = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id && !x.removed); }, () => {});
 }

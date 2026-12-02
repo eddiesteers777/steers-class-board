@@ -10,6 +10,7 @@ import { buildProgress, distribution, standardOverTime, needGroups, missedOn, he
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import * as R from "./readiness.js?v=1";
+import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=2";
 import * as AA from "./acapAssign.js?v=5";
 import * as K from "./checks.js?v=2";
 import * as FB from "./foundBank.js?v=2";
@@ -103,7 +104,7 @@ export async function mountProgress() {
             P.students.filter((r) => r.onRoster).forEach((r) => { const x = RD.get(r.s); if (x) x.ladder = FT.ladderOf(FT.placementOf(fdoc, r.s), r, trail.get(r.s)); });
             return RD;
         };
-        return { P, cut, cls, C, order, std, ready, bp: R.blueprintFor(cls), mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
+        return { P, cut, cls, C, order, std, ready, bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
     }
 
     function draw() {
@@ -252,6 +253,8 @@ export async function mountProgress() {
         out.appendChild(box);
     }
 
+    // The ACAP blueprint is Alabama's: only a class that follows one of the built-in Alabama courses gets it (Calera's always do).
+    function hasBlueprint(cls) { return IS_CALERA || (MY_CLASSES.find((c) => c.id === cls) || {}).std === cls; }
     // ---------- Readiness: ACAP-weighted Not Yet / Developing / Secure by standard ----------
     const ST_CLS = { secure: "rd-s", developing: "rd-d", notyet: "rd-n", none: "rd-0" }, ST_SYM = { secure: "S", developing: "D", notyet: "N", none: "·" };
     const shareTxt = (c, bp) => c.pts + " of " + bp.total + " points (" + Math.round((100 * c.pts) / bp.total) + "%, worked out from the blueprint)";

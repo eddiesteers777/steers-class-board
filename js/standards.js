@@ -190,7 +190,7 @@ function summary(C) {
     if (crit) tile(critTaught + " / " + crit, "critical (★) standards taught");
     tile(teaching.length ? teaching.slice(0, 3).join(", ") + (teaching.length > 3 ? "…" : "") : "None", "teaching right now");
     if (C.own) tile(String(new Set(C.standards.map((s) => s.domain)).size), "groups in your list");
-    else tile(String(C.units.length), C.course + " units in the district plan");
+    else tile(String(C.units.length), C.course + " units in the " + (IS_CALERA ? "district" : "course") + " plan");
 }
 /* ---------- next up: what the district order says comes next ---------- */
 const ORDN = ["", "1st", "2nd", "3rd", "4th"];
@@ -230,7 +230,7 @@ function nextPanel(C) {
         list.appendChild(li);
     });
     if (n.next.length) box.appendChild(list);
-    if (n.next.length > 4) box.appendChild(el("p", "st-nmore", "Then " + (n.next.length - 4) + " more, in district order below."));
+    if (n.next.length > 4) box.appendChild(el("p", "st-nmore", "Then " + (n.next.length - 4) + " more, in " + (IS_CALERA ? "district" : "teaching") + " order below."));
     const links = (label, codes) => { if (!codes.length) return; const p = el("p", "st-nopen"); p.appendChild(el("b", null, label)); codes.forEach((c, i) => { const a = el("button", "st-nlink", c); a.type = "button"; a.onclick = () => findRow(c); if (i) p.appendChild(document.createTextNode(", ")); p.appendChild(a); }); box.appendChild(p); };
     links("Marked Reteach: ", n.reteach);
     links("Left open in earlier " + n.unitWord.toLowerCase() + "s: ", n.left.map((x) => x.code));

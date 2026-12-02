@@ -7,7 +7,13 @@
    papers printed from Week Builder. Magma, Thrillshare and Schoology are ticked by Eddie, or by Claude through
    the Focal connector ({ done: { "8th.magma": { at, by: "Claude" } } }, merged).
 ========================================== */
-export const CLASSES = [["8th", "8th Grade"], ["7th", "7th Grade"], ["8th-acc", "8th Accelerated"]];
+import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=2";
+/* The Calera account keeps its own apps (Magma, Thrillshare, Schoology) by name. Any other teacher sees the same
+   steps in general words, for their own classes, with no modified-group line. The saved keys are the same. */
+export const CLASSES = IS_CALERA ? [["8th", "8th Grade"], ["7th", "7th Grade"], ["8th-acc", "8th Accelerated"]] : MY_CLASSES.map((c) => [c.id, c.label]);
+const APP = IS_CALERA
+    ? { quiz: "Magma ", bonus: "Magma bonus (earlier topics) built", parents: "Parent message posted on Thrillshare", link: "Schoology course links to the Class Page (once)" }
+    : { quiz: "Online ", bonus: "", parents: "Parent message sent", link: "Your class website or LMS links to the Class Page (once)" };
 const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
 /** What to check off for one week. Each item: { key, cls, label, auto, done, by, at, setting }. */
@@ -33,13 +39,13 @@ export function closeoutItems(week, plan, o) {
         if (c.sub) add("sub", "Printed the sub folder: sub plan, worksheet and key, Sudoku", has("subplan", "subws", "subwskey", "sudoku"));
         if (kind !== "none" || c.quiz) {
             const word = kind === "test" ? "test" : "quiz", day = pc && pc.assess && pc.assess.day ? " for " + pc.assess.day : "";
-            add("magma", "Magma " + word + day + " built (Unpublished)", null);
-            if (kind === "test") add("bonus", "Magma bonus (earlier topics) built", null);
-            if (k === "8th") add("magmaMod", "Magma " + word + (kind === "test" ? " and bonus" : "") + " for the modified group (4 students)", null);
+            add("magma", APP.quiz + word + day + " built" + (IS_CALERA ? " (Unpublished)" : ""), null);
+            if (kind === "test" && APP.bonus) add("bonus", APP.bonus, null);
+            if (IS_CALERA && k === "8th") add("magmaMod", "Magma " + word + (kind === "test" ? " and bonus" : "") + " for the modified group (4 students)", null);
         }
-        add("thrillshare", "Parent message posted on Thrillshare", null);
+        add("thrillshare", APP.parents, null);
         const s = sch[k];
-        out.push({ key: k + ".schoology", cls: k, clsLabel: label, label: "Schoology course links to the Class Page (once)", auto: false, done: !!s, by: s ? "you" : "", at: s || 0, setting: true });
+        out.push({ key: k + ".schoology", cls: k, clsLabel: label, label: APP.link, auto: false, done: !!s, by: s ? "you" : "", at: s || 0, setting: true });
     });
     return out;
 }
@@ -47,7 +53,7 @@ export function closeoutItems(week, plan, o) {
 /** "3 of 12" and the short names of what is left, for Home. */
 export function closeoutSummary(items) {
     const left = items.filter((x) => !x.done);
-    const short = (x) => ({ magma: "Magma", bonus: "Magma bonus", magmaMod: "modified Magma", thrillshare: "Thrillshare", schoology: "Schoology link", approved: "approve", hw: "print the homework", quiz: "print the quiz", mod: "print the modified quiz", modsg: "print the modified study guide", modnotes: "print the modified notes", modhw: "print the modified homework", sub: "print the sub folder" }[x.key.split(".")[1]] || x.label);
+    const short = (x) => (IS_CALERA ? { magma: "Magma", bonus: "Magma bonus", magmaMod: "modified Magma", thrillshare: "Thrillshare", schoology: "Schoology link" } : { magma: "online quiz", thrillshare: "parent message", schoology: "class website link" })[x.key.split(".").pop()] || ({ approved: "approve", hw: "print the homework", quiz: "print the quiz", mod: "print the modified quiz", modsg: "print the modified study guide", modnotes: "print the modified notes", modhw: "print the modified homework", sub: "print the sub folder" }[x.key.split(".")[1]] || x.label);
     const names = []; left.forEach((x) => { const n = short(x); if (!names.includes(n)) names.push(n); });
     return { done: items.length - left.length, total: items.length, left: left.length, names };
 }
@@ -70,7 +76,7 @@ export function drawCloseout(host, items, onTick) {
     const fill = el("span"); fill.style.width = (sum.total ? Math.round(100 * sum.done / sum.total) : 0) + "%"; bar.appendChild(fill); head.appendChild(bar);
     head.appendChild(el("p", "co-count", sum.left ? sum.done + " of " + sum.total + " done" : "All " + sum.total + " done. This week is closed out."));
     host.appendChild(head);
-    host.appendChild(el("p", "co-lead", "Anchor ticks what it can see: approval and papers printed from Week Builder. Tick the rest as you finish them; Claude ticks Magma and Thrillshare when it does them."));
+    host.appendChild(el("p", "co-lead", "Anchor ticks what it can see: approval and papers printed from Week Builder. Tick the rest as you finish them" + (IS_CALERA ? "; Claude ticks Magma and Thrillshare when it does them." : ".")));
     const grid = el("div", "co-grid");
     CLASSES.forEach(([k, label]) => {
         const mine = items.filter((x) => x.cls === k); if (!mine.length) return;
