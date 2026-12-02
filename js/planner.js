@@ -104,6 +104,11 @@ function pwLine(d, cls) {
     const w = pwFor(mondayOf(d)), i = weekday(d) - 1, c = w && w.plan && w.plan.classes && w.plan.classes[cls];
     return { id: w && w.id, line: c && Array.isArray(c.plans) && c.plans[i] ? String(c.plans[i]) : "" };
 }
+/** A week's topic for one class from Plan the Week (its topic, else its first day line), so Year agrees with Month and Week. */
+function pwTopic(mon, cls) {
+    const w = pwFor(mon), c = w && w.plan && w.plan.classes && w.plan.classes[cls];
+    return c ? String(c.topic || (Array.isArray(c.plans) ? c.plans.filter(Boolean)[0] : "") || "") : "";
+}
 /** What one class is doing on one day: the published lesson, else the line from Plan the Week. */
 function classDay(d, cls, compact) {
     const pub = PUB[d], cell = el("div", "pl-cd");
@@ -230,7 +235,7 @@ function yearView() {
             const ev = SCHOOL_YEAR.events.filter(([s, e, k]) => k !== "note" && s <= addDays(m, 4) && e >= m);
             ev.forEach(([, , k, txt]) => b.appendChild(chip(k, txt)));
             shownClasses().forEach(([cls, , ab]) => {
-                const unit = weekPlan(m)[cls] || (w && LIBRARY[w.id] && LIBRARY[w.id].units && LIBRARY[w.id].units[cls]) || (w && w.classes[cls] ? w.classes[cls].days.map((x) => x.short).filter(Boolean)[0] : "");
+                const unit = weekPlan(m)[cls] || (w && LIBRARY[w.id] && LIBRARY[w.id].units && LIBRARY[w.id].units[cls]) || (w && w.classes[cls] ? w.classes[cls].days.map((x) => x.short).filter(Boolean)[0] : "") || (sd ? pwTopic(m, cls) : "");
                 if (unit) { const l = el("span", "pl-wunit" + (w ? " pub" : "")); l.appendChild(el("i", null, ab)); l.appendChild(document.createTextNode(unit)); b.appendChild(l); }
             });
             if (!b.children.length && sd) b.appendChild(el("span", "pl-wempty", "Nothing planned yet"));
