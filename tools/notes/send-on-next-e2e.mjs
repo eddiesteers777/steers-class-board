@@ -69,6 +69,7 @@ const R = await ctx.newPage(); watch(R, "remote");
 await R.goto(BASE + "/remote.html?emu&week=week5&class=8th&day=mon&screen=deck&period=1st");
 await R.waitForSelector("#notesOpen", { timeout: 30000 }); await sleep(2500);
 await R.click("#notesOpen"); await R.click("text=Start live notes for 1st period");
+await R.click(".lntab:has-text('Send')"); await sleep(300);
 await R.waitForSelector(".lnday", { timeout: 20000 });
 const code = (await get("teacher/" + uid + "/games/notes")).code;
 const kc = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -93,15 +94,15 @@ assert.equal(c3.n, 2, "Back doesn't send Bellringer 1 again");
 // a calculator on its own, then Next: the problem comes with the calculator
 await R.bringToFront(); await R.selectOption(".lntoolrow select.lntool, select.lntool", "calc").catch(() => {});
 // send the calculator by itself from a clear draft: close the open check-in first
-await R.click("text=Close check-in"); await sleep(800);
-await R.fill("textarea.lnq", ""); await R.selectOption("select.lntool", "calc"); await R.click("text=Send the basic calculator to explore"); await sleep(1500);
+await R.getByRole("button", { name: "Close", exact: true }).click(); await sleep(800);
+await R.click(".lntab:has-text('Send')"); await sleep(300); await R.click(".lnways .lnsegb:has-text('Type one')"); await sleep(300); await R.fill("textarea.lnq", "x"); await R.fill("textarea.lnq", ""); await R.selectOption("select.lntool", "calc"); await R.click("text=Send the basic calculator to explore"); await sleep(1500);
 console.log("tool ->", JSON.stringify(await ci()));
 await press("ArrowRight"); await press("ArrowRight"); await press("ArrowRight"); await press("ArrowRight"); const c4 = await ci(); console.log("next x4 ->", await st(), JSON.stringify(c4));
 assert.ok(c4.q && c4.tool === "calc", "the problem Next sends keeps the calculator beside it");
 await B.screenshot({ path: OUT + "/board-after-next.png" });
 await R.locator("#notesPanel").screenshot({ path: OUT + "/remote-send-on-next.png" });
 // switch off
-await R.bringToFront(); await R.click("text=Send each problem when I press Next"); await sleep(1000);
+await R.bringToFront(); await R.click(".lntab:has-text('Class')"); await sleep(300); await R.click("text=Send each problem when I press Next"); await sleep(1000);
 const before = (await ci()).n; await press("ArrowRight"); await press("ArrowRight"); await press("ArrowRight");
 const c5 = await ci(); console.log("switch off, next x3 ->", await st(), JSON.stringify(c5));
 assert.equal(c5.n, before, "nothing sent with the switch off");

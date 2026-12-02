@@ -14,7 +14,7 @@
      { t: "pair", v: [a, b] }                  two numbers in order: 15 and 25
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=15";
+import * as M from "./manipCore.js?v=17";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));

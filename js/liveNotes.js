@@ -26,7 +26,7 @@
    (ci.to and stp.to: who it is for; each student's s doc says whether they are in it).
 ========================================== */
 import * as V from "./vaultCore.js?v=77";
-import * as PC from "./pushCore.js?v=6";
+import * as PC from "./pushCore.js?v=7";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
 
@@ -148,12 +148,12 @@ function dayProblems() {
     ((d.notes && d.notes.exit) || []).forEach((p, i, a) => add("Exit ticket", "Exit ticket " + (i + 1) + " of " + a.length, p.q, p.a, p.bankId));
     return out;
 }
-let dayOpen = true, moreOpen = false;
+let dayOpen = true;
 function dayList(p) {
     const list = dayProblems(); if (!list.length) return;
     const box = el("details", "lnbank lnday"); box.open = dayOpen; box.ontoggle = () => { dayOpen = box.open; };
     box.append(el("summary", null, "Today's problems (" + list.length + ")"));
-    box.append(el("p", "gpnote", "Tap one to send it to every Chromebook. Students answer, and you see who got it right" + (list.some((x) => !x.a) ? " (a problem with no key, you mark from their work)." : ".")));
+    box.append(el("p", "gpnote", "Tap one to send it to every Chromebook." + (list.some((x) => !x.a) ? " With no key, you mark from their work." : "")));
     const l = el("div", "lnbankl");
     let g = "";
     list.forEach((x) => {
@@ -322,7 +322,7 @@ async function closeRoom() {
         stopPlayers();
         await A.store().rooms.clear("rooms/" + code + "/s"); await A.store().rooms.clear("rooms/" + code + "/p"); await A.store().rooms.del("rooms/" + code);
         await A.store().save("games/notes", { v: 1, status: "none", codes: CODES, at: Date.now() });
-        H = null; hosting = false; note = ""; peek = ""; endArm = 0;
+        H = null; hosting = false; note = ""; peek = ""; endArm = 0; tab = "";
     } catch (e) { note = "Could not close live notes (" + ((e && e.code) || "connection") + "). Try again."; if (H) takeHost(); }
     busy = ""; panelSig = ""; rev++; redraw();
 }
@@ -358,7 +358,7 @@ function startCheck(o) {
     const card = boardCard();
     if (q && card && !o.keep && (fromDraft ? !draft.own && card.src === draft.src : card.q === q) && A.push && (A.S.show || (A.S.screen === "notes" && A.S.step > 0))) { A.S.show = false; if (A.S.screen === "notes") A.S.step = 0; A.push(); }
     if (fromDraft) { draft.own = false; draft.tool = ""; draft.al = []; draft.id = ""; bankUI.picked = ""; if (bankNode) paintBank(); }
-    open = true; flush(everyone()); saveSoon(true);
+    open = true; tab = "now"; flush(everyone()); saveSoon(true);
     if (H.ci.id && H.ci.a) attachAnswers(H.ci);
     return true;
 }
@@ -768,23 +768,50 @@ function railButton() {
 const hd = (text) => el("p", "gph", text);
 function check(label, on, fn, sub) { const l = el("label", "gpchk"), i = el("input"); i.type = "checkbox"; i.checked = on; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(label)); if (sub) l.append(el("small", "vrsub", sub)); return l; }
 
+/* ---------- the panel, in three tabs (Eddie, 2026-12-02: "it seems kind of tedious sometimes to fill things out, and
+   sometimes there's things that get covered up by other things") ----------
+   Check-in: what students are doing right now (counts, answers, each student's work) with the problem and Close at the top.
+   Send: the next thing to send, one tap for any of today's problems, or a bank problem, or one typed in.
+   Class: the join code, who is in, today's check-ins, the settings, and End.
+   One place for each job, so the panel is about one screen tall and the part in use is never pushed down by setup.
+   The title, the tabs and the check-in bar stay put while the rest scrolls; a student's work opens at the bottom of the
+   panel, right where the tile was tapped. Nothing here reads or writes anything new. */
+let tab = "", sendWay = "today";
+const tabNow = (n) => tab || (H && H.ci ? "now" : n ? "send" : "class");
+function goTab(t) { tab = t; peek = ""; panelSig = ""; const p = document.getElementById("notesPanel"); if (p) p.scrollTop = 0; drawNotesPanel(true); }
+function hidePanel() { open = false; const o = document.getElementById("notesOpen"); if (o) o.setAttribute("aria-expanded", "false"); panelSig = ""; drawNotesPanel(true); }
+const ICON = {
+    now: "M4 12h3l2-6 4 12 2-6h5",
+    send: "M4 12 20 4l-6 16-3-7-7-1z",
+    cls: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M21 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8",
+    x: "M6 6l12 12M18 6 6 18",
+};
+function icon(k) { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); const pa = document.createElementNS(ns, "path"); pa.setAttribute("d", ICON[k]); s.append(pa); return s; }
+
 export function drawNotesPanel(force) {
     if (!A || !isRemote() || !A.signedIn()) return;
     railButton();
     if (running() && hosting && SCREENS_ON[A.S.screen] && A.S.period === H.per && !open && !document.getElementById("notesPanel")) open = true;   // a session that is running opens its panel
     const ob = document.getElementById("notesOpen"); if (ob) { ob.classList.toggle("on", running()); ob.textContent = running() ? "Live notes · " + Object.keys(H.players).length + " in" : "Live notes (Chromebooks)"; }
     const show = open && A.S.screen !== "live" && A.S.screen !== "game";
+    document.body.classList.toggle("lnpanelopen", !!show);
     if (!show) { const old = document.getElementById("notesPanel"); if (old) old.hidden = true; panelSig = ""; return; }
-    const p = panelEl(); p.hidden = false;
+    const p = panelEl(), wasHidden = p.hidden; p.hidden = false;
+    if (wasHidden && document.body.classList.contains("phone")) p.scrollTop = 0;
     if (!force && Date.now() - panelAt < 700) return;
     const card = running() && !draft.own ? boardCard() : null;
-    if (card && (!draft.src || draft.src !== card.src)) { draft.src = card.src; draft.q = card.q; draft.a = card.ans; draft.id = card.bid || ""; draft.al = []; }   // id: the bank problem, for its accepted answers and Show Steps
-    const sig = notesSig() + "|" + busy + "|" + note + "|" + peek + "|" + endArm + "|" + JSON.stringify(choice) + "|" + JSON.stringify(draft) + "|" + A.S.screen + A.S.period + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",")
+    // Only a problem on the board fills the typed check-in: a Learning Targets or Vocabulary card is not a problem (Dec 2).
+    if (card && (!draft.src || draft.src !== card.src)) { const pr = problemOf(card); draft.src = card.src; draft.q = pr ? card.q : ""; draft.a = pr ? card.ans : ""; draft.id = pr ? card.bid || "" : ""; draft.al = []; }   // id: the bank problem, for its accepted answers and Show Steps
+    const sig = notesSig() + "|" + busy + "|" + note + "|" + peek + "|" + endArm + "|" + tab + sendWay + "|" + JSON.stringify(choice) + "|" + JSON.stringify(draft) + "|" + A.S.screen + A.S.period + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",")
         + "|" + JSON.stringify([gOpen, cmp, H && H.ci ? !!stpCache[H.ci.n] && !!stpCache[H.ci.n].done : 0]);
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     if (sig === panelSig || typing) return; panelSig = sig; panelAt = Date.now();
     const keep = p.scrollTop; p.textContent = "";
-    const top = el("div", "lnptop"); top.append(hd("Live notes")); top.append(btn("btn ghost lnx", "Hide", () => { open = false; const o = document.getElementById("notesOpen"); if (o) o.setAttribute("aria-expanded", "false"); panelSig = ""; drawNotesPanel(true); })); p.append(top);
+    const head = el("div", "lnhead"), top = el("div", "lnptop");
+    top.append(hd("Live notes"));
+    if (H && hosting) { const chip = btn("lncode", null, () => goTab("class")); chip.append(el("b", null, H.code), el("span", null, " · " + Object.keys(H.players).length + " in")); chip.title = "Join code and who is in"; top.append(chip); }
+    const x = btn("lnx", null, hidePanel); x.append(icon("x")); x.setAttribute("aria-label", "Hide live notes"); x.title = "Hide"; top.append(x);
+    head.append(top); p.append(head);
     if (!loaded) { p.append(el("p", "gpnote", "Checking…")); return; }
     if (note) p.append(el("p", "gpnote bad", note));
     if (!H) { setupPanel(p); p.scrollTop = keep; return; }
@@ -797,68 +824,117 @@ export function drawNotesPanel(force) {
         p.append(el("p", "gpnote", "Live notes are open for " + H.per + " period. The board's card only goes to students while the Remote is on " + H.per + " period."));
         p.append(btn("btn go", busy ? "Switching…" : "Close " + H.per + " and start " + A.S.period, async () => { await closeRoom(); if (!H) openRoom(); }));
     }
-    const n = Object.keys(H.players).length, ci = H.ci;
-    const join = el("details", "lnjoinbox"); join.open = !n;
-    const sm = el("summary"); sm.append(el("b", null, "Code " + H.code), el("span", null, " · " + n + " joined")); join.append(sm);
+    const n = Object.keys(H.players).length, ci = H.ci, t = tabNow(n);
+    const tabs = el("div", "lntabs"); tabs.setAttribute("role", "tablist");
+    [["now", "Check-in", "now"], ["send", "Send", "send"], ["class", "Class", "cls"]].forEach(([k, label, ic]) => {
+        const b = btn("lntab" + (t === k ? " on" : ""), null, () => goTab(k)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(t === k));
+        b.append(icon(ic), el("span", null, label));
+        if (k === "now" && ci && ci.open) b.append(el("i", "lnlive", ""));
+        tabs.append(b);
+    });
+    head.append(tabs);
+    if (t === "now") nowTab(p, head, ci, n);
+    else if (t === "send") sendTab(p, ci, n);
+    else classTab(p, ci, n);
+    p.scrollTop = keep;
+    // the open student's work sheet fits between the pinned top and the panel's bottom edge
+    p.style.setProperty("--lnheadh", head.offsetHeight + "px"); p.style.setProperty("--lnpanelh", p.clientHeight + "px");
+}
+/** Check-in tab: the open check-in, or the last one with its follow-ups. */
+function nowTab(p, head, ci, n) {
+    if (!ci) {
+        p.append(el("p", "gpnote", n ? "Nothing sent yet." : "Waiting for students to join. Anything you send waits for them."));
+        if (H.auto !== 0) p.append(el("p", "gpnote", "Press Next on the board: each Bellringer and Guided Notes problem goes to the Chromebooks as you reach it."));
+        p.append(btn("btn go", "Send a problem", () => goTab("send")));
+        return;
+    }
+    if (ci.open && ci.ex) { explorePanel(p, ci); return; }
+    // The bar that stays put: which check-in, the clock, Close, and the counts.
+    const bar = el("div", "lnbar"), row = el("div", "gptimer"), tl = el("b", null, ciName(ci) + (ci.open ? " · " : "")), c = el("span");
+    if (ci.open) { c.id = "lnClock"; tl.append(c); }
+    row.append(tl);
+    if (ci.open) row.append(btn("btn go", "Close", () => closeCheck(false)));
+    else row.append(btn("btn ghost", "Send next", () => goTab("send")));
+    bar.append(row);
+    if (ci.wb) bar.append(el("p", "gpnote", ci.open ? "A blank whiteboard is on their Chromebooks. Tap a student to see their board once they send it." : "Whiteboard " + ci.n + " is closed."));
+    else { const q = mathEl("p", "gpq lnqline", ci.q); if (ci.a) q.append(el("span", "lnkeyline", " · Key: " + ci.a)); bar.append(q); }
+    if (Array.isArray(ci.to)) bar.append(el("p", "gpnote", "Sent to the " + ci.to.length + " who didn't get check-in " + ci.again + ". Everyone else stays on the notes."));
+    countsBox(bar, ci, ci.open);
+    head.append(bar);
+    results(p, ci, ci.open);
+    if (!ci.open) followUps(p, ci);
+    if (ci.open) toolRow(p, ci);
+    if (!ci.open && H.auto !== 0) p.append(el("p", "gpnote", "Next on the board sends the next problem. Or tap Send next for any other."));
+    if (peek && P(peek)) peekBox(p, ci, peek);
+}
+/** Send tab: one tap for today's problems; the bank or a typed problem one step away. */
+function sendTab(p, ci, n) {
+    if (ci && ci.open && !ci.ex) p.append(el("p", "gpnote lnwarn", "Sending something closes " + ciName(ci).toLowerCase() + "."));
+    if (ci && ci.open && ci.ex) { explorePanel(p, ci); p.append(el("p", "gph sm", "Add a problem (they keep the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + ")")); }
+    const ways = el("div", "lnseg lnways");
+    const hasDay = dayProblems().length > 0;
+    if (!hasDay && sendWay === "today") sendWay = "bank";
+    [["today", "Today's"], ["bank", "Bank"], ["type", "Type one"]].forEach(([k, label]) => {
+        if (k === "today" && !hasDay) return;
+        const b = btn("lnsegb" + (sendWay === k ? " on" : ""), label, () => { sendWay = k; panelSig = ""; drawNotesPanel(true); }); b.setAttribute("aria-pressed", String(sendWay === k)); ways.append(b);
+    });
+    const wb = btn("btn ghost lnwbbtn", "Blank whiteboard", () => { if (startCheck({ wb: 1, snt: 1 })) toast("A blank whiteboard went to every Chromebook."); });
+    wb.title = "Every Chromebook gets an empty work pad, no problem needed. Students draw and tap Send.";
+    const r1 = el("div", "lnsendtop"); r1.append(ways, wb); p.append(r1);
+    if (sendWay === "today") { dayOpen = true; dayList(p); }
+    else if (sendWay === "bank") { p.append(bankPicker()); if (draft.own && bankUI.picked && draft.q) readyCard(p); }
+    else typeForm(p, ci);
+    p.append(el("p", "gpnote lntip", "The send button in the title bar of any math tool, calculator or Find panel sends it straight to every Chromebook."));
+}
+/** A bank problem picked and ready: what will go, and the one button that sends it. */
+function readyCard(p) {
+    const box = el("div", "lnready");
+    box.append(el("small", null, "Ready to send"), mathEl("p", "gpq", draft.q), el("small", null, draft.a ? "Key: " + draft.a : "No key: you mark each answer from its work."));
+    box.append(toolPick());
+    const go = btn("btn go lngo", "", () => startCheck()); syncGoBtn(go); box.append(go);
+    p.append(box);
+}
+function toolPick() {
+    const tl = el("select", "lntool"); tl.setAttribute("aria-label", "Tool on the students' screens");
+    [["", "No tool"]].concat(PC.SEND_TOOLS).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; tl.append(o); });
+    tl.value = draft.tool || ""; tl.onchange = () => { draft.tool = tl.value; document.querySelectorAll("#notesPanel .lngo").forEach(syncGoBtn); tl.blur(); panelSig = ""; drawNotesPanel(true); };   // the Send button follows at once, even while the panel holds still for a field with focus
+    const tw = el("label", "gpchk vrfield"); tw.append(el("span", null, "Tool beside it"), tl); return tw;
+}
+function syncGoBtn(go) { const q = String(draft.q).trim(), t = draft.tool; go.textContent = q ? (t ? "Send it with the " + PC.TOOL_NAMES[t].toLowerCase() : "Send to every Chromebook") : t ? "Send the " + PC.TOOL_NAMES[t].toLowerCase() + " to explore" : "Send to every Chromebook"; go.disabled = !q && !t; }
+/** Type your own: the problem and its key, then Send. */
+function typeForm(p, ci) {
+    const src = boardCard();
+    if (!draft.own && !(src && problemOf(src))) p.append(el("p", "gpnote", "Type a problem, or go to a Guided Notes or Bellringer problem and it fills in here."));
+    const qa = el("textarea", "lnq"); qa.rows = 3; qa.placeholder = "The problem students will solve"; qa.value = draft.q; qa.setAttribute("aria-label", "Check-in problem");
+    const ka = el("input", "lnkey"); ka.placeholder = "Key (optional)"; ka.value = draft.a; ka.setAttribute("aria-label", "Answer key");
+    const go = btn("btn go lngo", "", () => startCheck());
+    qa.oninput = () => { draft.q = qa.value; draft.own = true; bankUI.picked = ""; draft.id = ""; draft.al = []; syncGoBtn(go); };
+    ka.oninput = () => { draft.a = ka.value; draft.own = true; draft.al = []; };
+    p.append(qa);
+    const kl = el("label", "gpchk vrfield lnkeyrow"); kl.append(el("span", null, "Answer key"), ka); p.append(kl);
+    if (!(ci && ci.open && ci.ex)) p.append(toolPick());
+    p.append(el("p", "gpnote", draft.a ? "Answers are checked against this. You can still mark any answer right." : "No key: you mark each answer right or not from its work."));
+    const row = el("div", "gpbtns"); syncGoBtn(go); row.append(go);
+    if (draft.own) row.append(btn("btn ghost", "Use the board's problem", () => { draft.own = false; draft.src = ""; draft.id = ""; draft.al = []; panelSig = ""; drawNotesPanel(true); }));
+    p.append(row);
+}
+/** Class tab: the join code, who is in, today's check-ins, settings, End. */
+function classTab(p, ci, n) {
+    const join = el("div", "lnjoinbox");
+    join.append(el("p", "lnbigcode", null)); join.lastChild.append(el("small", null, "Code"), el("b", null, H.code), el("span", null, n + " joined"));
     const qr = el("div", "vrpqr"); qr.append(qrSvg(H.code)); join.append(qr);
-    join.append(el("p", "gpnote", "Students go to " + joinUrl() + " and type the code, scan the QR on the board, or open the class link. The class link for " + H.per + " period stays the same every day, so you can post it once in Schoology:"));
+    join.append(el("p", "gpnote", "Students go to " + joinUrl() + " and type the code, scan the QR on the board, or open the class link. The class link for " + H.per + " period stays the same every day, so you can post it once on your class page:"));
     const link = el("input", "lnlink"); link.readOnly = true; link.value = classLink(H.code); link.onclick = () => link.select(); join.append(link);
-    join.append(btn("btn ghost", "Copy class link", () => { try { navigator.clipboard.writeText(classLink(H.code)); note = ""; } catch (e) { /* select and copy by hand */ } link.select(); }));
+    join.append(btn("btn ghost", "Copy class link", () => { try { navigator.clipboard.writeText(classLink(H.code)); toast("Class link copied."); } catch (e) { /* select and copy by hand */ } link.select(); }));
     p.append(join);
+    rosterRows(p);
+    p.append(el("p", "gph sm", "Settings"));
     p.append(check("Send each problem when I press Next", H.auto !== 0, (v) => { H.auto = v ? 1 : 0; if (v) { autoFor = ""; followBoard(); } changed(true); }, "Bellringer and Guided Notes problems go to the Chromebooks as you reach them, on the board, the Remote or the slides. Each one goes once."));
-
-    if (ci && ci.open && !ci.ex) {
-        checkPanel(p, ci);
-        // With Send on Next, a check-in is nearly always open: the other sends stay one tap away below it.
-        const more = el("details", "gpopts lnmore2"); more.open = moreOpen; more.ontoggle = () => { moreOpen = more.open; };
-        more.append(el("summary", null, "Send something else"));
-        const wr = el("div", "gpbtns lnwbrow"); wr.append(btn("btn ghost lnwbbtn", "Send a blank whiteboard", () => startCheck({ wb: 1, snt: 1 }))); more.append(wr);
-        dayList(more);
-        more.append(el("p", "gpnote", "To send a calculator or another tool, use Tool beside it above, or the send button in the tool's title bar on the board."));
-        p.append(more);
-    }
-    else {
-        if (ci && ci.open && ci.ex) explorePanel(p, ci);
-        else if (ci) { results(p, ci, false); followUps(p, ci); }
-        const wbRow = el("div", "gpbtns lnwbrow");
-        wbRow.append(btn("btn ghost lnwbbtn", "Send a blank whiteboard", () => startCheck({ wb: 1, snt: 1 })));
-        dayList(p);
-        p.append(wbRow, el("p", "gpnote", "Every Chromebook gets an empty work pad, no problem needed" + (ci && ci.open && ci.ex ? ", with the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " beside it" : "") + ". Students draw and tap Send, and you see each board here."));
-        p.append(el("p", "gph sm", ci && ci.open && ci.ex ? "Add a problem (they keep the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + ")" : ci ? "Next check-in" : "Check in on a problem"));
-        const src = boardCard();
-        if (!draft.own && !src) p.append(el("p", "gpnote", "Pick one from the problem bank, type your own, or go to a Guided Notes or Bellringer problem."));
-        p.append(bankPicker());
-        const qa = el("textarea", "lnq"); qa.rows = 3; qa.placeholder = "The problem students will solve"; qa.value = draft.q; qa.setAttribute("aria-label", "Check-in problem");
-        qa.oninput = () => { draft.q = qa.value; draft.own = true; bankUI.picked = ""; draft.id = ""; draft.al = []; syncGo(); };
-        const ka = el("input", "lnkey"); ka.placeholder = "Answer key (optional)"; ka.value = draft.a; ka.setAttribute("aria-label", "Answer key");
-        ka.oninput = () => { draft.a = ka.value; draft.own = true; draft.al = []; };
-        p.append(qa);
-        const kl = el("label", "gpchk vrfield"); kl.append(el("span", null, "Answer key"), ka); p.append(kl);
-        if (!(ci && ci.open && ci.ex)) {
-            const tl = el("select", "lntool"); tl.setAttribute("aria-label", "Tool on the students' screens");
-            [["", "No tool"]].concat(PC.SEND_TOOLS).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; tl.append(o); });
-            tl.value = draft.tool || ""; tl.onchange = () => { draft.tool = tl.value; syncGo(); };
-            const tw = el("label", "gpchk vrfield"); tw.append(el("span", null, "Tool beside it"), tl); p.append(tw);
-        }
-        p.append(el("p", "gpnote", draft.a ? "Answers are checked against this. You can still mark any answer right." : "No key: you mark each answer right or not from its work."));
-        const row = el("div", "gpbtns");
-        const go = btn("btn go", "", () => startCheck());
-        const syncGo = () => { const q = String(draft.q).trim(), t = draft.tool; go.textContent = q ? (t ? "Send the problem with the " + PC.TOOL_NAMES[t].toLowerCase() : "Check in on this problem") : t ? "Send the " + PC.TOOL_NAMES[t].toLowerCase() + " to explore" : "Check in on this problem"; go.disabled = !q && !t; };
-        syncGo(); row.append(go);
-        if (draft.own) row.append(btn("btn ghost", "Use the board's problem", () => { draft.own = false; draft.src = ""; draft.id = ""; draft.al = []; panelSig = ""; drawNotesPanel(true); }));
-        p.append(row);
-        p.append(el("p", "gpnote lntip", "Tip: the send button in the title bar of any math tool, calculator or Find panel sends it straight to every Chromebook."));
-        if (!n) p.append(el("p", "gpnote", "Waiting for students to join. Anything you send waits for them."));
-        const opts = el("details", "gpopts"); opts.append(el("summary", null, "Check-in options"));
-        opts.append(check("Students must show work before they can submit", H.work, (v) => { H.work = v; changed(true); }),
-            check("Show students right or wrong as soon as they submit", H.tell === "now", (v) => { H.tell = v ? "now" : "close"; changed(true); }, "Off: each student sees their result when you close the check-in."));
-        p.append(opts);
-        if (!ci) rosterRows(p);
-    }
-    if (H.past.length > 1 || (H.past.length && !(ci && !ci.open))) pastList(p);
+    p.append(check("Students must show work before they can submit", H.work, (v) => { H.work = v; changed(true); }),
+        check("Show students right or wrong as soon as they submit", H.tell === "now", (v) => { H.tell = v ? "now" : "close"; changed(true); }, "Off: each student sees their result when you close the check-in."));
+    if (H.past.length) pastList(p);
     p.append(el("p", "gpnote", "Ending live notes deletes the names, answers and work from today. Nothing is saved."));
     const end = btn("btn ghost gpend", busy === "close" ? "Ending…" : endArm ? "Tap again to end" : "End live notes", () => { if (endArm) closeRoom(); else { endArm = Date.now(); panelSig = ""; drawNotesPanel(true); } }); end.disabled = !!busy; p.append(end);
-    p.scrollTop = keep;
 }
 /* ---------- Pick from the problem bank (Eddie, 2026-12-01: "throw problems at my kids' screens" on any day) ----------
    A search over the whole standards bank right in the Live notes panel. A tap fills the check-in (problem, key, accepted
@@ -928,21 +1004,12 @@ function sortIds(ci) {
     const rank = (id) => { const r = ci.res[id]; if (r && r.help && ci.open) return 0; if (!r || r.none) return ci.open ? 3 : 1; return r.ok === false ? 1 : r.ok == null ? 2 : 4; };
     return PC.forIds(ci, roster().map((x) => x.id)).sort((a, b) => rank(a) - rank(b) || P(a).nm.localeCompare(P(b).nm));
 }
-function checkPanel(p, ci) {
-    const top = el("div", "gptimer"), t = el("b", null, ciName(ci) + " · "), c = el("span"); c.id = "lnClock"; t.append(c); top.append(t);
-    top.append(btn("btn go", ci.wb ? "Close the whiteboard" : "Close check-in", () => closeCheck(false)));
-    p.append(top, ci.wb ? el("p", "gpnote", "A blank whiteboard is on their Chromebooks. Tap a student to see their board once they send it. When you're ready for a problem, close the whiteboard, or tap send on a Find panel.") : mathEl("p", "gpq", ci.q));
-    if (ci.a) p.append(mathEl("p", "gpnote", "Key: " + ci.a));
-    if (Array.isArray(ci.to)) p.append(el("p", "gpnote", "Sent to the " + ci.to.length + " who didn't get check-in " + ci.again + ". Everyone else stays on the notes."));
-    toolRow(p, ci);
-    results(p, ci, true);
-}
 /** The tool on the students' screens for an open check-in: change it, add one, or take it away. */
 function toolRow(p, ci) {
     const row = el("div", "lntoolrow"), sel = el("select", "lntool"); sel.setAttribute("aria-label", "Tool on the students' screens");
     [["", ci.ex ? "Close the tool" : "No tool"]].concat(PC.SEND_TOOLS).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; sel.append(o); });
     sel.value = ci.tool || ""; sel.onchange = () => setTool(sel.value);
-    const l = el("label", "gpchk vrfield"); l.append(el("span", null, ci.ex ? "On their screens" : "Tool beside it"), sel); row.append(l); p.append(row);
+    const l = el("label", "gpchk vrfield"); l.append(el("span", null, ci.ex ? "On their screens" : "Tool beside the problem"), sel); row.append(l); p.append(row);
 }
 /** A tool sent on its own: students explore it, nothing to submit. */
 function explorePanel(p, ci) {
@@ -983,7 +1050,8 @@ function groupsBox(p, ci) {
     p.append(box);
     return gs;
 }
-function results(p, ci, live) {
+/** The counts and the percent right: in the check-in bar at the top of the panel, which stays put. */
+function countsBox(p, ci, live) {
     const c = counts(ci);
     const box = el("div", "lncounts");
     const k = (n, label, cls) => { const s = el("span", cls); s.append(el("b", null, String(n)), el("small", null, label)); box.append(s); };
@@ -993,9 +1061,13 @@ function results(p, ci, live) {
     k(c.wait, live ? "Working" : "Didn't send", "mid");
     p.append(box);
     // Dec 2 (Eddie): the percent right and wrong, of the answers marked so far.
-    if (c.ok + c.no) { const pc = Math.round(c.ok / (c.ok + c.no) * 100); p.append(el("p", "gph sm lnpct", pc + "% got it right · " + (100 - pc) + "% not yet" + (c.open ? " · " + c.open + " to check" : ""))); }
-    if (!live) p.append(el("p", "gpnote", ciName(ci) + " is closed. " + (ci.tell === "now" ? "" : "Students now see their result.")));
-    if (c.help) p.append(el("p", "gpnote bad", c.help + (c.help === 1 ? " student is" : " students are") + " stuck."));
+    const line = [];
+    if (c.ok + c.no) { const pc = Math.round(c.ok / (c.ok + c.no) * 100); line.push(pc + "% got it right", (100 - pc) + "% not yet"); }
+    if (c.help) line.push(c.help + " stuck");
+    if (!live && ci.tell !== "now") line.push("students now see their result");
+    if (line.length) { const l = el("p", "lnpct"); line.forEach((t, i) => { const s = el("span", /stuck/.test(t) ? "bad" : null, t); if (i) l.append(" · "); l.append(s); }); p.append(l); }
+}
+function results(p, ci, live) {
     const gs = groupsBox(p, ci);
     // What the board shows: the count, the answers with no names, or two students' work side by side
     const brow = el("div", "lnboardrow"); brow.append(el("span", "lnbl", "On the board"));
@@ -1010,15 +1082,15 @@ function results(p, ci, live) {
     const brow2 = el("div", "gpbtns");
     if (!ci.open) brow2.append(btn("btn ghost", "Copy results", () => copyResults(ci)));
     if (brow2.childNodes.length) p.append(brow2);
-    if (peek && P(peek)) peekBox(p, ci, peek);
     const grid = el("div", "lngrid");
     sortIds(ci).forEach((id) => {
         const x = P(id), r = ci.res[id], pad = padOf(id), has = r && !r.none;
         const st = !has ? (r && r.help && ci.open ? "help" : "wait") : r.help && ci.open ? "help" : r.ok === true ? "ok" : r.ok === false ? "no" : "mid";
         const b = btn("lntile " + st + (H.show && H.show.id === id ? " on" : "") + (cmp.includes(id) ? " cmp" : ""), null, () => { peek = peek === id ? "" : id; panelSig = ""; drawNotesPanel(true); });
         if (pad && pad.img && +pad.iq === ci.n) { const im = el("img"); im.src = pad.img; im.alt = ""; b.append(im); } else b.append(el("span", "lnnone", has ? "No work" : ci.open ? "Working…" : "Didn't send"));
-        const mk = st === "ok" ? "✓ " : st === "no" ? "✗ " : st === "help" ? "✋ " : st === "mid" ? "? " : "";
-        b.append(el("small", null, mk + x.nm + (has && r.y ? " · " + r.y : "")));
+        const mk = st === "ok" ? "✓ " : st === "no" ? "✗ " : st === "help" ? "! " : st === "mid" ? "? " : "";
+        const lab = el("small", "lntn", mk + x.nm); b.append(lab);
+        if (has && r.y) { const y = el("span", "lnty"); y.append(V.mathText(r.y)); b.append(y); }
         b.setAttribute("aria-label", x.nm + ": " + ({ ok: "got it", no: "not yet", help: "stuck", mid: "sent, to check", wait: ci.open ? "working" : "didn't send" })[st] + (has && r.y ? ", answered " + r.y : ""));
         grid.append(b);
     });
@@ -1059,20 +1131,19 @@ function followUps(p, ci) {
     box.append(row); p.append(box);
 }
 function peekBox(p, ci, id) {
-    const x = P(id), r = ci.res[id], pad = padOf(id), big = el("div", "vrpeek");
-    big.append(el("b", null, x.nm + (r && r.y ? " answered " + r.y : "")));
+    const x = P(id), r = ci.res[id], pad = padOf(id), big = el("div", "vrpeek lnsheet");
+    const top = el("div", "lnsheettop"), who = el("b", null, x.nm); if (r && r.y) { const y = el("span", "lnty"); y.append(V.mathText(r.y)); who.append(" answered ", y); }
+    const shut = btn("lnx", null, () => { peek = ""; panelSig = ""; drawNotesPanel(true); }); shut.append(icon("x")); shut.setAttribute("aria-label", "Close " + x.nm + "'s work"); top.append(who, shut); big.append(top);
     if (pad && pad.img && +pad.iq === ci.n) { const im = el("img"); im.src = pad.img; im.alt = x.nm + "'s work"; big.append(im); } else big.append(el("p", "gpnote", "No work for this check-in."));
-    const row = el("div", "gpbtns");
+    const row = el("div", "gpbtns lnsheetbtns");
     if (r && !r.none) { row.append(btn("gpok", "Mark right", () => mark(id, true)), btn("gpno", "Mark not yet", () => mark(id, false))); }
     if (pad && pad.img) row.append(btn("btn go", "Show on board", () => setBoard("work", id, false)), btn("btn ghost", "Show with name", () => setBoard("work", id, true)));
     if (pad && pad.img && +pad.iq === ci.n) row.append(btn("btn ghost", cmp.includes(id) ? "Don't compare" : "Compare", () => { cmp = cmp.includes(id) ? cmp.filter((z) => z !== id) : cmp.concat([id]).slice(-2); panelSig = ""; drawNotesPanel(true); }));
     if (H.board === "work" && H.show && H.show.id === id) row.append(btn("btn ghost", "Take it off the board", () => setBoard("ring", null)));
-    row.append(btn("btn ghost", "Close", () => { peek = ""; panelSig = ""; drawNotesPanel(true); }));
-    const rm = btn("gpno", "Free this name", () => removePlayer(id)); rm.title = "Removes " + x.nm + " so they can pick their name again on another device"; row.append(rm);
     big.append(row); p.append(big);
 }
 function rosterRows(p) {
-    const list = roster(); if (!list.length) return;
+    const list = roster(); if (!list.length) { p.append(el("p", "gpnote", "No students have joined yet.")); return; }
     const box = el("div", "lnnames"); list.forEach((x) => { const s = btn("lnname", x.nm, () => { if (confirmFree === x.id) { confirmFree = ""; removePlayer(x.id); } else { confirmFree = x.id; panelSig = ""; drawNotesPanel(true); } }); if (confirmFree === x.id) { s.textContent = "Tap to free " + x.nm; s.classList.add("arm"); } box.append(s); });
     p.append(el("p", "gpnote", "Joined (tap a name twice to free it for another device):"), box);
     if (H.mode === "roster") { const missing = H.names.filter((nm, i) => !(H.taken || []).includes(i)); if (missing.length) p.append(el("p", "gpnote", "Not in yet: " + missing.join(", "))); }
