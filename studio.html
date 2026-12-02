@@ -114,6 +114,8 @@
             startApp({ mode: "sub", store, weeks: [demoWeek], periods: [["1st", "demo"]], who: "Demo · sample week, nothing saved", studio });
         } else startApp({ mode: "remote", studio });
     </script>
+    <!-- Freeze this screen (Dec 2, 2026): a snowflake in Spotlight's top-right group, opens freeze.html (no database). -->
+    <script type="module">import("./js/freeze.js?v=1").then((m) => m.mountSpotlight()).catch(() => {});</script>
     <script src="js/offline.js?v=1" defer></script>
 </body>
 </html>

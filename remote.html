@@ -99,6 +99,8 @@
         import("./js/recorder.js?v=58").then((m) => m.mount());
     </script>
     <script type="module" src="js/railSize.js?v=1"></script>
+    <!-- Freeze this screen (Dec 2, 2026): a snowflake in Spotlight's top-right group, opens freeze.html (no database). -->
+    <script type="module">import("./js/freeze.js?v=1").then((m) => m.mountSpotlight()).catch(() => {});</script>
     <script src="js/offline.js?v=1" defer></script>
 </body>
 </html>
