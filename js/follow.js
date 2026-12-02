@@ -20,7 +20,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browser
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
 import { createStudentPad } from "./studentPad.js?v=1";
-import * as PC from "./pushCore.js?v=5";
+import * as PC from "./pushCore.js?v=6";
 
 const app = initializeApp(firebaseConfig, "play");
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
@@ -242,7 +242,7 @@ function checkView(card, ci) {
         // The tool beside the work pad; on a narrow screen, one at a time with a switch.
         const duo = el("div", "lnduo tab-" + ST.tab), tabs = el("div", "lntabs"); tabs.setAttribute("role", "tablist");
         [["tool", PC.TOOL_NAMES[ci.tool]], ["pad", "Work pad"]].forEach(([v, t]) => { const b = btn("lntab" + (ST.tab === v ? " on" : ""), t, () => { ST.tab = v; duo.className = "lnduo tab-" + v; tabs.querySelectorAll(".lntab").forEach((x) => x.classList.toggle("on", x === b)); }); b.setAttribute("role", "tab"); tabs.append(b); });
-        const tb = el("div", "lntoolhost"); mountTool(tb, ci.tool, ci.ts, "c" + ci.n + ci.tool);
+        const tb = el("div", "lntoolhost"); mountTool(tb, ci.tool, ci.ts, "c" + ci.n + ci.tool, useAnswer);
         duo.append(tb, host); card.append(tabs, duo); pad.mount(host); return;
     }
     card.append(host); pad.mount(host);
@@ -251,18 +251,20 @@ function checkView(card, ci) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=16"); manip = import("./manipPanels.js?v=14").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=17"); manip = import("./manipPanels.js?v=15").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
-/** Put tool k in host. The same check-in keeps the same tool (so a half-typed calculation survives a redraw). */
-function mountTool(host, k, ts, key) {
+/** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */
+function useAnswer(t) { const i = document.querySelector(".pform.ans .ptext"); if (!i) return; i.value = String(t).slice(0, 80); ST.answer = i.value; i.focus(); }
+/** Put tool k in host. The student's copy hides the answer until they guess it (predict, then check). */
+function mountTool(host, k, ts, key, use) {
     if (TOOL && TOOL.key === key) { host.append(TOOL.box); return; }
     const box = el("section", "card tool panel tool-mt lntoolcard tool-" + k); box.setAttribute("aria-label", PC.TOOL_NAMES[k]);
     const h = el("h3", null, PC.TOOL_NAMES[k]), inn = el("div", "in"); inn.append(el("p", "lntoolwait", "Opening…")); box.append(h, inn);
     TOOL = { key, box }; host.append(box);
     loadManip().then((m) => {
         if (!TOOL || TOOL.key !== key) return;
-        const api = { S: { tools: { mt: {} } }, push: () => { m.mtBody(api, k); } };
+        const api = { S: { tools: { mt: {} } }, push: () => { m.mtBody(api, k); }, student: true, use: use || null };
         const start = PC.readStart(k, ts); if (start) api.S.tools.mt[k] = start;
         inn.textContent = ""; inn.append(m.mtBody(api, k));
     }, () => { inn.textContent = ""; inn.append(el("p", "lntoolwait", "The " + PC.TOOL_NAMES[k].toLowerCase() + " didn't load. Check the Wi-Fi.")); });

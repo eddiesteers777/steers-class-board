@@ -14,6 +14,8 @@
      sys       Systems graph        two lines; where they cross, parallel or the same line; check a point in both (8.12, Alg I.10)
      scat      Scatter plot         data on real axes; the trend, outliers, the class's own trend line and a prediction (8.SP)
      tape      Tape diagram         percent of a whole, and ratios as equal units; solved one step at a time (7.RP)
+     ratio     Ratio lab            a rate as a ratio table, a double number line and a graph together; the unit rate,
+                                    with fractions too; is it proportional? (7.RP.1-3, 8.EE.5)
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
      calc      Basic calculator     + − × ÷ and percent, with the order of operations
@@ -25,7 +27,7 @@
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "ratio", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -127,6 +129,31 @@ export function balBoth(B, op, n, kind) {
     const d = op === "-" ? -n : n, i = kind === "x" ? 0 : 1; s[i] += d; s[i + 2] += d;
     return push(B, s, (op === "-" ? "− " : "+ ") + (kind === "x" ? (n === 1 ? "" : n) + "x" : n));
 }
+/** The written work, as rows: each step's equation, the move written under both sides (or a one-side warning), and
+    the current equation last. Older moves past the ten kept are shown as one "earlier" row. */
+export function balWork(B) {
+    const rows = [], eqRow = (st, r) => ({ k: "eq", L: sideText(st[0], st[1]), r: r || "=", R: sideText(st[2], st[3]) });
+    if (B.h.length && B.h[0].s.join() !== B.e.join()) rows.push({ k: "more" });
+    B.h.forEach((x, i) => {
+        rows.push(eqRow(x.s, x.r));
+        const next = i + 1 < B.h.length ? B.h[i + 1].s : B.s;
+        if (x.l) rows.push({ k: "op", l: x.l });
+        else { const side = next[0] !== x.s[0] || next[1] !== x.s[1] ? "left" : "right"; rows.push({ k: "one", side }); }
+    });
+    rows.push(Object.assign(eqRow(B.s, B.r), { cur: true }));
+    return rows;
+}
+/** When x is found: x put back into the starting equation, worked out. "3(5) + 7 = 22 → 22 = 22". */
+export function balCheck(B) {
+    if (isIneq(B)) return null;
+    const v = balSolved(B); if (!v) return null;
+    const e = B.e, n = e[3] - e[1], d0 = e[0] - e[2], g = gcd(n, d0), sg = d0 < 0 ? -1 : 1, xn = sg * n / g, xd = sg * d0 / g;
+    const xt = xd === 1 ? (xn < 0 ? "(−" + Math.abs(xn) + ")" : "(" + xn + ")") : "(" + fracText([xn, xd]) + ")";
+    const sub = (a, u) => { if (!a) return String(u < 0 ? "−" + Math.abs(u) : u); const c = a === 1 ? "" : a === -1 ? "−" : (a < 0 ? "−" : "") + Math.abs(a); return c + xt + (u ? (u < 0 ? " − " : " + ") + Math.abs(u) : ""); };
+    const val = (a, u) => { const top = a * xn + u * xd, gg = gcd(top, xd); return fracText([top / gg, xd / gg]); };
+    const Lv = val(e[0], e[1]), Rv = val(e[2], e[3]);
+    return { x: fracText([xn, xd]), text: sub(e[0], e[1]) + " = " + sub(e[2], e[3]), out: Lv + " = " + Rv, ok: Lv === Rv };
+}
 export function balUndo(B) { if (!B.h.length) return false; const last = B.h[B.h.length - 1]; B.s = last.s.slice(); if (last.r) B.r = last.r; B.h = B.h.slice(0, -1); return true; }
 export function balSet(B, e, r) { B.e = e.slice(); B.s = e.slice(); B.h = []; B.er = B.r = RELS.includes(r) ? r : "="; B.t = 0; B.tr = []; B.sh = false; }
 function cleanBal(o) {
@@ -194,7 +221,7 @@ function cleanChance(o) {
 
 /* ---------- Line explorer ---------- */
 export const LINE_R = 9;   // the grid runs −9..9
-export function lineDefault() { return { a: [0, 1], b: [3, 3], tri: true, eq: true }; }
+export function lineDefault() { return { a: [0, 1], b: [3, 3], tri: true, eq: true, tb: true }; }
 /** Slope and intercept as fractions in lowest terms. m: [num, den] or null for a vertical line. */
 export function lineOf(L) {
     const [x1, y1] = L.a, [x2, y2] = L.b, rise = y2 - y1, run = x2 - x1;
@@ -220,10 +247,41 @@ export function linePoint(L, which, x, y) {
     if (p[0] === other[0] && p[1] === other[1]) return false;
     L[which] = p; return true;
 }
+/** A table of values: x = 0 to 4, y on the line, and y ÷ x (none at x = 0). Fractions as [num, den]. */
+export const LINE_XS = [0, 1, 2, 3, 4];
+export function lineTable(L) {
+    const o = lineOf(L); if (o.vert) return null;
+    const red = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return [n / g, d / g]; };
+    return LINE_XS.map((x) => { const y = red(o.m[0] * x * o.b[1] + o.b[0] * o.m[1], o.m[1] * o.b[1]); return { x, y, q: x ? red(y[0], y[1] * x) : null }; });
+}
+/** Is it proportional? Through (0, 0), so y ÷ x is the same every time. With the reason, in words. */
+export function lineProp(L, hide) {
+    const o = lineOf(L);
+    if (o.vert) return { ok: false, why: "A vertical line isn't y = kx." };
+    if (o.prop) return { ok: true, why: "It goes through (0, 0), and y ÷ x is always " + (hide ? "the same" : fracText(o.m)) + "." };
+    return { ok: false, why: hide ? "It doesn't go through (0, 0), so y ÷ x keeps changing." : "It crosses the y-axis at (0, " + fracText(o.b) + "), not (0, 0), so y ÷ x keeps changing." };
+}
+/** Move the line up or down by d (both points). False if it would leave the grid. */
+export function lineShift(L, d) {
+    const a = [L.a[0], L.a[1] + d], b = [L.b[0], L.b[1] + d];
+    if ([a[1], b[1]].some((v) => Math.abs(v) > LINE_R)) return false;
+    L.a = a; L.b = b; return true;
+}
+/** Rise and run from A to B, with run kept positive (a vertical line has run 0). */
+export function lineRR(L) { let rise = L.b[1] - L.a[1], run = L.b[0] - L.a[0]; if (run < 0) { rise = -rise; run = -run; } return { rise, run }; }
+/** Set rise and run: B moves to A + (run, rise), or to A − (run, rise) when that stays on the grid instead. */
+export function lineSetRR(L, rise, run) {
+    if (!run && !rise) return false;
+    const inG = (p) => Math.abs(p[0]) <= LINE_R && Math.abs(p[1]) <= LINE_R;
+    const f = [L.a[0] + run, L.a[1] + rise], bk = [L.a[0] - run, L.a[1] - rise];
+    if (inG(f)) { L.b = f; return true; }
+    if (inG(bk)) { L.b = bk; return true; }
+    return false;
+}
 function cleanLine(o) {
     const d = lineDefault(); if (!o || typeof o !== "object") return d;
     const pt = (p, q) => (Array.isArray(p) ? [cint(p[0], -LINE_R, LINE_R, q[0]), cint(p[1], -LINE_R, LINE_R, q[1])] : q);
-    const L = { a: pt(o.a, d.a), b: pt(o.b, d.b), tri: o.tri !== false, eq: o.eq !== false };
+    const L = { a: pt(o.a, d.a), b: pt(o.b, d.b), tri: o.tri !== false, eq: o.eq !== false, tb: o.tb !== false };
     if (L.a[0] === L.b[0] && L.a[1] === L.b[1]) { L.a = d.a; L.b = d.b; }
     return L;
 }
@@ -943,8 +1001,60 @@ function cleanVol(o) {
     return out;
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+/* ---------- Ratio lab ----------
+   A rate (6 miles in 2 hours) as a ratio table, a double number line and a graph through (0, 0), all from the same
+   two amounts; the unit rate both ways, with fractions too (1/2 mile in 1/4 hour is 2 miles per hour). "Proportional
+   or not?" shows four pairs: the class decides, then y ÷ x and the graph say why. Amounts are [num, den]. */
+export const RT_CTX = [["hours", "hour", "miles", "mile"], ["pounds", "pound", "dollars", "dollar"], ["batches", "batch", "cups of flour", "cup of flour"],
+    ["minutes", "minute", "laps", "lap"], ["minutes", "minute", "pages", "page"], ["tickets", "ticket", "dollars", "dollar"]];
+export const RT_MAXN = 12, RT_DENS = [1, 2, 3, 4], RT_K = 4;
+export const ratioDefault = () => ({ m: "rate", x: [2, 1], y: [6, 1], c: 0, hide: false, rv: false, ps: [[1, 3], [2, 6], [3, 9], [5, 15]], pk: "" });
+const rfr = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return [n / g, d / g]; };
+const rmul = (a, b) => rfr(a[0] * b[0], a[1] * b[1]), rdiv = (a, b) => rfr(a[0] * b[1], a[1] * b[0]);
+export const rtv = (f) => f[0] / f[1];
+/** An amount as text: 2, 1/2, 1 1/2. */
+export function rtText(f) { const [n, d] = rfr(f[0], f[1]); if (d === 1) return String(n); const w = Math.trunc(n / d), r = Math.abs(n % d); return w ? w + " " + r + "/" + d : n + "/" + d; }
+/** "6 miles", "1 mile", "1/2 cup of flour" */
+export function rtQty(R, which, f) { const c = RT_CTX[R.c], one = f[0] === f[1]; return rtText(f) + " " + (which === "x" ? (one || rtv(f) < 1 ? c[1] : c[0]) : (one || rtv(f) < 1 ? c[3] : c[2])); }
+/** The unit rate: y per 1 x, and x per 1 y. */
+export const rtUnit = (R) => ({ yx: rdiv(R.y, R.x), xy: rdiv(R.x, R.y) });
+export function rtRate(R, hideAns) { const u = rtUnit(R), c = RT_CTX[R.c]; return (hideAns ? "?" : rtText(u.yx)) + " " + (!hideAns && rtv(u.yx) <= 1 ? c[3] : c[2]) + " per " + c[1]; }
+export function rtRateBack(R) { const u = rtUnit(R), c = RT_CTX[R.c]; return rtText(u.xy) + " " + (rtv(u.xy) <= 1 ? c[1] : c[0]) + " per " + c[3]; }
+/** The ratio table's columns: 1 x (the unit rate), then 1, 2, 3 and 4 times the rate. */
+export function rtTable(R) { const u = rtUnit(R); return [{ k: "unit", x: [1, 1], y: u.yx }].concat([1, 2, 3, RT_K].map((m) => ({ k: m, x: rmul(R.x, [m, 1]), y: rmul(R.y, [m, 1]) }))); }
+/** Add or take 1 from one amount (it stays above 0 and at most 12). */
+export function rtStep(R, which, d) { const f = R[which], n = f[0] + d * f[1]; if (n < 1 || n > RT_MAXN * f[1]) return false; R[which] = rfr(n, f[1]); R.rv = false; return true; }
+/** A new rate. frac: amounts with halves, thirds and quarters (7.RP.1). */
+export function rtNew(R, frac, rnd = Math.random) {
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    if (frac) { const d1 = [2, 3, 4][ri(0, 2)], d2 = [1, 2, 4][ri(0, 2)]; R.x = rfr(ri(1, d1 - 1), d1); R.y = rfr(ri(1, 3 * d2), d2); }
+    else { const u = ri(2, 9), n = ri(2, 6); R.x = [n, 1]; R.y = [u * n, 1]; }
+    R.rv = false;
+}
+/** Four (x, y) pairs for "Proportional or not?": y = kx, y = kx + c, or y = kx with one pair off. */
+export function rtNewSet(R, rnd = Math.random) {
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), k = ri(2, 6), xs = [];
+    while (xs.length < 4) { const x = ri(1, 10); if (!xs.includes(x)) xs.push(x); }
+    xs.sort((a, b) => a - b);
+    const kind = rnd() < 0.5 ? "yes" : rnd() < 0.5 ? "add" : "off", c = ri(1, 5), off = ri(1, 3);
+    R.ps = xs.map((x, i) => [x, kind === "add" ? k * x + c : kind === "off" && i === off ? k * x + (rnd() < 0.5 ? 1 : -1) * ri(1, 3) : k * x]);
+    R.pk = "";
+}
+/** Is the set proportional? y ÷ x for each pair, and the reason in words. */
+export function rtTest(R) {
+    const q = R.ps.map(([x, y]) => rfr(y, x)), same = q.every((f) => f[0] === q[0][0] && f[1] === q[0][1]);
+    return { ok: same, q, why: same ? "y ÷ x is always " + rtText(q[0]) + ", so the points line up through (0, 0)." : "y ÷ x changes (" + q.map(rtText).join(", ") + "), so the points don't line up through (0, 0)." };
+}
+export function rtChip(R) { if (R.m === "test") return R.pk ? (rtTest(R).ok ? "Proportional" : "Not proportional") : "Proportional or not?"; return rtRate(R, R.hide && !R.rv); }
+function cleanRatio(o) {
+    const D = ratioDefault(); if (!o || typeof o !== "object") return D;
+    const fr = (f, d) => { if (!Array.isArray(f)) return d; const den = RT_DENS.includes(+f[1]) ? +f[1] : 1; return rfr(cint(f[0], 1, RT_MAXN * den, d[0]), den); };
+    const ps = Array.isArray(o.ps) && o.ps.length === 4 && o.ps.every((q) => Array.isArray(q)) ? o.ps.map((q) => [cint(q[0], 1, 20, 1), cint(q[1], 0, 200, 0)]) : D.ps;
+    return { m: o.m === "test" ? "test" : "rate", x: fr(o.x, D.x), y: fr(o.y, D.y), c: cint(o.c, 0, RT_CTX.length - 1, 0), hide: !!o.hide, rv: !!o.rv, ps, pk: o.pk === "yes" || o.pk === "no" ? o.pk : "" };
+}
+
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, ratio: ratioDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, ratio: cleanRatio, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -967,6 +1077,7 @@ export function mtChip(k, T) {
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
+    if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };
     if (k === "counters") { const v = ctValue(s); return { v: (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) }; }
     return { v: "" };

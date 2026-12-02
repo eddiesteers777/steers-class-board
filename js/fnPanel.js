@@ -57,7 +57,7 @@ export function makeFn(k, ctx) {
 
     const myst = h("div", "mt-row");
     const bMyst = btn("New mystery rule", "fn-myst", () => { M.fnMystery(st()); save(); }, "Hide a new rule for the class to find");
-    const bShow = btn("Show the rule", "", () => { const F = st(); F.hide = false; save(); });
+    const bShow = btn("Show the rule", "mt-ans", () => { const F = st(); F.hide = false; save(); });
     myst.append(bMyst, bShow);
 
     const ans = h("div", "fn-ans");
