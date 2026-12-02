@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="site.css?v=3">
+<link rel="stylesheet" href="site.css?v=4">
 </head>
 <body>
 <header id="siteHeader"></header>
@@ -27,13 +27,20 @@
   <p>Only teachers. A teacher signs in with Google. Students never make an account and never sign in with an email.</p>
   <h2>Student games</h2>
   <p>When a teacher runs a student game, students join on their own device with a game code. The device gets an anonymous guest sign-in with no name, email or password. While the game is open it keeps the name the student picks (first name and last initial), their answers, their score and what they draw on the work pad. Closing the game deletes all of it.</p>
-  <h2>What's on the board</h2>
-  <p>Nothing that names a student goes on the board unless the teacher puts it there, for example with the name picker or groups.</p>
+  <h2>Assignments and Fact Blitz</h2>
+  <p>Students open an assignment or a Fact Blitz with a 6-digit code and pick or type their name. The device gets the same anonymous guest sign-in. Their answers are kept for that teacher until the teacher deletes the assignment. Students see their results only when the teacher shares them.</p>
+  <h2>Scanned student work</h2>
+  <p>A teacher can scan a class stack of papers. To file each paper under the right student, Anchor Board sends only a thin strip from the top of each page, where the name is written, plus that period's roster names, to Anthropic's Claude. Nothing else from the paper is sent, and Anchor Board keeps nothing from that request. The scans stay in the teacher's own account.</p>
+  <h2>What's on the board and the Class Page</h2>
+  <p>Nothing that names a student goes on the board unless the teacher puts it there, for example with the name picker or groups. A teacher's Class Page is a public link for students and families. It holds the syllabus, how to reach the teacher and what the class is learning. It never holds a student's name, scores or answer keys.</p>
   <h2>Where data lives</h2>
   <ul>
     <li>Each teacher's lessons, rosters, class data and drawings are stored in that teacher's own private space. Other teachers can't see them.</li>
     <li>Storage and sign-in run on Google Firebase.</li>
-    <li>No ads. No selling data. Nothing is shared with advertisers or other companies.</li>
+    <li>Teachers get in only after they're approved. Approval is matched to the Google email they sign in with.</li>
+    <li>Two optional Google tools: a teacher can back up to their own Google Drive (Anchor Board sees only the files it makes there) and post assignment links to Google Classroom.</li>
+    <li>Class music plays through YouTube on the teacher's screen, under YouTube's own terms.</li>
+    <li>No ads. No selling data. Nothing is shared with advertisers. The only other company that sees anything from a student's paper is Anthropic, and only the name strip described above.</li>
   </ul>
   <h2>Sub days</h2>
   <p>The guest teacher view runs the board on one device with no sign-in. It saves nothing and never touches the teacher's account.</p>
@@ -42,6 +49,6 @@
 </div></section>
 </main>
 <footer id="siteFooter"></footer>
-<script type="module" src="site.js?v=3"></script>
+<script type="module" src="site.js?v=4"></script>
 </body>
 </html>

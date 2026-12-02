@@ -125,15 +125,19 @@ if (ok && hero && story && feat && track && close) {
     };
 
     // ---- 3. make the board yours ----
-    const shots = $$(".ab-shot", feat), fTitle = $("#abFeatTitle"), fText = $("#abFeatP"), fBox = $(".ab-ftxt", feat), segs = $$(".ab-fsegs i", feat);
+    const shots = $$(".ab-shot", feat), fEye = $("#abFeatEye"), fTitle = $("#abFeatTitle"), fText = $("#abFeatP"), fBox = $(".ab-ftxt", feat), segs = $$(".ab-fsegs i", feat);
+    // [eyebrow, title, words] for each data-g group of pictures (Dec 2: Slides, math tools, Students and Worksheets added).
     const GROUPS = [
-        ["Colors and backgrounds", "Pick a color, a background and a logo for the board. Change it for a unit, a season or just a Monday."],
-        ["Holiday looks", "One tap for snow, Christmas lights or a winter forest. Effects like falling snow stay behind the lesson, never on top of it."],
-        ["Panels and layouts", "Timers, voice level, a traffic light and more sit on a shelf beside the lesson. Save a layout like Bell work or Work time and set up the room in one tap."],
+        ["Make the board yours", "Colors and backgrounds", "Pick a color, a background and a logo for the board. Change it for a unit, a season or just a Monday."],
+        ["Make the board yours", "Holiday looks", "One tap for snow, Christmas lights or a winter forest. Effects like falling snow stay behind the lesson, never on top of it."],
+        ["Make the board yours", "Panels and layouts", "Timers, voice level, a traffic light and more sit on a shelf beside the lesson. Save a layout like Bell work or Work time and set up the room in one tap."],
+        ["Teach from it", "Slides, built once", "Build a lesson's slides ahead of time, from your plan or a glass grid. Then teach it in Spotlight, where nothing covers the slide."],
+        ["Teach from it", "Math tools in a tap", "Graphing, scientific and basic calculators, plus hands-on tools like an angle explorer, equation balance, function machine and tape diagram. Each opens beside the lesson."],
+        ["Plan and follow up", "Your students and your papers", "One Students page shows who needs help today and what to do next. Worksheets turn the standards you're teaching into a maze, a mystery picture or a vault code."],
     ];
     const groupOf = shots.map((s) => parseInt(s.dataset.g, 10) || 0);
     const groupStart = GROUPS.map((_, g) => groupOf.indexOf(g));
-    let lastGroup = 0;
+    let lastGroup = -1;
 
     // ---- 4. behind the board ----
     const cards = $(".ab-cards", track), tcards = $$(".ab-tcard", track);
@@ -234,7 +238,7 @@ if (ok && hero && story && feat && track && close) {
                 sg.style.transform = `scaleX(${clamp((f - a) / Math.max(1, b - a)).toFixed(3)})`;
             });
             if (g !== lastGroup) {
-                lastGroup = g; fTitle.textContent = GROUPS[g][0]; fText.textContent = GROUPS[g][1];
+                lastGroup = g; fEye.textContent = GROUPS[g][0]; fTitle.textContent = GROUPS[g][1]; fText.textContent = GROUPS[g][2];
                 fBox.classList.remove("is-swap"); void fBox.offsetWidth; fBox.classList.add("is-swap");
             }
         }
