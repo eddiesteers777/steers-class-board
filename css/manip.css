@@ -78,9 +78,6 @@
 .mt-grid .axl{font-size:10px;font-style:italic;font-weight:700;opacity:.7}
 
 /* ---------- Equation balance ---------- */
-.mt-hist{display:flex;flex-direction:column;gap:.05em;min-height:0}
-.mt-hl{display:flex;align-items:baseline;justify-content:center;gap:.6em;font-size:.64em;opacity:.6;font-variant-numeric:tabular-nums}
-.mt-hl i{font-style:normal;font-weight:800;color:var(--mt-amber);font-size:.92em;padding:.02em .5em;border-radius:1em;background:color-mix(in srgb,var(--mt-amber) 18%,transparent)}
 .bal-stand{fill:color-mix(in srgb,currentColor 22%,transparent);stroke:currentColor;stroke-opacity:.55;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .bal-arm{fill:currentColor;fill-opacity:.85}
 .bal-pin{fill:#F2B33D;stroke:rgba(0,0,0,.25);stroke-width:1.5}
@@ -697,3 +694,93 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .vl-pour{fill:none;stroke:var(--mt-amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .vl-fact{margin:.2em 0 0;font-size:.7em;line-height:1.35;opacity:.85}.vl-fact[hidden]{display:none}
 .vl-asks .mt-b[hidden],.mt-vol .mt-step[hidden],.mt-vol .mt-b[hidden]{display:none}
+
+/* ---------- Predict, then check (a student's own copy, js/manipPanels.js guard) ----------
+   The answer starts hidden, the switches that show it are gone, and a guess box sits on top of the tool. */
+.mt-lock .mt-ans{display:none!important}
+.mt-lock :is(.tap,.ex-qhit,.sys-meet){pointer-events:none}
+.mt-lock .sys-meet :is(.sys-pill,.sys-pl){display:none}
+.mt-guess{grid-column:1/-1;display:flex;flex-direction:column;gap:.3em;padding:.55em .7em .6em;border-radius:.8em;background:var(--mt-fill);
+  border:.06em solid var(--mt-line);border-left:.22em solid var(--mt-acc)}
+.mt-gq{margin:0;font-size:.74em;font-weight:750;line-height:1.3}
+.mt-gf{flex-wrap:nowrap}
+.mt-gf .mt-in{font-size:.78em;height:2.5em;min-width:0}
+.mt-gf .mt-go{flex:none;min-height:2.4em;padding:0 1.1em}
+.mt-gres{margin:0;font-size:.68em;font-weight:700;line-height:1.35;min-height:0}
+.mt-gres:empty{display:none}
+.mt-gres[data-tone="green"]{color:var(--mt-green)}
+.mt-gres[data-tone="amber"]{color:var(--mt-amber)}
+.mt-gfoot{gap:.35em}
+.mt-gfoot:not(:has(> :not([hidden]))){display:none}
+.mt-gmore,.mt-guse{font-size:.7em!important;min-height:2.3em}
+.mt-guse{border-color:var(--mt-acc)}
+
+/* ---------- Equation balance: the written work ---------- */
+.bal-work{display:flex;flex-direction:column;gap:.15em}
+.bal-goal{margin:0;text-align:center;font-size:.6em;font-weight:700;opacity:.6}
+.bal-wl{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:.5em;row-gap:0;max-height:7.6em;overflow-y:auto;
+  font-size:.74em;font-variant-numeric:tabular-nums;scrollbar-width:thin;padding:0 .2em}
+.bal-wr{display:contents}
+.bal-wr .l{text-align:right}.bal-wr .rt{text-align:left}.bal-wr .r{text-align:center;opacity:.75}
+.bal-wr.eq>*{opacity:.72;padding:.05em 0}
+.bal-wr.op i{font-style:normal;font-weight:800;color:var(--mt-amber);font-size:.9em;line-height:1.1;padding-bottom:.15em;border-bottom:.08em solid color-mix(in srgb,var(--mt-amber) 55%,transparent)}
+.bal-wr.op i.l{justify-self:end}.bal-wr.op i.rt{justify-self:start}
+.bal-wr.one .warn{grid-column:1/-1;text-align:center;font-size:.82em;font-weight:750;color:var(--mt-red)}
+.bal-wr.more{grid-column:1/-1;text-align:center;font-size:.8em;opacity:.5}
+.bal-chk{margin:0;text-align:center;font-size:.66em;font-weight:750;color:var(--mt-green);font-variant-numeric:tabular-nums}
+
+/* ---------- Line explorer: proportional?, the table, rise / run / b ---------- */
+.ln-prop{display:flex;flex-direction:column;gap:.1em;padding:.4em .6em;border-radius:.6em;background:var(--mt-fill);border:.06em solid var(--mt-line);border-left:.22em solid var(--mt-red)}
+.ln-prop[data-ok="true"]{border-left-color:var(--mt-green)}
+.ln-prop b{font-size:.74em}
+.ln-prop span{font-size:.6em;line-height:1.35;opacity:.85}
+:is(.ln-tbl,.rt-tbl){border-collapse:separate;border-spacing:0;width:100%;font-size:.68em;font-variant-numeric:tabular-nums;border-radius:.6em;overflow:hidden;
+  border:.06em solid var(--mt-line);table-layout:fixed}
+:is(.ln-tbl,.rt-tbl) :is(th,td){padding:.3em .2em;text-align:center;border-bottom:.06em solid var(--mt-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.ln-tbl,.rt-tbl) tr:last-child>*{border-bottom:0}
+:is(.ln-tbl,.rt-tbl) th{font-weight:800;background:var(--mt-fill2);text-align:left;padding-left:.5em}
+.ln-tbl th{width:3.6em}
+.ln-tbl tr.q td,.rt-tbl tr.q td{color:var(--mt-amber);font-weight:750}
+.ln-nums{gap:.3em .6em}
+.ln-nums .mt-sv{min-width:1.6em}
+
+/* ---------- Ratio lab ---------- */
+.rt-q{font-size:1.25em}
+.rt-ax{stroke:currentColor;stroke-opacity:.7;stroke-width:2;stroke-linecap:round}
+.rt-nm{font-size:11px;font-weight:700;font-style:italic;opacity:.75}
+.rt-nm.b{fill:var(--mt-amber)!important}
+.rt-tick line{stroke:currentColor;stroke-opacity:.75;stroke-width:1.8}
+.rt-tl{font-size:12.5px;font-weight:750}
+.rt-tl.b{fill:var(--mt-amber)!important}
+.rt-tl.q{opacity:.7}
+.rt-tick.u line{stroke:var(--mt-green);stroke-opacity:1;stroke-width:2.6}
+.rt-tick.u .rt-tl{fill:var(--mt-green)!important}
+.rt-link{stroke-dasharray:3 3}
+.rt-graph{max-width:22em}
+.rt-grid .gl{stroke:currentColor;stroke-opacity:.12;stroke-width:.8}
+.rt-grid .ax{fill:none;stroke:currentColor;stroke-opacity:.6;stroke-width:1.4}
+.rt-grid .tk{font-size:9px;opacity:.65}
+.rt-grid .axl{font-size:10px;font-style:italic;font-weight:700;opacity:.75}
+.rt-line{stroke:var(--mt-acc);stroke-width:2.4;stroke-linecap:round}
+.rt-line.ok{stroke:var(--mt-green)}.rt-line.no{stroke:var(--mt-red);stroke-dasharray:6 4}
+.rt-pt{fill:var(--mt-amber);stroke:rgba(8,20,50,.6);stroke-width:1.2}
+.rt-pt.off{fill:var(--mt-red)}
+.rt-o{fill:none;stroke:currentColor;stroke-opacity:.8;stroke-width:1.8}
+.rt-upt{fill:var(--mt-green);stroke:#fff;stroke-width:1.8}
+.rt-uguide{fill:none;stroke:var(--mt-green);stroke-width:1.4;stroke-dasharray:3 3;opacity:.8}
+.rt-ul{font-size:11px;font-weight:800;fill:var(--mt-green)!important;paint-order:stroke;stroke:rgba(8,20,50,.7);stroke-width:3px}
+.card.psty.plight :is(.rt-ul,.rt-pt){stroke:rgba(255,255,255,.85)}
+.rt-tbl td.u{background:color-mix(in srgb,var(--mt-green) 16%,transparent);font-weight:800}
+.rt-tbl td.op{font-size:.88em;opacity:.65;font-weight:700}
+.rt-tbl td.q{opacity:.6}
+.rt-tbl th{width:5.8em}
+.rt-box{display:flex;flex-direction:column;gap:.4em}
+.rt-unit{display:flex;flex-direction:column;gap:.1em;padding:.45em .65em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line);border-left:.22em solid var(--mt-green)}
+.rt-unit small{font-size:.54em;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+.rt-unit b{font-size:.95em}
+.rt-unit span{font-size:.64em;opacity:.8}
+.rt-show{align-self:flex-start;font-size:.66em!important;margin-top:.2em}
+.rt-nums .mt-sl{min-width:0}
+.rt-verdict{margin:0;font-size:.7em;font-weight:700;line-height:1.35}
+.rt-verdict[data-tone="green"]{color:var(--mt-green)}.rt-verdict[data-tone="amber"]{color:var(--mt-amber)}
+.rt-picks .mt-b{flex:1}

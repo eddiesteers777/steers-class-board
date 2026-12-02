@@ -1,0 +1,185 @@
+/* ==========================================
+   Anchor Board — "Predict, then check" on a student's copy of a math tool (Eddie, 2026-12-02: "what's going to help
+   them understand the topic more").
+
+   A student's own copy of a tool starts with the answer hidden. The student types a guess and taps Check; this file
+   reads the guess the way a student writes it (2x + 1, y = −1/2x + 3, 1 1/4, 36π, (2, 3), no solution) and says
+   whether it matches. Pure: no DOM, so it runs in node tests.
+
+   An answer is one of:
+     { t: "val", v: [numbers], round: true }   a number; any of v counts; round lets 6.40 stand for √41
+     { t: "fn", f }                            a rule in x: 2x + 1 and 1 + 2x both count
+     { t: "xline", x }                         a vertical line, x = 3
+     { t: "pt", x, y } | { t: "none" } | { t: "many" }   a system's answer
+     { t: "pair", v: [a, b] }                  two numbers in order: 15 and 25
+========================================== */
+import { buildList, calcValue } from "./graphCalc.js?v=1";
+import * as M from "./manipCore.js?v=15";
+
+const XS = [-3, -1.5, 0, 1, 2.5, 4];
+const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+
+/** A student's text, tidied: mixed numbers read as one number (1 1/4 is 1 + 1/4, not 1 × 1/4), units and "≈ …" dropped. */
+export function tidy(text) {
+    let s = String(text || "").replace(/[−–—]/g, "-").trim();
+    s = s.split("≈")[0].trim();
+    s = s.replace(/(^|[^\d.\w)])(-?)(\d+)\s+(\d+)\s*\/\s*(\d+)/g, (m, pre, neg, w, n, d) => pre + "(" + neg + "(" + w + "+" + n + "/" + d + "))");
+    s = s.replace(/\s*(cubic\s+)?\b(mm|cm|m|km|in|inches|ft|feet|yd|yards|units?|degrees|deg)\b\s*(\^?\s*[23]|[²³])?\s*\.?$/i, "");
+    s = s.replace(/°\s*$/, "");
+    return s.trim();
+}
+
+/** A number from the student's text, or null. "x = 5", "5", "-1/2", "1 1/4", "36π", "√41", "37.5%" all read. */
+export function readNum(text) {
+    let s = tidy(text).replace(/^[a-z]\s*=\s*/i, "");
+    if (!s) return null;
+    const r = calcValue(s);
+    return r && typeof r.v === "number" && Number.isFinite(r.v) ? r.v : null;
+}
+const decimals = (text) => { const m = /\.(\d+)/.exec(tidy(text)); return m ? m[1].length : 0; };
+
+/** A rule in x from "y = 2x + 1", "f(x) = 2x+1", "2x + 1" or "2(x + 3)", as a function; or null. */
+export function readFn(text) {
+    let s = tidy(text).replace(/^[a-wz]\s*\(\s*x\s*\)\s*=/i, "y =");
+    if (!s) return null;
+    const row = buildList([{ t: s }]).rows[0];
+    if (row && row.kind === "fn" && typeof row.f === "function") return row.f;
+    if (row && row.kind === "val") { const v = row.value; return () => v; }
+    return null;
+}
+/** x = 3 as 3, or null. */
+function readXLine(text) {
+    const m = /^\s*x\s*=\s*(.+)$/i.exec(tidy(text)); if (!m) return null;
+    return readNum(m[1]);
+}
+/** (2, 3), "x = 2, y = 3", "2, 3" as [x, y], or null. */
+export function readPt(text) {
+    const s = tidy(text);
+    const xy = /x\s*=\s*([^,;]+)[,;]?\s*(?:and\s*)?y\s*=\s*(.+)$/i.exec(s);
+    if (xy) { const x = readNum(xy[1]), y = readNum(xy[2]); return x != null && y != null ? [x, y] : null; }
+    let t = s; if (/^\(.*\)$/.test(t)) t = t.slice(1, -1);
+    let d = 0, at = -1; for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === "(") d++; else if (c === ")") d--; else if (c === "," && !d) { if (at >= 0) return null; at = i; } }
+    if (at < 0) return null;
+    const x = readNum(t.slice(0, at)), y = readNum(t.slice(at + 1));
+    return x != null && y != null ? [x, y] : null;
+}
+/** Every number in the text, in order: "girls 15, boys 25" -> [15, 25]. */
+export function readNums(text) {
+    const s = tidy(text), out = [];
+    (s.match(/-?\d+(?:\.\d+)?(?:\s*\/\s*\d+)?/g) || []).forEach((t) => { const v = readNum(t); if (v != null) out.push(v); });
+    return out;
+}
+const NONE = /\b(no\s*solutions?|none|never|parallel|don'?t\s*cross|do\s*not\s*cross|no\s*answer)\b/i;
+const MANY = /\b(infinite(ly)?|infinity|∞|many|all\s*(real\s*)?(numbers|points)?|same\s*line|every)\b/i;
+
+/** Is a rule in x the same as f? (checked at six values of x) */
+function sameFn(g, f) { return XS.every((x) => { const a = g(x), b = f(x); return Number.isFinite(a) && Number.isFinite(b) && near(a, b); }); }
+const slopeOf = (f) => f(1) - f(0), startOf = (f) => f(0);
+const isLinear = (f) => XS.every((x) => near(f(x), f(0) + slopeOf(f) * x));
+
+/** Check a guess against an answer. Returns { ok, read, msg }: read false means the text didn't read as that kind of answer. */
+export function checkGuess(ans, text) {
+    const raw = String(text || "").trim();
+    if (!raw) return { ok: false, read: false, msg: "Type your guess first." };
+    if (ans.t === "val") {
+        const v = readNum(raw);
+        if (v == null) return { ok: false, read: false, msg: "I couldn't read that number. Try one like " + (ans.eg || "12") + "." };
+        const d = decimals(raw), tol = ans.round && d >= 1 ? 0.5 * Math.pow(10, -d) + 1e-9 : 0;
+        const ok = ans.v.some((a) => near(v, a) || (tol && Math.abs(v - a) <= tol));
+        return { ok, read: true, msg: ok ? "" : "Not yet. Look at the picture again, then try once more." };
+    }
+    if (ans.t === "fn" || ans.t === "xline") {
+        const xl = readXLine(raw);
+        if (ans.t === "xline") return xl != null && near(xl, ans.x) ? { ok: true, read: true, msg: "" } : { ok: false, read: xl != null || !!readFn(raw), msg: "Not yet. Every point on this line has the same x." };
+        if (xl != null) return { ok: false, read: true, msg: "x = " + raw.split("=")[1].trim() + " is a straight-up-and-down line. This one is y = …" };
+        const g = readFn(raw);
+        if (!g) return { ok: false, read: false, msg: "I couldn't read that. Try one like " + (ans.eg || "y = 2x + 1") + "." };
+        if (sameFn(g, ans.f)) return { ok: true, read: true, msg: "" };
+        if (isLinear(ans.f) && isLinear(g)) {
+            const sOk = near(slopeOf(g), slopeOf(ans.f)), bOk = near(startOf(g), startOf(ans.f));
+            if (sOk && !bOk) return { ok: false, read: true, msg: "The slope is right. Check where it crosses the y-axis." };
+            if (bOk && !sOk) return { ok: false, read: true, msg: "It starts in the right place. Check the slope: rise ÷ run." };
+        }
+        return { ok: false, read: true, msg: "Not yet. Try a value of x in your rule and see if it fits." };
+    }
+    if (ans.t === "pt" || ans.t === "none" || ans.t === "many") {
+        if (NONE.test(raw)) return ans.t === "none" ? { ok: true, read: true, msg: "" } : { ok: false, read: true, msg: "Not yet. Look again: do the lines ever meet?" };
+        if (MANY.test(raw)) return ans.t === "many" ? { ok: true, read: true, msg: "" } : { ok: false, read: true, msg: "Not yet. Are they really the same line?" };
+        const p = readPt(raw);
+        if (!p) return { ok: false, read: false, msg: "Write a point like (2, 3), or no solution, or infinitely many." };
+        if (ans.t !== "pt") return { ok: false, read: true, msg: "Not yet. Look again at where the lines go." };
+        const ok = near(p[0], ans.x) && near(p[1], ans.y);
+        if (ok) return { ok, read: true, msg: "" };
+        if (near(p[0], ans.y) && near(p[1], ans.x)) return { ok: false, read: true, msg: "Close: x comes first, then y." };
+        return { ok: false, read: true, msg: "Not yet. Put your point into both equations to check it." };
+    }
+    if (ans.t === "pair") {
+        const n = readNums(raw);
+        if (n.length < 2) return { ok: false, read: false, msg: "Give both numbers, like " + (ans.eg || "15 and 25") + "." };
+        const ok = near(n[0], ans.v[0]) && near(n[1], ans.v[1]);
+        if (!ok && near(n[0], ans.v[1]) && near(n[1], ans.v[0])) return { ok: false, read: true, msg: "Those numbers are right, but in the wrong order." };
+        return { ok, read: true, msg: ok ? "" : "Not yet. How much is one unit? Start there." };
+    }
+    return { ok: false, read: false, msg: "" };
+}
+
+/* ---------- what each tool asks a student ---------- */
+const fv = (f) => f[0] / f[1];
+const Q = (q, ans, show, lock, open) => ({ q, ans, show, lock: lock || (() => {}), open: open || (() => {}) });
+/** The question one tool's copy asks, its answer, and how to hide and show the answer in the tool; or null when the
+    tool has nothing to guess right now (a calculator, a spinner, a rule the student is making up). */
+export function guessFor(k, T) {
+    if (!T) return null;
+    if (k === "balance") {
+        if (M.isIneq(T)) return null;
+        const v = M.solveOf(T.e), fr = M.fracText((() => { const n = T.e[3] - T.e[1], d = T.e[0] - T.e[2], g = M.gcd(n, d), s = d < 0 ? -1 : 1; return [s * n / g, s * d / g]; })());
+        return Q("Guess x first. Then solve it on the scale to check.", { t: "val", v: [v], eg: "x = 5" }, "x = " + fr);
+    }
+    if (k === "line") {
+        const o = M.lineOf(T);
+        const ans = o.vert ? { t: "xline", x: o.x } : { t: "fn", f: (x) => fv(o.m) * x + fv(o.b), eg: "y = 2x + 1" };
+        return Q("What's the equation of this line?", ans, M.lineEq(T), (L) => { L.eq = false; }, (L) => { L.eq = true; });
+    }
+    if (k === "area") {
+        if (T.m !== "exp") return null;
+        return Q("Write " + M.exFactored(T.a, T.b, T.c) + " without the parentheses.", { t: "fn", f: (x) => T.a * T.b * x + T.a * T.c, eg: M.exLin(2, 3) }, M.exFactored(T.a, T.b, T.c) + " = " + M.exExpanded(T.a, T.b, T.c),
+            (E) => { E.hide = true; E.rv = [false, false]; }, (E) => { E.rv = [true, true]; });
+    }
+    if (k === "nl") {
+        const v = T.m === "dist" ? Math.abs(T.b - T.a) / T.d : M.nlEnd(T) / T.d;
+        return Q(T.m === "dist" ? "How far apart are the two points?" : "What is " + M.nlSum(T, true).replace(/ = \?$/, "") + "?", { t: "val", v: [v], eg: T.f === "dec" ? "2.5" : "1 1/4" }, M.nlSum(T, false),
+            (N) => { N.hide = true; N.rv = false; }, (N) => { N.rv = true; });
+    }
+    if (k === "sys") {
+        const r = M.sysSolve(T), ans = r.kind === "one" ? { t: "pt", x: fv(r.x), y: fv(r.y), eg: "(2, 5)" } : { t: r.kind, eg: "(2, 5)" };
+        return Q("Where do the lines cross? (or: no solution, infinitely many)", ans, M.sysAns(T), (S) => { S.hide = true; S.rv = false; }, (S) => { S.rv = true; });
+    }
+    if (k === "tape") {
+        const lock = (S) => { if (S.s > 1) S.s = 1; }, open = (S) => { S.s = 2; };
+        if (T.m === "pct") {
+            const v = M.tpPct(T.p), a = T.p.ask;
+            return Q(M.tpPctQ(T.p), { t: "val", v: a === "part" ? [v.part] : a === "whole" ? [v.whole] : [v.pct, v.pct / 100], eg: a === "pct" ? "30%" : "24" }, M.tpPctA(T.p), lock, open);
+        }
+        const v = M.tpRat(T.r), [na, nb] = M.TP_CTX[T.r.c];
+        return Q(M.tpRatQ(T.r) + (T.r.ask === "one" ? "" : " (" + na.toLowerCase() + " first)"), T.r.ask === "one" ? { t: "val", v: [v.B], eg: "20" } : { t: "pair", v: [v.A, v.B], eg: "12 and 20" }, M.tpRatA(T.r), lock, open);
+    }
+    if (k === "vol") {
+        const o = M.volOf(T), n = M.volN(T);
+        const ans = T.ask === "v" ? { t: "val", v: [(Math.PI * o.n) / o.d, (3.14 * o.n) / o.d], round: true, eg: T.pi === "pi" ? M.piText(12) : "37.68" } : { t: "val", v: [T.ask === "h" ? o.h : o.r], eg: "4" };
+        return Q(M.volQ(T), ans, M.volA(T), (V) => { if (V.s > n - 1) V.s = n - 1; }, (V) => { V.s = n; });
+    }
+    if (k === "fn") {
+        if (T.m !== "mach" || !T.hide) return null;
+        return Q("What's the mystery rule? Try some inputs, then guess.", { t: "fn", f: (x) => M.fnOut(T, x), eg: "y = 2x + 1" }, "y = " + M.fnRule(T), (F) => { F.hide = true; }, (F) => { F.hide = false; });
+    }
+    if (k === "ratio") {
+        if (T.m !== "rate") return null;
+        const u = M.rtUnit(T), c = M.RT_CTX[T.c];
+        return Q("How many " + c[2] + " for 1 " + c[1] + "?", { t: "val", v: [M.rtv(u.yx)], eg: "3" }, M.rtRate(T, false), (R) => { R.hide = true; R.rv = false; }, (R) => { R.rv = true; });
+    }
+    if (k === "pyth") {
+        const o = M.pyOf(T);
+        return Q("How long is the hypotenuse, c?", { t: "val", v: [o.c], round: true, eg: o.whole ? "5" : "√" + o.c2 }, "c = " + (o.whole ? o.cText : o.cText + " ≈ " + o.c.toFixed(2)), (P) => { P.c = false; }, (P) => { P.c = true; });
+    }
+    return null;
+}

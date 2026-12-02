@@ -26,7 +26,7 @@ export function makeTape(k, ctx) {
     const askB = {}; Object.entries(ASKS).forEach(([m, list]) => list.forEach(([a, lab]) => { const b = btn(lab, "mt-chip", () => { if (M.tpAsk(st(), a)) { p.say(""); save(); } }, lab); b.dataset.m = m; askB[m + a] = b; asks.appendChild(b); }));
     const steps = h("div", "tp-steps"), list = h("ol", "tp-ol"), ans = h("p", "tp-ans");
     const bNext = btn("Next step", "mt-go", () => { const S = st(); if (S.s < 2) { S.s++; save(); } }, "Show the next step");
-    const bAll = btn("Show the answer", "", () => { const S = st(); if (S.s < 2) { S.s = 2; save(); } }, "Show both steps and the answer");
+    const bAll = btn("Show the answer", "mt-ans", () => { const S = st(); if (S.s < 2) { S.s = 2; save(); } }, "Show both steps and the answer");
     const sRow = h("div", "mt-row"); sRow.append(bNext, bAll);
     steps.append(list, ans, sRow);
     const nums = h("div", "mt-row tp-nums");
@@ -113,7 +113,7 @@ export function makeTape(k, ctx) {
         list.hidden = !S.s;
         ans.textContent = S.s >= 2 ? "Answer: " + (pct ? M.tpPctA(S.p) : M.tpRatA(S.r)) : S.s ? "" : pct ? "How big is one part? Find that first." : "How much is one unit? Find that first.";
         ans.classList.toggle("ok", S.s >= 2);
-        bNext.hidden = bAll.hidden = S.s >= 2;
+        bNext.hidden = bAll.hidden = S.s >= 2; bNext.classList.toggle("mt-ans", S.s >= 1);
         bNext.textContent = S.s ? "Next step" : pct ? "Find one part" : "Find one unit";
     }
     p.sync = () => draw(st());
