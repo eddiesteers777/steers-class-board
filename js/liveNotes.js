@@ -573,7 +573,106 @@ export function mountStageLayer(stage) {
     if (!stage || document.getElementById("lnstage")) return;
     const layer = el("div", "lnlayer stage"); layer.id = "lnstage"; layer.dataset.kind = "stage"; stage.append(layer); fillLayer();
 }
-function fillLayer() { ["lnlayer", "lnstage"].forEach((id) => { const l = document.getElementById(id); if (l && A) fillOne(l); }); }
+function fillLayer() { if (lnDrag) return; ["lnlayer", "lnstage"].forEach((id) => { const l = document.getElementById(id); if (l && A) fillOne(l); }); }
+
+/* ---------- move, size and fold the board's check-in (Dec 2, Eddie: "it takes up a lot of space ... make it smaller or move it
+   around like a panel") ----------
+   The check-in ring, the student-work card and the join chip each drag anywhere on the board, get smaller or bigger (A− / A+),
+   and fold down to a small pill (–) that still shows the live number; tap the pill to open it again. Kept on this device only
+   (localStorage), so it costs no database reads or writes; two tabs on the same Chromebook (Remote and board) follow each
+   other through the storage event. The whiteboard and the other screens ("stage") each keep their own spot. */
+const POS_KEY = "focal-ln-pos", SIZES = [0.6, 0.8, 1, 1.25, 1.5], MOVABLE = { lnci: "ci", lnwork: "work", lnjoin: "join" };
+let POS = loadPos(), lnDrag = false;
+function loadPos() { try { const o = JSON.parse(localStorage.getItem(POS_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+function savePos() { try { localStorage.setItem(POS_KEY, JSON.stringify(POS)); } catch (e) { /* private window: this page only */ } }
+function relayout() { ["lnlayer", "lnstage"].forEach((id) => { const l = document.getElementById(id); if (l) l.dataset.sig = ""; }); fillLayer(); }
+try { window.addEventListener("storage", (e) => { if (e.key === POS_KEY) { POS = loadPos(); relayout(); } }); } catch (e) { /* no window */ }
+function setPos(key, patch) { POS[key] = Object.assign({}, POS[key], patch); savePos(); relayout(); }
+function styleMovable() {
+    if (document.getElementById("lnmovcss")) return;
+    const s = el("style"); s.id = "lnmovcss";
+    s.textContent = ".lnmov{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.lnmov.lnmoving{cursor:grabbing;opacity:.92;box-shadow:0 1em 2.6em rgba(8,27,69,.45)}"
+        + ".lnmov.lnci,.lnmov.lnwork{padding-top:1.7em}"
+        + ".lnctl{position:absolute;top:.3em;right:.3em;display:flex;gap:.25em;z-index:1}"
+        + ".lnjoin .lnctl{position:static;flex-direction:column;gap:.2em;margin-left:.1em}"
+        + ".lnctl button{font:inherit;font-size:.6em;font-weight:800;line-height:1;min-width:2.1em;height:2.1em;padding:0 .45em;border-radius:.6em;cursor:pointer;"
+        + "border:.08em solid rgba(255,255,255,.3);background:rgba(255,255,255,.14);color:inherit}"
+        + ".lnctl button:hover,.lnctl button:focus-visible{background:rgba(255,255,255,.3)}.lnctl button:disabled{opacity:.35;cursor:default}"
+        + ".lnwork .lnctl button,.lnjoin .lnctl button{border-color:#C9D5E8;background:#EEF3FA;color:#10358A}"
+        + ".lnjoin .lnctl button{font-size:.5em}"
+        + "body.board.idle .lnctl{opacity:.25}.lnctl{transition:opacity .3s}"
+        + ".lnpill{position:absolute;right:1.2em;top:1em;display:flex;align-items:center;gap:.4em;padding:.3em .8em .3em .35em;border-radius:999px;font:inherit;cursor:grab;"
+        + "touch-action:none;user-select:none;border:.08em solid rgba(255,255,255,.25);background:linear-gradient(160deg,#081B45,#173F86);color:#F4F7FB;box-shadow:0 .4em 1.2em rgba(8,27,69,.3)}"
+        + ".lnpill .lnring{width:1.9em;height:1.9em;flex:none}.lnpill b{font-size:1em;font-variant-numeric:tabular-nums}.lnpill small{font-size:.6em;opacity:.85;font-weight:600}"
+        + ".lnpill.work,.lnpill.join{background:#fff;color:#0E1B3A;border-color:#C9D5E8}.lnpill.join{top:auto;bottom:3.2em;right:1em}"
+        + ".lnlayer.stage .lnpill{right:auto;top:auto;left:1em;bottom:1em}.lnlayer.stage .lnpill.ci~.lnjoin,.lnlayer.stage .lnpill.ci~.lnpill.join{display:none}"
+        + ".lnpill.done .lnring .fg{stroke:#5FD39A}.lnpill.lnmoving{cursor:grabbing}";
+    document.head.append(s);
+}
+/** Make the ring, work card and join chip the layer just built movable, sized and foldable, from this device's saved spot. */
+function placeMovables(layer) {
+    styleMovable();
+    const where = layer.dataset.kind === "stage" ? "stage." : "wb.";
+    Array.from(layer.children).forEach((box) => {
+        const cls = Object.keys(MOVABLE).find((c) => box.classList.contains(c)); if (!cls) return;
+        const part = MOVABLE[cls], key = where + part, p = POS[key] || {}, si = p.s == null ? 2 : Math.max(0, Math.min(SIZES.length - 1, +p.s || 0));
+        let node = box;
+        if (p.m) {
+            // Folded: a pill with the live number (the ring's text), the join code, or "Work".
+            const pill = btn("lnpill " + part + (box.classList.contains("done") ? " done" : "")), rg = box.querySelector(".lnring"), rt = box.querySelector(".lnringtxt");
+            if (rg) pill.append(rg.cloneNode(true));
+            const big = part === "join" ? (H.code.slice(0, 3) + " " + H.code.slice(3)) : rt ? rt.querySelector("b").textContent : part === "work" ? "Work" : (box.querySelector(".lntoolname") || box).textContent.slice(0, 24);
+            const small = part === "join" ? "join" : rt && rt.querySelector("small") ? rt.querySelector("small").textContent : "";
+            pill.append(el("b", null, big)); if (small) pill.append(el("small", null, small));
+            pill.title = "Tap to open it again, or drag it"; pill.setAttribute("aria-label", (part === "join" ? "Join code " : part === "work" ? "Student work " : "Check-in ") + big + " " + small + ". Open it again");
+            pill.onclick = (e) => { if (e.detail === 0) setPos(key, { m: false }); };   // keyboard; a tap is handled by the drag below
+            layer.replaceChild(pill, box); node = pill;
+        } else {
+            box.classList.add("lnmov");
+            const ctl = el("div", "lnctl");
+            const sm = btn("", "A\u2212", () => setPos(key, { s: si - 1 })), lg = btn("", "A+", () => setPos(key, { s: si + 1 })), fold = btn("", "\u2013", () => setPos(key, { m: true }));
+            sm.title = "Smaller"; sm.setAttribute("aria-label", "Smaller"); sm.disabled = si <= 0;
+            lg.title = "Bigger"; lg.setAttribute("aria-label", "Bigger"); lg.disabled = si >= SIZES.length - 1;
+            fold.title = "Fold it down to a small pill"; fold.setAttribute("aria-label", "Fold it down");
+            ctl.append(sm, lg, fold); box.append(ctl);
+            if (si !== 2) box.style.fontSize = SIZES[si] + "em";
+            if (si > 2 && cls !== "lnjoin") box.style.width = cls === "lnwork" ? "min(26em,90%)" : "min(" + (where === "stage." ? 14 : 15) + "em,60%)";   // bigger may pass the usual width cap
+        }
+        if (p.x != null && p.y != null) {
+            node.style.left = p.x + "%"; node.style.top = p.y + "%"; node.style.right = "auto"; node.style.bottom = "auto";
+            requestAnimationFrame(() => {   // keep it on the board after a size change or a smaller screen
+                const W = layer.clientWidth, Hh = layer.clientHeight; if (!W || !node.isConnected) return;
+                if (node.offsetLeft + node.offsetWidth > W) node.style.left = Math.max(0, W - node.offsetWidth) + "px";
+                if (node.offsetTop + node.offsetHeight > Hh) node.style.top = Math.max(0, Hh - node.offsetHeight) + "px";
+            });
+        }
+        dragMovable(layer, node, key, p.m ? () => setPos(key, { m: false }) : null);
+    });
+}
+function dragMovable(layer, node, key, onTap) {
+    node.addEventListener("pointerdown", (e) => {
+        if (e.button || (e.target.closest(".lnctl") && e.target.closest("button"))) return;
+        const W = layer.clientWidth, Hh = layer.clientHeight; if (!W || !Hh) return;
+        e.preventDefault(); e.stopPropagation();
+        const k = layer.getBoundingClientRect().width / W || 1, l0 = node.offsetLeft, t0 = node.offsetTop, x0 = e.clientX, y0 = e.clientY;
+        let moved = false, l = l0, t = t0;
+        lnDrag = true; try { node.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+        const move = (ev) => {
+            const dx = (ev.clientX - x0) / k, dy = (ev.clientY - y0) / k;
+            if (!moved && Math.hypot(dx, dy) < 6) return;
+            if (!moved) { moved = true; node.classList.add("lnmoving"); node.style.right = "auto"; node.style.bottom = "auto"; }
+            l = Math.min(Math.max(0, l0 + dx), Math.max(0, W - node.offsetWidth)); t = Math.min(Math.max(0, t0 + dy), Math.max(0, Hh - node.offsetHeight));
+            node.style.left = l + "px"; node.style.top = t + "px";
+        };
+        const end = () => {
+            node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", end); node.removeEventListener("pointercancel", end);
+            lnDrag = false; node.classList.remove("lnmoving");
+            if (moved) setPos(key, { x: Math.round(l / W * 1000) / 10, y: Math.round(t / Hh * 1000) / 10 });
+            else if (onTap) onTap(); else relayout();
+        };
+        node.addEventListener("pointermove", move); node.addEventListener("pointerup", end); node.addEventListener("pointercancel", end);
+    });
+}
 function fillOne(layer) {
     const kind = layer.dataset.kind, base = H && running() && A.S.period === H.per;
     // The stage layer stays off while a whiteboard's own layer is up (a plan-made slide plays as the whiteboard, Dec 2: the ring
@@ -650,6 +749,7 @@ function fillOne(layer) {
         const t = el("div"); t.append(el("small", null, "Follow along · " + joinUrl()), el("b", null, H.code.slice(0, 3) + " " + H.code.slice(3)), el("small", null, Object.keys(H.players).length + " joined")); chip.append(t);
         layer.append(chip);
     }
+    placeMovables(layer);
 }
 
 /* ---------- the Remote's private panel ---------- */
