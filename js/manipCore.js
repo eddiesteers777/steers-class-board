@@ -346,7 +346,7 @@ function cleanPy(o) { const d = pyDefault(); if (!o || typeof o !== "object") re
 
 /* ---------- Integer counters ---------- */
 export const CT_MAX = 20;
-export function ctDefault() { return { p: 3, n: 5, pr: false, m: "int", e: [2, 7, 5, -1], op: "−", s: 0 }; }
+export function ctDefault() { return { p: 3, n: 5, pr: false, m: "int", e: [2, 7, 5, -1], op: "−", s: 0, fl: 0, z: [0, 0] }; }
 export const ctValue = (K) => K.p - K.n;
 /** Take one away. Returns "" or why not (no counter of that kind: add a zero pair first). */
 export function ctTake(K, kind) {
@@ -356,11 +356,14 @@ export function ctTake(K, kind) {
 export function ctAdd(K, kind, n = 1) { const k = kind === "p" ? "p" : "n"; if (K[k] + n > CT_MAX) return "The mat holds " + CT_MAX + " of each."; K[k] += n; return ""; }
 export function ctPair(K) { if (K.p >= CT_MAX || K.n >= CT_MAX) return "The mat holds " + CT_MAX + " of each."; K.p++; K.n++; return ""; }
 export function ctClear(K) { const z = Math.min(K.p, K.n); K.p -= z; K.n -= z; return z; }
+/** Saved flips kept to the tiles in the tray; all of them flipped means the step already moved on, so none. */
+function xtFl(v, e) { const all = (1 << (Math.abs(e[2]) + Math.abs(e[3]))) - 1, f = v & all; return f === all ? 0 : f; }
 function cleanCt(o) {
     const d = ctDefault(); if (!o || typeof o !== "object") return d;
     const e = Array.isArray(o.e) && o.e.length === 4 ? o.e.map((v, i) => cint(v, -(i % 2 ? XT_N : XT_X), i % 2 ? XT_N : XT_X, d.e[i])) : d.e;
     if (!e[0] && !e[1]) e[1] = 1; if (!e[2] && !e[3]) e[3] = 1;
-    return { p: cint(o.p, 0, CT_MAX, 0), n: cint(o.n, 0, CT_MAX, 0), pr: !!o.pr, m: o.m === "expr" ? "expr" : "int", e, op: o.op === "+" ? "+" : "−", s: cint(o.s, 0, 4, 0) };
+    return { p: cint(o.p, 0, CT_MAX, 0), n: cint(o.n, 0, CT_MAX, 0), pr: !!o.pr, m: o.m === "expr" ? "expr" : "int", e, op: o.op === "+" ? "+" : "−", s: cint(o.s, 0, 4, 0),
+        fl: xtFl(cint(o.fl, 0, 16383, 0), e), z: Array.isArray(o.z) ? [cint(o.z[0], 0, XT_X, 0), cint(o.z[1], 0, XT_N, 0)] : [0, 0] };
 }
 
 /* ---------- x tiles: adding and subtracting expressions (7.6) ----------
@@ -393,22 +396,54 @@ export function xtWork(K) {
     return out;
 }
 /** Next step; adding skips the flip. */
-export function xtNext(K) { if (K.s >= 4) return false; K.s = K.s === 0 && K.op === "+" ? 2 : K.s + 1; return true; }
-export function xtBack(K) { if (K.s <= 0) return false; K.s = K.s === 2 && K.op === "+" ? 0 : K.s - 1; return true; }
+export function xtNext(K) { if (K.s >= 4) return false; K.s = K.s === 0 && K.op === "+" ? 2 : K.s + 1; K.fl = 0; return true; }
+export function xtBack(K) { if (K.s <= 0) return false; K.s = K.s === 2 && K.op === "+" ? 0 : K.s - 1; K.fl = 0; if (K.s < 2) K.z = [0, 0]; return true; }
+/* Hands on (Dec 2, Eddie: yes to draggable tiles). Subtracting: tap each tile of the second expression to flip it
+   (K.fl, one bit a tile, x tiles first); the last one flips and the step moves on. On one mat: drag a tile onto its
+   opposite and the zero pair goes (K.z, pairs gone: x tiles, ones); the last pair goes and the answer is what's left. */
+/** The second expression's tiles in the tray, as set (not flipped): [{ x, neg }]. */
+export function xtTray(K) { const [, , c, d] = K.e, t = []; for (let i = 0; i < Math.abs(c); i++) t.push({ x: true, neg: c < 0 }); for (let i = 0; i < Math.abs(d); i++) t.push({ x: false, neg: d < 0 }); return t; }
+export const xtFlipped = (K, i) => !!((K.fl || 0) & (1 << i));
+/** Flip tray tile i. "all" when that was the last one and the step moved on; false when there is nothing to flip now. */
+export function xtFlip(K, i) {
+    const n = xtTray(K).length; if (K.s !== 0 || K.op !== "−" || i < 0 || i >= n) return false;
+    K.fl = (K.fl || 0) ^ (1 << i);
+    if (K.fl === (1 << n) - 1) { K.fl = 0; K.s = 1; return "all"; }
+    return true;
+}
+/** The zero pairs on one mat, once the second expression has joined it: [x tile pairs, ones pairs]. */
+export function xtPairs(K) {
+    const [a, b, c, d] = K.e, sg = K.op === "−" ? -1 : 1, z = (p, q) => (p * q < 0 ? Math.min(Math.abs(p), Math.abs(q)) : 0);
+    return [z(a, sg * c), z(b, sg * d)];
+}
+/** Zero pairs still on the mat: [x, ones]. */
+export const xtLeft = (K) => { const P = xtPairs(K), Z = K.z || [0, 0]; return [Math.max(0, P[0] - Z[0]), Math.max(0, P[1] - Z[1])]; };
+/** Drop tile a ({ x, neg }) on tile b. { why: null, done } when they cancel as a zero pair (done: that was the last one, and
+    the step moves on to the answer); else { why } says why not. */
+export function xtDrop(K, a, b) {
+    if (K.s !== 2) return { why: "" };
+    if (a.x !== b.x) return { why: "Only like terms combine: an x tile and a 1 aren't alike." };
+    if (a.neg === b.neg) return { why: "Those are alike, but they don't cancel. A zero pair is a tile and its opposite." };
+    const i = a.x ? 0 : 1, L = xtLeft(K); if (!L[i]) return { why: "" };
+    K.z = (K.z || [0, 0]).slice(); K.z[i]++;
+    const done = !xtLeft(K)[0] && !xtLeft(K)[1];
+    if (done) K.s = 4;
+    return { why: null, done };
+}
 /** Change one number of the problem by k; false past the ends or when an expression would be just 0. */
 export function xtStep(K, i, k) {
     const v = K.e[i] + k, lim = i % 2 ? XT_N : XT_X;
     if (Math.abs(v) > lim) return false;
     const e = K.e.slice(); e[i] = v;
     if ((!e[0] && !e[1]) || (!e[2] && !e[3])) return false;
-    K.e = e; K.s = 0; return true;
+    K.e = e; K.s = 0; K.fl = 0; K.z = [0, 0]; return true;
 }
 /** A new problem: x's on both sides, at least one negative, and usually a zero pair to cancel. */
 export function xtNew(K, rnd = Math.random) {
     const pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)), nz = (lim) => { let v = 0; while (!v) v = pick(-lim, lim); return v; };
     let n = 0, e;
     do { e = [nz(4), nz(8), nz(4), nz(8)]; n++; } while (n < 40 && (e.every((v) => v > 0) || (e[0] === e[2] && e[1] === e[3])));
-    K.e = e; K.op = rnd() < 0.6 ? "−" : "+"; K.s = 0;
+    K.e = e; K.op = rnd() < 0.6 ? "−" : "+"; K.s = 0; K.fl = 0; K.z = [0, 0];
 }
 
 /* ---------- Angle explorer ---------- */

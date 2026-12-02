@@ -476,6 +476,21 @@ t("x tiles on the integer counters", () => {
     assert.equal(G.checkGuess(q.ans, "−3x + 6").ok, false); assert.notEqual(q.ans.eg, "−3x + 8");
     const L = X([2, 7, 5, -1], "−", 4); q.lock(L); assert.equal(L.s, 3, "a student can't step to the answer"); q.open(L); assert.equal(L.s, 4);
     assert.equal(toolStart("counters", { mt: { counters: X([2, 7, 5, -1], "−", 4) } }).includes('"s":0'), true, "each student steps the tiles themselves");
+    const H = X([2, 7, 5, -1], "−");   // hands on: tap to flip, drag onto an opposite
+    assert.equal(M.xtTray(H).length, 6); assert.equal(M.xtFlip(H, 6), false);
+    for (let i = 0; i < 5; i++) assert.equal(M.xtFlip(H, i), true); assert.equal(H.s, 0);
+    assert.equal(M.xtFlip(H, 4), true, "a second tap flips it back"); M.xtFlip(H, 5); assert.equal(H.s, 0); assert.equal(M.xtFlip(H, 4), "all"); assert.equal(H.s, 1);
+    assert.equal(M.xtFlip(X([2, 7, 5, -1], "+"), 0), false, "adding has nothing to flip");
+    M.xtNext(H); assert.deepEqual(M.xtPairs(H), [2, 0]);
+    assert.match(M.xtDrop(H, { x: true, neg: false }, { x: false, neg: true }).why, /like terms/);
+    assert.match(M.xtDrop(H, { x: true, neg: true }, { x: true, neg: true }).why, /opposite/);
+    assert.deepEqual(M.xtDrop(H, { x: true, neg: false }, { x: true, neg: true }), { why: null, done: false });
+    assert.deepEqual(M.xtLeft(H), [1, 0]); M.xtNext(H); assert.equal(H.s, 3, "a pair left is still boxed on the next step"); M.xtBack(H);
+    assert.equal(M.xtDrop(H, { x: true, neg: true }, { x: true, neg: false }).done, true); assert.equal(H.s, 4, "the last pair shows what's left");
+    assert.equal(M.xtDrop(H, { x: true, neg: true }, { x: true, neg: false }).why, "", "nothing to drop once the step moves on");
+    M.xtBack(H); M.xtBack(H); M.xtBack(H); assert.deepEqual([H.s, H.z], [1, [0, 0]]);
+    const c2 = M.cleanMt({ counters: { m: "expr", fl: 95, z: [9, -2] } }).counters; assert.deepEqual([c2.fl, c2.z], [31, [5, 0]], "flips kept to the six tray tiles");
+    assert.equal(M.cleanMt({ counters: { m: "expr", fl: 63 } }).counters.fl, 0, "all six flipped is the next step, not a flip state");
 });
 
 console.log("manip: " + n + " checks passed");
