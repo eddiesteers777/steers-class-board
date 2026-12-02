@@ -79,7 +79,7 @@ for (let i = 0; i < 16; i++) { await press("ArrowLeft"); l = await look(); const
 const b1 = seen.find(([s, x]) => s === "1.0"), b1a = seen.find(([s, x]) => s === "1.1");
 assert.ok(b1 && /3x \+ 7 = 22/.test(b1[1].q) && !b1[1].ans && b1a && /x = 5/.test(b1a[1].ans), "answer on its step");
 // live notes: Send on Next sends the slide's own problem
-await R.bringToFront(); await R.click("#notesOpen"); await R.click("text=Start live notes for 1st period"); await R.waitForSelector(".lnday, .gptimer", { timeout: 20000 });
+await R.bringToFront(); await R.click("#notesOpen"); await R.click("text=Start live notes for 1st period"); await R.waitForSelector(".lntabs", { timeout: 20000 });
 await patch("teacher/" + uid + "/board/state", { slide: 0, sstep: 0 }); await sleep(2000);
 await press("ArrowRight"); await sleep(2500);
 const n = await get("teacher/" + uid + "/games/notes"); console.log("live notes ci:", JSON.stringify(n.ci && { q: n.ci.q, a: n.ci.a }));

@@ -63,6 +63,7 @@ await R.goto(BASE + "/remote.html?emu&screen=blank&period=1st");
 await R.waitForSelector("#notesOpen", { timeout: 30000 });
 await R.click("#notesOpen");
 await R.click("text=Start live notes for 1st period");
+await R.click(".lntab:has-text('Send')"); await sleep(300);
 await R.waitForSelector(".lnwbbtn", { timeout: 20000 });
 const code = (await get("teacher/" + uid + "/games/notes")).code;
 const kc = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -71,8 +72,8 @@ await kc.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", 
 const kid = await kc.newPage(); watch(kid, "kid");
 await kid.goto(BASE + "/follow.html?emu&code=" + code); await kid.waitForSelector(".pname", { timeout: 30000 }); await kid.locator(".pname").first().click();
 await kid.waitForSelector(".lnfollow", { timeout: 20000 });
-await R.fill("textarea.lnq", "3 + 4"); await R.fill(".lnkey", "7");
-await R.click("text=Check in on this problem");
+await R.click(".lnways .lnsegb:has-text('Type one')"); await R.fill("textarea.lnq", "3 + 4"); await R.fill(".lnkey", "7");
+await R.click("#notesPanel button:has-text('Send to every Chromebook')");
 await kid.waitForSelector("#goBtn", { timeout: 20000 });
 { const cv = await kid.$("#padhost canvas:last-of-type") || await kid.$("#padhost canvas"); const bb = await cv.boundingBox();
   await kid.mouse.move(bb.x + 60, bb.y + 60); await kid.mouse.down(); await kid.mouse.move(bb.x + 200, bb.y + 120, { steps: 8 }); await kid.mouse.up(); }
@@ -109,7 +110,7 @@ assert.equal(await R.locator("#lnlayer .lnci").count(), 0); assert.ok(/\d/.test(
 const pill = await box(R, "#lnlayer .lnpill.ci"); console.log("pill box:", JSON.stringify(pill));
 await R.screenshot({ path: OUT + "/4-folded-pill.png" });
 // close the check-in: the pill shows the percent
-await R.click("text=Close check-in"); await sleep(1500);
+await R.getByRole("button", { name: "Close", exact: true }).click(); await sleep(1500);
 const pill2 = (await R.textContent("#lnlayer .lnpill.ci")).trim(); console.log("pill after close:", pill2);
 await R.screenshot({ path: OUT + "/5-folded-pill-percent.png" });
 // reload both: kept

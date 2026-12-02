@@ -62,6 +62,7 @@ await R.goto(BASE + "/remote.html?emu&screen=blank&period=1st");
 await R.waitForSelector("#notesOpen", { timeout: 30000 });
 await R.click("#notesOpen");
 await R.click("text=Start live notes for 1st period");
+await R.click(".lntab:has-text('Send')"); await sleep(300);
 await R.waitForSelector(".lnwbbtn", { timeout: 20000 });
 const notes = await get("teacher/" + uid + "/games/notes"); const code = notes.code; console.log("code", code);
 // two students on follow.html, rules on, guest sign-in
@@ -97,11 +98,11 @@ await sleep(1500);
 await R.waitForSelector(".lntile img", { timeout: 20000 });
 await R.locator("#notesPanel").screenshot({ path: OUT + "/remote-wb-open.png" });
 const pt = (await R.textContent("#notesPanel")).replace(/\s+/g, " "); console.log("remote:", pt.slice(0, 220));
-assert.ok(/Whiteboard/.test(pt) && /Close the whiteboard/.test(pt), "the Remote names it a whiteboard");
+assert.ok(/Whiteboard/.test(pt) && /Close/.test(pt), "the Remote names it a whiteboard");
 // close it, then a real problem still goes out
-await R.click("text=Close the whiteboard"); await sleep(800);
-await R.fill("textarea.lnq", "3 + 4"); await R.fill(".lnkey", "7");
-await R.click("text=Check in on this problem");
+await R.getByRole("button", { name: "Close", exact: true }).click(); await sleep(800);
+await R.click(".lntab:has-text('Send')"); await sleep(300); await R.click(".lnways .lnsegb:has-text('Type one')"); await R.fill("textarea.lnq", "3 + 4"); await R.fill(".lnkey", "7");
+await R.click("#notesPanel button:has-text('Send to every Chromebook')");
 await kids[1].waitForSelector(".pq", { timeout: 20000 });
 const kq = await kids[1].textContent(".pq"); console.log("kid 1 problem:", kq); assert.ok(/3/.test(kq));
 const n2 = await get("teacher/" + uid + "/games/notes");

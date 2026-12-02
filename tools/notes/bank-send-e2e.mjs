@@ -63,6 +63,7 @@ await R.goto(BASE + "/remote.html?emu&screen=blank&period=1st");
 await R.waitForSelector("#notesOpen", { timeout: 30000 });
 await R.click("#notesOpen");
 await R.click("text=Start live notes for 1st period");
+await R.click(".lntab:has-text('Send')"); await sleep(300); await R.click(".lnways .lnsegb:has-text('Bank')");
 await R.waitForSelector("#lnBank", { timeout: 20000 });
 const notes = await get("teacher/" + uid + "/games/notes"); const code = notes.code; console.log("code", code);
 // two students on follow.html, rules on, guest sign-in
@@ -88,11 +89,11 @@ const rows = await R.locator(".lnbankrow").count(); console.log("bank rows for 7
 assert.ok(rows > 0, "the bank search shows problems");
 await R.locator(".lnbankrow").first().click();
 await sleep(400);
-const ta = await R.inputValue("textarea.lnq"), key = await R.inputValue(".lnkey");
+const [ta, key] = await R.evaluate(() => { const b = document.querySelector(".lnready"); return [b.querySelector(".gpq").textContent, b.querySelectorAll("small")[1].textContent.replace(/^Key: /, "")]; });
 console.log("picked:", ta.slice(0, 90), "| key:", key);
 assert.ok(ta.length > 5 && key.length > 0, "the pick fills the problem and its key");
 await R.locator("#notesPanel").screenshot({ path: OUT + "/remote-bank-picked.png" });
-await R.click("text=Check in on this problem");
+await R.click("#notesPanel button:has-text('Send to every Chromebook')");
 await kids[0].waitForSelector("#goBtn", { timeout: 20000 });
 const kq = await kids[0].textContent("main"); console.log("kid sees:", kq.replace(/\s+/g, " ").trim().slice(0, 140));
 await kids[0].screenshot({ path: OUT + "/kid-problem.png" });

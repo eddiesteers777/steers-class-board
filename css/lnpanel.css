@@ -1,0 +1,112 @@
+/* ==========================================
+   Anchor Board — the Live notes panel on the Remote (js/liveNotes.js), Dec 2 2026.
+   Eddie: "it seems kind of tedious sometimes to fill things out, and then sometimes there's things that get covered up by
+   other things." The panel is a glass card beside the board like the rail, in the teacher's colors, with three tabs
+   (Check-in, Send, Class). The title, the tabs and the check-in bar stay at the top while the rest scrolls, and a student's
+   work opens as a sheet at the bottom of the panel, right where its tile was tapped.
+   In the Remote's Board view (Spotlight) Spotlight's own bars move over the board, clear of the panel.
+   On a phone the panel opens as a sheet over the page, so it is never under the pinned board picture.
+   Loaded last on remote.html.
+========================================== */
+.lnpanel{padding:0 14px 14px;gap:10px;scroll-padding-top:var(--lnhead,120px)}
+.lnpanel .lnhead{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:8px;margin:0 -14px;padding:12px 14px 10px;background:var(--c-surface);border-bottom:1px solid var(--c-line)}
+.lnpanel .lnptop{display:flex;align-items:center;gap:8px}
+.lnpanel .lnptop .gph{margin-right:auto}
+
+/* the join code chip (opens the Class tab) and the close button */
+.lncode{display:inline-flex;align-items:baseline;gap:2px;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid var(--c-line);background:color-mix(in srgb,var(--c-ink) 6%,transparent);color:var(--c-ink);font:inherit;font-size:.85rem;cursor:pointer;white-space:nowrap}
+.lncode b{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.lncode span{color:var(--c-mute)}
+.lnx{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;border:1px solid var(--c-line);background:transparent;color:var(--c-ink);cursor:pointer}
+.lnx svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.lncode:hover,.lnx:hover{background:color-mix(in srgb,var(--c-ink) 10%,transparent)}
+
+/* the three tabs */
+.lntabs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;border-radius:14px;background:color-mix(in srgb,#000 22%,transparent);border:1px solid var(--c-line)}
+.lntab{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:4px 6px;border:0;border-radius:11px;background:transparent;color:var(--c-mute);font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.lntab svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lntab.on{background:linear-gradient(180deg,color-mix(in srgb,var(--s-sky,#8CC8FF) 50%,transparent),color-mix(in srgb,var(--s-hi,#5696E6) 34%,transparent));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.lntab:not(.on):hover{color:var(--c-ink);background:color-mix(in srgb,var(--c-ink) 7%,transparent)}
+.lnlive{position:absolute;top:6px;right:8px;width:8px;height:8px;border-radius:50%;background:#3CB57A;box-shadow:0 0 0 3px color-mix(in srgb,#3CB57A 30%,transparent)}
+
+/* the check-in bar: which check-in, the clock, Close, the problem and the counts, always in view */
+.lnbar{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.lnbar .gptimer b{font-size:1.25rem}
+.lnbar .gptimer .btn{flex:0 0 auto;min-height:40px;padding:0 18px}
+.lnqline{font-size:.95rem;line-height:1.35;max-height:2.7em;overflow:hidden}
+.lnkeyline{color:var(--c-mute);font-size:.85rem}
+.lnbar .lncounts b{font-size:1.2rem}
+.lnpct{font-size:.86rem;font-weight:600;color:var(--c-ink);margin:0}
+.lnpct .bad{color:#FF9B97}
+
+/* the segmented controls (On the board, Today's / Bank / Type one): the picked one reads clearly on dark */
+.lnpanel .lnseg{background:color-mix(in srgb,#000 22%,transparent);border-color:var(--c-line)}
+.lnpanel .lnsegb{color:var(--c-mute)}
+.lnpanel .lnsegb.on{background:linear-gradient(180deg,color-mix(in srgb,var(--s-sky,#8CC8FF) 50%,transparent),color-mix(in srgb,var(--s-hi,#5696E6) 34%,transparent));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.lnsendtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lnsendtop .lnways{flex:1 1 auto}
+.lnsendtop .lnways .lnsegb{flex:1;padding:4px 10px}
+.lnsendtop .lnwbbtn{flex:0 0 auto;min-height:40px;padding:0 12px;font-size:.88rem}
+.lnwarn{color:var(--k-warn-ink,#F2C46B)!important;font-weight:600}
+
+/* Send tab: today's problems open, no extra frame */
+.lnpanel .lnday{border:0;padding:0}
+.lnpanel .lnday>summary{display:none}
+.lnpanel .lnday .lnbankl{max-height:none;overflow:visible}
+.lnpanel .lnbankrow .lnlvl{color:var(--s-sky,#8CC8FF)}
+.lnready{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1.5px solid #F2B33D;background:color-mix(in srgb,#F2B33D 10%,transparent)}
+.lnready>small{font-size:.78rem;color:var(--c-mute)}
+.lnready>small:first-child{text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:#F2C46B}
+.lnpanel .lnq,.lnpanel .lnkey,.lnpanel .lnbankq,.lnpanel .lntool,.lnpanel .lnlink{background:color-mix(in srgb,#000 18%,var(--c-surface));color:var(--c-ink);border-color:color-mix(in srgb,var(--c-ink) 22%,transparent)}
+.lnpanel .lnq::placeholder,.lnpanel .lnkey::placeholder,.lnpanel .lnbankq::placeholder{color:var(--c-mute);opacity:1}
+.lnkeyrow{flex-wrap:nowrap}
+.lnkeyrow>span{flex:none}
+
+/* Class tab: a big code */
+.lnbigcode{display:flex;align-items:baseline;gap:8px;margin:0}
+.lnbigcode small{font-size:.78rem;font-weight:700;color:var(--c-mute);text-transform:uppercase;letter-spacing:.06em}
+.lnbigcode b{font-size:1.7rem;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.lnbigcode span{margin-left:auto;color:var(--c-mute);font-size:.9rem}
+.lnpanel .lnjoinbox .vrpqr{align-self:center;max-width:180px}
+
+/* student tiles: the name on one line, the answer under it */
+.lnpanel .lntile .lntn{font-size:.74rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnpanel .lntile .lnty{font-size:.8rem;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c-ink)}
+
+/* one student's work: a sheet at the bottom of the panel, over the tiles, in view wherever the panel is scrolled */
+.lnpanel .lnsheet{position:sticky;bottom:-14px;z-index:2;flex:none;margin:0 -14px -14px;padding:10px 14px 14px;border-radius:16px 16px 0 0;background:var(--c-surface);border:1px solid var(--c-line);border-bottom:0;box-shadow:0 -14px 30px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:8px;max-height:calc(var(--lnpanelh,600px) - var(--lnheadh,200px) + 8px);overflow:auto;overscroll-behavior:contain}
+.lnpanel .lnsheet>*{flex:none}
+.lnsheettop{display:flex;align-items:center;gap:8px}
+.lnsheettop>b{flex:1;min-width:0;font-size:1rem;line-height:1.3}
+.lnsheettop .lnty{color:var(--s-sky,#8CC8FF)}
+.lnsheettop .lnx{width:36px;height:36px}
+.lnpanel .lnsheet>img{display:block;width:100%;height:auto;min-height:72px;max-height:min(30vh,220px);object-fit:contain;border-radius:10px;background:#fff;flex:0 1 auto}
+.lnpanel .lnsheetbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lnpanel .lnsheetbtns>button{min-height:38px;padding:4px 8px;font-size:.86rem;margin:0;width:100%}
+
+/* the glass card, like the rail (the Remote's glass look) */
+@media screen{
+:root[data-glass] body.console:not(.board):not(.slidemode):not(.phone) .lnpanel{border:1px solid var(--g-line,rgba(255,255,255,.2));border-radius:20px;background:var(--g-fill,none),color-mix(in srgb,var(--gs-rail,#0E1E44) 92%,transparent);box-shadow:var(--g-shadow,none);overflow:auto}
+:root[data-glass] body.console:not(.board):not(.slidemode):not(.phone) .lnpanel .lnhead{background:color-mix(in srgb,var(--gs-rail,#0E1E44) 96%,#000);border-radius:20px 20px 0 0}
+:root[data-glass] body.console:not(.board):not(.slidemode):not(.phone) .lnpanel .lnsheet{background:color-mix(in srgb,var(--gs-rail,#0E1E44) 96%,#000)}
+}
+
+/* Board view (Spotlight) on the Remote: Spotlight's bars sit over the board, never over the panel */
+body.spotmode.lnpanelopen:not(.phone) #spotApp{right:calc(var(--lnpw,340px) + 24px)}
+body.spotmode:not(.phone) .lnpanel{margin:12px 12px 12px 0;height:calc(100vh - 24px);position:relative;z-index:41}
+@media (max-width:1180px){body.spotmode.lnpanelopen:not(.phone) #spotApp{right:calc(300px + 24px)}}
+/* Spotlight's toolbar and screens pill measure the board's own width, not the whole screen's */
+body.spotmode.lnpanelopen:not(.phone) .spot .spdock{max-width:calc(100% - 2 * (var(--m) + var(--scrw,320px) + 14px))}
+body.spotmode.lnpanelopen.splesson:not(.phone) .spot .spdock{left:var(--m);transform:none;max-width:calc(100% - 3 * var(--m) - var(--scrw,320px))}
+@media (max-width:1664px){
+    body.spotmode.lnpanelopen:not(.phone) .spot .spdock,body.spotmode.lnpanelopen.splesson:not(.phone) .spot .spdock{left:var(--m);transform:none;max-width:calc(100% - 2 * var(--m))}
+    body.spotmode.lnpanelopen:not(.phone) .spot .spscr{bottom:calc(var(--m) + var(--bar) + 10px)}
+    body.spotmode.spotdraw.lnpanelopen:not(.phone) .spot .spscr{bottom:calc(var(--m) + var(--bar) + 76px)}
+    body.spotmode.lnpanelopen:not(.phone) .spot.tucked .spscr{bottom:var(--m)}
+}
+
+/* a phone: the panel is a sheet over the page, above the pinned board picture */
+body.phone .lnpanel{position:fixed;inset:8px;z-index:70;width:auto;max-height:none;overflow:auto;overscroll-behavior:contain;border:1px solid var(--g-line,rgba(255,255,255,.2));border-radius:20px;background:color-mix(in srgb,var(--gs-rail,#0E1E44) 97%,#000);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+body.phone .lnpanel .lnhead{background:color-mix(in srgb,var(--gs-rail,#0E1E44) 97%,#000);border-radius:20px 20px 0 0}
+body.phone .lnpanel .lnsheet{background:color-mix(in srgb,var(--gs-rail,#0E1E44) 97%,#000)}
+body.phone.lnpanelopen{overflow:hidden}

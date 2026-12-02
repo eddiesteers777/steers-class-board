@@ -63,6 +63,7 @@ await R.goto(BASE + "/remote.html?emu&week=week5&class=8th&day=mon&screen=today&
 await R.waitForSelector("#notesOpen", { timeout: 30000 });
 await R.click("#notesOpen");
 await R.click("text=Start live notes for 1st period");
+await R.click(".lntab:has-text('Send')"); await sleep(300);
 await R.waitForSelector(".lnday", { timeout: 20000 });
 const notes = await get("teacher/" + uid + "/games/notes"); const code = notes.code; console.log("code", code);
 // two students on follow.html, rules on, guest sign-in
@@ -97,7 +98,8 @@ const pct = (pt.match(/\d+% got it right[^·]*· \d+% not yet/) || [""])[0]; con
 assert.ok(/50% got it right · 50% not yet/.test(pct), "the Remote shows the percent right and wrong");
 await R.locator("#notesPanel").screenshot({ path: OUT + "/remote-percent.png" });
 // the exit ticket problem on its own
-await R.click("text=Close check-in"); await sleep(800);
+await R.getByRole("button", { name: "Close", exact: true }).click(); await sleep(800);
+await R.click(".lntab:has-text('Send')"); await sleep(300);
 await R.locator(".lnday .lnbankrow", { hasText: "Exit ticket 1" }).first().click();
 await kids[1].waitForSelector(".pq", { timeout: 20000 });
 const kq = await kids[1].textContent(".pq"); console.log("kid exit ticket:", kq); assert.ok(kq.length > 8 && !/On your own/.test(kq), "one exit ticket problem, not the instructions");
