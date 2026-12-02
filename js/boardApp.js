@@ -2481,6 +2481,10 @@ export async function startApp(opts) {
         } catch (e) { tabs = null; }
     }
     writeState = writer("board/state");
+    // Dec 2 (Eddie): the Remote showed plain slides while the board showed the whiteboard, because the Remote was still on
+    // the version from before that morning's update. Every board, Remote and linked screen now reloads itself onto the live
+    // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
+    if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=1").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
     if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 20 s, and answer the Remote's "Check now"
         import("./presence.js?v=5").then((m) => {
             presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now,
