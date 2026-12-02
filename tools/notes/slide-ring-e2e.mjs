@@ -70,13 +70,14 @@ await R.click("#flowNext");
 await sleep(1200);
 await R.click("#notesOpen");
 await R.click("text=Start live notes for 1st period");
+await R.click(".lntab:has-text('Send')"); await sleep(300);
 await R.waitForSelector(".lnday", { timeout: 20000 });
 const code = (await get("teacher/" + uid + "/games/notes")).code;
 const kc = await browser.newContext({ viewport: { width: 1366, height: 768 } });
 await kc.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
 const kid = await kc.newPage(); await kid.goto(BASE + "/follow.html?emu&code=" + code); await kid.waitForSelector(".pname", { timeout: 30000 }); await kid.locator(".pname").first().click(); await kid.waitForSelector(".lnfollow, #goBtn", { timeout: 20000 });   // the slide's problem may already be out (Send on Next)
 const st = await get("teacher/" + uid + "/board/state"); console.log("screen", st.screen, "slide", st.slide);
-if (await R.locator(".lnmore2 summary").count()) await R.click(".lnmore2 summary");   // a check-in is open already (Send on Next)
+await R.click(".lntab:has-text('Send')"); await sleep(300);   // a check-in may be open already (Send on Next): the Send tab still lists today's problems
 await R.locator(".lnday .lnbankrow", { hasText: "Bellringer 1" }).first().click();
 await kid.waitForSelector("#goBtn", { timeout: 20000 });
 await sleep(1500);
@@ -84,7 +85,7 @@ const count = () => R.evaluate(() => ({ rings: [...document.querySelectorAll(".l
 const c1 = await count(); console.log("open check-in:", JSON.stringify(c1));
 await R.screenshot({ path: OUT + "/slide-ring-open.png" });
 assert.ok(c1.rings <= 1 && c1.joins <= 1, "one ring and at most one join card while the check-in is open");
-await R.click("text=Close check-in"); await sleep(1200);
+await R.getByRole("button", { name: "Close", exact: true }).click(); await sleep(1200);
 const c2 = await count(); console.log("closed:", JSON.stringify(c2));
 await R.screenshot({ path: OUT + "/slide-ring-closed.png" });
 assert.ok(c2.rings <= 1 && c2.joins <= 1, "one ring and at most one join card after closing");
