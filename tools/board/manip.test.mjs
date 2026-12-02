@@ -423,4 +423,33 @@ t("predict, then check: each tool's question, and hiding its answer", () => {
     M.balSet(M.mtOf(T, "balance"), [3, 7, 0, 22], "<"); assert.equal(ask("balance"), null);
 });
 
+t("absolute value on the number line", () => {
+    const A = (xm, xc, xb) => Object.assign(M.nlDefault(), { m: "abs", xm, xc, xb });
+    assert.equal(M.nlSum(A(0, 4, 3)), "|x − 4| = 3: x = 1 or x = 7");
+    assert.equal(M.nlSum(A(0, 4, -3)), "|x − 4| = −3: no solution", "both answers make the right side negative");
+    assert.equal(M.nlSum(A(0, 4, 0)), "|x − 4| = 0: x = 4", "the same answer twice counts once");
+    const C = M.abCases(A(-2, 4, 5));
+    assert.deepEqual(C.map((c) => [c.eq, c.x, c.ok]), [["x − 4 = −2x + 5", [3, 1], false], ["x − 4 = 2x − 5", [1, 1], true]]);
+    assert.deepEqual(C[0].rhs, [-1, 1], "x = 3 makes −2x + 5 equal −1, so it is extraneous");
+    assert.equal(M.abCases(A(2, -3, 1))[1].x.join("/"), "-4/3", "answers stay exact fractions");
+    assert.equal(M.abCases(A(1, 4, 2))[0].x, null, "x − 4 = x + 2 has no answer");
+    assert.equal(M.abEq(A(-1, 0, -2)), "|x| = −x − 2"); assert.equal(M.abEq(A(2, -3, 0)), "|x + 3| = 2x");
+    const N = A(0, 4, 3);
+    assert.equal(M.abSlope(N, 1), true); assert.equal(M.abStep(N, "xb", -7), false, "−4 is |x − 4| = x − 4, true for every x past 4"); assert.equal(N.xb, 3);
+    N.xm = 0; assert.equal(M.abStep(N, "xc", 2), false, "the center stays within 5"); assert.equal(M.abStep(N, "xc", 1), true);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 80; i++) { M.nlNew(N, rnd); assert.ok(!M.abSame(N.xm, N.xc, N.xb) && M.abSols(N).length > 0 && M.abCases(N).every((c) => !c.x || Math.abs(c.x[0] / c.x[1]) <= 9), M.nlSum(N)); }
+    const c = M.cleanMt({ nl: { m: "abs", xm: 3, xc: 99, xb: -5, xs: 9 } }).nl;
+    assert.deepEqual([c.m, c.xm, c.xc, c.xb, c.xs], ["abs", 0, 5, -5, 3]);
+    assert.equal(M.cleanMt({ nl: { m: "abs", xm: 1, xc: 3, xb: -3 } }).nl.xb, -2, "a saved equation true for every x is nudged off");
+    assert.equal(M.mtChip("nl", { mt: { nl: Object.assign(A(0, 4, 3), { hide: true }) } }).v, "|x − 4| = 3: x = ?");
+    const q = G.guessFor("nl", A(-2, 4, 5));
+    assert.equal(G.checkGuess(q.ans, "x = 1").ok, true, q.q); assert.match(G.checkGuess(q.ans, "x = 1 or x = 3").msg, /extraneous/);
+    assert.equal(G.checkGuess(G.guessFor("nl", A(0, 4, 3)).ans, "7, 1").ok, true); assert.match(G.checkGuess(G.guessFor("nl", A(0, 4, 3)).ans, "7").msg, /another/);
+    assert.equal(G.checkGuess(G.guessFor("nl", A(0, 4, -3)).ans, "no solution").ok, true);
+    assert.equal(G.checkGuess(G.guessFor("nl", A(2, -3, 1)).ans, "x = 2").ok, true);
+    const L = A(0, 4, 3); q.lock(L); assert.deepEqual([L.hide, L.rv, L.xs], [true, false, 0]); q.open(L); assert.deepEqual([L.rv, L.xs], [true, 3]);
+    assert.equal(toolStart("nl", { mt: { nl: Object.assign(A(0, 4, 3), { hide: true, xs: 3, rv: true }) } }).includes('"xs":0'), true, "each student works the steps themselves");
+});
+
 console.log("manip: " + n + " checks passed");

@@ -507,7 +507,7 @@ function cleanEx(o) {
 /* ---------- Rational number line ---------- */
 /* Every value is a whole number of steps of 1/d (p = −6 with d = 4 is −1½), so the sums are always exact. */
 export const NL_MAX = 10, NL_DENS = [2, 3, 4, 5, 8, 10];   // values stay within −10..10
-export const nlDefault = () => ({ m: "add", d: 4, f: "frac", op: "+", p: -6, q: 11, a: -10, b: 5, hide: false, rv: false });
+export const nlDefault = () => ({ m: "add", d: 4, f: "frac", op: "+", p: -6, q: 11, a: -10, b: 5, hide: false, rv: false, xm: 0, xc: 4, xb: 3, xs: 3 });
 /** Where the jump lands, in steps. */
 export const nlEnd = (N) => (N.op === "−" ? N.p - N.q : N.p + N.q);
 /** The move the jump makes: subtracting q is adding −q. */
@@ -534,6 +534,7 @@ export function nlText(n, d, f) {
 const nlPar = (n, d, f) => (n < 0 ? "(" + nlText(n, d, f) + ")" : nlText(n, d, f));
 /** The whole sentence, as plain text: "−1 1/2 + 2 3/4 = 1 1/4" or "|1 1/4 − (−2 1/2)| = 3 3/4". */
 export function nlSum(N, hideAns) {
+    if (N.m === "abs") { const v = abSols(N); return abEq(N) + ": " + (hideAns ? "x = ?" : abAns(v)); }
     if (N.m === "dist") return "|" + nlText(N.b, N.d, N.f) + " − " + nlPar(N.a, N.d, N.f) + "| = " + (hideAns ? "?" : nlText(Math.abs(N.b - N.a), N.d, N.f));
     return nlText(N.p, N.d, N.f) + " " + N.op + " " + nlPar(N.q, N.d, N.f) + " = " + (hideAns ? "?" : nlText(nlEnd(N), N.d, N.f));
 }
@@ -559,6 +560,7 @@ export function nlDen(N, d) {
 }
 /** A new problem in the current step size: a start and a jump that cross 0 more often than not. */
 export function nlNew(N, rnd = Math.random) {
+    if (N.m === "abs") { abNew(N, rnd); return; }
     const d = N.d, pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)), R = 4 * d;
     let n = 0;
     do {
@@ -571,10 +573,72 @@ export function nlNew(N, rnd = Math.random) {
 function cleanNl(o) {
     const D = nlDefault(); if (!o || typeof o !== "object") return D;
     const d = NL_DENS.includes(+o.d) ? +o.d : D.d, L = NL_MAX * d;
-    const N = { m: o.m === "dist" ? "dist" : "add", d, f: o.f === "dec" ? "dec" : "frac", op: o.op === "−" ? "−" : "+",
-        p: cint(o.p, -L, L, D.p), q: cint(o.q, -L, L, D.q), a: cint(o.a, -L, L, D.a), b: cint(o.b, -L, L, D.b), hide: !!o.hide, rv: !!o.rv };
+    const xm = AB_MS.includes(+o.xm) ? +o.xm : D.xm, xc = cint(o.xc, -AB_C, AB_C, D.xc);
+    let xb = cint(o.xb, -AB_B, AB_B, D.xb); if (abSame(xm, xc, xb)) xb += 1;
+    const N = { m: o.m === "dist" || o.m === "abs" ? o.m : "add", d, f: o.f === "dec" ? "dec" : "frac", op: o.op === "−" ? "−" : "+",
+        p: cint(o.p, -L, L, D.p), q: cint(o.q, -L, L, D.q), a: cint(o.a, -L, L, D.a), b: cint(o.b, -L, L, D.b), hide: !!o.hide, rv: !!o.rv, xm, xc, xb, xs: cint(o.xs, 0, 3, 3) };
     if (!nlIn(nlEnd(N), d)) N.q = 0;
     return N;
+}
+
+/* ---------- absolute value equations on the line: |x − c| = mx + b (Alg I.8, Alg I.11) ----------
+   Split into two cases, x − c = mx + b and x − c = −(mx + b), solve each, then put each answer back in. An answer is
+   extraneous when the right side, mx + b, is negative there: an absolute value is never negative. Values are whole
+   numbers; answers are exact fractions [n, d] with d > 0. xs is how many steps show while the answer is hidden:
+   0 the equation, 1 the two cases, 2 the answers each case gives, 3 the check. */
+export const AB_MS = [0, 1, -1, 2, -2], AB_C = 5, AB_B = 6;
+const frac = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return [n / g, d / g]; };
+/** True when one case is true for every x (|x − 4| = x − 4 holds for all x ≥ 4): left out, it isn't an equation to solve. */
+export const abSame = (m, c, b) => (m === 1 && b === -c) || (m === -1 && b === c);
+/** "x − 4", "x + 3", "x". */
+export const abIn = (c) => (c > 0 ? "x − " + c : c < 0 ? "x + " + -c : "x");
+/** mx + b as text: "3", "x − 2", "−2x + 5", "2x", "0". */
+export function abLin(m, b) {
+    const xs = m === 0 ? "" : m === 1 ? "x" : m === -1 ? "−x" : (m < 0 ? "−" : "") + Math.abs(m) + "x";
+    if (!xs) return b < 0 ? "−" + -b : String(b);
+    return b ? xs + (b < 0 ? " − " + -b : " + " + b) : xs;
+}
+export const abEq = (N) => "|" + abIn(N.xc) + "| = " + abLin(N.xm, N.xb);
+/** The two cases, each solved and checked: { k, eq, x: [n, d] | null, ok, dup, rhs: [n, d] }. */
+export function abCases(N) {
+    const m = N.xm, c = N.xc, b = N.xb, out = [];
+    [[1, m, b, b + c, 1 - m], [2, -m, -b, c - b, 1 + m]].forEach(([k, mm, bb, top, bot]) => {
+        const C = { k, eq: abIn(c) + " = " + abLin(mm, bb), x: null, ok: false, dup: false, rhs: null };
+        if (bot) {
+            C.x = frac(top, bot); C.rhs = frac(m * C.x[0] + b * C.x[1], C.x[1]); C.ok = C.rhs[0] >= 0;
+            C.dup = out.some((o) => o.x && o.x[0] === C.x[0] && o.x[1] === C.x[1]);
+        }
+        out.push(C);
+    });
+    return out;
+}
+/** The answers that work, smallest first, as fractions. */
+export const abSols = (N) => abCases(N).filter((C) => C.ok && !C.dup).map((C) => C.x).sort((p, q) => p[0] / p[1] - q[0] / q[1]);
+/** "x = 1 or x = 7", "x = 3", "no solution". */
+export const abAns = (v) => (v.length ? v.map((x) => "x = " + fracText(x)).join(" or ") : "no solution");
+/** Change c or b by k; false (and no change) past the ends or onto an equation that is true for every x. */
+export function abStep(N, key, k) {
+    const v = N[key] + k, lim = key === "xc" ? AB_C : AB_B;
+    if (Math.abs(v) > lim || abSame(N.xm, key === "xc" ? v : N.xc, key === "xb" ? v : N.xb)) return false;
+    N[key] = v; N.rv = false; return true;
+}
+/** Pick what x is multiplied by on the right; false when that makes an equation true for every x. */
+export function abSlope(N, m) {
+    if (!AB_MS.includes(m) || abSame(m, N.xc, N.xb)) return false;
+    N.xm = m; N.rv = false; return true;
+}
+/** A new problem: half are |x − c| = b, the rest have x on the right, and most of those have an extraneous answer. */
+function abNew(N, rnd) {
+    const pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)), m0 = rnd() < 0.5;
+    let n = 0, ok;
+    do {
+        N.xm = m0 ? 0 : AB_MS[pick(1, 4)]; N.xc = pick(-4, 4); N.xb = m0 ? pick(1, 5) : pick(-5, 5);
+        const C = abCases(N), bad = C.some((c) => c.x && !c.ok);
+        ok = !abSame(N.xm, N.xc, N.xb) && abSols(N).length > 0 && (m0 || bad || rnd() < 0.25) && C.every((c) => !c.x || Math.abs(c.x[0] / c.x[1]) <= 9);
+        n++;
+    } while (n < 60 && !ok);
+    if (!ok) Object.assign(N, { xm: 0, xc: 4, xb: 3 });
+    N.rv = false; if (N.hide) N.xs = 0;
 }
 
 /* ---------- all six ---------- */

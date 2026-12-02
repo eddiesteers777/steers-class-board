@@ -544,6 +544,35 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .nl-sv{min-width:2.6em;text-align:center;font-size:.95em;white-space:nowrap}
 .nl-ops{gap:.3em}
 .nl-d{min-width:2.2em;font-weight:800}
+/* absolute value: candidates on the line, each checked */
+.nl-pill.cand{--c:var(--mt-blue)}
+.nl-pill.ok{--c:var(--mt-green)}
+.nl-pill.bad{--c:var(--mt-red)}
+.nl-pill:is(.ok,.bad,.cand) text,.nl-pill:is(.ok,.bad) .nl-bar{fill:var(--c)!important;stroke:var(--c)}
+.nl-pill.bad rect{stroke-dasharray:5 3}
+.nl-br.ok{stroke:var(--mt-green);opacity:.9}
+.nl-br.bad{stroke:var(--mt-red);opacity:.9;stroke-dasharray:5 3}
+.nl-cand{stroke:#fff;stroke-width:2.2;vector-effect:non-scaling-stroke;fill:var(--mt-blue)}
+.nl-cand.ok{fill:var(--mt-green)}
+.nl-cand.bad{fill:var(--mt-red)}
+.nl-ctr{fill:var(--mt-amber);stroke:#fff;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.nl-il.ctr{font-weight:900;opacity:1;fill:var(--mt-amber)!important}
+.nl-mk circle{stroke:#fff;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.nl-mk.ok circle{fill:var(--mt-green)}
+.nl-mk.bad circle{fill:var(--mt-red)}
+.nl-mk path{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.nl-ms{gap:.3em}
+.nl-work{list-style:none;margin:0;padding:0;display:grid;gap:.35em;font-size:.78em;line-height:1.35}
+.nl-work li{padding:.4em .6em;border-radius:.6em;background:var(--mt-fill2);border:1px solid rgba(255,255,255,.12)}
+.nl-work .nl-hn{vertical-align:middle}
+.nl-x{white-space:nowrap}
+.card.psty.plight .nl-work li{border-color:rgba(8,27,69,.12)}
+.nl-case{font-size:.78em;font-weight:900;text-transform:uppercase;letter-spacing:.04em;opacity:.7;margin-right:.5em}
+.nl-then{opacity:.92;margin-left:.5em}
+.nl-ck{display:block;margin:.25em 0 0}
+.nl-tag{font-size:.82em;font-weight:900;padding:.05em .55em;border-radius:1em;border:1.5px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.nl-tag.ok{--c:var(--mt-green)}
+.nl-tag.bad{--c:var(--mt-red)}
 
 /* ---------- Systems graph ---------- */
 .tool-mt.tool-sys{--sys1:#4C8DF0;--sys2:#F2913D}

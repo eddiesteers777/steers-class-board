@@ -12,9 +12,11 @@
      { t: "xline", x }                         a vertical line, x = 3
      { t: "pt", x, y } | { t: "none" } | { t: "many" }   a system's answer
      { t: "pair", v: [a, b] }                  two numbers in order: 15 and 25
+     { t: "set", v: [numbers], bad: [numbers] } every answer of an equation, any order, or "no solution" when v is empty;
+                                               bad are extraneous answers, named when a student includes one
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=17";
+import * as M from "./manipCore.js?v=18";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -120,6 +122,17 @@ export function checkGuess(ans, text) {
         if (!ok && near(n[0], ans.v[1]) && near(n[1], ans.v[0])) return { ok: false, read: true, msg: "Those numbers are right, but in the wrong order." };
         return { ok, read: true, msg: ok ? "" : "Not yet. How much is one unit? Start there." };
     }
+    if (ans.t === "set") {
+        if (NONE.test(raw)) return ans.v.length ? { ok: false, read: true, msg: "Not yet. Try a value of x on the line: does one work?" } : { ok: true, read: true, msg: "" };
+        const bits = raw.split(/\s*(?:,|;|\bor\b|\band\b|&)\s*/i).filter(Boolean), each = bits.map(readNum);
+        const n = each.every((v) => v != null) ? each : readNums(raw.replace(/\b[a-z]\s*=/gi, " "));
+        if (!n.length) return { ok: false, read: false, msg: "Write your answers like " + (ans.eg || "x = 1 or x = 7") + ", or no solution." };
+        const has = (L, v) => L.some((a) => near(v, a)), u = n.filter((v, i) => !n.slice(0, i).some((w) => near(v, w)));
+        if (u.some((v) => has(ans.bad || [], v))) return { ok: false, read: true, msg: "One of those is extraneous. Put it back in: is the right side negative there?" };
+        if (u.length === ans.v.length && u.every((v) => has(ans.v, v))) return { ok: true, read: true, msg: "" };
+        if (u.every((v) => has(ans.v, v))) return { ok: false, read: true, msg: "That one works. Is there another? Try the other case." };
+        return { ok: false, read: true, msg: "Not yet. Split it into two cases, solve each, then check each answer." };
+    }
     return { ok: false, read: false, msg: "" };
 }
 
@@ -144,6 +157,13 @@ export function guessFor(k, T) {
         if (T.m !== "exp") return null;
         return Q("Write " + M.exFactored(T.a, T.b, T.c) + " without the parentheses.", { t: "fn", f: (x) => T.a * T.b * x + T.a * T.c, eg: M.exLin(2, 3) }, M.exFactored(T.a, T.b, T.c) + " = " + M.exExpanded(T.a, T.b, T.c),
             (E) => { E.hide = true; E.rv = [false, false]; }, (E) => { E.rv = [true, true]; });
+    }
+    if (k === "nl" && T.m === "abs") {
+        const C = M.abCases(T), all = C.filter((c) => c.x).map((c) => fv(c.x));
+        const eg = [[0, 6], [-2, 5], [-8, 10]].find((e) => !e.some((v) => all.some((a) => near(a, v)))) || [-8, 10];   // an example that isn't an answer
+        const ans = { t: "set", v: M.abSols(T).map(fv), bad: C.filter((c) => c.x && !c.ok).map((c) => fv(c.x)), eg: "x = " + M.fracText([eg[0], 1]) + " or x = " + eg[1] };
+        return Q("Solve " + M.abEq(T) + ", then check each answer. (or: no solution)", ans, M.abEq(T) + ": " + M.abAns(M.abSols(T)),
+            (N) => { N.hide = true; N.rv = false; N.xs = 0; }, (N) => { N.rv = true; N.xs = 3; });
     }
     if (k === "nl") {
         const v = T.m === "dist" ? Math.abs(T.b - T.a) / T.d : M.nlEnd(T) / T.d;
