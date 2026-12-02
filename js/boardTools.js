@@ -216,7 +216,7 @@ export function buildWidget(k, api) {
                 b.appendChild(pr);
                 if (showOut) {
                     const list = el("div", "outlist setup"); list.appendChild(el("p", "vsub", "Tap anyone who is out today."));
-                    names.forEach((n, i) => { const m = el("button", null, n); m.type = "button"; m.setAttribute("aria-pressed", String(out.includes(i))); m.onclick = () => { const cur = (T.absent.periods[period] || []).slice(), at = cur.indexOf(i); if (at >= 0) cur.splice(at, 1); else cur.push(i); T.absent.periods[period] = cur; push(); }; list.appendChild(m); });
+                    names.forEach((n, i) => { const m = el("button", null, n); m.type = "button"; m.setAttribute("aria-pressed", String(out.includes(i))); m.onclick = () => { if (api.markOut && api.markOut(period, i, !out.includes(i))) return; const cur = (T.absent.periods[period] || []).slice(), at = cur.indexOf(i); if (at >= 0) cur.splice(at, 1); else cur.push(i); T.absent.periods[period] = cur; push(); }; list.appendChild(m); });   // Dec 2: taps land in Who's out, one list with the Class Tracker
                     b.appendChild(list);
                 }
             }

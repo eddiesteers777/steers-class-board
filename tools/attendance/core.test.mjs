@@ -34,4 +34,24 @@ const docs = [{ day: "2026-11-24", doc }, { day: "2026-11-23", doc: { out: { "1s
 const track = [{ day: "2026-11-24", ev: { a: { p: "1st", n: "Cara L.", k: "abs" }, b: { p: "1st", n: "Dev P.", k: "abs" }, c: { p: "1st", n: "Eli S.", k: "abs", x: 1 }, d: { p: "1st", n: "Ava R.", k: "abs" } } }];
 const all = A.absences(docs, track);
 assert.deepEqual(all.map((x) => x.day + " " + x.nm), ["2026-11-24 Ava R.", "2026-11-24 Ben K.", "2026-11-24 Dev P.", "2026-11-23 Ben K."]);
-console.log("attendance core: all checks passed");
+// Dec 2: one absent list with the Class Tracker. The record decides today; the Tracker's own older taps count only
+// for students the record has no mark for.
+const rec = { out: { "1st": { "ben-k": { n: "Ben K.", at: 5 }, "ava-r": { n: "Ava R.", at: 3, x: 1 } } } };
+const tev = [{ id: "q", p: "1st", n: "Ava R.", k: "abs", at: 1 }, { id: "r", p: "1st", n: "Cara L.", k: "abs", at: 2 }, { id: "s", p: "1st", n: "Ben K.", k: "part", at: 9 }];
+const merged = A.mergeTrack(tev, rec, "1st", ["Ava R.", "Ben K.", "Cara L."]);
+assert.deepEqual(merged.filter((e) => e.k === "abs").map((e) => e.n).sort(), ["Ben K.", "Cara L."]);   // Ava tapped back in on the Remote wins
+assert.equal(merged.find((e) => e.n === "Ben K." && e.k === "abs").att, 1);
+assert.equal(merged.length, 3);
+// a class list with full names: the record is keyed by the Remote's short names, passed in the same order
+assert.deepEqual(A.mergeTrack([], rec, "1st", ["Ben Kim"], ["Ben K."]).map((e) => e.n), ["Ben Kim"]);
+assert.deepEqual(A.mergeTrack(tev, null, "1st", ["Ava R."]), tev.slice().sort((a, b) => a.at - b.at));   // no record yet: the Tracker's taps stand
+// both pages write the same history event for a student, so out and back land on one event
+assert.equal(A.trackId("1st", "Ben K."), "att-1st-ben-k");
+assert.deepEqual(A.trackWrite("2026-12-02", "1st", "Ben K.", true, 4).ev["att-1st-ben-k"], { p: "1st", n: "Ben K.", k: "abs", at: 4, x: null });
+assert.deepEqual(A.trackWrite("2026-12-02", "1st", "Ben K.", false, 4).ev["att-1st-ben-k"], { x: 1 });
+// the Tracker's picker skips anyone the Remote crossed out
+import("../../js/trackCore.js").then((T) => {
+    const names = ["Ava R.", "Ben K.", "Cara L."];
+    for (let i = 0; i < 20; i++) assert.notEqual(T.pickNext(names, A.mergeTrack([], rec, "1st", names), Math.random).name, "Ben K.");
+    console.log("attendance core: all checks passed");
+});
