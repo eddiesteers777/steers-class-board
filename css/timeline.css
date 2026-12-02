@@ -391,3 +391,7 @@ body.tm-sheet-on{overflow:hidden}
 .se-probs{margin-top:6px;min-height:44px}
 .se-x:focus-visible,.se-opt:focus-visible{outline:3px solid #7FAEDD;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.tm-sheet.open,.se-step.fresh{animation:none}.se-ang circle{transition:none}}
+
+/* Dec 2 (audit fix 15): "behind plan" is one count on the lane header; each late card's status pill just gets a red edge. */
+.tl-behind{color:#B4232A;font-weight:700}
+.tl-pill.behind{box-shadow:inset 0 0 0 1.5px #D9737A}

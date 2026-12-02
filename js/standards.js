@@ -312,7 +312,6 @@ const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
     $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
-    if (!IS_CALERA) { const t = document.querySelector('a[href="timeline.html"]'); if (t) t.remove(); }   // Timeline is still Calera-only
     watchLists(store, (l) => { LISTS = l; if (!editing) draw(); }, (e) => status("Could not load your lists (" + ((e && e.code) || "error") + ")", "bad"));
     store.watch("standards/progress", (snap) => {
         if (snap.pending || dirty) return;

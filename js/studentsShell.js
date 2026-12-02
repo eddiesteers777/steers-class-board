@@ -14,6 +14,7 @@
    Only the Students section uses this. The Plan section's tab row (js/studentsNav.js) is not touched.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
+import { scrollHint } from "./scrollHint.js?v=1";
 
 /* [tab key, label, icon, parts]; a part is [page, view (the page's own data-v, "" for none), label]. The first part is where the tab opens. */
 const TABS = [
@@ -63,6 +64,7 @@ const CSS = `
 .sxbar{display:flex;align-items:flex-end;gap:10px 16px;margin:12px 0 0;flex-wrap:wrap}
 .sxbar[hidden]{display:none}
 .sxs{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.sxbar>.shw{flex:1 1 auto}
 .sxtools{display:flex;gap:10px;margin-left:auto;align-items:flex-end}
 .sxtools .field{margin:0}
 .sxtools:empty{display:none}
@@ -85,11 +87,10 @@ body.sx-on .pgBarRow{margin-top:0}
   .sxg select{width:100%}
   .sxn{top:66px;margin-top:12px}
   .sxn a{flex-direction:column;gap:2px;min-height:56px;font-size:.74rem}
-  .sxs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-14px;padding-right:14px;
-    -webkit-mask:linear-gradient(90deg,#000 85%,transparent);mask:linear-gradient(90deg,#000 85%,transparent)}
+  .sxs{flex-wrap:nowrap}
   .sxs a{flex:none}
   .sxbar{flex-direction:column;align-items:stretch}
-  .sxs{width:100%}
+  .sxs,.sxbar>.shw{width:100%}
   .sxtools{margin-left:0}
   body.sx-on .pgTiles{grid-template-columns:1fr 1fr;gap:10px}
   body.sx-on .pgTile{padding:12px 14px}
@@ -136,7 +137,7 @@ export function mountStudentsShell(here) {
     const bar = document.createElement("div"); bar.className = "sxbar";
     const sub = document.createElement("nav"); sub.className = "sxs"; sub.setAttribute("aria-label", "Part");
     const tools = document.createElement("div"); tools.className = "sxtools";
-    bar.append(sub, tools);
+    bar.append(sub, tools); scrollHint(sub);
     main.prepend(hero, nav, bar);
     // the page's own settings for what is showing (Needs help below, Grading period) sit at the right of that row
     [...main.querySelectorAll(":is(.pgBarRow, .cdbar) > label.field")].forEach((f) => { if (f.querySelector("#cut, #term")) tools.appendChild(f); });
@@ -190,25 +191,32 @@ export function mountStudentsShell(here) {
         }
     }
 
-    // one period picker: it mirrors the page's own period buttons (hidden) and clicks them
-    const per = $("#periodTabs"), perWrap = $("#sxPer"), sel = $("#sxPerSel"), kick = $("#sxKick");
-    const syncPer = () => {
-        if (!per) return;
-        const bs = [...per.querySelectorAll("button")];
-        perWrap.hidden = !bs.length;
+    // one period picker: it mirrors the page's own period buttons (hidden) and clicks them.
+    // Dec 2 (audit fix 11): Assignments, Assignment table and Fact Blitz draw their period row inside the page
+    // (.asPerTabs), so the picker used to vanish there and a second period row showed under it. It now mirrors
+    // whichever period row the view has, and the line above the title always names the class when it can.
+    const perWrap = $("#sxPer"), sel = $("#sxPerSel"), kick = $("#sxKick");
+    let LABELS = null;
+    import("../data/weeks.js?v=64").then((m) => { LABELS = new Map((m.PERIODS || []).map(([k, label]) => [k, label])); syncPer(); }).catch(() => {});
+    const perRow = () => { const p = $("#periodTabs"); if (p && !p.hidden && p.querySelector("button")) return p; return main.querySelector(".asPerTabs"); };
+    const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+    function syncPer() {
+        const per = perRow();
+        if (per && !per.classList.contains("sxhide")) per.classList.add("sxhide");
+        const bs = per ? [...per.querySelectorAll("button")] : [];
+        if (perWrap.hidden !== !bs.length) perWrap.hidden = !bs.length;
         const on = bs.find(pressed);
         if (sel.options.length !== bs.length || bs.some((b, i) => sel.options[i].text !== b.textContent.trim())) {
             sel.replaceChildren(...bs.map((b, i) => new Option(b.textContent.trim(), String(i))));
         }
-        if (on) sel.value = String(bs.indexOf(on));
-        kick.textContent = (on && on.title && on.title !== on.textContent.trim() ? on.title : "") || "Your classes";
-    };
-    if (per) {
-        per.classList.add("sxhide");
-        new MutationObserver(syncPer).observe(per, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
-        sel.onchange = () => { const b = per.querySelectorAll("button")[+sel.value]; if (b) { b.click(); if (b.dataset.k) saveSharedPeriod(b.dataset.k); } };
-        syncPer();
+        if (on && sel.value !== String(bs.indexOf(on))) sel.value = String(bs.indexOf(on));
+        const k = on ? on.dataset.k || on.textContent.trim().replace(/\s+period$/i, "") : "";
+        const label = on && on.title && on.title !== on.textContent.trim() ? on.title : (k && LABELS && LABELS.get(k)) || "";
+        setText(kick, label || "Your classes");
     }
+    sel.onchange = () => { const per = perRow(), b = per && per.querySelectorAll("button")[+sel.value]; if (b) { b.click(); if (b.dataset.k) saveSharedPeriod(b.dataset.k); } };
+    new MutationObserver(syncPer).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed", "hidden"] });
+    syncPer();
 
     // Find a student: filters the student list on Scores; from anywhere else it opens Scores with the name filled in
     const find = $("#sxFindIn");

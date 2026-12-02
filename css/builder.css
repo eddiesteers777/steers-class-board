@@ -258,3 +258,7 @@ body.builder label.field select{max-width:100%;min-width:0}
 .sheet.bell2.tight .sh-bell{font-size:9.5pt;line-height:1.15}
 .sheet.bell2.tight .sh-bell td{padding:2pt 5pt}
 .sheet.bell2.tight h2{margin:4pt 0 1pt}
+
+/* Dec 2 (audit fix 13): the paper preview folds on screen; print still shows the chosen paper. */
+.bprevh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+@media screen{.papers.folded{display:none}}

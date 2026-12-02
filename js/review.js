@@ -535,6 +535,13 @@ function drawMsgs() {
         card.appendChild(acts); list.appendChild(card);
     });
 }
+const dayOpen = new Set(), foldSeen = new Set();
+function openDayIdx() {
+    if (!week || !week.monday) return 0;
+    const now = today();
+    for (let i = 0; i < 5; i++) if (addDays(week.monday, i) === now) return i;
+    return 0;
+}
 function drawClass() {
     const box = $("content"); box.textContent = ""; if (!week) return;
     const keys = Object.keys(week.classes); if (!keys.includes(cls)) cls = keys[0];
@@ -559,8 +566,12 @@ function drawClass() {
     box.appendChild(top);
     c.days.forEach((d, i) => {
         const date = week.monday ? addDays(week.monday, i) : "", school = date ? isSchoolDay(date) : true;
-        const card = el("section", "pw-class rv-day" + (school ? "" : " off"));
-        const h = el("div", "pw-chead"); h.appendChild(el("h2", null, DAYS[i])); h.appendChild(el("span", "pw-per", d.date || "")); if (pc && pc.plans) h.appendChild(el("span", "rv-plan", "Plan: " + pc.plans[i])); card.appendChild(h);
+        // Dec 2 (audit fix 13): each day folds to one line (day, date, agenda), so Check is a short list. Today opens (Monday before the week starts).
+        const dk = cls + ":" + i; if (!foldSeen.has(dk)) { foldSeen.add(dk); if (i === openDayIdx()) dayOpen.add(dk); }
+        const card = el("details", "pw-class rv-day" + (school ? "" : " off")); card.open = dayOpen.has(dk);
+        card.ontoggle = () => { if (card.open) dayOpen.add(dk); else dayOpen.delete(dk); };
+        const h = el("summary", "pw-chead"); h.appendChild(el("h2", null, DAYS[i])); h.appendChild(el("span", "pw-per", d.date || "")); if (pc && pc.plans) h.appendChild(el("span", "rv-plan", "Plan: " + pc.plans[i]));
+        h.appendChild(el("span", "rv-fold", d.agendaLine || "")); card.appendChild(h);
         const f1 = el("label", "pw-field"); f1.append(el("span", "pw-lab", "Agenda line"), edit(d.agendaLine, (v) => { d.agendaLine = v; }, DAYS[i] + " agenda line")); card.appendChild(f1);
         if (school) {
             const f2 = el("label", "pw-field"); f2.append(el("span", "pw-lab", "Learning target"), edit(d.lt, (v) => { d.lt = v; }, DAYS[i] + " learning target")); card.appendChild(f2);
