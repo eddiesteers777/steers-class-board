@@ -38,7 +38,7 @@ const clean = (o) => JSON.parse(JSON.stringify(o));
 const PAGE = (() => { try { let id = sessionStorage.getItem("focal-notes-host"); if (!id) { id = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("focal-notes-host", id); } return id; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
 const LEFT_OPEN = 24 * 3600 * 1000;   // a room untouched this long is closed the next time the Remote opens
 const HOST_STALE = 20000;
-const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1 };   // where the Live notes panel and the board's check-in ring appear
+const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1, slide: 1 };   // where the Live notes panel and the board's check-in ring appear
 
 let A = null;      // lent by the board app: { S, store, rosters, redraw, mode, signedIn, frames, day }
 let H = null, CODES = {}, loaded = false, rev = 0, hosting = false, unsubH = null, unsubP = null, watchingCode = "";
@@ -115,6 +115,10 @@ function boardCard() {
         const q = f.blanks ? String(f.q).replace(/\[([^\]]+)\]/g, "_____") : f.q;
         return { src: "n" + lk.i, k: f.kind, q: String(q || "").slice(0, 400), l: f.open ? f.lines.slice(0, 12).map((x) => String(x.m || "").slice(0, 200)) : [], a: "", ans: keyOf(f), bid: f.bid || "" };
     }
+    if (lk && lk.kind === "slide" && lk.sc) {   // a problem slide that plays as the whiteboard with its own words
+        const sc = lk.sc;
+        return { src: "s" + lk.id, k: sc.sub ? sc.title + " · " + sc.sub : sc.title, q: String(sc.q || "").slice(0, 400), l: [], a: "", ans: sc.a || "", bid: "", t: sc.title };
+    }
     if (lk && lk.kind === "bell") {
         const d = A.day(), p = ((d && d.problems) || [])[lk.i]; if (!p) return null;
         return { src: "b" + lk.i, k: "Bellringer · Problem " + (lk.i + 1), q: String(p.q || "").slice(0, 400), l: [], a: "", ans: String(p.a || ""), bid: p.bankId || "" };
@@ -190,6 +194,7 @@ function isProblemFrame(f) { return !!(f && !f.open && !f.blanks && f.q && !/^(T
 function problemOf(c) {
     if (!c || !c.q) return false;
     if (c.src[0] === "b") return true;
+    if (c.src[0] === "s") return !/^(Learning targets|Where it's used|Vocabulary|The big idea|Key idea|Exit ticket|Show Steps|Weekly Agenda)/i.test(c.t || c.k || "");
     const f = (A.frames() || [])[+c.src.slice(1)];
     return isProblemFrame(f);
 }
