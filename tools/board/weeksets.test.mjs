@@ -22,6 +22,7 @@ t("a set holds at most 30 questions, the week's own standards first and twice as
     assert.ok(!all.some((q) => /QUIZ/.test(q.q)), "never the quiz");
     assert.equal(d.title, "Week 9 Review, 8th Grade"); assert.equal(d.auto, "week9");
 });
+t("a new teacher's categories show their own codes, with no AL in front", () => assert.deepEqual(weekSetDoc(week, "8th", ["1st"], null, 5, "").cats.map((c) => c.n), ["8.13", "8.16", "8.25"]));
 t("notes practice and bellringers count; 7th gets 5", () => assert.equal(weekSetDoc(week, "7th", ["5th"]).cats.flatMap((c) => c.clues).length, 5));
 t("fewer than 3 playable questions makes no set", () => assert.equal(weekSetDoc(week, "8th-acc", ["6th"]), null));
 t("a sentence answer with no choices is left out; with bank choices it is multiple choice", () => {
