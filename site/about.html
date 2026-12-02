@@ -12,10 +12,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="site.css?v=4">
+<link rel="stylesheet" href="site.css?v=5">
 <style>
 /* About page only: Eddie's photo beside the intro, then his note on paper */
-.about-hero{padding:clamp(48px,7vw,88px) 0}
+.about-hero{padding:calc(76px + clamp(48px,7vw,88px)) 0 clamp(48px,7vw,88px)}
 .about-hero-grid{display:grid;grid-template-columns:auto 1fr;gap:clamp(28px,5vw,64px);align-items:center}
 .about-photo{margin:0;position:relative;width:clamp(200px,26vw,320px)}
 .about-photo img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:28px;box-shadow:var(--shadow)}
@@ -37,7 +37,7 @@
 <header id="siteHeader"></header>
 <main id="main">
 
-<section class="page-hero about-hero" aria-labelledby="aboutHead"><div class="wrap about-hero-grid">
+<section class="page-hero about-hero ph-dusk" aria-labelledby="aboutHead"><div class="wrap about-hero-grid">
   <figure class="about-photo">
     <img src="img/eddie-steers.jpg" srcset="img/eddie-steers-sm.jpg 360w, img/eddie-steers.jpg 720w" sizes="(max-width:760px) 220px, 340px" width="720" height="720" alt="Eddie Steers, smiling, in a green polo">
   </figure>
