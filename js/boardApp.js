@@ -26,11 +26,11 @@ import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSet
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=65";
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=102";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=26";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=28";
 import { findItem, preloadFind } from "./findPanel.js?v=15";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
-import { planLink } from "./planLink.js?v=2";
+import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=20";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
@@ -318,7 +318,10 @@ function backToToday() { if (slHas()) slEnter(-1); else S.screen = "today"; }
 /* Nov 29 (Eddie): a slide made from the plan for a bellringer problem or a Guided Notes step plays as the whiteboard
    with the problem card floating on top, the way Week 5 looked with no slides (js/planLink.js finds them). */
 let deckWb = null;
-function deckLink() { if (S.screen !== "deck") return null; const dn = deckNow(); return dn ? planLink(dn.s, D()) : null; }
+function deckLink() { if (S.screen !== "deck") return null; const dn = deckNow(); return dn ? slideLink(dn.s) : null; }
+/* Dec 2 (Eddie): every problem slide plays as the whiteboard. A slide that still matches the plan uses the plan's problem;
+   any other slide laid out the plan's way (banner + text boxes) uses its own words: { kind: "slide", id, sc }. */
+function slideLink(s) { const lk = planLink(s, D()); if (lk) return lk; const sc = slideCard(s); return sc ? { kind: "slide", id: s.id, sc } : null; }
 /** Go to the slide that stands for bellringer problem i or notes frame i. */
 function deckGo(kind, i) {
     const list = slList(), d = D(), j = list.findIndex((x) => { const k = planLink(x, d); return k && k.kind === kind && k.i === i; });
@@ -326,6 +329,7 @@ function deckGo(kind, i) {
 }
 function drawDeckWb(st, dn, lk) {
     const steps = revealSteps(dn.s), at = Math.min(S.sstep, steps), keep = [S.prob, S.note, S.step, S.show];
+    if (lk.kind === "slide") { deckWb = { steps, shown: at >= steps, at, sc: lk.sc }; try { drawWb(st, "slide"); } finally { deckWb = null; } slLast = ""; return; }
     if (lk.kind === "bell") { S.prob = lk.i; S.show = at >= 1; }
     else { const f = notesFrames(D())[lk.i], n = f && !f.open ? f.lines.length : 0; S.note = lk.i; S.step = Math.min(at, n); S.show = at > n; }
     deckWb = { steps, shown: S.show };
@@ -335,7 +339,7 @@ function drawDeckWb(st, dn, lk) {
 /** A slide's Bellringer Timer block (the Today slide, Nov 29) runs the board's own bellringer countdown, Start and Reset included. */
 function slTimer(root) { const h = root.querySelector(".sltmh"); if (!h || $("tcard")) return; h.textContent = ""; timerParts("bell", h); }
 function drawDeck(st) {
-    { const dn0 = deckNow(), lk = dn0 ? planLink(dn0.s, D()) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
+    { const dn0 = deckNow(), lk = dn0 ? slideLink(dn0.s) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
     const box = el("div", "deckx"), host = el("div", "deckhost"); box.appendChild(host); st.appendChild(box);
     const dn = deckNow();
     if (!dn) {
@@ -1199,13 +1203,14 @@ function drawWb(st, kind) {
         const r = liveReview(); sub = r.title + " · the questions we missed";
         extra = el("div", "fixchips"); extra.setAttribute("role", "group"); extra.setAttribute("aria-label", "Missed questions");
         r.list.forEach((qi, i) => { const b = el("button", "fixchip" + (qi === r.qi ? " on" : "") + (i < r.at ? " done" : ""), String(i + 1)); b.type = "button"; b.setAttribute("aria-label", "Missed question " + (i + 1)); b.onclick = () => goReview(qi); extra.appendChild(b); });
-    } else sub = d ? d.name + (d.date ? " · " + d.date : "") : "Work it out";
+    } else if (kind === "slide") sub = d ? d.name + (d.date ? " · " + d.date : "") : "";
+    else sub = d ? d.name + (d.date ? " · " + d.date : "") : "Work it out";
     const wrap = el("div", "wbx");
-    wrap.appendChild(wbStrip(kind === "bell" ? "Bellringer" : kind === "notes" ? "Guided Notes" : kind === "fix" ? "Fix It Together" : kind === "vr" ? "Let's go over it" : "Whiteboard", sub, extra));
+    wrap.appendChild(wbStrip(kind === "bell" ? "Bellringer" : kind === "notes" ? "Guided Notes" : kind === "fix" ? "Fix It Together" : kind === "vr" ? "Let's go over it" : kind === "slide" && deckWb ? deckWb.sc.title : "Whiteboard", sub, extra));
     const paperEl = el("div", "wbpaper"); paperEl.id = "wbpaper"; wrap.appendChild(paperEl);
     const cv = makeCv(); paperEl.appendChild(cv);
     if (kind === "notes") pdfLayer(cv);
-    const card = kind === "bell" ? bellCard(d, ps) : kind === "notes" ? notesCard(d) : kind === "fix" ? fixCard() : kind === "vr" ? vrCard() : null;
+    const card = kind === "bell" ? bellCard(d, ps) : kind === "notes" ? notesCard(d) : kind === "fix" ? fixCard() : kind === "vr" ? vrCard() : kind === "slide" && deckWb ? slideCardEl(deckWb) : null;
     if (card) {
         if (S.wb.card.hide) { const sb = el("button", "wbshow"); sb.type = "button"; sb.innerHTML = wbIcon("doc") + "<span>" + (kind === "bell" || kind === "vr" ? "Show problem" : kind === "fix" ? "Show card" : "Show notes") + "</span>"; sb.onclick = () => { S.wb.card.hide = false; push(); }; paperEl.appendChild(sb); }
         else paperEl.appendChild(card);
@@ -1232,6 +1237,26 @@ function cardShell(label, aria) {
 function vrCard() {
     const r = liveReview(); const { c, body } = cardShell("Missed question " + (r.at + 1) + " of " + r.count, "Missed question"); c.classList.add("wbvr");
     reviewBody(body); return c;
+}
+/* A problem slide's own words on the whiteboard card (Dec 2): the question, each box on its reveal step, the answer last. */
+function slideCardEl(dk) {
+    const sc = dk.sc, at = dk.at;
+    const { c, body } = cardShell(sc.sub ? sc.title + " · " + sc.sub : sc.title, "Slide: " + sc.title); c.classList.add("wbnotes");
+    if (sc.qAp <= at) body.appendChild(richEl("p", "wbq", sc.q));
+    const shown = sc.lines.filter((x) => x.ap <= at);
+    if (shown.length) {
+        const list = el("div", "nlines");
+        shown.forEach((ln, i) => { const row = el("div", "nline" + (i === shown.length - 1 && ln.ap === at && at > 0 ? " new" : "")); if (ln.hd) row.appendChild(el("p", "nw", ln.hd)); row.appendChild(richEl("p", "nm", ln.m)); list.appendChild(row); });
+        body.appendChild(list);
+    }
+    if (sc.a && sc.aAp <= at) body.appendChild(richEl("p", "wbans", sc.a));
+    const row = el("div", "wbcrow");
+    if (sc.a && sc.aAp > 0) { const open = sc.aAp <= at, sb = el("button", "wbbtn dark"); sb.type = "button"; sb.innerHTML = wbIcon(open ? "eyeOff" : "eye") + "<span>" + (open ? "Hide answer" : "Show answer") + "</span>"; sb.onclick = () => { S.sstep = open ? sc.aAp - 1 : Math.max(at, sc.aAp); push(); }; row.appendChild(sb); }
+    row.appendChild(el("span", "wbfill"));
+    const bk = el("button", "wbbtn"); bk.type = "button"; bk.textContent = "Back"; bk.onclick = () => step(-1);
+    const nx = el("button", "wbbtn amber"); nx.type = "button"; nx.textContent = stepLabel().replace(/^Next: /, "") || "Next"; nx.onclick = () => step(1);
+    row.append(bk, nx); body.appendChild(row);
+    return c;
 }
 function bellCard(d, ps) {
     const p = ps[S.prob];

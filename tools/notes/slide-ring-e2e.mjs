@@ -74,8 +74,9 @@ await R.waitForSelector(".lnday", { timeout: 20000 });
 const code = (await get("teacher/" + uid + "/games/notes")).code;
 const kc = await browser.newContext({ viewport: { width: 1366, height: 768 } });
 await kc.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
-const kid = await kc.newPage(); await kid.goto(BASE + "/follow.html?emu&code=" + code); await kid.waitForSelector(".pname", { timeout: 30000 }); await kid.locator(".pname").first().click(); await kid.waitForSelector(".lnfollow", { timeout: 20000 });
+const kid = await kc.newPage(); await kid.goto(BASE + "/follow.html?emu&code=" + code); await kid.waitForSelector(".pname", { timeout: 30000 }); await kid.locator(".pname").first().click(); await kid.waitForSelector(".lnfollow, #goBtn", { timeout: 20000 });   // the slide's problem may already be out (Send on Next)
 const st = await get("teacher/" + uid + "/board/state"); console.log("screen", st.screen, "slide", st.slide);
+if (await R.locator(".lnmore2 summary").count()) await R.click(".lnmore2 summary");   // a check-in is open already (Send on Next)
 await R.locator(".lnday .lnbankrow", { hasText: "Bellringer 1" }).first().click();
 await kid.waitForSelector("#goBtn", { timeout: 20000 });
 await sleep(1500);
