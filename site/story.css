@@ -368,9 +368,10 @@ html.ab-live .ab-clock.is-off{opacity:0;transform:translateY(-8px)}
   .ab-feat{background-image:var(--veil),url(img/bg/sky-aurora.jpg)}
   .ab-track{background-image:var(--veil),url(img/bg/sky-milky.jpg)}
 }
-.ab-sky .ab-ph{background-image:var(--veil),var(--img,none);background-size:cover;background-position:center;transform:scale(1.07);
-  transition:opacity 1.1s var(--ease),transform 14s linear}
-.ab-sky .ab-ph.is-on{opacity:1;transform:scale(1)}
+/* No slow zoom: a moving photo under the blurred glass panels made the browser redraw the blur every frame. */
+.ab-sky .ab-ph{background-image:var(--veil),var(--img,none);background-size:cover;background-position:center;transition:opacity 1.1s var(--ease)}
+.ab-sky .ab-ph.is-on{opacity:1;z-index:2}
+.ab-sky .ab-ph.is-was{opacity:1;z-index:1;transition:none}
 /* The tour's words sit on a glass panel, like the app's toolbar. */
 .ab-ftxt,.ab-tcard,.ab-shot figcaption{-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
 html.ab-live .ab-ftxt{width:390px;padding:26px 26px 24px;border-radius:20px;border:1px solid var(--g-line);background:var(--g-fill),rgba(11,37,89,.42);box-shadow:var(--g-shadow)}

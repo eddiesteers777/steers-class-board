@@ -46,16 +46,39 @@ if (ok && hero && story && feat && track && close) {
     const paperL = $(".ab-sky-paper", sky), rings = $(".ab-rings", sky), arc = $(".ab-rings-arc", sky), glows = $$(".ab-glow", sky);
     const phs = $$(".ab-ph", sky), phOf = Object.fromEntries(PHOTOS.map(([k], i) => [k, phs[i]]));
     const wideBg = () => window.innerWidth * (window.devicePixelRatio || 1) > 1100;
-    // Each photo loads the first time it's needed (or next up), not with the page.
-    const loadPh = (k) => { const el = phOf[k]; if (!el || el._src) return; const n = PHOTOS.find((p) => p[0] === k)[1]; el._src = `img/bg/${n}${wideBg() ? "" : "-s"}.jpg`; el.style.setProperty("--img", `url(${el._src})`); };
-    let phOn = "";
+    // Each photo is fetched and decoded before it is shown, so a layer never fades in empty.
+    // The new photo fades in on top while the old one stays fully up under it, then the old one drops:
+    // no moment where the navy shows through (that dip read as a blink, Dec 2).
+    const loadPh = (k) => {
+        const el = phOf[k]; if (!el) return Promise.resolve();
+        if (!el._ready) {
+            const n = PHOTOS.find((p) => p[0] === k)[1], src = `img/bg/${n}${wideBg() ? "" : "-s"}.jpg`, im = new Image();
+            im.src = src;
+            el._ready = (im.decode ? im.decode() : new Promise((r) => { im.onload = r; })).catch(() => {}).then(() => { el.style.setProperty("--img", `url(${src})`); el._ok = true; });
+        }
+        return el._ready;
+    };
+    let phOn = "", phWant = "", phTop = null, phT = 0;
+    const flip = (k) => {
+        if (phWant !== k || phOn === k) return;
+        phOn = k; clearTimeout(phT);
+        const next = phOf[k] || null;
+        if (!next) { phs.forEach((el) => el.classList.remove("is-on", "is-was")); phTop = null; return; }   // past the tour: fade to the page
+        phs.forEach((el) => { if (el !== next && el !== phTop) el.classList.remove("is-on", "is-was"); });
+        if (phTop && phTop !== next) { phTop.classList.remove("is-on"); phTop.classList.add("is-was"); }
+        next.classList.remove("is-was"); next.classList.add("is-on"); phTop = next;
+        phT = setTimeout(() => phs.forEach((el) => { if (el !== phTop) el.classList.remove("is-was"); }), 1300);
+    };
     const showPh = (k) => {
-        if (k === phOn) return;
-        phOn = k; loadPh(k);
+        if (k === phWant) return;
+        phWant = k;
+        if (!k) return flip(k);
+        loadPh(k).then(() => flip(k));
         const i = PHOTOS.findIndex((p) => p[0] === k); if (i >= 0 && PHOTOS[i + 1]) loadPh(PHOTOS[i + 1][0]);
-        phs.forEach((el) => el.classList.toggle("is-on", el.dataset.k === k));
     };
     loadPh("hero");
+    // Fetch the rest one at a time once the page is settled, so a fast scroll finds them ready.
+    setTimeout(() => PHOTOS.reduce((q, [k]) => q.then(() => loadPh(k)), Promise.resolve()), 2500);
     root.classList.add("ab-live", "ab-sky-on");
 
     // ---- 1. the opening ----
