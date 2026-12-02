@@ -177,6 +177,8 @@ function handle(id, d, sends) {
     }
     sends.add(id);
 }
+/** What a check-in is called on the Remote and the board. */
+const ciName = (ci) => ci.wb ? (ci.again ? "Whiteboard again" : "Whiteboard") : (ci.again ? "Try again · " : "Check-in ") + ci.n;
 const inCi = (ci, id) => !ci || !Array.isArray(ci.to) || ci.to.includes(id);
 function sendErr(id, msg) { A.store().rooms.save("rooms/" + H.code + "/s/" + id, { n: Date.now(), err: msg }).catch(() => {}); }
 /** What one student's device is allowed to see: their seat, whether the teacher has their answer, and their result once shown. */
@@ -185,7 +187,7 @@ function view(id) {
     p.sn = (p.sn || 0) + 1;
     const out = { n: p.sn, nm: p.nm, got: ci && r && !r.none ? { q: ci.n, y: r.y } : null, help: !!(ci && ci.open && r && r.help), fb: null,
         cin: ci && ci.open && inCi(ci, id) ? ci.n : 0, st: H.stp && (!Array.isArray(H.stp.to) || H.stp.to.includes(id)) ? H.stp.n : 0 };
-    if (ci && r && !r.none && (ci.tell === "now" || !ci.open)) out.fb = { q: ci.n, ok: r.ok, y: r.y, a: r.ok === false ? ci.a : "" };
+    if (ci && r && !r.none && (ci.tell === "now" || !ci.open)) out.fb = { q: ci.n, ok: r.ok, y: r.y, a: r.ok === false ? ci.a : "", wb: ci.wb ? 1 : 0 };
     return out;
 }
 function flush(sends) {
@@ -199,7 +201,7 @@ function flush(sends) {
 const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"); return s; };
 function roomDoc() {
     const c0 = H.ci && H.ci.open ? H.ci : null;
-    const ci = c0 ? { n: c0.n, q: c0.q, work: !!c0.work, tool: c0.tool || "", ts: c0.ts || "", ex: c0.ex ? 1 : 0, tg: Array.isArray(c0.to) ? 1 : 0 } : null;
+    const ci = c0 ? { n: c0.n, q: c0.q, work: !!c0.work, tool: c0.tool || "", ts: c0.ts || "", ex: c0.ex ? 1 : 0, wb: c0.wb ? 1 : 0, tg: Array.isArray(c0.to) ? 1 : 0 } : null;
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
@@ -254,23 +256,26 @@ async function autoClose() {
     await closeRoom(); autoClosing = false;
     if (!H) { note = "A student game left open since " + since + " was closed. Its names and answers are deleted."; panelSig = ""; rev++; redraw(); }
 }
-/** Start a check-in. o (optional) overrides the draft: { q, a, al, id, tool, ts, to, again }.
+/** Start a check-in. o (optional) overrides the draft: { q, a, al, id, tool, ts, to, again, wb }.
     A problem makes an ordinary check-in; a tool with no problem opens that tool on every Chromebook to explore.
-    A problem sent while students have a tool open keeps the tool beside it. */
+    A problem sent while students have a tool open keeps the tool beside it.
+    wb (Eddie, 2026-12-02: "push a whiteboard to their screen even if a problem hasn't been pushed yet"): a blank whiteboard,
+    a check-in with no problem. Every Chromebook gets the work pad; students draw and send it like any check-in's work. */
 function startCheck(o) {
     o = o && typeof o === "object" && !o.type ? o : {};   // (a click event is not options)
     if (!H || !running()) return false;
-    const q = String(o.q != null ? o.q : draft.q || "").trim();
-    let tool = PC.isTool(o.tool) ? o.tool : PC.isTool(draft.tool) ? draft.tool : "", ts = o.ts != null ? o.ts : tool && A.S.tools ? PC.toolStart(tool, A.S.tools) : "";
-    if (!tool && q && H.ci && H.ci.open && H.ci.ex && H.ci.tool) { tool = H.ci.tool; ts = H.ci.ts || ""; }   // students keep the tool they have open
-    if (!q && !tool) { note = "Type the problem first."; panelSig = ""; drawNotesPanel(true); return false; }
+    const wb = !!o.wb;
+    const q = wb ? "" : String(o.q != null ? o.q : draft.q || "").trim();
+    let tool = PC.isTool(o.tool) ? o.tool : !wb && PC.isTool(draft.tool) ? draft.tool : "", ts = o.ts != null ? o.ts : tool && A.S.tools ? PC.toolStart(tool, A.S.tools) : "";
+    if (!tool && (q || wb) && H.ci && H.ci.open && H.ci.ex && H.ci.tool) { tool = H.ci.tool; ts = H.ci.ts || ""; }   // students keep the tool they have open
+    if (!q && !tool && !wb) { note = "Type the problem first."; panelSig = ""; drawNotesPanel(true); return false; }
     if (H.ci && H.ci.open) closeCheck(true);
     const n = Math.max(H.past.length ? H.past[H.past.length - 1].n : 0, H.ci ? H.ci.n : 0, +H.cn || 0) + 1; H.cn = n;
-    const fromDraft = o.q == null;
+    const fromDraft = o.q == null && !wb;
     const a = String(o.a != null ? o.a : fromDraft ? draft.a || "" : "").trim().slice(0, 200);
     const al = (Array.isArray(o.al) ? o.al : fromDraft ? draft.al || [] : []).slice(0, 8);
     H.ci = { n, q: q.slice(0, 400), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q ? H.work : false, tell: H.tell,
-        t0: Date.now(), t1: 0, res: {}, tool, ts: ts || "", ex: q ? 0 : 1, to: Array.isArray(o.to) ? o.to.slice(0, 60) : null, again: +o.again || 0, snt: o.snt ? 1 : 0 };
+        t0: Date.now(), t1: 0, res: {}, tool, ts: ts || "", ex: q || wb ? 0 : 1, wb: wb ? 1 : 0, to: Array.isArray(o.to) ? o.to.slice(0, 60) : null, again: +o.again || 0, snt: o.snt ? 1 : 0 };
     H.stp = null; H.board = "ring"; H.show = null; H.cmp = null; peek = ""; note = ""; gOpen = null; cmp = [];
     // Checking in on the board's own problem: hide its answer and worked steps until the check-in is done.
     const card = boardCard();
@@ -310,14 +315,14 @@ function closeCheck(quiet) {
     const ci = H && H.ci; if (!ci || !ci.open) return;
     ci.open = false; ci.t1 = Date.now(); endArm = 0;
     if (!ci.ex) H.past = H.past.filter((x) => x.n !== ci.n).concat([ci]).slice(-30);
-    if (!ci.ex && !stpCache[ci.n]) stepsFor(ci);   // get Show Steps ready for the follow-up
+    if (!ci.ex && !ci.wb && !stpCache[ci.n]) stepsFor(ci);   // get Show Steps ready for the follow-up
     if (ci.ex) { H.ci = H.past.length ? H.past[H.past.length - 1] : null; if (H.board === "ring" && !H.ci) H.board = ""; }
     if (!quiet) flush(everyone()); saveSoon(true);
 }
 /** Try again: the same problem, sent only to the students who didn't get it. */
 function tryAgain(ci) {
     const ids = PC.notYet(ci, Object.keys(H.players)); if (!ids.length) return;
-    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt });
+    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt, wb: ci.wb });
 }
 /* ---------- Show Steps for the students who didn't get it ---------- */
 /** The worked example for a check-in (js/walk.js, as the board's Show Steps builds it), or the bank's hint lines. Cached by check-in. */
@@ -510,7 +515,7 @@ function fillOne(layer) {
     } else if (H.board === "compare" && Array.isArray(H.cmp) && ci) {
         // Two students' work side by side, never with names: what is the same, what is different?
         const box = el("section", "lncompare"); box.setAttribute("aria-label", "Two students' work to compare");
-        const head = el("div", "lncmphead"); head.append(el("p", "lnlab", "Compare the work · Check-in " + ci.n)); head.append(mathEl("p", "lncmpq", ci.q)); box.append(head);
+        const head = el("div", "lncmphead"); head.append(el("p", "lnlab", "Compare the work · " + ciName(ci))); if (ci.q) head.append(mathEl("p", "lncmpq", ci.q)); box.append(head);
         const row = el("div", "lncmprow");
         H.cmp.slice(0, 2).forEach((id, i) => {
             const pad = pads[i], r = ci.res[id], card = el("figure", "lncmpcard");
@@ -524,7 +529,7 @@ function fillOne(layer) {
     } else if (ci && H.board === "groups" && gs && gs.length) {
         // Every answer the class gave and how many gave it. No names, and the right one only when the teacher shows it.
         const box = el("section", "lngroupsb"); box.setAttribute("aria-label", "The class's answers");
-        const head = el("div", "lngbhead"); head.append(el("p", "lnlab", "Our answers · Check-in " + ci.n)); head.append(mathEl("p", "lncmpq", ci.q)); box.append(head);
+        const head = el("div", "lngbhead"); head.append(el("p", "lnlab", "Our answers · " + ciName(ci))); if (ci.q) head.append(mathEl("p", "lncmpq", ci.q)); box.append(head);
         const max = Math.max(...gs.map((g) => g.n)), total = gs.reduce((a, g) => a + g.n, 0), list = el("div", "lngblist");
         gs.filter((g) => !g.blank).slice(0, 7).forEach((g, i) => {
             const right = H.gk && g.ok === true, wrong = H.gk && g.ok === false;
@@ -543,8 +548,11 @@ function fillOne(layer) {
     } else if (ci && H.board === "ring") {
         const box = el("section", "lnci" + (ci.open ? "" : " done"));
         box.setAttribute("aria-label", "Check-in");
-        box.append(el("p", "lnlab", (ci.again ? "Try again · " : "Check-in ") + ci.n));
-        if (ci.open) {
+        box.append(el("p", "lnlab", ciName(ci)));
+        if (ci.open && ci.wb) {
+            box.append(ring(c.of ? c.in / c.of : 0, c.in + "/" + c.of, "sent"));
+            box.append(el("p", "lnbig", "Use the whiteboard on your Chromebook"), el("p", "lnsub", ci.tool ? "The " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " is beside it." : "Draw and write on it. Tap Send when your teacher asks."));
+        } else if (ci.open) {
             box.append(ring(c.of ? c.in / c.of : 0, c.in + "/" + c.of, "in"));
             box.append(el("p", "lnbig", c.in === c.of && c.of ? "Everyone is in!" : "Solve it on your Chromebook"), el("p", "lnsub", ci.tool ? "The " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " is beside the problem." : "Show your work, then submit."));
         } else if (ci.a || c.ok || c.no) {
@@ -622,6 +630,9 @@ export function drawNotesPanel(force) {
     else {
         if (ci && ci.open && ci.ex) explorePanel(p, ci);
         else if (ci) { results(p, ci, false); followUps(p, ci); }
+        const wbRow = el("div", "gpbtns lnwbrow");
+        wbRow.append(btn("btn ghost lnwbbtn", "Send a blank whiteboard", () => startCheck({ wb: 1 })));
+        p.append(wbRow, el("p", "gpnote", "Every Chromebook gets an empty work pad, no problem needed" + (ci && ci.open && ci.ex ? ", with the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " beside it" : "") + ". Students draw and tap Send, and you see each board here."));
         p.append(el("p", "gph sm", ci && ci.open && ci.ex ? "Add a problem (they keep the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + ")" : ci ? "Next check-in" : "Check in on a problem"));
         const src = boardCard();
         if (!draft.own && !src) p.append(el("p", "gpnote", "Pick one from the problem bank, type your own, or go to a Guided Notes or Bellringer problem."));
@@ -727,9 +738,9 @@ function sortIds(ci) {
     return PC.forIds(ci, roster().map((x) => x.id)).sort((a, b) => rank(a) - rank(b) || P(a).nm.localeCompare(P(b).nm));
 }
 function checkPanel(p, ci) {
-    const top = el("div", "gptimer"), t = el("b", null, (ci.again ? "Try again · " : "Check-in ") + ci.n + " · "), c = el("span"); c.id = "lnClock"; t.append(c); top.append(t);
-    top.append(btn("btn go", "Close check-in", () => closeCheck(false)));
-    p.append(top, mathEl("p", "gpq", ci.q));
+    const top = el("div", "gptimer"), t = el("b", null, ciName(ci) + " · "), c = el("span"); c.id = "lnClock"; t.append(c); top.append(t);
+    top.append(btn("btn go", ci.wb ? "Close the whiteboard" : "Close check-in", () => closeCheck(false)));
+    p.append(top, ci.wb ? el("p", "gpnote", "A blank whiteboard is on their Chromebooks. Tap a student to see their board once they send it. When you're ready for a problem, close the whiteboard, or tap send on a Find panel.") : mathEl("p", "gpq", ci.q));
     if (ci.a) p.append(mathEl("p", "gpnote", "Key: " + ci.a));
     if (Array.isArray(ci.to)) p.append(el("p", "gpnote", "Sent to the " + ci.to.length + " who didn't get check-in " + ci.again + ". Everyone else stays on the notes."));
     toolRow(p, ci);
@@ -790,7 +801,7 @@ function results(p, ci, live) {
     if (c.open && (ci.a || c.ok || c.no)) k(c.open, "To check", "mid");
     k(c.wait, live ? "Working" : "Didn't send", "mid");
     p.append(box);
-    if (!live) p.append(el("p", "gpnote", "Check-in " + ci.n + " is closed. " + (ci.tell === "now" ? "" : "Students now see their result.")));
+    if (!live) p.append(el("p", "gpnote", ciName(ci) + " is closed. " + (ci.tell === "now" ? "" : "Students now see their result.")));
     if (c.help) p.append(el("p", "gpnote bad", c.help + (c.help === 1 ? " student is" : " students are") + " stuck."));
     const gs = groupsBox(p, ci);
     // What the board shows: the count, the answers with no names, or two students' work side by side
@@ -834,7 +845,7 @@ function compareBar(p, ci) {
 }
 /** After a check-in: a fresh try, or Show Steps, for only the students who didn't get it. */
 function followUps(p, ci) {
-    if (ci.ex) return;
+    if (ci.ex || ci.wb) return;
     const ny = PC.notYet(ci, Object.keys(H.players)).length, judged = !!(ci.a || Object.values(ci.res).some((r) => r.ok != null));
     const box = el("div", "lnfollowup"); box.append(el("p", "gph sm", "Follow up"));
     const row = el("div", "gpbtns");
@@ -879,7 +890,7 @@ function pastList(p) {
     H.past.slice().reverse().forEach((ci) => {
         const c = counts(ci), row = el("div", "lnpastrow");
         const b = btn("lnpastq", null, () => { H.ci = ci; H.board = H.board === "work" ? "" : H.board; peek = ""; changed(true); });
-        b.append(el("b", null, "#" + ci.n + " "), V.mathText(ci.q.length > 60 ? ci.q.slice(0, 60) + "…" : ci.q));
+        b.append(el("b", null, "#" + ci.n + " "), ci.wb ? "Whiteboard" : V.mathText(ci.q.length > 60 ? ci.q.slice(0, 60) + "…" : ci.q));
         row.append(b, el("small", null, (ci.a || c.ok || c.no ? c.ok + " of " + c.in + " got it" : c.in + " sent") + (c.no ? " · not yet: " + Object.keys(ci.res).filter((id) => ci.res[id].ok === false && P(id)).map((id) => P(id).nm).join(", ") : "")));
         box.append(row);
     });
@@ -889,7 +900,7 @@ function pastList(p) {
 /** Results as plain text (tab separated, pastes into a spreadsheet). Kept on this device only. */
 function copyResults(only) {
     const list = only ? [only] : H.past, ids = roster();
-    const head = ["Student"].concat(list.map((ci) => "Check-in " + ci.n)).join("\t");
+    const head = ["Student"].concat(list.map((ci) => ci.wb ? "Whiteboard " + ci.n : "Check-in " + ci.n)).join("\t");
     const rows = ids.map((x) => [x.nm].concat(list.map((ci) => { const r = ci.res[x.id]; return !r || r.none ? "" : (r.ok === true ? "right" : r.ok === false ? "not yet" : "sent") + (r.y ? " (" + r.y + ")" : ""); })).join("\t"));
     const txt = [head].concat(rows).join("\n");
     try { navigator.clipboard.writeText(txt); note = "Copied. Paste it into a spreadsheet."; } catch (e) { note = "Could not copy on this device."; }

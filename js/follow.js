@@ -111,7 +111,7 @@ function bar() {
     s.hidden = false; s.textContent = "";
     const chip = (label, val) => { const c = el("span", "pstat"); c.append(el("small", null, label), el("b", null, val)); s.append(c); };
     chip("Name", m.nm);
-    const ci = mineCi(); chip("Now", ci ? (ci.ex ? PC.TOOL_NAMES[ci.tool] || "Tool" : "Check-in " + ci.n) : phase() === "steps" ? "Show Steps" : "Following along");
+    const ci = mineCi(); chip("Now", ci ? (ci.ex ? PC.TOOL_NAMES[ci.tool] || "Tool" : ci.wb ? "Whiteboard" : "Check-in " + ci.n) : phase() === "steps" ? "Show Steps" : "Following along");
 }
 /** The open check-in, if it is for this student: one sent to only some students says so in their own s doc. */
 function mineCi() {
@@ -141,7 +141,7 @@ function draw(force) {
     // Keep the pad and the typed answer while the same check-in stays on screen.
     const sameCi = !force && ph === "ci" && $("padhost") && +$("padhost").dataset.q === ci.n && ($("padhost").dataset.tool || "") === (ci.tool || "");
     sig = k; bar();
-    if (sameCi) { const n = $("pnote"); if (n) n.textContent = ST.err; const h = $("helpBtn"); if (h) setHelp(h); const g = $("goBtn"); if (g) { g.disabled = ST.sentQ === ci.n; g.textContent = ST.sentQ === ci.n ? "Sending…" : "Submit"; } return; }
+    if (sameCi) { const n = $("pnote"); if (n) n.textContent = ST.err; const h = $("helpBtn"); if (h) setHelp(h); const g = $("goBtn"); if (g) { g.disabled = ST.sentQ === ci.n; g.textContent = ST.sentQ === ci.n ? "Sending…" : goLabel(ci); } return; }
     document.body.classList.remove("qmode");
     const main = $("main"); main.textContent = "";
     const card = el("section", "pcard"); main.append(card);
@@ -214,21 +214,23 @@ function followView(card) {
 }
 function setHelp(b) { b.classList.toggle("on", ST.help); b.setAttribute("aria-pressed", String(ST.help)); b.textContent = ST.help ? "✋ Your teacher knows you're stuck" : "✋ I'm stuck"; }
 function toggleHelp() { ST.help = !ST.help; send({ k: { n: Date.now(), to: "help", g: ST.help ? "1" : "0" } }); const h = $("helpBtn"); if (h) setHelp(h); }
+const goLabel = (ci) => ci.wb ? "Send to my teacher" : "Submit";
 function checkView(card, ci) {
     if (ST.padFor !== ci.n) { pad.clear(); ST.padFor = ci.n; ST.answer = ""; ST.help = false; }
     card.classList.add("qview"); document.body.classList.add("qmode");
     const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
-    top.append(el("span", "pchip lnchip", "Check-in " + ci.n));
+    top.append(el("span", "pchip lnchip", ci.wb ? "Whiteboard" : "Check-in " + ci.n));
     const hb = btn("pbtn ghost lnhelp", "", toggleHelp); hb.id = "helpBtn"; setHelp(hb); top.append(hb);
-    left.append(top, mathEl("p", "pq", ci.q));
+    // A blank whiteboard (no problem): the pad is theirs to draw on, and sending it is up to them.
+    left.append(top, ci.wb ? el("p", "plead lnwbhint", "Your whiteboard. Draw or write on it, then tap Send when your teacher asks.") : mathEl("p", "pq", ci.q));
     const right = el("div", "pqright");
-    const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer"); inp.value = ST.answer;
+    const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = ci.wb ? "Answer or note (optional)" : "Your answer"; inp.setAttribute("aria-label", ci.wb ? "Answer or note" : "Your answer"); inp.value = ST.answer;
     inp.oninput = () => { ST.answer = inp.value; };
-    const go = el("button", "pbtn go", ST.sentQ === ci.n ? "Sending…" : "Submit"); go.type = "submit"; go.id = "goBtn"; go.disabled = ST.sentQ === ci.n;
+    const go = el("button", "pbtn go", ST.sentQ === ci.n ? "Sending…" : goLabel(ci)); go.type = "submit"; go.id = "goBtn"; go.disabled = ST.sentQ === ci.n;
     f.onsubmit = (e) => {
         e.preventDefault(); const t = inp.value.trim(), say = (msg) => { ST.err = msg; const n = $("pnote"); if (n) n.textContent = msg; };
         if (ci.work && !pad.shown()) { say("Show your work on the pad first, then submit."); return; }
-        if (!t && !pad.shown()) { say("Type your answer or show your work first."); return; }
+        if (!t && !pad.shown()) { say(ci.wb ? "Draw or write something on the whiteboard first." : "Type your answer or show your work first."); return; }
         if (ST.sentQ === ci.n) return;
         ST.sentQ = ci.n; ST.err = ""; go.disabled = true; go.textContent = "Sending…";
         const img = pad.image(); pad.sent(); send({ a: { n: Date.now(), q: ci.n, t: t.slice(0, 80) }, img, iq: ci.n, it: Date.now() });
@@ -237,7 +239,7 @@ function checkView(card, ci) {
     f.append(inp, go); right.append(f); note(right);
     qc.append(left, right); card.append(qc);
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(ci.n); host.dataset.tool = ci.tool || "";
-    host.append(el("p", "ptag", ci.work ? "Show your work here (needed to submit)" : "Show your work here"));
+    host.append(el("p", "ptag", ci.wb ? "Your whiteboard" : ci.work ? "Show your work here (needed to submit)" : "Show your work here"));
     if (PC.isTool(ci.tool)) {
         // The tool beside the work pad; on a narrow screen, one at a time with a switch.
         const duo = el("div", "lnduo tab-" + ST.tab), tabs = el("div", "lntabs"); tabs.setAttribute("role", "tablist");
@@ -307,7 +309,7 @@ function sentView(card, ci) {
     else if (fb && fb.ok === false) { card.append(el("h1", null, "Not quite yet")); if (fb.a) { const a = el("div", "pansbox"); a.append(el("small", null, "The answer is"), mathEl("p", null, fb.a)); card.append(a); } card.append(el("p", "plead", "Look back at your work and find the step to fix.")); }
     else card.append(el("div", "lncheck", "✓"), el("h1", null, "Sent!"), el("p", "plead", "Your teacher has your work." + (m.got && m.got.y ? " You answered " + m.got.y + "." : "")));
     const row = el("div", "prow");
-    row.append(btn("pbtn ghost", "Change my answer", () => { ST.editing = ci.n; draw(true); }));
+    row.append(btn("pbtn ghost", ci.wb ? "Keep drawing" : "Change my answer", () => { ST.editing = ci.n; draw(true); }));
     card.append(row);
     if (!fb) card.append(el("p", "pnote", "Wait for your teacher. Your result shows here when the check-in closes."));
     note(card);
@@ -317,7 +319,7 @@ function fbView(card) {
     card.classList.add(f.ok === true ? "good" : f.ok === false ? "miss" : "sentok");
     if (f.ok === true) card.append(el("h1", null, "Check-in " + f.q + ": Right!"), el("p", "plead", "You got it" + (f.y ? " (" + f.y + ")" : "") + ". Nice work."));
     else if (f.ok === false) { card.append(el("h1", null, "Check-in " + f.q + ": not quite yet")); if (f.a) { const a = el("div", "pansbox"); a.append(el("small", null, "The answer is"), mathEl("p", null, f.a)); card.append(a); } card.append(el("p", "plead", "You wrote " + (f.y || "no answer") + ". Fix it on your paper notes.")); }
-    else card.append(el("h1", null, "Check-in " + f.q + " is closed"), el("p", "plead", "Your teacher has your work."));
+    else card.append(el("h1", null, (f.wb ? "The whiteboard" : "Check-in " + f.q) + " is closed"), el("p", "plead", "Your teacher has your work."));
     card.append(btn("pbtn go", "Back to the notes", () => { ST.seenFb = f.q; draw(true); }));
 }
 
