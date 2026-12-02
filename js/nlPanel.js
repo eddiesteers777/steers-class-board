@@ -55,7 +55,7 @@ export function makeNl(k, ctx) {
     const looks = h("div", "mt-row");
     const lF = btn("Fractions", "mt-chip", () => { const N = st(); if (N.f !== "frac") { N.f = "frac"; save(); } });
     const lD = btn("Decimals", "mt-chip", () => { const N = st(); if (N.f !== "dec") { N.f = "dec"; save(); } });
-    const tHide = btn("Hide the answer", "mt-chip", () => { const N = st(); N.hide = !N.hide; N.rv = false; save(); }, "Hide the answer for the class to find");
+    const tHide = btn("Hide the answer", "mt-chip mt-ans", () => { const N = st(); N.hide = !N.hide; N.rv = false; save(); }, "Hide the answer for the class to find");
     looks.append(lF, lD, tHide);
     const foot = h("div", "mt-row mt-setup");
     const bNew = btn("New problem", "", () => { M.nlNew(st()); save(); });

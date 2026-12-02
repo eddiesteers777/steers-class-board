@@ -31,7 +31,7 @@ export function makeSys(k, ctx) {
     forms.append(fSi, fStd);
     const setForm = (f) => { const S = st(); if (S.f !== f) { S.f = f; save(); } };
     const res = h("div", "sys-res"), resH = h("b", "sys-rh"), resP = h("p", "sys-rp");
-    const reveal = btn("Check the answer", "mt-chip", () => { st().rv = true; save(); }, "Show the solution");
+    const reveal = btn("Check the answer", "mt-chip mt-ans", () => { st().rv = true; save(); }, "Show the solution");
     res.append(resH, resP, reveal);
     const chk = h("div", "sys-chk");
     const news = h("div", "mt-row"); news.appendChild(h("span", "mt-sl", "New system"));
@@ -50,7 +50,7 @@ export function makeSys(k, ctx) {
         ins.forEach((x) => { x.value = ""; x.blur(); }); p.say("Graphed. Where do they cross?"); save();
     };
     const tools = h("div", "mt-row");
-    const bHide = btn("Hide the answer", "mt-chip", () => { const S = st(); S.hide = !S.hide; S.rv = false; save(); }, "Hide where the lines cross");
+    const bHide = btn("Hide the answer", "mt-chip mt-ans", () => { const S = st(); S.hide = !S.hide; S.rv = false; save(); }, "Hide where the lines cross");
     tools.append(bHide, btn("Clear the test point", "", () => { const S = st(); if (S.tp) { S.tp = null; save(); } }, "Take the test point off"),
         btn("Start over", "", () => { Object.assign(st(), M.sysDefault()); p.say(""); save(); }, "Back to the starting system"));
     p.main.append(svg); p.side.append(eqs, forms, res, chk, news, form, tools, p.note);
@@ -134,7 +134,7 @@ export function makeSys(k, ctx) {
         /* the answer */
         res.dataset.kind = hid ? "" : sol.kind;
         reveal.hidden = !hid;
-        if (hid) { resH.textContent = "One solution, none, or infinitely many?"; resP.textContent = sol.kind === "one" ? "Read where the lines cross, then tap the ? to check." : "Look at the slopes and the y-intercepts, then check."; }
+        if (hid) { resH.textContent = "One solution, none, or infinitely many?"; resP.textContent = sol.kind === "one" ? "Read where the lines cross, then check." : "Look at the slopes and the y-intercepts, then check."; }
         else if (sol.kind === "one") {
             const a = M.sysAns(S);
             resH.textContent = "One solution: " + a;
