@@ -11,7 +11,7 @@
                         sent each. The right one first, then the rest, most common first.
      Follow-ups         after a check-in: try again for only the students who didn't get it, or Show Steps for them.
 ========================================== */
-import { MT_KEYS, cleanMt } from "./manipCore.js?v=18";
+import { MT_KEYS, cleanMt } from "./manipCore.js?v=19";
 
 /** The tools a teacher can send, in the order the picker lists them. */
 export const SEND_TOOLS = [
@@ -39,6 +39,7 @@ export function toolStart(k, T) {
     if (k === "nl") { clean.rv = false; if (clean.m === "abs") clean.xs = 0; }   // each student works the steps themselves
     if (k === "sys") { clean.rv = false; clean.tp = null; }   // each student tests their own points
     if (k === "scat") { clean.rv = false; clean.px = null; }   // each student checks the trend and predicts themselves
+    if (k === "counters" && clean.m === "expr") clean.s = 0;   // each student steps the tiles themselves
     if (k === "tape") clean.s = 0;   // each student works the steps themselves
     if (k === "vol") clean.s = 0;
     if (k === "ratio") { clean.rv = false; clean.pk = ""; }   // each student finds the unit rate and makes the call themselves

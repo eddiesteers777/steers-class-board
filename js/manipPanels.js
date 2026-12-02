@@ -11,7 +11,7 @@
    between redraws of the board's panels, so a redraw never drops a drag, a half-typed equation or a spin in flight.
    A drag only moves things on this screen; the shared state is written once, when the finger lifts.
 ========================================== */
-import * as M from "./manipCore.js?v=18";
+import * as M from "./manipCore.js?v=19";
 import { makeCalc } from "./calcPanel.js?v=1";
 import { makeGraph } from "./graphPanel.js?v=1";
 import { makeAngle } from "./anglePanel.js?v=1";
@@ -24,7 +24,7 @@ import { makeTape } from "./tapePanel.js?v=2";
 import { makeVol } from "./volPanel.js?v=2";
 import { makeRatio } from "./ratioPanel.js?v=1";
 import { makeStory } from "./storyPanel.js?v=2";
-import { guessFor, checkGuess } from "./guessCore.js?v=5";
+import { guessFor, checkGuess } from "./guessCore.js?v=6";
 
 let api = null;
 const panels = new Map();
@@ -573,8 +573,63 @@ function makeCounters(k) {
     const tPr = btn("Show zero pairs", "mt-chip", () => { const K = st(k); K.pr = !K.pr; save(); });
     tools.append(tPr, btn("Remove zero pairs", "", () => { const z = M.ctClear(st(k)); p.say(z ? z + (z === 1 ? " zero pair" : " zero pairs") + " removed. The value didn't change." : "No zero pairs to remove."); if (z) save(); }),
         btn("Clear", "", () => { const K = st(k); K.p = 0; K.n = 0; save(); }, "Clear the mat"));
-    p.main.append(val, mat); p.side.append(add, take, tools, p.note);
+    /* x tiles: (ax + b) ± (cx + d), one step at a time */
+    const modes = h("div", "mt-row");
+    const setMode = (m) => () => { const K = st(k); if (K.m !== m) { K.m = m; save(); } };
+    const mInt = btn("Integers", "mt-chip", setMode("int"), "Counters for adding and subtracting integers"), mExp = btn("Expressions", "mt-chip", setMode("expr"), "x tiles for adding and subtracting expressions");
+    modes.append(mInt, mExp);
+    const xHead = h("div", "mt-eq xt-head"), xSub = h("p", "xt-sub"), xWork = h("ol", "xt-work");
+    const xStep = (lab, i) => { const w = stepper(lab, () => st(k).e[i], (v) => { const K = st(k); if (M.xtStep(K, i, v - K.e[i])) save(); else p.say("Each expression needs something in it.", "amber"); }, -(i % 2 ? M.XT_N : M.XT_X), i % 2 ? M.XT_N : M.XT_X); return w; };
+    const xS = [xStep("x", 0), xStep("ones", 1), xStep("x", 2), xStep("ones", 3)];
+    const row = (lab, a, b) => { const r = h("div", "mt-row xt-set"); r.append(h("span", "mt-sl xt-rl", lab), a, b); return r; };
+    const setOp = (o) => () => { const K = st(k); if (K.op !== o) { K.op = o; K.s = 0; save(); } };
+    const oAdd = btn("Add", "mt-chip", setOp("+"), "Add the second expression"), oSub = btn("Subtract", "mt-chip", setOp("−"), "Subtract the second expression");
+    const opRow = h("div", "mt-row xt-set"); opRow.append(h("span", "mt-sl xt-rl", "Then"), oAdd, oSub);
+    const xSet = h("div", "xt-sets mt-setup"); xSet.append(row("First", xS[0], xS[1]), opRow, row("Second", xS[2], xS[3]));
+    const xGo = h("div", "mt-row");
+    const bBack = btn("Back", "", () => { if (M.xtBack(st(k))) save(); }, "Back one step"), bNext = btn("Next step", "mt-go", () => { if (M.xtNext(st(k))) save(); }, "Show the next step");
+    xGo.append(bBack, bNext, btn("New problem", "", () => { M.xtNew(st(k)); save(); }), btn("Start over", "", () => { Object.assign(st(k), { e: M.ctDefault().e, op: "−", s: 0 }); save(); }));
+    const intEls = [add, take, tools], expEls = [xHead, xSub, xWork, xGo, xSet];
+    p.main.append(val, mat); p.side.append(modes, add, take, tools, xHead, xSub, xWork, xGo, xSet, p.note);
     let was = null;   // what the mat held last time, so only new counters pop in
+    /** One tile: an x tile (x or −x) or a 1 counter (+ or −), not tappable. */
+    const tile = (x, neg, cls) => { const t = h("i", (x ? "xt-x" : "ct-c big") + (neg ? " n" : " p") + (cls ? " " + cls : "")); t.textContent = x ? (neg ? "−x" : "x") : neg ? "−" : "+"; t.setAttribute("aria-hidden", "true"); return t; };
+    /** v tiles of one kind into box. */
+    const tiles = (box, v, x, cls) => { for (let i = 0; i < Math.abs(v); i++) box.appendChild(tile(x, v < 0, cls)); };
+    const group = (lab, kids) => { const g = h("div", "xt-grp"); g.appendChild(h("span", "xt-gl", lab)); const body = h("div", "xt-gb"); kids.forEach((c) => body.appendChild(c)); g.appendChild(body); return g; };
+    function drawExpr(K) {
+        const [a, b, c, d] = K.e, flip = K.s >= 1 && K.op === "−", C = flip ? -c : c, D = flip ? -d : d, ans = M.xtAns(K);
+        clear(mat); mat.classList.add("xt-mat");
+        if (K.s <= 1) {
+            const m1 = h("div", "xt-line"); tiles(m1, a, true); tiles(m1, b, false); mat.appendChild(group(M.xtLin(a, b), [m1]));
+            const tr = h("div", "xt-line" + (flip ? " flipped" : "")); tiles(tr, C, true, flip ? "flip" : ""); tiles(tr, D, false, flip ? "flip" : "");
+            const lab = K.op === "+" ? "Add " + M.xtLin(c, d) : flip ? "Add the opposite: " + M.xtLin(C, D) : "Take away " + M.xtLin(c, d);
+            const g2 = group(lab, [tr]); g2.classList.add("xt-tray"); mat.appendChild(g2);
+        } else if (K.s === 2) {
+            const m1 = h("div", "xt-line"); tiles(m1, a, true); tiles(m1, b, false); tiles(m1, C, true, "in"); tiles(m1, D, false, "in");
+            mat.appendChild(group("All on one mat", [m1]));
+        } else {
+            const kind = (p1, p2, x, lab) => {
+                const z = p1 * p2 < 0 ? Math.min(Math.abs(p1), Math.abs(p2)) : 0, left = p1 + p2, kids = [];
+                if (K.s === 3) for (let i = 0; i < z; i++) { const pr = h("div", "xt-pair"); pr.append(tile(x, false), tile(x, true)); kids.push(pr); }
+                const rest = h("div", "xt-line"); tiles(rest, left, x); if (rest.firstChild) kids.push(rest);
+                if (!kids.length) kids.push(h("span", "xt-zero", "0"));
+                return group(lab + (K.s === 3 && z ? ": " + z + (z === 1 ? " zero pair" : " zero pairs") : ""), kids);
+            };
+            mat.append(kind(a, C, true, "x tiles"), kind(b, D, false, "Ones"));
+        }
+        val.innerHTML = ""; val.append(h("span", "ct-sum", K.s >= 4 ? "What's left" : "Step " + (K.op === "+" && K.s ? K.s : K.s + 1) + " of " + (K.op === "+" ? 4 : 5)), h("b", "ct-v xt-v", K.s >= 4 ? M.xtLin(...ans) : "?"));
+        clear(xHead); xHead.textContent = M.xtSum(K); xHead.classList.toggle("done", K.s >= 4);
+        clear(xWork); M.xtWork(K).forEach((w, i) => { const li = h("li", i === 0 ? "first" : ""); li.append(h("b", "", (i ? "= " : "") + w.t)); if (w.why) li.append(h("span", "xt-why", w.why)); xWork.appendChild(li); });
+        xSub.textContent = [K.op === "−" ? "The first expression is on the mat. Subtracting the second? Flip every one of its tiles first." : "The first expression is on the mat. Adding the second: its tiles go in as they are.",
+            "Every tile flipped: x became −x and −x became x, + became − and − became +. That's −(" + M.xtLin(c, d) + ") = " + M.xtLin(-c, -d) + ".",
+            "Everything is on one mat. Which tiles are alike?", "Like terms side by side: each x with a −x is a zero pair, and so is each + with a −.",
+            "Zero pairs are gone. What's left is the answer: " + M.xtLin(...ans) + "."][K.s];
+        oAdd.setAttribute("aria-pressed", String(K.op === "+")); oSub.setAttribute("aria-pressed", String(K.op === "−"));
+        xS.forEach((w) => w.refresh());
+        bBack.disabled = K.s === 0; bNext.disabled = K.s >= 4; bNext.classList.toggle("mt-ans", K.s >= 3);
+        mat.setAttribute("aria-label", "x tile mat: " + M.xtSum(K));
+    }
     function counter(kind, i) {
         const fresh = was && i >= was[kind], c = h("button", "ct-c big " + kind + (fresh ? " new" : "")); c.type = "button"; c.textContent = kind === "p" ? "+" : "−"; if (fresh) c.style.setProperty("--d", ((i - was[kind]) * 0.04) + "s");
         c.setAttribute("aria-label", "Take away this " + (kind === "p" ? "positive" : "negative") + " counter");
@@ -582,7 +637,11 @@ function makeCounters(k) {
         return c;
     }
     p.sync = () => {
-        const K = st(k), v = M.ctValue(K), z = Math.min(K.p, K.n);
+        const K = st(k), v = M.ctValue(K), z = Math.min(K.p, K.n), ex = K.m === "expr";
+        mInt.setAttribute("aria-pressed", String(!ex)); mExp.setAttribute("aria-pressed", String(ex));
+        intEls.forEach((e) => { e.hidden = ex; }); expEls.forEach((e) => { e.hidden = !ex; });
+        if (ex) { drawExpr(K); return; }
+        mat.classList.remove("xt-mat"); mat.setAttribute("aria-label", "Counter mat");
         clear(mat);
         if (K.pr && z) {
             const pairs = h("div", "ct-pairs"); for (let i = 0; i < z; i++) { const pr = h("div", "ct-pair"); pr.append(counter("p", i), counter("n", i)); pairs.appendChild(pr); } mat.appendChild(pairs);

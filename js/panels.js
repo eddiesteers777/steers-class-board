@@ -7,7 +7,7 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=84";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=85";
 import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=1";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
@@ -15,8 +15,8 @@ import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "
 import { cleanStickers } from "./stickers.js?v=1";
 import { findBody, findChip, findTitle } from "./findPanel.js?v=15";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
-import { mtBody } from "./manipPanels.js?v=18";
-import { isMt, mtChip } from "./manipCore.js?v=18";
+import { mtBody } from "./manipPanels.js?v=19";
+import { isMt, mtChip } from "./manipCore.js?v=19";
 export { MARKS, EFFECTS, FX_AMOUNTS };
 
 const LESSON = new Set(LESSON_PANELS.map((x) => x[0])), MATH = new Set(MATH_LIST.concat(CALC_LIST).map((x) => x[0]));
@@ -89,7 +89,7 @@ export const PANEL_INFO = {
     graph: "Type equations and see them graphed live, with sliders, zoom and tap-to-trace",
     balance: "x and unit tiles on a scale that tips until both sides match", chance: "Spinner, coin and dice, with a tally beside the expected results",
     line: "Drag two points: slope triangle and y = mx + b", xform: "Slide, flip, turn and dilate a shape on the grid", pyth: "A right triangle with a square on each side",
-    counters: "Two-colour counters and zero pairs", angle: "Parallel lines cut by a transversal, and a triangle's angles",
+    counters: "Two-colour counters, zero pairs and x tiles for expressions", angle: "Parallel lines cut by a transversal, and a triangle's angles",
     fn: "Inputs in, outputs out: mystery rules, and function or not",
     area: "Expand and factor expressions with tiles or an area box",
     nl: "Add, subtract and find distance with fractions and decimals on a number line",

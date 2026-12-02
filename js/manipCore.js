@@ -7,7 +7,7 @@
      line      Line explorer        two points on a grid; slope triangle and y = mx + b (8.7–8.9, Alg I)
      xform     Transformations      slide, flip, turn, dilate a shape; coordinates and the rule (8.22–8.24)
      pyth      Pythagorean squares  a right triangle with a square on each side (8.26–8.28)
-     counters  Integer counters     two-colour counters and zero pairs (7.4, 7.5)
+     counters  Integer counters     two-colour counters and zero pairs (7.4, 7.5); x tiles for adding and subtracting expressions (7.6)
      angle     Angle explorer       parallel lines cut by a transversal, and a triangle's corners torn onto a line (8.25)
      area      Expression area model  a(bx + c) as tiles or an area box, expand and factor (7.6, 7.7)
      nl        Rational number line  jumps with fractions and decimals, subtracting as adding the opposite, distance (7.5)
@@ -346,7 +346,7 @@ function cleanPy(o) { const d = pyDefault(); if (!o || typeof o !== "object") re
 
 /* ---------- Integer counters ---------- */
 export const CT_MAX = 20;
-export function ctDefault() { return { p: 3, n: 5, pr: false }; }
+export function ctDefault() { return { p: 3, n: 5, pr: false, m: "int", e: [2, 7, 5, -1], op: "−", s: 0 }; }
 export const ctValue = (K) => K.p - K.n;
 /** Take one away. Returns "" or why not (no counter of that kind: add a zero pair first). */
 export function ctTake(K, kind) {
@@ -356,7 +356,60 @@ export function ctTake(K, kind) {
 export function ctAdd(K, kind, n = 1) { const k = kind === "p" ? "p" : "n"; if (K[k] + n > CT_MAX) return "The mat holds " + CT_MAX + " of each."; K[k] += n; return ""; }
 export function ctPair(K) { if (K.p >= CT_MAX || K.n >= CT_MAX) return "The mat holds " + CT_MAX + " of each."; K.p++; K.n++; return ""; }
 export function ctClear(K) { const z = Math.min(K.p, K.n); K.p -= z; K.n -= z; return z; }
-function cleanCt(o) { const d = ctDefault(); if (!o || typeof o !== "object") return d; return { p: cint(o.p, 0, CT_MAX, 0), n: cint(o.n, 0, CT_MAX, 0), pr: !!o.pr }; }
+function cleanCt(o) {
+    const d = ctDefault(); if (!o || typeof o !== "object") return d;
+    const e = Array.isArray(o.e) && o.e.length === 4 ? o.e.map((v, i) => cint(v, -(i % 2 ? XT_N : XT_X), i % 2 ? XT_N : XT_X, d.e[i])) : d.e;
+    if (!e[0] && !e[1]) e[1] = 1; if (!e[2] && !e[3]) e[3] = 1;
+    return { p: cint(o.p, 0, CT_MAX, 0), n: cint(o.n, 0, CT_MAX, 0), pr: !!o.pr, m: o.m === "expr" ? "expr" : "int", e, op: o.op === "+" ? "+" : "−", s: cint(o.s, 0, 4, 0) };
+}
+
+/* ---------- x tiles: adding and subtracting expressions (7.6) ----------
+   (ax + b) ± (cx + d) on one mat. Steps: 0 the first expression on the mat and the second beside it; 1 subtracting flips
+   every tile of the second (−(5x − 1) is −5x + 1), skipped when adding; 2 the tiles join the mat; 3 like terms side by
+   side with their zero pairs boxed; 4 the zero pairs gone, which leaves the answer. */
+export const XT_X = 5, XT_N = 9;
+/** ax + b as text: "2x + 7", "−5x − 1", "x", "−x", "7", "0". */
+export function xtLin(a, b) {
+    const xs = a === 0 ? "" : a === 1 ? "x" : a === -1 ? "−x" : (a < 0 ? "−" : "") + Math.abs(a) + "x";
+    if (!xs) return b < 0 ? "−" + -b : String(b);
+    return b ? xs + (b < 0 ? " − " + -b : " + " + b) : xs;
+}
+/** The answer, [x's, ones]. */
+export const xtAns = (K) => { const [a, b, c, d] = K.e, sg = K.op === "−" ? -1 : 1; return [a + sg * c, b + sg * d]; };
+/** The problem as written: "(2x + 7) − (5x − 1)". */
+export const xtProb = (K) => "(" + xtLin(K.e[0], K.e[1]) + ") " + K.op + " (" + xtLin(K.e[2], K.e[3]) + ")";
+/** The whole sentence; "= ?" until the last step. */
+export const xtSum = (K, hide) => xtProb(K) + " = " + (hide || K.s < 4 ? "?" : xtLin(...xtAns(K)));
+/** The lines of written work up to step s: each { t, why }. */
+export function xtWork(K) {
+    const [a, b, c, d] = K.e, sg = K.op === "−" ? -1 : 1, C = sg * c, D = sg * d, out = [{ t: xtProb(K), why: "" }];
+    const term = (v, x, first) => (first ? (v < 0 ? "−" : "") : v < 0 ? " − " : " + ") + (x ? (Math.abs(v) === 1 ? "" : Math.abs(v)) + "x" : Math.abs(v));
+    if (K.s >= 1 && K.op === "−") out.push({ t: "(" + xtLin(a, b) + ") + (" + xtLin(C, D) + ")", why: "Subtracting is adding the opposite: flip every tile" });
+    if (K.s >= 3) {
+        const parts = [[a, 1], [C, 1], [b, 0], [D, 0]].filter(([v]) => v);
+        out.push({ t: parts.length ? parts.map(([v, x], i) => term(v, x, !i)).join("") : "0", why: "Like terms together: x tiles with x tiles, ones with ones" });
+    }
+    if (K.s >= 4) out.push({ t: xtLin(...xtAns(K)), why: "Zero pairs are worth 0, so they go" });
+    return out;
+}
+/** Next step; adding skips the flip. */
+export function xtNext(K) { if (K.s >= 4) return false; K.s = K.s === 0 && K.op === "+" ? 2 : K.s + 1; return true; }
+export function xtBack(K) { if (K.s <= 0) return false; K.s = K.s === 2 && K.op === "+" ? 0 : K.s - 1; return true; }
+/** Change one number of the problem by k; false past the ends or when an expression would be just 0. */
+export function xtStep(K, i, k) {
+    const v = K.e[i] + k, lim = i % 2 ? XT_N : XT_X;
+    if (Math.abs(v) > lim) return false;
+    const e = K.e.slice(); e[i] = v;
+    if ((!e[0] && !e[1]) || (!e[2] && !e[3])) return false;
+    K.e = e; K.s = 0; return true;
+}
+/** A new problem: x's on both sides, at least one negative, and usually a zero pair to cancel. */
+export function xtNew(K, rnd = Math.random) {
+    const pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)), nz = (lim) => { let v = 0; while (!v) v = pick(-lim, lim); return v; };
+    let n = 0, e;
+    do { e = [nz(4), nz(8), nz(4), nz(8)]; n++; } while (n < 40 && (e.every((v) => v > 0) || (e[0] === e[2] && e[1] === e[3])));
+    K.e = e; K.op = rnd() < 0.6 ? "−" : "+"; K.s = 0;
+}
 
 /* ---------- Angle explorer ---------- */
 /* Two parallel lines cut by a transversal, angles numbered 1–8 (1 top left, 2 top right, 3 bottom left, 4 bottom right
@@ -1254,6 +1307,6 @@ export function mtChip(k, T) {
     if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };
-    if (k === "counters") { const v = ctValue(s); return { v: (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) }; }
+    if (k === "counters") { if (s.m === "expr") return { v: xtSum(s) }; const v = ctValue(s); return { v: (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) }; }
     return { v: "" };
 }

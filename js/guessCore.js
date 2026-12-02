@@ -9,6 +9,7 @@
    An answer is one of:
      { t: "val", v: [numbers], round: true }   a number; any of v counts; round lets 6.40 stand for √41
      { t: "fn", f }                            a rule in x: 2x + 1 and 1 + 2x both count
+     { t: "fn", f, simple: true }              the same, but it must be as simple as it gets: one x term, one number, no parentheses
      { t: "xline", x }                         a vertical line, x = 3
      { t: "pt", x, y } | { t: "none" } | { t: "many" }   a system's answer
      { t: "pair", v: [a, b] }                  two numbers in order: 15 and 25
@@ -16,7 +17,7 @@
                                                bad are extraneous answers, named when a student includes one
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=18";
+import * as M from "./manipCore.js?v=19";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -96,7 +97,15 @@ export function checkGuess(ans, text) {
         if (xl != null) return { ok: false, read: true, msg: "x = " + raw.split("=")[1].trim() + " is a straight-up-and-down line. This one is y = …" };
         const g = readFn(raw);
         if (!g) return { ok: false, read: false, msg: "I couldn't read that. Try one like " + (ans.eg || "y = 2x + 1") + "." };
-        if (sameFn(g, ans.f)) return { ok: true, read: true, msg: "" };
+        if (sameFn(g, ans.f)) {
+            if (ans.simple) {   // the same value, but is it as simple as it gets? one x term, one number, no parentheses
+                const t = raw.replace(/^\s*y\s*=/i, "").replace(/\s/g, "").replace(/[−–]/g, "-");
+                if (/[()]/.test(t)) return { ok: false, read: true, msg: "That's equal, but write it without the parentheses." };
+                const terms = t.split(/(?=[+-])/).filter((x) => x && x !== "+" && x !== "-"), xs = terms.filter((x) => /x/i.test(x)).length;
+                if (xs > 1 || terms.length - xs > 1) return { ok: false, read: true, msg: "That's equal. Now combine like terms: " + (xs > 1 ? "the x terms" + (terms.length - xs > 1 ? " and the numbers" : "") : "the numbers") + " into one each." };
+            }
+            return { ok: true, read: true, msg: "" };
+        }
         if (isLinear(ans.f) && isLinear(g)) {
             const sOk = near(slopeOf(g), slopeOf(ans.f)), bOk = near(startOf(g), startOf(ans.f));
             if (sOk && !bOk) return { ok: false, read: true, msg: "The slope is right. Check where it crosses the y-axis." };
@@ -157,6 +166,12 @@ export function guessFor(k, T) {
         if (T.m !== "exp") return null;
         return Q("Write " + M.exFactored(T.a, T.b, T.c) + " without the parentheses.", { t: "fn", f: (x) => T.a * T.b * x + T.a * T.c, eg: M.exLin(2, 3) }, M.exFactored(T.a, T.b, T.c) + " = " + M.exExpanded(T.a, T.b, T.c),
             (E) => { E.hide = true; E.rv = [false, false]; }, (E) => { E.rv = [true, true]; });
+    }
+    if (k === "counters") {
+        if (T.m !== "expr") return null;
+        const [A, B] = M.xtAns(T), eg = [[2, 1], [-1, 4], [3, -2]].find(([a, b]) => a !== A || b !== B);
+        return Q("Write " + M.xtProb(T) + " as simply as you can.", { t: "fn", f: (x) => A * x + B, simple: true, eg: M.xtLin(eg[0], eg[1]) }, M.xtProb(T) + " = " + M.xtLin(A, B),
+            (K) => { K.s = Math.min(K.s, 3); }, (K) => { K.s = 4; });
     }
     if (k === "nl" && T.m === "abs") {
         const C = M.abCases(T), all = C.filter((c) => c.x).map((c) => fv(c.x));

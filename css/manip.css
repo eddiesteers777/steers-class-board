@@ -881,3 +881,30 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .sg-verdict{margin:0;font-size:.7em;font-weight:650;line-height:1.38}
 .sg-verdict[data-tone="green"]{color:var(--mt-green)}.sg-verdict[data-tone="amber"]{color:var(--mt-amber)}
 @container (max-width:30em){.sg-minis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ---------- x tiles on the integer counters (expressions mode, Dec 2): +x amber, −x red, like the 1 counters ---------- */
+.ct-mat.xt-mat{flex-direction:column;flex-wrap:nowrap;gap:.5em}
+.xt-grp{display:flex;flex-direction:column;gap:.3em;padding:.4em .5em .5em;border-radius:.65em;background:var(--mt-fill);border:.06em solid var(--mt-line);animation:mtFade .3s ease}
+.xt-grp.xt-tray{border-style:dashed;background:transparent}
+.xt-gl{font-size:.56em;font-weight:800;letter-spacing:.05em;opacity:.78}
+.xt-gb{display:flex;flex-wrap:wrap;gap:.35em;align-items:center}
+.xt-line{display:flex;flex-wrap:wrap;gap:.3em;align-items:center}
+.xt-x{display:inline-grid;place-items:center;width:1.15em;height:2.05em;border-radius:.28em;font-size:.9em;font-weight:900;font-style:italic;line-height:1;flex:none;box-shadow:0 .12em .3em rgba(0,0,0,.3)}
+.xt-x.p{background:linear-gradient(160deg,#FFE2A0,#F2B33D 65%);color:#5A3A00}
+.xt-x.n{background:linear-gradient(160deg,#FFB3AE,#E0524F 65%);color:#fff;font-size:.8em;width:1.3em;height:2.3em}
+.xt-x.flip,.ct-c.flip{animation:xtFlip .45s ease both}
+.xt-x.in,.ct-c.big.in{outline:.12em dashed var(--mt-blue);outline-offset:.08em}
+.xt-pair{display:flex;gap:.2em;padding:.2em;border-radius:.6em;border:.08em solid color-mix(in srgb,currentColor 35%,transparent)}
+.xt-zero{font-size:.8em;font-weight:800;opacity:.6;padding:0 .3em}
+.xt-v{font-size:1.15em;min-width:0;white-space:nowrap}
+.xt-head{font-size:.95em;text-align:center}
+.xt-sub{margin:0;font-size:.7em;line-height:1.4;opacity:.9}
+.xt-work{list-style:none;margin:0;padding:0;display:grid;gap:.3em;font-size:.72em;line-height:1.35}
+.xt-work li{padding:.35em .55em;border-radius:.55em;background:var(--mt-fill2)}
+.xt-work li b{white-space:nowrap}
+.xt-why{display:block;font-size:.85em;opacity:.78}
+.xt-sets{display:grid;gap:.25em}
+.xt-set{gap:.2em .5em}
+.xt-rl{min-width:4.2em}
+@keyframes xtFlip{0%{transform:rotateY(0)}50%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
+@media (prefers-reduced-motion:reduce){.xt-x.flip,.ct-c.flip,.xt-grp{animation:none}}

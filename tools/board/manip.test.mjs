@@ -452,4 +452,30 @@ t("absolute value on the number line", () => {
     assert.equal(toolStart("nl", { mt: { nl: Object.assign(A(0, 4, 3), { hide: true, xs: 3, rv: true }) } }).includes('"xs":0'), true, "each student works the steps themselves");
 });
 
+t("x tiles on the integer counters", () => {
+    const X = (e, op, s) => Object.assign(M.ctDefault(), { m: "expr", e, op, s: s || 0 });
+    assert.equal(M.xtLin(-1, 0), "−x"); assert.equal(M.xtLin(1, -7), "x − 7"); assert.equal(M.xtLin(0, 0), "0"); assert.equal(M.xtLin(0, -3), "−3");
+    const K = X([2, 7, 5, -1], "−");
+    assert.equal(M.xtSum(K), "(2x + 7) − (5x − 1) = ?");
+    const seen = []; while (M.xtNext(K)) seen.push(K.s);
+    assert.deepEqual(seen, [1, 2, 3, 4]); assert.equal(M.xtSum(K), "(2x + 7) − (5x − 1) = −3x + 8");
+    assert.deepEqual(M.xtWork(K).map((w) => w.t), ["(2x + 7) − (5x − 1)", "(2x + 7) + (−5x + 1)", "2x − 5x + 7 + 1", "−3x + 8"], "flip, group like terms, zero pairs go");
+    const P = X([3, -2, -1, 5], "+"); M.xtNext(P); assert.equal(P.s, 2, "adding has nothing to flip"); M.xtBack(P); assert.equal(P.s, 0);
+    assert.deepEqual(M.xtAns(P), [2, 3]);
+    assert.equal(M.xtStep(X([1, 0, 2, 3], "+"), 0, -1), false, "the first expression can't be 0 + 0");
+    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 60; i++) { M.xtNew(K, rnd); assert.ok(K.s === 0 && K.e.every((v, j) => v && Math.abs(v) <= (j % 2 ? M.XT_N : M.XT_X)) && K.e.some((v) => v < 0), M.xtSum(K)); }
+    const c = M.cleanMt({ counters: { m: "expr", e: [0, 0, 9, -20], op: "+", s: 7 } }).counters;
+    assert.deepEqual([c.m, c.e, c.op, c.s], ["expr", [0, 1, 5, -9], "+", 4]);
+    assert.equal(M.cleanMt({ counters: { p: 2, n: 1 } }).counters.m, "int", "saved counters from before stay integers");
+    assert.equal(M.mtChip("counters", { mt: { counters: X([2, 7, 5, -1], "−", 4) } }).v, "(2x + 7) − (5x − 1) = −3x + 8");
+    assert.equal(G.guessFor("counters", M.ctDefault()), null, "integer mode has nothing to guess");
+    const q = G.guessFor("counters", X([2, 7, 5, -1], "−"));
+    assert.equal(G.checkGuess(q.ans, "−3x + 8").ok, true, q.q); assert.equal(G.checkGuess(q.ans, "8 - 3x").ok, true);
+    assert.match(G.checkGuess(q.ans, "2x - 5x + 8").msg, /like terms/); assert.match(G.checkGuess(q.ans, "(2x+7)-(5x-1)").msg, /parentheses/);
+    assert.equal(G.checkGuess(q.ans, "−3x + 6").ok, false); assert.notEqual(q.ans.eg, "−3x + 8");
+    const L = X([2, 7, 5, -1], "−", 4); q.lock(L); assert.equal(L.s, 3, "a student can't step to the answer"); q.open(L); assert.equal(L.s, 4);
+    assert.equal(toolStart("counters", { mt: { counters: X([2, 7, 5, -1], "−", 4) } }).includes('"s":0'), true, "each student steps the tiles themselves");
+});
+
 console.log("manip: " + n + " checks passed");
