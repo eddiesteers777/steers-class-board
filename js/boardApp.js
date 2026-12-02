@@ -32,7 +32,7 @@ import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
-import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=21";
+import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=22";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=7";
 import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=8";
@@ -245,7 +245,7 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
         d.today = id === "regular" ? null : { date, id }; if (d.days) delete d.days[date];
         try { await store.save("settings/bells", d); return true; } catch (e) { return false; }
     } };
-const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n) => snd.cue(n), redraw: () => { layerSig = ""; renderLayer(); },
+const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },
     // panels (js/panels.js)
     day: () => D(), lesson: () => L(), rich, bells: () => BELLS, guest: () => mode === "sub", panelOk: (k) => panelOk(k), screenOk: (id) => screenOk(id),
     defaultPos: (k) => { const d = DEFAULT_POS[k] || [10, 30]; return { x: d[0], y: d[1], s: 1 }; }, bellSeconds: () => { const l = L(); return (l && l.bellSeconds) || 300; },
@@ -803,7 +803,10 @@ const unlockSound = () => snd.unlock();
    One screen plays the sound: the board, unless the Remote picked "This device".
    Settings are shared, so the Remote turns music on and the board plays it. */
 const DEVICE = (() => { try { let id = localStorage.getItem("anchorboard-device-id"); if (!id) { id = Math.random().toString(36).slice(2, 10); localStorage.setItem("anchorboard-device-id", id); } return id; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
-function playsHere() { return mode === "sub" || (S.sound.at ? S.sound.at === DEVICE : document.body.classList.contains("board")); }
+/* Dec 2 (Eddie: "Got it right!" fireworks made no sound in class): since Nov 30 the Remote's Board view is Spotlight, which
+   takes the "board" class off this page, so the Remote showing the board on the Promethean was never the speaker and no
+   screen played the celebration. Board view counts as the board again, as it did before Nov 30. */
+function playsHere() { return mode === "sub" || (S.sound.at ? S.sound.at === DEVICE : (document.body.classList.contains("board") || rspotOn)); }
 // YouTube music (js/ytMusic.js) uses the same switch, volume and speaker; while a YouTube pick is the music,
 // the built-in music stays quiet.
 let yt = null, ytTapWas = false;
@@ -1889,11 +1892,13 @@ async function setRemoteSpot(on) {
         spotDraw = false; sig = ""; layerSig = ""; render(); fit(); return;
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
+    unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
     try { if (!rspot) rspot = await import("./spotlight.js?v=49"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
     rspot.openSpot(remoteSpotApi(), $("spotApp"), () => setRemoteSpot(false));
+    soundSync();   // Board view is the speaker now (playsHere)
 }
 /* ---------- Spotlight's toolbar on the projected board ----------
    Dec 1, Eddie: the whiteboard on Open Board (going over missed questions with the class, bellringer, notes) "still has the
