@@ -49,3 +49,106 @@
 .lnhints li{animation:lnhintin .35s ease-out}
 @keyframes lnhintin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.lnhints li{animation:none}}
+
+/* ---------- Easier on student screens (Dec 2, 2026) ---------- */
+/* One live status pill: a green dot, the name, what is open now. */
+.lnpill{display:inline-flex;align-items:center;gap:8px;max-width:min(78vw,420px);padding:6px 14px 6px 12px;border-radius:999px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(185,211,238,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:#F4F8FF;font-size:.98rem;white-space:nowrap;box-shadow:0 4px 18px rgba(2,8,26,.18)}
+.lnpill b{font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.lnpill .lnnow{color:#CFE0F7;overflow:hidden;text-overflow:ellipsis;padding-left:8px;border-left:1px solid rgba(185,211,238,.35)}
+.lnpill.busy .lnnow{color:var(--amber);font-weight:700}
+.lndot{flex:none;width:9px;height:9px;border-radius:50%;background:#35D38A;box-shadow:0 0 0 0 rgba(53,211,138,.6);animation:lndot 2.2s ease-out infinite}
+@keyframes lndot{0%{box-shadow:0 0 0 0 rgba(53,211,138,.55)}70%{box-shadow:0 0 0 8px rgba(53,211,138,0)}100%{box-shadow:0 0 0 0 rgba(53,211,138,0)}}
+@media (max-width:560px){
+  .pbar .pbrand b{display:none}
+  .pbar{flex-wrap:nowrap;padding:8px 10px}
+  .lnpill{font-size:.92rem;padding:5px 12px 5px 10px}
+}
+
+/* Something new from the teacher: a banner drops in and the new card slides up. */
+.lnbanner{position:fixed;left:50%;top:12px;z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  padding:10px 18px 10px 12px;border-radius:999px;background:linear-gradient(135deg,#F2B33D,#F7C964);color:#2A1E00;
+  box-shadow:0 12px 34px rgba(2,8,26,.35),0 0 0 4px rgba(242,179,61,.25);animation:lnbin .45s cubic-bezier(.2,1.3,.4,1) both;max-width:calc(100vw - 24px)}
+.lnbanner small{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.8;white-space:nowrap}
+.lnbanner b{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lnbspark{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#081B45;color:var(--amber);font-size:.95rem;animation:lnspin 1.2s ease-out}
+.lnbanner.out{animation:lnbout .4s ease-in both}
+@keyframes lnbin{from{opacity:0;transform:translate(-50%,-24px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes lnbout{to{opacity:0;transform:translate(-50%,-18px)}}
+@keyframes lnspin{from{transform:rotate(-180deg) scale(.4)}to{transform:none}}
+.pcard.lnfresh{animation:lnfresh .5s cubic-bezier(.2,1,.3,1)}
+body.qmode .pcard.lnfresh .pqcard,body.tmode .pcard.lnfresh .lntoolhost{animation:lnfresh .5s cubic-bezier(.2,1,.3,1),lnglow 1.6s ease-out}
+@keyframes lnfresh{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes lnglow{0%{box-shadow:0 0 0 0 rgba(242,179,61,.75)}100%{box-shadow:0 0 0 14px rgba(242,179,61,0)}}
+
+/* Math keys under the answer box. */
+.lnkeys{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding:2px 1px;-webkit-overflow-scrolling:touch}
+.lnkeys::-webkit-scrollbar{display:none}
+.lnkey{flex:none;min-width:38px;height:34px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--paper);
+  font:600 1.02rem var(--ui);color:var(--navy);cursor:pointer;transition:transform .08s,background .15s}
+.lnkey:hover{background:#EAF2FC;border-color:var(--sky)}
+.lnkey:active{transform:scale(.92);background:var(--light)}
+
+/* Following along: a friendlier "you're in" and today's check-ins. */
+.lnhello{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px 0 4px}
+.lnradar{position:relative;width:64px;height:64px;margin-bottom:6px;border-radius:50%;background:radial-gradient(circle,#7FAEDD 0 26%,transparent 27%)}
+.lnradar::before,.lnradar::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--sky);animation:lnradar 2.4s ease-out infinite}
+.lnradar::after{animation-delay:1.2s}
+@keyframes lnradar{from{transform:scale(.35);opacity:1}to{transform:scale(1.25);opacity:0}}
+.lntoday{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.lntodayhead{display:flex;align-items:baseline;gap:10px}
+.lntodayhead h2{font:700 1.05rem var(--display);color:var(--navy)}
+.lntodaysum{font-size:.88rem;font-weight:600;color:var(--mute)}
+.lntodaylist{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,380px);overflow:auto}
+.lnti{border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden}
+.lnti summary{display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer;list-style:none;min-height:44px}
+.lnti summary::-webkit-details-marker{display:none}
+.lntimark{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.9rem;background:#E3E9F3;color:var(--mute)}
+.lnti.ok .lntimark{background:var(--green);color:#fff}
+.lnti.miss .lntimark{background:var(--amber);color:var(--amber-ink)}
+.lnti.sent .lntimark{background:var(--sky);color:var(--navy)}
+.lntin{flex:none;font-weight:700;color:var(--navy);font-size:.92rem}
+.lntiq{flex:1;min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lnti[open] .lntiq{visibility:hidden}
+.lntibody{padding:0 12px 12px 48px;display:flex;flex-direction:column;gap:6px}
+.lntifull{font-weight:700;font-size:1.1rem;color:var(--navy)}
+.lntirow{display:flex;gap:8px;align-items:baseline}
+.lntirow small{color:var(--mute);font-weight:600;min-width:92px}
+.lntirow.no b{color:#8A5A00}
+.lntirow.yes b{color:#0F6B40}
+.lntirow.key b{color:var(--navy)}
+
+/* Explore a tool on its own: full height, a slim line on top. */
+body.tmode{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.tmode .pbar{flex:none;padding:6px 12px}
+body.tmode .pmain{flex:1;min-height:0;padding:0 10px 10px}
+body.tmode .pcard.lnexplorev{max-width:1180px;height:100%;padding:0;gap:8px}
+body.tmode .lnexhead{flex-direction:row;align-items:center;gap:10px;flex:none;padding:0 2px}
+.lnexnote{color:#DDE7F8;font-size:.95rem}
+body.tmode .lntoolhost.big{flex:1;min-height:0}
+@media (max-width:560px){body.tmode .pmain{padding:0 6px 6px}.lnexnote{font-size:.85rem}}
+
+/* Sent and results. */
+.pcard.lnresult{position:relative;overflow:visible}
+.lncheck{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.lncheck.big{width:84px;height:84px;font-size:2.8rem}
+.lnyou{display:inline-flex;align-self:center;align-items:baseline;gap:8px;padding:6px 14px;border-radius:999px;background:var(--paper);border:1px solid var(--line)}
+.lnyou small{color:var(--mute);font-weight:600}
+.lnyou b{color:var(--navy);font-size:1.1rem}
+.lnsentimg{align-self:center;width:auto;max-width:min(100%,320px);max-height:min(30vh,220px);object-fit:contain;border-radius:12px;border:1px solid var(--line);box-shadow:0 4px 14px rgba(8,27,69,.12);background:#fff}
+.lnwaitdots{color:var(--mute);font-weight:600}
+.lnwaitdots .dots{display:inline-block;width:1.4em;text-align:left;animation:blink 1.4s infinite}
+.lnyk{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.lnykc{border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;text-align:center}
+.lnykc small{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.lnykc b{font-size:1.35rem}
+.lnykc.you{background:#FFF4DB;border:2px solid #F2C46A;color:#6B4E00}
+.lnykc.key{background:#E6F6EE;border:2px solid #7FD1A8;color:#0F6B40}
+.lnburst{position:absolute;left:50%;top:70px;width:0;height:0;pointer-events:none}
+.lnburst i{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--amber);opacity:0;animation:lnburst .9s ease-out .1s forwards}
+.lnburst i:nth-child(3n){background:var(--green)}
+.lnburst i:nth-child(3n+1){background:var(--sky)}
+@keyframes lnburst{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.4)}}
+@media (prefers-reduced-motion:reduce){.lndot,.lnradar::before,.lnradar::after,.lnbanner,.lnbanner.out,.pcard.lnfresh,.lnburst i,.lnwaitdots .dots{animation:none!important}.lnburst{display:none}}
+@media (min-width:900px){.lnkeys{flex-wrap:wrap;overflow:visible}.lnkey{min-width:34px;height:32px}}
