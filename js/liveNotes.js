@@ -108,6 +108,17 @@ function changed(now) { rev++; saveSoon(now); redraw(); }
 function boardCard() {
     const S = A.S;
     if (S.period !== H.per) return null;
+    // Dec 2: a slide made from the plan for a bellringer problem or a notes step counts as that problem (js/planLink.js).
+    const lk = S.screen === "deck" && A.deckLink ? A.deckLink() : null;
+    if (lk && lk.kind === "notes") {
+        const fr = A.frames(), f = fr[lk.i]; if (!f) return null;
+        const q = f.blanks ? String(f.q).replace(/\[([^\]]+)\]/g, "_____") : f.q;
+        return { src: "n" + lk.i, k: f.kind, q: String(q || "").slice(0, 400), l: f.open ? f.lines.slice(0, 12).map((x) => String(x.m || "").slice(0, 200)) : [], a: "", ans: keyOf(f), bid: f.bid || "" };
+    }
+    if (lk && lk.kind === "bell") {
+        const d = A.day(), p = ((d && d.problems) || [])[lk.i]; if (!p) return null;
+        return { src: "b" + lk.i, k: "Bellringer · Problem " + (lk.i + 1), q: String(p.q || "").slice(0, 400), l: [], a: "", ans: String(p.a || ""), bid: p.bankId || "" };
+    }
     if (S.screen === "notes") {
         const fr = A.frames(); if (!fr.length) return null;
         const i = Math.min(S.note, fr.length - 1), f = fr[i], shown = f.open ? f.lines.length : Math.min(S.step, f.lines.length);
@@ -119,6 +130,36 @@ function boardCard() {
         return { src: "b" + S.prob, k: "Bellringer · Problem " + (Math.min(S.prob, ps.length - 1) + 1), q: String(p.q || "").slice(0, 400), l: [], a: S.show ? String(p.a || "").slice(0, 200) : "", ans: String(p.a || ""), bid: p.bankId || "" };
     }
     return null;
+}
+/* ---------- Today's problems (Eddie, 2026-12-02: "push any problem from the guided notes to their screens. like bellringer
+   problems, examples, exit tickets, and they can submit their answer, I get a percent of who got it wrong and right") ----------
+   Every problem in the day's plan, one tap each: bellringer problems, warm-ups, examples, "your turn", practice and each
+   exit ticket problem on its own, with its key when the plan has one. Works on any screen, slides included. No database reads. */
+function dayProblems() {
+    const d = A.day && A.day(); if (!d) return [];
+    const out = [], strip = (t) => String(t || "").replace(/\[\[[\s\S]*?\]\]/g, " ").replace(/\s{2,}/g, " ").trim();
+    const add = (g, k, q, a, bid) => { q = strip(q); if (q) out.push({ g, k, q: q.slice(0, 400), a: String(a || "").slice(0, 200), id: String(bid || "").slice(0, 40) }); };
+    ((d.problems) || []).forEach((p, i) => add("Bellringer", "Bellringer " + (i + 1), p.q, p.a, p.bankId));
+    (A.frames() || []).forEach((f) => { if (!f.open && !f.blanks && f.q && /^(Warm-up|Example|Your turn|Practice)|\d+$/.test(f.kind) && !/^(The big idea|Key idea)/.test(f.kind)) add("Guided notes", f.kind, f.q, keyOf(f), f.bid); });
+    ((d.notes && d.notes.exit) || []).forEach((p, i, a) => add("Exit ticket", "Exit ticket " + (i + 1) + " of " + a.length, p.q, p.a, p.bankId));
+    return out;
+}
+let dayOpen = true;
+function dayList(p) {
+    const list = dayProblems(); if (!list.length) return;
+    const box = el("details", "lnbank lnday"); box.open = dayOpen; box.ontoggle = () => { dayOpen = box.open; };
+    box.append(el("summary", null, "Today's problems (" + list.length + ")"));
+    box.append(el("p", "gpnote", "Tap one to send it to every Chromebook. Students answer, and you see who got it right" + (list.some((x) => !x.a) ? " (a problem with no key, you mark from their work)." : ".")));
+    const l = el("div", "lnbankl");
+    let g = "";
+    list.forEach((x) => {
+        if (x.g !== g) { g = x.g; l.append(el("p", "lnbankh", g)); }
+        const b = btn("lnbankrow", null, () => { if (startCheck({ q: x.q, a: x.a, al: [], id: x.id, snt: 1 })) toast("Sent to every Chromebook."); });
+        const top = el("span", "lnbanktop"); top.append(el("b", null, x.k), el("span", null, x.a ? "Key: " + x.a : "No key"), el("span", "lnlvl", "Send ›"));
+        const qd = el("span", "lnbankrq"); qd.append(V.mathText(x.q));
+        b.append(top, qd); l.append(b);
+    });
+    box.append(l); p.append(box);
 }
 /** The answer key for a notes frame: its answer, or the last line of a worked example when that line is short. */
 function keyOf(f) {
@@ -279,7 +320,7 @@ function startCheck(o) {
     H.stp = null; H.board = "ring"; H.show = null; H.cmp = null; peek = ""; note = ""; gOpen = null; cmp = [];
     // Checking in on the board's own problem: hide its answer and worked steps until the check-in is done.
     const card = boardCard();
-    if (q && fromDraft && !draft.own && card && card.src === draft.src && A.push && (A.S.show || (A.S.screen === "notes" && A.S.step > 0))) { A.S.show = false; if (A.S.screen === "notes") A.S.step = 0; A.push(); }
+    if (q && card && (fromDraft ? !draft.own && card.src === draft.src : card.q === q) && A.push && (A.S.show || (A.S.screen === "notes" && A.S.step > 0))) { A.S.show = false; if (A.S.screen === "notes") A.S.step = 0; A.push(); }
     if (fromDraft) { draft.own = false; draft.tool = ""; draft.al = []; draft.id = ""; bankUI.picked = ""; if (bankNode) paintBank(); }
     open = true; flush(everyone()); saveSoon(true);
     if (H.ci.id && H.ci.a) attachAnswers(H.ci);
@@ -631,7 +672,8 @@ export function drawNotesPanel(force) {
         if (ci && ci.open && ci.ex) explorePanel(p, ci);
         else if (ci) { results(p, ci, false); followUps(p, ci); }
         const wbRow = el("div", "gpbtns lnwbrow");
-        wbRow.append(btn("btn ghost lnwbbtn", "Send a blank whiteboard", () => startCheck({ wb: 1 })));
+        wbRow.append(btn("btn ghost lnwbbtn", "Send a blank whiteboard", () => startCheck({ wb: 1, snt: 1 })));
+        dayList(p);
         p.append(wbRow, el("p", "gpnote", "Every Chromebook gets an empty work pad, no problem needed" + (ci && ci.open && ci.ex ? ", with the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " beside it" : "") + ". Students draw and tap Send, and you see each board here."));
         p.append(el("p", "gph sm", ci && ci.open && ci.ex ? "Add a problem (they keep the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + ")" : ci ? "Next check-in" : "Check in on a problem"));
         const src = boardCard();
@@ -801,6 +843,8 @@ function results(p, ci, live) {
     if (c.open && (ci.a || c.ok || c.no)) k(c.open, "To check", "mid");
     k(c.wait, live ? "Working" : "Didn't send", "mid");
     p.append(box);
+    // Dec 2 (Eddie): the percent right and wrong, of the answers marked so far.
+    if (c.ok + c.no) { const pc = Math.round(c.ok / (c.ok + c.no) * 100); p.append(el("p", "gph sm lnpct", pc + "% got it right · " + (100 - pc) + "% not yet" + (c.open ? " · " + c.open + " to check" : ""))); }
     if (!live) p.append(el("p", "gpnote", ciName(ci) + " is closed. " + (ci.tell === "now" ? "" : "Students now see their result.")));
     if (c.help) p.append(el("p", "gpnote bad", c.help + (c.help === 1 ? " student is" : " students are") + " stuck."));
     const gs = groupsBox(p, ci);
