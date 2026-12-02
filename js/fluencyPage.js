@@ -77,7 +77,8 @@ export async function mountFluency() {
         drawList(out);
     }
     const skel = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; };
-    $("views").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; S.view = b.dataset.v; remember("view", S.view); S.err = ""; draw(); });
+    // each view button gets its own onclick, so the Students page row can open a view by link (?view=extra) the way it does on every other page
+    $("views").querySelectorAll("button[data-v]").forEach((b) => { b.onclick = () => { S.view = b.dataset.v; remember("view", S.view); S.err = ""; draw(); }; });
 
     function drawList(out) {
         const bar = el("div", "asBar");

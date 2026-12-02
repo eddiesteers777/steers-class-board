@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Planner | Anchor Board</title>
+    <title>Calendar | Anchor Board</title>
     <meta name="robots" content="noindex">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/planner.css?v=61">
+    <link rel="stylesheet" href="css/planner.css?v=62">
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/topbar.css?v=2">
     <meta name="theme-color" content="#081B45">
@@ -23,11 +23,10 @@
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <span class="live" id="status" role="status">Connecting…</span>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
-        <a class="btn" href="remote.html" style="text-decoration:none">Open Remote</a>
     </header>
     <script src="js/topbar.js?v=2"></script>
     <main>
-        <h1>Planner</h1>
+        <h1>Calendar</h1>
         <div class="pl-sum" id="summary" aria-live="polite"></div>
         <div class="pl-bar">
             <div class="pl-seg" id="views" role="group" aria-label="View"></div>
@@ -42,7 +41,7 @@
         <div id="view" class="pl-view"></div>
         <p class="pl-foot">School dates come from your school year in Settings. Each day's plan comes from Plan the Week. Weeks that are on the board show their real lesson; open them in the Library or the Week Builder to change them.</p>
     </main>
-    <script type="module" src="js/planner.js?v=60"></script>
-    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=1"; mountPlanNav("planner.html");</script>
+    <script type="module" src="js/planner.js?v=62"></script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=3"; mountPlanNav("planner.html");</script>
 </body>
 </html>

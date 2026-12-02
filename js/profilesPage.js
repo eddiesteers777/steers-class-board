@@ -61,7 +61,8 @@ export async function mountProfiles() {
         tile(String(sums.reduce((n, s) => n + s.lv, 0)), "locks cracked", "all students together");
         tile(sums.length ? (sums.reduce((n, s) => n + s.lv, 0) / sums.length).toFixed(1) : "–", "average level");
         tile(String(sums.reduce((n, s) => n + s.b.length, 0)), "badges earned");
-        if (played.length) out.append(tiles);
+        // Dec 2 (audit fix 10): Topics shows only its table; the four tiles live on Game levels, one place.
+        if (played.length && S.view !== "topics") out.append(tiles);
         if (S.view === "topics") return topicsView(out, rows);
         const list = el("div", "pfList");
         rows.sort((a, b) => (b.kid ? 1 : 0) - (a.kid ? 1 : 0) || a.nm.localeCompare(b.nm)).forEach((r) => {

@@ -27,9 +27,11 @@ import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
-import { weekSets } from "./weekSets.js?v=2";
+import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=2";
+import { PACK } from "../data/weeks.js?v=64";
+const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -90,7 +92,7 @@ function allSets() {
     if (!SETS) return null;
     const weeks = (A.weeks && A.weeks()) || [], today = A.today ? A.today() : "";
     const k = weeks.map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + A.S.week + "|" + today + "|" + SETS.map((s) => s.id + s.title).join(",") + "|" + (BANK ? 1 : 0);
-    if (k !== madeKey) { madeKey = k; try { MADE = weekSets(weeks, A.S.week, today, (A.periods && A.periods()) || [], SETS, BANK); } catch (e) { MADE = []; } }
+    if (k !== madeKey) { madeKey = k; try { MADE = weekSets(weeks, A.S.week, today, (A.periods && A.periods()) || [], SETS, BANK, STD_PRE); } catch (e) { MADE = []; } }
     // A made set replaces its own out-of-date saved copy (the week changed after it was saved), so it is listed once.
     return SETS.filter((s) => !isMade(s.id)).concat(MADE.map((x) => x.meta));
 }
@@ -730,7 +732,7 @@ function bankQ(key) {
     let a = bankText(x.a); const al = [];
     if (ch && !ch.includes(a)) { const k = LET.indexOf(a.toUpperCase()); a = k >= 0 && ch[k] ? ch[k] : a; }
     if (!ch && Array.isArray(x.also)) x.also.forEach((t) => { const v = bankText(t); if (v && v !== a && !al.includes(v) && al.length < 4) al.push(v); });
-    return { q: bankShown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, c: "AL " + x.std + (x.part || "") };
+    return { q: bankShown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, c: STD_PRE + x.std + (x.part || "") };
 }
 /** The bank files for the Remote's class: 7th, 8th, or 8th Accelerated (Algebra I plus 8th). */
 const bankFor = () => { if (!BANKF) return []; const c = A.S.cls; return c === "7th" ? BANKF.g7 : c === "8th-acc" ? BANKF.alg1.concat(BANKF.g8) : BANKF.g8; };
