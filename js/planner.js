@@ -177,10 +177,12 @@ function weekView() {
     });
     shownClasses().forEach(([cls, label]) => {
         const rh = el("div", "pl-rowh"); rh.appendChild(el("b", null, label));
-        rh.appendChild(box(weekPlan(mon)[cls], label + " unit or focus for the week", "Unit / focus", (v) => setWeek(mon, cls, v), "focus"));
+        const fb = box(weekPlan(mon)[cls], label + " unit or focus for the week", "Add a unit or focus", (v) => setWeek(mon, cls, v), "focus"); rh.appendChild(fb);
         // A week not planned yet, from this week on: offer the next unit in the Standards Timeline order (with the Standards marks).
         const sug = !w && !weekPlan(mon)[cls] && mon >= mondayOf(today()) && stdLoaded ? timelineUnit(cls, lanesFor(cls, tlOrder[cls]), stdProgress) : "";
-        if (sug) { const b = el("button", "pl-sug", "Next up: " + sug); b.type = "button"; b.title = "Use this as the unit or focus for the week (next in your Standards Timeline order)"; b.onclick = () => { setWeek(mon, cls, sug); draw(); }; rh.appendChild(b); }
+        // Dec 2 (audit fix 16): with a suggestion, the empty box waits behind "Type my own" so the row shows one thing, not two.
+        if (sug) { const b = el("button", "pl-sug", "Next up: " + sug); b.type = "button"; b.title = "Use this as the unit or focus for the week (next in your Standards Timeline order)"; b.onclick = () => { setWeek(mon, cls, sug); draw(); }; rh.appendChild(b);
+            fb.hidden = true; const own = el("button", "pl-own", "Type my own"); own.type = "button"; own.onclick = () => { fb.hidden = false; own.remove(); fb.focus(); }; rh.appendChild(own); }
         grid.appendChild(rh);
         days.forEach((d) => { const c = classDay(d, cls, true); c.dataset.day = short(d, { weekday: "short" }); grid.appendChild(c); });
     });

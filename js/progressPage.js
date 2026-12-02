@@ -243,8 +243,9 @@ export async function mountProgress() {
             const goal = el("div", "pgRowGoal");
             if (r.target) { goal.appendChild(meter(r.target.earned, r.target.need, r.s + " progress to target")); goal.appendChild(el("small", null, r.target.top ? "At the top already" : r.target.earned >= r.target.need ? "Target met: +" + r.target.earned + " points" : r.target.earned + " of " + r.target.need + " points to target")); }
             else goal.appendChild(el("small", null, r.sets.length ? (3 - r.sets.length) + " more " + (3 - r.sets.length === 1 ? "set" : "sets") + " to set a target" : ""));
-            const need = el("div", "pgRowNeed");
-            need.appendChild(r.weak.length ? el("span", "pgBand b-low", r.weak[0].code + " " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand b-ok", "No standard below " + pct(cut)) : el("small", null, "No standard scores"));
+            // Dec 2 (audit fix 15): the weakest standard is a quiet tint, not a solid red tag on every row.
+            const need = el("div", "pgRowNeed"); need.title = "Lowest standard on the latest scores";
+            need.appendChild(r.weak.length ? el("span", "pgBand soft", r.weak[0].code + " · " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand soft ok", "None below " + pct(cut)) : el("small", null, "No standard scores"));
             const eff = el("div", "pgRowEff"), e = r.effort;
             eff.appendChild(el("small", null, e.games ? e.tries + " tries · " + (e.missed ? "fixed " + e.fixed + " of " + e.missed + " misses" : "no misses") : r.games.played ? r.games.played + " games, no effort detail" : "–"));
             eff.appendChild(el("small", null, "Solved " + (r.lastSolve ? fmtDay(r.lastSolve) : "–") + " · seen " + (r.lastSeen ? fmtDay(r.lastSeen) : "–")));
