@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=7";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=8";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -397,7 +397,7 @@ async function drawCam(k, part = 0, top = null) {
     S.slot = k;
     const label = k ? "back" : "front";
     const c = card(`<h1>Scan the ${label}</h1>
-      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it fills the screen. When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
+      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it nearly fills the screen, with all four edges showing. When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
       <div id="pv"><p class="plead">Starting the camera…</p></div>
       <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button>

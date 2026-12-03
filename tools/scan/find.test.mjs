@@ -108,6 +108,16 @@ ok("a face alone (no paper) is not taken as a page", () => {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d.set(Math.hypot((x - 160) / 60, (y - 90) / 80) < 1 ? [208, 158, 128, 255] : [60, 55, 50, 255], (y * W + x) * 4);
     assert.equal(findPaper(paperGrey(d, W * H), W, H).corners, null);
 });
+ok("held so close the page runs off the top (Dec 3, saved 620 x 659): not found, so no part of the page is lost", () => {
+    const g = picture(50), P = [[95, -60], [225, -55], [222, 172], [92, 168]];
+    paint(g, P, 228); noise(g, 8);
+    assert.equal(findPaper(g, W, H).why, "runs off the picture");
+});
+ok("close but all four edges showing: found", () => {
+    const g = picture(50), P = [[112, 5], [222, 8], [220, 174], [110, 171]];
+    paint(g, P, 228); noise(g, 8);
+    const r = findPaper(g, W, H); assert.equal(r.why, "found", JSON.stringify({ ...r, mask: 0 })); assert.ok(near(r.corners, P, 3));
+});
 ok("all white (paper fills the picture, or a white wall): not found", () => {
     const g = picture(235); noise(g, 8);
     assert.equal(findPaper(g, W, H).corners, null);

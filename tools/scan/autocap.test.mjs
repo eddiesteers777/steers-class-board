@@ -61,4 +61,18 @@ assert.ok(Math.abs(f2.w / f2.h - 381 / 566) < 0.04, "shape " + f2.w + "x" + f2.h
 ok("a face touching the page: saved the page only, " + f2.w + "×" + f2.h + ", no face in it");
 assert.deepEqual(errs, []);
 await b2.close();
+
+// Dec 3: held too close, the page ran off the top and part of it was cut away (saved 620 x 659). Now it says to move
+// back and does not take the picture by itself.
+const offVideo = path.join(dir, "page-off.y4m");
+if (!fs.existsSync(offVideo)) execSync(`python3 tools/scan/make_page_video.py "${offVideo}" off`);
+const b3 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + offVideo] });
+const p3 = await (await b3.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p3.on("pageerror", (e) => errs.push(e.message));
+await p3.goto("http://127.0.0.1:5000/scan.html?test"); await p3.click("#go");
+await p3.waitForFunction(() => /Move back a little/.test(document.querySelector(".schold")?.textContent || ""), null, { timeout: 15000 });
+await p3.waitForTimeout(4000); assert.equal(await p3.$(".scshot"), null);
+ok("a page running off the top: says move back, and does not take the picture");
+assert.deepEqual(errs, []);
+await b3.close();
 console.log("autocap: " + n + " checks passed");

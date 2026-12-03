@@ -1,6 +1,6 @@
 """Fake camera video for the auto-capture test: a tilted white page with pencil lines on a dark desk, 1280 x 720, Y4M.
 python3 tools/scan/make_page_video.py out.y4m [face]   (Chrome: --use-file-for-fake-video-capture=out.y4m)
-With "face": a skin-coloured face beside the page, touching it (Dec 3: the front camera took Eddie's face as the page)."""
+With "off": the page runs off the top. With "face": a skin-coloured face beside the page, touching it (Dec 3: the front camera took Eddie's face as the page)."""
 import sys
 W, H, FRAMES = 1280, 720, 10
 C = [(470, 70), (850, 95), (830, 660), (440, 640)]   # top-left, top-right, bottom-right, bottom-left
@@ -13,6 +13,8 @@ def inside(x, y):
     return True
 
 FACE = len(sys.argv) > 2 and sys.argv[2] == "face"
+if len(sys.argv) > 2 and sys.argv[2] == "off":   # held too close: the page runs off the top of the picture
+    C = [(430, -150), (870, -130), (850, 660), (410, 640)]
 ys = bytearray(W * H)
 us = bytearray([128]) * (W * H // 4); vs = bytearray([128]) * (W * H // 4)
 def face(x, y): return FACE and (((x - 300) / 170) ** 2 + ((y - 330) / 230) ** 2 < 1)

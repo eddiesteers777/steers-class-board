@@ -73,6 +73,11 @@ function judge(comp, w, h, n) {
     const qa = polyArea(q) / n;
     if (qa > 0.92) return { corners: null, why: "fills the picture", area: round(qa), mask, quad: q };
     if (qa < 0.12 || !convex(q)) return { corners: null, why: "no shape", area: round(qa), mask, quad: q };
+    // Dec 3: held close to the front camera, the page ran off the top or bottom and the picture's edge was taken as the
+    // page's (saved 620 x 659, part of the page lost). A patch lying along any edge of the picture is not a whole page.
+    const run = (len, at) => { let c = 0; for (let k = 0; k < len; k++) if (mask[at(k)]) c++; return c / len; };
+    const off = Math.max(run(w, (k) => k), run(w, (k) => (h - 1) * w + k), run(h, (k) => k * w), run(h, (k) => k * w + w - 1));
+    if (off > 0.1) return { corners: null, why: "runs off the picture", area: round(qa), mask, quad: q };
     const s = q.map((p, i) => Math.hypot(q[(i + 1) % 4][0] - p[0], q[(i + 1) % 4][1] - p[1]));
     const wide = (s[0] + s[2]) / 2, tall = (s[1] + s[3]) / 2, shape = Math.min(wide, tall) / Math.max(wide, tall);
     if (shape < 0.45) return { corners: null, why: "not page-shaped", shape: round(shape), area: round(qa), mask, quad: q };

@@ -4,7 +4,7 @@
    900,000 characters, so one page fits one saved document). No network here: the student page uploads.
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
-import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=2";
+import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=3";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
 // Half a page, plus a little past the middle so the two halves overlap (a line shown twice beats a line lost).
@@ -105,7 +105,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         if (small.width !== w) { small.width = w; small.height = h; }
         sx.drawImage(vid, 0, 0, w, h);
         const r = findPaper(paperGrey(sx.getImageData(0, 0, w, h).data, w * h), w, h);
-        if (!r.corners) { live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = ""; return; }
+        if (!r.corners) { live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = r.why === "runs off the picture" ? "Move back a little: show the whole page" : ""; return; }
         const moved = live.prev ? Math.max(...r.corners.map((p, i) => Math.hypot(p[0] - live.prev[i][0], p[1] - live.prev[i][1]))) : 99;
         live.still = moved <= Math.max(2.5, w * 0.012) ? live.still + 1 : 0;
         live.prev = r.corners; live.hint = r.corners.map(([x, y]) => [x / w, y / h]);
