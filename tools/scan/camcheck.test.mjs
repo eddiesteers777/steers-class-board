@@ -40,6 +40,37 @@ const clip = await p.evaluate(() => navigator.clipboard.readText());
 assert.match(clip, /Page width in pixels: \d+/); assert.ok(!clip.includes("data:image")); ok("Copy results holds device facts, no picture");
 
 await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0); ok("Take another returns to the live camera");
+// Fix corners: a photo (through the Camera app button) of a tilted white page on a dark desk. Drag the four dots onto
+// the page's corners; the straightened page must be all page (white), the right shape, and no longer warned dark.
+const C = [[260, 140], [700, 190], [650, 760], [190, 690]];   // the page's corners in the photo (1000 x 900); its longer sides are 466 and 572, the size it is straightened to
+await p.evaluate((C) => new Promise((done) => {
+    const c = document.createElement("canvas"); c.width = 1000; c.height = 900; const x = c.getContext("2d");
+    x.fillStyle = "#080808"; x.fillRect(0, 0, 1000, 900); x.fillStyle = "#f4f4f4"; x.beginPath(); C.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill();
+    c.toBlob((b) => { const dt = new DataTransfer(); dt.items.add(new File([b], "desk.png", { type: "image/png" })); const fin = document.querySelector("#fin"); fin.files = dt.files; fin.dispatchEvent(new Event("change")); done(); }, "image/png");
+}), C);
+await p.waitForSelector("#qwarn");
+assert.match(await p.textContent("#qwarn"), /looks dark/); ok("a dark photo gets the light warning (and can still be kept)");
+await p.click("#fix"); await p.waitForSelector(".scedh"); await p.waitForTimeout(400);   // the card slides in for 0.28 s
+for (let i = 0; i < 4; i++) {
+    const geo = await p.evaluate(() => { const r = document.querySelector("#eds").getBoundingClientRect(); return { x: r.left, y: r.top, k: r.width / 1000 }; });
+    const h = (await p.$$(".scedh"))[i], b = await h.boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
+    await p.mouse.move(geo.x + C[i][0] * geo.k, geo.y + C[i][1] * geo.k, { steps: 5 }); await p.mouse.up();
+}
+await p.click("#done"); await p.waitForSelector(".scshot");
+const fixed = await p.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data; let dark = 0; for (let k = 0; k < d.length; k += 4) if (d[k] < 128) dark++;
+    done({ w: i.width, h: i.height, dark: dark / (d.length / 4) }); }; i.src = document.querySelector(".scshot").src; }));
+assert.ok(fixed.dark < 0.02, "dark share " + fixed.dark); assert.ok(Math.abs(fixed.w / fixed.h - 466 / 572) < 0.03, "shape " + fixed.w + "x" + fixed.h);
+assert.ok(!/looks dark/.test((await p.textContent("main")))); assert.match(await p.textContent("#facts"), /corners moved by hand/);
+ok("Fix corners straightens the tilted page: " + fixed.w + "×" + fixed.h + ", " + (fixed.dark * 100).toFixed(1) + "% desk left");
+await p.click("#fix"); await p.waitForSelector(".scedh"); await p.waitForTimeout(400);   // the card slides in for 0.28 s
+const hs = await p.$$(".scedh"), b0 = await hs[0].boundingBox(), b2 = await hs[2].boundingBox();
+await p.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await p.mouse.down(); await p.mouse.move(b2.x + b2.width / 2 + 30, b2.y + b2.height / 2 + 30, { steps: 4 }); await p.mouse.up();
+await p.click("#done"); await p.waitForSelector("text=The dots crossed over"); ok("crossed corners are refused with a plain message");
+await p.click("#cancel"); await p.waitForSelector(".scshot");
+
 assert.deepEqual(errs, []);
 const allowed = new Set(["127.0.0.1:5000", "fonts.googleapis.com", "fonts.gstatic.com"]);
 assert.deepEqual([...hosts].filter((h) => !allowed.has(h)), []); ok("no network beyond the page's files and fonts (nothing uploaded)");
