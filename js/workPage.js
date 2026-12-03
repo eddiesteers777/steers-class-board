@@ -9,12 +9,13 @@
      work/k_<period>   { notes: { "<roster name>": "private teacher note" }, at }
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { mountStudentsShell } from "./studentsShell.js?v=3";
+import { mountStudentsShell } from "./studentsShell.js?v=4";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import * as W from "./workCore.js?v=1";
 import { mountScans } from "./scanCollect.js?v=2";
+import { mountPhoneScan } from "./teacherScan.js?v=2";
 
 mountStudentsShell("work.html");
 const params = new URLSearchParams(location.search);
@@ -36,7 +37,7 @@ const remember = (k, v) => { try { if (v === undefined) return localStorage.getI
 
 let index = [], rosters = {}, cur = null, imgs = new Map(), unsub = new Map(), busy = false;
 let period = [params.get("per"), sharedPeriod(""), remember("period")].find((p) => p && PERIODS.some((x) => x[0] === p)) || "1st";
-let view = ["week", "kid", "in", "scan"].includes(remember("view")) ? remember("view") : "week";
+let view = ["week", "kid", "in", "scan", "phone"].includes(remember("view")) ? remember("view") : "week";
 let weekKey = "", kid = params.get("kid") || "", lastView = "week";
 const full = new Map(), fullUnsub = new Map();   // set docs for the By student view, this period only
 let kidNotes = {}, kidNotesUnsub = null;
@@ -96,10 +97,11 @@ async function saveSetDoc(set) {
 /* ---------- views ---------- */
 function show(v) {
     if (v !== "set" && v !== "match") { view = v; remember("view", v); }
-    ["weekView", "kidView", "inView", "scanView", "matchView", "setView"].forEach((id) => { $(id).hidden = id !== v + "View"; });
+    ["weekView", "kidView", "inView", "scanView", "phoneView", "matchView", "setView"].forEach((id) => { $(id).hidden = id !== v + "View"; });
+    if (v !== "phone") phone.stop();   // the camera is only on while Scan with my phone is showing
     [...$("viewTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
     document.querySelector(".wk-bar").hidden = v === "match";
-    if (v === "week") drawWeek(); else if (v === "kid") drawKid(); else if (v === "in") drawIn(); else if (v === "scan") scans.draw();
+    if (v === "week") drawWeek(); else if (v === "kid") drawKid(); else if (v === "in") drawIn(); else if (v === "scan") scans.draw(); else if (v === "phone") phone.draw();
     scrollTo({ top: 0 });
 }
 function draw() {
@@ -782,6 +784,36 @@ const scans = mountScans({
     host: $("scanBody"), store, demo, period: () => period, roster, periods: PERIODS.map(([k, label]) => [k, label]), todayIso, fmtDate, status,
     fileInto: scanSet, addPages: scanPages,
     openSet: (id, set) => { period = set.period; weekKey = fileOf(set.date).key; lastView = "week"; openSet(id, set); },
+});
+
+/* ---------- Scan with my phone (the teacher scans each student's papers; js/teacherScan.js) ---------- */
+/** One page into an assignment (a new assignment is saved with its first page). Returns the page id. */
+async function phonePage(set, who, pg) {
+    busy = true;
+    try {
+        const pid = newId();
+        await store.save("work/p_" + pid, { img: pg.img, w: pg.w, h: pg.h, set: set.id, at: Date.now() });
+        imgs.set(pid, { img: pg.img, w: pg.w, h: pg.h });
+        set.pages.push({ p: pid, s: who, b: pg.bytes, w: pg.w, h: pg.h, at: Date.now(), by: "phone" });
+        await saveSetDoc(set);
+        return pid;
+    } finally { busy = false; }
+}
+async function phoneRemove(set, pid) {
+    busy = true;
+    try {
+        await store.save("work/p_" + pid, { removed: true, at: Date.now() });
+        set.pages = set.pages.filter((p) => p.p !== pid); imgs.delete(pid);
+        await saveSetDoc(set);
+    } finally { busy = false; }
+}
+const phone = mountPhoneScan({
+    host: $("phoneBody"), periods: PERIODS.map(([k, label]) => [k, label]), period: () => period, roster, todayIso, fmtDate, status,
+    setPeriod: (k) => { period = k; saveSharedPeriod(k); remember("period", k); [...$("periodTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === period))); spaceLine(); },
+    sets: (per, from) => index.filter((m) => m.period === per && !m.cleared && String(m.date) >= from).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    full: async (ids) => (await fullSets(ids)).filter((d) => d && d.title),
+    newSet: scanSet, addPage: phonePage, removePage: phoneRemove,
+    open: (set) => { period = set.period; weekKey = fileOf(set.date).key; lastView = "week"; openSet(set.id, set); },
 });
 
 /* ---------- start ---------- */

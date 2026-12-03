@@ -82,10 +82,10 @@ function guideBox(view, vw, vh, aspect) {
  * picture and its outline is drawn over the preview; once the paper has been found and held still for about a second,
  * onAuto() is called once (the page then takes the picture, as if Take picture was tapped). The button still works.
  */
-export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null } = {}) {
+export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null, photoOnly = false } = {}) {
     host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div>
       <svg class="sclive" aria-hidden="true"><polygon></polygon></svg><div class="schold" aria-live="polite"></div>
-      <div class="scbusy" role="status"><span>Cleaning up your scan…</span></div></div>`;
+      <div class="scbusy" role="status"><span>${photoOnly ? "Straightening the page…" : "Cleaning up your scan…"}</span></div></div>`;
     const view = host.firstElementChild, vid = view.querySelector("video"), guide = view.querySelector(".scguide");
     const svg = view.querySelector(".sclive"), poly = svg.querySelector("polygon"), hold = view.querySelector(".schold");
     vid.id = "vid"; view.id = "view"; guide.id = "guide";
@@ -127,7 +127,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
     return {
         vid,
         setMirror: (on) => { live.mirror = on; vid.classList.toggle("mirror", on); },
-        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); view.classList.add("busy"); return snap(cam, vid, view, aspect, live.hint, how, live.mirror).finally(() => view.classList.remove("busy")); },
+        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); view.classList.add("busy"); return snap(cam, vid, view, aspect, live.hint, how, live.mirror, photoOnly).finally(() => view.classList.remove("busy")); },
         stop: () => { live.on = false; clearTimeout(live.timer); },
         resume: () => { if (onAuto && whole(aspect)) { live.on = true; live.fired = false; live.still = 0; live.armed = Date.now() + 1200; tick(); } },
     };
@@ -143,7 +143,7 @@ const RAW_MAX = 4096;   // the whole picture is kept (up to this size) so the co
  * Resolves a shot (see finish()).
  */
 const FRAMES = 5;
-async function snap(cam, vid, view, aspect, hint = null, how = "button", mirror = false) {
+async function snap(cam, vid, view, aspect, hint = null, how = "button", mirror = false, photoOnly = false) {
     const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh, aspect).f;
     const pw = +(String(cam.info.photo || "").match(/^(\d+)/) || [])[1] || 0, burst = whole(aspect) && pw <= vw * 1.2;
     let src = null, source = "live video frame", frames = [];
@@ -164,10 +164,10 @@ async function snap(cam, vid, view, aspect, hint = null, how = "button", mirror 
     }
     const W = raw.width, H = raw.height, x0 = f.x * W, y0 = f.y * H, x1 = (f.x + f.w) * W, y1 = (f.y + f.h) * H;
     const guide = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    if (!whole(aspect)) return finish({ raw, corners: guide, source, guide: true, how });   // halves: the guide, as before
+    if (!whole(aspect)) return finish({ raw, corners: guide, source, guide: true, how, photoOnly });   // halves: the guide, as before
     let auto = locate(raw);   // Phase 3a: the paper's own corners when they can be found, else the guide's
     if (!auto.corners && hint) auto = { corners: hint.map(([fx, fy]) => [fx * W, fy * H]), why: "found", detail: "found in the live picture (" + auto.detail + " in the photo)" };
-    return finish({ raw, frames, corners: auto.corners || guide, source, guide: !auto.corners, auto, how, mirror });
+    return finish({ raw, frames, corners: auto.corners || guide, source, guide: !auto.corners, auto, how, mirror, photoOnly });
 }
 const nextFrame = (vid) => new Promise((ok) => {
     let done = false; const go = () => { if (!done) { done = true; ok(); } };
@@ -225,8 +225,8 @@ export async function finish(shot) {
     const side = !wide && lines.dir === "down" ? ((shot.spin || 0) % 2 ? "" : "side") : "";
     if (turn) page = rotate(page, turn);
     const q = quality(page);
-    const c = await clean(page);
-    return { ...shot, ...pick(shot, c), q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn, lines: side || (wide ? lines.dir : ""), sideways: !!side, letter: fit.was, clean: c.stats } };
+    const c = await clean(page, shot.photoOnly);
+    return { ...shot, ...pick(shot.photoOnly ? { ...shot, look: "photo" } : shot, c), q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn, lines: side || (wide ? lines.dir : ""), sideways: !!side, letter: fit.was, clean: c.stats } };
 }
 /**
  * Dec 3: a page held up to the camera is tipped a little, so it looks shorter than it is (saved 612 x 711, letter would
@@ -328,8 +328,11 @@ export async function stitch(top, bottom) {
  * the student can keep instead if the clean scan lost something (highlighter, colour, light shading). Both through
  * Student Work's shrink() (size and compression only). { clean, photo, stats }.
  */
-export async function clean(page) {
+export async function clean(page, photoOnly = false) {
     await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));   // let "Cleaning up your scan…" show first
+    // Dec 3, Teacher scan on Eddie's phone: "it would just be a photo" (found, straightened, letter shape, frames, turned;
+    // no clean-up). The photo only, through the same shrink().
+    if (photoOnly) return { photo: await shrink(await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95)), { grey: false }), stats: null };
     const k = Math.min(2, 1400 / Math.max(page.width, page.height)), w = Math.round(page.width * Math.max(1, k)), h = Math.round(page.height * Math.max(1, k));
     const big = document.createElement("canvas"); big.width = w; big.height = h;
     const bx = big.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = "high"; bx.drawImage(page, 0, 0, w, h);
