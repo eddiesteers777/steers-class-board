@@ -43,6 +43,11 @@
           "type": 301
         },
         {
+          "source": "/scan",
+          "destination": "/scan.html",
+          "type": 301
+        },
+        {
           "source": "/tv",
           "destination": "/tv.html",
           "type": 301

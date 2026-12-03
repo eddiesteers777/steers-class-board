@@ -21,7 +21,7 @@ const TABS = [
     ["today", "Today", "sun", [["progress.html", "today", "Today"]]],
     ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"]]],
     ["standards", "Standards", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
-    ["work", "Work", "clip", [["assign.html", "list", "Assignments"], ["fluency.html", "checks", "Fact Blitz"], ["fluency.html", "extra", "Extra time"], ["work.html", "week", "Papers"], ["work.html", "in", "Bring in a stack"]]],
+    ["work", "Work", "clip", [["assign.html", "list", "Assignments"], ["fluency.html", "checks", "Fact Blitz"], ["fluency.html", "extra", "Extra time"], ["work.html", "week", "Papers"], ["work.html", "in", "Bring in a stack"], ["work.html", "scan", "Collect scans"]]],
     ["grades", "Grades", "book", [["grades.html", "table", "Gradebook"], ["grades.html", "add", "Add scores"], ["assign.html", "table", "Assignment table"], ["data.html", "", "Class Data"], ["grades.html", "setup", "Setup"]]]
 ];
 const ICON = {
