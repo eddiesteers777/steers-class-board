@@ -244,7 +244,7 @@ function testResult(shot) {
       <div class="prow"><button class="pbtn go" id="copy">Copy results</button>
         ${lookHtml(shot)}${fixHtml(shot)}
         <button class="pbtn ghost" id="again">Take another</button>
-        <a class="pbtn ghost scsave" id="save" download="camera-check.jpg" href="${out.url}">Save this picture</a></div>
+        <button class="pbtn ghost" id="save">Save this picture</button></div>
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
         ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.found === "found" ? ", cut at the paper's edges" : m.cropped ? ", cut to the frame" : "")],
@@ -254,6 +254,7 @@ function testResult(shot) {
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
         ["Fits one saved page", out.url.length <= CAP ? "yes (" + Math.round(out.url.length / CAP * 100) + "% of the limit)" : "NO, too big"]]);
     $("#copy", c).onclick = () => copy(c);
+    $("#save", c).onclick = () => savePicture(c, out.url, shot.look === "photo" ? "photo" : "scan");
     wireFix(c, shot, testResult); wireLook(c, shot, testResult);
     $("#again", c).onclick = () => (cam && cam.track.readyState === "live" ? testCam() : testIntro());
 }
@@ -282,6 +283,27 @@ function summary() {
     if (l && l.halves) lines.push("Taken as: two halves (top, then bottom)");
     lines.push("Mirrored preview: " + (mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
     return lines.join("\n");
+}
+/**
+ * Dec 3: on the iPhone the old download link did nothing. Phones and tablets that can share a file (iPhone, iPad,
+ * Android) get the share sheet: Save Image, AirDrop, Messages. Everything else (a Chromebook) downloads the file.
+ * Camera check only; the picture goes nowhere unless the person picks somewhere in the share sheet.
+ */
+async function savePicture(c, url, look) {
+    const note = $("#note", c), name = "camera-check-" + look + "-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".jpg";
+    note.classList.remove("err");
+    try {
+        const blob = await (await fetch(url)).blob(), file = new File([blob], name, { type: "image/jpeg" });
+        if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); note.textContent = "Shared. On an iPhone, pick Save Image to put it in Photos."; }
+            catch (e) { note.textContent = e && e.name === "AbortError" ? "Not saved." : "Sharing did not work. Press and hold the picture, or take a screenshot."; }
+            return;
+        }
+        const a = document.createElement("a"), href = URL.createObjectURL(blob);
+        a.href = href; a.download = name; document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 10000);
+        note.textContent = "Saved as " + name + " (in Downloads).";
+    } catch { note.textContent = "Saving did not work here. Press and hold the picture, or take a screenshot."; note.classList.add("err"); }
 }
 async function copy(c) {
     const text = summary(), note = $("#note", c);
