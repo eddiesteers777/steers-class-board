@@ -5,6 +5,7 @@
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
 import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=3";
+import { cleanGrey } from "./scanClean.js?v=1";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
 export const SIDE = 11 / 8.5;    // letter paper held sideways (Dec 3: on a 1280 x 720 camera a sideways page gets about 700 px across, upright about 540)
@@ -83,7 +84,8 @@ function guideBox(view, vw, vh, aspect) {
  */
 export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null } = {}) {
     host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div>
-      <svg class="sclive" aria-hidden="true"><polygon></polygon></svg><div class="schold" aria-live="polite"></div></div>`;
+      <svg class="sclive" aria-hidden="true"><polygon></polygon></svg><div class="schold" aria-live="polite"></div>
+      <div class="scbusy" role="status"><span>Cleaning up your scan…</span></div></div>`;
     const view = host.firstElementChild, vid = view.querySelector("video"), guide = view.querySelector(".scguide");
     const svg = view.querySelector(".sclive"), poly = svg.querySelector("polygon"), hold = view.querySelector(".schold");
     vid.id = "vid"; view.id = "view"; guide.id = "guide";
@@ -125,7 +127,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
     return {
         vid,
         setMirror: (on) => { live.mirror = on; vid.classList.toggle("mirror", on); },
-        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); return snap(cam, vid, view, aspect, live.hint, how, live.mirror); },
+        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); view.classList.add("busy"); return snap(cam, vid, view, aspect, live.hint, how, live.mirror).finally(() => view.classList.remove("busy")); },
         stop: () => { live.on = false; clearTimeout(live.timer); },
         resume: () => { if (onAuto && whole(aspect)) { live.on = true; live.fired = false; live.still = 0; live.armed = Date.now() + 1200; tick(); } },
     };
@@ -212,13 +214,28 @@ export async function fromFile(f) {
  * new corners to redo the cut.
  */
 export async function finish(shot) {
-    let page = warp(shot.raw, shot.corners), used = 1;
+    const fit = letterFit(shot.corners);
+    let page = warp(shot.raw, shot.corners, fit.w, fit.h), used = 1;
     if (shot.frames && shot.frames.length) ({ page, used } = stack(page, shot.frames.map((fr) => warp(fr, shot.corners, page.width, page.height))));
     const turn = (turnFor(shot) + (shot.spin || 0)) % 4;
     if (turn) page = rotate(page, turn);
     const q = quality(page);
-    const out = await clean(page);
-    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn } };
+    const c = await clean(page);
+    return { ...shot, ...pick(shot, c), q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn, letter: fit.was, clean: c.stats } };
+}
+/**
+ * Dec 3: a page held up to the camera is tipped a little, so it looks shorter than it is (saved 612 x 711, letter would
+ * be 612 x 792). When the measured shape is close to letter paper (short side 0.72 to 0.88 of the long side; letter is
+ * 0.77), the page is straightened to exactly 8.5 x 11, keeping the measured short side (its pixels across). Other shapes
+ * (a half sheet, a card) keep their own. { w, h, was } or {} (warp's own size).
+ */
+function letterFit(c) {
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const wide = Math.max(d(c[0], c[1]), d(c[3], c[2])), tall = Math.max(d(c[0], c[3]), d(c[1], c[2]));
+    const short = Math.min(wide, tall), long = Math.max(wide, tall), r = short / long, L = 8.5 / 11;
+    if (r < 0.72 || r > 0.88 || Math.abs(r - L) < 0.005) return {};
+    const k = Math.min(1, 1400 / (short / L)), sw = Math.round(short * k), lw = Math.round(short / L * k);
+    return wide >= tall ? { w: lw, h: sw, was: Math.round(r * 100) / 100 } : { w: sw, h: lw, was: Math.round(r * 100) / 100 };
 }
 /**
  * Quarter turns (clockwise) to stand the page up. A page held sideways (wider than tall in the picture) is held with
@@ -291,62 +308,32 @@ export async function stitch(top, bottom) {
     const page = document.createElement("canvas"); page.width = w; page.height = ha + hb;
     const x = page.getContext("2d"); x.drawImage(a, 0, 0, w, ha); x.drawImage(b, 0, ha, w, hb);
     const q = quality(page);
-    const out = await clean(page);
-    return { parts: [top, bottom], out, q, meta: { source: top.source + ", two halves", srcW: top.raw.width, srcH: top.raw.height, pageW: w, pageH: ha + hb, cropped: true, halves: true, moved: !!(top.moved || bottom.moved) } };
-}
-
-/** The page -> the saved JPEG: pencil cleanup first, then Student Work's shrink() (size and compression only). */
-async function clean(page) {
-    pencilLook(page);
-    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
-    return shrink(blob, { grey: false });
+    const c = await clean(page);
+    return { parts: [top, bottom], look: top.look, ...pick(top, c), q, meta: { source: top.source + ", two halves", srcW: top.raw.width, srcH: top.raw.height, pageW: w, pageH: ha + hb, cropped: true, halves: true, moved: !!(top.moved || bottom.moved), clean: c.stats } };
 }
 
 /**
- * Darker pencil (Dec 3, 2026, Eddie: whole-page scans from the 720p camera were "barely readable"). A camera page is
- * lit unevenly, so one paper level for the whole page (Student Work's copier cleanup) leaves pencil grey and shadows
- * dark. Here the paper's own brightness is found everywhere on the page (a small copy, ink removed with a "brightest
- * nearby" filter, smoothed back up), each pixel is divided by it so the paper is white edge to edge, and the curve
- * then pulls light grey pencil down toward black. It makes strokes bolder; it cannot add detail the camera did not see.
- * Only student scans use it; copier uploads keep their own cleanup.
+ * The page -> two saved JPEGs (Dec 3, Eddie: "refine the image to make the contrast between the white and black
+ * deeper"): the clean scan (js/scanClean.js: paper white, this student's pencil black, on a copy enlarged up to twice
+ * so stroke edges come out smooth) and the plain photo (the straightened page as the camera saw it, in colour), which
+ * the student can keep instead if the clean scan lost something (highlighter, colour, light shading). Both through
+ * Student Work's shrink() (size and compression only). { clean, photo, stats }.
  */
-export function pencilLook(page) {
-    const W = page.width, H = page.height, ctx = page.getContext("2d", { willReadFrequently: true });
-    const img = ctx.getImageData(0, 0, W, H), d = img.data;
-    // the paper's brightness: a copy about 1/16 the size, the brightest pixel nearby (twice), then smoothed back up
-    const sw = Math.max(4, Math.round(W / 16)), sh = Math.max(4, Math.round(H / 16));
-    const small = document.createElement("canvas"); small.width = sw; small.height = sh;
-    const sx = small.getContext("2d", { willReadFrequently: true }); sx.imageSmoothingQuality = "high"; sx.drawImage(page, 0, 0, sw, sh);
-    let g = lum(sx.getImageData(0, 0, sw, sh).data, sw * sh);
-    for (let r = 0; r < 2; r++) g = maxNear(g, sw, sh);
-    const sd = sx.createImageData(sw, sh);
-    for (let i = 0; i < sw * sh; i++) { sd.data[i * 4] = sd.data[i * 4 + 1] = sd.data[i * 4 + 2] = g[i]; sd.data[i * 4 + 3] = 255; }
-    sx.putImageData(sd, 0, 0);
-    const big = document.createElement("canvas"); big.width = W; big.height = H;
-    const bx = big.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingQuality = "high"; bx.filter = "blur(" + Math.max(2, Math.round(W / 60)) + "px)";
-    bx.drawImage(small, 0, 0, W, H);
-    const bg = bx.getImageData(0, 0, W, H).data;
-    for (let i = 0; i < d.length; i += 4) {
-        const y = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114, paper = Math.max(40, bg[i]);
-        let r = y / paper;                                     // 1 = paper, lower = ink
-        r = (r - INK) / (PAPER - INK); r = r < 0 ? 0 : r > 1 ? 1 : r;
-        const v = Math.round(255 * Math.pow(r, GAMMA));        // the curve darkens light grey pencil
-        d[i] = d[i + 1] = d[i + 2] = v;
-    }
-    ctx.putImageData(img, 0, 0);
+export async function clean(page) {
+    await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));   // let "Cleaning up your scan…" show first
+    const k = Math.min(2, 1400 / Math.max(page.width, page.height)), w = Math.round(page.width * Math.max(1, k)), h = Math.round(page.height * Math.max(1, k));
+    const big = document.createElement("canvas"); big.width = w; big.height = h;
+    const bx = big.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = "high"; bx.drawImage(page, 0, 0, w, h);
+    const img = bx.getImageData(0, 0, w, h), d = img.data, { out, stats } = cleanGrey(lum(d, w * h), w, h);
+    for (let i = 0; i < w * h; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = out[i]; d[i * 4 + 3] = 255; }
+    bx.putImageData(img, 0, 0);
+    const jpeg = (c) => new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.95));
+    return { clean: await shrink(await jpeg(big), { grey: false }), photo: await shrink(await jpeg(page), { grey: false }), stats };
 }
-// r (pixel ÷ paper) at or below INK is black, at or above PAPER is white; GAMMA above 1 darkens what is in between.
-const INK = 0.55, PAPER = 0.95, GAMMA = 2;
+/** The saved picture for this shot: the clean scan unless the student picked the photo. */
+function pick(shot, looks) { return { looks, out: looks[shot.look === "photo" ? "photo" : "clean"] }; }
+
 function lum(d, n) { const y = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) y[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; return y; }
-function maxNear(a, w, h) {
-    const o = new Uint8ClampedArray(a.length);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        let m = 0;
-        for (let dj = -1; dj <= 1; dj++) { const y = j + dj; if (y < 0 || y >= h) continue; for (let di = -1; di <= 1; di++) { const x = i + di; if (x < 0 || x >= w) continue; const v = a[y * w + x]; if (v > m) m = v; } }
-        o[j * w + i] = m;
-    }
-    return o;
-}
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** The homography taking the unit square's corners to the quad q (4 points). Returns [a..h] with i = 1. */

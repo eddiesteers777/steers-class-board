@@ -61,7 +61,9 @@ await send(`x.fillStyle = "#080808"; x.fillRect(0, 0, 1000, 900); x.fillStyle = 
 await p.waitForFunction(() => /Paper found/.test(document.querySelector("#facts")?.textContent || "") && !/no contrast/.test(document.querySelector("#facts").textContent));
 const auto = await shotStats();
 assert.match(await p.textContent("#facts"), /Paper foundyes/); assert.ok(!/looks dark/.test(await p.textContent("main")));
-assert.ok(auto.dark < 0.02, "dark share " + auto.dark); assert.ok(Math.abs(auto.w / auto.h - 466 / 572) < 0.03, "shape " + auto.w + "x" + auto.h);
+// its sides measure 466 and 572 (0.81): close to letter, so it is straightened to exactly 8.5 x 11 (Dec 3: a tipped page came out squashed)
+assert.ok(auto.dark < 0.02, "dark share " + auto.dark); assert.ok(Math.abs(auto.w / auto.h - 8.5 / 11) < 0.01, "shape " + auto.w + "x" + auto.h);
+assert.match(await p.textContent("#facts"), /Shapeset to letter paper \(it measured 0\.8/);
 await p.click("#copy"); await p.waitForSelector("text=Copied."); assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Paper found: yes/);
 ok("Phase 3a: the tilted page is found and straightened by itself: " + auto.w + "×" + auto.h + ", " + (auto.dark * 100).toFixed(1) + "% desk left");
 // Fix corners still works from the found corners: drag the four dots onto the page's corners again
@@ -74,7 +76,7 @@ for (let i = 0; i < 4; i++) {
 }
 await p.click("#done"); await p.waitForSelector(".scshot");
 const fixed = await shotStats();
-assert.ok(fixed.dark < 0.02, "dark share " + fixed.dark); assert.ok(Math.abs(fixed.w / fixed.h - 466 / 572) < 0.03, "shape " + fixed.w + "x" + fixed.h);
+assert.ok(fixed.dark < 0.02, "dark share " + fixed.dark); assert.ok(Math.abs(fixed.w / fixed.h - 8.5 / 11) < 0.01, "shape " + fixed.w + "x" + fixed.h);
 assert.ok(!/looks dark/.test((await p.textContent("main")))); assert.match(await p.textContent("#facts"), /corners moved by hand/);
 ok("Fix corners straightens the tilted page: " + fixed.w + "×" + fixed.h + ", " + (fixed.dark * 100).toFixed(1) + "% desk left");
 await p.click("#fix"); await p.waitForSelector(".scedh"); await p.waitForTimeout(400);   // the card slides in for 0.28 s
@@ -82,6 +84,14 @@ const hs = await p.$$(".scedh"), b0 = await hs[0].boundingBox(), b2 = await hs[2
 await p.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await p.mouse.down(); await p.mouse.move(b2.x + b2.width / 2 + 30, b2.y + b2.height / 2 + 30, { steps: 4 }); await p.mouse.up();
 await p.click("#done"); await p.waitForSelector("text=The dots crossed over"); ok("crossed corners are refused with a plain message");
 await p.click("#cancel"); await p.waitForSelector(".scshot");
+// Eddie's Dec 3 check: a page held sideways and tipped, measuring 711 x 612 in the picture, was saved 612 x 711 (squashed).
+// Now: turned upright AND set to letter shape, 612 across and 792 tall.
+await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && document.querySelector("#fin"));
+await send(`x.fillStyle = "#101010"; x.fillRect(0, 0, 1000, 900); x.fillStyle = "#f2f2f2"; x.fillRect(120, 150, 711, 612);`);
+await p.waitForFunction(() => /Turned upright/.test(document.querySelector("#facts")?.textContent || ""));
+const sq = await shotStats();
+assert.ok(Math.abs(sq.w / sq.h - 8.5 / 11) < 0.01 && sq.h === 1400, "saved " + sq.w + "x" + sq.h);   // the clean scan enlarges the page to 1400 tall (612 across before that) assert.ok(sq.dark < 0.02);
+ok("a sideways page measuring 711 × 612 (Eddie's squashed one) is saved upright at letter shape: " + sq.w + "×" + sq.h + " (enlarged)");
 
 assert.deepEqual(errs, []);
 const allowed = new Set(["127.0.0.1:5000", "fonts.googleapis.com", "fonts.gstatic.com"]);
@@ -119,6 +129,12 @@ ok("sideways frame: " + side.join("×") + " upright (standing up it was 523 acro
 const before = await p3.$eval(".scshot", (i) => i.src); await p3.click("#rot"); await p3.waitForFunction((b) => document.querySelector(".scshot")?.src && document.querySelector(".scshot").src !== b, before);
 const rot = await p3.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done([i.width, i.height]); i.src = document.querySelector(".scshot").src; }));
 assert.deepEqual(rot, [side[1], side[0]]); ok("Rotate turns the page a quarter turn");
+// Clean scan or photo: the student can keep the plain photo instead, and switch back
+assert.match(await p3.textContent("#facts"), /Saved asthe clean scan/); const cleanSrc = await p3.$eval(".scshot", (i) => i.src);
+await p3.click("#look"); await p3.waitForFunction((b) => document.querySelector(".scshot")?.src !== b, cleanSrc);
+assert.match(await p3.textContent("#facts"), /Saved asthe photo/); assert.match(await p3.textContent("#look"), /Use the clean scan/);
+await p3.click("#look"); await p3.waitForFunction((b) => document.querySelector(".scshot")?.src === b, cleanSrc);
+ok("Use the photo instead / Use the clean scan switch the saved picture");
 await p3.click("#again");
 await ready(); await p3.check("#two"); await ready();
 assert.match(await p3.textContent(".scstep"), /Step 1 of 2: the top half/);
@@ -136,7 +152,7 @@ await p3.click("#copy"); await p3.waitForSelector("text=Copied."); assert.match(
 // or two. Lined up and averaged: the grain drops (about 14 -> about 6) and the line stays sharp, not smeared; a copy
 // of something else (the paper moved) is left out.
 const st = await p3.evaluate(async () => {
-    const { stack } = await import("/js/scanCam.js?v=9");
+    const { stack } = await import("/js/scanCam.js?v=10");
     const W = 400, H = 500; let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
     const make = (ox, oy, other) => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), d = x.createImageData(W, H);
@@ -153,30 +169,36 @@ const st = await p3.evaluate(async () => {
 assert.equal(st.used, 5); assert.ok(st.after < st.before * 0.6, "grain " + st.before.toFixed(1) + " -> " + st.after.toFixed(1));
 assert.ok(st.line < 110 && st.beside > 180, "line " + st.line.toFixed(0) + ", beside it " + st.beside.toFixed(0));
 ok("frames combined: grain " + st.before.toFixed(1) + " -> " + st.after.toFixed(1) + ", pencil line stays sharp (" + st.line.toFixed(0) + " on it, " + st.beside.toFixed(0) + " beside), the odd copy left out");
-// Darker pencil: a page lit from one side (paper 235 down to 120) with faint pencil strokes (25 below the paper there).
-// The old copier cleanup leaves the shadowed side grey and the strokes faint; the scan cleanup makes the paper white
-// everywhere and the strokes clearly darker than the paper on both sides.
-const pen = await p3.evaluate(async () => {
-    const { pencilLook } = await import("/js/scanCam.js?v=9");
-    const W = 800, H = 1000, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
-    const paperAt = (px) => 235 - 115 * px / W;
-    for (let i = 0; i < W; i++) { const v = paperAt(i) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, H); }
-    const strokes = [[100, 300], [650, 300]];   // a stroke on the bright side and one in the shadow
-    strokes.forEach(([sx, sy]) => { for (let i = sx; i < sx + 60; i++) { const v = (paperAt(i) - 25) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, sy, 1, 3); } });
-    pencilLook(c);
-    const g = (px, py) => c.getContext("2d").getImageData(px, py, 1, 1).data[0];
-    // camera grain on blank paper (a little brightness noise everywhere) must stay white, not turn into grey specks
-    const n = document.createElement("canvas"); n.width = 600; n.height = 600; const nx = n.getContext("2d"), nd = nx.createImageData(600, 600);
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < nd.data.length; i += 4) { const v = 200 + (rnd() + rnd() + rnd() - 1.5) * 12; nd.data[i] = nd.data[i + 1] = nd.data[i + 2] = v; nd.data[i + 3] = 255; }
-    nx.putImageData(nd, 0, 0); pencilLook(n);
-    const o = nx.getImageData(0, 0, 600, 600).data; let speck = 0; for (let i = 0; i < o.length; i += 4) if (o[i] < 200) speck++;
-    return { paperL: g(100, 600), paperR: g(680, 600), inkL: g(130, 301), inkR: g(680, 301), speck: speck / (o.length / 4) };
+// The clean scan (Dec 3, Eddie: "make the contrast between the white and black deeper"): a page the size Eddie's camera
+// gives (612 x 792), lit from one side (paper 235 down to 120), camera grain, faint pencil strokes (25 below the paper)
+// on both sides and an ordinary stroke. Through clean() and the saved JPEG: paper white everywhere, faint pencil dark,
+// enlarged for smooth edges, both pictures (clean scan and photo) under the cap; a blank grainy page stays blank.
+const cl = await p3.evaluate(async () => {
+    const { clean } = await import("/js/scanCam.js?v=11");
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, grain = () => (rnd() + rnd() + rnd() - 1.5) * 8;
+    const make = (marks) => { const W = 612, H = 792, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), d = x.createImageData(W, H);
+        const paperAt = (px) => 235 - 115 * px / W;
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+            let v = paperAt(i);
+            if (marks && j >= 300 && j < 302 && ((i >= 60 && i < 200) || (i >= 420 && i < 560))) v -= 25;   // faint, both sides
+            if (marks && j >= 400 && j < 402 && i >= 60 && i < 560) v *= 0.6;                                // ordinary pencil
+            v += grain(); const k = (j * W + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = v; d.data[k + 3] = 255;
+        }
+        x.putImageData(d, 0, 0); return c; };
+    const read = (url) => new Promise((ok) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0); ok({ w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data }); }; i.src = url; });
+    const t0 = performance.now(), r = await clean(make(true)), ms = performance.now() - t0;
+    const im = await read(r.clean.url), k = im.w / 612;
+    const avg = (x0, y0, x1, y1) => { let s = 0, n = 0; for (let y = Math.round(y0 * k); y < Math.round(y1 * k); y++) for (let x = Math.round(x0 * k); x < Math.round(x1 * k); x++) { s += im.d[(y * im.w + x) * 4]; n++; } return s / n; };
+    const line = (x0, x1, y) => { let m = 255; for (let yy = Math.round((y - 1) * k); yy <= Math.round((y + 3) * k); yy++) { let s = 0, n = 0; for (let x = Math.round(x0 * k); x < Math.round(x1 * k); x++) { s += im.d[(yy * im.w + x) * 4]; n++; } m = Math.min(m, s / n); } return m; };
+    const blank = await read((await clean(make(false))).clean.url); let speck = 0; for (let i = 0; i < blank.d.length; i += 4) if (blank.d[i] < 200) speck++;
+    return { ms: Math.round(ms), w: im.w, h: im.h, paperL: avg(20, 100, 50, 250), paperR: avg(560, 100, 590, 250), faintL: line(70, 190, 300), faintR: line(430, 550, 300), pencil: line(80, 540, 400),
+        cleanChars: r.clean.url.length, photoChars: r.photo.url.length, speck: speck / (blank.d.length / 4) };
 });
-assert.ok(pen.speck < 0.01, "grey specks on blank grainy paper: " + (pen.speck * 100).toFixed(2) + "%"); ok("camera grain on blank paper stays white (" + (pen.speck * 100).toFixed(2) + "% specks)");
-assert.ok(pen.paperL >= 245 && pen.paperR >= 245, "paper " + pen.paperL + "/" + pen.paperR);
-assert.ok(pen.paperL - pen.inkL >= 60 && pen.paperR - pen.inkR >= 60, JSON.stringify(pen));
-ok("darker pencil: paper white on both sides (" + pen.paperL + ", " + pen.paperR + "), faint strokes 25 below the paper become " + (pen.paperL - pen.inkL) + " and " + (pen.paperR - pen.inkR) + " below it");
+assert.ok(cl.paperL >= 250 && cl.paperR >= 250, "paper " + cl.paperL.toFixed(0) + "/" + cl.paperR.toFixed(0));
+assert.ok(cl.faintL < 110 && cl.faintR < 110, "faint " + cl.faintL.toFixed(0) + "/" + cl.faintR.toFixed(0)); assert.ok(cl.pencil < 40, "pencil " + cl.pencil.toFixed(0));
+assert.ok(cl.w >= 1000, "enlarged " + cl.w); assert.ok(cl.cleanChars < 900000 && cl.photoChars < 900000);
+ok("clean scan: paper white on both sides (" + cl.paperL.toFixed(0) + ", " + cl.paperR.toFixed(0) + "), faint pencil 25 below the paper -> " + cl.faintL.toFixed(0) + " and " + cl.faintR.toFixed(0) + ", ordinary pencil " + cl.pencil.toFixed(0) + "; saved " + cl.w + "×" + cl.h + " in " + cl.ms + " ms");
+assert.ok(cl.speck < 0.0005, "specks " + cl.speck); ok("a blank grainy page stays blank (" + (cl.speck * 100).toFixed(3) + "% specks)");
 assert.deepEqual(errs, []);
 await c3.close();
 await b.close(); console.log("camcheck: " + n + " checks passed");
