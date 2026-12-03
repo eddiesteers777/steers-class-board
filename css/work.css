@@ -222,3 +222,5 @@
 .sc-bigu{font-size:1.4rem;color:var(--c-mute);margin:6px 0 0}
 .sc-bigc{font-family:var(--display);font-size:5rem;font-weight:800;letter-spacing:.14em;margin:0;line-height:1.1}
 .sc-qr{width:240px;height:240px;margin:8px auto 14px;display:block}
+.sc-two{display:flex;gap:8px;align-items:flex-start;margin:6px 0 10px;font-size:.92rem;color:var(--c-ink)}
+.sc-two input{margin-top:3px}

@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=3";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=4";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -121,7 +121,7 @@ function wireFix(c, shot, show) {
 function step(halves, part) {
     if (!halves) return { aspect: PAGE, label: "Fill this with the page", line: "" };
     return part ? { aspect: HALF, label: "Bottom half, from just above the middle", line: "Step 2 of 2: now the <b>bottom half</b>. Start just above the middle, so nothing is missed." }
-        : { aspect: HALF, label: "Top half, to just past the middle", line: "Step 1 of 2: the <b>top half</b> of the page, down to just past the middle. This camera reads more when each half fills the frame." };
+        : { aspect: HALF, label: "Top half, to just past the middle", line: "Step 1 of 2: the <b>top half</b> of the page, down to just past the middle. Sharper is on, so each half fills the frame." };
 }
 const fileInput = `<input type="file" class="scfile" id="fin" accept="image/*" capture="environment">`;
 function wireFile(c, done, note) {
@@ -142,7 +142,7 @@ async function startCam(deviceId) {
 /* =====================================================================
    Camera check (?test): device facts only, nothing leaves this page.
    ===================================================================== */
-const T = { error: "", last: null };
+const T = { error: "", last: null, halves: false };   // halves: the "Sharper (two pictures)" switch, off unless tapped
 function testIntro() {
     const c = card(`<h1>Camera check</h1>
       <p class="plead">This checks whether this Chromebook's camera works for scanning paper. Nothing is uploaded or saved:
@@ -185,8 +185,9 @@ function camPicker() {
         `<option value="${esc(d.deviceId)}"${d.deviceId === cam.info.deviceId ? " selected" : ""}>${esc(d.label || "Camera " + (i + 1))}</option>`).join("")}</select>` : "";
 }
 function testCam(part = 0, top = null) {
-    const halves = useHalves(cam), st = step(halves, part);
+    const weak = useHalves(cam), halves = weak && T.halves, st = step(halves, part);
     const c = card(`<h1>Camera check</h1>${st.line ? `<p class="plead scstep">${st.line}</p>` : ""}<div id="pv"></div>${camPicker()}
+      ${weak ? `<label class="sccheck"><input type="checkbox" id="two"${T.halves ? " checked" : ""}> Sharper: two pictures, top half then bottom half (the teacher can turn this on for a scan)</label>` : ""}
       <label class="sccheck"><input type="checkbox" id="mir"${mirror ? " checked" : ""}> Mirror the preview (the saved page is never mirrored)</label>
       <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button></div>${fileInput}
@@ -195,6 +196,7 @@ function testCam(part = 0, top = null) {
     const pv = mountPreview($("#pv", c), cam, { mirror, aspect: st.aspect, label: st.label, onReady: () => { facts($("#facts", c), camFacts()); $("#snap", c).disabled = false; } });
     facts($("#facts", c), camFacts());
     $("#mir", c).onchange = (e) => { mirror = e.target.checked; pv.setMirror(mirror); };
+    if ($("#two", c)) $("#two", c).onchange = (e) => { T.halves = e.target.checked; testCam(); };
     if ($("#cams", c)) $("#cams", c).onchange = (e) => testOpen(e.target.value);
     $("#snap", c).onclick = async (e) => {
         e.target.disabled = true; $("#note", c).textContent = "Taking the picture…";
@@ -401,7 +403,7 @@ async function drawCam(k, part = 0, top = null) {
         return;
     }
     if (!document.body.contains(c)) return;
-    const two = useHalves(cam), st = step(two, part);
+    const two = !!(S.scan && S.scan.halves) && useHalves(cam), st = step(two, part);   // two halves only when the teacher turned on Sharper
     if (st.line) $("#step", c).innerHTML = st.line + " Good light, no shadows.";
     const pv = mountPreview($("#pv", c), cam, { aspect: st.aspect, label: st.label, onReady: () => { $("#snap", c).disabled = false; } });
     $("#snap", c).onclick = async (e) => {

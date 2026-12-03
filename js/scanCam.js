@@ -137,8 +137,7 @@ export async function fromFile(f) {
 export async function finish(shot) {
     const page = warp(shot.raw, shot.corners);
     const q = quality(page);
-    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
-    const out = await shrink(blob);
+    const out = await clean(page);
     return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved } };
 }
 
@@ -153,9 +152,61 @@ export async function stitch(top, bottom) {
     const page = document.createElement("canvas"); page.width = w; page.height = ha + hb;
     const x = page.getContext("2d"); x.drawImage(a, 0, 0, w, ha); x.drawImage(b, 0, ha, w, hb);
     const q = quality(page);
-    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
-    const out = await shrink(blob);
+    const out = await clean(page);
     return { parts: [top, bottom], out, q, meta: { source: top.source + ", two halves", srcW: top.raw.width, srcH: top.raw.height, pageW: w, pageH: ha + hb, cropped: true, halves: true, moved: !!(top.moved || bottom.moved) } };
+}
+
+/** The page -> the saved JPEG: pencil cleanup first, then Student Work's shrink() (size and compression only). */
+async function clean(page) {
+    pencilLook(page);
+    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
+    return shrink(blob, { grey: false });
+}
+
+/**
+ * Darker pencil (Dec 3, 2026, Eddie: whole-page scans from the 720p camera were "barely readable"). A camera page is
+ * lit unevenly, so one paper level for the whole page (Student Work's copier cleanup) leaves pencil grey and shadows
+ * dark. Here the paper's own brightness is found everywhere on the page (a small copy, ink removed with a "brightest
+ * nearby" filter, smoothed back up), each pixel is divided by it so the paper is white edge to edge, and the curve
+ * then pulls light grey pencil down toward black. It makes strokes bolder; it cannot add detail the camera did not see.
+ * Only student scans use it; copier uploads keep their own cleanup.
+ */
+export function pencilLook(page) {
+    const W = page.width, H = page.height, ctx = page.getContext("2d", { willReadFrequently: true });
+    const img = ctx.getImageData(0, 0, W, H), d = img.data;
+    // the paper's brightness: a copy about 1/16 the size, the brightest pixel nearby (twice), then smoothed back up
+    const sw = Math.max(4, Math.round(W / 16)), sh = Math.max(4, Math.round(H / 16));
+    const small = document.createElement("canvas"); small.width = sw; small.height = sh;
+    const sx = small.getContext("2d", { willReadFrequently: true }); sx.imageSmoothingQuality = "high"; sx.drawImage(page, 0, 0, sw, sh);
+    let g = lum(sx.getImageData(0, 0, sw, sh).data, sw * sh);
+    for (let r = 0; r < 2; r++) g = maxNear(g, sw, sh);
+    const sd = sx.createImageData(sw, sh);
+    for (let i = 0; i < sw * sh; i++) { sd.data[i * 4] = sd.data[i * 4 + 1] = sd.data[i * 4 + 2] = g[i]; sd.data[i * 4 + 3] = 255; }
+    sx.putImageData(sd, 0, 0);
+    const big = document.createElement("canvas"); big.width = W; big.height = H;
+    const bx = big.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingQuality = "high"; bx.filter = "blur(" + Math.max(2, Math.round(W / 60)) + "px)";
+    bx.drawImage(small, 0, 0, W, H);
+    const bg = bx.getImageData(0, 0, W, H).data;
+    for (let i = 0; i < d.length; i += 4) {
+        const y = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114, paper = Math.max(40, bg[i]);
+        let r = y / paper;                                     // 1 = paper, lower = ink
+        r = (r - INK) / (PAPER - INK); r = r < 0 ? 0 : r > 1 ? 1 : r;
+        const v = Math.round(255 * Math.pow(r, GAMMA));        // the curve darkens light grey pencil
+        d[i] = d[i + 1] = d[i + 2] = v;
+    }
+    ctx.putImageData(img, 0, 0);
+}
+// r (pixel ÷ paper) at or below INK is black, at or above PAPER is white; GAMMA above 1 darkens what is in between.
+const INK = 0.55, PAPER = 0.95, GAMMA = 2;
+function lum(d, n) { const y = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) y[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; return y; }
+function maxNear(a, w, h) {
+    const o = new Uint8ClampedArray(a.length);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        let m = 0;
+        for (let dj = -1; dj <= 1; dj++) { const y = j + dj; if (y < 0 || y >= h) continue; for (let di = -1; di <= 1; di++) { const x = i + di; if (x < 0 || x >= w) continue; const v = a[y * w + x]; if (v > m) m = v; } }
+        o[j * w + i] = m;
+    }
+    return o;
 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

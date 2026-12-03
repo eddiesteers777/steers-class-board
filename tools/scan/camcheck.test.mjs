@@ -81,16 +81,21 @@ const c2 = await b.newContext(); const p2 = await c2.newPage();
 await p2.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError")); });
 await p2.goto(URL0 + "?test"); await p2.click("#go"); await p2.waitForSelector("text=The camera is blocked.");
 assert.match(await p2.textContent("main"), /anchorboard\.web\.app/); ok("blocked camera shows the IT message");
-// A 1280 x 720 camera, like the student Chromebooks (Dec 3 camera check): each side is taken in two halves, top then
-// bottom, joined into one page about 1,000 px across (a whole page on this camera was 546 px, "barely readable").
+// A 1280 x 720 camera, like the student Chromebooks (Dec 3 camera check). One picture of the whole page by default
+// (Eddie: two halves every time "is too much"); the Sharper switch takes the top half then the bottom half, joined into
+// one page about 1,000 px across (a whole page on this camera is about 546).
 const c3 = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 } }), p3 = await c3.newPage();
 p3.on("pageerror", (e) => errs.push(e.message));
 await p3.addInitScript(() => { const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = () => gum({ video: { width: { exact: 1280 }, height: { exact: 720 } }, audio: false }); });
 await p3.goto(URL0 + "?test"); await p3.click("#go");
 const ready = () => p3.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled);
-await ready(); assert.match(await p3.textContent(".scstep"), /Step 1 of 2: the top half/);
 const shape = () => p3.evaluate(() => { const r = document.querySelector("#guide").getBoundingClientRect(); return r.width / r.height; });
-assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("a 720p camera asks for the top half, with a half-page frame");
+await ready(); assert.equal(await p3.$(".scstep"), null); assert.ok(Math.abs((await shape()) - 8.5 / 11) < 0.02);
+assert.equal(await p3.$eval("#two", (x) => x.checked), false); ok("a 720p camera takes one whole-page picture unless Sharper is on");
+await p3.click("#snap"); await p3.waitForSelector(".scshot"); assert.ok(await p3.$("#fix")); await p3.click("#again");
+await ready(); await p3.check("#two"); await ready();
+assert.match(await p3.textContent(".scstep"), /Step 1 of 2: the top half/);
+assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("Sharper asks for the top half, with a half-page frame");
 await p3.click("#snap"); await p3.waitForSelector("text=Step 2 of 2"); await ready();
 assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("then the bottom half");
 await p3.click("#snap"); await p3.waitForSelector(".scshot");
@@ -100,6 +105,30 @@ assert.match(half[2], /Plenty of detail/); ok("the two halves join into one page
 assert.ok(await p3.$("[data-fix='0']") && await p3.$("[data-fix='1']")); await p3.click("[data-fix='1']"); await p3.waitForSelector(".scedh");
 assert.match(await p3.textContent("h1"), /bottom half/); await p3.click("#done"); await p3.waitForSelector(".scshot"); ok("Fix top / Fix bottom corners work on one half and join again");
 await p3.click("#copy"); await p3.waitForSelector("text=Copied."); assert.match(await p3.evaluate(() => navigator.clipboard.readText()), /two halves/); ok("Copy results says two halves");
+// Darker pencil: a page lit from one side (paper 235 down to 120) with faint pencil strokes (25 below the paper there).
+// The old copier cleanup leaves the shadowed side grey and the strokes faint; the scan cleanup makes the paper white
+// everywhere and the strokes clearly darker than the paper on both sides.
+const pen = await p3.evaluate(async () => {
+    const { pencilLook } = await import("/js/scanCam.js?v=4");
+    const W = 800, H = 1000, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+    const paperAt = (px) => 235 - 115 * px / W;
+    for (let i = 0; i < W; i++) { const v = paperAt(i) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, H); }
+    const strokes = [[100, 300], [650, 300]];   // a stroke on the bright side and one in the shadow
+    strokes.forEach(([sx, sy]) => { for (let i = sx; i < sx + 60; i++) { const v = (paperAt(i) - 25) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, sy, 1, 3); } });
+    pencilLook(c);
+    const g = (px, py) => c.getContext("2d").getImageData(px, py, 1, 1).data[0];
+    // camera grain on blank paper (a little brightness noise everywhere) must stay white, not turn into grey specks
+    const n = document.createElement("canvas"); n.width = 600; n.height = 600; const nx = n.getContext("2d"), nd = nx.createImageData(600, 600);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < nd.data.length; i += 4) { const v = 200 + (rnd() + rnd() + rnd() - 1.5) * 12; nd.data[i] = nd.data[i + 1] = nd.data[i + 2] = v; nd.data[i + 3] = 255; }
+    nx.putImageData(nd, 0, 0); pencilLook(n);
+    const o = nx.getImageData(0, 0, 600, 600).data; let speck = 0; for (let i = 0; i < o.length; i += 4) if (o[i] < 200) speck++;
+    return { paperL: g(100, 600), paperR: g(680, 600), inkL: g(130, 301), inkR: g(680, 301), speck: speck / (o.length / 4) };
+});
+assert.ok(pen.speck < 0.01, "grey specks on blank grainy paper: " + (pen.speck * 100).toFixed(2) + "%"); ok("camera grain on blank paper stays white (" + (pen.speck * 100).toFixed(2) + "% specks)");
+assert.ok(pen.paperL >= 245 && pen.paperR >= 245, "paper " + pen.paperL + "/" + pen.paperR);
+assert.ok(pen.paperL - pen.inkL >= 60 && pen.paperR - pen.inkR >= 60, JSON.stringify(pen));
+ok("darker pencil: paper white on both sides (" + pen.paperL + ", " + pen.paperR + "), faint strokes 25 below the paper become " + (pen.paperL - pen.inkL) + " and " + (pen.paperR - pen.inkR) + " below it");
 assert.deepEqual(errs, []);
 await c3.close();
 await b.close(); console.log("camcheck: " + n + " checks passed");
