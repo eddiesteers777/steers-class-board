@@ -15,9 +15,10 @@
      { t: "pair", v: [a, b] }                  two numbers in order: 15 and 25
      { t: "set", v: [numbers], bad: [numbers] } every answer of an equation, any order, or "no solution" when v is empty;
                                                bad are extraneous answers, named when a student includes one
+     { t: "pick", v: "A" | "B" | "same", what } which of two: "A", "function B", "A > B", "the same"
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=19";
+import * as M from "./manipCore.js?v=20";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -73,7 +74,7 @@ export function readNums(text) {
     return out;
 }
 const NONE = /\b(no\s*solutions?|none|never|parallel|don'?t\s*cross|do\s*not\s*cross|no\s*answer)\b/i;
-const MANY = /\b(infinite(ly)?|infinity|∞|many|all\s*(real\s*)?(numbers|points)?|same\s*line|every)\b/i;
+const MANY = /\b(infinite(ly)?|infinity|∞|many|all\s*(real\s*)?(numbers|points)?|same\s*(line|function)|every)\b/i;
 
 /** Is a rule in x the same as f? (checked at six values of x) */
 function sameFn(g, f) { return XS.every((x) => { const a = g(x), b = f(x); return Number.isFinite(a) && Number.isFinite(b) && near(a, b); }); }
@@ -141,6 +142,17 @@ export function checkGuess(ans, text) {
         if (u.length === ans.v.length && u.every((v) => has(ans.v, v))) return { ok: true, read: true, msg: "" };
         if (u.every((v) => has(ans.v, v))) return { ok: false, read: true, msg: "That one works. Is there another? Try the other case." };
         return { ok: false, read: true, msg: "Not yet. Split it into two cases, solve each, then check each answer." };
+    }
+    if (ans.t === "pick") {
+        const t = tidy(raw).toLowerCase().replace(/\bfunctions?\b/g, " ");
+        let v = null;
+        if (/\b(same|equal|neither|tie|both)\b/.test(t)) v = "same";
+        else if (/\ba\s*>\s*b\b|\bb\s*<\s*a\b/.test(t)) v = "A";
+        else if (/\bb\s*>\s*a\b|\ba\s*<\s*b\b/.test(t)) v = "B";
+        else { const L = /\b([ab])\b/.exec(t); if (L) v = L[1].toUpperCase(); }
+        if (!v) return { ok: false, read: false, msg: "Answer A, B, or the same." };
+        const ok = v === ans.v;
+        return { ok, read: true, msg: ok ? "" : ans.what === "start" ? "Not yet. Find y when x = 0 for each one, then compare." : "Not yet. For each one, how much does y change when x goes up 1? Then compare." };
     }
     return { ok: false, read: false, msg: "" };
 }
@@ -211,6 +223,15 @@ export function guessFor(k, T) {
         if (T.m !== "rate") return null;
         const u = M.rtUnit(T), c = M.RT_CTX[T.c];
         return Q("How many " + c[2] + " for 1 " + c[1] + "?", { t: "val", v: [M.rtv(u.yx)], eg: "3" }, M.rtRate(T, false), (R) => { R.hide = true; R.rv = false; }, (R) => { R.rv = true; });
+    }
+    if (k === "cmp") {
+        const lock = (C) => { C.hide = true; C.rv = [false, false, false]; }, open = (C) => { C.rv[M.CF_ASKS.indexOf(C.ask)] = true; };
+        if (T.ask === "meet") {
+            const r = M.cfMeet(T), ans = r.kind === "one" ? { t: "pt", x: fv(r.x), y: fv(r.y), eg: "(2, 5)" } : { t: r.kind, eg: "(2, 5)" };
+            return Q("Where do A and B meet? (or: never)", ans, M.cfMeetText(T), lock, open);
+        }
+        const r = T.ask === "rate" ? M.cfRate(T) : M.cfStart(T), what = T.ask === "rate" ? "rate of change" : "starting value";
+        return Q("Which has the greater " + what + ", A or B? (or: the same)", { t: "pick", v: r.kind, what: T.ask, eg: "A" }, M.cfVerdict(T, T.ask) + " (A " + M.fracText([r.a, 1]) + ", B " + M.fracText([r.b, 1]) + ")", lock, open);
     }
     if (k === "pyth") {
         const o = M.pyOf(T);

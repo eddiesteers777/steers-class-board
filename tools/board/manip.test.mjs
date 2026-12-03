@@ -385,6 +385,37 @@ t("the story graph", () => {
     const st = JSON.parse(toolStart("story", { mt: { story: M.storyDefault() } })); assert.equal(st.hg, true, "students sketch first"); assert.equal(st.pk, -1);
     const sm = JSON.parse(toolStart("story", { mt: { story: S } })); assert.equal(sm.pk, -1, "each student picks their own graph"); assert.deepEqual(sm.mq, S.mq);
 });
+t("compare two functions", () => {
+    const C = M.cmpDefault();
+    assert.equal(M.cfEq(3, 1), "y = 3x + 1"); assert.equal(M.cfEq(-1, 0), "y = −x"); assert.equal(M.cfEq(0, -4), "y = −4");
+    assert.deepEqual(M.cfRows(C, 0), [[0, 1], [1, 4], [2, 7], [3, 10], [4, 13]]);
+    assert.equal(M.cfRate(C).kind, "A"); assert.equal(M.cfStart(C).kind, "B");
+    assert.equal(M.cfMeetText(C), "(4, 13)"); assert.deepEqual(M.cfHowMeet(C), ["Set them equal: 3x + 1 = 2x + 5, so x = 4 and y = 13.", "Before x = 4, B is higher. After, A is higher."]);
+    const D = Object.assign(M.cmpDefault(), { m: [-4, 2], b: [3, -1], x0: 2, dx: 2 });
+    assert.equal(M.cfMeetText(D), "(2/3, 1/3)", "a meeting point can be a fraction");
+    assert.equal(M.cfHowRate(D, 0), "A: in the table, y goes down 8 each time x goes up 2, and −8 ÷ 2 = −4.");
+    assert.equal(M.cfHowStart(D, 0), "A: the table starts at x = 2, so work back: −5 + 8 = 3.");
+    assert.match(M.cfSteepNote(D), /^A's line is steeper/);
+    assert.equal(M.cfMeetText(Object.assign(M.cmpDefault(), { m: [2, 2], b: [1, 4] })), "They never meet");
+    assert.equal(M.cfMeet(Object.assign(M.cmpDefault(), { m: [2, 2], b: [1, 1] })).kind, "many");
+    C.rv = [true, true, true]; M.cfSet(C, 0, "m", 9); assert.equal(C.m[0], M.CF_M, "rate stays in range"); assert.deepEqual(C.rv, [false, false, false], "a change hides the answers again");
+    let n = 0; const r = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < 300; i++) { const E = M.cfNew(M.cmpDefault(), r); assert.notEqual(E.fm[0], E.fm[1]); assert.ok(Math.abs(E.b[1]) <= M.CF_B); const k = M.cfMeet(E); if (k.kind === "one") assert.equal(k.x[1], 1, "new pairs meet at a whole x"); }
+    assert.equal(M.mtChip("cmp", { mt: { cmp: M.cmpDefault() } }).v, "Table vs graph");
+    const c = M.cleanMt({ cmp: { m: [99, "x"], b: [1], fm: ["table", "pie"], x0: 9, dx: 0, ask: "no", rv: [1], og: 1 } }).cmp;
+    assert.deepEqual(c.m, [5, 2]); assert.deepEqual(c.b, [1, 5]); assert.deepEqual(c.fm, ["table", "graph"]); assert.equal(c.x0, 4); assert.equal(c.dx, 1); assert.equal(c.ask, "rate"); assert.deepEqual(c.rv, [true, false, false]); assert.equal(c.og, true);
+    assert.ok(isTool("cmp"));
+    const g = G.guessFor("cmp", M.cmpDefault());
+    assert.equal(g.q, "Which has the greater rate of change, A or B? (or: the same)");
+    assert.ok(G.checkGuess(g.ans, "A").ok); assert.ok(G.checkGuess(g.ans, "function a").ok); assert.ok(G.checkGuess(g.ans, "A > B").ok); assert.ok(!G.checkGuess(g.ans, "B").ok); assert.ok(!G.checkGuess(g.ans, "the same").ok);
+    assert.equal(G.checkGuess(g.ans, "(4, 13)").read, false);
+    const L = M.cmpDefault(); g.lock(L); assert.equal(L.hide, true); g.open(L); assert.deepEqual(L.rv, [true, false, false]);
+    const gm = G.guessFor("cmp", Object.assign(M.cmpDefault(), { ask: "meet" }));
+    assert.ok(G.checkGuess(gm.ans, "(4, 13)").ok); assert.equal(G.checkGuess(gm.ans, "(13, 4)").msg, "Close: x comes first, then y.");
+    assert.ok(G.checkGuess(G.guessFor("cmp", Object.assign(M.cmpDefault(), { ask: "meet", m: [2, 2] })).ans, "they never meet").ok);
+    assert.ok(G.checkGuess(G.guessFor("cmp", Object.assign(M.cmpDefault(), { ask: "start" })).ans, "B").ok);
+    const ts = JSON.parse(toolStart("cmp", { mt: { cmp: Object.assign(M.cmpDefault(), { rv: [true, true, true] }) } })); assert.deepEqual(ts.rv, [false, false, false], "each student finds the answers");
+});
 t("predict, then check: reading a student's guess", () => {
     const f = (x) => 2 * x + 1, fn = { t: "fn", f };
     ["y = 2x + 1", "1 + 2x", "f(x) = 2x+1", "2(x + 0.5)", "y=2x+1"].forEach((g) => assert.equal(G.checkGuess(fn, g).ok, true, g));

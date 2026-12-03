@@ -11,14 +11,14 @@
                         sent each. The right one first, then the rest, most common first.
      Follow-ups         after a check-in: try again for only the students who didn't get it, or Show Steps for them.
 ========================================== */
-import { MT_KEYS, cleanMt } from "./manipCore.js?v=19";
+import { MT_KEYS, cleanMt } from "./manipCore.js?v=20";
 
 /** The tools a teacher can send, in the order the picker lists them. */
 export const SEND_TOOLS = [
     ["calc", "Basic calculator"], ["sci", "Scientific calculator"], ["graph", "Graphing calculator"],
     ["balance", "Equation balance"], ["counters", "Integer counters"], ["line", "Line explorer"], ["xform", "Transformations"],
     ["pyth", "Pythagorean squares"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"],
-    ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["chance", "Chance lab"],
+    ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"], ["chance", "Chance lab"],
 ];
 export const TOOL_NAMES = Object.fromEntries(SEND_TOOLS);
 export const isTool = (k) => typeof k === "string" && MT_KEYS.includes(k) && !!TOOL_NAMES[k];
@@ -44,6 +44,7 @@ export function toolStart(k, T) {
     if (k === "vol") clean.s = 0;
     if (k === "ratio") { clean.rv = false; clean.pk = ""; }   // each student finds the unit rate and makes the call themselves
     if (k === "story") { clean.pk = -1; if (clean.m !== "match") clean.hg = true; }   // each student picks the graph, or sketches it before Play draws it
+    if (k === "cmp") clean.rv = [false, false, false];   // each student finds the answers themselves
     const s = JSON.stringify(clean);
     return s.length <= TS_MAX ? s : "";
 }

@@ -916,3 +916,41 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .xt-tap.lift{opacity:.35}
 .xt-free{gap:.45em;min-height:2.6em}
 .bal-ghost.xt-ghost{font-size:22px}
+
+/* ---------- Compare functions (cmp): A and B side by side, then the three questions ---------- */
+.mt-cmp{--cf-a:var(--mt-blue);--cf-b:var(--mt-amber)}
+.mt-cmp .cf-a{--cf-c:var(--cf-a)}.mt-cmp .cf-b{--cf-c:var(--cf-b)}
+.cf-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45em}
+.cf-card{display:flex;flex-direction:column;gap:.3em;min-width:0;padding:.4em .5em .5em;border-radius:.8em;background:var(--mt-fill);border:.06em solid var(--mt-line);border-top:.24em solid var(--cf-c)}
+.cf-ch{display:flex;align-items:center;gap:.4em}
+.cf-tag{display:inline-grid;place-items:center;width:1.55em;height:1.55em;border-radius:50%;background:var(--cf-c);color:#0B1630;font-size:.72em;font-weight:850}
+.card.psty.plight .cf-tag{color:#fff}
+.cf-nm{font-size:.54em;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.7}
+.cf-body{flex:1;display:flex;align-items:center;justify-content:center;min-height:4.8em;min-width:0}
+.cf-tbl{font-size:.7em}.cf-tbl th{width:auto;padding-right:.5em}
+.cf-eq{margin:0;font-family:var(--display,"Bricolage Grotesque"),var(--ui,system-ui),sans-serif;font-size:1.15em;font-weight:750;text-align:center;white-space:nowrap}
+.cf-wd{margin:0;font-size:.68em;line-height:1.45;font-weight:550}
+.cf-l .cf-ln{stroke:var(--cf-c);stroke-width:2.6;stroke-linecap:round}
+.cf-l .cf-dot{fill:var(--cf-c)}
+.cf-lab{font-size:14px;font-weight:850;fill:var(--cf-c)!important}
+.cf-meet circle{fill:var(--mt-green);stroke:#fff;stroke-width:2}
+.cf-mt{font-size:12.5px;font-weight:800;fill:var(--mt-green)!important;paint-order:stroke;stroke:rgba(8,20,50,.75);stroke-width:3px}
+.card.psty.plight .cf-mt{stroke:rgba(255,255,255,.9)}
+.cf-cmp{display:flex;flex-direction:column;border-radius:.8em;overflow:hidden;border:.06em solid var(--mt-line)}
+.cf-r{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr) minmax(0,1.15fr) auto;align-items:center;gap:.4em;min-height:2.6em;padding:.3em .6em;font-size:.7em;border-bottom:.06em solid var(--mt-line);cursor:pointer;transition:background .2s}
+.cf-r:last-child{border-bottom:0}
+.cf-r.on{background:color-mix(in srgb,var(--mt-acc) 18%,transparent);box-shadow:inset .25em 0 0 var(--mt-acc)}
+.cf-rl{font-weight:750}
+.cf-rv{font-variant-numeric:tabular-nums;opacity:.85;white-space:pre}
+.cf-rd[data-tone="green"]{color:var(--mt-green)}
+.cf-r.hid .cf-rd{opacity:.55}
+.cf-show{min-height:1.9em!important;font-size:.9em!important;padding:0 .8em!important}
+.cf-how{display:flex;flex-direction:column;gap:.15em;padding:0 .2em}
+.cf-how p{margin:0;font-size:.62em;line-height:1.4}
+.cf-how .cf-hq{opacity:.75;font-style:italic}
+.cf-og{max-width:19em;align-self:center}
+.cf-fn{display:flex;flex-direction:column;gap:.3em;padding:.35em .5em;border-radius:.7em;background:var(--mt-fill);border-left:.22em solid var(--cf-c)}
+.cf-fn .cf-fl{color:var(--cf-c);opacity:1}
+@container (max-width:22em){.cf-cards{grid-template-columns:minmax(0,1fr)}}
+.cf-g .tk{font-size:12.5px}.cf-g .axl{font-size:14px}.cf-g .cf-ln{stroke-width:3.2}.cf-g .cf-dot{r:4}
+.cf-og .tk{font-size:10.5px}

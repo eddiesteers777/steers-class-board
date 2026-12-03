@@ -18,6 +18,8 @@
                                     with fractions too; is it proportional? (7.RP.1-3, 8.EE.5)
      story     Story graph          a walk as a story, a walker and a distance-time graph; increasing, decreasing,
                                     constant, linear or not; match a story to its graph (8.F.3, 8.F.5)
+     cmp       Compare functions    two functions shown different ways (table, graph, equation, words); which has the
+                                    greater rate of change and starting value, and where they meet (8.F.2, 8.F.4)
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
      calc      Basic calculator     + − × ÷ and percent, with the order of operations
@@ -29,7 +31,7 @@
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "ratio", "story", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "ratio", "story", "cmp", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -1315,8 +1317,128 @@ function cleanStory(o) {
     return out;
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, ratio: ratioDefault, story: storyDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, ratio: cleanRatio, story: cleanStory, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+/* ---------- Compare two functions (cmp) ----------
+   Two straight-line functions, A and B, each shown its own way: a table, a graph, an equation or words (8.F.2, 8.F.4).
+   The class compares the rate of change, the starting value (y when x = 0) and where they meet. One of the three is
+   the question: on a hidden board it is the row the class finds, and on a student's copy it is what they guess. */
+export const CF_M = 5, CF_B = 12, CF_FORMS = ["table", "graph", "eq", "words"], CF_ASKS = ["rate", "start", "meet"];
+export const CF_FORM_NAME = { table: "Table", graph: "Graph", eq: "Equation", words: "Words" };
+export const cmpDefault = () => ({ m: [3, 2], b: [1, 5], fm: ["table", "graph"], x0: 0, dx: 1, ask: "rate", hide: false, rv: [false, false, false], og: false });
+const cfN = (n) => (n < 0 ? "−" + Math.abs(n) : String(n));
+export const cfL = (i) => (i ? "B" : "A");
+/** y = mx + b as written. */
+export const cfEq = (m, b) => "y = " + exLin(m, b);
+/** The table's rows: [x, y] for five values of x. */
+export const cfRows = (C, i) => [0, 1, 2, 3, 4].map((j) => { const x = C.x0 + j * C.dx; return [x, C.m[i] * x + C.b[i]]; });
+/** The function in words. */
+export function cfWords(m, b) {
+    const s = "It starts at y = " + cfN(b) + " when x = 0. ";
+    return s + (m ? "Each time x goes up 1, y goes " + (m > 0 ? "up " : "down ") + Math.abs(m) + "." : "y stays at " + cfN(b) + " for every x.");
+}
+const cfPick = (a, b) => (a > b ? "A" : a < b ? "B" : "same");
+export const cfRate = (C) => ({ a: C.m[0], b: C.m[1], kind: cfPick(C.m[0], C.m[1]) });
+export const cfStart = (C) => ({ a: C.b[0], b: C.b[1], kind: cfPick(C.b[0], C.b[1]) });
+/** Where they meet: { kind: "one", x: [n, d], y: [n, d] }, "none" (same rate, different starts) or "many" (the same function). */
+export function cfMeet(C) {
+    const dm = C.m[0] - C.m[1], db = C.b[1] - C.b[0];
+    if (!dm) return { kind: db ? "none" : "many" };
+    const s = dm < 0 ? -1 : 1, g = gcd(db, dm), x = [s * db / g, s * dm / g];
+    const yn = C.m[0] * x[0] + C.b[0] * x[1], g2 = gcd(yn, x[1]);
+    return { kind: "one", x, y: [yn / g2, x[1] / g2] };
+}
+export function cfMeetText(C) {
+    const r = cfMeet(C);
+    return r.kind === "one" ? "(" + fracText(r.x) + ", " + fracText(r.y) + ")" : r.kind === "none" ? "They never meet" : "They're the same function";
+}
+/** The verdict for one row, as a short phrase. */
+export function cfVerdict(C, ask) {
+    if (ask === "meet") return cfMeetText(C);
+    const r = ask === "rate" ? cfRate(C) : cfStart(C);
+    return r.kind === "same" ? "The same" : r.kind + " is greater";
+}
+/** How to find the rate of change from one function, the way it is shown. */
+export function cfHowRate(C, i) {
+    const m = C.m[i], f = C.fm[i], L = cfL(i);
+    if (f === "table") {
+        const dy = m * C.dx;
+        return L + ": in the table, y " + (dy ? "goes " + (dy > 0 ? "up " : "down ") + Math.abs(dy) : "stays the same") + " each time x goes up " + C.dx + (C.dx === 1 ? "." : ", and " + cfN(dy) + " ÷ " + C.dx + " = " + cfN(m) + ".");
+    }
+    if (f === "graph") return L + ": on the graph, the line " + (m ? "goes " + (m > 0 ? "up " : "down ") + Math.abs(m) + " for each 1 to the right." : "is flat, so it's 0.");
+    if (f === "eq") return L + ": in " + cfEq(m, C.b[i]) + ", it's the number times x" + (m ? "." : ", and there's no x, so 0.");
+    return L + ": the words say y goes " + (m ? (m > 0 ? "up " : "down ") + Math.abs(m) + " each time x goes up 1." : "nowhere: it stays the same, so 0.");
+}
+/** How to find the starting value (y when x = 0). */
+export function cfHowStart(C, i) {
+    const b = C.b[i], f = C.fm[i], L = cfL(i);
+    if (f === "table") {
+        if (C.x0 === 0) return L + ": the table shows it: when x = 0, y = " + cfN(b) + ".";
+        const y0 = C.m[i] * C.x0 + b;
+        return L + ": the table starts at x = " + C.x0 + ", so work back: " + cfN(y0) + (C.m[i] * C.x0 < 0 ? " + " + Math.abs(C.m[i] * C.x0) : " − " + C.m[i] * C.x0) + " = " + cfN(b) + ".";
+    }
+    if (f === "graph") return L + ": where the line crosses the y-axis, at " + cfN(b) + ".";
+    if (f === "eq") return L + ": in " + cfEq(C.m[i], b) + ", it's the number added on" + (b ? "." : ", and there isn't one, so 0.");
+    return L + ": the words say it starts at " + cfN(b) + ".";
+}
+/** How to find where they meet, and what happens after. */
+export function cfHowMeet(C) {
+    const r = cfMeet(C);
+    if (r.kind === "none") return ["Same rate of change, different starts: the gap between them never closes."];
+    if (r.kind === "many") return ["Same rate and same start: every point of A is a point of B."];
+    const out = ["Set them equal: " + exLin(C.m[0], C.b[0]) + " = " + exLin(C.m[1], C.b[1]) + ", so x = " + fracText(r.x) + " and y = " + fracText(r.y) + "."];
+    const hi = C.m[0] > C.m[1] ? "A" : "B", lo = hi === "A" ? "B" : "A";
+    out.push("Before x = " + fracText(r.x) + ", " + lo + " is higher. After, " + hi + " is higher.");
+    return out;
+}
+/** A greater rate isn't always the steeper line: −4 is less than 2 but steeper. */
+export function cfSteepNote(C) {
+    const [a, b] = C.m;
+    if (Math.abs(a) === Math.abs(b) || a === b) return "";
+    const greater = a > b ? "A" : "B", steeper = Math.abs(a) > Math.abs(b) ? "A" : "B";
+    return greater === steeper ? "" : steeper + "'s line is steeper, but going down: " + cfN(Math.min(a, b)) + " is less than " + cfN(Math.max(a, b)) + ".";
+}
+/** Change one function's rate, start or form; the answers hide again. Returns "" or why not. */
+export function cfSet(C, i, f, v) {
+    if (f === "fm") { if (!CF_FORMS.includes(v)) return "?"; C.fm[i] = v; }
+    else if (f === "m") C.m[i] = cint(v, -CF_M, CF_M, C.m[i]);
+    else if (f === "b") C.b[i] = cint(v, -CF_B, CF_B, C.b[i]);
+    else if (f === "x0") C.x0 = cint(v, 0, 4, 0);
+    else if (f === "dx") C.dx = cint(v, 1, 3, 1);
+    C.rv = [false, false, false];
+    return "";
+}
+/** A new pair: two different ways of showing them, and usually a meeting point at a whole x from 1 to 6. */
+export function cfNew(C, rnd = Math.random) {
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    const f0 = CF_FORMS[ri(0, 3)]; let f1 = f0; while (f1 === f0) f1 = CF_FORMS[ri(0, 3)];
+    const par = rnd() < 0.12;   // now and then they never meet
+    for (let n = 0; n < 400; n++) {
+        const ma = ri(-3, 5), mb = par ? ma : ri(-3, 5), ba = ri(-6, 8);
+        let bb;
+        if (par) { bb = ri(-6, 8); if (bb === ba) continue; }
+        else { if (ma === mb) continue; bb = ba + (ma - mb) * ri(1, 6); }
+        if (Math.abs(bb) > CF_B || (!ma && !mb)) continue;
+        Object.assign(C, { m: [ma, mb], b: [ba, bb], fm: [f0, f1], x0: rnd() < 0.6 ? 0 : ri(1, 2), dx: rnd() < 0.7 ? 1 : 2, rv: [false, false, false] });
+        return C;
+    }
+    Object.assign(C, cmpDefault(), { ask: C.ask, hide: C.hide });
+    return C;
+}
+export function cmpChip(C) { return CF_FORM_NAME[C.fm[0]] + " vs " + CF_FORM_NAME[C.fm[1]].toLowerCase(); }
+function cleanCmp(o) {
+    const D = cmpDefault(); if (!o || typeof o !== "object") return D;
+    const two = (a, f) => (Array.isArray(a) && a.length === 2 ? [f(a[0], 0), f(a[1], 1)] : null);
+    return {
+        m: two(o.m, (v, i) => cint(v, -CF_M, CF_M, D.m[i])) || D.m,
+        b: two(o.b, (v, i) => cint(v, -CF_B, CF_B, D.b[i])) || D.b,
+        fm: two(o.fm, (v, i) => (CF_FORMS.includes(v) ? v : D.fm[i])) || D.fm,
+        x0: cint(o.x0, 0, 4, 0), dx: cint(o.dx, 1, 3, 1),
+        ask: CF_ASKS.includes(o.ask) ? o.ask : "rate", hide: !!o.hide, og: !!o.og,
+        rv: Array.isArray(o.rv) ? [0, 1, 2].map((j) => !!o.rv[j]) : [false, false, false],
+    };
+}
+
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1339,6 +1461,7 @@ export function mtChip(k, T) {
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
+    if (k === "cmp") return { v: cmpChip(s) };
     if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };

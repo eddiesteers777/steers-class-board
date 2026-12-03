@@ -26,7 +26,7 @@
    (ci.to and stp.to: who it is for; each student's s doc says whether they are in it).
 ========================================== */
 import * as V from "./vaultCore.js?v=77";
-import * as PC from "./pushCore.js?v=9";
+import * as PC from "./pushCore.js?v=10";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
 
