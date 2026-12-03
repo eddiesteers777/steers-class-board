@@ -4,7 +4,7 @@
    900,000 characters, so one page fits one saved document). No network here: the student page uploads.
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
-import { findPaper, MAX_SIDE } from "./scanFind.js?v=1";
+import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=2";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
 // Half a page, plus a little past the middle so the two halves overlap (a line shown twice beats a line lost).
@@ -104,7 +104,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const k = Math.min(1, MAX_SIDE / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
         if (small.width !== w) { small.width = w; small.height = h; }
         sx.drawImage(vid, 0, 0, w, h);
-        const r = findPaper(lum(sx.getImageData(0, 0, w, h).data, w * h), w, h);
+        const r = findPaper(paperGrey(sx.getImageData(0, 0, w, h).data, w * h), w, h);
         if (!r.corners) { live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = ""; return; }
         const moved = live.prev ? Math.max(...r.corners.map((p, i) => Math.hypot(p[0] - live.prev[i][0], p[1] - live.prev[i][1]))) : 99;
         live.still = moved <= Math.max(2.5, w * 0.012) ? live.still + 1 : 0;
@@ -114,6 +114,9 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         poly.setAttribute("points", live.hint.map(([fx, fy]) => { const x = dx + fx * vw * s; return (live.mirror ? W - x : x).toFixed(1) + "," + (dy + fy * vh * s).toFixed(1); }).join(" "));
         view.classList.add("found");
         if (Date.now() < live.armed) { hold.textContent = "Paper found"; return; }
+        // the camera has few pixels: wait until the page fills most of the picture (taller than 70% of it, or wider than 85%)
+        const ys = r.corners.map((p) => p[1]), xs = r.corners.map((p) => p[0]);
+        if ((Math.max(...ys) - Math.min(...ys)) / h < 0.7 && (Math.max(...xs) - Math.min(...xs)) / w < 0.85) { live.still = 0; hold.textContent = "Paper found. Bring it closer…"; return; }
         hold.textContent = live.still >= STILL ? "Got it" : "Paper found. Hold still…";
         if (live.still >= STILL) { live.fired = true; clearTimeout(live.timer); onAuto(); }
     }
@@ -160,7 +163,7 @@ export function locate(raw) {
         const k = Math.min(1, MAX_SIDE / Math.max(raw.width, raw.height)), w = Math.max(1, Math.round(raw.width * k)), h = Math.max(1, Math.round(raw.height * k));
         const c = document.createElement("canvas"); c.width = w; c.height = h;
         const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(raw, 0, 0, w, h);
-        const r = findPaper(lum(x.getImageData(0, 0, w, h).data, w * h), w, h);
+        const r = findPaper(paperGrey(x.getImageData(0, 0, w, h).data, w * h), w, h);
         const nums = ["area", "shape", "fill", "held", "contrast"].filter((k) => r[k] != null).map((k) => k + " " + r[k]).join(", ");
         const detail = r.why + (nums ? ": " + nums : "");
         if (!r.corners) return { corners: null, why: r.why, detail };

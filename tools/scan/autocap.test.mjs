@@ -41,4 +41,24 @@ await p.click("#again"); await p.waitForSelector(".scshot", { timeout: 15000 });
 await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0);
 assert.deepEqual(errs, []); ok("no page errors");
 await b.close();
+
+// Dec 3, Eddie on the front camera: "the scan picked me up (my face)". The same page with a skin-coloured face beside it,
+// touching it: the outline and the saved page must be the page only, with no face in it.
+const faceVideo = path.join(dir, "page-face.y4m");
+if (!fs.existsSync(faceVideo)) execSync(`python3 tools/scan/make_page_video.py "${faceVideo}" face`);
+const b2 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + faceVideo] });
+const p2 = await (await b2.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p2.on("pageerror", (e) => errs.push(e.message));
+await p2.goto("http://127.0.0.1:5000/scan.html?test"); await p2.click("#go");
+await p2.waitForSelector(".scshot", { timeout: 15000 });
+const f2 = await p2.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data; let edge = 0, en = 0;
+    for (let y = 0; y < i.height; y++) for (let xx = 0; xx < i.width; xx++) if (xx < 6 || xx >= i.width - 6 || y < 6 || y >= i.height - 6) { en++; if (d[(y * i.width + xx) * 4] < 200) edge++; }
+    done({ w: i.width, h: i.height, edge: edge / en }); }; i.src = document.querySelector(".scshot").src; }));
+assert.match(await p2.textContent("#facts"), /Paper foundyes/);
+assert.ok(Math.abs(f2.w / f2.h - 381 / 566) < 0.04, "shape " + f2.w + "x" + f2.h); assert.ok(f2.edge < 0.03, "not paper along the edges " + f2.edge);
+ok("a face touching the page: saved the page only, " + f2.w + "×" + f2.h + ", no face in it");
+assert.deepEqual(errs, []);
+await b2.close();
 console.log("autocap: " + n + " checks passed");

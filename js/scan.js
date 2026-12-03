@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=6";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=7";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -253,7 +253,7 @@ function summary() {
         "Live picture: " + i.live, "Largest offered: " + i.max, "Full-size photo: " + i.photo);
     if (i.photoShape) lines.push("Full-size photo shape: " + i.photoShape);
     if (i.photoErr) lines.push("Full-size photo error: " + i.photoErr);
-    if (l) lines.push("Picture from: " + l.source + (l.cropped ? " (cut to frame)" : ""), "Camera picture: " + l.srcW + " × " + l.srcH,
+    if (l) lines.push("Picture from: " + l.source + (l.found === "found" ? " (cut at the paper's edges)" : l.cropped ? " (cut to frame)" : ""), "Camera picture: " + l.srcW + " × " + l.srcH,
         "Page width in pixels: " + l.pageW + " (" + l.cls + ")", "Saved page: " + l.w + " × " + l.h + ", " + kb(l.bytes),
         "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)",
         "Light: " + l.q.light + " (warns below " + LIGHT_MIN + "), sharpness: " + l.q.sharp + " (warns below " + SHARP_MIN + ")" + (l.q.warn.length ? ", warned: " + l.q.warn.join(", ") : "") + (l.moved ? ", corners moved by hand" : ""));
@@ -397,7 +397,7 @@ async function drawCam(k, part = 0, top = null) {
     S.slot = k;
     const label = k ? "back" : "front";
     const c = card(`<h1>Scan the ${label}</h1>
-      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
+      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it fills the screen. When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
       <div id="pv"><p class="plead">Starting the camera…</p></div>
       <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button>

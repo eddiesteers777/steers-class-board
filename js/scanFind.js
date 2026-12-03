@@ -16,6 +16,20 @@
 export const MAX_SIDE = 320;   // the small copy's long side
 
 /**
+ * How paper-like each pixel is (RGBA in, 0-255 out): bright AND not tinted. Paper is white or grey; skin, hair, wood and
+ * most walls have colour (Dec 3: on the front camera the finder took Eddie's face as the page, by brightness alone).
+ * Brightness minus twice the colour spread: paper about 220 -> 200, skin about 165 -> under 60, pencil stays dark grey.
+ */
+export function paperGrey(d, n) {
+    const o = new Uint8ClampedArray(n);
+    for (let i = 0; i < n; i++) {
+        const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+        o[i] = r * 0.299 + g * 0.587 + b * 0.114 - 2 * (Math.max(r, g, b) - Math.min(r, g, b));
+    }
+    return o;
+}
+
+/**
  * grey: Uint8Array/Uint8ClampedArray of brightness (0-255), w x h.
  * Returns { corners: [[x,y] top-left, top-right, bottom-right, bottom-left] in the same pixels, or null, why, ...numbers }.
  */

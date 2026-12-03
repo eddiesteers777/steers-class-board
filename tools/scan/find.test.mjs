@@ -1,6 +1,6 @@
 // Paper finder (js/scanFind.js) on made-up pictures, in node: node tools/scan/find.test.mjs
 import assert from "node:assert/strict";
-import { findPaper, convex } from "../../js/scanFind.js";
+import { findPaper, convex, paperGrey } from "../../js/scanFind.js";
 
 const W = 320, H = 180;   // a 1280 x 720 camera picture, shrunk to the finder's size
 let pass = 0;
@@ -85,6 +85,28 @@ ok("a pale wall behind the page, touching its top: still the page", () => {
     paint(g, TILT, 238); noise(g, 8);
     const r = findPaper(g, W, H);
     assert.equal(r.why, "found", JSON.stringify({ ...r, mask: 0 })); assert.ok(near(r.corners, TILT, 3), JSON.stringify(r.corners));
+});
+// Dec 3, front camera: the finder took Eddie's face as the page. In colour, skin is tinted and paper is not.
+function rgbScene(face) {
+    const d = new Uint8ClampedArray(W * H * 4), P = [[150, 14], [246, 20], [242, 166], [146, 160]];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let c = [60, 55, 50];                                                            // the room
+        if (face && Math.hypot((x - 95) / 52, (y - 80) / 70) < 1) c = [208, 158, 128];   // a face beside the page, touching it
+        if (face && y > 140 && x > 30 && x < 170) c = [196, 150, 122];                    // neck and shoulder
+        if (inQuad(P, x + 0.5, y + 0.5)) c = [226, 226, 220];
+        d.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
+    }
+    return { d, P };
+}
+ok("a face touching the page (front camera): the page, not the face", () => {
+    const { d, P } = rgbScene(true);
+    const r = findPaper(paperGrey(d, W * H), W, H);
+    assert.equal(r.why, "found", JSON.stringify({ ...r, mask: 0 })); assert.ok(near(r.corners, P, 3), JSON.stringify(r.corners));
+});
+ok("a face alone (no paper) is not taken as a page", () => {
+    const d = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d.set(Math.hypot((x - 160) / 60, (y - 90) / 80) < 1 ? [208, 158, 128, 255] : [60, 55, 50, 255], (y * W + x) * 4);
+    assert.equal(findPaper(paperGrey(d, W * H), W, H).corners, null);
 });
 ok("all white (paper fills the picture, or a white wall): not found", () => {
     const g = picture(235); noise(g, 8);
