@@ -12,7 +12,7 @@
 ========================================== */
 import * as A from "./attendanceCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=77";
-import { PERIOD_KEYS } from "./boardTools.js?v=86";
+import { PERIOD_KEYS } from "./boardTools.js?v=87";
 import { kidKey } from "./profileCore.js?v=2";
 
 let api = null, box = null, body = null, count = null, unsub = null, watchedDay = "", DOC = null, note = "";

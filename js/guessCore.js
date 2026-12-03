@@ -9,6 +9,7 @@
    An answer is one of:
      { t: "val", v: [numbers], round: true }   a number; any of v counts; round lets 6.40 stand for √41
      { t: "fn", f }                            a rule in x: 2x + 1 and 1 + 2x both count
+     { t: "fn", f, ce }                        the same; ce(g) names an x where the guess g and the rule differ (fnTry)
      { t: "fn", f, simple: true }              the same, but it must be as simple as it gets: one x term, one number, no parentheses
      { t: "xline", x }                         a vertical line, x = 3
      { t: "pt", x, y } | { t: "none" } | { t: "many" }   a system's answer
@@ -18,7 +19,7 @@
      { t: "pick", v: "A" | "B" | "same", what } which of two: "A", "function B", "A > B", "the same"
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=20";
+import * as M from "./manipCore.js?v=21";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -107,12 +108,14 @@ export function checkGuess(ans, text) {
             }
             return { ok: true, read: true, msg: "" };
         }
+        const c = ans.ce ? ans.ce(g) : null, sg = (v) => (v < 0 ? "−" + Math.abs(v) : String(v));
+        const at = c && !c.ok ? "At x = " + sg(c.x) + " your rule gives " + (c.mine == null ? "no number" : sg(c.mine)) + ", but the machine gives " + sg(c.real) + ". " : "";
         if (isLinear(ans.f) && isLinear(g)) {
             const sOk = near(slopeOf(g), slopeOf(ans.f)), bOk = near(startOf(g), startOf(ans.f));
-            if (sOk && !bOk) return { ok: false, read: true, msg: "The slope is right. Check where it crosses the y-axis." };
-            if (bOk && !sOk) return { ok: false, read: true, msg: "It starts in the right place. Check the slope: rise ÷ run." };
+            if (sOk && !bOk) return { ok: false, read: true, msg: at + "The slope is right. Check where it crosses the y-axis." };
+            if (bOk && !sOk) return { ok: false, read: true, msg: at + "It starts in the right place. Check the slope: rise ÷ run." };
         }
-        return { ok: false, read: true, msg: "Not yet. Try a value of x in your rule and see if it fits." };
+        return { ok: false, read: true, msg: at ? at + "Try " + sg(c.x) + " in the machine." : "Not yet. Try a value of x in your rule and see if it fits." };
     }
     if (ans.t === "pt" || ans.t === "none" || ans.t === "many") {
         if (NONE.test(raw)) return ans.t === "none" ? { ok: true, read: true, msg: "" } : { ok: false, read: true, msg: "Not yet. Look again: do the lines ever meet?" };
@@ -217,7 +220,7 @@ export function guessFor(k, T) {
     }
     if (k === "fn") {
         if (T.m !== "mach" || !T.hide) return null;
-        return Q("What's the mystery rule? Try some inputs, then guess.", { t: "fn", f: (x) => M.fnOut(T, x), eg: "y = 2x + 1" }, "y = " + M.fnRule(T), (F) => { F.hide = true; }, (F) => { F.hide = false; });
+        return Q("What's the mystery rule? Try some inputs, then guess.", { t: "fn", f: (x) => M.fnOut(T, x), eg: "y = 2x + 1", ce: (g) => M.fnTry(T, g) }, "y = " + M.fnRule(T), (F) => { F.hide = true; }, (F) => { F.hide = false; });
     }
     if (k === "ratio") {
         if (T.m !== "rate") return null;

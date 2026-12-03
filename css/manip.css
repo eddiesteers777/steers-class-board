@@ -456,6 +456,24 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .fn-vlt{stroke:var(--mt-red);stroke-width:2;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
 @media (prefers-reduced-motion:reduce){.fn-svg.go .fn-inb,.fn-svg.go .fn-outb,.fn-svg.go .fn-box,.fn-svg.go .fn-gear>g{animation:none}}
 .fn-a[aria-pressed="true"]:disabled{opacity:1}
+.fn-type,.fn-try{flex-wrap:nowrap}
+.fn-type .mt-in,.fn-try .mt-in{font-size:.75em;height:2.5em;min-width:0}
+.fn-type .mt-go,.fn-try .mt-go{flex:none;min-height:2.4em;padding:0 1em}
+.fn-tryw{display:flex;flex-direction:column;gap:.3em;padding:.45em;border-radius:.7em;border:.06em solid color-mix(in srgb,#F2B33D 55%,transparent);background:color-mix(in srgb,#F2B33D 10%,transparent)}
+.fn-tryw[hidden]{display:none}
+.fn-tres{margin:0;font-size:.68em;font-weight:700;line-height:1.35}
+.fn-tres:empty{display:none}
+.fn-tres[data-tone="green"]{color:var(--mt-green)}
+.fn-tres[data-tone="amber"]{color:var(--mt-amber)}
+.mt-stu .fn-tryw{display:none}
+@container (max-width:36em){.mt-fn{grid-template-columns:minmax(0,1fr)}.mt-fn .fn-svg{max-width:22em}}
+.fn-rec{overflow-x:auto;max-width:100%}
+.fn-so .fn-ch th{font-style:normal;font-size:.7em}
+.fn-so .fn-ch td{font-size:.8em;color:var(--mt-blue);border-top:.06em solid var(--mt-line);line-height:1.1}
+.fn-so .fn-ch td small{display:block;font-size:.72em;opacity:.75;color:inherit}
+.fn-lin{margin:.45em 0 0;text-align:center;font-size:.72em;font-weight:750;opacity:.85}
+.fn-lin.yes{color:var(--mt-green);opacity:1}
+.fn-lin.no{color:var(--mt-amber);opacity:1}
 
 /* ================= Expression area model (js/areaPanel.js) ================= */
 .float.tool-area{width:40em}

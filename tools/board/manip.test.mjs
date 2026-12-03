@@ -149,6 +149,27 @@ t("function machine", () => {
     assert.equal(c.a, M.FN_A); assert.equal(c.b, -M.FN_B); assert.deepEqual(c.ins, [2, 3, 4, 5, 6, 7, 8, 9]); assert.equal(c.v, "table"); assert.deepEqual(c.ps, [[1, 2]]); assert.equal(c.sh, true);
     assert.equal(M.mtChip("fn", { mt: { fn: M.fnDefault() } }).v, "y = 2x + 1");
 });
+t("function machine: any input, find my rule, the change", () => {
+    const F = Object.assign(M.fnDefault(), { a: 3, b: -2, hide: true, ins: [1, 4] });
+    assert.deepEqual(M.fnTry(F, (x) => 3 * x - 2), { ok: true });
+    assert.deepEqual(M.fnTry(F, (x) => -2 + x * 3), { ok: true });
+    assert.deepEqual(M.fnTry(F, (x) => 3 * x + 1), { ok: false, x: 4, mine: 13, real: 10 }, "an input already tried comes first");
+    assert.deepEqual(M.fnTry(Object.assign({}, F, { ins: [] }), (x) => x + 2 * x * (x === 5 ? 2 : 1) - 2), { ok: false, x: 5, mine: 23, real: 13 }, "else the one nearest 0");
+    assert.equal(M.fnTry(Object.assign({}, F, { ins: [] }), (x) => 1 / x).x, 0, "no value at 0 is a miss");
+    assert.equal(M.fnTry(Object.assign({}, F, { ins: [] }), (x) => 1 / x).mine, null);
+    const S = M.fnSteps(Object.assign({}, F, { ins: [4, 1, 2, 1, 6] }));
+    assert.deepEqual(S.rows.map((r) => [r.x, r.y, r.dx, r.dy]), [[1, 1, null, null], [2, 4, 1, 3], [4, 10, 2, 6], [6, 16, 2, 6]]);
+    assert.equal(S.lin, true);
+    assert.equal(M.fnSteps(Object.assign({}, F, { q: true, ins: [0, 1, 2] })).lin, false);
+    assert.equal(M.fnSteps(Object.assign({}, F, { ins: [0, 1] })).lin, null);
+    const c = M.cleanMt({ fn: { so: 1, gs: "y = 2x + 1".repeat(9) } }).fn; assert.equal(c.so, true); assert.equal(c.gs.length, M.FN_GS);
+    const G2 = Object.assign(M.fnDefault(), { gs: "y = x" }); M.fnMystery(G2); assert.equal(G2.gs, "");
+    const T2 = { mt: { fn: F } }, q = G.guessFor("fn", T2.mt.fn);
+    assert.match(G.checkGuess(q.ans, "y = 3x + 5").msg, /^At x = 4 your rule gives 17, but the machine gives 10\. The slope is right/);
+    assert.match(G.checkGuess(q.ans, "y = x²").msg, /^At x = 4 your rule gives 16, but the machine gives 10\. Try 4 in the machine\./);
+    assert.ok(G.checkGuess(q.ans, "3x − 2").ok);
+    assert.equal(JSON.parse(toolStart("fn", { mt: { fn: Object.assign(M.fnDefault(), { gs: "y = x" }) } })).gs, "", "each student tests their own rule");
+});
 
 t("angle explorer", () => {
     const A = M.angDefault();

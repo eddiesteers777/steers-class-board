@@ -11,11 +11,11 @@
    between redraws of the board's panels, so a redraw never drops a drag, a half-typed equation or a spin in flight.
    A drag only moves things on this screen; the shared state is written once, when the finger lifts.
 ========================================== */
-import * as M from "./manipCore.js?v=20";
+import * as M from "./manipCore.js?v=21";
 import { makeCalc } from "./calcPanel.js?v=1";
 import { makeGraph } from "./graphPanel.js?v=1";
 import { makeAngle } from "./anglePanel.js?v=1";
-import { makeFn } from "./fnPanel.js?v=2";
+import { makeFn } from "./fnPanel.js?v=3";
 import { makeArea } from "./areaPanel.js?v=2";
 import { makeNl } from "./nlPanel.js?v=3";
 import { makeSys } from "./sysPanel.js?v=3";
@@ -25,7 +25,7 @@ import { makeVol } from "./volPanel.js?v=2";
 import { makeRatio } from "./ratioPanel.js?v=1";
 import { makeStory } from "./storyPanel.js?v=2";
 import { makeCmp } from "./cmpPanel.js?v=1";
-import { guessFor, checkGuess } from "./guessCore.js?v=7";
+import { guessFor, checkGuess } from "./guessCore.js?v=8";
 
 let api = null;
 const panels = new Map();
@@ -47,7 +47,9 @@ export function mtBody(a, k) {
    problem (new numbers, a moved point) hides it again. In a check-in, "Use as my answer" copies the guess into the
    answer box, so it reaches the teacher like any answer. Nothing here is saved or sent on its own. */
 function guard(p, k, a) {
-    const T = M.mtOf(a.S.tools, k), g = guessFor(k, T), key = g ? k + "|" + g.q + "|" + g.show : "";
+    const T = M.mtOf(a.S.tools, k);
+    // the function machine's mystery stops being one once it's solved; keep the solved question (and its "Yes!") on screen
+    const g = guessFor(k, T) || (k === "fn" && p.g && p.g.open && T.m === "mach" ? p.g.spec : null), key = g ? k + "|" + g.q + "|" + g.show : "";
     if (!p.g) p.g = makeGuess(p, k);
     const G = p.g;
     if (key !== G.key) { G.key = key; G.open = false; G.tries = 0; G.inp.value = ""; G.res.textContent = ""; G.res.dataset.tone = ""; }
