@@ -83,8 +83,9 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
 }
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+const RAW_MAX = 4096;   // the whole picture is kept (up to this size) so the corners can be moved afterwards
 
-/** One picture, cut to the guide, cleaned up. Resolves { out: { url, w, h, bytes }, meta }. */
+/** One picture. The whole frame is kept as `raw`; the page is cut from it at the guide's corners. Resolves a shot (see finish()). */
 async function snap(cam, vid, view) {
     const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh).f;
     let src = null, source = "live video frame";
@@ -97,20 +98,105 @@ async function snap(cam, vid, view) {
         } catch (e) { cam.info.photoErr = e.message || e.name; }
     }
     if (!src) src = vid;
-    const SW = src === vid ? vw : src.width, SH = src === vid ? vh : src.height;
-    const sx = Math.round(f.x * SW), sy = Math.round(f.y * SH), sw = Math.round(f.w * SW), sh = Math.round(f.h * SH);
-    const c = document.createElement("canvas"); c.width = sw; c.height = sh;
-    c.getContext("2d").drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+    const raw = rawOf(src, src === vid ? vw : src.width, src === vid ? vh : src.height);
     if (src !== vid && src.close) src.close();
-    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.95));
-    const out = await shrink(blob);
-    return { out, meta: { source, srcW: SW, srcH: SH, pageW: sw, pageH: sh, cropped: true } };
+    const W = raw.width, H = raw.height, x0 = f.x * W, y0 = f.y * H, x1 = (f.x + f.w) * W, y1 = (f.y + f.h) * H;
+    return finish({ raw, corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], source, guide: true });
+}
+function rawOf(src, w, h) {
+    const k = Math.min(1, RAW_MAX / Math.max(w, h)), c = document.createElement("canvas");
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext("2d", { willReadFrequently: true }).drawImage(src, 0, 0, c.width, c.height);
+    return c;
 }
 
-/** A photo from the Camera app or a file, cleaned up the same way. */
+/** A photo from the Camera app or a file: the whole picture, corners just inside its edges. */
 export async function fromFile(f) {
     const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
-    const srcW = bmp.width, srcH = bmp.height; bmp.close && bmp.close();
-    const out = await shrink(f);
-    return { out, meta: { source: "Camera app or file (" + (f.type || "image") + ")", srcW, srcH, pageW: Math.min(srcW, srcH), cropped: false } };
+    const raw = rawOf(bmp, bmp.width, bmp.height); bmp.close && bmp.close();
+    const W = raw.width, H = raw.height, m = 0.01;
+    return finish({ raw, corners: [[W * m, H * m], [W * (1 - m), H * m], [W * (1 - m), H * (1 - m)], [W * m, H * (1 - m)]], source: "Camera app or file (" + (f.type || "image") + ")", guide: false });
 }
+
+/**
+ * Cut the page out of the whole picture at four corners (top-left, top-right, bottom-right, bottom-left), straighten
+ * it, check the light and focus, and clean it up. Resolves { raw, corners, source, out, q, meta } — pass it back with
+ * new corners to redo the cut.
+ */
+export async function finish(shot) {
+    const page = warp(shot.raw, shot.corners);
+    const q = quality(page);
+    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
+    const out = await shrink(blob);
+    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved } };
+}
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** The homography taking the unit square's corners to the quad q (4 points). Returns [a..h] with i = 1. */
+function homography(q) {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    let g = 0, h = 0;
+    if (Math.abs(dx3) > 1e-9 || Math.abs(dy3) > 1e-9) {
+        const den = dx1 * dy2 - dx2 * dy1;
+        g = (dx3 * dy2 - dx2 * dy3) / den; h = (dx1 * dy3 - dx3 * dy1) / den;
+    }
+    return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
+}
+/** The page between the corners, straightened onto a rectangle (its measured size, at most 1400 on the long side). */
+export function warp(raw, corners) {
+    let ow = Math.max(dist(corners[0], corners[1]), dist(corners[3], corners[2])), oh = Math.max(dist(corners[0], corners[3]), dist(corners[1], corners[2]));
+    const k = Math.min(1, 1400 / Math.max(ow, oh)); ow = Math.max(8, Math.round(ow * k)); oh = Math.max(8, Math.round(oh * k));
+    const out = document.createElement("canvas"); out.width = ow; out.height = oh;
+    const W = raw.width, H = raw.height;
+    // the bounding box of the corners only, so a 4K picture is not copied whole
+    const bx = Math.max(0, Math.floor(Math.min(...corners.map((c) => c[0])))), by = Math.max(0, Math.floor(Math.min(...corners.map((c) => c[1]))));
+    const bw = Math.min(W, Math.ceil(Math.max(...corners.map((c) => c[0])))) - bx, bh = Math.min(H, Math.ceil(Math.max(...corners.map((c) => c[1])))) - by;
+    const sd = raw.getContext("2d", { willReadFrequently: true }).getImageData(bx, by, Math.max(1, bw), Math.max(1, bh)).data, SW = Math.max(1, bw), SH = Math.max(1, bh);
+    const [a, b, c, d, e, f, g, h] = homography(corners.map(([x, y]) => [x - bx, y - by]));
+    const oc = out.getContext("2d"), od = oc.createImageData(ow, oh), o = od.data;
+    for (let j = 0; j < oh; j++) {
+        const v = (j + 0.5) / oh;
+        for (let i = 0; i < ow; i++) {
+            const u = (i + 0.5) / ow, z = g * u + h * v + 1;
+            let x = (a * u + b * v + c) / z - 0.5, y = (d * u + e * v + f) / z - 0.5;
+            if (x < 0) x = 0; else if (x > SW - 1.001) x = SW - 1.001;
+            if (y < 0) y = 0; else if (y > SH - 1.001) y = SH - 1.001;
+            const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, p = (y0 * SW + x0) * 4, q = p + SW * 4, t = (j * ow + i) * 4;
+            for (let ch = 0; ch < 3; ch++) {   // bilinear: sharper pencil than nearest
+                const top = sd[p + ch] + (sd[p + 4 + ch] - sd[p + ch]) * fx, bot = sd[q + ch] + (sd[q + 4 + ch] - sd[q + ch]) * fx;
+                o[t + ch] = top + (bot - top) * fy;
+            }
+            o[t + 3] = 255;
+        }
+    }
+    oc.putImageData(od, 0, 0);
+    return out;
+}
+
+/**
+ * Light and focus, measured on a small grey copy of the page: light = average brightness (0-255);
+ * sharp = how much the brightness changes from one pixel to the next (variance of the Laplacian). A clear page of
+ * pencil work scores high; a shaken or out-of-focus one low. Only ever a warning: the student decides.
+ */
+export function quality(page) {
+    const k = Math.min(1, 600 / Math.max(page.width, page.height)), w = Math.max(3, Math.round(page.width * k)), h = Math.max(3, Math.round(page.height * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.drawImage(page, 0, 0, w, h);
+    const d = ctx.getImageData(0, 0, w, h).data, y = new Float32Array(w * h);
+    let sum = 0;
+    for (let i = 0; i < w * h; i++) { y[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; sum += y[i]; }
+    let n = 0, m = 0, m2 = 0;
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+        const p = j * w + i, l = 4 * y[p] - y[p - 1] - y[p + 1] - y[p - w] - y[p + w];
+        n++; m += l; m2 += l * l;
+    }
+    const light = Math.round(sum / (w * h)), sharp = n ? Math.round(m2 / n - (m / n) ** 2) : 0;
+    const warn = [];
+    if (light < LIGHT_MIN) warn.push("dark");
+    if (sharp < SHARP_MIN) warn.push("blurry");
+    return { light, sharp, warn };
+}
+// Starting points (Dec 3, 2026), set without a real Chromebook: the camera check's Copy results reports both numbers
+// so they can be tuned from real pages. A warning never stops a student from keeping the picture.
+export const LIGHT_MIN = 90, SHARP_MIN = 40;

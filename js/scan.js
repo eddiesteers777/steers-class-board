@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile } from "./scanCam.js?v=1";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=2";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -21,6 +21,86 @@ addEventListener("pagehide", () => stopCamera(cam));
 
 function card(html, cls = "") { main.innerHTML = `<section class="pcard scan ${cls}">${html}</section>`; return main.firstElementChild; }
 function facts(dl, rows) { dl.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join(""); }
+/** The light and focus warnings for a picture (never blocking). */
+function warnHtml(q) {
+    if (!q || !q.warn.length) return "";
+    const say = { dark: "It looks dark. Find more light, or move so your shadow is off the paper.", blurry: "It might be blurry. Hold the paper still, or check you can read every line." };
+    return `<div class="scverdict warn" id="qwarn">${q.warn.map((w) => esc(say[w])).join("<br>")}</div>`;
+}
+
+/**
+ * Move the four corners onto the paper's corners; Done straightens the page between them. The whole picture shows
+ * with the page outlined; each corner is a big round handle (drag with a finger or the trackpad, or Tab to it and use
+ * the arrow keys). onDone(newShot) or onCancel().
+ */
+function editCorners(shot, title, onDone, onCancel) {
+    const c = card(`<h1>${esc(title)}</h1>
+      <p class="plead">Drag each yellow dot onto a corner of the paper. The page will be straightened.</p>
+      <div class="sced" id="ed"><canvas id="edc"></canvas><svg id="eds" aria-hidden="false"></svg></div>
+      <div class="prow"><button class="pbtn go" id="done">Done</button><button class="pbtn ghost" id="reset">Put them back</button><button class="pbtn ghost" id="cancel">Cancel</button></div>
+      <p class="pnote" id="note"></p>`);
+    scrollTo({ top: 0, behavior: "instant" });   // the editor starts in view, and nothing moves under a finger mid-drag
+    const raw = shot.raw, cv = $("#edc", c), svg = $("#eds", c), box = $("#ed", c);
+    const start = shot.corners.map((p) => p.slice());
+    let pts = start.map((p) => p.slice()), k = 1;
+    const NS = "http://www.w3.org/2000/svg", NAMES = ["top left", "top right", "bottom right", "bottom left"];
+    const poly = document.createElementNS(NS, "polygon"); poly.setAttribute("class", "scedpoly"); svg.append(poly);
+    const hs = pts.map((_, i) => {
+        const g = document.createElementNS(NS, "g"); g.setAttribute("class", "scedh"); g.setAttribute("tabindex", "0"); g.setAttribute("role", "slider");
+        g.setAttribute("aria-label", "Corner " + NAMES[i] + " of the paper (arrow keys move it)");
+        const hit = document.createElementNS(NS, "circle"); hit.setAttribute("r", 26); hit.setAttribute("class", "hit");
+        const dot = document.createElementNS(NS, "circle"); dot.setAttribute("r", 11); dot.setAttribute("class", "dot");
+        g.append(hit, dot); svg.append(g); return g;
+    });
+    function layout() {
+        const maxW = box.clientWidth || 600, maxH = Math.max(260, Math.min(innerHeight * 0.62, 760));
+        k = Math.min(maxW / raw.width, maxH / raw.height);
+        const w = Math.round(raw.width * k), h = Math.round(raw.height * k);
+        cv.width = w; cv.height = h; cv.style.width = w + "px"; cv.style.height = h + "px";
+        cv.getContext("2d").drawImage(raw, 0, 0, w, h);
+        svg.setAttribute("width", w); svg.setAttribute("height", h); svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+        svg.style.width = w + "px"; svg.style.height = h + "px";
+        paint();
+    }
+    function paint() {
+        poly.setAttribute("points", pts.map(([x, y]) => x * k + "," + y * k).join(" "));
+        hs.forEach((g, i) => g.setAttribute("transform", "translate(" + pts[i][0] * k + "," + pts[i][1] * k + ")"));
+    }
+    const clamp = (p) => [Math.max(0, Math.min(raw.width, p[0])), Math.max(0, Math.min(raw.height, p[1]))];
+    hs.forEach((g, i) => {
+        g.addEventListener("pointerdown", (e) => {
+            e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add("on");
+            const r = svg.getBoundingClientRect();
+            const move = (ev) => { pts[i] = clamp([(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]); paint(); };
+            const up = () => { g.classList.remove("on"); g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up); };
+            g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
+        });
+        g.addEventListener("keydown", (e) => {
+            const step = (e.shiftKey ? 20 : 4) / k, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+            if (!d) return; e.preventDefault(); pts[i] = clamp([pts[i][0] + d[0], pts[i][1] + d[1]]); paint();
+        });
+    });
+    new ResizeObserver(layout).observe(box);
+    layout();
+    $("#reset", c).onclick = () => { pts = start.map((p) => p.slice()); paint(); };
+    $("#cancel", c).onclick = onCancel;
+    $("#done", c).onclick = async (e) => {
+        if (!convex(pts)) { $("#note", c).textContent = "The dots crossed over. Put each one on its own corner: top left, top right, bottom right, bottom left."; $("#note", c).classList.add("err"); return; }
+        e.target.disabled = true; $("#note", c).textContent = "Straightening…";
+        try { onDone(await finish({ ...shot, corners: pts, moved: true })); }
+        catch (err) { e.target.disabled = false; $("#note", c).textContent = "That did not work. Try again."; }
+    };
+}
+/** The four corners go round in order without crossing. */
+function convex(p) {
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+        const a = p[i], b = p[(i + 1) % 4], d = p[(i + 2) % 4], z = (b[0] - a[0]) * (d[1] - b[1]) - (b[1] - a[1]) * (d[0] - b[0]);
+        if (Math.abs(z) < 1e-6) return false;
+        if (!sign) sign = Math.sign(z); else if (Math.sign(z) !== sign) return false;
+    }
+    return true;
+}
 const fileInput = `<input type="file" class="scfile" id="fin" accept="image/*" capture="environment">`;
 function wireFile(c, done, note) {
     const fin = $("#fin", c), b = $("#file", c); if (!fin || !b) return;
@@ -105,24 +185,29 @@ function verdict(pageW) {
     if (pageW >= 700) return ["warn", "Some detail: dark pencil should read; faint pencil may not. Check the picture."];
     return ["bad", "Not much detail: small or faint pencil probably will not read. Check the picture."];
 }
-function testResult({ out, meta: m }) {
+function testResult(shot) {
+    const { out, meta: m, q } = shot;
     const [cls, say] = verdict(m.pageW);
-    T.last = { ...m, w: out.w, h: out.h, bytes: out.bytes, chars: out.url.length, cls };
+    T.last = { ...m, w: out.w, h: out.h, bytes: out.bytes, chars: out.url.length, cls, q };
     const c = card(`<h1>Camera check</h1>
       <div class="scverdict ${cls}">${m.pageW} pixels across the page. ${esc(say)}</div>
       <p class="plead">The number is only a guide. The real test: <b>can you read the pencil below?</b></p>
+      ${warnHtml(q)}
       <img class="scshot" src="${out.url}" alt="The scanned page">
       <dl class="scfacts" id="facts"></dl>
       <div class="prow"><button class="pbtn go" id="copy">Copy results</button>
+        <button class="pbtn ghost" id="fix">Fix corners</button>
         <button class="pbtn ghost" id="again">Take another</button>
         <a class="pbtn ghost scsave" id="save" download="camera-check.jpg" href="${out.url}">Save this picture</a></div>
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
-        ["Picture taken from", m.source + (m.cropped ? ", cut to the frame" : "")],
+        ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.cropped ? ", cut to the frame" : "")],
+        ["Light", q.light + " (warns below " + LIGHT_MIN + ")"], ["Sharpness", q.sharp + " (warns below " + SHARP_MIN + ")"],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
         ["Fits one saved page", out.url.length <= CAP ? "yes (" + Math.round(out.url.length / CAP * 100) + "% of the limit)" : "NO, too big"]]);
     $("#copy", c).onclick = () => copy(c);
+    $("#fix", c).onclick = () => editCorners(shot, "Fix corners", testResult, () => testResult(shot));
     $("#again", c).onclick = () => (cam && cam.track.readyState === "live" ? testCam() : testIntro());
 }
 /** Plain text for Eddie to paste back. Device facts only: no names, no picture. */
@@ -136,7 +221,8 @@ function summary() {
     if (i.photoErr) lines.push("Full-size photo error: " + i.photoErr);
     if (l) lines.push("Picture from: " + l.source + (l.cropped ? " (cut to frame)" : ""), "Camera picture: " + l.srcW + " × " + l.srcH,
         "Page width in pixels: " + l.pageW + " (" + l.cls + ")", "Saved page: " + l.w + " × " + l.h + ", " + kb(l.bytes),
-        "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)");
+        "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)",
+        "Light: " + l.q.light + " (warns below " + LIGHT_MIN + "), sharpness: " + l.q.sharp + " (warns below " + SHARP_MIN + ")" + (l.q.warn.length ? ", warned: " + l.q.warn.join(", ") : "") + (l.moved ? ", corners moved by hand" : ""));
     lines.push("Mirrored preview: " + (mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
     return lines.join("\n");
 }
@@ -295,14 +381,16 @@ async function drawCam(k) {
         catch (err) { $("#note", c).textContent = "That did not work. Try again."; $("#note", c).classList.add("err"); e.target.disabled = false; }
     };
 }
-function review({ out }) {
-    S.shot = out;
+function review(shot) {
+    S.shot = shot;
     const label = S.slot ? "back" : "front";
     const c = card(`<h1>Can you read it?</h1>
       <p class="plead">Check your work is clear and the whole ${label} is in the picture.</p>
-      <img class="scshot" src="${out.url}" alt="The ${label} of your paper">
-      <div class="prow"><button class="pbtn go" id="keep">Keep</button><button class="pbtn ghost" id="retake">Retake</button></div>`);
-    $("#keep", c).onclick = () => { S.pages[S.slot] = S.shot; S.shot = null; if (S.slot === 1) S.dropBack = false; drawHome(); };
+      ${warnHtml(shot.q)}
+      <img class="scshot" src="${shot.out.url}" alt="The ${label} of your paper">
+      <div class="prow"><button class="pbtn go" id="keep">Keep</button><button class="pbtn ghost" id="fix">Fix corners</button><button class="pbtn ghost" id="retake">Retake</button></div>`);
+    $("#keep", c).onclick = () => { S.pages[S.slot] = S.shot.out; S.shot = null; if (S.slot === 1) S.dropBack = false; drawHome(); };
+    $("#fix", c).onclick = () => editCorners(shot, "Fix the corners", review, () => review(shot));
     $("#retake", c).onclick = () => { S.shot = null; drawCam(S.slot); };
 }
 /** Pages first, then the entry (the teacher's list watches only entries, so it never counts a page that is not there yet). */

@@ -29,3 +29,13 @@
 .scsent{color:#0F6B40;background:#E7F6EE;border-style:solid}
 .sclink{background:none;border:0;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
 .scsave{text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+/* Fix corners: the whole picture with the page outlined and four big round handles */
+.sced{position:relative;width:100%;display:flex;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.sced canvas{display:block;border-radius:10px;background:#0B1530}
+.sced svg{position:absolute;top:0;left:50%;transform:translateX(-50%);overflow:visible}
+.scedpoly{fill:rgba(242,179,61,.12);stroke:var(--amber);stroke-width:3;stroke-linejoin:round}
+.scedh{cursor:grab;outline:none}
+.scedh .hit{fill:transparent}
+.scedh .dot{fill:var(--amber);stroke:#fff;stroke-width:3;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));transition:r .15s}
+.scedh.on,.scedh:focus-visible{cursor:grabbing}
+.scedh.on .dot,.scedh:focus-visible .dot{r:15}
