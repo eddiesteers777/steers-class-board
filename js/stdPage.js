@@ -37,7 +37,7 @@ function bullets(list, cls) { const ul = el("ul", cls || "sp-list"); list.forEac
 
 async function bankCounts(code) {
     try {
-        const { loadStdBank } = await import("./stdBank.js?v=6");
+        const { loadStdBank } = await import("./stdBank.js?v=7");
         const items = (await loadStdBank()).filter((x) => x.std === code);
         const by = [1, 2, 3].map((l) => items.filter((x) => x.lvl === l).length);
         return { n: items.length, by };

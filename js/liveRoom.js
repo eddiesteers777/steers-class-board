@@ -77,7 +77,7 @@ const setKey = (per) => "anchorboard-vset:" + per;
 let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null;   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
 function wantBank() {
     if (bankAsked) return; bankAsked = true;
-    Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=4").then((m) => m.default.items, () => [])))
+    Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
         .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
 }
 /* Dec 1: live rooms in the Realtime Database (js/roomsRt.js), which counts no reads, when this site has one and this

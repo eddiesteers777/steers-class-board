@@ -15,9 +15,9 @@ import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, eventsOn, nineWeeks
 import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
 import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=59";
 import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
-import { openBankPicker, bankFor } from "./bankPick.js?v=3";
+import { openBankPicker, bankFor } from "./bankPick.js?v=4";
 import { rich } from "./weekSheets.js?v=61";
-import { loadStdBank } from "./stdBank.js?v=6";
+import { loadStdBank } from "./stdBank.js?v=7";
 import { bellWeek } from "./acapFormats.js?v=3";
 import { icon } from "./icons.js";
 const bellMsg = {};   // the last "Fill every day" result, per class
@@ -321,7 +321,7 @@ function daySheet(i) {
 const BANKFILE = (code) => (/^7\./.test(code) ? "g7" : /^8\./.test(code) ? "g8" : /^Alg I\./.test(code) ? "alg1" : "");
 const bankStd = {}, bankWait = {}, shown = new Set(), stripAt = {};
 function bankFile(f) {
-    if (!bankWait[f]) bankWait[f] = import("../data/stdbank/" + f + ".js?v=4").then((m) => {
+    if (!bankWait[f]) bankWait[f] = import("../data/stdbank/" + f + ".js?v=6").then((m) => {
         m.default.items.forEach((x) => { (bankStd[x.std] = bankStd[x.std] || []).push(x); });
         bankStd["@" + f] = true; drawClasses();
     }, () => { bankStd["!" + f] = true; });
