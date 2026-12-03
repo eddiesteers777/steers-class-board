@@ -298,8 +298,14 @@ function voteView(card, ci) {
     if (ST.voteFor !== ci.n) { ST.voteFor = ci.n; ST.vote = ""; ST.sure = 0; }
     const m = ST.me, got = m.got && m.got.q === ci.n ? m.got.y : "", mine = ST.vote || got;
     card.classList.add("wide", "lnvote");
-    const top = el("div", "pqtop"); top.append(el("span", "pchip lnchip", "Quick vote · Check-in " + ci.n)); card.append(top);
+    const top = el("div", "pqtop"); top.append(el("span", "pchip lnchip", (ci.ws ? "Next step · Check-in " : "Quick vote · Check-in ") + ci.n)); card.append(top);
     card.append(mathEl("p", "pq lnvq", ci.q));
+    // "What's the next line?": the work so far, then the four lines to pick from
+    if (Array.isArray(ci.ws) && ci.ws.length) {
+        const wk = el("div", "lnsofar"); wk.append(el("small", null, "The work so far"));
+        ci.ws.forEach((t) => wk.append(mathEl("p", "lnwl", String(t))));
+        card.append(wk, el("p", "lnvask", "What's the next line?"));
+    }
     const grid = el("div", "lnvgrid"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Your answer");
     ci.ch.forEach((c, i) => {
         const b = btn("lnvopt" + (mine === c ? " on" : ""), null, () => castVote(ci, c));
@@ -317,7 +323,7 @@ function voteView(card, ci) {
         });
         box.append(row); card.append(box);
         card.append(el("p", "pnote", got === mine ? "Your vote is in. You can change it until your teacher closes the vote." : "Sending your vote…"));
-    } else card.append(el("p", "plead lnvhint", "Tap your answer."));
+    } else card.append(el("p", "plead lnvhint", ci.ws ? "Tap the line that comes next." : "Tap your answer."));
     note(card);
 }
 function castVote(ci, c) {

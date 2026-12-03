@@ -263,6 +263,8 @@ function handle(id, d, sends) {
 }
 /** What a check-in is called on the Remote and the board. */
 const ciName = (ci) => ci.wb ? (ci.again ? "Whiteboard again" : "Whiteboard") : (ci.again ? "Try again · " : "Check-in ") + ci.n;
+/** The kind of a check-in or an Up next problem: 0 a problem to solve, 1 a quick vote on the answer, 2 a vote on the next line. */
+const kindOf = (c) => (c && c.ws ? 2 : c && c.vote ? 1 : 0);
 const inCi = (ci, id) => !ci || !Array.isArray(ci.to) || ci.to.includes(id);
 function sendErr(id, msg) { A.store().rooms.save("rooms/" + H.code + "/s/" + id, { n: Date.now(), err: msg }).catch(() => {}); }
 /** What one student's device is allowed to see: their seat, whether the teacher has their answer, and their result once shown. */
@@ -287,6 +289,7 @@ function roomDoc() {
     const c0 = H.ci && H.ci.open ? H.ci : null;
     const ci = c0 ? { n: c0.n, q: c0.q, work: !!c0.work, tool: c0.tool || "", ts: c0.ts || "", ex: c0.ex ? 1 : 0, wb: c0.wb ? 1 : 0, tg: Array.isArray(c0.to) ? 1 : 0 } : null;
     if (ci && c0.vote && Array.isArray(c0.ch)) ci.ch = c0.ch;   // a quick vote: the choices to tap (the key stays here)
+    if (ci && ci.ch && Array.isArray(c0.ws)) ci.ws = c0.ws;      // "what's the next line?": the work so far (never the move)
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
@@ -364,6 +367,9 @@ function startCheck(o) {
     H.ci = { n, q: q.slice(0, 400), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q && !ch ? H.work : false, tell: H.tell,
         t0: Date.now(), t1: 0, res: {}, tool, ts: ts || "", ex: q || wb ? 0 : 1, wb: wb ? 1 : 0, to: Array.isArray(o.to) ? o.to.slice(0, 60) : null, again: +o.again || 0, snt: o.snt ? 1 : 0 };
     if (ch) Object.assign(H.ci, { vote: 1, ch, ak: ch.indexOf(a) });
+    // "What's the next line?" (Dec 3): a vote on a worked problem stopped partway. ws is the work so far (students see it),
+    // mv and wy the move that comes next and why (the board shows the move once the right line is shown).
+    if (ch && Array.isArray(o.ws) && o.ws.length) Object.assign(H.ci, { ws: o.ws.slice(0, 8).map((x) => String(x).slice(0, 80)), mv: String(o.mv || "").slice(0, 80), wy: String(o.wy || "").slice(0, 200) });
     H.stp = null; H.board = ch ? "groups" : "ring"; if (ch) H.gk = false; H.show = null; H.cmp = null; peek = ""; note = ""; gOpen = null; cmp = [];
     // Checking in on the board's own problem: hide its answer and worked steps until the check-in is done.
     const card = boardCard();
@@ -730,8 +736,10 @@ function fillOne(layer) {
         // A quick vote: every choice with how many picked it, live as votes come in. No names; the right one only when shown.
         // The first draw rises in; later draws (a new vote) stay put so the board doesn't flicker.
         const still = H.vbFor === ci.id; H.vbFor = ci.id;
-        const box = el("section", "lngroupsb lnvoteb" + (still ? " still" : "")); box.setAttribute("aria-label", "The class's votes");
-        const head = el("div", "lngbhead"); head.append(el("p", "lnlab", "Quick vote · " + ciName(ci))); if (ci.q) head.append(mathEl("p", "lncmpq", ci.q)); box.append(head);
+        const box = el("section", "lngroupsb lnvoteb" + (ci.ws ? " next" : "") + (still ? " still" : "")); box.setAttribute("aria-label", "The class's votes");
+        const head = el("div", "lngbhead"); head.append(el("p", "lnlab", (ci.ws ? "What's the next line? · " : "Quick vote · ") + ciName(ci))); if (ci.q) head.append(mathEl("p", "lncmpq", ci.q));
+        if (ci.ws) { const wk = el("div", "lnsofar"); ci.ws.forEach((t) => wk.append(mathEl("p", "lnwl", t))); head.append(wk); }
+        box.append(head);
         const max = Math.max(1, ...vs.n), list = el("div", "lngblist");
         ci.ch.forEach((c, i) => {
             const right = H.gk && i === ci.ak, wrong = H.gk && i !== ci.ak;
@@ -740,7 +748,9 @@ function fillOne(layer) {
             const bar = el("span", "lngbbar"), fill = el("i"); fill.style.width = (vs.n[i] ? Math.max(4, Math.round(vs.n[i] / max * 100)) : 0) + "%"; bar.append(fill);
             r.append(y, bar, el("b", null, String(vs.n[i]))); list.append(r);
         });
-        box.append(list, el("p", "lnsub", vs.in + " of " + vs.of + " voted" + (H.gk ? "" : ci.open ? " · You can change your vote until it closes." : " · Which one is right? Convince your partner.")));
+        box.append(list);
+        if (H.gk && ci.ws && ci.mv) { const mv = el("p", "lnvmove"); mv.append(el("b", null, "The move: "), ci.mv); box.append(mv); }
+        box.append(el("p", "lnsub", vs.in + " of " + vs.of + " voted" + (H.gk ? "" : ci.open ? " · You can change your vote until it closes." : ci.ws ? " · Which line comes next? Convince your partner." : " · Which one is right? Convince your partner.")));
         layer.append(box);
     } else if (ci && H.board === "groups" && gs && gs.length) {
         // Every answer the class gave and how many gave it. No names, and the right one only when the teacher shows it.
@@ -813,7 +823,7 @@ function check(label, on, fn, sub) { const l = el("label", "gpchk"), i = el("inp
    One place for each job, so the panel is about one screen tall and the part in use is never pushed down by setup.
    The title, the tabs and the check-in bar stay put while the rest scrolls; a student's work opens at the bottom of the
    panel, right where the tile was tapped. Nothing here reads or writes anything new. */
-let tab = "", sendWay = "today";
+let tab = "", sendWay = "today", voteKind = 1;   // voteKind: 1 vote on the answer, 2 vote on the next line
 const tabNow = (n) => tab || (H && H.ci ? "now" : n ? "send" : "class");
 function goTab(t) { tab = t; peek = ""; panelSig = ""; const p = document.getElementById("notesPanel"); if (p) p.scrollTop = 0; drawNotesPanel(true); }
 function hidePanel() { open = false; const o = document.getElementById("notesOpen"); if (o) o.setAttribute("aria-expanded", "false"); panelSig = ""; drawNotesPanel(true); }
@@ -921,10 +931,20 @@ function sendTab(p, ci, n) {
     const r1 = el("div", "lnsendtop"); r1.append(ways, wb); p.append(r1);
     if (sendWay === "today") { dayOpen = true; dayList(p); }
     else if (sendWay === "week") weekList(p);
-    else if (sendWay === "vote") weekList(p, true);
+    else if (sendWay === "vote") { voteKindRow(p); weekList(p, voteKind); }
     else if (sendWay === "bank") { p.append(bankPicker()); if (draft.own && bankUI.picked && draft.q) readyCard(p); }
     else typeForm(p, ci);
     p.append(el("p", "gpnote lntip", "The send button in the title bar of any math tool, calculator or Find panel sends it straight to every Chromebook."));
+}
+/** In the Vote way: vote on the answer, or on the next line of the worked steps. */
+function voteKindRow(p) {
+    const row = el("div", "lnboardrow lnvkind"); row.append(el("span", "lnbl", "Vote on"));
+    const seg = el("div", "lnseg"); row.append(seg);
+    [[1, "The answer"], [2, "The next step"]].forEach(([k, label]) => {
+        const b = btn("lnsegb" + (voteKind === k ? " on" : ""), label, () => { if (voteKind === k) return; voteKind = k; if (swap.from === "vote") clearSwap(); else { panelSig = ""; drawNotesPanel(true); } });
+        b.setAttribute("aria-pressed", String(voteKind === k)); seg.append(b);
+    });
+    p.append(row);
 }
 /** A bank problem picked and ready: what will go, and the one button that sends it. */
 function readyCard(p) {
@@ -1039,8 +1059,22 @@ function pickBank(x) {
    The standard comes from the problem's bank id, or from the week's plan (a problem written there carries its standard), or
    from today's plan. The bank is a site file (js/findPanel.js, the same copy as Find and Show Steps): no database reads. */
 let IX = null, ixAsk = false;
-const swap = { std: "", lvl: 0, id: "", q: "", a: "", al: [], from: "", how: "", ci: 0, vote: 0, ch: null };   // the Up next problem (Remote only, never saved)
+const swap = { std: "", lvl: 0, id: "", q: "", a: "", al: [], from: "", how: "", ci: 0, vote: 0, ch: null, ws: null, mv: "", wy: "" };   // the Up next problem (Remote only, never saved)
 const swapSeen = new Set();
+/* "What's the next line?": the bank problems whose worked steps (js/walk.js) can stop partway with three checked wrong lines
+   (js/nextStep.js). Built once, on the Remote, the first time the Vote way is opened: id -> the bank item with its walkthrough. */
+let NX = null, nxAsk = false, NS = null, WB = null;
+function nextIx() {
+    if (NX || nxAsk) return NX;
+    nxAsk = true;
+    Promise.all([import("./walkBank.js?v=15"), import("./nextStep.js?v=1")]).then(async ([wb, ns]) => {
+        const items = await wb.loadWalkItems();
+        WB = wb; NS = ns; const m = new Map();
+        items.forEach((it) => { let w = null; try { w = wb.walkOf(it); } catch (e) { w = null; } if (ns.nextStops(w).length) m.set(it.id, w); });
+        NX = m; panelSig = ""; if (open) drawNotesPanel(true);
+    }, () => { nxAsk = false; });
+    return null;
+}
 function bankIx() {
     if (IX || ixAsk || !A.findBank) return IX;
     ixAsk = true; A.findBank().then((ix) => { IX = ix; panelSig = ""; if (open) drawNotesPanel(true); }, () => { ixAsk = false; });
@@ -1093,10 +1127,11 @@ function voteOf(it) {
     return { ch: sh, a };
 }
 function pickFresh(std, lvl, not, vote) {
+    if (vote === 2 && !NX) return null;
     if (!IX) return null;
     // never the problem that's out now, the one on Up next or one still coming in today's plan, even under another bank id
     const same = new Set([H && H.ci && H.ci.q, swap.q].concat(dayProblems().map((x) => x.q)).filter(Boolean).map(normQ));
-    const ok = (x) => x.std === std && x.lvl === lvl && x.id !== not && !/\[\[/.test(x.item.q) && !same.has(normQ(x.item.q)) && (vote ? !!voteOf(x.item) : !needsChoices(x.item));
+    const ok = (x) => x.std === std && x.lvl === lvl && x.id !== not && !/\[\[/.test(x.item.q) && !same.has(normQ(x.item.q)) && (vote === 2 ? NX.has(x.id) : vote ? !!voteOf(x.item) : !needsChoices(x.item));
     let pool = IX.rows.filter((x) => ok(x) && !swapSeen.has(x.id));
     if (!pool.length) { IX.rows.filter(ok).forEach((x) => swapSeen.delete(x.id)); pool = IX.rows.filter(ok); }
     if (!pool.length) return null;
@@ -1104,19 +1139,23 @@ function pickFresh(std, lvl, not, vote) {
 }
 function setSwap(std, lvl, from, not, how, vote) {
     const r = pickFresh(std, lvl, not || swap.id, vote);
-    if (!r) { toast("No more " + (LEVEL_NAMES[lvl] || "").toLowerCase() + (vote ? " problems with answer choices" : " problems") + " for " + std + "."); return; }
+    if (!r) { toast("No more " + (LEVEL_NAMES[lvl] || "").toLowerCase() + (vote === 2 ? " problems with worked steps" : vote ? " problems with answer choices" : " problems") + " for " + std + "."); return; }
     const o = PC.fromFind(r.item); if (!o) return;
-    const v = vote ? voteOf(r.item) : null; if (vote && !v) return;
+    let w = vote === 2 ? NX.get(r.id) : null;
+    if (w && A.walkEdits) w = WB.withEdits(w, A.walkEdits(r.id));   // the teacher's own why lines, as Show Steps has them
+    const nx = w ? NS.stopOf(w) : null; if (vote === 2 && !nx) return;
+    const v = nx ? { ch: nx.ch, a: nx.a } : vote ? voteOf(r.item) : null; if (vote && !v) return;
     swapSeen.add(r.id);
-    Object.assign(swap, { std, lvl, id: o.id, q: o.q.replace(/\s{2,}/g, " ").trim(), a: v ? v.a : o.a, al: v ? [] : o.al, from, how: how || "", ci: H && H.ci ? H.ci.n : 0, vote: v ? 1 : 0, ch: v ? v.ch : null });
+    Object.assign(swap, { std, lvl, id: o.id, q: o.q.replace(/\s{2,}/g, " ").trim(), a: v ? v.a : o.a, al: v ? [] : o.al, from, how: how || "", ci: H && H.ci ? H.ci.n : 0, vote: v ? 1 : 0, ch: v ? v.ch : null,
+        ws: nx ? nx.work : null, mv: nx ? nx.move : "", wy: nx ? nx.why : "" });
     panelSig = ""; drawNotesPanel(true);
     // a long word problem can push Send now below the fold on a Chromebook: bring the whole card into view
     const up = document.querySelector("#notesPanel .lnupnext"); if (up && up.scrollIntoView) up.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
-function clearSwap() { Object.assign(swap, { std: "", lvl: 0, id: "", q: "", a: "", al: [], from: "", how: "", ci: 0, vote: 0, ch: null }); panelSig = ""; drawNotesPanel(true); }
+function clearSwap() { Object.assign(swap, { std: "", lvl: 0, id: "", q: "", a: "", al: [], from: "", how: "", ci: 0, vote: 0, ch: null, ws: null, mv: "", wy: "" }); panelSig = ""; drawNotesPanel(true); }
 function sendSwap(only) {
     if (!swap.q) return;
-    const ci = H.ci, o = { q: swap.q, a: swap.a, al: swap.al, id: swap.id, snt: 1, ch: swap.vote ? swap.ch : null };
+    const ci = H.ci, o = { q: swap.q, a: swap.a, al: swap.al, id: swap.id, snt: 1, ch: swap.vote ? swap.ch : null, ws: swap.ws, mv: swap.mv, wy: swap.wy };
     if (only && ci) { const ids = PC.notYet(ci, Object.keys(H.players)); if (!ids.length) return; o.to = ids; o.again = ci.n; }
     if (startCheck(o)) { toast(swap.vote ? (only ? "The vote went to the students who didn't get it." : "The vote is on every Chromebook.") : only ? "Sent to the students who didn't get it." : "Sent to every Chromebook."); clearSwap(); }
 }
@@ -1128,11 +1167,12 @@ function swapBox(p, ci) {
     if (!bankIx()) return;
     const at = stdOfCi(ci); if (!at) return;
     const box = el("div", "lnswap");
+    if (ci.ws) nextIx();
     box.append(el("p", "lnswaph", (ci.vote ? "Swap this vote · " : "Swap this problem · ") + at.std));
     const row = el("div", "lnswapr");
     [["down", "Easier", Math.max(1, at.lvl - 1)], ["again", "Another", at.lvl], ["up", "Harder", Math.min(3, at.lvl + 1)]].forEach(([ic, label, lv]) => {
         const on = swap.from === "swap" && swap.ci === ci.n && swap.how === label, end = (ic === "down" && at.lvl === 1) || (ic === "up" && at.lvl === 3);
-        const b = btn("lnswapb" + (on ? " on" : ""), null, () => setSwap(at.std, lv, "swap", ci.id, label, !!ci.vote));
+        const b = btn("lnswapb" + (on ? " on" : ""), null, () => setSwap(at.std, lv, "swap", ci.id, label, kindOf(ci)));
         if (end) { b.disabled = true; b.title = ic === "down" ? "This is already an on-ramp problem" : "This is already a stretch problem"; }
         const t = el("span", "lnswapt"); t.append(swIcon(ic), el("b", null, label));
         b.append(t, el("small", null, LEVEL_NAMES[lv]));
@@ -1149,6 +1189,7 @@ function upNext(p, ci, followUp) {
     const box = el("div", "lnready lnupnext");
     const top = el("small", null, "Up next"); top.append(el("span", "lnlvlchip l" + swap.lvl, LEVEL_NAMES[swap.lvl] + " · " + swap.std)); box.append(top);
     box.append(mathEl("p", "gpq", swap.q));
+    if (swap.ws) { const wk = el("div", "lnsofar"); wk.append(el("small", null, "Work so far")); swap.ws.forEach((t) => wk.append(mathEl("p", "lnwl", t))); box.append(wk); }
     if (swap.vote) {
         const ol = el("div", "lnupch"); swap.ch.forEach((c, i) => { const r = el("p", "lnupc" + (c === swap.a ? " key" : "")); r.append(el("i", "lnvlet", LETTERS[i])); r.append(V.mathText(c)); if (c === swap.a) r.append(el("em", null, "Key")); ol.append(r); });
         box.append(ol);
@@ -1158,18 +1199,24 @@ function upNext(p, ci, followUp) {
     const ny = followUp && ci ? PC.notYet(ci, Object.keys(H.players)).length : 0;
     const judged = ci && !!(ci.a || Object.values(ci.res || {}).some((r) => r.ok != null));
     if (followUp && ny && judged && ny < Object.keys(H.players).length) row.append(btn("btn ghost", "Only the " + ny + " not yet", () => sendSwap(true)));
-    else row.append(btn("btn ghost", "Another", () => setSwap(swap.std, swap.lvl, swap.from, swap.id, swap.how, !!swap.vote)));
+    else row.append(btn("btn ghost", "Another", () => setSwap(swap.std, swap.lvl, swap.from, swap.id, swap.how, kindOf(swap))));
     const x = btn("lnx lnupx", null, clearSwap); x.append(icon("x")); x.setAttribute("aria-label", "Don't send this one"); x.title = "Don't send this one"; top.append(x);
     box.append(row); p.append(box);
 }
 /** Send tab, This week: each of this week's standards with its three levels. A tap shows a fresh problem; Send sends it. */
 function weekList(p, vote) {
     if (!bankIx()) { p.append(el("p", "gpnote", "Loading the problem bank…")); return; }
+    if (vote === 2 && !nextIx()) { p.append(el("p", "gpnote", "Loading the worked steps…")); return; }
     const list = weekStds(), from = vote ? "vote" : "week";
     if (!list.length) { p.append(el("p", "gpnote", "This week's plan has no standards from the problem bank. Use Bank to search any standard.")); return; }
-    p.append(el("p", "gpnote", vote ? "Every Chromebook gets the answer choices to tap and says how sure. The board shows the votes live, with no names. Pick a level:" : "Tap a level for a fresh problem from that standard, then send it."));
-    // a vote needs problems with answer choices: a level with none is greyed out, a standard with none is left off
-    const votable = (code, lv) => IX.rows.some((x) => x.std === code && x.lvl === lv && !/\[\[/.test(x.item.q) && voteOf(x.item));
+    p.append(el("p", "gpnote", vote === 2 ? "Every Chromebook gets the problem and the work so far, then picks the next line from four and says how sure. The board shows the votes live, with no names. Pick a level:"
+        : vote ? "Every Chromebook gets the answer choices to tap and says how sure. The board shows the votes live, with no names. Pick a level:" : "Tap a level for a fresh problem from that standard, then send it."));
+    // a vote needs problems with answer choices (or, for the next step, worked steps to stop on): a level with none is greyed out, a standard with none is left off
+    const votable = (code, lv) => IX.rows.some((x) => x.std === code && x.lvl === lv && !/\[\[/.test(x.item.q) && (vote === 2 ? NX.has(x.id) : voteOf(x.item)));
+    if (vote && !list.some((s) => [1, 2, 3].some((lv) => votable(s.code, lv)))) {
+        p.append(el("p", "gpnote", vote === 2 ? "None of this week's standards has worked steps to stop on. The next step works on one-variable equations and inequalities." : "None of this week's standards has problems with answer choices."));
+        return;
+    }
     list.forEach((s) => {
         if (vote && ![1, 2, 3].some((lv) => votable(s.code, lv))) return;
         const box = el("div", "lnwkstd" + (s.today ? " today" : ""));
@@ -1179,7 +1226,7 @@ function weekList(p, vote) {
             const on = swap.from === from && swap.std === s.code && swap.lvl === lv;
             const b = btn("lnswapb" + (on ? " on" : ""), null, () => setSwap(s.code, lv, from, "", "", vote));
             b.append(el("b", null, ["", "Easier", "On level", "Harder"][lv]));
-            if (vote && !votable(s.code, lv)) { b.disabled = true; b.title = "No " + LEVEL_NAMES[lv].toLowerCase() + " problems with answer choices for " + s.code; }
+            if (vote && !votable(s.code, lv)) { b.disabled = true; b.title = "No " + LEVEL_NAMES[lv].toLowerCase() + (vote === 2 ? " problems with worked steps for " : " problems with answer choices for ") + s.code; }
             row.append(b);
         });
         box.append(row);
@@ -1268,7 +1315,12 @@ const SURE = ["", "Guessing", "Kind of sure", "Sure"];
 /** A quick vote on the Remote: each choice, how many picked it and how many of them were sure, the key marked. */
 function voteBox(p, ci) {
     const v = voteCounts(ci), max = Math.max(1, ...v.n), box = el("div", "lngroups lnvotes");
-    box.append(el("p", "gph sm", "Votes (" + v.in + " of " + v.of + ")"));
+    box.append(el("p", "gph sm", (ci.ws ? "Next-line votes (" : "Votes (") + v.in + " of " + v.of + ")"));
+    if (ci.ws) {
+        const wk = el("div", "lnsofar"); wk.append(el("small", null, "Work so far")); ci.ws.forEach((t) => wk.append(mathEl("p", "lnwl", t)));
+        if (ci.mv) { const mv = el("p", "lnvmove"); mv.append(el("b", null, "Next: "), ci.mv); wk.append(mv); }
+        box.append(wk);
+    }
     ci.ch.forEach((c, i) => {
         const right = i === ci.ak, row = el("div", "lngrp lnvr" + (right ? " ok" : ""));
         const label = el("span", "lngy"); label.append(el("i", "lnvlet", LETTERS[i])); label.append(V.mathText(c));
@@ -1295,7 +1347,7 @@ function results(p, ci, live) {
     opt("ring", ci.open ? "Count" : "Results", H.board === "ring", () => setBoard("ring", null));
     if (gs.length) opt("groups", ci.vote ? "Votes" : "Answers", H.board === "groups", () => { H.gk = false; setBoard("groups", null); });
     p.append(brow);
-    if (H.board === "groups") p.append(check(ci.vote ? "Show the right choice on the board" : "Show which answer is right on the board", !!H.gk, (v) => { H.gk = v; changed(true); }, ci.vote ? "Off: the class sees how many picked each choice, and talks about which is right." : "Off: the class sees every answer and how many gave it, and talks about which is right."));
+    if (H.board === "groups") p.append(check(ci.ws ? "Show the right line and the move on the board" : ci.vote ? "Show the right choice on the board" : "Show which answer is right on the board", !!H.gk, (v) => { H.gk = v; changed(true); }, ci.vote ? "Off: the class sees how many picked each choice, and talks about which is right." : "Off: the class sees every answer and how many gave it, and talks about which is right."));
     if (cmp.length) compareBar(p, ci);
     const brow2 = el("div", "gpbtns");
     if (!ci.open) brow2.append(btn("btn ghost", "Copy results", () => copyResults(ci)));
