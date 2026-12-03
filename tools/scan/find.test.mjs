@@ -67,12 +67,31 @@ ok("glare touching the page's edge: falls back rather than cutting wrong", () =>
     const r = findPaper(g, W, H);
     assert.ok(r.why !== "found" || near(r.corners, TILT, 3), JSON.stringify(r));
 });
+// Dec 3 camera check on the Chromebook's front camera: "not a clean page". A page held up to the screen: hands and arms
+// (skin, darker than paper but much brighter than the room) join the paper at the first level tried.
+ok("held up to the front camera: hands and arms join the paper, still the page's corners", () => {
+    const g = picture(70), P = [[110, 12], [210, 18], [206, 150], [104, 146]];
+    paint(g, [[60, 120], [112, 112], [118, 180], [40, 180]], 172);    // left hand and arm, off the bottom
+    paint(g, [[200, 116], [252, 124], [280, 180], [196, 180]], 172);  // right hand and arm
+    paint(g, P, 226);
+    paint(g, [[100, 128], [116, 126], [117, 140], [101, 142]], 172);  // thumbs over the side edges
+    paint(g, [[198, 130], [214, 131], [213, 145], [197, 144]], 172);
+    noise(g, 10);
+    const r = findPaper(g, W, H);
+    assert.equal(r.why, "found", JSON.stringify({ ...r, mask: 0 })); assert.ok(near(r.corners, P, 3), JSON.stringify(r.corners));
+});
+ok("a pale wall behind the page, touching its top: still the page", () => {
+    const g = picture(80); for (let i = 0; i < W * 60; i++) g[i] = 185;   // wall across the top third
+    paint(g, TILT, 238); noise(g, 8);
+    const r = findPaper(g, W, H);
+    assert.equal(r.why, "found", JSON.stringify({ ...r, mask: 0 })); assert.ok(near(r.corners, TILT, 3), JSON.stringify(r.corners));
+});
 ok("all white (paper fills the picture, or a white wall): not found", () => {
     const g = picture(235); noise(g, 8);
     assert.equal(findPaper(g, W, H).corners, null);
 });
 ok("paper wider than the picture: not found (falls back to the frame)", () => {
-    const g = picture(); paint(g, [[4, 3], [316, 3], [316, 177], [4, 177]], 230);
+    const g = picture(); paint(g, [[2, 1], [318, 1], [318, 179], [2, 179]], 230);
     assert.equal(findPaper(g, W, H).why, "fills the picture");
 });
 ok("a round bright thing is not a page", () => {

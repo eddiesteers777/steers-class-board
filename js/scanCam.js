@@ -73,10 +73,17 @@ function guideBox(view, vw, vh, aspect) {
     return { px: { left: gx, top: gy, width: gw, height: gh }, f: { x: (gx - dx) / dw, y: (gy - dy) / dh, w: gw / dw, h: gh / dh } };
 }
 
-/** The live preview with the guide, inside `host`. onReady() fires once the picture is showing. Returns { vid, snap(), setMirror() }. */
-export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {} } = {}) {
-    host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div></div>`;
+/**
+ * The live preview with the guide, inside `host`. onReady() fires once the picture is showing. Returns { vid, snap(), setMirror(), stop() }.
+ * Phase 3b (whole-page pictures only, when onAuto is given): about four times a second the paper finder runs on the live
+ * picture and its outline is drawn over the preview; once the paper has been found and held still for about a second,
+ * onAuto() is called once (the page then takes the picture, as if Take picture was tapped). The button still works.
+ */
+export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null } = {}) {
+    host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div>
+      <svg class="sclive" aria-hidden="true"><polygon></polygon></svg><div class="schold" aria-live="polite"></div></div>`;
     const view = host.firstElementChild, vid = view.querySelector("video"), guide = view.querySelector(".scguide");
+    const svg = view.querySelector(".sclive"), poly = svg.querySelector("polygon"), hold = view.querySelector(".schold");
     vid.id = "vid"; view.id = "view"; guide.id = "guide";
     vid.classList.toggle("mirror", mirror);
     vid.srcObject = cam.stream;
@@ -85,12 +92,37 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const g = guideBox(view, vid.videoWidth, vid.videoHeight, aspect).px;
         Object.assign(guide.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", transform: "none" });
     };
-    vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); };
+    const live = { on: !!onAuto && aspect === PAGE, mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200 };
+    vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); if (live.on) tick(); };
     new ResizeObserver(place).observe(view);
+    const small = document.createElement("canvas"), sx = small.getContext("2d", { willReadFrequently: true });
+    const STILL = 4;   // checks in a row with the paper found and not moving (about a second)
+    function tick() {
+        if (!live.on || live.fired || !document.body.contains(vid)) return;
+        live.timer = setTimeout(tick, 250);
+        const vw = vid.videoWidth, vh = vid.videoHeight; if (!vw || vid.readyState < 2) return;
+        const k = Math.min(1, MAX_SIDE / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+        if (small.width !== w) { small.width = w; small.height = h; }
+        sx.drawImage(vid, 0, 0, w, h);
+        const r = findPaper(lum(sx.getImageData(0, 0, w, h).data, w * h), w, h);
+        if (!r.corners) { live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = ""; return; }
+        const moved = live.prev ? Math.max(...r.corners.map((p, i) => Math.hypot(p[0] - live.prev[i][0], p[1] - live.prev[i][1]))) : 99;
+        live.still = moved <= Math.max(2.5, w * 0.012) ? live.still + 1 : 0;
+        live.prev = r.corners; live.hint = r.corners.map(([x, y]) => [x / w, y / h]);
+        // outline in the view's pixels (object-fit: contain; mirrored like the video when the preview is mirrored)
+        const W = view.clientWidth, H = view.clientHeight, s = Math.min(W / vw, H / vh), dx = (W - vw * s) / 2, dy = (H - vh * s) / 2;
+        poly.setAttribute("points", live.hint.map(([fx, fy]) => { const x = dx + fx * vw * s; return (live.mirror ? W - x : x).toFixed(1) + "," + (dy + fy * vh * s).toFixed(1); }).join(" "));
+        view.classList.add("found");
+        if (Date.now() < live.armed) { hold.textContent = "Paper found"; return; }
+        hold.textContent = live.still >= STILL ? "Got it" : "Paper found. Hold still…";
+        if (live.still >= STILL) { live.fired = true; clearTimeout(live.timer); onAuto(); }
+    }
     return {
         vid,
-        setMirror: (on) => vid.classList.toggle("mirror", on),
-        snap: () => snap(cam, vid, view, aspect),
+        setMirror: (on) => { live.mirror = on; vid.classList.toggle("mirror", on); },
+        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); return snap(cam, vid, view, aspect, live.hint, how); },
+        stop: () => { live.on = false; clearTimeout(live.timer); },
+        resume: () => { if (onAuto && aspect === PAGE) { live.on = true; live.fired = false; live.still = 0; live.armed = Date.now() + 1200; tick(); } },
     };
 }
 
@@ -98,7 +130,7 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeou
 const RAW_MAX = 4096;   // the whole picture is kept (up to this size) so the corners can be moved afterwards
 
 /** One picture. The whole frame is kept as `raw`; the page is cut from it at the guide's corners. Resolves a shot (see finish()). */
-async function snap(cam, vid, view, aspect) {
+async function snap(cam, vid, view, aspect, hint = null, how = "button") {
     const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh, aspect).f;
     let src = null, source = "live video frame";
     if ("ImageCapture" in window && !/not supported/.test(cam.info.photo)) {
@@ -114,13 +146,14 @@ async function snap(cam, vid, view, aspect) {
     if (src !== vid && src.close) src.close();
     const W = raw.width, H = raw.height, x0 = f.x * W, y0 = f.y * H, x1 = (f.x + f.w) * W, y1 = (f.y + f.h) * H;
     const guide = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    if (aspect !== PAGE) return finish({ raw, corners: guide, source, guide: true });   // halves: the guide, as before
-    const auto = locate(raw);   // Phase 3a: the paper's own corners when they can be found, else the guide's
-    return finish({ raw, corners: auto.corners || guide, source, guide: !auto.corners, auto });
+    if (aspect !== PAGE) return finish({ raw, corners: guide, source, guide: true, how });   // halves: the guide, as before
+    let auto = locate(raw);   // Phase 3a: the paper's own corners when they can be found, else the guide's
+    if (!auto.corners && hint) auto = { corners: hint.map(([fx, fy]) => [fx * W, fy * H]), why: "found", detail: "found in the live picture (" + auto.detail + " in the photo)" };
+    return finish({ raw, corners: auto.corners || guide, source, guide: !auto.corners, auto, how });
 }
 /**
  * Find the paper in the whole picture (js/scanFind.js on a small grey copy), corners scaled back up and pulled in
- * one small-copy pixel so no strip of desk is left along the edge. { corners or null, why }.
+ * 1.5 small-copy pixels so no strip of desk is left along the edge. { corners or null, why }.
  */
 export function locate(raw) {
     try {
@@ -128,10 +161,12 @@ export function locate(raw) {
         const c = document.createElement("canvas"); c.width = w; c.height = h;
         const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(raw, 0, 0, w, h);
         const r = findPaper(lum(x.getImageData(0, 0, w, h).data, w * h), w, h);
-        if (!r.corners) return { corners: null, why: r.why };
+        const nums = ["area", "shape", "fill", "held", "contrast"].filter((k) => r[k] != null).map((k) => k + " " + r[k]).join(", ");
+        const detail = r.why + (nums ? ": " + nums : "");
+        if (!r.corners) return { corners: null, why: r.why, detail };
         const cx = r.corners.reduce((s, p) => s + p[0], 0) / 4, cy = r.corners.reduce((s, p) => s + p[1], 0) / 4, sx = raw.width / w, sy = raw.height / h;
-        const corners = r.corners.map(([px, py]) => { const d = Math.hypot(cx - px, cy - py) || 1; return [(px + (cx - px) / d) * sx, (py + (cy - py) / d) * sy]; });
-        return { corners, why: "found" };
+        const corners = r.corners.map(([px, py]) => { const d = Math.hypot(cx - px, cy - py) || 1; return [(px + 1.5 * (cx - px) / d) * sx, (py + 1.5 * (cy - py) / d) * sy]; });
+        return { corners, why: "found", detail };
     } catch (e) { return { corners: null, why: "error: " + (e.message || e.name) }; }
 }
 function rawOf(src, w, h) {
@@ -159,7 +194,7 @@ export async function finish(shot) {
     const page = warp(shot.raw, shot.corners);
     const q = quality(page);
     const out = await clean(page);
-    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "" } };
+    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "" } };
 }
 
 /**

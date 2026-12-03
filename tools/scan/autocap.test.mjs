@@ -1,0 +1,44 @@
+// Scan Phase 3b (Dec 3, 2026): the picture takes itself. Chrome's fake camera plays a still video of a tilted page on a
+// dark desk (tools/scan/make_page_video.py); the camera check must outline the paper live, take the picture with no tap,
+// and save just the page, straightened. Needs: python3 -m http.server 5000 --bind 127.0.0.1 in the repo root.
+// node tools/scan/autocap.test.mjs [scratch dir]
+import { createRequire } from "node:module"; import { execSync } from "node:child_process"; import assert from "node:assert/strict";
+import os from "node:os"; import path from "node:path"; import fs from "node:fs";
+const require = createRequire(import.meta.url);
+const { chromium } = require(execSync("npm root -g").toString().trim() + "/playwright");
+const dir = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "autocap-")), video = path.join(dir, "page.y4m");
+if (!fs.existsSync(video)) execSync(`python3 tools/scan/make_page_video.py "${video}"`);
+let n = 0; const ok = (m) => { n++; console.log("ok", m); };
+
+const b = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + video] });
+const ctx = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 } });
+const p = await ctx.newPage(), errs = [];
+p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+await p.goto("http://127.0.0.1:5000/scan.html?test"); await p.click("#go");
+await p.waitForFunction(() => document.querySelector("#view")?.classList.contains("found"), null, { timeout: 15000 });
+const pts = await p.$eval(".sclive polygon", (e) => e.getAttribute("points"));
+assert.equal(pts.trim().split(" ").length, 4); ok("the paper is outlined on the live preview");
+await p.waitForSelector(".scshot", { timeout: 15000 }); ok("the picture took itself (no tap)");
+const facts = await p.textContent("#facts");
+assert.match(facts, /Takenby itself/); assert.match(facts, /Paper foundyes/);
+const shot = await p.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data; let dark = 0, edge = 0, en = 0;
+    for (let y = 0; y < i.height; y++) for (let xx = 0; xx < i.width; xx++) {
+        const v = d[(y * i.width + xx) * 4]; if (v < 60) dark++;
+        if (xx < 6 || xx >= i.width - 6 || y < 6 || y >= i.height - 6) { en++; if (v < 128) edge++; }
+    }
+    done({ w: i.width, h: i.height, dark: dark / (i.width * i.height), edge: edge / en }); }; i.src = document.querySelector(".scshot").src; }));
+// the page in the video: sides about 381 and 566 long; the pencil lines are the only dark pixels (about 7%)
+assert.ok(Math.abs(shot.w / shot.h - 381 / 566) < 0.04, "shape " + shot.w + "x" + shot.h);
+assert.ok(shot.edge < 0.03, "desk along the edges " + shot.edge); assert.ok(shot.dark < 0.12, "dark share " + shot.dark);
+ok("saved just the page: " + shot.w + "×" + shot.h + ", " + (shot.edge * 100).toFixed(1) + "% desk along the edges");
+await p.click("#copy"); await p.waitForSelector("text=Copied.");
+assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Taken: by itself/); ok("Copy results says it took itself");
+// Take another: the camera comes back and, with the paper still there, takes itself again after the short wait
+await p.click("#again"); await p.waitForSelector(".scshot", { timeout: 15000 }); ok("Take another: takes itself again");
+// Sharper halves never take themselves (each half has its own frame)
+await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0);
+assert.deepEqual(errs, []); ok("no page errors");
+await b.close();
+console.log("autocap: " + n + " checks passed");

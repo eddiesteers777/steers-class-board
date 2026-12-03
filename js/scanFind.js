@@ -21,37 +21,78 @@ export const MAX_SIDE = 320;   // the small copy's long side
  */
 export function findPaper(grey, w, h) {
     const n = w * h, g = blur(grey, w, h);
-    const t = otsu(g, n);
+    const t0 = otsu(g, n);
     let sb = 0, nb = 0, sd = 0, nd = 0;
-    for (let i = 0; i < n; i++) if (g[i] > t) { sb += g[i]; nb++; } else { sd += g[i]; nd++; }
+    for (let i = 0; i < n; i++) if (g[i] > t0) { sb += g[i]; nb++; } else { sd += g[i]; nd++; }
     const contrast = nb && nd ? sb / nb - sd / nd : 0;
     if (contrast < 30) return { corners: null, why: "no contrast", contrast: Math.round(contrast) };
-
-    const comp = biggest(g, w, h, t);
-    const area = comp.size / n;
-    if (area < 0.12) return { corners: null, why: "too small", area: round(area) };
-
+    const mb = sb / nb, md = sd / nd;
+    // Several brightness levels (Dec 3 camera check: "not a clean page" at the one level): hands, skin or a pale wall
+    // can join the paper at Otsu's level and drop out at a brighter one; a shadowed side can drop out at Otsu's level
+    // and stay in at a darker one. At each level the patch is also tried with thin links cut (fingers, a strip of
+    // wall touching a corner). The biggest page-shaped result wins; Otsu's plain try is reported when none passes.
+    const levels = [...new Set([t0 - (t0 - md) * 0.25, t0, t0 + (mb - t0) * 0.2, t0 + (mb - t0) * 0.4, t0 + (mb - t0) * 0.6, t0 + (mb - t0) * 0.75].map(Math.round))];
+    let first = null, tries = 0; const good = [];
+    for (const t of levels) {
+        const base = new Uint8Array(n); for (let i = 0; i < n; i++) base[i] = g[i] > t ? 1 : 0;
+        for (const e of [0, 1, 2]) {
+            tries++;
+            const r = judge(patch(base, w, h, e), w, h, n);
+            if (t === t0 && e === 0) first = r;
+            if (r.why === "found") good.push({ r, d: Math.abs(t - t0), e });
+        }
+    }
+    // the biggest page wins; among pages within 3% of it (the same page traced a pixel in or out), the one traced
+    // nearest Otsu's level and with the fewest cuts, whose edge sits on the paper's real edge
+    const top = Math.max(0, ...good.map((c) => c.r.area));
+    const best = good.filter((c) => c.r.area >= top * 0.97).sort((a, b) => a.d - b.d || a.e - b.e)[0];
+    const r = best ? best.r : first;
+    return { ...r, contrast: Math.round(contrast), tries };
+}
+/** Is this patch a page? { corners or null, why, numbers, mask }. */
+function judge(comp, w, h, n) {
+    const area = comp.size / n, mask = comp.mask;
+    if (area < 0.12) return { corners: null, why: "too small", area: round(area), mask };
     const hull = convexHull(comp.edge);
-    if (hull.length < 4) return { corners: null, why: "no shape" };
+    if (hull.length < 4) return { corners: null, why: "no shape", mask };
     const q = bestQuad(hull);
     const qa = polyArea(q) / n;
-    if (qa > 0.92) return { corners: null, why: "fills the picture", area: round(qa) };
-    if (qa < 0.12 || !convex(q)) return { corners: null, why: "no shape", area: round(qa) };
-
+    if (qa > 0.92) return { corners: null, why: "fills the picture", area: round(qa), mask, quad: q };
+    if (qa < 0.12 || !convex(q)) return { corners: null, why: "no shape", area: round(qa), mask, quad: q };
     const s = q.map((p, i) => Math.hypot(q[(i + 1) % 4][0] - p[0], q[(i + 1) % 4][1] - p[1]));
     const wide = (s[0] + s[2]) / 2, tall = (s[1] + s[3]) / 2, shape = Math.min(wide, tall) / Math.max(wide, tall);
-    if (shape < 0.45) return { corners: null, why: "not page-shaped", shape: round(shape) };
-
+    if (shape < 0.45) return { corners: null, why: "not page-shaped", shape: round(shape), area: round(qa), mask, quad: q };
     // the patch must fill the shape, and the shape must hold the patch
     let inQ = 0, compInQ = 0;
     const [x0, y0, x1, y1] = box(q, w, h);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         if (!inside(q, x + 0.5, y + 0.5)) continue;
-        inQ++; if (comp.mask[y * w + x]) compInQ++;
+        inQ++; if (mask[y * w + x]) compInQ++;
     }
     const fill = inQ ? compInQ / inQ : 0, held = comp.size ? compInQ / comp.size : 0;
-    if (fill < 0.85 || held < 0.9) return { corners: null, why: "not a clean page", fill: round(fill), held: round(held) };
-    return { corners: q, why: "found", contrast: Math.round(contrast), area: round(qa), shape: round(shape), fill: round(fill), held: round(held) };
+    const nums = { area: round(qa), shape: round(shape), fill: round(fill), held: round(held), mask, quad: q };
+    if (fill < 0.85 || held < 0.9) return { corners: null, why: "not a clean page", ...nums };
+    return { corners: q, why: "found", ...nums };
+}
+/** The biggest bright patch of a 0/1 mask, after shaving e pixels off every edge (cuts thin links) and growing it back inside the mask. */
+function patch(base, w, h, e) {
+    let m = base;
+    for (let k = 0; k < e; k++) m = step(m, w, h, 0, null);
+    let comp = biggest(m, w, h);
+    if (!comp) return { size: 0, mask: new Uint8Array(w * h), edge: [] };
+    let cm = comp.mask;
+    for (let k = 0; k < e; k++) cm = step(cm, w, h, 1, base);
+    return e ? outline(cm, w, h) : comp;
+}
+/** One pixel of shrinking (grow 0) or growing (grow 1, only into `within`), 4 neighbours. */
+function step(m, w, h, grow, within) {
+    const o = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (grow) { o[i] = m[i] || (within[i] && ((x > 0 && m[i - 1]) || (x < w - 1 && m[i + 1]) || (y > 0 && m[i - w]) || (y < h - 1 && m[i + w]))) ? 1 : 0; }
+        else o[i] = m[i] && x > 0 && x < w - 1 && y > 0 && y < h - 1 && m[i - 1] && m[i + 1] && m[i - w] && m[i + w] ? 1 : 0;
+    }
+    return o;
 }
 
 const round = (x) => Math.round(x * 100) / 100;
@@ -77,31 +118,35 @@ export function otsu(a, n) {
     }
     return t;
 }
-/** The biggest connected bright patch: its mask, size, and the left- and right-most pixel of each row (for the outline). */
-function biggest(g, w, h, t) {
+/** The biggest connected patch of a 0/1 mask: its own mask, size, and the outline points of each row. */
+function biggest(m, w, h) {
     const seen = new Uint8Array(w * h), stack = new Int32Array(w * h);
     let best = null;
     for (let s = 0; s < w * h; s++) {
-        if (seen[s] || g[s] <= t) continue;
-        let top = 0, size = 0; stack[top++] = s; seen[s] = 1; const cells = [];
+        if (seen[s] || !m[s]) continue;
+        let top = 0; stack[top++] = s; seen[s] = 1; const cells = [];
         while (top) {
-            const i = stack[--top]; cells.push(i); size++;
-            const x = i % w, y = (i - x) / w;
-            if (x > 0) { const j = i - 1; if (!seen[j] && g[j] > t) { seen[j] = 1; stack[top++] = j; } }
-            if (x < w - 1) { const j = i + 1; if (!seen[j] && g[j] > t) { seen[j] = 1; stack[top++] = j; } }
-            if (y > 0) { const j = i - w; if (!seen[j] && g[j] > t) { seen[j] = 1; stack[top++] = j; } }
-            if (y < h - 1) { const j = i + w; if (!seen[j] && g[j] > t) { seen[j] = 1; stack[top++] = j; } }
+            const i = stack[--top]; cells.push(i);
+            const x = i % w;
+            if (x > 0 && !seen[i - 1] && m[i - 1]) { seen[i - 1] = 1; stack[top++] = i - 1; }
+            if (x < w - 1 && !seen[i + 1] && m[i + 1]) { seen[i + 1] = 1; stack[top++] = i + 1; }
+            if (i >= w && !seen[i - w] && m[i - w]) { seen[i - w] = 1; stack[top++] = i - w; }
+            if (i < w * (h - 1) && !seen[i + w] && m[i + w]) { seen[i + w] = 1; stack[top++] = i + w; }
         }
-        if (!best || size > best.size) best = { size, cells };
+        if (!best || cells.length > best.length) best = cells;
     }
-    const mask = new Uint8Array(w * h), lo = new Int32Array(h).fill(-1), hi = new Int32Array(h).fill(-1);
-    for (const i of best.cells) {
-        mask[i] = 1; const x = i % w, y = (i - x) / w;
-        if (lo[y] < 0 || x < lo[y]) lo[y] = x; if (x > hi[y]) hi[y] = x;
+    if (!best) return null;
+    const mask = new Uint8Array(w * h); for (const i of best) mask[i] = 1;
+    return outline(mask, w, h);
+}
+function outline(mask, w, h) {
+    let size = 0; const edge = [];
+    for (let y = 0; y < h; y++) {
+        let lo = -1, hi = -1;
+        for (let x = 0; x < w; x++) if (mask[y * w + x]) { size++; if (lo < 0) lo = x; hi = x; }
+        if (lo >= 0) edge.push([lo, y], [hi + 1, y], [lo, y + 1], [hi + 1, y + 1]);
     }
-    const edge = [];
-    for (let y = 0; y < h; y++) if (lo[y] >= 0) { edge.push([lo[y], y], [hi[y] + 1, y]); edge.push([lo[y], y + 1], [hi[y] + 1, y + 1]); }
-    return { size: best.size, mask, edge };
+    return { size, mask, edge };
 }
 export function convexHull(pts) {
     const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);

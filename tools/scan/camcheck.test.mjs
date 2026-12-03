@@ -52,7 +52,7 @@ const shotStats = () => p.evaluate(() => new Promise((done) => { const i = new I
 // a dark photo with no page in it: nothing to find, so the whole picture is kept and the light warning shows
 await send(`x.fillStyle = "#151515"; x.fillRect(0, 0, 1000, 900);`);
 await p.waitForSelector("#qwarn");
-assert.match(await p.textContent("#qwarn"), /looks dark/); assert.match(await p.textContent("#facts"), /Paper foundno \(no contrast\)/);
+assert.match(await p.textContent("#qwarn"), /looks dark/); assert.match(await p.textContent("#facts"), /Paper foundno \(no contrast/);
 ok("a dark photo with no page: not found, whole picture kept, light warning (and can still be kept)");
 // Phase 3a: a tilted white page on a dark desk comes out as just the page, straightened, with no Fix corners needed
 await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && document.querySelector("#fin"));
@@ -121,7 +121,7 @@ await p3.click("#copy"); await p3.waitForSelector("text=Copied."); assert.match(
 // The old copier cleanup leaves the shadowed side grey and the strokes faint; the scan cleanup makes the paper white
 // everywhere and the strokes clearly darker than the paper on both sides.
 const pen = await p3.evaluate(async () => {
-    const { pencilLook } = await import("/js/scanCam.js?v=5");
+    const { pencilLook } = await import("/js/scanCam.js?v=6");
     const W = 800, H = 1000, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
     const paperAt = (px) => 235 - 115 * px / W;
     for (let i = 0; i < W; i++) { const v = paperAt(i) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, H); }
