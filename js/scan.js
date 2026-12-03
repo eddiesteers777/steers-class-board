@@ -1,35 +1,47 @@
 /* ==========================================
-   Anchor Board — Scan my paper (scan.html).
-   Phase 0 (Dec 3, 2026): scan.html?test is a camera check, nothing more. It opens the camera, shows the
-   resolution the Chromebook really gives, takes one picture inside a page-shaped guide and shows the cleaned-up
-   grey page that Student Work would keep (the same shrink() as copier uploads). No sign-in, no upload, nothing
-   saved anywhere: the picture stays on this device unless the teacher taps Save. It answers two questions before
-   any database work: is the camera allowed on school Chromebooks, and can pencil work be read from it.
+   Anchor Board — Scan my paper (scan.html, anchorboard.web.app/scan.html?c=123456).
+
+   Students: type the code (or open the link), tap your name, scan the front of your paper (and the back if there is
+   one), check you can read it, and Turn in. Same sign-in as Vault Raid and Fact Blitz: an anonymous guest on this
+   Chromebook only. You can redo it until your teacher closes the scan. Pages go to scan/{code}/i/<guest>_1 and _2
+   (small grey JPEGs, one page per document); the entry scan/{code}/p/<guest> says who you are and how many pages.
+   Students can never read a page back, even their own. The teacher files them into Student Work and they are
+   deleted from here.
+
+   scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { shrink } from "./studentWork.js?v=58";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile } from "./scanCam.js?v=1";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const PAGE = 8.5 / 11;          // letter paper, standing up
-const CAP = 900000;
-const kb = (b) => Math.round(b / 1024) + " KB";             // one saved page must stay under this many characters (Student Work's limit)
-
-const st = { stream: null, track: null, devices: [], deviceId: "", mirror: false, info: {}, last: null };
+const params = new URLSearchParams(location.search);
+const kb = (b) => Math.round(b / 1024) + " KB";
+let cam = null, mirror = false;
+addEventListener("pagehide", () => stopCamera(cam));
 
 function card(html, cls = "") { main.innerHTML = `<section class="pcard scan ${cls}">${html}</section>`; return main.firstElementChild; }
-
-function stop() { if (st.stream) st.stream.getTracks().forEach((t) => t.stop()); st.stream = st.track = null; }
-addEventListener("pagehide", stop);
-
-/* ---------- not the test: nothing to do yet ---------- */
-function notOpen() {
-    card(`<h1>Scan my paper</h1>
-      <p class="plead">Scanning is not open yet. Your teacher will give you a code when it is.</p>`, "center");
+function facts(dl, rows) { dl.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join(""); }
+const fileInput = `<input type="file" class="scfile" id="fin" accept="image/*" capture="environment">`;
+function wireFile(c, done, note) {
+    const fin = $("#fin", c), b = $("#file", c); if (!fin || !b) return;
+    b.onclick = () => fin.click();
+    fin.onchange = async () => {
+        const f = fin.files && fin.files[0]; fin.value = ""; if (!f) return;
+        try { done(await fromFile(f)); }
+        catch (e) { const n = $("#note", c); n.textContent = note || "That picture could not be opened (" + (e.name || e) + ")."; n.classList.add("err"); }
+    };
+}
+async function startCam(deviceId) {
+    stopCamera(cam); cam = null;
+    cam = await openCamera(deviceId);
+    return cam;
 }
 
-/* ---------- start ---------- */
-function intro() {
+/* =====================================================================
+   Camera check (?test): device facts only, nothing leaves this page.
+   ===================================================================== */
+const T = { error: "", last: null };
+function testIntro() {
     const c = card(`<h1>Camera check</h1>
       <p class="plead">This checks whether this Chromebook's camera works for scanning paper. Nothing is uploaded or saved:
       the picture stays on this screen.</p>
@@ -40,176 +52,62 @@ function intro() {
         <li>Tap <b>Copy results</b> and paste them back to Claude.</li>
       </ol>
       <div class="prow"><button class="pbtn go" id="go">Start camera</button>
-        <button class="pbtn ghost" id="file">Use the Camera app instead</button></div>
-      <input type="file" class="scfile" id="fin" accept="image/*" capture="environment">
+        <button class="pbtn ghost" id="file">Use the Camera app instead</button></div>${fileInput}
       <p class="pnote" id="note"></p>`);
-    $("#go", c).onclick = () => openCam();
-    wireFile(c);
+    $("#go", c).onclick = () => testOpen();
+    wireFile(c, testResult);
 }
-
-function wireFile(c) {
-    const fin = $("#fin", c);
-    $("#file", c).onclick = () => fin.click();
-    fin.onchange = async () => {
-        const f = fin.files && fin.files[0]; if (!f) return;
-        try {
-            const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
-            const srcW = bmp.width, srcH = bmp.height; bmp.close && bmp.close();
-            const out = await shrink(f);
-            st.info.lastSource = "Camera app or file (" + (f.type || "image") + ")";
-            showResult(out, { source: st.info.lastSource, srcW, srcH, pageW: Math.min(srcW, srcH), cropped: false });
-        } catch (e) { $("#note", c).textContent = "That picture could not be opened (" + (e.name || e) + ")."; $("#note", c).classList.add("err"); }
-    };
+async function testOpen(deviceId) {
+    try { await startCam(deviceId); T.error = ""; }
+    catch (e) { T.error = e.name + (e.message ? ": " + e.message : ""); return testBlocked(e); }
+    testCam();
 }
-
-/* ---------- the camera ---------- */
-async function openCam() {
-    stop();
-    st.info = { secure: isSecureContext, ua: navigator.userAgent };
-    if (!isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        return blocked({ name: "NoCameraApi" });
-    }
-    const size = { width: { ideal: 4096 }, height: { ideal: 3072 } };
-    const want = st.deviceId ? { deviceId: { exact: st.deviceId }, ...size } : { facingMode: { ideal: "environment" }, ...size };
-    try {
-        try { st.stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false }); }
-        catch (e) { if (e.name !== "OverconstrainedError") throw e; st.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
-    } catch (e) {
-        st.info.error = e.name + (e.message ? ": " + e.message : "");
-        return blocked(e);
-    }
-    st.track = st.stream.getVideoTracks()[0];
-    try { st.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); } catch { st.devices = []; }
-    const s = st.track.getSettings ? st.track.getSettings() : {};
-    const cap = st.track.getCapabilities ? st.track.getCapabilities() : {};
-    st.deviceId = s.deviceId || st.deviceId;
-    Object.assign(st.info, {
-        label: st.track.label || "(no name)", facing: s.facingMode || "not reported", cameras: st.devices.length,
-        live: (s.width || "?") + " × " + (s.height || "?"),
-        max: cap.width && cap.height ? cap.width.max + " × " + cap.height.max : "not reported",
-        photo: "not supported",
-    });
-    if ("ImageCapture" in window) {
-        try {
-            const pc = await new ImageCapture(st.track).getPhotoCapabilities();
-            st.info.photo = pc.imageWidth && pc.imageWidth.max ? pc.imageWidth.max + " × " + pc.imageHeight.max : "supported, size not reported";
-        } catch { st.info.photo = "not supported by this camera"; }
-    }
-    camView();
-}
-
-function blocked(e) {
-    const why = {
-        NotAllowedError: `<p class="plead"><b>The camera is blocked.</b></p>
-          <p class="plead">If Chrome never asked to use the camera, the school's Chromebook settings are blocking it for this site.
-          IT would need to allow the camera for <b>anchorboard.web.app</b>.</p>
-          <p class="plead">If you chose Block by mistake, click the camera icon at the right of the address bar, choose <b>Allow</b>,
-          and tap Try again.</p>`,
-        NotFoundError: `<p class="plead"><b>No camera was found</b> on this device.</p>`,
-        OverconstrainedError: `<p class="plead"><b>No camera was found</b> on this device.</p>`,
-        NotReadableError: `<p class="plead"><b>The camera is busy.</b> Close any other tab or app that is using it (Meet, the Camera app), then tap Try again.</p>`,
-        NoCameraApi: `<p class="plead"><b>This page cannot reach the camera.</b> Open it from https://anchorboard.web.app/scan.html?test in Chrome.</p>`,
-    }[e.name] || `<p class="plead"><b>The camera did not start</b> (${esc(e.name || e)}).</p>`;
-    st.info.error = st.info.error || e.name;
+function testBlocked(e) {
     const c = card(`<h1>Camera check</h1>
-      <div class="scverdict bad">Camera did not start</div>${why}
+      <div class="scverdict bad">Camera did not start</div>${blockedHtml(e)}
       <div class="prow"><button class="pbtn go" id="go">Try again</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button>
-        <button class="pbtn ghost" id="copy">Copy results</button></div>
-      <input type="file" class="scfile" id="fin" accept="image/*" capture="environment">
+        <button class="pbtn ghost" id="copy">Copy results</button></div>${fileInput}
       <p class="pnote" id="note"></p>`, "alert");
-    $("#go", c).onclick = () => openCam();
+    $("#go", c).onclick = () => testOpen();
     $("#copy", c).onclick = () => copy(c);
-    wireFile(c);
+    wireFile(c, testResult);
 }
-
-/** Where the guide sits, in the view's pixels and as fractions of the camera picture. */
-function guideBox(view, vw, vh) {
-    const W = view.clientWidth, H = view.clientHeight;
-    const k = Math.min(W / vw, H / vh), dw = vw * k, dh = vh * k, dx = (W - dw) / 2, dy = (H - dh) / 2;   // object-fit: contain
-    let gh = dh * 0.94, gw = gh * PAGE;
-    if (gw > dw * 0.94) { gw = dw * 0.94; gh = gw / PAGE; }
-    const gx = dx + (dw - gw) / 2, gy = dy + (dh - gh) / 2;
-    return { px: { left: gx, top: gy, width: gw, height: gh }, f: { x: (gx - dx) / dw, y: (gy - dy) / dh, w: gw / dw, h: gh / dh } };
-}
-
-function camView() {
-    const many = st.devices.length > 1;
-    const c = card(`<h1>Camera check</h1>
-      <div class="scview" id="view"><video id="vid" playsinline muted autoplay></video><div class="scguide" id="guide"><span>Fill this with the page</span></div></div>
-      ${many ? `<select class="scsel" id="cams" aria-label="Camera">${st.devices.map((d, i) =>
-        `<option value="${esc(d.deviceId)}"${d.deviceId === st.deviceId ? " selected" : ""}>${esc(d.label || "Camera " + (i + 1))}</option>`).join("")}</select>` : ""}
-      <label class="sccheck"><input type="checkbox" id="mir"${st.mirror ? " checked" : ""}> Mirror the preview (the saved page is never mirrored)</label>
-      <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
-        <button class="pbtn ghost" id="file">Use the Camera app instead</button></div>
-      <input type="file" class="scfile" id="fin" accept="image/*" capture="environment">
-      <dl class="scfacts" id="facts"></dl>
-      <p class="pnote" id="note"></p>`);
-    const vid = $("#vid", c), view = $("#view", c), guide = $("#guide", c);
-    vid.classList.toggle("mirror", st.mirror);
-    vid.srcObject = st.stream;
-    const place = () => {
-        if (!vid.videoWidth) return;
-        const g = guideBox(view, vid.videoWidth, vid.videoHeight).px;
-        Object.assign(guide.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", transform: "none" });
-    };
-    vid.onloadedmetadata = () => {
-        st.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); facts($("#facts", c), camFacts()); $("#snap", c).disabled = false;
-    };
-    new ResizeObserver(place).observe(view);
-    facts($("#facts", c), camFacts());
-    $("#mir", c).onchange = (e) => { st.mirror = e.target.checked; vid.classList.toggle("mirror", st.mirror); };
-    if (many) $("#cams", c).onchange = (e) => { st.deviceId = e.target.value; openCam(); };
-    $("#snap", c).onclick = async (e) => {
-        e.target.disabled = true; $("#note", c).textContent = "Taking the picture…";
-        try { await snap(vid, view); }
-        catch (err) { $("#note", c).textContent = "The picture did not work (" + (err.name || err) + "). Try again."; $("#note", c).classList.add("err"); e.target.disabled = false; }
-    };
-    wireFile(c);
-}
-
 function camFacts() {
-    const i = st.info;
+    const i = cam.info;
     return [["Camera", i.label], ["Faces", i.facing === "environment" ? "away from you (back camera)" : i.facing === "user" ? "toward you (front camera)" : i.facing],
         ["Cameras on this device", i.cameras], ["Live picture", i.live], ["Largest it offers", i.max], ["Full-size photo", i.photo]];
 }
-function facts(dl, rows) { dl.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join(""); }
-
-const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
-
-/** One picture, cut to the guide, cleaned up by the same shrink() Student Work uses. */
-async function snap(vid, view) {
-    const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh).f;
-    let src = null, source = "live video frame";
-    if ("ImageCapture" in window && st.info.photo !== "not supported" && !/not supported/.test(st.info.photo)) {
-        try {   // a full-size still is sharper than a video frame, when the camera offers one with the same shape
-            const blob = await withTimeout(new ImageCapture(st.track).takePhoto(), 5000);
-            const bmp = await createImageBitmap(blob);
-            if (Math.abs(bmp.width / bmp.height - vw / vh) < 0.03) { src = bmp; source = "full-size photo"; }
-            else { st.info.photoShape = bmp.width + " × " + bmp.height + " (different shape, not used)"; bmp.close && bmp.close(); }
-        } catch (e) { st.info.photoErr = e.message || e.name; }
-    }
-    if (!src) src = vid;
-    const SW = src === vid ? vw : src.width, SH = src === vid ? vh : src.height;
-    const sx = Math.round(f.x * SW), sy = Math.round(f.y * SH), sw = Math.round(f.w * SW), sh = Math.round(f.h * SH);
-    const c = document.createElement("canvas"); c.width = sw; c.height = sh;
-    c.getContext("2d").drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
-    if (src !== vid && src.close) src.close();
-    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.95));
-    const out = await shrink(blob);
-    st.info.lastSource = source;
-    showResult(out, { source, srcW: SW, srcH: SH, pageW: sw, pageH: sh, cropped: true });
+function camPicker() {
+    return cam.devices.length > 1 ? `<select class="scsel" id="cams" aria-label="Camera">${cam.devices.map((d, i) =>
+        `<option value="${esc(d.deviceId)}"${d.deviceId === cam.info.deviceId ? " selected" : ""}>${esc(d.label || "Camera " + (i + 1))}</option>`).join("")}</select>` : "";
 }
-
+function testCam() {
+    const c = card(`<h1>Camera check</h1><div id="pv"></div>${camPicker()}
+      <label class="sccheck"><input type="checkbox" id="mir"${mirror ? " checked" : ""}> Mirror the preview (the saved page is never mirrored)</label>
+      <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
+        <button class="pbtn ghost" id="file">Use the Camera app instead</button></div>${fileInput}
+      <dl class="scfacts" id="facts"></dl>
+      <p class="pnote" id="note"></p>`);
+    const pv = mountPreview($("#pv", c), cam, { mirror, onReady: () => { facts($("#facts", c), camFacts()); $("#snap", c).disabled = false; } });
+    facts($("#facts", c), camFacts());
+    $("#mir", c).onchange = (e) => { mirror = e.target.checked; pv.setMirror(mirror); };
+    if ($("#cams", c)) $("#cams", c).onchange = (e) => testOpen(e.target.value);
+    $("#snap", c).onclick = async (e) => {
+        e.target.disabled = true; $("#note", c).textContent = "Taking the picture…";
+        try { testResult(await pv.snap()); }
+        catch (err) { $("#note", c).textContent = "The picture did not work (" + (err.name || err) + "). Try again."; $("#note", c).classList.add("err"); e.target.disabled = false; }
+    };
+    wireFile(c, testResult);
+}
 function verdict(pageW) {
     if (pageW >= 1000) return ["ok", "Plenty of detail: pencil should read clearly."];
     if (pageW >= 700) return ["warn", "Some detail: dark pencil should read; faint pencil may not. Check the picture."];
     return ["bad", "Not much detail: small or faint pencil probably will not read. Check the picture."];
 }
-
-function showResult(out, m) {
+function testResult({ out, meta: m }) {
     const [cls, say] = verdict(m.pageW);
-    st.last = { ...m, w: out.w, h: out.h, bytes: out.bytes, chars: out.url.length, cls };
+    T.last = { ...m, w: out.w, h: out.h, bytes: out.bytes, chars: out.url.length, cls };
     const c = card(`<h1>Camera check</h1>
       <div class="scverdict ${cls}">${m.pageW} pixels across the page. ${esc(say)}</div>
       <p class="plead">The number is only a guide. The real test: <b>can you read the pencil below?</b></p>
@@ -217,22 +115,21 @@ function showResult(out, m) {
       <dl class="scfacts" id="facts"></dl>
       <div class="prow"><button class="pbtn go" id="copy">Copy results</button>
         <button class="pbtn ghost" id="again">Take another</button>
-        <a class="pbtn ghost" id="save" download="camera-check.jpg" href="${out.url}" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Save this picture</a></div>
+        <a class="pbtn ghost scsave" id="save" download="camera-check.jpg" href="${out.url}">Save this picture</a></div>
       <p class="pnote" id="note"></p>`);
-    facts($("#facts", c), [...(st.track ? camFacts() : []),
+    facts($("#facts", c), [...(cam ? camFacts() : []),
         ["Picture taken from", m.source + (m.cropped ? ", cut to the frame" : "")],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
         ["Fits one saved page", out.url.length <= CAP ? "yes (" + Math.round(out.url.length / CAP * 100) + "% of the limit)" : "NO, too big"]]);
     $("#copy", c).onclick = () => copy(c);
-    $("#again", c).onclick = () => (st.track && st.track.readyState === "live" ? camView() : intro());
+    $("#again", c).onclick = () => (cam && cam.track.readyState === "live" ? testCam() : testIntro());
 }
-
 /** Plain text for Eddie to paste back. Device facts only: no names, no picture. */
 function summary() {
-    const i = st.info, l = st.last;
+    const i = (cam && cam.info) || {}, l = T.last;
     const lines = ["Anchor Board camera check, " + new Date().toLocaleString()];
-    if (i.error) lines.push("Camera did not start: " + i.error);
+    if (T.error) lines.push("Camera did not start: " + T.error);
     if (i.label) lines.push("Camera: " + i.label, "Faces: " + i.facing, "Cameras on device: " + i.cameras,
         "Live picture: " + i.live, "Largest offered: " + i.max, "Full-size photo: " + i.photo);
     if (i.photoShape) lines.push("Full-size photo shape: " + i.photoShape);
@@ -240,7 +137,7 @@ function summary() {
     if (l) lines.push("Picture from: " + l.source + (l.cropped ? " (cut to frame)" : ""), "Camera picture: " + l.srcW + " × " + l.srcH,
         "Page width in pixels: " + l.pageW + " (" + l.cls + ")", "Saved page: " + l.w + " × " + l.h + ", " + kb(l.bytes),
         "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)");
-    lines.push("Mirrored preview: " + (st.mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
+    lines.push("Mirrored preview: " + (mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
     return lines.join("\n");
 }
 async function copy(c) {
@@ -252,4 +149,185 @@ async function copy(c) {
     }
 }
 
-if (new URLSearchParams(location.search).has("test")) intro(); else notOpen();
+/* =====================================================================
+   Students: code → name → front (and back) → Turn in.
+   ===================================================================== */
+const S = {
+    net: null, uid: "", code: "", scan: null, me: null, unsub: null,
+    pages: [null, null],      // this device's pictures not yet turned in (or kept after turning in): { url, w, h, bytes }
+    turned: 0,                // pages turned in (from the entry)
+    slot: 0, shot: null, busy: false, err: "", dropBack: false,   // dropBack: take the turned-in back page off on the next Turn in
+};
+const local = {
+    get: (k) => { try { return localStorage.getItem("anchorboard-scan-" + k) || ""; } catch { return ""; } },
+    set: (k, v) => { try { localStorage.setItem("anchorboard-scan-" + k, v); } catch { /* ok */ } },
+};
+
+/** Firebase, loaded only for students (the camera check never touches the network). Same app name as Vault Raid, so a Chromebook is one guest. */
+async function net() {
+    if (S.net) return S.net;
+    const V = "https://www.gstatic.com/firebasejs/12.1.0/";
+    const [{ initializeApp }, { firebaseConfig }, A, F] = await Promise.all([import(V + "firebase-app.js"), import("./firebaseConfig.js?v=1"), import(V + "firebase-auth.js"), import(V + "firebase-firestore.js")]);
+    const app = initializeApp(firebaseConfig, "play");
+    const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
+    const auth = A.getAuth(app), db = F.initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
+        try {
+            if (params.has("emu")) sessionStorage.setItem("anchorboard-emu", "1");
+            if (sessionStorage.getItem("anchorboard-emu")) { F.connectFirestoreEmulator(db, "127.0.0.1", 8080); A.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
+        } catch { /* storage blocked */ }
+    }
+    A.setPersistence(auth, A.browserLocalPersistence).catch(() => {});
+    S.net = { A, F, auth, db };
+    return S.net;
+}
+async function signIn() {
+    const { A, auth } = await net();
+    if (auth.currentUser) return auth.currentUser.uid;
+    await new Promise((r) => { const u = A.onAuthStateChanged(auth, () => { u(); r(); }); });
+    if (auth.currentUser) return auth.currentUser.uid;
+    return (await A.signInAnonymously(auth)).user.uid;
+}
+const names = () => { const n = (S.scan && S.scan.names) || {}; return n[S.scan.per] || Object.values(n)[0] || []; };
+const isOpen = () => S.scan && S.scan.status === "open";
+
+function drawCode() {
+    const c = card(`<h1>Scan my paper</h1>
+      <p class="plead">Type the code from your teacher.</p>
+      <form class="pform" id="f"><input class="pcode" id="code" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Code" value="${esc(S.code)}">
+        <button class="pbtn go" type="submit"${S.busy ? " disabled" : ""}>${S.busy ? "Joining…" : "Join"}</button></form>
+      ${S.err ? `<p class="pnote err" role="alert">${esc(S.err)}</p>` : ""}`, "center");
+    $("#f", c).onsubmit = (e) => {
+        e.preventDefault(); const v = $("#code", c).value.replace(/\D/g, "");
+        if (v.length !== 6) { S.err = "The code has 6 digits."; return drawCode(); }
+        join(v);
+    };
+    $("#code", c).focus();
+}
+async function join(code) {
+    S.err = ""; S.busy = true; drawCode();
+    try { S.uid = await signIn(); }
+    catch (e) { S.busy = false; S.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; return drawCode(); }
+    const { F, db } = S.net;
+    if (S.unsub) S.unsub();
+    S.code = code; S.scan = null; S.me = null; S.turned = 0; S.pages = [null, null];
+    let mine = null;
+    try { const m = await F.getDoc(F.doc(db, "scan", code, "p", S.uid)); if (m.exists()) mine = m.data(); } catch { /* not there yet */ }
+    S.unsub = F.onSnapshot(F.doc(db, "scan", code), (s) => {
+        S.busy = false;
+        if (!s.exists()) { S.err = "No scan has that code. Check it and try again."; S.code = ""; if (S.unsub) S.unsub(); S.unsub = null; return drawCode(); }
+        const was = S.scan; S.scan = s.data(); local.set("code", code);
+        if (!was) {
+            if (mine) { S.me = { ni: mine.ni, nm: mine.nm }; S.turned = mine.n || 0; }
+            else { const r = remembered(); if (r) S.me = r; }
+            return S.me ? drawHome() : drawName();
+        }
+        if (!S.shot && !document.querySelector("#pv video")) S.me ? drawHome() : drawName();   // never pull the camera away mid-shot
+    }, () => { S.busy = false; S.err = "Couldn't open that code. Check it and try again."; S.code = ""; drawCode(); });
+}
+/** The name this Chromebook picked last time for this teacher, if it is on this list. */
+function remembered() {
+    try {
+        const m = JSON.parse(local.get("me") || "null"); if (!m || m.o !== S.scan.owner) return null;
+        const i = names().indexOf(m.n); return i >= 0 ? { ni: i, nm: m.n } : null;
+    } catch { return null; }
+}
+function drawName() {
+    if (!isOpen()) return drawClosed();
+    const list = names();
+    const c = card(`<h1>${esc(S.scan.title || "Scan my paper")}</h1>
+      <p class="plead">Tap your name.</p>
+      <div class="pnames">${list.map((n, i) => `<button class="pbtn ghost pname" data-i="${i}">${esc(n)}</button>`).join("")}</div>
+      ${list.length ? "" : `<p class="pnote err">Your teacher's class list is empty. Tell your teacher.</p>`}`);
+    c.querySelectorAll(".pname").forEach((b) => { b.onclick = () => { const i = +b.dataset.i; S.me = { ni: i, nm: list[i] }; local.set("me", JSON.stringify({ o: S.scan.owner, n: list[i] })); drawHome(); }; });
+}
+function drawClosed() {
+    card(`<h1>${esc((S.scan && S.scan.title) || "Scan my paper")}</h1>
+      <p class="plead">Your teacher closed this scan.${S.turned ? ` You turned in ${S.turned} ${S.turned === 1 ? "page" : "pages"}.` : ""}</p>`, "center");
+    stopCamera(cam); cam = null;
+}
+function slotHtml(k) {
+    const p = S.pages[k], label = k ? "Back" : "Front", sent = S.turned > k && !p;
+    return `<div class="scslot">
+      <b>${label}${k ? " <small>(only if there is work on it)</small>" : ""}</b>
+      ${p ? `<img class="scthumb" src="${p.url}" alt="${label} of your paper">` : sent ? `<div class="scthumb scsent">Turned in</div>` : `<div class="scthumb scempty">No picture yet</div>`}
+      <div class="prow"><button class="pbtn ${p || sent ? "ghost" : "go"}" data-scan="${k}">${p || sent ? "Scan again" : "Scan " + label.toLowerCase()}</button>
+      ${k && (p || sent) ? `<button class="pbtn ghost" data-drop="1">Remove back</button>` : ""}</div></div>`;
+}
+function drawHome(msg = "") {
+    if (!isOpen()) return drawClosed();
+    stopCamera(cam); cam = null; S.shot = null;
+    const have = S.pages.filter(Boolean).length, changed = S.pages.some(Boolean) || S.dropBack;
+    const status = S.turned && !changed ? `<div class="scverdict ok">Turned in: ${S.turned} ${S.turned === 1 ? "page" : "pages"}. You can scan again until your teacher closes it.</div>` : "";
+    const c = card(`<h1>${esc(S.scan.title || "Scan my paper")}</h1>
+      <p class="plead">Scanning as <b>${esc(S.me.nm)}</b>${S.turned || have ? "" : ` · <button class="sclink" id="notme">Not you?</button>`}</p>
+      ${status}
+      <div class="scslots">${slotHtml(0)}${(S.pages[0] || S.turned) ? slotHtml(1) : ""}</div>
+      ${changed ? `<button class="pbtn go" id="turnin"${S.pages[0] || S.turned ? "" : " disabled"}${S.busy ? " disabled" : ""}>${S.busy ? "Turning in…" : S.turned ? "Turn in again" : "Turn in"}</button>` : ""}
+      <p class="pnote${msg && /not|couldn/i.test(msg) ? " err" : ""}" id="note">${esc(msg)}</p>`);
+    c.querySelectorAll("[data-scan]").forEach((b) => { b.onclick = () => drawCam(+b.dataset.scan); });
+    const drop = c.querySelector("[data-drop]"); if (drop) drop.onclick = () => { S.pages[1] = null; S.dropBack = S.turned > 1; drawHome(); };
+    const nm = $("#notme", c); if (nm) nm.onclick = () => { S.me = null; drawName(); };
+    const ti = $("#turnin", c); if (ti) ti.onclick = turnIn;
+}
+async function drawCam(k) {
+    S.slot = k;
+    const label = k ? "back" : "front";
+    const c = card(`<h1>Scan the ${label}</h1>
+      <p class="plead">Hold your paper so it fills the yellow frame. Good light, no shadows.</p>
+      <div id="pv"><p class="plead">Starting the camera…</p></div>
+      <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
+        <button class="pbtn ghost" id="file">Use the Camera app instead</button>
+        <button class="pbtn ghost" id="back">Back</button></div>${fileInput}
+      <p class="pnote" id="note"></p>`);
+    $("#back", c).onclick = () => drawHome();
+    wireFile(c, review);
+    try { if (!cam || cam.track.readyState !== "live") await startCam(); }
+    catch (e) {
+        $("#pv", c).innerHTML = `<div class="scverdict bad">The camera did not start</div>${blockedHtml(e)}<p class="plead">You can still use <b>Use the Camera app instead</b>.</p>`;
+        return;
+    }
+    if (!document.body.contains(c)) return;
+    const pv = mountPreview($("#pv", c), cam, { onReady: () => { $("#snap", c).disabled = false; } });
+    $("#snap", c).onclick = async (e) => {
+        e.target.disabled = true; $("#note", c).textContent = "Taking the picture…";
+        try { review(await pv.snap()); }
+        catch (err) { $("#note", c).textContent = "That did not work. Try again."; $("#note", c).classList.add("err"); e.target.disabled = false; }
+    };
+}
+function review({ out }) {
+    S.shot = out;
+    const label = S.slot ? "back" : "front";
+    const c = card(`<h1>Can you read it?</h1>
+      <p class="plead">Check your work is clear and the whole ${label} is in the picture.</p>
+      <img class="scshot" src="${out.url}" alt="The ${label} of your paper">
+      <div class="prow"><button class="pbtn go" id="keep">Keep</button><button class="pbtn ghost" id="retake">Retake</button></div>`);
+    $("#keep", c).onclick = () => { S.pages[S.slot] = S.shot; S.shot = null; if (S.slot === 1) S.dropBack = false; drawHome(); };
+    $("#retake", c).onclick = () => { S.shot = null; drawCam(S.slot); };
+}
+/** Pages first, then the entry (the teacher's list watches only entries, so it never counts a page that is not there yet). */
+async function turnIn() {
+    const { F, db } = S.net; S.busy = true; drawHome();
+    const n = S.pages[1] || (!S.dropBack && S.turned > 1) ? 2 : 1;
+    try {
+        for (const k of [0, 1]) {
+            const p = S.pages[k]; if (!p) continue;
+            await F.setDoc(F.doc(db, "scan", S.code, "i", S.uid + "_" + (k + 1)), { img: p.url, w: p.w, h: p.h, at: Date.now() });
+        }
+        if (n === 1 && S.turned > 1) await F.deleteDoc(F.doc(db, "scan", S.code, "i", S.uid + "_2"));
+        await F.setDoc(F.doc(db, "scan", S.code, "p", S.uid), { per: String(S.scan.per || "").slice(0, 12), ni: S.me.ni, nm: String(S.me.nm).slice(0, 24), n, at: Date.now() });
+        S.turned = n; S.pages = [null, null]; S.dropBack = false; S.busy = false;
+        drawHome();
+    } catch (e) {
+        S.busy = false;
+        drawHome(!isOpen() ? "Your teacher closed this scan, so it couldn't be turned in." : "Not turned in yet: check the Wi-Fi and tap Turn in again.");
+    }
+}
+
+/* ---------- start ---------- */
+if (params.has("test")) testIntro();
+else {
+    const c = (params.get("c") || "").replace(/\D/g, "");
+    S.code = c || local.get("code");
+    if (c.length === 6) join(c); else drawCode();
+}

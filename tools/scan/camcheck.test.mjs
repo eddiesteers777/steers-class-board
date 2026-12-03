@@ -15,7 +15,7 @@ const p = await ctx.newPage(); const errs = [], hosts = new Set();
 p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
 p.on("request", (r) => hosts.add(new URL(r.url()).host));
 
-await p.goto(URL0); await p.waitForSelector("text=Scanning is not open yet"); ok("without ?test the page says scanning is not open");
+await p.goto(URL0); await p.waitForSelector("#code"); ok("without ?test the page asks for the code");
 
 await p.goto(URL0 + "?test"); await p.click("#go");
 await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled);
