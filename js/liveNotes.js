@@ -274,6 +274,7 @@ function handle(id, d, sends) {
         if (ni >= 0) H.taken = (H.taken || []).concat([ni]);
         sends.add("room");
     }
+    if (H.lad && H.lad.open && !H.lad.res[id]) { ladJoin(id); sends.add("room"); }
     const ci = H.ci;
     // An answer to the open check-in. A newer answer replaces an older one while it is open.
     const a = d.a;
@@ -311,6 +312,12 @@ function handle(id, d, sends) {
             all[id] = { t, ok, sp: c.w.map((w, i) => (ok[i] === 2 ? w : "")), n: (e.n || 0) + 1, f: e.n ? e.f : right ? 1 : 0, at: Date.now() };
         }
     }
+    // The own-pace ladder: g is the ladder, the student's problem number, then their answer. Only the problem they are on counts.
+    if (k && k.to === "lad" && (+k.n || 0) > p.sk && Array.isArray(k.g)) {
+        p.sk = +k.n;
+        const L = H.lad, r = L && L.open && +k.g[0] === L.n ? L.res[id] : null;
+        if (r && +k.g[1] === r.k && r.cur) ladAnswer(r, String(k.g[2] == null ? "" : k.g[2]).trim().slice(0, 80));
+    }
     sends.add(id);
 }
 /** What a check-in is called on the Remote and the board. */
@@ -325,6 +332,8 @@ function view(id) {
     p.sn = (p.sn || 0) + 1;
     const out = { n: p.sn, nm: p.nm, got: ci && r && !r.none ? { q: ci.n, y: r.y } : null, help: !!(ci && ci.open && r && r.help), fb: null,
         cin: ci && ci.open && inCi(ci, id) ? ci.n : 0, st: H.stp && (!Array.isArray(H.stp.to) || H.stp.to.includes(id)) ? H.stp.n : 0 };
+    const L = H.lad, lr = L && L.open && L.res[id];
+    if (lr) out.ld = { n: L.n, k: lr.k, q: lr.cur ? lr.cur.q : "", lv: lr.cur ? lr.cur.lv : lr.lv, right: lr.right, tries: lr.tries, top: lr.top || 0, fb: lr.fb || null };
     const f = H.now && H.now.f, e = f && H.fl && H.fl[f.id] && H.fl[f.id][id];
     if (e) out.fl = { id: f.id, t: e.t, ok: e.ok, sp: e.sp, n: e.n };
     if (ci && r && !r.none && ((ci.tell === "now" && !ci.vote) || !ci.open)) out.fb = { q: ci.n, ok: r.ok, y: r.y, a: r.ok === false ? ci.a : "", wb: ci.wb ? 1 : 0 };
@@ -347,7 +356,7 @@ function roomDoc() {
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        now: H.now || null, ci, stp, at: Date.now() };
+        now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
 }
 
 /* ---------- teacher moves ---------- */
@@ -412,6 +421,7 @@ function startCheck(o) {
     if (!tool && (q || wb) && H.ci && H.ci.open && H.ci.ex && H.ci.tool) { tool = H.ci.tool; ts = H.ci.ts || ""; }   // students keep the tool they have open
     if (!q && !tool && !wb) { note = "Type the problem first."; panelSig = ""; drawNotesPanel(true); return false; }
     if (H.ci && H.ci.open) closeCheck(true);
+    if (H.lad && H.lad.open) endLadder(true);
     const n = Math.max(H.past.length ? H.past[H.past.length - 1].n : 0, H.ci ? H.ci.n : 0, +H.cn || 0) + 1; H.cn = n;
     const fromDraft = o.q == null && !wb;
     const a = String(o.a != null ? o.a : fromDraft ? draft.a || "" : "").trim().slice(0, 200);
@@ -608,7 +618,8 @@ export function tickNotes() {
     if (!H) return;
     if (hosting && running()) { followBoard(); pickUpRequest(); if (Date.now() - lastSave > 8000) saveSoon(true); }
     const c = document.getElementById("lnClock");
-    if (c && H.ci && H.ci.open) { const s = Math.floor((Date.now() - H.ci.t0) / 1000); c.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+    if (c && H.lad && H.lad.open) { const s = Math.floor((Date.now() - H.lad.t0) / 1000); c.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+    else if (c && H.ci && H.ci.open) { const s = Math.floor((Date.now() - H.ci.t0) / 1000); c.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
     if (endArm && Date.now() - endArm > 4000) { endArm = 0; panelSig = ""; }
 }
 
@@ -878,7 +889,7 @@ function check(label, on, fn, sub) { const l = el("label", "gpchk"), i = el("inp
    The title, the tabs and the check-in bar stay put while the rest scrolls; a student's work opens at the bottom of the
    panel, right where the tile was tapped. Nothing here reads or writes anything new. */
 let tab = "", sendWay = "today", voteKind = 1;   // voteKind: 1 vote on the answer, 2 vote on the next line
-const tabNow = (n) => tab || (H && H.ci ? "now" : n ? "send" : "class");
+const tabNow = (n) => tab || (H && (H.ci || (H.lad && H.lad.open)) ? "now" : n ? "send" : "class");
 function goTab(t) { tab = t; peek = ""; panelSig = ""; const p = document.getElementById("notesPanel"); if (p) p.scrollTop = 0; drawNotesPanel(true); }
 function hidePanel() { open = false; const o = document.getElementById("notesOpen"); if (o) o.setAttribute("aria-expanded", "false"); panelSig = ""; drawNotesPanel(true); }
 const ICON = {
@@ -930,7 +941,7 @@ export function drawNotesPanel(force) {
     [["now", "Check-in", "now"], ["send", "Send", "send"], ["class", "Class", "cls"]].forEach(([k, label, ic]) => {
         const b = btn("lntab" + (t === k ? " on" : ""), null, () => goTab(k)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(t === k));
         b.append(icon(ic), el("span", null, label));
-        if (k === "now" && ci && ci.open) b.append(el("i", "lnlive", ""));
+        if (k === "now" && ((ci && ci.open) || (H.lad && H.lad.open))) b.append(el("i", "lnlive", ""));
         tabs.append(b);
     });
     head.append(tabs);
@@ -943,6 +954,7 @@ export function drawNotesPanel(force) {
 }
 /** Check-in tab: the open check-in, or the last one with its follow-ups. */
 function nowTab(p, head, ci, n) {
+    if (H.lad && H.lad.open) { ladderPanel(p, head); return; }
     if (!(ci && ci.open)) fillBox(p);
     if (!ci) {
         p.append(el("p", "gpnote", n ? "Nothing sent yet." : "Waiting for students to join. Anything you send waits for them."));
@@ -998,11 +1010,12 @@ function fillBox(p) {
 /** Send tab: one tap for today's problems; the bank or a typed problem one step away. */
 function sendTab(p, ci, n) {
     if (ci && ci.open && !ci.ex) p.append(el("p", "gpnote lnwarn", "Sending something closes " + ciName(ci).toLowerCase() + "."));
+    else if (H.lad && H.lad.open) p.append(el("p", "gpnote lnwarn", "Sending something ends the ladder."));
     if (ci && ci.open && ci.ex) { explorePanel(p, ci); p.append(el("p", "gph sm", "Add a problem (they keep the " + PC.TOOL_NAMES[ci.tool].toLowerCase() + ")")); }
     const ways = el("div", "lnseg lnways");
     const hasDay = dayProblems().length > 0;
     if (!hasDay && sendWay === "today") sendWay = "bank";
-    [["today", "Today's"], ["week", "This week"], ["vote", "Vote"], ["bank", "Bank"], ["type", "Type one"]].forEach(([k, label]) => {
+    [["today", "Today's"], ["week", "This week"], ["vote", "Vote"], ["ladder", "Ladder"], ["bank", "Bank"], ["type", "Type one"]].forEach(([k, label]) => {
         if (k === "today" && !hasDay) return;
         const b = btn("lnsegb" + (sendWay === k ? " on" : ""), label, () => { sendWay = k; panelSig = ""; drawNotesPanel(true); }); b.setAttribute("aria-pressed", String(sendWay === k)); ways.append(b);
     });
@@ -1012,6 +1025,7 @@ function sendTab(p, ci, n) {
     if (sendWay === "today") { dayOpen = true; dayList(p); }
     else if (sendWay === "week") weekList(p);
     else if (sendWay === "vote") { voteKindRow(p); weekList(p, voteKind); }
+    else if (sendWay === "ladder") ladderList(p);
     else if (sendWay === "bank") { p.append(bankPicker()); if (draft.own && bankUI.picked && draft.q) readyCard(p); }
     else typeForm(p, ci);
     p.append(el("p", "gpnote lntip", "The send button in the title bar of any math tool, calculator or Find panel sends it straight to every Chromebook."));
@@ -1157,7 +1171,7 @@ function nextIx() {
 }
 function bankIx() {
     if (IX || ixAsk || !A.findBank) return IX;
-    ixAsk = true; A.findBank().then((ix) => { IX = ix; panelSig = ""; if (open) drawNotesPanel(true); }, () => { ixAsk = false; });
+    ixAsk = true; A.findBank().then((ix) => { IX = ix; ladFill(); panelSig = ""; if (open) drawNotesPanel(true); }, () => { ixAsk = false; });
     return null;
 }
 const normQ = (t) => String(t || "").replace(/\[\[[\s\S]*?\]\]/g, " ").replace(/[^0-9a-z]+/gi, " ").trim().toLowerCase();
@@ -1313,6 +1327,133 @@ function weekList(p, vote) {
         if (swap.q && swap.from === from && swap.std === s.code) upNext(box, null, false);
         p.append(box);
     });
+}
+
+/* ---------- The own-pace ladder (Eddie, 2026-12-02: "own-pace ladder after an example (right -> harder, not yet -> easier)";
+   2026-12-03 "Yes" to building it as a preview) ----------
+   One standard from this week's plan. Every student gets their own problem from the bank, starting on level. Right moves them
+   up a level (on-ramp, on level, stretch); a miss gets one more try, and a second miss shows the answer and moves them down
+   with an easier one. Each answer is checked here, on the Remote, like a check-in: the room never has a key, and each student's
+   own problem goes only to their own device. The Remote shows where everyone is; the board is unchanged. */
+let LACC = null;
+function ladLoad() {
+    if (LACC) return;
+    LACC = {};
+    acceptedP = acceptedP || import("../data/stdbank/accepted.js?v=1").then((m) => m.default, () => ({}));
+    acceptedP.then((m) => { LACC = m || {}; }, () => {});
+}
+/** A problem for one student: standard std at level lv (the nearest level that has one), one they haven't had. */
+/** Typed answers only: a number, an expression or a word or two, never a sentence to type. */
+function ladShort(a) { a = String(a || "").trim(); return !!a && a.length <= 24 && a.split(/\s+/).length <= 3 && !/[.!?]$/.test(a.replace(/\d\.$/, "")); }
+function ladPick(std, lv, seen) {
+    if (!IX) return null;
+    const ok = (x) => x.std === std && !/\[\[/.test(x.item.q) && !needsChoices(x.item) && ladShort(x.item.a);
+    const all = IX.rows.filter(ok);
+    for (const l of [lv, lv === 1 ? 2 : lv - 1, lv === 3 ? 1 : lv + 1, 1, 2, 3]) {
+        let pool = all.filter((x) => (x.lvl || 2) === l && !seen.includes(x.id));
+        if (!pool.length) pool = all.filter((x) => (x.lvl || 2) === l && x.id !== seen[seen.length - 1]);
+        if (!pool.length) continue;
+        const r = pool[Math.floor(Math.random() * pool.length)], o = PC.fromFind(r.item); if (!o) continue;
+        return { id: o.id, q: o.q.replace(/\s{2,}/g, " ").trim(), a: o.a, al: o.al, lv: l };
+    }
+    return null;
+}
+/** After the Remote reloads, the bank loads again: students waiting for a problem get one. */
+function ladFill() {
+    const L = H && H.lad; if (!L || !L.open || !hosting) return;
+    const s = new Set(); Object.keys(L.res).forEach((id) => { const r = L.res[id]; if (!r.cur && P(id)) { r.k--; ladNext(r, r.lv); if (r.cur) s.add(id); } });
+    if (s.size) flush(s);
+}
+function ladNext(r, lv) {
+    if (!IX) bankIx();
+    const L = H.lad, c = ladPick(L.std, lv, r.seen);
+    r.cur = c; r.lv = c ? c.lv : lv; r.k++; r.tries = 0;
+    if (c) r.seen = r.seen.concat([c.id]).slice(-40);
+}
+function ladJoin(id) {
+    const L = H.lad, r = L.res[id] = { lv: 2, k: 0, cur: null, tries: 0, right: 0, miss: 0, top: 0, seen: [], fb: null, hist: [], at: Date.now() };
+    ladNext(r, 2); return r;
+}
+function ladWrongs(c) { const x = IX && IX.rows.find((z) => z.id === c.id); return x ? (x.item.choices || []).filter((v) => v !== x.item.a && !/^[A-E]$/.test(String(v).trim())).slice(0, 6) : []; }
+function ladAnswer(r, y) {
+    if (!y) return;
+    const c = r.cur, ok = V.sameAnswer(y, c.a, c.al, (LACC && LACC[c.id]) || [], ladWrongs(c));
+    r.at = Date.now();
+    if (ok) {
+        r.right++; r.miss = 0; r.hist = r.hist.concat([{ lv: c.lv, ok: 1 }]).slice(-30);
+        const up = Math.min(3, c.lv + 1);
+        if (c.lv === 3) r.top++;
+        ladNext(r, up);
+        r.fb = { ok: 1, y, up: r.lv > c.lv ? r.lv : 0, n: r.k };
+    } else if (!r.tries) {
+        r.tries = 1; r.fb = { ok: 0, y, again: 1, n: r.k };
+    } else {
+        r.miss++; r.hist = r.hist.concat([{ lv: c.lv, ok: 0 }]).slice(-30);
+        const down = Math.max(1, c.lv - 1);
+        ladNext(r, down);
+        r.fb = { ok: 0, y, a: c.a, q: c.q, down: r.lv < c.lv ? r.lv : 0, n: r.k };
+    }
+}
+function startLadder(std) {
+    if (!H || !running() || !bankIx()) return;
+    if (H.ci && H.ci.open) closeCheck(true);
+    ladLoad();
+    const n = (H.lad ? H.lad.n : 0) + 1;
+    H.lad = { n, std, t: IX.stds[std] ? IX.stds[std].topic : "", open: true, t0: Date.now(), t1: 0, res: {} };
+    Object.keys(H.players).forEach((id) => ladJoin(id));
+    H.stp = null; H.board = ""; H.show = null; H.cmp = null; peek = ""; note = ""; clearSwap();
+    open = true; tab = "now"; flush(everyone()); saveSoon(true);
+    toast("Every Chromebook has its own " + std + " problem.");
+}
+function endLadder(quiet) {
+    const L = H && H.lad; if (!L || !L.open) return;
+    L.open = false; L.t1 = Date.now(); endArm = 0;
+    if (!quiet) { flush(everyone()); saveSoon(true); }
+}
+/** Send tab, Ladder: this week's standards, each with Start a ladder. */
+function ladderList(p) {
+    if (!bankIx()) { p.append(el("p", "gpnote", "Loading the problem bank…")); return; }
+    const list = weekStds().filter((s) => IX.rows.filter((x) => x.std === s.code && !/\[\[/.test(x.item.q) && !needsChoices(x.item) && ladShort(x.item.a)).length >= 4);
+    p.append(el("p", "gpnote", "Each student works at their own pace on their own problem. Right moves them up a level. Two misses show the answer and move them down to an easier one. You see where everyone is."));
+    if (!list.length) { p.append(el("p", "gpnote", "This week's plan has no standards from the problem bank. Use Bank to search any standard.")); return; }
+    list.forEach((s) => {
+        const box = el("div", "lnwkstd lnladstd" + (s.today ? " today" : ""));
+        const t = el("p", "lnwkt"); t.append(el("b", null, s.code), el("span", null, s.topic)); if (s.today) t.append(el("i", "lnwktag", "Today")); box.append(t);
+        const go = btn("btn go lnladgo", null, () => startLadder(s.code)); go.append(ladIcon(), el("span", null, "Start a ladder"));
+        box.append(go); p.append(box);
+    });
+}
+function ladIcon() { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); const pa = document.createElementNS(ns, "path"); pa.setAttribute("d", "M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"); s.append(pa); return s; }
+/** Check-in tab while a ladder runs: the clock, End, and each level with who is on it. */
+function ladderPanel(p, head) {
+    const L = H.lad, ids = Object.keys(L.res).filter((id) => P(id));
+    const bar = el("div", "lnbar"), row = el("div", "gptimer"), tl = el("b", null, "Ladder · " + L.std + " · "), c = el("span"); c.id = "lnClock"; tl.append(c);
+    row.append(tl, btn("btn go", "End the ladder", () => endLadder(false))); bar.append(row);
+    bar.append(el("p", "gpnote", L.t));
+    const tot = ids.reduce((a, id) => a + L.res[id].right, 0), stuck = ids.filter((id) => L.res[id].miss >= 2 && L.res[id].lv === 1);
+    const nums = el("div", "lncounts");
+    [[ids.filter((id) => L.res[id].lv === 3).length, "On stretch", "ok"], [tot, "Right so far", "ok"], [stuck.length, "Need you", stuck.length ? "no" : "mid"]].forEach(([v, t, cls]) => { const s = el("span", cls); s.append(el("b", null, String(v)), el("small", null, t)); nums.append(s); });
+    bar.append(nums); head.append(bar);
+    if (!ids.length) { p.append(el("p", "gpnote", "Students who join get their own problem.")); return; }
+    if (stuck.length) p.append(el("p", "gpnote lnwarn", "Missed 2 in a row on the on-ramp: " + stuck.map((id) => P(id).nm).sort().join(", ")));
+    const lad = el("div", "lnladder");
+    [3, 2, 1].forEach((lv) => {
+        const on = ids.filter((id) => L.res[id].lv === lv).sort((a, b) => L.res[b].right - L.res[a].right || P(a).nm.localeCompare(P(b).nm));
+        const rung = el("div", "lnrung l" + lv), top = el("div", "lnrungh");
+        top.append(el("b", null, LEVEL_NAMES[lv]), el("span", null, on.length + (on.length === 1 ? " student" : " students")));
+        rung.append(top);
+        const chips = el("div", "lnrungc");
+        on.forEach((id) => {
+            const r = L.res[id], ch = el("span", "lnladchip" + (r.tries ? " retry" : "") + (r.miss >= 2 ? " stuck" : ""));
+            ch.append(el("b", null, P(id).nm), el("small", null, r.right + " right"));
+            ch.title = P(id).nm + ": " + r.right + " right" + (r.tries ? ", on a second try" : "") + (r.cur ? " · now: " + r.cur.q : "");
+            chips.append(ch);
+        });
+        if (!on.length) chips.append(el("small", "lnrunge", "Nobody yet"));
+        rung.append(chips); lad.append(rung);
+    });
+    p.append(lad);
+    p.append(el("p", "gpnote", "Names show only here. Sending a problem or a vote ends the ladder."));
 }
 
 function setupPanel(p) {

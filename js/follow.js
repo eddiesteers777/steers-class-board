@@ -165,6 +165,7 @@ function phase() {
     if (!r) return "load";
     if (!m || !m.nm) return ST.joining ? "joining" : "name";
     const ci = mineCi();
+    if (!ci && r.lad && m.ld && m.ld.n === r.lad.n) return "lad";
     if (ci && ci.ex) return PC.isTool(ci.tool) ? "tool" : "follow";
     if (ci && (ST.editing === ci.n || ci.ch || !(m.got && m.got.q === ci.n))) return "ci";   // a vote stays up, to change it or say how sure
     if (ci) return "sent";
@@ -174,7 +175,7 @@ function phase() {
 }
 function draw(force) {
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
-    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [r.names && r.names.length, r.taken, r.now, ci, r.title, r.stp && r.stp.n], m && [m.nm, m.got, m.fb, m.cin, m.st, m.fl], ST.fillBusy]);
+    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [r.names && r.names.length, r.taken, r.now, ci, r.title, r.stp && r.stp.n, r.lad], m && [m.nm, m.got, m.fb, m.cin, m.st, m.fl, m.ld], ST.fillBusy, ST.ladBusy]);
     if (k === sig && !force) return;
     // Keep the pad and the typed answer while the same check-in stays on screen.
     const sameCi = !force && ph === "ci" && $("padhost") && +$("padhost").dataset.q === ci.n && ($("padhost").dataset.tool || "") === (ci.tool || "");
@@ -200,6 +201,7 @@ function draw(force) {
     if (ph === "load") { card.append(el("h1", null, "Connecting…"), el("p", "plead", "Hang on a second.")); note(card); return; }
     if (ph === "name" || ph === "joining") return nameStep(card, ph === "joining");
     if (ph === "ci") return ci.ch ? voteView(card, ci) : checkView(card, ci);
+    if (ph === "lad") return ladView(card, r.lad, m.ld);
     if (ph === "tool") return toolView(card, ci);
     if (ph === "steps") return stepsView(card, r.stp);
     if (ph === "sent") return sentView(card, ci);
@@ -420,6 +422,48 @@ function checkView(card, ci) {
         D.duo.append(host); card.append(D.bar, D.duo); pad.mount(host); return;
     }
     card.append(host); pad.mount(host);
+}
+/* ---------- the own-pace ladder (Dec 3): their own problem from one standard. Right moves them up a level; a miss gets
+   one more try; a second miss shows the answer and gives an easier one. The teacher's Remote checks each answer. ---------- */
+const RUNGS = ["On-ramp", "On level", "Stretch"];
+function ladView(card, lad, ld) {
+    const key = lad.n + ":" + ld.k;
+    if (ST.padFor !== "L" + key) { pad.clear(); ST.padFor = "L" + key; ST.ladAns = ""; }
+    if (ST.ladBusy && (ST.ladBusy.key !== key || ST.ladBusy.tries !== ld.tries)) ST.ladBusy = null;
+    const busy = !!ST.ladBusy;
+    card.classList.add("qview", "lnlad"); document.body.classList.add("qmode");
+    const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
+    top.append(el("span", "pchip lnchip", "Ladder · " + lad.std));
+    const meter = el("div", "lnrungs"); meter.setAttribute("aria-label", "Level: " + RUNGS[ld.lv - 1] + ", " + ld.right + " right");
+    [3, 2, 1].forEach((lv) => { const r = el("span", "lnrg" + (lv === ld.lv ? " on" : lv < ld.lv ? " below" : "")); r.append(el("i"), el("small", null, RUNGS[lv - 1])); meter.append(r); });
+    const sc = el("span", "lnladright"); sc.append(el("b", null, String(ld.right)), el("small", null, " right")); top.append(meter, sc);
+    left.append(top);
+    const fb = ld.fb;
+    if (fb) {
+        const f = el("div", "lnladfb " + (fb.ok ? "ok" : fb.again ? "again" : "miss"));
+        if (fb.ok) f.append(el("b", null, fb.up ? "Right! Up to " + RUNGS[fb.up - 1].toLowerCase() + "." : ld.lv === 3 ? "Right! Here's another stretch problem." : "Right! Here's the next one."));
+        else if (fb.again) f.append(el("b", null, "Not quite. Check your work and try once more."));
+        else { const t = el("span"); t.append(document.createTextNode("The answer was "), mathEl("b", null, String(fb.a || "").replace(/\.\s*$/, "")), document.createTextNode(fb.down ? ". Here's one a step easier." : ". Here's another one.")); f.append(t); }
+        left.append(f);
+    }
+    left.append(ld.q ? mathEl("p", "pq", ld.q) : el("p", "plead", "Getting your problem…"));
+    const right = el("div", "pqright");
+    const form = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer");
+    inp.value = ST.ladAns || ""; inp.oninput = () => { ST.ladAns = inp.value; };
+    const go = el("button", "pbtn go", busy ? "Checking…" : ld.tries ? "Check again" : "Check"); go.type = "submit"; go.disabled = busy || !ld.q;
+    form.onsubmit = (e) => {
+        e.preventDefault(); const t = inp.value.trim();
+        if (!t) { ST.err = "Type your answer first."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
+        if (ST.ladBusy) return;
+        ST.err = ""; ST.ladBusy = { key, tries: ld.tries }; go.disabled = true; go.textContent = "Checking…";
+        send({ k: { n: Date.now(), to: "lad", g: [lad.n, ld.k, t.slice(0, 80)] } });
+        setTimeout(() => { if (ST.ladBusy && ST.ladBusy.key === key) { ST.ladBusy = null; ST.err = "Your teacher's Remote didn't answer. Try Check again."; draw(true); } }, 10000);
+    };
+    form.append(inp, go); right.append(form, mathKeys(inp)); note(right);
+    qc.append(left, right); card.append(qc);
+    const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.append(el("p", "ptag", "Work it out here"));
+    card.append(host); pad.mount(host);
+    if (ld.q && !busy) setTimeout(() => { if (document.activeElement === document.body || !document.activeElement) inp.focus(); }, 0);
 }
 /** Keys for what a Chromebook keyboard can't type easily. They go in at the cursor, and the box keeps focus. */
 const MATH_KEYS = [["−", "−"], ["²", "²"], ["³", "³"], ["√", "√"], ["π", "π"], ["/", "/"], ["(", "("], [")", ")"], ["≤", "≤"], ["≥", "≥"], ["°", "°"]];
