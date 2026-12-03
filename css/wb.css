@@ -192,3 +192,12 @@ body.board.idle .spotcount,body.spotmode .spotcount{opacity:0}
 .lnlayer.stage .lnci{right:auto;top:auto;left:1em;bottom:1em;width:min(14em,30%)}
 .lnlayer.stage .lnjoin{right:auto;left:1em;bottom:1em}
 .lnlayer.stage .lnci~.lnjoin{display:none}
+/* A quick vote on the board (js/liveNotes.js): a letter, the choice, a live bar. No names. */
+.lnvoteb .lngby{display:flex;align-items:center;gap:.5em;white-space:normal}
+.lnvtxt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lnvlet{display:inline-grid;place-items:center;flex:none;width:1.6em;height:1.6em;border-radius:.45em;font-style:normal;font-size:.8em;font-weight:800;background:rgba(255,255,255,.16);color:#fff}
+.lnvrow.right .lnvlet{background:#3CB57A}
+.lnvoteb{width:min(52em,90%)}
+.lnvoteb .lngbrow{grid-template-columns:minmax(0,1.7fr) minmax(5em,1fr) 2.2em}
+.lnvoteb .lngbbar i{transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.lnvoteb.still,.lnvoteb.still .lngbrow,.lnvoteb.still .lngbbar i{animation:none}

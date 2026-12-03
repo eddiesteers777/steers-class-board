@@ -12,27 +12,27 @@ import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
 import { trail } from "./signInTrail.js";
-import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=80";
+import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=44";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=52";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=64";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=30";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=38";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=65";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=101";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=22";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=102";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=39";
 import { findItem, preloadFind } from "./findPanel.js?v=15";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
-import { planLink } from "./planLink.js?v=2";
+import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
-import { mountAttendance, syncAttendance } from "./attendanceRemote.js?v=19";
+import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=7";
 import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=8";
@@ -245,7 +245,7 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
         d.today = id === "regular" ? null : { date, id }; if (d.days) delete d.days[date];
         try { await store.save("settings/bells", d); return true; } catch (e) { return false; }
     } };
-const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n) => snd.cue(n), redraw: () => { layerSig = ""; renderLayer(); },
+const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },
     // panels (js/panels.js)
     day: () => D(), lesson: () => L(), rich, bells: () => BELLS, guest: () => mode === "sub", panelOk: (k) => panelOk(k), screenOk: (id) => screenOk(id),
     defaultPos: (k) => { const d = DEFAULT_POS[k] || [10, 30]; return { x: d[0], y: d[1], s: 1 }; }, bellSeconds: () => { const l = L(); return (l && l.bellSeconds) || 300; },
@@ -318,7 +318,10 @@ function backToToday() { if (slHas()) slEnter(-1); else S.screen = "today"; }
 /* Nov 29 (Eddie): a slide made from the plan for a bellringer problem or a Guided Notes step plays as the whiteboard
    with the problem card floating on top, the way Week 5 looked with no slides (js/planLink.js finds them). */
 let deckWb = null;
-function deckLink() { if (S.screen !== "deck") return null; const dn = deckNow(); return dn ? planLink(dn.s, D()) : null; }
+function deckLink() { if (S.screen !== "deck") return null; const dn = deckNow(); return dn ? slideLink(dn.s) : null; }
+/* Dec 2 (Eddie): every problem slide plays as the whiteboard. A slide that still matches the plan uses the plan's problem;
+   any other slide laid out the plan's way (banner + text boxes) uses its own words: { kind: "slide", id, sc }. */
+function slideLink(s) { const lk = planLink(s, D()); if (lk) return lk; const sc = slideCard(s); return sc ? { kind: "slide", id: s.id, sc } : null; }
 /** Go to the slide that stands for bellringer problem i or notes frame i. */
 function deckGo(kind, i) {
     const list = slList(), d = D(), j = list.findIndex((x) => { const k = planLink(x, d); return k && k.kind === kind && k.i === i; });
@@ -326,6 +329,7 @@ function deckGo(kind, i) {
 }
 function drawDeckWb(st, dn, lk) {
     const steps = revealSteps(dn.s), at = Math.min(S.sstep, steps), keep = [S.prob, S.note, S.step, S.show];
+    if (lk.kind === "slide") { deckWb = { steps, shown: at >= steps, at, sc: lk.sc }; try { drawWb(st, "slide"); } finally { deckWb = null; } slLast = ""; return; }
     if (lk.kind === "bell") { S.prob = lk.i; S.show = at >= 1; }
     else { const f = notesFrames(D())[lk.i], n = f && !f.open ? f.lines.length : 0; S.note = lk.i; S.step = Math.min(at, n); S.show = at > n; }
     deckWb = { steps, shown: S.show };
@@ -335,7 +339,7 @@ function drawDeckWb(st, dn, lk) {
 /** A slide's Bellringer Timer block (the Today slide, Nov 29) runs the board's own bellringer countdown, Start and Reset included. */
 function slTimer(root) { const h = root.querySelector(".sltmh"); if (!h || $("tcard")) return; h.textContent = ""; timerParts("bell", h); }
 function drawDeck(st) {
-    { const dn0 = deckNow(), lk = dn0 ? planLink(dn0.s, D()) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
+    { const dn0 = deckNow(), lk = dn0 ? slideLink(dn0.s) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
     const box = el("div", "deckx"), host = el("div", "deckhost"); box.appendChild(host); st.appendChild(box);
     const dn = deckNow();
     if (!dn) {
@@ -799,7 +803,10 @@ const unlockSound = () => snd.unlock();
    One screen plays the sound: the board, unless the Remote picked "This device".
    Settings are shared, so the Remote turns music on and the board plays it. */
 const DEVICE = (() => { try { let id = localStorage.getItem("anchorboard-device-id"); if (!id) { id = Math.random().toString(36).slice(2, 10); localStorage.setItem("anchorboard-device-id", id); } return id; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
-function playsHere() { return mode === "sub" || (S.sound.at ? S.sound.at === DEVICE : document.body.classList.contains("board")); }
+/* Dec 2 (Eddie: "Got it right!" fireworks made no sound in class): since Nov 30 the Remote's Board view is Spotlight, which
+   takes the "board" class off this page, so the Remote showing the board on the Promethean was never the speaker and no
+   screen played the celebration. Board view counts as the board again, as it did before Nov 30. */
+function playsHere() { return mode === "sub" || (S.sound.at ? S.sound.at === DEVICE : (document.body.classList.contains("board") || rspotOn)); }
 // YouTube music (js/ytMusic.js) uses the same switch, volume and speaker; while a YouTube pick is the music,
 // the built-in music stays quiet.
 let yt = null, ytTapWas = false;
@@ -1199,13 +1206,14 @@ function drawWb(st, kind) {
         const r = liveReview(); sub = r.title + " · the questions we missed";
         extra = el("div", "fixchips"); extra.setAttribute("role", "group"); extra.setAttribute("aria-label", "Missed questions");
         r.list.forEach((qi, i) => { const b = el("button", "fixchip" + (qi === r.qi ? " on" : "") + (i < r.at ? " done" : ""), String(i + 1)); b.type = "button"; b.setAttribute("aria-label", "Missed question " + (i + 1)); b.onclick = () => goReview(qi); extra.appendChild(b); });
-    } else sub = d ? d.name + (d.date ? " · " + d.date : "") : "Work it out";
+    } else if (kind === "slide") sub = d ? d.name + (d.date ? " · " + d.date : "") : "";
+    else sub = d ? d.name + (d.date ? " · " + d.date : "") : "Work it out";
     const wrap = el("div", "wbx");
-    wrap.appendChild(wbStrip(kind === "bell" ? "Bellringer" : kind === "notes" ? "Guided Notes" : kind === "fix" ? "Fix It Together" : kind === "vr" ? "Let's go over it" : "Whiteboard", sub, extra));
+    wrap.appendChild(wbStrip(kind === "bell" ? "Bellringer" : kind === "notes" ? "Guided Notes" : kind === "fix" ? "Fix It Together" : kind === "vr" ? "Let's go over it" : kind === "slide" && deckWb ? deckWb.sc.title : "Whiteboard", sub, extra));
     const paperEl = el("div", "wbpaper"); paperEl.id = "wbpaper"; wrap.appendChild(paperEl);
     const cv = makeCv(); paperEl.appendChild(cv);
     if (kind === "notes") pdfLayer(cv);
-    const card = kind === "bell" ? bellCard(d, ps) : kind === "notes" ? notesCard(d) : kind === "fix" ? fixCard() : kind === "vr" ? vrCard() : null;
+    const card = kind === "bell" ? bellCard(d, ps) : kind === "notes" ? notesCard(d) : kind === "fix" ? fixCard() : kind === "vr" ? vrCard() : kind === "slide" && deckWb ? slideCardEl(deckWb) : null;
     if (card) {
         if (S.wb.card.hide) { const sb = el("button", "wbshow"); sb.type = "button"; sb.innerHTML = wbIcon("doc") + "<span>" + (kind === "bell" || kind === "vr" ? "Show problem" : kind === "fix" ? "Show card" : "Show notes") + "</span>"; sb.onclick = () => { S.wb.card.hide = false; push(); }; paperEl.appendChild(sb); }
         else paperEl.appendChild(card);
@@ -1232,6 +1240,26 @@ function cardShell(label, aria) {
 function vrCard() {
     const r = liveReview(); const { c, body } = cardShell("Missed question " + (r.at + 1) + " of " + r.count, "Missed question"); c.classList.add("wbvr");
     reviewBody(body); return c;
+}
+/* A problem slide's own words on the whiteboard card (Dec 2): the question, each box on its reveal step, the answer last. */
+function slideCardEl(dk) {
+    const sc = dk.sc, at = dk.at;
+    const { c, body } = cardShell(sc.sub ? sc.title + " · " + sc.sub : sc.title, "Slide: " + sc.title); c.classList.add("wbnotes");
+    if (sc.qAp <= at) body.appendChild(richEl("p", "wbq", sc.q));
+    const shown = sc.lines.filter((x) => x.ap <= at);
+    if (shown.length) {
+        const list = el("div", "nlines");
+        shown.forEach((ln, i) => { const row = el("div", "nline" + (i === shown.length - 1 && ln.ap === at && at > 0 ? " new" : "")); if (ln.hd) row.appendChild(el("p", "nw", ln.hd)); row.appendChild(richEl("p", "nm", ln.m)); list.appendChild(row); });
+        body.appendChild(list);
+    }
+    if (sc.a && sc.aAp <= at) body.appendChild(richEl("p", "wbans", sc.a));
+    const row = el("div", "wbcrow");
+    if (sc.a && sc.aAp > 0) { const open = sc.aAp <= at, sb = el("button", "wbbtn dark"); sb.type = "button"; sb.innerHTML = wbIcon(open ? "eyeOff" : "eye") + "<span>" + (open ? "Hide answer" : "Show answer") + "</span>"; sb.onclick = () => { S.sstep = open ? sc.aAp - 1 : Math.max(at, sc.aAp); push(); }; row.appendChild(sb); }
+    row.appendChild(el("span", "wbfill"));
+    const bk = el("button", "wbbtn"); bk.type = "button"; bk.textContent = "Back"; bk.onclick = () => step(-1);
+    const nx = el("button", "wbbtn amber"); nx.type = "button"; nx.textContent = stepLabel().replace(/^Next: /, "") || "Next"; nx.onclick = () => step(1);
+    row.append(bk, nx); body.appendChild(row);
+    return c;
 }
 function bellCard(d, ps) {
     const p = ps[S.prob];
@@ -1341,7 +1369,7 @@ function blanked(text, reveal) {
 }
 
 /* ---------- floating tools (shown over every screen) ---------- */
-const DEFAULT_POS = { calc: [62, 8], sci: [38, 6], graph: [4, 4], balance: [6, 6], chance: [10, 6], line: [8, 6], xform: [6, 4], pyth: [12, 6], counters: [14, 10], angle: [10, 5], fn: [10, 5], area: [10, 5], nl: [10, 5], sys: [10, 5], scat: [10, 5], tape: [10, 5], vol: [10, 5], find: [44, 4], find2: [4, 30], find3: [36, 30], find4: [68, 30], slide: [2, 2], cam: [56, 34], pick: [34, 30], groups: [10, 24],  traffic: [2, 23], work: [10, 55], text: [48, 23], stopwatch: [72, 60], dice: [46, 60], clock: [20, 66], score: [28, 40], goal: [60, 30], ptimer: [66, 18], target: [24, 8], agenda: [4, 18], period: [66, 6] };
+const DEFAULT_POS = { calc: [62, 8], sci: [38, 6], graph: [4, 4], balance: [6, 6], chance: [10, 6], line: [8, 6], xform: [6, 4], pyth: [12, 6], counters: [14, 10], angle: [10, 5], fn: [10, 5], area: [10, 5], nl: [10, 5], sys: [10, 5], scat: [10, 5], tape: [10, 5], vol: [10, 5], circ: [10, 5], ratio: [10, 5], story: [10, 5], cmp: [10, 5], find: [44, 4], find2: [4, 30], find3: [36, 30], find4: [68, 30], slide: [2, 2], cam: [56, 34], pick: [34, 30], groups: [10, 24],  traffic: [2, 23], work: [10, 55], text: [48, 23], stopwatch: [72, 60], dice: [46, 60], clock: [20, 66], score: [28, 40], goal: [60, 30], ptimer: [66, 18], target: [24, 8], agenda: [4, 18], period: [66, 6] };
 let topZ = 1;
 let layerSig = "", dragging = false;
 /** Where a new Find panel goes: beside the Find panel it was opened from (right, left, then below), clear of the other
@@ -1864,11 +1892,13 @@ async function setRemoteSpot(on) {
         spotDraw = false; sig = ""; layerSig = ""; render(); fit(); return;
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
-    try { if (!rspot) rspot = await import("./spotlight.js?v=47"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
+    try { if (!rspot) rspot = await import("./spotlight.js?v=55"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
     rspot.openSpot(remoteSpotApi(), $("spotApp"), () => setRemoteSpot(false));
+    soundSync();   // Board view is the speaker now (playsHere)
 }
 /* ---------- Spotlight's toolbar on the projected board ----------
    Dec 1, Eddie: the whiteboard on Open Board (going over missed questions with the class, bellringer, notes) "still has the
@@ -1883,7 +1913,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=47").then((m) => {
+    import("./spotlight.js?v=55").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -2270,7 +2300,7 @@ export async function startApp(opts) {
     // Dec 1: no forced rebuild here. The game screen's own signature (liveSig) says when it changed, so a busy game
     // doesn't rebuild the whole board on every answer (the scene stuttered and the music skipped).
     mountLive({ S, header, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, weeks: () => WEEKS, periods: () => PERIODS, today: localIso });
-    mountNotes({ S, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, frames: () => notesFrames(D()), day: D, lesson: L, push, findItem, findBank: preloadFind, walkEdits: (id) => WALKED[id] || null });
+    mountNotes({ S, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, frames: () => notesFrames(D()), day: D, lesson: L, push, findItem, findBank: preloadFind, walkEdits: (id) => WALKED[id] || null, deckLink });
     document.body.classList.toggle("board", mode === "board");
     { const bg = el("div", "stagebg"); bg.id = "stageBg"; bg.setAttribute("aria-hidden", "true"); $("stage").prepend(bg); }   // the board's background pattern (Board look)
     { const sl = el("div", "stickerlayer"); sl.id = "stickerLayer"; const tl = $("toolLayer"); if (tl) tl.before(sl); else $("stage").appendChild(sl); }   // stickers: over the lesson, under the panels
@@ -2456,6 +2486,10 @@ export async function startApp(opts) {
         } catch (e) { tabs = null; }
     }
     writeState = writer("board/state");
+    // Dec 2 (Eddie): the Remote showed plain slides while the board showed the whiteboard, because the Remote was still on
+    // the version from before that morning's update. Every board, Remote and linked screen now reloads itself onto the live
+    // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
+    if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=1").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
     if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 20 s, and answer the Remote's "Check now"
         import("./presence.js?v=5").then((m) => {
             presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now,

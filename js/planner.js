@@ -104,6 +104,11 @@ function pwLine(d, cls) {
     const w = pwFor(mondayOf(d)), i = weekday(d) - 1, c = w && w.plan && w.plan.classes && w.plan.classes[cls];
     return { id: w && w.id, line: c && Array.isArray(c.plans) && c.plans[i] ? String(c.plans[i]) : "" };
 }
+/** A week's topic for one class from Plan the Week (its topic, else its first day line), so Year agrees with Month and Week. */
+function pwTopic(mon, cls) {
+    const w = pwFor(mon), c = w && w.plan && w.plan.classes && w.plan.classes[cls];
+    return c ? String(c.topic || (Array.isArray(c.plans) ? c.plans.filter(Boolean)[0] : "") || "") : "";
+}
 /** What one class is doing on one day: the published lesson, else the line from Plan the Week. */
 function classDay(d, cls, compact) {
     const pub = PUB[d], cell = el("div", "pl-cd");
@@ -172,10 +177,12 @@ function weekView() {
     });
     shownClasses().forEach(([cls, label]) => {
         const rh = el("div", "pl-rowh"); rh.appendChild(el("b", null, label));
-        rh.appendChild(box(weekPlan(mon)[cls], label + " unit or focus for the week", "Unit / focus", (v) => setWeek(mon, cls, v), "focus"));
+        const fb = box(weekPlan(mon)[cls], label + " unit or focus for the week", "Add a unit or focus", (v) => setWeek(mon, cls, v), "focus"); rh.appendChild(fb);
         // A week not planned yet, from this week on: offer the next unit in the Standards Timeline order (with the Standards marks).
         const sug = !w && !weekPlan(mon)[cls] && mon >= mondayOf(today()) && stdLoaded ? timelineUnit(cls, lanesFor(cls, tlOrder[cls]), stdProgress) : "";
-        if (sug) { const b = el("button", "pl-sug", "Next up: " + sug); b.type = "button"; b.title = "Use this as the unit or focus for the week (next in your Standards Timeline order)"; b.onclick = () => { setWeek(mon, cls, sug); draw(); }; rh.appendChild(b); }
+        // Dec 2 (audit fix 16): with a suggestion, the empty box waits behind "Type my own" so the row shows one thing, not two.
+        if (sug) { const b = el("button", "pl-sug", "Next up: " + sug); b.type = "button"; b.title = "Use this as the unit or focus for the week (next in your Standards Timeline order)"; b.onclick = () => { setWeek(mon, cls, sug); draw(); }; rh.appendChild(b);
+            fb.hidden = true; const own = el("button", "pl-own", "Type my own"); own.type = "button"; own.onclick = () => { fb.hidden = false; own.remove(); fb.focus(); }; rh.appendChild(own); }
         grid.appendChild(rh);
         days.forEach((d) => { const c = classDay(d, cls, true); c.dataset.day = short(d, { weekday: "short" }); grid.appendChild(c); });
     });
@@ -230,7 +237,7 @@ function yearView() {
             const ev = SCHOOL_YEAR.events.filter(([s, e, k]) => k !== "note" && s <= addDays(m, 4) && e >= m);
             ev.forEach(([, , k, txt]) => b.appendChild(chip(k, txt)));
             shownClasses().forEach(([cls, , ab]) => {
-                const unit = weekPlan(m)[cls] || (w && LIBRARY[w.id] && LIBRARY[w.id].units && LIBRARY[w.id].units[cls]) || (w && w.classes[cls] ? w.classes[cls].days.map((x) => x.short).filter(Boolean)[0] : "");
+                const unit = weekPlan(m)[cls] || (w && LIBRARY[w.id] && LIBRARY[w.id].units && LIBRARY[w.id].units[cls]) || (w && w.classes[cls] ? w.classes[cls].days.map((x) => x.short).filter(Boolean)[0] : "") || (sd ? pwTopic(m, cls) : "");
                 if (unit) { const l = el("span", "pl-wunit" + (w ? " pub" : "")); l.appendChild(el("i", null, ab)); l.appendChild(document.createTextNode(unit)); b.appendChild(l); }
             });
             if (!b.children.length && sd) b.appendChild(el("span", "pl-wempty", "Nothing planned yet"));

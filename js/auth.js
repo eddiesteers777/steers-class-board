@@ -123,6 +123,8 @@ export function clearAccountSensitiveBrowserState() {
     }
     clearLinkedPlaybook();
     clearLinked75();
+    // Frozen screens (freeze.html, js/freezeStore.js) are pictures of the board kept on this computer; they can show first names.
+    try { indexedDB.deleteDatabase("anchorboard-frozen"); } catch { /* storage unavailable */ }
 }
 
 // Calera Math Playbook work (js/playbook/cloud.js) belongs to the device until it is linked to an

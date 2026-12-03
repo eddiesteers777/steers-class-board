@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="css/boardnav.css?v=1">
     <link rel="stylesheet" href="css/games.css?v=82">
     <link rel="stylesheet" href="css/buddy.css?v=2">
-    <link rel="stylesheet" href="css/wb.css?v=8">
+    <link rel="stylesheet" href="css/wb.css?v=9">
     <link rel="stylesheet" href="css/panels.css?v=8">
     <link rel="stylesheet" href="css/look.css?v=10">
     <link rel="stylesheet" href="css/boardglass.css?v=4">
@@ -37,7 +37,7 @@
     <link rel="stylesheet" href="css/bellplan.css?v=7">
     <link rel="stylesheet" href="css/ytmusic.css?v=3">
     <link rel="stylesheet" href="css/find.css?v=1">
-    <link rel="stylesheet" href="css/manip.css?v=16">
+    <link rel="stylesheet" href="css/manip.css?v=25">
     <link rel="stylesheet" href="css/livestatus.css?v=3">
     <meta name="theme-color" content="#081B45">
     <link rel="stylesheet" href="css/phone.css?v=12">
@@ -45,7 +45,9 @@
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/glass.css?v=2">
     <link rel="stylesheet" href="css/remotebar.css?v=2">
+    <link rel="stylesheet" href="css/railtabs.css?v=1">
     <link rel="stylesheet" href="css/spotlight.css?v=16">
+    <link rel="stylesheet" href="css/lnpanel.css?v=3">
 </head>
 <body class="console">
     <header class="cbar">
@@ -93,12 +95,15 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=216";
+        import { startApp } from "./js/boardApp.js?v=237";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=60").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());
     </script>
     <script type="module" src="js/railSize.js?v=1"></script>
+    <script type="module" src="js/railTabs.js?v=1"></script>
+    <!-- Freeze this screen (Dec 2, 2026): a snowflake in Spotlight's top-right group, opens freeze.html (no database). -->
+    <script type="module">import("./js/freeze.js?v=1").then((m) => m.mountSpotlight()).catch(() => {});</script>
     <script src="js/offline.js?v=1" defer></script>
 </body>
 </html>

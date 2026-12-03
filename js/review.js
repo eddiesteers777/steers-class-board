@@ -6,12 +6,12 @@
    saving (the week carries a "checked" stamp); the page shows that stamp and flags any answer edited after it.
    ?demo keeps everything on this device. ?week=week6 opens a given week.
 ========================================== */
-import { WEEKS as PUBLISHED, PERIODS } from "../data/weeks.js?v=64";
+import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import { weekById } from "./planWeeks.js?v=1";
 import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=66";
-import { closeoutItems, drawCloseout } from "./closeout.js?v=3";
+import { closeoutItems, drawCloseout } from "./closeout.js?v=4";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=1";
 import { bankFor, openBankPicker } from "./bankPick.js?v=3";
@@ -200,7 +200,7 @@ function summary() {
     tile((week && week.label) || (plan && plan.label) || base.label || "This week", (week && week.dates) || (plan && plan.dates) || base.dates || "", true);
     tile(plan ? (plan.status === "sent" ? "Sent" : "Draft") : "No plan", plan ? (plan.status === "sent" ? "Plan sent to Claude" : "Plan not sent yet") : "Start in Plan the Week");
     tile(week ? (nb ? nb + " to fix" : nw ? nw + " to look at" : "Clean") : "—", week ? "Checks" : "Waiting for Claude");
-    tile(approved() ? "On the board" : "Not approved", approved() ? "Board, Planner, Library and Home show it" : "Approve to put it on the board");
+    tile(approved() ? "On the board" : "Not approved", approved() ? "Board, Calendar, Library and Home show it" : "Approve to put it on the board");
     showWeek();
 }
 const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = { id, sent: !!(plan && plan.status === "sent"), approved: approved() } }));
@@ -215,10 +215,10 @@ function drawActions() {
     const box = $("actions"); box.textContent = ""; if (!week) return;
     const nb = checks(week, plan).filter((x) => x[0] === "bad").length;
     if (approved()) {
-        box.appendChild(el("p", "pw-sendp", "This week is on the board, Planner, Library and Home. Edits you save show there right away."));
+        box.appendChild(el("p", "pw-sendp", "This week is on the board, Calendar, Library and Home. Edits you save show there right away."));
         const off = el("button", "btn ghost", "Take it off the board"); off.type = "button"; off.onclick = () => setApproved(false); box.appendChild(off);
     } else {
-        box.appendChild(el("p", "pw-sendp", nb ? "Fix the items marked Fix, then approve." : "Approving puts this week on the board, Planner, Library and Home for every period."));
+        box.appendChild(el("p", "pw-sendp", nb ? "Fix the items marked Fix, then approve." : "Approving puts this week on the board, Calendar, Library and Home for every period."));
         const ap = el("button", "btn go big", "Approve and put it on the board"); ap.type = "button"; ap.disabled = !!nb || dirty; if (dirty) ap.title = "Save your changes first"; ap.onclick = () => setApproved(true); box.appendChild(ap);
     }
     if (approved() && plannedDecks(week).length) {
@@ -331,7 +331,7 @@ function drawPaper() {
     }
     const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href, bank: SUB_BANK && SUB_BANK.items, inClass: SUB_BANK && SUB_BANK.inClass });
     if (!PRINT) box.appendChild(el("h2", "rv-h2", "Paper for this week"));
-    box.appendChild(el("p", "rv-extras", "Everything to print, in your Drive order: 0 Weekly first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
+    box.appendChild(el("p", "rv-extras", "Everything prints in order: the papers for the whole week first, then Monday to Friday, each key right after its paper. In the print window, pick your printer or Save as PDF."));
     const list = el("div", "pk-classes");
     groups.forEach((g) => {
         // Nov 28 audit: one "student papers" job mixed the class set with the modified group's papers and the sub plan, so printing
@@ -512,7 +512,7 @@ function drawPages() {
     const box = $("pages"); box.textContent = ""; if (!week || !approved()) return;
     box.appendChild(el("h2", "rv-h2", "Class Pages and parent messages"));
     if (!canPublish()) { box.appendChild(el("p", "rv-extras", demo ? "Class Pages are not made in this test mode." : "Class Pages could not be made from this device.")); return; }
-    box.appendChild(el("p", "rv-extras", "Each class has one link that always shows the current week, with every student paper and no answers. Put it in Schoology once; it never changes."));
+    box.appendChild(el("p", "rv-extras", "Each class has one link that always shows the current week, with every student paper and no answers. Put it in " + (PACK === "calera" ? "Schoology" : "your class website or LMS") + " once; it never changes."));
     { const ab = el("a", "btn ghost", "Edit About this class (syllabus and contact)"); ab.href = "classinfo.html"; ab.style.textDecoration = "none"; box.appendChild(ab); }   // Dec 1
     const qf = el("label", "pw-field"); qf.appendChild(el("span", "pw-lab", "Questions line in every message"));
     const qi = edit(parentSet.questions, (v) => { parentSet.questions = v; }, "Questions line"); qi.placeholder = "Example: Questions? Email me at …";
@@ -531,9 +531,16 @@ function drawMsgs() {
         const msg = el("textarea", "pw-in rv-msg"); msg.rows = 12; msg.value = parentMessage(week, k, plan, url, parentSet.questions); msg.setAttribute("aria-label", (LABEL[k] || k) + " parent message");
         card.appendChild(msg);
         const acts = el("div", "rv-acts"); acts.appendChild(copyBtn(() => msg.value, "Copy message", parentMessageHtml));
-        const th = el("a", "btn ghost", "Open Thrillshare"); th.href = "https://scs-schools.rooms.thrillshare.com/rooms"; th.target = "_blank"; th.rel = "noopener"; th.style.textDecoration = "none"; acts.appendChild(th);
+        if (PACK === "calera") { const th = el("a", "btn ghost", "Open Thrillshare"); th.href = "https://scs-schools.rooms.thrillshare.com/rooms"; th.target = "_blank"; th.rel = "noopener"; th.style.textDecoration = "none"; acts.appendChild(th); }
         card.appendChild(acts); list.appendChild(card);
     });
+}
+const dayOpen = new Set(), foldSeen = new Set();
+function openDayIdx() {
+    if (!week || !week.monday) return 0;
+    const now = today();
+    for (let i = 0; i < 5; i++) if (addDays(week.monday, i) === now) return i;
+    return 0;
 }
 function drawClass() {
     const box = $("content"); box.textContent = ""; if (!week) return;
@@ -559,8 +566,12 @@ function drawClass() {
     box.appendChild(top);
     c.days.forEach((d, i) => {
         const date = week.monday ? addDays(week.monday, i) : "", school = date ? isSchoolDay(date) : true;
-        const card = el("section", "pw-class rv-day" + (school ? "" : " off"));
-        const h = el("div", "pw-chead"); h.appendChild(el("h2", null, DAYS[i])); h.appendChild(el("span", "pw-per", d.date || "")); if (pc && pc.plans) h.appendChild(el("span", "rv-plan", "Plan: " + pc.plans[i])); card.appendChild(h);
+        // Dec 2 (audit fix 13): each day folds to one line (day, date, agenda), so Check is a short list. Today opens (Monday before the week starts).
+        const dk = cls + ":" + i; if (!foldSeen.has(dk)) { foldSeen.add(dk); if (i === openDayIdx()) dayOpen.add(dk); }
+        const card = el("details", "pw-class rv-day" + (school ? "" : " off")); card.open = dayOpen.has(dk);
+        card.ontoggle = () => { if (card.open) dayOpen.add(dk); else dayOpen.delete(dk); };
+        const h = el("summary", "pw-chead"); h.appendChild(el("h2", null, DAYS[i])); h.appendChild(el("span", "pw-per", d.date || "")); if (pc && pc.plans) h.appendChild(el("span", "rv-plan", "Plan: " + pc.plans[i]));
+        h.appendChild(el("span", "rv-fold", d.agendaLine || "")); card.appendChild(h);
         const f1 = el("label", "pw-field"); f1.append(el("span", "pw-lab", "Agenda line"), edit(d.agendaLine, (v) => { d.agendaLine = v; }, DAYS[i] + " agenda line")); card.appendChild(f1);
         if (school) {
             const f2 = el("label", "pw-field"); f2.append(el("span", "pw-lab", "Learning target"), edit(d.lt, (v) => { d.lt = v; }, DAYS[i] + " learning target")); card.appendChild(f2);
