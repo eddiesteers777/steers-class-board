@@ -35,6 +35,12 @@ t("robots.txt does not block the pages that carry noindex (Google can only read 
     for (const p of ["/home.html", "/site/index.html"]) assert.ok(!disallowed.some((d) => p.startsWith(d)), p);
 });
 
+t("hosting: only the duplicate host (steers-class-board.web.app) sends noindex; anchorboard.web.app never does", () => {
+    const hosting = JSON.parse(read("firebase.json")).hosting, has = (h) => (h.headers || []).some((x) => (x.headers || []).some((y) => /x-robots-tag/i.test(y.key) && /noindex/i.test(y.value)));
+    assert.equal(has(hosting.find((h) => h.site === "anchorboard")), false);
+    assert.equal(has(hosting.find((h) => h.site === "steers-class-board")), true);
+});
+
 const L = read("site/index.html");
 t("landing: canonical and og:url are the one absolute URL", () => {
     assert.equal(canonical(L), LANDING); assert.equal(tag(L, /<meta\s+property="og:url"\s+content="([^"]+)"/i), LANDING);
