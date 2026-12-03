@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Only pages that should show up in search. The landing page (site/index.html) joins when its noindex is lifted. -->
+<!-- Only pages that should show up in search: the landing page, privacy and terms. Not the dashboard (/), sign-in or the /site/ duplicate. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://anchorboard.web.app/site/index.html</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
   <url>
     <loc>https://anchorboard.web.app/privacy.html</loc>
     <lastmod>2026-12-03</lastmod>
