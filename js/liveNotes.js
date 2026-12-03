@@ -803,7 +803,7 @@ export function drawNotesPanel(force) {
     // Only a problem on the board fills the typed check-in: a Learning Targets or Vocabulary card is not a problem (Dec 2).
     if (card && (!draft.src || draft.src !== card.src)) { const pr = problemOf(card); draft.src = card.src; draft.q = pr ? card.q : ""; draft.a = pr ? card.ans : ""; draft.id = pr ? card.bid || "" : ""; draft.al = []; }   // id: the bank problem, for its accepted answers and Show Steps
     const sig = notesSig() + "|" + busy + "|" + note + "|" + peek + "|" + endArm + "|" + tab + sendWay + "|" + JSON.stringify(choice) + "|" + JSON.stringify(draft) + "|" + A.S.screen + A.S.period + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",")
-        + "|" + JSON.stringify([gOpen, cmp, H && H.ci ? !!stpCache[H.ci.n] && !!stpCache[H.ci.n].done : 0]);
+        + "|" + JSON.stringify([gOpen, cmp, H && H.ci ? !!stpCache[H.ci.n] && !!stpCache[H.ci.n].done : 0, swap.id, swap.from, !!IX]);
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     if (sig === panelSig || typing) return; panelSig = sig; panelAt = Date.now();
     const keep = p.scrollTop; p.textContent = "";
@@ -861,6 +861,7 @@ function nowTab(p, head, ci, n) {
     if (Array.isArray(ci.to)) bar.append(el("p", "gpnote", "Sent to the " + ci.to.length + " who didn't get check-in " + ci.again + ". Everyone else stays on the notes."));
     countsBox(bar, ci, ci.open);
     head.append(bar);
+    swapBox(p, ci);
     results(p, ci, ci.open);
     if (!ci.open) followUps(p, ci);
     if (ci.open) toolRow(p, ci);
@@ -874,7 +875,7 @@ function sendTab(p, ci, n) {
     const ways = el("div", "lnseg lnways");
     const hasDay = dayProblems().length > 0;
     if (!hasDay && sendWay === "today") sendWay = "bank";
-    [["today", "Today's"], ["bank", "Bank"], ["type", "Type one"]].forEach(([k, label]) => {
+    [["today", "Today's"], ["week", "This week"], ["bank", "Bank"], ["type", "Type one"]].forEach(([k, label]) => {
         if (k === "today" && !hasDay) return;
         const b = btn("lnsegb" + (sendWay === k ? " on" : ""), label, () => { sendWay = k; panelSig = ""; drawNotesPanel(true); }); b.setAttribute("aria-pressed", String(sendWay === k)); ways.append(b);
     });
@@ -882,6 +883,7 @@ function sendTab(p, ci, n) {
     wb.title = "Every Chromebook gets an empty work pad, no problem needed. Students draw and tap Send.";
     const r1 = el("div", "lnsendtop"); r1.append(ways, wb); p.append(r1);
     if (sendWay === "today") { dayOpen = true; dayList(p); }
+    else if (sendWay === "week") weekList(p);
     else if (sendWay === "bank") { p.append(bankPicker()); if (draft.own && bankUI.picked && draft.q) readyCard(p); }
     else typeForm(p, ci);
     p.append(el("p", "gpnote lntip", "The send button in the title bar of any math tool, calculator or Find panel sends it straight to every Chromebook."));
@@ -989,6 +991,144 @@ function pickBank(x) {
     const o = PC.fromFind(x); if (!o) return;
     draft.q = o.q.replace(/\[\[[\s\S]*?\]\]/g, " ").replace(/\s{2,}/g, " ").trim(); draft.a = o.a; draft.al = o.al; draft.id = o.id; draft.own = true; draft.src = "";
     bankUI.picked = x.id; note = ""; panelSig = ""; drawNotesPanel(true);
+}
+
+/* ---------- Swap a problem, and this week's standards (Eddie, 2026-12-02: "I want to change up some of the problems. What
+   would be the most efficient way rather than scrolling through ... looking for the right standards in the middle of class") ----------
+   Easier / Another / Harder under the check-in: a fresh problem from the same standard (the bank's levels: on-ramp, on level,
+   stretch), shown in an Up next card to send to everyone, or to only the students who didn't get it.
+   The Send tab's "This week" lists the standards in this week's plan for the class, today's first, each with three levels.
+   The standard comes from the problem's bank id, or from the week's plan (a problem written there carries its standard), or
+   from today's plan. The bank is a site file (js/findPanel.js, the same copy as Find and Show Steps): no database reads. */
+let IX = null, ixAsk = false;
+const swap = { std: "", lvl: 0, id: "", q: "", a: "", al: [], from: "", how: "", ci: 0 };   // the Up next problem (Remote only, never saved)
+const swapSeen = new Set();
+function bankIx() {
+    if (IX || ixAsk || !A.findBank) return IX;
+    ixAsk = true; A.findBank().then((ix) => { IX = ix; panelSig = ""; if (open) drawNotesPanel(true); }, () => { ixAsk = false; });
+    return null;
+}
+const normQ = (t) => String(t || "").replace(/\[\[[\s\S]*?\]\]/g, " ").replace(/[^0-9a-z]+/gi, " ").trim().toLowerCase();
+/** Every problem written in this week's plan for the class, with its standard: { std: count }, { problem text: std }. */
+function weekStdInfo() {
+    const l = A.lesson && A.lesson(), d = A.day && A.day(), all = {}, today = {}, byQ = {};
+    const walk = (o, into, depth) => {
+        if (!o || typeof o !== "object" || depth > 9) return;
+        if (Array.isArray(o)) { o.forEach((x) => walk(x, into, depth + 1)); return; }
+        let std = typeof o.std === "string" ? o.std.trim() : "";
+        if (!std && typeof o.bankId === "string" && IX) { const r = IX.rows.find((x) => x.id === o.bankId); if (r) std = r.std; }
+        if (std && IX && IX.stds[std]) { into[std] = (into[std] || 0) + 1; if (o.q) byQ[normQ(o.q)] = std; }
+        Object.keys(o).forEach((k) => { if (o[k] && typeof o[k] === "object") walk(o[k], into, depth + 1); });
+    };
+    walk(l, all, 0); walk(d, today, 0);
+    if (d && typeof d.std === "string" && IX && IX.stds[d.std]) today[d.std] = (today[d.std] || 0) + 99;
+    return { all, today, byQ };
+}
+/** This week's standards, today's first, then the most used: [{ code, topic, today }]. */
+function weekStds() {
+    if (!IX) return [];
+    const { all, today } = weekStdInfo();
+    const rank = (c) => (today[c] || 0) * 1000 + (all[c] || 0);
+    return Array.from(new Set(Object.keys(today).concat(Object.keys(all)))).sort((a, b) => rank(b) - rank(a) || IX.stds[a].order - IX.stds[b].order)
+        .slice(0, 6).map((code) => ({ code, topic: IX.stds[code].topic, today: !!today[code] }));
+}
+/** The standard and level of a check-in's problem, or null when no standard can be found. */
+function stdOfCi(ci) {
+    if (!IX || !ci || !ci.q) return null;
+    const r = ci.id ? IX.rows.find((x) => x.id === ci.id) : null;
+    if (r) return { std: r.std, lvl: r.lvl || 2 };
+    const info = weekStdInfo(), byQ = info.byQ[normQ(ci.q)];
+    if (byQ) return { std: byQ, lvl: 2 };
+    const t = Object.keys(info.today).sort((a, b) => info.today[b] - info.today[a])[0];
+    return t ? { std: t, lvl: 2, guess: 1 } : null;
+}
+/** A fresh problem from standard std at level lvl: not on screen now, not shown already this session when another is left. */
+/** A "Which graph / which equation…" question only makes sense with its answer choices, and Chromebooks get a typed answer. */
+const needsChoices = (it) => Array.isArray(it.choices) && it.choices.length > 1 && /\bwhich\b|\bselect\b|\bchoose\b|following/i.test(it.q);
+function pickFresh(std, lvl, not) {
+    if (!IX) return null;
+    // never the problem that's out now, the one on Up next or one still coming in today's plan, even under another bank id
+    const same = new Set([H && H.ci && H.ci.q, swap.q].concat(dayProblems().map((x) => x.q)).filter(Boolean).map(normQ));
+    const ok = (x) => x.std === std && x.lvl === lvl && x.id !== not && !/\[\[/.test(x.item.q) && !same.has(normQ(x.item.q)) && !needsChoices(x.item);
+    let pool = IX.rows.filter((x) => ok(x) && !swapSeen.has(x.id));
+    if (!pool.length) { IX.rows.filter(ok).forEach((x) => swapSeen.delete(x.id)); pool = IX.rows.filter(ok); }
+    if (!pool.length) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+function setSwap(std, lvl, from, not, how) {
+    const r = pickFresh(std, lvl, not || swap.id);
+    if (!r) { toast("No more " + (LEVEL_NAMES[lvl] || "").toLowerCase() + " problems for " + std + "."); return; }
+    const o = PC.fromFind(r.item); if (!o) return;
+    swapSeen.add(r.id);
+    Object.assign(swap, { std, lvl, id: o.id, q: o.q.replace(/\s{2,}/g, " ").trim(), a: o.a, al: o.al, from, how: how || "", ci: H && H.ci ? H.ci.n : 0 });
+    panelSig = ""; drawNotesPanel(true);
+    // a long word problem can push Send now below the fold on a Chromebook: bring the whole card into view
+    const up = document.querySelector("#notesPanel .lnupnext"); if (up && up.scrollIntoView) up.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function clearSwap() { Object.assign(swap, { std: "", lvl: 0, id: "", q: "", a: "", al: [], from: "", how: "", ci: 0 }); panelSig = ""; drawNotesPanel(true); }
+function sendSwap(only) {
+    if (!swap.q) return;
+    const ci = H.ci, o = { q: swap.q, a: swap.a, al: swap.al, id: swap.id, snt: 1 };
+    if (only && ci) { const ids = PC.notYet(ci, Object.keys(H.players)); if (!ids.length) return; o.to = ids; o.again = ci.n; }
+    if (startCheck(o)) { toast(only ? "Sent to the students who didn't get it." : "Sent to every Chromebook."); clearSwap(); }
+}
+const SW_ICON = { down: "M12 5v14M6 13l6 6 6-6", up: "M12 19V5M6 11l6-6 6 6", again: "M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" };
+function swIcon(k) { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); const pa = document.createElementNS(ns, "path"); pa.setAttribute("d", SW_ICON[k]); s.append(pa); return s; }
+/** Under the check-in: Easier, Another, Harder, and the Up next card once one is picked. */
+function swapBox(p, ci) {
+    if (!ci || ci.ex || ci.wb || !ci.q) return;
+    if (!bankIx()) return;
+    const at = stdOfCi(ci); if (!at) return;
+    const box = el("div", "lnswap");
+    box.append(el("p", "lnswaph", "Swap this problem · " + at.std));
+    const row = el("div", "lnswapr");
+    [["down", "Easier", Math.max(1, at.lvl - 1)], ["again", "Another", at.lvl], ["up", "Harder", Math.min(3, at.lvl + 1)]].forEach(([ic, label, lv]) => {
+        const on = swap.from === "swap" && swap.ci === ci.n && swap.how === label, end = (ic === "down" && at.lvl === 1) || (ic === "up" && at.lvl === 3);
+        const b = btn("lnswapb" + (on ? " on" : ""), null, () => setSwap(at.std, lv, "swap", ci.id, label));
+        if (end) { b.disabled = true; b.title = ic === "down" ? "This is already an on-ramp problem" : "This is already a stretch problem"; }
+        const t = el("span", "lnswapt"); t.append(swIcon(ic), el("b", null, label));
+        b.append(t, el("small", null, LEVEL_NAMES[lv]));
+        if (!end) b.title = label + ": a " + LEVEL_NAMES[lv].toLowerCase() + " problem from " + at.std;
+        row.append(b);
+    });
+    box.append(row);
+    if (at.guess) box.append(el("p", "gpnote", at.std + " is today's standard in your plan."));
+    p.append(box);
+    if (swap.q && swap.from === "swap" && swap.ci === ci.n) upNext(p, ci, true);
+}
+/** The picked problem: what will go, and the buttons that send it. */
+function upNext(p, ci, followUp) {
+    const box = el("div", "lnready lnupnext");
+    const top = el("small", null, "Up next"); top.append(el("span", "lnlvlchip l" + swap.lvl, LEVEL_NAMES[swap.lvl] + " · " + swap.std)); box.append(top);
+    box.append(mathEl("p", "gpq", swap.q), el("small", null, swap.a ? "Key: " + swap.a : "No key: you mark each answer from its work."));
+    const row = el("div", "lnupbtns");
+    row.append(btn("btn go", "Send now", () => sendSwap(false)));
+    const ny = followUp && ci ? PC.notYet(ci, Object.keys(H.players)).length : 0;
+    const judged = ci && !!(ci.a || Object.values(ci.res || {}).some((r) => r.ok != null));
+    if (followUp && ny && judged && ny < Object.keys(H.players).length) row.append(btn("btn ghost", "Only the " + ny + " not yet", () => sendSwap(true)));
+    else row.append(btn("btn ghost", "Another", () => setSwap(swap.std, swap.lvl, swap.from, swap.id, swap.how)));
+    const x = btn("lnx lnupx", null, clearSwap); x.append(icon("x")); x.setAttribute("aria-label", "Don't send this one"); x.title = "Don't send this one"; top.append(x);
+    box.append(row); p.append(box);
+}
+/** Send tab, This week: each of this week's standards with its three levels. A tap shows a fresh problem; Send sends it. */
+function weekList(p) {
+    if (!bankIx()) { p.append(el("p", "gpnote", "Loading the problem bank…")); return; }
+    const list = weekStds();
+    if (!list.length) { p.append(el("p", "gpnote", "This week's plan has no standards from the problem bank. Use Bank to search any standard.")); return; }
+    p.append(el("p", "gpnote", "Tap a level for a fresh problem from that standard, then send it."));
+    list.forEach((s) => {
+        const box = el("div", "lnwkstd" + (s.today ? " today" : ""));
+        const t = el("p", "lnwkt"); t.append(el("b", null, s.code), el("span", null, s.topic)); if (s.today) t.append(el("i", "lnwktag", "Today")); box.append(t);
+        const row = el("div", "lnswapr");
+        [1, 2, 3].forEach((lv) => {
+            const on = swap.from === "week" && swap.std === s.code && swap.lvl === lv;
+            const b = btn("lnswapb" + (on ? " on" : ""), null, () => setSwap(s.code, lv, "week"));
+            b.append(el("b", null, ["", "Easier", "On level", "Harder"][lv])); row.append(b);
+        });
+        box.append(row);
+        if (swap.q && swap.from === "week" && swap.std === s.code) upNext(box, null, false);
+        p.append(box);
+    });
 }
 
 function setupPanel(p) {
