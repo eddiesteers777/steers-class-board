@@ -6,6 +6,11 @@
 import { shrink } from "./studentWork.js?v=58";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
+// Half a page, plus a little past the middle so the two halves overlap (a line shown twice beats a line lost).
+// On a 1280 x 720 camera (the Dec 3, 2026 camera check: student Chromebooks have one 720p front camera) a whole page
+// came out 546 px across, "barely readable"; each half fills the frame's width and comes out about 1,000 px across.
+export const HALF = 8.5 / 5.75;
+const GOOD = 1000;               // pixels across the page we aim for
 export const CAP = 900000;       // one saved page must stay under this many characters (Student Work's limit)
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -23,7 +28,7 @@ export async function openCamera(deviceId = "") {
     const s = track.getSettings ? track.getSettings() : {}, cap = track.getCapabilities ? track.getCapabilities() : {};
     const info = {
         deviceId: s.deviceId || deviceId, label: track.label || "(no name)", facing: s.facingMode || "not reported", cameras: devices.length,
-        live: (s.width || "?") + " × " + (s.height || "?"), max: cap.width && cap.height ? cap.width.max + " × " + cap.height.max : "not reported",
+        w: s.width || 0, h: s.height || 0, live: (s.width || "?") + " × " + (s.height || "?"), max: cap.width && cap.height ? cap.width.max + " × " + cap.height.max : "not reported",
         photo: "not supported",
     };
     if ("ImageCapture" in window) {
@@ -52,17 +57,23 @@ export function blockedHtml(e) {
 }
 
 /** Where the guide sits, in the view's pixels and as fractions of the camera picture. */
-function guideBox(view, vw, vh) {
+/** True when a whole page would come out under GOOD pixels across on this camera: then each side is two half shots. */
+export function useHalves(cam) {
+    const w = cam.info.w, h = cam.info.h;
+    if (!w || !h) return true;
+    return Math.min(h * 0.94 * PAGE, w * 0.94) < GOOD;
+}
+function guideBox(view, vw, vh, aspect) {
     const W = view.clientWidth, H = view.clientHeight;
     const k = Math.min(W / vw, H / vh), dw = vw * k, dh = vh * k, dx = (W - dw) / 2, dy = (H - dh) / 2;   // object-fit: contain
-    let gh = dh * 0.94, gw = gh * PAGE;
-    if (gw > dw * 0.94) { gw = dw * 0.94; gh = gw / PAGE; }
+    let gh = dh * 0.94, gw = gh * aspect;
+    if (gw > dw * 0.94) { gw = dw * 0.94; gh = gw / aspect; }
     const gx = dx + (dw - gw) / 2, gy = dy + (dh - gh) / 2;
     return { px: { left: gx, top: gy, width: gw, height: gh }, f: { x: (gx - dx) / dw, y: (gy - dy) / dh, w: gw / dw, h: gh / dh } };
 }
 
 /** The live preview with the guide, inside `host`. onReady() fires once the picture is showing. Returns { vid, snap(), setMirror() }. */
-export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, onReady = () => {} } = {}) {
+export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {} } = {}) {
     host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div></div>`;
     const view = host.firstElementChild, vid = view.querySelector("video"), guide = view.querySelector(".scguide");
     vid.id = "vid"; view.id = "view"; guide.id = "guide";
@@ -70,15 +81,15 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
     vid.srcObject = cam.stream;
     const place = () => {
         if (!vid.videoWidth) return;
-        const g = guideBox(view, vid.videoWidth, vid.videoHeight).px;
+        const g = guideBox(view, vid.videoWidth, vid.videoHeight, aspect).px;
         Object.assign(guide.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", transform: "none" });
     };
-    vid.onloadedmetadata = () => { cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); };
+    vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); };
     new ResizeObserver(place).observe(view);
     return {
         vid,
         setMirror: (on) => vid.classList.toggle("mirror", on),
-        snap: () => snap(cam, vid, view),
+        snap: () => snap(cam, vid, view, aspect),
     };
 }
 
@@ -86,8 +97,8 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeou
 const RAW_MAX = 4096;   // the whole picture is kept (up to this size) so the corners can be moved afterwards
 
 /** One picture. The whole frame is kept as `raw`; the page is cut from it at the guide's corners. Resolves a shot (see finish()). */
-async function snap(cam, vid, view) {
-    const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh).f;
+async function snap(cam, vid, view, aspect) {
+    const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh, aspect).f;
     let src = null, source = "live video frame";
     if ("ImageCapture" in window && !/not supported/.test(cam.info.photo)) {
         try {   // a full-size still is sharper than a video frame, when the camera offers one with the same shape
@@ -129,6 +140,22 @@ export async function finish(shot) {
     const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
     const out = await shrink(blob);
     return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved } };
+}
+
+/**
+ * Two half shots (top, bottom) -> one page: each half straightened at its own corners, both brought to the same width
+ * (the narrower one, so nothing is blown up), the top stacked on the bottom, then the usual light/focus check and grey
+ * cleanup. Resolves { parts: [top, bottom], out, q, meta }; fix either part's corners and stitch again.
+ */
+export async function stitch(top, bottom) {
+    const a = warp(top.raw, top.corners), b = warp(bottom.raw, bottom.corners), w = Math.min(a.width, b.width);
+    const ha = Math.round(a.height * w / a.width), hb = Math.round(b.height * w / b.width);
+    const page = document.createElement("canvas"); page.width = w; page.height = ha + hb;
+    const x = page.getContext("2d"); x.drawImage(a, 0, 0, w, ha); x.drawImage(b, 0, ha, w, hb);
+    const q = quality(page);
+    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
+    const out = await shrink(blob);
+    return { parts: [top, bottom], out, q, meta: { source: top.source + ", two halves", srcW: top.raw.width, srcH: top.raw.height, pageW: w, pageH: ha + hb, cropped: true, halves: true, moved: !!(top.moved || bottom.moved) } };
 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

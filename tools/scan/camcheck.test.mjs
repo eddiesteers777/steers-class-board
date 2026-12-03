@@ -81,4 +81,25 @@ const c2 = await b.newContext(); const p2 = await c2.newPage();
 await p2.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError")); });
 await p2.goto(URL0 + "?test"); await p2.click("#go"); await p2.waitForSelector("text=The camera is blocked.");
 assert.match(await p2.textContent("main"), /anchorboard\.web\.app/); ok("blocked camera shows the IT message");
+// A 1280 x 720 camera, like the student Chromebooks (Dec 3 camera check): each side is taken in two halves, top then
+// bottom, joined into one page about 1,000 px across (a whole page on this camera was 546 px, "barely readable").
+const c3 = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 } }), p3 = await c3.newPage();
+p3.on("pageerror", (e) => errs.push(e.message));
+await p3.addInitScript(() => { const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = () => gum({ video: { width: { exact: 1280 }, height: { exact: 720 } }, audio: false }); });
+await p3.goto(URL0 + "?test"); await p3.click("#go");
+const ready = () => p3.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled);
+await ready(); assert.match(await p3.textContent(".scstep"), /Step 1 of 2: the top half/);
+const shape = () => p3.evaluate(() => { const r = document.querySelector("#guide").getBoundingClientRect(); return r.width / r.height; });
+assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("a 720p camera asks for the top half, with a half-page frame");
+await p3.click("#snap"); await p3.waitForSelector("text=Step 2 of 2"); await ready();
+assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("then the bottom half");
+await p3.click("#snap"); await p3.waitForSelector(".scshot");
+const half = await p3.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done([i.width, i.height, document.querySelector(".scverdict").textContent]); i.src = document.querySelector(".scshot").src; }));
+assert.ok(half[0] >= 950 && Math.abs(half[1] / half[0] - 11.5 / 8.5) < 0.04, "joined page " + half);
+assert.match(half[2], /Plenty of detail/); ok("the two halves join into one page " + half[0] + "×" + half[1] + " (a whole page on this camera: 546 across)");
+assert.ok(await p3.$("[data-fix='0']") && await p3.$("[data-fix='1']")); await p3.click("[data-fix='1']"); await p3.waitForSelector(".scedh");
+assert.match(await p3.textContent("h1"), /bottom half/); await p3.click("#done"); await p3.waitForSelector(".scshot"); ok("Fix top / Fix bottom corners work on one half and join again");
+await p3.click("#copy"); await p3.waitForSelector("text=Copied."); assert.match(await p3.evaluate(() => navigator.clipboard.readText()), /two halves/); ok("Copy results says two halves");
+assert.deepEqual(errs, []);
+await c3.close();
 await b.close(); console.log("camcheck: " + n + " checks passed");

@@ -57,21 +57,25 @@ await t.screenshot({ path: OUT + "/scan-1-teacher-open.png", fullPage: true });
 // ---------- students ----------
 async function student(name) {
     const c = await ctx(1366, 768), p = await c.newPage(); watch(p, name);
+    // a 1280 x 720 front camera, like the student Chromebooks (Dec 3 camera check): each side is two half shots
+    await p.addInitScript(() => { const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = () => gum({ video: { width: { exact: 1280 }, height: { exact: 720 } }, audio: false }); });
     await p.goto(BASE + "/scan.html?emu&c=" + code);
     await p.waitForSelector(".pname", { timeout: 20000 });
     await p.click(".pname >> text=" + name);
     await p.waitForSelector("[data-scan='0']");
     return { c, p };
 }
-async function shoot(p, k) {
-    await p.click("[data-scan='" + k + "']");
-    await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled, null, { timeout: 20000 });
-    await p.click("#snap"); await p.waitForSelector("#keep");
+const live = (p) => p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled, null, { timeout: 20000 });
+/** Top half, then bottom half, then the joined page to check. */
+async function halves(p) {
+    await live(p); await p.waitForSelector("text=Step 1 of 2"); await p.click("#snap");
+    await p.waitForSelector("text=Step 2 of 2"); await live(p); await p.click("#snap"); await p.waitForSelector("#keep");
 }
+async function shoot(p, k) { await p.click("[data-scan='" + k + "']"); await halves(p); }
 const ava = await student("Ava R.");
-await shoot(ava.p, 0); await ava.p.click("#retake");                 // retake
-await ava.p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled);
-await ava.p.click("#snap"); await ava.p.waitForSelector("#keep"); await ava.p.screenshot({ path: OUT + "/scan-2-student-review.png" });
+await shoot(ava.p, 0); await ava.p.click("#retake");                 // retake: both halves again
+await halves(ava.p); await ava.p.screenshot({ path: OUT + "/scan-2-student-review.png" });
+check(!!(await ava.p.$("[data-fix='0']")) && !!(await ava.p.$("[data-fix='1']")), "a 720p Chromebook takes each side in two halves (Fix top / Fix bottom)");
 await ava.p.click("#keep");
 await shoot(ava.p, 1); await ava.p.click("#keep");                   // a back
 await ava.p.screenshot({ path: OUT + "/scan-3-student-home.png", fullPage: true });
@@ -116,6 +120,7 @@ const sp = sdoc.fields.pages.arrayValue.values.map((v) => v.mapValue.fields);
 check(sp.filter((x) => x.s.stringValue === "Ava R.").length === 2 && sp.filter((x) => x.s.stringValue === "Ben S.").length === 1, "pages filed under the names they tapped");
 const p0 = await getDocRaw("teacher/" + uid + "/work/p_" + sp[0].p.stringValue);
 check(p0 && p0.fields.img.stringValue.startsWith("data:image/jpeg"), "page images copied into the teacher's private space");
+check(+p0.fields.w.integerValue >= 950, "a filed page is " + p0.fields.w.integerValue + " px across (two halves on a 720p camera)");
 check(!(await getDocRaw("scan/" + code)) && (await list("scan/" + code + "/i")).length === 0 && (await list("scan/" + code + "/p")).length === 0, "the scan and every student copy are deleted");
 const sl = await getDocRaw("teacher/" + uid + "/work/scans");
 check(!sl.fields.list.arrayValue.values, "the scan is gone from the teacher's scan list");
