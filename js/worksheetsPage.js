@@ -8,8 +8,8 @@
 ========================================== */
 import { STYLES, buildStyle, fitCount } from "./worksheetStyles.js?v=4";
 import qrcode from "./vendor/qrcode.js?v=1";
-import { loadStdBank, inClass } from "./stdBank.js?v=6";
-import { loadPictures } from "./stdPictures.js?v=1";
+import { loadStdBank, inClass } from "./stdBank.js?v=7";
+import { loadPictures } from "./stdPictures.js?v=2";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { icanOf } from "./stdContent.js?v=2";
 import { MY_CLASSES } from "./myStandards.js?v=2";

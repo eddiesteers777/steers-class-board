@@ -12,7 +12,7 @@ let cache = null;
 /** Every picture question, with cls and for (the classes that teach its standard), like stdBank's items. */
 export function loadPictures() {
     if (cache) return cache;
-    cache = Promise.all(FILES.map((f) => import("../data/stdbank/" + f + ".js?v=5").then((m) => m.default, () => null))).then((files) => {
+    cache = Promise.all(FILES.map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default, () => null))).then((files) => {
         const out = [];
         files.filter(Boolean).forEach((file) => (file.pics || []).forEach((x) => { const o = Object.assign({}, x, { cls: file.cls, for: classesFor(x.std), pic: true }); if (!o.for.length) o.for = [file.cls]; out.push(o); }));
         return out;

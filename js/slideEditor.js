@@ -25,7 +25,7 @@ import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, swatchBg } from "./panelStyle.js?v=3";
 import { newItem, geom, MENU as MATH_MENU, parseStep, compileExpr, PLOT } from "./mathTools.js?v=1";
 import { STICKER_SETS, WORDS, WORD_COLORS, stickerFace } from "./stickers.js?v=1";
-import { gradOf, lookSeal, themeCols } from "./panels.js?v=52";
+import { gradOf, lookSeal, themeCols } from "./panels.js?v=53";
 
 const PAGE = Math.random().toString(36).slice(2, 10);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -1250,8 +1250,8 @@ async function openBank(mode) {
 
     let mods;
     try {
-        mods = await Promise.all([import("./stdBank.js?v=6"), import("./weekSheets.js?v=61"), import("../data/standards.js?v=60"),
-            walk ? import("./walkBank.js?v=14") : null, walk ? import("./stepPlayer.js?v=6") : null]);
+        mods = await Promise.all([import("./stdBank.js?v=7"), import("./weekSheets.js?v=61"), import("../data/standards.js?v=60"),
+            walk ? import("./walkBank.js?v=15") : null, walk ? import("./stepPlayer.js?v=6") : null]);
     } catch (e) { body.textContent = ""; body.appendChild(el("p", "spk-wait", "The bank didn't load. Check the connection and try again.")); return; }
     const [sb, ws, st, wb, spm] = mods, rich = ws.rich;
     const every = walk ? await wb.loadWalkItems() : await sb.loadStdBank();

@@ -22,8 +22,8 @@
    Nothing here invents a problem or an answer. Picks are seeded by week and class, so building again gives the same week.
    8th Accelerated never shares a quiz, homework or speed dating problem with 8th Grade.
 ========================================== */
-import { loadWalkItems, walkOf } from "./walkBank.js?v=14";
-import { inClass } from "./stdBank.js?v=6";
+import { loadWalkItems, walkOf } from "./walkBank.js?v=15";
+import { inClass } from "./stdBank.js?v=7";
 import { STD_EXAMPLES } from "../data/stdExamples.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { STD_NOTES } from "../data/stdNotes.js?v=3";

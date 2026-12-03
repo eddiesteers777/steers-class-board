@@ -6,8 +6,8 @@
    The math lines are never typed in by hand: they come from js/walk.js, which checks every line before showing it.
 ========================================== */
 import { STANDARDS } from "../data/standards.js?v=60";
-import { inClass, LEVELS } from "./stdBank.js?v=6";
-import { loadWalkItems, walkOf, withEdits, cleanOk, cleanEdits } from "./walkBank.js?v=14";
+import { inClass, LEVELS } from "./stdBank.js?v=7";
+import { loadWalkItems, walkOf, withEdits, cleanOk, cleanEdits } from "./walkBank.js?v=15";
 import { createStepPlayer, drawDT } from "./stepPlayer.js?v=6";
 import { keyDT } from "./walk.js?v=14";
 
