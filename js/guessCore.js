@@ -13,13 +13,15 @@
      { t: "fn", f, simple: true }              the same, but it must be as simple as it gets: one x term, one number, no parentheses
      { t: "xline", x }                         a vertical line, x = 3
      { t: "pt", x, y } | { t: "none" } | { t: "many" }   a system's answer
+     { t: "reg", ok, why, none }               any point that works in both inequalities: ok([x, y]); why([x, y]) says which
+                                               one it misses; none when no point works
      { t: "pair", v: [a, b] }                  two numbers in order: 15 and 25
      { t: "set", v: [numbers], bad: [numbers] } every answer of an equation, any order, or "no solution" when v is empty;
                                                bad are extraneous answers, named when a student includes one
      { t: "pick", v: "A" | "B" | "same", what } which of two: "A", "function B", "A > B", "the same"
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=21";
+import * as M from "./manipCore.js?v=22";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -128,6 +130,13 @@ export function checkGuess(ans, text) {
         if (near(p[0], ans.y) && near(p[1], ans.x)) return { ok: false, read: true, msg: "Close: x comes first, then y." };
         return { ok: false, read: true, msg: "Not yet. Put your point into both equations to check it." };
     }
+    if (ans.t === "reg") {
+        if (NONE.test(raw)) return ans.none ? { ok: true, read: true, msg: "" } : { ok: false, read: true, msg: "Not yet. Look again: is there a place where both shadings overlap?" };
+        const p = readPt(raw);
+        if (!p) return { ok: false, read: false, msg: "Write a point like (2, 3), or no solution." };
+        if (ans.none) return { ok: false, read: true, msg: "Not yet. Put your point into both inequalities: does it really work in both?" };
+        return ans.ok(p) ? { ok: true, read: true, msg: "" } : { ok: false, read: true, msg: ans.why(p) };
+    }
     if (ans.t === "pair") {
         const n = readNums(raw);
         if (n.length < 2) return { ok: false, read: false, msg: "Give both numbers, like " + (ans.eg || "15 and 25") + "." };
@@ -200,9 +209,16 @@ export function guessFor(k, T) {
         return Q(T.m === "dist" ? "How far apart are the two points?" : "What is " + M.nlSum(T, true).replace(/ = \?$/, "") + "?", { t: "val", v: [v], eg: T.f === "dec" ? "2.5" : "1 1/4" }, M.nlSum(T, false),
             (N) => { N.hide = true; N.rv = false; }, (N) => { N.rv = true; });
     }
+    if (k === "sys" && T.iq) {
+        const kind = M.sysIqKind(T), inn = (p) => [0, 1].map((i) => M.sysIn(T, i, p));
+        const ans = { t: "reg", eg: "(1, 6)", none: kind === "none", ok: (p) => inn(p).every(Boolean),
+            why: (p) => { const w = inn(p); return w[0] || w[1] ? "That works in line " + (w[0] ? 1 : 2) + "'s inequality, but not line " + (w[0] ? 2 : 1) + "'s." : "That point works in neither inequality. Try one on the shaded side of both."; } };
+        return Q("Name a point that works in both inequalities (or: no solution)", ans, kind === "none" ? "No solution" : kind === "line" ? "Any point on the line" : "Any point where both shadings overlap",
+            (S) => { S.hide = true; S.rv = false; S.ss = 0; }, (S) => { S.rv = true; });
+    }
     if (k === "sys") {
         const r = M.sysSolve(T), ans = r.kind === "one" ? { t: "pt", x: fv(r.x), y: fv(r.y), eg: "(2, 5)" } : { t: r.kind, eg: "(2, 5)" };
-        return Q("Where do the lines cross? (or: no solution, infinitely many)", ans, M.sysAns(T), (S) => { S.hide = true; S.rv = false; }, (S) => { S.rv = true; });
+        return Q("Where do the lines cross? (or: no solution, infinitely many)", ans, M.sysAns(T), (S) => { S.hide = true; S.rv = false; S.ss = 0; }, (S) => { S.rv = true; });
     }
     if (k === "tape") {
         const lock = (S) => { if (S.s > 1) S.s = 1; }, open = (S) => { S.s = 2; };

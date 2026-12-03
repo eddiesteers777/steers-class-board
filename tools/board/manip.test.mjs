@@ -206,6 +206,40 @@ t("inequality balance", () => {
     assert.equal(M.mtChip("balance", { mt: { balance: Object.assign(M.balDefault(), { er: "<", r: "<", s: [1, 0, 0, 5] }) } }).v, "x < 5");
 });
 
+t("systems graph: substitution steps and inequalities", () => {
+    const S = M.sysDefault(), W = M.sysSteps(S);
+    assert.equal(W.kind, "one"); assert.deepEqual(W.steps.at(-1), ["The solution", "(2, 5)"]);
+    assert.deepEqual(W.steps[1], ["Put 2x + 1 in for y in line 2", "2x + 1 = −x + 7"]);
+    S.f = "std"; const V = M.sysSteps(S); assert.deepEqual(V.steps[1], ["Put 2x + 1 in for y in line 2", "x + (2x + 1) = 7"]); assert.deepEqual(V.steps.at(-1)[1], "(2, 5)");
+    const T = M.sysDefault(); M.sysSet(T, M.parseLine("y = 2x + 1"), M.parseLine("y = 2x - 3"));
+    assert.deepEqual(M.sysSteps(T).steps.slice(-2).map((x) => x[1]), ["1 = −3", "No solution"]);
+    M.sysSet(T, M.parseLine("y = 2x + 1"), M.parseLine("4x - 2y = -2")); assert.equal(M.sysSteps(T).steps.at(-1)[1], "Infinitely many solutions");
+    M.sysSet(T, M.parseLine("x = 3"), M.parseLine("x + 2y = 7")); T.f = "std"; assert.deepEqual(M.sysSteps(T).steps.at(-1)[1], "(3, 2)");
+    M.sysSet(T, M.parseLine("y = 1/2x + 3"), M.parseLine("y = -x")); T.f = "si"; assert.equal(M.sysSteps(T).steps[0][1], "y = −x", "starts from the whole-number slope");
+    for (let i = 0; i < 80; i++) { const R = M.sysDefault(); M.sysNew(R, ["one", "none", "many"][i % 3]); R.f = i % 2 ? "std" : "si"; const w = M.sysSteps(R); assert.equal(w.kind, M.sysSolve(R).kind); if (w.kind === "one") assert.equal(w.steps.at(-1)[1], M.sysAns(R)); }
+    // inequalities
+    const Q = Object.assign(M.sysDefault(), { iq: true });
+    assert.deepEqual([0, 1].map((i) => M.sysIqEq(Q, i)), ["y ≥ 2x + 1", "y < −x + 7"]);
+    Q.f = "std"; assert.deepEqual([0, 1].map((i) => M.sysIqEq(Q, i)), ["2x − y ≤ −1", "x + y < 7"]); Q.f = "si";
+    assert.deepEqual(M.sysIqCheck(Q, 0, [0, 5]), { on: true, text: "5 ≥ 2(0) + 1, so 5 ≥ 1" });
+    assert.equal(M.sysIn(Q, 0, [2, 5]), true, "≥ includes the line"); assert.equal(M.sysIn(Q, 1, [2, 5]), false, "< leaves it out");
+    assert.equal(M.sysIqKind(Q), "region"); assert.ok(M.sysRegion(Q, [0, 1]).length >= 3);
+    const P = Object.assign(M.sysDefault(), { iq: true, r: [">", "<"] }); M.sysSet(P, M.parseLine("y = 2x + 1"), M.parseLine("y = 2x - 3"));
+    assert.equal(M.sysIqKind(P), "none", "parallel, shaded away from each other"); P.r = ["<", ">"]; assert.equal(M.sysIqKind(P), "region", "the strip between");
+    M.sysSet(P, M.parseLine("y = x"), M.parseLine("y = x")); P.r = [">=", "<="]; assert.equal(M.sysIqKind(P), "line"); P.r = [">", "<="]; assert.equal(M.sysIqKind(P), "none");
+    assert.deepEqual(["y >= 2x+1", "y<-x+7", "2x - y <= -1", "-x<2", "3 > y", "y ≤ 4"].map((t) => M.sysParse(t).r), [">=", "<", ">=", ">", "<", "<="]);
+    assert.equal(M.sysParse("y = 2x + 1").r, undefined); assert.ok(M.sysParse("y < 2 < 3").err);
+    const C = M.cleanMt({ sys: { iq: 1, r: [">", "bad"], ss: 99 } }).sys; assert.deepEqual([C.iq, C.r, C.ss], [true, [">", "<"], 20]);
+    assert.equal(M.cleanMt({ sys: { l: S.l } }).sys.iq, false, "a saved system from before stays equations");
+    assert.equal(M.mtChip("sys", { mt: { sys: Q } }).v, "y ≥ 2x + 1, y < −x + 7");
+    // a student's guess
+    const g = G.guessFor("sys", Q); assert.match(g.q, /both inequalities/);
+    assert.equal(G.checkGuess(g.ans, "(0, 5)").ok, true); assert.equal(G.checkGuess(g.ans, "(2, 5)").ok, false);
+    assert.match(G.checkGuess(g.ans, "(2, 5)").msg, /line 1's inequality, but not line 2's/); assert.equal(G.checkGuess(g.ans, "no solution").ok, false);
+    const gn = G.guessFor("sys", Object.assign(M.sysDefault(), P, { r: [">", "<="] })); assert.equal(G.checkGuess(gn.ans, "no solution").ok, true);
+    const L = Object.assign(M.sysDefault(), { ss: 3 }); G.guessFor("sys", L).lock(L); assert.equal(L.ss, 0, "the steps close when the answer hides");
+    assert.equal(toolStart("sys", { mt: { sys: Object.assign(M.sysDefault(), { ss: 4 }) } }).includes('"ss":0'), true);
+});
 t("systems graph", () => {
     const S = M.sysDefault();
     assert.deepEqual(M.sysSolve(S), { kind: "one", x: [2, 1], y: [5, 1] }); assert.equal(M.sysAns(S), "(2, 5)");

@@ -7,7 +7,7 @@
    Function or not?: a set of pairs as a mapping, table or graph. The class decides, then the answer shows the input
    with two outputs (and the vertical line on the graph).
    The model is in js/manipCore.js (fnOut, fnRule, fnTry, fnSteps, fnTest, fnNewSet); the state is S.tools.mt.fn. */
-import { readFn, readNum } from "./guessCore.js?v=8";
+import { readFn, readNum } from "./guessCore.js?v=9";
 
 const NUMS = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
 const VIEW_NAMES = { table: "Table", map: "Mapping", graph: "Graph" };

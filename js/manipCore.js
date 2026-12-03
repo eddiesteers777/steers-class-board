@@ -771,7 +771,7 @@ function cleanCalc(o) {
 /* Two lines, each through two whole-number points on a −10..10 grid. Where they cross is the solution; parallel lines
    have none; one line drawn twice has infinitely many. A tapped test point is checked in both equations. */
 export const SYS_R = 10;
-export const sysDefault = () => ({ l: [[[0, 1], [3, 7]], [[0, 7], [3, 4]]], f: "si", hide: false, rv: false, tp: null });
+export const sysDefault = () => ({ l: [[[0, 1], [3, 7]], [[0, 7], [3, 4]]], f: "si", hide: false, rv: false, tp: null, iq: false, r: [">=", "<"], ss: 0 });
 const fr = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return [n / g, d / g]; };
 /** The line through P and Q as a x + b y = c, whole numbers in lowest terms, a > 0 (or a = 0 and b > 0). */
 export function sysABC(P, Q) {
@@ -823,7 +823,8 @@ export function sysPts(a, b, c, avoid) {
     return [P, Q];
 }
 /** One equation typed in: y = 2x + 1, 2x + 3y = 12, x = 4, y = −1/2x + 3, 3x − y + 2 = 0. -> { a, b, c } or { err }. */
-export function parseLine(str) {
+export function parseLine(str) { const r = lineRaw(str); if (!r.err) delete r.flip; return r; }
+function lineRaw(str) {
     const t = String(str || "").toLowerCase().replace(/[−–—]/g, "-").replace(/\s+/g, "").replace(/\*/g, "");
     const sides = t.split("=");
     if (sides.length !== 2 || !sides[0] || !sides[1]) return { err: "Write it with one =, like y = 2x + 1 or 2x + 3y = 12." };
@@ -850,7 +851,7 @@ export function parseLine(str) {
     const g = gcd(gcd(a, b), c), sg = a < 0 || (a === 0 && b < 0) ? -1 : 1;
     a = sg * a / g; b = sg * b / g; c = sg * c / g;
     if (!sysPts(a, b, c)) return { err: "That line misses the grid's whole-number points. Try numbers that land on the grid." };
-    return { a, b, c };
+    return { a, b, c, flip: sg * (g < 0 ? -1 : 1) < 0 };
 }
 /** Set the system from two typed equations. Returns "" or why not. */
 export function sysSet(S, A, B) {
@@ -886,12 +887,160 @@ export function sysNew(S, kind, rnd = Math.random) {
 }
 /** The system's answer as text, for the chip and the panel. */
 export function sysAns(S) { const r = sysSolve(S); return r.kind === "one" ? "(" + fracText(r.x) + ", " + fracText(r.y) + ")" : r.kind === "none" ? "No solution" : "Infinitely many"; }
+/* ---- Solve by substitution: the written steps, shown one at a time ---- */
+const fAdd = (p, q) => fr(p[0] * q[1] + q[0] * p[1], p[1] * q[1]), fMul = (p, q) => fr(p[0] * q[0], p[1] * q[1]), fNeg = (p) => [-p[0], p[1]];
+const fDiv = (p, q) => fr(p[0] * q[1], p[1] * q[0]);
+/** cx·x + k as text, the way the panel writes a line: "3x + 1", "−x", "2/3x − 4", "5". */
+function linText(cx, k, v = "x") {
+    let s = cx[0] === 0 ? "" : cx[1] === 1 && Math.abs(cx[0]) === 1 ? (cx[0] < 0 ? "−" : "") + v : fracText(cx) + v;
+    if (k[0] || !s) s += s ? (k[0] < 0 ? " − " : " + ") + fracText([Math.abs(k[0]), k[1]]) : fracText(k);
+    return s;
+}
+/** m(v) + b worked out: ["2(2) + 1", 5 as a fraction]. */
+function plugText(m, b, v) {
+    const val = fAdd(fMul(m, v), b), pv = "(" + fracText(v) + ")";
+    let s = m[0] === 0 ? "" : (m[1] === 1 && Math.abs(m[0]) === 1 ? (m[0] < 0 ? "−" : "") : fracText(m)) + pv;
+    if (b[0] || !s) s += s ? (b[0] < 0 ? " − " : " + ") + fracText([Math.abs(b[0]), b[1]]) : fracText(b);
+    return [s, val];
+}
+const coefLead = (n) => (n === 1 ? "" : n === -1 ? "−" : fracText([n, 1]));
+/** The substitution steps for the system, in the panel's form. { steps: [[lead, math]], kind }. The last step is the answer. */
+export function sysSteps(S) {
+    const L = S.l.map((l) => sysABC(...l)), O = S.l.map((l) => lineOf({ a: l[0], b: l[1] })), std = S.f === "std", out = [];
+    const nm = (i) => "line " + (i + 1), eq = (i) => sysEq(...S.l[i], S.f);
+    const kind = sysSolve(S).kind;
+    if (O[0].vert && O[1].vert) {
+        out.push(["Line 1 says", "x = " + fracText([O[0].x, 1])], ["Line 2 says", "x = " + fracText([O[1].x, 1])]);
+        out.push(kind === "many" ? ["Both say the same thing, so every point on the line works.", "Infinitely many solutions"] : ["x can't be two numbers at once.", "No solution"]);
+        return { steps: out, kind };
+    }
+    // the line to start from: a vertical one gives x straight away; otherwise one with a whole-number slope, line 1 first
+    const s = O[0].vert ? 0 : O[1].vert ? 1 : O[0].m[1] === 1 || O[1].m[1] !== 1 ? 0 : 1, o = 1 - s, A = L[o];
+    if (O[s].vert) {
+        const k = [O[s].x, 1];
+        out.push([cap(nm(s)) + " says", "x = " + fracText(k)]);
+        let y;
+        if (!O[o].m[0]) {
+            y = O[o].b; out.push([cap(nm(o)) + " says", "y = " + fracText(y)]);
+        } else if (!std) {
+            const [t, v] = plugText(O[o].m, O[o].b, k); y = v;
+            out.push(["Put " + fracText(k) + " in for x in " + nm(o), "y = " + t], ["So", "y = " + fracText(v)]);
+        } else {
+            const rhs = fAdd([A.c, 1], fNeg(fMul([A.a, 1], k)));
+            out.push(["Put " + fracText(k) + " in for x in " + nm(o), coefLead(A.a) + "(" + fracText(k) + ")" + (A.b < 0 ? " − " : " + ") + coefLead(Math.abs(A.b)) + "y = " + fracText([A.c, 1])]);
+            out.push(["Get the y term alone", coefLead(A.b) + "y = " + fracText(rhs)]);
+            y = fDiv(rhs, [A.b, 1]); if (A.b !== 1) out.push(["Divide by " + fracText([A.b, 1]), "y = " + fracText(y)]);
+        }
+        out.push(["The solution", "(" + fracText(k) + ", " + fracText(y) + ")"]);
+        return { steps: out, kind };
+    }
+    const m = O[s].m, b = O[s].b, ex = linText(m, b);
+    out.push(std ? ["Solve " + nm(s) + " for y", "y = " + ex] : [cap(nm(s)) + " says", "y = " + ex]);
+    let cx, rhs, same;   // after the swap: cx·x = rhs; same is what's left if the x terms cancel
+    if (!std) {
+        const m2 = O[o].m, b2 = O[o].b;
+        out.push(["Put " + ex + " in for y in " + nm(o), ex + " = " + linText(m2, b2)]);
+        cx = fAdd(m, fNeg(m2)); rhs = fAdd(b2, fNeg(b)); same = fracText(b) + " = " + fracText(b2);
+    } else {
+        const ax = A.a ? coefLead(A.a) + "x" : "", by = coefLead(Math.abs(A.b)) + "(" + ex + ")", k = fMul([A.b, 1], b);
+        out.push(["Put " + ex + " in for y in " + nm(o), (ax ? ax + (A.b < 0 ? " − " : " + ") + by : (A.b < 0 ? "−" : "") + by) + " = " + fracText([A.c, 1])]);
+        cx = fAdd([A.a, 1], fMul([A.b, 1], m));
+        if (cx[0]) out.push(["Simplify", linText(cx, k) + " = " + fracText([A.c, 1])]);
+        rhs = fAdd([A.c, 1], fNeg(k)); same = fracText(k) + " = " + fracText([A.c, 1]);
+    }
+    if (cx[0] === 0) {
+        out.push(["The x terms cancel", same]);
+        out.push(kind === "many" ? ["That's always true, so every point on the line works.", "Infinitely many solutions"] : ["That's never true, so the lines never meet.", "No solution"]);
+        return { steps: out, kind };
+    }
+    if (!std || rhs[0] !== A.c * rhs[1]) out.push(["Get x alone on one side", linText(cx, [0, 1]) + " = " + fracText(rhs)]);
+    const x = fDiv(rhs, cx);
+    if (cx[0] !== cx[1]) out.push(["Divide by " + fracText(cx), "x = " + fracText(x)]);
+    const [t, y] = plugText(m, b, x);
+    out.push(["Put x = " + fracText(x) + " back in " + nm(s), "y = " + (m[0] ? t + " = " : "") + fracText(y)]);
+    out.push(["The solution", "(" + fracText(x) + ", " + fracText(y) + ")"]);
+    return { steps: out, kind };
+}
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+
+/* ---- Inequalities: each line becomes y < …, y ≤ …, y > … or y ≥ … (x for a vertical line), shaded on its side ---- */
+export const SYS_REL = ["<", "<=", ">", ">="];
+const RSYM = { "<": "<", "<=": "≤", ">": ">", ">=": "≥" }, RFLIP = { "<": ">", "<=": ">=", ">": "<", ">=": "<=" };
+export const relSym = (r) => RSYM[r] || "=";
+/** Which side of line i a point is on: 1 above (right of a vertical line), −1 below (left), 0 on it. */
+export function sysSide(S, i, pt) {
+    const { a, b, c } = sysABC(...S.l[i]), v = a * pt[0] + b * pt[1] - c;
+    return Math.sign(v) * (b ? Math.sign(b) : 1);
+}
+const relOk = (r, side) => (r === ">" ? side > 0 : r === ">=" ? side >= 0 : r === "<" ? side < 0 : side <= 0);
+/** Is the point in line i's shading (its boundary counts for ≤ and ≥)? */
+export const sysIn = (S, i, pt) => relOk(S.r[i], sysSide(S, i, pt));
+/** Line i as an inequality, in the panel's form: "y ≥ 2x + 1", "2x − y ≤ −1", "x < 3". */
+export function sysIqEq(S, i) {
+    const { b } = sysABC(...S.l[i]), r = S.f === "std" && b < 0 ? RFLIP[S.r[i]] : S.r[i];
+    return sysEq(...S.l[i], S.f).replace(" = ", " " + RSYM[r] + " ");
+}
+/** A test point in line i's inequality, worked: "6 > 2(1) + 1, so 6 > 3" and whether it's true. */
+export function sysIqCheck(S, i, pt) {
+    const [P, Q] = S.l[i], { a, b, c } = sysABC(P, Q), [x, y] = pt, ok = sysIn(S, i, pt), o = lineOf({ a: P, b: Q });
+    if (o.vert) return { on: ok, text: fracText([x, 1]) + " " + RSYM[S.r[i]] + " " + fracText([o.x, 1]) };
+    if (S.f === "std") {
+        const r = RSYM[b < 0 ? RFLIP[S.r[i]] : S.r[i]], parts = [];
+        if (a) parts.push(coefLead(a) + "(" + fracText([x, 1]) + ")");
+        parts.push((parts.length ? (b < 0 ? " − " : " + ") : b < 0 ? "−" : "") + (Math.abs(b) === 1 ? "" : Math.abs(b)) + "(" + fracText([y, 1]) + ")");
+        return { on: ok, text: parts.join("") + " " + r + " " + fracText([c, 1]) + ", so " + fracText([a * x + b * y, 1]) + " " + r + " " + fracText([c, 1]) };
+    }
+    const [t, v] = plugText(o.m, o.b, [x, 1]), r = RSYM[S.r[i]];
+    return { on: ok, text: fracText([y, 1]) + " " + r + " " + t + ", so " + fracText([y, 1]) + " " + r + " " + fracText(v) };
+}
+/** The part of the grid in the shading of the given lines, as a polygon of [x, y] (empty if none). */
+export function sysRegion(S, which) {
+    let poly = [[-SYS_R, -SYS_R], [SYS_R, -SYS_R], [SYS_R, SYS_R], [-SYS_R, SYS_R]];
+    for (const i of which) {
+        const { a, b, c } = sysABC(...S.l[i]), sg = (b ? Math.sign(b) : 1) * (S.r[i][0] === ">" ? 1 : -1), g = (p) => sg * (a * p[0] + b * p[1] - c);
+        const next = [];
+        poly.forEach((p, j) => {
+            const q = poly[(j + 1) % poly.length], gp = g(p), gq = g(q);
+            if (gp >= 0) next.push(p);
+            if ((gp > 0 && gq < 0) || (gp < 0 && gq > 0)) { const t = gp / (gp - gq); next.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); }
+        });
+        poly = next; if (poly.length < 3) return [];
+    }
+    return poly;
+}
+const polyArea = (P) => Math.abs(P.reduce((t, p, j) => { const q = P[(j + 1) % P.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+/** What the two inequalities have in common: "region" (where the shading overlaps), "line" (only the shared line) or "none". */
+export function sysIqKind(S) {
+    const k = sysSolve(S).kind;
+    if (k === "one") return "region";
+    if (k === "many") {
+        const up = S.r.map((r) => r[0] === ">");
+        if (up[0] === up[1]) return "region";
+        return S.r.every((r) => r.length === 2) ? "line" : "none";
+    }
+    return polyArea(sysRegion(S, [0, 1])) > 1e-9 ? "region" : "none";
+}
+export function sysIqAns(S) { const k = sysIqKind(S); return k === "region" ? "Where the shading overlaps" : k === "line" ? "Only the points on the line" : "No solution"; }
+/** One equation or inequality typed in (systems graph): like parseLine, plus r (y < …, ≤, >, ≥; x for a vertical line) when it is one. */
+export function sysParse(str) {
+    const t = String(str || "").replace(/≤|=</g, "<=").replace(/≥|=>/g, ">=");
+    const m = t.match(/<=|>=|<|>/g);
+    if (!m) return parseLine(t);
+    if (m.length > 1 || t.includes("=") && !/[<>]=/.test(t)) return { err: "Use one sign: <, ≤, >, ≥ or =." };
+    const op = m[0], L = lineRaw(t.replace(op, "="));
+    if (L.err) return L;
+    // left − right op 0 became a x + b y = c after a flip when flip is true; turn it into y op … (x op … when vertical)
+    let r = L.flip ? RFLIP[op] : op;   // a x + b y r c
+    if (L.b < 0) r = RFLIP[r];
+    return { a: L.a, b: L.b, c: L.c, r };
+}
 function cleanSys(o) {
     const D = sysDefault(); if (!o || typeof o !== "object") return D;
     const pt = (q) => (Array.isArray(q) && q.length === 2 && q.every((v) => Number.isInteger(v) && inR(v)) ? [q[0], q[1]] : null);
     const ln = (L) => { if (!Array.isArray(L) || L.length !== 2) return null; const P = pt(L[0]), Q = pt(L[1]); return P && Q && (P[0] !== Q[0] || P[1] !== Q[1]) ? [P, Q] : null; };
     const l = Array.isArray(o.l) && o.l.length === 2 ? o.l.map(ln) : [null, null];
-    return { l: [l[0] || D.l[0], l[1] || D.l[1]], f: o.f === "std" ? "std" : "si", hide: !!o.hide, rv: !!o.rv, tp: pt(o.tp) };
+    const r = Array.isArray(o.r) && o.r.length === 2 ? o.r.map((x, i) => (SYS_REL.includes(x) ? x : D.r[i])) : D.r;
+    return { l: [l[0] || D.l[0], l[1] || D.l[1]], f: o.f === "std" ? "std" : "si", hide: !!o.hide, rv: !!o.rv, tp: pt(o.tp), iq: !!o.iq, r, ss: Math.max(0, Math.min(20, int(o.ss, 0))) };
 }
 
 /* ---------- Scatter plot ---------- */
@@ -1479,7 +1628,7 @@ export function mtChip(k, T) {
     if (k === "angle") { if (s.m === "tri") { const d = triAngles(s.t).deg; return { v: d.join("° + ") + "° = 180°" }; } return { v: (s.np ? "Not parallel, " : "") + s.a + "° and " + (180 - s.a) + "°" }; }
     if (k === "area") { if (s.m === "fac") { const R = exRows(s); return { v: R.even ? (s.r === 1 ? exLin(s.p, s.q) : s.r + "(" + R.inside + ")") : exLin(s.p, s.q), tone: R.best ? "green" : "" }; } return { v: exFactored(s.a, s.b, s.c) + " = " + (s.hide ? "?" : exExpanded(s.a, s.b, s.c)) }; }
     if (k === "nl") return { v: nlSum(s, s.hide && !s.rv) };
-    if (k === "sys") return { v: s.hide && !s.rv ? "Where do they cross?" : sysAns(s), tone: s.hide && !s.rv ? "" : "green" };
+    if (k === "sys") return { v: s.hide && !s.rv ? (s.iq ? "Where do they overlap?" : "Where do they cross?") : s.iq ? s.r.map((r, i) => sysIqEq(s, i)).join(", ") : sysAns(s), tone: s.hide && !s.rv ? "" : "green" };
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };

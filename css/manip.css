@@ -635,6 +635,25 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .sys-cv{margin:.1em 0 0;font-weight:700;opacity:.85}.sys-cv.yes{color:var(--mt-green);opacity:1}
 .sys-hint{margin:0;opacity:.6;font-size:.92em}
 .sys-form .mt-in{min-width:6em}
+/* inequalities: each line's side shaded, strict lines dashed, the overlap brighter once it shows */
+.sys-sh{pointer-events:none;stroke:none}
+.sys-sh.sys-l1{fill:color-mix(in srgb,var(--sys1) 24%,transparent)}.sys-sh.sys-l2{fill:color-mix(in srgb,var(--sys2) 24%,transparent)}
+.sys-sh.both{fill:color-mix(in srgb,var(--mt-green) 34%,transparent)}
+.sys-open .sys-sh.sys-l1,.sys-open .sys-sh.sys-l2{fill-opacity:.55}
+.sys-line.dash{stroke-dasharray:10 8}
+.sys-eq{flex:1;min-width:0}
+.mt .sys-rel{flex:none;min-width:2.2em;min-height:1.8em;padding:0 .5em;font-size:1em!important;font-weight:800;line-height:1}
+.sys-eqr.sys-l1 .sys-rel{border-color:var(--sys1)}.sys-eqr.sys-l2 .sys-rel{border-color:var(--sys2)}
+/* substitution steps, one at a time */
+.sys-sub{padding:.5em .7em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line);display:flex;flex-direction:column;gap:.35em}
+.sys-sub[hidden]{display:none}
+.sys-sl{margin:0;padding:0 0 0 1.3em;display:flex;flex-direction:column;gap:.3em;font-size:.74em}
+.sys-st{line-height:1.3}
+.sys-st span{display:block;font-size:.84em;opacity:.72}
+.sys-st b{font-family:var(--display,"Bricolage Grotesque"),var(--ui,system-ui),sans-serif;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sys-st.ans b{color:var(--mt-green)}
+.sys-st::marker{font-weight:800;opacity:.6}
+.mt-lock :is(.sys-subb,.sys-sub){display:none!important}
 
 /* ---------- Scatter plot ---------- */
 .tool-mt.tool-scat{--scp:#4C8DF0;--scm:#B58CF2}
