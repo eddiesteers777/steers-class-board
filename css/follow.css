@@ -186,3 +186,8 @@ body.tmode .lntoolhost.big{flex:1;min-height:0}
 .lnvs.on{border-color:var(--amber);background:#FFF1D2;color:#6B4E00}
 .lnvhint{margin:0}
 @media (max-width:560px){.lnvgrid{grid-template-columns:1fr}.lnvopt{min-height:56px}}
+/* "What's the next line?" (js/follow.js): the work so far above the four lines to pick from */
+.lnsofar{display:flex;flex-direction:column;gap:2px;padding:8px 14px;border-left:4px solid var(--sky);border-radius:10px;background:var(--light,#EEF3FA)}
+.lnsofar small{font:800 .78rem var(--ui);letter-spacing:.02em;color:var(--muted,#5B6B86)}
+.lnwl{margin:0;font-size:1.25rem;line-height:1.35;color:var(--navy)}
+.lnvask{margin:0;font:800 1.1rem var(--ui);color:var(--navy)}
