@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=4";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=5";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -229,7 +229,8 @@ function testResult(shot) {
         <a class="pbtn ghost scsave" id="save" download="camera-check.jpg" href="${out.url}">Save this picture</a></div>
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
-        ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.cropped ? ", cut to the frame" : "")],
+        ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.found === "found" ? ", cut at the paper's edges" : m.cropped ? ", cut to the frame" : "")],
+        ...(m.found ? [["Paper found", foundSay(m.found)]] : []),
         ["Light", q.light + " (warns below " + LIGHT_MIN + ")"], ["Sharpness", q.sharp + " (warns below " + SHARP_MIN + ")"],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
@@ -238,6 +239,8 @@ function testResult(shot) {
     wireFix(c, shot, testResult);
     $("#again", c).onclick = () => (cam && cam.track.readyState === "live" ? testCam() : testIntro());
 }
+/** Phase 3a: did the paper finder find the page edges? "found" or the reason it gave up (then the frame was used). */
+function foundSay(why) { return why === "found" ? "yes, cut at the paper's edges" : "no (" + why + "), cut to the frame instead"; }
 /** Plain text for Eddie to paste back. Device facts only: no names, no picture. */
 function summary() {
     const i = (cam && cam.info) || {}, l = T.last;
@@ -251,6 +254,7 @@ function summary() {
         "Page width in pixels: " + l.pageW + " (" + l.cls + ")", "Saved page: " + l.w + " × " + l.h + ", " + kb(l.bytes),
         "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)",
         "Light: " + l.q.light + " (warns below " + LIGHT_MIN + "), sharpness: " + l.q.sharp + " (warns below " + SHARP_MIN + ")" + (l.q.warn.length ? ", warned: " + l.q.warn.join(", ") : "") + (l.moved ? ", corners moved by hand" : ""));
+    if (l && l.found) lines.push("Paper found: " + foundSay(l.found));
     if (l && l.halves) lines.push("Taken as: two halves (top, then bottom)");
     lines.push("Mirrored preview: " + (mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
     return lines.join("\n");

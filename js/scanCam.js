@@ -4,6 +4,7 @@
    900,000 characters, so one page fits one saved document). No network here: the student page uploads.
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
+import { findPaper, MAX_SIDE } from "./scanFind.js?v=1";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
 // Half a page, plus a little past the middle so the two halves overlap (a line shown twice beats a line lost).
@@ -112,7 +113,26 @@ async function snap(cam, vid, view, aspect) {
     const raw = rawOf(src, src === vid ? vw : src.width, src === vid ? vh : src.height);
     if (src !== vid && src.close) src.close();
     const W = raw.width, H = raw.height, x0 = f.x * W, y0 = f.y * H, x1 = (f.x + f.w) * W, y1 = (f.y + f.h) * H;
-    return finish({ raw, corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], source, guide: true });
+    const guide = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    if (aspect !== PAGE) return finish({ raw, corners: guide, source, guide: true });   // halves: the guide, as before
+    const auto = locate(raw);   // Phase 3a: the paper's own corners when they can be found, else the guide's
+    return finish({ raw, corners: auto.corners || guide, source, guide: !auto.corners, auto });
+}
+/**
+ * Find the paper in the whole picture (js/scanFind.js on a small grey copy), corners scaled back up and pulled in
+ * one small-copy pixel so no strip of desk is left along the edge. { corners or null, why }.
+ */
+export function locate(raw) {
+    try {
+        const k = Math.min(1, MAX_SIDE / Math.max(raw.width, raw.height)), w = Math.max(1, Math.round(raw.width * k)), h = Math.max(1, Math.round(raw.height * k));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(raw, 0, 0, w, h);
+        const r = findPaper(lum(x.getImageData(0, 0, w, h).data, w * h), w, h);
+        if (!r.corners) return { corners: null, why: r.why };
+        const cx = r.corners.reduce((s, p) => s + p[0], 0) / 4, cy = r.corners.reduce((s, p) => s + p[1], 0) / 4, sx = raw.width / w, sy = raw.height / h;
+        const corners = r.corners.map(([px, py]) => { const d = Math.hypot(cx - px, cy - py) || 1; return [(px + (cx - px) / d) * sx, (py + (cy - py) / d) * sy]; });
+        return { corners, why: "found" };
+    } catch (e) { return { corners: null, why: "error: " + (e.message || e.name) }; }
 }
 function rawOf(src, w, h) {
     const k = Math.min(1, RAW_MAX / Math.max(w, h)), c = document.createElement("canvas");
@@ -121,12 +141,13 @@ function rawOf(src, w, h) {
     return c;
 }
 
-/** A photo from the Camera app or a file: the whole picture, corners just inside its edges. */
+/** A photo from the Camera app or a file: the paper's corners when found, else just inside the picture's edges. */
 export async function fromFile(f) {
     const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
     const raw = rawOf(bmp, bmp.width, bmp.height); bmp.close && bmp.close();
-    const W = raw.width, H = raw.height, m = 0.01;
-    return finish({ raw, corners: [[W * m, H * m], [W * (1 - m), H * m], [W * (1 - m), H * (1 - m)], [W * m, H * (1 - m)]], source: "Camera app or file (" + (f.type || "image") + ")", guide: false });
+    const W = raw.width, H = raw.height, m = 0.01, auto = locate(raw);
+    const edge = [[W * m, H * m], [W * (1 - m), H * m], [W * (1 - m), H * (1 - m)], [W * m, H * (1 - m)]];
+    return finish({ raw, corners: auto.corners || edge, source: "Camera app or file (" + (f.type || "image") + ")", guide: false, auto });
 }
 
 /**
@@ -138,7 +159,7 @@ export async function finish(shot) {
     const page = warp(shot.raw, shot.corners);
     const q = quality(page);
     const out = await clean(page);
-    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved } };
+    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "" } };
 }
 
 /**
