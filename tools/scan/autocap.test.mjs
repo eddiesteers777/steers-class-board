@@ -95,4 +95,20 @@ assert.ok(s4.h > s4.w && s4.w >= 500, "upright " + s4.w + "x" + s4.h); assert.ok
 ok("sideways page: taken by itself, " + f4.match(/Frames combined(\d of 5)/)[1] + " frames combined, stood up " + s4.w + "×" + s4.h + " with its top at the top");
 assert.deepEqual(errs, []);
 await b4.close();
+// Dec 3 (b-d): a wide sheet held as it is read (two worksheets side by side), lines running across: not turned.
+const wideVideo = path.join(dir, "page-wide.y4m");
+if (!fs.existsSync(wideVideo)) execSync(`python3 tools/scan/make_page_video.py "${wideVideo}" wide`);
+const b5 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + wideVideo] });
+const p5 = await (await b5.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p5.on("pageerror", (e) => errs.push(e.message));
+await p5.goto("http://127.0.0.1:5000/scan.html?test"); await p5.click("#go");
+await p5.waitForSelector(".scshot", { timeout: 20000 });
+const f5 = await p5.textContent("#facts");
+const s5 = await p5.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done({ w: i.width, h: i.height }); i.src = document.querySelector(".scshot").src; }));
+assert.match(f5, /Paper foundyes/); assert.match(f5, /Lines of writingrun across/); assert.doesNotMatch(f5, /Turned upright/);
+assert.ok(s5.w > s5.h, "kept wide " + s5.w + "x" + s5.h);
+ok("wide sheet with lines running across: kept as it is, " + s5.w + "×" + s5.h + ", not turned");
+assert.match(f4, /Lines of writingrun down/);
+assert.deepEqual(errs, []);
+await b5.close();
 console.log("autocap: " + n + " checks passed");

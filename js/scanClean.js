@@ -14,7 +14,8 @@
         pencil is (the middle of the marks clearly above the grain). Grain stays white; that pencil becomes black.
         A blank page has no marks, so nothing is stretched (grain never turns into specks);
      4. grain specks removed while still tiny (decimal points and minus signs are bigger and darker);
-     5. strokes thickened by about half a pixel (thin lines stay joined).
+     5. strokes thickened by about half a pixel (thin lines stay joined), except in crowded small print, where each
+        pixel is judged against the strokes right beside it so the gaps inside words stay white.
    Pure functions on arrays (tools/scan/clean.test.mjs runs them in node).
 ========================================== */
 
@@ -43,26 +44,58 @@ export function cleanGrey(y, w, h) {
     const mid = none ? 0 : quantile(inkA, 0.5), solid = none ? 0 : quantile(inkA, 0.9);   // the middle, and the core of a solid stroke (stroke edges are lighter)
     // A broad area much lighter than a solid stroke of this writing (under 60% as dark) is an erasure: all of it
     // is taken away. One about as dark as the writing (90% or more) is shading or a fill: mostly kept. In between, in between.
+    const kb = new Float32Array(n);   // how much broad grey was taken away at each pixel
     if (!none) for (let i = 0; i < n; i++) {
         const b = broad[i]; if (b <= 0) continue;
         const r = b / solid, k = r <= 0.6 ? 1 : r >= 0.9 ? 0.3 : 1 - (r - 0.6) / 0.3 * 0.7;
-        s[i] -= k * b;
+        kb[i] = k * b; s[i] -= kb[i];
     }
-    const out = new Uint8ClampedArray(n);
+    const out = new Uint8ClampedArray(n), t1 = new Float32Array(n);
+    // at or above: black. The middle of this page's marks, but never above 16% darker than the paper (so light
+    // strokes on a page that also has dark ones still turn black), and well clear of the grain.
+    for (let i = 0; i < n; i++) t1[i] = none ? Math.max(t0[i] * 3, 0.15) : Math.max(Math.min(mid, BLACK), t0[i] + 0.06, t0[i] * 1.8);
+    // Small print (Dec 3: on Eddie's page the typed words became black dashes). Far from the camera, the gaps inside a
+    // word blur to half as dark as the letters, which is already past "black" above. Where marks are crowded (a quarter
+    // or more of the nearby pixels), each pixel is judged against the darkest stroke right beside it instead: under
+    // half of that is a gap (white), near it is the letter (black). Handwriting with paper around it is not crowded and
+    // keeps the rule above; a filled area is as dark as its neighbours, so it stays filled.
+    // There the unsmoothed darkness is used (the light smoothing that tames grain would fill the gaps further; crowded
+    // marks are far darker than the grain anyway).
+    const crowd = crowded(s, t1, w, h), sharp = new Float32Array(n);
+    for (let i = 0; i < n; i++) sharp[i] = d[i] - c[i] - kb[i];
+    const lmax = maxNear(sharp, w, h, 2);
     for (let i = 0; i < n; i++) {
-        // at or above: black. The middle of this page's marks, but never above 20% darker than the paper (so light
-        // strokes on a page that also has dark ones still turn black), and well clear of the grain.
-        const t1 = none ? Math.max(t0[i] * 3, 0.15) : Math.max(Math.min(mid, BLACK), t0[i] + 0.06, t0[i] * 1.8);
-        let x = (s[i] - t0[i]) / (t1 - t0[i]); x = x < 0 ? 0 : x > 1 ? 1 : x;
+        const k = crowd[i]; let lo = t0[i], hi = t1[i], v = s[i];
+        if (k > 0) { const p = lmax[i], lo2 = Math.max(lo, 0.55 * p), hi2 = Math.max(lo2 + 0.03, 0.85 * p); lo += k * (lo2 - lo); hi += k * (hi2 - hi); v += k * (sharp[i] - v); }
+        let x = (v - lo) / (hi - lo); x = x < 0 ? 0 : x > 1 ? 1 : x;
         out[i] = Math.round(255 * (1 - x) * (1 - x));
     }
     // specks first, while grain is still a pixel or two (a decimal point is bigger and darker)
     const specks = despeck(out, w, h);
     // thicken: halfway toward the darkest neighbour (only ever darker, so paper stays white)
+    // (not in crowded small print, where it would run the letters together again)
     const mn = minNear(out, w, h);
-    for (let i = 0; i < n; i++) out[i] = (out[i] + mn[i] + 1) >> 1;
+    for (let i = 0; i < n; i++) out[i] = Math.round(out[i] + (1 - crowd[i]) * (mn[i] - out[i]) / 2);
     let nsum = 0; for (let i = 0; i < n; i += 97) nsum += sd[i];
     return { out, stats: { grain: round(nsum / Math.ceil(n / 97)), marks: round(none ? 0 : mid), specks } };
+}
+/** 0 to 1 per pixel: how crowded with marks the area is (share of pixels past t within 7 px): 0 under 20%, 1 from 35%. */
+function crowded(s, t, w, h) {
+    const R = 7, S = new Float64Array((w + 1) * (h + 1)), o = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += s[y * w + x] > t[y * w + x] ? 1 : 0; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + row; } }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+        const f = (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+        o[y * w + x] = f <= 0.2 ? 0 : f >= 0.35 ? 1 : (f - 0.2) / 0.15;
+    }
+    return o;
+}
+/** The highest value within R px (a (2R+1) square), row-wise then column-wise. */
+function maxNear(a, w, h, R) {
+    const t = new Float32Array(w * h), o = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = -Infinity; for (let k = Math.max(0, x - R); k <= Math.min(w - 1, x + R); k++) m = Math.max(m, a[y * w + k]); t[y * w + x] = m; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = -Infinity; for (let k = Math.max(0, y - R); k <= Math.min(h - 1, y + R); k++) m = Math.max(m, t[k * w + x]); o[y * w + x] = m; }
+    return o;
 }
 // Up to 6% darker than the paper stays white: most erased pencil is lighter than that; faint writing (12% and more) is not.
 const FLOOR = 0.045;
@@ -237,4 +270,34 @@ export function quantile(arr, q) {
     let k = 0; const need = n * q;
     for (let b = 0; b <= 1000; b++) { k += hist[b]; if (k >= need) return b / 1000; }
     return 1;
+}
+
+/**
+ * Which way the lines of writing run on a page: "across" (as read), "down" (the page is on its side) or "unsure",
+ * with the share it is based on. Dec 3: a sheet with two worksheets printed side by side is wider than tall when held
+ * normally, and the scan turned it as if it were a tall page held sideways. Now a wide page is only turned when its
+ * lines run down the picture.
+ * The page is cut into squares; in each, the darkness of every row and every column is averaged. Lines of writing
+ * make the row averages jump up and down many times (ink, gap, ink...) and the column averages barely move, or the
+ * other way round. Jumps from one row to the next are used, so a shadow across the page (a slow change) counts for
+ * little. Only the busiest half of the squares count (blank paper says nothing), and the middle of their answers is
+ * taken, so one square with the desk's edge or a bar in it cannot decide.
+ */
+export function textDirection(y, w, h) {
+    const spread = (p) => {   // how much the averages vary once a steady slope across the square (a shadow) is taken out
+        const n = p.length, mx = (n - 1) / 2; let my = 0, sxy = 0, sxx = 0; for (let k = 0; k < n; k++) my += p[k]; my /= n;
+        for (let k = 0; k < n; k++) { sxy += (k - mx) * (p[k] - my); sxx += (k - mx) ** 2; }
+        const b = sxy / sxx; let v = 0; for (let k = 0; k < n; k++) v += (p[k] - my - b * (k - mx)) ** 2; return v;
+    };
+    const T = Math.max(24, Math.round(Math.min(w, h) / 5)), tiles = [];
+    for (let y0 = 0; y0 + T <= h; y0 += T) for (let x0 = 0; x0 + T <= w; x0 += T) {
+        const rows = new Float64Array(T), cols = new Float64Array(T);
+        for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const v = 255 - y[(y0 + j) * w + x0 + i]; rows[j] += v; cols[i] += v; }
+        const vr = spread(rows), vc = spread(cols);
+        tiles.push({ all: vr + vc, f: vr / (vr + vc || 1) });
+    }
+    if (tiles.length < 4) return { dir: "unsure", share: 0.5 };
+    tiles.sort((a, b) => b.all - a.all);
+    const busy = tiles.slice(0, Math.ceil(tiles.length / 2)).map((t) => t.f).sort((a, b) => a - b), share = busy[Math.floor(busy.length / 2)];
+    return { dir: share > 0.62 ? "across" : share < 0.38 ? "down" : "unsure", share: round(share) };
 }

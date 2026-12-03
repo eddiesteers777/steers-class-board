@@ -118,6 +118,16 @@ ok("close but all four edges showing: found", () => {
     paint(g, P, 228); noise(g, 8);
     const r = findPaper(g, W, H); assert.equal(r.why, "found", JSON.stringify({ ...r, mask: 0 })); assert.ok(near(r.corners, P, 3));
 });
+// Dec 3, Eddie's two-worksheet sheet: a hand or sleeve touching a corner joined the paper and that corner of the outline
+// went out to it (the desk and an arm were saved with the page). The outline must stay on the paper's own corners.
+ok("a hand or sleeve touching the page's corner: the page's own corners, not out to the hand", () => {
+    for (const [v, hand] of [[140, [[30, 120], [70, 118], [72, 150], [34, 160]]], [190, [[20, 100], [64, 104], [70, 160], [26, 166]]], [170, [[40, 140], [110, 150], [110, 172], [44, 172]]]]) {
+        const g = picture(45), P = [[40, 14], [290, 10], [296, 150], [72, 158]];
+        paint(g, hand, v); paint(g, P, 226); noise(g, 8);
+        const r = findPaper(g, W, H);
+        assert.equal(r.why, "found", JSON.stringify({ ...r, mask: 0 })); assert.ok(near(r.corners, P, 4), v + " " + JSON.stringify(r.corners));   // within 4 px of 320 (before: 30 to 45 px out)
+    }
+});
 ok("all white (paper fills the picture, or a white wall): not found", () => {
     const g = picture(235); noise(g, 8);
     assert.equal(findPaper(g, W, H).corners, null);

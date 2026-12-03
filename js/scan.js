@@ -10,7 +10,8 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=11";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=12";
+const LINES = { across: "run across (left as it is)", down: "run down (page on its side, turned)", unsure: "could not tell (left as it is; use Rotate if needed)" };
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -247,7 +248,7 @@ function testResult(shot) {
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
         ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.found === "found" ? ", cut at the paper's edges" : m.cropped ? ", cut to the frame" : "")],
-        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []), ...(m.frames ? [["Frames combined", m.frames]] : []), ...(m.clean ? [["Saved as", (shot.look === "photo" ? "the photo" : "the clean scan") + " (pencil level " + m.clean.marks + ", grain " + m.clean.grain + ")"]] : []), ...(m.letter ? [["Shape", "set to letter paper (it measured " + m.letter + ", letter is 0.77)"]] : []), ...(m.turn ? [["Turned upright", m.turn === 1 ? "a quarter turn" : m.turn + " quarter turns"]] : []),
+        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []), ...(m.frames ? [["Frames combined", m.frames]] : []), ...(m.clean ? [["Saved as", (shot.look === "photo" ? "the photo" : "the clean scan") + " (pencil level " + m.clean.marks + ", grain " + m.clean.grain + ")"]] : []), ...(m.letter ? [["Shape", "set to letter paper (it measured " + m.letter + ", letter is 0.77)"]] : []), ...(m.turn ? [["Turned upright", m.turn === 1 ? "a quarter turn" : m.turn + " quarter turns"]] : []), ...(m.lines ? [["Lines of writing", LINES[m.lines]]] : []),
         ["Light", q.light + " (warns below " + LIGHT_MIN + ")"], ["Sharpness", q.sharp + " (warns below " + SHARP_MIN + ")"],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
@@ -275,6 +276,7 @@ function summary() {
     if (l && l.frames) lines.push("Frames combined: " + l.frames);
     if (l && l.clean) lines.push("Saved as: " + (l.look === "photo" ? "the photo" : "the clean scan") + " (pencil level " + l.clean.marks + ", grain " + l.clean.grain + ", specks removed " + l.clean.specks + ")");
     if (l && l.letter) lines.push("Shape: set to letter paper (measured " + l.letter + ", letter is 0.77)");
+    if (l && l.lines) lines.push("Lines of writing: " + LINES[l.lines]);
     if (l && l.turn) lines.push("Turned upright: " + l.turn + " quarter turn" + (l.turn > 1 ? "s" : ""));
     if (l && l.how) lines.push("Taken: " + (l.how === "auto" ? "by itself (paper held still)" : "with the button"));
     if (l && l.halves) lines.push("Taken as: two halves (top, then bottom)");

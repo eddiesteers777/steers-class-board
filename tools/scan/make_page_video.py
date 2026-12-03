@@ -1,7 +1,7 @@
 """Fake camera video for the auto-capture test: a tilted white page with pencil lines on a dark desk, 1280 x 720, Y4M.
 python3 tools/scan/make_page_video.py out.y4m [face]   (Chrome: --use-file-for-fake-video-capture=out.y4m)
 With "off": the page runs off the top. With "side": the page held sideways, top on the left of the screen
-(a dark bar along the page's top), each frame with fresh grain and moved a pixel or two, like a hand. With "face": a skin-coloured face beside the page, touching it (Dec 3: the front camera took Eddie's face as the page)."""
+(a dark bar along the page's top), each frame with fresh grain and moved a pixel or two, like a hand. With "wide": the same wide shape, but a sheet read as it is held, its lines of writing running across (Dec 3: two worksheets side by side). With "face": a skin-coloured face beside the page, touching it (Dec 3: the front camera took Eddie's face as the page)."""
 import sys
 W, H, FRAMES = 1280, 720, 10
 C = [(470, 70), (850, 95), (830, 660), (440, 640)]   # top-left, top-right, bottom-right, bottom-left
@@ -14,7 +14,8 @@ def inside(x, y):
     return True
 
 FACE = len(sys.argv) > 2 and sys.argv[2] == "face"
-SIDE = len(sys.argv) > 2 and sys.argv[2] == "side"
+SIDE = len(sys.argv) > 2 and sys.argv[2] in ("side", "wide")
+WIDE = len(sys.argv) > 2 and sys.argv[2] == "wide"
 if SIDE:
     C = [(240, 120), (1040, 135), (1030, 680), (230, 660)]   # wider than tall; the page's top is the left edge
 if len(sys.argv) > 2 and sys.argv[2] == "off":   # held too close: the page runs off the top of the picture
@@ -46,8 +47,10 @@ def side_frame(k):
             v = 35
             if inside(sx + .5, sy + .5):
                 v = 215
-                if sx < 330 and 250 < sy < 560: v = 60            # the bar along the page's top (screen left)
-                elif (sx - 400) % 36 < 3 and 200 < sy < 600 and sx < 960: v = 150   # faint pencil lines, running top to bottom of the screen
+                if WIDE:   # a wide sheet read as it is held (two worksheets side by side): lines of writing run across
+                    if (sy - 190) % 34 < 12 and 300 < sx < 980 and sy < 640 and (sx + (sy // 34) * 23) % 7 < 3 and (sx + (sy // 34) * 17) % 70 < 58: v = 150
+                elif sx < 330 and 250 < sy < 560: v = 60            # the bar along the page's top (screen left)
+                elif not WIDE and (sx - 400) % 36 < 3 and 200 < sy < 600 and sx < 960: v = 150   # faint pencil lines, running top to bottom of the screen
             out[y * W + x] = max(0, min(255, int(v + rnd.gauss(0, 14))))
     return out
 with open(sys.argv[1], "wb") as f:

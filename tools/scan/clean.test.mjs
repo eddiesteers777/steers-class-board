@@ -3,14 +3,14 @@
 // three darknesses, a decimal point, a minus sign. Checks: paper white everywhere (shadow included), every mark dark,
 // faint pencil becomes clearly dark, small real marks kept, strokes not fattened much, blank paper stays clean.
 import assert from "node:assert/strict";
-import { cleanGrey } from "../../js/scanClean.js";
+import { cleanGrey, textDirection } from "../../js/scanClean.js";
 
 const W = 1000, H = 1300;
 let pass = 0; const ok = (m, f) => { f(); pass++; console.log("ok  " + m); };
 let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
 
-function page({ grain = 5, marks = true, shadow = true, marker = false, erased = false, dense = false, faint = 0.12, smudge = 0.05, filled = false, equals = false } = {}) {
+function page({ grain = 5, marks = true, shadow = true, marker = false, erased = false, dense = false, faint = 0.12, smudge = 0.05, filled = false, equals = false, print = false } = {}) {
     const paper = new Float32Array(W * H), y = new Float32Array(W * H);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) paper[j * W + i] = shadow ? 225 - 95 * (i / W) * (0.6 + 0.4 * j / H) : 220;   // lit from the left
     const drop = new Float32Array(W * H);   // how far below the paper each pixel is (ink)
@@ -24,6 +24,12 @@ function page({ grain = 5, marks = true, shadow = true, marker = false, erased =
         line(400, 1229, 12, 3, 0.3); line(800, 1229, 12, 3, 0.3);                                                       // minus signs
         if (equals) for (let k = 0; k < 10; k++) { const x0 = 120 + k * 70, y0 = 1080; line(x0, y0, 22, 3, 0.25); line(x0, y0 + 7, 22, 3, 0.25); for (let a = 0; a < 40; a++) { const t = a / 40 * 2 * Math.PI; dot(Math.round(x0 + 30 + 9 * Math.cos(t)), Math.round(y0 + 5 + 11 * Math.sin(t)), 1, 0.25); } }   // = signs and small o's
         if (filled) { for (let j = 300; j < 700; j++) for (let i = 420; i < 560; i++) drop[j * W + i] = 0.4; dot(800, 500, 60, 0.35); }   // a bar on a bar graph (140 px wide) and a filled-in circle
+        if (print) {   // Dec 3 (Eddie's page): small typed print far from the camera. Letter stems 2 px wide, 3 px apart, softened
+            const p = new Float32Array(W * H);   // by the camera and the enlarging (two light blurs): the gaps inside a word end up 13-20% dark
+            for (let r = 0; r < 8; r++) for (let j = 300 + r * 40; j < 314 + r * 40; j++) for (let i = 600; i < 940; i++) { const q = (i - 600) % 60; if (q < 48 && q % 5 < 2) p[j * W + i] = 0.6; }
+            const blur = (a) => { const o = new Float32Array(W * H); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { let t = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) t += a[(j + dj) * W + i + di]; o[j * W + i] = t / 9; } return o; };
+            const b2 = blur(blur(p)); for (let i = 0; i < W * H; i++) drop[i] = Math.max(drop[i], b2[i]);
+        }
         if (dense) for (let k = 0; k < 30; k++) line(600, 880 + k * 6, 300, 3, 0.12);                                 // a patch crowded with faint writing (half the pixels)
         if (erased) line(600, 1050, 200, 36, smudge);                                                                     // an erased answer: a solid smudge                                  // an erased answer: a wide smudge 5% below the paper
     }
@@ -90,6 +96,13 @@ ok("equals signs and small round letters (close strokes) keep their full darknes
     const Q = cleanGrey(page({ equals: true }).y, W, H).out;
     for (let k = 0; k < 10; k++) { const x0 = 120 + k * 70; assert.ok(mean(Q, x0 + 4, 1081, x0 + 18, 1082) < 40 && mean(Q, x0 + 4, 1088, x0 + 18, 1089) < 40, "equals sign " + k); assert.ok(Q[1085 * W + x0 + 30] > 200, "gap inside the o " + k); }
 });
+ok("small typed print (Dec 3: letters ran together into dashes): the gaps inside words stay light, the letters dark", () => {
+    const T = cleanGrey(page({ print: true }).y, W, H).out;
+    let core = 0, gap = 0, nc = 0, ng = 0;
+    for (let r = 1; r < 7; r++) for (let j = 304 + r * 40; j < 310 + r * 40; j++) for (let i = 605; i < 640; i++) { const q = (i - 600) % 5; if (q < 2) { core += at(T, i, j); nc++; } else if (q === 3) { gap += at(T, i, j); ng++; } }
+    console.log("    small print: letters " + (core / nc).toFixed(0) + ", gaps between them " + (gap / ng).toFixed(0));
+    assert.ok(core / nc < 90, "letters " + (core / nc).toFixed(0)); assert.ok(gap / ng > 170, "gaps " + (gap / ng).toFixed(0));
+});
 ok("a patch crowded with faint writing (half its pixels) keeps its writing", () => {
     const D = cleanGrey(page({ dense: true }).y, W, H).out;
     let ink = 0, gap = 0, ni = 0, ng = 0; for (let k = 2; k < 28; k++) for (let i = 620; i < 880; i++) { ink += at(D, i, 881 + k * 6); ni++; gap += at(D, i, 884 + k * 6); ng++; }
@@ -98,6 +111,22 @@ ok("a patch crowded with faint writing (half its pixels) keeps its writing", () 
 ok("evenly lit page with little grain works the same", () => {
     const E = cleanGrey(page({ shadow: false, grain: 2 }).y, W, H).out;
     assert.ok(mean(E, 20, 20, 70, 1290) > 250 && mean(E, 100, 151, 420, 152) < 90);
+});
+// Which way the writing runs (Dec 3: a sheet of two worksheets side by side was turned as if it were a page on its side)
+const sheet = (w, h, ink) => { const y = new Uint8ClampedArray(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) y[j * w + i] = Math.max(0, Math.min(255, (ink(i, j) ? 95 : 215 - 50 * i / w) + gauss() * 8)); return y; };
+const words = (u, v, gap) => { const line = Math.floor(u / gap), vv = v + line * 23; return (u % gap) < 16 && (vv % 7) < 3 && ((vv + line * 17) % 70) < 58; };   
+// lines of words: a band 16 px tall of letter strokes 3 px thick, broken into words; each line's letters and word gaps fall in different places
+ok("two worksheets side by side on a wide sheet, desk in one corner: lines run across (not turned)", () => {
+    const w = 1400, h = 1082, y = sheet(w, h, (i, j) => (i < 680 ? j > 120 && words(j - 4 + Math.round(i * 0.03), i, 34) : j > 200 && words(j + 9, i, 30)) && i > 60 && i < 1340 && j < 1000);
+    for (let j = 0; j < 260; j++) for (let i = 0; i < 300 - j; i++) y[j * w + i] = 20;   // the desk and an arm in the top-left corner
+    const r = textDirection(y, w, h); assert.equal(r.dir, "across", JSON.stringify(r));
+});
+ok("a tall page held sideways (handwriting lines run down the picture, a dark bar at its top): lines run down (turned)", () => {
+    const w = 1400, h = 1082, y = sheet(w, h, (i, j) => (i < 120 && j > 300 && j < 800) || (i > 200 && i < 1300 && j > 60 && j < 1020 && words(i + Math.round(j * 0.03), j, 40)));
+    const r = textDirection(y, w, h); assert.equal(r.dir, "down", JSON.stringify(r));
+});
+ok("a blank grainy page: could not tell (left as it is)", () => {
+    const r = textDirection(sheet(1400, 1082, () => false), 1400, 1082); assert.equal(r.dir, "unsure", JSON.stringify(r));
 });
 console.log("    " + W + " × " + H + " page cleaned in " + ms + " ms (node); numbers " + JSON.stringify(R.stats));
 console.log(pass + " checks passed");

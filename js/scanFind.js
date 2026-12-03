@@ -56,12 +56,41 @@ export function findPaper(grey, w, h) {
             if (r.why === "found") good.push({ r, d: Math.abs(t - t0), e });
         }
     }
-    // the biggest page wins; among pages within 3% of it (the same page traced a pixel in or out), the one traced
-    // nearest Otsu's level and with the fewest cuts, whose edge sits on the paper's real edge
-    const top = Math.max(0, ...good.map((c) => c.r.area));
-    const best = good.filter((c) => c.r.area >= top * 0.97).sort((a, b) => a.d - b.d || a.e - b.e)[0];
+    // Dec 3 (Eddie's two-worksheet sheet): a hand or sleeve touching a corner joined the paper at a darker level, and
+    // that bigger outline still passed, so a corner of the desk and an arm were saved with the page. A real page edge
+    // is a clear step from bright to dark along all four sides; a side that cuts across the desk or a hand is not. So
+    // only outlines whose weakest side is a clear step (at least 60% of the best such outline's) can win. Then the
+    // biggest page wins; among pages within 3% of it (the same page traced a pixel in or out), the one traced nearest
+    // Otsu's level and with the fewest cuts, whose edge sits on the paper's real edge.
+    for (const c of good) c.edge = edgeStep(c.r.quad, g, w, h);
+    const sharpest = Math.max(0, ...good.map((c) => c.edge)), clean = good.filter((c) => c.edge >= sharpest * 0.6);
+    const top = Math.max(0, ...clean.map((c) => c.r.area));
+    const best = clean.filter((c) => c.r.area >= top * 0.97).sort((a, b) => a.d - b.d || a.e - b.e)[0];
     const r = best ? best.r : first;
     return { ...r, contrast: Math.round(contrast), tries };
+}
+/**
+ * How clearly an outline sits on an edge: along each side (20 points, its middle 80%), the brightness 3 px inside minus
+ * 3 px outside; the middle of those per side (so a finger over part of a side does not count), and the weakest side.
+ */
+function edgeStep(q, g, w, h) {
+    const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+    const at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi >= 0 && xi < w && yi >= 0 && yi < h ? g[yi * w + xi] : null; };
+    let weakest = Infinity;
+    for (let i = 0; i < 4; i++) {
+        const a = q[i], b = q[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+        if (nx * (cx - a[0]) + ny * (cy - a[1]) < 0) { nx = -nx; ny = -ny; }   // pointing into the page
+        const steps = [];
+        for (let k = 0; k < 20; k++) {
+            const t = 0.1 + 0.8 * k / 19, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+            const vin = at(x + 3 * nx, y + 3 * ny), vout = at(x - 3 * nx, y - 3 * ny);
+            if (vin !== null && vout !== null) steps.push(vin - vout);
+        }
+        if (steps.length < 5) continue;
+        steps.sort((u, v) => u - v); weakest = Math.min(weakest, steps[steps.length >> 1]);
+    }
+    return weakest === Infinity ? 0 : weakest;
 }
 /** Is this patch a page? { corners or null, why, numbers, mask }. */
 function judge(comp, w, h, n) {

@@ -4,8 +4,8 @@
    900,000 characters, so one page fits one saved document). No network here: the student page uploads.
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
-import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=3";
-import { cleanGrey } from "./scanClean.js?v=1";
+import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=4";
+import { cleanGrey, textDirection } from "./scanClean.js?v=2";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
 export const SIDE = 11 / 8.5;    // letter paper held sideways (Dec 3: on a 1280 x 720 camera a sideways page gets about 700 px across, upright about 540)
@@ -217,11 +217,12 @@ export async function finish(shot) {
     const fit = letterFit(shot.corners);
     let page = warp(shot.raw, shot.corners, fit.w, fit.h), used = 1;
     if (shot.frames && shot.frames.length) ({ page, used } = stack(page, shot.frames.map((fr) => warp(fr, shot.corners, page.width, page.height))));
-    const turn = (turnFor(shot) + (shot.spin || 0)) % 4;
+    const lines = isWide(shot.corners) ? textDirection(lum(page.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, page.width, page.height).data, page.width * page.height), page.width, page.height) : null;
+    const turn = (turnFor(shot, lines) + (shot.spin || 0)) % 4;
     if (turn) page = rotate(page, turn);
     const q = quality(page);
     const c = await clean(page);
-    return { ...shot, ...pick(shot, c), q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn, letter: fit.was, clean: c.stats } };
+    return { ...shot, ...pick(shot, c), q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn, lines: lines ? lines.dir : "", letter: fit.was, clean: c.stats } };
 }
 /**
  * Dec 3: a page held up to the camera is tipped a little, so it looks shorter than it is (saved 612 x 711, letter would
@@ -238,14 +239,18 @@ function letterFit(c) {
     return wide >= tall ? { w: lw, h: sw, was: Math.round(r * 100) / 100 } : { w: sw, h: lw, was: Math.round(r * 100) / 100 };
 }
 /**
- * Quarter turns (clockwise) to stand the page up. A page held sideways (wider than tall in the picture) is held with
- * its top on the left of the screen, as the frame says: one turn clockwise brings the top up. With the preview
- * mirrored, the screen's left is the picture's right: three turns. The student's Rotate button adds turns.
+ * Quarter turns (clockwise) to stand the page up. A wide page (wider than tall in the picture) is turned only when its
+ * lines of writing run down the picture (js/scanClean.js textDirection): then it is a tall page held sideways, with its
+ * top on the left of the screen as the frame says, and one turn clockwise brings the top up (with the preview
+ * mirrored, the screen's left is the picture's right: three turns). Lines running across mean a wide sheet (two
+ * worksheets side by side, Dec 3): left as it is. Unsure (a nearly blank page): left as it is; the Rotate button is there.
  */
-function turnFor(shot) {
-    const c = shot.corners, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-    const wide = (d(c[0], c[1]) + d(c[3], c[2])) / 2, tall = (d(c[0], c[3]) + d(c[1], c[2])) / 2;
-    return wide > tall * 1.05 ? (shot.mirror ? 3 : 1) : 0;
+function isWide(c) {
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    return (d(c[0], c[1]) + d(c[3], c[2])) / 2 > (d(c[0], c[3]) + d(c[1], c[2])) / 2 * 1.05;
+}
+function turnFor(shot, lines) {
+    return lines && lines.dir === "down" ? (shot.mirror ? 3 : 1) : 0;
 }
 export function rotate(src, turn) {
     const c = document.createElement("canvas"), odd = turn % 2;
