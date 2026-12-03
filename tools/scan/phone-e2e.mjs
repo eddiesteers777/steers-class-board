@@ -49,22 +49,31 @@ const shot = await t.evaluate(() => new Promise((done) => { const i = new Image(
 check(shot.paper < 245 && shot.paper > 180 && Math.abs(shot.w / shot.h - 381 / 566) < 0.05, "saved as the photo, straightened to the page (" + shot.w + "×" + shot.h + ", paper " + shot.paper.toFixed(0) + ", not cleaned to white)");
 await t.screenshot({ path: OUT + "/phone-1-which.png", fullPage: true });
 await t.click(".ps-new summary"); await t.fill("#psTitle", "Warm-up Monday"); await t.click("#psNewGo");
-await t.waitForSelector("#psAnother", { timeout: 20000 }); check((await t.textContent(".scverdict.ok")).includes("Warm-up Monday"), "saved to the new assignment");
-// the back of that paper
-await t.click("#psBack"); await t.waitForSelector("#psSaveBack", { timeout: 30000 }); await t.click("#psSaveBack");
-await t.waitForSelector("#psAnother", { timeout: 20000 }); check((await t.textContent(".ps-bar span")).includes("2 pages"), "Back of this paper: page 2 of the same assignment");
-// another paper, a different day's assignment
-await t.click("#psAnother"); await t.waitForSelector("#psTitle", { state: "attached", timeout: 30000 });
+// Dec 3 "expect the back": straight back to the camera for the back of that paper, no "scan another" tap
+await t.waitForSelector("#psDone", { timeout: 20000 });
+check((await t.textContent(".ps-bar span")).includes("back of Warm-up Monday") && (await t.textContent(".ps-undo")).includes("Warm-up Monday, page 1"), "saved; the camera opens again for the back, with Undo");
+// the fake camera keeps showing the same side: it must wait, not take the front again as its back
+await t.waitForTimeout(4000);
+check(!!(await t.$("#vid")) && !(await t.$("#psTitle")) && (await t.textContent("#phoneBody")).includes("Flip the paper over"), "the front still in view is not taken again as its back (waits: Flip the paper over)");
+await t.screenshot({ path: OUT + "/phone-2-back.png", fullPage: true });
+// the back (the fake camera cannot flip, so tap Take picture): saved with no other tap, then ready for the next paper
+await t.waitForSelector("#psSnap:not([disabled])"); await t.click("#psSnap");
+await t.waitForSelector(".ps-bar span:has-text('Next paper')", { timeout: 30000 });
+check((await t.textContent(".ps-undo")).includes("Warm-up Monday, page 2") && !(await t.$("#psDone")), "the back saved by itself as page 2, then the camera waits for the next paper");
+// the next paper: a different day's assignment, then Done: one-sided
+await t.waitForSelector("#psSnap:not([disabled])"); await t.click("#psSnap"); await t.waitForSelector("#psTitle", { state: "attached", timeout: 30000 });
 check((await t.textContent(".ps-list")).includes("Ava R. has 2 pages here"), "the list shows what Ava already has in each assignment");
-await t.click(".ps-new summary"); await t.fill("#psTitle", "Exit ticket Tuesday"); await t.click("#psNewGo"); await t.waitForSelector("#psNext", { timeout: 20000 });
+await t.click(".ps-new summary"); await t.fill("#psTitle", "Exit ticket Tuesday"); await t.click("#psNewGo"); await t.waitForSelector("#psDone", { timeout: 20000 });
+await t.click("#psDone"); await t.waitForSelector(".ps-bar span:has-text('Next paper')", { timeout: 20000 }); check(true, "Done: one-sided skips the back, ready for the next paper");
 await t.click("#psNext"); await t.waitForSelector(".ps-name[data-name='Ava R.'].done");
 check((await t.textContent(".ps-name[data-name='Ava R.']")).includes("3 pages this week"), "Next student: Ava shows 3 pages this week");
-await t.screenshot({ path: OUT + "/phone-2-names.png", fullPage: true });
+await t.screenshot({ path: OUT + "/phone-3-names.png", fullPage: true });
 // Ben: an existing assignment, then Undo
 await t.click(".ps-name[data-name='Ben S.']"); await t.waitForSelector(".ps-asg", { timeout: 30000 });
 const titles = await t.$$eval(".ps-asg b", (b) => b.map((x) => x.textContent)); check(titles.includes("Warm-up Monday") && titles.includes("Exit ticket Tuesday"), "this week's assignments to pick from: " + titles.join(", "));
 await t.click(".ps-asg:has-text('Warm-up Monday')"); await t.waitForSelector("#psUndo", { timeout: 20000 });
-await t.click("#psUndo"); await t.waitForSelector(".ps-name[data-name='Ben S.']:not(.done)", { timeout: 20000 }); check(true, "Undo takes Ben's page back out");
+await t.click("#psUndo"); await t.waitForSelector("#psTitle", { state: "attached", timeout: 30000 }); check(true, "Undo on the camera takes Ben's page back out and asks again which assignment the paper is");
+await t.click("#phoneBody .ps-change"); await t.waitForSelector(".ps-name[data-name='Ben S.']:not(.done)", { timeout: 20000 }); check(true, "Ben shows no pages");
 // what was saved
 const data = await t.evaluate(async (uid) => {
     const { db } = await import("/js/firebase.js"); const F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");

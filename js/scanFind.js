@@ -237,3 +237,22 @@ function box(q, w, h) {
     const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
     return [Math.max(0, Math.floor(Math.min(...xs))), Math.max(0, Math.floor(Math.min(...ys))), Math.min(w - 1, Math.ceil(Math.max(...xs))), Math.min(h - 1, Math.ceil(Math.max(...ys)))];
 }
+
+/* Dec 3, Teacher scan: has the paper in view changed (flipped, or the next one)? Used by scanCam's waitChange. */
+/** The paper's look, for "has it changed?": 24 x 30 cell averages inside its corners' box (inner 84%), each over the
+ *  average of all of them, so a light change cancels and a hand's wobble of a few pixels barely moves it. */
+export function pageThumb(g, w, h, c) {
+    const GX = 24, GY = 30, xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+    const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+    const x0 = bx0 + (bx1 - bx0) * 0.08, x1 = bx1 - (bx1 - bx0) * 0.08, y0 = by0 + (by1 - by0) * 0.08, y1 = by1 - (by1 - by0) * 0.08;
+    const t = new Float32Array(GX * GY); let sum = 0;
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+        const cx0 = Math.max(0, Math.floor(x0 + (x1 - x0) * i / GX)), cx1 = Math.min(w, Math.max(cx0 + 1, Math.floor(x0 + (x1 - x0) * (i + 1) / GX)));
+        const cy0 = Math.max(0, Math.floor(y0 + (y1 - y0) * j / GY)), cy1 = Math.min(h, Math.max(cy0 + 1, Math.floor(y0 + (y1 - y0) * (j + 1) / GY)));
+        let v = 0, n = 0; for (let y = cy0; y < cy1; y++) for (let x = cx0; x < cx1; x++) { v += g[y * w + x]; n++; }
+        t[j * GX + i] = n ? v / n : 0; sum += t[j * GX + i];
+    }
+    const m = sum / t.length || 1; for (let k = 0; k < t.length; k++) t[k] /= m;
+    return t;
+}
+export const thumbDiff = (a, b) => { let d = 0; for (let k = 0; k < a.length; k++) d += Math.abs(a[k] - b[k]); return d / a.length; };

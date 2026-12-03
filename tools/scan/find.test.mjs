@@ -1,6 +1,6 @@
 // Paper finder (js/scanFind.js) on made-up pictures, in node: node tools/scan/find.test.mjs
 import assert from "node:assert/strict";
-import { findPaper, convex, paperGrey } from "../../js/scanFind.js";
+import { findPaper, convex, paperGrey, pageThumb, thumbDiff } from "../../js/scanFind.js";
 
 const W = 320, H = 180;   // a 1280 x 720 camera picture, shrunk to the finder's size
 let pass = 0;
@@ -154,4 +154,26 @@ ok("a dark, flat picture (no contrast): not found", () => {
     const g = picture(60); noise(g, 6);
     assert.equal(findPaper(g, W, H).why, "no contrast");
 });
+
+// Dec 3, Teacher scan "expect the back": the camera waits until the paper in view changes, so the front still being
+// held up is not taken again as its own back. The finder's 320 x 180 picture, a page about 100 x 135 px.
+{
+    const Q = [[110, 22], [212, 26], [208, 162], [104, 158]];
+    // a worksheet: a name line, numbered problems of different lengths, work space; ox/oy = where it sits, seed = grain
+    const sheet = (lines, ox = 0, oy = 0, seed = 7) => {
+        const g = picture(); const q = Q.map(([x, y]) => [x + ox, y + oy]); paint(g, q, 220);
+        for (const [y, x0, x1, v] of lines) for (let x = x0; x < x1; x++) for (let dy = 0; dy < 2; dy++) { const yy = y + oy + dy, xx = x + ox; if ((xx + yy) % 3) g[yy * W + xx] = v; }
+        noise(g, 6, seed); return { g, c: q };
+    };
+    const FRONT = [[34, 120, 170, 120], [48, 116, 200, 150], [52, 116, 180, 150], [80, 116, 196, 150], [84, 116, 150, 150], [112, 116, 190, 150], [116, 116, 140, 150], [140, 116, 200, 130]];
+    const BACK = [[40, 116, 200, 150], [44, 116, 200, 150], [70, 150, 200, 140], [100, 116, 160, 150], [104, 116, 200, 150], [130, 120, 160, 130], [150, 116, 200, 150]];
+    const th = ({ g, c }) => pageThumb(g, W, H, c);
+    const f0 = th(sheet(FRONT));
+    const wob = Math.max(...[[1, 0], [0, 1], [-1, 1], [2, -1], [-2, 2]].map(([x, y], i) => thumbDiff(f0, th(sheet(FRONT, x, y, 11 + i)))));
+    const dim = (() => { const s = sheet(FRONT, 1, 0, 3); for (let i = 0; i < s.g.length; i++) s.g[i] *= 0.8; return thumbDiff(f0, th(s)); })();
+    const back = thumbDiff(f0, th(sheet(BACK, 1, 1, 5))), blank = thumbDiff(f0, th(sheet([], 0, 1, 9)));
+    console.log("    (change scores: wobble " + wob.toFixed(3) + ", dimmer " + dim.toFixed(3) + ", the back " + back.toFixed(3) + ", a blank back " + blank.toFixed(3) + "; waits until over 0.03)");
+    ok("the same paper wobbling in a hand (1-2 px, fresh grain) or the light dimming: not a change", () => { assert.ok(wob < 0.03 && dim < 0.03, wob + " " + dim); });
+    ok("flipped to a back with different writing, or a blank back: a change", () => { assert.ok(back > 0.03 && blank > 0.03, back + " " + blank); });
+}
 console.log(pass + " checks passed");

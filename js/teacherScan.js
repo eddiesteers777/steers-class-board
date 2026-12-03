@@ -6,11 +6,12 @@
 
    Tap a name, the camera takes the picture by itself (paper found, straightened, letter shape, turned; saved as the
    photo, no clean-up), tap which assignment it is (this period's assignments this week and last, or a new one), then
-   Back of this paper / Another paper for the same student / Next student. Each page is filed into Student Work at
+   the camera opens again for the back of that paper and saves it with no tap (Done: one-sided skips it), then waits
+   for the next paper; Next student goes back to the names. Each page is filed into Student Work at
    once, matched to that name, through the same code as the students' own scans (js/workPage.js).
    Private: teacher/{uid}/work/... only.
 ========================================== */
-import { openCamera, stopCamera, blockedHtml, mountPreview, useHalves, finish, PAGE, SIDE } from "./scanCam.js?v=14";
+import { openCamera, stopCamera, blockedHtml, mountPreview, useHalves, finish, PAGE, SIDE } from "./scanCam.js?v=15";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -48,15 +49,8 @@ export function mountPhoneScan(ctx) {
         wrap.append(el("h2", "ps-h", "Scan papers with your phone"));
         const tabs = el("div", "ps-chips"); tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Period");
         for (const [k, label] of ctx.periods) { const b = btn("ps-chip", k, () => { ctx.setPeriod(k); S.last = null; names(); }); b.title = label; b.setAttribute("aria-pressed", String(k === per)); tabs.append(b); }
-        wrap.append(tabs, el("p", "ps-lead", "Tap a name, hold up one paper, and tap which assignment it is. Then the next paper, or the next student."));
-        if (S.last) {
-            const u = el("div", "ps-undo"), L = S.last;
-            u.append(el("span", null, "Saved " + L.who + ": " + L.set.title + ", page " + L.page + "."), btn("btn ps-undo-b", "Undo", async (e) => {
-                e.target.disabled = true;
-                try { await ctx.removePage(L.set, L.pid); S.last = null; ctx.status("Removed", "ok"); names(false); } catch (er) { e.target.disabled = false; ctx.status("Could not undo (" + errOf(er) + ")", "bad"); }
-            }));
-            wrap.append(u);
-        }
+        wrap.append(tabs, el("p", "ps-lead", "Tap a name, hold up one paper, and tap which assignment it is. Then flip it over: the back saves by itself. Tap Done for a one-sided paper."));
+        if (S.last) wrap.append(undoLine());
         if (!kids.length) wrap.append(el("p", "ps-note err", "There is no class list for " + per + " period. Add it in Students first."));
         const grid = el("div", "ps-names");
         for (const k of kids) {
@@ -68,11 +62,26 @@ export function mountPhoneScan(ctx) {
         card(wrap);
     }
 
-    /* ---------- 2. the camera ---------- */
-    async function camera(who, into = null) {
+    /* ---------- 2. the camera ----------
+       Dec 3, Eddie: "when it doesn't make me hit a button that says scan another it just assumes and gets ready for
+       another one and if it is just a one sided paper I can hit done." He chose "expect the back": after a front is
+       filed the camera opens again for its back and saves it with no tap; "Done: one-sided" skips the back.
+       mode: "" (first paper for this student), "back" (the back of S.last's paper), "next" (the next paper).
+       After a picture the same side is still in view, so "back" and "next" wait for the paper to change first. */
+    async function camera(who, mode = "") {
+        if (S.pv) S.pv.stop(); S.pv = null;
+        const into = mode === "back" && S.last ? S.last.set : null; if (mode === "back" && !into) mode = "next";
         const wrap = el("div", "ps"), pvHost = el("div", "ps-pv"), take = btn("btn go ps-big", "Take picture"), note = el("p", "ps-note");
         take.id = "psSnap"; take.disabled = true; note.setAttribute("role", "status");
-        wrap.append(bar(who, into ? "Back of: " + into.set.title : "Hold up one paper", btn("btn ps-change", "Back to names", () => names(false))), pvHost, take, note); card(wrap);
+        const sub = into ? "Flip it over: the back of " + into.title : mode === "next" ? "Next paper" : "Hold up one paper";
+        wrap.append(bar(who, sub, btn("btn ps-change", "Back to names", () => names(false))));
+        if (S.last && S.last.who === who && mode) wrap.append(undoLine(() => camera(who)));
+        wrap.append(pvHost, take, note);
+        const acts = el("div", "ps-acts");
+        if (into) { const d = btn("btn ps-big", "Done: one-sided", () => camera(who, "next")); d.id = "psDone"; acts.append(d); }
+        if (mode) { const n = btn("btn ps-big", "Next student", () => names(false)); n.id = "psNext"; acts.append(n); }
+        if (mode) wrap.append(acts);
+        card(wrap);
         if (!S.cam) {
             note.textContent = "Starting the camera…";
             try { S.cam = await openCamera(); }
@@ -83,19 +92,38 @@ export function mountPhoneScan(ctx) {
         const weak = useHalves(S.cam);
         const go = async (how) => {
             if (take.disabled && how !== "auto") return;
-            take.disabled = true; note.textContent = "Taking the picture…"; note.classList.remove("err");
-            try { const shot = await S.pv.snap(how); S.pv.stop(); if (into) check(who, shot, into); else pick(who, shot); }
-            catch (err) { note.textContent = "The picture did not work (" + (err.name || err) + "). Try again."; note.classList.add("err"); take.disabled = false; S.pv.resume(); }
+            take.disabled = true; acts.querySelectorAll("button").forEach((x) => { x.disabled = true; }); note.textContent = "Taking the picture…"; note.classList.remove("err");
+            let shot;
+            try { shot = await S.pv.snap(how); S.pv.stop(); }
+            catch (err) { note.textContent = "The picture did not work (" + (err.name || err) + "). Try again."; note.classList.add("err"); take.disabled = false; acts.querySelectorAll("button").forEach((x) => { x.disabled = false; }); S.pv.resume(); return; }
+            if (!into) return pick(who, shot, mode);
+            if (shot.meta && shot.meta.sideways) return check(who, shot, into);   // on its side: turn it before saving
+            if (await save(into, who, shot, note)) return camera(who, "next");     // the back: saved with no tap
+            check(who, shot, into);                                               // not saved (Wi-Fi): keep the picture, tap to try again
         };
         S.pv = mountPreview(pvHost, S.cam, { aspect: weak ? SIDE : PAGE, label: weak ? "Paper sideways: top of the page on the left" : "Hold the paper here", photoOnly: true,
+            waitChange: into ? "Flip the paper over for its back" : mode === "next" ? "Show the next paper" : "",
             onReady: () => { take.disabled = false; }, onAuto: () => go("auto") });
         take.onclick = () => go("button");
+    }
+    /** "Saved Ava R.: Warm-up, page 2. Undo". On the camera, after Undo the paper in view is taken as a new paper
+     *  (a wrong assignment, or the next paper that was saved as a back), so it asks which assignment it is. */
+    function undoLine(after = null) {
+        const u = el("div", "ps-undo"), L = S.last;
+        u.append(el("span", null, "Saved " + L.who + ": " + L.set.title + ", page " + L.page + "."));
+        const b = btn("btn ps-undo-b", "Undo", async () => {
+            b.disabled = true;
+            try { await ctx.removePage(L.set, L.pid); if (S.last === L) S.last = null; ctx.status("Removed", "ok"); if (after) after(); else names(false); }
+            catch (er) { b.disabled = false; ctx.status("Could not undo (" + errOf(er) + ")", "bad"); }
+        });
+        b.id = "psUndo"; u.append(b);
+        return u;
     }
 
     /** The picture, with Turn left / Turn right and Retake; `actions` below it. */
     function shotView(who, shot, sub, redraw, retake) {
         const wrap = el("div", "ps");
-        wrap.append(bar(who, sub));
+        wrap.append(bar(who, sub, btn("btn ps-change", "Back to names", () => names(false))));
         if (shot.meta && shot.meta.sideways) wrap.append(el("div", "scverdict warn ps-side", "This page is on its side. Tap ↺ Turn left or Turn right ↻ to stand it up."));
         const img = el("img", "scshot ps-shot"); img.src = shot.out.url; img.alt = "The paper for " + who; wrap.append(img);
         const fix = el("div", "ps-acts small");
@@ -117,8 +145,8 @@ export function mountPhoneScan(ctx) {
     }
 
     /* ---------- 3. which assignment is it? ---------- */
-    function pick(who, shot) {
-        const wrap = shotView(who, shot, "Which assignment is this?", (s) => pick(who, s), () => camera(who));
+    function pick(who, shot, mode = "") {
+        const wrap = shotView(who, shot, "Which assignment is this?", (s) => pick(who, s), () => camera(who, mode));
         wrap.classList.add("ps-pick");   // a smaller picture, so the assignments show without scrolling
         const note = el("p", "ps-note"); note.setAttribute("role", "status");
         wrap.append(el("h3", "ps-sub", "Which assignment is this?"));
@@ -126,7 +154,7 @@ export function mountPhoneScan(ctx) {
         const file = async (b, getSet) => {
             if (S.busy) return; list.querySelectorAll("button").forEach((x) => { x.disabled = true; });
             let set = null; try { set = await getSet(); } catch (e) { note.textContent = "Could not start it (" + errOf(e) + ")."; note.classList.add("err"); }
-            if (set && await save(set, who, shot, note)) return saved(who, set);
+            if (set && await save(set, who, shot, note)) return camera(who, "back");
             list.querySelectorAll("button").forEach((x) => { x.disabled = false; });
         };
         if (!S.sets.length) list.append(el("p", "ps-mute", "No assignments for " + ctx.period() + " period since " + ctx.fmtDate(S.from) + ". Add one below."));
@@ -151,25 +179,10 @@ export function mountPhoneScan(ctx) {
     }
     /** The back of a paper: straight into the same assignment. */
     function check(who, shot, into) {
-        const wrap = shotView(who, shot, "Back of: " + into.set.title, (s) => check(who, s, into), () => camera(who, into));
+        const wrap = shotView(who, shot, "Back of: " + into.title, (s) => check(who, s, into), () => camera(who, "back"));
         const note = el("p", "ps-note"); note.setAttribute("role", "status");
-        const ok = btn("btn go ps-big", "Save the back", async () => { if (S.busy) return; ok.disabled = true; if (await save(into.set, who, shot, note)) saved(who, into.set); else ok.disabled = false; });
+        const ok = btn("btn go ps-big", "Save the back", async () => { if (S.busy) return; ok.disabled = true; if (await save(into, who, shot, note)) camera(who, "next"); else ok.disabled = false; });
         ok.id = "psSaveBack"; wrap.append(ok, note); card(wrap);
-    }
-
-    /* ---------- 4. saved: the next paper ---------- */
-    function saved(who, set) {
-        const wrap = el("div", "ps"), n = set.pages.filter((p) => !p.gone && p.s === who).length;
-        wrap.append(bar(who, "Saved to " + set.title + " (" + ctx.fmtDate(set.date) + "), " + n + (n === 1 ? " page" : " pages")));
-        wrap.append(el("div", "scverdict ok", "Saved: " + set.title + "."));
-        const acts = el("div", "ps-acts");
-        const another = btn("btn go ps-big", "Another paper for " + who, () => camera(who)); another.id = "psAnother";
-        const back = btn("btn ps-big", "Back of this paper", () => camera(who, { set })); back.id = "psBack";
-        const next = btn("btn ps-big", "Next student", () => names(false)); next.id = "psNext";
-        const undo = btn("btn", "Undo", async () => { undo.disabled = true; try { await ctx.removePage(S.last.set, S.last.pid); S.last = null; ctx.status("Removed", "ok"); names(false); } catch (e) { undo.disabled = false; ctx.status("Could not undo (" + errOf(e) + ")", "bad"); } });
-        undo.id = "psUndo";
-        acts.append(another, back, next, undo); wrap.append(acts);
-        card(wrap);
     }
 
     return { draw: () => names(), stop: () => stopCam() };

@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=14";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=15";
 const LINES = { across: "run across (left as it is)", down: "run down (page on its side, turned)", side: "run down (page on its side: asked to tap Turn left or Turn right)", unsure: "could not tell (left as it is; Turn left / Turn right if needed)" };
 
 const $ = (s, r = document) => r.querySelector(s);

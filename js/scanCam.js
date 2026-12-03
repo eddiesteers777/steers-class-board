@@ -4,7 +4,7 @@
    900,000 characters, so one page fits one saved document). No network here: the student page uploads.
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
-import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=4";
+import { findPaper, paperGrey, MAX_SIDE, pageThumb, thumbDiff } from "./scanFind.js?v=5";
 import { cleanGrey, gentleGrey, textDirection } from "./scanClean.js?v=3";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
@@ -82,7 +82,7 @@ function guideBox(view, vw, vh, aspect) {
  * picture and its outline is drawn over the preview; once the paper has been found and held still for about a second,
  * onAuto() is called once (the page then takes the picture, as if Take picture was tapped). The button still works.
  */
-export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null, photoOnly = false } = {}) {
+export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null, photoOnly = false, waitChange = "" } = {}) {
     host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div>
       <svg class="sclive" aria-hidden="true"><polygon></polygon></svg><div class="schold" aria-live="polite"></div>
       <div class="scbusy" role="status"><span>${photoOnly ? "Straightening the page…" : "Cleaning up your scan…"}</span></div></div>`;
@@ -96,7 +96,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const g = guideBox(view, vid.videoWidth, vid.videoHeight, aspect).px;
         Object.assign(guide.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", transform: "none" });
     };
-    const live = { on: !!onAuto && whole(aspect), mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200 };
+    const live = { on: !!onAuto && whole(aspect), mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200, wait: !!waitChange, ref: null };
     vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); if (live.on) tick(); };
     new ResizeObserver(place).observe(view);
     const small = document.createElement("canvas"), sx = small.getContext("2d", { willReadFrequently: true });
@@ -108,7 +108,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const k = Math.min(1, MAX_SIDE / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
         if (small.width !== w) { small.width = w; small.height = h; }
         sx.drawImage(vid, 0, 0, w, h);
-        const r = findPaper(paperGrey(sx.getImageData(0, 0, w, h).data, w * h), w, h);
+        const g = paperGrey(sx.getImageData(0, 0, w, h).data, w * h), r = findPaper(g, w, h);
         if (!r.corners) { live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = r.why === "runs off the picture" ? "Move back a little: show the whole page" : ""; return; }
         const moved = live.prev ? Math.max(...r.corners.map((p, i) => Math.hypot(p[0] - live.prev[i][0], p[1] - live.prev[i][1]))) : 99;
         live.still = moved <= Math.max(2.5, w * 0.012) ? live.still + 1 : 0;
@@ -117,6 +117,15 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const W = view.clientWidth, H = view.clientHeight, s = Math.min(W / vw, H / vh), dx = (W - vw * s) / 2, dy = (H - vh * s) / 2;
         poly.setAttribute("points", live.hint.map(([fx, fy]) => { const x = dx + fx * vw * s; return (live.mirror ? W - x : x).toFixed(1) + "," + (dy + fy * vh * s).toFixed(1); }).join(" "));
         view.classList.add("found");
+        // Dec 3, Teacher scan: right after a picture the same side is still in view. With waitChange, nothing is taken
+        // until what is on the paper changes (flipped over, or the next paper) or it moves a long way. Losing the paper
+        // for a moment is not enough on its own: the finder can miss a frame while the same side is still there.
+        if (live.wait) {
+            const t = pageThumb(g, w, h, r.corners);
+            if (!live.ref) live.ref = { t, c: r.corners };
+            else if (thumbDiff(t, live.ref.t) > CHANGED || cornerMove(r.corners, live.ref.c) > 0.15) { live.wait = false; live.still = 0; live.armed = Date.now() + 600; }
+            if (live.wait) { hold.textContent = waitChange; return; }
+        }
         if (Date.now() < live.armed) { hold.textContent = "Paper found"; return; }
         // the camera has few pixels: wait until the page fills most of the picture (taller than 70% of it, or wider than 85%)
         const ys = r.corners.map((p) => p[1]), xs = r.corners.map((p) => p[0]);
@@ -133,6 +142,9 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
     };
 }
 
+/** How far the paper's corners have moved, over the size of the paper. */
+const cornerMove = (a, b) => { let d = 0; for (let k = 0; k < 4; k++) d = Math.max(d, Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1])); return d / Math.max(1, Math.hypot(a[0][0] - a[2][0], a[0][1] - a[2][1])); };
+const CHANGED = 0.03;   // find.test.mjs: a wobble stays under it, another page goes over
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 const RAW_MAX = 4096;   // the whole picture is kept (up to this size) so the corners can be moved afterwards
 
