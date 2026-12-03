@@ -67,7 +67,8 @@ const R = await ctx.newPage(); watch(R, "remote");
 // the same picks every run (SEED changes them)
 await R.addInitScript((seed) => { let t = seed >>> 0; Math.random = () => { t = (t + 0x6D2B79F5) >>> 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }, +(process.env.SEED || 7));
 await R.goto(BASE + "/remote.html?emu&week=week5&class=8th&day=mon&screen=notes&period=1st");
-await R.waitForSelector("#notesOpen", { timeout: 30000 }); await sleep(2500);
+await R.waitForSelector("#notesOpen", { state: "attached", timeout: 30000 }); await sleep(2500);
+if (await R.locator("#rtab-class").isVisible().catch(() => false)) { await R.click("#rtab-class"); await sleep(300); }   // the Remote's Class tab (Dec 3)
 await R.click("#notesOpen"); await R.click("text=Start live notes for 1st period");
 let code = ""; for (let i = 0; i < 40 && !code; i++) { await sleep(500); const g = await get("teacher/" + uid + "/games/notes"); code = g && g.code; }
 const kidPage = async (i) => {

@@ -65,7 +65,8 @@ await t0.close();
 const W = +(process.env.W || 1366);
 const R = await ctx.newPage(); watch(R, "remote");
 await R.goto(BASE + "/remote.html?emu&week=week5&class=8th&day=tue&screen=deck&period=1st");
-await R.waitForSelector("#notesOpen", { timeout: 30000 }); await sleep(2500);
+await R.waitForSelector("#notesOpen", { state: "attached", timeout: 30000 }); await sleep(2500);
+if (await R.locator("#rtab-class").isVisible().catch(() => false)) { await R.click("#rtab-class"); await sleep(300); }   // the Remote's Class tab (Dec 3)
 const B = await ctx.newPage(); watch(B, "board"); await B.goto(BASE + "/board.html?emu"); await sleep(5000);
 const look = () => B.evaluate(() => ({ cv: !!document.getElementById("cv"), card: (document.querySelector("#wbcard .wbclabel") || {}).textContent || "", q: ((document.querySelector("#wbcard .wbq") || {}).textContent || "").slice(0, 50), ans: ((document.querySelector("#wbcard .wbans") || {}).textContent || ""), plain: !!document.querySelector(".deckx .deckhost") }));
 const st = async () => { const s = await get("teacher/" + uid + "/board/state"); return s.slide + "." + s.sstep; };
