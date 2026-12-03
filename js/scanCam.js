@@ -5,7 +5,7 @@
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
 import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=4";
-import { cleanGrey, textDirection } from "./scanClean.js?v=2";
+import { cleanGrey, gentleGrey, textDirection } from "./scanClean.js?v=3";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
 export const SIDE = 11 / 8.5;    // letter paper held sideways (Dec 3: on a 1280 x 720 camera a sideways page gets about 700 px across, upright about 540)
@@ -217,12 +217,16 @@ export async function finish(shot) {
     const fit = letterFit(shot.corners);
     let page = warp(shot.raw, shot.corners, fit.w, fit.h), used = 1;
     if (shot.frames && shot.frames.length) ({ page, used } = stack(page, shot.frames.map((fr) => warp(fr, shot.corners, page.width, page.height))));
-    const lines = isWide(shot.corners) ? textDirection(lum(page.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, page.width, page.height).data, page.width * page.height), page.width, page.height) : null;
-    const turn = (turnFor(shot, lines) + (shot.spin || 0)) % 4;
+    const wide = isWide(shot.corners), lines = textDirection(lum(page.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, page.width, page.height).data, page.width * page.height), page.width, page.height);
+    const turn = (turnFor(shot, wide ? lines : null) + (shot.spin || 0)) % 4;
+    // Dec 3 (Eddie's iPhone): a tall page whose lines run down is on its side, but which side its top is on cannot be
+    // read reliably from the page (tried: ascenders, margins; on Eddie's two real pages the clues disagreed). So it is
+    // not guessed: the result asks the student to tap Turn left or Turn right (one tap, always right).
+    const side = !wide && lines.dir === "down" ? ((shot.spin || 0) % 2 ? "" : "side") : "";
     if (turn) page = rotate(page, turn);
     const q = quality(page);
     const c = await clean(page);
-    return { ...shot, ...pick(shot, c), q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn, lines: lines ? lines.dir : "", letter: fit.was, clean: c.stats } };
+    return { ...shot, ...pick(shot, c), q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn, lines: side || (wide ? lines.dir : ""), sideways: !!side, letter: fit.was, clean: c.stats } };
 }
 /**
  * Dec 3: a page held up to the camera is tipped a little, so it looks shorter than it is (saved 612 x 711, letter would
@@ -329,7 +333,12 @@ export async function clean(page) {
     const k = Math.min(2, 1400 / Math.max(page.width, page.height)), w = Math.round(page.width * Math.max(1, k)), h = Math.round(page.height * Math.max(1, k));
     const big = document.createElement("canvas"); big.width = w; big.height = h;
     const bx = big.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = "high"; bx.drawImage(page, 0, 0, w, h);
-    const img = bx.getImageData(0, 0, w, h), d = img.data, { out, stats } = cleanGrey(lum(d, w * h), w, h);
+    // A sharp camera (1000 px or more across the page: a phone, a good webcam) gets the gentle clean scan, which keeps
+    // the soft edges of small print; a low-detail camera (the Chromebook's, about 670) gets the strong one, which is what
+    // makes faint pencil readable there (Dec 3: the strong one turned the iPhone's printed = - + into black squares).
+    const sharp = Math.min(page.width, page.height) >= 1000;
+    const img = bx.getImageData(0, 0, w, h), d = img.data, { out, stats } = (sharp ? gentleGrey : cleanGrey)(lum(d, w * h), w, h);
+    if (!sharp) stats.mode = "strong";
     for (let i = 0; i < w * h; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = out[i]; d[i * 4 + 3] = 255; }
     bx.putImageData(img, 0, 0);
     const jpeg = (c) => new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.95));

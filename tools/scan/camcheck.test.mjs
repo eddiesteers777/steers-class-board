@@ -4,6 +4,7 @@
 // beyond the page's own files and fonts. Needs: python3 -m http.server 5000 --bind 127.0.0.1 in the repo root.
 // node tools/scan/camcheck.test.mjs
 import { createRequire } from "node:module"; import { execSync } from "node:child_process"; import assert from "node:assert/strict";
+import os from "node:os"; import path from "node:path"; import fs from "node:fs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(execSync("npm root -g").toString().trim() + "/playwright");
 const URL0 = "http://127.0.0.1:5000/scan.html";
@@ -126,9 +127,11 @@ const sf = await p3.textContent("#facts");
 assert.ok(side[1] > side[0] && Math.abs(side[0] / side[1] - 8.5 / 11) < 0.03, "upright page " + side); assert.ok(side[0] >= 640, "width " + side[0]);
 assert.match(sf, /Frames combined\d of 5/); assert.match(sf, /Turned uprighta quarter turn/);
 ok("sideways frame: " + side.join("×") + " upright (standing up it was 523 across), frames " + sf.match(/Frames combined(\d of 5)/)[1]);
-const before = await p3.$eval(".scshot", (i) => i.src); await p3.click("#rot"); await p3.waitForFunction((b) => document.querySelector(".scshot")?.src && document.querySelector(".scshot").src !== b, before);
-const rot = await p3.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done([i.width, i.height]); i.src = document.querySelector(".scshot").src; }));
-assert.deepEqual(rot, [side[1], side[0]]); ok("Rotate turns the page a quarter turn");
+const pdims = () => p3.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done([i.width, i.height]); i.src = document.querySelector(".scshot").src; }));
+const turnBtn = async (sel) => { const before = await p3.$eval(".scshot", (i) => i.src); await p3.click(sel); await p3.waitForFunction((b) => document.querySelector(".scshot")?.src && document.querySelector(".scshot").src !== b, before); };
+await turnBtn('[data-turn="1"]'); assert.deepEqual(await pdims(), [side[1], side[0]]); ok("Turn right turns the page a quarter turn");
+await turnBtn('[data-turn="3"]'); assert.deepEqual(await pdims(), side); await turnBtn('[data-turn="3"]'); assert.deepEqual(await pdims(), [side[1], side[0]]);
+ok("Turn left turns it back, and a quarter turn the other way");
 // Clean scan or photo: the student can keep the plain photo instead, and switch back
 assert.match(await p3.textContent("#facts"), /Saved asthe clean scan/); const cleanSrc = await p3.$eval(".scshot", (i) => i.src);
 await p3.click("#look"); await p3.waitForFunction((b) => document.querySelector(".scshot")?.src !== b, cleanSrc);
@@ -201,4 +204,32 @@ ok("clean scan: paper white on both sides (" + cl.paperL.toFixed(0) + ", " + cl.
 assert.ok(cl.speck < 0.0005, "specks " + cl.speck); ok("a blank grainy page stays blank (" + (cl.speck * 100).toFixed(3) + "% specks)");
 assert.deepEqual(errs, []);
 await c3.close();
+// Dec 3 (A + B, Eddie's iPhone): a sharp picture (a phone photo, page about 1080 across) gets the gentle clean scan;
+// a tall page whose lines run down is on its side: the result asks for Turn left / Turn right (not guessed), and a
+// turn makes the question go away.
+const c5 = await b.newContext({ viewport: { width: 1366, height: 768 } }), p5 = await c5.newPage();
+p5.on("pageerror", (e) => errs.push(e.message));
+await p5.goto(URL0 + "?test");
+const png = await p5.evaluate(() => {
+    const W = 2400, H = 3200, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d");
+    x.fillStyle = "rgb(60,52,45)"; x.fillRect(0, 0, W, H); x.fillStyle = "rgb(232,232,228)"; x.fillRect(300, 380, 1800, 2330);   // a desk; a letter page (1800 x 2330)
+    x.fillStyle = "rgb(40,40,40)"; x.font = "34px sans-serif"; x.save(); x.translate(300, 380 + 2330); x.rotate(-Math.PI / 2);   // printed lines running up the page: the page on its side
+    const S = ["Solve 3(x - 4) + 2x = 18 and check your answer.", "Distribute: 3x - 12 + 2x = 18", "A rectangle has a perimeter of 46 inches.", "Combine like terms: 5x - 12 = 18",
+        "Gym A charges $20 to join plus $12 per month.", "Two angles are 48 and 67 degrees. Find the third.", "Does 5(x - 1) = 5x - 5 have one solution?", "Add 12 to both sides: 5x = 30"];
+    for (let k = 0; k < 30; k++) x.fillText((k + 1) + ". " + S[(k * 3) % 8] + " " + S[(k * 5 + 1) % 8], 120 + (k * 37) % 90, 120 + k * 52);   // different words on every line, as on a real page
+    x.restore(); return cv.toDataURL("image/png");
+});
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "camcheck-")), pngPath = path.join(dir, "sharp-side.png"); fs.writeFileSync(pngPath, Buffer.from(png.split(",")[1], "base64"));
+await p5.setInputFiles("#fin", pngPath); await p5.waitForSelector(".scshot", { timeout: 20000 });
+const f5 = await p5.textContent("#facts");
+assert.match(f5, /Saved asthe clean scan, gentle \(sharp camera\)/); assert.match(f5, /Lines of writingrun down \(page on its side: asked/); assert.doesNotMatch(f5, /Turned upright/);
+assert.match(await p5.textContent("#sideways"), /on its side/);
+ok("a sharp photo gets the gentle clean scan; a page on its side asks Turn left or Turn right (not guessed)");
+const before5 = await p5.$eval(".scshot", (i) => i.src); await p5.click('[data-turn="1"]');
+await p5.waitForFunction((bf) => document.querySelector(".scshot")?.src !== bf, before5);
+assert.equal(await p5.$("#sideways"), null); assert.match(await p5.textContent("#facts"), /Turned uprighta quarter turn/);
+const d5 = await p5.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done([i.width, i.height]); i.src = document.querySelector(".scshot").src; }));
+assert.ok(d5[0] > d5[1], "now wide " + d5); ok("Turn right stands it up (" + d5.join("×") + ") and the question goes away");
+assert.deepEqual(errs, []);
+await c5.close();
 await b.close(); console.log("camcheck: " + n + " checks passed");

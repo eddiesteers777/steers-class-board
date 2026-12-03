@@ -3,7 +3,7 @@
 // three darknesses, a decimal point, a minus sign. Checks: paper white everywhere (shadow included), every mark dark,
 // faint pencil becomes clearly dark, small real marks kept, strokes not fattened much, blank paper stays clean.
 import assert from "node:assert/strict";
-import { cleanGrey, textDirection } from "../../js/scanClean.js";
+import { cleanGrey, gentleGrey, textDirection } from "../../js/scanClean.js";
 
 const W = 1000, H = 1300;
 let pass = 0; const ok = (m, f) => { f(); pass++; console.log("ok  " + m); };
@@ -111,6 +111,26 @@ ok("a patch crowded with faint writing (half its pixels) keeps its writing", () 
 ok("evenly lit page with little grain works the same", () => {
     const E = cleanGrey(page({ shadow: false, grain: 2 }).y, W, H).out;
     assert.ok(mean(E, 20, 20, 70, 1290) > 250 && mean(E, 100, 151, 420, 152) < 90);
+});
+// The gentle clean scan for a sharp camera (Dec 3, Eddie's iPhone: the strong one turned printed = - + into black squares)
+ok("gentle (sharp camera): paper white in light and shadow, faint pencil darker than the camera saw it, blank stays blank", () => {
+    const P = page(), G = gentleGrey(P.y, W, H).out;
+    assert.ok(mean(G, 20, 20, 70, 1290) > 248 && mean(G, 940, 20, 990, 1290) > 248, "paper " + mean(G, 940, 20, 990, 1290).toFixed(0));
+    const cam = mean(P.y, 580, 151, 900, 152) / mean(P.y, 580, 160, 900, 170) * 255, out = mean(G, 580, 151, 900, 152);
+    console.log("    gentle: faint pencil " + cam.toFixed(0) + " (as the camera saw it, paper = 255) -> " + out.toFixed(0) + "; ordinary pencil -> " + mean(G, 100, 201, 420, 202).toFixed(0));
+    assert.ok(out < cam - 60, "faint " + out.toFixed(0)); assert.ok(mean(G, 100, 201, 420, 202) < 90);
+    const B = gentleGrey(page({ marks: false, grain: 7 }).y, W, H).out; let grey = 0; for (let i = 0; i < W * H; i++) if (B[i] < 200) grey++;
+    assert.ok(grey / (W * H) < 0.0005, "grey " + grey);
+});
+ok("gentle (sharp camera): small printed equals signs keep a clear gap between their bars", () => {
+    const y = new Float32Array(W * H).fill(225);
+    for (let k = 0; k < 40; k++) { const x0 = 100 + (k % 10) * 80, y0 = 200 + Math.floor(k / 10) * 60; for (const yy of [y0, y0 + 4]) for (let j = yy; j < yy + 2; j++) for (let i = x0; i < x0 + 14; i++) y[j * W + i] = 70; }
+    const soft = new Float32Array(W * H); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { let t = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) t += y[(j + dj) * W + i + di] * (di === 0 && dj === 0 ? 4 : 0.5); soft[j * W + i] = t / 8; }
+    for (let i = 0; i < W * H; i++) soft[i] += gauss() * 3;
+    const G = gentleGrey(soft, W, H).out; let gg = 0, gb = 0, n = 0;
+    for (let k = 0; k < 40; k++) { const x0 = 100 + (k % 10) * 80, y0 = 200 + Math.floor(k / 10) * 60; for (let i = x0 + 2; i < x0 + 12; i++) { gg += G[(y0 + 2) * W + i] + G[(y0 + 3) * W + i]; gb += G[y0 * W + i] + G[(y0 + 5) * W + i]; n += 2; } }
+    console.log("    equals signs: gap " + (gg / n).toFixed(0) + ", bars " + (gb / n).toFixed(0));
+    assert.ok(gg / n > gb / n + 60, "gap " + (gg / n).toFixed(0) + " vs bars " + (gb / n).toFixed(0)); assert.ok(gb / n < 80, "bars " + (gb / n).toFixed(0));
 });
 // Which way the writing runs (Dec 3: a sheet of two worksheets side by side was turned as if it were a page on its side)
 const sheet = (w, h, ink) => { const y = new Uint8ClampedArray(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) y[j * w + i] = Math.max(0, Math.min(255, (ink(i, j) ? 95 : 215 - 50 * i / w) + gauss() * 8)); return y; };

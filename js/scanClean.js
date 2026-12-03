@@ -301,3 +301,30 @@ export function textDirection(y, w, h) {
     const busy = tiles.slice(0, Math.ceil(tiles.length / 2)).map((t) => t.f).sort((a, b) => a - b), share = busy[Math.floor(busy.length / 2)];
     return { dir: share > 0.62 ? "across" : share < 0.38 ? "down" : "unsure", share: round(share) };
 }
+
+/**
+ * The gentle clean scan, for a sharp camera (Dec 3: on Eddie's iPhone, 1082 px across the page, the strong clean scan
+ * turned printed = - + signs into black squares and broke thin letters, while the photo read perfectly). Same paper
+ * level (shadows and uneven light gone, paper white), then the darkness is stretched, never forced to black or white:
+ * camera grain and paper texture go white, the darkest writing on the page goes black, everything between gets darker
+ * in proportion, so the soft edges that make small print readable are kept. No smoothing, no speck removal (a period
+ * stays), no thickening. y: brightness 0-255, w x h. Returns { out, stats }.
+ */
+export function gentleGrey(y, w, h) {
+    const n = w * h, paper = paperLevel(y, w, h), d = new Float32Array(n);
+    for (let i = 0; i < n; i++) d[i] = 1 - y[i] / Math.max(24, paper[i]);
+    const { c, sd } = localPaper(box(d, w, h), w, h, paper);
+    // white at or below: grain and paper texture (3 times this area's grain, never under 4% darker than the paper)
+    const lo = new Float32Array(n); for (let i = 0; i < n; i++) { d[i] -= c[i]; lo[i] = Math.max(0.04, 3 * sd[i] * 3); }   // sd is of the smoothed copy: about a third of the raw grain
+    // black at or above: most of the way to the core of this page's darkest marks, capped at 30% (see hi)
+    let ink = []; for (let i = 0; i < n; i += 2) if (d[i] > 2.5 * lo[i]) ink.push(d[i]);
+    const none = ink.length < n * 0.0003, core = none ? 0 : quantile(Float32Array.from(ink), 0.9); ink = null;
+    const hi = none ? 0.5 : Math.min(0.3, Math.max(0.2, 0.8 * core));   // never above 30% darker than the paper, so ordinary pencil is black even next to dark print
+    const out = new Uint8ClampedArray(n);
+    for (let i = 0; i < n; i++) {
+        let x = (d[i] - lo[i]) / Math.max(0.05, hi - lo[i]); x = x < 0 ? 0 : x > 1 ? 1 : x;
+        out[i] = Math.round(255 * (1 - x) * (1 - x));   // middle greys darker, so faint pencil stands out more than in the photo
+    }
+    let nsum = 0; for (let i = 0; i < n; i += 97) nsum += sd[i];
+    return { out, stats: { grain: round(nsum / Math.ceil(n / 97)), marks: round(core), specks: 0, mode: "gentle" } };
+}

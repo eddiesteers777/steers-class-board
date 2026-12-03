@@ -10,8 +10,8 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=12";
-const LINES = { across: "run across (left as it is)", down: "run down (page on its side, turned)", unsure: "could not tell (left as it is; use Rotate if needed)" };
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=13";
+const LINES = { across: "run across (left as it is)", down: "run down (page on its side, turned)", side: "run down (page on its side: asked to tap Turn left or Turn right)", unsure: "could not tell (left as it is; Turn left / Turn right if needed)" };
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -105,7 +105,11 @@ function convex(p) {
 /** Fix corners: one button for a single shot, one per half for a page taken in two halves. */
 function fixHtml(shot) {
     return shot.parts ? `<button class="pbtn ghost" data-fix="0">Fix top corners</button><button class="pbtn ghost" data-fix="1">Fix bottom corners</button>`
-        : `<button class="pbtn ghost" id="fix" data-fix="-1">Fix corners</button><button class="pbtn ghost" id="rot">Rotate</button>`;
+        : `<button class="pbtn ghost" id="fix" data-fix="-1">Fix corners</button><button class="pbtn ghost" data-turn="3">↺ Turn left</button><button class="pbtn ghost" data-turn="1">Turn right ↻</button>`;
+}
+/** A tall page whose lines run down: on its side, top on the left or the right (not guessed). */
+function sideHtml(shot) {
+    return shot.meta && shot.meta.sideways ? `<div class="scverdict warn" id="sideways">This page is on its side. Tap <b>↺ Turn left</b> or <b>Turn right ↻</b> to stand it up.</div>` : "";
 }
 /** Clean scan (default) or the plain photo: the student keeps whichever reads better. */
 function lookHtml(shot) {
@@ -117,8 +121,9 @@ function wireLook(c, shot, show) {
     b.onclick = () => { const look = shot.look === "photo" ? "clean" : "photo"; show({ ...shot, look, out: shot.looks[look] }); };
 }
 function wireFix(c, shot, show) {
-    const rot = $("#rot", c);   // a quarter turn clockwise, if the page came out on its side or upside down
-    if (rot) rot.onclick = async () => { rot.disabled = true; show(await finish({ ...shot, spin: ((shot.spin || 0) + 1) % 4 })); };
+    // a quarter turn either way, if the page came out on its side or upside down (Dec 3: one Rotate, clockwise only,
+    // took three taps for a page with its top on the right)
+    c.querySelectorAll("[data-turn]").forEach((b) => { b.onclick = async () => { c.querySelectorAll("[data-turn]").forEach((x) => { x.disabled = true; }); show(await finish({ ...shot, spin: ((shot.spin || 0) + +b.dataset.turn) % 4 })); }; });
     c.querySelectorAll("[data-fix]").forEach((b) => {
         b.onclick = () => {
             const i = +b.dataset.fix;
@@ -238,7 +243,7 @@ function testResult(shot) {
     const c = card(`<h1>Camera check</h1>
       <div class="scverdict ${cls}">${m.pageW} pixels across the page. ${esc(say)}</div>
       <p class="plead">The number is only a guide. The real test: <b>can you read the pencil below?</b></p>
-      ${warnHtml(q)}
+      ${warnHtml(q)}${sideHtml(shot)}
       <img class="scshot" src="${out.url}" alt="The scanned page">
       <dl class="scfacts" id="facts"></dl>
       <div class="prow"><button class="pbtn go" id="copy">Copy results</button>
@@ -248,7 +253,7 @@ function testResult(shot) {
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
         ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.found === "found" ? ", cut at the paper's edges" : m.cropped ? ", cut to the frame" : "")],
-        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []), ...(m.frames ? [["Frames combined", m.frames]] : []), ...(m.clean ? [["Saved as", (shot.look === "photo" ? "the photo" : "the clean scan") + " (pencil level " + m.clean.marks + ", grain " + m.clean.grain + ")"]] : []), ...(m.letter ? [["Shape", "set to letter paper (it measured " + m.letter + ", letter is 0.77)"]] : []), ...(m.turn ? [["Turned upright", m.turn === 1 ? "a quarter turn" : m.turn + " quarter turns"]] : []), ...(m.lines ? [["Lines of writing", LINES[m.lines]]] : []),
+        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []), ...(m.frames ? [["Frames combined", m.frames]] : []), ...(m.clean ? [["Saved as", (shot.look === "photo" ? "the photo" : "the clean scan" + (m.clean.mode === "gentle" ? ", gentle (sharp camera)" : "")) + " (pencil level " + m.clean.marks + ", grain " + m.clean.grain + ")"]] : []), ...(m.letter ? [["Shape", "set to letter paper (it measured " + m.letter + ", letter is 0.77)"]] : []), ...(m.turn ? [["Turned upright", m.turn === 1 ? "a quarter turn" : m.turn + " quarter turns"]] : []), ...(m.lines ? [["Lines of writing", LINES[m.lines]]] : []),
         ["Light", q.light + " (warns below " + LIGHT_MIN + ")"], ["Sharpness", q.sharp + " (warns below " + SHARP_MIN + ")"],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
@@ -275,7 +280,7 @@ function summary() {
         "Light: " + l.q.light + " (warns below " + LIGHT_MIN + "), sharpness: " + l.q.sharp + " (warns below " + SHARP_MIN + ")" + (l.q.warn.length ? ", warned: " + l.q.warn.join(", ") : "") + (l.moved ? ", corners moved by hand" : ""));
     if (l && l.found) lines.push("Paper found: " + foundSay(l.found, l.foundDetail));
     if (l && l.frames) lines.push("Frames combined: " + l.frames);
-    if (l && l.clean) lines.push("Saved as: " + (l.look === "photo" ? "the photo" : "the clean scan") + " (pencil level " + l.clean.marks + ", grain " + l.clean.grain + ", specks removed " + l.clean.specks + ")");
+    if (l && l.clean) lines.push("Saved as: " + (l.look === "photo" ? "the photo" : "the clean scan") + ", " + (l.clean.mode || "strong") + " (pencil level " + l.clean.marks + ", grain " + l.clean.grain + ", specks removed " + l.clean.specks + ")");
     if (l && l.letter) lines.push("Shape: set to letter paper (measured " + l.letter + ", letter is 0.77)");
     if (l && l.lines) lines.push("Lines of writing: " + LINES[l.lines]);
     if (l && l.turn) lines.push("Turned upright: " + l.turn + " quarter turn" + (l.turn > 1 ? "s" : ""));
@@ -472,7 +477,7 @@ function review(shot) {
     const label = S.slot ? "back" : "front";
     const c = card(`<h1>Can you read it?</h1>
       <p class="plead">Check your work is clear and the whole ${label} is in the picture${shot.parts ? ", with no line missing where the two halves meet" : ""}.</p>
-      ${warnHtml(shot.q)}
+      ${warnHtml(shot.q)}${sideHtml(shot)}
       <img class="scshot" src="${shot.out.url}" alt="The ${label} of your paper">
       <div class="prow"><button class="pbtn go" id="keep">Keep</button>${lookHtml(shot)}${fixHtml(shot)}<button class="pbtn ghost" id="retake">Retake</button></div>`);
     $("#keep", c).onclick = () => { S.pages[S.slot] = S.shot.out; S.shot = null; if (S.slot === 1) S.dropBack = false; drawHome(); };
