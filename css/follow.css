@@ -191,3 +191,15 @@ body.tmode .lntoolhost.big{flex:1;min-height:0}
 .lnsofar small{font:800 .78rem var(--ui);letter-spacing:.02em;color:var(--muted,#5B6B86)}
 .lnwl{margin:0;font-size:1.25rem;line-height:1.35;color:var(--navy)}
 .lnvask{margin:0;font:800 1.1rem var(--ui);color:var(--navy)}
+/* fill in the blanks on the notes card (Dec 3) */
+.lnfillq{line-height:2.1}
+.lnblank{font:inherit;font-size:1.15rem;font-weight:700;color:var(--navy);border:0;border-bottom:3px solid var(--sky);background:#F3F8FC;border-radius:8px 8px 0 0;padding:2px 8px;margin:0 4px;min-width:5ch;max-width:100%;vertical-align:baseline}
+.lnblank:focus{outline:3px solid var(--sky);outline-offset:2px}
+.lnblank.ok{border-bottom-color:#1F9D55;background:#E8F7EE;color:#14663A}
+.lnblank.no{border-bottom-color:#D64545;background:#FDECEC}
+.lnblank.empty{border-bottom-color:var(--amber)}
+.lnfillrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lnfillgo{min-height:48px;min-width:120px}
+.lnfillmsg{margin:0;font-weight:700;color:var(--navy)}
+.lnfillmsg.ok{color:#14663A}
+.lnfillsp{margin:0}

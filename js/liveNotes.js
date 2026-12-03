@@ -113,7 +113,7 @@ function boardCard() {
     if (lk && lk.kind === "notes") {
         const fr = A.frames(), f = fr[lk.i]; if (!f) return null;
         const q = f.blanks ? String(f.q).replace(/\[([^\]]+)\]/g, "_____") : f.q;
-        return { src: "n" + lk.i, k: f.kind, q: String(q || "").slice(0, 400), l: f.open ? f.lines.slice(0, 12).map((x) => String(x.m || "").slice(0, 200)) : [], a: "", ans: keyOf(f), bid: f.bid || "" };
+        return withBlanks({ src: "n" + lk.i, k: f.kind, q: String(q || "").slice(0, 400), l: f.open ? f.lines.slice(0, 12).map((x) => String(x.m || "").slice(0, 200)) : [], a: "", ans: keyOf(f), bid: f.bid || "" }, f, false);
     }
     if (lk && lk.kind === "slide" && lk.sc) {   // a problem slide that plays as the whiteboard with its own words
         const sc = lk.sc;
@@ -127,13 +127,47 @@ function boardCard() {
         const fr = A.frames(); if (!fr.length) return null;
         const i = Math.min(S.note, fr.length - 1), f = fr[i], shown = f.open ? f.lines.length : Math.min(S.step, f.lines.length);
         const q = f.blanks ? (S.show ? String(f.q).replace(/\[([^\]]+)\]/g, "$1") : String(f.q).replace(/\[([^\]]+)\]/g, "_____")) : f.q;
-        return { src: "n" + i, k: f.kind, q: String(q || "").slice(0, 400), l: f.lines.slice(0, shown).map((x) => String(x.m || "").slice(0, 200)), a: S.show && f.ans && !f.blanks ? String(f.ans).slice(0, 200) : "", ans: keyOf(f), bid: f.bid || "" };
+        return withBlanks({ src: "n" + i, k: f.kind, q: String(q || "").slice(0, 400), l: f.lines.slice(0, shown).map((x) => String(x.m || "").slice(0, 200)), a: S.show && f.ans && !f.blanks ? String(f.ans).slice(0, 200) : "", ans: keyOf(f), bid: f.bid || "" }, f, S.show);
     }
     if (S.screen === "bell") {
         const d = A.day(), ps = (d && d.problems) || [], p = ps[Math.min(S.prob, ps.length - 1)]; if (!p) return null;
         return { src: "b" + S.prob, k: "Bellringer · Problem " + (Math.min(S.prob, ps.length - 1) + 1), q: String(p.q || "").slice(0, 400), l: [], a: S.show ? String(p.a || "").slice(0, 200) : "", ans: String(p.a || ""), bid: p.bankId || "" };
     }
     return null;
+}
+/* ---------- Fill in the blanks (Eddie, 2026-12-03: "Yes" to students typing the missing word on the notes card) ----------
+   A notes card with [blanks] (the Vocabulary cards from the plan) shows typing boxes on every Chromebook. Students tap Check:
+   each box turns right or not, and right ones stay. The words stay on this Remote: the room only says how many blanks there
+   are, until the board shows the words. A near miss in spelling counts, with the right spelling shown. */
+const MAXB = 8;
+/** The card's blanks, for the students (f: which card, how many, shown yet) and for checking here (w: the words). */
+function withBlanks(c, f, shown) {
+    if (!f.blanks) return c;
+    const w = [...String(f.q || "").matchAll(/\[([^\]]+)\]/g)].map((m) => m[1].trim()).slice(0, MAXB);
+    if (!w.length) return c;
+    c.f = { id: c.src, n: w.length, sh: shown ? 1 : 0 }; c.w = w; return c;
+}
+/** What the room shows of a card: never the words of its blanks. */
+const nowOf = (c) => (c ? Object.assign({ k: c.k, q: c.q, l: c.l, a: c.a }, c.f ? { f: c.f } : {}) : null);
+const nowSigOf = (c) => JSON.stringify(c ? [c.k, c.q, c.l, c.a, c.f || 0] : null);
+const fillNorm = (t) => String(t || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9.\/'-]+/g, " ").trim().replace(/^(a|an|the) /, "");
+function editDist(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    let prev = Array.from({ length: b.length + 1 }, (x, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+    }
+    return prev[b.length];
+}
+/** One blank: 1 right, 2 right but spelled a little off, 0 not right, -1 left empty. */
+export function fillMark(typed, word) {
+    const t = fillNorm(typed), w = fillNorm(word);
+    if (!t) return -1;
+    if (t === w || V.sameAnswer(typed, word)) return 1;
+    const lim = w.length >= 9 ? 2 : w.length >= 5 ? 1 : 0;
+    return lim && !/\d/.test(w) && editDist(t, w) <= lim ? 2 : 0;
 }
 /* ---------- Today's problems (Eddie, 2026-12-02: "push any problem from the guided notes to their screens. like bellringer
    problems, examples, exit tickets, and they can submit their answer, I get a percent of who got it wrong and right") ----------
@@ -175,11 +209,17 @@ function keyOf(f) {
 /** Copy the board's card to the room, so students can follow along. Only when it changes. */
 function followBoard() {
     if (!hosting || !running()) return;
-    const c = boardCard(), sig = JSON.stringify(c ? [c.k, c.q, c.l, c.a] : null);
+    const c = boardCard(), sig = nowSigOf(c);
     autoSoon(c);
     if (sig === nowSig) return;
     nowSig = sig; clearTimeout(nowTimer);
-    nowTimer = setTimeout(() => { if (!running()) return; H.now = c ? { k: c.k, q: c.q, l: c.l, a: c.a } : null; A.store().rooms.save("rooms/" + H.code, roomDoc()).catch(() => {}); }, 350);
+    nowTimer = setTimeout(() => {
+        if (!running()) return; H.now = nowOf(c);
+        // Back on a fill-in card: students who already typed in it get their boxes back.
+        const done = c && c.f && H.fl && H.fl[c.f.id];
+        if (done) { const s = new Set(["room"]); Object.keys(done).forEach((id) => { if (P(id)) s.add(id); }); flush(s); }
+        else A.store().rooms.save("rooms/" + H.code, roomDoc()).catch(() => {});
+    }, 350);
 }
 
 /* ---------- Send on Next (Eddie, 2026-12-02: "have it just go to the next problem when I hit next on my Promethean board or
@@ -259,6 +299,18 @@ function handle(id, d, sends) {
         const r = ci && ci.open && ci.vote && inCi(ci, id) ? ci.res[id] : null;
         if (r && !r.none) r.s = Math.max(1, Math.min(3, Math.round(+k.g) || 0));
     }
+    // Fill in the blanks: g is the card, then one word per blank. Only the card on the board, before its words show.
+    if (k && k.to === "fill" && (+k.n || 0) > p.sk && Array.isArray(k.g)) {
+        p.sk = +k.n;
+        const c = boardCard(), src = String(k.g[0] || "");
+        if (c && c.f && c.f.id === src && !c.f.sh) {
+            const fl = H.fl || (H.fl = {}), all = fl[src] || (fl[src] = {}), e = all[id] || {};
+            const t = c.w.map((w, i) => (e.ok && e.ok[i] > 0 ? e.t[i] : String(k.g[i + 1] == null ? "" : k.g[i + 1]).slice(0, 40)));
+            const ok = c.w.map((w, i) => (e.ok && e.ok[i] > 0 ? e.ok[i] : fillMark(t[i], w)));
+            const right = ok.every((o) => o > 0);
+            all[id] = { t, ok, sp: c.w.map((w, i) => (ok[i] === 2 ? w : "")), n: (e.n || 0) + 1, f: e.n ? e.f : right ? 1 : 0, at: Date.now() };
+        }
+    }
     sends.add(id);
 }
 /** What a check-in is called on the Remote and the board. */
@@ -273,6 +325,8 @@ function view(id) {
     p.sn = (p.sn || 0) + 1;
     const out = { n: p.sn, nm: p.nm, got: ci && r && !r.none ? { q: ci.n, y: r.y } : null, help: !!(ci && ci.open && r && r.help), fb: null,
         cin: ci && ci.open && inCi(ci, id) ? ci.n : 0, st: H.stp && (!Array.isArray(H.stp.to) || H.stp.to.includes(id)) ? H.stp.n : 0 };
+    const f = H.now && H.now.f, e = f && H.fl && H.fl[f.id] && H.fl[f.id][id];
+    if (e) out.fl = { id: f.id, t: e.t, ok: e.ok, sp: e.sp, n: e.n };
     if (ci && r && !r.none && ((ci.tell === "now" && !ci.vote) || !ci.open)) out.fb = { q: ci.n, ok: r.ok, y: r.y, a: r.ok === false ? ci.a : "", wb: ci.wb ? 1 : 0 };
     return out;
 }
@@ -320,7 +374,7 @@ async function openRoom() {
         const d = A.day(), l = A.lesson();
         H = { v: 1, code, status: "open", per, title: (d && d.notes && d.notes.title) || (d && d.title) || (l && l.cls) || "Today's notes", mode: choice.names, names, taken: [],
             tell: choice.tell, work: choice.work, players: {}, ci: null, past: [], now: null, show: null, board: "", host: PAGE, hb: Date.now(), at: Date.now() };
-        nowSig = ""; const c = boardCard(); H.now = c ? { k: c.k, q: c.q, l: c.l, a: c.a } : null; nowSig = JSON.stringify(c ? [c.k, c.q, c.l, c.a] : null);
+        nowSig = ""; const c = boardCard(); H.now = nowOf(c); nowSig = nowSigOf(c);
         await A.store().rooms.save("rooms/" + code, roomDoc());
         hosting = true; loaded = true; await A.store().save("games/notes", clean(Object.assign({}, H, { codes: CODES }))); takeHost();
     } catch (e) { note = (e && e.message && !e.code ? e.message : "Could not start live notes (" + ((e && e.code) || "connection") + ")."); H = null; hosting = false; }
@@ -889,6 +943,7 @@ export function drawNotesPanel(force) {
 }
 /** Check-in tab: the open check-in, or the last one with its follow-ups. */
 function nowTab(p, head, ci, n) {
+    if (!(ci && ci.open)) fillBox(p);
     if (!ci) {
         p.append(el("p", "gpnote", n ? "Nothing sent yet." : "Waiting for students to join. Anything you send waits for them."));
         if (H.auto !== 0) p.append(el("p", "gpnote", "Press Next on the board: each Bellringer and Guided Notes problem goes to the Chromebooks as you reach it."));
@@ -914,6 +969,31 @@ function nowTab(p, head, ci, n) {
     if (ci.open) toolRow(p, ci);
     if (!ci.open && H.auto !== 0) p.append(el("p", "gpnote", "Next on the board sends the next problem. Or tap Send next for any other."));
     if (peek && P(peek)) peekBox(p, ci, peek);
+}
+/** Fill in the blanks on the board's card: how many sent, how many got every blank, and each word. */
+function fillBox(p) {
+    const c = boardCard(); if (!c || !c.f) return;
+    const all = (H.fl && H.fl[c.f.id]) || {}, ids = Object.keys(all).filter((id) => P(id)), n = Object.keys(H.players).length;
+    const box = el("div", "lnfill"), top = el("div", "lnfillhead");
+    top.append(el("b", null, "Fill in the blanks"), el("span", null, c.k));
+    box.append(top);
+    if (!ids.length) { box.append(el("p", "gpnote", n ? "The blanks are on their Chromebooks. Nobody has checked yet." : "Students who join see typing boxes for each blank.")); p.append(box); return; }
+    const done = ids.filter((id) => all[id].ok.every((o) => o > 0)), first = ids.filter((id) => all[id].f);
+    const nums = el("div", "lnfillnums");
+    [[ids.length + " of " + n, "checked"], [done.length, "got every blank"], [first.length, "on the first try"]].forEach(([v, t]) => { const d = el("div"); d.append(el("b", null, String(v)), el("small", null, t)); nums.append(d); });
+    box.append(nums);
+    const list = el("div", "lnfillwords");
+    c.w.forEach((w, i) => {
+        const got = ids.filter((id) => all[id].ok[i] > 0).length, row = el("div", "lnfillw");
+        const bar = el("i"); bar.style.width = Math.round((got / ids.length) * 100) + "%";
+        const track = el("span", "lnfilltrack"); track.append(bar);
+        row.append(el("b", null, w), track, el("small", null, got + " of " + ids.length));
+        list.append(row);
+    });
+    box.append(list);
+    const not = ids.filter((id) => !all[id].ok.every((o) => o > 0)).map((id) => P(id).nm).sort();
+    if (not.length) box.append(el("p", "gpnote", "Still fixing: " + not.join(", ")));
+    p.append(box);
 }
 /** Send tab: one tap for today's problems; the bank or a typed problem one step away. */
 function sendTab(p, ci, n) {
