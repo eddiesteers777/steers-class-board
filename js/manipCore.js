@@ -7,7 +7,7 @@
      line      Line explorer        two points on a grid; slope triangle and y = mx + b (8.7–8.9, Alg I)
      xform     Transformations      slide, flip, turn, dilate a shape; coordinates and the rule (8.22–8.24)
      pyth      Pythagorean squares  a right triangle with a square on each side (8.26–8.28)
-     counters  Integer counters     two-colour counters and zero pairs (7.4, 7.5)
+     counters  Integer counters     two-colour counters and zero pairs (7.4, 7.5); x tiles for adding and subtracting expressions (7.6)
      angle     Angle explorer       parallel lines cut by a transversal, and a triangle's corners torn onto a line (8.25)
      area      Expression area model  a(bx + c) as tiles or an area box, expand and factor (7.6, 7.7)
      nl        Rational number line  jumps with fractions and decimals, subtracting as adding the opposite, distance (7.5)
@@ -16,7 +16,12 @@
      tape      Tape diagram         percent of a whole, and ratios as equal units; solved one step at a time (7.RP)
      ratio     Ratio lab            a rate as a ratio table, a double number line and a graph together; the unit rate,
                                     with fractions too; is it proportional? (7.RP.1-3, 8.EE.5)
+     story     Story graph          a walk as a story, a walker and a distance-time graph; increasing, decreasing,
+                                    constant, linear or not; match a story to its graph (8.F.3, 8.F.5)
+     cmp       Compare functions    two functions shown different ways (table, graph, equation, words); which has the
+                                    greater rate of change and starting value, and where they meet (8.F.2, 8.F.4)
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
+     circ      Circle lab           roll a circle out to see C = πd; cut it into wedges that make a near rectangle, A = πr² (7.G.4)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
      calc      Basic calculator     + − × ÷ and percent, with the order of operations
      sci       Scientific calculator powers, roots, trig, logs, Ans and fraction answers
@@ -27,7 +32,7 @@
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "ratio", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "circ", "ratio", "story", "cmp", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -344,7 +349,7 @@ function cleanPy(o) { const d = pyDefault(); if (!o || typeof o !== "object") re
 
 /* ---------- Integer counters ---------- */
 export const CT_MAX = 20;
-export function ctDefault() { return { p: 3, n: 5, pr: false }; }
+export function ctDefault() { return { p: 3, n: 5, pr: false, m: "int", e: [2, 7, 5, -1], op: "−", s: 0, fl: 0, z: [0, 0] }; }
 export const ctValue = (K) => K.p - K.n;
 /** Take one away. Returns "" or why not (no counter of that kind: add a zero pair first). */
 export function ctTake(K, kind) {
@@ -354,7 +359,95 @@ export function ctTake(K, kind) {
 export function ctAdd(K, kind, n = 1) { const k = kind === "p" ? "p" : "n"; if (K[k] + n > CT_MAX) return "The mat holds " + CT_MAX + " of each."; K[k] += n; return ""; }
 export function ctPair(K) { if (K.p >= CT_MAX || K.n >= CT_MAX) return "The mat holds " + CT_MAX + " of each."; K.p++; K.n++; return ""; }
 export function ctClear(K) { const z = Math.min(K.p, K.n); K.p -= z; K.n -= z; return z; }
-function cleanCt(o) { const d = ctDefault(); if (!o || typeof o !== "object") return d; return { p: cint(o.p, 0, CT_MAX, 0), n: cint(o.n, 0, CT_MAX, 0), pr: !!o.pr }; }
+/** Saved flips kept to the tiles in the tray; all of them flipped means the step already moved on, so none. */
+function xtFl(v, e) { const all = (1 << (Math.abs(e[2]) + Math.abs(e[3]))) - 1, f = v & all; return f === all ? 0 : f; }
+function cleanCt(o) {
+    const d = ctDefault(); if (!o || typeof o !== "object") return d;
+    const e = Array.isArray(o.e) && o.e.length === 4 ? o.e.map((v, i) => cint(v, -(i % 2 ? XT_N : XT_X), i % 2 ? XT_N : XT_X, d.e[i])) : d.e;
+    if (!e[0] && !e[1]) e[1] = 1; if (!e[2] && !e[3]) e[3] = 1;
+    return { p: cint(o.p, 0, CT_MAX, 0), n: cint(o.n, 0, CT_MAX, 0), pr: !!o.pr, m: o.m === "expr" ? "expr" : "int", e, op: o.op === "+" ? "+" : "−", s: cint(o.s, 0, 4, 0),
+        fl: xtFl(cint(o.fl, 0, 16383, 0), e), z: Array.isArray(o.z) ? [cint(o.z[0], 0, XT_X, 0), cint(o.z[1], 0, XT_N, 0)] : [0, 0] };
+}
+
+/* ---------- x tiles: adding and subtracting expressions (7.6) ----------
+   (ax + b) ± (cx + d) on one mat. Steps: 0 the first expression on the mat and the second beside it; 1 subtracting flips
+   every tile of the second (−(5x − 1) is −5x + 1), skipped when adding; 2 the tiles join the mat; 3 like terms side by
+   side with their zero pairs boxed; 4 the zero pairs gone, which leaves the answer. */
+export const XT_X = 5, XT_N = 9;
+/** ax + b as text: "2x + 7", "−5x − 1", "x", "−x", "7", "0". */
+export function xtLin(a, b) {
+    const xs = a === 0 ? "" : a === 1 ? "x" : a === -1 ? "−x" : (a < 0 ? "−" : "") + Math.abs(a) + "x";
+    if (!xs) return b < 0 ? "−" + -b : String(b);
+    return b ? xs + (b < 0 ? " − " + -b : " + " + b) : xs;
+}
+/** The answer, [x's, ones]. */
+export const xtAns = (K) => { const [a, b, c, d] = K.e, sg = K.op === "−" ? -1 : 1; return [a + sg * c, b + sg * d]; };
+/** The problem as written: "(2x + 7) − (5x − 1)". */
+export const xtProb = (K) => "(" + xtLin(K.e[0], K.e[1]) + ") " + K.op + " (" + xtLin(K.e[2], K.e[3]) + ")";
+/** The whole sentence; "= ?" until the last step. */
+export const xtSum = (K, hide) => xtProb(K) + " = " + (hide || K.s < 4 ? "?" : xtLin(...xtAns(K)));
+/** The lines of written work up to step s: each { t, why }. */
+export function xtWork(K) {
+    const [a, b, c, d] = K.e, sg = K.op === "−" ? -1 : 1, C = sg * c, D = sg * d, out = [{ t: xtProb(K), why: "" }];
+    const term = (v, x, first) => (first ? (v < 0 ? "−" : "") : v < 0 ? " − " : " + ") + (x ? (Math.abs(v) === 1 ? "" : Math.abs(v)) + "x" : Math.abs(v));
+    if (K.s >= 1 && K.op === "−") out.push({ t: "(" + xtLin(a, b) + ") + (" + xtLin(C, D) + ")", why: "Subtracting is adding the opposite: flip every tile" });
+    if (K.s >= 3) {
+        const parts = [[a, 1], [C, 1], [b, 0], [D, 0]].filter(([v]) => v);
+        out.push({ t: parts.length ? parts.map(([v, x], i) => term(v, x, !i)).join("") : "0", why: "Like terms together: x tiles with x tiles, ones with ones" });
+    }
+    if (K.s >= 4) out.push({ t: xtLin(...xtAns(K)), why: "Zero pairs are worth 0, so they go" });
+    return out;
+}
+/** Next step; adding skips the flip. */
+export function xtNext(K) { if (K.s >= 4) return false; K.s = K.s === 0 && K.op === "+" ? 2 : K.s + 1; K.fl = 0; return true; }
+export function xtBack(K) { if (K.s <= 0) return false; K.s = K.s === 2 && K.op === "+" ? 0 : K.s - 1; K.fl = 0; if (K.s < 2) K.z = [0, 0]; return true; }
+/* Hands on (Dec 2, Eddie: yes to draggable tiles). Subtracting: tap each tile of the second expression to flip it
+   (K.fl, one bit a tile, x tiles first); the last one flips and the step moves on. On one mat: drag a tile onto its
+   opposite and the zero pair goes (K.z, pairs gone: x tiles, ones); the last pair goes and the answer is what's left. */
+/** The second expression's tiles in the tray, as set (not flipped): [{ x, neg }]. */
+export function xtTray(K) { const [, , c, d] = K.e, t = []; for (let i = 0; i < Math.abs(c); i++) t.push({ x: true, neg: c < 0 }); for (let i = 0; i < Math.abs(d); i++) t.push({ x: false, neg: d < 0 }); return t; }
+export const xtFlipped = (K, i) => !!((K.fl || 0) & (1 << i));
+/** Flip tray tile i. "all" when that was the last one and the step moved on; false when there is nothing to flip now. */
+export function xtFlip(K, i) {
+    const n = xtTray(K).length; if (K.s !== 0 || K.op !== "−" || i < 0 || i >= n) return false;
+    K.fl = (K.fl || 0) ^ (1 << i);
+    if (K.fl === (1 << n) - 1) { K.fl = 0; K.s = 1; return "all"; }
+    return true;
+}
+/** The zero pairs on one mat, once the second expression has joined it: [x tile pairs, ones pairs]. */
+export function xtPairs(K) {
+    const [a, b, c, d] = K.e, sg = K.op === "−" ? -1 : 1, z = (p, q) => (p * q < 0 ? Math.min(Math.abs(p), Math.abs(q)) : 0);
+    return [z(a, sg * c), z(b, sg * d)];
+}
+/** Zero pairs still on the mat: [x, ones]. */
+export const xtLeft = (K) => { const P = xtPairs(K), Z = K.z || [0, 0]; return [Math.max(0, P[0] - Z[0]), Math.max(0, P[1] - Z[1])]; };
+/** Drop tile a ({ x, neg }) on tile b. { why: null, done } when they cancel as a zero pair (done: that was the last one, and
+    the step moves on to the answer); else { why } says why not. */
+export function xtDrop(K, a, b) {
+    if (K.s !== 2) return { why: "" };
+    if (a.x !== b.x) return { why: "Only like terms combine: an x tile and a 1 aren't alike." };
+    if (a.neg === b.neg) return { why: "Those are alike, but they don't cancel. A zero pair is a tile and its opposite." };
+    const i = a.x ? 0 : 1, L = xtLeft(K); if (!L[i]) return { why: "" };
+    K.z = (K.z || [0, 0]).slice(); K.z[i]++;
+    const done = !xtLeft(K)[0] && !xtLeft(K)[1];
+    if (done) K.s = 4;
+    return { why: null, done };
+}
+/** Change one number of the problem by k; false past the ends or when an expression would be just 0. */
+export function xtStep(K, i, k) {
+    const v = K.e[i] + k, lim = i % 2 ? XT_N : XT_X;
+    if (Math.abs(v) > lim) return false;
+    const e = K.e.slice(); e[i] = v;
+    if ((!e[0] && !e[1]) || (!e[2] && !e[3])) return false;
+    K.e = e; K.s = 0; K.fl = 0; K.z = [0, 0]; return true;
+}
+/** A new problem: x's on both sides, at least one negative, and usually a zero pair to cancel. */
+export function xtNew(K, rnd = Math.random) {
+    const pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)), nz = (lim) => { let v = 0; while (!v) v = pick(-lim, lim); return v; };
+    let n = 0, e;
+    do { e = [nz(4), nz(8), nz(4), nz(8)]; n++; } while (n < 40 && (e.every((v) => v > 0) || (e[0] === e[2] && e[1] === e[3])));
+    K.e = e; K.op = rnd() < 0.6 ? "−" : "+"; K.s = 0; K.fl = 0; K.z = [0, 0];
+}
 
 /* ---------- Angle explorer ---------- */
 /* Two parallel lines cut by a transversal, angles numbered 1–8 (1 top left, 2 top right, 3 bottom left, 4 bottom right
@@ -415,7 +508,8 @@ function cleanAng(o) {
    of pairs and asks whether each input has exactly one output. */
 export const FN_A = 6, FN_B = 12, FN_IN = 10, FN_MAX = 8;   // rule limits, input limit, inputs kept
 export const FN_VIEWS = ["table", "map", "graph"];
-export const fnDefault = () => ({ m: "mach", a: 2, b: 1, q: false, hide: false, ins: [], v: "table", ps: [], g: "", sh: false });
+export const fnDefault = () => ({ m: "mach", a: 2, b: 1, q: false, hide: false, ins: [], v: "table", ps: [], g: "", sh: false, so: false, gs: "" });
+export const FN_GS = 40;   // the longest rule the class can type to test
 /** The rule's output for x. */
 export const fnOut = (F, x) => F.a * (F.q ? x * x : x) + F.b;
 const fsg = (n, first) => (n < 0 ? (first ? "−" : " − ") : first ? "" : " + ");
@@ -433,7 +527,28 @@ export function fnMystery(F, rnd = Math.random) {
     const pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
     let a, b, q, n = 0;
     do { q = rnd() < 0.2; a = q ? pick(1, 2) : pick(-3, 4) || 3; b = pick(-6, 6); n++; } while (n < 20 && a === F.a && b === F.b && q === F.q);
-    Object.assign(F, { a, b, q, hide: true, ins: [] });
+    Object.assign(F, { a, b, q, hide: true, ins: [], gs: "" });
+}
+/** The class's rule g (a function of x) against the machine's, at every whole input from −FN_IN to FN_IN.
+    { ok: true }, or { ok: false, x, mine, real }: an input where they differ. An input already tried comes first (the
+    class could have seen it), then the one nearest 0. mine is null when the class's rule has no value there. */
+export function fnTry(F, g) {
+    const at = (x) => { let v; try { v = g(x); } catch (e) { v = NaN; } return Number.isFinite(v) ? v : null; };
+    const off = (x) => { const v = at(x); return v == null || Math.abs(v - fnOut(F, x)) > 1e-9; };
+    let x = F.ins.slice().reverse().find(off);
+    if (x == null) for (let d = 0; d <= FN_IN && x == null; d++) { if (off(d)) x = d; else if (d && off(-d)) x = -d; }
+    if (x == null) return { ok: true };
+    const v = at(x);
+    return { ok: false, x, mine: v == null ? null : +v.toFixed(4), real: fnOut(F, x) };
+}
+/** The pairs in order of x, each once, with how y changed from the one before: [{ x, y, dx, dy }] (dx, dy are null on
+    the first). lin: true when every step has the same rate (y change ÷ x change), false when it doesn't, null under 3. */
+export function fnSteps(F) {
+    const seen = new Map(); fnPairs(F).forEach(([x, y]) => seen.set(x, y));
+    const xs = [...seen.keys()].sort((a, b) => a - b);
+    const rows = xs.map((x, i) => ({ x, y: seen.get(x), dx: i ? x - xs[i - 1] : null, dy: i ? seen.get(x) - seen.get(xs[i - 1]) : null }));
+    const rates = rows.slice(1).map((r) => r.dy / r.dx);
+    return { rows, lin: rows.length < 3 ? null : rates.every((r) => Math.abs(r - rates[0]) < 1e-9) };
 }
 /** Is a set of pairs a function? If not, the first input that goes to two outputs, and those outputs. */
 export function fnTest(ps) {
@@ -460,7 +575,7 @@ function cleanFn(o) {
     const d = fnDefault(); if (!o || typeof o !== "object") return d;
     const ins = (Array.isArray(o.ins) ? o.ins : []).map((v) => int(v, NaN)).filter((v) => Number.isFinite(v) && Math.abs(v) <= FN_IN).slice(-FN_MAX);
     const ps = (Array.isArray(o.ps) ? o.ps : []).filter((q) => Array.isArray(q) && q.length === 2).map((q) => [cint(q[0], -20, 20, 0), cint(q[1], -40, 40, 0)]).slice(0, 8);
-    return { m: o.m === "test" ? "test" : "mach", a: cint(o.a, -FN_A, FN_A, 2), b: cint(o.b, -FN_B, FN_B, 1), q: !!o.q, hide: !!o.hide, ins, v: FN_VIEWS.includes(o.v) ? o.v : "table", ps, g: o.g === "f" || o.g === "n" ? o.g : "", sh: !!o.sh };
+    return { m: o.m === "test" ? "test" : "mach", a: cint(o.a, -FN_A, FN_A, 2), b: cint(o.b, -FN_B, FN_B, 1), q: !!o.q, hide: !!o.hide, ins, v: FN_VIEWS.includes(o.v) ? o.v : "table", ps, g: o.g === "f" || o.g === "n" ? o.g : "", sh: !!o.sh, so: !!o.so, gs: typeof o.gs === "string" ? o.gs.slice(0, FN_GS) : "" };
 }
 
 /* ---------- Expression area model ---------- */
@@ -505,7 +620,7 @@ function cleanEx(o) {
 /* ---------- Rational number line ---------- */
 /* Every value is a whole number of steps of 1/d (p = −6 with d = 4 is −1½), so the sums are always exact. */
 export const NL_MAX = 10, NL_DENS = [2, 3, 4, 5, 8, 10];   // values stay within −10..10
-export const nlDefault = () => ({ m: "add", d: 4, f: "frac", op: "+", p: -6, q: 11, a: -10, b: 5, hide: false, rv: false });
+export const nlDefault = () => ({ m: "add", d: 4, f: "frac", op: "+", p: -6, q: 11, a: -10, b: 5, hide: false, rv: false, xm: 0, xc: 4, xb: 3, xs: 3 });
 /** Where the jump lands, in steps. */
 export const nlEnd = (N) => (N.op === "−" ? N.p - N.q : N.p + N.q);
 /** The move the jump makes: subtracting q is adding −q. */
@@ -532,6 +647,7 @@ export function nlText(n, d, f) {
 const nlPar = (n, d, f) => (n < 0 ? "(" + nlText(n, d, f) + ")" : nlText(n, d, f));
 /** The whole sentence, as plain text: "−1 1/2 + 2 3/4 = 1 1/4" or "|1 1/4 − (−2 1/2)| = 3 3/4". */
 export function nlSum(N, hideAns) {
+    if (N.m === "abs") { const v = abSols(N); return abEq(N) + ": " + (hideAns ? "x = ?" : abAns(v)); }
     if (N.m === "dist") return "|" + nlText(N.b, N.d, N.f) + " − " + nlPar(N.a, N.d, N.f) + "| = " + (hideAns ? "?" : nlText(Math.abs(N.b - N.a), N.d, N.f));
     return nlText(N.p, N.d, N.f) + " " + N.op + " " + nlPar(N.q, N.d, N.f) + " = " + (hideAns ? "?" : nlText(nlEnd(N), N.d, N.f));
 }
@@ -557,6 +673,7 @@ export function nlDen(N, d) {
 }
 /** A new problem in the current step size: a start and a jump that cross 0 more often than not. */
 export function nlNew(N, rnd = Math.random) {
+    if (N.m === "abs") { abNew(N, rnd); return; }
     const d = N.d, pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)), R = 4 * d;
     let n = 0;
     do {
@@ -569,10 +686,72 @@ export function nlNew(N, rnd = Math.random) {
 function cleanNl(o) {
     const D = nlDefault(); if (!o || typeof o !== "object") return D;
     const d = NL_DENS.includes(+o.d) ? +o.d : D.d, L = NL_MAX * d;
-    const N = { m: o.m === "dist" ? "dist" : "add", d, f: o.f === "dec" ? "dec" : "frac", op: o.op === "−" ? "−" : "+",
-        p: cint(o.p, -L, L, D.p), q: cint(o.q, -L, L, D.q), a: cint(o.a, -L, L, D.a), b: cint(o.b, -L, L, D.b), hide: !!o.hide, rv: !!o.rv };
+    const xm = AB_MS.includes(+o.xm) ? +o.xm : D.xm, xc = cint(o.xc, -AB_C, AB_C, D.xc);
+    let xb = cint(o.xb, -AB_B, AB_B, D.xb); if (abSame(xm, xc, xb)) xb += 1;
+    const N = { m: o.m === "dist" || o.m === "abs" ? o.m : "add", d, f: o.f === "dec" ? "dec" : "frac", op: o.op === "−" ? "−" : "+",
+        p: cint(o.p, -L, L, D.p), q: cint(o.q, -L, L, D.q), a: cint(o.a, -L, L, D.a), b: cint(o.b, -L, L, D.b), hide: !!o.hide, rv: !!o.rv, xm, xc, xb, xs: cint(o.xs, 0, 3, 3) };
     if (!nlIn(nlEnd(N), d)) N.q = 0;
     return N;
+}
+
+/* ---------- absolute value equations on the line: |x − c| = mx + b (Alg I.8, Alg I.11) ----------
+   Split into two cases, x − c = mx + b and x − c = −(mx + b), solve each, then put each answer back in. An answer is
+   extraneous when the right side, mx + b, is negative there: an absolute value is never negative. Values are whole
+   numbers; answers are exact fractions [n, d] with d > 0. xs is how many steps show while the answer is hidden:
+   0 the equation, 1 the two cases, 2 the answers each case gives, 3 the check. */
+export const AB_MS = [0, 1, -1, 2, -2], AB_C = 5, AB_B = 6;
+const frac = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return [n / g, d / g]; };
+/** True when one case is true for every x (|x − 4| = x − 4 holds for all x ≥ 4): left out, it isn't an equation to solve. */
+export const abSame = (m, c, b) => (m === 1 && b === -c) || (m === -1 && b === c);
+/** "x − 4", "x + 3", "x". */
+export const abIn = (c) => (c > 0 ? "x − " + c : c < 0 ? "x + " + -c : "x");
+/** mx + b as text: "3", "x − 2", "−2x + 5", "2x", "0". */
+export function abLin(m, b) {
+    const xs = m === 0 ? "" : m === 1 ? "x" : m === -1 ? "−x" : (m < 0 ? "−" : "") + Math.abs(m) + "x";
+    if (!xs) return b < 0 ? "−" + -b : String(b);
+    return b ? xs + (b < 0 ? " − " + -b : " + " + b) : xs;
+}
+export const abEq = (N) => "|" + abIn(N.xc) + "| = " + abLin(N.xm, N.xb);
+/** The two cases, each solved and checked: { k, eq, x: [n, d] | null, ok, dup, rhs: [n, d] }. */
+export function abCases(N) {
+    const m = N.xm, c = N.xc, b = N.xb, out = [];
+    [[1, m, b, b + c, 1 - m], [2, -m, -b, c - b, 1 + m]].forEach(([k, mm, bb, top, bot]) => {
+        const C = { k, eq: abIn(c) + " = " + abLin(mm, bb), x: null, ok: false, dup: false, rhs: null };
+        if (bot) {
+            C.x = frac(top, bot); C.rhs = frac(m * C.x[0] + b * C.x[1], C.x[1]); C.ok = C.rhs[0] >= 0;
+            C.dup = out.some((o) => o.x && o.x[0] === C.x[0] && o.x[1] === C.x[1]);
+        }
+        out.push(C);
+    });
+    return out;
+}
+/** The answers that work, smallest first, as fractions. */
+export const abSols = (N) => abCases(N).filter((C) => C.ok && !C.dup).map((C) => C.x).sort((p, q) => p[0] / p[1] - q[0] / q[1]);
+/** "x = 1 or x = 7", "x = 3", "no solution". */
+export const abAns = (v) => (v.length ? v.map((x) => "x = " + fracText(x)).join(" or ") : "no solution");
+/** Change c or b by k; false (and no change) past the ends or onto an equation that is true for every x. */
+export function abStep(N, key, k) {
+    const v = N[key] + k, lim = key === "xc" ? AB_C : AB_B;
+    if (Math.abs(v) > lim || abSame(N.xm, key === "xc" ? v : N.xc, key === "xb" ? v : N.xb)) return false;
+    N[key] = v; N.rv = false; return true;
+}
+/** Pick what x is multiplied by on the right; false when that makes an equation true for every x. */
+export function abSlope(N, m) {
+    if (!AB_MS.includes(m) || abSame(m, N.xc, N.xb)) return false;
+    N.xm = m; N.rv = false; return true;
+}
+/** A new problem: half are |x − c| = b, the rest have x on the right, and most of those have an extraneous answer. */
+function abNew(N, rnd) {
+    const pick = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)), m0 = rnd() < 0.5;
+    let n = 0, ok;
+    do {
+        N.xm = m0 ? 0 : AB_MS[pick(1, 4)]; N.xc = pick(-4, 4); N.xb = m0 ? pick(1, 5) : pick(-5, 5);
+        const C = abCases(N), bad = C.some((c) => c.x && !c.ok);
+        ok = !abSame(N.xm, N.xc, N.xb) && abSols(N).length > 0 && (m0 || bad || rnd() < 0.25) && C.every((c) => !c.x || Math.abs(c.x[0] / c.x[1]) <= 9);
+        n++;
+    } while (n < 60 && !ok);
+    if (!ok) Object.assign(N, { xm: 0, xc: 4, xb: 3 });
+    N.rv = false; if (N.hide) N.xs = 0;
 }
 
 /* ---------- all six ---------- */
@@ -593,7 +772,7 @@ function cleanCalc(o) {
 /* Two lines, each through two whole-number points on a −10..10 grid. Where they cross is the solution; parallel lines
    have none; one line drawn twice has infinitely many. A tapped test point is checked in both equations. */
 export const SYS_R = 10;
-export const sysDefault = () => ({ l: [[[0, 1], [3, 7]], [[0, 7], [3, 4]]], f: "si", hide: false, rv: false, tp: null });
+export const sysDefault = () => ({ l: [[[0, 1], [3, 7]], [[0, 7], [3, 4]]], f: "si", hide: false, rv: false, tp: null, iq: false, r: [">=", "<"], ss: 0 });
 const fr = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return [n / g, d / g]; };
 /** The line through P and Q as a x + b y = c, whole numbers in lowest terms, a > 0 (or a = 0 and b > 0). */
 export function sysABC(P, Q) {
@@ -645,7 +824,8 @@ export function sysPts(a, b, c, avoid) {
     return [P, Q];
 }
 /** One equation typed in: y = 2x + 1, 2x + 3y = 12, x = 4, y = −1/2x + 3, 3x − y + 2 = 0. -> { a, b, c } or { err }. */
-export function parseLine(str) {
+export function parseLine(str) { const r = lineRaw(str); if (!r.err) delete r.flip; return r; }
+function lineRaw(str) {
     const t = String(str || "").toLowerCase().replace(/[−–—]/g, "-").replace(/\s+/g, "").replace(/\*/g, "");
     const sides = t.split("=");
     if (sides.length !== 2 || !sides[0] || !sides[1]) return { err: "Write it with one =, like y = 2x + 1 or 2x + 3y = 12." };
@@ -672,7 +852,7 @@ export function parseLine(str) {
     const g = gcd(gcd(a, b), c), sg = a < 0 || (a === 0 && b < 0) ? -1 : 1;
     a = sg * a / g; b = sg * b / g; c = sg * c / g;
     if (!sysPts(a, b, c)) return { err: "That line misses the grid's whole-number points. Try numbers that land on the grid." };
-    return { a, b, c };
+    return { a, b, c, flip: sg * (g < 0 ? -1 : 1) < 0 };
 }
 /** Set the system from two typed equations. Returns "" or why not. */
 export function sysSet(S, A, B) {
@@ -708,12 +888,160 @@ export function sysNew(S, kind, rnd = Math.random) {
 }
 /** The system's answer as text, for the chip and the panel. */
 export function sysAns(S) { const r = sysSolve(S); return r.kind === "one" ? "(" + fracText(r.x) + ", " + fracText(r.y) + ")" : r.kind === "none" ? "No solution" : "Infinitely many"; }
+/* ---- Solve by substitution: the written steps, shown one at a time ---- */
+const fAdd = (p, q) => fr(p[0] * q[1] + q[0] * p[1], p[1] * q[1]), fMul = (p, q) => fr(p[0] * q[0], p[1] * q[1]), fNeg = (p) => [-p[0], p[1]];
+const fDiv = (p, q) => fr(p[0] * q[1], p[1] * q[0]);
+/** cx·x + k as text, the way the panel writes a line: "3x + 1", "−x", "2/3x − 4", "5". */
+function linText(cx, k, v = "x") {
+    let s = cx[0] === 0 ? "" : cx[1] === 1 && Math.abs(cx[0]) === 1 ? (cx[0] < 0 ? "−" : "") + v : fracText(cx) + v;
+    if (k[0] || !s) s += s ? (k[0] < 0 ? " − " : " + ") + fracText([Math.abs(k[0]), k[1]]) : fracText(k);
+    return s;
+}
+/** m(v) + b worked out: ["2(2) + 1", 5 as a fraction]. */
+function plugText(m, b, v) {
+    const val = fAdd(fMul(m, v), b), pv = "(" + fracText(v) + ")";
+    let s = m[0] === 0 ? "" : (m[1] === 1 && Math.abs(m[0]) === 1 ? (m[0] < 0 ? "−" : "") : fracText(m)) + pv;
+    if (b[0] || !s) s += s ? (b[0] < 0 ? " − " : " + ") + fracText([Math.abs(b[0]), b[1]]) : fracText(b);
+    return [s, val];
+}
+const coefLead = (n) => (n === 1 ? "" : n === -1 ? "−" : fracText([n, 1]));
+/** The substitution steps for the system, in the panel's form. { steps: [[lead, math]], kind }. The last step is the answer. */
+export function sysSteps(S) {
+    const L = S.l.map((l) => sysABC(...l)), O = S.l.map((l) => lineOf({ a: l[0], b: l[1] })), std = S.f === "std", out = [];
+    const nm = (i) => "line " + (i + 1), eq = (i) => sysEq(...S.l[i], S.f);
+    const kind = sysSolve(S).kind;
+    if (O[0].vert && O[1].vert) {
+        out.push(["Line 1 says", "x = " + fracText([O[0].x, 1])], ["Line 2 says", "x = " + fracText([O[1].x, 1])]);
+        out.push(kind === "many" ? ["Both say the same thing, so every point on the line works.", "Infinitely many solutions"] : ["x can't be two numbers at once.", "No solution"]);
+        return { steps: out, kind };
+    }
+    // the line to start from: a vertical one gives x straight away; otherwise one with a whole-number slope, line 1 first
+    const s = O[0].vert ? 0 : O[1].vert ? 1 : O[0].m[1] === 1 || O[1].m[1] !== 1 ? 0 : 1, o = 1 - s, A = L[o];
+    if (O[s].vert) {
+        const k = [O[s].x, 1];
+        out.push([cap(nm(s)) + " says", "x = " + fracText(k)]);
+        let y;
+        if (!O[o].m[0]) {
+            y = O[o].b; out.push([cap(nm(o)) + " says", "y = " + fracText(y)]);
+        } else if (!std) {
+            const [t, v] = plugText(O[o].m, O[o].b, k); y = v;
+            out.push(["Put " + fracText(k) + " in for x in " + nm(o), "y = " + t], ["So", "y = " + fracText(v)]);
+        } else {
+            const rhs = fAdd([A.c, 1], fNeg(fMul([A.a, 1], k)));
+            out.push(["Put " + fracText(k) + " in for x in " + nm(o), coefLead(A.a) + "(" + fracText(k) + ")" + (A.b < 0 ? " − " : " + ") + coefLead(Math.abs(A.b)) + "y = " + fracText([A.c, 1])]);
+            out.push(["Get the y term alone", coefLead(A.b) + "y = " + fracText(rhs)]);
+            y = fDiv(rhs, [A.b, 1]); if (A.b !== 1) out.push(["Divide by " + fracText([A.b, 1]), "y = " + fracText(y)]);
+        }
+        out.push(["The solution", "(" + fracText(k) + ", " + fracText(y) + ")"]);
+        return { steps: out, kind };
+    }
+    const m = O[s].m, b = O[s].b, ex = linText(m, b);
+    out.push(std ? ["Solve " + nm(s) + " for y", "y = " + ex] : [cap(nm(s)) + " says", "y = " + ex]);
+    let cx, rhs, same;   // after the swap: cx·x = rhs; same is what's left if the x terms cancel
+    if (!std) {
+        const m2 = O[o].m, b2 = O[o].b;
+        out.push(["Put " + ex + " in for y in " + nm(o), ex + " = " + linText(m2, b2)]);
+        cx = fAdd(m, fNeg(m2)); rhs = fAdd(b2, fNeg(b)); same = fracText(b) + " = " + fracText(b2);
+    } else {
+        const ax = A.a ? coefLead(A.a) + "x" : "", by = coefLead(Math.abs(A.b)) + "(" + ex + ")", k = fMul([A.b, 1], b);
+        out.push(["Put " + ex + " in for y in " + nm(o), (ax ? ax + (A.b < 0 ? " − " : " + ") + by : (A.b < 0 ? "−" : "") + by) + " = " + fracText([A.c, 1])]);
+        cx = fAdd([A.a, 1], fMul([A.b, 1], m));
+        if (cx[0]) out.push(["Simplify", linText(cx, k) + " = " + fracText([A.c, 1])]);
+        rhs = fAdd([A.c, 1], fNeg(k)); same = fracText(k) + " = " + fracText([A.c, 1]);
+    }
+    if (cx[0] === 0) {
+        out.push(["The x terms cancel", same]);
+        out.push(kind === "many" ? ["That's always true, so every point on the line works.", "Infinitely many solutions"] : ["That's never true, so the lines never meet.", "No solution"]);
+        return { steps: out, kind };
+    }
+    if (!std || rhs[0] !== A.c * rhs[1]) out.push(["Get x alone on one side", linText(cx, [0, 1]) + " = " + fracText(rhs)]);
+    const x = fDiv(rhs, cx);
+    if (cx[0] !== cx[1]) out.push(["Divide by " + fracText(cx), "x = " + fracText(x)]);
+    const [t, y] = plugText(m, b, x);
+    out.push(["Put x = " + fracText(x) + " back in " + nm(s), "y = " + (m[0] ? t + " = " : "") + fracText(y)]);
+    out.push(["The solution", "(" + fracText(x) + ", " + fracText(y) + ")"]);
+    return { steps: out, kind };
+}
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+
+/* ---- Inequalities: each line becomes y < …, y ≤ …, y > … or y ≥ … (x for a vertical line), shaded on its side ---- */
+export const SYS_REL = ["<", "<=", ">", ">="];
+const RSYM = { "<": "<", "<=": "≤", ">": ">", ">=": "≥" }, RFLIP = { "<": ">", "<=": ">=", ">": "<", ">=": "<=" };
+export const relSym = (r) => RSYM[r] || "=";
+/** Which side of line i a point is on: 1 above (right of a vertical line), −1 below (left), 0 on it. */
+export function sysSide(S, i, pt) {
+    const { a, b, c } = sysABC(...S.l[i]), v = a * pt[0] + b * pt[1] - c;
+    return Math.sign(v) * (b ? Math.sign(b) : 1);
+}
+const relOk = (r, side) => (r === ">" ? side > 0 : r === ">=" ? side >= 0 : r === "<" ? side < 0 : side <= 0);
+/** Is the point in line i's shading (its boundary counts for ≤ and ≥)? */
+export const sysIn = (S, i, pt) => relOk(S.r[i], sysSide(S, i, pt));
+/** Line i as an inequality, in the panel's form: "y ≥ 2x + 1", "2x − y ≤ −1", "x < 3". */
+export function sysIqEq(S, i) {
+    const { b } = sysABC(...S.l[i]), r = S.f === "std" && b < 0 ? RFLIP[S.r[i]] : S.r[i];
+    return sysEq(...S.l[i], S.f).replace(" = ", " " + RSYM[r] + " ");
+}
+/** A test point in line i's inequality, worked: "6 > 2(1) + 1, so 6 > 3" and whether it's true. */
+export function sysIqCheck(S, i, pt) {
+    const [P, Q] = S.l[i], { a, b, c } = sysABC(P, Q), [x, y] = pt, ok = sysIn(S, i, pt), o = lineOf({ a: P, b: Q });
+    if (o.vert) return { on: ok, text: fracText([x, 1]) + " " + RSYM[S.r[i]] + " " + fracText([o.x, 1]) };
+    if (S.f === "std") {
+        const r = RSYM[b < 0 ? RFLIP[S.r[i]] : S.r[i]], parts = [];
+        if (a) parts.push(coefLead(a) + "(" + fracText([x, 1]) + ")");
+        parts.push((parts.length ? (b < 0 ? " − " : " + ") : b < 0 ? "−" : "") + (Math.abs(b) === 1 ? "" : Math.abs(b)) + "(" + fracText([y, 1]) + ")");
+        return { on: ok, text: parts.join("") + " " + r + " " + fracText([c, 1]) + ", so " + fracText([a * x + b * y, 1]) + " " + r + " " + fracText([c, 1]) };
+    }
+    const [t, v] = plugText(o.m, o.b, [x, 1]), r = RSYM[S.r[i]];
+    return { on: ok, text: fracText([y, 1]) + " " + r + " " + t + ", so " + fracText([y, 1]) + " " + r + " " + fracText(v) };
+}
+/** The part of the grid in the shading of the given lines, as a polygon of [x, y] (empty if none). */
+export function sysRegion(S, which) {
+    let poly = [[-SYS_R, -SYS_R], [SYS_R, -SYS_R], [SYS_R, SYS_R], [-SYS_R, SYS_R]];
+    for (const i of which) {
+        const { a, b, c } = sysABC(...S.l[i]), sg = (b ? Math.sign(b) : 1) * (S.r[i][0] === ">" ? 1 : -1), g = (p) => sg * (a * p[0] + b * p[1] - c);
+        const next = [];
+        poly.forEach((p, j) => {
+            const q = poly[(j + 1) % poly.length], gp = g(p), gq = g(q);
+            if (gp >= 0) next.push(p);
+            if ((gp > 0 && gq < 0) || (gp < 0 && gq > 0)) { const t = gp / (gp - gq); next.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); }
+        });
+        poly = next; if (poly.length < 3) return [];
+    }
+    return poly;
+}
+const polyArea = (P) => Math.abs(P.reduce((t, p, j) => { const q = P[(j + 1) % P.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+/** What the two inequalities have in common: "region" (where the shading overlaps), "line" (only the shared line) or "none". */
+export function sysIqKind(S) {
+    const k = sysSolve(S).kind;
+    if (k === "one") return "region";
+    if (k === "many") {
+        const up = S.r.map((r) => r[0] === ">");
+        if (up[0] === up[1]) return "region";
+        return S.r.every((r) => r.length === 2) ? "line" : "none";
+    }
+    return polyArea(sysRegion(S, [0, 1])) > 1e-9 ? "region" : "none";
+}
+export function sysIqAns(S) { const k = sysIqKind(S); return k === "region" ? "Where the shading overlaps" : k === "line" ? "Only the points on the line" : "No solution"; }
+/** One equation or inequality typed in (systems graph): like parseLine, plus r (y < …, ≤, >, ≥; x for a vertical line) when it is one. */
+export function sysParse(str) {
+    const t = String(str || "").replace(/≤|=</g, "<=").replace(/≥|=>/g, ">=");
+    const m = t.match(/<=|>=|<|>/g);
+    if (!m) return parseLine(t);
+    if (m.length > 1 || t.includes("=") && !/[<>]=/.test(t)) return { err: "Use one sign: <, ≤, >, ≥ or =." };
+    const op = m[0], L = lineRaw(t.replace(op, "="));
+    if (L.err) return L;
+    // left − right op 0 became a x + b y = c after a flip when flip is true; turn it into y op … (x op … when vertical)
+    let r = L.flip ? RFLIP[op] : op;   // a x + b y r c
+    if (L.b < 0) r = RFLIP[r];
+    return { a: L.a, b: L.b, c: L.c, r };
+}
 function cleanSys(o) {
     const D = sysDefault(); if (!o || typeof o !== "object") return D;
     const pt = (q) => (Array.isArray(q) && q.length === 2 && q.every((v) => Number.isInteger(v) && inR(v)) ? [q[0], q[1]] : null);
     const ln = (L) => { if (!Array.isArray(L) || L.length !== 2) return null; const P = pt(L[0]), Q = pt(L[1]); return P && Q && (P[0] !== Q[0] || P[1] !== Q[1]) ? [P, Q] : null; };
     const l = Array.isArray(o.l) && o.l.length === 2 ? o.l.map(ln) : [null, null];
-    return { l: [l[0] || D.l[0], l[1] || D.l[1]], f: o.f === "std" ? "std" : "si", hide: !!o.hide, rv: !!o.rv, tp: pt(o.tp) };
+    const r = Array.isArray(o.r) && o.r.length === 2 ? o.r.map((x, i) => (SYS_REL.includes(x) ? x : D.r[i])) : D.r;
+    return { l: [l[0] || D.l[0], l[1] || D.l[1]], f: o.f === "std" ? "std" : "si", hide: !!o.hide, rv: !!o.rv, tp: pt(o.tp), iq: !!o.iq, r, ss: Math.max(0, Math.min(20, int(o.ss, 0))) };
 }
 
 /* ---------- Scatter plot ---------- */
@@ -1001,6 +1329,71 @@ function cleanVol(o) {
     return out;
 }
 
+/* ---------- Circle lab ----------
+   For 7.G.4: where C = πd and A = πr² come from. Circumference view: a circle rolls once along a line, laying out
+   its circumference, which is a bit more than 3 diameters (about 3.14). Area view: the circle cut into wedges that
+   rearrange into a near rectangle, about half the circumference (πr) long and r tall, so A ≈ πr × r = πr².
+   Each view has problems solved in steps: find C or d, find A or r, given the radius or the diameter, in terms of π
+   or with 3.14. The radius is a whole number; the diameter is twice it. */
+export const CI_VIEWS = ["roll", "cut"], CI_PIECES = [8, 16, 32];
+const CI_ASK = { roll: ["C", "d"], cut: ["A", "r"] };
+export const circDefault = () => ({ v: "roll", r: 4, gd: "r", ask: "C", pi: "pi", n: 8, open: false, u: 0, s: 0 });
+/** The circle's numbers: circumference = π × c, area = π × a. */
+export function circOf(V) { const r = V.r, d = 2 * r; return { r, d, c: d, a: r * r, C: r2(3.14 * d), A: r2(3.14 * r * r) }; }
+const ciU = (V) => " " + VL_UNITS[V.u], ciU2 = (V) => " " + VL_UNITS[V.u] + "²";
+/** The circumference or the area as the class writes it, in the mode chosen. */
+export function circText(V, what) { const o = circOf(V); return V.pi === "pi" ? piText(what === "A" ? o.a : o.c) : dec(what === "A" ? o.A : o.C); }
+const ciGiven = (V) => { const o = circOf(V); return V.gd === "d" ? "a diameter of " + o.d + ciU(V) : "a radius of " + o.r + ciU(V); };
+export function circQ(V) {
+    const tail = V.pi === "pi" ? "" : " Use 3.14 for π.";
+    if (V.ask === "C") return "A circle has " + ciGiven(V) + ". What is its circumference?" + tail;
+    if (V.ask === "A") return "A circle has " + ciGiven(V) + ". What is its area?" + tail;
+    if (V.ask === "d") return "A circle has a circumference of " + circText(V, "C") + ciU(V) + ". What is its diameter?" + tail;
+    return "A circle has an area of " + circText(V, "A") + ciU2(V) + ". What is its radius?" + tail;
+}
+export function circA(V) {
+    const o = circOf(V);
+    if (V.ask === "d") return "d = " + o.d + ciU(V);
+    if (V.ask === "r") return "r = " + o.r + ciU(V);
+    const A = V.ask === "A", u = A ? ciU2(V) : ciU(V), d = dec(A ? o.A : o.C);
+    return V.pi === "pi" ? piText(A ? o.a : o.c) + u + " ≈ " + d + u : d + u;
+}
+/** The steps, as sentences. One to three, depending on the question and what is given. */
+export function circSteps(V) {
+    const o = circOf(V), P = V.pi === "pi", pi = P ? "π" : "3.14";
+    if (V.ask === "C") {
+        const last = "C = πd = " + pi + " × " + o.d + " = " + circText(V, "C") + ".";
+        return V.gd === "d" ? ["The circumference is π diameters: C = πd.", last] : ["The diameter is twice the radius: d = 2r = 2 × " + o.r + " = " + o.d + ".", last];
+    }
+    if (V.ask === "d") {
+        const Ct = circText(V, "C");
+        return ["C = πd, so d = C ÷ π.", "d = " + Ct + " ÷ " + pi + (P ? " = " : eqOr(o.C / 3.14, o.d)) + o.d + "."];
+    }
+    const sq = "Square the radius: r² = " + o.r + " × " + o.r + " = " + o.a + ".", last = "A = πr² = " + pi + " × " + o.a + " = " + circText(V, "A") + ".";
+    if (V.ask === "A") return V.gd === "d" ? ["The radius is half the diameter: r = d ÷ 2 = " + o.d + " ÷ 2 = " + o.r + ".", sq, last] : [sq, last];
+    const At = circText(V, "A");
+    return ["A = πr², so r² = A ÷ π = " + At + " ÷ " + pi + (P ? " = " : eqOr(o.A / 3.14, o.a)) + o.a + ".", "r = √" + o.a + " = " + o.r + ", because " + o.r + " × " + o.r + " = " + o.a + "."];
+}
+export const circN = (V) => circSteps(V).length;
+/** A new problem in the same view. */
+export function circNew(V, rnd = Math.random) {
+    const pick = (a) => a[Math.floor(rnd() * a.length)], ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    V.ask = pick(CI_ASK[V.v]); V.gd = rnd() < 0.5 ? "r" : "d"; V.u = ri(0, VL_UNITS.length - 1); V.s = 0;
+    let r = ri(1, 12); while (r === V.r) r = ri(1, 12); V.r = r;
+}
+export function circSet(V, d) { const n = clamp(V.r + d, 1, 12); if (n === V.r) return false; V.r = n; V.s = 0; return true; }
+export function circView(V, v) { if (!CI_ASK[v] || V.v === v) return false; V.v = v; V.ask = CI_ASK[v][0]; V.open = false; V.s = 0; return true; }
+export function circAsk(V, ask) { if (!CI_ASK[V.v].includes(ask) || V.ask === ask) return false; V.ask = ask; V.s = 0; return true; }
+export function circChip(V) { if (V.s >= circN(V)) return circA(V); return "Circle, " + V.ask + " = ?"; }
+function cleanCirc(o) {
+    const D = circDefault(); if (!o || typeof o !== "object") return D;
+    const v = CI_ASK[o.v] ? o.v : D.v;
+    const out = { v, r: cint(o.r, 1, 12, D.r), gd: o.gd === "d" ? "d" : "r", ask: CI_ASK[v].includes(o.ask) ? o.ask : CI_ASK[v][0], pi: o.pi === "dec" ? "dec" : "pi",
+        n: CI_PIECES.includes(o.n) ? o.n : D.n, open: o.open === true, u: cint(o.u, 0, VL_UNITS.length - 1, 0), s: 0 };
+    out.s = cint(o.s, 0, circN(out), 0);
+    return out;
+}
+
 /* ---------- Ratio lab ----------
    A rate (6 miles in 2 hours) as a ratio table, a double number line and a graph through (0, 0), all from the same
    two amounts; the unit rate both ways, with fractions too (1/2 mile in 1/4 hour is 2 miles per hour). "Proportional
@@ -1053,8 +1446,236 @@ function cleanRatio(o) {
     return { m: o.m === "test" ? "test" : "rate", x: fr(o.x, D.x), y: fr(o.y, D.y), c: cint(o.c, 0, RT_CTX.length - 1, 0), hide: !!o.hide, rv: !!o.rv, ps, pk: o.pk === "yes" || o.pk === "no" ? o.pk : "" };
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, ratio: ratioDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, ratio: cleanRatio, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+/* ---------- Story graph ----------
+   A walk told three ways: a story in words, a walker on a path from home, and the distance-time graph. The trip is
+   pieces: each walks away, stands still or walks back, slowly (1 m each second) or quickly (2 m each second), for 1 to
+   4 seconds. Each piece is one straight part of the graph: going up, flat or going down. "Match a story" shows a
+   story and three graphs; the class picks the one that fits (8.F.5, 8.F.3: increasing, decreasing, constant, linear
+   or not). Distance stays from 0 to 12 m and the trip lasts 12 seconds at most. */
+export const SG_MAXD = 12, SG_MAXT = 12, SG_MAXP = 6, SG_SPEEDS = [-2, -1, 0, 1, 2];
+export const storyDefault = () => ({ m: "build", d0: 0, ps: [[3, 1], [2, 0], [3, -1]], hg: false, mq: null, pk: -1 });
+const SG_L = "ABCDEF";
+export const sgLetter = (i) => SG_L[i] || "?";
+/** Where the walker is at the start and end of each piece: [[t, d], ...], one more than the pieces. */
+export function sgPoints(d0, ps) { const out = [[0, d0]]; let t = 0, d = d0; ps.forEach(([dt, v]) => { t += dt; d += v * dt; out.push([t, d]); }); return out; }
+export const sgTime = (ps) => ps.reduce((a, q) => a + q[0], 0);
+/** A trip stays on the path (0 to 12 m), lasts 12 seconds at most and has 1 to 6 pieces. */
+export function sgFits(d0, ps) { return ps.length >= 1 && ps.length <= SG_MAXP && sgTime(ps) <= SG_MAXT && sgPoints(d0, ps).every(([, d]) => d >= 0 && d <= SG_MAXD); }
+/** The distance at time t (t can fall inside a piece). */
+export function sgAt(d0, ps, t) { let d = d0, t0 = 0; for (const [dt, v] of ps) { if (t <= t0 + dt) return d + v * (t - t0); d += v * dt; t0 += dt; } return d; }
+const sgSec = (n) => n + (n === 1 ? " second" : " seconds"), sgM = (n) => n + (n === 1 ? " meter" : " meters");
+/** One piece in words: "walks away from home slowly for 3 seconds". */
+export function sgWords(v, dt) { return (v > 0 ? "walks away from home" : v < 0 ? "walks back toward home" : "stands still") + (v ? (Math.abs(v) === 1 ? " slowly" : " quickly") : "") + " for " + sgSec(dt); }
+/** The whole trip as a story. */
+export function sgStory(d0, ps) {
+    const start = d0 ? "Sam starts " + sgM(d0) + " from home, " : "Sam starts at home, ";
+    return start + ps.map(([dt, v], i) => (i === 0 ? "" : i === ps.length - 1 ? "and then " : "then ") + sgWords(v, dt)).join(", ") + ".";
+}
+/** What one piece looks like on the graph, and why. */
+export function sgShape(d0, ps, i) {
+    const [dt, v] = ps[i], P = sgPoints(d0, ps), [t0, a] = P[i], [t1, b] = P[i + 1];
+    const kind = v > 0 ? "increasing" : v < 0 ? "decreasing" : "constant";
+    const rate = Math.abs(v) + (Math.abs(v) === 1 ? " meter" : " meters") + " each second";
+    const why = v > 0 ? "The distance goes up from " + a + " to " + b + " m, " + rate + ", so the graph goes up."
+        : v < 0 ? "The distance goes down from " + a + " to " + b + " m, " + rate + ", so the graph goes down."
+            : "The distance stays at " + a + " m, so the graph is flat.";
+    return { kind, t0, t1, a, b, slope: v, why, steep: Math.abs(v) === 2 ? "steeper" : v ? "less steep" : "" };
+}
+/** Is the whole graph one straight line? Only when every piece has the same rate. */
+export function sgLinear(ps) {
+    const same = ps.every((q) => q[1] === ps[0][1]), at = [];
+    let t = 0; ps.forEach((q, i) => { t += q[0]; if (i < ps.length - 1 && ps[i + 1][1] !== q[1]) at.push(t); });
+    return { ok: same, why: same ? "Linear: the distance changes at the same rate the whole time, so it is one straight line." : "Not linear: the rate changes at " + (at.length > 1 ? at.slice(0, -1).join(", ") + " and " + at[at.length - 1] : at[0]) + " seconds, so the graph bends there." };
+}
+/** Change one piece. f: "v" (direction and speed), "dt" (seconds). Returns why not, or "". */
+export function sgSet(S, i, f, val) {
+    const ps = S.ps.map((q) => q.slice()); if (!ps[i]) return "Pick a piece first.";
+    if (f === "v") ps[i][1] = val; else ps[i][0] = val;
+    if (ps[i][0] < 1 || ps[i][0] > 4) return "A piece lasts 1 to 4 seconds.";
+    if (sgTime(ps) > SG_MAXT) return "The whole trip is 12 seconds at most.";
+    if (!sgFits(S.d0, ps)) return sgPoints(S.d0, ps).some(([, d]) => d < 0) ? "That walks past home. Make a piece shorter or slower." : "That walks off the end of the path.";
+    S.ps = ps; return "";
+}
+/** Add a piece at the end: stand still for 2 seconds (or 1, if that's all the time left). */
+export function sgAdd(S) {
+    if (S.ps.length >= SG_MAXP) return "Six pieces at most.";
+    const left = SG_MAXT - sgTime(S.ps); if (left < 1) return "The trip is already 12 seconds.";
+    S.ps = S.ps.concat([[Math.min(2, left), 0]]); return "";
+}
+export function sgRemove(S, i) {
+    if (S.ps.length <= 1 || !S.ps[i]) return "A trip needs at least one piece.";
+    const ps = S.ps.filter((_, j) => j !== i); if (!sgFits(S.d0, ps)) return "Taking that out walks past home or off the path.";
+    S.ps = ps; return "";
+}
+export function sgStart(S, d0) { d0 = clamp(int(d0, 0), 0, SG_MAXD); if (!sgFits(d0, S.ps)) return "From there the trip walks off the path."; S.d0 = d0; return ""; }
+const sgKey = (d0, ps) => d0 + ":" + ps.map((q) => q.join(",")).join(";");
+/** A story to match: three or four pieces, and two graphs that are close but wrong. */
+export function sgNewMatch(S, rnd = Math.random) {
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = (a) => a[ri(0, a.length - 1)];
+    let d0 = 0, ps = [];
+    for (let tries = 0; tries < 200; tries++) {
+        d0 = rnd() < 0.7 ? 0 : ri(1, 4); ps = []; const n = ri(3, 4);
+        for (let i = 0; i < n; i++) { let v; do { v = pick(SG_SPEEDS); } while (i && v === ps[i - 1][1]); ps.push([ri(1, 3), v]); }
+        if (sgFits(d0, ps) && ps.some((q) => q[1] > 0) && ps.some((q) => !q[1])) break;
+    }
+    const right = sgKey(d0, ps), seen = new Set([right]), wrong = [];
+    const tweaks = [
+        (q) => { const i = ri(0, q.length - 1); if (!q[i][1]) return null; q[i][1] = -q[i][1]; return q; },               // the wrong way
+        (q) => { const i = ri(0, q.length - 1); if (!q[i][1]) return null; q[i][1] = Math.sign(q[i][1]) * (3 - Math.abs(q[i][1])); return q; },   // the wrong speed
+        (q) => { const i = ri(0, q.length - 1), j = q.findIndex((x) => !x[1]); if (j < 0 || i === j) return null; const t = q[i][1]; q[i][1] = 0; q[j][1] = t; return q; },   // stands still at the wrong time
+        (q) => { const i = ri(0, q.length - 2); [q[i], q[i + 1]] = [q[i + 1], q[i]]; return q; },                          // two pieces swapped
+    ];
+    for (let tries = 0; tries < 400 && wrong.length < 2; tries++) {
+        const q = tweaks[ri(0, tweaks.length - 1)](ps.map((x) => x.slice())); if (!q || !sgFits(d0, q)) continue;
+        const key = sgKey(d0, q); if (seen.has(key)) continue; seen.add(key); wrong.push(q);
+    }
+    while (wrong.length < 2) { const q = ps.map((x) => [x[0], x[1] ? 0 : 1]); if (!sgFits(d0, q) || seen.has(sgKey(d0, q))) { wrong.push(ps.map((x) => [x[0], 0])); } else { seen.add(sgKey(d0, q)); wrong.push(q); } }
+    const a = ri(0, 2), opts = wrong.slice(); opts.splice(a, 0, ps);
+    S.mq = { d0, ps, opts, a }; S.pk = -1;
+}
+export function storyChip(S) {
+    if (S.m === "match") return S.mq && S.pk >= 0 ? (S.pk === S.mq.a ? "Matched" : "Try again") : "Match a story";
+    return S.ps.map(([dt, v]) => (v > 0 ? "↗" : v < 0 ? "↘" : "→")).join(" ") + " · " + sgTime(S.ps) + " s";
+}
+function cleanStory(o) {
+    const D = storyDefault(); if (!o || typeof o !== "object") return D;
+    const pcs = (a) => (Array.isArray(a) && a.length >= 1 && a.length <= SG_MAXP && a.every((q) => Array.isArray(q)) ? a.map((q) => [cint(q[0], 1, 4, 1), SG_SPEEDS.includes(+q[1]) ? +q[1] : 0]) : null);
+    const d0 = cint(o.d0, 0, SG_MAXD, 0), ps = pcs(o.ps);
+    const out = { m: o.m === "match" ? "match" : "build", d0: 0, ps: D.ps, hg: !!o.hg, mq: null, pk: -1 };
+    if (ps && sgFits(d0, ps)) { out.d0 = d0; out.ps = ps; }
+    const q = o.mq;
+    if (q && typeof q === "object") {
+        const qd = cint(q.d0, 0, SG_MAXD, 0), qp = pcs(q.ps), opts = Array.isArray(q.opts) && q.opts.length === 3 ? q.opts.map(pcs) : null;
+        if (qp && opts && opts.every(Boolean) && sgFits(qd, qp) && opts.every((x) => sgFits(qd, x))) {
+            const a = cint(q.a, 0, 2, 0);
+            if (sgKey(qd, opts[a]) === sgKey(qd, qp)) { out.mq = { d0: qd, ps: qp, opts, a }; out.pk = cint(o.pk, -1, 2, -1); }
+        }
+    }
+    return out;
+}
+
+/* ---------- Compare two functions (cmp) ----------
+   Two straight-line functions, A and B, each shown its own way: a table, a graph, an equation or words (8.F.2, 8.F.4).
+   The class compares the rate of change, the starting value (y when x = 0) and where they meet. One of the three is
+   the question: on a hidden board it is the row the class finds, and on a student's copy it is what they guess. */
+export const CF_M = 5, CF_B = 12, CF_FORMS = ["table", "graph", "eq", "words"], CF_ASKS = ["rate", "start", "meet"];
+export const CF_FORM_NAME = { table: "Table", graph: "Graph", eq: "Equation", words: "Words" };
+export const cmpDefault = () => ({ m: [3, 2], b: [1, 5], fm: ["table", "graph"], x0: 0, dx: 1, ask: "rate", hide: false, rv: [false, false, false], og: false });
+const cfN = (n) => (n < 0 ? "−" + Math.abs(n) : String(n));
+export const cfL = (i) => (i ? "B" : "A");
+/** y = mx + b as written. */
+export const cfEq = (m, b) => "y = " + exLin(m, b);
+/** The table's rows: [x, y] for five values of x. */
+export const cfRows = (C, i) => [0, 1, 2, 3, 4].map((j) => { const x = C.x0 + j * C.dx; return [x, C.m[i] * x + C.b[i]]; });
+/** The function in words. */
+export function cfWords(m, b) {
+    const s = "It starts at y = " + cfN(b) + " when x = 0. ";
+    return s + (m ? "Each time x goes up 1, y goes " + (m > 0 ? "up " : "down ") + Math.abs(m) + "." : "y stays at " + cfN(b) + " for every x.");
+}
+const cfPick = (a, b) => (a > b ? "A" : a < b ? "B" : "same");
+export const cfRate = (C) => ({ a: C.m[0], b: C.m[1], kind: cfPick(C.m[0], C.m[1]) });
+export const cfStart = (C) => ({ a: C.b[0], b: C.b[1], kind: cfPick(C.b[0], C.b[1]) });
+/** Where they meet: { kind: "one", x: [n, d], y: [n, d] }, "none" (same rate, different starts) or "many" (the same function). */
+export function cfMeet(C) {
+    const dm = C.m[0] - C.m[1], db = C.b[1] - C.b[0];
+    if (!dm) return { kind: db ? "none" : "many" };
+    const s = dm < 0 ? -1 : 1, g = gcd(db, dm), x = [s * db / g, s * dm / g];
+    const yn = C.m[0] * x[0] + C.b[0] * x[1], g2 = gcd(yn, x[1]);
+    return { kind: "one", x, y: [yn / g2, x[1] / g2] };
+}
+export function cfMeetText(C) {
+    const r = cfMeet(C);
+    return r.kind === "one" ? "(" + fracText(r.x) + ", " + fracText(r.y) + ")" : r.kind === "none" ? "They never meet" : "They're the same function";
+}
+/** The verdict for one row, as a short phrase. */
+export function cfVerdict(C, ask) {
+    if (ask === "meet") return cfMeetText(C);
+    const r = ask === "rate" ? cfRate(C) : cfStart(C);
+    return r.kind === "same" ? "The same" : r.kind + " is greater";
+}
+/** How to find the rate of change from one function, the way it is shown. */
+export function cfHowRate(C, i) {
+    const m = C.m[i], f = C.fm[i], L = cfL(i);
+    if (f === "table") {
+        const dy = m * C.dx;
+        return L + ": in the table, y " + (dy ? "goes " + (dy > 0 ? "up " : "down ") + Math.abs(dy) : "stays the same") + " each time x goes up " + C.dx + (C.dx === 1 ? "." : ", and " + cfN(dy) + " ÷ " + C.dx + " = " + cfN(m) + ".");
+    }
+    if (f === "graph") return L + ": on the graph, the line " + (m ? "goes " + (m > 0 ? "up " : "down ") + Math.abs(m) + " for each 1 to the right." : "is flat, so it's 0.");
+    if (f === "eq") return L + ": in " + cfEq(m, C.b[i]) + ", it's the number times x" + (m ? "." : ", and there's no x, so 0.");
+    return L + ": the words say y goes " + (m ? (m > 0 ? "up " : "down ") + Math.abs(m) + " each time x goes up 1." : "nowhere: it stays the same, so 0.");
+}
+/** How to find the starting value (y when x = 0). */
+export function cfHowStart(C, i) {
+    const b = C.b[i], f = C.fm[i], L = cfL(i);
+    if (f === "table") {
+        if (C.x0 === 0) return L + ": the table shows it: when x = 0, y = " + cfN(b) + ".";
+        const y0 = C.m[i] * C.x0 + b;
+        return L + ": the table starts at x = " + C.x0 + ", so work back: " + cfN(y0) + (C.m[i] * C.x0 < 0 ? " + " + Math.abs(C.m[i] * C.x0) : " − " + C.m[i] * C.x0) + " = " + cfN(b) + ".";
+    }
+    if (f === "graph") return L + ": where the line crosses the y-axis, at " + cfN(b) + ".";
+    if (f === "eq") return L + ": in " + cfEq(C.m[i], b) + ", it's the number added on" + (b ? "." : ", and there isn't one, so 0.");
+    return L + ": the words say it starts at " + cfN(b) + ".";
+}
+/** How to find where they meet, and what happens after. */
+export function cfHowMeet(C) {
+    const r = cfMeet(C);
+    if (r.kind === "none") return ["Same rate of change, different starts: the gap between them never closes."];
+    if (r.kind === "many") return ["Same rate and same start: every point of A is a point of B."];
+    const out = ["Set them equal: " + exLin(C.m[0], C.b[0]) + " = " + exLin(C.m[1], C.b[1]) + ", so x = " + fracText(r.x) + " and y = " + fracText(r.y) + "."];
+    const hi = C.m[0] > C.m[1] ? "A" : "B", lo = hi === "A" ? "B" : "A";
+    out.push("Before x = " + fracText(r.x) + ", " + lo + " is higher. After, " + hi + " is higher.");
+    return out;
+}
+/** A greater rate isn't always the steeper line: −4 is less than 2 but steeper. */
+export function cfSteepNote(C) {
+    const [a, b] = C.m;
+    if (Math.abs(a) === Math.abs(b) || a === b) return "";
+    const greater = a > b ? "A" : "B", steeper = Math.abs(a) > Math.abs(b) ? "A" : "B";
+    return greater === steeper ? "" : steeper + "'s line is steeper, but going down: " + cfN(Math.min(a, b)) + " is less than " + cfN(Math.max(a, b)) + ".";
+}
+/** Change one function's rate, start or form; the answers hide again. Returns "" or why not. */
+export function cfSet(C, i, f, v) {
+    if (f === "fm") { if (!CF_FORMS.includes(v)) return "?"; C.fm[i] = v; }
+    else if (f === "m") C.m[i] = cint(v, -CF_M, CF_M, C.m[i]);
+    else if (f === "b") C.b[i] = cint(v, -CF_B, CF_B, C.b[i]);
+    else if (f === "x0") C.x0 = cint(v, 0, 4, 0);
+    else if (f === "dx") C.dx = cint(v, 1, 3, 1);
+    C.rv = [false, false, false];
+    return "";
+}
+/** A new pair: two different ways of showing them, and usually a meeting point at a whole x from 1 to 6. */
+export function cfNew(C, rnd = Math.random) {
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    const f0 = CF_FORMS[ri(0, 3)]; let f1 = f0; while (f1 === f0) f1 = CF_FORMS[ri(0, 3)];
+    const par = rnd() < 0.12;   // now and then they never meet
+    for (let n = 0; n < 400; n++) {
+        const ma = ri(-3, 5), mb = par ? ma : ri(-3, 5), ba = ri(-6, 8);
+        let bb;
+        if (par) { bb = ri(-6, 8); if (bb === ba) continue; }
+        else { if (ma === mb) continue; bb = ba + (ma - mb) * ri(1, 6); }
+        if (Math.abs(bb) > CF_B || (!ma && !mb)) continue;
+        Object.assign(C, { m: [ma, mb], b: [ba, bb], fm: [f0, f1], x0: rnd() < 0.6 ? 0 : ri(1, 2), dx: rnd() < 0.7 ? 1 : 2, rv: [false, false, false] });
+        return C;
+    }
+    Object.assign(C, cmpDefault(), { ask: C.ask, hide: C.hide });
+    return C;
+}
+export function cmpChip(C) { return CF_FORM_NAME[C.fm[0]] + " vs " + CF_FORM_NAME[C.fm[1]].toLowerCase(); }
+function cleanCmp(o) {
+    const D = cmpDefault(); if (!o || typeof o !== "object") return D;
+    const two = (a, f) => (Array.isArray(a) && a.length === 2 ? [f(a[0], 0), f(a[1], 1)] : null);
+    return {
+        m: two(o.m, (v, i) => cint(v, -CF_M, CF_M, D.m[i])) || D.m,
+        b: two(o.b, (v, i) => cint(v, -CF_B, CF_B, D.b[i])) || D.b,
+        fm: two(o.fm, (v, i) => (CF_FORMS.includes(v) ? v : D.fm[i])) || D.fm,
+        x0: cint(o.x0, 0, 4, 0), dx: cint(o.dx, 1, 3, 1),
+        ask: CF_ASKS.includes(o.ask) ? o.ask : "rate", hide: !!o.hide, og: !!o.og,
+        rv: Array.isArray(o.rv) ? [0, 1, 2].map((j) => !!o.rv[j]) : [false, false, false],
+    };
+}
+
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1073,12 +1694,15 @@ export function mtChip(k, T) {
     if (k === "angle") { if (s.m === "tri") { const d = triAngles(s.t).deg; return { v: d.join("° + ") + "° = 180°" }; } return { v: (s.np ? "Not parallel, " : "") + s.a + "° and " + (180 - s.a) + "°" }; }
     if (k === "area") { if (s.m === "fac") { const R = exRows(s); return { v: R.even ? (s.r === 1 ? exLin(s.p, s.q) : s.r + "(" + R.inside + ")") : exLin(s.p, s.q), tone: R.best ? "green" : "" }; } return { v: exFactored(s.a, s.b, s.c) + " = " + (s.hide ? "?" : exExpanded(s.a, s.b, s.c)) }; }
     if (k === "nl") return { v: nlSum(s, s.hide && !s.rv) };
-    if (k === "sys") return { v: s.hide && !s.rv ? "Where do they cross?" : sysAns(s), tone: s.hide && !s.rv ? "" : "green" };
+    if (k === "sys") return { v: s.hide && !s.rv ? (s.iq ? "Where do they overlap?" : "Where do they cross?") : s.iq ? s.r.map((r, i) => sysIqEq(s, i)).join(", ") : sysAns(s), tone: s.hide && !s.rv ? "" : "green" };
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
+    if (k === "circ") return { v: circChip(s), tone: s.s >= circN(s) ? "green" : "" };
+    if (k === "cmp") return { v: cmpChip(s) };
+    if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };
-    if (k === "counters") { const v = ctValue(s); return { v: (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) }; }
+    if (k === "counters") { if (s.m === "expr") return { v: xtSum(s) }; const v = ctValue(s); return { v: (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) }; }
     return { v: "" };
 }

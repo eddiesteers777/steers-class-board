@@ -1,0 +1,106 @@
+/* Anchor Board — the Remote's left panel in four tabs: Teach, Class, Panels, Setup (js/railTabs.js). Dec 3, 2026.
+   Only on a Chromebook, laptop or board-sized Remote: phones and windows 860px and under keep their own layout. */
+.railtabs,.rtfind,.rtnone{display:none}
+.rtbadge[hidden]{display:none}
+
+@media (min-width:861px){
+  body.console:not(.phone):not(.board) .rail>.rt-off{display:none!important}
+  body.console:not(.phone):not(.board) #dock>.rt-nomatch{display:none!important}
+
+  /* the strip: pinned to the top of the panel while it scrolls */
+  body.console:not(.phone):not(.board) .rail>.railtabs{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:5;order:-10;
+    margin:-14px -12px 8px;padding:12px 12px 10px;
+    background:color-mix(in srgb,var(--gs-rail,var(--c-surface)) 94%,transparent);
+    -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);
+    border-bottom:1px solid var(--g-line,var(--c-line))}
+  body.console:not(.phone):not(.board) .rtlist{flex:1;min-width:0;display:flex;gap:2px;padding:3px;border-radius:14px;
+    background:color-mix(in srgb,var(--gs-well,#000) 34%,transparent);box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+  body.console:not(.phone):not(.board) .rtab{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-height:48px;padding:6px 2px 5px;border:0;border-radius:11px;background:transparent;cursor:pointer;
+    color:color-mix(in srgb,var(--gs-ice,var(--c-ink)) 68%,transparent);font:600 max(12px,.74rem)/1 var(--ui,inherit);transition:background .15s,color .15s}
+  body.console:not(.phone):not(.board) .rtab svg{flex:none;width:20px;height:20px}
+  body.console:not(.phone):not(.board) .rtl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.console:not(.phone):not(.board) .rtab:hover{color:var(--gs-ink,var(--c-ink));background:color-mix(in srgb,var(--gs-ice,#fff) 8%,transparent)}
+  body.console:not(.phone):not(.board) .rtab[aria-selected="true"]{color:#fff;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--gs-sky,var(--sky)) 50%,transparent),color-mix(in srgb,var(--gs-sky2,var(--navy)) 32%,transparent));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 8px color-mix(in srgb,var(--gs-well,#000) 40%,transparent)}
+  body.console:not(.phone):not(.board) .rtab:focus-visible{outline:2px solid var(--gs-sky,var(--sky));outline-offset:1px}
+  /* a count on a tab: panels on, students out; a green dot while Live notes runs */
+  body.console:not(.phone):not(.board) .rtbadge{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;
+    font:700 10.5px/17px var(--ui,inherit);font-style:normal;text-align:center;color:var(--amber-ink,#3A2600);background:var(--amber,#F5B83D);
+    box-shadow:0 0 0 2px color-mix(in srgb,var(--gs-rail,var(--c-surface)) 90%,#000)}
+  body.console:not(.phone):not(.board) .rtab[data-k="panels"] .rtbadge{color:#062046;background:var(--gs-sky,var(--sky))}
+  body.console:not(.phone):not(.board) .rtab.rtlive::after{content:"";position:absolute;top:6px;left:calc(50% - 15px);width:8px;height:8px;border-radius:50%;
+    background:var(--green,#1F9D61);box-shadow:0 0 0 2px color-mix(in srgb,var(--gs-rail,var(--c-surface)) 90%,#000),0 0 8px var(--green,#1F9D61)}
+  /* a narrow panel: icons only */
+  body.console:not(.phone):not(.board) .railtabs.rtcompact .rtl{display:none}
+  body.console:not(.phone):not(.board) .railtabs.rtcompact .rtab{min-height:40px}
+  /* the « button sits at the end of the strip */
+  body.console:not(.phone):not(.board) .railtabs .railtoggle{position:static;flex:none;align-self:stretch;width:30px;height:auto;margin:0;border-radius:11px}
+
+  /* the slim strip (« folded): the toggle, then the four tab icons */
+  body.console.railmin:not(.phone):not(.board) .rail>.railtabs.railtabs{display:flex!important;flex-direction:column;gap:8px;margin:-12px -8px 0;padding:12px 8px;border-bottom:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+  body.console.railmin:not(.phone):not(.board) .railtabs .railtoggle{order:-1;width:40px;height:32px;align-self:center}
+  body.console.railmin:not(.phone):not(.board) .rtlist{flex:none;flex-direction:column;gap:4px;padding:3px}
+  body.console.railmin:not(.phone):not(.board) .rtab{min-height:0;height:38px;width:34px;padding:0}
+  body.console.railmin:not(.phone):not(.board) .rtl{display:none}
+  body.console.railmin:not(.phone):not(.board) .rtbadge{top:-2px;left:auto;right:-4px}
+  body.console.railmin:not(.phone):not(.board) .rtab.rtlive::after{top:2px;left:2px}
+
+  /* each tab's order: what is used most comes first */
+  body.console:not(.phone):not(.board) .rail>#notesOpen{order:1}
+  body.console:not(.phone):not(.board) .rail>#tallyOpen{order:2}
+  body.console:not(.phone):not(.board) .rail>#outMenu{order:3}
+  body.console:not(.phone):not(.board) .rail>[data-rtab="class"][href^="tracker.html"]{order:4}
+  body.console:not(.phone):not(.board) .rail>#lookMenu{order:1}
+  body.console:not(.phone):not(.board) .rail>#soundMenu{order:2}
+  body.console:not(.phone):not(.board) .rail>#planMenu{order:3}
+  body.console:not(.phone):not(.board) .rail>#recMenu{order:4}
+  body.console:not(.phone):not(.board) .rail>#seatFirst{order:5}
+  /* the Teach tab names the screens, so no "Screens" line under it */
+  body.console:not(.phone):not(.board) .rail>.railh{display:none}
+  /* Show on another screen lives in the Menu (one place per job) */
+  body.console:not(.phone):not(.board) .rail>a[data-rtab="setup"][href^="link.html"]{display:none!important}
+
+  /* Panels: the list is the whole tab, so no fold heading; Find a panel on top */
+  body.console:not(.phone):not(.board) .rail>#toolsMenu{border-top:0;margin-top:0;padding-top:0}
+  body.console:not(.phone):not(.board) .rail>#toolsMenu>summary{display:none}
+  body.console:not(.phone):not(.board) .rtfind{display:flex;align-items:center;gap:8px;margin:2px 0 6px;padding:0 12px;min-height:42px;border-radius:12px;
+    border:1px solid var(--g-line,var(--c-line));background:color-mix(in srgb,var(--gs-well,#000) 26%,transparent);color:color-mix(in srgb,var(--gs-ice,var(--c-ink)) 70%,transparent);cursor:text}
+  body.console:not(.phone):not(.board) .rtfind:focus-within{border-color:var(--gs-sky,var(--sky));box-shadow:0 0 0 3px color-mix(in srgb,var(--gs-sky,var(--sky)) 25%,transparent)}
+  body.console:not(.phone):not(.board) .rtfind svg{flex:none;width:18px;height:18px}
+  body.console:not(.phone):not(.board) .rtfind input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--gs-ink,var(--c-ink));font:500 .95rem var(--ui,inherit);padding:9px 0}
+  body.console:not(.phone):not(.board) .rtfind input::placeholder{color:color-mix(in srgb,var(--gs-ice,var(--c-mute)) 55%,transparent)}
+  body.console:not(.phone):not(.board) .rtnone{display:block;margin:6px 4px;font-size:.88rem;line-height:1.4;color:var(--c-mute)}
+  body.console:not(.phone):not(.board) .rtnone[hidden]{display:none}
+
+  /* sections as glass cards, each with its icon */
+  body.console:not(.phone):not(.board) .rail>details.fold:not(#scrMore):not(#toolsMenu){margin-top:6px;padding:2px 6px;border:1px solid var(--g-line,var(--c-line));border-radius:14px;
+    background:color-mix(in srgb,var(--gs-ice,#fff) 4%,transparent)}
+  body.console:not(.phone):not(.board) .rail>details.fold:not(#scrMore):not(#toolsMenu)[open]{padding-bottom:10px;background:color-mix(in srgb,var(--gs-ice,#fff) 6%,transparent)}
+  body.console:not(.phone):not(.board) .rail>details.fold:not(#scrMore):not(#toolsMenu)>summary{position:relative;min-height:44px;padding-left:40px}
+  body.console:not(.phone):not(.board) .rail>details.fold:not(#scrMore):not(#toolsMenu)>summary::before,
+  body.console:not(.phone):not(.board) .rail>:is(.btn.tallyopen,a.tallyfull)::before{content:"";position:absolute;left:12px;top:50%;width:20px;height:20px;margin-top:-10px;
+    background:currentColor;-webkit-mask:var(--rti) center/20px 20px no-repeat;mask:var(--rti) center/20px 20px no-repeat;opacity:.9}
+
+  /* Class: Live notes and Class tally as two big rows to tap */
+  body.console:not(.phone):not(.board) .rail>:is(.btn.tallyopen,a.tallyfull){position:relative;width:100%;margin:6px 0 0;min-height:52px;padding:10px 14px 10px 44px!important;justify-content:flex-start!important;text-align:left;border-radius:14px;font-size:.98rem}
+  body.console:not(.phone):not(.board) .rail>a.tallyfull{min-height:44px;font-size:.92rem}
+  body.console:not(.phone):not(.board) .rail>:is(.btn.tallyopen,a.tallyfull)::after{content:"";position:absolute;right:14px;top:50%;width:7px;height:7px;margin-top:-4px;border-right:2px solid currentColor;border-top:2px solid currentColor;transform:rotate(45deg);opacity:.7}
+  body.console:not(.phone):not(.board) .rail>.btn.tallyopen[aria-expanded="true"]::after{transform:rotate(-135deg);margin-left:0}
+
+  /* Setup: Start each class on the seating chart as a row like the others */
+  body.console:not(.phone):not(.board) .rail>#seatFirst{position:relative;margin-top:6px;padding:12px;border:1px solid var(--g-line,var(--c-line));border-radius:14px;background:color-mix(in srgb,var(--gs-ice,#fff) 4%,transparent)}
+
+  /* the icons */
+  body.console:not(.phone):not(.board) .rail>*{--rti:none}
+  body.console:not(.phone):not(.board) .rail>#filesMenu{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>#outMenu{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 20v-1.2a3.6 3.6 0 0 0-3.6-3.6H6.6A3.6 3.6 0 0 0 3 18.8V20M9 11.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8M16.5 10.5h5'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>#notesOpen{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5.5h16v10H4zM2 19h20M9 10.5l2 2 4-4'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>#tallyOpen{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 5v14M10 5v14M14 5v14M18 5v14M3.5 15.5l17-7'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>a.tallyfull[href^="tracker.html"]{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V11M10 20V5M16 20v-6M2.5 20.5h19'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>#lookMenu{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.9 1.4-2l-.3-.8c-.5-1.3.4-2.7 1.8-2.7h1.6a4 4 0 0 0 4-4c0-4.2-3.8-7.5-8.5-7.5z'/%3E%3Ccircle cx='7.5' cy='11' r='1.2'/%3E%3Ccircle cx='10.5' cy='7.2' r='1.2'/%3E%3Ccircle cx='15.2' cy='7.6' r='1.2'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>#soundMenu{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5L6.5 9H3.5v6h3l4.5 4zM15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>#planMenu{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='7.5'/%3E%3Cpath d='M12 9v4l2.5 2M9.5 2.5h5M19 5.5l1.5 1.5'/%3E%3C/svg%3E")}
+  body.console:not(.phone):not(.board) .rail>#recMenu{--rti:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Ccircle cx='12' cy='12' r='3.5' fill='black'/%3E%3C/svg%3E")}
+}

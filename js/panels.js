@@ -7,7 +7,7 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=81";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=89";
 import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=1";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
@@ -15,8 +15,8 @@ import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "
 import { cleanStickers } from "./stickers.js?v=1";
 import { findBody, findChip, findTitle } from "./findPanel.js?v=15";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
-import { mtBody } from "./manipPanels.js?v=15";
-import { isMt, mtChip } from "./manipCore.js?v=15";
+import { mtBody } from "./manipPanels.js?v=23";
+import { isMt, mtChip } from "./manipCore.js?v=23";
 export { MARKS, EFFECTS, FX_AMOUNTS };
 
 const LESSON = new Set(LESSON_PANELS.map((x) => x[0])), MATH = new Set(MATH_LIST.concat(CALC_LIST).map((x) => x[0]));
@@ -57,7 +57,10 @@ const IC = {
     sys: '<path d="M3 3v18h18"/><path d="M5 18L20 6"/><path d="M5 8l15 9"/><circle cx="12.6" cy="12.4" r="1.8" fill="currentColor"/>',
     scat: '<path d="M3 3v18h18"/><path d="M6 17L20 7" stroke-dasharray="2 2.4"/><circle cx="7.5" cy="14" r="1.4" fill="currentColor"/><circle cx="11" cy="14.5" r="1.4" fill="currentColor"/><circle cx="12.5" cy="10.5" r="1.4" fill="currentColor"/><circle cx="16" cy="11" r="1.4" fill="currentColor"/><circle cx="18" cy="7" r="1.4" fill="currentColor"/>',
     vol: '<ellipse cx="8" cy="6" rx="5" ry="1.8"/><path d="M3 6v12a5 1.8 0 0 0 10 0V6"/><path d="M17.5 6l-4 12.2a4 1.6 0 0 0 8 0z"/>',
+    circ: '<circle cx="9" cy="9" r="6"/><path d="M3 9h12"/><path d="M3 20h18" stroke-width="2.4"/>',
     ratio: '<path d="M3 8h17M3 16h17M6 5v6M11 5v6M16 5v6M6 13v6M11 13v6M16 13v6"/>',
+    story: '<path d="M3 3v18h18"/><path d="M6 17l4-6h4l5 6"/>',
+    cmp: '<path d="M3 3v18h18"/><path d="M6 18L20 5"/><path d="M6 11l14 4" stroke-dasharray="2.4 2.2"/><circle cx="14.2" cy="13.3" r="1.7" fill="currentColor"/>',
     tape: '<rect x="2.5" y="5" width="19" height="6" rx="1"/><path d="M7.3 5v6M12 5v6M16.7 5v6"/><rect x="2.5" y="14" width="11" height="6" rx="1"/><path d="M7.3 14v6"/><path d="M2.5 11h9.5" stroke-width="3"/>',
     fn: '<rect x="6" y="7" width="12" height="10" rx="2"/><path d="M12 2v5M12 17v5M9 12h6"/><path d="M10 4.5L12 7l2-2.5"/>',
     counters: '<circle cx="7" cy="8" r="4"/><circle cx="17" cy="16" r="4"/><path d="M5.5 8h3M7 6.5v3M15.5 16h3"/>',
@@ -88,7 +91,7 @@ export const PANEL_INFO = {
     graph: "Type equations and see them graphed live, with sliders, zoom and tap-to-trace",
     balance: "x and unit tiles on a scale that tips until both sides match", chance: "Spinner, coin and dice, with a tally beside the expected results",
     line: "Drag two points: slope triangle and y = mx + b", xform: "Slide, flip, turn and dilate a shape on the grid", pyth: "A right triangle with a square on each side",
-    counters: "Two-colour counters and zero pairs", angle: "Parallel lines cut by a transversal, and a triangle's angles",
+    counters: "Two-colour counters, zero pairs and x tiles for expressions", angle: "Parallel lines cut by a transversal, and a triangle's angles",
     fn: "Inputs in, outputs out: mystery rules, and function or not",
     area: "Expand and factor expressions with tiles or an area box",
     nl: "Add, subtract and find distance with fractions and decimals on a number line",
@@ -96,7 +99,10 @@ export const PANEL_INFO = {
     scat: "Data on a graph: the trend, outliers, your own trend line and a prediction",
     tape: "Bar models for percent and ratio problems, solved one step at a time",
     vol: "Cylinders, cones and spheres: volume or a missing size, in π or 3.14",
+    circ: "Roll a circle out to see C = πd, cut it into wedges to see A = πr², and solve circle problems",
     ratio: "A rate as a table, a double number line and a graph: the unit rate, and proportional or not",
+    story: "A walk as a story, a walker and a distance-time graph: up, flat or down, linear or not, and match a story to its graph",
+    cmp: "Two functions shown different ways: which has the greater rate of change and starting value, and where they meet",
 };
 
 /* ---------- layouts ---------- */

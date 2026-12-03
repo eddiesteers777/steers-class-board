@@ -9,7 +9,7 @@
 import { cleanStickers } from "./stickers.js?v=1";
 import { cleanSty } from "./panelStyle.js?v=3";
 import { cleanFinds } from "./findCore.js?v=2";
-import { cleanMt } from "./manipCore.js?v=15";
+import { cleanMt } from "./manipCore.js?v=23";
 
 export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"]];
 /* Lesson panels (js/panels.js builds them) sit in the same panel system as the tools. */
@@ -17,7 +17,7 @@ export const LESSON_PANELS = [["ptimer", "Timer"], ["target", "Learning target"]
 /* More Find panels: they come from a Find panel's "New panel" button, never from the switches, so they are not in TOOL_LIST. */
 export const FIND_MORE = [["find2", "Find a problem 2"], ["find3", "Find a problem 3"], ["find4", "Find a problem 4"]];
 /* Math manipulatives (js/manipPanels.js, Eddie 2026-11-24): their own group in the panel switches. */
-export const MATH_LIST = [["balance", "Equation balance"], ["chance", "Chance lab"], ["line", "Line explorer"], ["xform", "Transformations"], ["pyth", "Pythagorean squares"], ["counters", "Integer counters"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"], ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["ratio", "Ratio lab"]];
+export const MATH_LIST = [["balance", "Equation balance"], ["chance", "Chance lab"], ["line", "Line explorer"], ["xform", "Transformations"], ["pyth", "Pythagorean squares"], ["counters", "Integer counters"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"], ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"]];
 export const CALC_LIST = [["calc", "Basic calculator"], ["sci", "Scientific calculator"], ["graph", "Graphing calculator"]];
 export const PANEL_LIST = LESSON_PANELS.concat(CALC_LIST, TOOL_LIST, MATH_LIST, FIND_MORE);
 export const PERIOD_KEYS = ["1st", "2nd", "4th", "5th", "6th"];
@@ -216,7 +216,7 @@ export function buildWidget(k, api) {
                 b.appendChild(pr);
                 if (showOut) {
                     const list = el("div", "outlist setup"); list.appendChild(el("p", "vsub", "Tap anyone who is out today."));
-                    names.forEach((n, i) => { const m = el("button", null, n); m.type = "button"; m.setAttribute("aria-pressed", String(out.includes(i))); m.onclick = () => { const cur = (T.absent.periods[period] || []).slice(), at = cur.indexOf(i); if (at >= 0) cur.splice(at, 1); else cur.push(i); T.absent.periods[period] = cur; push(); }; list.appendChild(m); });
+                    names.forEach((n, i) => { const m = el("button", null, n); m.type = "button"; m.setAttribute("aria-pressed", String(out.includes(i))); m.onclick = () => { if (api.markOut && api.markOut(period, i, !out.includes(i))) return; const cur = (T.absent.periods[period] || []).slice(), at = cur.indexOf(i); if (at >= 0) cur.splice(at, 1); else cur.push(i); T.absent.periods[period] = cur; push(); }; list.appendChild(m); });   // Dec 2: taps land in Who's out, one list with the Class Tracker
                     b.appendChild(list);
                 }
             }
