@@ -766,6 +766,31 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .vl-fact{margin:.2em 0 0;font-size:.7em;line-height:1.35;opacity:.85}.vl-fact[hidden]{display:none}
 .vl-asks .mt-b[hidden],.mt-vol .mt-step[hidden],.mt-vol .mt-b[hidden]{display:none}
 
+/* ---------- Circle lab ---------- */
+.tool-mt.tool-circ{--cia:#F2B33D;--cib:#4C8DF0}
+.card.psty.plight.tool-circ{--cia:#C98A10;--cib:#1D5FB8}
+.mt-circ{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+@container (max-width:30em){.mt-circ,.mt-vol{grid-template-columns:minmax(0,1fr)}}
+.ci-svg{max-width:32em}
+.ci-svg.ci-still *{transition:none!important}
+.ci-track{stroke:currentColor;stroke-opacity:.35;stroke-width:1.6;stroke-dasharray:4 5}
+.ci-strip{stroke:var(--cia);stroke-width:6;stroke-linecap:butt;transition:stroke-dashoffset 1.8s ease-in-out}
+.ci-disc{fill:color-mix(in srgb,var(--cib) 30%,transparent);stroke:var(--cib);stroke-width:2.4}
+.ci-roller{transform-box:view-box;transform-origin:0 0;opacity:0;transition:transform 1.8s ease-in-out,opacity .3s}
+.ci-roller.on{opacity:1}
+.ci-wheel{fill:none;stroke:var(--cia);stroke-width:2.4;stroke-dasharray:7 5}
+.ci-spoke{stroke:var(--cia);stroke-width:1.6;stroke-opacity:.7}
+.ci-mark{fill:var(--mt-red)}
+.ci-late{opacity:0;transition:opacity .4s}
+.ci-late.on{opacity:1;transition:opacity .5s 1.5s}
+.ci-dia{fill:none;stroke:var(--cib);stroke-width:2.4}.ci-dia.alt{stroke:var(--mt-green)}.ci-dia.bit{stroke:var(--mt-red)}
+.ci-ghost{fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:1.6;stroke-dasharray:6 4}
+.ci-w{transform-box:view-box;transform-origin:0 0;stroke:currentColor;stroke-opacity:.35;stroke-width:.9;stroke-linejoin:round;transition:transform .9s ease-in-out}
+.ci-w.a{fill:color-mix(in srgb,var(--cia) 78%,transparent)}.ci-w.b{fill:color-mix(in srgb,var(--cib) 78%,transparent)}
+.ci-pcs{display:flex;align-items:center;gap:.3em;flex-wrap:wrap}.ci-pcs[hidden]{display:none}
+.ci-pcs .mt-sl{font-size:.7em;opacity:.8;margin-right:.1em}
+.mt-circ .mt-row[hidden],.mt-circ .mt-step[hidden],.mt-circ .mt-b[hidden]{display:none}
+
 /* ---------- Predict, then check (a student's own copy, js/manipPanels.js guard) ----------
    The answer starts hidden, the switches that show it are gone, and a guess box sits on top of the tool. */
 .mt-lock .mt-ans{display:none!important}

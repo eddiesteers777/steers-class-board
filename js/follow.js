@@ -27,7 +27,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browser
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
 import { createStudentPad } from "./studentPad.js?v=1";
-import * as PC from "./pushCore.js?v=12";
+import * as PC from "./pushCore.js?v=13";
 import { toolDuo } from "./followDuo.js?v=1";
 
 const app = initializeApp(firebaseConfig, "play");
@@ -349,7 +349,7 @@ function mathKeys(inp) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=24"); manip = import("./manipPanels.js?v=22").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=25"); manip = import("./manipPanels.js?v=23").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
 /** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */

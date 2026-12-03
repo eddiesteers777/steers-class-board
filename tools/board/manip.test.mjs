@@ -347,6 +347,37 @@ t("volume shapes", () => {
     assert.deepEqual(c, { sh: "sph", r: 12, h: 1, ask: "v", pi: "pi", cmp: false, u: 3, s: 2 });
 });
 
+t("circle lab", () => {
+    const V = M.circDefault();
+    assert.equal(M.circQ(V), "A circle has a radius of 4 cm. What is its circumference?");
+    assert.deepEqual(M.circSteps(V), ["The diameter is twice the radius: d = 2r = 2 × 4 = 8.", "C = πd = π × 8 = 8π."]);
+    assert.equal(M.circA(V), "8π cm ≈ 25.12 cm"); assert.equal(M.circChip(V), "Circle, C = ?");
+    V.s = 2; assert.equal(M.circChip(V), "8π cm ≈ 25.12 cm");
+    V.gd = "d"; V.s = 0; assert.equal(M.circQ(V), "A circle has a diameter of 8 cm. What is its circumference?"); assert.equal(M.circN(V), 2);
+    assert.equal(M.circAsk(V, "d"), true); V.pi = "dec";
+    assert.equal(M.circQ(V), "A circle has a circumference of 25.12 cm. What is its diameter? Use 3.14 for π.");
+    assert.deepEqual(M.circSteps(V), ["C = πd, so d = C ÷ π.", "d = 25.12 ÷ 3.14 = 8."]); assert.equal(M.circA(V), "d = 8 cm");
+    assert.equal(M.circAsk(V, "A"), false, "the roll view finds C or d");
+    assert.equal(M.circView(V, "cut"), true); assert.equal(V.ask, "A"); assert.equal(V.open, false);
+    assert.deepEqual(M.circSteps(V), ["The radius is half the diameter: r = d ÷ 2 = 8 ÷ 2 = 4.", "Square the radius: r² = 4 × 4 = 16.", "A = πr² = 3.14 × 16 = 50.24."]);
+    assert.equal(M.circA(V), "50.24 cm²");
+    V.pi = "pi"; V.gd = "r"; assert.equal(M.circA(V), "16π cm² ≈ 50.24 cm²"); assert.equal(M.circN(V), 2);
+    M.circAsk(V, "r"); V.r = 7;
+    assert.equal(M.circQ(V), "A circle has an area of 49π cm². What is its radius?");
+    assert.deepEqual(M.circSteps(V), ["A = πr², so r² = A ÷ π = 49π ÷ π = 49.", "r = √49 = 7, because 7 × 7 = 49."]);
+    V.pi = "dec"; assert.equal(M.circSteps(V)[0], "A = πr², so r² = A ÷ π = 153.86 ÷ 3.14 = 49.");
+    assert.equal(M.circSet(V, 99), true); assert.equal(V.r, 12); assert.equal(M.circSet(V, 1), false);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 60; i++) { V.v = i % 2 ? "cut" : "roll"; const r0 = V.r; M.circNew(V, rnd); assert.equal(V.s, 0); assert.notEqual(V.r, r0);
+        assert.ok(V.r >= 1 && V.r <= 12); assert.ok((V.v === "cut" ? ["A", "r"] : ["C", "d"]).includes(V.ask)); }
+    const c = M.cleanMt({ circ: { v: "cut", r: 40, gd: "x", ask: "C", pi: "dec", n: 7, open: "yes", u: 9, s: 9 } }).circ;
+    assert.deepEqual(c, { v: "cut", r: 12, gd: "r", ask: "A", pi: "dec", n: 8, open: false, u: 3, s: 2 });
+    /* a student's copy starts closed with no steps, and the guess reads 8π or 25.12 */
+    const T = { mt: { circ: Object.assign(M.circDefault(), { open: true, s: 2 }) } };
+    assert.deepEqual(JSON.parse(toolStart("circ", T)), Object.assign(M.circDefault(), { open: false, s: 0 }));
+    assert.ok(isTool("circ"));
+});
+
 t("saved state is cleaned", () => {
     assert.deepEqual(M.cleanMt(null), {}); assert.deepEqual(M.cleanMt({ evil: { a: 1 } }), {});
     const c = M.cleanMt({ balance: { e: [2, 2, 2, 9], s: [1, 2, 3, 4] }, chance: { m: "dice", d2: true, t: [1, "x", -4], last: 99, rot: "NaN" }, line: { a: [99, -99], b: [99, -99] },
@@ -503,6 +534,8 @@ t("predict, then check: each tool's question, and hiding its answer", () => {
     const P = M.mtOf(T, "tape"), tq = ask("tape"); assert.equal(G.checkGuess(tq.ans, "24").ok, true, tq.q); P.s = 2; tq.lock(P); assert.equal(P.s, 1);
     P.m = "ratio"; assert.equal(G.checkGuess(ask("tape").ans, "15, 25").ok, true, ask("tape").q);
     const V = M.mtOf(T, "vol"), vq = ask("vol"); assert.equal(G.checkGuess(vq.ans, "45π").ok, true); assert.equal(G.checkGuess(vq.ans, "141.3").ok, true); V.s = 2; vq.lock(V); assert.equal(V.s, 1);
+    const Ci = M.mtOf(T, "circ"), cq = ask("circ"); assert.equal(G.checkGuess(cq.ans, "8π").ok, true); assert.equal(G.checkGuess(cq.ans, "25.12").ok, true); assert.equal(G.checkGuess(cq.ans, "16π").ok, false);
+    Ci.s = 2; cq.lock(Ci); assert.equal(Ci.s, 1); M.circView(Ci, "cut"); M.circAsk(Ci, "r"); assert.equal(G.checkGuess(ask("circ").ans, "4").ok, true);
     const F = M.mtOf(T, "fn"); assert.equal(ask("fn"), null, "a rule the class can see is not a mystery"); F.hide = true; assert.equal(G.checkGuess(ask("fn").ans, "y = 2x + 1").ok, true);
     const Y = M.mtOf(T, "pyth"), yq = ask("pyth"); assert.equal(G.checkGuess(yq.ans, "5").ok, true); yq.lock(Y); assert.equal(Y.c, false);
     const R = M.mtOf(T, "ratio"), rq = ask("ratio"); assert.equal(rq.q, "How many miles for 1 hour?"); assert.equal(G.checkGuess(rq.ans, "3").ok, true); rq.lock(R); assert.equal(R.hide && !R.rv, true); R.m = "test"; assert.equal(ask("ratio"), null);

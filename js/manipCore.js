@@ -21,6 +21,7 @@
      cmp       Compare functions    two functions shown different ways (table, graph, equation, words); which has the
                                     greater rate of change and starting value, and where they meet (8.F.2, 8.F.4)
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
+     circ      Circle lab           roll a circle out to see C = πd; cut it into wedges that make a near rectangle, A = πr² (7.G.4)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
      calc      Basic calculator     + − × ÷ and percent, with the order of operations
      sci       Scientific calculator powers, roots, trig, logs, Ans and fraction answers
@@ -31,7 +32,7 @@
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "ratio", "story", "cmp", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "circ", "ratio", "story", "cmp", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -1328,6 +1329,71 @@ function cleanVol(o) {
     return out;
 }
 
+/* ---------- Circle lab ----------
+   For 7.G.4: where C = πd and A = πr² come from. Circumference view: a circle rolls once along a line, laying out
+   its circumference, which is a bit more than 3 diameters (about 3.14). Area view: the circle cut into wedges that
+   rearrange into a near rectangle, about half the circumference (πr) long and r tall, so A ≈ πr × r = πr².
+   Each view has problems solved in steps: find C or d, find A or r, given the radius or the diameter, in terms of π
+   or with 3.14. The radius is a whole number; the diameter is twice it. */
+export const CI_VIEWS = ["roll", "cut"], CI_PIECES = [8, 16, 32];
+const CI_ASK = { roll: ["C", "d"], cut: ["A", "r"] };
+export const circDefault = () => ({ v: "roll", r: 4, gd: "r", ask: "C", pi: "pi", n: 8, open: false, u: 0, s: 0 });
+/** The circle's numbers: circumference = π × c, area = π × a. */
+export function circOf(V) { const r = V.r, d = 2 * r; return { r, d, c: d, a: r * r, C: r2(3.14 * d), A: r2(3.14 * r * r) }; }
+const ciU = (V) => " " + VL_UNITS[V.u], ciU2 = (V) => " " + VL_UNITS[V.u] + "²";
+/** The circumference or the area as the class writes it, in the mode chosen. */
+export function circText(V, what) { const o = circOf(V); return V.pi === "pi" ? piText(what === "A" ? o.a : o.c) : dec(what === "A" ? o.A : o.C); }
+const ciGiven = (V) => { const o = circOf(V); return V.gd === "d" ? "a diameter of " + o.d + ciU(V) : "a radius of " + o.r + ciU(V); };
+export function circQ(V) {
+    const tail = V.pi === "pi" ? "" : " Use 3.14 for π.";
+    if (V.ask === "C") return "A circle has " + ciGiven(V) + ". What is its circumference?" + tail;
+    if (V.ask === "A") return "A circle has " + ciGiven(V) + ". What is its area?" + tail;
+    if (V.ask === "d") return "A circle has a circumference of " + circText(V, "C") + ciU(V) + ". What is its diameter?" + tail;
+    return "A circle has an area of " + circText(V, "A") + ciU2(V) + ". What is its radius?" + tail;
+}
+export function circA(V) {
+    const o = circOf(V);
+    if (V.ask === "d") return "d = " + o.d + ciU(V);
+    if (V.ask === "r") return "r = " + o.r + ciU(V);
+    const A = V.ask === "A", u = A ? ciU2(V) : ciU(V), d = dec(A ? o.A : o.C);
+    return V.pi === "pi" ? piText(A ? o.a : o.c) + u + " ≈ " + d + u : d + u;
+}
+/** The steps, as sentences. One to three, depending on the question and what is given. */
+export function circSteps(V) {
+    const o = circOf(V), P = V.pi === "pi", pi = P ? "π" : "3.14";
+    if (V.ask === "C") {
+        const last = "C = πd = " + pi + " × " + o.d + " = " + circText(V, "C") + ".";
+        return V.gd === "d" ? ["The circumference is π diameters: C = πd.", last] : ["The diameter is twice the radius: d = 2r = 2 × " + o.r + " = " + o.d + ".", last];
+    }
+    if (V.ask === "d") {
+        const Ct = circText(V, "C");
+        return ["C = πd, so d = C ÷ π.", "d = " + Ct + " ÷ " + pi + (P ? " = " : eqOr(o.C / 3.14, o.d)) + o.d + "."];
+    }
+    const sq = "Square the radius: r² = " + o.r + " × " + o.r + " = " + o.a + ".", last = "A = πr² = " + pi + " × " + o.a + " = " + circText(V, "A") + ".";
+    if (V.ask === "A") return V.gd === "d" ? ["The radius is half the diameter: r = d ÷ 2 = " + o.d + " ÷ 2 = " + o.r + ".", sq, last] : [sq, last];
+    const At = circText(V, "A");
+    return ["A = πr², so r² = A ÷ π = " + At + " ÷ " + pi + (P ? " = " : eqOr(o.A / 3.14, o.a)) + o.a + ".", "r = √" + o.a + " = " + o.r + ", because " + o.r + " × " + o.r + " = " + o.a + "."];
+}
+export const circN = (V) => circSteps(V).length;
+/** A new problem in the same view. */
+export function circNew(V, rnd = Math.random) {
+    const pick = (a) => a[Math.floor(rnd() * a.length)], ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    V.ask = pick(CI_ASK[V.v]); V.gd = rnd() < 0.5 ? "r" : "d"; V.u = ri(0, VL_UNITS.length - 1); V.s = 0;
+    let r = ri(1, 12); while (r === V.r) r = ri(1, 12); V.r = r;
+}
+export function circSet(V, d) { const n = clamp(V.r + d, 1, 12); if (n === V.r) return false; V.r = n; V.s = 0; return true; }
+export function circView(V, v) { if (!CI_ASK[v] || V.v === v) return false; V.v = v; V.ask = CI_ASK[v][0]; V.open = false; V.s = 0; return true; }
+export function circAsk(V, ask) { if (!CI_ASK[V.v].includes(ask) || V.ask === ask) return false; V.ask = ask; V.s = 0; return true; }
+export function circChip(V) { if (V.s >= circN(V)) return circA(V); return "Circle, " + V.ask + " = ?"; }
+function cleanCirc(o) {
+    const D = circDefault(); if (!o || typeof o !== "object") return D;
+    const v = CI_ASK[o.v] ? o.v : D.v;
+    const out = { v, r: cint(o.r, 1, 12, D.r), gd: o.gd === "d" ? "d" : "r", ask: CI_ASK[v].includes(o.ask) ? o.ask : CI_ASK[v][0], pi: o.pi === "dec" ? "dec" : "pi",
+        n: CI_PIECES.includes(o.n) ? o.n : D.n, open: o.open === true, u: cint(o.u, 0, VL_UNITS.length - 1, 0), s: 0 };
+    out.s = cint(o.s, 0, circN(out), 0);
+    return out;
+}
+
 /* ---------- Ratio lab ----------
    A rate (6 miles in 2 hours) as a ratio table, a double number line and a graph through (0, 0), all from the same
    two amounts; the unit rate both ways, with fractions too (1/2 mile in 1/4 hour is 2 miles per hour). "Proportional
@@ -1608,8 +1674,8 @@ function cleanCmp(o) {
     };
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1632,6 +1698,7 @@ export function mtChip(k, T) {
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
+    if (k === "circ") return { v: circChip(s), tone: s.s >= circN(s) ? "green" : "" };
     if (k === "cmp") return { v: cmpChip(s) };
     if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };

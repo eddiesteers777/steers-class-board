@@ -21,7 +21,7 @@
      { t: "pick", v: "A" | "B" | "same", what } which of two: "A", "function B", "A > B", "the same"
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=22";
+import * as M from "./manipCore.js?v=23";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -233,6 +233,12 @@ export function guessFor(k, T) {
         const o = M.volOf(T), n = M.volN(T);
         const ans = T.ask === "v" ? { t: "val", v: [(Math.PI * o.n) / o.d, (3.14 * o.n) / o.d], round: true, eg: T.pi === "pi" ? M.piText(12) : "37.68" } : { t: "val", v: [T.ask === "h" ? o.h : o.r], eg: "4" };
         return Q(M.volQ(T), ans, M.volA(T), (V) => { if (V.s > n - 1) V.s = n - 1; }, (V) => { V.s = n; });
+    }
+    if (k === "circ") {
+        const o = M.circOf(T), n = M.circN(T), a = T.ask;
+        const ans = a === "C" ? { t: "val", v: [Math.PI * o.c, 3.14 * o.c], round: true, eg: T.pi === "pi" ? M.piText(10) : "31.4" }
+            : a === "A" ? { t: "val", v: [Math.PI * o.a, 3.14 * o.a], round: true, eg: T.pi === "pi" ? M.piText(25) : "78.5" } : { t: "val", v: [a === "d" ? o.d : o.r], eg: "6" };
+        return Q(M.circQ(T), ans, M.circA(T), (V) => { if (V.s > n - 1) V.s = n - 1; }, (V) => { V.s = n; });
     }
     if (k === "fn") {
         if (T.m !== "mach" || !T.hide) return null;
