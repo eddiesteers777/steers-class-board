@@ -167,3 +167,22 @@ body.tmode .lntoolhost.big{flex:1;min-height:0}
 @keyframes lnburst{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.4)}}
 @media (prefers-reduced-motion:reduce){.lndot,.lnradar::before,.lnradar::after,.lnbanner,.lnbanner.out,.pcard.lnfresh,.lnburst i,.lnwaitdots .dots{animation:none!important}.lnburst{display:none}}
 @media (min-width:900px){.lnkeys{flex-wrap:wrap;overflow:visible}.lnkey{min-width:34px;height:32px}}
+
+/* A quick vote (js/follow.js): big choice buttons, then how sure. Works at phone width as one column. */
+.pcard.lnvote{gap:12px}
+.lnvq{font-size:1.35rem}
+.lnvgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lnvopt{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--navy);font:700 1.15rem var(--ui);text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
+.lnvopt:hover{border-color:var(--sky)}
+.lnvopt:focus-visible,.lnvs:focus-visible{outline:3px solid #8CC8FF;outline-offset:2px}
+.lnvopt.on{border-color:var(--blue);background:#EEF4FF;box-shadow:0 0 0 3px rgba(16,53,138,.14)}
+.lnvl{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:var(--light,#EEF3FA);color:var(--navy);font-size:1.05rem}
+.lnvopt.on .lnvl{background:var(--blue);color:#fff}
+.lnvt{min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.lnvsure{display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid var(--line)}
+.lnvsh{margin:0;font-weight:700;color:var(--navy)}
+.lnvsr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lnvs{min-height:48px;padding:6px 10px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--navy);font:700 1rem var(--ui);cursor:pointer;white-space:nowrap}
+.lnvs.on{border-color:var(--amber);background:#FFF1D2;color:#6B4E00}
+.lnvhint{margin:0}
+@media (max-width:560px){.lnvgrid{grid-template-columns:1fr}.lnvopt{min-height:56px}}

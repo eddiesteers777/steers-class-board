@@ -166,7 +166,7 @@ function phase() {
     if (!m || !m.nm) return ST.joining ? "joining" : "name";
     const ci = mineCi();
     if (ci && ci.ex) return PC.isTool(ci.tool) ? "tool" : "follow";
-    if (ci && (ST.editing === ci.n || !(m.got && m.got.q === ci.n))) return "ci";
+    if (ci && (ST.editing === ci.n || ci.ch || !(m.got && m.got.q === ci.n))) return "ci";   // a vote stays up, to change it or say how sure
     if (ci) return "sent";
     if (r.stp && m.st === r.stp.n && ST.seenSt !== r.stp.n) return "steps";
     if (m.fb && m.fb.q !== ST.seenFb) return "fb";
@@ -198,7 +198,7 @@ function draw(force) {
     if (ph === "wait") { card.classList.add("lnwait"); card.append(el("div", "lnpulse"), el("h1", null, "Waiting for your teacher"), el("p", "plead", "Keep this page open. You'll join as soon as live notes start."), el("p", "pnote", "Code " + ST.code), btn("pbtn ghost", "Use a different code", () => { stopAll(); ST.code = ""; ST.waiting = false; store.set("code", ""); draw(true); })); return; }
     if (ph === "load") { card.append(el("h1", null, "Connecting…"), el("p", "plead", "Hang on a second.")); note(card); return; }
     if (ph === "name" || ph === "joining") return nameStep(card, ph === "joining");
-    if (ph === "ci") return checkView(card, ci);
+    if (ph === "ci") return ci.ch ? voteView(card, ci) : checkView(card, ci);
     if (ph === "tool") return toolView(card, ci);
     if (ph === "steps") return stepsView(card, r.stp);
     if (ph === "sent") return sentView(card, ci);
@@ -293,6 +293,38 @@ function todayList(card) {
 }
 function setHelp(b) { b.classList.toggle("on", ST.help); b.setAttribute("aria-pressed", String(ST.help)); b.textContent = ST.help ? "✋ Your teacher knows you're stuck" : "✋ I'm stuck"; }
 function toggleHelp() { ST.help = !ST.help; send({ k: { n: Date.now(), to: "help", g: ST.help ? "1" : "0" } }); const h = $("helpBtn"); if (h) setHelp(h); }
+/* ---------- a quick vote (Dec 3): tap a choice, then how sure. The vote can change until the teacher closes it. ---------- */
+function voteView(card, ci) {
+    if (ST.voteFor !== ci.n) { ST.voteFor = ci.n; ST.vote = ""; ST.sure = 0; }
+    const m = ST.me, got = m.got && m.got.q === ci.n ? m.got.y : "", mine = ST.vote || got;
+    card.classList.add("wide", "lnvote");
+    const top = el("div", "pqtop"); top.append(el("span", "pchip lnchip", "Quick vote · Check-in " + ci.n)); card.append(top);
+    card.append(mathEl("p", "pq lnvq", ci.q));
+    const grid = el("div", "lnvgrid"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Your answer");
+    ci.ch.forEach((c, i) => {
+        const b = btn("lnvopt" + (mine === c ? " on" : ""), null, () => castVote(ci, c));
+        const t = el("span", "lnvt"); t.append(V.mathText(c));
+        b.append(el("b", "lnvl", "ABCDE"[i]), t); b.setAttribute("aria-pressed", String(mine === c)); b.setAttribute("aria-label", "ABCDE"[i] + ": " + c);
+        grid.append(b);
+    });
+    card.append(grid);
+    if (mine) {
+        const box = el("div", "lnvsure"); box.append(el("p", "lnvsh", "How sure are you?"));
+        const row = el("div", "lnvsr");
+        [[3, "Sure"], [2, "Kind of"], [1, "Guessing"]].forEach(([v, t]) => {
+            const b = btn("lnvs" + (ST.sure === v ? " on" : ""), t, () => { ST.sure = v; send({ k: { n: Date.now(), to: "sure", g: String(v) } }); draw(true); });
+            b.setAttribute("aria-pressed", String(ST.sure === v)); row.append(b);
+        });
+        box.append(row); card.append(box);
+        card.append(el("p", "pnote", got === mine ? "Your vote is in. You can change it until your teacher closes the vote." : "Sending your vote…"));
+    } else card.append(el("p", "plead lnvhint", "Tap your answer."));
+    note(card);
+}
+function castVote(ci, c) {
+    ST.vote = c; ST.err = "";
+    send({ a: { n: Date.now(), q: ci.n, t: String(c).slice(0, 80) } }).then((ok) => { if (ok && ST.sure) send({ k: { n: Date.now(), to: "sure", g: String(ST.sure) } }); });
+    draw(true);
+}
 const goLabel = (ci) => ci.wb ? "Send to my teacher" : "Submit";
 function checkView(card, ci) {
     if (ST.padFor !== ci.n) { pad.clear(); ST.padFor = ci.n; ST.answer = ""; ST.help = false; }
