@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frozen screen | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <!-- A frozen screen (Dec 2, 2026): a picture of the board kept on this computer. This page loads no Firebase code at all:
+         no sign-in, no database reads, no connection, and it never takes the offline-copy lock from a live Anchor Board tab. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <link rel="stylesheet" href="css/freeze.css?v=1">
+    <meta name="theme-color" content="#081B45">
+</head>
+<body class="fz">
+    <div class="fzstage" id="fzStage"><iframe id="fzFrame" sandbox="allow-same-origin" title="Frozen screen" tabindex="-1"></iframe></div>
+
+    <div class="fzg fzbadge" id="fzBadge" hidden>
+        <span class="fzflake" aria-hidden="true"></span>
+        <span class="fzbt"><b>Frozen</b><small id="fzWhen"></small></span>
+    </div>
+
+    <div class="fzg fzctl" id="fzCtl" role="toolbar" aria-label="Frozen screen">
+        <button type="button" id="fzSaved" class="fzb" title="Every frozen screen on this computer (S)"><span class="fzi" data-i="stack"></span><span class="fzl">Frozen screens</span><em id="fzCount"></em></button>
+        <i class="fzsep"></i>
+        <button type="button" id="fzFull" class="fzb" title="Fill the whole screen (F)"><span class="fzi" data-i="full"></span><span class="fzl">Full screen</span></button>
+        <i class="fzsep"></i>
+        <a id="fzLive" class="fzb fzlive" href="board.html" title="Leave the frozen screen and open the live board"><span class="fzdot" aria-hidden="true"></span><span class="fzl">Back to live</span></a>
+    </div>
+
+    <div class="fzg fznav" id="fzNav" hidden>
+        <button type="button" id="fzPrev" class="fzb" aria-label="Newer frozen screen"><span class="fzi" data-i="back"></span></button>
+        <span id="fzPos"></span>
+        <button type="button" id="fzNext" class="fzb" aria-label="Older frozen screen"><span class="fzi" data-i="next"></span></button>
+    </div>
+
+    <aside class="fzdrawer" id="fzDrawer" aria-label="Frozen screens on this computer" hidden>
+        <header><div><b>Frozen screens</b><small>On this computer only. Signing out clears them.</small></div><button type="button" class="fzx" id="fzClose" aria-label="Close"><span class="fzi" data-i="x"></span></button></header>
+        <ol id="fzList"></ol>
+        <button type="button" class="fzclear" id="fzClear">Clear all frozen screens</button>
+    </aside>
+
+    <section class="fzmsg" id="fzWait" hidden><span class="fzflake big" aria-hidden="true"></span><p>Freezing…</p></section>
+    <section class="fzmsg" id="fzEmpty" hidden>
+        <span class="fzflake big" aria-hidden="true"></span>
+        <h1>Nothing frozen yet</h1>
+        <p>Open the board, go to the screen you want to hold, and press <b>Freeze</b> at the top right.</p>
+        <a class="fzcta" href="board.html">Open the board</a>
+    </section>
+
+    <script type="module" src="js/freezePage.js?v=1"></script>
+    <script src="js/offline.js?v=1" defer></script>
+</body>
+</html>

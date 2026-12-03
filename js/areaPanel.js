@@ -37,7 +37,7 @@ export function makeArea(k, ctx) {
     expRow.append(sA.w, sB.w, sC.w);
     const looks = h("div", "mt-row");
     const lT = btn("Tiles", "mt-chip", () => { const E = st(); if (E.look !== "tiles") { E.look = "tiles"; save(); } }), lB = btn("Area box", "mt-chip", () => { const E = st(); if (E.look !== "box") { E.look = "box"; save(); } });
-    const tHide = btn("Hide the answer", "mt-chip", () => { const E = st(); E.hide = !E.hide; E.rv = [false, false]; save(); }, "Hide the two areas for the class to find");
+    const tHide = btn("Hide the answer", "mt-chip mt-ans", () => { const E = st(); E.hide = !E.hide; E.rv = [false, false]; save(); }, "Hide the two areas for the class to find");
     looks.append(lT, lB, tHide);
 
     const facRow = h("div", "ex-steps");

@@ -2,6 +2,9 @@
    Add and subtract: start at p and jump q. A jump to the right is adding a positive; to the left, a negative. Subtracting
    q draws the same jump as adding −q, so the class sees why p − q = p + (−q). Landing on 0 shows a number and its opposite.
    Distance: two points, and the distance between them as |B − A|.
+   Absolute value (Alg I.8, Alg I.11): |x − c| = mx + b, split into two cases, each solved, then each answer put back in.
+   An answer that makes the right side negative is extraneous and turns red; the line shows each answer's distance from c.
+   With the answer hidden, Next step shows the cases, then the answers, then the check.
    Every value is a whole number of steps (halves, thirds, fourths, fifths, eighths or tenths), shown as fractions or decimals.
    Drag either dot, or use the arrow keys on it (Shift moves a whole). "Hide the answer" turns the landing spot or the
    distance into a ? to tap.
@@ -24,7 +27,8 @@ export function makeNl(k, ctx) {
     const modes = h("div", "mt-row");
     const mAdd = btn("Add and subtract", "mt-chip", () => { const N = st(); if (N.m !== "add") { N.m = "add"; N.rv = false; save(); } }, "Jump along the line");
     const mDist = btn("Distance", "mt-chip", () => { const N = st(); if (N.m !== "dist") { N.m = "dist"; N.rv = false; save(); } }, "The distance between two points");
-    modes.append(mAdd, mDist);
+    const mAbs = btn("Absolute value", "mt-chip", () => { const N = st(); if (N.m !== "abs") { N.m = "abs"; N.rv = false; if (N.hide) N.xs = 0; save(); } }, "Solve an absolute value equation");
+    modes.append(mAdd, mDist, mAbs);
     const head = h("div", "mt-eq nl-head");
     const sub = h("p", "nl-sub");
 
@@ -49,21 +53,37 @@ export function makeNl(k, ctx) {
     const sA = stepper("A", "a", "Point A"), sB = stepper("B", "b", "Point B");
     distRow.append(sA.w, sB.w);
 
+    /* the absolute value equation: what x is multiplied by on the right, the center, and the number */
+    const absRow = h("div", "nl-steps");
+    const slopes = h("div", "mt-row nl-ms");
+    slopes.appendChild(h("span", "mt-sl", "x on the right"));
+    const slopeB = M.AB_MS.map((m) => { const b = btn(m === 0 ? "None" : M.abLin(m, 0), "mt-chip", () => { const N = st(); if (N.xm === m) return; if (M.abSlope(N, m)) { if (N.hide) N.xs = 0; save(); } else p.say("That one is true for every x past the center, so there's nothing to solve. Change a number first.", "amber"); }, m === 0 ? "No x on the right side" : M.abLin(m, 0) + " on the right side"); slopes.appendChild(b); return b; });
+    const abStepper = (lab, key, aria) => {
+        const w = h("div", "nl-step"), v = h("b", "nl-sv");
+        const go = (dd) => { const N = st(); if (M.abStep(N, key, dd)) { if (N.hide) N.xs = 0; save(); } else p.say(Math.abs(N[key] + dd) > (key === "xc" ? M.AB_C : M.AB_B) ? "That's as far as it goes." : "That one is true for every x past the center, so there's nothing to solve.", "amber"); };
+        w.append(h("span", "mt-sl", lab), btn("−", "nl-sb", () => go(-1), aria + " down one"), v, btn("+", "nl-sb", () => go(1), aria + " up one"));
+        return { w, v };
+    };
+    const sC = abStepper("Center", "xc", "The center"), sN = abStepper("Number", "xb", "The number on the right");
+    absRow.append(slopes, sC.w, sN.w);
+    const work = h("ol", "nl-work");
+    const bNext = btn("Next step", "mt-ans", () => { const N = st(); N.xs = Math.min(3, N.xs + 1); N.rv = N.xs >= 3; save(); }, "Show the next step");
+
     const dens = h("div", "mt-row nl-dens");
     dens.appendChild(h("span", "mt-sl", "Steps"));
     const denB = M.NL_DENS.map((d) => { const b = btn(DEN_NAMES[d][0], "mt-chip nl-d", () => { const N = st(); if (N.d !== d) { M.nlDen(N, d); save(); } }, "Steps of " + DEN_NAMES[d][1]); dens.appendChild(b); return b; });
     const looks = h("div", "mt-row");
     const lF = btn("Fractions", "mt-chip", () => { const N = st(); if (N.f !== "frac") { N.f = "frac"; save(); } });
     const lD = btn("Decimals", "mt-chip", () => { const N = st(); if (N.f !== "dec") { N.f = "dec"; save(); } });
-    const tHide = btn("Hide the answer", "mt-chip", () => { const N = st(); N.hide = !N.hide; N.rv = false; save(); }, "Hide the answer for the class to find");
+    const tHide = btn("Hide the answer", "mt-chip mt-ans", () => { const N = st(); N.hide = !N.hide; N.rv = false; N.xs = N.hide ? 0 : 3; save(); }, "Hide the answer for the class to find");
     looks.append(lF, lD, tHide);
     const foot = h("div", "mt-row mt-setup");
     const bNew = btn("New problem", "", () => { M.nlNew(st()); save(); });
     const bOver = btn("Start over", "", () => { const N = st(), m = N.m; Object.assign(N, M.nlDefault(), { m }); save(); });
-    foot.append(bNew, bOver);
+    foot.append(bNext, bNew, bOver);
 
     p.main.append(svg);
-    p.side.append(modes, head, sub, addRow, distRow, dens, looks, foot, p.note);
+    p.side.append(modes, head, sub, addRow, distRow, absRow, work, dens, looks, foot, p.note);
 
     /* ---- numbers, as stacked fractions or decimals ---- */
     /** The pieces of n/d to draw, and how wide they are at font size fs. */
@@ -116,13 +136,15 @@ export function makeNl(k, ctx) {
     /* ---- the line ---- */
     /** The stretch of the line to show, in whole units: every value in view, with a unit to spare. */
     function rangeOf(N) {
-        const vs = (N.m === "dist" ? [0, N.a, N.b] : [0, N.p, M.nlEnd(N)]).map((v) => v / N.d);
+        const vs = N.m === "abs" ? [0, N.xc].concat(M.abCases(N).filter((C) => C.x).map((C) => C.x[0] / C.x[1]))
+            : (N.m === "dist" ? [0, N.a, N.b] : [0, N.p, M.nlEnd(N)]).map((v) => v / N.d);
         let lo = Math.floor(Math.min(...vs)) - 1, hi = Math.ceil(Math.max(...vs)) + 1;
         while (hi - lo < 4) { hi++; if (hi - lo < 4) lo--; }
         return [lo, hi];
     }
     function drawLine(N, lo, hi) {
         const u = (X1 - X0) / (hi - lo), X = (v) => X0 + (v - lo) * u;
+        if (N.m === "abs") N = Object.assign({}, N, { d: 1 });
         s("line", { x1: X0 - 12, x2: X1 + 12, y1: LY, y2: LY, class: "nl-ax" }, g);
         arrowHead(X1 + 14, LY, 0, "ax"); arrowHead(X0 - 14, LY, Math.PI, "ax");
         if (u / N.d >= 5) for (let i = lo * N.d; i <= hi * N.d; i++) if (i % N.d) s("line", { x1: X(i / N.d), x2: X(i / N.d), y1: LY - 5, y2: LY + 5, class: "nl-tk" }, g);
@@ -222,6 +244,76 @@ export function makeNl(k, ctx) {
         dot(xb, "land", "b", "Point B", N);
     }
 
+    /* ---- absolute value ---- */
+    /** A check or a cross, drawn (not an emoji), centred at (x, y). */
+    function mark(x, y, ok) {
+        const mg = s("g", { class: "nl-mk " + (ok ? "ok" : "bad"), transform: "translate(" + x.toFixed(1) + " " + y + ")" }, g);
+        s("circle", { r: 9 }, mg);
+        s("path", { d: ok ? "M-4 0.5 L-1.2 3.4 L4.2 -2.8" : "M-3.4 -3.4 L3.4 3.4 M3.4 -3.4 L-3.4 3.4" }, mg);
+    }
+    function drawAbs(N, lo, hi) {
+        const X = drawLine(N, lo, hi), xc = X(N.xc), hidden = N.hide && !N.rv, show = hidden ? N.xs : 3;
+        const C = M.abCases(N).filter((c) => c.x && !c.dup), vx = (c) => c.x[0] / c.x[1];
+        // the answers each case gives, with how far each is from the center
+        if (show >= 2) {
+            C.forEach((c, i) => {
+                const x = X(vx(c)), by = LY - 44 - i * 44, dd = Math.abs(c.x[0] - N.xc * c.x[1]);
+                if (dd) {
+                    s("path", { d: "M" + xc.toFixed(1) + " " + (by + 8) + " V" + by + " H" + x.toFixed(1) + " V" + (by + 8), class: "nl-br" + (show >= 3 ? c.ok ? " ok" : " bad" : "") }, g);
+                    pill((xc + x) / 2, by - 16, dd, c.x[1], "frac", "dist " + (show >= 3 ? c.ok ? "ok" : "bad" : "cand"), false);
+                }
+            });
+            const ws = C.map((c) => layout(c.x[0], c.x[1], "frac", 16).w + 16);
+            C.forEach((c, i) => {
+                const x = X(vx(c)), clash = i === 1 && Math.abs(x - X(vx(C[0]))) < (ws[0] + ws[1]) / 2 + 4;
+                const tone = show >= 3 ? c.ok ? "ok" : "bad" : "cand";
+                pill(x, LY + (clash ? 92 : 56), c.x[0], c.x[1], "frac", tone, false);
+                s("circle", { cx: x.toFixed(1), cy: LY, r: 8, class: "nl-cand " + tone }, g);
+                if (show >= 3) mark(x, LY - 18, c.ok);
+            });
+        }
+        // the center
+        s("path", { d: "M" + xc.toFixed(1) + " " + (LY - 8) + " l6 8 -6 8 -6 -8z", class: "nl-ctr" }, g);
+        txt(g, xc, LY + 25, N.xc < 0 ? "−" + -N.xc : String(N.xc), "nl-il ctr", { "text-anchor": "middle" });
+        if (hidden && show < 2) pill(xc, LY - 46, 0, 1, "frac", "land", true);
+    }
+    /** One line of the worked steps, as an <li>. */
+    const li = (parts, cls) => { const e = h("li", cls || ""); parts.forEach((x) => e.append(x)); work.appendChild(e); return e; };
+    const tag = (ok) => h("span", "nl-tag " + (ok ? "ok" : "bad"), ok ? "Works" : "Extraneous");
+    function sideAbs(N, hidden) {
+        sC.v.textContent = N.xc < 0 ? "−" + -N.xc : String(N.xc); sN.v.textContent = N.xb < 0 ? "−" + -N.xb : String(N.xb);
+        slopeB.forEach((b, i) => b.setAttribute("aria-pressed", String(M.AB_MS[i] === N.xm)));
+        const show = hidden ? N.xs : 3, all = M.abCases(N), sols = M.abSols(N);
+        head.append(M.abEq(N));
+        if (N.hide && N.rv) head.classList.add("done");
+        clear(work);
+        const xin = (x) => { const w = h("span", "nl-x"); w.append("x = ", hnum(x[0], x[1], "frac")); return w; };
+        if (show >= 1) all.forEach((c) => {
+            const row = li([h("span", "nl-case", "Case " + c.k), c.eq], "nl-c" + c.k);
+            if (show < 2) return;
+            if (!c.x) { row.append(h("span", "nl-then", "No x makes this true, so this case gives nothing.")); return; }
+            const sol = h("span", "nl-then"); sol.append("so ", xin(c.x));
+            if (c.dup) sol.append(", the same answer again.");
+            row.append(sol);
+            if (show < 3 || c.dup) return;
+            const ck = h("span", "nl-then nl-ck"), L = Math.abs(c.x[0] - N.xc * c.x[1]);
+            ck.append("Check: |" + M.abIn(N.xc) + "| is ", hnum(L, c.x[1], "frac"), c.ok ? " and the right side is " : " but the right side is ", hnum(c.rhs[0], c.rhs[1], "frac"),
+                c.ok ? ". " : ", and an absolute value is never negative. ", tag(c.ok));
+            row.append(ck);
+        });
+        work.hidden = show < 1;
+        const bad = all.filter((c) => c.x && !c.ok && !c.dup);
+        let t;
+        if (show < 3) t = ["Which x make this true? Split it into two cases first: what's inside the bars is the right side, or its opposite.",
+            "Solve each case.", "Now put each answer back in. Does it really work?"][show];
+        else if (!sols.length) t = "No solution. " + (bad.length ? "Every answer the cases give makes the right side negative, so each one is extraneous." : "Neither case gives an answer.");
+        else t = (sols.length > 1 ? "Two answers: " : "One answer: ") + M.abAns(sols) + "." + (bad.length ? " " + M.abAns(bad.map((c) => c.x)).replace(" or ", " and ") + (bad.length > 1 ? " are" : " is") + " extraneous: the right side is negative there." : "")
+            + (N.xm === 0 && sols.length ? " Each is " + (N.xb < 0 ? "−" + -N.xb : N.xb) + " away from " + (N.xc < 0 ? "−" + -N.xc : N.xc) + "." : "");
+        rich(sub, t);
+        bNext.hidden = !hidden || N.xs >= 3;
+        svg.setAttribute("aria-label", "Number line: " + M.nlSum(N, hidden));
+    }
+
     /* ---- the side, in words ---- */
     /** n/d in HTML: a stacked fraction or a decimal with its repeating digit barred. */
     function hnum(n, d, f, paren) {
@@ -243,15 +335,16 @@ export function makeNl(k, ctx) {
 
     function draw(N, R) {
         clear(g); clear(dotG);
-        const add = N.m === "add";
-        mAdd.setAttribute("aria-pressed", String(add)); mDist.setAttribute("aria-pressed", String(!add));
-        addRow.hidden = !add; distRow.hidden = add;
+        const add = N.m === "add", abs = N.m === "abs";
+        mAdd.setAttribute("aria-pressed", String(add)); mDist.setAttribute("aria-pressed", String(N.m === "dist")); mAbs.setAttribute("aria-pressed", String(abs));
+        addRow.hidden = !add; distRow.hidden = N.m !== "dist"; absRow.hidden = !abs; work.hidden = !abs; dens.hidden = abs; lF.hidden = abs; lD.hidden = abs; bNext.hidden = true;
         denB.forEach((b, i) => b.setAttribute("aria-pressed", String(M.NL_DENS[i] === N.d)));
         lF.setAttribute("aria-pressed", String(N.f === "frac")); lD.setAttribute("aria-pressed", String(N.f === "dec"));
         tHide.setAttribute("aria-pressed", String(N.hide));
         const [lo, hi] = R || rangeOf(N), hidden = N.hide && !N.rv;
         clear(head); head.classList.remove("done");
-        if (add) {
+        if (abs) { sideAbs(N, hidden); drawAbs(N, lo, hi); }
+        else if (add) {
             rich(sP.v, T(N.p, N)); rich(sQ.v, T(N.q, N));
             oPlus.setAttribute("aria-pressed", String(N.op === "+")); oMinus.setAttribute("aria-pressed", String(N.op === "−"));
             const r = M.nlEnd(N), mv = M.nlMove(N);

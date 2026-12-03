@@ -3,6 +3,8 @@
 // Run: node tools/board/manip.test.mjs
 import assert from "node:assert/strict";
 import * as M from "../../js/manipCore.js";
+import * as G from "../../js/guessCore.js";
+import { toolStart, isTool } from "../../js/pushCore.js";
 
 let n = 0; const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error("FAIL", name); throw e; } };
 
@@ -147,6 +149,27 @@ t("function machine", () => {
     assert.equal(c.a, M.FN_A); assert.equal(c.b, -M.FN_B); assert.deepEqual(c.ins, [2, 3, 4, 5, 6, 7, 8, 9]); assert.equal(c.v, "table"); assert.deepEqual(c.ps, [[1, 2]]); assert.equal(c.sh, true);
     assert.equal(M.mtChip("fn", { mt: { fn: M.fnDefault() } }).v, "y = 2x + 1");
 });
+t("function machine: any input, find my rule, the change", () => {
+    const F = Object.assign(M.fnDefault(), { a: 3, b: -2, hide: true, ins: [1, 4] });
+    assert.deepEqual(M.fnTry(F, (x) => 3 * x - 2), { ok: true });
+    assert.deepEqual(M.fnTry(F, (x) => -2 + x * 3), { ok: true });
+    assert.deepEqual(M.fnTry(F, (x) => 3 * x + 1), { ok: false, x: 4, mine: 13, real: 10 }, "an input already tried comes first");
+    assert.deepEqual(M.fnTry(Object.assign({}, F, { ins: [] }), (x) => x + 2 * x * (x === 5 ? 2 : 1) - 2), { ok: false, x: 5, mine: 23, real: 13 }, "else the one nearest 0");
+    assert.equal(M.fnTry(Object.assign({}, F, { ins: [] }), (x) => 1 / x).x, 0, "no value at 0 is a miss");
+    assert.equal(M.fnTry(Object.assign({}, F, { ins: [] }), (x) => 1 / x).mine, null);
+    const S = M.fnSteps(Object.assign({}, F, { ins: [4, 1, 2, 1, 6] }));
+    assert.deepEqual(S.rows.map((r) => [r.x, r.y, r.dx, r.dy]), [[1, 1, null, null], [2, 4, 1, 3], [4, 10, 2, 6], [6, 16, 2, 6]]);
+    assert.equal(S.lin, true);
+    assert.equal(M.fnSteps(Object.assign({}, F, { q: true, ins: [0, 1, 2] })).lin, false);
+    assert.equal(M.fnSteps(Object.assign({}, F, { ins: [0, 1] })).lin, null);
+    const c = M.cleanMt({ fn: { so: 1, gs: "y = 2x + 1".repeat(9) } }).fn; assert.equal(c.so, true); assert.equal(c.gs.length, M.FN_GS);
+    const G2 = Object.assign(M.fnDefault(), { gs: "y = x" }); M.fnMystery(G2); assert.equal(G2.gs, "");
+    const T2 = { mt: { fn: F } }, q = G.guessFor("fn", T2.mt.fn);
+    assert.match(G.checkGuess(q.ans, "y = 3x + 5").msg, /^At x = 4 your rule gives 17, but the machine gives 10\. The slope is right/);
+    assert.match(G.checkGuess(q.ans, "y = x²").msg, /^At x = 4 your rule gives 16, but the machine gives 10\. Try 4 in the machine\./);
+    assert.ok(G.checkGuess(q.ans, "3x − 2").ok);
+    assert.equal(JSON.parse(toolStart("fn", { mt: { fn: Object.assign(M.fnDefault(), { gs: "y = x" }) } })).gs, "", "each student tests their own rule");
+});
 
 t("angle explorer", () => {
     const A = M.angDefault();
@@ -183,6 +206,40 @@ t("inequality balance", () => {
     assert.equal(M.mtChip("balance", { mt: { balance: Object.assign(M.balDefault(), { er: "<", r: "<", s: [1, 0, 0, 5] }) } }).v, "x < 5");
 });
 
+t("systems graph: substitution steps and inequalities", () => {
+    const S = M.sysDefault(), W = M.sysSteps(S);
+    assert.equal(W.kind, "one"); assert.deepEqual(W.steps.at(-1), ["The solution", "(2, 5)"]);
+    assert.deepEqual(W.steps[1], ["Put 2x + 1 in for y in line 2", "2x + 1 = −x + 7"]);
+    S.f = "std"; const V = M.sysSteps(S); assert.deepEqual(V.steps[1], ["Put 2x + 1 in for y in line 2", "x + (2x + 1) = 7"]); assert.deepEqual(V.steps.at(-1)[1], "(2, 5)");
+    const T = M.sysDefault(); M.sysSet(T, M.parseLine("y = 2x + 1"), M.parseLine("y = 2x - 3"));
+    assert.deepEqual(M.sysSteps(T).steps.slice(-2).map((x) => x[1]), ["1 = −3", "No solution"]);
+    M.sysSet(T, M.parseLine("y = 2x + 1"), M.parseLine("4x - 2y = -2")); assert.equal(M.sysSteps(T).steps.at(-1)[1], "Infinitely many solutions");
+    M.sysSet(T, M.parseLine("x = 3"), M.parseLine("x + 2y = 7")); T.f = "std"; assert.deepEqual(M.sysSteps(T).steps.at(-1)[1], "(3, 2)");
+    M.sysSet(T, M.parseLine("y = 1/2x + 3"), M.parseLine("y = -x")); T.f = "si"; assert.equal(M.sysSteps(T).steps[0][1], "y = −x", "starts from the whole-number slope");
+    for (let i = 0; i < 80; i++) { const R = M.sysDefault(); M.sysNew(R, ["one", "none", "many"][i % 3]); R.f = i % 2 ? "std" : "si"; const w = M.sysSteps(R); assert.equal(w.kind, M.sysSolve(R).kind); if (w.kind === "one") assert.equal(w.steps.at(-1)[1], M.sysAns(R)); }
+    // inequalities
+    const Q = Object.assign(M.sysDefault(), { iq: true });
+    assert.deepEqual([0, 1].map((i) => M.sysIqEq(Q, i)), ["y ≥ 2x + 1", "y < −x + 7"]);
+    Q.f = "std"; assert.deepEqual([0, 1].map((i) => M.sysIqEq(Q, i)), ["2x − y ≤ −1", "x + y < 7"]); Q.f = "si";
+    assert.deepEqual(M.sysIqCheck(Q, 0, [0, 5]), { on: true, text: "5 ≥ 2(0) + 1, so 5 ≥ 1" });
+    assert.equal(M.sysIn(Q, 0, [2, 5]), true, "≥ includes the line"); assert.equal(M.sysIn(Q, 1, [2, 5]), false, "< leaves it out");
+    assert.equal(M.sysIqKind(Q), "region"); assert.ok(M.sysRegion(Q, [0, 1]).length >= 3);
+    const P = Object.assign(M.sysDefault(), { iq: true, r: [">", "<"] }); M.sysSet(P, M.parseLine("y = 2x + 1"), M.parseLine("y = 2x - 3"));
+    assert.equal(M.sysIqKind(P), "none", "parallel, shaded away from each other"); P.r = ["<", ">"]; assert.equal(M.sysIqKind(P), "region", "the strip between");
+    M.sysSet(P, M.parseLine("y = x"), M.parseLine("y = x")); P.r = [">=", "<="]; assert.equal(M.sysIqKind(P), "line"); P.r = [">", "<="]; assert.equal(M.sysIqKind(P), "none");
+    assert.deepEqual(["y >= 2x+1", "y<-x+7", "2x - y <= -1", "-x<2", "3 > y", "y ≤ 4"].map((t) => M.sysParse(t).r), [">=", "<", ">=", ">", "<", "<="]);
+    assert.equal(M.sysParse("y = 2x + 1").r, undefined); assert.ok(M.sysParse("y < 2 < 3").err);
+    const C = M.cleanMt({ sys: { iq: 1, r: [">", "bad"], ss: 99 } }).sys; assert.deepEqual([C.iq, C.r, C.ss], [true, [">", "<"], 20]);
+    assert.equal(M.cleanMt({ sys: { l: S.l } }).sys.iq, false, "a saved system from before stays equations");
+    assert.equal(M.mtChip("sys", { mt: { sys: Q } }).v, "y ≥ 2x + 1, y < −x + 7");
+    // a student's guess
+    const g = G.guessFor("sys", Q); assert.match(g.q, /both inequalities/);
+    assert.equal(G.checkGuess(g.ans, "(0, 5)").ok, true); assert.equal(G.checkGuess(g.ans, "(2, 5)").ok, false);
+    assert.match(G.checkGuess(g.ans, "(2, 5)").msg, /line 1's inequality, but not line 2's/); assert.equal(G.checkGuess(g.ans, "no solution").ok, false);
+    const gn = G.guessFor("sys", Object.assign(M.sysDefault(), P, { r: [">", "<="] })); assert.equal(G.checkGuess(gn.ans, "no solution").ok, true);
+    const L = Object.assign(M.sysDefault(), { ss: 3 }); G.guessFor("sys", L).lock(L); assert.equal(L.ss, 0, "the steps close when the answer hides");
+    assert.equal(toolStart("sys", { mt: { sys: Object.assign(M.sysDefault(), { ss: 4 }) } }).includes('"ss":0'), true);
+});
 t("systems graph", () => {
     const S = M.sysDefault();
     assert.deepEqual(M.sysSolve(S), { kind: "one", x: [2, 1], y: [5, 1] }); assert.equal(M.sysAns(S), "(2, 5)");
@@ -290,6 +347,37 @@ t("volume shapes", () => {
     assert.deepEqual(c, { sh: "sph", r: 12, h: 1, ask: "v", pi: "pi", cmp: false, u: 3, s: 2 });
 });
 
+t("circle lab", () => {
+    const V = M.circDefault();
+    assert.equal(M.circQ(V), "A circle has a radius of 4 cm. What is its circumference?");
+    assert.deepEqual(M.circSteps(V), ["The diameter is twice the radius: d = 2r = 2 × 4 = 8.", "C = πd = π × 8 = 8π."]);
+    assert.equal(M.circA(V), "8π cm ≈ 25.12 cm"); assert.equal(M.circChip(V), "Circle, C = ?");
+    V.s = 2; assert.equal(M.circChip(V), "8π cm ≈ 25.12 cm");
+    V.gd = "d"; V.s = 0; assert.equal(M.circQ(V), "A circle has a diameter of 8 cm. What is its circumference?"); assert.equal(M.circN(V), 2);
+    assert.equal(M.circAsk(V, "d"), true); V.pi = "dec";
+    assert.equal(M.circQ(V), "A circle has a circumference of 25.12 cm. What is its diameter? Use 3.14 for π.");
+    assert.deepEqual(M.circSteps(V), ["C = πd, so d = C ÷ π.", "d = 25.12 ÷ 3.14 = 8."]); assert.equal(M.circA(V), "d = 8 cm");
+    assert.equal(M.circAsk(V, "A"), false, "the roll view finds C or d");
+    assert.equal(M.circView(V, "cut"), true); assert.equal(V.ask, "A"); assert.equal(V.open, false);
+    assert.deepEqual(M.circSteps(V), ["The radius is half the diameter: r = d ÷ 2 = 8 ÷ 2 = 4.", "Square the radius: r² = 4 × 4 = 16.", "A = πr² = 3.14 × 16 = 50.24."]);
+    assert.equal(M.circA(V), "50.24 cm²");
+    V.pi = "pi"; V.gd = "r"; assert.equal(M.circA(V), "16π cm² ≈ 50.24 cm²"); assert.equal(M.circN(V), 2);
+    M.circAsk(V, "r"); V.r = 7;
+    assert.equal(M.circQ(V), "A circle has an area of 49π cm². What is its radius?");
+    assert.deepEqual(M.circSteps(V), ["A = πr², so r² = A ÷ π = 49π ÷ π = 49.", "r = √49 = 7, because 7 × 7 = 49."]);
+    V.pi = "dec"; assert.equal(M.circSteps(V)[0], "A = πr², so r² = A ÷ π = 153.86 ÷ 3.14 = 49.");
+    assert.equal(M.circSet(V, 99), true); assert.equal(V.r, 12); assert.equal(M.circSet(V, 1), false);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 60; i++) { V.v = i % 2 ? "cut" : "roll"; const r0 = V.r; M.circNew(V, rnd); assert.equal(V.s, 0); assert.notEqual(V.r, r0);
+        assert.ok(V.r >= 1 && V.r <= 12); assert.ok((V.v === "cut" ? ["A", "r"] : ["C", "d"]).includes(V.ask)); }
+    const c = M.cleanMt({ circ: { v: "cut", r: 40, gd: "x", ask: "C", pi: "dec", n: 7, open: "yes", u: 9, s: 9 } }).circ;
+    assert.deepEqual(c, { v: "cut", r: 12, gd: "r", ask: "A", pi: "dec", n: 8, open: false, u: 3, s: 2 });
+    /* a student's copy starts closed with no steps, and the guess reads 8π or 25.12 */
+    const T = { mt: { circ: Object.assign(M.circDefault(), { open: true, s: 2 }) } };
+    assert.deepEqual(JSON.parse(toolStart("circ", T)), Object.assign(M.circDefault(), { open: false, s: 0 }));
+    assert.ok(isTool("circ"));
+});
+
 t("saved state is cleaned", () => {
     assert.deepEqual(M.cleanMt(null), {}); assert.deepEqual(M.cleanMt({ evil: { a: 1 } }), {});
     const c = M.cleanMt({ balance: { e: [2, 2, 2, 9], s: [1, 2, 3, 4] }, chance: { m: "dice", d2: true, t: [1, "x", -4], last: 99, rot: "NaN" }, line: { a: [99, -99], b: [99, -99] },
@@ -301,6 +389,227 @@ t("saved state is cleaned", () => {
     assert.deepEqual([c.pyth.a, c.pyth.b], [1, 8]); assert.deepEqual([c.counters.p, c.counters.n], [0, 20]);
     const T = {}; assert.deepEqual(M.mtOf(T, "pyth"), M.pyDefault()); assert.ok(T.mt.pyth);
     M.MT_KEYS.forEach((k) => assert.ok(typeof M.mtChip(k, {}).v === "string", k));
+});
+
+t("the balance writes its algebra, with a check", () => {
+    const B = M.balDefault();
+    assert.deepEqual(M.balWork(B), [{ k: "eq", L: "3x + 7", r: "=", R: "22", cur: true }]);
+    M.balBoth(B, "-", 7, "u"); M.balAdd(B, "R", "u", 1); M.balUndo(B); M.balBoth(B, "/", 3, "");
+    assert.deepEqual(M.balWork(B), [{ k: "eq", L: "3x + 7", r: "=", R: "22" }, { k: "op", l: "− 7" }, { k: "eq", L: "3x", r: "=", R: "15" }, { k: "op", l: "÷ 3" }, { k: "eq", L: "x", r: "=", R: "5", cur: true }]);
+    assert.deepEqual(M.balCheck(B), { x: "5", text: "3(5) + 7 = 22", out: "22 = 22", ok: true });
+    M.balAdd(B, "L", "u", 2); assert.deepEqual(M.balWork(B).slice(-2), [{ k: "one", side: "left" }, { k: "eq", L: "x + 2", r: "=", R: "5", cur: true }]);
+    assert.equal(M.balCheck(B), null, "no check until x is alone and balanced");
+    const C = M.balDefault(); M.balSet(C, [2, -3, 1, 5], "="); M.balBoth(C, "-", 1, "x"); M.balBoth(C, "+", 3, "u");
+    assert.deepEqual(M.balCheck(C), { x: "8", text: "2(8) − 3 = (8) + 5", out: "13 = 13", ok: true });
+    const D = M.balDefault(); M.balSet(D, [-1, 4, 0, 10], "="); M.balBoth(D, "-", 4, "u"); M.balBoth(D, "+", 1, "x"); M.balBoth(D, "-", 6, "u");
+    assert.equal(M.balCheck(D).text, "−(−6) + 4 = 10");
+    for (let i = 0; i < 12; i++) M.balAdd(D, "L", "u", i % 2 ? 1 : -1);
+    assert.equal(M.balWork(D)[0].k, "more", "ten moves are kept; older ones fold into one row");
+    const I = M.balDefault(); M.balSet(I, [3, 7, 0, 22], "<"); assert.equal(M.balCheck(I), null);
+});
+t("the line explorer: table, proportional, rise and run, b", () => {
+    const L = M.lineDefault();
+    assert.deepEqual(M.lineTable(L).map((r) => M.fracText(r.y)), ["1", "5/3", "7/3", "3", "11/3"]);
+    assert.equal(M.lineTable(L)[0].q, null); assert.deepEqual(M.lineTable(L)[3].q, [1, 1]);
+    assert.equal(M.lineProp(L).ok, false); assert.match(M.lineProp(L).why, /\(0, 1\)/); assert.doesNotMatch(M.lineProp(L, true).why, /1/);
+    assert.equal(M.lineShift(L, -1), true); assert.deepEqual([L.a, L.b], [[0, 0], [3, 2]]);
+    assert.equal(M.lineProp(L).ok, true); assert.match(M.lineProp(L).why, /always 2\/3/);
+    assert.ok(M.lineTable(L).slice(1).every((r) => r.q[0] === 2 && r.q[1] === 3));
+    assert.deepEqual(M.lineRR(L), { rise: 2, run: 3 });
+    assert.equal(M.lineSetRR(L, 3, 1), true); assert.deepEqual(L.b, [1, 3]); assert.equal(M.lineEq(L), "y = 3x");
+    L.a = [8, 8]; assert.equal(M.lineSetRR(L, 3, 1), true); assert.deepEqual(L.b, [7, 5], "goes the other way when forward runs off the grid");
+    assert.equal(M.lineSetRR(L, 0, 0), false);
+    L.a = [0, 9]; L.b = [1, 9]; assert.equal(M.lineShift(L, 1), false);
+    L.a = [2, 0]; L.b = [2, 4]; assert.equal(M.lineTable(L), null); assert.equal(M.lineProp(L).ok, false);
+    assert.deepEqual(M.cleanMt({ line: { a: [0, 1], b: [3, 3], tb: false } }).line.tb, false);
+    assert.equal(M.cleanMt({ line: { a: [0, 1], b: [3, 3] } }).line.tb, true);
+});
+t("the ratio lab", () => {
+    const R = M.ratioDefault();
+    assert.equal(M.rtQty(R, "y", R.y) + " in " + M.rtQty(R, "x", R.x), "6 miles in 2 hours");
+    assert.equal(M.rtRate(R), "3 miles per hour"); assert.equal(M.rtRateBack(R), "1/3 hour per mile"); assert.equal(M.rtRate(R, true), "? miles per hour");
+    assert.deepEqual(M.rtTable(R).map((c) => M.rtText(c.x) + ":" + M.rtText(c.y)), ["1:3", "2:6", "4:12", "6:18", "8:24"]);
+    R.x = [1, 4]; R.y = [1, 2]; assert.equal(M.rtRate(R), "2 miles per hour", "1/2 mile in 1/4 hour"); assert.equal(M.rtRateBack(R), "1/2 hour per mile");
+    R.x = [3, 2]; R.y = [9, 4]; assert.equal(M.rtQty(R, "x", R.x), "1 1/2 hours"); assert.equal(M.rtRate(R), "1 1/2 miles per hour");
+    assert.equal(M.rtStep(R, "x", 1), true); assert.deepEqual(R.x, [5, 2]); assert.equal(M.rtStep(R, "x", -1), true); assert.equal(M.rtStep(R, "x", -1), true); assert.deepEqual(R.x, [1, 2]);
+    assert.equal(M.rtStep(R, "x", -1), false, "never 0 or less");
+    let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    let yes = 0;
+    for (let i = 0; i < 200; i++) {
+        M.rtNew(R, i % 2 === 1, rnd); assert.ok(M.rtv(R.x) > 0 && M.rtv(R.y) > 0 && M.RT_DENS.includes(R.x[1]) && M.RT_DENS.includes(R.y[1]));
+        M.rtNewSet(R, rnd); assert.equal(R.ps.length, 4); assert.equal(R.pk, ""); assert.ok(R.ps.every(([x, y], j) => x >= 1 && y >= 1 && (!j || x > R.ps[j - 1][0])));
+        if (M.rtTest(R).ok) yes++;
+    }
+    assert.ok(yes > 60 && yes < 140, "about half the sets are proportional: " + yes);
+    R.ps = [[1, 3], [2, 6], [3, 9], [5, 15]]; assert.match(M.rtTest(R).why, /always 3/);
+    R.ps = [[1, 4], [2, 6], [3, 8], [5, 12]]; assert.equal(M.rtTest(R).ok, false); assert.match(M.rtTest(R).why, /4, 3, 2 2\/3, 2 2\/5/);
+    R.m = "test"; assert.equal(M.mtChip("ratio", { mt: { ratio: R } }).v, "Proportional or not?");
+    const c = M.cleanMt({ ratio: { m: "x", x: [99, 7], y: [0, 2], c: 40, ps: [[1, 2]], pk: "maybe", rv: 1 } }).ratio;
+    assert.deepEqual(c, { m: "rate", x: [12, 1], y: [1, 2], c: 5, hide: false, rv: true, ps: M.ratioDefault().ps, pk: "" });
+    assert.ok(isTool("ratio")); const st = toolStart("ratio", { mt: { ratio: Object.assign(M.ratioDefault(), { rv: true, pk: "yes", hide: true }) } });
+    assert.ok(st);
+});
+t("the story graph", () => {
+    const S = M.storyDefault();
+    assert.equal(M.sgStory(S.d0, S.ps), "Sam starts at home, walks away from home slowly for 3 seconds, then stands still for 2 seconds, and then walks back toward home slowly for 3 seconds.");
+    assert.deepEqual(M.sgPoints(S.d0, S.ps), [[0, 0], [3, 3], [5, 3], [8, 0]]); assert.equal(M.sgTime(S.ps), 8); assert.equal(M.sgAt(S.d0, S.ps, 6.5), 1.5);
+    assert.deepEqual([0, 1, 2].map((i) => M.sgShape(S.d0, S.ps, i).kind), ["increasing", "constant", "decreasing"]);
+    assert.match(M.sgLinear(S.ps).why, /Not linear/); assert.equal(M.sgLinear([[4, 2]]).ok, true);
+    assert.ok(M.sgSet(S, 0, "v", 2) === "" && S.ps[0][1] === 2); assert.equal(M.sgSet(S, 2, "v", -2), ""); assert.ok(M.sgSet(S, 2, "dt", 4) !== "", "a trip can't go past home"); assert.deepEqual(S.ps[2], [3, -2]);
+    assert.equal(M.sgStart(S, 13) !== "", true, "the path stops at 12 m");
+    S.ps = [[1, 0]]; assert.ok(M.sgRemove(S, 0) !== "", "keeps one piece"); for (let i = 0; i < 9; i++) M.sgAdd(S); assert.ok(S.ps.length <= M.SG_MAXP && M.sgTime(S.ps) <= M.SG_MAXT && M.sgFits(S.d0, S.ps));
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 200; i++) {
+        M.sgNewMatch(S, rnd); const q = S.mq; assert.equal(S.pk, -1); assert.equal(q.opts.length, 3);
+        assert.deepEqual(q.opts[q.a], q.ps); assert.equal(new Set(q.opts.map((o) => JSON.stringify(o))).size, 3, "three different graphs");
+        q.opts.forEach((o) => assert.ok(M.sgFits(q.d0, o) && M.sgTime(o) <= M.SG_MAXT));
+    }
+    S.m = "match"; assert.equal(M.mtChip("story", { mt: { story: S } }).v, "Match a story"); S.pk = S.mq.a; assert.equal(M.mtChip("story", { mt: { story: S } }).tone, "green");
+    const c = M.cleanMt({ story: { m: "x", d0: 40, ps: [[9, 5], "no"], hg: 1, mq: { d0: 0, ps: [[1, 1]], opts: [[[1, 1]]], a: 4 }, pk: 9 } }).story;
+    assert.equal(c.m, "build"); assert.equal(c.mq, null); assert.equal(c.pk, -1); assert.ok(M.sgFits(c.d0, c.ps));
+    assert.ok(isTool("story")); assert.equal(G.guessFor("story", S), null, "matching is already predict-then-check");
+    const st = JSON.parse(toolStart("story", { mt: { story: M.storyDefault() } })); assert.equal(st.hg, true, "students sketch first"); assert.equal(st.pk, -1);
+    const sm = JSON.parse(toolStart("story", { mt: { story: S } })); assert.equal(sm.pk, -1, "each student picks their own graph"); assert.deepEqual(sm.mq, S.mq);
+});
+t("compare two functions", () => {
+    const C = M.cmpDefault();
+    assert.equal(M.cfEq(3, 1), "y = 3x + 1"); assert.equal(M.cfEq(-1, 0), "y = −x"); assert.equal(M.cfEq(0, -4), "y = −4");
+    assert.deepEqual(M.cfRows(C, 0), [[0, 1], [1, 4], [2, 7], [3, 10], [4, 13]]);
+    assert.equal(M.cfRate(C).kind, "A"); assert.equal(M.cfStart(C).kind, "B");
+    assert.equal(M.cfMeetText(C), "(4, 13)"); assert.deepEqual(M.cfHowMeet(C), ["Set them equal: 3x + 1 = 2x + 5, so x = 4 and y = 13.", "Before x = 4, B is higher. After, A is higher."]);
+    const D = Object.assign(M.cmpDefault(), { m: [-4, 2], b: [3, -1], x0: 2, dx: 2 });
+    assert.equal(M.cfMeetText(D), "(2/3, 1/3)", "a meeting point can be a fraction");
+    assert.equal(M.cfHowRate(D, 0), "A: in the table, y goes down 8 each time x goes up 2, and −8 ÷ 2 = −4.");
+    assert.equal(M.cfHowStart(D, 0), "A: the table starts at x = 2, so work back: −5 + 8 = 3.");
+    assert.match(M.cfSteepNote(D), /^A's line is steeper/);
+    assert.equal(M.cfMeetText(Object.assign(M.cmpDefault(), { m: [2, 2], b: [1, 4] })), "They never meet");
+    assert.equal(M.cfMeet(Object.assign(M.cmpDefault(), { m: [2, 2], b: [1, 1] })).kind, "many");
+    C.rv = [true, true, true]; M.cfSet(C, 0, "m", 9); assert.equal(C.m[0], M.CF_M, "rate stays in range"); assert.deepEqual(C.rv, [false, false, false], "a change hides the answers again");
+    let n = 0; const r = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < 300; i++) { const E = M.cfNew(M.cmpDefault(), r); assert.notEqual(E.fm[0], E.fm[1]); assert.ok(Math.abs(E.b[1]) <= M.CF_B); const k = M.cfMeet(E); if (k.kind === "one") assert.equal(k.x[1], 1, "new pairs meet at a whole x"); }
+    assert.equal(M.mtChip("cmp", { mt: { cmp: M.cmpDefault() } }).v, "Table vs graph");
+    const c = M.cleanMt({ cmp: { m: [99, "x"], b: [1], fm: ["table", "pie"], x0: 9, dx: 0, ask: "no", rv: [1], og: 1 } }).cmp;
+    assert.deepEqual(c.m, [5, 2]); assert.deepEqual(c.b, [1, 5]); assert.deepEqual(c.fm, ["table", "graph"]); assert.equal(c.x0, 4); assert.equal(c.dx, 1); assert.equal(c.ask, "rate"); assert.deepEqual(c.rv, [true, false, false]); assert.equal(c.og, true);
+    assert.ok(isTool("cmp"));
+    const g = G.guessFor("cmp", M.cmpDefault());
+    assert.equal(g.q, "Which has the greater rate of change, A or B? (or: the same)");
+    assert.ok(G.checkGuess(g.ans, "A").ok); assert.ok(G.checkGuess(g.ans, "function a").ok); assert.ok(G.checkGuess(g.ans, "A > B").ok); assert.ok(!G.checkGuess(g.ans, "B").ok); assert.ok(!G.checkGuess(g.ans, "the same").ok);
+    assert.equal(G.checkGuess(g.ans, "(4, 13)").read, false);
+    const L = M.cmpDefault(); g.lock(L); assert.equal(L.hide, true); g.open(L); assert.deepEqual(L.rv, [true, false, false]);
+    const gm = G.guessFor("cmp", Object.assign(M.cmpDefault(), { ask: "meet" }));
+    assert.ok(G.checkGuess(gm.ans, "(4, 13)").ok); assert.equal(G.checkGuess(gm.ans, "(13, 4)").msg, "Close: x comes first, then y.");
+    assert.ok(G.checkGuess(G.guessFor("cmp", Object.assign(M.cmpDefault(), { ask: "meet", m: [2, 2] })).ans, "they never meet").ok);
+    assert.ok(G.checkGuess(G.guessFor("cmp", Object.assign(M.cmpDefault(), { ask: "start" })).ans, "B").ok);
+    const ts = JSON.parse(toolStart("cmp", { mt: { cmp: Object.assign(M.cmpDefault(), { rv: [true, true, true] }) } })); assert.deepEqual(ts.rv, [false, false, false], "each student finds the answers");
+});
+t("predict, then check: reading a student's guess", () => {
+    const f = (x) => 2 * x + 1, fn = { t: "fn", f };
+    ["y = 2x + 1", "1 + 2x", "f(x) = 2x+1", "2(x + 0.5)", "y=2x+1"].forEach((g) => assert.equal(G.checkGuess(fn, g).ok, true, g));
+    assert.match(G.checkGuess(fn, "2x + 3").msg, /slope is right/); assert.match(G.checkGuess(fn, "3x + 1").msg, /right place/);
+    assert.equal(G.checkGuess(fn, "banana").read, false); assert.equal(G.checkGuess(fn, "").read, false);
+    assert.equal(G.checkGuess({ t: "xline", x: 3 }, "x = 3").ok, true);
+    const v = { t: "val", v: [1.25] }; ["1 1/4", "5/4", "1.25", "x = 1 1/4", "x=5/4"].forEach((g) => assert.equal(G.checkGuess(v, g).ok, true, g));
+    assert.equal(G.checkGuess({ t: "val", v: [-1.5] }, "-1 1/2").ok, true); assert.equal(G.checkGuess({ t: "val", v: [-1.5] }, "−1 1/2").ok, true);
+    const pi = { t: "val", v: [36 * Math.PI, 36 * 3.14], round: true };
+    ["36π", "36pi", "113.04", "113.1", "113.04 cm³", "36π ≈ 113.04"].forEach((g) => assert.equal(G.checkGuess(pi, g).ok, true, g));
+    assert.equal(G.checkGuess(pi, "113").ok, false, "a whole number isn't a rounding of 113.04");
+    assert.equal(G.checkGuess({ t: "val", v: [Math.sqrt(41)], round: true }, "√41").ok, true); assert.equal(G.checkGuess({ t: "val", v: [Math.sqrt(41)], round: true }, "6.4").ok, true);
+    assert.equal(G.checkGuess({ t: "val", v: [5] }, "5.4").ok, false);
+    assert.equal(G.checkGuess({ t: "val", v: [37.5, 0.375] }, "37.5%").ok, true); assert.equal(G.checkGuess({ t: "val", v: [37.5, 0.375] }, "37.5").ok, true);
+    const pt = { t: "pt", x: 2, y: 3 };
+    ["(2, 3)", "(2,3)", "x = 2, y = 3", "2, 3"].forEach((g) => assert.equal(G.checkGuess(pt, g).ok, true, g));
+    assert.match(G.checkGuess(pt, "(3, 2)").msg, /x comes first/); assert.equal(G.checkGuess({ t: "pt", x: -0.5, y: 1.5 }, "(-1/2, 1 1/2)").ok, true);
+    assert.equal(G.checkGuess({ t: "none" }, "no solution").ok, true); assert.equal(G.checkGuess({ t: "many" }, "infinitely many").ok, true);
+    assert.equal(G.checkGuess({ t: "none" }, "infinitely many").ok, false); assert.equal(G.checkGuess(pt, "no solution").ok, false);
+    assert.equal(G.checkGuess({ t: "pair", v: [15, 25] }, "boys 15, girls 25").ok, true); assert.match(G.checkGuess({ t: "pair", v: [15, 25] }, "25 and 15").msg, /wrong order/);
+});
+t("predict, then check: each tool's question, and hiding its answer", () => {
+    const T = {}; const ask = (k) => G.guessFor(k, M.mtOf(T, k));
+    ["chance", "xform", "counters", "angle", "scat", "calc", "sci", "graph"].forEach((k) => assert.equal(ask(k), null, k));
+    assert.equal(G.checkGuess(ask("balance").ans, "5").ok, true); assert.equal(ask("balance").show, "x = 5");
+    const L = M.mtOf(T, "line"), lq = ask("line"); assert.equal(G.checkGuess(lq.ans, "y = 2/3x + 1").ok, true); lq.lock(L); assert.equal(L.eq, false); lq.open(L); assert.equal(L.eq, true);
+    const E = M.mtOf(T, "area"), aq = ask("area"); assert.match(aq.q, /3\(2x \+ 3\)/); assert.equal(G.checkGuess(aq.ans, "6x + 9").ok, true); aq.lock(E); assert.equal(E.hide, true); E.m = "fac"; assert.equal(ask("area"), null);
+    const N = M.mtOf(T, "nl"), nq = ask("nl"); assert.equal(G.checkGuess(nq.ans, "1 1/4").ok, true, nq.q); nq.lock(N); assert.equal(N.hide && !N.rv, true);
+    const S = M.mtOf(T, "sys"), sq = ask("sys"); assert.equal(G.checkGuess(sq.ans, "(2, 5)").ok, true, sq.show);
+    const P = M.mtOf(T, "tape"), tq = ask("tape"); assert.equal(G.checkGuess(tq.ans, "24").ok, true, tq.q); P.s = 2; tq.lock(P); assert.equal(P.s, 1);
+    P.m = "ratio"; assert.equal(G.checkGuess(ask("tape").ans, "15, 25").ok, true, ask("tape").q);
+    const V = M.mtOf(T, "vol"), vq = ask("vol"); assert.equal(G.checkGuess(vq.ans, "45π").ok, true); assert.equal(G.checkGuess(vq.ans, "141.3").ok, true); V.s = 2; vq.lock(V); assert.equal(V.s, 1);
+    const Ci = M.mtOf(T, "circ"), cq = ask("circ"); assert.equal(G.checkGuess(cq.ans, "8π").ok, true); assert.equal(G.checkGuess(cq.ans, "25.12").ok, true); assert.equal(G.checkGuess(cq.ans, "16π").ok, false);
+    Ci.s = 2; cq.lock(Ci); assert.equal(Ci.s, 1); M.circView(Ci, "cut"); M.circAsk(Ci, "r"); assert.equal(G.checkGuess(ask("circ").ans, "4").ok, true);
+    const F = M.mtOf(T, "fn"); assert.equal(ask("fn"), null, "a rule the class can see is not a mystery"); F.hide = true; assert.equal(G.checkGuess(ask("fn").ans, "y = 2x + 1").ok, true);
+    const Y = M.mtOf(T, "pyth"), yq = ask("pyth"); assert.equal(G.checkGuess(yq.ans, "5").ok, true); yq.lock(Y); assert.equal(Y.c, false);
+    const R = M.mtOf(T, "ratio"), rq = ask("ratio"); assert.equal(rq.q, "How many miles for 1 hour?"); assert.equal(G.checkGuess(rq.ans, "3").ok, true); rq.lock(R); assert.equal(R.hide && !R.rv, true); R.m = "test"; assert.equal(ask("ratio"), null);
+    M.balSet(M.mtOf(T, "balance"), [3, 7, 0, 22], "<"); assert.equal(ask("balance"), null);
+});
+
+t("absolute value on the number line", () => {
+    const A = (xm, xc, xb) => Object.assign(M.nlDefault(), { m: "abs", xm, xc, xb });
+    assert.equal(M.nlSum(A(0, 4, 3)), "|x − 4| = 3: x = 1 or x = 7");
+    assert.equal(M.nlSum(A(0, 4, -3)), "|x − 4| = −3: no solution", "both answers make the right side negative");
+    assert.equal(M.nlSum(A(0, 4, 0)), "|x − 4| = 0: x = 4", "the same answer twice counts once");
+    const C = M.abCases(A(-2, 4, 5));
+    assert.deepEqual(C.map((c) => [c.eq, c.x, c.ok]), [["x − 4 = −2x + 5", [3, 1], false], ["x − 4 = 2x − 5", [1, 1], true]]);
+    assert.deepEqual(C[0].rhs, [-1, 1], "x = 3 makes −2x + 5 equal −1, so it is extraneous");
+    assert.equal(M.abCases(A(2, -3, 1))[1].x.join("/"), "-4/3", "answers stay exact fractions");
+    assert.equal(M.abCases(A(1, 4, 2))[0].x, null, "x − 4 = x + 2 has no answer");
+    assert.equal(M.abEq(A(-1, 0, -2)), "|x| = −x − 2"); assert.equal(M.abEq(A(2, -3, 0)), "|x + 3| = 2x");
+    const N = A(0, 4, 3);
+    assert.equal(M.abSlope(N, 1), true); assert.equal(M.abStep(N, "xb", -7), false, "−4 is |x − 4| = x − 4, true for every x past 4"); assert.equal(N.xb, 3);
+    N.xm = 0; assert.equal(M.abStep(N, "xc", 2), false, "the center stays within 5"); assert.equal(M.abStep(N, "xc", 1), true);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 80; i++) { M.nlNew(N, rnd); assert.ok(!M.abSame(N.xm, N.xc, N.xb) && M.abSols(N).length > 0 && M.abCases(N).every((c) => !c.x || Math.abs(c.x[0] / c.x[1]) <= 9), M.nlSum(N)); }
+    const c = M.cleanMt({ nl: { m: "abs", xm: 3, xc: 99, xb: -5, xs: 9 } }).nl;
+    assert.deepEqual([c.m, c.xm, c.xc, c.xb, c.xs], ["abs", 0, 5, -5, 3]);
+    assert.equal(M.cleanMt({ nl: { m: "abs", xm: 1, xc: 3, xb: -3 } }).nl.xb, -2, "a saved equation true for every x is nudged off");
+    assert.equal(M.mtChip("nl", { mt: { nl: Object.assign(A(0, 4, 3), { hide: true }) } }).v, "|x − 4| = 3: x = ?");
+    const q = G.guessFor("nl", A(-2, 4, 5));
+    assert.equal(G.checkGuess(q.ans, "x = 1").ok, true, q.q); assert.match(G.checkGuess(q.ans, "x = 1 or x = 3").msg, /extraneous/);
+    assert.equal(G.checkGuess(G.guessFor("nl", A(0, 4, 3)).ans, "7, 1").ok, true); assert.match(G.checkGuess(G.guessFor("nl", A(0, 4, 3)).ans, "7").msg, /another/);
+    assert.equal(G.checkGuess(G.guessFor("nl", A(0, 4, -3)).ans, "no solution").ok, true);
+    assert.equal(G.checkGuess(G.guessFor("nl", A(2, -3, 1)).ans, "x = 2").ok, true);
+    const L = A(0, 4, 3); q.lock(L); assert.deepEqual([L.hide, L.rv, L.xs], [true, false, 0]); q.open(L); assert.deepEqual([L.rv, L.xs], [true, 3]);
+    assert.equal(toolStart("nl", { mt: { nl: Object.assign(A(0, 4, 3), { hide: true, xs: 3, rv: true }) } }).includes('"xs":0'), true, "each student works the steps themselves");
+});
+
+t("x tiles on the integer counters", () => {
+    const X = (e, op, s) => Object.assign(M.ctDefault(), { m: "expr", e, op, s: s || 0 });
+    assert.equal(M.xtLin(-1, 0), "−x"); assert.equal(M.xtLin(1, -7), "x − 7"); assert.equal(M.xtLin(0, 0), "0"); assert.equal(M.xtLin(0, -3), "−3");
+    const K = X([2, 7, 5, -1], "−");
+    assert.equal(M.xtSum(K), "(2x + 7) − (5x − 1) = ?");
+    const seen = []; while (M.xtNext(K)) seen.push(K.s);
+    assert.deepEqual(seen, [1, 2, 3, 4]); assert.equal(M.xtSum(K), "(2x + 7) − (5x − 1) = −3x + 8");
+    assert.deepEqual(M.xtWork(K).map((w) => w.t), ["(2x + 7) − (5x − 1)", "(2x + 7) + (−5x + 1)", "2x − 5x + 7 + 1", "−3x + 8"], "flip, group like terms, zero pairs go");
+    const P = X([3, -2, -1, 5], "+"); M.xtNext(P); assert.equal(P.s, 2, "adding has nothing to flip"); M.xtBack(P); assert.equal(P.s, 0);
+    assert.deepEqual(M.xtAns(P), [2, 3]);
+    assert.equal(M.xtStep(X([1, 0, 2, 3], "+"), 0, -1), false, "the first expression can't be 0 + 0");
+    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 60; i++) { M.xtNew(K, rnd); assert.ok(K.s === 0 && K.e.every((v, j) => v && Math.abs(v) <= (j % 2 ? M.XT_N : M.XT_X)) && K.e.some((v) => v < 0), M.xtSum(K)); }
+    const c = M.cleanMt({ counters: { m: "expr", e: [0, 0, 9, -20], op: "+", s: 7 } }).counters;
+    assert.deepEqual([c.m, c.e, c.op, c.s], ["expr", [0, 1, 5, -9], "+", 4]);
+    assert.equal(M.cleanMt({ counters: { p: 2, n: 1 } }).counters.m, "int", "saved counters from before stay integers");
+    assert.equal(M.mtChip("counters", { mt: { counters: X([2, 7, 5, -1], "−", 4) } }).v, "(2x + 7) − (5x − 1) = −3x + 8");
+    assert.equal(G.guessFor("counters", M.ctDefault()), null, "integer mode has nothing to guess");
+    const q = G.guessFor("counters", X([2, 7, 5, -1], "−"));
+    assert.equal(G.checkGuess(q.ans, "−3x + 8").ok, true, q.q); assert.equal(G.checkGuess(q.ans, "8 - 3x").ok, true);
+    assert.match(G.checkGuess(q.ans, "2x - 5x + 8").msg, /like terms/); assert.match(G.checkGuess(q.ans, "(2x+7)-(5x-1)").msg, /parentheses/);
+    assert.equal(G.checkGuess(q.ans, "−3x + 6").ok, false); assert.notEqual(q.ans.eg, "−3x + 8");
+    const L = X([2, 7, 5, -1], "−", 4); q.lock(L); assert.equal(L.s, 3, "a student can't step to the answer"); q.open(L); assert.equal(L.s, 4);
+    assert.equal(toolStart("counters", { mt: { counters: X([2, 7, 5, -1], "−", 4) } }).includes('"s":0'), true, "each student steps the tiles themselves");
+    const H = X([2, 7, 5, -1], "−");   // hands on: tap to flip, drag onto an opposite
+    assert.equal(M.xtTray(H).length, 6); assert.equal(M.xtFlip(H, 6), false);
+    for (let i = 0; i < 5; i++) assert.equal(M.xtFlip(H, i), true); assert.equal(H.s, 0);
+    assert.equal(M.xtFlip(H, 4), true, "a second tap flips it back"); M.xtFlip(H, 5); assert.equal(H.s, 0); assert.equal(M.xtFlip(H, 4), "all"); assert.equal(H.s, 1);
+    assert.equal(M.xtFlip(X([2, 7, 5, -1], "+"), 0), false, "adding has nothing to flip");
+    M.xtNext(H); assert.deepEqual(M.xtPairs(H), [2, 0]);
+    assert.match(M.xtDrop(H, { x: true, neg: false }, { x: false, neg: true }).why, /like terms/);
+    assert.match(M.xtDrop(H, { x: true, neg: true }, { x: true, neg: true }).why, /opposite/);
+    assert.deepEqual(M.xtDrop(H, { x: true, neg: false }, { x: true, neg: true }), { why: null, done: false });
+    assert.deepEqual(M.xtLeft(H), [1, 0]); M.xtNext(H); assert.equal(H.s, 3, "a pair left is still boxed on the next step"); M.xtBack(H);
+    assert.equal(M.xtDrop(H, { x: true, neg: true }, { x: true, neg: false }).done, true); assert.equal(H.s, 4, "the last pair shows what's left");
+    assert.equal(M.xtDrop(H, { x: true, neg: true }, { x: true, neg: false }).why, "", "nothing to drop once the step moves on");
+    M.xtBack(H); M.xtBack(H); M.xtBack(H); assert.deepEqual([H.s, H.z], [1, [0, 0]]);
+    const c2 = M.cleanMt({ counters: { m: "expr", fl: 95, z: [9, -2] } }).counters; assert.deepEqual([c2.fl, c2.z], [31, [5, 0]], "flips kept to the six tray tiles");
+    assert.equal(M.cleanMt({ counters: { m: "expr", fl: 63 } }).counters.fl, 0, "all six flipped is the next step, not a flip state");
 });
 
 console.log("manip: " + n + " checks passed");

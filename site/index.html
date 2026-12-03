@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="site.css?v=3">
-<link rel="stylesheet" href="story.css?v=2">
+<link rel="stylesheet" href="site.css?v=5">
+<link rel="stylesheet" href="story.css?v=5">
 </head>
 <body class="ab-home">
 <header id="siteHeader"></header>
@@ -59,11 +59,11 @@
   <div class="ab-stick" data-s="1">
     <h2 class="ab-lab" id="abStoryTitle">One class period,<br>start to finish</h2>
 
-    <div class="ab-scene" role="img" aria-label="Example class period on the board: the bellringer with its timer, guided notes with a check-in ring, a Vault Raid game with a step hint, and Student Progress by standard. Sample class, made-up data.">
+    <div class="ab-scene" role="img" aria-label="Example class period on the board: the bellringer with its timer, guided notes with a check-in ring, a Vault Raid game with a step hint, and the Students page by standard. Sample class, made-up data.">
       <div class="ab-board">
         <div class="ab-bhead">
           <img src="../brand/logo.svg" alt="" width="40" height="40">
-          <div><b class="ab-btitle"><span data-on="1">Bellringer</span><span data-on="2">Guided Notes</span><span data-on="3">Vault Raid</span><span data-on="4">Student Progress</span></b>
+          <div><b class="ab-btitle"><span data-on="1">Bellringer</span><span data-on="2">Guided Notes</span><span data-on="3">Vault Raid</span><span data-on="4">Students · Today</span></b>
             <small><span data-on="1">Thursday · Problem 1 of 3</span><span data-on="2">Two-step equations · Example 2</span><span data-on="3">Two-step equations · 4 players</span><span data-on="4">Sample class · this week</span></small></div>
           <span class="ab-pill">Sample class</span>
         </div>
@@ -105,7 +105,7 @@
           </div>
         </div>
 
-        <!-- 04 Student Progress -->
+        <!-- 04 Students page, Today tab -->
         <div class="ab-pane" data-on="4">
           <div class="ab-card ab-std">
             <small>Where the class sits on each standard</small>
@@ -131,7 +131,7 @@
       <li class="ab-step"><h3>The bell rings</h3><span class="ab-chip">Bell timeline</span><p>The board switches to the bellringer on its own when the bell rings, timer and all. You can still change screens by hand.</p></li>
       <li class="ab-step"><h3>Notes, one step at a time</h3><span class="ab-chip">Live notes</span><p>Worked examples show one step and the reason for it. Students answer a check-in on their Chromebooks, and the ring fills as answers come in.</p></li>
       <li class="ab-step"><h3>A game that teaches</h3><span class="ab-chip">Vault Raid</span><p>Students crack each other's vaults by solving problems. Miss one and they get the next step, not the answer. Each step costs a few coins.</p></li>
-      <li class="ab-step"><h3>Know who needs you tomorrow</h3><span class="ab-chip">Student Progress</span><p>Every answer lands under its standard. You see who needs help, on what, and what to do next.</p></li>
+      <li class="ab-step"><h3>Know who needs you tomorrow</h3><span class="ab-chip">Students page</span><p>Every answer lands under its standard. The Today tab shows who needs help, on what, and what to do next.</p></li>
     </ol>
     <div class="ab-bar" aria-hidden="true"><div><i></i><span>01</span></div><div><i></i><span>02</span></div><div><i></i><span>03</span></div><div><i></i><span>04</span></div></div>
   </div>
@@ -140,10 +140,10 @@
 <section class="ab-feat" id="tour" aria-labelledby="abFeatTitle">
   <div class="ab-fpin">
     <div class="ab-ftxt">
-      <span class="eyebrow">Make the board yours</span>
-      <h2 id="abFeatTitle">Colors and backgrounds</h2>
-      <p id="abFeatP">Pick a color, a background and a logo for the board. Change it for a unit, a season or just a Monday.</p>
-      <div class="ab-fsegs" aria-hidden="true"><div><i></i></div><div><i></i></div><div><i></i></div></div>
+      <span class="eyebrow" id="abFeatEye">On the board</span>
+      <h2 id="abFeatTitle">Make it yours, then teach from it</h2>
+      <p id="abFeatP">Colors, photo and seasonal looks, any screen in a tap, slides and math tools, and the review games your class plays on their Chromebooks.</p>
+      <div class="ab-fsegs" aria-hidden="true"><div><i></i></div><div><i></i></div><div><i></i></div><div><i></i></div><div><i></i></div><div><i></i></div><div><i></i></div><div><i></i></div><div><i></i></div></div>
     </div>
     <div class="ab-fstage">
       <figure class="ab-shot" data-g="0"><img src="img/look-navy.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The board's Today screen in the navy look."><figcaption>Navy</figcaption></figure>
@@ -153,16 +153,35 @@
       <figure class="ab-shot" data-g="1"><img src="img/look-lights.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The Today screen with Christmas lights across the top and an ornament logo."><figcaption>Christmas lights</figcaption></figure>
       <figure class="ab-shot" data-g="2"><img src="img/panels-bell.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The bellringer with a timer and voice level panel on the shelf beside it."><figcaption>Bell work layout</figcaption></figure>
       <figure class="ab-shot" data-g="2"><img src="img/panels-work.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The whiteboard with a timer, voice level and traffic light beside it."><figcaption>Work time layout</figcaption></figure>
+      <figure class="ab-shot" data-g="3"><img src="img/tour-remote-screens.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The Remote with its list of screens: Today, Bellringer, Whiteboard, Timer and more. Tap one and the board changes to it."><figcaption>Remote · Screens</figcaption></figure>
+      <figure class="ab-shot" data-g="3"><img src="img/tour-screen-agenda.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The board switched to the Weekly Agenda screen."><figcaption>Weekly Agenda</figcaption></figure>
+      <figure class="ab-shot" data-g="3"><img src="img/tour-screen-bell.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The board switched to the Bellringer screen, on the Beach sunset photo look."><figcaption>Bellringer · Beach sunset</figcaption></figure>
+      <figure class="ab-shot" data-g="4"><img src="img/tour-slides.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="Slides in the Board Builder: a day's slides down the left, the Today slide in the middle, and the tools in a glass bar under it."><figcaption>Slides</figcaption></figure>
+      <figure class="ab-shot" data-g="5"><img src="img/tour-angle.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The angle explorer panel on the board: two parallel lines cut by a transversal with the angles labeled."><figcaption>Angle explorer</figcaption></figure>
+      <figure class="ab-shot" data-g="5"><img src="img/tour-graph.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The graphing calculator panel on the board, graphing y = 2x + 1."><figcaption>Graphing calculator</figcaption></figure>
+      <figure class="ab-shot" data-g="6"><img src="img/tour-vault-board.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="Vault Raid on the board: the class dives deeper as they answer, with the leaderboard, the time left and the class treasure. Made-up students."><figcaption>Vault Raid · Board</figcaption></figure>
+      <figure class="ab-shot" data-g="6"><img src="img/tour-vault-hack.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A student's Chromebook in Vault Raid, hacking a classmate's vault: one digit in the right spot, two in the code but in the wrong spot."><figcaption>Vault Raid · Hacking a vault</figcaption></figure>
+      <figure class="ab-shot" data-g="7"><img src="img/tour-fact-board.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="Fact Blitz on the board: the code to join and how many students are playing. No names."><figcaption>Fact Blitz · Board</figcaption></figure>
+      <figure class="ab-shot" data-g="7"><img src="img/tour-fact-student.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A student playing Fact Blitz: 11 × 10 with the clock, the score and a combo."><figcaption>Fact Blitz · Student</figcaption></figure>
+      <figure class="ab-shot" data-g="8"><img src="img/tour-students.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The Students page on its Today tab: who needs help today, grouped by standard, with a next step for each group. Made-up students."><figcaption>Students · Today</figcaption></figure>
+      <figure class="ab-shot" data-g="8"><img src="img/tour-worksheets.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="Worksheet styles to pick from: Math Maze, Secret Message, Mystery Picture, Vault Code, Two Truths and a Lie and more."><figcaption>Worksheets</figcaption></figure>
     </div>
   </div>
 </section>
 
-<section class="ab-track" aria-labelledby="abTrackTitle">
-  <div class="ab-track-head wrap"><h2 id="abTrackTitle">Behind the board</h2><p>The planning and grading side lives in the same place, so the board always has what it needs.</p></div>
+<section class="ab-track" id="features" aria-labelledby="abTrackTitle">
+  <div class="ab-track-head wrap"><h2 id="abTrackTitle">Behind the board</h2><p>Your students, papers and grades live in the same place, so the board always has what it needs.</p></div>
   <div class="ab-cards">
     <article class="ab-tcard">
+      <div class="ab-mini ab-mini-students" aria-hidden="true">
+        <div class="ab-mtabs"><span class="on">Today</span><span>Students</span><span>Standards</span><span>Work</span><span>Grades</span></div>
+        <div class="ab-mgroup"><small>Group 1 · 8.11</small><b>3 students, averaging 45%</b><span class="ab-chip-red">Reteach</span><p>Next step: 10 minutes with one worked example.</p></div>
+      </div>
+      <h3>Students</h3><p>One page with five tabs: Today, Students, Standards, Work and Grades. Pick a period or find a student from the top.</p>
+    </article>
+    <article class="ab-tcard">
       <div class="ab-mini ab-mini-asg" aria-hidden="true"><small>8.11 · Practice</small><b>Gym A: $20 to join plus $15 a month. Gym B: $50 plus $10. When do they cost the same?</b><span class="ab-mini-in">Your answer</span><span class="ab-mini-btn">Check</span></div>
-      <h3>Assignments</h3><p>Practice, quizzes and tests from the standards bank. Students type a code and their name. No student accounts.</p>
+      <h3>Assignments</h3><p>Practice, quizzes and Fact Blitz from the standards bank. Students type a code and their name. No student accounts.</p>
     </article>
     <article class="ab-tcard">
       <div class="ab-mini ab-mini-grade" aria-hidden="true">
@@ -172,23 +191,37 @@
         <div><span></span><i class="r">55%</i><i class="g">80%</i><i class="a">69%</i><b>67% D</b></div>
         <div><span></span><i class="g">95%</i><i class="m">M</i><i class="g">92%</i><b>79% C</b></div>
       </div>
-      <h3>Gradebook</h3><p>Scores come in from Assignments and Class Data, or you type them. One period and one nine weeks at a time, with a CSV export.</p>
+      <h3>Gradebook</h3><p>Scores come in from Assignments and your score imports, or you type them. One period and one grading period at a time, with a CSV export.</p>
     </article>
     <article class="ab-tcard">
-      <div class="ab-mini ab-mini-seat" aria-hidden="true"><span class="ab-front">Front of the room</span><div class="ab-desks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>Your seat is lit up</em></div>
-      <h3>Seating chart</h3><p>Lay out the desks to match your room. Put it on the board and each student finds their seat.</p>
+      <div class="ab-mini ab-mini-scan" aria-hidden="true">
+        <small>1st period · Exit ticket · 24 pages</small>
+        <div><em>avery b</em><b>Avery B.</b><span class="ok">Sure</span></div>
+        <div><em>Jordn</em><b>Jordan C.</b><span class="ok">Sure</span></div>
+        <div><em>R. K</em><b>Rowan K.</b><span class="look">Check</span></div>
+      </div>
+      <h3>Student work, sorted</h3><p>Scan a class stack. Claude reads the name at the top of each paper and files it under that student. You check any it isn't sure of.</p>
     </article>
     <article class="ab-tcard">
-      <div class="ab-mini ab-mini-bank" aria-hidden="true"><span class="ab-mini-in">8.11 Solve multi-step linear equations</span><div><b>Solve: 5x − 3 = 2x + 12</b><small>Answer x = 5 · 8.11</small></div><div><b>x + (x + 10) = 70</b><small>Answer x = 30 · 8.11</small></div><div><b>Solve: 4x − 9 = 3x + 2</b><small>Answer x = 11 · 8.11</small></div></div>
-      <h3>Question Bank</h3><p>Problems for every 7th grade, 8th grade and Algebra I standard, each with checked steps. Search by standard and drop them into a bellringer or a game.</p>
+      <div class="ab-mini ab-mini-ws" aria-hidden="true"><span class="on">Math Maze</span><span>Secret Message</span><span>Mystery Picture</span><span>Vault Code</span><span>Two Truths and a Lie</span><span>Penalty Shootout</span><span>Climb the Mast</span><span>Graph Gallery</span></div>
+      <h3>Worksheets</h3><p>Pick a class and a style. The problems come from the standards you're teaching, and every style checks itself, so it works on a sub day.</p>
     </article>
     <article class="ab-tcard">
-      <div class="ab-mini ab-mini-bells" aria-hidden="true"><div><b>1st</b><span>8:00</span><span>8:52</span></div><div><b>2nd</b><span>8:55</span><span>9:47</span></div><div><b>3rd</b><span>9:50</span><span>10:42</span></div><p class="ab-ahead">Friday runs on <b>Early release</b></p></div>
-      <h3>Bell schedule</h3><p>Set your bell times once. Plan ahead for activity days and early release, and the board's period clock follows.</p>
+      <div class="ab-mini ab-mini-family" aria-hidden="true">
+        <small>Class page · Math 7</small>
+        <b>About this class</b>
+        <div><span>How to reach me</span><span>What we're learning</span><span>Grading</span></div>
+        <span class="ab-mini-btn">Email</span>
+      </div>
+      <h3>A page for families</h3><p>One link for students and families with your syllabus, how to reach you and what the class is learning. Never a student's name.</p>
     </article>
     <article class="ab-tcard">
       <div class="ab-mini ab-mini-games" aria-hidden="true"><span>Vault Raid</span><span>Review Board</span><span>Rapid Fire</span><span>Tug of War</span><span>Code Breaker</span><span>Ring Race</span><span>Trashketball</span><span>Mystery Tiles</span><span>Bingo</span></div>
       <h3>Review games</h3><p>Run a game from the Remote. Students join on their Chromebooks with a code, or the whole class plays on the board.</p>
+    </article>
+    <article class="ab-tcard">
+      <div class="ab-mini ab-mini-seat" aria-hidden="true"><span class="ab-front">Front of the room</span><div class="ab-desks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>Your seat is lit up</em></div>
+      <h3>Seating chart</h3><p>Lay out the desks to match your room. Put it on the board and each student finds their seat.</p>
     </article>
     <article class="ab-tcard">
       <div class="ab-mini ab-mini-sub" aria-hidden="true"><b>Sub plans</b><span class="ab-mini-in">Guest board link</span><small>No sign-in. Never touches your account.</small></div>
@@ -197,7 +230,23 @@
   </div>
 </section>
 
-<section class="sec sec-navy ab-quote">
+<section class="sec ab-next" aria-labelledby="abNextTitle">
+  <div class="wrap" data-rise>
+    <div class="ab-next-box">
+      <span class="eyebrow">Coming to early access</span>
+      <h2 id="abNextTitle">Plan the week with Claude</h2>
+      <p>These run in Anchor Board's first classroom today and open to early access teachers next.</p>
+      <ul>
+        <li><b>Plan the Week</b><span>Pick the standards and the days. Claude builds the week: bellringers, notes, homework and slides.</span></li>
+        <li><b>Check and print</b><span>Look the week over, approve it for the board, and print every class set and key in one place.</span></li>
+        <li><b>Calendar</b><span>The school year by day, week and month, with your unit plan and standards in order.</span></li>
+        <li><b>Question Bank</b><span>8,000+ checked problems for 393 standards, from 2nd grade to high school, many with Show Steps.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-navy ab-quote ph-peaks">
   <div class="wrap" data-rise>
     <div class="quote">
       <p>I teach middle school math. I built this for my own classes, so the day could run from one screen instead of a slide deck.</p>
@@ -217,7 +266,8 @@
       <li><b>Google Drive</b><span>Back up your plans, grades and scanned student work to your own Drive.</span></li>
       <li><b>Google Sheets</b><span>Your gradebook, one sheet per class period.</span></li>
       <li><b>Google sign-in</b><span>Teachers sign in with the Google account they already have.</span></li>
-      <li><b>Claude</b><span>Ask Claude to sort scanned papers and read your plans and grades.</span></li>
+      <li><b>Claude</b><span>Reads the names on scanned papers and files each one under the right student.</span></li>
+      <li><b>YouTube</b><span>Play class music from a YouTube link or the built-in list.</span></li>
       <li><b>Score imports</b><span>Bring in score exports from Magma Math, DeltaMath, Wayground and Blooket.</span></li>
     </ul>
     <p class="ab-works-fine">Product names belong to their owners. Anchor Board is not affiliated with or endorsed by them.</p>
@@ -228,7 +278,7 @@
   <div class="wrap" data-rise>
     <div class="sec-head">
       <h2>Built for school, not for ads</h2>
-      <p>Students never make an account. Each teacher's data is private to their own account. Nothing that names a student goes on the board unless the teacher puts it there.</p>
+      <p>Students never make an account. Each teacher's data is private to their own account. Nothing that names a student goes on the board or the family page unless the teacher puts it there.</p>
     </div>
     <a class="btn btn-line" href="schools.html">How we handle data</a>
   </div>
@@ -251,7 +301,7 @@
 </main>
 <div class="ab-clock" id="abClock" aria-hidden="true" hidden><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><circle cx="18" cy="18" r="14" pathLength="1" id="abClockRing"/></svg><b id="abClockT">7:58</b><span id="abClockL">Before the bell</span></div>
 <footer id="siteFooter"></footer>
-<script type="module" src="site.js?v=3"></script>
-<script type="module" src="story.js?v=1"></script>
+<script type="module" src="site.js?v=4"></script>
+<script type="module" src="story.js?v=4"></script>
 </body>
 </html>

@@ -11,14 +11,14 @@
                         sent each. The right one first, then the rest, most common first.
      Follow-ups         after a check-in: try again for only the students who didn't get it, or Show Steps for them.
 ========================================== */
-import { MT_KEYS, cleanMt } from "./manipCore.js?v=14";
+import { MT_KEYS, cleanMt } from "./manipCore.js?v=23";
 
 /** The tools a teacher can send, in the order the picker lists them. */
 export const SEND_TOOLS = [
     ["calc", "Basic calculator"], ["sci", "Scientific calculator"], ["graph", "Graphing calculator"],
     ["balance", "Equation balance"], ["counters", "Integer counters"], ["line", "Line explorer"], ["xform", "Transformations"],
     ["pyth", "Pythagorean squares"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"],
-    ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["chance", "Chance lab"],
+    ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"], ["chance", "Chance lab"],
 ];
 export const TOOL_NAMES = Object.fromEntries(SEND_TOOLS);
 export const isTool = (k) => typeof k === "string" && MT_KEYS.includes(k) && !!TOOL_NAMES[k];
@@ -34,13 +34,18 @@ export function toolStart(k, T) {
     if (k === "chance") { clean.t = clean.t.map(() => 0); clean.last = -1; clean.at = 0; delete clean.dv; }   // the class's own trials, not the board's
     if (k === "balance") { clean.s = clean.e.slice(); clean.h = []; clean.r = clean.er; clean.t = 0; clean.tr = []; clean.sh = false; }   // the equation as set, not the board's moves so far
     if (k === "xform") clean.ops = [];
-    if (k === "fn") { clean.ins = []; clean.g = ""; clean.sh = false; }   // their own inputs, and their own call on "function or not?"
+    if (k === "fn") { clean.ins = []; clean.g = ""; clean.sh = false; clean.gs = ""; }   // their own inputs, and their own call on "function or not?"
     if (k === "area") clean.rv = [false, false];   // each student reveals the parts themselves
-    if (k === "nl") clean.rv = false;
-    if (k === "sys") { clean.rv = false; clean.tp = null; }   // each student tests their own points
+    if (k === "nl") { clean.rv = false; if (clean.m === "abs") clean.xs = 0; }   // each student works the steps themselves
+    if (k === "sys") { clean.rv = false; clean.tp = null; clean.ss = 0; }   // each student tests their own points and works the steps
     if (k === "scat") { clean.rv = false; clean.px = null; }   // each student checks the trend and predicts themselves
+    if (k === "counters" && clean.m === "expr") clean.s = 0;   // each student steps the tiles themselves
     if (k === "tape") clean.s = 0;   // each student works the steps themselves
     if (k === "vol") clean.s = 0;
+    if (k === "circ") { clean.s = 0; clean.open = false; }   // each student rolls, rearranges and works the steps themselves
+    if (k === "ratio") { clean.rv = false; clean.pk = ""; }   // each student finds the unit rate and makes the call themselves
+    if (k === "story") { clean.pk = -1; if (clean.m !== "match") clean.hg = true; }   // each student picks the graph, or sketches it before Play draws it
+    if (k === "cmp") clean.rv = [false, false, false];   // each student finds the answers themselves
     const s = JSON.stringify(clean);
     return s.length <= TS_MAX ? s : "";
 }

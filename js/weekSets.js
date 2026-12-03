@@ -88,7 +88,7 @@ export function weekProblems(c) {
  * The question set for one class in one week, as games/s_<id> holds it, or null with fewer than 3 playable questions.
  * Questions take turns by standard so every standard of the week is in the game. bankById: Map of bankId to bank item.
  */
-export function weekSetDoc(week, cls, periods, bankById, at) {
+export function weekSetDoc(week, cls, periods, bankById, at, pre = "AL ") {   // pre: put before a standard code in a category name ("AL " for the Alabama pack, "" for everyone else)
     const c = week && week.classes && week.classes[cls]; if (!c) return null;
     const seen = new Set(), by = new Map();
     weekProblems(c).forEach((p) => {
@@ -102,7 +102,7 @@ export function weekSetDoc(week, cls, periods, bankById, at) {
     // The week's own standards (in its homework or notes) come first and take two turns for every one a spiral standard takes.
     const focus = new Set(weekProblems(c).filter((p) => p.from === "hw" || p.from === "notes").map((p) => String(p.std || "").trim()));
     const lists = [...by.entries()].sort((x, y) => (focus.has(y[0]) ? 1 : 0) - (focus.has(x[0]) ? 1 : 0));
-    const cats = lists.map(([std]) => ({ n: /^\d|^Alg/.test(std) ? "AL " + std : std, clues: [] }));
+    const cats = lists.map(([std]) => ({ n: /^\d|^Alg/.test(std) ? pre + std : std, clues: [] }));
     let n = 0, left = true;
     while (n < MAX_QS && left) {
         left = false;
@@ -135,7 +135,7 @@ export const staleMade = (s, week) => !!(s && s.auto && week && +week._at > (+s.
  * comes back with upd: 1). Each comes back as { meta, doc, upd? }; meta.at is the week's Monday so a set the
  * teacher saves this week still sorts ahead of it. periods: [[period, class], …].
  */
-export function weekSets(weeks, shownId, today, periods, saved, bankById) {
+export function weekSets(weeks, shownId, today, periods, saved, bankById, pre = "AL ") {
     const out = [];
     weeksToOffer(weeks, shownId, today).forEach((w) => {
         const at = w.monday ? Date.parse(w.monday + "T06:00:00") || 0 : 0;
@@ -144,7 +144,7 @@ export function weekSets(weeks, shownId, today, periods, saved, bankById) {
             const same = (saved || []).filter((s) => s && (s.id === id || key(s.title) === title));
             if (same.length && !same.every((s) => s.id === id && staleMade(s, w))) return;
             const per = (periods || []).filter((p) => p[1] === cls).map((p) => p[0]);
-            const doc = weekSetDoc(w, cls, per, bankById, at); if (!doc) return;
+            const doc = weekSetDoc(w, cls, per, bankById, at, pre); if (!doc) return;
             out.push(Object.assign({ meta: metaOf(doc), doc }, same.length ? { upd: 1 } : {}));
         });
     });

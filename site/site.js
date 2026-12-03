@@ -7,6 +7,7 @@ const LOGO = "../brand/logo.svg";
 const LINKS = [
     ["index.html#how", "How it works"],
     ["index.html#tour", "Tour"],
+    ["index.html#features", "Features"],
     ["schools.html", "For schools"],
     ["pricing.html", "Pricing"],
     ["about.html", "About"]
@@ -66,7 +67,7 @@ function footer() {
       <a class="brand" href="index.html"><img src="${LOGO}" alt="" width="34" height="34"><span>${BRAND}</span></a>
       <p class="foot-line">Run the whole lesson from one board. Made by a middle school math teacher.</p>
     </div>
-    <nav aria-label="Product"><h2>Product</h2><a href="index.html#how">How it works</a><a href="index.html#tour">Tour</a><a href="../demo.html">Try the demo board</a><a href="pricing.html">Pricing</a></nav>
+    <nav aria-label="Product"><h2>Product</h2><a href="index.html#how">How it works</a><a href="index.html#tour">Tour</a><a href="index.html#features">Features</a><a href="../demo.html">Try the demo board</a><a href="pricing.html">Pricing</a></nav>
     <nav aria-label="Teachers"><h2>Teachers</h2><a href="join.html">Join early access</a><a href="schools.html">For schools</a><a href="../login.html">Teacher sign in</a></nav>
     <nav aria-label="About"><h2>About</h2><a href="about.html">About</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></nav>
   </div>

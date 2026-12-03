@@ -58,3 +58,31 @@ export function planLink(s, d) {
     }
     return null;
 }
+
+/* Dec 2, Eddie (on the Promethean): "the slides [should] automatically [show] the whiteboard" on every problem slide, not only
+   the ones that still match the plan word for word. A slide laid out the way the plan makes them (a banner, then text boxes,
+   nothing added) plays as the whiteboard with its own words on the floating card, even when the plan has changed since.
+   Never Today, the Weekly Agenda, an activity slide (live {{fields}}), or a slide with a picture, table, tool, panels or a grid. */
+/**
+ * The slide's own words as a whiteboard card: { title, sub, q, lines: [{ m, ap, hd }], a, aAp } or null.
+ * q: its first box; lines: the boxes after it in order (each shows from its reveal step ap); a: an "Answer" box, if any.
+ */
+export function slideCard(s) {
+    if (!s || !Array.isArray(s.els) || s.pn || s.gd) return null;
+    const b = bannerOf(s); if (!b || !b.title) return null;
+    if (s.els.some((x) => x && x.k !== "bx")) return null;
+    if (/^(Weekly Agenda|Today)$/i.test(b.title) || s.els.some((x) => /\{\{/.test(String(x.html || "")))) return null;
+    const boxes = s.els.filter((x) => x !== b.el && typeof x.html === "string" && squash(plain(x.html)))
+        .slice().sort((p, q) => (p.y || 0) - (q.y || 0) || (p.x || 0) - (q.x || 0));
+    if (!boxes.length) return null;
+    const isAns = (x) => /^(Answer|Missing words)$/i.test(String(x.hd || "").trim());
+    const main = boxes.filter((x) => !isAns(x)), ans = boxes.find(isAns);
+    if (!main.length) return null;
+    const text = (x) => squash(plain(String(x.html).replace(/<u>(?:\s|&nbsp;|\u00a0)*<\/u>/g, " _____ ").replace(/<li>/g, " • ")));   // a vocabulary blank stays a blank
+    return {
+        title: b.title.slice(0, 70), sub: b.sub.slice(0, 80),
+        q: text(main[0]).slice(0, 400),
+        lines: main.slice(1, 9).map((x) => ({ m: text(x).slice(0, 300), ap: +x.ap || 0, hd: String(x.hd || "").slice(0, 40) })),
+        a: ans ? text(ans).slice(0, 200) : "", aAp: ans ? +ans.ap || 0 : 0, qAp: +main[0].ap || 0,
+    };
+}
