@@ -98,13 +98,28 @@ assert.match(await p2.textContent("main"), /anchorboard\.web\.app/); ok("blocked
 // one page about 1,000 px across (a whole page on this camera is about 546).
 const c3 = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 } }), p3 = await c3.newPage();
 p3.on("pageerror", (e) => errs.push(e.message));
-await p3.addInitScript(() => { const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = () => gum({ video: { width: { exact: 1280 }, height: { exact: 720 } }, audio: false }); });
+await p3.addInitScript(() => {
+    const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = () => gum({ video: { width: { exact: 1280 }, height: { exact: 720 } }, audio: false });
+    // like the student Chromebook: its full-size photo is no bigger than the video (Full-size photo: 1280 × 720)
+    if (window.ImageCapture) ImageCapture.prototype.getPhotoCapabilities = async () => ({ imageWidth: { max: 1280 }, imageHeight: { max: 720 } });
+});
 await p3.goto(URL0 + "?test"); await p3.click("#go");
 const ready = () => p3.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled);
 const shape = () => p3.evaluate(() => { const r = document.querySelector("#guide").getBoundingClientRect(); return r.width / r.height; });
-await ready(); assert.equal(await p3.$(".scstep"), null); assert.ok(Math.abs((await shape()) - 8.5 / 11) < 0.02);
-assert.equal(await p3.$eval("#two", (x) => x.checked), false); ok("a 720p camera takes one whole-page picture unless Sharper is on");
-await p3.click("#snap"); await p3.waitForSelector(".scshot"); assert.ok(await p3.$("#fix")); await p3.click("#again");
+// Dec 3 (1 + 2): on this camera the whole page is held sideways (top on the left) for about 700 px across, the
+// picture is 5 video frames lined up and averaged, and the page is turned upright.
+await ready(); assert.match(await p3.textContent(".scstep"), /sideways, top of the page on the left/); assert.ok(Math.abs((await shape()) - 11 / 8.5) < 0.02);
+assert.equal(await p3.$eval("#two", (x) => x.checked), false); ok("a 720p camera takes one whole-page picture, sideways, unless Sharper is on");
+await p3.click("#snap"); await p3.waitForSelector(".scshot"); assert.ok(await p3.$("#fix"));
+const side = await p3.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done([i.width, i.height]); i.src = document.querySelector(".scshot").src; }));
+const sf = await p3.textContent("#facts");
+assert.ok(side[1] > side[0] && Math.abs(side[0] / side[1] - 8.5 / 11) < 0.03, "upright page " + side); assert.ok(side[0] >= 640, "width " + side[0]);
+assert.match(sf, /Frames combined\d of 5/); assert.match(sf, /Turned uprighta quarter turn/);
+ok("sideways frame: " + side.join("×") + " upright (standing up it was 523 across), frames " + sf.match(/Frames combined(\d of 5)/)[1]);
+const before = await p3.$eval(".scshot", (i) => i.src); await p3.click("#rot"); await p3.waitForFunction((b) => document.querySelector(".scshot")?.src && document.querySelector(".scshot").src !== b, before);
+const rot = await p3.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done([i.width, i.height]); i.src = document.querySelector(".scshot").src; }));
+assert.deepEqual(rot, [side[1], side[0]]); ok("Rotate turns the page a quarter turn");
+await p3.click("#again");
 await ready(); await p3.check("#two"); await ready();
 assert.match(await p3.textContent(".scstep"), /Step 1 of 2: the top half/);
 assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("Sharper asks for the top half, with a half-page frame");
@@ -117,11 +132,32 @@ assert.match(half[2], /Plenty of detail/); ok("the two halves join into one page
 assert.ok(await p3.$("[data-fix='0']") && await p3.$("[data-fix='1']")); await p3.click("[data-fix='1']"); await p3.waitForSelector(".scedh");
 assert.match(await p3.textContent("h1"), /bottom half/); await p3.click("#done"); await p3.waitForSelector(".scshot"); ok("Fix top / Fix bottom corners work on one half and join again");
 await p3.click("#copy"); await p3.waitForSelector("text=Copied."); assert.match(await p3.evaluate(() => navigator.clipboard.readText()), /two halves/); ok("Copy results says two halves");
+// Frames combined (Dec 3, 1 + 2): five copies of a page with a thin pencil line, each with fresh grain and moved a pixel
+// or two. Lined up and averaged: the grain drops (about 14 -> about 6) and the line stays sharp, not smeared; a copy
+// of something else (the paper moved) is left out.
+const st = await p3.evaluate(async () => {
+    const { stack } = await import("/js/scanCam.js?v=9");
+    const W = 400, H = 500; let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
+    const make = (ox, oy, other) => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), d = x.createImageData(W, H);
+        for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const sx = xx - ox; let v = 200; if (sx >= 200 && sx < 202) v = 80; if (other && xx > 100 && xx < 300 && y > 100 && y < 300) v = 40;
+            v += gauss() * 14; const k = (y * W + xx) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = v; d.data[k + 3] = 255; }
+        x.putImageData(d, 0, 0); return c; };
+    const ref = make(0, 0), { page, used } = stack(ref, [make(1, 0), make(-2, 0), make(2, 0), make(-1, 0), make(0, 0, true)]);
+    const g = page.getContext("2d").getImageData(0, 0, W, H).data, r = ref.getContext("2d").getImageData(0, 0, W, H).data;
+    const sd = (d) => { let s = 0, q = 0, n = 0; for (let y = 50; y < 450; y++) for (let x = 20; x < 180; x++) { const v = d[(y * W + x) * 4]; s += v; q += v * v; n++; } return Math.sqrt(q / n - (s / n) ** 2); };
+    let line = 0; for (let y = 50; y < 450; y++) line += g[(y * W + 200) * 4]; line /= 400;
+    let beside = 0; for (let y = 50; y < 450; y++) beside += g[(y * W + 204) * 4]; beside /= 400;
+    return { used, before: sd(r), after: sd(g), line, beside };
+});
+assert.equal(st.used, 5); assert.ok(st.after < st.before * 0.6, "grain " + st.before.toFixed(1) + " -> " + st.after.toFixed(1));
+assert.ok(st.line < 110 && st.beside > 180, "line " + st.line.toFixed(0) + ", beside it " + st.beside.toFixed(0));
+ok("frames combined: grain " + st.before.toFixed(1) + " -> " + st.after.toFixed(1) + ", pencil line stays sharp (" + st.line.toFixed(0) + " on it, " + st.beside.toFixed(0) + " beside), the odd copy left out");
 // Darker pencil: a page lit from one side (paper 235 down to 120) with faint pencil strokes (25 below the paper there).
 // The old copier cleanup leaves the shadowed side grey and the strokes faint; the scan cleanup makes the paper white
 // everywhere and the strokes clearly darker than the paper on both sides.
 const pen = await p3.evaluate(async () => {
-    const { pencilLook } = await import("/js/scanCam.js?v=6");
+    const { pencilLook } = await import("/js/scanCam.js?v=9");
     const W = 800, H = 1000, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
     const paperAt = (px) => 235 - 115 * px / W;
     for (let i = 0; i < W; i++) { const v = paperAt(i) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, H); }

@@ -7,6 +7,8 @@ import { shrink } from "./studentWork.js?v=58";
 import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=3";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
+export const SIDE = 11 / 8.5;    // letter paper held sideways (Dec 3: on a 1280 x 720 camera a sideways page gets about 700 px across, upright about 540)
+const whole = (aspect) => aspect === PAGE || aspect === SIDE;   // a whole page (not a Sharper half)
 // Half a page, plus a little past the middle so the two halves overlap (a line shown twice beats a line lost).
 // On a 1280 x 720 camera (the Dec 3, 2026 camera check: student Chromebooks have one 720p front camera) a whole page
 // came out 546 px across, "barely readable"; each half fills the frame's width and comes out about 1,000 px across.
@@ -92,7 +94,7 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const g = guideBox(view, vid.videoWidth, vid.videoHeight, aspect).px;
         Object.assign(guide.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", transform: "none" });
     };
-    const live = { on: !!onAuto && aspect === PAGE, mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200 };
+    const live = { on: !!onAuto && whole(aspect), mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200 };
     vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); if (live.on) tick(); };
     new ResizeObserver(place).observe(view);
     const small = document.createElement("canvas"), sx = small.getContext("2d", { willReadFrequently: true });
@@ -123,20 +125,27 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
     return {
         vid,
         setMirror: (on) => { live.mirror = on; vid.classList.toggle("mirror", on); },
-        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); return snap(cam, vid, view, aspect, live.hint, how); },
+        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); return snap(cam, vid, view, aspect, live.hint, how, live.mirror); },
         stop: () => { live.on = false; clearTimeout(live.timer); },
-        resume: () => { if (onAuto && aspect === PAGE) { live.on = true; live.fired = false; live.still = 0; live.armed = Date.now() + 1200; tick(); } },
+        resume: () => { if (onAuto && whole(aspect)) { live.on = true; live.fired = false; live.still = 0; live.armed = Date.now() + 1200; tick(); } },
     };
 }
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 const RAW_MAX = 4096;   // the whole picture is kept (up to this size) so the corners can be moved afterwards
 
-/** One picture. The whole frame is kept as `raw`; the page is cut from it at the guide's corners. Resolves a shot (see finish()). */
-async function snap(cam, vid, view, aspect, hint = null, how = "button") {
+/**
+ * One picture. The whole frame is kept as `raw`; the page is cut from it at the paper's corners (or the guide's).
+ * Phase 3b+: on a camera whose full-size photo is no bigger than its video (the student Chromebooks), a whole page is
+ * taken as FRAMES video frames in a row, which finish() lines up and averages (less grain, so faint pencil stands out).
+ * Resolves a shot (see finish()).
+ */
+const FRAMES = 5;
+async function snap(cam, vid, view, aspect, hint = null, how = "button", mirror = false) {
     const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh, aspect).f;
-    let src = null, source = "live video frame";
-    if ("ImageCapture" in window && !/not supported/.test(cam.info.photo)) {
+    const pw = +(String(cam.info.photo || "").match(/^(\d+)/) || [])[1] || 0, burst = whole(aspect) && pw <= vw * 1.2;
+    let src = null, source = "live video frame", frames = [];
+    if (!burst && "ImageCapture" in window && !/not supported/.test(cam.info.photo)) {
         try {   // a full-size still is sharper than a video frame, when the camera offers one with the same shape
             const blob = await withTimeout(new ImageCapture(cam.track).takePhoto(), 5000);
             const bmp = await createImageBitmap(blob);
@@ -147,13 +156,22 @@ async function snap(cam, vid, view, aspect, hint = null, how = "button") {
     if (!src) src = vid;
     const raw = rawOf(src, src === vid ? vw : src.width, src === vid ? vh : src.height);
     if (src !== vid && src.close) src.close();
+    if (burst) {
+        for (let k = 1; k < FRAMES; k++) { await nextFrame(vid); frames.push(rawOf(vid, vw, vh)); }
+        source = FRAMES + " video frames";
+    }
     const W = raw.width, H = raw.height, x0 = f.x * W, y0 = f.y * H, x1 = (f.x + f.w) * W, y1 = (f.y + f.h) * H;
     const guide = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    if (aspect !== PAGE) return finish({ raw, corners: guide, source, guide: true, how });   // halves: the guide, as before
+    if (!whole(aspect)) return finish({ raw, corners: guide, source, guide: true, how });   // halves: the guide, as before
     let auto = locate(raw);   // Phase 3a: the paper's own corners when they can be found, else the guide's
     if (!auto.corners && hint) auto = { corners: hint.map(([fx, fy]) => [fx * W, fy * H]), why: "found", detail: "found in the live picture (" + auto.detail + " in the photo)" };
-    return finish({ raw, corners: auto.corners || guide, source, guide: !auto.corners, auto, how });
+    return finish({ raw, frames, corners: auto.corners || guide, source, guide: !auto.corners, auto, how, mirror });
 }
+const nextFrame = (vid) => new Promise((ok) => {
+    let done = false; const go = () => { if (!done) { done = true; ok(); } };
+    if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(go);
+    setTimeout(go, 120);
+});
 /**
  * Find the paper in the whole picture (js/scanFind.js on a small grey copy), corners scaled back up and pulled in
  * 1.5 small-copy pixels so no strip of desk is left along the edge. { corners or null, why }.
@@ -194,10 +212,72 @@ export async function fromFile(f) {
  * new corners to redo the cut.
  */
 export async function finish(shot) {
-    const page = warp(shot.raw, shot.corners);
+    let page = warp(shot.raw, shot.corners), used = 1;
+    if (shot.frames && shot.frames.length) ({ page, used } = stack(page, shot.frames.map((fr) => warp(fr, shot.corners, page.width, page.height))));
+    const turn = (turnFor(shot) + (shot.spin || 0)) % 4;
+    if (turn) page = rotate(page, turn);
     const q = quality(page);
     const out = await clean(page);
-    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "" } };
+    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "", frames: shot.frames && shot.frames.length ? used + " of " + (shot.frames.length + 1) : "", turn } };
+}
+/**
+ * Quarter turns (clockwise) to stand the page up. A page held sideways (wider than tall in the picture) is held with
+ * its top on the left of the screen, as the frame says: one turn clockwise brings the top up. With the preview
+ * mirrored, the screen's left is the picture's right: three turns. The student's Rotate button adds turns.
+ */
+function turnFor(shot) {
+    const c = shot.corners, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const wide = (d(c[0], c[1]) + d(c[3], c[2])) / 2, tall = (d(c[0], c[3]) + d(c[1], c[2])) / 2;
+    return wide > tall * 1.05 ? (shot.mirror ? 3 : 1) : 0;
+}
+export function rotate(src, turn) {
+    const c = document.createElement("canvas"), odd = turn % 2;
+    c.width = odd ? src.height : src.width; c.height = odd ? src.width : src.height;
+    const x = c.getContext("2d"); x.translate(c.width / 2, c.height / 2); x.rotate(turn * Math.PI / 2); x.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+}
+/**
+ * Several straightened copies of the same page -> one, averaged. Each copy is first lined up with the first by the
+ * whole-pixel shift (up to 6 px each way) that matches best, since a hand moves a little between frames; a copy that
+ * still does not match (the paper moved or blurred) is left out. Averaging N copies cuts camera grain about sqrt(N) times.
+ */
+export function stack(ref, copies) {
+    const w = ref.width, h = ref.height, n = w * h, R = 6, M = 12;
+    const rd = ref.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data, ry = lum(rd, n);
+    const sum = new Float32Array(n * 3); for (let i = 0; i < n; i++) { sum[i * 3] = rd[i * 4]; sum[i * 3 + 1] = rd[i * 4 + 1]; sum[i * 3 + 2] = rd[i * 4 + 2]; }
+    // Rough then fine: shifts in steps of 2 on a softened copy (so a thin line still pulls the match the right way),
+    // then the best one checked a pixel either way on the sharp copy. Every column, so a pencil line is never skipped.
+    const soft = (y0) => { const o = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; o[i] = (y0[i - w - 1] + y0[i - w] + y0[i - w + 1] + y0[i - 1] + y0[i] + y0[i + 1] + y0[i + w - 1] + y0[i + w] + y0[i + w + 1]) / 9; } return o; };
+    const sad = (a, b, dx, dy, ys) => { let s = 0, c = 0; for (let y = M; y < h - M; y += ys) { const r0 = y * w, c0 = (y + dy) * w + dx; for (let x = M; x < w - M; x++) { s += Math.abs(a[r0 + x] - b[c0 + x]); c++; } } return s / (c || 1); };
+    const rs = soft(ry);
+    const fit = copies.map((cp) => {
+        const cd = cp.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data, cy = lum(cd, n), cs = soft(cy);
+        let best = Infinity, bx = 0, by = 0;
+        for (let dy = -R; dy <= R; dy += 2) for (let dx = -R; dx <= R; dx += 2) { const v = sad(rs, cs, dx, dy, 3); if (v < best) { best = v; bx = dx; by = dy; } }
+        const cx = bx, cyy = by; best = Infinity;
+        for (let dy = cyy - 1; dy <= cyy + 1; dy++) for (let dx = cx - 1; dx <= cx + 1; dx++) { if (Math.abs(dx) > R + 1 || Math.abs(dy) > R + 1) continue; const v = sad(ry, cy, dx, dy, 2); if (v < best) { best = v; bx = dx; by = dy; } }
+        return { cd, best, bx, by };
+    });
+    // a copy that matches far worse than the others (the paper moved, or a blur) is left out; grain alone matches about equally
+    const typical = fit.map((f) => f.best).sort((a, b) => a - b)[Math.floor((fit.length - 1) / 2)] || 0;
+    let used = 1;
+    for (const { cd, best, bx, by } of fit) {
+        if (best > Math.max(8, typical * 1.5)) continue;
+        used++;
+        for (let y = 0; y < h; y++) {
+            const yy = Math.min(h - 1, Math.max(0, y + by));
+            for (let x = 0; x < w; x++) {
+                const xx = Math.min(w - 1, Math.max(0, x + bx)), i = (y * w + x) * 3, j = (yy * w + xx) * 4;
+                sum[i] += cd[j]; sum[i + 1] += cd[j + 1]; sum[i + 2] += cd[j + 2];
+            }
+        }
+    }
+    if (used === 1) return { page: ref, used };
+    const out = document.createElement("canvas"); out.width = w; out.height = h;
+    const ox = out.getContext("2d"), od = ox.createImageData(w, h), o = od.data;
+    for (let i = 0; i < n; i++) { o[i * 4] = sum[i * 3] / used; o[i * 4 + 1] = sum[i * 3 + 1] / used; o[i * 4 + 2] = sum[i * 3 + 2] / used; o[i * 4 + 3] = 255; }
+    ox.putImageData(od, 0, 0);
+    return { page: out, used };
 }
 
 /**
@@ -281,9 +361,10 @@ function homography(q) {
     return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
 }
 /** The page between the corners, straightened onto a rectangle (its measured size, at most 1400 on the long side). */
-export function warp(raw, corners) {
+export function warp(raw, corners, fw = 0, fh = 0) {
     let ow = Math.max(dist(corners[0], corners[1]), dist(corners[3], corners[2])), oh = Math.max(dist(corners[0], corners[3]), dist(corners[1], corners[2]));
     const k = Math.min(1, 1400 / Math.max(ow, oh)); ow = Math.max(8, Math.round(ow * k)); oh = Math.max(8, Math.round(oh * k));
+    if (fw && fh) { ow = fw; oh = fh; }   // stack(): every frame to the same size
     const out = document.createElement("canvas"); out.width = ow; out.height = oh;
     const W = raw.width, H = raw.height;
     // the bounding box of the corners only, so a 4K picture is not copied whole

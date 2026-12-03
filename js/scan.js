@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=8";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=9";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -104,9 +104,11 @@ function convex(p) {
 /** Fix corners: one button for a single shot, one per half for a page taken in two halves. */
 function fixHtml(shot) {
     return shot.parts ? `<button class="pbtn ghost" data-fix="0">Fix top corners</button><button class="pbtn ghost" data-fix="1">Fix bottom corners</button>`
-        : `<button class="pbtn ghost" id="fix" data-fix="-1">Fix corners</button>`;
+        : `<button class="pbtn ghost" id="fix" data-fix="-1">Fix corners</button><button class="pbtn ghost" id="rot">Rotate</button>`;
 }
 function wireFix(c, shot, show) {
+    const rot = $("#rot", c);   // a quarter turn clockwise, if the page came out on its side or upside down
+    if (rot) rot.onclick = async () => { rot.disabled = true; show(await finish({ ...shot, spin: ((shot.spin || 0) + 1) % 4 })); };
     c.querySelectorAll("[data-fix]").forEach((b) => {
         b.onclick = () => {
             const i = +b.dataset.fix;
@@ -118,7 +120,9 @@ function wireFix(c, shot, show) {
     });
 }
 /** What the frame asks for: the whole page, or (on a low-detail camera) the top half, then the bottom half. */
-function step(halves, part) {
+function step(halves, part, weak = false) {
+    // Dec 3: on a low-detail camera (the student Chromebooks) the whole page is held sideways, top on the left: about 700 px across instead of 540
+    if (!halves && weak) return { aspect: SIDE, label: "Paper sideways: top of the page on the left", line: "Turn your paper <b>sideways, top of the page on the left</b>. It shows more detail this way." };
     if (!halves) return { aspect: PAGE, label: "Fill this with the page", line: "" };
     return part ? { aspect: HALF, label: "Bottom half, from just above the middle", line: "Step 2 of 2: now the <b>bottom half</b>. Start just above the middle, so nothing is missed." }
         : { aspect: HALF, label: "Top half, to just past the middle", line: "Step 1 of 2: the <b>top half</b> of the page, down to just past the middle. Sharper is on, so each half fills the frame." };
@@ -185,7 +189,7 @@ function camPicker() {
         `<option value="${esc(d.deviceId)}"${d.deviceId === cam.info.deviceId ? " selected" : ""}>${esc(d.label || "Camera " + (i + 1))}</option>`).join("")}</select>` : "";
 }
 function testCam(part = 0, top = null) {
-    const weak = useHalves(cam), halves = weak && T.halves, st = step(halves, part);
+    const weak = useHalves(cam), halves = weak && T.halves, st = step(halves, part, weak);
     const c = card(`<h1>Camera check</h1>${st.line ? `<p class="plead scstep">${st.line}</p>` : ""}<div id="pv"></div>${camPicker()}
       ${weak ? `<label class="sccheck"><input type="checkbox" id="two"${T.halves ? " checked" : ""}> Sharper: two pictures, top half then bottom half (the teacher can turn this on for a scan)</label>` : ""}
       <label class="sccheck"><input type="checkbox" id="mir"${mirror ? " checked" : ""}> Mirror the preview (the saved page is never mirrored)</label>
@@ -233,7 +237,7 @@ function testResult(shot) {
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
         ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.found === "found" ? ", cut at the paper's edges" : m.cropped ? ", cut to the frame" : "")],
-        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []),
+        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []), ...(m.frames ? [["Frames combined", m.frames]] : []), ...(m.turn ? [["Turned upright", m.turn === 1 ? "a quarter turn" : m.turn + " quarter turns"]] : []),
         ["Light", q.light + " (warns below " + LIGHT_MIN + ")"], ["Sharpness", q.sharp + " (warns below " + SHARP_MIN + ")"],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
@@ -258,6 +262,8 @@ function summary() {
         "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)",
         "Light: " + l.q.light + " (warns below " + LIGHT_MIN + "), sharpness: " + l.q.sharp + " (warns below " + SHARP_MIN + ")" + (l.q.warn.length ? ", warned: " + l.q.warn.join(", ") : "") + (l.moved ? ", corners moved by hand" : ""));
     if (l && l.found) lines.push("Paper found: " + foundSay(l.found, l.foundDetail));
+    if (l && l.frames) lines.push("Frames combined: " + l.frames);
+    if (l && l.turn) lines.push("Turned upright: " + l.turn + " quarter turn" + (l.turn > 1 ? "s" : ""));
     if (l && l.how) lines.push("Taken: " + (l.how === "auto" ? "by itself (paper held still)" : "with the button"));
     if (l && l.halves) lines.push("Taken as: two halves (top, then bottom)");
     lines.push("Mirrored preview: " + (mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
@@ -397,7 +403,7 @@ async function drawCam(k, part = 0, top = null) {
     S.slot = k;
     const label = k ? "back" : "front";
     const c = card(`<h1>Scan the ${label}</h1>
-      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it nearly fills the screen, with all four edges showing. When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
+      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it nearly fills the screen, with all four edges showing (on most Chromebooks: sideways, top of the page on the left). When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
       <div id="pv"><p class="plead">Starting the camera…</p></div>
       <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button>
@@ -411,8 +417,8 @@ async function drawCam(k, part = 0, top = null) {
         return;
     }
     if (!document.body.contains(c)) return;
-    const two = !!(S.scan && S.scan.halves) && useHalves(cam), st = step(two, part);   // two halves only when the teacher turned on Sharper
-    if (st.line) $("#step", c).innerHTML = st.line + " Good light, no shadows.";
+    const weak = useHalves(cam), two = !!(S.scan && S.scan.halves) && weak, st = step(two, part, weak);   // two halves only when the teacher turned on Sharper
+    if (st.line) $("#step", c).innerHTML = st.line + (st.aspect === SIDE ? " Bring it close with all four edges showing. When it is outlined, hold still: the picture takes itself." : " Good light, no shadows.");
     const take = async (btn, how) => {
         if (btn.disabled && how !== "auto") return;
         btn.disabled = true; $("#note", c).textContent = "Taking the picture…";

@@ -75,4 +75,24 @@ await p3.waitForTimeout(4000); assert.equal(await p3.$(".scshot"), null);
 ok("a page running off the top: says move back, and does not take the picture");
 assert.deepEqual(errs, []);
 await b3.close();
+
+// Dec 3 (1 + 2): the page held sideways, top on the left of the screen, every frame grainy and moved a pixel or two.
+// It must take itself, combine the frames, and stand the page up with its top (the dark bar) at the top.
+const sideVideo = path.join(dir, "page-side.y4m");
+if (!fs.existsSync(sideVideo)) execSync(`python3 tools/scan/make_page_video.py "${sideVideo}" side`);
+const b4 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + sideVideo] });
+const p4 = await (await b4.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p4.on("pageerror", (e) => errs.push(e.message));
+await p4.goto("http://127.0.0.1:5000/scan.html?test"); await p4.click("#go");
+await p4.waitForSelector(".scshot", { timeout: 20000 });
+const f4 = await p4.textContent("#facts");
+const s4 = await p4.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data, band = (y0, y1) => { let s = 0, n = 0; for (let y = y0; y < y1; y++) for (let xx = Math.round(i.width * 0.3); xx < i.width * 0.7; xx++) { s += d[(y * i.width + xx) * 4]; n++; } return s / n; };
+    done({ w: i.width, h: i.height, top: band(5, Math.round(i.height * 0.1)), bottom: band(Math.round(i.height * 0.9), i.height - 5) }); }; i.src = document.querySelector(".scshot").src; }));
+assert.match(f4, /Paper foundyes/); assert.match(f4, /Turned uprighta quarter turn/); assert.match(f4, /Frames combined[45] of 5/);
+assert.ok(s4.h > s4.w && s4.w >= 500, "upright " + s4.w + "x" + s4.h); assert.ok(s4.top < 120 && s4.bottom > 200, "the bar is at the top: " + JSON.stringify(s4));
+ok("sideways page: taken by itself, " + f4.match(/Frames combined(\d of 5)/)[1] + " frames combined, stood up " + s4.w + "×" + s4.h + " with its top at the top");
+assert.deepEqual(errs, []);
+await b4.close();
 console.log("autocap: " + n + " checks passed");
