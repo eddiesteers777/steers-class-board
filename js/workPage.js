@@ -14,7 +14,7 @@ import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import * as W from "./workCore.js?v=1";
-import { mountScans } from "./scanCollect.js?v=1";
+import { mountScans } from "./scanCollect.js?v=2";
 
 mountStudentsShell("work.html");
 const params = new URLSearchParams(location.search);

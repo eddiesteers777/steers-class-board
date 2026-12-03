@@ -1,0 +1,78 @@
+// Scan Phase 3b (Dec 3, 2026): the picture takes itself. Chrome's fake camera plays a still video of a tilted page on a
+// dark desk (tools/scan/make_page_video.py); the camera check must outline the paper live, take the picture with no tap,
+// and save just the page, straightened. Needs: python3 -m http.server 5000 --bind 127.0.0.1 in the repo root.
+// node tools/scan/autocap.test.mjs [scratch dir]
+import { createRequire } from "node:module"; import { execSync } from "node:child_process"; import assert from "node:assert/strict";
+import os from "node:os"; import path from "node:path"; import fs from "node:fs";
+const require = createRequire(import.meta.url);
+const { chromium } = require(execSync("npm root -g").toString().trim() + "/playwright");
+const dir = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "autocap-")), video = path.join(dir, "page.y4m");
+if (!fs.existsSync(video)) execSync(`python3 tools/scan/make_page_video.py "${video}"`);
+let n = 0; const ok = (m) => { n++; console.log("ok", m); };
+
+const b = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + video] });
+const ctx = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 } });
+const p = await ctx.newPage(), errs = [];
+p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+await p.goto("http://127.0.0.1:5000/scan.html?test"); await p.click("#go");
+await p.waitForFunction(() => document.querySelector("#view")?.classList.contains("found"), null, { timeout: 15000 });
+const pts = await p.$eval(".sclive polygon", (e) => e.getAttribute("points"));
+assert.equal(pts.trim().split(" ").length, 4); ok("the paper is outlined on the live preview");
+await p.waitForSelector(".scshot", { timeout: 15000 }); ok("the picture took itself (no tap)");
+const facts = await p.textContent("#facts");
+assert.match(facts, /Takenby itself/); assert.match(facts, /Paper foundyes/);
+const shot = await p.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data; let dark = 0, edge = 0, en = 0;
+    for (let y = 0; y < i.height; y++) for (let xx = 0; xx < i.width; xx++) {
+        const v = d[(y * i.width + xx) * 4]; if (v < 60) dark++;
+        if (xx < 6 || xx >= i.width - 6 || y < 6 || y >= i.height - 6) { en++; if (v < 128) edge++; }
+    }
+    done({ w: i.width, h: i.height, dark: dark / (i.width * i.height), edge: edge / en }); }; i.src = document.querySelector(".scshot").src; }));
+// the page in the video: sides about 381 and 566 long; the pencil lines are the only dark pixels (about 7%)
+assert.ok(Math.abs(shot.w / shot.h - 381 / 566) < 0.04, "shape " + shot.w + "x" + shot.h);
+assert.ok(shot.edge < 0.03, "desk along the edges " + shot.edge); assert.ok(shot.dark < 0.12, "dark share " + shot.dark);
+ok("saved just the page: " + shot.w + "×" + shot.h + ", " + (shot.edge * 100).toFixed(1) + "% desk along the edges");
+await p.click("#copy"); await p.waitForSelector("text=Copied.");
+assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Taken: by itself/); ok("Copy results says it took itself");
+// Take another: the camera comes back and, with the paper still there, takes itself again after the short wait
+await p.click("#again"); await p.waitForSelector(".scshot", { timeout: 15000 }); ok("Take another: takes itself again");
+// Sharper halves never take themselves (each half has its own frame)
+await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0);
+assert.deepEqual(errs, []); ok("no page errors");
+await b.close();
+
+// Dec 3, Eddie on the front camera: "the scan picked me up (my face)". The same page with a skin-coloured face beside it,
+// touching it: the outline and the saved page must be the page only, with no face in it.
+const faceVideo = path.join(dir, "page-face.y4m");
+if (!fs.existsSync(faceVideo)) execSync(`python3 tools/scan/make_page_video.py "${faceVideo}" face`);
+const b2 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + faceVideo] });
+const p2 = await (await b2.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p2.on("pageerror", (e) => errs.push(e.message));
+await p2.goto("http://127.0.0.1:5000/scan.html?test"); await p2.click("#go");
+await p2.waitForSelector(".scshot", { timeout: 15000 });
+const f2 = await p2.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data; let edge = 0, en = 0;
+    for (let y = 0; y < i.height; y++) for (let xx = 0; xx < i.width; xx++) if (xx < 6 || xx >= i.width - 6 || y < 6 || y >= i.height - 6) { en++; if (d[(y * i.width + xx) * 4] < 200) edge++; }
+    done({ w: i.width, h: i.height, edge: edge / en }); }; i.src = document.querySelector(".scshot").src; }));
+assert.match(await p2.textContent("#facts"), /Paper foundyes/);
+assert.ok(Math.abs(f2.w / f2.h - 381 / 566) < 0.04, "shape " + f2.w + "x" + f2.h); assert.ok(f2.edge < 0.03, "not paper along the edges " + f2.edge);
+ok("a face touching the page: saved the page only, " + f2.w + "×" + f2.h + ", no face in it");
+assert.deepEqual(errs, []);
+await b2.close();
+
+// Dec 3: held too close, the page ran off the top and part of it was cut away (saved 620 x 659). Now it says to move
+// back and does not take the picture by itself.
+const offVideo = path.join(dir, "page-off.y4m");
+if (!fs.existsSync(offVideo)) execSync(`python3 tools/scan/make_page_video.py "${offVideo}" off`);
+const b3 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + offVideo] });
+const p3 = await (await b3.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p3.on("pageerror", (e) => errs.push(e.message));
+await p3.goto("http://127.0.0.1:5000/scan.html?test"); await p3.click("#go");
+await p3.waitForFunction(() => /Move back a little/.test(document.querySelector(".schold")?.textContent || ""), null, { timeout: 15000 });
+await p3.waitForTimeout(4000); assert.equal(await p3.$(".scshot"), null);
+ok("a page running off the top: says move back, and does not take the picture");
+assert.deepEqual(errs, []);
+await b3.close();
+console.log("autocap: " + n + " checks passed");

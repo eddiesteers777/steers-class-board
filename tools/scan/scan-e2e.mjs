@@ -66,24 +66,29 @@ async function student(name) {
     return { c, p };
 }
 const live = (p) => p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled, null, { timeout: 20000 });
-/** Top half, then bottom half, then the joined page to check. */
+/** One whole-page picture (the default), then the page to check. */
+async function one(p) { await live(p); if (await p.$(".scstep:has-text('Step 1 of 2')")) throw new Error("expected one picture"); await p.click("#snap"); await p.waitForSelector("#keep"); }
+/** Sharper: top half, then bottom half, then the joined page to check. */
 async function halves(p) {
     await live(p); await p.waitForSelector("text=Step 1 of 2"); await p.click("#snap");
     await p.waitForSelector("text=Step 2 of 2"); await live(p); await p.click("#snap"); await p.waitForSelector("#keep");
 }
-async function shoot(p, k) { await p.click("[data-scan='" + k + "']"); await halves(p); }
 const ava = await student("Ava R.");
-await shoot(ava.p, 0); await ava.p.click("#retake");                 // retake: both halves again
-await halves(ava.p); await ava.p.screenshot({ path: OUT + "/scan-2-student-review.png" });
-check(!!(await ava.p.$("[data-fix='0']")) && !!(await ava.p.$("[data-fix='1']")), "a 720p Chromebook takes each side in two halves (Fix top / Fix bottom)");
+await ava.p.click("[data-scan='0']"); await one(ava.p); await ava.p.click("#retake");   // retake
+await one(ava.p); await ava.p.screenshot({ path: OUT + "/scan-2-student-review.png" });
+check(!!(await ava.p.$("#fix")) && !(await ava.p.$("[data-fix='0']")), "by default a 720p Chromebook takes one picture per side");
 await ava.p.click("#keep");
-await shoot(ava.p, 1); await ava.p.click("#keep");                   // a back
+await ava.p.click("[data-scan='1']"); await one(ava.p); await ava.p.click("#keep");   // a back
 await ava.p.screenshot({ path: OUT + "/scan-3-student-home.png", fullPage: true });
 await ava.p.click("#turnin");
 await ava.p.waitForSelector("text=Turned in: 2 pages", { timeout: 20000 }); check(true, "Ava turned in 2 pages");
 
+// the teacher turns on Sharper for this scan; the next student takes two halves
+await t.check("#scTwoNow"); await t.waitForFunction(() => document.querySelector("#scTwoNow")?.checked);
 const ben = await student("Ben S.");
-await shoot(ben.p, 0); await ben.p.click("#keep"); await ben.p.click("#turnin");
+await ben.p.click("[data-scan='0']"); await halves(ben.p);
+check(!!(await ben.p.$("[data-fix='0']")) && !!(await ben.p.$("[data-fix='1']")), "with Sharper on, the next student takes two halves (Fix top / Fix bottom)");
+await ben.p.click("#keep"); await ben.p.click("#turnin");
 await ben.p.waitForSelector("text=Turned in: 1 page", { timeout: 20000 }); check(true, "Ben turned in 1 page");
 
 // a reload remembers they turned in (pages are never read back)
@@ -120,7 +125,9 @@ const sp = sdoc.fields.pages.arrayValue.values.map((v) => v.mapValue.fields);
 check(sp.filter((x) => x.s.stringValue === "Ava R.").length === 2 && sp.filter((x) => x.s.stringValue === "Ben S.").length === 1, "pages filed under the names they tapped");
 const p0 = await getDocRaw("teacher/" + uid + "/work/p_" + sp[0].p.stringValue);
 check(p0 && p0.fields.img.stringValue.startsWith("data:image/jpeg"), "page images copied into the teacher's private space");
-check(+p0.fields.w.integerValue >= 950, "a filed page is " + p0.fields.w.integerValue + " px across (two halves on a 720p camera)");
+const widths = {};
+for (const x of sp) { const d = await getDocRaw("teacher/" + uid + "/work/p_" + x.p.stringValue); (widths[x.s.stringValue] = widths[x.s.stringValue] || []).push(+d.fields.w.integerValue); }
+check(widths["Ava R."].every((w) => w >= 480 && w < 700) && widths["Ben S."][0] >= 950, "filed widths: one picture " + widths["Ava R."].join(", ") + " px, Sharper " + widths["Ben S."][0] + " px (720p camera)");
 check(!(await getDocRaw("scan/" + code)) && (await list("scan/" + code + "/i")).length === 0 && (await list("scan/" + code + "/p")).length === 0, "the scan and every student copy are deleted");
 const sl = await getDocRaw("teacher/" + uid + "/work/scans");
 check(!sl.fields.list.arrayValue.values, "the scan is gone from the teacher's scan list");

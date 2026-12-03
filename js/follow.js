@@ -165,6 +165,7 @@ function phase() {
     if (!r) return "load";
     if (!m || !m.nm) return ST.joining ? "joining" : "name";
     const ci = mineCi();
+    if (!ci && r.lad && m.ld && m.ld.n === r.lad.n) return "lad";
     if (ci && ci.ex) return PC.isTool(ci.tool) ? "tool" : "follow";
     if (ci && (ST.editing === ci.n || ci.ch || !(m.got && m.got.q === ci.n))) return "ci";   // a vote stays up, to change it or say how sure
     if (ci) return "sent";
@@ -174,7 +175,7 @@ function phase() {
 }
 function draw(force) {
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
-    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [r.names && r.names.length, r.taken, r.now, ci, r.title, r.stp && r.stp.n], m && [m.nm, m.got, m.fb, m.cin, m.st]]);
+    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [r.names && r.names.length, r.taken, r.now, ci, r.title, r.stp && r.stp.n, r.lad], m && [m.nm, m.got, m.fb, m.cin, m.st, m.fl, m.ld], ST.fillBusy, ST.ladBusy]);
     if (k === sig && !force) return;
     // Keep the pad and the typed answer while the same check-in stays on screen.
     const sameCi = !force && ph === "ci" && $("padhost") && +$("padhost").dataset.q === ci.n && ($("padhost").dataset.tool || "") === (ci.tool || "");
@@ -191,6 +192,7 @@ function draw(force) {
     } else if (ph === "steps" && r.stp) {
         const nk = "s" + r.stp.n; if (ST.seenNew !== nk) { fresh = !!ST.seenNew; if (fresh) arrived("Show Steps"); ST.seenNew = nk; }
     } else if (ph === "follow" && !ST.seenNew) ST.seenNew = "-";
+    const ae = document.activeElement; ST.refocus = ae && ae.dataset && ae.dataset.bi != null ? +ae.dataset.bi : -1;
     const main = $("main"); main.textContent = "";
     const card = el("section", "pcard" + (fresh ? " lnfresh" : "")); main.append(card);
     if (ph === "code") return codeStep(card);
@@ -199,6 +201,7 @@ function draw(force) {
     if (ph === "load") { card.append(el("h1", null, "Connecting…"), el("p", "plead", "Hang on a second.")); note(card); return; }
     if (ph === "name" || ph === "joining") return nameStep(card, ph === "joining");
     if (ph === "ci") return ci.ch ? voteView(card, ci) : checkView(card, ci);
+    if (ph === "lad") return ladView(card, r.lad, m.ld);
     if (ph === "tool") return toolView(card, ci);
     if (ph === "steps") return stepsView(card, r.stp);
     if (ph === "sent") return sentView(card, ci);
@@ -252,11 +255,13 @@ function followView(card) {
     card.append(el("p", "lnkicker", r.title || "Live notes"));
     if (now && now.q) {
         const box = el("div", "lncard");
-        box.append(el("p", "lnkind", now.k || ""), mathEl("p", "lnq", now.q));
+        box.append(el("p", "lnkind", now.k || ""));
+        if (now.f && !now.f.sh) fillCard(box, now); else box.append(mathEl("p", "lnq", now.q));
+        if (now.f && now.f.sh) fillDone(box, now);
         if (now.l && now.l.length) { const ol = el("div", "lnlines"); now.l.forEach((t, i) => { const row = mathEl("p", "lnline" + (i === now.l.length - 1 ? " new" : ""), t); ol.append(row); }); box.append(ol); }
         if (now.a) box.append(mathEl("p", "lnans", "Answer: " + now.a));
         card.append(box);
-        card.append(el("p", "plead", "Write it on your paper notes. When your teacher sends a problem, it pops up here."));
+        card.append(el("p", "plead", now.f && !now.f.sh ? "Fill it in on your paper notes too. When your teacher sends a problem, it pops up here." : "Write it on your paper notes. When your teacher sends a problem, it pops up here."));
     } else {
         const hi = el("div", "lnhello");
         hi.append(el("div", "lnradar"), el("h1", null, "You're in, " + firstName(ST.me.nm) + "!"), el("p", "plead", "Keep this page open. When your teacher sends a problem or a tool, it pops up here."));
@@ -264,6 +269,59 @@ function followView(card) {
     }
     todayList(card);
     note(card);
+}
+/* ---------- fill in the blanks (Dec 3): a notes card with blanks gets a typing box in each. Check marks each one;
+   right ones stay, so a student fixes only what's left. Nothing is marked here: the teacher's Remote checks the words. ---------- */
+function myFill(f) { const m = ST.me && ST.me.fl; return m && m.id === f.id ? m : null; }
+function fillCard(box, now) {
+    const f = now.f, mine = myFill(f);
+    if (!ST.fill || ST.fill.id !== f.id) ST.fill = { id: f.id, t: (mine && mine.t.slice()) || [] };
+    if (ST.fillBusy && mine && mine.n >= ST.fillBusy.n) ST.fillBusy = null;
+    const busy = !!(ST.fillBusy && ST.fillBusy.id === f.id);
+    const q = el("p", "lnq lnfillq"), parts = String(now.q || "").split("_____"), boxes = [];
+    parts.forEach((s, i) => {
+        if (s) q.append(mathEl("span", null, s));
+        if (i >= parts.length - 1 || i >= f.n) return;
+        const ok = mine ? mine.ok[i] : null, inp = el("input", "lnblank" + (ok > 0 ? " ok" : ok === 0 ? " no" : ok === -1 && mine ? " empty" : ""));
+        inp.type = "text"; inp.autocomplete = "off"; inp.spellcheck = false; inp.setAttribute("autocapitalize", "off"); inp.maxLength = 40;
+        inp.dataset.bi = i; inp.setAttribute("aria-label", "Blank " + (i + 1) + " of " + f.n + (ok > 0 ? ", right" : ok === 0 ? ", not right yet" : ""));
+        inp.value = (ok > 0 && mine ? mine.t[i] : ST.fill.t[i]) || "";
+        inp.size = Math.max(6, Math.min(18, inp.value.length + 2));
+        if (ok > 0) inp.readOnly = true;
+        inp.oninput = () => { ST.fill.t[i] = inp.value; inp.size = Math.max(6, Math.min(18, inp.value.length + 2)); if (inp.classList.contains("no")) inp.classList.remove("no"); };
+        inp.onkeydown = (e) => { if (e.key !== "Enter") return; e.preventDefault(); const nx = boxes.slice(i + 1).find((b) => !b.readOnly); if (nx) nx.focus(); else checkFill(f); };
+        boxes.push(inp); q.append(inp);
+    });
+    box.append(q);
+    const all = mine && mine.ok.every((o) => o > 0), got = mine ? mine.ok.filter((o) => o > 0).length : 0;
+    const row = el("div", "lnfillrow");
+    if (!all) { const go = btn("pbtn go lnfillgo", busy ? "Checking…" : mine ? "Check again" : "Check", () => checkFill(f)); go.disabled = busy; row.append(go); }
+    const msg = !mine ? (f.n === 1 ? "Type the missing word, then tap Check." : "Type the " + f.n + " missing words, then tap Check.")
+        : all ? (f.n === 1 ? "Right!" : "All " + f.n + " right!") : got + " of " + f.n + " right. " + fixLine(mine.ok);
+    row.append(el("p", "lnfillmsg" + (all ? " ok" : ""), msg));
+    box.append(row);
+    const sp = mine ? mine.sp.filter(Boolean) : [];
+    if (sp.length) box.append(el("p", "pnote lnfillsp", "Close enough. It's spelled " + sp.join(", ") + "."));
+    const want = ST.refocus >= 0 ? boxes[ST.refocus] : null;
+    if (want && !want.readOnly) setTimeout(() => { want.focus(); const L = want.value.length; try { want.setSelectionRange(L, L); } catch (e) { /* not a text box */ } }, 0);
+}
+function fixLine(ok) {
+    const no = ok.filter((o) => o === 0).length, empty = ok.filter((o) => o === -1).length, one = (n, w) => (n === 1 ? "the " + w + " one" : "the " + w + " ones");
+    return (no && empty ? "Fix the red ones and fill in the empty ones" : no ? "Fix " + one(no, "red") : "Fill in " + one(empty, "empty")) + ", then check again.";
+}
+function checkFill(f) {
+    const t = Array.from({ length: f.n }, (x, i) => String(ST.fill.t[i] || "").trim().slice(0, 40));
+    if (!t.some(Boolean)) { ST.err = f.n === 1 ? "Type a word in the blank first." : "Type in at least one blank first."; draw(true); return; }
+    const mine = myFill(f); ST.err = ""; ST.fillBusy = { id: f.id, n: (mine ? mine.n : 0) + 1 };
+    send({ k: { n: Date.now(), to: "fill", g: [f.id].concat(t) } });
+    setTimeout(() => { if (ST.fillBusy && ST.fillBusy.id === f.id) { ST.fillBusy = null; ST.err = "Your teacher's Remote didn't answer. Try Check again."; draw(true); } }, 10000);
+    draw(true);
+}
+/** Once the board shows the words: how this student did, if they checked. */
+function fillDone(box, now) {
+    const mine = myFill(now.f); if (!mine) return;
+    const got = mine.ok.filter((o) => o > 0).length;
+    box.append(el("p", "lnfillmsg" + (got === now.f.n ? " ok" : ""), got === now.f.n ? "You got " + (now.f.n === 1 ? "it" : "all " + now.f.n) + "." : "You got " + got + " of " + now.f.n + ". The words are filled in above."));
 }
 const firstName = (nm) => String(nm || "").split(/\s+/)[0];
 /** Today: each check-in this period, with how it went. Tap one to see it again. */
@@ -364,6 +422,48 @@ function checkView(card, ci) {
         D.duo.append(host); card.append(D.bar, D.duo); pad.mount(host); return;
     }
     card.append(host); pad.mount(host);
+}
+/* ---------- the own-pace ladder (Dec 3): their own problem from one standard. Right moves them up a level; a miss gets
+   one more try; a second miss shows the answer and gives an easier one. The teacher's Remote checks each answer. ---------- */
+const RUNGS = ["On-ramp", "On level", "Stretch"];
+function ladView(card, lad, ld) {
+    const key = lad.n + ":" + ld.k;
+    if (ST.padFor !== "L" + key) { pad.clear(); ST.padFor = "L" + key; ST.ladAns = ""; }
+    if (ST.ladBusy && (ST.ladBusy.key !== key || ST.ladBusy.tries !== ld.tries)) ST.ladBusy = null;
+    const busy = !!ST.ladBusy;
+    card.classList.add("qview", "lnlad"); document.body.classList.add("qmode");
+    const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
+    top.append(el("span", "pchip lnchip", "Ladder · " + lad.std));
+    const meter = el("div", "lnrungs"); meter.setAttribute("aria-label", "Level: " + RUNGS[ld.lv - 1] + ", " + ld.right + " right");
+    [3, 2, 1].forEach((lv) => { const r = el("span", "lnrg" + (lv === ld.lv ? " on" : lv < ld.lv ? " below" : "")); r.append(el("i"), el("small", null, RUNGS[lv - 1])); meter.append(r); });
+    const sc = el("span", "lnladright"); sc.append(el("b", null, String(ld.right)), el("small", null, " right")); top.append(meter, sc);
+    left.append(top);
+    const fb = ld.fb;
+    if (fb) {
+        const f = el("div", "lnladfb " + (fb.ok ? "ok" : fb.again ? "again" : "miss"));
+        if (fb.ok) f.append(el("b", null, fb.up ? "Right! Up to " + RUNGS[fb.up - 1].toLowerCase() + "." : ld.lv === 3 ? "Right! Here's another stretch problem." : "Right! Here's the next one."));
+        else if (fb.again) f.append(el("b", null, "Not quite. Check your work and try once more."));
+        else { const t = el("span"); t.append(document.createTextNode("The answer was "), mathEl("b", null, String(fb.a || "").replace(/\.\s*$/, "")), document.createTextNode(fb.down ? ". Here's one a step easier." : ". Here's another one.")); f.append(t); }
+        left.append(f);
+    }
+    left.append(ld.q ? mathEl("p", "pq", ld.q) : el("p", "plead", "Getting your problem…"));
+    const right = el("div", "pqright");
+    const form = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer");
+    inp.value = ST.ladAns || ""; inp.oninput = () => { ST.ladAns = inp.value; };
+    const go = el("button", "pbtn go", busy ? "Checking…" : ld.tries ? "Check again" : "Check"); go.type = "submit"; go.disabled = busy || !ld.q;
+    form.onsubmit = (e) => {
+        e.preventDefault(); const t = inp.value.trim();
+        if (!t) { ST.err = "Type your answer first."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
+        if (ST.ladBusy) return;
+        ST.err = ""; ST.ladBusy = { key, tries: ld.tries }; go.disabled = true; go.textContent = "Checking…";
+        send({ k: { n: Date.now(), to: "lad", g: [lad.n, ld.k, t.slice(0, 80)] } });
+        setTimeout(() => { if (ST.ladBusy && ST.ladBusy.key === key) { ST.ladBusy = null; ST.err = "Your teacher's Remote didn't answer. Try Check again."; draw(true); } }, 10000);
+    };
+    form.append(inp, go); right.append(form, mathKeys(inp)); note(right);
+    qc.append(left, right); card.append(qc);
+    const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.append(el("p", "ptag", "Work it out here"));
+    card.append(host); pad.mount(host);
+    if (ld.q && !busy) setTimeout(() => { if (document.activeElement === document.body || !document.activeElement) inp.focus(); }, 0);
 }
 /** Keys for what a Chromebook keyboard can't type easily. They go in at the cursor, and the box keeps focus. */
 const MATH_KEYS = [["−", "−"], ["²", "²"], ["³", "³"], ["√", "√"], ["π", "π"], ["/", "/"], ["(", "("], [")", ")"], ["≤", "≤"], ["≥", "≥"], ["°", "°"]];

@@ -74,6 +74,9 @@ export function mountScans(ctx) {
         const kind = el("select"); kind.id = "scKind"; [["graded", "To grade"], ["kept", "Keep on file, not graded"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; kind.append(o); });
         const field = (lab, input, wide) => { const d = el("div", wide ? "wide" : null), l = el("label", null, lab); l.htmlFor = input.id; d.append(l, input); return d; };
         f.append(field("Assignment", title, true), field("Date on the papers", date), field("Period", persel), field("What it is", kind));
+        // Sharper: on the 720p student Chromebooks each side is two pictures (top half, bottom half), about twice the detail.
+        const two = el("label", "wk-check sc-two"), twoBox = el("input"); twoBox.type = "checkbox"; twoBox.id = "scTwo";
+        two.append(twoBox, " Sharper: students take two pictures per side (top half, then bottom half). Use it for small writing; one picture is quicker.");
         const go = btn("btn go", S.busy === "open" ? "Opening…" : "Open a scan", async () => {
             const t = title.value.trim().slice(0, 80);
             if (!t) { note.textContent = "Name the assignment."; title.focus(); return; }
@@ -82,8 +85,8 @@ export function mountScans(ctx) {
             S.busy = "open"; draw();
             try {
                 const code = await newCode(), now = Date.now();
-                await rooms.save("scan/" + code, { owner: rooms.uid(), kind: "scan", title: t, per: persel.value, date: date.value, names: { [persel.value]: names }, status: "open", at: now });
-                S.list = [{ code, title: t, per: persel.value, date: date.value, kind: kind.value, status: "open", at: now }, ...(S.list || [])];
+                await rooms.save("scan/" + code, { owner: rooms.uid(), kind: "scan", title: t, per: persel.value, date: date.value, names: { [persel.value]: names }, status: "open", halves: twoBox.checked, at: now });
+                S.list = [{ code, title: t, per: persel.value, date: date.value, kind: kind.value, status: "open", halves: twoBox.checked, at: now }, ...(S.list || [])];
                 await saveList();
                 S.code = code; watchEntries(code); S.err = "";
             } catch (e) { S.err = "Couldn't open the scan (" + errOf(e) + ")."; }
@@ -92,7 +95,7 @@ export function mountScans(ctx) {
         go.id = "scOpen"; go.disabled = S.busy === "open";
         const note = el("span", "count2"); note.setAttribute("role", "status");
         const row = el("div", "rowx"); row.append(go, note);
-        host.append(f, row);
+        host.append(f, two, row);
 
         const mine = S.list;
         if (mine.length) {
@@ -100,7 +103,7 @@ export function mountScans(ctx) {
             const box = el("div", "wk-list");
             mine.forEach((x) => {
                 const a = el("button", "wk-card sc-card"); a.type = "button";
-                a.append(el("b", null, x.title), el("span", null, x.per + " period · " + ctx.fmtDate(x.date)), el("span", "sc-state " + x.status, x.status === "open" ? "Open · code " + x.code : "Closed, not filed yet"));
+                a.append(el("b", null, x.title), el("span", null, x.per + " period · " + ctx.fmtDate(x.date)), el("span", "sc-state " + x.status, (x.status === "open" ? "Open · code " + x.code : "Closed, not filed yet") + (x.halves ? " · Sharper" : "")));
                 a.onclick = () => { S.code = x.code; watchEntries(x.code); draw(); };
                 box.append(a);
             });
@@ -149,6 +152,12 @@ export function mountScans(ctx) {
         const file = btn("btn go", S.busy === "file" ? "Filing…" : "File into Student Work", () => fileIt(x));
         file.id = "scFile"; file.disabled = !!S.busy || !pages;
         acts.append(file);
+        if (x.status === "open") {
+            const tl = el("label", "wk-check sc-two"), tb = el("input"); tb.type = "checkbox"; tb.id = "scTwoNow"; tb.checked = !!x.halves;
+            tb.onchange = () => setHalves(x, tb.checked);
+            tl.append(tb, " Sharper: two pictures per side (students who start a picture after this get it)");
+            host.insertBefore(tl, list);
+        }
         if (x.status === "open") acts.append(btn("btn ghost", "Close the scan", () => setStatus(x, "closed")));
         else acts.append(btn("btn ghost", "Reopen", () => setStatus(x, "open")));
         acts.append(btn("btn ghost sc-del", "Delete without filing", () => remove(x)));
@@ -158,6 +167,11 @@ export function mountScans(ctx) {
         host.append(el("p", "wk-help", "File into Student Work closes the scan first, so nothing arrives after it is filed. Pages go to " + x.per + " period, " + ctx.fmtDate(x.date) + ", matched to the name each student tapped."));
     }
 
+    async function setHalves(x, on) {
+        try { await rooms.save("scan/" + x.code, { halves: on }, true); x.halves = on; await saveList(); }
+        catch (e) { S.err = "Couldn't change it (" + errOf(e) + ")."; }
+        draw();
+    }
     async function setStatus(x, st) {
         try { await rooms.save("scan/" + x.code, { status: st }, true); x.status = st; await saveList(); }
         catch (e) { S.err = "Couldn't change it (" + errOf(e) + ")."; }

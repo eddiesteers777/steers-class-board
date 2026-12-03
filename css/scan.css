@@ -39,3 +39,12 @@
 .scedh .dot{fill:var(--amber);stroke:#fff;stroke-width:3;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));transition:r .15s}
 .scedh.on,.scedh:focus-visible{cursor:grabbing}
 .scedh.on .dot,.scedh:focus-visible .dot{r:15}
+/* Phase 3b: the paper finder's live outline over the preview, and the "hold still" note */
+.sclive{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.sclive polygon{fill:rgba(242,179,61,.18);stroke:var(--amber);stroke-width:4;stroke-linejoin:round;opacity:0;transition:opacity .15s}
+.scview.found .sclive polygon{opacity:1}
+.scview.found .scguide{border-color:transparent;box-shadow:none}
+.scview.found .scguide span{display:none}
+.schold{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(8,27,69,.85);color:#fff;font-weight:700;
+  padding:4px 14px;border-radius:999px;font-size:1rem;white-space:nowrap;pointer-events:none}
+.schold:empty{display:none}

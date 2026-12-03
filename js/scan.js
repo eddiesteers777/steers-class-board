@@ -10,7 +10,7 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=3";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=8";
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -121,7 +121,7 @@ function wireFix(c, shot, show) {
 function step(halves, part) {
     if (!halves) return { aspect: PAGE, label: "Fill this with the page", line: "" };
     return part ? { aspect: HALF, label: "Bottom half, from just above the middle", line: "Step 2 of 2: now the <b>bottom half</b>. Start just above the middle, so nothing is missed." }
-        : { aspect: HALF, label: "Top half, to just past the middle", line: "Step 1 of 2: the <b>top half</b> of the page, down to just past the middle. This camera reads more when each half fills the frame." };
+        : { aspect: HALF, label: "Top half, to just past the middle", line: "Step 1 of 2: the <b>top half</b> of the page, down to just past the middle. Sharper is on, so each half fills the frame." };
 }
 const fileInput = `<input type="file" class="scfile" id="fin" accept="image/*" capture="environment">`;
 function wireFile(c, done, note) {
@@ -142,7 +142,7 @@ async function startCam(deviceId) {
 /* =====================================================================
    Camera check (?test): device facts only, nothing leaves this page.
    ===================================================================== */
-const T = { error: "", last: null };
+const T = { error: "", last: null, halves: false };   // halves: the "Sharper (two pictures)" switch, off unless tapped
 function testIntro() {
     const c = card(`<h1>Camera check</h1>
       <p class="plead">This checks whether this Chromebook's camera works for scanning paper. Nothing is uploaded or saved:
@@ -185,25 +185,30 @@ function camPicker() {
         `<option value="${esc(d.deviceId)}"${d.deviceId === cam.info.deviceId ? " selected" : ""}>${esc(d.label || "Camera " + (i + 1))}</option>`).join("")}</select>` : "";
 }
 function testCam(part = 0, top = null) {
-    const halves = useHalves(cam), st = step(halves, part);
+    const weak = useHalves(cam), halves = weak && T.halves, st = step(halves, part);
     const c = card(`<h1>Camera check</h1>${st.line ? `<p class="plead scstep">${st.line}</p>` : ""}<div id="pv"></div>${camPicker()}
+      ${weak ? `<label class="sccheck"><input type="checkbox" id="two"${T.halves ? " checked" : ""}> Sharper: two pictures, top half then bottom half (the teacher can turn this on for a scan)</label>` : ""}
       <label class="sccheck"><input type="checkbox" id="mir"${mirror ? " checked" : ""}> Mirror the preview (the saved page is never mirrored)</label>
       <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button></div>${fileInput}
       <dl class="scfacts" id="facts"></dl>
       <p class="pnote" id="note"></p>`);
-    const pv = mountPreview($("#pv", c), cam, { mirror, aspect: st.aspect, label: st.label, onReady: () => { facts($("#facts", c), camFacts()); $("#snap", c).disabled = false; } });
+    const pv = mountPreview($("#pv", c), cam, { mirror, aspect: st.aspect, label: st.label, onReady: () => { facts($("#facts", c), camFacts()); $("#snap", c).disabled = false; },
+        onAuto: () => take($("#snap", c), "auto") });
     facts($("#facts", c), camFacts());
     $("#mir", c).onchange = (e) => { mirror = e.target.checked; pv.setMirror(mirror); };
+    if ($("#two", c)) $("#two", c).onchange = (e) => { T.halves = e.target.checked; testCam(); };
     if ($("#cams", c)) $("#cams", c).onchange = (e) => testOpen(e.target.value);
-    $("#snap", c).onclick = async (e) => {
-        e.target.disabled = true; $("#note", c).textContent = "Taking the picture…";
+    const take = async (btn, how) => {
+        if (btn.disabled && how !== "auto") return;
+        btn.disabled = true; $("#note", c).textContent = "Taking the picture…";
         try {
-            const shot = await pv.snap();
+            const shot = await pv.snap(how);
             if (!halves) testResult(shot); else if (!part) testCam(1, shot); else testResult(await stitch(top, shot));
         }
-        catch (err) { $("#note", c).textContent = "The picture did not work (" + (err.name || err) + "). Try again."; $("#note", c).classList.add("err"); e.target.disabled = false; }
+        catch (err) { $("#note", c).textContent = "The picture did not work (" + (err.name || err) + "). Try again."; $("#note", c).classList.add("err"); btn.disabled = false; pv.resume(); }
     };
+    $("#snap", c).onclick = (e) => take(e.target, "button");
     wireFile(c, testResult);
 }
 function verdict(pageW) {
@@ -227,7 +232,8 @@ function testResult(shot) {
         <a class="pbtn ghost scsave" id="save" download="camera-check.jpg" href="${out.url}">Save this picture</a></div>
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
-        ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.cropped ? ", cut to the frame" : "")],
+        ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.found === "found" ? ", cut at the paper's edges" : m.cropped ? ", cut to the frame" : "")],
+        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []),
         ["Light", q.light + " (warns below " + LIGHT_MIN + ")"], ["Sharpness", q.sharp + " (warns below " + SHARP_MIN + ")"],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
@@ -236,6 +242,8 @@ function testResult(shot) {
     wireFix(c, shot, testResult);
     $("#again", c).onclick = () => (cam && cam.track.readyState === "live" ? testCam() : testIntro());
 }
+/** Phase 3a: did the paper finder find the page edges? "found" or the reason it gave up (then the frame was used). */
+function foundSay(why, detail) { return why === "found" ? "yes, cut at the paper's edges" + (/live/.test(detail || "") ? " (" + detail + ")" : "") : "no (" + (detail || why) + "), cut to the frame instead"; }
 /** Plain text for Eddie to paste back. Device facts only: no names, no picture. */
 function summary() {
     const i = (cam && cam.info) || {}, l = T.last;
@@ -245,10 +253,12 @@ function summary() {
         "Live picture: " + i.live, "Largest offered: " + i.max, "Full-size photo: " + i.photo);
     if (i.photoShape) lines.push("Full-size photo shape: " + i.photoShape);
     if (i.photoErr) lines.push("Full-size photo error: " + i.photoErr);
-    if (l) lines.push("Picture from: " + l.source + (l.cropped ? " (cut to frame)" : ""), "Camera picture: " + l.srcW + " × " + l.srcH,
+    if (l) lines.push("Picture from: " + l.source + (l.found === "found" ? " (cut at the paper's edges)" : l.cropped ? " (cut to frame)" : ""), "Camera picture: " + l.srcW + " × " + l.srcH,
         "Page width in pixels: " + l.pageW + " (" + l.cls + ")", "Saved page: " + l.w + " × " + l.h + ", " + kb(l.bytes),
         "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)",
         "Light: " + l.q.light + " (warns below " + LIGHT_MIN + "), sharpness: " + l.q.sharp + " (warns below " + SHARP_MIN + ")" + (l.q.warn.length ? ", warned: " + l.q.warn.join(", ") : "") + (l.moved ? ", corners moved by hand" : ""));
+    if (l && l.found) lines.push("Paper found: " + foundSay(l.found, l.foundDetail));
+    if (l && l.how) lines.push("Taken: " + (l.how === "auto" ? "by itself (paper held still)" : "with the button"));
     if (l && l.halves) lines.push("Taken as: two halves (top, then bottom)");
     lines.push("Mirrored preview: " + (mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
     return lines.join("\n");
@@ -387,7 +397,7 @@ async function drawCam(k, part = 0, top = null) {
     S.slot = k;
     const label = k ? "back" : "front";
     const c = card(`<h1>Scan the ${label}</h1>
-      <p class="plead scstep" id="step">Hold your paper so it fills the yellow frame. Good light, no shadows.</p>
+      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it nearly fills the screen, with all four edges showing. When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
       <div id="pv"><p class="plead">Starting the camera…</p></div>
       <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button>
@@ -401,17 +411,19 @@ async function drawCam(k, part = 0, top = null) {
         return;
     }
     if (!document.body.contains(c)) return;
-    const two = useHalves(cam), st = step(two, part);
+    const two = !!(S.scan && S.scan.halves) && useHalves(cam), st = step(two, part);   // two halves only when the teacher turned on Sharper
     if (st.line) $("#step", c).innerHTML = st.line + " Good light, no shadows.";
-    const pv = mountPreview($("#pv", c), cam, { aspect: st.aspect, label: st.label, onReady: () => { $("#snap", c).disabled = false; } });
-    $("#snap", c).onclick = async (e) => {
-        e.target.disabled = true; $("#note", c).textContent = "Taking the picture…";
+    const take = async (btn, how) => {
+        if (btn.disabled && how !== "auto") return;
+        btn.disabled = true; $("#note", c).textContent = "Taking the picture…";
         try {
-            const shot = await pv.snap();
+            const shot = await pv.snap(how);
             if (!two) review(shot); else if (!part) drawCam(k, 1, shot); else review(await stitch(top, shot));
         }
-        catch (err) { $("#note", c).textContent = "That did not work. Try again."; $("#note", c).classList.add("err"); e.target.disabled = false; }
+        catch (err) { $("#note", c).textContent = "That did not work. Try again."; $("#note", c).classList.add("err"); btn.disabled = false; pv.resume(); }
     };
+    const pv = mountPreview($("#pv", c), cam, { aspect: st.aspect, label: st.label, onReady: () => { $("#snap", c).disabled = false; }, onAuto: () => take($("#snap", c), "auto") });
+    $("#snap", c).onclick = (e) => take(e.target, "button");
 }
 function review(shot) {
     S.shot = shot;

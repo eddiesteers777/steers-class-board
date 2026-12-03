@@ -40,16 +40,31 @@ const clip = await p.evaluate(() => navigator.clipboard.readText());
 assert.match(clip, /Page width in pixels: \d+/); assert.ok(!clip.includes("data:image")); ok("Copy results holds device facts, no picture");
 
 await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0); ok("Take another returns to the live camera");
-// Fix corners: a photo (through the Camera app button) of a tilted white page on a dark desk. Drag the four dots onto
-// the page's corners; the straightened page must be all page (white), the right shape, and no longer warned dark.
-const C = [[260, 140], [700, 190], [650, 760], [190, 690]];   // the page's corners in the photo (1000 x 900); its longer sides are 466 and 572, the size it is straightened to
-await p.evaluate((C) => new Promise((done) => {
-    const c = document.createElement("canvas"); c.width = 1000; c.height = 900; const x = c.getContext("2d");
-    x.fillStyle = "#080808"; x.fillRect(0, 0, 1000, 900); x.fillStyle = "#f4f4f4"; x.beginPath(); C.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill();
+// Photos through the Camera app button. send(): a canvas drawn in the page, handed to the file input.
+const send = (draw) => p.evaluate((src) => new Promise((done) => {
+    const c = document.createElement("canvas"); c.width = 1000; c.height = 900; new Function("x", src)(c.getContext("2d"));
     c.toBlob((b) => { const dt = new DataTransfer(); dt.items.add(new File([b], "desk.png", { type: "image/png" })); const fin = document.querySelector("#fin"); fin.files = dt.files; fin.dispatchEvent(new Event("change")); done(); }, "image/png");
-}), C);
+}), draw);
+const shotStats = () => p.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data; let dark = 0; for (let k = 0; k < d.length; k += 4) if (d[k] < 128) dark++;
+    done({ w: i.width, h: i.height, dark: dark / (d.length / 4), src: i.src.slice(0, 40) }); }; i.src = document.querySelector(".scshot").src; }));
+// a dark photo with no page in it: nothing to find, so the whole picture is kept and the light warning shows
+await send(`x.fillStyle = "#151515"; x.fillRect(0, 0, 1000, 900);`);
 await p.waitForSelector("#qwarn");
-assert.match(await p.textContent("#qwarn"), /looks dark/); ok("a dark photo gets the light warning (and can still be kept)");
+assert.match(await p.textContent("#qwarn"), /looks dark/); assert.match(await p.textContent("#facts"), /Paper foundno \(no contrast/);
+ok("a dark photo with no page: not found, whole picture kept, light warning (and can still be kept)");
+// Phase 3a: a tilted white page on a dark desk comes out as just the page, straightened, with no Fix corners needed
+await p.click("#again"); await p.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && document.querySelector("#fin"));
+const C = [[260, 140], [700, 190], [650, 760], [190, 690]];   // the page's corners in the photo (1000 x 900); its longer sides are 466 and 572, the size it is straightened to
+await send(`x.fillStyle = "#080808"; x.fillRect(0, 0, 1000, 900); x.fillStyle = "#f4f4f4"; x.beginPath(); ${JSON.stringify(C)}.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill();`);
+await p.waitForFunction(() => /Paper found/.test(document.querySelector("#facts")?.textContent || "") && !/no contrast/.test(document.querySelector("#facts").textContent));
+const auto = await shotStats();
+assert.match(await p.textContent("#facts"), /Paper foundyes/); assert.ok(!/looks dark/.test(await p.textContent("main")));
+assert.ok(auto.dark < 0.02, "dark share " + auto.dark); assert.ok(Math.abs(auto.w / auto.h - 466 / 572) < 0.03, "shape " + auto.w + "x" + auto.h);
+await p.click("#copy"); await p.waitForSelector("text=Copied."); assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Paper found: yes/);
+ok("Phase 3a: the tilted page is found and straightened by itself: " + auto.w + "×" + auto.h + ", " + (auto.dark * 100).toFixed(1) + "% desk left");
+// Fix corners still works from the found corners: drag the four dots onto the page's corners again
 await p.click("#fix"); await p.waitForSelector(".scedh"); await p.waitForTimeout(400);   // the card slides in for 0.28 s
 for (let i = 0; i < 4; i++) {
     const geo = await p.evaluate(() => { const r = document.querySelector("#eds").getBoundingClientRect(); return { x: r.left, y: r.top, k: r.width / 1000 }; });
@@ -58,10 +73,7 @@ for (let i = 0; i < 4; i++) {
     await p.mouse.move(geo.x + C[i][0] * geo.k, geo.y + C[i][1] * geo.k, { steps: 5 }); await p.mouse.up();
 }
 await p.click("#done"); await p.waitForSelector(".scshot");
-const fixed = await p.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
-    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
-    const d = x.getImageData(0, 0, i.width, i.height).data; let dark = 0; for (let k = 0; k < d.length; k += 4) if (d[k] < 128) dark++;
-    done({ w: i.width, h: i.height, dark: dark / (d.length / 4) }); }; i.src = document.querySelector(".scshot").src; }));
+const fixed = await shotStats();
 assert.ok(fixed.dark < 0.02, "dark share " + fixed.dark); assert.ok(Math.abs(fixed.w / fixed.h - 466 / 572) < 0.03, "shape " + fixed.w + "x" + fixed.h);
 assert.ok(!/looks dark/.test((await p.textContent("main")))); assert.match(await p.textContent("#facts"), /corners moved by hand/);
 ok("Fix corners straightens the tilted page: " + fixed.w + "×" + fixed.h + ", " + (fixed.dark * 100).toFixed(1) + "% desk left");
@@ -81,16 +93,21 @@ const c2 = await b.newContext(); const p2 = await c2.newPage();
 await p2.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError")); });
 await p2.goto(URL0 + "?test"); await p2.click("#go"); await p2.waitForSelector("text=The camera is blocked.");
 assert.match(await p2.textContent("main"), /anchorboard\.web\.app/); ok("blocked camera shows the IT message");
-// A 1280 x 720 camera, like the student Chromebooks (Dec 3 camera check): each side is taken in two halves, top then
-// bottom, joined into one page about 1,000 px across (a whole page on this camera was 546 px, "barely readable").
+// A 1280 x 720 camera, like the student Chromebooks (Dec 3 camera check). One picture of the whole page by default
+// (Eddie: two halves every time "is too much"); the Sharper switch takes the top half then the bottom half, joined into
+// one page about 1,000 px across (a whole page on this camera is about 546).
 const c3 = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 } }), p3 = await c3.newPage();
 p3.on("pageerror", (e) => errs.push(e.message));
 await p3.addInitScript(() => { const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = () => gum({ video: { width: { exact: 1280 }, height: { exact: 720 } }, audio: false }); });
 await p3.goto(URL0 + "?test"); await p3.click("#go");
 const ready = () => p3.waitForFunction(() => document.querySelector("#vid")?.videoWidth > 0 && !document.querySelector("#snap").disabled);
-await ready(); assert.match(await p3.textContent(".scstep"), /Step 1 of 2: the top half/);
 const shape = () => p3.evaluate(() => { const r = document.querySelector("#guide").getBoundingClientRect(); return r.width / r.height; });
-assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("a 720p camera asks for the top half, with a half-page frame");
+await ready(); assert.equal(await p3.$(".scstep"), null); assert.ok(Math.abs((await shape()) - 8.5 / 11) < 0.02);
+assert.equal(await p3.$eval("#two", (x) => x.checked), false); ok("a 720p camera takes one whole-page picture unless Sharper is on");
+await p3.click("#snap"); await p3.waitForSelector(".scshot"); assert.ok(await p3.$("#fix")); await p3.click("#again");
+await ready(); await p3.check("#two"); await ready();
+assert.match(await p3.textContent(".scstep"), /Step 1 of 2: the top half/);
+assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("Sharper asks for the top half, with a half-page frame");
 await p3.click("#snap"); await p3.waitForSelector("text=Step 2 of 2"); await ready();
 assert.ok(Math.abs((await shape()) - 8.5 / 5.75) < 0.02); ok("then the bottom half");
 await p3.click("#snap"); await p3.waitForSelector(".scshot");
@@ -100,6 +117,30 @@ assert.match(half[2], /Plenty of detail/); ok("the two halves join into one page
 assert.ok(await p3.$("[data-fix='0']") && await p3.$("[data-fix='1']")); await p3.click("[data-fix='1']"); await p3.waitForSelector(".scedh");
 assert.match(await p3.textContent("h1"), /bottom half/); await p3.click("#done"); await p3.waitForSelector(".scshot"); ok("Fix top / Fix bottom corners work on one half and join again");
 await p3.click("#copy"); await p3.waitForSelector("text=Copied."); assert.match(await p3.evaluate(() => navigator.clipboard.readText()), /two halves/); ok("Copy results says two halves");
+// Darker pencil: a page lit from one side (paper 235 down to 120) with faint pencil strokes (25 below the paper there).
+// The old copier cleanup leaves the shadowed side grey and the strokes faint; the scan cleanup makes the paper white
+// everywhere and the strokes clearly darker than the paper on both sides.
+const pen = await p3.evaluate(async () => {
+    const { pencilLook } = await import("/js/scanCam.js?v=6");
+    const W = 800, H = 1000, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+    const paperAt = (px) => 235 - 115 * px / W;
+    for (let i = 0; i < W; i++) { const v = paperAt(i) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, H); }
+    const strokes = [[100, 300], [650, 300]];   // a stroke on the bright side and one in the shadow
+    strokes.forEach(([sx, sy]) => { for (let i = sx; i < sx + 60; i++) { const v = (paperAt(i) - 25) | 0; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, sy, 1, 3); } });
+    pencilLook(c);
+    const g = (px, py) => c.getContext("2d").getImageData(px, py, 1, 1).data[0];
+    // camera grain on blank paper (a little brightness noise everywhere) must stay white, not turn into grey specks
+    const n = document.createElement("canvas"); n.width = 600; n.height = 600; const nx = n.getContext("2d"), nd = nx.createImageData(600, 600);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < nd.data.length; i += 4) { const v = 200 + (rnd() + rnd() + rnd() - 1.5) * 12; nd.data[i] = nd.data[i + 1] = nd.data[i + 2] = v; nd.data[i + 3] = 255; }
+    nx.putImageData(nd, 0, 0); pencilLook(n);
+    const o = nx.getImageData(0, 0, 600, 600).data; let speck = 0; for (let i = 0; i < o.length; i += 4) if (o[i] < 200) speck++;
+    return { paperL: g(100, 600), paperR: g(680, 600), inkL: g(130, 301), inkR: g(680, 301), speck: speck / (o.length / 4) };
+});
+assert.ok(pen.speck < 0.01, "grey specks on blank grainy paper: " + (pen.speck * 100).toFixed(2) + "%"); ok("camera grain on blank paper stays white (" + (pen.speck * 100).toFixed(2) + "% specks)");
+assert.ok(pen.paperL >= 245 && pen.paperR >= 245, "paper " + pen.paperL + "/" + pen.paperR);
+assert.ok(pen.paperL - pen.inkL >= 60 && pen.paperR - pen.inkR >= 60, JSON.stringify(pen));
+ok("darker pencil: paper white on both sides (" + pen.paperL + ", " + pen.paperR + "), faint strokes 25 below the paper become " + (pen.paperL - pen.inkL) + " and " + (pen.paperR - pen.inkR) + " below it");
 assert.deepEqual(errs, []);
 await c3.close();
 await b.close(); console.log("camcheck: " + n + " checks passed");

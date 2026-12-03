@@ -4,6 +4,7 @@
    900,000 characters, so one page fits one saved document). No network here: the student page uploads.
 ========================================== */
 import { shrink } from "./studentWork.js?v=58";
+import { findPaper, paperGrey, MAX_SIDE } from "./scanFind.js?v=3";
 
 export const PAGE = 8.5 / 11;    // letter paper, standing up
 // Half a page, plus a little past the middle so the two halves overlap (a line shown twice beats a line lost).
@@ -72,10 +73,17 @@ function guideBox(view, vw, vh, aspect) {
     return { px: { left: gx, top: gy, width: gw, height: gh }, f: { x: (gx - dx) / dw, y: (gy - dy) / dh, w: gw / dw, h: gh / dh } };
 }
 
-/** The live preview with the guide, inside `host`. onReady() fires once the picture is showing. Returns { vid, snap(), setMirror() }. */
-export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {} } = {}) {
-    host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div></div>`;
+/**
+ * The live preview with the guide, inside `host`. onReady() fires once the picture is showing. Returns { vid, snap(), setMirror(), stop() }.
+ * Phase 3b (whole-page pictures only, when onAuto is given): about four times a second the paper finder runs on the live
+ * picture and its outline is drawn over the preview; once the paper has been found and held still for about a second,
+ * onAuto() is called once (the page then takes the picture, as if Take picture was tapped). The button still works.
+ */
+export function mountPreview(host, cam, { label = "Fill this with the page", mirror = false, aspect = PAGE, onReady = () => {}, onAuto = null } = {}) {
+    host.innerHTML = `<div class="scview"><video playsinline muted autoplay></video><div class="scguide"><span>${esc(label)}</span></div>
+      <svg class="sclive" aria-hidden="true"><polygon></polygon></svg><div class="schold" aria-live="polite"></div></div>`;
     const view = host.firstElementChild, vid = view.querySelector("video"), guide = view.querySelector(".scguide");
+    const svg = view.querySelector(".sclive"), poly = svg.querySelector("polygon"), hold = view.querySelector(".schold");
     vid.id = "vid"; view.id = "view"; guide.id = "guide";
     vid.classList.toggle("mirror", mirror);
     vid.srcObject = cam.stream;
@@ -84,12 +92,40 @@ export function mountPreview(host, cam, { label = "Fill this with the page", mir
         const g = guideBox(view, vid.videoWidth, vid.videoHeight, aspect).px;
         Object.assign(guide.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", transform: "none" });
     };
-    vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); };
+    const live = { on: !!onAuto && aspect === PAGE, mirror, prev: null, still: 0, hint: null, timer: 0, fired: false, armed: Date.now() + 1200 };
+    vid.onloadedmetadata = () => { cam.info.w = vid.videoWidth; cam.info.h = vid.videoHeight; cam.info.live = vid.videoWidth + " × " + vid.videoHeight; place(); onReady(); if (live.on) tick(); };
     new ResizeObserver(place).observe(view);
+    const small = document.createElement("canvas"), sx = small.getContext("2d", { willReadFrequently: true });
+    const STILL = 4;   // checks in a row with the paper found and not moving (about a second)
+    function tick() {
+        if (!live.on || live.fired || !document.body.contains(vid)) return;
+        live.timer = setTimeout(tick, 250);
+        const vw = vid.videoWidth, vh = vid.videoHeight; if (!vw || vid.readyState < 2) return;
+        const k = Math.min(1, MAX_SIDE / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+        if (small.width !== w) { small.width = w; small.height = h; }
+        sx.drawImage(vid, 0, 0, w, h);
+        const r = findPaper(paperGrey(sx.getImageData(0, 0, w, h).data, w * h), w, h);
+        if (!r.corners) { live.prev = null; live.still = 0; live.hint = null; view.classList.remove("found"); hold.textContent = r.why === "runs off the picture" ? "Move back a little: show the whole page" : ""; return; }
+        const moved = live.prev ? Math.max(...r.corners.map((p, i) => Math.hypot(p[0] - live.prev[i][0], p[1] - live.prev[i][1]))) : 99;
+        live.still = moved <= Math.max(2.5, w * 0.012) ? live.still + 1 : 0;
+        live.prev = r.corners; live.hint = r.corners.map(([x, y]) => [x / w, y / h]);
+        // outline in the view's pixels (object-fit: contain; mirrored like the video when the preview is mirrored)
+        const W = view.clientWidth, H = view.clientHeight, s = Math.min(W / vw, H / vh), dx = (W - vw * s) / 2, dy = (H - vh * s) / 2;
+        poly.setAttribute("points", live.hint.map(([fx, fy]) => { const x = dx + fx * vw * s; return (live.mirror ? W - x : x).toFixed(1) + "," + (dy + fy * vh * s).toFixed(1); }).join(" "));
+        view.classList.add("found");
+        if (Date.now() < live.armed) { hold.textContent = "Paper found"; return; }
+        // the camera has few pixels: wait until the page fills most of the picture (taller than 70% of it, or wider than 85%)
+        const ys = r.corners.map((p) => p[1]), xs = r.corners.map((p) => p[0]);
+        if ((Math.max(...ys) - Math.min(...ys)) / h < 0.7 && (Math.max(...xs) - Math.min(...xs)) / w < 0.85) { live.still = 0; hold.textContent = "Paper found. Bring it closer…"; return; }
+        hold.textContent = live.still >= STILL ? "Got it" : "Paper found. Hold still…";
+        if (live.still >= STILL) { live.fired = true; clearTimeout(live.timer); onAuto(); }
+    }
     return {
         vid,
-        setMirror: (on) => vid.classList.toggle("mirror", on),
-        snap: () => snap(cam, vid, view, aspect),
+        setMirror: (on) => { live.mirror = on; vid.classList.toggle("mirror", on); },
+        snap: (how = "button") => { live.fired = true; clearTimeout(live.timer); return snap(cam, vid, view, aspect, live.hint, how); },
+        stop: () => { live.on = false; clearTimeout(live.timer); },
+        resume: () => { if (onAuto && aspect === PAGE) { live.on = true; live.fired = false; live.still = 0; live.armed = Date.now() + 1200; tick(); } },
     };
 }
 
@@ -97,7 +133,7 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeou
 const RAW_MAX = 4096;   // the whole picture is kept (up to this size) so the corners can be moved afterwards
 
 /** One picture. The whole frame is kept as `raw`; the page is cut from it at the guide's corners. Resolves a shot (see finish()). */
-async function snap(cam, vid, view, aspect) {
+async function snap(cam, vid, view, aspect, hint = null, how = "button") {
     const vw = vid.videoWidth, vh = vid.videoHeight, f = guideBox(view, vw, vh, aspect).f;
     let src = null, source = "live video frame";
     if ("ImageCapture" in window && !/not supported/.test(cam.info.photo)) {
@@ -112,7 +148,29 @@ async function snap(cam, vid, view, aspect) {
     const raw = rawOf(src, src === vid ? vw : src.width, src === vid ? vh : src.height);
     if (src !== vid && src.close) src.close();
     const W = raw.width, H = raw.height, x0 = f.x * W, y0 = f.y * H, x1 = (f.x + f.w) * W, y1 = (f.y + f.h) * H;
-    return finish({ raw, corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], source, guide: true });
+    const guide = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    if (aspect !== PAGE) return finish({ raw, corners: guide, source, guide: true, how });   // halves: the guide, as before
+    let auto = locate(raw);   // Phase 3a: the paper's own corners when they can be found, else the guide's
+    if (!auto.corners && hint) auto = { corners: hint.map(([fx, fy]) => [fx * W, fy * H]), why: "found", detail: "found in the live picture (" + auto.detail + " in the photo)" };
+    return finish({ raw, corners: auto.corners || guide, source, guide: !auto.corners, auto, how });
+}
+/**
+ * Find the paper in the whole picture (js/scanFind.js on a small grey copy), corners scaled back up and pulled in
+ * 1.5 small-copy pixels so no strip of desk is left along the edge. { corners or null, why }.
+ */
+export function locate(raw) {
+    try {
+        const k = Math.min(1, MAX_SIDE / Math.max(raw.width, raw.height)), w = Math.max(1, Math.round(raw.width * k)), h = Math.max(1, Math.round(raw.height * k));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(raw, 0, 0, w, h);
+        const r = findPaper(paperGrey(x.getImageData(0, 0, w, h).data, w * h), w, h);
+        const nums = ["area", "shape", "fill", "held", "contrast"].filter((k) => r[k] != null).map((k) => k + " " + r[k]).join(", ");
+        const detail = r.why + (nums ? ": " + nums : "");
+        if (!r.corners) return { corners: null, why: r.why, detail };
+        const cx = r.corners.reduce((s, p) => s + p[0], 0) / 4, cy = r.corners.reduce((s, p) => s + p[1], 0) / 4, sx = raw.width / w, sy = raw.height / h;
+        const corners = r.corners.map(([px, py]) => { const d = Math.hypot(cx - px, cy - py) || 1; return [(px + 1.5 * (cx - px) / d) * sx, (py + 1.5 * (cy - py) / d) * sy]; });
+        return { corners, why: "found", detail };
+    } catch (e) { return { corners: null, why: "error: " + (e.message || e.name) }; }
 }
 function rawOf(src, w, h) {
     const k = Math.min(1, RAW_MAX / Math.max(w, h)), c = document.createElement("canvas");
@@ -121,12 +179,13 @@ function rawOf(src, w, h) {
     return c;
 }
 
-/** A photo from the Camera app or a file: the whole picture, corners just inside its edges. */
+/** A photo from the Camera app or a file: the paper's corners when found, else just inside the picture's edges. */
 export async function fromFile(f) {
     const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
     const raw = rawOf(bmp, bmp.width, bmp.height); bmp.close && bmp.close();
-    const W = raw.width, H = raw.height, m = 0.01;
-    return finish({ raw, corners: [[W * m, H * m], [W * (1 - m), H * m], [W * (1 - m), H * (1 - m)], [W * m, H * (1 - m)]], source: "Camera app or file (" + (f.type || "image") + ")", guide: false });
+    const W = raw.width, H = raw.height, m = 0.01, auto = locate(raw);
+    const edge = [[W * m, H * m], [W * (1 - m), H * m], [W * (1 - m), H * (1 - m)], [W * m, H * (1 - m)]];
+    return finish({ raw, corners: auto.corners || edge, source: "Camera app or file (" + (f.type || "image") + ")", guide: false, auto });
 }
 
 /**
@@ -137,9 +196,8 @@ export async function fromFile(f) {
 export async function finish(shot) {
     const page = warp(shot.raw, shot.corners);
     const q = quality(page);
-    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
-    const out = await shrink(blob);
-    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved } };
+    const out = await clean(page);
+    return { ...shot, out, q, meta: { source: shot.source, srcW: shot.raw.width, srcH: shot.raw.height, pageW: page.width, pageH: page.height, cropped: true, moved: !!shot.moved, found: shot.auto ? shot.auto.why : "", foundDetail: shot.auto ? shot.auto.detail || shot.auto.why : "", how: shot.how || "" } };
 }
 
 /**
@@ -153,9 +211,61 @@ export async function stitch(top, bottom) {
     const page = document.createElement("canvas"); page.width = w; page.height = ha + hb;
     const x = page.getContext("2d"); x.drawImage(a, 0, 0, w, ha); x.drawImage(b, 0, ha, w, hb);
     const q = quality(page);
-    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
-    const out = await shrink(blob);
+    const out = await clean(page);
     return { parts: [top, bottom], out, q, meta: { source: top.source + ", two halves", srcW: top.raw.width, srcH: top.raw.height, pageW: w, pageH: ha + hb, cropped: true, halves: true, moved: !!(top.moved || bottom.moved) } };
+}
+
+/** The page -> the saved JPEG: pencil cleanup first, then Student Work's shrink() (size and compression only). */
+async function clean(page) {
+    pencilLook(page);
+    const blob = await new Promise((ok) => page.toBlob(ok, "image/jpeg", 0.95));
+    return shrink(blob, { grey: false });
+}
+
+/**
+ * Darker pencil (Dec 3, 2026, Eddie: whole-page scans from the 720p camera were "barely readable"). A camera page is
+ * lit unevenly, so one paper level for the whole page (Student Work's copier cleanup) leaves pencil grey and shadows
+ * dark. Here the paper's own brightness is found everywhere on the page (a small copy, ink removed with a "brightest
+ * nearby" filter, smoothed back up), each pixel is divided by it so the paper is white edge to edge, and the curve
+ * then pulls light grey pencil down toward black. It makes strokes bolder; it cannot add detail the camera did not see.
+ * Only student scans use it; copier uploads keep their own cleanup.
+ */
+export function pencilLook(page) {
+    const W = page.width, H = page.height, ctx = page.getContext("2d", { willReadFrequently: true });
+    const img = ctx.getImageData(0, 0, W, H), d = img.data;
+    // the paper's brightness: a copy about 1/16 the size, the brightest pixel nearby (twice), then smoothed back up
+    const sw = Math.max(4, Math.round(W / 16)), sh = Math.max(4, Math.round(H / 16));
+    const small = document.createElement("canvas"); small.width = sw; small.height = sh;
+    const sx = small.getContext("2d", { willReadFrequently: true }); sx.imageSmoothingQuality = "high"; sx.drawImage(page, 0, 0, sw, sh);
+    let g = lum(sx.getImageData(0, 0, sw, sh).data, sw * sh);
+    for (let r = 0; r < 2; r++) g = maxNear(g, sw, sh);
+    const sd = sx.createImageData(sw, sh);
+    for (let i = 0; i < sw * sh; i++) { sd.data[i * 4] = sd.data[i * 4 + 1] = sd.data[i * 4 + 2] = g[i]; sd.data[i * 4 + 3] = 255; }
+    sx.putImageData(sd, 0, 0);
+    const big = document.createElement("canvas"); big.width = W; big.height = H;
+    const bx = big.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingQuality = "high"; bx.filter = "blur(" + Math.max(2, Math.round(W / 60)) + "px)";
+    bx.drawImage(small, 0, 0, W, H);
+    const bg = bx.getImageData(0, 0, W, H).data;
+    for (let i = 0; i < d.length; i += 4) {
+        const y = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114, paper = Math.max(40, bg[i]);
+        let r = y / paper;                                     // 1 = paper, lower = ink
+        r = (r - INK) / (PAPER - INK); r = r < 0 ? 0 : r > 1 ? 1 : r;
+        const v = Math.round(255 * Math.pow(r, GAMMA));        // the curve darkens light grey pencil
+        d[i] = d[i + 1] = d[i + 2] = v;
+    }
+    ctx.putImageData(img, 0, 0);
+}
+// r (pixel ÷ paper) at or below INK is black, at or above PAPER is white; GAMMA above 1 darkens what is in between.
+const INK = 0.55, PAPER = 0.95, GAMMA = 2;
+function lum(d, n) { const y = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) y[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; return y; }
+function maxNear(a, w, h) {
+    const o = new Uint8ClampedArray(a.length);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        let m = 0;
+        for (let dj = -1; dj <= 1; dj++) { const y = j + dj; if (y < 0 || y >= h) continue; for (let di = -1; di <= 1; di++) { const x = i + di; if (x < 0 || x >= w) continue; const v = a[y * w + x]; if (v > m) m = v; } }
+        o[j * w + i] = m;
+    }
+    return o;
 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
