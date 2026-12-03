@@ -247,6 +247,11 @@ body.board.idle .mt-setup{opacity:0;pointer-events:none}
 .mt-setup{transition:opacity .3s}
 
 @media (pointer:coarse){.mt-b{min-height:2.4em}}
+/* A student's own copy (manipPanels guard adds mt-stu): finger-sized buttons, at least 40 px, for touch Chromebooks and phones. */
+.mt.mt-stu .mt-b{min-height:40px;min-width:40px;font-size:.74em!important}
+.mt.mt-stu .mt-sb{width:40px;font-size:.8em!important}
+.mt.mt-stu .mt-in{height:40px}
+.mt.mt-stu .fn-num{min-height:40px!important}
 @media (prefers-reduced-motion:reduce){.bal-beam,.bal-pan,.ch-bar,.xf-img{transition:none!important}.ch-die.roll,.ct-c.big.new,.mt-eq.done{animation:none}}
 
 /* ================= the calculators (js/calcPanel.js, js/graphPanel.js) ================= */

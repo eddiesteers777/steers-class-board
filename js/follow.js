@@ -28,6 +28,7 @@ import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator 
 import * as V from "./vaultCore.js?v=77";
 import { createStudentPad } from "./studentPad.js?v=1";
 import * as PC from "./pushCore.js?v=12";
+import { toolDuo } from "./followDuo.js?v=1";
 
 const app = initializeApp(firebaseConfig, "play");
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
@@ -319,11 +320,10 @@ function checkView(card, ci) {
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(ci.n); host.dataset.tool = ci.tool || "";
     host.append(el("p", "ptag", ci.wb ? "Your whiteboard" : ci.work ? "Show your work here (needed to submit)" : "Show your work here"));
     if (PC.isTool(ci.tool)) {
-        // The tool beside the work pad; on a narrow screen, one at a time with a switch.
-        const duo = el("div", "lnduo tab-" + ST.tab), tabs = el("div", "lntabs"); tabs.setAttribute("role", "tablist");
-        [["tool", PC.TOOL_NAMES[ci.tool]], ["pad", "Work pad"]].forEach(([v, t]) => { const b = btn("lntab" + (ST.tab === v ? " on" : ""), t, () => { ST.tab = v; duo.className = "lnduo tab-" + v; tabs.querySelectorAll(".lntab").forEach((x) => x.classList.toggle("on", x === b)); }); b.setAttribute("role", "tab"); tabs.append(b); });
-        const tb = el("div", "lntoolhost"); mountTool(tb, ci.tool, ci.ts, "c" + ci.n + ci.tool, useAnswer);
-        duo.append(tb, host); card.append(tabs, duo); pad.mount(host); return;
+        // The tool beside the work pad (js/followDuo.js): the student picks the bigger side; on a narrow screen, one at a time.
+        const D = toolDuo({ toolName: PC.TOOL_NAMES[ci.tool], tab: ST.tab, big: store.get("big"), onTab: (v) => { ST.tab = v; }, onBig: (v) => store.set("big", v) });
+        mountTool(D.tool, ci.tool, ci.ts, "c" + ci.n + ci.tool, useAnswer);
+        D.duo.append(host); card.append(D.bar, D.duo); pad.mount(host); return;
     }
     card.append(host); pad.mount(host);
 }
@@ -349,7 +349,7 @@ function mathKeys(inp) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=23"); manip = import("./manipPanels.js?v=22").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=24"); manip = import("./manipPanels.js?v=22").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
 /** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */
