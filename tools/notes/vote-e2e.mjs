@@ -85,7 +85,7 @@ await R.click(".lntab:has-text('Send')"); await sleep(300);
 await R.waitForSelector(".lnways", { timeout: 20000 }); await sleep(800);
 if (BEFORE) { await shot(R, "remote-send"); await B.bringToFront(); await shot(B, "board"); await kids[0].bringToFront(); await shot(kids[0], "kid"); console.log(logs.length ? "LOGS:\n" + logs.join("\n") : "no page errors"); await browser.close(); process.exit(0); }
 const ways = await R.$$eval(".lnways .lnsegb", (b) => b.map((x) => x.textContent.trim())); console.log("ways:", ways.join(" | "));
-assert.deepEqual(ways, ["Today's", "This week", "Vote", "Bank", "Type one"]);
+assert.deepEqual(ways, ["Today's", "This week", "Vote", "Ladder", "Bank", "Type one"]);
 await R.click(".lnways .lnsegb:has-text('Vote')"); await sleep(1000);
 const wk = await R.$$eval(".lnwkstd", (s) => s.map((x) => x.querySelector(".lnwkt").textContent.replace(/\s+/g, " ").trim() + " [" + [...x.querySelectorAll(".lnswapb")].map((b) => b.textContent + (b.disabled ? " off" : "")).join(", ") + "]"));
 console.log("vote standards:\n  " + wk.join("\n  "));
