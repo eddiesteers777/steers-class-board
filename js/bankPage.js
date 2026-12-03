@@ -4,16 +4,16 @@
    kind, standard or skill, and week. Select questions and copy them for Claude, or update Claude's copy
    (teacher/{uid}/bank/<weekId>, js/bank.js) for every week at once.
 ========================================== */
-import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
-import { watchPrivateWeeks } from "./weeksLive.js?v=58";
+import { WEEKS as PUBLISHED, PACK } from "../data/weeks.js?v=64";
+import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 import { extract, norm, KINDS, saveBankWeek } from "./bank.js?v=2";
 import { rich } from "./weekSheets.js?v=61";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { loadStdBank, inClass, coverage, LEVELS, WEEK_ID, WEEK_LABEL, KIND } from "./stdBank.js?v=6";
+import { loadStdBank, inClass, coverage, LEVELS, WEEK_ID, WEEK_LABEL, KIND } from "./stdBank.js?v=7";
 import { byGrade } from "./courseOrder.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
@@ -79,13 +79,13 @@ function summary() {
     const uniq = new Set(all.map((x) => x.cls + "|" + norm(x.q))).size, weeks = new Set(all.map((x) => x.week)).size;
     tile(String(uniq), "different questions", true);
     tile(String(weeks), weeks === 1 ? "week" : "weeks");
-    tile(String(all.filter((x) => x.check).length), "with Claude's math check");
+    const checked = all.filter((x) => x.check).length; if (checked) tile(String(checked), "with Claude's math check");
     const tagged = new Set(all.filter((x) => x.std).map((x) => x.cls + "|" + norm(x.q))).size;
     tile(tagged + " of " + uniq, "tagged with a standard");
     const cov = coverage(all), stds = new Set(), have = new Set();
     Object.values(cov).forEach((list) => list.forEach((r) => { stds.add(r.code); if (r.bank + r.weeks) have.add(r.code); }));
     tile(have.size + " of " + stds.size, "standards with questions");
-    tile(claudeDocs == null ? "…" : String(claudeDocs), "weeks in Claude's copy");
+    if (claudeDocs != null) tile(String(claudeDocs), "weeks in Claude's copy");   // only once it has loaded (never in the sample, which has no copy)
 }
 function card(x) {
     const li = el("li", "bk-item"), top = el("div", "bk-top");
@@ -103,7 +103,7 @@ function card(x) {
     const tag = tagOf(x);
     if (tag) {   // the standard (or prior skill): tap it to show only questions with the same tag
         const prior = x.std && /^Prior skill/i.test(x.skill || "");   // a below-grade review problem tagged with the earlier grade's standard
-        const b = el("button", "bk-chip bk-std" + (x.std && !prior ? "" : " skill"), x.std ? "AL " + x.std + (x.part || "") + (prior ? " · Prior skill" : "") : tag); b.type = "button";
+        const b = el("button", "bk-chip bk-std" + (x.std && !prior ? "" : " skill"), x.std ? (PACK === "calera" ? "AL " : "") + x.std + (x.part || "") + (prior ? " · Prior skill" : "") : tag); b.type = "button";
         b.title = x.std ? x.std + ": " + (STD_TEXT.get(x.std) || "") + (prior ? "\n" + x.skill + " (below grade level)." : "") + "\nTap to show every question with this standard." : "Below grade level: no standard for this class. Tap to show every question like it.";
         b.onclick = () => { $("fStd").value = tag; shown = PAGE; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); };
         meta.appendChild(b);

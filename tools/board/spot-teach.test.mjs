@@ -13,21 +13,21 @@ await p.click("text=From my plan"); await p.waitForTimeout(900);
 // a bellringer slide (one piece on Next) and a second screen after it
 await p.click("#slFilm .sflist .sfi >> nth=1 >> .sft"); await p.waitForTimeout(300);
 await p.click(".slteach"); await p.waitForSelector(".spot:not([hidden]) .spnext"); await p.waitForTimeout(1500);
-const count = () => p.$eval(".spcount b", (e) => e.textContent);
+const count = () => p.$eval(".spcount b", (e) => e.textContent.replace(/^Slide\s+/, ""));   // #187 says "Slide 2 / 5"; the number is what counts
 const idle = () => p.evaluate(() => document.body.classList.contains("spidle"));
 // phase 1: the big amber Next; building actions only in the ⋯ menu
 const nx = await p.$eval(".spnext", (b) => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width, t: b.textContent.trim() }; });
-assert.ok(nx.h >= 50 && nx.w >= 90 && /Next/.test(nx.t), "a big Next with its name " + JSON.stringify(nx));
+assert.ok(nx.h >= 50 && nx.w >= 90 && /Next|Show more|Slide \d/.test(nx.t), "a big Next that says what comes next " + JSON.stringify(nx));   // #187: it names the next step ("Show more" while pieces are left, then "Slide 3")
 assert.equal(await p.$eval("#spMore", (m) => m.hidden), true, "+ Screen and Remove are tucked in the ⋯ menu");
 await p.click(".spmorebtn"); assert.equal(await p.$eval("#spMore", (m) => m.hidden), false); await p.mouse.click(960, 540); assert.equal(await p.$eval("#spMore", (m) => m.hidden), true, "the menu closes on a tap elsewhere");
 // phase 3: reveal dots on a slide with a piece on Next, and the Next label says so
 assert.ok(await p.$(".spcount .spdots i"), "reveal dots for the slide's pieces");
-assert.match(await p.textContent(".spnext"), /Next step/, "Next says it shows the next piece");
+assert.match(await p.textContent(".spnext"), /Show more|Next step/, "Next says it shows the next piece");   // #187 wording: "Show more"
 // phase 1: idle fade and wake
 await p.mouse.move(5, 540); await p.waitForTimeout(4600);
 assert.equal(await idle(), true, "controls fade after 4 s");
 assert.equal(await p.$eval(".spdock", (e) => getComputedStyle(e).opacity), "0");
-assert.match(await p.textContent("#spPage"), /\d+ of \d+/, "the quiet counter shows while the controls are away");
+assert.match(await p.textContent("#spPage"), /\d+\s*(of|\/)\s*\d+/, "the quiet counter shows while the controls are away");   // #187 shows "Slide 2 / 5"
 assert.equal(await p.$eval("#spPage", (e) => getComputedStyle(e).opacity) !== "0", true);
 await p.screenshot({ path: OUT + "/spot-idle.png" });
 await p.mouse.move(960, 600); await p.waitForTimeout(100);

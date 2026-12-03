@@ -13,14 +13,22 @@
    copy (nothing they do in it is sent), or on its own to explore. After a check-in the teacher can send a fresh try,
    or Show Steps (the board's worked example, js/stepPlayer.js), to only the students who didn't get it: the room
    says what is open, and this student's own s doc says whether it is for them (cin, st).
+
+   Easier on student screens (Dec 2, 2026, Eddie: "more user friendly and easy to use on their screens… more dynamic"):
+   one live status pill up top; anything new from the teacher slides in with a "New from your teacher" banner (and a
+   dot in the tab title when the tab is in the back); a math key row under the answer box (−, ², √, π, ≤ …); the Sent
+   screen shows the work they sent; a "Today" list keeps this period's check-ins and how each went. All of it is built
+   from what this page already listens to (the room and the student's own doc): no new reads and no new writes.
+   The Today list lives in this tab's sessionStorage only (problem text, their answer, the result; never the pictures).
 ========================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=75";
+import * as V from "./vaultCore.js?v=77";
 import { createStudentPad } from "./studentPad.js?v=1";
-import * as PC from "./pushCore.js?v=5";
+import * as PC from "./pushCore.js?v=13";
+import { toolDuo } from "./followDuo.js?v=1";
 
 const app = initializeApp(firebaseConfig, "play");
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
@@ -47,9 +55,25 @@ const ST = {
     uid: "", code: "", room: null, waiting: false, gone: false, me: null, hadMe: false,
     joining: false, err: "", busy: false, typed: "",
     sentQ: 0, editing: 0, help: false, seenFb: 0, padFor: 0, answer: "", seenSt: 0, tab: "tool",
+    seenNew: "", sentImg: null,
 };
 let unsubRoom = null, unsubMe = null, sig = "";
 const pad = createStudentPad();
+
+/* ---------- Today: this period's check-ins, on this tab only ---------- */
+let LOG = [];
+const logKey = () => "focal-follow-log-" + ST.code;
+function logLoad() { try { const j = JSON.parse(sessionStorage.getItem(logKey()) || "[]"); LOG = Array.isArray(j) ? j.slice(-30) : []; } catch (e) { LOG = []; } }
+function logSave() { try { sessionStorage.setItem(logKey(), JSON.stringify(LOG.slice(-30))); } catch (e) { /* storage full or blocked */ } }
+/** Note what this student saw, sent, or heard back for check-in n. Only changes are saved. */
+function logNote(n, o) {
+    if (!n) return;
+    let row = LOG.find((x) => x.n === n);
+    if (!row) { row = { n }; LOG.push(row); LOG.sort((a, b) => a.n - b.n); }
+    let ch = false;
+    Object.entries(o).forEach(([k, v]) => { if (v != null && v !== "" && row[k] !== v) { row[k] = v; ch = true; } });
+    if (ch) logSave();
+}
 
 /* ---------- connecting ---------- */
 async function signIn() {
@@ -68,7 +92,7 @@ async function join(code) {
     }
     stopAll();
     ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.gone = false; ST.waiting = false;
-    store.set("code", code);
+    store.set("code", code); logLoad();
     try { history.replaceState(null, "", "follow.html?code=" + code); } catch (e) { /* ok */ }
     unsubRoom = onSnapshot(doc(db, "rooms", code), (s) => {
         ST.busy = false;
@@ -79,7 +103,7 @@ async function join(code) {
         }
         const r = s.data();
         if (r.kind !== "notes") { location.replace("play.html?code=" + code); return; }
-        if (ST.gone) { ST.gone = false; ST.me = null; ST.hadMe = false; }   // a new session on the same class link
+        if (ST.gone) { ST.gone = false; ST.me = null; ST.hadMe = false; LOG = []; logSave(); }   // a new session on the same class link
         ST.room = r; ST.waiting = false; draw();
     }, () => { ST.busy = false; ST.err = "Couldn't open that code. Check it and try again."; ST.code = ""; stopAll(); draw(true); });
     unsubMe = onSnapshot(doc(db, "rooms", code, "s", ST.uid), (s) => {
@@ -92,6 +116,8 @@ async function join(code) {
         ST.me = d; ST.hadMe = true; ST.joining = false; ST.busy = false; ST.err = "";
         ST.help = !!d.help;
         if (d.got && d.got.q === ST.sentQ) { ST.sentQ = 0; ST.editing = 0; }
+        if (d.got && d.got.q) logNote(d.got.q, { y: d.got.y || "" });
+        if (d.fb && d.fb.q) logNote(d.fb.q, { ok: d.fb.ok === true ? 1 : d.fb.ok === false ? -1 : 0, y: d.fb.y || "", a: d.fb.a || "" });
         draw();
     }, () => {});
 }
@@ -109,10 +135,22 @@ function bar() {
     const s = $("stats"), m = ST.me;
     if (!m || !m.nm || !ST.room) { s.hidden = true; return; }
     s.hidden = false; s.textContent = "";
-    const chip = (label, val) => { const c = el("span", "pstat"); c.append(el("small", null, label), el("b", null, val)); s.append(c); };
-    chip("Name", m.nm);
-    const ci = mineCi(); chip("Now", ci ? (ci.ex ? PC.TOOL_NAMES[ci.tool] || "Tool" : "Check-in " + ci.n) : phase() === "steps" ? "Show Steps" : "Following along");
+    // One live pill: a green dot (connected), the name, and what is open now.
+    const ci = mineCi(), now = ci ? (ci.ex ? PC.TOOL_NAMES[ci.tool] || "Tool" : ci.wb ? "Whiteboard" : "Check-in " + ci.n) : phase() === "steps" ? "Show Steps" : "Following along";
+    const pill = el("span", "lnpill" + (ci ? " busy" : "")); pill.setAttribute("aria-label", m.nm + ", " + now);
+    pill.append(el("i", "lndot"), el("b", null, m.nm), el("span", "lnnow", now)); s.append(pill);
 }
+/* ---------- something new from the teacher ---------- */
+let bannerT = 0, titleBase = "";
+function arrived(label) {
+    const old = document.querySelector(".lnbanner"); if (old) old.remove();
+    const b = el("div", "lnbanner"); b.setAttribute("role", "status");
+    b.append(el("span", "lnbspark", "✦"), el("small", null, "New from your teacher"), el("b", null, label));
+    document.body.append(b); clearTimeout(bannerT); bannerT = setTimeout(() => { b.classList.add("out"); setTimeout(() => b.remove(), 400); }, 2600);
+    try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* no buzz */ }
+    if (document.hidden) { if (!titleBase) titleBase = document.title; document.title = "● " + label + " · Live notes"; }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && titleBase) { document.title = titleBase; titleBase = ""; } });
 /** The open check-in, if it is for this student: one sent to only some students says so in their own s doc. */
 function mineCi() {
     const r = ST.room, m = ST.me, ci = r && r.ci;
@@ -128,7 +166,7 @@ function phase() {
     if (!m || !m.nm) return ST.joining ? "joining" : "name";
     const ci = mineCi();
     if (ci && ci.ex) return PC.isTool(ci.tool) ? "tool" : "follow";
-    if (ci && (ST.editing === ci.n || !(m.got && m.got.q === ci.n))) return "ci";
+    if (ci && (ST.editing === ci.n || ci.ch || !(m.got && m.got.q === ci.n))) return "ci";   // a vote stays up, to change it or say how sure
     if (ci) return "sent";
     if (r.stp && m.st === r.stp.n && ST.seenSt !== r.stp.n) return "steps";
     if (m.fb && m.fb.q !== ST.seenFb) return "fb";
@@ -141,16 +179,26 @@ function draw(force) {
     // Keep the pad and the typed answer while the same check-in stays on screen.
     const sameCi = !force && ph === "ci" && $("padhost") && +$("padhost").dataset.q === ci.n && ($("padhost").dataset.tool || "") === (ci.tool || "");
     sig = k; bar();
-    if (sameCi) { const n = $("pnote"); if (n) n.textContent = ST.err; const h = $("helpBtn"); if (h) setHelp(h); const g = $("goBtn"); if (g) { g.disabled = ST.sentQ === ci.n; g.textContent = ST.sentQ === ci.n ? "Sending…" : "Submit"; } return; }
-    document.body.classList.remove("qmode");
+    if (sameCi) { const n = $("pnote"); if (n) n.textContent = ST.err; const h = $("helpBtn"); if (h) setHelp(h); const g = $("goBtn"); if (g) { g.disabled = ST.sentQ === ci.n; g.textContent = ST.sentQ === ci.n ? "Sending…" : goLabel(ci); } return; }
+    document.body.classList.remove("qmode", "tmode");
+    // A new send for this student: say so once (a banner, and the card slides in).
+    let fresh = false;
+    if (ci && (ph === "ci" || ph === "tool")) {
+        const nk = ci.n + ":" + (ci.tool || "") + ":" + (ci.wb ? 1 : 0);
+        logNote(ci.n, { q: ci.q || "", k: ci.ex ? "tool" : ci.wb ? "wb" : "q", t: ci.ex ? PC.TOOL_NAMES[ci.tool] || "" : "" });
+        if (ST.seenNew && ST.seenNew !== nk && ST.editing !== ci.n) { fresh = true; arrived(ci.ex ? PC.TOOL_NAMES[ci.tool] || "A math tool" : ci.wb ? "A whiteboard" : "Check-in " + ci.n); }
+        ST.seenNew = nk;
+    } else if (ph === "steps" && r.stp) {
+        const nk = "s" + r.stp.n; if (ST.seenNew !== nk) { fresh = !!ST.seenNew; if (fresh) arrived("Show Steps"); ST.seenNew = nk; }
+    } else if (ph === "follow" && !ST.seenNew) ST.seenNew = "-";
     const main = $("main"); main.textContent = "";
-    const card = el("section", "pcard"); main.append(card);
+    const card = el("section", "pcard" + (fresh ? " lnfresh" : "")); main.append(card);
     if (ph === "code") return codeStep(card);
     if (ph === "gone") { card.append(el("h1", null, "Live notes are over"), el("p", "plead", "Nice work today. You can close this tab.")); return; }
     if (ph === "wait") { card.classList.add("lnwait"); card.append(el("div", "lnpulse"), el("h1", null, "Waiting for your teacher"), el("p", "plead", "Keep this page open. You'll join as soon as live notes start."), el("p", "pnote", "Code " + ST.code), btn("pbtn ghost", "Use a different code", () => { stopAll(); ST.code = ""; ST.waiting = false; store.set("code", ""); draw(true); })); return; }
     if (ph === "load") { card.append(el("h1", null, "Connecting…"), el("p", "plead", "Hang on a second.")); note(card); return; }
     if (ph === "name" || ph === "joining") return nameStep(card, ph === "joining");
-    if (ph === "ci") return checkView(card, ci);
+    if (ph === "ci") return ci.ch ? voteView(card, ci) : checkView(card, ci);
     if (ph === "tool") return toolView(card, ci);
     if (ph === "steps") return stepsView(card, r.stp);
     if (ph === "sent") return sentView(card, ci);
@@ -208,70 +256,155 @@ function followView(card) {
         if (now.l && now.l.length) { const ol = el("div", "lnlines"); now.l.forEach((t, i) => { const row = mathEl("p", "lnline" + (i === now.l.length - 1 ? " new" : ""), t); ol.append(row); }); box.append(ol); }
         if (now.a) box.append(mathEl("p", "lnans", "Answer: " + now.a));
         card.append(box);
-    } else card.append(el("h1", null, "You're in, " + ST.me.nm + "!"));
-    card.append(el("p", "plead", "Write it on your paper notes. When your teacher starts a check-in, it pops up here."));
+        card.append(el("p", "plead", "Write it on your paper notes. When your teacher sends a problem, it pops up here."));
+    } else {
+        const hi = el("div", "lnhello");
+        hi.append(el("div", "lnradar"), el("h1", null, "You're in, " + firstName(ST.me.nm) + "!"), el("p", "plead", "Keep this page open. When your teacher sends a problem or a tool, it pops up here."));
+        card.append(hi);
+    }
+    todayList(card);
     note(card);
+}
+const firstName = (nm) => String(nm || "").split(/\s+/)[0];
+/** Today: each check-in this period, with how it went. Tap one to see it again. */
+function todayList(card) {
+    const rows = LOG.filter((x) => x.k !== "tool" && (x.q || x.k === "wb"));
+    if (!rows.length) return;
+    const wrap = el("section", "lntoday"); wrap.setAttribute("aria-label", "Today's check-ins");
+    const right = rows.filter((x) => x.ok === 1).length, closed = rows.filter((x) => x.ok === 1 || x.ok === -1).length;
+    const head = el("div", "lntodayhead"); head.append(el("h2", null, "Today"), el("span", "lntodaysum", closed ? right + " of " + closed + " right" : rows.length + (rows.length === 1 ? " check-in" : " check-ins")));
+    wrap.append(head);
+    const list = el("div", "lntodaylist");
+    rows.slice().reverse().forEach((x) => {
+        const d = el("details", "lnti " + (x.ok === 1 ? "ok" : x.ok === -1 ? "miss" : x.y ? "sent" : "open"));
+        const sm = el("summary");
+        sm.append(el("span", "lntimark", x.ok === 1 ? "✓" : x.ok === -1 ? "↺" : x.y ? "•" : "–"), el("span", "lntin", x.k === "wb" ? "Whiteboard" : "Check-in " + x.n));
+        const qline = x.k === "wb" ? el("span", "lntiq", "Drawing") : mathEl("span", "lntiq", x.q); sm.append(qline);
+        d.append(sm);
+        const body = el("div", "lntibody");
+        if (x.q) body.append(mathEl("p", "lntifull", x.q));
+        const line = (label, v, cls) => { const p = el("p", "lntirow " + (cls || "")); p.append(el("small", null, label)); p.append(v ? mathEl("b", null, v) : el("b", null, "—")); body.append(p); };
+        line("You answered", x.y || "", x.ok === -1 ? "no" : x.ok === 1 ? "yes" : "");
+        if (x.ok === -1 && x.a) line("The answer", x.a, "key");
+        if (!x.y) body.append(el("p", "pnote", "You didn't send this one."));
+        d.append(body); list.append(d);
+    });
+    wrap.append(list); card.append(wrap);
 }
 function setHelp(b) { b.classList.toggle("on", ST.help); b.setAttribute("aria-pressed", String(ST.help)); b.textContent = ST.help ? "✋ Your teacher knows you're stuck" : "✋ I'm stuck"; }
 function toggleHelp() { ST.help = !ST.help; send({ k: { n: Date.now(), to: "help", g: ST.help ? "1" : "0" } }); const h = $("helpBtn"); if (h) setHelp(h); }
+/* ---------- a quick vote (Dec 3): tap a choice, then how sure. The vote can change until the teacher closes it. ---------- */
+function voteView(card, ci) {
+    if (ST.voteFor !== ci.n) { ST.voteFor = ci.n; ST.vote = ""; ST.sure = 0; }
+    const m = ST.me, got = m.got && m.got.q === ci.n ? m.got.y : "", mine = ST.vote || got;
+    card.classList.add("wide", "lnvote");
+    const top = el("div", "pqtop"); top.append(el("span", "pchip lnchip", "Quick vote · Check-in " + ci.n)); card.append(top);
+    card.append(mathEl("p", "pq lnvq", ci.q));
+    const grid = el("div", "lnvgrid"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Your answer");
+    ci.ch.forEach((c, i) => {
+        const b = btn("lnvopt" + (mine === c ? " on" : ""), null, () => castVote(ci, c));
+        const t = el("span", "lnvt"); t.append(V.mathText(c));
+        b.append(el("b", "lnvl", "ABCDE"[i]), t); b.setAttribute("aria-pressed", String(mine === c)); b.setAttribute("aria-label", "ABCDE"[i] + ": " + c);
+        grid.append(b);
+    });
+    card.append(grid);
+    if (mine) {
+        const box = el("div", "lnvsure"); box.append(el("p", "lnvsh", "How sure are you?"));
+        const row = el("div", "lnvsr");
+        [[3, "Sure"], [2, "Kind of"], [1, "Guessing"]].forEach(([v, t]) => {
+            const b = btn("lnvs" + (ST.sure === v ? " on" : ""), t, () => { ST.sure = v; send({ k: { n: Date.now(), to: "sure", g: String(v) } }); draw(true); });
+            b.setAttribute("aria-pressed", String(ST.sure === v)); row.append(b);
+        });
+        box.append(row); card.append(box);
+        card.append(el("p", "pnote", got === mine ? "Your vote is in. You can change it until your teacher closes the vote." : "Sending your vote…"));
+    } else card.append(el("p", "plead lnvhint", "Tap your answer."));
+    note(card);
+}
+function castVote(ci, c) {
+    ST.vote = c; ST.err = "";
+    send({ a: { n: Date.now(), q: ci.n, t: String(c).slice(0, 80) } }).then((ok) => { if (ok && ST.sure) send({ k: { n: Date.now(), to: "sure", g: String(ST.sure) } }); });
+    draw(true);
+}
+const goLabel = (ci) => ci.wb ? "Send to my teacher" : "Submit";
 function checkView(card, ci) {
     if (ST.padFor !== ci.n) { pad.clear(); ST.padFor = ci.n; ST.answer = ""; ST.help = false; }
     card.classList.add("qview"); document.body.classList.add("qmode");
     const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
-    top.append(el("span", "pchip lnchip", "Check-in " + ci.n));
+    top.append(el("span", "pchip lnchip", ci.wb ? "Whiteboard" : "Check-in " + ci.n));
     const hb = btn("pbtn ghost lnhelp", "", toggleHelp); hb.id = "helpBtn"; setHelp(hb); top.append(hb);
-    left.append(top, mathEl("p", "pq", ci.q));
+    // A blank whiteboard (no problem): the pad is theirs to draw on, and sending it is up to them.
+    left.append(top, ci.wb ? el("p", "plead lnwbhint", "Your whiteboard. Draw or write on it, then tap Send when your teacher asks.") : mathEl("p", "pq", ci.q));
     const right = el("div", "pqright");
-    const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer"); inp.value = ST.answer;
+    const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = ci.wb ? "Answer or note (optional)" : "Your answer"; inp.setAttribute("aria-label", ci.wb ? "Answer or note" : "Your answer"); inp.value = ST.answer;
     inp.oninput = () => { ST.answer = inp.value; };
-    const go = el("button", "pbtn go", ST.sentQ === ci.n ? "Sending…" : "Submit"); go.type = "submit"; go.id = "goBtn"; go.disabled = ST.sentQ === ci.n;
+    const go = el("button", "pbtn go", ST.sentQ === ci.n ? "Sending…" : goLabel(ci)); go.type = "submit"; go.id = "goBtn"; go.disabled = ST.sentQ === ci.n;
     f.onsubmit = (e) => {
         e.preventDefault(); const t = inp.value.trim(), say = (msg) => { ST.err = msg; const n = $("pnote"); if (n) n.textContent = msg; };
         if (ci.work && !pad.shown()) { say("Show your work on the pad first, then submit."); return; }
-        if (!t && !pad.shown()) { say("Type your answer or show your work first."); return; }
+        if (!t && !pad.shown()) { say(ci.wb ? "Draw or write something on the whiteboard first." : "Type your answer or show your work first."); return; }
         if (ST.sentQ === ci.n) return;
         ST.sentQ = ci.n; ST.err = ""; go.disabled = true; go.textContent = "Sending…";
-        const img = pad.image(); pad.sent(); send({ a: { n: Date.now(), q: ci.n, t: t.slice(0, 80) }, img, iq: ci.n, it: Date.now() });
+        const img = pad.image(); pad.sent(); ST.sentImg = img ? { n: ci.n, src: img } : null; send({ a: { n: Date.now(), q: ci.n, t: t.slice(0, 80) }, img, iq: ci.n, it: Date.now() });
         setTimeout(() => { if (ST.sentQ === ci.n) { ST.sentQ = 0; ST.err = "Your teacher's Remote didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
-    f.append(inp, go); right.append(f); note(right);
+    f.append(inp, go); right.append(f); right.append(mathKeys(inp)); note(right);
     qc.append(left, right); card.append(qc);
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(ci.n); host.dataset.tool = ci.tool || "";
-    host.append(el("p", "ptag", ci.work ? "Show your work here (needed to submit)" : "Show your work here"));
+    host.append(el("p", "ptag", ci.wb ? "Your whiteboard" : ci.work ? "Show your work here (needed to submit)" : "Show your work here"));
     if (PC.isTool(ci.tool)) {
-        // The tool beside the work pad; on a narrow screen, one at a time with a switch.
-        const duo = el("div", "lnduo tab-" + ST.tab), tabs = el("div", "lntabs"); tabs.setAttribute("role", "tablist");
-        [["tool", PC.TOOL_NAMES[ci.tool]], ["pad", "Work pad"]].forEach(([v, t]) => { const b = btn("lntab" + (ST.tab === v ? " on" : ""), t, () => { ST.tab = v; duo.className = "lnduo tab-" + v; tabs.querySelectorAll(".lntab").forEach((x) => x.classList.toggle("on", x === b)); }); b.setAttribute("role", "tab"); tabs.append(b); });
-        const tb = el("div", "lntoolhost"); mountTool(tb, ci.tool, ci.ts, "c" + ci.n + ci.tool);
-        duo.append(tb, host); card.append(tabs, duo); pad.mount(host); return;
+        // The tool beside the work pad (js/followDuo.js): the student picks the bigger side; on a narrow screen, one at a time.
+        const D = toolDuo({ toolName: PC.TOOL_NAMES[ci.tool], tab: ST.tab, big: store.get("big"), onTab: (v) => { ST.tab = v; }, onBig: (v) => store.set("big", v) });
+        mountTool(D.tool, ci.tool, ci.ts, "c" + ci.n + ci.tool, useAnswer);
+        D.duo.append(host); card.append(D.bar, D.duo); pad.mount(host); return;
     }
     card.append(host); pad.mount(host);
+}
+/** Keys for what a Chromebook keyboard can't type easily. They go in at the cursor, and the box keeps focus. */
+const MATH_KEYS = [["−", "−"], ["²", "²"], ["³", "³"], ["√", "√"], ["π", "π"], ["/", "/"], ["(", "("], [")", ")"], ["≤", "≤"], ["≥", "≥"], ["°", "°"]];
+function mathKeys(inp) {
+    const row = el("div", "lnkeys"); row.setAttribute("aria-label", "Math keys");
+    MATH_KEYS.forEach(([t, v]) => {
+        const b = btn("lnkey", t); b.setAttribute("aria-label", "Type " + t); b.tabIndex = -1;
+        b.addEventListener("pointerdown", (e) => e.preventDefault());   // keep the answer box focused (and the phone keyboard up)
+        b.onclick = () => {
+            const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, z = inp.selectionEnd != null ? inp.selectionEnd : a;
+            const nv = (inp.value.slice(0, a) + v + inp.value.slice(z)).slice(0, inp.maxLength > 0 ? inp.maxLength : 80);
+            inp.value = nv; ST.answer = nv; const at = Math.min(a + v.length, nv.length);
+            try { inp.setSelectionRange(at, at); } catch (e) { /* ok */ }
+            inp.focus();
+        };
+        row.append(b);
+    });
+    return row;
 }
 /* ---------- a math tool from the board, this student's own copy ---------- */
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=16"); manip = import("./manipPanels.js?v=14").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=25"); manip = import("./manipPanels.js?v=23").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
-/** Put tool k in host. The same check-in keeps the same tool (so a half-typed calculation survives a redraw). */
-function mountTool(host, k, ts, key) {
+/** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */
+function useAnswer(t) { const i = document.querySelector(".pform.ans .ptext"); if (!i) return; i.value = String(t).slice(0, 80); ST.answer = i.value; i.focus(); }
+/** Put tool k in host. The student's copy hides the answer until they guess it (predict, then check). */
+function mountTool(host, k, ts, key, use) {
     if (TOOL && TOOL.key === key) { host.append(TOOL.box); return; }
     const box = el("section", "card tool panel tool-mt lntoolcard tool-" + k); box.setAttribute("aria-label", PC.TOOL_NAMES[k]);
     const h = el("h3", null, PC.TOOL_NAMES[k]), inn = el("div", "in"); inn.append(el("p", "lntoolwait", "Opening…")); box.append(h, inn);
     TOOL = { key, box }; host.append(box);
     loadManip().then((m) => {
         if (!TOOL || TOOL.key !== key) return;
-        const api = { S: { tools: { mt: {} } }, push: () => { m.mtBody(api, k); } };
+        const api = { S: { tools: { mt: {} } }, push: () => { m.mtBody(api, k); }, student: true, use: use || null };
         const start = PC.readStart(k, ts); if (start) api.S.tools.mt[k] = start;
         inn.textContent = ""; inn.append(m.mtBody(api, k));
     }, () => { inn.textContent = ""; inn.append(el("p", "lntoolwait", "The " + PC.TOOL_NAMES[k].toLowerCase() + " didn't load. Check the Wi-Fi.")); });
 }
 /** A tool sent on its own: explore it. Nothing to submit; the teacher doesn't see what is done in it. */
 function toolView(card, ci) {
-    card.classList.add("wide", "lnexplorev");
+    // Full height, like a check-in: a slim line on top and the tool filling the rest (its own card names it).
+    card.classList.add("wide", "lnexplorev"); document.body.classList.add("tmode");
     const top = el("div", "lnexhead");
-    top.append(el("p", "lnkicker", "From your teacher"), el("h1", null, PC.TOOL_NAMES[ci.tool]), el("p", "plead", "Your own copy. Try it out, and keep your paper notes going."));
+    top.append(el("span", "pchip lnchip", "Explore"), el("p", "lnexnote", "Your own copy from your teacher. Try things out. Nothing you do here is sent."));
     card.append(top);
     const tb = el("div", "lntoolhost big"); mountTool(tb, ci.tool, ci.ts, "x" + ci.n + ci.tool); card.append(tb);
     note(card);
@@ -298,24 +431,41 @@ function stepsView(card, stp) {
     }
     card.append(btn("pbtn go", "Back to the notes", () => { ST.seenSt = stp.n; ST.seenFb = stp.n; if (stepPlayerNow) { try { stepPlayerNow.destroy(); } catch (e) { /* gone */ } stepPlayerNow = null; } draw(true); }));
 }
+/** Your answer next to the answer, when a check-in comes back not right yet. */
+function compare(card, y, a) {
+    const g = el("div", "lnyk");
+    const cell = (label, v, cls) => { const c = el("div", "lnykc " + cls); c.append(el("small", null, label)); c.append(v ? mathEl("b", null, v) : el("b", null, "No answer")); g.append(c); };
+    cell("You wrote", y, "you"); if (a) cell("The answer", a, "key");
+    card.append(g);
+}
+function burst(card) {
+    const b = el("div", "lnburst"); b.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 14; i++) { const d = el("i"); d.style.setProperty("--a", (i * 360 / 14) + "deg"); d.style.setProperty("--d", (70 + (i % 3) * 22) + "px"); b.append(d); }
+    card.append(b);
+}
 function sentView(card, ci) {
     const m = ST.me, fb = m.fb && m.fb.q === ci.n ? m.fb : null;
-    card.classList.add(fb ? (fb.ok === true ? "good" : fb.ok === false ? "miss" : "sentok") : "sentok");
-    if (fb && fb.ok === true) card.append(el("h1", null, "Right!"), el("p", "plead", "You got it. Nice work."));
-    else if (fb && fb.ok === false) { card.append(el("h1", null, "Not quite yet")); if (fb.a) { const a = el("div", "pansbox"); a.append(el("small", null, "The answer is"), mathEl("p", null, fb.a)); card.append(a); } card.append(el("p", "plead", "Look back at your work and find the step to fix.")); }
-    else card.append(el("div", "lncheck", "✓"), el("h1", null, "Sent!"), el("p", "plead", "Your teacher has your work." + (m.got && m.got.y ? " You answered " + m.got.y + "." : "")));
+    card.classList.add("lnresult", fb ? (fb.ok === true ? "good" : fb.ok === false ? "miss" : "sentok") : "sentok");
+    if (fb && fb.ok === true) { burst(card); card.append(el("div", "lncheck big", "✓"), el("h1", null, "Right!"), el("p", "plead", "You got it. Nice work.")); }
+    else if (fb && fb.ok === false) { card.append(el("h1", null, "Not quite yet")); compare(card, fb.y || (m.got && m.got.y) || "", fb.a); card.append(el("p", "plead", "Look back at your work and find the step to fix.")); }
+    else {
+        card.append(el("div", "lncheck", "✓"), el("h1", null, "Sent!"), el("p", "plead", "Your teacher has your work."));
+        if (m.got && m.got.y) { const y = el("p", "lnyou"); y.append(el("small", null, "Your answer"), mathEl("b", null, m.got.y)); card.append(y); }
+    }
+    if (ST.sentImg && ST.sentImg.n === ci.n) { const im = el("img", "lnsentimg"); im.src = ST.sentImg.src; im.alt = "The work you sent"; card.append(im); }
+    if (!fb) { const w = el("p", "lnwaitdots"); w.append(document.createTextNode("Waiting for your teacher"), el("span", "dots", "...")); card.append(w); }
     const row = el("div", "prow");
-    row.append(btn("pbtn ghost", "Change my answer", () => { ST.editing = ci.n; draw(true); }));
+    row.append(btn("pbtn ghost", ci.wb ? "Keep drawing" : "Change my answer", () => { ST.editing = ci.n; draw(true); }));
     card.append(row);
-    if (!fb) card.append(el("p", "pnote", "Wait for your teacher. Your result shows here when the check-in closes."));
+    if (!fb) card.append(el("p", "pnote", "Your result shows here when the check-in closes."));
     note(card);
 }
 function fbView(card) {
     const f = ST.me.fb;
-    card.classList.add(f.ok === true ? "good" : f.ok === false ? "miss" : "sentok");
-    if (f.ok === true) card.append(el("h1", null, "Check-in " + f.q + ": Right!"), el("p", "plead", "You got it" + (f.y ? " (" + f.y + ")" : "") + ". Nice work."));
-    else if (f.ok === false) { card.append(el("h1", null, "Check-in " + f.q + ": not quite yet")); if (f.a) { const a = el("div", "pansbox"); a.append(el("small", null, "The answer is"), mathEl("p", null, f.a)); card.append(a); } card.append(el("p", "plead", "You wrote " + (f.y || "no answer") + ". Fix it on your paper notes.")); }
-    else card.append(el("h1", null, "Check-in " + f.q + " is closed"), el("p", "plead", "Your teacher has your work."));
+    card.classList.add("lnresult", f.ok === true ? "good" : f.ok === false ? "miss" : "sentok");
+    if (f.ok === true) { burst(card); card.append(el("div", "lncheck big", "✓"), el("h1", null, "Check-in " + f.q + ": Right!"), el("p", "plead", "You got it" + (f.y ? " (" + f.y + ")" : "") + ". Nice work.")); }
+    else if (f.ok === false) { card.append(el("h1", null, "Check-in " + f.q + ": not quite yet")); compare(card, f.y || "", f.a); card.append(el("p", "plead", "Fix it on your paper notes.")); }
+    else card.append(el("h1", null, (f.wb ? "The whiteboard" : "Check-in " + f.q) + " is closed"), el("p", "plead", "Your teacher has your work."));
     card.append(btn("pbtn go", "Back to the notes", () => { ST.seenFb = f.q; draw(true); }));
 }
 

@@ -43,7 +43,7 @@
     </main>
     <script type="module">
         import { waitForUser, logout } from "./js/auth.js";
-        import { checkAccess } from "./js/access.js?v=1";
+        import { checkAccess } from "./js/access.js?v=2";
         const $ = (id) => document.getElementById(id);
         $("other").onclick = async () => { $("other").disabled = true; await logout(); location.replace("login.html"); };
         waitForUser().then(async (u) => {

@@ -6,10 +6,13 @@
    daily list (S.tools.absent) in step, so a student marked out here is also skipped there.
    Names show as first names (the initial only when two students in a period share a first name).
    Nothing here reads PowerSchool. The Remote only; the board and the sub page never show it.
+   Dec 2 (Eddie): the Class Tracker reads and writes this same record, so a cross-out here shows there and the other way
+   round, live. Each tap here also leaves the Tracker's history event (A.trackWrite) so its history counts the day.
+   The Name Picker's own "Who is out" list taps through here too (markOut), so there is one list, not two.
 ========================================== */
-import * as A from "./attendanceCore.js?v=1";
-import { shortNames } from "./vaultCore.js?v=75";
-import { PERIOD_KEYS } from "./boardTools.js?v=80";
+import * as A from "./attendanceCore.js?v=2";
+import { shortNames } from "./vaultCore.js?v=77";
+import { PERIOD_KEYS } from "./boardTools.js?v=89";
 import { kidKey } from "./profileCore.js?v=2";
 
 let api = null, box = null, body = null, count = null, unsub = null, watchedDay = "", DOC = null, note = "";
@@ -79,9 +82,24 @@ function tap(per, nm, out) {
     try {
         const st = api.store();
         // the signed-in store merges one student into the day's document (it is kept on the device until the wifi is back); a stand-in store saves the whole copy
-        p = st.rooms && st.rooms.uid() ? st.rooms.save("teacher/" + st.rooms.uid() + "/attendance/" + day, w, true) : st.save("attendance/" + day, DOC);
+        if (st.rooms && st.rooms.uid()) {
+            p = st.rooms.save("teacher/" + st.rooms.uid() + "/attendance/" + day, w, true);
+            const raw = String((api.rosters()[per] || [])[at] || nm).trim();   // the Tracker's history keys the class list's own name
+            Promise.resolve(st.rooms.save("teacher/" + st.rooms.uid() + "/track/" + day, A.trackWrite(day, per, raw, out), true)).catch(() => {});
+        } else p = st.save("attendance/" + day, DOC);
     } catch (e) { p = Promise.reject(e); }
     Promise.resolve(p).catch((e) => { note = "That tap did not save (" + ((e && e.code) || "connection") + "). Tap again."; draw(); });
+}
+
+/**
+ * The Name Picker / Group maker's "Who is out" list taps here (js/boardTools.js), so it lands in the same record.
+ * pos: the roster position. Returns false when the record can't be used here (not the signed-in Remote): the caller
+ * then keeps its old list-only tap.
+ */
+export function markOut(per, pos, out) {
+    if (!api || !box || box.hidden || !api.store()) return false;
+    const nm = names(per)[pos]; if (!nm) return false;
+    tap(per, nm, out); return true;
 }
 
 function draw() {

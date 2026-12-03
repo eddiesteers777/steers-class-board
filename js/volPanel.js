@@ -31,7 +31,7 @@ export function makeVol(k, ctx) {
     opts.append(bPi, bDec, bCmp);
     const steps = h("div", "tp-steps"), list = h("ol", "tp-ol"), ans = h("p", "tp-ans");
     const bNext = btn("Next step", "mt-go", () => { const V = st(); if (V.s < M.volN(V)) { V.s++; save(); } }, "Show the next step");
-    const bAll = btn("Show the answer", "", () => { const V = st(), n = M.volN(V); if (V.s < n) { V.s = n; save(); } }, "Show every step and the answer");
+    const bAll = btn("Show the answer", "mt-ans", () => { const V = st(), n = M.volN(V); if (V.s < n) { V.s = n; save(); } }, "Show every step and the answer");
     const sRow = h("div", "mt-row"); sRow.append(bNext, bAll);
     steps.append(list, ans, sRow);
     const nums = h("div", "mt-row tp-nums");
@@ -154,7 +154,7 @@ export function makeVol(k, ctx) {
         list.hidden = !V.s;
         ans.textContent = done ? "Answer: " + M.volA(V) : V.s ? "" : HINT[sph ? (V.ask === "v" ? "cube" : "undo") : "base"];
         ans.classList.toggle("ok", done);
-        bNext.hidden = bAll.hidden = done;
+        bNext.hidden = bAll.hidden = done; bNext.classList.toggle("mt-ans", V.s >= n - 1);
         bNext.textContent = V.s ? "Next step" : sph ? (V.ask === "v" ? "Cube the radius" : "Find r³") : "Find the base";
     }
     p.sync = () => draw(st());

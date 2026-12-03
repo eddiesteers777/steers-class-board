@@ -143,3 +143,15 @@
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .pl-chip,.pl-sug{font-size:max(12px,.75rem)}
+/* Dec 1: a day's plan comes from Plan the Week (js/planner.js classDay). Lines typed here before stay, read-only. */
+.pl-cd.pw .pl-pubt{display:block;font-size:1rem;line-height:1.35;color:var(--c-ink,#0E1B3A)}
+.pl-day .pl-cd.pw .pl-pubt{font-size:1.1rem}
+.pl-old{margin:4px 0 0;font-size:.88rem;line-height:1.35;color:var(--c-mute,#55627F);white-space:pre-wrap}
+.pl-plan{display:inline-block;margin-top:6px;font-weight:600;font-size:.88rem;color:var(--s-acc2,#10358A)}
+.pl-wgrid .pl-plan{margin-top:2px;font-size:.84rem}
+
+/* Dec 2 (audit fix 16): the class chips show which are on (tick + filled), and "Type my own" sits quietly under Next up. */
+.pl-cls button[aria-pressed="true"]{background:var(--s-grad,var(--navy,#081B45));color:#fff;display:inline-flex;align-items:center;gap:6px}
+.pl-cls button[aria-pressed="true"]::before{content:"";width:9px;height:5px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(-45deg) translate(1px,-1px)}
+.pl-own{background:none;border:0;padding:4px 2px;font:inherit;font-size:.8rem;font-weight:600;color:rgba(255,255,255,.75);text-decoration:underline;text-underline-offset:3px;cursor:pointer;align-self:flex-start}
+.pl-own:hover{color:#fff}

@@ -229,6 +229,7 @@ def guided_notes(week, cid, i, path, key=False):
     head = []
     if n.get("standard"): head.append("**Standard:** " + n["standard"])
     if n.get("targets"): head.append("**Learning Targets:** I can… " + "  •  ".join(to_word(t) for t in n["targets"]))
+    if n.get("hook"): head.append("**Where it's used:** " + to_word(n["hook"]))
     if head: d.box(head, size=10.5)
     if n.get("warmup"):
         d.h2("Warm-Up", size=13)

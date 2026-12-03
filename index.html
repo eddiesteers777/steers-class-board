@@ -137,6 +137,7 @@
             <button class="st-row st-head" type="button" id="stH-acct" aria-expanded="false" aria-controls="stB-acct"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span class="st-t"><b>Classes, school year and data</b><small id="stSumAcct">Your classes, dates and backup</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             <div class="st-body" id="stB-acct" role="region" aria-labelledby="stH-acct"><div class="st-bi">
               <a class="st-row st-link" href="setup.html" id="setupLink"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span class="st-t"><b>Your classes</b><small>Classes and periods</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+              <a class="st-row st-link" href="classinfo.html"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span><span class="st-t"><b>Class Pages</b><small>Syllabus and contact for families</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
               <a class="st-row st-link" href="setup.html#year" id="yearLink"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg></span><span class="st-t"><b>School year</b><small>First and last day</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
               <a class="st-row st-link" href="account.html"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="st-t"><b>Your data and backup</b><small>See, download or delete</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
               <a class="st-row st-link" href="access.html" id="accessLink" hidden style="display:none"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg></span><span class="st-t"><b>Teacher access</b><small>Who can use Anchor Board</small></span><svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
@@ -172,10 +173,10 @@
         // A new teacher who hasn't been through setup yet goes there first (setup.html): only on a starter choice the server confirmed.
         if (PACK !== "calera" && SETUP && !SETUP.done && packInfo().confirmed) location.replace("setup.html");
         if (PACK === "calera") { const sl = document.getElementById("setupLink"); if (sl) sl.hidden = true, sl.style.display = "none"; }
-        import { watchPrivateWeeks } from "./js/weeksLive.js?v=58";
-        import { closeoutItems, closeoutSummary, closeoutDue } from "./js/closeout.js?v=3";
-        import { mountWeekFlow } from "./js/weekFlow.js?v=5";
-        import { runAutoStandards } from "./js/autoStandards.js?v=1";
+        import { watchPrivateWeeks } from "./js/weeksLive.js?v=59";
+        import { closeoutItems, closeoutSummary, closeoutDue } from "./js/closeout.js?v=4";
+        import { mountWeekFlow } from "./js/weekFlow.js?v=11";
+        import { runAutoStandards } from "./js/autoStandards.js?v=2";
         import { homeDay, isWeekday, longDay, span } from "./js/homeDay.js?v=1";
         let WEEKS = PUBLISHED, ABS = null;
         // A new teacher (starter pack) doesn't get Mr. Steers' Calera planning pages yet: they are built
@@ -185,7 +186,7 @@
             const sl = document.querySelector('a.hm-sl[href="plan.html"]');
             if (sl) { sl.href = "standards.html"; sl.title = "Standards"; sl.hidden = false; sl.style.display = ""; sl.querySelector("b").textContent = "Standards"; sl.querySelector("small").textContent = "Each class's standards, with what you've taught"; }
         }
-        import * as store from "./js/boardStore.js?v=58";
+        import * as store from "./js/boardStore.js?v=60";
         import { LIBRARY } from "./data/library.js?v=57";
         import { SCHOOL_YEAR, SCHOOL_DAYS, today as todayFn, addDays, mondayOf, eventsOn, isSchoolDay as schoolDay, dayNumber, nineWeeksOf, daysLeftInNineWeeks, short, CAL_SOURCE, TERM_NAME } from "./js/schoolCal.js?v=59";
         const DAYKEYS = ["mon", "tue", "wed", "thu", "fri"], $ = (id) => document.getElementById(id);
@@ -524,7 +525,7 @@
         if (!user) toLoginIfSignedOut();
         else {
             // The site owner manages early access on Teacher access (access.html); nobody else sees the row.
-            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=1").then((m) => m.checkAccess(u))).then((a) => {
+            import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=2").then((m) => m.checkAccess(u))).then((a) => {
                 const al = document.getElementById("accessLink"); if (al && a === "owner") { al.hidden = false; al.style.display = ""; }
             }).catch(() => {});
             // Starter, but this account has real Calera work (rosters, week files, plans): offer it back instead of the sample.
@@ -539,7 +540,7 @@
                 else if (info.source === "decided" && /no data found/.test(info.why)) card("New to Anchor Board?", "These are sample Calera lessons. Start with your own classes instead (you can set them up next).", "Start with my own classes", async () => { await choosePack("starter", "chosen on Home"); location.replace("setup.html"); });
             }
             if (PACK === "calera") mountWeekFlow(store, $("weekflow"), PUBLISHED, todayIso);
-            if (PACK === "calera") import("./js/absenceHome.js?v=6").then((m) => { ABS = m.mountAbsences({ store, host: $("absent"), el, periods: PERIODS, today: todayIso, weeks: WEEKS, classLabel: (c) => ((WEEKS[WEEKS.length - 1] || { classes: {} }).classes[c] || {}).label || c }); }).catch(() => {});   // absences by period (Phase 2B); a failure here never blocks Home
+            if (PACK === "calera") import("./js/absenceHome.js?v=7").then((m) => { ABS = m.mountAbsences({ store, host: $("absent"), el, periods: PERIODS, today: todayIso, weeks: WEEKS, classLabel: (c) => ((WEEKS[WEEKS.length - 1] || { classes: {} }).classes[c] || {}).label || c }); }).catch(() => {});   // absences by period (Phase 2B); a failure here never blocks Home
             // Standards mark themselves from approved weeks: Teaching from Monday, Taught the day after the quiz or test.
             if (PACK === "calera") runAutoStandards(store, todayIso).then((ch) => {
                 if (!ch.length) return;

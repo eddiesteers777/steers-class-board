@@ -8,31 +8,33 @@
    ?demo keeps everything on this device. ?week=week6 opens a given week.
 ========================================== */
 import { STANDARDS } from "../data/standards.js?v=60";
-import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
+import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
+import { MY_CLASSES } from "./myStandards.js?v=2";
 import { toLoginIfSignedOut } from "./signedOut.js?v=1";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
 import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
-import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=58";
-import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=3";
-import { openBankPicker, bankFor } from "./bankPick.js?v=3";
+import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=59";
+import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
+import { openBankPicker, bankFor } from "./bankPick.js?v=4";
 import { rich } from "./weekSheets.js?v=61";
-import { loadStdBank } from "./stdBank.js?v=6";
-import { bellWeek } from "./acapFormats.js?v=2";
+import { loadStdBank } from "./stdBank.js?v=7";
+import { bellWeek } from "./acapFormats.js?v=3";
 import { icon } from "./icons.js";
 const bellMsg = {};   // the last "Fill every day" result, per class
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const CLASSES = [["8th", "8th Grade", ["1st", "2nd", "4th"]], ["7th", "7th Grade", ["5th"]], ["8th-acc", "8th Accelerated", ["6th"]]];
-const ALLPERIODS = ["1st", "2nd", "4th", "5th", "6th"];
+/* Dec 1: this account's classes and periods (data/weeks.js, js/myStandards.js), so no teacher gets another's class list. */
+const CLASSES = MY_CLASSES.map((c) => [c.id, c.label, PERIODS.filter(([, id]) => id === c.id).map(([p]) => p)]);
+const ALLPERIODS = PERIODS.map(([p]) => p);
 const DAYTYPES = [["", "Regular day"], ["out", "I'm out (sub day)"], ["half", "Half day"], ["bells", "Different bells"]];
 const ACTIVITIES = ["Speed dating", "Review game", "Partner challenge", "Stations", "Gallery walk", "None"];
-const HOMEWORK = { "8th": "Homework Packet, Monday to Wednesday problems, due Thursday", "8th-acc": "Homework Packet, Monday to Wednesday problems, due Thursday", "7th": "Extra Practice, Monday to Wednesday, 3 problems a day" };
+const HOMEWORK = PACK !== "calera" ? {} : { "8th": "Homework Packet, Monday to Wednesday problems, due Thursday", "8th-acc": "Homework Packet, Monday to Wednesday problems, due Thursday", "7th": "Extra Practice, Monday to Wednesday, 3 problems a day" };
 
 let WEEKS = PUBLISHED, progress = {}, planner = { weeks: {} }, rosters = {}, plan = null, mon = "", saveT = 0, dirty = false;
 let evDocs = null, sets = [], asgs = [];
@@ -96,7 +98,7 @@ function freshPlan(m) {
         classes[cls] = {
             topic: focus[cls] || s.unit, standards: s.codes.slice(0, 3), assess,
             activity: { day: "Tue", type: "Speed dating" },
-            plans: days.map((d, i) => pattern(i, assess, !d.school)), homework: HOMEWORK[cls], notes: ""
+            plans: days.map((d, i) => pattern(i, assess, !d.school)), homework: HOMEWORK[cls] || "", notes: ""
         };
     });
     return { id, n, nineWeeks: q, monday: m, label: "Week " + n, dates: fmtRange(m), days, schedule: "", shared: "", classes, status: "draft", at: 0 };
@@ -106,6 +108,9 @@ function freshPlan(m) {
 function touch() { dirty = true; status("Saving…"); clearTimeout(saveT); saveT = setTimeout(save, 600); summary(); }
 async function save() {
     if (!plan) return; plan.at = Date.now();
+    // Nov 28 audit: a change made after Send used to stay out of the brief, so Claude would build the old plan (live Week 6: the page says 7th's
+    // quiz is Friday, but the brief still said Thursday). The brief now follows the plan; "updated" says when.
+    if (plan.status === "sent" && plan.brief && plan.at - (plan.sentAt || 0) > 5000) { try { plan.brief = Object.assign(brief(), { made: plan.brief.made, updated: new Date().toISOString() }); } catch (e) { /* keeps the last brief */ } }
     try { await store.save("plans/" + plan.id, JSON.parse(JSON.stringify(plan))); dirty = false; status(demo ? "This device only" : "Saved", "ok"); quickSave(); return true; }   // JSON copy: Firestore refuses undefined values
     catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); return false; }
 }
@@ -115,7 +120,7 @@ function brief() {
     const last = [...WEEKS].filter((w) => w.monday && w.monday < plan.monday).pop();
     const out = {
         version: 2, made: new Date().toISOString(),
-        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework (8th: Homework Packet, Monday to Wednesday, due Thursday; 7th: Extra Practice, Monday to Wednesday) in classes[cls].homework as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
+        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework in classes[cls].homework as each class's homework line says (which days, and the due day; set homework.file to the paper's name with that day, like \"Homework Packet (Due Friday)\") as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
         week: { id: plan.id, label: plan.label, nineWeeks: plan.nineWeeks, monday: plan.monday, dates: plan.dates,
             days: plan.days.map((d, i) => Object.assign({ day: DAYS[i], date: d.date, school: d.school, event: d.event || "", type: d.school ? (d.type || "regular") : "no school" },
                 d.school && d.type ? { periods: d.periods || ALLPERIODS, minutes: d.minutes || (d.type === "out" ? 55 : null) } : {})) },
@@ -145,6 +150,7 @@ function dayPlansFor(c) {
     return (c.day || []).map((d, i) => {
         if (!d || !plan.days[i].school) return null;
         const o = { day: DAYS[i], plan: c.plans[i] };
+        if (d.std && (c.standards || []).includes(d.std)) o.standard = d.std;   // the teacher picked this day's standard
         if ((d.lt || "").trim()) o.target = d.lt.trim();
         if ((d.bell || []).length) o.bellringers = d.bell.map((b) => ({ q: b.q, a: b.a, std: b.std, bankId: b.id }));
         if (d.set) o.reviewGame = d.set.title;
@@ -306,6 +312,69 @@ function daySheet(i) {
     });
 }
 
+/* ---------- standard cards (Nov 28, Eddie picked option C: "Let's go with C") ----------
+   One card per picked standard under the chips, swiped sideways: the full Alabama wording and its parts, the
+   bank's problem count, one "Try one" problem with the answer hidden until tapped, and a link to Plan a Standard.
+   The wording is drawn at once from data/standards.js. The bank files (7th, 8th, Algebra I) load after the page
+   draws, only the ones the picked standards need, and then the cards fill in. On a computer, pointing at a chip
+   slides its card into view. Tapping a chip still turns the standard on or off. */
+const BANKFILE = (code) => (/^7\./.test(code) ? "g7" : /^8\./.test(code) ? "g8" : /^Alg I\./.test(code) ? "alg1" : "");
+const bankStd = {}, bankWait = {}, shown = new Set(), stripAt = {};
+function bankFile(f) {
+    if (!bankWait[f]) bankWait[f] = import("../data/stdbank/" + f + ".js?v=6").then((m) => {
+        m.default.items.forEach((x) => { (bankStd[x.std] = bankStd[x.std] || []).push(x); });
+        bankStd["@" + f] = true; drawClasses();
+    }, () => { bankStd["!" + f] = true; });
+    return bankWait[f];
+}
+function tryOne(items) {
+    const short = (x) => String(x.q).length <= 150;
+    return items.find((x) => x.lvl === 2 && short(x)) || items.find(short) || items[0];
+}
+function stdCards(cls, picked, chips) {
+    const wrap = el("div", "wp-sc"), strip = el("div", "wp-scs"), dots = el("div", "wp-scd");
+    strip.setAttribute("role", "list"); strip.setAttribute("aria-label", "This week's standards in full");
+    picked.forEach((st) => {
+        const f = BANKFILE(st.code); if (f && !bankStd["@" + f] && !bankStd["!" + f]) bankFile(f);
+        const items = bankStd[st.code] || [], card = el("article", "wp-scc"); card.dataset.code = st.code; card.setAttribute("role", "listitem");
+        const top = el("div", "wp-sct"); top.appendChild(el("b", "wp-scn", st.code));
+        if (st.critical) { const t = el("span", "wp-sccrit"); t.innerHTML = IC("star"); t.appendChild(document.createTextNode("Critical")); top.appendChild(t); }
+        if (items.length) top.appendChild(el("small", null, items.length + " problems"));
+        card.appendChild(top);
+        card.appendChild(el("p", "wp-sctx", st.text));
+        (st.parts || []).forEach((p) => { const t = p.text || p.t; if (t) card.appendChild(el("p", "wp-scp", (p.l ? p.l + ". " : "") + t)); });
+        const one = items.length ? tryOne(items) : null;
+        if (one) {
+            const tb = el("div", "wp-sctry"), q = el("p"); q.appendChild(el("span", "wp-scl", "Try one")); q.appendChild(rich(one.q)); tb.appendChild(q);
+            const key = cls + "|" + st.code;
+            if (shown.has(key)) { const a = el("p", "wp-sca"); a.appendChild(rich(one.a)); tb.appendChild(a); }
+            else { const b = btn("wp-screv", "", () => { shown.add(key); stripAt[cls] = strip.scrollLeft; drawClasses(); }); b.textContent = "Show answer"; tb.appendChild(b); }
+            card.appendChild(tb);
+        } else if (f && !bankStd["@" + f] && !bankStd["!" + f]) card.appendChild(el("p", "wp-scwait", "Loading an example…"));
+        const ft = el("div", "wp-scf");
+        if (items.length) ft.appendChild(el("span", null, [1, 2, 3].map((l) => items.filter((x) => x.lvl === l).length).join(" / ") + " by level"));
+        else ft.appendChild(el("span"));
+        const a = el("a", null, "Plan "); a.href = "std.html?code=" + encodeURIComponent(st.code) + (demo ? "&demo" : ""); a.insertAdjacentHTML("beforeend", IC("chevronRight")); a.setAttribute("aria-label", "Plan " + st.code + " on its own page");
+        ft.appendChild(a); card.appendChild(ft);
+        strip.appendChild(card);
+    });
+    wrap.appendChild(strip);
+    if (picked.length > 1) {
+        picked.forEach((st, k) => { const d = btn(k ? "" : "on", "", () => { const c = strip.children[k]; strip.scrollTo({ left: c.offsetLeft - strip.firstChild.offsetLeft, behavior: "smooth" }); }, "Show " + st.code); dots.appendChild(d); });
+        wrap.appendChild(dots);
+        const mark = () => { const w = strip.firstChild.offsetWidth || 1; const k = Math.min(picked.length - 1, Math.round(strip.scrollLeft / (w + 10))); [...dots.children].forEach((d, j) => d.classList.toggle("on", j === k)); stripAt[cls] = strip.scrollLeft; };
+        strip.addEventListener("scroll", mark, { passive: true });
+        requestAnimationFrame(() => { if (stripAt[cls]) strip.scrollLeft = stripAt[cls]; mark(); });
+    }
+    // A computer's pointer on a chip slides its card into view and lights it. Phones have no hover, so nothing changes there.
+    if (window.matchMedia && matchMedia("(hover: hover)").matches) chips.querySelectorAll(".wp-chip[data-code]").forEach((b) => {
+        const card = strip.querySelector('[data-code="' + CSS.escape(b.dataset.code) + '"]'); if (!card) return;
+        b.addEventListener("mouseenter", () => { card.classList.add("hl"); strip.scrollTo({ left: card.offsetLeft - strip.firstChild.offsetLeft, behavior: "smooth" }); });
+        b.addEventListener("mouseleave", () => card.classList.remove("hl"));
+    });
+    return wrap;
+}
+
 /* ---------- a class card ---------- */
 function drawClass(cls, label, periods) {
     const c = plan.classes[cls], card = el("section", "pw-class wp-c"), s = suggest(cls);
@@ -319,12 +388,12 @@ function drawClass(cls, label, periods) {
     const chips = el("div", "wp-chips");
     [...new Set([...s.options.slice(0, 5), ...c.standards])].forEach((code) => {
         const st = stdOf(cls, code), b = chip(code, c.standards.includes(code), () => { c.standards = c.standards.includes(code) ? c.standards.filter((x) => x !== code) : [...c.standards, code]; touch(); drawClasses(); }, "", st && st.critical ? "star" : "");
-        if (st) b.title = st.text; chips.appendChild(b);
+        b.dataset.code = code; if (st) b.title = st.text; chips.appendChild(b);
     });
     chips.appendChild(chip("All standards", false, () => stdSheet(cls, label), "more", "plus"));
     sw.appendChild(chips);
     const picked = c.standards.map((code) => stdOf(cls, code)).filter(Boolean);
-    if (picked.length) { const p = el("p", "wp-std"); picked.slice(0, 3).forEach((x, k) => { if (k) p.appendChild(document.createTextNode(" · ")); p.appendChild(el("b", null, x.code + " ")); p.appendChild(document.createTextNode(clip(x.text, 46))); }); if (picked.length > 3) p.appendChild(document.createTextNode(" · +" + (picked.length - 3))); sw.appendChild(p); }
+    if (picked.length) sw.appendChild(stdCards(cls, picked, chips));
     else sw.appendChild(el("p", "wp-std warn", "Pick at least one standard."));
     card.appendChild(sw);
 
@@ -343,7 +412,8 @@ function drawClass(cls, label, periods) {
         const pd = plan.days[i], d = (c.day || [])[i] || {}, n = (d.bell || []).length;
         const b = btn("wp-dp" + (!pd.school ? " is-off" : /^(Quiz|Test)$/.test(p) ? " is-qz" : pd.type === "out" ? " is-sub" : ""), "", pd.school ? () => planSheet(cls, label, i) : null);
         b.appendChild(el("small", null, DK[i])); b.appendChild(el("span", null, pd.school ? SHORT[p] || p || "Pick" : "Off"));
-        if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
+        if (pd.school && d.std && (c.standards || []).includes(d.std)) b.appendChild(el("i", "wp-dstd", d.std));   // the day's own standard
+        else if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
         if (!pd.school) b.disabled = true; else b.setAttribute("aria-label", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
         row.appendChild(b);
     });
@@ -435,6 +505,18 @@ function pickCodes(cls, c) {
 }
 function dayDrawer(cls, label, i) {
     const c = plan.classes[cls], d = dayOf(c, i), box = el("div", "pw-drawer"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label + " " + DAYS[i] + " day plan");
+    // The day's standard (Nov 29, Eddie: "Can there be a way to choose which standards are on those days"). One of the
+    // week's standards, or the site picks: notes days take the next one not yet taught, other days follow the latest notes.
+    if ((c.standards || []).length) {
+        const sf = el("div", "pw-field"); sf.appendChild(el("span", "pw-lab", "Standard for " + DAYS[i]));
+        const g = el("div", "wp-chips"), cur = (c.standards.includes(d.std) ? d.std : "");
+        const set = (v) => { d.std = v; g.querySelectorAll(".wp-chip").forEach((b) => { const on = b.dataset.code === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); touch(); drawClasses(); };
+        [["", "Let the site choose"]].concat(c.standards.map((code) => [code, code])).forEach(([code, t]) => {
+            const b = chip(t, cur === code, () => set(code)); b.dataset.code = code; const st = stdOf(cls, code); if (st) b.title = st.text; g.appendChild(b);
+        });
+        sf.appendChild(g); sf.appendChild(el("small", "pw-hint", "Notes, practice, the homework example and the agenda line that day follow this standard."));
+        box.appendChild(sf);
+    }
     box.appendChild(field("Learning target for " + DAYS[i], input(d.lt, (v) => { d.lt = v; }, "I can …"), "Leave empty and Claude writes one."));
     // Bellringers
     const bw = el("div", "pw-field"); bw.appendChild(el("span", "pw-lab", "Bellringers"));
@@ -557,13 +639,18 @@ function draw() {
     $("builtNote").hidden = !built(plan.monday); $("bar").hidden = false;
     CLASSES.forEach(([cls]) => normalize(plan.classes[cls]));
     drawDays(); drawSend(); drawClasses();
+    showWeek();
 }
+// The Plan row's week picker (js/planNav.js, Dec 1) is the one week picker for Plan, Check and Print: tell it which week this is.
+const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = plan ? { id: plan.id, sent: plan.status === "sent", approved: built(plan.monday) } : { id: weekIdFor(weekNumber(mon).n, weekNumber(mon).q) } }));
+window.planWeekGo = (w) => { if (!w || !w.monday) return false; openWeek(w.monday); };
 
 /* ---------- open a week ---------- */
 let unwatch = 0;
 function openWeek(m) {
     mon = m; const fresh = freshPlan(m), id = fresh.id; plan = null; const my = ++unwatch;
     history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
+    showWeek();
     const merge = (d) => d && d.classes ? Object.assign(fresh, d, { days: fresh.days.map((x, i) => { const o = (d.days || [])[i] || {}; return Object.assign(x, { type: o.type || "" }, o.periods ? { periods: o.periods } : {}, o.minutes ? { minutes: o.minutes } : {}); }) }) : fresh;
     const q = quickPlans[id];
     if (q && q.classes) { plan = merge(JSON.parse(JSON.stringify(q))); $("skel").hidden = true; $("view").hidden = false; draw(); }   // last saved copy on this phone
@@ -623,7 +710,12 @@ else {
         if (!plan.at && !dirty && !busy()) openWeek(mon); else drawClasses();
     }, () => {});
     watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; if (plan) summary(); });
-    watchEvidence(store, (d) => { evDocs = d; if (plan) drawEvidenceAll(); });
+    // the first time scores are ready, redraw the class cards too, so each Review row swaps "Reading your scores…" for what was flagged
+    watchEvidence(store, (d) => {
+        const first = !(evDocs && evDocs.ready) && d.ready; evDocs = d; if (!plan) return;
+        const a = document.activeElement, typing = a && $("classes").contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName);
+        if (first && !typing) drawClasses(); else drawEvidenceAll();
+    });
     store.watch("games/index", (s) => { if (s.pending) return; sets = ((s.exists && s.data && s.data.sets) || []).filter((x) => x && x.id); }, () => {});
     store.watch("asg/index", (s) => { if (s.pending) return; asgs = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id && !x.removed); }, () => {});
 }

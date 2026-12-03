@@ -11,10 +11,10 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=7";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=4";
-import * as V from "./vaultCore.js?v=75";
-import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=6";
+import * as C from "./assignCore.js?v=9";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=6";
+import * as V from "./vaultCore.js?v=77";
+import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
 
@@ -31,7 +31,7 @@ const joinUrl = (code) => location.origin + "/do.html?c=" + code;
 
 export async function mountAssign() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const rooms = demo ? demoRooms() : store.rooms;
     const PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER), classes = [...new Set(PER.map((p) => p[1]))].filter((c) => STANDARDS[c]);

@@ -139,3 +139,7 @@ html[data-mode="dark"] body.signin-foot .pub-footer{background:rgba(5,7,13,.82)}
 @media (prefers-reduced-transparency:reduce){
   .si-card{background:rgba(var(--si-rgb),.94);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
+
+/* Link to the public site for first-time visitors (Dec 2, 2026) */
+.si .fine.si-new{margin-top:16px;font-size:14px}
+.si .si-new a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px}

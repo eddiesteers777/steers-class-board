@@ -10,12 +10,14 @@
    The Calera account's three classes are unchanged.
 ========================================== */
 import { today, short, daysLeftInNineWeeks, nineWeeksOf, TERM_NAME } from "./schoolCal.js?v=59";
-import { nextUp } from "./standardsNext.js?v=58";
-import { MY_CLASSES, IS_CALERA, courseOf, watchLists, saveList } from "./myStandards.js?v=1";
+import { nextUp } from "./standardsNext.js?v=59";
+import { MY_CLASSES, IS_CALERA, courseOf, watchLists, saveList } from "./myStandards.js?v=2";
 import { parseStandardsList } from "./courseRules.js?v=1";
+import { STANDARDS } from "../data/standards.js?v=61";
+const SITE_CODES = new Set(Object.values(STANDARDS).flatMap((g) => (g.standards || []).map((x) => x.code)));   // these have a Plan page (std.html)
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
@@ -40,7 +42,7 @@ let progress = {}, dirty = false, saveTimer = 0;
 function save() {
     dirty = true; status("Saving…"); clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-        try { await store.save("standards/progress", progress); dirty = false; status(demo ? "This device only" : "Saved", "ok"); }
+        try { await store.save("standards/progress", progress); dirty = false; status(demo ? "This device only" : "Saved", "ok"); if (!demo) { if (store.rooms && store.rooms.uid && store.rooms.uid()) import("./aboutPublish.js?v=2").then((m) => m.refreshAbout(store, store.rooms.uid())).catch(() => {}); } }   // Class Page "What we are learning" follows the marks (Dec 1)
         catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")", "bad"); }
     }, 500);
 }
@@ -97,6 +99,7 @@ function stdRow(s, u) {
     const spec = u && u.specs[0];
     if (spec) { const m = /(no|yes|neutral|natural) calculator|calculator may or may not/i.exec(spec); if (m) top.appendChild(chip("note", /^no/i.test(m[0]) ? "No calculator" : /yes/i.test(m[0]) ? "Calculator" : "Calculator optional")); }
     top.appendChild(copyBtn(s.code + " " + s.text + (s.parts.length ? "\n" + s.parts.map((p) => p.l + ". " + p.text).join("\n") : "")));
+    if (SITE_CODES.has(s.code)) { const plan = el("a", "st-copy st-plan", "Plan"); plan.href = "std.html?code=" + encodeURIComponent(s.code) + (demo ? "&demo" : ""); plan.title = "Targets, vocabulary, misconceptions and a worked example for " + s.code; top.appendChild(plan); }
     row.appendChild(top);
     row.appendChild(el("p", "st-text", s.text));
     if (s.parts.length) {
@@ -187,7 +190,7 @@ function summary(C) {
     if (crit) tile(critTaught + " / " + crit, "critical (★) standards taught");
     tile(teaching.length ? teaching.slice(0, 3).join(", ") + (teaching.length > 3 ? "…" : "") : "None", "teaching right now");
     if (C.own) tile(String(new Set(C.standards.map((s) => s.domain)).size), "groups in your list");
-    else tile(String(C.units.length), C.course + " units in the district plan");
+    else tile(String(C.units.length), C.course + " units in the " + (IS_CALERA ? "district" : "course") + " plan");
 }
 /* ---------- next up: what the district order says comes next ---------- */
 const ORDN = ["", "1st", "2nd", "3rd", "4th"];
@@ -227,7 +230,7 @@ function nextPanel(C) {
         list.appendChild(li);
     });
     if (n.next.length) box.appendChild(list);
-    if (n.next.length > 4) box.appendChild(el("p", "st-nmore", "Then " + (n.next.length - 4) + " more, in district order below."));
+    if (n.next.length > 4) box.appendChild(el("p", "st-nmore", "Then " + (n.next.length - 4) + " more, in " + (IS_CALERA ? "district" : "teaching") + " order below."));
     const links = (label, codes) => { if (!codes.length) return; const p = el("p", "st-nopen"); p.appendChild(el("b", null, label)); codes.forEach((c, i) => { const a = el("button", "st-nlink", c); a.type = "button"; a.onclick = () => findRow(c); if (i) p.appendChild(document.createTextNode(", ")); p.appendChild(a); }); box.appendChild(p); };
     links("Marked Reteach: ", n.reteach);
     links("Left open in earlier " + n.unitWord.toLowerCase() + "s: ", n.left.map((x) => x.code));
@@ -309,7 +312,6 @@ const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
     $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
-    if (!IS_CALERA) { const t = document.querySelector('a[href="timeline.html"]'); if (t) t.remove(); }   // Timeline is still Calera-only
     watchLists(store, (l) => { LISTS = l; if (!editing) draw(); }, (e) => status("Could not load your lists (" + ((e && e.code) || "error") + ")", "bad"));
     store.watch("standards/progress", (snap) => {
         if (snap.pending || dirty) return;

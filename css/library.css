@@ -3,7 +3,14 @@
 .libbar input[type=search]{flex:1;min-width:240px;font:inherit;font-size:.95rem;color:var(--c-ink);background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:12px;padding:9px 14px}
 .nw>h2{margin-top:22px}
 .libwk{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:16px;margin:14px 0;overflow:hidden}
-.libwk>header{padding:16px 18px 10px}
+.libwk>header,.libwk>summary{padding:16px 18px 10px}
+.libwk>summary{list-style:none;cursor:pointer;position:relative;padding-right:52px}
+.libwk>summary::-webkit-details-marker{display:none}
+.libwk>summary::after{content:"";position:absolute;right:20px;top:22px;width:10px;height:10px;border-right:2.5px solid var(--c-mute);border-bottom:2.5px solid var(--c-mute);transform:rotate(45deg);transition:transform .15s}
+.libwk[open]>summary::after{transform:rotate(-135deg);top:26px}
+.libwk:not([open])>summary{padding-bottom:16px}
+.libwk>summary:hover h3{color:var(--s-acc,#1B4FBF)}
+.libwk>summary:focus-visible{outline:3px solid #7FAEDD;outline-offset:-3px;border-radius:16px}
 .libwk h3{font-family:var(--display);font-size:1.3rem;font-weight:700;line-height:1.2}
 .libwk h3 span{font-family:var(--ui);font-size:.9rem;font-weight:600;color:var(--c-mute);margin-left:6px}
 .libwk .libunit{font-weight:600;margin-top:4px}

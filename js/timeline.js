@@ -8,15 +8,16 @@
    ?demo keeps everything on this device only. ?cls=7th opens a class.
 ========================================== */
 import { STANDARDS } from "../data/standards.js?v=60";
+import { PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, today, short, daysLeftInNineWeeks, nineWeeksOf } from "./schoolCal.js?v=59";
 import * as T from "./timelineCore.js?v=3";
 import { drawMap } from "./timelineMap.js?v=2";
-import { mount as mountPick, bankNow } from "./timelinePick.js?v=4";
-import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=4";
+import { mount as mountPick, bankNow } from "./timelinePick.js?v=6";
+import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=7";
 import * as K from "./timelineLinks.js?v=2";
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
@@ -26,7 +27,6 @@ const say = (t) => { $("say").textContent = ""; requestAnimationFrame(() => { $(
 const CLASSES = [["8th", "8th Grade"], ["7th", "7th Grade"], ["8th-acc", "8th Accelerated"]];
 const MARKS = [["", "Not yet"], ["teaching", "Teaching"], ["taught", "Taught"], ["reteach", "Reteach"]];
 const MARK_NAME = Object.fromEntries(MARKS);
-const ORDN = ["1st", "2nd", "3rd", "4th"];
 
 const q0 = new URLSearchParams(location.search);
 let cls = CLASSES.some((c) => c[0] === q0.get("cls")) ? q0.get("cls") : (keep("tl-cls") || keep("std-cls") || "8th");
@@ -101,7 +101,8 @@ function card(code, li, idx, nowLane) {
         sb.appendChild(b);
         const when = ((progress[cls] || {})[code] || {}).d;
         if (st && when) sb.appendChild(el("span", "tl-when", short(when, { month: "short", day: "numeric" })));
-        if (st !== "taught" && st !== "teaching" && nowLane >= 0 && li < nowLane) sb.appendChild(chip("early", "Behind plan"));
+        // Dec 2 (audit fix 15): one "behind plan" count on the lane header, not a red tag on every card.
+        if (st !== "taught" && st !== "teaching" && nowLane >= 0 && li < nowLane) b.classList.add("behind"), b.title = "Behind plan: this nine weeks is over";
     }
     const B = bankNow(), n = B ? bankCounts(B, cls, code).all : null;
     const pb = el("button", "tl-probs" + (pick && inTray(pick.tray(), code) ? " in" : ""), pick && inTray(pick.tray(), code) ? "In tray ✓" : n == null ? "Problems" : n + " problems");
@@ -139,7 +140,7 @@ function setFloors(next) { floors = next; saveLater("f"); draw(); pick.redraw();
 /* ---------- the two views ---------- */
 const LEDE = {
     map: "Your year as a road: each stop is a unit, in your teaching order. Green stops are taught and the amber pin is where you are now. Tap a standard to see its problems.",
-    cards: "Every Alabama standard in teaching order, one lane per nine weeks. Drag a card by its handle to change the order. Tap the status to mark it. Tap a standard to see its problems and add it to an assignment.",
+    cards: "Every standard in teaching order, one lane per nine weeks. Drag a card by its handle to change the order. Tap the status to mark it. Tap a standard to see its problems and add it to an assignment.",
 };
 function setView(v) {
     if (v === view) return;
@@ -191,7 +192,9 @@ function draw() {
         if (q) head.appendChild(el("p", "tl-dates", short(q.start, { month: "short", day: "numeric" }) + " – " + short(q.end, { month: "short", day: "numeric" })));
         if (plan && plan.notes[li]) head.appendChild(el("p", "tl-note", plan.notes[li]));
         const d = T.laneDone(lane, cls, progress);
-        head.appendChild(el("p", "tl-frac", d.taught + " of " + d.total + " taught"));
+        const fr = el("p", "tl-frac", d.taught + " of " + d.total + " taught");
+        if (nowLane >= 0 && li < nowLane) { const behind = lane.filter((c) => { const m = markIn(cls, c); return m !== "taught" && m !== "teaching"; }).length; if (behind) fr.appendChild(el("span", "tl-behind", " · " + behind + " behind plan")); }
+        head.appendChild(fr);
         const bar = el("div", "pl-prog"); const bi = el("i"); bi.style.width = (d.total ? (100 * d.taught) / d.total : 0) + "%"; bar.appendChild(bi); head.appendChild(bar);
         col.appendChild(head);
         const list = el("div", "tl-list"); list.dataset.lane = li;
@@ -204,59 +207,14 @@ function draw() {
     const def = T.isDefault(cls, L);
     $("orderNote").textContent = def ? (T.isLocked(cls) ? "Locked order v" + T.PLAN[cls].v : "District unit order, split across the year") : "Your order" + (order[cls] && order[cls].at ? " · changed " + new Date(order[cls].at).toLocaleDateString([], { month: "short", day: "numeric" }) : "");
     $("reset").hidden = def;
-    $("reset").textContent = T.isLocked(cls) ? "Reset to the locked order" : "Reset to the district order";
-    nextPanel(L);
+    $("reset").textContent = T.isLocked(cls) ? "Reset to the locked order" : (PACK === "calera" ? "Reset to the district order" : "Reset to the course order");
+    // Dec 2 (audit fix 9, one place per job): Next up lives on the List tab only, so Order is just the lanes to drag.
+    $("next").hidden = true;
 }
 
 function seg() {
     const box = $("classes"); box.textContent = "";
     CLASSES.forEach(([k, label]) => { const b = el("button", null, label); b.type = "button"; b.setAttribute("aria-pressed", String(k === cls)); b.onclick = () => { cls = k; keep("tl-cls", k); menuFor = ""; draw(); pick.redraw(); }; box.appendChild(b); });
-}
-
-/* ---------- Next up, in the Timeline's order ---------- */
-function findCard(code) {
-    const n = document.getElementById("tl-" + code.replace(/[^A-Za-z0-9]+/g, "-")); if (!n) return;
-    n.scrollIntoView({ behavior: "smooth", block: "center" }); n.classList.add("tl-flash"); setTimeout(() => n.classList.remove("tl-flash"), 1700);
-}
-function nextPanel(L) {
-    const box = $("next"); box.textContent = "";
-    const n = T.timelineNext(cls, L, progress); if (!n) { box.hidden = true; return; } box.hidden = false;
-    const head = el("div", "st-nhead"), t = el("div");
-    t.appendChild(el("h2", null, "Next up"));
-    const d = today(), q = nineWeeksOf(d), left = q ? daysLeftInNineWeeks(d) : 0, meta = [];
-    if (q) meta.push(left + (left === 1 ? " school day" : " school days") + " left in the " + ORDN[q.n - 1] + " nine weeks");
-    meta.push(n.critLeft + " critical (★) " + (n.critLeft === 1 ? "standard" : "standards") + " not taught yet");
-    t.appendChild(el("p", "st-nmeta", meta.join(" · "))); head.appendChild(t); box.appendChild(head);
-    if (n.current) {
-        const now = el("p", "st-nnow"); now.appendChild(el("b", null, "Now: "));
-        now.appendChild(document.createTextNode(T.LANE_NAMES[n.current.lane] + (n.current.unit ? ", " + n.unitWord + " " + n.current.unit.id + ": " + n.current.unit.name : "")));
-        if (n.teaching.length) now.appendChild(document.createTextNode(" (teaching " + n.teaching.join(", ") + ")"));
-        box.appendChild(now);
-    }
-    if (!n.next.length) box.appendChild(el("p", "st-nnow", "Every standard from here on is marked Teaching or Taught."));
-    const list = el("ol", "st-nlist");
-    n.next.slice(0, 4).forEach((x) => {
-        const li = el("li"), top = el("div", "st-ntop");
-        const code = el("button", "st-code st-ncode", x.code); code.type = "button"; code.title = "Show " + x.code + " on the timeline"; code.onclick = () => findCard(x.code);
-        top.appendChild(code);
-        if (x.critical) top.appendChild(chip("crit", "★ Critical"));
-        top.appendChild(el("span", "st-nunit", T.LANE_NAMES[x.lane] + (x.unit ? " · " + n.unitWord + " " + x.unit.id + ": " + x.unit.name : "")));
-        const go = el("button", "st-nstart", "Start teaching"); go.type = "button"; go.onclick = () => setMark(x.code, "teaching");
-        top.appendChild(go); li.appendChild(top);
-        li.appendChild(el("p", "st-ntext", cut(x.text, 150)));
-        const nd = K.needsOf(x.code), fl = K.floorOf(cls, x.code, floors);
-        if (nd.length || fl.length) li.appendChild(el("p", "tl-nneeds", [nd.length ? "Builds on " + nd.map(needLabel).join(", ") : "", fl.length ? "Floor: " + fl.map(K.floorName).join(", ") : ""].filter(Boolean).join(" · ")));
-        list.appendChild(li);
-    });
-    if (n.next.length) box.appendChild(list);
-    if (n.next.length > 4) box.appendChild(el("p", "st-nmore", "Then " + (n.next.length - 4) + " more, in your timeline order."));
-    const links = (label, codes) => {
-        if (!codes.length) return; const p = el("p", "st-nopen"); p.appendChild(el("b", null, label));
-        codes.forEach((c, i) => { const a = el("button", "st-nlink", c); a.type = "button"; a.onclick = () => findCard(c); p.appendChild(a); if (i < codes.length - 1) p.appendChild(document.createTextNode(", ")); });
-        box.appendChild(p);
-    };
-    links("Marked Reteach: ", n.reteach);
-    links("Left open earlier in the timeline: ", n.left.map((x) => x.code));
 }
 
 /* ---------- keyboard moves ---------- */

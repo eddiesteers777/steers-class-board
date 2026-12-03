@@ -15,9 +15,9 @@
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
 import * as F from "./factCore.js?v=1";
-import { createKeeper } from "./fluencyKeep.js?v=1";
+import { createKeeper } from "./fluencyKeep.js?v=2";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=75";
+import { shortNames } from "./vaultCore.js?v=77";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
 
@@ -32,7 +32,7 @@ const one = (x) => (Math.round((+x || 0) * 10) / 10).toString();
 
 export async function mountFluency() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const rooms = demo ? demoRooms() : store.rooms;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     // Sign-in and the class list (data/weeks.js) load side by side, not one after the other (Nov 22: the page was slow to open).
@@ -77,7 +77,8 @@ export async function mountFluency() {
         drawList(out);
     }
     const skel = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; };
-    $("views").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; S.view = b.dataset.v; remember("view", S.view); S.err = ""; draw(); });
+    // each view button gets its own onclick, so the Students page row can open a view by link (?view=extra) the way it does on every other page
+    $("views").querySelectorAll("button[data-v]").forEach((b) => { b.onclick = () => { S.view = b.dataset.v; remember("view", S.view); S.err = ""; draw(); }; });
 
     function drawList(out) {
         const bar = el("div", "asBar");

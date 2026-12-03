@@ -18,14 +18,14 @@
    buttons" in the dock shows where Spotlight's corners and toolbar will sit over the slide.
    Model: js/slides.js. Drawing: js/slideView.js. The board side: js/boardApp.js (the Slides screen).
 ========================================== */
-import { SW, SH, MAX_SLIDES, MAX_DAILY, DAILY, INDEX, deckKey, newId, cleanDeck, cleanSlide, cleanEl, cleanIndex, newEl, mathBox, LAYOUTS, todaySlide, agendaSlide,
+import { SW, SH, MAX_SLIDES, MAX_DAILY, DAILY, INDEX, deckKey, newId, cleanDeck, cleanSlide, cleanEl, cleanIndex, newEl, mathBox, LAYOUTS, todaySlide, isOldToday, newToday, agendaSlide,
     fromPlan, liveContext, lessonDate, showList, revealSteps, countShown, sanitizeHtml, textOf, PALETTE, FONTS, SHAPES, GRADS, PATTERNS, LIVE, boxOf, shapePath, inkFor,
-    PANEL_MINS, cleanPanels, panelWords, bankSlide, walkSlide, FRAME, GRIDS, gridCells, gridSlide, snapToGrid, THEMES, themeId, cleanTheme, BLOCKS, newBlock, freeSpot, gradCss, isAurora } from "./slides.js?v=6";
-import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=6";
-import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, MIN_SOLID, swatchBg } from "./panelStyle.js?v=3";
+    PANEL_MINS, cleanPanels, panelWords, bankSlide, walkSlide, FRAME, GRIDS, gridCells, gridSlide, snapToGrid, THEMES, themeId, cleanTheme, BLOCKS, newBlock, freeSpot, gradCss, isAurora } from "./slides.js?v=7";
+import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=8";
+import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, swatchBg } from "./panelStyle.js?v=3";
 import { newItem, geom, MENU as MATH_MENU, parseStep, compileExpr, PLOT } from "./mathTools.js?v=1";
 import { STICKER_SETS, WORDS, WORD_COLORS, stickerFace } from "./stickers.js?v=1";
-import { gradOf, lookSeal, themeCols } from "./panels.js?v=44";
+import { gradOf, lookSeal, themeCols } from "./panels.js?v=53";
 
 const PAGE = Math.random().toString(36).slice(2, 10);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -277,8 +277,26 @@ function filmAnchor(f) {
     const r = vis.getBoundingClientRect();
     return { key: vis.dataset.key, id: vis.dataset.id, off: across ? r.left - fr.left : r.top - fr.top, across };
 }
+/* Nov 29 (Eddie: the Slides page "takes a while to load"): a week of slides is 30 or more pictures. The first few are
+   drawn with the list, so the open slide and the top of the list show at once; the rest follow a few at a time. */
+const FIRST_THUMBS = 8;
+let filmNew = 0, thumbLater = [], thumbGen = 0;
+function fillThumbs() {
+    const gen = ++thumbGen;
+    const step = () => {
+        if (gen !== thumbGen || !active) return;
+        thumbLater.splice(0, 4).forEach(([s, sig, tw, ph]) => {
+            if (!ph.isConnected) return;
+            let t = thumbs.get(s.id); if (!t || t.sig !== sig) { t = { sig, node: thumb(s, viewOpts({ edit: true, mark: false }), tw) }; thumbs.set(s.id, t); }
+            ph.replaceWith(t.node);
+        });
+        if (thumbLater.length) setTimeout(step, 16);
+    };
+    if (thumbLater.length) setTimeout(step, 16);
+}
 function drawFilm() {
     const f = $("slFilm"); if (!f) return;
+    filmNew = 0; thumbLater = [];
     // Nov 24 (Eddie: "every time I select one it goes back to the top"): keep the list where it is across the redraw
     const keepTop = f.scrollTop, keepLeft = f.scrollLeft, anchor = f.childElementCount ? filmAnchor(f) : null;
     f.textContent = ""; spotIds = inSpot();
@@ -317,6 +335,7 @@ function drawFilm() {
             if (out) on.scrollIntoView({ block: "nearest", inline: "nearest" });
         }
     }
+    fillThumbs();
 }
 /** Narrower screens (css/slidedit.css): at 1180px the slide list is thinner; at 860px it runs across under the slide. */
 const narrow = window.matchMedia("(max-width:860px)"), midSize = window.matchMedia("(max-width:1180px)");
@@ -335,8 +354,13 @@ function filmItem(key, s, i) {
     const b = el("button", "sft"); b.type = "button"; b.setAttribute("aria-label", "Slide " + (i + 1) + ": " + slideName(s) + (s.hide ? " (hidden on the board)" : ""));
     b.setAttribute("aria-current", String(cur.key === key && cur.id === s.id));
     const tw = narrow.matches ? 120 : midSize.matches ? 150 : 176, sig = JSON.stringify([s, (A.S.look || {}).theme, (A.S.look || {}).bg, lesson, images ? images.version() : 0, tw]);
-    let t = thumbs.get(s.id); if (!t || t.sig !== sig) { t = { sig, node: thumb(s, viewOpts({ edit: true, mark: false }), tw) }; thumbs.set(s.id, t); }
-    b.appendChild(t.node);
+    let t = thumbs.get(s.id);
+    if (t && t.sig === sig) b.appendChild(t.node);
+    else if (filmNew++ < FIRST_THUMBS || (cur.key === key && cur.id === s.id)) { t = { sig, node: thumb(s, viewOpts({ edit: true, mark: false }), tw) }; thumbs.set(s.id, t); b.appendChild(t.node); }
+    else {   // drawn a moment later (fillThumbs), in a box of the same size so nothing moves
+        const ph = el("div", "slthumb"); ph.style.width = tw + "px"; ph.style.height = Math.round(SH * tw / SW) + "px";
+        b.appendChild(ph); thumbLater.push([s, sig, tw, ph]);
+    }
     const pk = key + "|" + s.id, ticked = picks.has(pk);
     if (ticked) it.classList.add("picked");
     b.onclick = (e) => { if (selMode || e.shiftKey || e.ctrlKey || e.metaKey) togglePick(key, s.id, e.shiftKey); else openSlide(key, s.id); };
@@ -1098,6 +1122,80 @@ function themeMenu(p) {
     p.appendChild(rr);
     p.appendChild(btn("spi", icon("every") + "<span>Use this theme on every slide of this day</span>", () => { closePop(); const s1 = S0() || s; setTh(s1.th, true, isAurora(s1.bg) ? s1.bg : null); toast("Every slide here wears this theme now."); }));
 }
+/* ---------- one block's own look (Nov 29, Eddie: "make each section were I can edit the look of them like you can for the
+   other panels in spotlight view"): the same colors, finishes, corners and how solid as a panel's Settings, on top of the slide's theme. ---------- */
+function blockStyleMenu(p, ids) {
+    const s = S0(); if (!s) return;
+    const blocks = s.els.filter((e) => ids.includes(e.id)); if (!blocks.length) return;
+    const own = cleanTheme(blocks[0].th), cur0 = own || cleanTheme(s.th), base = cur0 || { c: "paper", f: "glass", o: 55, r: "soft" };
+    const again = () => setTimeout(() => { const b = [...document.querySelectorAll(".tb")].find((x) => x.textContent.trim() === "Style"); if (b && !pop) openPop(b, (q) => blockStyleMenu(q, ids), "wide"); }, 0);
+    const put = (th) => { closePop(); change((sl) => sl.els.forEach((e) => { if (ids.includes(e.id)) { if (th) e.th = JSON.parse(JSON.stringify(th)); else delete e.th; } })); again(); };
+    const set = (x) => put(Object.assign({}, base, x));
+    p.classList.add("sthemes");
+    p.appendChild(el("p", "spnote spfirst", (blocks.length > 1 ? "These " + blocks.length + " blocks'" : "This block's") + " own look, like a panel's Settings in Spotlight. The rest of the slide keeps its theme."));
+    const top = el("div", "srow");
+    top.appendChild(btn("spchip" + (own ? "" : " on"), "Match the slide", () => put(null), "Wear the slide's theme again"));
+    PANEL_PRESETS.forEach(([n, c, f, o]) => top.appendChild(btn("spchip" + (own && own.c === c && own.f === f && own.o === o ? " on" : ""), n, () => put({ c, f, o, r: base.r }))));
+    p.appendChild(top);
+    p.appendChild(el("p", "sph", "Color"));
+    const look = themeCols(((A && A.S && A.S.look) || {}).theme || "navy");
+    const cr = el("div", "sthsw");
+    PANEL_COLORS.forEach(([c, n]) => { const b = btn("sthc" + (own && own.c === c ? " on" : ""), "", () => set({ c }), n); b.style.background = swatchBg(c, look); cr.appendChild(b); });
+    p.appendChild(cr);
+    p.appendChild(el("p", "sph", "Finish"));
+    const fr = el("div", "srow");
+    PANEL_FINISHES.forEach(([f, n, sub]) => fr.appendChild(btn("spchip" + (own && own.f === f ? " on" : ""), n, () => set({ f }), sub)));
+    p.appendChild(fr);
+    const rr = el("div", "srow");
+    PANEL_CORNERS.forEach(([r, n]) => rr.appendChild(btn("spchip" + (own && own.r === r ? " on" : ""), n + " corners", () => set({ r }))));
+    const lab = el("label", "sthsolid"); lab.appendChild(el("span", null, "How solid"));
+    const rg = el("input"); rg.type = "range"; rg.min = String(MIN_SOLID); rg.max = "100"; rg.step = "1"; rg.value = String(base.o);
+    rg.onchange = () => set({ o: +rg.value }); lab.appendChild(rg); rr.appendChild(lab);
+    p.appendChild(rr);
+    if (!own) return;
+    p.appendChild(btn("spi", icon("every") + "<span>Use this look on every block of this slide</span>", () => {
+        closePop(); change((sl) => sl.els.forEach((e) => { if (e.gl) e.th = JSON.parse(JSON.stringify(own)); })); toast("Every block on this slide wears this look now.");
+    }));
+    const named = blocks.filter((e) => e.hd).map((e) => e.hd);
+    if (named.length) p.appendChild(btn("spi", icon("every") + "<span>Use on " + (named.length > 1 ? "these blocks" : "\u201c" + named[0] + "\u201d") + " every day this week</span>", () => { closePop(); styleWeek(named, own); }));
+}
+/** Nov 29: the old Today slides of this week (every class, every day) become the new one. Hand-changed ones are left alone. */
+async function upgradeToday() {
+    const w = weekObj(lesson.week); if (!w) return;
+    toast("Making the new Today slides…"); await flush();
+    let n = 0, fail = 0;
+    for (const c of Object.keys(w.classes || {})) for (let day = 0; day < 5; day++) {
+        const key = deckKey(w.id, c, day), swap = (d) => { let hit = false; d.slides = d.slides.map((x) => (isOldToday(x) ? ((hit = true), newToday(x)) : x)); return hit; };
+        if (decks[key] && decks[key].ready) { const d = deckOf(key); if (d && d.slides.some(isOldToday)) { if (changeDeck(key, swap)) n++; else fail++; } continue; }
+        const data = await readOnce("slides/" + key);
+        if (data === undefined) { fail++; continue; }
+        if (!data) continue;
+        const d = cleanDeck(data); if (!swap(d)) continue;
+        try { await A.store().save("slides/" + key, Object.assign(d, { at: Date.now(), by: PAGE })); n++; } catch (e) { fail++; }
+    }
+    draw();
+    toast(n ? "New Today slide on " + n + (n === 1 ? " lesson" : " lessons") + (fail ? ". " + fail + " could not be reached; try again." : ".") : fail ? "Not saved. Your slides could not be reached; try again." : "No old Today slides this week.");
+}
+/** The same look on the blocks with the same heading on every day of this week, for this class ("Bell Ringer" Monday to Friday). */
+async function styleWeek(names, th) {
+    toast("Styling the week…"); await flush();
+    let n = 0, fail = 0;
+    const paint = (d) => { let hit = false; d.slides.forEach((sl) => sl.els.forEach((e) => { if (e.gl && e.hd && names.includes(e.hd)) { e.th = JSON.parse(JSON.stringify(th)); hit = true; } })); return hit; };
+    for (let day = 0; day < 5; day++) {
+        const key = deckKey(lesson.week, lesson.cls, day);
+        if (decks[key] && decks[key].ready) {   // open here: change it in place, with Undo
+            const d = deckOf(key); if (d && d.slides.some((sl) => sl.els.some((e) => e.gl && e.hd && names.includes(e.hd)))) { if (changeDeck(key, paint)) n++; else fail++; }
+            continue;
+        }
+        const data = await readOnce("slides/" + key);
+        if (data === undefined) { fail++; continue; }
+        if (!data) continue;
+        const d = cleanDeck(data); if (!paint(d)) continue;
+        try { await A.store().save("slides/" + key, Object.assign(d, { at: Date.now(), by: PAGE })); n++; } catch (e) { fail++; }
+    }
+    draw();
+    toast(n ? "Done on " + n + (n === 1 ? " day" : " days") + (fail ? ". " + fail + " could not be reached; try again." : ".") : fail ? "Not saved. Your slides could not be reached; try again." : "No other day has a block with that name.");
+}
 /* ---------- panels per slide (Spotlight opens them when it reaches the slide) ---------- */
 function panelsMenu(p) {
     const s = S0(); if (!s) return;
@@ -1152,7 +1250,7 @@ async function openBank(mode) {
 
     let mods;
     try {
-        mods = await Promise.all([import("./stdBank.js?v=6"), import("./weekSheets.js?v=61"), import("../data/standards.js?v=60"),
+        mods = await Promise.all([import("./stdBank.js?v=7"), import("./weekSheets.js?v=61"), import("../data/standards.js?v=60"),
             walk ? import("./walkBank.js?v=16") : null, walk ? import("./stepPlayer.js?v=8") : null]);
     } catch (e) { body.textContent = ""; body.appendChild(el("p", "spk-wait", "The bank didn't load. Check the connection and try again.")); return; }
     const [sb, ws, st, wb, spm] = mods, rich = ws.rich;
@@ -1307,6 +1405,7 @@ function drawTools() {
     tb(g, "layout", "Grid: a new slide of glass blocks, or snap this slide's blocks into one", (e, b) => openPop(b, (p) => gridMenu(p, cur.key || lessonKey())), { text: "Grid", menu: 1, dis: !canEdit(cur.key || lessonKey()) });
     tb(g, "panels", s && s.pn ? "Panels for this slide: " + panelWords(s.pn) : "Open a timer, learning target or agenda when Spotlight reaches this slide", (e, b) => openPop(b, panelsMenu), { text: "Panels", menu: 1, on: !!(s && s.pn), dis: !ready }).id = "slPanelsBtn";
     tb(g, "bank", "Slides from the standards bank: practice problems or a Show Steps walkthrough", (e, b) => openPop(b, bankMenu), { text: "Bank", menu: 1, dis });
+    if (s && ready && isOldToday(s)) tb(g, "every", "This is the old Today slide. Swap in the new one (each section with its own Style) on every class's Today slide this week", () => upgradeToday(), { text: "New Today look", cls: "tnewtoday" });
     const gb = btn("tb tghost" + (ghostOn ? " on" : ""), "<i class='tsw'></i><span>Spotlight buttons</span>", () => setGhost(!ghostOn), ghostOn ? "Hide where Spotlight's buttons sit" : "Show where Spotlight's buttons will sit over this slide");
     gb.setAttribute("aria-pressed", String(ghostOn)); grp("spotg").appendChild(gb);
     if (!ready) { bar.appendChild(el("span", "thint", s ? "Getting your slides…" : "Add a slide to start.")); return; }
@@ -1314,6 +1413,7 @@ function drawTools() {
     const H = inCtx ? cx : bar;
     if (!inCtx) tb(grp("tdone"), "check", "Done with this block", () => { if (editing) finishEdit(); sel = []; drawSel(); drawTools(); }, { text: "Done", cls: "tdoneb" });
     const boxes = list.filter((e) => e.k === "bx");
+    if (boxes.length && boxes.length === list.length && boxes.every((e) => e.gl)) tb(grp("fmt", H), "theme", "Style: this block's own color, finish, see-through and corners", (e, b) => openPop(b, (p) => blockStyleMenu(p, boxes.map((x) => x.id)), "wide"), { text: "Style", menu: 1, cls: "tstyle", on: boxes.some((x) => x.th) });
     if (boxes.length) formatText(grp("fmt", H), boxes, tb);
     if (one && one.k === "ln") formatLine(grp("fmt", H), one, tb);
     if (one && one.k === "tb") formatTable(grp("fmt", H), one, tb);

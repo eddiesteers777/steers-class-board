@@ -3,7 +3,7 @@
    One drawing for every place a slide shows: the board, the Remote's picture, the Board Builder's
    canvas and its little slide pictures. A slide is drawn at 1600 x 900 and scaled to fit (fitSlide).
 ========================================== */
-import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=6";
+import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=7";
 import { PANEL_COLORS } from "./panelStyle.js?v=3";
 import { drawItem, geom } from "./mathTools.js?v=1";
 import { stickerFace } from "./stickers.js?v=1";
@@ -101,7 +101,7 @@ export function paintTheme(n, th, look) {
 }
 /** A glass block (gl): a panel-look card in the slide's theme, its heading in the panel's own style. */
 function drawGlass(e, o) {
-    const d = div("sle slbx slgl" + (e.gl === 2 ? " slacc" : "")), dark = paintTheme(d, o.th, o.look);
+    const d = div("sle slbx slgl" + (e.gl === 2 ? " slacc" : "") + (e.th ? " slown" : "")), dark = paintTheme(d, e.th || o.th, o.look);   // a block's own look wins (Nov 29)
     const ink = e.fc || (dark ? "#f4f7fb" : "#14213d");
     let top = 0;
     const hs = Math.max(24, Math.min(56, Math.round(e.fs * 0.72)));
@@ -110,6 +110,13 @@ function drawGlass(e, o) {
         top = Math.round(hs * 1.9); h.style.height = top + "px"; d.appendChild(h);
     }
     const pad = e.pad, side = Math.round(pad + 6);
+    if (e.tm) {   // the bellringer timer: a still picture here; the board puts its live countdown in .sltmh (js/boardApp.js)
+        const h = div("sltmh"); h.style.left = side + "px"; h.style.right = side + "px"; h.style.top = (e.hd ? top : pad) + "px"; h.style.bottom = pad + "px";
+        h.style.fontSize = e.fs + "px"; h.style.color = ink;
+        const sec = (o.live && o.live.bellsec) || 300, c = div("sltmc"); c.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+        const bar = div("sltmb"), bt = div("sltmbt"); bar.appendChild(div("sltmbf")); bt.appendChild(div("sltmgo")); bt.lastChild.textContent = "Start"; bt.appendChild(div("sltmrs")); bt.lastChild.textContent = "Reset";
+        h.append(c, bar, bt); d.appendChild(h); return d;
+    }
     textIn(d, e, o, { l: side, r: side, t: (e.hd ? top - Math.round(pad * 0.35) : pad), b: pad }, ink, "Double-click to type");
     return d;
 }
@@ -258,24 +265,41 @@ export function renderSlide(slide, o) {
  * Live fields fill a different amount of words each day, so a box that fits Monday's agenda still fits Thursday's.
  * Needs the slide on the page (sizes are measured); runs again once the fonts have loaded.
  */
-export function fitText(root) {
-    if (!root || !root.isConnected) return;
-    root.querySelectorAll(".sltx").forEach((t) => {
+export function fitText(root) { fitMany([root]); }
+function fitMany(roots) {
+    // Nov 29 (slow Slides page): set every box first, then measure them all at once, so the page lays out once for
+    // the whole slide instead of once per box. Only a box that overflows pays for the shrink search.
+    const boxes = [];
+    roots.forEach((root) => root && root.isConnected && root.querySelectorAll(".sltx").forEach((t) => {
         const inner = t.firstChild; if (!inner || inner.isContentEditable || inner.querySelector("[contenteditable]")) return;
         const want = +t.dataset.fs || parseFloat(t.style.fontSize) || 32; t.dataset.fs = want;
-        t.style.fontSize = want + "px";
+        t.style.fontSize = want + "px"; boxes.push([t, inner, want]);
+    }));
+    const over = [];
+    boxes.forEach(([t, inner, want]) => {
         const room = t.clientHeight, roomW = t.clientWidth; if (room < 4) return;
-        const fits = () => inner.offsetHeight <= room + 1 && inner.scrollWidth <= roomW + 1;
-        if (fits()) return;
-        let lo = want * 0.4, hi = want;
-        for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; t.style.fontSize = mid + "px"; if (fits()) lo = mid; else hi = mid; }
-        t.style.fontSize = Math.floor(lo * 10) / 10 + "px";
+        if (!(inner.offsetHeight <= room + 1 && inner.scrollWidth <= roomW + 1)) over.push([t, inner, want, room, roomW]);
     });
+    // The shrink search runs for every overflowing box side by side: 7 layouts in all, however many boxes.
+    const fits = ([t, inner, , room, roomW]) => inner.offsetHeight <= room + 1 && inner.scrollWidth <= roomW + 1;
+    over.forEach((b) => { b.lo = b[2] * 0.4; b.hi = b[2]; });
+    for (let i = 0; i < 7 && over.length; i++) {
+        over.forEach((b) => { b.mid = (b.lo + b.hi) / 2; b[0].style.fontSize = b.mid + "px"; });
+        over.forEach((b) => { if (fits(b)) b.lo = b.mid; else b.hi = b.mid; });
+    }
+    over.forEach((b) => { b[0].style.fontSize = Math.floor(b.lo * 10) / 10 + "px"; });
 }
+/* All the slides that asked in one frame are fitted together (a lesson's slide list asks once per picture). */
+let fitQ = null;
 function fitTextSoon(root) {
-    requestAnimationFrame(() => fitText(root));
-    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(() => fitText(root));
+    if (!fitQ) { fitQ = new Set(); requestAnimationFrame(() => { const q = fitQ; fitQ = null; fitMany([...q]); }); }
+    fitQ.add(root);
+    if (document.fonts && document.fonts.status !== "loaded") {
+        if (!fontQ) { fontQ = new Set(); document.fonts.ready.then(() => { const q = fontQ; fontQ = null; fitMany([...q]); }); }
+        fontQ.add(root);
+    }
 }
+let fontQ = null;
 /** Scale a drawn slide to fit its host, centred; again whenever the host changes size. Returns the scale now. */
 export function fitSlide(host, root) {
     fitText(root); fitTextSoon(root);

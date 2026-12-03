@@ -5,8 +5,8 @@
    its own skill (so the assignment stays grouped by standard). Problems come from Anchor's standards bank only.
    Tray shape (kept on this device, per class): { items: [{ code, lv: [1, 2], need: 4, w: 1 }] }
 ========================================== */
-import * as C from "./assignCore.js?v=7";
-import { inClass } from "./stdBank.js?v=6";
+import * as C from "./assignCore.js?v=8";
+import { inClass } from "./stdBank.js?v=7";
 import { isFoundational, problemsFor, nameOf } from "./foundBank.js?v=2";
 
 export const FLOOR_N = 12;   // problems drawn from a floor (foundational) skill, made from numbers in js/foundBank.js

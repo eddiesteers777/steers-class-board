@@ -6,9 +6,9 @@
    Nothing here is student-visible, and nothing goes on the board.
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
-import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=6";
+import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import * as G from "./gradeCore.js?v=4";
-import { shortNames } from "./vaultCore.js?v=75";
+import { shortNames } from "./vaultCore.js?v=77";
 import { buildProgress, BAND_WORD } from "./progress.js?v=4";
 import { lineChart } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -26,7 +26,7 @@ const TERMS = SCHOOL_YEAR.nineWeeks;
 
 export async function mountGrades() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER);
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
@@ -36,10 +36,12 @@ export async function mountGrades() {
     const D = { rosters: null, setupRaw: null, items: null, skip: [], hand: new Map(), asgIndex: [], asg: new Map(), dataIndex: null, imports: new Map() };
 
     // ---------- controls ----------
-    PER.forEach(([p]) => { const b = btn(null, p + " period", () => { S.period = p; remember("period", p); saveSharedPeriod(p); if (S.view === "item") S.view = "table"; draw(); }); b.dataset.k = p; $("periodTabs").append(b); });
+    // a click that lands while the page is still loading only sets the view; the first draw after loading shows it
+    let booted = false; const redraw = () => { if (booted) draw(); };
+    PER.forEach(([p]) => { const b = btn(null, p + " period", () => { S.period = p; remember("period", p); saveSharedPeriod(p); if (S.view === "item") S.view = "table"; redraw(); }); b.dataset.k = p; $("periodTabs").append(b); });
     TERMS.forEach((t) => { const o = el("option", null, ord(t.n) + " nine weeks"); o.value = t.n; $("term").append(o); });
-    $("term").value = S.term; $("term").onchange = () => { S.term = +$("term").value; remember("term", S.term); if (S.view === "item") S.view = "table"; draw(); };
-    [...$("views").children].forEach((b) => { b.onclick = () => { S.view = b.dataset.v; draw(); }; });
+    $("term").value = S.term; $("term").onchange = () => { S.term = +$("term").value; remember("term", S.term); if (S.view === "item") S.view = "table"; redraw(); };
+    [...$("views").children].forEach((b) => { b.onclick = () => { S.view = b.dataset.v; redraw(); }; });
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
@@ -89,6 +91,7 @@ export async function mountGrades() {
     const catOf = (st, id) => st.cats.find((c) => c.id === id) || st.cats[0];
     const bandOf = (v, st) => { if (v == null) return ""; const L = G.letter(v, st.scale), i = st.scale.findIndex((x) => x[0] === L); return i <= 1 ? "ok" : i < st.scale.length - 1 ? "mid" : "no"; };
     const ready = () => D.rosters && D.setupRaw && D.items && D.dataIndex && ![...D.asg.values()].some((x) => x === null);
+    booted = true;
 
     function draw() {
         // Never pull a score box out from under the teacher's typing: hold the redraw until they leave the list.
@@ -134,7 +137,7 @@ export async function mountGrades() {
             tile(String(under.length), "under " + Math.round(cMin * 100) + "%", under.length ? short(under.map((r) => r.s).join(", "), 60) : "Everyone with a grade is at C or above"),
             tile(String(blanks), "blank scores", "On columns you type in. Blank is left out, never a 0"));
         out.append(tiles);
-        if (!G.weighted(st)) out.append(note("No category weights are set, so the grade is total points. Your syllabus names Homework, Class Work, and Quizzes & Tests but gives no percentages. ", "Set weights", () => { S.view = "setup"; draw(); }));
+        if (!G.weighted(st)) out.append(note("No category weights are set, so the grade is total points. Add your school's percentages to switch to a weighted average. ", "Set weights", () => { S.view = "setup"; draw(); }));
         if (nCand) out.append(note(nCand + (nCand === 1 ? " new score set is" : " new score sets are") + " ready to bring in. ", "Add scores", () => { S.view = "add"; draw(); }));
         const bar = el("div", "gbBar2");
         bar.append(el("p", "gbHint", "Big number: the grade. Small: how much was done. Tap a name for the student, a column or score to enter or fix."));
@@ -313,7 +316,7 @@ export async function mountGrades() {
         const draft = JSON.parse(JSON.stringify(st));
         out.append(el("h2", "gbH2", "Setup"));
         const cats = el("section", "gbCard"); cats.append(el("h3", null, "Categories and weights"));
-        cats.append(el("p", "gbHint", "From your 2026-27 syllabus: Homework, Class Work (class assignments, activities, DeltaMath, Magma Math), and Quizzes & Tests. It gives no percentages, so the weights start blank and the grade is total points. Enter your school's weights to switch to a weighted average."));
+        cats.append(el("p", "gbHint", "Homework, Class Work, and Quizzes & Tests are filled in to start. Rename, add or remove categories to match your syllabus. With no percentages the grade is total points; enter your school's weights to switch to a weighted average."));
         const list = el("div", "gbCats"), total = el("p", "gbTotal");
         const paintTotal = () => { const t = draft.cats.reduce((s, c) => s + (+c.w || 0), 0); total.textContent = t ? "Weights add to " + t + "%" + (t === 100 ? "." : ". They don't have to add to 100; each is used as a share of the total.") : "No weights: total points."; total.dataset.v = t && t !== 100 ? "mid" : ""; };
         const paint = () => {

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/builder.css?v=66">
+    <link rel="stylesheet" href="css/builder.css?v=69">
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/topbar.css?v=2">
     <meta name="theme-color" content="#081B45">
@@ -23,14 +23,13 @@
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <span class="live" id="status" role="status">Connecting…</span>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
-        <a class="btn" href="remote.html" style="text-decoration:none">Open Remote</a>
     </header>
     <script src="js/topbar.js?v=2"></script>
     <main>
         <h1>Week Builder</h1>
-        <p class="sub">Pick a week and a class, fix or add bellringer problems, then print the bellringer sheet, its key, the guided notes, the study guide and speed dating straight from this page. Your changes save only to your private account.</p>
+        <p class="sub">Pick a class, fix or add bellringer problems, then print the bellringer sheet, its key, the guided notes, the study guide and speed dating straight from this page. Your changes save only to your private account.</p>
         <div class="bpick">
-            <label class="field"><span>Week</span><select id="weekSel" aria-label="Week"></select></label>
+            <label class="field bw-week"><span>Week</span><select id="weekSel" aria-label="Week"></select></label>
             <label class="field"><span>Class</span><select id="classSel" aria-label="Class"></select></label>
             <button class="btn go" id="printSheet" type="button">Print student sheet</button>
             <button class="btn" id="printKey" type="button">Print teacher key</button>
@@ -79,8 +78,8 @@
         <p class="sub" id="moreNone">This class has no quiz, modified, sub day or early-finisher papers in this week yet. They come in with the week file Claude builds.</p>
         <div class="bpick" id="moreBar"></div>
         <ul class="bcheck" id="pageWarn" aria-live="polite"></ul>
-        <h2>Preview</h2>
-        <div class="papers">
+        <h2 class="bprevh">Preview <button class="btn ghost sm" id="prevTog" type="button" aria-controls="papersBox" aria-expanded="false">Show the papers</button></h2>
+        <div class="papers folded" id="papersBox">
             <div id="paperSheet"><h3>Student sheet</h3></div>
             <div id="paperKey"><h3>Teacher key (never post or link)</h3></div>
             <div id="paperNotes"><h3>Guided notes, student copy</h3></div>
@@ -94,14 +93,19 @@
     </main>
     <script type="module">
         import { WEEKS as PUBLISHED } from "./data/weeks.js?v=64";
-        import { watchPrivateWeeks } from "./js/weeksLive.js?v=58";
+        import { watchPrivateWeeks } from "./js/weeksLive.js?v=59";
+        // Dec 2 (audit fix 13): the paper preview folds away (it made this page ~10,000px). Printing never needs it open.
+        { const box = document.getElementById("papersBox"), tog = document.getElementById("prevTog");
+          const set = (open) => { box.classList.toggle("folded", !open); tog.setAttribute("aria-expanded", String(open)); tog.textContent = open ? "Hide the papers" : "Show the papers"; try { localStorage.setItem("ab.builderPreview", open ? "1" : "0"); } catch (e) { /* private window */ } };
+          let first = false; try { first = localStorage.getItem("ab.builderPreview") === "1"; } catch (e) { /* none */ }
+          set(first); tog.onclick = () => set(box.classList.contains("folded")); }
         let WEEKS = PUBLISHED;
-        import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet, pageCheck } from "./js/moreSheets.js?v=64";
-        import { papersFor } from "./js/weekPapers.js?v=2";
-        import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=61";
+        import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet, pageCheck } from "./js/moreSheets.js?v=69";
+        import { papersFor, homeworkFile } from "./js/weekPapers.js?v=7";
+        import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=66";
         // ?demo runs on this device only, like the guest teacher page: nothing is saved to any account.
         const demo = new URLSearchParams(location.search).has("demo");
-        const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=58");
+        const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=60");
         const $ = (id) => document.getElementById(id);
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
@@ -124,7 +128,17 @@
             cid = week.classes[keep] ? keep : Object.keys(week.classes)[0]; $("classSel").value = cid;
             $("saved").textContent = saved[id] ? "Showing your saved changes for this week." : "Showing the published week.";
             draw();
+            history.replaceState(null, "", "?week=" + id + (cid ? "&class=" + encodeURIComponent(cid) : "") + (demo ? "&demo" : ""));
+            window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = { id, label: week.label, approved: true } }));
         }
+        // Dec 1: the Plan row's week picker (js/planNav.js) picks the week. A week that is not built yet has nothing to print,
+        // so the Print step for it opens instead.
+        window.planWeekGo = (w) => {
+            if (!w || !w.id) return false;
+            if (dirty && !confirm("Leave without saving your changes?")) return false;
+            if (!published(w.id)) { location.href = "review.html?week=" + w.id + "&step=print" + (demo ? "&demo" : ""); return false; }
+            $("weekSel").value = w.id; openWeek(w.id);
+        };
         function touch() { dirty = true; $("saved").textContent = "Not saved yet."; preview(); }
         function field(id, key, fallback) {
             const b = cls().bellringer || {}; $(id).value = b[key] || ""; $(id).placeholder = fallback;
@@ -201,7 +215,7 @@
         function moreList(c) {
             const out = MORE.slice(), at = MORE.findIndex((m) => m[0] === "modhw");
             if (c.homework && (c.homework.days || []).length) {   // the class's own homework packet (8th) or extra practice (7th), first
-                const name = c.homework.file || (cid === "7th" ? "Extra Practice" : "Homework Packet (Due Thursday)"), word = cid === "7th" ? "extra practice" : "homework packet";
+                const name = homeworkFile(c, cid), word = cid === "7th" ? "extra practice" : "homework packet";
                 out.unshift(["hw", word.charAt(0).toUpperCase() + word.slice(1), () => true, (w, k) => homeworkSheet(w, k), "0 Weekly - " + name, null],
                     ["hwkey", word.charAt(0).toUpperCase() + word.slice(1) + " key", () => true, (w, k) => homeworkKey(w, k), "0 Weekly - TEACHER KEY - " + name.replace(/\s*\(Due[^)]*\)/i, ""), null]);
             }
@@ -280,7 +294,7 @@
             const box = $(BOX[which] || "paper_" + which), sh = box && box.querySelector(".sheet"); if (!sh) return;
             const name = titleFor(which);
             const was = btn.textContent; btn.disabled = true; btn.textContent = "Making the Word file…";
-            try { const W = await import("./js/wordDoc.js?v=2"); W.saveFile(await W.sheetToDocx(sh, { title: name }), W.fileName(name)); status("Word file saved to your Downloads", "ok"); }
+            try { const W = await import("./js/wordDoc.js?v=5"); W.saveFile(await W.sheetToDocx(sh, { title: name }), W.fileName(name)); status("Word file saved to your Downloads", "ok"); }
             catch (e) { status("The Word file could not be made: " + e.message, "bad"); }
             finally { btn.disabled = false; btn.textContent = was; }
         }
@@ -342,6 +356,6 @@
             });
         }
     </script>
-    <script type="module">import { mountPlanNav } from "./js/studentsNav.js?v=6"; mountPlanNav("builder.html");</script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=3"; mountPlanNav("builder.html");</script>
 </body>
 </html>

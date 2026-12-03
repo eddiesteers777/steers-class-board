@@ -11,6 +11,10 @@ checked the same way, added after Set 1 so no earlier id moves. "src" is Gemini'
 
 more_2026_11_set3.json (Nov 27, 2026) is Set 3: 9 more Gemini problems per standard (837 for 7th, 8th and Algebra I),
 checked the same way and added after Set 2, so no earlier id moves. 6th Set 3 is appended to g6.json.
+
+more_2026_12_set4.json (Dec 3, 2026) is Set 4: 9 more Gemini problems per standard, staged by import_set4.py (fractions set in
+board notation, a few problems held back and sent for repair), added after Set 3. 6th Set 4 is appended to g6.json the same way.
+Hints for Set 4 are in hints_2026_12.json (not built into the bank: nothing shows a hint yet).
 """
 import json, os
 
@@ -19,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def more(course):
     out = []
-    for name in ("more_2026_11.json", "more_2026_11_set2.json", "more_2026_11_set3.json"):
+    for name in ("more_2026_11.json", "more_2026_11_set2.json", "more_2026_11_set3.json", "more_2026_12_set4.json"):
         with open(os.path.join(HERE, name), encoding="utf-8") as f:
             out += [{k: v for k, v in x.items() if k != "src"} for x in json.load(f).get(course, [])]
     return out

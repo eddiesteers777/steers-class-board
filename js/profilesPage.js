@@ -4,8 +4,8 @@
    and the roster, and shows each student's level, XP, banked coins, badges and every topic's
    accuracy over time. ?demo shows made-up students in this tab and saves nothing.
 ========================================== */
-import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=6";
-import { shortNames } from "./vaultCore.js?v=75";
+import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
+import { shortNames } from "./vaultCore.js?v=77";
 import * as PC from "./profileCore.js?v=2";
 import * as F from "./factCore.js?v=1";
 import * as TC from "./trackCore.js?v=2";
@@ -19,7 +19,7 @@ const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7
 
 export async function mountProfiles() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=58");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const PER = demo ? DEMO_PERIODS : (await import("../data/weeks.js?v=64")).PERIODS;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], view: remember("view") || "students" };
@@ -61,7 +61,8 @@ export async function mountProfiles() {
         tile(String(sums.reduce((n, s) => n + s.lv, 0)), "locks cracked", "all students together");
         tile(sums.length ? (sums.reduce((n, s) => n + s.lv, 0) / sums.length).toFixed(1) : "–", "average level");
         tile(String(sums.reduce((n, s) => n + s.b.length, 0)), "badges earned");
-        if (played.length) out.append(tiles);
+        // Dec 2 (audit fix 10): Topics shows only its table; the four tiles live on Game levels, one place.
+        if (played.length && S.view !== "topics") out.append(tiles);
         if (S.view === "topics") return topicsView(out, rows);
         const list = el("div", "pfList");
         rows.sort((a, b) => (b.kid ? 1 : 0) - (a.kid ? 1 : 0) || a.nm.localeCompare(b.nm)).forEach((r) => {

@@ -30,16 +30,55 @@ if (ok && hero && story && feat && track && close) {
     const measureBar = () => { const h = $("#siteHeader")?.offsetHeight || 0; if (h && h !== barH) { barH = h; root.style.setProperty("--ab-bar", h + "px"); } };
     measureBar();
 
-    // ---- the backdrop: the school day, from sunrise to dusk ----
+    // ---- the backdrop: the school day, from sunrise to dusk, on real photos (Dec 2) ----
+    // [key, photo in img/bg/]: the opening, the class period, one per tour group, and Behind the board.
+    const PHOTOS = [["hero", "mtn-dusk"], ["story", "mtn-lake"], ["g0", "sky-aurora"], ["g1", "win-cabin"], ["g2", "lnd-mist"], ["g3", "mtn-snow"],
+        ["g4", "lnd-valley"], ["g5", "sky-galaxy"], ["g6", "sea-sunlit"], ["g7", "cty-night"], ["g8", "fal-lake"], ["track", "sky-milky"]];
     const sky = document.createElement("div");
     sky.className = "ab-sky"; sky.setAttribute("aria-hidden", "true");
     sky.innerHTML = '<i class="ab-sky-dawn"></i><i class="ab-sky-glow"></i><i class="ab-sky-dusk"></i>'
         + '<svg class="ab-rings" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke-width="1"/><circle cx="100" cy="100" r="78" stroke-width="6"/><circle cx="100" cy="100" r="58" stroke-width="1"/>'
         + '<circle class="ab-rings-arc" cx="100" cy="100" r="78" stroke-width="2.2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>'
+        + PHOTOS.map(([k]) => `<i class="ab-ph" data-k="${k}"></i>`).join("")
         + '<i class="ab-glow ab-glow-amber"></i><i class="ab-glow ab-glow-sky"></i><i class="ab-glow ab-glow-light"></i><i class="ab-sky-paper"></i>';
     document.body.prepend(sky);
     const [dawnL, glowL, duskL] = $$(":scope > i", sky);
     const paperL = $(".ab-sky-paper", sky), rings = $(".ab-rings", sky), arc = $(".ab-rings-arc", sky), glows = $$(".ab-glow", sky);
+    const phs = $$(".ab-ph", sky), phOf = Object.fromEntries(PHOTOS.map(([k], i) => [k, phs[i]]));
+    const wideBg = () => window.innerWidth * (window.devicePixelRatio || 1) > 1100;
+    // Each photo is fetched and decoded before it is shown, so a layer never fades in empty.
+    // The new photo fades in on top while the old one stays fully up under it, then the old one drops:
+    // no moment where the navy shows through (that dip read as a blink, Dec 2).
+    const loadPh = (k) => {
+        const el = phOf[k]; if (!el) return Promise.resolve();
+        if (!el._ready) {
+            const n = PHOTOS.find((p) => p[0] === k)[1], src = `img/bg/${n}${wideBg() ? "" : "-s"}.jpg`, im = new Image();
+            im.src = src;
+            el._ready = (im.decode ? im.decode() : new Promise((r) => { im.onload = r; })).catch(() => {}).then(() => { el.style.setProperty("--img", `url(${src})`); el._ok = true; });
+        }
+        return el._ready;
+    };
+    let phOn = "", phWant = "", phTop = null, phT = 0;
+    const flip = (k) => {
+        if (phWant !== k || phOn === k) return;
+        phOn = k; clearTimeout(phT);
+        const next = phOf[k] || null;
+        if (!next) { phs.forEach((el) => el.classList.remove("is-on", "is-was")); phTop = null; return; }   // past the tour: fade to the page
+        phs.forEach((el) => { if (el !== next && el !== phTop) el.classList.remove("is-on", "is-was"); });
+        if (phTop && phTop !== next) { phTop.classList.remove("is-on"); phTop.classList.add("is-was"); }
+        next.classList.remove("is-was"); next.classList.add("is-on"); phTop = next;
+        phT = setTimeout(() => phs.forEach((el) => { if (el !== phTop) el.classList.remove("is-was"); }), 1300);
+    };
+    const showPh = (k) => {
+        if (k === phWant) return;
+        phWant = k;
+        if (!k) return flip(k);
+        loadPh(k).then(() => flip(k));
+        const i = PHOTOS.findIndex((p) => p[0] === k); if (i >= 0 && PHOTOS[i + 1]) loadPh(PHOTOS[i + 1][0]);
+    };
+    loadPh("hero");
+    // Fetch the rest one at a time once the page is settled, so a fast scroll finds them ready.
+    setTimeout(() => PHOTOS.reduce((q, [k]) => q.then(() => loadPh(k)), Promise.resolve()), 2500);
     root.classList.add("ab-live", "ab-sky-on");
 
     // ---- 1. the opening ----
@@ -125,15 +164,22 @@ if (ok && hero && story && feat && track && close) {
     };
 
     // ---- 3. make the board yours ----
-    const shots = $$(".ab-shot", feat), fTitle = $("#abFeatTitle"), fText = $("#abFeatP"), fBox = $(".ab-ftxt", feat), segs = $$(".ab-fsegs i", feat);
+    const shots = $$(".ab-shot", feat), fEye = $("#abFeatEye"), fTitle = $("#abFeatTitle"), fText = $("#abFeatP"), fBox = $(".ab-ftxt", feat), segs = $$(".ab-fsegs i", feat);
+    // [eyebrow, title, words] for each data-g group of pictures (Dec 2: Slides, math tools, Students and Worksheets added).
     const GROUPS = [
-        ["Colors and backgrounds", "Pick a color, a background and a logo for the board. Change it for a unit, a season or just a Monday."],
-        ["Holiday looks", "One tap for snow, Christmas lights or a winter forest. Effects like falling snow stay behind the lesson, never on top of it."],
-        ["Panels and layouts", "Timers, voice level, a traffic light and more sit on a shelf beside the lesson. Save a layout like Bell work or Work time and set up the room in one tap."],
+        ["Make the board yours", "Colors and backgrounds", "Pick a color, a photo, a background and a logo for the board. Change it for a unit, a season or just a Monday."],
+        ["Make the board yours", "Holiday looks", "One tap for snow, Christmas lights or a winter forest. Effects like falling snow stay behind the lesson, never on top of it."],
+        ["Make the board yours", "Panels and layouts", "Timers, voice level, a traffic light and more sit on a shelf beside the lesson. Save a layout like Bell work or Work time and set up the room in one tap."],
+        ["Teach from it", "Any screen, one tap", "The Remote lists your screens: Today, Bellringer, Whiteboard, Timer, the Weekly Agenda and more. Tap one and the board changes to it, so one board does every job in the period."],
+        ["Teach from it", "Slides, built once", "Build a lesson's slides ahead of time, from your plan or a glass grid. Then teach it in Spotlight, where nothing covers the slide."],
+        ["Teach from it", "Math tools in a tap", "Graphing, scientific and basic calculators, plus hands-on tools like an angle explorer, equation balance, function machine and tape diagram. Each opens beside the lesson."],
+        ["Game day", "Vault Raid", "Students join on their Chromebooks with a code and set a secret vault code. Right answers earn coins and hacks. A hack guesses a classmate's code and takes a share of their coins."],
+        ["Game day", "Fact Blitz", "A timed fact check the whole class plays at once. The board shows the code and how many are playing, never names. Scores land in your gradebook."],
+        ["Plan and follow up", "Your students and your papers", "One Students page shows who needs help today and what to do next. Worksheets turn the standards you're teaching into a maze, a mystery picture or a vault code."],
     ];
     const groupOf = shots.map((s) => parseInt(s.dataset.g, 10) || 0);
     const groupStart = GROUPS.map((_, g) => groupOf.indexOf(g));
-    let lastGroup = 0;
+    let lastGroup = -1;
 
     // ---- 4. behind the board ----
     const cards = $(".ab-cards", track), tcards = $$(".ab-tcard", track);
@@ -234,10 +280,13 @@ if (ok && hero && story && feat && track && close) {
                 sg.style.transform = `scaleX(${clamp((f - a) / Math.max(1, b - a)).toFixed(3)})`;
             });
             if (g !== lastGroup) {
-                lastGroup = g; fTitle.textContent = GROUPS[g][0]; fText.textContent = GROUPS[g][1];
+                lastGroup = g; fEye.textContent = GROUPS[g][0]; fTitle.textContent = GROUPS[g][1]; fText.textContent = GROUPS[g][2];
                 fBox.classList.remove("is-swap"); void fBox.offsetWidth; fBox.classList.add("is-swap");
             }
         }
+
+        { const m = y + vh * 0.5;
+          showPh(m < T.storyTop ? "hero" : m < T.featTop ? "story" : m < T.featBottom ? "g" + Math.max(0, lastGroup) : m < T.closeTop ? "track" : ""); }
 
         // 4. behind the board
         const hp = sidewaysProgress(T.hzTop - y - barH, hzMax), dx = hp * hzMax;

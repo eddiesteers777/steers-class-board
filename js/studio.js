@@ -12,13 +12,17 @@
    Slides (the switch in the header): the teacher's own slides for each lesson, Google Slides-style (js/slideEditor.js).
    Spotlight (the third tab): the board full screen, with a glass toolbar to pop panels on and draw on the background (js/spotlight.js).
 ========================================== */
-import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST, MAX_SCENES, MAX_DAYB } from "./boardTools.js?v=80";
+import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST, MAX_SCENES, MAX_DAYB } from "./boardTools.js?v=89";
 import { SCENES, sceneActive, applyScene, saveScene, panelOn, panelOff, panelToggle, PANEL_INFO, labelOf, icon, LOOK_THEMES, LOOK_BGS, LOOK_PHOTOS, bgName, LOOK_PRESETS,
-    presetTile, photoPicker, photoGroupNow, gradOf, themeCols, MARKS, EFFECTS, FX_AMOUNTS } from "./panels.js?v=44";
+    presetTile, photoPicker, photoGroupNow, gradOf, themeCols, MARKS, EFFECTS, FX_AMOUNTS } from "./panels.js?v=53";
 import { markUrl } from "./marks.js?v=1";
 import { addStepAndEdit } from "./bellPlan.js?v=6";
 import { effectSample } from "./effects.js?v=3";
 import { STICKER_SETS, WORDS, WORD_COLORS, MAX_STICKERS, makeSticker, stickerFace, cleanSticker } from "./stickers.js?v=1";
+
+/* The slide editor. Nov 29 (Eddie: the Slides page "takes a while to load"): studio.html starts its download the moment the
+   page opens on Slides, so it arrives while the board signs in instead of after. Keep its v= the same as this one. */
+const EDITOR = "./slideEditor.js?v=59";
 
 const $ = (id) => document.getElementById(id);
 let A = null;          // the board app's studio API (boardApp.js studioApi)
@@ -63,7 +67,7 @@ function setMode(m, at) {
         const app = $("slideApp"); if (app) app.hidden = true; wantSlides = null; if (editor) editor.closeEditor();
         if (/^#slides/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* the address is a convenience */ } }
         if (!A.synced()) { wantSpot = true; return; }   // open on the saved board, once it has arrived
-        import("./spotlight.js?v=41").then((mod) => { spot = mod; if (mode === "spot") mod.openSpot(A, $("spotApp"), () => setMode("board")); })
+        import("./spotlight.js?v=56").then((mod) => { spot = mod; if (mode === "spot") mod.openSpot(A, $("spotApp"), () => setMode("board")); })
             .catch(() => { setMode("board"); note("saveNote", "Spotlight did not load. Check the connection and reload the page."); });
         return;
     }
@@ -71,7 +75,7 @@ function setMode(m, at) {
     if (mode === "slides") {
         app.hidden = false;
         if (!A.synced()) { wantSlides = at || {}; return; }   // open on the lesson the board is on, once that has arrived
-        import("./slideEditor.js?v=48").then((mod) => { editor = mod; if (mode === "slides") mod.openEditor(A, app, at && at.week ? at : null); })
+        import(EDITOR).then((mod) => { editor = mod; if (mode === "slides") mod.openEditor(A, app, at && at.week ? at : null); })
             .catch(() => { app.textContent = "The slide editor did not load. Check the connection and reload the page."; });
     } else {
         app.hidden = true; wantSlides = null;
@@ -468,16 +472,16 @@ const LINKS = [["seats.html", "Seating charts", "Desks and names for the Seating
     ["library.html", "Library", "Every week by class and unit"], ["index.html", "Bell times", "On Home, for the period clock and the timeline"]];
 /** One lesson, three ways to show it: the slides, the Spotlight screens, and how they connect. Each opens its tab. */
 function presentCard() {
-    const sl = A.spot.slides(), sc = A.spotScreens(), linked = sc.filter((x) => x.sl).length;
+    const sl = A.spot.slides(), sc = A.spotScreens();
     const box = el("div", "lpres"); box.appendChild(el("p", "lpresh", "Present this lesson"));
     const row = el("div", "lpresrow");
     const tile = (cls, t, sub, fn, label) => { const b = el("button", "lprt " + cls); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.append(el("b", null, t), el("small", null, sub)); b.onclick = fn; row.appendChild(b); return b; };
     tile("lsl", "Slides", !A.spot.slidesReady() ? "Getting them…" : sl.length ? sl.length + (sl.length === 1 ? " slide" : " slides") : "None yet: make some", () => A.goMode("slides"), "Open this lesson's slides");
-    tile("lsp", "Spotlight", sc.length ? sc.length + (sc.length === 1 ? " screen" : " screens") + (linked ? ", " + linked + " from slides" : "") : "Full screen, panels and drawing", () => A.goMode("spot"), "Open Spotlight for this lesson");
+    tile("lsp", "Present", sc.length ? sc.length + (sc.length === 1 ? " added screen" : " added screens") : "Full screen, panels and drawing", () => A.goMode("spot"), "Present this lesson full screen");
     box.appendChild(row);
-    if (sl.length && linked < sl.length) {
-        const b = el("button", "btn ghost lprall", "Bring all " + sl.length + " slides into Spotlight"); b.type = "button";
-        b.onclick = () => { A.spot.addSlides(sl.map((x) => x.id), "first"); A.goMode("spot"); }; box.appendChild(b);
+    if (sl.length) {   // Nov 30: the slides are the lesson in Present, so this starts there instead of copying them in
+        const b = el("button", "btn ghost lprall", "Present from the first slide"); b.type = "button";
+        b.onclick = () => { A.spot.openSlide(sl[0].id); A.goMode("spot"); }; box.appendChild(b);
     }
     return box;
 }

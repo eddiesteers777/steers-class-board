@@ -204,7 +204,8 @@ export function liveValue(key, ctx) { const v = ctx ? ctx[key] : undefined; retu
 export function fillLive(html, ctx, mark) {
     return String(html || "").replace(/\{\{\s*([a-z]+)\s*\}\}/g, (all, k) => {
         if (!LIVE_KEYS.has(k)) return all;
-        const v = liveValue(k, ctx), body = Array.isArray(v) ? v.filter((x) => x != null && x !== "").map((x) => esc(x)).join("<br>") : esc(v);
+        const v = liveValue(k, ctx), now = k === "week" && ctx && Number.isInteger(ctx.di) ? ctx.di : -1;   // This week: today's line stands out (Nov 29)
+        const body = Array.isArray(v) ? v.map((x, j) => (x != null && x !== "" ? (j === now ? '<span class="slnow">' + esc(x) + "</span>" : esc(x)) : "")).filter(Boolean).join("<br>") : esc(v);
         const shown = body || (mark ? "<i>(" + esc((LIVE.find((x) => x[0] === k) || [k, k])[1]) + ")</i>" : "");
         return mark ? '<span class="slv" data-live="' + k + '">' + shown + "</span>" : shown;
     });
@@ -224,6 +225,7 @@ export function liveContext(W, L, d, i, dateText) {
         lt: (d && d.lt) || "", weeklt: (L && L.weekLT) || "", bell: (d && d.bell) || "", agenda: list(d && d.agenda),
         supplies: list(d && d.supplies), reminders: list(d && d.reminders),
         week: ((L && L.days) || []).map((x, j) => DK[j] + ": " + ((x && (x.short || x.agendaLine)) || "")).slice(0, 5),
+        di: Number.isInteger(i) ? i : -1, bellsec: Math.max(30, Math.min(3600, +((d && d.bellSeconds) || (L && L.bellSeconds)) || 300)),
     };
 }
 
@@ -372,7 +374,11 @@ export function cleanEl(o) {
         e.html = sanitizeHtml(o.html); e.fs = r1(num(o.fs, 8, 400, 44)); e.ff = pick(o.ff, FONTS, "sans"); e.fc = color(o.fc, "");
         e.al = pick(o.al, ALIGN, "l"); e.va = pick(o.va, VALIGN, "t"); e.pad = r1(num(o.pad, 0, 200, 16)); e.lh = r2(num(o.lh, 0.8, 3, 1.2));
         const hd = str(o.hd, 80).trim(); if (hd) { e.hd = hd; e.hf = color(o.hf, "#10358a"); e.hc = color(o.hc, ""); }
-        if (o.gl === 1 || o.gl === 2) e.gl = o.gl;
+        if (o.gl === 1 || o.gl === 2) {
+            e.gl = o.gl;
+            const th = cleanTheme(o.th); if (th) e.th = th;   // this block's own look (Nov 29), over the slide's theme
+            if (o.tm === true) e.tm = true;   // the bellringer timer: a live countdown on the board
+        }
     } else if (k === "tb") {
         const src = Array.isArray(o.rows) && o.rows.length ? o.rows.slice(0, 12) : [["", ""], ["", ""]];
         let cols = 1; src.forEach((rw) => { if (Array.isArray(rw)) cols = Math.max(cols, Math.min(8, rw.length)); });
@@ -550,15 +556,33 @@ const card = (x, y, w, h, hd, html, extra) => Object.assign({}, GLASS, { x, y, w
 /** The old Layout menu's names, kept for anything that still asks for one: a blank slide, then the grids. */
 export const LAYOUTS = [["blank", "Blank", () => cleanSlide({ id: newId("s"), bg: { t: "board" }, els: [] })]].concat(GRIDS.map((g) => [g[0], g[1], () => gridSlide(g[0])]));
 /** The built-in Today screen as pieces: the header, Bell Ringer, Agenda, Supplies, Reminders, This Week and the target, filled in live. */
+/** The Today slide as it was made before Nov 29 (a "{{day}} · {{topic}}" banner and six cards), still as made: not changed by hand. */
+export function isOldToday(s) {
+    if (!s || !Array.isArray(s.els) || s.els.length !== 7 || s.pn) return false;
+    const want = { "Bell Ringer": "{{bell}}", Agenda: "{{agenda}}", "This Week": "{{week}}", Supplies: "{{supplies}}", Reminders: "{{reminders}}", "Learning Target": "{{lt}}" };
+    const cards = s.els.filter((e) => e.gl && e.hd);
+    return cards.length === 6 && cards.every((e) => want[e.hd] === e.html && !e.th) && s.els.some((e) => /\{\{day\}\} · \{\{topic\}\}/.test(e.html || ""));
+}
+/** The new Today slide in place of an old one: same id, theme and background, so its place, notes and ink stay. */
+export function newToday(old) { const n = todaySlide(); n.id = old.id; if (old.th) n.th = old.th; if (old.bg) n.bg = old.bg; if (old.nt) n.nt = old.nt; if (old.hide) n.hide = true; return n; }
 export function todaySlide() {
-    return S1(banner("{{day}} · {{topic}}", "{{date}}").concat([
-        card(40, 180, 500, 330, "Bell Ringer", "{{bell}}", { fs: 44 }),
-        card(560, 180, 500, 330, "Agenda", "{{agenda}}", { fs: 40 }),
-        card(1080, 180, 480, 330, "This Week", "{{week}}", { fs: 30 }),
-        card(40, 530, 500, 330, "Supplies", "{{supplies}}", { fs: 40 }),
-        card(560, 530, 500, 330, "Reminders", "{{reminders}}", { fs: 40 }),
-        card(1080, 530, 480, 330, "Learning Target", "{{lt}}", { fs: 38, gl: 2 }),
-    ]));
+    /* Nov 29, Eddie: the first slide like the board's Today screen (logo, the day big, the date, the class, a line across;
+       Bell Ringer, Agenda, Supplies, Reminders, the Bellringer Timer, This Week with today picked out, the target). Every
+       section is its own glass block, so each can wear its own look (Style). */
+    return S1([
+        { k: "lg", x: 40, y: 34, w: 118, h: 118 },
+        Object.assign({}, TEXT, { x: 184, y: 26, w: 900, h: 100, html: "<b>{{day}}</b>", fs: 84, ff: "display", va: "m", pad: 0 }),
+        Object.assign({}, TEXT, { x: 186, y: 116, w: 900, h: 44, html: "{{date}}", fs: 30, va: "m", pad: 0, op: 0.85 }),
+        Object.assign({}, TEXT, { x: 1160, y: 58, w: 400, h: 70, sh: "round", rd: 35, fill: "#9cc0ec", fc: "#0b2559", html: "<b>{{class}}</b>", fs: 32, al: "c", va: "m", pad: 8 }),
+        Object.assign({}, TEXT, { x: 40, y: 172, w: 1520, h: 6, sh: "rect", fill: "#dce7f5", html: "", pad: 0, op: 0.8 }),
+        card(40, 196, 470, 236, "Bell Ringer", "{{bell}}", { fs: 40 }),
+        card(530, 196, 530, 236, "Agenda", "{{agenda}}", { fs: 38 }),
+        card(1080, 196, 480, 236, "Supplies", "{{supplies}}", { fs: 30 }),
+        card(40, 452, 470, 236, "Reminders", "{{reminders}}", { fs: 34 }),
+        card(530, 452, 530, 236, "Bellringer Timer", "", { tm: true, fs: 40 }),
+        card(1080, 452, 480, 418, "This Week", "{{week}}", { fs: 30 }),
+        card(40, 708, 1020, 162, "Learning Target", "{{lt}}", { fs: 36, gl: 2, va: "m" }),
+    ]);
 }
 /** The built-in Weekly Agenda screen as pieces. */
 export function agendaSlide(L) {

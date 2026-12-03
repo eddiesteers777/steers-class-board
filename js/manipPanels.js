@@ -11,29 +11,76 @@
    between redraws of the board's panels, so a redraw never drops a drag, a half-typed equation or a spin in flight.
    A drag only moves things on this screen; the shared state is written once, when the finger lifts.
 ========================================== */
-import * as M from "./manipCore.js?v=14";
+import * as M from "./manipCore.js?v=23";
 import { makeCalc } from "./calcPanel.js?v=1";
 import { makeGraph } from "./graphPanel.js?v=1";
 import { makeAngle } from "./anglePanel.js?v=1";
-import { makeFn } from "./fnPanel.js?v=1";
-import { makeArea } from "./areaPanel.js?v=1";
-import { makeNl } from "./nlPanel.js?v=1";
-import { makeSys } from "./sysPanel.js?v=2";
+import { makeFn } from "./fnPanel.js?v=5";
+import { makeArea } from "./areaPanel.js?v=2";
+import { makeNl } from "./nlPanel.js?v=3";
+import { makeSys } from "./sysPanel.js?v=4";
 import { makeScat } from "./scatPanel.js?v=1";
-import { makeTape } from "./tapePanel.js?v=1";
-import { makeVol } from "./volPanel.js?v=1";
+import { makeTape } from "./tapePanel.js?v=2";
+import { makeVol } from "./volPanel.js?v=2";
+import { makeCirc } from "./circPanel.js?v=1";
+import { makeRatio } from "./ratioPanel.js?v=1";
+import { makeStory } from "./storyPanel.js?v=2";
+import { makeCmp } from "./cmpPanel.js?v=1";
+import { guessFor, checkGuess } from "./guessCore.js?v=10";
 
 let api = null;
 const panels = new Map();
 const NS = "http://www.w3.org/2000/svg";
 
-export const MT_TITLES = { balance: "Equation balance", chance: "Chance lab", line: "Line explorer", xform: "Transformations", pyth: "Pythagorean squares", counters: "Integer counters", angle: "Angle explorer", fn: "Function machine", area: "Expression area model", nl: "Rational number line", sys: "Systems graph", scat: "Scatter plot", tape: "Tape diagram", vol: "Volume shapes", calc: "Basic calculator", sci: "Scientific calculator", graph: "Graphing calculator" };
+export const MT_TITLES = { balance: "Equation balance", chance: "Chance lab", line: "Line explorer", xform: "Transformations", pyth: "Pythagorean squares", counters: "Integer counters", angle: "Angle explorer", fn: "Function machine", area: "Expression area model", nl: "Rational number line", sys: "Systems graph", scat: "Scatter plot", tape: "Tape diagram", vol: "Volume shapes", circ: "Circle lab", ratio: "Ratio lab", story: "Story graph", cmp: "Compare functions", calc: "Basic calculator", sci: "Scientific calculator", graph: "Graphing calculator" };
 export function mtBody(a, k) {
     api = a;
     let p = panels.get(k); if (!p) { p = MAKE[k](k); panels.set(k, p); }
+    if (a.student) guard(p, k, a);
     const sig = JSON.stringify(M.mtOf(a.S.tools, k));   // only redraw when this panel's own state changed
     if (!p.busy && sig !== p.sig) { p.sig = sig; p.sync(); }
     return p.root;
+}
+
+/* ---------- Predict, then check (a student's own copy) ----------
+   On a student's copy the answer starts hidden and the switches that show it are gone (class mt-ans). The student
+   types a guess and taps Check; a right guess, or "Show me" after a miss, opens the answer in the tool. A new
+   problem (new numbers, a moved point) hides it again. In a check-in, "Use as my answer" copies the guess into the
+   answer box, so it reaches the teacher like any answer. Nothing here is saved or sent on its own. */
+function guard(p, k, a) {
+    const T = M.mtOf(a.S.tools, k);
+    // the function machine's mystery stops being one once it's solved; keep the solved question (and its "Yes!") on screen
+    const g = guessFor(k, T) || (k === "fn" && p.g && p.g.open && T.m === "mach" ? p.g.spec : null), key = g ? k + "|" + g.q + "|" + g.show : "";
+    if (!p.g) p.g = makeGuess(p, k);
+    const G = p.g;
+    if (key !== G.key) { G.key = key; G.open = false; G.tries = 0; G.inp.value = ""; G.res.textContent = ""; G.res.dataset.tone = ""; }
+    if (g && !G.open) g.lock(T);
+    G.spec = g; G.api = a;
+    p.root.classList.add("mt-stu"); p.root.classList.toggle("mt-lock", !!g && !G.open);
+    G.box.hidden = !g;
+    if (g) { G.q.textContent = g.q; G.inp.placeholder = "Your guess, like " + (g.ans.eg || "12"); G.more.hidden = G.open || G.tries < 1; G.use.hidden = !a.use || !G.inp.value.trim(); }
+}
+function makeGuess(p, k) {
+    const box = h("div", "mt-guess"), q = h("p", "mt-gq"), f = h("form", "mt-row mt-gf"), inp = h("input", "mt-in mt-gin"), res = h("p", "mt-gres");
+    inp.type = "text"; inp.autocomplete = "off"; inp.spellcheck = false; inp.maxLength = 60; inp.setAttribute("aria-label", "Your guess"); inp.id = "mtGuess-" + k;
+    res.setAttribute("role", "status");
+    const G = { box, q, inp, res, key: null, open: false, tries: 0, spec: null, api: null };
+    const reveal = (txt, tone) => { G.open = true; if (G.spec) G.spec.open(M.mtOf(G.api.S.tools, k)); G.res.textContent = txt; G.res.dataset.tone = tone; G.api.push(); };
+    f.onsubmit = (e) => {
+        e.preventDefault(); if (!G.spec) return;
+        const r = checkGuess(G.spec.ans, inp.value);
+        if (r.ok) { reveal("Yes! " + G.spec.show, "green"); return; }
+        if (r.read) G.tries++;
+        res.textContent = r.msg; res.dataset.tone = r.read ? "amber" : ""; G.api.push();
+    };
+    const go = btn("Check", "mt-go", () => f.requestSubmit(), "Check my guess");
+    const more = btn("Show me", "mt-gmore", () => reveal("The answer: " + G.spec.show + ". Now find why in the picture.", ""), "Show the answer");
+    const use = btn("Use as my answer", "mt-guse", () => { if (G.api && G.api.use) { G.api.use(inp.value.trim()); res.textContent = "Copied into your answer box."; res.dataset.tone = ""; } }, "Put my guess in the answer box");
+    inp.addEventListener("input", () => { use.hidden = !G.api || !G.api.use || !inp.value.trim(); });
+    f.append(inp, go); box.append(q, f, res, h("div", "mt-row mt-gfoot")); box.lastChild.append(more, use);
+    G.more = more; G.use = use;
+    p.root.prepend(box);
+    return G;
 }
 
 /* ---------- small helpers ---------- */
@@ -90,7 +137,8 @@ function grid(svg, R, px, label) {
 const TILE = { x: [12, 34], u: [12, 12] }, PIV = { x: 220, y: 58 }, ARM = 128;
 function makeBalance(k) {
     const p = shell(k);
-    const steps = h("div", "mt-hist"), eq = h("div", "mt-eq");
+    const work = h("div", "bal-work"), goal = h("p", "bal-goal", "Goal: get x alone on one side."), wl = h("div", "bal-wl"), eq = h("div", "mt-eq bal-cur"), chk = h("p", "bal-chk");
+    wl.setAttribute("role", "log"); wl.setAttribute("aria-label", "Written work"); work.append(goal, wl, eq, chk);
     const svg = s("svg", { viewBox: "0 0 440 262", class: "mt-svg mt-scale", role: "img" });
     s("path", { d: "M220 62 L220 236 M178 248 L262 248 L244 232 L196 232 Z", class: "bal-stand" }, svg);
     const beam = s("g", { class: "bal-beam" }, svg);
@@ -170,7 +218,7 @@ function makeBalance(k) {
     form.onsubmit = (e) => { e.preventDefault(); const r = M.parseRel(inp.value); if (r.err) { p.say(r.err, "amber"); return; } M.balSet(st(k), r.e, r.r); inp.value = ""; inp.blur(); p.say(r.r === "=" ? "Set. The scale knows x; can the class find it?" : "Set. Try values of x: which ones make it true?"); save(); };
     const tools = h("div", "mt-row mt-foot");
     tools.append(btn("Undo", "", () => { if (M.balUndo(st(k))) save(); }, "Undo the last move"), btn("Start over", "", () => { const B = st(k); M.balSet(B, B.e, B.er); save(); }, "Back to the starting equation"));
-    p.main.append(steps, eq, svg, state, nl, sol); p.side.append(modeRow, tryRow, tray, both, form, tools, p.note);
+    p.main.append(work, svg, state, nl, sol); p.side.append(modeRow, tryRow, tray, both, form, tools, p.note);
     const fracOf = (num, den) => { if (den < 0) { num = -num; den = -den; } const g = M.gcd(num, den); return M.fracText([num / g, den / g]); };
     const sg = (v) => (v < 0 ? "−" + Math.abs(v) : String(v));
     function drawNl(B) {
@@ -217,7 +265,21 @@ function makeBalance(k) {
         tryRow.hidden = !ineq; nl.style.display = ineq ? "" : "none"; if (!ineq) sol.hidden = true;
         inp.placeholder = ineq ? "New inequality, like 3x + 7 < 22" : "New equation, like 2x − 3 = x + 5";
         eq.textContent = solved ? "x " + (ineq ? solved.r : "=") + " " + sg(solved.v) : M.eqText(B.s, B.r); eq.classList.toggle("done", !!solved);
-        clear(steps); B.h.slice(-3).forEach((x) => { const l = h("div", "mt-hl"); l.appendChild(h("span", null, M.eqText(x.s, x.r))); if (x.l) l.appendChild(h("i", null, x.l)); steps.appendChild(l); });
+        /* the written work: every step, with the move written under both sides */
+        clear(wl);
+        M.balWork(B).forEach((r) => {
+            if (r.cur) return;
+            if (r.k === "more") { wl.appendChild(h("div", "bal-wr more", "… earlier steps")); return; }
+            const row = h("div", "bal-wr " + r.k);
+            if (r.k === "eq") row.append(h("span", "l", r.L), h("span", "r", r.r), h("span", "rt", r.R));
+            else if (r.k === "op") row.append(h("i", "l", r.l), h("span", "r"), h("i", "rt", r.l));
+            else row.append(h("b", "warn", "Only the " + r.side + " side changed: the scale tips"));
+            wl.appendChild(row);
+        });
+        wl.hidden = !B.h.length; goal.hidden = !!solved || B.h.length > 2;
+        requestAnimationFrame(() => { wl.scrollTop = wl.scrollHeight; });
+        const ck = M.balCheck(B);
+        chk.hidden = !ck; chk.textContent = ck ? "Check x = " + ck.x + ": " + ck.text + " → " + ck.out + (ck.ok ? " ✓" : "") : "";
         if (ineq) {
             const W = M.balTryWeights(B), yes = M.balTrue(B);
             tryV.textContent = sg(W.x); bShow.setAttribute("aria-pressed", String(!!B.sh));
@@ -225,7 +287,7 @@ function makeBalance(k) {
             state.dataset.tone = yes ? "green" : "red";
             drawNl(B);
         } else {
-            state.textContent = solved ? "Solved: x = " + sg(solved.v) + ". Check it in " + M.sideText(B.e[0], B.e[1]) + " = " + M.sideText(B.e[2], B.e[3]) + "." : ok ? "Balanced" : "Not balanced: do the same to both sides";
+            state.textContent = solved ? "Solved: x = " + sg(solved.v) + ". It checks in the starting equation." : ok ? "Balanced" : "Not balanced: do the same to both sides";
             state.dataset.tone = solved ? "green" : ok ? "" : "amber";
         }
         svg.setAttribute("aria-label", "Balance scale, " + (ok ? "level" : "tipped") + ": " + M.eqText(B.s, B.r));
@@ -348,10 +410,21 @@ function makeLine(k) {
         g.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d) return; e.preventDefault(); const L = st(k); if (M.linePoint(L, w, L[w][0] + d[0], L[w][1] + d[1])) save(); });
     });
     const facts = h("div", "ln-facts");
+    const prop = h("div", "ln-prop"), propH = h("b"), propW = h("span"); prop.append(propH, propW);
+    const tbl = h("table", "ln-tbl"); tbl.setAttribute("aria-label", "Table of values");
+    /* change the line by its numbers: rise and run move B, b slides the whole line */
+    const nums = h("div", "mt-row ln-nums");
+    const rr = () => M.lineRR(st(k)), setRR = (rise, run) => { const L = st(k); if (M.lineSetRR(L, rise, run)) { p.say(""); save(); } else p.say("That runs off the grid. Move point A first.", "amber"); };
+    const sRise = stepper("Rise", () => rr().rise, (v) => setRR(v, rr().run), -2 * R, 2 * R), sRun = stepper("Run", () => rr().run, (v) => setRR(rr().rise, v), 0, 2 * R);
+    const bOf = () => { const o = M.lineOf(st(k)); return o.vert ? 0 : o.b[0] / o.b[1]; };
+    const sB = stepper("b", bOf, (v) => { const L = st(k); if (M.lineShift(L, Math.round(v - bOf()))) { p.say(""); save(); } else p.say("That runs off the grid.", "amber"); }, -3 * R, 3 * R);
+    sB.title = "The y-intercept: slide the line up or down";
+    nums.append(sRise, sRun, sB);
     const tog = h("div", "mt-row mt-setup");
-    const tTri = btn("Slope triangle", "mt-chip", () => { const L = st(k); L.tri = !L.tri; save(); }), tEq = btn("Equation", "mt-chip", () => { const L = st(k); L.eq = !L.eq; save(); });
-    tog.append(tTri, tEq, btn("Start over", "", () => { Object.assign(st(k), M.lineDefault()); save(); }));
-    p.main.append(svg); p.side.append(eq, facts, tog, p.note);
+    const tTri = btn("Slope triangle", "mt-chip", () => { const L = st(k); L.tri = !L.tri; save(); }), tEq = btn("Equation", "mt-chip mt-ans", () => { const L = st(k); L.eq = !L.eq; save(); });
+    const tTb = btn("Table", "mt-chip", () => { const L = st(k); L.tb = !L.tb; save(); }, "Show a table of values");
+    tog.append(tTri, tEq, tTb, btn("Start over", "", () => { Object.assign(st(k), M.lineDefault()); save(); }));
+    p.main.append(svg); p.side.append(eq, facts, prop, tbl, nums, tog, p.note);
     function draw(L) {
         const o = M.lineOf(L), [ax, ay] = L.a, [bx, by] = L.b;
         if (o.vert) { line.setAttribute("x1", G.X(ax)); line.setAttribute("x2", G.X(ax)); line.setAttribute("y1", G.Y(R + 2)); line.setAttribute("y2", G.Y(-R - 2)); }
@@ -371,10 +444,20 @@ function makeLine(k) {
         else {
             fact("Slope", L.eq ? (o.rise && o.run ? M.fracText([o.rise, 1]) + "/" + M.fracText([o.run, 1]) + (o.m[1] !== Math.abs(o.run) || o.m[0] !== o.rise ? " = " + M.fracText(o.m) : "") : M.fracText(o.m)) : "rise ÷ run = ?");
             fact("y-intercept", L.eq ? M.ptText([0, +(o.b[0] / o.b[1]).toFixed(2)]).replace(/\.\d+/, (x) => x) : "(0, ?)");
-            if (L.eq && o.prop) fact("Proportional", "through (0, 0)");
         }
+        const pr = M.lineProp(L, !L.eq); prop.dataset.ok = String(pr.ok); propH.textContent = "Proportional? " + (pr.ok ? "Yes" : "No"); propW.textContent = pr.why;
+        clear(tbl); const T = M.lineTable(L); tbl.hidden = !L.tb || !T;
+        if (T) {
+            const row = (lab, cells, cls) => { const r = h("tr", cls); r.appendChild(h("th", null, lab)); cells.forEach((c) => r.appendChild(h("td", null, c))); tbl.appendChild(r); };
+            row("x", T.map((r) => String(r.x)));
+            row("y", T.map((r) => M.fracText(r.y)));
+            row("y ÷ x", T.map((r) => (r.q ? (L.eq ? M.fracText(r.q) : "?") : "—")), "q");
+        }
+        const RR = M.lineRR(L); sRise.refresh(); sRun.refresh(); sB.refresh(); sB.querySelector(".mt-sv").textContent = o.vert ? "none" : L.eq ? M.fracText(o.b) : "?";
+        sB.querySelectorAll("button").forEach((b) => { b.disabled = !!o.vert; });
+        sRise.querySelector(".mt-sv").textContent = M.fracText([RR.rise, 1]);
         svg.setAttribute("aria-label", "Line through " + M.ptText(L.a) + " and " + M.ptText(L.b));
-        tTri.setAttribute("aria-pressed", String(L.tri)); tEq.setAttribute("aria-pressed", String(L.eq));
+        tTri.setAttribute("aria-pressed", String(L.tri)); tEq.setAttribute("aria-pressed", String(L.eq)); tTb.setAttribute("aria-pressed", String(L.tb));
     }
     p.sync = () => draw(st(k));
     return p;
@@ -434,7 +517,7 @@ function makePyth(k) {
     const work = h("div", "py-work");
     const steps = h("div", "mt-row mt-setup");
     const sa = stepper("a", () => st(k).a, (v) => { st(k).a = v; save(); }, 1, M.PY_MAX), sb = stepper("b", () => st(k).b, (v) => { st(k).b = v; save(); }, 1, M.PY_MAX);
-    const tC = btn("Show c", "mt-chip", () => { const P = st(k); P.c = !P.c; save(); });
+    const tC = btn("Show c", "mt-chip mt-ans", () => { const P = st(k); P.c = !P.c; save(); });
     steps.append(sa, sb, tC);
     p.main.append(svg); p.side.append(eq, work, steps, p.note);
     let view = null;
@@ -494,8 +577,99 @@ function makeCounters(k) {
     const tPr = btn("Show zero pairs", "mt-chip", () => { const K = st(k); K.pr = !K.pr; save(); });
     tools.append(tPr, btn("Remove zero pairs", "", () => { const z = M.ctClear(st(k)); p.say(z ? z + (z === 1 ? " zero pair" : " zero pairs") + " removed. The value didn't change." : "No zero pairs to remove."); if (z) save(); }),
         btn("Clear", "", () => { const K = st(k); K.p = 0; K.n = 0; save(); }, "Clear the mat"));
-    p.main.append(val, mat); p.side.append(add, take, tools, p.note);
+    /* x tiles: (ax + b) ± (cx + d), one step at a time */
+    const modes = h("div", "mt-row");
+    const setMode = (m) => () => { const K = st(k); if (K.m !== m) { K.m = m; save(); } };
+    const mInt = btn("Integers", "mt-chip", setMode("int"), "Counters for adding and subtracting integers"), mExp = btn("Expressions", "mt-chip", setMode("expr"), "x tiles for adding and subtracting expressions");
+    modes.append(mInt, mExp);
+    const xHead = h("div", "mt-eq xt-head"), xSub = h("p", "xt-sub"), xWork = h("ol", "xt-work");
+    const xStep = (lab, i) => { const w = stepper(lab, () => st(k).e[i], (v) => { const K = st(k); if (M.xtStep(K, i, v - K.e[i])) save(); else p.say("Each expression needs something in it.", "amber"); }, -(i % 2 ? M.XT_N : M.XT_X), i % 2 ? M.XT_N : M.XT_X); return w; };
+    const xS = [xStep("x", 0), xStep("ones", 1), xStep("x", 2), xStep("ones", 3)];
+    const row = (lab, a, b) => { const r = h("div", "mt-row xt-set"); r.append(h("span", "mt-sl xt-rl", lab), a, b); return r; };
+    const setOp = (o) => () => { const K = st(k); if (K.op !== o) { Object.assign(K, { op: o, s: 0, fl: 0, z: [0, 0] }); save(); } };
+    const oAdd = btn("Add", "mt-chip", setOp("+"), "Add the second expression"), oSub = btn("Subtract", "mt-chip", setOp("−"), "Subtract the second expression");
+    const opRow = h("div", "mt-row xt-set"); opRow.append(h("span", "mt-sl xt-rl", "Then"), oAdd, oSub);
+    const xSet = h("div", "xt-sets mt-setup"); xSet.append(row("First", xS[0], xS[1]), opRow, row("Second", xS[2], xS[3]));
+    const xGo = h("div", "mt-row");
+    const bBack = btn("Back", "", () => { if (M.xtBack(st(k))) save(); }, "Back one step"), bNext = btn("Next step", "mt-go", () => { if (M.xtNext(st(k))) save(); }, "Show the next step");
+    xGo.append(bBack, bNext, btn("New problem", "", () => { M.xtNew(st(k)); save(); }), btn("Start over", "", () => { Object.assign(st(k), { e: M.ctDefault().e, op: "−", s: 0, fl: 0, z: [0, 0] }); save(); }));
+    const intEls = [add, take, tools], expEls = [xHead, xSub, xWork, xGo, xSet];
+    p.main.append(val, mat); p.side.append(modes, add, take, tools, xHead, xSub, xWork, xGo, xSet, p.note);
     let was = null;   // what the mat held last time, so only new counters pop in
+    /** One tile: an x tile (x or −x) or a 1 counter (+ or −), not tappable. */
+    const tile = (x, neg, cls) => { const t = h("i", (x ? "xt-x" : "ct-c big") + (neg ? " n" : " p") + (cls ? " " + cls : "")); t.textContent = x ? (neg ? "−x" : "x") : neg ? "−" : "+"; t.setAttribute("aria-hidden", "true"); return t; };
+    /** v tiles of one kind into box. */
+    const tiles = (box, v, x, cls) => { for (let i = 0; i < Math.abs(v); i++) box.appendChild(tile(x, v < 0, cls)); };
+    const group = (lab, kids) => { const g = h("div", "xt-grp"); g.appendChild(h("span", "xt-gl", lab)); const body = h("div", "xt-gb"); kids.forEach((c) => body.appendChild(c)); g.appendChild(body); return g; };
+    function drawExpr(K) {
+        const [a, b, c, d] = K.e, flip = K.s >= 1 && K.op === "−", C = flip ? -c : c, D = flip ? -d : d, ans = M.xtAns(K);
+        clear(mat); mat.classList.add("xt-mat");
+        const tap = (el, fn, lab) => { el.setAttribute("role", "button"); el.tabIndex = 0; el.removeAttribute("aria-hidden"); el.setAttribute("aria-label", lab); el.classList.add("xt-tap");
+            el.onclick = (e) => { e.stopPropagation(); fn(); }; el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } }; };
+        if (K.s <= 1) {
+            const m1 = h("div", "xt-line"); tiles(m1, a, true); tiles(m1, b, false); mat.appendChild(group(M.xtLin(a, b), [m1]));
+            const tr = h("div", "xt-line" + (flip ? " flipped" : ""));
+            if (K.s === 0 && K.op === "−") M.xtTray(K).forEach((t, i) => {   // tap each tile to flip it
+                const f = M.xtFlipped(K, i), el = tile(t.x, t.neg !== f, f ? "flip" : ""); tr.appendChild(el);
+                tap(el, () => { const r = M.xtFlip(st(k), i); if (!r) return; p.say(r === "all" ? "Every tile flipped: subtracting is adding the opposite." : ""); save(); }, "Flip this " + (t.x ? "x tile" : "1"));
+            });
+            else { tiles(tr, C, true, flip ? "flip" : ""); tiles(tr, D, false, flip ? "flip" : ""); }
+            const lab = K.op === "+" ? "Add " + M.xtLin(c, d) : flip ? "Add the opposite: " + M.xtLin(C, D) : "Take away " + M.xtLin(c, d) + ": tap each tile to flip it";
+            const g2 = group(lab, [tr]); g2.classList.add("xt-tray"); mat.appendChild(g2);
+        } else if (K.s === 2) {
+            /* one mat, hands on: drag a tile onto its opposite (or tap one, then its opposite) and the zero pair goes */
+            const T = [], put = (v, x, inn) => { for (let i = 0; i < Math.abs(v); i++) T.push({ x, neg: v < 0, inn }); };
+            put(a, true, false); put(C, true, true); put(b, false, false); put(D, false, true);
+            const Z = K.z || [0, 0];
+            [true, false].forEach((x, zi) => [false, true].forEach((neg) => { for (let n = 0; n < Z[zi]; n++) { const j = T.map((t) => t.x === x && t.neg === neg).lastIndexOf(true); if (j >= 0) T.splice(j, 1); } }));
+            const m1 = h("div", "xt-line xt-free"); let sel = -1;
+            const els = T.map((t, i) => { const el = tile(t.x, t.neg, t.inn ? "xt-in" : ""); el.dataset.ti = i; m1.appendChild(el); return el; });
+            const drop = (i, j) => {
+                const r = M.xtDrop(st(k), T[i], T[j]); sel = -1; els.forEach((e) => e.classList.remove("sel"));
+                if (r.why !== null) { if (r.why) p.say(r.why, "amber"); return; }
+                p.say(r.done ? "Every zero pair is gone. What's left is the answer." : (T[i].x ? "x and −x" : "+1 and −1") + ": a zero pair, worth 0."); save();
+            };
+            const pick = (i) => { if (sel === i) { sel = -1; els[i].classList.remove("sel"); return; } if (sel < 0) { sel = i; els[i].classList.add("sel"); return; } drop(sel, i); };
+            els.forEach((el, i) => {
+                tap(el, () => pick(i), (T[i].neg ? "Negative " : "Positive ") + (T[i].x ? "x tile" : "1") + ". Drag it onto its opposite");
+                let x0 = 0, y0 = 0, ghost = null;
+                drag(p, el, {
+                    down: (e) => { x0 = e.clientX; y0 = e.clientY; ghost = null; },
+                    move: (e) => { if (!ghost && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; if (!ghost) { ghost = el.cloneNode(true); ghost.classList.add("bal-ghost", "xt-ghost"); document.body.appendChild(ghost); el.classList.add("lift"); } ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px"; },
+                    up: (e, cancel) => {
+                        if (!ghost) { if (!cancel) pick(i); return; }
+                        ghost.remove(); ghost = null; el.classList.remove("lift"); if (cancel) return;
+                        const on = document.elementFromPoint(e.clientX, e.clientY), t = on && on.closest && on.closest("[data-ti]");
+                        if (t && m1.contains(t) && t !== el) drop(i, +t.dataset.ti); else p.say("Drop it on its opposite.");
+                    },
+                });
+                el.onclick = null;   // the drag's tap does it
+            });
+            mat.appendChild(group(T.length ? "All on one mat: drag a tile onto its opposite" : "All on one mat", [T.length ? m1 : h("span", "xt-zero", "0")]));
+        } else {
+            const L = M.xtLeft(K);
+            const kind = (p1, p2, x, lab) => {
+                const z = x ? L[0] : L[1], left = p1 + p2, kids = [];
+                if (K.s === 3) for (let i = 0; i < z; i++) { const pr = h("div", "xt-pair"); pr.append(tile(x, false), tile(x, true)); kids.push(pr); }
+                const rest = h("div", "xt-line"); tiles(rest, left, x); if (rest.firstChild) kids.push(rest);
+                if (!kids.length) kids.push(h("span", "xt-zero", "0"));
+                return group(lab + (K.s === 3 && z ? ": " + z + (z === 1 ? " zero pair" : " zero pairs") : ""), kids);
+            };
+            mat.append(kind(a, C, true, "x tiles"), kind(b, D, false, "Ones"));
+        }
+        val.innerHTML = ""; val.append(h("span", "ct-sum", K.s >= 4 ? "What's left" : "Step " + (K.op === "+" && K.s ? K.s : K.s + 1) + " of " + (K.op === "+" ? 4 : 5)), h("b", "ct-v xt-v", K.s >= 4 ? M.xtLin(...ans) : "?"));
+        clear(xHead); xHead.textContent = M.xtSum(K); xHead.classList.toggle("done", K.s >= 4);
+        clear(xWork); M.xtWork(K).forEach((w, i) => { const li = h("li", i === 0 ? "first" : ""); li.append(h("b", "", (i ? "= " : "") + w.t)); if (w.why) li.append(h("span", "xt-why", w.why)); xWork.appendChild(li); });
+        xSub.textContent = [K.op === "−" ? "The first expression is on the mat. Subtracting the second? Tap each of its tiles to flip it to its opposite." : "The first expression is on the mat. Adding the second: its tiles go in as they are.",
+            "Every tile flipped: x became −x and −x became x, + became − and − became +. That's −(" + M.xtLin(c, d) + ") = " + M.xtLin(-c, -d) + ".",
+            "Everything is on one mat. Drag a tile onto its opposite to cancel a zero pair, or tap one and then its opposite.",
+            M.xtLeft(K).some(Boolean) ? "Like terms side by side: each x with a −x is a zero pair, and so is each + with a −." : "Every zero pair is gone. What's left?",
+            "Zero pairs are gone. What's left is the answer: " + M.xtLin(...ans) + "."][K.s];
+        oAdd.setAttribute("aria-pressed", String(K.op === "+")); oSub.setAttribute("aria-pressed", String(K.op === "−"));
+        xS.forEach((w) => w.refresh());
+        bBack.disabled = K.s === 0; bNext.disabled = K.s >= 4; bNext.classList.toggle("mt-ans", K.s >= 3);
+        mat.setAttribute("aria-label", "x tile mat: " + M.xtSum(K));
+    }
     function counter(kind, i) {
         const fresh = was && i >= was[kind], c = h("button", "ct-c big " + kind + (fresh ? " new" : "")); c.type = "button"; c.textContent = kind === "p" ? "+" : "−"; if (fresh) c.style.setProperty("--d", ((i - was[kind]) * 0.04) + "s");
         c.setAttribute("aria-label", "Take away this " + (kind === "p" ? "positive" : "negative") + " counter");
@@ -503,7 +677,11 @@ function makeCounters(k) {
         return c;
     }
     p.sync = () => {
-        const K = st(k), v = M.ctValue(K), z = Math.min(K.p, K.n);
+        const K = st(k), v = M.ctValue(K), z = Math.min(K.p, K.n), ex = K.m === "expr";
+        mInt.setAttribute("aria-pressed", String(!ex)); mExp.setAttribute("aria-pressed", String(ex));
+        intEls.forEach((e) => { e.hidden = ex; }); expEls.forEach((e) => { e.hidden = !ex; });
+        if (ex) { drawExpr(K); return; }
+        mat.classList.remove("xt-mat"); mat.setAttribute("aria-label", "Counter mat");
         clear(mat);
         if (K.pr && z) {
             const pairs = h("div", "ct-pairs"); for (let i = 0; i < z; i++) { const pr = h("div", "ct-pair"); pr.append(counter("p", i), counter("n", i)); pairs.appendChild(pr); } mat.appendChild(pairs);
@@ -520,5 +698,5 @@ function makeCounters(k) {
 }
 
 const CTX = () => ({ shell, h, btn, st, save, s, txt, svgPt, drag, clear, grid, stepper, M });
-const MAKE = { balance: makeBalance, chance: makeChance, line: makeLine, xform: makeXform, pyth: makePyth, counters: makeCounters, angle: (k) => makeAngle(k, CTX()), fn: (k) => makeFn(k, CTX()), area: (k) => makeArea(k, CTX()), nl: (k) => makeNl(k, CTX()), sys: (k) => makeSys(k, CTX()), scat: (k) => makeScat(k, CTX()), tape: (k) => makeTape(k, CTX()), vol: (k) => makeVol(k, CTX()),
+const MAKE = { balance: makeBalance, chance: makeChance, line: makeLine, xform: makeXform, pyth: makePyth, counters: makeCounters, angle: (k) => makeAngle(k, CTX()), fn: (k) => makeFn(k, CTX()), area: (k) => makeArea(k, CTX()), nl: (k) => makeNl(k, CTX()), sys: (k) => makeSys(k, CTX()), scat: (k) => makeScat(k, CTX()), tape: (k) => makeTape(k, CTX()), vol: (k) => makeVol(k, CTX()), circ: (k) => makeCirc(k, CTX()), ratio: (k) => makeRatio(k, CTX()), story: (k) => makeStory(k, CTX()), cmp: (k) => makeCmp(k, CTX()),
     calc: (k) => makeCalc(k, CTX(), false), sci: (k) => makeCalc(k, CTX(), true), graph: (k) => makeGraph(k, CTX()) };

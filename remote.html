@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
-    <link rel="modulepreload" href="js/boardStore.js?v=59">
+    <link rel="modulepreload" href="js/boardStore.js?v=60">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap" media="print" onload="this.media='all'">
@@ -26,18 +26,18 @@
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/steps.css?v=7">
     <link rel="stylesheet" href="css/boardnav.css?v=1">
-    <link rel="stylesheet" href="css/games.css?v=80">
+    <link rel="stylesheet" href="css/games.css?v=82">
     <link rel="stylesheet" href="css/buddy.css?v=2">
-    <link rel="stylesheet" href="css/wb.css?v=7">
+    <link rel="stylesheet" href="css/wb.css?v=9">
     <link rel="stylesheet" href="css/panels.css?v=8">
     <link rel="stylesheet" href="css/look.css?v=10">
-    <link rel="stylesheet" href="css/boardglass.css?v=3">
-    <link rel="stylesheet" href="css/slides.css?v=3">
+    <link rel="stylesheet" href="css/boardglass.css?v=4">
+    <link rel="stylesheet" href="css/slides.css?v=4">
     <link rel="stylesheet" href="css/seats.css?v=6">
     <link rel="stylesheet" href="css/bellplan.css?v=7">
     <link rel="stylesheet" href="css/ytmusic.css?v=3">
     <link rel="stylesheet" href="css/find.css?v=1">
-    <link rel="stylesheet" href="css/manip.css?v=16">
+    <link rel="stylesheet" href="css/manip.css?v=25">
     <link rel="stylesheet" href="css/livestatus.css?v=3">
     <meta name="theme-color" content="#081B45">
     <link rel="stylesheet" href="css/phone.css?v=12">
@@ -45,6 +45,9 @@
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/glass.css?v=2">
     <link rel="stylesheet" href="css/remotebar.css?v=2">
+    <link rel="stylesheet" href="css/railtabs.css?v=1">
+    <link rel="stylesheet" href="css/spotlight.css?v=16">
+    <link rel="stylesheet" href="css/lnpanel.css?v=3">
 </head>
 <body class="console">
     <header class="cbar">
@@ -89,14 +92,18 @@
         <p class="ttot" id="tallyTot"></p>
         <p class="tnote" id="tallyNote" role="status"></p>
     </aside>
+    <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=192";
+        import { startApp } from "./js/boardApp.js?v=238";
         startApp({ mode: "remote" });
-        import("./js/boardStore.js?v=58").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
+        import("./js/boardStore.js?v=60").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());
     </script>
     <script type="module" src="js/railSize.js?v=1"></script>
+    <script type="module" src="js/railTabs.js?v=1"></script>
+    <!-- Freeze this screen (Dec 2, 2026): a snowflake in Spotlight's top-right group, opens freeze.html (no database). -->
+    <script type="module">import("./js/freeze.js?v=1").then((m) => m.mountSpotlight()).catch(() => {});</script>
     <script src="js/offline.js?v=1" defer></script>
 </body>
 </html>

@@ -214,7 +214,7 @@ function borderXml(cs) {
 /** Side-by-side children as a borderless table, one table row per line they wrap onto. */
 function rowTable(doc, e) {
     const kids = kidsOf(e), box = e.getBoundingClientRect(), total = Math.min(BODY_W, twOfPx(box.width) || BODY_W);
-    const lines = []; kids.forEach((k) => { const t = Math.round(k.getBoundingClientRect().top), line = lines.find((l) => Math.abs(l.t - t) < 4); if (line) line.k.push(k); else lines.push({ t, k: [k] }); });
+    const lines = []; kids.forEach((k) => { const r = k.getBoundingClientRect(), line = lines.find((l) => r.top < l.b - 4 && r.bottom > l.t + 4); if (line) { line.k.push(k); line.b = Math.max(line.b, r.bottom); } else lines.push({ t: r.top, b: r.bottom, k: [k] }); });   // side by side = boxes that overlap top to bottom (Dec 1: a few px of margin no longer splits a row)
     const n = Math.max(...lines.map((l) => l.k.length)), first = lines.find((l) => l.k.length === n).k;
     const raw = first.map((k) => k.getBoundingClientRect().width), sum = raw.reduce((a, b) => a + b, 0) || 1;
     const cols = raw.map((w) => Math.max(300, Math.round(w / sum * total)));
@@ -313,7 +313,10 @@ export async function sheetToDocx(sheet, opts) {
     else walkBlock(doc, sheet, out, { firstOnPage: true });
     await Promise.all(doc.jobs);
     if (out.length) out[0] = out[0].replace("<w:pageBreakBefore/>", "");   // the first line of the paper is already on page 1
-    const body = out.join("").replace(/\u0000PIC(\d+)\u0000/g, (_, n) => doc.drawing(+n));
+    let body = out.join("").replace(/\u0000PIC(\d+)\u0000/g, (_, n) => doc.drawing(+n));
+    // Word must have a paragraph after a closing table; a full-size one spills onto a blank last page (the bellringer sheet ends in a table)
+    const TINY = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+    body = body.replace(/(<\/w:tbl>)(?:<w:p>(?:<w:pPr>(?:(?!<w:r>|<w:p>).)*?<\/w:pPr>)?<\/w:p>|<w:p\/>)*$/, "$1" + TINY);
     const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + "><w:body>" + body
         + '<w:sectPr><w:pgSz w:w="' + PAGE_W + '" w:h="' + PAGE_H + '"/><w:pgMar w:top="' + MARGIN + '" w:right="' + MARGIN + '" w:bottom="' + MARGIN + '" w:left="' + MARGIN + '" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
     const imgs = doc.media.map((p, i) => [p, i + 1]).filter(([p]) => p && p !== "fail");

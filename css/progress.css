@@ -222,3 +222,9 @@ main>.field select,#out>.field select{max-width:520px;width:100%}
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .pgChip,.pgGNum{font-size:max(12px,.75rem)}
+
+/* Dec 2 (audit fix 15): weakest-standard tag on Scores rows, a quiet tint with a red dot. */
+.pgBand.soft{background:#FBECEC;color:#8E1F26;display:inline-flex;align-items:center;gap:6px}
+.pgBand.soft::before{content:"";width:7px;height:7px;border-radius:50%;background:#C9434B}
+.pgBand.soft.ok{background:#E7F5EE;color:#1E6B47}
+.pgBand.soft.ok::before{background:#2E9A69}

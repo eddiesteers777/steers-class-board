@@ -37,11 +37,12 @@ for (const [w, h, tag] of [[1366, 900, "desktop"]]) {
     else { const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); assert.ok(wide <= 0, "phone: no sideways page scroll"); await p.screenshot({ path: OUT + "/slides-multi-phone.png" }); }
     // the copy menu offers the ticked slides
     if (tag === "desktop") { await p.click(".sfpka:has-text('Copy to')"); assert.ok(await p.$(".spchip:has-text('Copy 4 selected')")); await p.keyboard.press("Escape"); }
-    // put the four in Spotlight: Spotlight opens with a screen for each (plus the screen it had)
+    // Spotlight (Nov 30, #187: Spotlight follows the lesson): the lesson's slides are already there, so it opens on the first ticked one
     await p.click(".sfpkgo"); await p.waitForFunction(() => document.body.classList.contains("spotmode") || /spot/.test(location.hash), null, { timeout: 10000 });
     await p.waitForTimeout(1500);
-    const pages = await p.evaluate(() => (document.body.innerText.match(/(\d+)\s*\/\s*(\d+)/) || [])[2]);
-    assert.equal(pages, "5", "Spotlight has 1 + 4 screens");
+    const at = await p.evaluate(() => (document.body.innerText.match(/Slide\s+(\d+)\s*\/\s*(\d+)/) || []).slice(1, 3).join("/"));
+    assert.equal(at, "2/10", "Spotlight shows the whole lesson (10 slides), open on the first ticked slide");
+    assert.ok(await p.$("text=Those slides are already in Spotlight"), "says the slides are already there");
     if (tag === "desktop") await p.screenshot({ path: OUT + "/slides-multi-spotlight.png" });
 }
 // a phone: the strip runs across under the slide; the compact bar stays pinned at its left edge
@@ -64,6 +65,6 @@ for (const [w, h, tag] of [[1366, 900, "desktop"]]) {
     await p.click("button.tb[title*='Undo' i], button[aria-label*='Undo' i]"); await p.waitForFunction(() => document.querySelectorAll("#slFilm .sflist .sfi").length === 5, null, { timeout: 5000 });
     await p.click(".sfsel"); await p.click("#slFilm .sflist .sfi >> nth=0 >> .sft"); await p.click("#slFilm .sflist .sfi >> nth=1 >> .sft");
     await p.click(".sfpick .sfpkgo"); await p.waitForTimeout(2000);
-    assert.equal(await p.evaluate(() => (document.body.innerText.match(/(\d+)\s*\/\s*(\d+)/) || [])[2]), "3", "phone: Spotlight has 1 + 2 screens");
+    assert.equal(await p.evaluate(() => (document.body.innerText.match(/(\d+)\s*\/\s*(\d+)/) || []).slice(1, 3).join("/")), "1/5", "phone: Spotlight shows the lesson's 5 slides, open on the first ticked one");
 }
 await browser.close(); assert.deepEqual(errs, [], errs.join("\n")); console.log("several slides at once: all checks passed");

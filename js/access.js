@@ -22,9 +22,17 @@ async function sha256hex(s) {
 }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 
-/** Where this signed-in account stands. Never rejects. */
-export async function checkAccess(user) {
-    if (!user) return "unknown";
+/** Where this signed-in account stands. Never rejects. One server read per account per page load (the sign-in
+    check and the board both ask): a later call gets the same answer unless again is true after a "can't tell". */
+const asked = new Map();
+export function checkAccess(user, again) {
+    if (!user) return Promise.resolve("unknown");
+    const k = user.uid || "", had = asked.get(k);
+    if (had && !(again && had.r === "unknown")) return had.p;
+    const e = { r: "", p: null }; e.p = askAccess(user).then((r) => { e.r = r; return r; }); asked.set(k, e);
+    return e.p;
+}
+async function askAccess(user) {
     if (user.isAnonymous) return "guest";
     const email = cleanEmail(user.email);
     const verified = user.emailVerified === true && !!email;

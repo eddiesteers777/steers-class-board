@@ -7,7 +7,7 @@
 ========================================== */
 import * as AC from "./attendanceCore.js?v=1";
 import * as K from "./absenceCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=75";
+import { shortNames } from "./vaultCore.js?v=77";
 import { kidKey, perKey } from "./profileCore.js?v=2";
 import { placementOf } from "./foundational.js?v=2";
 import { nameOf } from "./foundBank.js?v=2";

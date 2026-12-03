@@ -10,16 +10,18 @@
      teacher/{uid}/games/index    { sets: [{ id, title, cats, clues, final, per, maker, at }] }
    Vault Raid uses every question (js/vaultCore.js gameQuestion); the Review Board shows the first 6 skills x 6.
 ========================================== */
-import * as V from "./vaultCore.js?v=75";
-import * as F from "./acapFormats.js?v=1";
+import * as V from "./vaultCore.js?v=77";
+import * as F from "./acapFormats.js?v=3";
 import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
-import { watchPrivateWeeks } from "./weeksLive.js?v=58";
+import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 import { extract, norm as bnorm, KINDS } from "./bank.js?v=2";
-import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL as SB_LABEL } from "./stdBank.js?v=6";
+import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL as SB_LABEL } from "./stdBank.js?v=7";
 import { byGrade } from "./courseOrder.js?v=1";
+import { PACK } from "../data/weeks.js?v=64";
+const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=58");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const btn = (c, x, fn, label) => { const b = el("button", c, x); b.type = "button"; if (fn) b.onclick = fn; if (label) b.setAttribute("aria-label", label); return b; };
@@ -351,7 +353,7 @@ function fromBank(x) {
     if (ch && !ch.includes(a)) { const k = LET.indexOf(a.toUpperCase()); a = k >= 0 && ch[k] ? ch[k] : a; }
     if (!ch && Array.isArray(x.also)) x.also.forEach((t) => { const v = typed(t); if (v && v !== a && !al.includes(v) && al.length < 4) al.push(v); });   // the standards bank's other right answers
     const st = Array.isArray(x.steps) ? x.steps.map((t) => String(t).replace(/§/g, "$")).join("\n") : "";   // keep {3/4} so steps show real fractions   // the bank's own steps, when it has them
-    return newQ({ s: (x.skill || (x.std ? "AL " + x.std + (x.part || "") : "")).slice(0, 60), q: shown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, st });
+    return newQ({ s: (x.skill || (x.std ? STD_PRE + x.std + (x.part || "") : "")).slice(0, 60), q: shown(x.q).slice(0, 400), a: a.slice(0, 200), al, ch, st });
 }
 function addQs(list) {
     if (!list.length) return;

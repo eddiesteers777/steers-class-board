@@ -123,6 +123,8 @@ export function clearAccountSensitiveBrowserState() {
     }
     clearLinkedPlaybook();
     clearLinked75();
+    // Frozen screens (freeze.html, js/freezeStore.js) are pictures of the board kept on this computer; they can show first names.
+    try { indexedDB.deleteDatabase("anchorboard-frozen"); } catch { /* storage unavailable */ }
 }
 
 // Calera Math Playbook work (js/playbook/cloud.js) belongs to the device until it is linked to an
@@ -241,7 +243,7 @@ onAuthStateChanged(auth, (user) => {
         let waiting = false;
         if (user && !user.isAnonymous && typeof location !== "undefined") {
             try {
-                const [{ checkAccess }, { pageIsOpen }] = await Promise.all([import("./access.js?v=1"), import("./accessRules.js?v=1")]);
+                const [{ checkAccess }, { pageIsOpen }] = await Promise.all([import("./access.js?v=2"), import("./accessRules.js?v=1")]);
                 waiting = (await checkAccess(user)) === "waiting";
                 trail("access", waiting ? "not on the list" : "ok or unsure");
                 if (waiting && !pageIsOpen(location.pathname) && !result.changed) { location.replace("waiting.html"); return; }

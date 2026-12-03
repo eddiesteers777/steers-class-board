@@ -9,6 +9,8 @@
 import * as T from "./trackCore.js?v=2";
 import { LOOKS, CELEBRATIONS, cleanLook, calloutCss, previewCallout, previewCheer } from "./callout.js?v=5";
 import { perKey, kidKey, summary as profileSummary } from "./profileCore.js?v=2";
+import * as A from "./attendanceCore.js?v=2";
+import { shortNames } from "./vaultCore.js?v=77";
 
 const Q = new URLSearchParams(location.search), DEMO = Q.has("demo");
 const $ = (id) => document.getElementById(id);
@@ -53,7 +55,7 @@ function demoStore() {
     };
 }
 async function realStore() {
-    const s = await import("./boardStore.js?v=58");
+    const s = await import("./boardStore.js?v=60");
     const full = (p) => "teacher/" + s.rooms.uid() + "/" + p;
     return {
         ready: s.ready,
@@ -68,6 +70,9 @@ async function realStore() {
 const S = { period: "", view: remember("view") || "class", day: T.localIso(), sel: null, pickName: "", sheetFor: null, sheetTab: "today", sort: remember("sort") || "az" };
 let PROFILES = {}, profWatch = {};   // game profiles per period (read only), for the level line on a student
 let store = null, PERIODS = [], ROSTER = {}, DOC = null, TAGS = T.cleanTags(null), unsubDay = null, boardPeriod = "";
+/* Dec 2 (Eddie): today's absences are ONE list, shared with the Remote's "Who's out" (attendance/{day}, js/attendanceCore.js).
+   ATT is that record; evs() reads absences from it, and an Absent tap here writes it. */
+let ATT = null, unsubAtt = null;
 // Taps made while the page is still signing in wait here and save as soon as it is ready.
 let readyNow; const readyP = new Promise((r) => { readyNow = r; });
 // rosterIn: the class lists came from the server (or Firestore's saved copy that has them). fromQuick: drawn from this
@@ -97,11 +102,14 @@ function quickLoad() {
 function quickSave() {
     if (DEMO || !quickUid || !rosterIn) return;
     clearTimeout(quickT);
-    quickT = setTimeout(() => { try { localStorage.setItem(QUICK, JSON.stringify({ uid: quickUid, periods: PERIODS, roster: ROSTER, tags: TAGS, day: S.day, doc: DOC })); } catch (e) { /* storage full or off: the next visit waits for the server */ } }, 400);
+    quickT = setTimeout(() => { try { localStorage.setItem(QUICK, JSON.stringify({ uid: quickUid, periods: PERIODS, roster: ROSTER, tags: TAGS, day: S.day, doc: DOC, att: ATT })); } catch (e) { /* storage full or off: the next visit waits for the server */ } }, 400);
 }
 const evsAll = () => T.events(DOC);
-const evs = () => T.events(DOC, S.period);
 const names = () => ROSTER[S.period] || [];
+/* The names as the Remote shows them ("Ava R."), same order as the class list: the record is keyed by these. */
+let shortsFor = { list: null, out: [] };
+const shorts = () => { const l = names(); if (shortsFor.list !== l) shortsFor = { list: l, out: shortNames(l) }; return shortsFor.out; };
+const evs = () => A.mergeTrack(T.events(DOC, S.period), ATT, S.period, names(), shorts());
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 
 /* ---------- writing (one field per event: two phones never clobber each other) ---------- */
@@ -118,6 +126,22 @@ function add(name, k, extra) {
     return id;
 }
 const removeEv = (id) => write(id, { x: 1 });
+/**
+ * Mark a student absent (out true) or here after all, in the one shared record (the Remote's "Who's out" sees it at once
+ * and its pickers skip them), plus one history event so the student's history still counts the day.
+ * Returns an undo.
+ */
+function setAbsent(n, out) {
+    const per = S.period, day = S.day, i = names().indexOf(n), short = (i >= 0 && shorts()[i]) || n;
+    const w = A.tapWrite(day, per, short, out);
+    ATT = ATT || A.cleanDoc(null, day); (ATT.out[per] = ATT.out[per] || {}); Object.assign(ATT.out[per], w.out[per]);
+    const h = A.trackWrite(day, per, n, out), hid = Object.keys(h.ev)[0];
+    if (!out) T.events(DOC, per).filter((e) => e.k === "abs" && e.n === n && e.id !== hid).forEach((e) => removeEv(e.id));   // older taps from before Dec 2
+    write(hid, h.ev[hid]);   // draws and saves the history event
+    if (out) buzz();
+    readyP.then((st) => st.merge("attendance/" + day, w)).catch((e) => { status("Not saved (" + ((e && e.code) || "connection") + ")", "bad"); toast("That tap did not save. Check the connection and try again."); });
+    return () => setAbsent(n, !out);
+}
 
 /* ---------- toast with undo ---------- */
 let toastT = 0;
@@ -285,7 +309,7 @@ function drawPick() {
         });
         const more = el("button", "tk-tag plain", "More for " + S.pickName.split(" ")[0]); more.type = "button"; more.onclick = () => openSheet([S.pickName]); q.appendChild(more);
         const gone = el("button", "tk-tag plain", "Not here today"); gone.type = "button";
-        gone.onclick = () => { const n = S.pickName, id = add(n, "abs"); toast(n + " marked absent.", () => removeEv(id)); undoLastPick(n); roll(true); };
+        gone.onclick = () => { const n = S.pickName, undo = setAbsent(n, true); toast(n + " marked absent.", undo); undoLastPick(n); roll(true); };
         q.appendChild(gone);
         host.appendChild(q);
     }
@@ -360,7 +384,7 @@ const CE_ICON = {
 };
 let cheerNext = false, cheerShown = false;
 /** Hear a celebration on this phone or Chromebook (js/sound.js, loaded on the first preview; the board plays it in class). */
-let soundMod = null; const SOUND_V = 63;
+let soundMod = null; const SOUND_V = 64;
 function ceTone(name) { (soundMod || (soundMod = import("./sound.js?v=" + SOUND_V))).then((m) => m.preview(name)).catch(() => {}); }
 /** Change the look; cheer: show the new celebration in the preview instead of a pick. */
 function setLook(x, cheer) {
@@ -439,7 +463,7 @@ function feed(list, withName) {
         row.appendChild(left);
         row.appendChild(el("span", "tk-time", time(x.at)));
         const del = el("button", "tk-x", "×"); del.type = "button"; del.title = "Remove"; del.setAttribute("aria-label", "Remove " + T.labelOf(TAGS, x.k) + " for " + x.n);
-        del.onclick = () => { removeEv(x.id); toast("Removed.", () => write(x.id, { x: null })); };
+        del.onclick = () => { if (x.k === "abs") { const undo = setAbsent(x.n, false); toast("Removed.", undo); return; } removeEv(x.id); toast("Removed.", () => write(x.id, { x: null })); };
         row.appendChild(del);
         box.appendChild(row);
     });
@@ -513,10 +537,10 @@ function drawSheet() {
         const places = el("div", "tk-places"); places.hidden = true;
         T.PLACES.filter((w) => w !== "Restroom").forEach((w) => { const b = el("button", "tk-chip", w); b.type = "button"; b.onclick = () => goOut(w); places.appendChild(b); });
         const ab = el("button", "tk-act" + (r.abs ? " on" : "")); ab.type = "button";
-        ab.appendChild(el("b", null, r.abs ? "Here after all" : "Absent")); ab.appendChild(el("small", null, r.abs ? "Takes off the absent mark" : "Skipped by the picker"));
+        ab.appendChild(el("b", null, r.abs ? "Here after all" : "Absent")); ab.appendChild(el("small", null, r.abs ? "Takes off the absent mark" : "Skipped by every picker"));
         ab.onclick = () => {
-            if (r.abs) evs().filter((e) => e.k === "abs" && e.n === n).forEach((e) => removeEv(e.id));
-            else { const id = add(n, "abs"); toast(n + " marked absent.", () => removeEv(id)); }
+            if (r.abs) { const undo = setAbsent(n, false); toast(n + " is here.", undo); }
+            else { const undo = setAbsent(n, true); toast(n + " marked absent.", undo); }
             closeSheet(); draw();
         };
         row.appendChild(ab);
@@ -661,6 +685,13 @@ function draw() {
     if (S.sheetFor && $("sheet").open && S.sheetTab === "today") drawSheet();
 }
 function watchDay() {
+    if (unsubAtt) unsubAtt();
+    const day = S.day;
+    unsubAtt = store.watch("attendance/" + day, (snap) => {   // the Remote's "Who's out": one list for both
+        if (snap.pending || (snap.fromCache && !snap.exists && ATT)) return;
+        ATT = A.cleanDoc(snap.exists ? snap.data : null, day);
+        quickSave(); if (!rolling) draw();
+    }, () => {});
     if (unsubDay) unsubDay();
     unsubDay = store.watch("track/" + S.day, (snap) => {
         if (snap.pending) return;
@@ -682,6 +713,7 @@ async function start() {
         if (Array.isArray(q.periods)) PERIODS = q.periods;
         if (Array.isArray(q.tags)) TAGS = T.cleanTags({ tags: q.tags });
         if (q.day === S.day && q.doc && typeof q.doc === "object") DOC = q.doc;
+        if (q.day === S.day && q.att && typeof q.att === "object") ATT = A.cleanDoc(q.att, S.day);
         status("Syncing…", "wait");
     }
     const storeP = DEMO ? Promise.resolve(demoStore()) : realStore();
@@ -701,7 +733,7 @@ async function start() {
     const st = await storeP;
     const user = await st.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (q && q.uid !== user.uid) { ROSTER = {}; PERIODS = []; DOC = null; TAGS = T.cleanTags(null); fromQuick = false; S.period = ""; }
+    if (q && q.uid !== user.uid) { ROSTER = {}; PERIODS = []; DOC = null; ATT = null; TAGS = T.cleanTags(null); fromQuick = false; S.period = ""; }
     store = st; quickUid = user.uid; readyNow(st);
     $("who").textContent = DEMO ? "Sample names, nothing is saved" : "Only you see this";
     if (DEMO) status("Sample class", "ok");
@@ -725,7 +757,7 @@ async function start() {
     watchDay();
     // a new day (the page left open overnight), and the live restroom clocks
     setInterval(() => {
-        if (T.localIso() !== S.day) { S.day = T.localIso(); DOC = null; S.pickName = ""; watchDay(); }
+        if (T.localIso() !== S.day) { S.day = T.localIso(); DOC = null; ATT = null; S.pickName = ""; watchDay(); }
         document.querySelectorAll(".tk-out, .tk-rrb.live").forEach((b) => { const c = b.querySelector(".tk-outclock"); if (c) c.textContent = T.clock(Date.now() - +b.dataset.at); });
     }, 1000);
     draw();
