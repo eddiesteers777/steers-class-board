@@ -99,9 +99,9 @@ function step(s) {
     if (/90° counterclockwise/.test(s)) return ([x, y]) => [-y, x];
     if (/90° clockwise/.test(s)) return ([x, y]) => [y, -x];
     if (/180°/.test(s)) return ([x, y]) => [-x, -y];
-    if ((m = /(\d+) (?:units )?(left|right)(?:,| and) (\d+) (?:units )?(up|down)/.exec(s))) { const a = (m[2] === "left" ? -1 : 1) * +m[1], b = (m[4] === "down" ? -1 : 1) * +m[3]; return ([x, y]) => [x + a, y + b]; }
-    if ((m = /(\d+) units (left|right)/.exec(s))) { const a = (m[2] === "left" ? -1 : 1) * +m[1]; return ([x, y]) => [x + a, y]; }
-    if ((m = /(\d+) units (up|down)/.exec(s))) { const b = (m[2] === "down" ? -1 : 1) * +m[1]; return ([x, y]) => [x, y + b]; }
+    if ((m = /(\d+) (?:units? )?(left|right)(?:,| and) (\d+) (?:units? )?(up|down)/.exec(s))) { const a = (m[2] === "left" ? -1 : 1) * +m[1], b = (m[4] === "down" ? -1 : 1) * +m[3]; return ([x, y]) => [x + a, y + b]; }
+    if ((m = /(\d+) units? (left|right)/.exec(s))) { const a = (m[2] === "left" ? -1 : 1) * +m[1]; return ([x, y]) => [x + a, y]; }
+    if ((m = /(\d+) units? (up|down)/.exec(s))) { const b = (m[2] === "down" ? -1 : 1) * +m[1]; return ([x, y]) => [x, y + b]; }
     return null;
 }
 /** "(x, y) → (x + 3, −y)" as a function */
