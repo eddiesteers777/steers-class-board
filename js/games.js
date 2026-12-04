@@ -870,9 +870,11 @@ const qBox = (text, plain, ch) => {
        choices beside it; a wide number line sits between the question and the choices. css/games.css sizes it all to the
        space each game gives the question, so nothing is cut off. */
     const q = mathEl("div", "gq gqp", text), pic = el("div", "gqfig"), g = el("div", "gqpic");
-    q.querySelectorAll(".fig").forEach((f) => pic.append(f));
-    g.classList.add(pic.querySelector(".fig-nline, .fig-dots, .fig-box") ? "wide" : "tall");   // Phase 7B: dot and box plots run wide too
-    if (Array.isArray(ch) && ch.some((c) => String(c).length > 26)) g.classList.add("longch");   // long choices: one column
+    q.querySelectorAll(".fig, .fig-table").forEach((f) => pic.append(f));   // Phase 7B: a table (two-way, frequency) moves out of the words too
+    const longch = Array.isArray(ch) && ch.some((c) => String(c).length > 26);
+    // Phase 7B: dot and box plots run wide too; so does a wide table (4+ columns, such as a two-way table) with long choices: the choices go under it, not beside
+    g.classList.add(pic.querySelector(".fig-nline, .fig-dots, .fig-box") || (longch && (pic.querySelector(".fig-table tr") || { children: [] }).children.length >= 4) ? "wide" : "tall");
+    if (longch) g.classList.add("longch");   // long choices: one column
     w.classList.add("gqhost"); g.append(pic, q);
     if (Array.isArray(ch) && ch.length >= 2) { const ol = el("ol", "gqch"); ch.forEach((c, i) => { const li = el("li"); li.append(el("b", null, "ABCDE"[i]), mathEl("span", null, c)); ol.append(li); }); g.append(ol); }
     w.append(g);
