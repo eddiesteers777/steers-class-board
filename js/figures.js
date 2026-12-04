@@ -13,15 +13,28 @@
          dots: closed (or open) dots · ray: a thick ray from at, dir −1 left / 1 right, with an arrow · seg: {"a","b"} thick ·
          jumps: arcs above the line from one number to another, each with its change written on it · marks: a letter above a dot ·
          size: width in em (16). Written with objects, so the token never holds "]]" before its end.
+   Dec 4 (Fresh numbers Phase 7B), four more, written the same way:
+     [[dots {"x":[0,10],"rows":[{"t":"Class A","v":[2,3,3,5]},{"t":"Class B","v":[4,4,6]}],"xl":"Books read"}]]
+         dot plots on one scale (one or more rows, each with its own baseline): x range · step (1) · every · xl: axis label
+     [[box {"x":[0,50],"step":5,"rows":[{"t":"Team A","f":[4,12,20,28,45]}],"xl":"Points"}]]
+         box plots on one scale: f = minimum, Q1, median, Q3, maximum
+     [[scatter {"x":[0,10],"y":[0,100],"xs":1,"ys":10,"pts":[[1,40],[2,48]],"xl":"Hours studied","yl":"Score","line":[[0,35],[10,95]]}]]
+         a scatter plot with its own axis scales (xs, ys: grid steps) · line: an optional trend line through two points (dashed: "dash":1)
+     [[angle {"rays":[0,50,130],"arcs":[{"a":0,"b":50,"t":"x°"},{"a":50,"b":130,"t":"80°"}],"lines":[0,50],"par":0}]]
+         rays from one point at these angles (degrees, 0 = right, counterclockwise) · lines: full lines through the point ·
+         arcs: an angle mark between two directions, with its label (a right angle: "sq":1) ·
+         par: two parallel lines cut by a transversal instead (par = the transversal's tilt in degrees), with "at" labels:
+         {"par":60,"at":[{"p":1,"q":"tl","t":"a"}]} where p is 1 (top line) or 2 and q is tl / tr / bl / br (the four angles there)
+   graph also takes "poly": [{"pts":[[0,0],[2,0],[2,3]],"t":"A","v":["P","Q","R"]}] — a closed shape, its name and vertex letters.
    isFunction() says whether a picture shows a function (null when it cannot tell), for Week Review's checks.
    The Word kit (tools/weekly_kit/figures.py) reads the same tokens.
 ========================================== */
 const NS = "http://www.w3.org/2000/svg";
-const TYPES = /^\[\[(graph|table|map|nline)\s*/;
+const TYPES = /^\[\[(graph|table|map|nline|dots|box|scatter|angle)\s*/;
 
 /** At s[i] ("[[type {json}]]"): { type, spec, end } or null. */
 export function parseFigure(s, i) {
-    const m = TYPES.exec(s.slice(i, i + 13)); if (!m) return null;
+    const m = TYPES.exec(s.slice(i, i + 14)); if (!m) return null;
     let j = i + m[0].length; if (s[j] !== "{") return null;
     let d = 0, str = false, k = j;
     for (; k < s.length; k++) {
@@ -114,6 +127,18 @@ function graph(g) {
         ink.appendChild(svg("path", { d }));
     }
     root.appendChild(ink);
+    // Phase 7B: closed shapes with a name in the middle and letters at the corners (transformations on a grid)
+    if ((g.poly || []).length) {
+        const sh = svg("g", { stroke: "currentColor", "stroke-width": "2", "stroke-linejoin": "round" }), lt = svg("g", { fill: "currentColor", "font-size": "11", "font-family": "inherit", "font-weight": "700", "text-anchor": "middle", stroke: "var(--fig-bg, #fff)", "stroke-width": "3.5", "paint-order": "stroke" });
+        g.poly.forEach((pg, k) => {
+            const P2 = pg.pts || []; if (P2.length < 2) return;
+            sh.appendChild(svg("polygon", { points: P2.map(([x, y]) => X(x) + "," + Y(y)).join(" "), fill: "currentColor", "fill-opacity": k ? ".08" : ".18", "stroke-dasharray": pg.dash ? "4 3" : "none" }));
+            const cx = P2.reduce((a, p) => a + p[0], 0) / P2.length, cy = P2.reduce((a, p) => a + p[1], 0) / P2.length;
+            if (pg.t) { const t = svg("text", { x: X(cx), y: Y(cy) + 3.5 }); t.textContent = pg.t; lt.appendChild(t); }
+            (pg.v || []).forEach((name, j) => { const p = P2[j]; if (!p) return; const dx = p[0] - cx, dy = p[1] - cy, len = Math.hypot(dx, dy) || 1; const t = svg("text", { x: X(p[0]) + (dx / len) * 9, y: Y(p[1]) - (dy / len) * 9 + 4 }); t.textContent = name; lt.appendChild(t); });
+        });
+        root.appendChild(sh); root.appendChild(lt);
+    }
     const dots = svg("g", { stroke: "currentColor", "stroke-width": "1.6" });
     (g.pts || []).forEach(([x, y]) => dots.appendChild(svg("circle", { cx: X(x), cy: Y(y), r: "3.4", fill: "currentColor" })));
     (g.open || []).forEach(([x, y]) => dots.appendChild(svg("circle", { cx: X(x), cy: Y(y), r: "3.4", fill: "#fff" })));
@@ -188,10 +213,140 @@ function nline(g) {
     return root;
 }
 
+/* ---------- Phase 7B (Dec 4): dot plots, box plots, scatter plots, angle diagrams ---------- */
+/** A number scale along the bottom: returns { X, W, axis(root, y) }. */
+function scale(x0, x1, step, every, width) {
+    const n = (x1 - x0) / step, P = 18, U = Math.max(10, Math.min(30, width / n)), W = n * U + 2 * P, X = (x) => P + ((x - x0) / step) * U;
+    const axis = (root, y) => {
+        const ln = svg("g", { stroke: "currentColor", "stroke-width": "1.3" });
+        ln.appendChild(svg("line", { x1: X(x0) - 6, y1: y, x2: X(x1) + 6, y2: y }));
+        for (let x = x0; x <= x1 + 1e-9; x += step) ln.appendChild(svg("line", { x1: X(x), y1: y, x2: X(x), y2: y + 4 }));
+        const lab = svg("g", { fill: "currentColor", "font-size": "12", "text-anchor": "middle", "font-family": "inherit" });
+        for (let x = Math.ceil(x0 / every - 1e-9) * every; x <= x1 + 1e-9; x += every) { const t = svg("text", { x: X(x), y: y + 17 }); t.textContent = num(Math.round(x * 1e6) / 1e6); lab.appendChild(t); }
+        root.appendChild(ln); root.appendChild(lab);
+    };
+    return { X, W, U, axis };
+}
+const label = (root, x, y, text, o = {}) => { const t = svg("text", Object.assign({ x, y, fill: "currentColor", "font-size": "12", "font-family": "inherit", "text-anchor": "middle" }, o)); t.textContent = text; root.appendChild(t); return t; };
+
+/** Dot plots: one row per data set, on a shared scale, with a dot stacked for each value. */
+function dotplot(g) {
+    const [x0, x1] = g.x || [0, 10], step = +g.step || 1, every = +g.every || ((x1 - x0) / step > 14 ? 2 * step : step), rows = g.rows || [{ v: g.v || [] }];
+    const named = rows.some((r) => r.t), left = named ? 72 : 0, sc = scale(x0, x1, step, every, 300), D = Math.min(11, sc.U * 0.8);
+    const heights = rows.map((r) => { const c = {}; (r.v || []).forEach((v) => (c[v] = (c[v] || 0) + 1)); return Math.max(1, ...Object.values(c)); });
+    const gap = 26, tops = []; let y = 8; heights.forEach((h) => { tops.push(y); y += h * D + gap; });
+    const H = y - gap + 6 + (g.xl ? 34 : 22), W = sc.W + left;
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-dots", role: "img", "aria-label": "Dot plot" });
+    root.style.width = (+g.size || 19) + "em";
+    const body = svg("g", { transform: "translate(" + left + ",0)" }); root.appendChild(body);
+    rows.forEach((r, k) => {
+        const base = tops[k] + heights[k] * D, c = {};
+        const ln = svg("line", { x1: sc.X(x0) - 6, y1: base, x2: sc.X(x1) + 6, y2: base, stroke: "currentColor", "stroke-width": k === rows.length - 1 ? "0" : "1", "stroke-opacity": ".5" }); body.appendChild(ln);
+        (r.v || []).slice().sort((a, b) => a - b).forEach((v) => { c[v] = (c[v] || 0) + 1; body.appendChild(svg("circle", { cx: sc.X(v), cy: base - (c[v] - 0.5) * D, r: D * 0.42, fill: "currentColor" })); });
+        if (r.t) label(root, left - 6, base - 3, r.t, { "text-anchor": "end", "font-weight": "700", "font-size": "13" });
+    });
+    sc.axis(body, tops[rows.length - 1] + heights[rows.length - 1] * D);
+    if (g.xl) label(body, (sc.X(x0) + sc.X(x1)) / 2, H - 4, g.xl, { "font-weight": "700" });
+    return root;
+}
+
+/** Box plots: one row per data set, five numbers each, on a shared scale. */
+function boxplot(g) {
+    const [x0, x1] = g.x || [0, 10], step = +g.step || 1, every = +g.every || ((x1 - x0) / step > 14 ? 2 * step : step), rows = g.rows || [];
+    const named = rows.some((r) => r.t), left = named ? 72 : 0, sc = scale(x0, x1, step, every, 300), BH = 22, gap = 16;
+    const H = 8 + rows.length * (BH + gap) + (g.xl ? 34 : 22), W = sc.W + left, axisY = 8 + rows.length * (BH + gap) - 6;
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-box", role: "img", "aria-label": "Box plot" });
+    root.style.width = (+g.size || 19) + "em";
+    const body = svg("g", { transform: "translate(" + left + ",0)" }); root.appendChild(body);
+    rows.forEach((r, k) => {
+        const [mn, q1, md, q3, mx] = r.f, top = 8 + k * (BH + gap), mid = top + BH / 2, X = sc.X;
+        const b = svg("g", { stroke: "currentColor", "stroke-width": "1.8", fill: "none" });
+        b.appendChild(svg("line", { x1: X(mn), y1: mid, x2: X(q1), y2: mid })); b.appendChild(svg("line", { x1: X(q3), y1: mid, x2: X(mx), y2: mid }));
+        b.appendChild(svg("line", { x1: X(mn), y1: top + 5, x2: X(mn), y2: top + BH - 5 })); b.appendChild(svg("line", { x1: X(mx), y1: top + 5, x2: X(mx), y2: top + BH - 5 }));
+        b.appendChild(svg("rect", { x: X(q1), y: top, width: X(q3) - X(q1), height: BH, fill: "currentColor", "fill-opacity": ".12" }));
+        b.appendChild(svg("line", { x1: X(md), y1: top, x2: X(md), y2: top + BH, "stroke-width": "2.6" }));
+        body.appendChild(b);
+        if (r.t) label(root, left - 6, mid + 4, r.t, { "text-anchor": "end", "font-weight": "700", "font-size": "13" });
+    });
+    sc.axis(body, axisY);
+    if (g.xl) label(body, (sc.X(x0) + sc.X(x1)) / 2, H - 4, g.xl, { "font-weight": "700" });
+    return root;
+}
+
+/** A scatter plot with its own scales: grid, numbers on both axes, axis labels, points, and an optional line. */
+function scatter(g) {
+    const [x0, x1] = g.x || [0, 10], [y0, y1] = g.y || [0, 10], xs = +g.xs || 1, ys = +g.ys || 1;
+    const nx = (x1 - x0) / xs, ny = (y1 - y0) / ys, U = Math.max(14, Math.min(26, 260 / Math.max(nx, ny))), L = g.yl ? 46 : 32, B = g.xl ? 38 : 24, T = 10, R = 12;
+    const W = L + nx * U + R, H = T + ny * U + B, X = (x) => L + ((x - x0) / xs) * U, Y = (y) => T + ((y1 - y) / ys) * U;
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-scatter", role: "img", "aria-label": "Scatter plot" });
+    root.style.width = (+g.size || 14) + "em";
+    const grid = svg("g", { stroke: "currentColor", "stroke-opacity": ".18", "stroke-width": ".7" });
+    for (let i = 0; i <= nx; i++) grid.appendChild(svg("line", { x1: X(x0 + i * xs), y1: Y(y0), x2: X(x0 + i * xs), y2: Y(y1) }));
+    for (let i = 0; i <= ny; i++) grid.appendChild(svg("line", { x1: X(x0), y1: Y(y0 + i * ys), x2: X(x1), y2: Y(y0 + i * ys) }));
+    root.appendChild(grid);
+    const ax = svg("g", { stroke: "currentColor", "stroke-width": "1.4" });
+    ax.appendChild(svg("line", { x1: X(x0), y1: Y(y0), x2: X(x1), y2: Y(y0) })); ax.appendChild(svg("line", { x1: X(x0), y1: Y(y0), x2: X(x0), y2: Y(y1) }));
+    root.appendChild(ax);
+    const ex = nx > 10 ? 2 : 1, ey = ny > 10 ? 2 : 1;
+    for (let i = 0; i <= nx; i += ex) label(root, X(x0 + i * xs), Y(y0) + 13, num(Math.round((x0 + i * xs) * 1e6) / 1e6), { "font-size": "10" });
+    for (let i = 0; i <= ny; i += ey) label(root, X(x0) - 4, Y(y0 + i * ys) + 3.5, num(Math.round((y0 + i * ys) * 1e6) / 1e6), { "font-size": "10", "text-anchor": "end" });
+    if (g.xl) label(root, (X(x0) + X(x1)) / 2, H - 4, g.xl, { "font-weight": "700", "font-size": "11" });
+    if (g.yl) { const t = label(root, 0, 0, g.yl, { "font-weight": "700", "font-size": "11" }); t.setAttribute("transform", "translate(11," + (Y(y0) + Y(y1)) / 2 + ") rotate(-90)"); }
+    if (g.line) {
+        const [[ax1, ay1], [bx1, by1]] = g.line, m = (by1 - ay1) / (bx1 - ax1), at = (x) => ay1 + m * (x - ax1);
+        let pa = [x0, at(x0)], pb = [x1, at(x1)];
+        const clip = (p) => { if (p[1] > y1) return [ax1 + (y1 - ay1) / m, y1]; if (p[1] < y0) return [ax1 + (y0 - ay1) / m, y0]; return p; };
+        pa = clip(pa); pb = clip(pb);
+        root.appendChild(svg("line", { x1: X(pa[0]), y1: Y(pa[1]), x2: X(pb[0]), y2: Y(pb[1]), stroke: "currentColor", "stroke-width": "2", "stroke-dasharray": g.dash ? "6 4" : "none" }));
+    }
+    const dots = svg("g", { fill: "currentColor" });
+    (g.pts || []).forEach(([x, y]) => dots.appendChild(svg("circle", { cx: X(x), cy: Y(y), r: "3.3" })));
+    root.appendChild(dots);
+    return root;
+}
+
+/** Angle diagrams: rays or lines from one point with labeled angle marks, or two parallel lines cut by a transversal. */
+function angle(g) {
+    const W = 220, H = 160, rad = (d) => (d * Math.PI) / 180;
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-angle", role: "img", "aria-label": g.par != null ? "Parallel lines cut by a transversal" : "Angle diagram" });
+    root.style.width = (+g.size || 13) + "em";
+    const id = "fg" + (++uid); arrowDef(root, id);
+    const ink = svg("g", { stroke: "currentColor", "stroke-width": "1.8", fill: "none", "stroke-linecap": "round" }); root.appendChild(ink);
+    const txt = svg("g", { fill: "currentColor", "font-size": "13", "font-family": "inherit", "font-weight": "700", "text-anchor": "middle", stroke: "var(--fig-bg, #fff)", "stroke-width": "3.5", "paint-order": "stroke" });
+    const mark = (cx, cy, a, b, t, sq, r0) => {   // an arc (or a square) from direction a to b (degrees, counterclockwise), and its label
+        let span = ((b - a) % 360 + 360) % 360; const r = r0 || (span < 40 ? 30 : 20);
+        if (sq) { const s = 9, u = [Math.cos(rad(a)), -Math.sin(rad(a))], v = [Math.cos(rad(b)), -Math.sin(rad(b))]; ink.appendChild(svg("path", { d: "M" + (cx + u[0] * s) + " " + (cy + u[1] * s) + " L" + (cx + (u[0] + v[0]) * s) + " " + (cy + (u[1] + v[1]) * s) + " L" + (cx + v[0] * s) + " " + (cy + v[1] * s), "stroke-width": "1.3" })); }
+        else ink.appendChild(svg("path", { d: "M" + (cx + r * Math.cos(rad(a))) + " " + (cy - r * Math.sin(rad(a))) + " A" + r + " " + r + " 0 " + (span > 180 ? 1 : 0) + " 0 " + (cx + r * Math.cos(rad(b))) + " " + (cy - r * Math.sin(rad(b))), "stroke-width": "1.3" }));
+        if (t) { const m = a + span / 2, lr = r + (span < 40 ? 16 : 13); const tt = svg("text", { x: cx + lr * Math.cos(rad(m)), y: cy - lr * Math.sin(rad(m)) + 4.5 }); tt.textContent = t; txt.appendChild(tt); }
+    };
+    if (g.par != null) {   // two horizontal parallel lines and a transversal at tilt degrees
+        const tilt = +g.par || 60, y1 = 52, y2 = 112, cx = W / 2, dx = (y2 - y1) / 2 / Math.tan(rad(tilt));
+        const P1 = [cx + dx, y1], P2 = [cx - dx, y2];
+        [y1, y2].forEach((y) => ink.appendChild(svg("line", { x1: 14, y1: y, x2: W - 14, y2: y, "marker-start": "url(#" + id + ")", "marker-end": "url(#" + id + ")" })));
+        const ext = 44, ux = Math.cos(rad(tilt)), uy = Math.sin(rad(tilt));
+        ink.appendChild(svg("line", { x1: P1[0] + ux * ext, y1: P1[1] - uy * ext, x2: P2[0] - ux * ext, y2: P2[1] + uy * ext, "marker-start": "url(#" + id + ")", "marker-end": "url(#" + id + ")" }));
+        // little arrowheads on the parallel lines (the "these are parallel" marks)
+        [y1, y2].forEach((y) => ink.appendChild(svg("path", { d: "M" + (W - 40) + " " + (y - 4) + " L" + (W - 34) + " " + y + " L" + (W - 40) + " " + (y + 4), "stroke-width": "1.4" })));
+        const dirs = { tr: [0, tilt], tl: [tilt, 180], bl: [180, 180 + tilt], br: [180 + tilt, 360] };
+        (g.at || []).forEach((a) => { const P = a.p === 2 ? P2 : P1, [from, to] = dirs[a.q] || dirs.tr; mark(P[0], P[1], from, to, a.t, false, 16); });
+        root.appendChild(txt); return root;
+    }
+    const cx = W / 2, cy = (g.lines || []).length ? H / 2 : H - 28, R = (g.lines || []).length ? 70 : 100;
+    (g.lines || []).forEach((d) => ink.appendChild(svg("line", { x1: cx - R * Math.cos(rad(d)), y1: cy + R * Math.sin(rad(d)), x2: cx + R * Math.cos(rad(d)), y2: cy - R * Math.sin(rad(d)), "marker-start": "url(#" + id + ")", "marker-end": "url(#" + id + ")" })));
+    (g.rays || []).forEach((d) => ink.appendChild(svg("line", { x1: cx, y1: cy, x2: cx + R * Math.cos(rad(d)), y2: cy - R * Math.sin(rad(d)), "marker-end": "url(#" + id + ")" })));
+    ink.appendChild(svg("circle", { cx, cy, r: "2.6", fill: "currentColor", stroke: "none" }));
+    (g.arcs || []).forEach((a) => mark(cx, cy, +a.a, +a.b, a.t, a.sq));
+    root.appendChild(txt);
+    return root;
+}
+
 /** The picture for a parsed token. */
 export function figureEl(f) {
     css();
-    try { return f.type === "graph" ? graph(f.spec) : f.type === "table" ? table(f.spec) : f.type === "nline" ? nline(f.spec) : mapping(f.spec); }
+    try {
+        const draw = { graph, table, nline, map: mapping, dots: dotplot, box: boxplot, scatter, angle }[f.type];
+        return draw ? draw(f.spec) : mapping(f.spec);
+    }
     catch (e) { const s = document.createElement("span"); s.textContent = "[picture could not be drawn]"; return s; }
 }
 
