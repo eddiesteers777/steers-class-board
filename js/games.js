@@ -869,12 +869,13 @@ const qBox = (text, plain, ch) => {
        class can answer a question such as "Which value is NOT a solution?". A graph sits on the left with the question and
        choices beside it; a wide number line sits between the question and the choices. css/games.css sizes it all to the
        space each game gives the question, so nothing is cut off. */
-    const q = mathEl("div", "gq gqp", text), pic = el("div", "gqfig");
+    const q = mathEl("div", "gq gqp", text), pic = el("div", "gqfig"), g = el("div", "gqpic");
     q.querySelectorAll(".fig").forEach((f) => pic.append(f));
-    w.classList.add("gqpic", pic.querySelector(".fig-nline") ? "wide" : "tall");
-    if (Array.isArray(ch) && ch.some((c) => String(c).length > 26)) w.classList.add("longch");   // long choices: one column
-    w.append(pic, q);
-    if (Array.isArray(ch) && ch.length >= 2) { const ol = el("ol", "gqch"); ch.forEach((c, i) => { const li = el("li"); li.append(el("b", null, "ABCDE"[i]), mathEl("span", null, c)); ol.append(li); }); w.append(ol); }
+    g.classList.add(pic.querySelector(".fig-nline") ? "wide" : "tall");
+    if (Array.isArray(ch) && ch.some((c) => String(c).length > 26)) g.classList.add("longch");   // long choices: one column
+    w.classList.add("gqhost"); g.append(pic, q);
+    if (Array.isArray(ch) && ch.length >= 2) { const ol = el("ol", "gqch"); ch.forEach((c, i) => { const li = el("li"); li.append(el("b", null, "ABCDE"[i]), mathEl("span", null, c)); ol.append(li); }); g.append(ol); }
+    w.append(g);
     return w;
 };
 const finalName = (f) => (f.c === "Final question" ? f.c : "Final question · " + f.c);

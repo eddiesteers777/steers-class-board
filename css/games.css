@@ -973,27 +973,33 @@ div.gpset{cursor:default}
 .vrmissq .fig-nline,.vrpadq .fig-nline,.wbq .fig-nline,.gpnote .fig-nline{width:min(100%,26em)!important}
 .vrhq .fig-lg,.vrexpt .fig-lg,.vrexitqs .fig-lg{width:min(100%,11em)!important}
 .vrhq .fig-nline,.vrexpt .fig-nline,.vrexitqs .fig-nline{width:min(100%,20em)!important}
-/* Phase 6b: a picture question in a board game (js/games.js qBox). The question box is a size container, so the picture,
-   the words and the choices are sized to the space each game gives the question (cqh / cqw), never cut off.
+/* Phase 6b: a picture question in a board game (js/games.js qBox). The question box (.gqhost) is a size container, so the
+   picture, the words and the choices are sized to the space each game gives the question (cqh / cqw): nothing is cut off.
    tall (a graph): the graph on the left, the question over the choices on the right.
-   wide (a number line): the question, the number line under it, the choices in two columns under that. */
-.gqwrap.gqpic{container-type:size;display:grid;gap:3cqh 4cqw;align-content:center;justify-content:center;align-items:center}
-.gqwrap.gqpic.tall{grid-template-columns:auto minmax(0,auto);grid-template-rows:auto auto;grid-template-areas:"fig q" "fig ch"}
-.gqwrap.gqpic.wide{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q q" "fig ch"}
-.gqwrap.gqpic.wide.longch{grid-template-columns:minmax(0,auto);grid-template-areas:"q" "fig" "ch";justify-items:center}
+   wide (a number line), in a wide box: the question across the top, the number line with the choices beside it;
+   in a narrower box: the question, the number line across the box, the choices in two columns.
+   longch (long choices, such as "what went wrong"): the question beside the number line, the choices in one column below. */
+.gqwrap.gqhost{container-type:size;display:block}
+.gqpic{display:grid;width:100%;height:100%;gap:3cqh 4cqw;align-content:center;justify-content:center;align-items:center}
+.gqpic.tall{grid-template-columns:auto minmax(0,auto);grid-template-areas:"fig q" "fig ch"}
+.gqpic.wide{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q q" "fig ch"}
+.gqpic.longch,.gqpic.wide.longch{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q fig" "ch ch";justify-content:stretch}
 .gqpic .gqfig{grid-area:fig;min-width:0}
 .gqpic .gq.gqp{grid-area:q;margin:0;text-align:left;font-size:clamp(16px,11cqh,1.35em);line-height:1.25;max-width:min(100%,30em)}
 .gqpic .gqch{grid-area:ch;list-style:none;margin:0;padding:0;display:grid;gap:1.6cqh 3cqw;font-size:clamp(15px,10cqh,1.2em);font-weight:600;text-align:left}
-.gqpic.longch .gq.gqp{font-size:clamp(15px,8.5cqh,1.25em)}
-.gqpic.longch .gqch{font-size:clamp(14px,7.5cqh,1.1em);gap:1cqh 3cqw}
-
+.gqpic.longch .gq.gqp{font-size:clamp(15px,9.5cqh,1.25em);max-width:none}
+.gqpic.longch .gqch{font-size:clamp(14px,9cqh,1.1em);gap:1cqh 3cqw}
 .gqch li{display:flex;gap:.55em;align-items:baseline}
 .gqch b{flex:none;display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--amber,#F2B33D);color:#081B45;font-size:.85em}
 .gqfig .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.15em;margin:0;box-sizing:border-box;font-size:16px}
 .gqpic.tall .gqfig .fig{width:min(96cqh,44cqw)!important}
-/* a number line fills its column beside the choices, never taller than the space left (one with jump arrows is taller
-   than one with a ray); with long choices it sits between the question and the choices, sized by its height */
 .gqpic.wide .gqfig .fig{width:100%!important;height:auto;max-height:58cqh}
-.gqpic.wide.longch .gqfig .fig{width:auto!important;height:20cqh;max-width:80cqw}
+.gqpic.longch .gqfig .fig{width:auto!important;height:22cqh;max-width:46cqw}
+@container (max-aspect-ratio: 13/5) {
+  .gqpic.wide:not(.longch){grid-template-columns:minmax(0,1fr);grid-template-areas:"q" "fig" "ch"}
+  .gqpic.wide:not(.longch) .gq.gqp{font-size:clamp(16px,9cqh,1.35em)}
+  .gqpic.wide:not(.longch) .gqch{grid-template-columns:repeat(2,max-content);justify-content:center;font-size:clamp(15px,8cqh,1.2em)}
+  .gqpic.wide:not(.longch) .gqfig .fig{max-height:40cqh}
+}
 .gpq .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.2em;margin:.3em 0;max-width:14em;box-sizing:border-box}
 .gpq .fig-nline{max-width:22em}
