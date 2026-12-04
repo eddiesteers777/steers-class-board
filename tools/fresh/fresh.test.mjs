@@ -243,8 +243,17 @@ function systemSolved(p) {
 
 function eqNum(text, v) { const t = num(text); return !!t && qeq(t, v); }
 
+/* ---------- Phase 7A solvers live in their own files (one per template file); they get this file's helpers ---------- */
+const H = { Q, qa, qs, qm, qd, qeq, qabs, readNum, evalExpr, num, ints, algebra, relation, gap, holds, linSolved, sameRelation, ineqSolved, systemSolved, eqNum };
+for (const f of ["fresh7a", "fresh7c", "fresh8a", "fresh8c"]) {
+    const { SOLVE: more } = await import("./solve-" + f + ".mjs");
+    for (const [id, fn] of Object.entries(more)) SOLVE[id] = (p) => fn(p, H);
+}
+const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;   // ONLY=7.1.,7.2. runs just those templates
+
 /* ---------- run ---------- */
 for (const t of TEMPLATES) {
+    if (ONLY && !ONLY.some((o) => t.id.startsWith(o))) continue;
     const pos = [0, 0, 0, 0]; let made = 0;
     for (let i = 0; i < N; i++) {
         const p = build(t.id, "test" + i); if (!p) { bad(t.id, "no problem from seed " + i); continue; }
@@ -270,7 +279,7 @@ for (const t of TEMPLATES) {
         if (p.st.some((s) => s.includes("= " + p.a))) bad(t.id, "a step gives the answer away", p);
         // 5. numbers in range for the level
         const big = Math.max(...ints(p.q).map((v) => Math.abs(Number(v.n) / Number(v.d))));
-        if (big > (t.lvl === 1 ? 150 : 1000)) bad(t.id, "a number too big for level " + t.lvl + ": " + big, p);
+        if (big > (t.maxNum ?? (t.lvl === 1 ? 150 : 1000))) bad(t.id, "a number too big for level " + t.lvl + ": " + big, p);
     }
     // 6. the answer lands on A, B, C and D evenly (each between 20% and 30% of the problems)
     const share = pos.map((n) => n / made);

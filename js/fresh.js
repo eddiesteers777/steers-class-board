@@ -7,8 +7,13 @@ import { stream } from "./freshCore.js?v=2";
 import { TEMPLATES as G7, T75_79 } from "./fresh7.js?v=2";
 import { TEMPLATES as G8 } from "./fresh8.js?v=1";
 import { TEMPLATES as A1 } from "./freshA1.js?v=1";
+// Phase 7A (Dec 4): the rest of 7th and 8th that need no picture
+import { TEMPLATES as G7A } from "./fresh7a.js?v=1";
+import { TEMPLATES as G7C } from "./fresh7c.js?v=1";
+import { TEMPLATES as G8A } from "./fresh8a.js?v=1";
+import { TEMPLATES as G8C } from "./fresh8c.js?v=1";
 
-export const TEMPLATES = [...G7, ...T75_79, ...G8, ...A1];
+export const TEMPLATES = [...G7, ...T75_79, ...G7A, ...G7C, ...G8, ...G8A, ...G8C, ...A1];
 const BY = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const template = (id) => BY.get(id) || null;
 /** The templates for one standard (and these levels), in order. */
