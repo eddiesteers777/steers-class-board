@@ -563,6 +563,6 @@ body.qmode .pmain{flex:1;min-height:0;padding:0 10px 10px}
    when it holds a picture; the graph is sized by the screen height so the choices beside it stay on screen. */
 .pqcard:has(.fig){max-height:62%}
 .pq .fig{display:block;margin:.3em 0;color:var(--navy);--fig-bg:#fff}
-.pq .fig-lg{width:min(100%,36vh)!important}
-.pq .fig-nline{width:min(100%,30em)!important}
+.pq .fig-lg,.pq .fig-scatter,.pq .fig-angle{width:min(100%,36vh)!important}
+.pq .fig-nline,.pq .fig-dots,.pq .fig-box{width:min(100%,30em)!important}
 .presq .fig{display:block;max-width:14em;margin:.3em 0}

@@ -967,12 +967,12 @@ div.gpset{cursor:default}
 /* Phase 6b (Dec 4): a graph or number line in a Vault Raid question (js/figures.js). Many Vault Raid screens are navy, so a
    picture always sits on its own white card in navy ink: an open dot then reads as open, and the label halo stays white. */
 .vrrevq .fig,.vrmissq .fig,.vrpadq .fig,.vrhq .fig,.vrexpt .fig,.vrexitqs .fig,.wbq .fig,.gpnote .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.4em;padding:.25em;margin:.3em 0;box-sizing:border-box}
-.vrrevq .fig-lg{width:min(100%,40vh)!important}
-.vrrevq .fig-nline{width:min(100%,62vw)!important}
-.vrmissq .fig-lg,.vrpadq .fig-lg,.wbq .fig-lg,.gpnote .fig-lg{width:min(100%,15em)!important}
-.vrmissq .fig-nline,.vrpadq .fig-nline,.wbq .fig-nline,.gpnote .fig-nline{width:min(100%,26em)!important}
-.vrhq .fig-lg,.vrexpt .fig-lg,.vrexitqs .fig-lg{width:min(100%,11em)!important}
-.vrhq .fig-nline,.vrexpt .fig-nline,.vrexitqs .fig-nline{width:min(100%,20em)!important}
+.vrrevq .fig-lg,.vrrevq .fig-scatter,.vrrevq .fig-angle{width:min(100%,40vh)!important}
+.vrrevq .fig-nline,.vrrevq .fig-dots,.vrrevq .fig-box{width:min(100%,62vw)!important}
+.vrmissq .fig-lg,.vrmissq .fig-scatter,.vrmissq .fig-angle,.vrpadq .fig-lg,.vrpadq .fig-scatter,.vrpadq .fig-angle,.wbq .fig-lg,.wbq .fig-scatter,.wbq .fig-angle,.gpnote .fig-lg,.gpnote .fig-scatter,.gpnote .fig-angle{width:min(100%,15em)!important}
+.vrmissq .fig-nline,.vrmissq .fig-dots,.vrmissq .fig-box,.vrpadq .fig-nline,.vrpadq .fig-dots,.vrpadq .fig-box,.wbq .fig-nline,.wbq .fig-dots,.wbq .fig-box,.gpnote .fig-nline,.gpnote .fig-dots,.gpnote .fig-box{width:min(100%,26em)!important}
+.vrhq .fig-lg,.vrhq .fig-scatter,.vrhq .fig-angle,.vrexpt .fig-lg,.vrexpt .fig-scatter,.vrexpt .fig-angle,.vrexitqs .fig-lg,.vrexitqs .fig-scatter,.vrexitqs .fig-angle{width:min(100%,11em)!important}
+.vrhq .fig-nline,.vrhq .fig-dots,.vrhq .fig-box,.vrexpt .fig-nline,.vrexpt .fig-dots,.vrexpt .fig-box,.vrexitqs .fig-nline,.vrexitqs .fig-dots,.vrexitqs .fig-box{width:min(100%,20em)!important}
 /* Phase 6b: a picture question in a board game (js/games.js qBox). The question box (.gqhost) is a size container, so the
    picture, the words and the choices are sized to the space each game gives the question (cqh / cqw): nothing is cut off.
    tall (a graph): the graph on the left, the question over the choices on the right.
@@ -1002,4 +1002,4 @@ div.gpset{cursor:default}
   .gqpic.wide:not(.longch) .gqfig .fig{max-height:40cqh}
 }
 .gpq .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.2em;margin:.3em 0;max-width:14em;box-sizing:border-box}
-.gpq .fig-nline{max-width:22em}
+.gpq .fig-nline,.gpq .fig-dots,.gpq .fig-box{max-width:22em}
