@@ -135,7 +135,7 @@ export const TEMPLATES = [
         } },
     { id: "8.9.p02", std: "8.9", lvl: 1, pic: "graph", name: "Read the y-intercept from a graph",
         make(r) {
-            const g = aLine(r); if (!g) return null;
+            const g = aLine(r, { b0: 0 }); if (!g) return null;
             const xi = div(F(-g.b), g.m), ans = S(g.b);
             return { q: "What is the y-intercept of the line? " + G6({ line: [ends(g.L)] }), a: ans,
                 ch: choices(r, ans, [xi.d === 1 && Math.abs(xi.n) <= R ? S(xi) : null /* the x-intercept */, S(g.m) /* the slope */, S(-g.b) /* missed the sign */], [S(g.b + 1), S(g.b - 1)]),
@@ -176,7 +176,7 @@ export const TEMPLATES = [
             const g = aLine(r, { b0: 0 }); if (!g || Math.abs(g.s[0]) === g.s[1]) return null;
             const two = r.shuffle(g.L).slice(0, 2).sort((a, b) => a[0] - b[0]); if (two[1][0] - two[0][0] < 2) return null;
             const wrongM = div(F(1), g.m), tell = (why, v) => why + " The slope is " + S(v) + ".";
-            const ans = tell("He did run over rise.", g.m);
+            const ans = tell("He divided run by rise.", g.m);
             return { q: "Max found the slope between the marked points as " + S(wrongM) + ". What went wrong? " + G6({ line: [ends(g.L)], pts: two }), a: ans,
                 ch: choices(r, ans, [tell("Nothing.", wrongM) /* trusted the work */, tell("He mixed up the sign.", neg(wrongM)) /* fixed the wrong thing */, tell("He mixed up the sign.", neg(g.m)) /* sign slip on the fix */]),
                 st: ["Slope = rise ÷ run: the change in y over the change in x.", "Count it yourself between the two marked points and compare with Max's number."] };
@@ -244,7 +244,7 @@ export const TEMPLATES = [
                     ch: choices(r, ans, ["After " + (b2 - b1) + " weeks" /* used the gap between starts */, "Right away: at week 0" /* both lines start on the y-axis */, "After " + b2 + " weeks" /* read a start as weeks */], ["After " + (b2 + 1) + " weeks"]),
                     st: ["Same amount means the lines meet. Do they?", "Same steepness (same rate) and different starts: the gap never closes."] };
             }
-            const c = crossing(r); if (!c) return null;
+            const c = crossing(r, { flat: false }); if (!c) return null;
             const ans = "After " + c.X + " weeks";
             return { q: a + " and " + b + " save money (x = weeks, y = dollars saved), as graphed. When will they have the same amount? " + Q1({ seg: [c.s1, c.s2], pts: [[c.X, c.Y]] }), a: ans,
                 ch: choices(r, ans, ["Never: they save at the same rate" /* thought the lines are parallel */, "After " + c.Y + " weeks" /* read the y-value */, "Right away: at week 0"], ["After " + (c.X + 1) + " weeks"]),
@@ -299,7 +299,7 @@ export const TEMPLATES = [
             if (kind === "line") { const g = aLine(r); if (!g) return null; spec = { line: [ends(g.L)] }; func = true; }
             else if (kind === "vline") { const x = r.signed(1, 4); spec = { line: [[[x, -R], [x, R]]] }; func = false; }
             else { const C = [-3, -2, -1, 0, 1, 2, 3].map((d) => [h + d, sgn * (c + d * d / 2)]); spec = { curve: kind === "U" ? C : C.map(([x, y]) => [y, x]) }; func = kind === "U"; }
-            const ok = "Function: any vertical line crosses it at most once.", no = "Not a function: a vertical line crosses it more than once.";
+            const ok = "Function: any vertical line crosses it at most once.", no = kind === "vline" ? "Not a function: x = " + S(spec.line[0][0][0]) + " has many y-values." : "Not a function: a vertical line crosses it more than once.";
             const ans = func ? ok : no;
             const w = func ? [no /* misjudged */, kind === "U" ? "Not a function: a horizontal line crosses it twice." /* used the wrong test */ : "Not a function: it goes on forever.", "Not a function: it crosses the y-axis."]
                 : [ok, kind === "side" ? "Function: a horizontal line crosses it at most once." /* used the wrong test */ : "Function: it is a straight line.", "Function: it is one connected graph."];
@@ -452,8 +452,8 @@ export const TEMPLATES = [
 /* ---------- 8.12 helpers ---------- */
 function abs$(a) { return a.n < 0 ? neg(a) : a; }
 /** Two story lines from (0, b1) and (0, b2) that cross at a whole-number point (X, Y) inside the 0..11 grid. */
-function crossing(r) {
-    const M = [F(0), F(1, 2), F(1), F(3, 2), F(2), F(3)], i = r.int(1, M.length - 1), j = r.int(0, i - 1), m1 = M[i], m2 = M[j];
+function crossing(r, { flat = true } = {}) {   // flat: false when every line must rise (a saver who saves §0 a week is odd)
+    const M = (flat ? [F(0)] : []).concat([F(1, 2), F(1), F(3, 2), F(2), F(3)]), i = r.int(1, M.length - 1), j = r.int(0, i - 1), m1 = M[i], m2 = M[j];
     const X = r.int(2, 7), lo = Math.ceil(fv(mul(m1, F(X)))), Y = r.int(Math.max(lo, 2), 9);
     const b1 = sub(F(Y), mul(m1, F(X))), b2 = sub(F(Y), mul(m2, F(X)));
     if (b1.d !== 1 || b2.d !== 1 || b1.n < 0 || b2.n > 10 || b1.n === b2.n || X === Y) return null;

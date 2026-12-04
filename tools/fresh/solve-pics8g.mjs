@@ -83,7 +83,7 @@ export const SOLVE = {
         const [said] = grab(/points as (.+?)\. What/, p.q) || []; if (!near(val(said), (B[0] - A[0]) / (B[1] - A[1]))) return "Max's number is not run over rise";
         if (near(val(said), m)) return "Max is actually right";
         const num = (c) => val((/The slope is (.+)\.$/.exec(c) || [])[1]);
-        if (!/^He did run over rise\./.test(p.a) || !near(num(p.a), m)) return "answer " + p.a;
+        if (!/^He divided run by rise\./.test(p.a) || !near(num(p.a), m)) return "answer " + p.a;
         return p.ch.filter((c) => c !== p.a).some((c) => near(num(c), m)) ? "a wrong choice has the right slope" : "";
     },
 
@@ -125,6 +125,7 @@ export const SOLVE = {
         return only(p, (c) => onBoth(ptOf(c)));
     },
     "8.12.p04": (p, H) => {
+        if (H.g.seg.some((L) => !(mb(L)[0] > 0))) return "a saver who saves nothing each week";
         const X = meet(...H.g.seg);
         if (!X) return only(p, (c) => /^Never:/.test(c));
         if (!Number.isInteger(Math.round(X[0] * 1e9) / 1e9) || X[0] <= 0) return "crossing not a whole week";
@@ -153,7 +154,7 @@ export const SOLVE = {
     },
     "8.13.p04": (p, H) => {
         const g = H.g; let f;
-        if (g.line) f = g.line[0][0][0] !== g.line[0][1][0];
+        if (g.line) { f = g.line[0][0][0] !== g.line[0][1][0]; if (!f) return only(p, (c) => c === "Not a function: x = " + String(g.line[0][0][0]).replace("-", "−") + " has many y-values."); }
         else { const xs = g.curve.map((q) => q[0]), d = xs.slice(1).map((x, i) => x - xs[i]); f = d.every((v) => v > 0) || d.every((v) => v < 0); }
         if (!inGrid(g)) return "curve off the grid";
         return only(p, (c) => c === (f ? "Function: any vertical line crosses it at most once." : "Not a function: a vertical line crosses it more than once."));

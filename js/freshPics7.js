@@ -297,7 +297,7 @@ export const TEMPLATES = [
     { id: "7.12.p03", std: "7.12", lvl: 2, pic: "box", name: "Who scores more in a typical case? Medians, not maximums",
         make(r) {
             const G = r.pick(GROUPS), q = 2 * r.int(3, 5), A = five(r, q, 10, 36); if (!A) return null;
-            const md = A[2] - 2 * r.int(2, 5), q1 = md - 2 * r.int(1, q / 2 - 1), q3 = q1 + q, mx = Math.min(40, A[4] + 2 * r.int(1, 3)), mn = Math.max(0, q1 - 2 * r.int(1, 4)), B = [mn, q1, md, q3, mx];
+            const md = A[2] - 2 * r.int(3, 5), q1 = md - 2 * r.int(1, q / 2 - 1), q3 = q1 + q, mx = Math.min(40, A[4] + 2 * r.int(1, 3)), mn = Math.max(0, q1 - 2 * r.int(1, 4)), B = [mn, q1, md, q3, mx];
             if (mn >= q1 || q3 >= mx || mx <= A[4]) return null;   // A's median higher, B's maximum higher
             const T = { a: G.a + " is higher in a typical " + G.thing + ": greater median", b: G.b + " is higher in a typical " + G.thing + ": greater maximum",
                 c: G.b + " is higher in a typical " + G.thing + ": greater median", s: "They are about the same: the boxes overlap" };
@@ -319,15 +319,17 @@ export const TEMPLATES = [
         } },
     { id: "7.12.p05", std: "7.12", lvl: 2, pic: "box", name: "What percent of one group is above the other's median?",
         make(r) {
-            const G = r.pick(GROUPS), q = 2 * r.int(3, 6), A = five(r, q); if (!A) return null;
-            const at = r.pick([1, 2, 3]), mB = A[at], qb = 2 * r.int(3, 5);
+            // Blind check (Dec 4): the other median lands inside one quarter of the box plot, never on a quartile, so the answer is a clear range.
+            const G = r.pick(GROUPS), q = 2 * r.int(4, 6), A = five(r, q); if (!A) return null;
+            const at = r.int(0, 3), w = A[at + 1] - A[at]; if (w < 4) return null;
+            const mB = A[at] + 2 * r.int(1, w / 2 - 1), qb = 2 * r.int(3, 5);
             const lo = mB - 2 * r.int(1, qb / 2 - 1), B = [Math.max(0, lo - 2 * r.int(1, 4)), lo, mB, lo + qb, Math.min(40, lo + qb + 2 * r.int(1, 4))];
             if (lo <= 0 || lo + qb >= 40 || B[0] >= B[1] || B[4] <= B[3]) return null;
-            const pc = { 1: 75, 2: 50, 3: 25 }[at], ans = pc + "%";
+            const R = ["Between 75% and 100%", "Between 50% and 75%", "Between 25% and 50%", "Less than 25%"], ans = R[at];
             const [X, Y] = r.next() < 0.5 ? [[G.a, A], [G.b, B]] : [[G.b, B], [G.a, A]];
             return { q: "About what percent of " + poss(G.a) + " data is greater than " + poss(G.b) + " median? " + tok("box", { x: [0, 40], step: 2, every: 4, rows: [{ t: X[0], f: X[1] }, { t: Y[0], f: Y[1] }], xl: G.xl }), a: ans,
-                ch: choices(r, ans, ["25%", "50%", "75%", "100%"].filter((s) => s !== ans)),
-                st: ["Find " + poss(G.b) + " median. Where does it land on " + poss(G.a) + " box: Q1, the median, or Q3?", "Each part of a box plot (whisker, half box, half box, whisker) holds about 25% of the data."] };
+                ch: choices(r, ans, R.filter((s) => s !== ans) /* counted the wrong way along the box, or the quarter next door */),
+                st: ["Find " + poss(G.b) + " median. Which quarter of " + poss(G.a) + " box plot does it land in?", "Each part (whisker, half box, half box, whisker) holds about 25% of the data. Count the parts to the right of it."] };
         } },
 
     /* ===== 7.14: probability models from data ===== */

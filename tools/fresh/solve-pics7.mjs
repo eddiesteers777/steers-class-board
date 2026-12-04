@@ -144,6 +144,7 @@ export const SOLVE = {
         if (!p.a.startsWith(hi.t + " is higher") || !/greater median$/.test(p.a)) return "answer " + p.a + " is not the higher median " + hi.t;
         if (H.wrong.some((w) => w.startsWith(hi.t + " is higher"))) return "a wrong choice also says " + hi.t;
         if (lo.f[4] <= hi.f[4]) return "the maximum trap is not real";
+        if (hi.f[2] - lo.f[2] < Math.max(6, 0.6 * Math.max(iqr(a.f), iqr(b.f)))) return "medians too close: 'about the same' is defensible";
         return "";
     },
     "7.12.p04": (p, H) => {
@@ -157,8 +158,11 @@ export const SOLVE = {
     "7.12.p05": (p, H) => {
         const [A, B] = grab(/percent of (.+?)(?:'s|') data is greater than (.+?)(?:'s|') median/, txt(p, H)) || [], fa = (rowOf(H.g, A) || {}).f, fb = (rowOf(H.g, B) || {}).f;
         if (!fa || !fb) return "rows do not match";
-        const at = fa.indexOf(fb[2]); if (at < 1 || at > 3) return "the other median is not on a quartile";
-        return byNum(p, H, [0, 75, 50, 25][at], val);
+        const m = fb[2]; if (fa.includes(m)) return "the other median sits on a quartile (boundary)";
+        const at = fa.findIndex((x, k) => k < 4 && m > x && m < fa[k + 1]); if (at < 0) return "the other median is outside the box plot";
+        const R = ["Between 75% and 100%", "Between 50% and 75%", "Between 25% and 50%", "Less than 25%"][at];
+        if (p.a !== R) return "answer " + p.a + " but want " + R;
+        return H.wrong.includes(R) ? "dup" : "";
     },
 
     "7.14.p01": (p, H) => {
