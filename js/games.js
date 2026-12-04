@@ -875,6 +875,7 @@ const qBox = (text, plain, ch) => {
     // Phase 7B: dot and box plots run wide too; so does a wide table (4+ columns, such as a two-way table) with long choices: the choices go under it, not beside
     g.classList.add(pic.querySelector(".fig-nline, .fig-dots, .fig-box") || (longch && (pic.querySelector(".fig-table tr") || { children: [] }).children.length >= 4) ? "wide" : "tall");
     if (longch) g.classList.add("longch");   // long choices: one column
+    else if (Array.isArray(ch) && ch.every((c) => String(c).length <= 14)) g.classList.add("shortch");   // Phase 7B: short choices (a stacked fraction) sit in two columns
     w.classList.add("gqhost"); g.append(pic, q);
     if (Array.isArray(ch) && ch.length >= 2) { const ol = el("ol", "gqch"); ch.forEach((c, i) => { const li = el("li"); li.append(el("b", null, "ABCDE"[i]), mathEl("span", null, c)); ol.append(li); }); g.append(ol); }
     w.append(g);
