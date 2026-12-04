@@ -18,7 +18,7 @@ import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
-import { withFigures } from "./figures.js?v=3";
+import { withFigures } from "./figures.js?v=4";
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
 const app = initializeApp(firebaseConfig, "play");

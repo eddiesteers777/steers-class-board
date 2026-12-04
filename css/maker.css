@@ -201,7 +201,7 @@ body.maker main.mk{max-width:1440px;margin:0 auto;padding:18px 20px 60px;width:1
 #frLv{min-width:200px}
 /* Phase 6b (Dec 4): pictures (js/figures.js) in the question list, the phone preview and the bank list */
 .mk-itemq .fig{display:block;margin:.3em 0;max-width:8em;--fig-bg:#fff}
-.mk-itemq .fig-nline{max-width:16em}
+.mk-itemq .fig-nline,.mk-itemq .fig-dots,.mk-itemq .fig-box{max-width:16em}
 .mk-pq .fig{display:block;margin:.4em 0;width:min(100%,13em)!important;--fig-bg:#fff}
-.mk-pq .fig-nline{width:min(100%,22em)!important}
+.mk-pq .fig-nline,.mk-pq .fig-dots,.mk-pq .fig-box{width:min(100%,22em)!important}
 .mk-bkq .fig{display:block;max-width:8em;margin:.2em 0}

@@ -7,7 +7,7 @@
    Phase 6b (Dec 4): the picture types too (js/freshPics.js, through js/freshAll.js): a graph or number line in the question,
    always with its four choices. o.pics = false leaves them out.
 ========================================== */
-import { templatesFor, build, isPic } from "./freshAll.js?v=2";
+import { templatesFor, build, isPic } from "./freshAll.js?v=3";
 import { STANDARDS } from "../data/standards.js?v=60";
 
 /** Writing to what a student types: {2/3} -> 2/3, 4{2/3} -> 4 2/3, § -> $ (as js/maker.js fromBank does). */
@@ -26,6 +26,9 @@ export function freshStdsFor(cls) {
 
 /** True when a standard has picture types (a graph or number line). */
 export const freshHasPics = (std) => templatesFor(std).some((t) => isPic(t.id));
+
+/** Phase 7B: true when a standard has text types too (7.10, 8.18 and others have picture types only). */
+export const freshHasText = (std) => templatesFor(std).some((t) => !isPic(t.id));
 
 /** One fresh problem as a game question: { std, q, a, ch, st, t, lvl }. */
 export function gameQ(p) {

@@ -20,8 +20,8 @@ import { extract, norm as bnorm, KINDS } from "./bank.js?v=2";
 import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL as SB_LABEL } from "./stdBank.js?v=7";
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
-import { withFigures } from "./figures.js?v=3";
-import { freshStdsFor, freshQuestions, freshHasPics, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=3";
+import { withFigures } from "./figures.js?v=4";
+import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=4";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -78,7 +78,7 @@ function toDoc() {
 function touch() { dirty = true; store_(DRAFT, set); drawHead(); }
 
 /* ---------- checks ---------- */
-const hasFig = (t) => /\[\[(graph|table|map|nline)\s*\{/.test(String(t || ""));
+const hasFig = (t) => /\[\[(graph|table|map|nline|dots|box|scatter|angle)\s*\{/.test(String(t || ""));
 /** Problems with one question. stop: it cannot be played (left out when the set is saved). */
 function issues(x) {
     const out = [], add = (t, stop) => out.push({ t, stop: !!stop });
@@ -393,6 +393,10 @@ function drawFresh() {
     $("frGo").disabled = !frPick.length;
     const pics = frPick.filter((x) => freshHasPics(x)); $("frPicsRow").hidden = !stds.some((x) => freshHasPics(x));
     $("frPicsNote").textContent = pics.length ? "(" + pics.map((x) => STD_PRE + x).join(", ") + ")" : "(none of the standards picked)";
+    // Phase 7B: some standards have picture questions only; with the box unticked they would add nothing, so say so
+    const only = frPick.filter((x) => !freshHasText(x));
+    if (only.length && !$("frPics").checked) $("frNote").textContent = only.map((x) => STD_PRE + x).join(", ") + (only.length === 1 ? " has" : " have") + " picture questions only. Tick “Include graphs and pictures” to use " + (only.length === 1 ? "it." : "them.");
+    $("frGo").disabled = !frPick.length || (!$("frPics").checked && only.length === frPick.length);
 }
 function addFresh() {
     const c = $("frCls").value, codes = freshStdsFor(c).filter((x) => frPick.includes(x));   // in standards order
@@ -486,6 +490,7 @@ $("fromBank").onclick = openBank;
 $("fresh").onclick = openFresh;
 $("frCls").onchange = () => { frPick = null; drawFresh(); };
 $("frN").onchange = drawFresh;
+$("frPics").onchange = drawFresh;   // Phase 7B: the picture-only note follows the box
 $("frGo").onclick = addFresh;
 $("bkAdd").onclick = () => { addQs([...picked.values()].map(fromBank)); $("bankDlg").close(); };
 $("paste").onclick = () => { $("pasteNote").textContent = ""; $("pasteDlg").showModal(); $("pasteText").focus(); };

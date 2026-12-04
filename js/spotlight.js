@@ -25,7 +25,7 @@
    bar mode adds none of Spotlight's: no Back, no Show on board, no screens pill, no keys, swipes or idle timer of its own.
 ========================================== */
 import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
-import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=56";
+import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=57";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { FIND_KEYS } from "./findCore.js?v=2";
 

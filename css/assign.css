@@ -140,7 +140,7 @@
 .asAtt.view{border-left-color:#F2B33D}
 .asAtt b{font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .asAttQ{white-space:normal;line-height:1.4}
-.asPrevQ{--fig-bg:var(--k-sub,#F6F9FD)}.asPrevQ .fig-lg{width:min(100%,17em)!important}.asPrevQ .fig-nline{width:min(100%,28em)!important}.asAttQ .fig{max-width:14em}   /* Phase 6a: pictures in a question */
+.asPrevQ{--fig-bg:var(--k-sub,#F6F9FD)}.asPrevQ .fig-lg,.asPrevQ .fig-scatter,.asPrevQ .fig-angle{width:min(100%,17em)!important}.asPrevQ .fig-nline,.asPrevQ .fig-dots,.asPrevQ .fig-box{width:min(100%,28em)!important}.asAttQ .fig{max-width:14em}   /* Phase 6a: pictures in a question */
 .asAttY{font-weight:700}
 .asAtt small{color:var(--c-mute)}
 .asTblBar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}

@@ -7,6 +7,9 @@ import assert from "node:assert/strict";
 const root = new URL("../../", import.meta.url).href;
 const P = await import(root + "js/freshPics.js"), FIG = await import(root + "js/figures.js"), WS = await import(root + "js/worksheetStyles.js");
 const N = +(process.argv[2] || 400);
+const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;   // ONLY=8.18.,8.19. runs just those templates
+// Phase 7B: each picture file has its own solver (tools/fresh/solve-pics*.mjs): SOLVE[id](p, H) -> "" or what is wrong.
+const SOLVE = {}; for (const f of ["solve-pics7", "solve-pics8g", "solve-pics8d", "solve-pics8t", "solve-picsA1"]) Object.assign(SOLVE, (await import("./" + f + ".mjs")).SOLVE);
 const bad = [], pos = [0, 0, 0, 0]; let checked = 0;
 
 /* ---- reading text back: fractions {1/2}, the minus sign − ---- */
@@ -33,6 +36,7 @@ const solutionsOf = ({ ray, dots }) => { const c = ray.at, open = dots[0].open; 
 function read(p) {
     const figs = FIG.figuresIn(p.q); if (figs.length !== 1) return "not one picture";
     const { type, spec: g } = figs[0], t = p.t, wrong = p.ch.filter((c) => c !== p.a);
+    if (SOLVE[t]) return SOLVE[t](p, { type, g, wrong, FIG, numOf, ptOf, eqOf, near, lineMB, meet, onL });
     if (type === "graph") {
         if (g.line.length !== 2) return "not two lines";
         for (const L of g.line) for (const [x, y] of L) if (Math.abs(x) > g.x[1] || Math.abs(y) > g.y[1] || !Number.isInteger(x) || !Number.isInteger(y)) return "a line point off the grid";
@@ -101,6 +105,7 @@ function read(p) {
 }
 
 for (const t of P.TEMPLATES) {
+    if (ONLY && !ONLY.some((o) => t.id.startsWith(o))) continue;
     let made = 0;
     for (let i = 0; i < N; i++) {
         const p = P.build(t.id, "t|" + i); if (!p) { bad.push(t.id + " #" + i + ": no problem"); continue; }
@@ -118,6 +123,7 @@ for (const t of P.TEMPLATES) {
 // same template and seed, same problem
 for (const t of P.TEMPLATES) assert.equal(JSON.stringify(P.build(t.id, "x")), JSON.stringify(P.build(t.id, "x")));
 // answers spread over A-D
+for (const t of P.TEMPLATES) if ((!ONLY || ONLY.some((o) => t.id.startsWith(o))) && !t.id.startsWith("AlgI.") && !t.id.startsWith("7.4.p") && !SOLVE[t.id]) bad.push(t.id + ": no solver");
 const tot = pos.reduce((a, b) => a + b, 0); pos.forEach((n, i) => { if (n < tot * 0.18) bad.push("answer position " + "ABCD"[i] + " only " + n + " of " + tot); });
 assert.deepEqual(bad.slice(0, 12), [], bad.slice(0, 12).join("\n"));
 console.log("picture problems:", checked, "(" + P.TEMPLATES.length + " types × " + N + "), every answer worked out again from the picture; answer positions A-D:", pos.join(" / "));

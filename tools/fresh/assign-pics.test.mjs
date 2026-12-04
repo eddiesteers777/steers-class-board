@@ -15,7 +15,7 @@ for (const t of P.TEMPLATES) {
     const skill = { k: "s" + t.id, std: t.std, gen: [t.id], mix: "fresh", pool: [] };
     for (let j = 0; j < 150; j++) {
         const i = C.FRESH + j * 37, it = C.itemAt(skill, i); n++;
-        if (!it || !/\[\[(graph|nline) /.test(it.q)) { bad.push(t.id + " @" + i + ": no picture problem"); continue; }
+        if (!it || !/\[\[(graph|nline|table|map|dots|box|scatter|angle) /.test(it.q)) { bad.push(t.id + " @" + i + ": no picture problem"); continue; }
         if (C.boxOf(it) !== "mc") bad.push(t.id + ": not multiple choice on the student page");
         if (!C.isRight(it, it.a)) bad.push(t.id + ": right answer turned down: " + it.a);
         it.ch.filter((c) => c !== it.a).forEach((c) => { if (C.isRight(it, c)) bad.push(t.id + ": wrong choice taken: " + c + " (answer " + it.a + ")"); });
@@ -32,5 +32,5 @@ if (new Set(rows.map((r) => r[0].q)).size < 25) bad.push("test: students should 
 if (/"a":|"st":|"al":/.test(JSON.stringify(pub))) bad.push("test: an answer reached what students read");
 rows.forEach((r, ni) => { const it = C.itemAt(def.skills[0], r[0].i); if (!it || it.q !== r[0].q) bad.push("test: the teacher's page can't rebuild student " + ni + "'s graph"); });
 assert.deepEqual(bad.slice(0, 10), [], bad.slice(0, 10).join("\n"));
-console.log("picture problems through the assignment rules:", n, "(9 types × 150): built, graded right, every wrong choice turned down; a 30-student test built with pictures and no answers");
+console.log("picture problems through the assignment rules:", n, "(" + P.TEMPLATES.length + " types × 150): built, graded right, every wrong choice turned down; a 30-student test built with pictures and no answers");
 console.log("pictures in assignments: all checks passed");
