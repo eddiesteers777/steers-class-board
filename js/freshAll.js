@@ -6,7 +6,7 @@
    Vault Raid exit tickets and the Question Maker use it too since Phase 6b (Dec 4): they draw the pictures.
 ========================================== */
 import * as TEXT from "./fresh.js?v=3";
-import * as PICS from "./freshPics.js?v=1";
+import * as PICS from "./freshPics.js?v=2";
 
 export const template = (id) => TEXT.template(id) || PICS.template(id);
 export const build = (id, seed) => (TEXT.template(id) ? TEXT.build(id, seed) : PICS.template(id) ? PICS.build(id, seed) : null);

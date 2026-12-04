@@ -20,8 +20,8 @@ import { extract, norm as bnorm, KINDS } from "./bank.js?v=2";
 import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL as SB_LABEL } from "./stdBank.js?v=7";
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
-import { withFigures } from "./figures.js?v=3";
-import { freshStdsFor, freshQuestions, freshHasPics, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=3";
+import { withFigures } from "./figures.js?v=4";
+import { freshStdsFor, freshQuestions, freshHasPics, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=4";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");

@@ -18,7 +18,7 @@
 import { shortNames } from "./vaultCore.js?v=77";
 import * as PC from "./profileCore.js?v=2";
 import { credit as creditProfiles } from "./profiles.js?v=2";
-import { withFigures, stripFigures } from "./figures.js?v=3";
+import { withFigures, stripFigures } from "./figures.js?v=4";
 
 // The teacher's name on the board in Class vs. Teacher (js/teacherName.js): this device's last one at once, then the
 // signed-in account's ("Mr. Steers" on the Calera account, the setup name for a new teacher). "Teacher" when unknown.

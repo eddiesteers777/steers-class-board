@@ -31,7 +31,7 @@ import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=2";
 import { PACK } from "../data/weeks.js?v=64";
-import { withFigures, stripFigures } from "./figures.js?v=3";
+import { withFigures, stripFigures } from "./figures.js?v=4";
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -81,7 +81,7 @@ const setKey = (per) => "anchorboard-vset:" + per;
 let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null, FRESH = null;   // FRESH: js/freshAll.js (text and picture templates, Phase 6b), for fresh-number exit questions (Phase 4b)   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
 function wantBank() {
     if (bankAsked) return; bankAsked = true;
-    import("./freshAll.js?v=2").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
+    import("./freshAll.js?v=3").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
     Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
         .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
 }

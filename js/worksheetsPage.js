@@ -11,8 +11,8 @@
    a reprint code; the set's settings are saved under that code (sheets/s_CODE, no student names) so Reprint rebuilds
    the exact sheets and keys (js/freshSheets.js).
 ========================================== */
-import { STYLES, buildStyle, fitCount, styleFit, styleNeed, stylePics } from "./worksheetStyles.js?v=6";
-import { makeCode, cleanCode, freshBuild, freshCodes, freshSet, nameCopies, versionCopies } from "./freshSheets.js?v=3";
+import { STYLES, buildStyle, fitCount, styleFit, styleNeed, stylePics } from "./worksheetStyles.js?v=7";
+import { makeCode, cleanCode, freshBuild, freshCodes, freshSet, nameCopies, versionCopies } from "./freshSheets.js?v=4";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { loadStdBank, inClass } from "./stdBank.js?v=7";
 import { loadPictures } from "./stdPictures.js?v=2";

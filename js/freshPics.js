@@ -151,10 +151,10 @@ const BY = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const template = (id) => BY.get(id) || null;
 export const templatesFor = (std, levels = [1, 2, 3]) => TEMPLATES.filter((t) => t.std === std && levels.includes(t.lvl));
 export const hasPics = (std) => TEMPLATES.some((t) => t.std === std);
-/** One problem, the shape js/fresh.js builds: { id, std, part, q, a, al, ch, st, lvl, t }, or null. */
+/** (Phase 7B: up to 300 tries, since a few picture types turn down most draws to keep the picture readable.) One problem, the shape js/fresh.js builds: { id, std, part, q, a, al, ch, st, lvl, t }, or null. */
 export function build(id, seed) {
     const t = BY.get(id); if (!t) return null;
-    for (let k = 0; k < 80; k++) {
+    for (let k = 0; k < 300; k++) {
         let p = null; try { p = t.make(stream(id + "|" + seed + "|" + k)); } catch (e) { p = null; }
         if (p && p.ch) return { id: id + "#" + seed, std: t.std, part: "", q: p.q, a: p.a, al: [], ch: p.ch, st: p.st || [], lvl: t.lvl, t: id, pic: t.pic };
     }

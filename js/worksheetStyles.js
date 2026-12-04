@@ -11,8 +11,9 @@
    Every answer is the bank's key; nothing here writes a problem or an answer. Picks are seeded, so the same seed builds
    the same sheet (New version = the next seed). Plain data in (items, codes, labels), page elements out.
 ========================================== */
-import { paperRich as rich } from "./weekSheets.js?v=67";
+import { paperRich as rich } from "./weekSheets.js?v=68";
 import { RIDDLES } from "../data/wsRiddles.js?v=1";
+import { stripFigures } from "./figures.js?v=4";   // Phase 7B: a picture's point lists hold "]]", so only the real parser finds its end
 
 export const STYLES = [
     { id: "maze", name: "Math Maze", blurb: "Find the path from Start to Finish. Each answer points to the next box; wrong answers lead to dead ends.", sub: true },
@@ -516,7 +517,7 @@ export function buildSpiral(items, o) {
 /* Graph Gallery: the bank's picture questions ([[graph]], [[table]], [[map]]; js/stdPictures.js) as cards; circle the answer. */
 export function buildGallery(items, o) {
     const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, N = 6;
-    const ok = (x) => x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160;
+    const ok = (x) => x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(stripFigures(x.q)) <= 160;
     const seen = new Set(), all = byLevel(items.filter(ok), lv, r).filter((x) => { const k = x.id || x.q; if (seen.has(k)) return false; seen.add(k); return true; });
     // fresh numbers (Phase 5): spread the cards over the problem types first (bank problems have no type, so nothing changes for them)
     const types = new Set(all.map((x) => x.t || x.id)).size, cap = Math.ceil(N / Math.max(1, types)), per = {}, first = all.filter((x) => { const t = x.t || x.id; per[t] = (per[t] || 0) + 1; return per[t] <= cap; }).slice(0, N);
@@ -591,7 +592,7 @@ const STRICT = {
     shootout: (x) => fits(x, { q: 140, a: 22 }),
     mast: (x) => fits(x, { q: 120, a: 18 }),
     spiral: (x) => fits(x, { q: 150, a: 22 }),
-    gallery: (x) => !!(x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160),   // Phase 5: picture templates (js/freshPics.js)
+    gallery: (x) => !!(x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(stripFigures(x.q)) <= 160),   // Phase 5: picture templates (js/freshPics.js)
 };
 export const styleFit = (style) => STRICT[style] || null;   // null: the style cannot use fresh numbers
 /** Phase 5 (Dec 4): styles that take picture templates (js/freshPics.js) instead of text ones. */
