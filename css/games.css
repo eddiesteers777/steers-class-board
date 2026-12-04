@@ -979,20 +979,21 @@ div.gpset{cursor:default}
    wide (a number line): the question, the number line under it, the choices in two columns under that. */
 .gqwrap.gqpic{container-type:size;display:grid;gap:3cqh 4cqw;align-content:center;justify-content:center;align-items:center}
 .gqwrap.gqpic.tall{grid-template-columns:auto minmax(0,auto);grid-template-rows:auto auto;grid-template-areas:"fig q" "fig ch"}
-.gqwrap.gqpic.wide{grid-template-columns:auto;grid-template-areas:"q" "fig" "ch";justify-items:center}
+.gqwrap.gqpic.wide{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q q" "fig ch"}
+.gqwrap.gqpic.wide.longch{grid-template-columns:minmax(0,auto);grid-template-areas:"q" "fig" "ch";justify-items:center}
 .gqpic .gqfig{grid-area:fig;min-width:0}
 .gqpic .gq.gqp{grid-area:q;margin:0;text-align:left;font-size:clamp(16px,11cqh,1.35em);line-height:1.25;max-width:min(100%,30em)}
 .gqpic .gqch{grid-area:ch;list-style:none;margin:0;padding:0;display:grid;gap:1.6cqh 3cqw;font-size:clamp(15px,10cqh,1.2em);font-weight:600;text-align:left}
 .gqpic.longch .gq.gqp{font-size:clamp(15px,8.5cqh,1.25em)}
 .gqpic.longch .gqch{font-size:clamp(14px,7.5cqh,1.1em);gap:1cqh 3cqw}
-.gqpic.wide .gqch{grid-template-columns:repeat(2,minmax(0,max-content))}
-.gqpic.wide.longch .gqch{grid-template-columns:minmax(0,max-content)}
+
 .gqch li{display:flex;gap:.55em;align-items:baseline}
 .gqch b{flex:none;display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--amber,#F2B33D);color:#081B45;font-size:.85em}
 .gqfig .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.15em;margin:0;box-sizing:border-box;font-size:16px}
 .gqpic.tall .gqfig .fig{width:min(96cqh,44cqw)!important}
-/* a number line is sized by its height (one with jump arrows is taller than one with a ray) */
-.gqpic.wide .gqfig .fig{width:auto!important;height:26cqh;max-width:80cqw}
-.gqpic.wide.longch .gqfig .fig{height:20cqh}
+/* a number line fills its column beside the choices, never taller than the space left (one with jump arrows is taller
+   than one with a ray); with long choices it sits between the question and the choices, sized by its height */
+.gqpic.wide .gqfig .fig{width:100%!important;height:auto;max-height:58cqh}
+.gqpic.wide.longch .gqfig .fig{width:auto!important;height:20cqh;max-width:80cqw}
 .gpq .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.2em;margin:.3em 0;max-width:14em;box-sizing:border-box}
 .gpq .fig-nline{max-width:22em}
