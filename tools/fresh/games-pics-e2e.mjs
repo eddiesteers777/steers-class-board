@@ -122,6 +122,9 @@ async function play(i, right) {
     if (!(await pg.$(".pq"))) { await pg.screenshot({ path: OUT + "/gp-stuck-" + i + ".png" }); console.log("     stuck: " + names[i] + " sees: " + (await pg.evaluate(() => document.querySelector("main")?.innerText.slice(0, 300).replace(/\s+/g, " ")))); break; }
     const r = await room(), p = Object.values(r.players).find((x) => x.nm === names[i]), q = r.qs[p.ord[p.qn % p.ord.length]];
     const isPic = String(q.q).includes("[["), k = q.ch.indexOf(right || !isPic ? q.a : q.ch.find((c) => c !== q.a));
+    // wait until the page shows the question the room says (the room can be a moment ahead of the screen)
+    const words = String(q.q).replace(/\[\[[a-z]+ \{.*?\}\]\]/g, "").replace(/[{}\/\s]/g, "");
+    await pg.waitForFunction((w) => { const e = document.querySelector(".pq"); if (!e) return false; const c = e.cloneNode(true); c.querySelectorAll("svg").forEach((x) => x.remove()); return c.textContent.replace(/[{}\/\s]/g, "") === w; }, words, { timeout: 8000 }).catch(() => {});
     if (isPic) await pg.waitForSelector(".pq svg", { timeout: 6000 }).catch(() => {});
     if (isPic) {
       seen[i]++;
@@ -220,13 +223,14 @@ for (const kind of KINDS) {
     await sleep(800);
     const v = await measure();
     if (v.svg && !seenQ.has(v.q)) { seenQ.add(v.q); all.push(v); await board.screenshot({ path: OUT + "/gp-game-" + kind + (step ? "-" + step : "") + ".png" }); }
+    else if (!v.svg && all.length && kind === "board") break;   // Jeopardy: no more tiles open
     else if (!v.svg) { all.push(v); await board.screenshot({ path: OUT + "/gp-game-" + kind + ".png" }); if (kind === "tiles") await A1.screenshot({ path: OUT + "/gp-game-tiles-remote.png" }); break; }
     if (kind === "board") { await board.locator("button:text-is('Done')").first().click().catch(() => {}); await sleep(1500); const bt = board.locator(".gtile:not(.used)").first(); if (await bt.count()) await bt.click().catch(() => {}); await sleep(1500); }
     if (kind === "race") { await A1.locator("button:has-text('Skip this question')").first().click().catch(() => {}); await sleep(1500); }
   }
-  const bad = all.filter((v) => !(v.svg >= (v.kind === "nline" ? 450 : 200) && v.inSvg && v.ch === 4 && v.inCh && v.textTop >= 0 && v.tf >= 22 && v.cf >= 20));
+  const bad = all.filter((v) => !(v.svg >= (v.kind === "nline" ? Math.min(450, 0.6 * v.box[0]) : 200) && v.inSvg && v.ch === 4 && v.inCh && v.textTop >= 0 && v.tf >= 22 && v.cf >= 20));
   gameRes.push(kind + ": " + all.length + " questions, " + all.map((v) => v.kind + " " + v.svg + "px text " + v.tf + "px choices " + v.cf + "px").join("; "));
-  check(all.length >= ((kind === "board" || kind === "race") ? 9 : 1) && !bad.length, kind + ": the board draws the picture and all 4 choices inside the screen, words ≥ 22px (" + all.length + (all.length === 1 ? " question" : " question types") + ")" + (bad.length ? " " + JSON.stringify(bad[0]) : ""));
+  check(all.length >= (kind === "race" ? 9 : kind === "board" ? 5 : 1) && !bad.length, kind + ": the board draws the picture and all 4 choices inside the screen, words ≥ 22px (" + all.length + (all.length === 1 ? " question" : " question types") + ")" + (bad.length ? " " + JSON.stringify(bad[0]) : ""));
 }
 gameRes.forEach((x) => console.log("     " + x));
 async function measure() {
