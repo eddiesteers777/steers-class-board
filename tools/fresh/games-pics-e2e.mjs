@@ -238,7 +238,7 @@ async function measure() {
     const s = document.querySelector(".gqpic svg"); if (!s) return { svg: 0, gq: !!document.querySelector(".gq") };
     const b = s.getBoundingClientRect(), lis = [...document.querySelectorAll(".gqch li")], vis = (e) => { const r = e.getBoundingClientRect(); let p = e.parentElement; while (p) { const cs = getComputedStyle(p); if (cs.overflow !== "visible") { const pr = p.getBoundingClientRect(); if (r.bottom > pr.bottom + 1 || r.right > pr.right + 1 || r.top < pr.top - 1) return false; } p = p.parentElement; } return r.bottom <= innerHeight && r.right <= innerWidth; };
     const w = document.querySelector(".gqwrap"), wr = w.getBoundingClientRect(), qe = document.querySelector(".gqp");
-    return { q: qe.textContent.slice(0, 60), kind: w.classList.contains("wide") ? "nline" : "graph", svg: Math.round(b.width), inSvg: vis(s), ch: lis.length, inCh: lis.every(vis), tf: Math.round(parseFloat(getComputedStyle(qe).fontSize)), cf: lis.length ? Math.round(parseFloat(getComputedStyle(document.querySelector(".gqch")).fontSize)) : 0, box: [Math.round(wr.width), Math.round(wr.height)], textTop: Math.round(qe.getBoundingClientRect().top - wr.top) };
+    return { q: qe.textContent.slice(0, 60), kind: document.querySelector(".gqpic.wide") ? "nline" : "graph", svg: Math.round(b.width), inSvg: vis(s), ch: lis.length, inCh: lis.every(vis), tf: Math.round(parseFloat(getComputedStyle(qe).fontSize)), cf: lis.length ? Math.round(parseFloat(getComputedStyle(document.querySelector(".gqch")).fontSize)) : 0, box: [Math.round(wr.width), Math.round(wr.height)], textTop: Math.round(qe.getBoundingClientRect().top - wr.top) };
   });
 }
 const errs = logs.filter((l) => !/favicon|404|Failed to load resource|PERMISSION_DENIED|terminated/.test(l));
