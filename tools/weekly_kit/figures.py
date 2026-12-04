@@ -4,12 +4,14 @@ The token is the same one the site draws (js/figures.js):
     [[graph {"x":[-5,5],"y":[-5,5],"pts":[[1,2]],"open":[],"seg":[],"line":[],"curve":[],"step":1}]]
     [[table {"cols":["x","y"],"rows":[[1,3],[2,5]],"across":false}]]
     [[map {"left":[1,2],"right":[3],"arrows":[[1,3],[2,3]],"lt":"Input","rt":"Output"}]]
+    [[nline {"x":[-10,10],"dots":[{"at":3,"open":1}],"ray":{"at":3,"dir":-1},"jumps":[{"from":0,"to":4}],"marks":[{"at":-2,"t":"A"}]}]]
+        (Dec 4: a number line; see js/figures.js for every field)
 to_word() swaps each token for a @@FIGn@@ placeholder; mathdoc.add_runs() puts the picture (PNG, 300 dpi) there.
 """
 import json, os, re, tempfile
 
 FIGS = []
-_TYPES = re.compile(r"\[\[(graph|table|map)\s*")
+_TYPES = re.compile(r"\[\[(graph|table|map|nline)\s*")
 _DIR = tempfile.mkdtemp(prefix="weekfigs_")
 
 
@@ -125,6 +127,36 @@ def png(n):
             cell.set_linewidth(0.8)
             if (not g.get("across") and r == 0) or (g.get("across") and cidx == 0): cell.set_facecolor("#e6ebf3"); cell.get_text().set_fontweight("bold")
         width = 0.55 * ncol
+    elif kind == "nline":
+        x0, x1 = g.get("x", [-10, 10]); step = g.get("step", 1); every = g.get("every", 2 * step if (x1 - x0) / step > 12 else step)
+        jumps = g.get("jumps", []); top = 0.5 + 1.25 * (1 + 0.8 * (len(jumps) - 1)) if jumps else 0.7
+        w = min(5.5, 0.22 * (x1 - x0) / step + 0.6)
+        fig, ax = plt.subplots(figsize=(w, 0.32 * (top + 1.2)))
+        ax.set_xlim(x0 - 0.8 * step, x1 + 0.8 * step); ax.set_ylim(-1.0, top); ax.axis("off")
+        ax.add_patch(FancyArrowPatch((x0 - 0.7 * step, 0), (x1 + 0.7 * step, 0), arrowstyle="<|-|>", color="black", lw=0.9, mutation_scale=6))
+        x = x0
+        while x <= x1 + 1e-9: ax.plot([x, x], [-0.15, 0.15], color="black", lw=0.8); x += step
+        v = (int(x0 / every)) * every
+        while v <= x1 + 1e-9:
+            if v >= x0: ax.text(v, -0.35, _num(int(v) if float(v).is_integer() else v), ha="center", va="top", fontsize=6.5)
+            v += every
+        r = g.get("ray")
+        if r:
+            end = x0 - 0.7 * step if r.get("dir", 1) < 0 else x1 + 0.7 * step
+            ax.add_patch(FancyArrowPatch((r["at"], 0), (end, 0), arrowstyle="-|>", color="black", lw=2.6, mutation_scale=9))
+        segs = g.get("seg", []); segs = [segs] if isinstance(segs, dict) else segs
+        for sg in segs: ax.plot([sg["a"], sg["b"]], [0, 0], color="black", lw=2.6, solid_capstyle="round")
+        for k, j in enumerate(jumps):
+            a, b = j["from"], j["to"]; d = b - a
+            h = min(1.0, 0.35 + 0.04 * abs(d) / step) * (1 + 0.8 * k)   # a hump above the line, peak h; later jumps ride higher, so arcs never cross
+            ts = [i / 24 for i in range(25)]
+            xs = [(1 - t) ** 2 * a + 2 * (1 - t) * t * (a + b) / 2 + t * t * b for t in ts]; ys = [0.12 + 2 * (1 - t) * t * 2 * h for t in ts]
+            ax.plot(xs[:-2], ys[:-2], color="black", lw=1.0)
+            ax.add_patch(FancyArrowPatch((xs[-3], ys[-3]), (xs[-1], ys[-1]), arrowstyle="-|>", color="black", lw=1.0, mutation_scale=7))
+            ax.text((a + b) / 2, 0.12 + h + 0.06, j.get("t", ("−" if d < 0 else "+") + str(abs(d))), ha="center", va="bottom", fontsize=7, fontweight="bold")
+        for d in g.get("dots", []): ax.plot(d["at"], 0, "o", mfc="white" if d.get("open") else "black", mec="black", mew=1.1, ms=5, zorder=5)
+        for m in g.get("marks", []): ax.text(m["at"], 0.3, str(m["t"]), ha="center", va="bottom", fontsize=7.5, fontweight="bold")
+        width = w
     else:
         L, R, arrows = g.get("left", []), g.get("right", []), g.get("arrows", [])
         n = max(len(L), len(R), 1); eh = n * 0.42 + 0.35; cy = eh / 2; top = eh + (0.45 if g.get("lt") or g.get("rt") else 0.1)

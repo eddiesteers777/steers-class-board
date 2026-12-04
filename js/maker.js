@@ -77,7 +77,7 @@ function toDoc() {
 function touch() { dirty = true; store_(DRAFT, set); drawHead(); }
 
 /* ---------- checks ---------- */
-const hasFig = (t) => /\[\[(graph|table|map)\s*\{/.test(String(t || ""));
+const hasFig = (t) => /\[\[(graph|table|map|nline)\s*\{/.test(String(t || ""));
 /** Problems with one question. stop: it cannot be played (left out when the set is saved). */
 function issues(x) {
     const out = [], add = (t, stop) => out.push({ t, stop: !!stop });

@@ -5,9 +5,11 @@
    Every copy gets the same slots (a template and a number), in the same order: each slot's problem must fit the style and
    have an answer no other problem on that copy has, in every copy, or the slot is left out of all of them. With the same
    layout seed, the style then picks the same slots in the same places, so versions keep the problem types and their order
-   and only the numbers change. Templates are code (js/fresh.js); nothing here is stored. Tests: tools/fresh/sheets.test.mjs.
+   and only the numbers change. Templates are code (js/fresh.js; pictures js/freshPics.js); nothing here is stored. Tests: tools/fresh/sheets.test.mjs.
 ========================================== */
-import { templatesFor, hasFresh, build } from "./fresh.js?v=2";
+import * as TEXT from "./fresh.js?v=2";
+import * as PICS from "./freshPics.js?v=1";   // Phase 5 (Dec 4): picture templates, for Graph Gallery only (o.pics)
+const kit = (pics) => (pics ? { templatesFor: PICS.templatesFor, has: PICS.hasPics, build: PICS.build } : { templatesFor: TEXT.templatesFor, has: TEXT.hasFresh, build: TEXT.build });
 
 const LV = { sub: [1, 2], mixed: [1, 2, 3], stretch: [1, 2, 3] };   // the levels each Level choice can put on a sheet
 const norm = (a) => String(a == null ? "" : a).replace(/[−–]/g, "-").replace(/\s+/g, "").replace(/\.$/, "").toLowerCase();
@@ -28,8 +30,8 @@ export function cleanCode(t) {
 /** The layout seed for every copy in a set (the style's shuffles), from the code (and a try number, see freshBuild). */
 export const layoutSeed = (code, n = 0) => hash("layout|" + code + (n ? "|" + n : "")) || 1;
 
-/** The chosen standards that have fresh-number templates. */
-export const freshCodes = (codes) => (codes || []).filter((c) => hasFresh(c));
+/** The chosen standards that have fresh-number templates (pics: picture templates, for Graph Gallery). */
+export const freshCodes = (codes, pics = false) => (codes || []).filter((c) => kit(pics).has(c));
 
 /* ---------- names ---------- */
 /** A period's roster ("Ava R.") as copies: the label that seeds the numbers is the roster entry; the name printed is the
@@ -52,12 +54,12 @@ const asItem = (p, tid, j) => ({ id: tid + "#" + j, std: p.std, q: p.q, a: p.a, 
 /**
  * Fresh problems for every copy in a set.
  * o: { codes (chosen standards), levels ("sub" | "mixed" | "stretch"), code (reprint code), copies ([{ seed }]), fit (item => bool, the style's test),
- *      need (how many problems the style needs), cross (true for a maze: see clear) }
+ *      need (how many problems the style needs), cross (true for a maze: see clear), pics (true: picture templates, js/freshPics.js) }
  * Returns { pools: [items for copy 0, copy 1, ...], slots: ["7.5.g03#0", ...], dropped: n, templates: n }.
  */
 export function freshSet(o) {
     const lv = LV[o.levels] || LV.sub, fit = o.fit || (() => true), copies = o.copies && o.copies.length ? o.copies : [{ seed: "A" }];
-    const temps = freshCodes(o.codes).flatMap((c) => templatesFor(c, lv));
+    const { templatesFor, build } = kit(o.pics), temps = freshCodes(o.codes, o.pics).flatMap((c) => templatesFor(c, lv));
     const want = Math.max(40, 3 * (o.need || 0));   // about 40 slots (a maze needs more), 2 to 12 per template
     const K = Math.max(2, Math.min(12, Math.ceil(want / Math.max(1, temps.length))));
     const pools = copies.map(() => []), seen = copies.map(() => new Set()), wrong = copies.map(() => new Set()), slots = [];
