@@ -4,13 +4,16 @@
      dark  the mark on a dark stage (learning-target badge)
      light the mark on white cards (card headings)
      wm    one-colour watermark (header watermark, "Logo" background)
-   Navy + Anchor is never drawn here: the page keeps brand/logo.svg and theme-rings.css as they are. */
+   Navy + Anchor is never drawn here: the page keeps brand/logo.svg and theme-rings.css as they are.
+   Dec 4, 2026 (Eddie picked navy and gold): the Anchor tile and dark mark have a gold bottom ring and eye, a warm white
+   anchor and pale steel inner sides, like brand/logo.svg; the tile also gets its soft top-left sheen and thin rim. */
 
 export const MARKS = [["anchor", "Anchor"], ["rings", "Rings"], ["pi", "Pi"], ["star", "Star"], ["snowflake", "Snowflake"], ["tree", "Tree"], ["ornament", "Ornament"]];
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => "#" + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, "0")).join("").toUpperCase();
-const AMBER = "#F2B33D", WHITE = "#F6F9FD";
+const AMBER = "#F2B33D", WHITE = "#F6F9FD", GOLD = "#E2BC62";
+const gold = (id, y1, y2) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y1}" x2="0" y2="${y2}"><stop offset="0" stop-color="#F8E7B0"/><stop offset=".35" stop-color="#E2BC62"/><stop offset=".7" stop-color="#B98A2E"/><stop offset="1" stop-color="#E6C574"/></linearGradient>`;
 
 /** Colour roles for one use: o outer, b bottom/second, i inner/soft, m main stroke, a accent. */
 function roles(c, kind, theme) {
@@ -48,7 +51,11 @@ const DRAW = {
 /** colours = the theme's [hi, mid, deep]. */
 export function markSvg(mark, colours, kind, theme) {
     const draw = DRAW[mark] || DRAW.anchor, r = roles(colours, kind, theme);
-    const bg = kind === "tile" ? `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${colours[0]}"/><stop offset=".55" stop-color="${colours[1]}"/><stop offset="1" stop-color="${colours[2]}"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/>` : "";
+    const ng = (mark === "anchor" || !DRAW[mark]) && (kind === "tile" || kind === "dark");   // navy and gold anchor
+    if (ng) Object.assign(r, kind === "tile" ? { b: "url(#ob)", a: "url(#ey)" } : { b: GOLD, a: GOLD }, { i: "#C9D8EA", m: "#F8F6F0" });
+    const sheen = ng ? gold("ob", 300, 420) + gold("ey", 88, 156) + `<radialGradient id="h" cx=".22" cy=".06" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>` : "";
+    const bg = kind === "tile" ? `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${colours[0]}"/><stop offset=".55" stop-color="${colours[1]}"/><stop offset="1" stop-color="${colours[2]}"/></linearGradient>${sheen}</defs><rect width="512" height="512" rx="112" fill="url(#g)"/>`
+        + (ng ? `<rect width="512" height="512" rx="112" fill="url(#h)"/><rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>` : "") : "";
     const inner = kind === "tile" && mark !== "anchor" ? `<g transform="translate(46 46) scale(.82)">${draw(r)}</g>` : draw(r);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${bg}${inner}</svg>`;
 }

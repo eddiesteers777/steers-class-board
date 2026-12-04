@@ -18,6 +18,7 @@ import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
+import { withFigures } from "./figures.js?v=4";
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
 const app = initializeApp(firebaseConfig, "play");
@@ -69,7 +70,7 @@ async function writeMine(data) {
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
-const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; };
+const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6b: a graph or number line in a question is drawn
 const store = { get: (k) => { try { return localStorage.getItem("anchorboard-play-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem("anchorboard-play-" + k, v); } catch (e) { /* ok */ } } };
 /* ---------- who plays on this Chromebook ----------
    After a student joins as a roster name, this browser remembers it (and their character), so next game it says

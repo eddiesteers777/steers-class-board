@@ -47,6 +47,7 @@
 .dqn{font-size:.8rem;font-weight:800;color:var(--mute);letter-spacing:.05em;text-transform:uppercase}
 .dqt{font-size:1.35rem;line-height:1.5;color:var(--ink);margin-top:4px}
 .dqt .frac{font-size:1.05em}
+.dq{--fig-bg:var(--paper)}.dqt .fig{margin:.5em 0}.dqt .fig-lg,.dqt .fig-scatter,.dqt .fig-angle{width:min(100%,13em)!important}.dqt .fig-nline,.dqt .fig-dots,.dqt .fig-box{width:min(100%,30em)!important}.dresq .fig{max-width:20em}   /* Phase 6a: pictures in a question */
 .dform{align-items:flex-start}
 .dform>.pbtn{flex:none;min-width:130px}
 .dhelp{display:flex;gap:8px;flex-wrap:wrap}

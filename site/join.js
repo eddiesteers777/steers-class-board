@@ -34,7 +34,7 @@ form.addEventListener("submit", async (e) => {
     if (at < steps.length - 1) { show(at + 1); return; }
     if (val("website")) { done(); return; }   // a bot filled the hidden field
     next.disabled = true; msg.classList.remove("err"); msg.textContent = "Saving...";
-    const L = await import("../js/anchorLoader.js?v=2").catch(() => null);   // the anchor while it saves (2026-11-22)
+    const L = await import("../js/anchorLoader.js?v=3").catch(() => null);   // the anchor while it saves (2026-11-22)
     if (L) L.showLoader("Saving your spot…");
     try {
         const { saveSignup } = await import("./waitlist.js?v=2");

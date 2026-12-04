@@ -189,3 +189,19 @@ body.maker main.mk{max-width:1440px;margin:0 auto;padding:18px 20px 60px;width:1
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .mk-pchip,.mk-phack,.mk-ptab{font-size:max(12px,.75rem)}
+/* Fresh numbers (Phase 4a, Dec 4) */
+.mk-frstds{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 4px}
+.mk-frstds label{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-weight:600;cursor:pointer}
+.mk-frstds input{width:18px;height:18px}
+.mk-frnote{margin:4px 0 0;color:var(--c-mute,#5b6475);font-size:.9rem;min-height:1.2em}
+.mk-frpics{display:flex;align-items:center;gap:8px;min-height:40px;font-weight:600;cursor:pointer;margin:2px 0}
+.mk-frpics[hidden]{display:none}
+.mk-frpics input{width:18px;height:18px}
+.mk-frpics small{font-weight:400;color:var(--c-mute,#5b6475)}
+#frLv{min-width:200px}
+/* Phase 6b (Dec 4): pictures (js/figures.js) in the question list, the phone preview and the bank list */
+.mk-itemq .fig{display:block;margin:.3em 0;max-width:8em;--fig-bg:#fff}
+.mk-itemq .fig-nline,.mk-itemq .fig-dots,.mk-itemq .fig-box{max-width:16em}
+.mk-pq .fig{display:block;margin:.4em 0;width:min(100%,13em)!important;--fig-bg:#fff}
+.mk-pq .fig-nline,.mk-pq .fig-dots,.mk-pq .fig-box{width:min(100%,22em)!important}
+.mk-bkq .fig{display:block;max-width:8em;margin:.2em 0}

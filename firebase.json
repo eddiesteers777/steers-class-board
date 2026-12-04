@@ -43,6 +43,11 @@
           "type": 301
         },
         {
+          "source": "/scan",
+          "destination": "/scan.html",
+          "type": 301
+        },
+        {
           "source": "/tv",
           "destination": "/tv.html",
           "type": 301
@@ -58,6 +63,7 @@
       "site": "steers-class-board",
       "public": ".",
       "headers": [
+        { "source": "**", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
         { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
         { "source": "**/*.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
       ],

@@ -23,6 +23,7 @@
      asg/{code}/r/{guest}           a released quiz or test result, written by the teacher
 ========================================== */
 import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=77";
+import { build as freshBuild, template as freshTemplate } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 
 export const TYPES = {
     practice: { label: "Practice", word: "practice", blurb: "Mastery: each skill asks for a number right. Instant feedback and fresh problems after a miss." },
@@ -63,13 +64,64 @@ export function cleanItem(x) {
 /** Is this typed answer right for this problem? Multiple choice compares the choice; everything else uses the game checker. */
 export function isRight(item, typed) {
     const t = String(typed == null ? "" : typed).trim(); if (!t || !item) return false;
-    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true; return sameAnswer(t, item.a, item.al); }
+    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true; return sameAnswer(t, item.a, item.al, undefined, item.ch); }   // Dec 4: a tapped wrong choice is wrong, whatever else it looks like
     return sameAnswer(t, item.a, item.al);
 }
 /** The answer box a problem wants on the student's page. */
 export const boxOf = (item) => (item && item.ch && item.ch.length >= 2 ? "mc" : answerKind(item && item.a));
 /** Worked steps for a problem (its own, else the automatic ones the games use). */
 export const stepsOf = (item) => stepsFor({ q: item && item.q, st: item && item.st });
+
+/* ---------- fresh numbers (Dec 4): problems built from templates, new numbers every time ----------
+   A practice skill can carry gen: [template ids] and mix: "mix" (bank and fresh numbers take turns, the default),
+   "fresh" (fresh numbers only) or "bank" (the bank only). A problem index from FRESH up is a fresh problem: the index
+   says which template and which numbers, so the student's Chromebook and the teacher's page build the same problem.
+   Each student starts from their own place (from their seed), so two students side by side get different numbers.
+   Quizzes and tests (Dec 4, Phase 2): a question set to mix: "fresh" gives each student on the roster their own numbers.
+   The teacher's page builds every student's problem and publishes only the question and choices (fq in the public doc);
+   the templates never reach a student's device during a test, so the answers can't be worked out there. Everyone gets
+   the same problem type on a question (fair), with different numbers. The bank is the default for tests. */
+export const FRESH = 1e6;
+export const isFresh = (i) => +i >= FRESH;
+export const freshOn = (skill) => !!(skill && (skill.gen || []).length && skill.mix !== "bank" && !(skill.pin != null && skill.pin >= 0));
+const built = new Map();
+/** The problem at index i of a skill: from its pool, or built fresh from its templates. */
+export function itemAt(skill, i) {
+    i = +i; if (!skill || !Number.isInteger(i) || i < 0) return null;
+    if (i < FRESH) return (skill.pool || [])[i] || null;
+    const g = skill.gen || []; if (!g.length) return null;
+    const n = i - FRESH, tid = g[n % g.length], key = tid + "|" + (skill.k || "") + "|" + n;
+    if (!built.has(key)) { if (built.size > 800) built.clear(); built.set(key, freshBuild(tid, (skill.k || "") + "|" + n)); }
+    return built.get(key);
+}
+/** Where this student's fresh problems start: their own block of 1,000 indexes. */
+const freshBase = (skill, seed) => FRESH + (hash(seed + "|" + (skill.k || "") + "|fresh") % 900000) * 1000;
+/** A quiz or test question with fresh numbers (the teacher chose it; the bank is the default). */
+export const testFreshOn = (skill) => !!(skill && (skill.gen || []).length && skill.mix === "fresh" && !(skill.pin != null && skill.pin >= 0));
+/** The problem type every student gets on this question (the same for everyone, so it's fair): the teacher's pick (ft), else one from the skill. */
+export function testFreshType(skill) {
+    const g = (skill.gen || []).length || 1, ft = +skill.ft;
+    return Number.isInteger(ft) && ft >= 0 && ft < g ? ft : hash((skill.k || "") + "|type") % g;
+}
+/** One rostered student's fresh problem on one test question: their own numbers, the question's problem type. */
+export function testFreshIndex(code, per, ni, skill) {
+    const g = (skill.gen || []).length; if (!g || !(ni >= 0)) return -1;
+    return FRESH + (hash(code + "|" + per + "|#" + ni + "|" + (skill.k || "") + "|q") % 800000) * g + testFreshType(skill);
+}
+/** Each rostered student's fresh questions, built on the teacher's page: { "per|ni": { "<k>": { i, q, ch, b } } }. No answers. */
+export function freshQuestions(def, names) {
+    const out = {}, ks = (def.skills || []).map((sk, k) => (testFreshOn(sk) ? k : -1)).filter((k) => k >= 0);
+    if (!ks.length) return null;
+    Object.entries(names || {}).forEach(([per, list]) => (list || []).forEach((nm, ni) => {
+        if (!nm) return; const row = {};
+        ks.forEach((k) => { const sk = def.skills[k], i = testFreshIndex(def.code, per, ni, sk), it = itemAt(sk, i); if (it) row[k] = { i, q: it.q, ch: it.ch || [], b: boxOf(it) }; });
+        out[per + "|" + ni] = row;
+    }));
+    if (JSON.stringify(out).length > 700000) throw Object.assign(new Error("too many fresh questions"), { code: "too-big" });
+    return out;
+}
+/** The template a fresh problem came from (its name, for the teacher's page). */
+export const freshName = (skill, i) => { const it = isFresh(i) ? itemAt(skill, i) : null, t = it && freshTemplate(it.t); return t ? t.name : ""; };
 
 /* ---------- the builder ---------- */
 /** Minutes a student would likely spend: practice counts N problems a skill plus a few misses; a test, one each. */
@@ -90,8 +142,10 @@ export function publicDoc(def, names, owner) {
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back,
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "",
-        skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item) })),
+        skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
+            gen: (def.type === "practice" && sk.mix !== "bank") || def.type === "fix" ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" })),
         fix: def.type === "fix" ? (def.fix || {}) : null,
+        fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
     };
 }
@@ -115,7 +169,7 @@ export function skillState(skill, kIdx, log, opts, check) {
         r.tries.push(String(x.y || "")); r.secs += Math.max(0, Math.min(900, +x.t || 0));
         const ok = check ? check(r.i, x.y) : +x.o === 1;
         if (ok) { r.ok = true; r.ended = true; }
-        else if (r.tries.length >= triesFor(skill.pool && skill.pool[r.i], o)) r.ended = true;
+        else if (r.tries.length >= triesFor(itemAt(skill, r.i), o)) r.ended = true;
     });
     const right = runs.filter((r) => r.ok).length, served = runs.length, cur = runs.length && !runs[runs.length - 1].ended ? runs[runs.length - 1] : null;
     const mastered = right >= need, capped = !mastered && o.cap > 0 && served >= o.cap && !cur;
@@ -126,8 +180,17 @@ export const triesFor = (item, o) => (item && item.ch && item.ch.length >= 2 ? 1
 /** The next problem in a skill: the student's own shuffled order, skipping ones already served; once the pool runs out,
     the ones they haven't got right come back. Never the same one twice in a row when there is another. */
 export function nextProblem(skill, state, seed, shuffle = true) {
-    const n = (skill.pool || []).length; if (!n) return -1;
-    if (skill.pin != null && skill.pin >= 0 && skill.pin < n) return skill.pin;
+    const n = (skill.pool || []).length;
+    if (skill.pin != null && skill.pin >= 0 && (skill.pin < n || isFresh(skill.pin))) return skill.pin;   // corrections: the exact problem, fresh or bank
+    if (freshOn(skill)) {
+        // fresh numbers: always a new one (never a repeat). Mixed: the bank and fresh numbers take turns, and once
+        // the bank's problems have all been served, fresh numbers carry on.
+        const usedFresh = state.runs.filter((r) => isFresh(r.i)).map((r) => r.i), base = freshBase(skill, seed);
+        const nextFresh = usedFresh.length ? Math.max(...usedFresh) + 1 : base;
+        const usedBank = new Set(state.runs.filter((r) => !isFresh(r.i)).map((r) => r.i));
+        if (skill.mix === "fresh" || !n || state.runs.length % 2 === 1 || usedBank.size >= n) return nextFresh;
+    }
+    if (!n) return -1;
     const order = shuffle ? shuffled(n, seed + "|" + skill.k) : Array.from({ length: n }, (_, i) => i);
     const used = new Set(state.runs.map((r) => r.i)), solved = new Set(state.runs.filter((r) => r.ok).map((r) => r.i));
     const last = state.runs.length ? state.runs[state.runs.length - 1].i : -1;
@@ -138,7 +201,7 @@ export function nextProblem(skill, state, seed, shuffle = true) {
 }
 /** A worked example for a skill: a problem the student won't be served first (the last one in their order). */
 export function exampleFor(skill, seed, shuffle = true) {
-    const n = (skill.pool || []).length; if (!n) return -1;
+    const n = (skill.pool || []).length; if (!n) return freshOn(skill) ? freshBase(skill, seed) + 999 : -1;   // fresh only: one kept back, never served
     const order = shuffle ? shuffled(n, seed + "|" + skill.k) : Array.from({ length: n }, (_, i) => i);
     return order[order.length - 1];
 }
@@ -154,13 +217,28 @@ export function practiceScore(skills, log, opts, check) {
 
 /* ---------- quizzes and tests ---------- */
 /** The problem each question shows this student: the pinned one, else one picked from the pool with their seed. */
-export function testItems(skills, seed) {
-    return skills.map((sk) => { const n = (sk.pool || []).length; if (!n) return -1; if (sk.pin != null && sk.pin >= 0 && sk.pin < n) return sk.pin; return Math.floor(rng(seed + "|t|" + sk.k)() * n); });
+export function testItems(skills, seed, who) {
+    return skills.map((sk) => {
+        // a fresh-numbers question: a rostered student's own problem (a typed-in name gets the bank's)
+        if (who && testFreshOn(sk) && who.ni >= 0) return testFreshIndex(who.code, who.per, who.ni, sk);
+        const n = (sk.pool || []).length; if (!n) return -1; if (sk.pin != null && sk.pin >= 0 && sk.pin < n) return sk.pin; return Math.floor(rng(seed + "|t|" + sk.k)() * n);
+    });
+}
+/** On the student's device: each question's problem index and what it shows (fresh ones from fq, no answer in them). */
+export function testView(pub, per, ni, seed) {
+    const mine = (pub.fq || {})[per + "|" + ni] || {};
+    return (pub.skills || []).map((sk, k) => {
+        if (sk.mix === "fresh" && mine[k]) return { i: +mine[k].i, it: mine[k] };
+        const n = (sk.pool || []).length; if (!n) return { i: -1, it: null };
+        const i = sk.pin != null && sk.pin >= 0 && sk.pin < n ? sk.pin : Math.floor(rng(seed + "|t|" + sk.k)() * n);
+        return { i, it: sk.pool[i] };
+    });
 }
 /** The problem index each question showed one student (their answer's, or their seed's pick for a blank). */
 export function shownFor(def, r) {
-    const seedPick = testItems(def.skills, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm).toLowerCase()));
-    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return a && +a.i >= 0 ? +a.i : seedPick[k]; });
+    const seedPick = testItems(def.skills, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm).toLowerCase()), { code: def.code, per: r.per, ni: r.ni });
+    // a fresh question is always the one built for this student (never the index their device sent)
+    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return testFreshOn(sk) && r.ni >= 0 ? seedPick[k] : a && +a.i >= 0 ? +a.i : seedPick[k]; });
 }
 /** The order the questions show in (shuffled per student when the teacher asks). */
 export const testOrder = (n, seed, shuffle) => (shuffle ? shuffled(n, seed + "|order") : Array.from({ length: n }, (_, i) => i));
@@ -204,7 +282,7 @@ export function joinEntries(entries, names) {
     return rows;
 }
 /** The key check the teacher's page uses: the private pool, plus any answer the teacher counted. */
-export const keyCheck = (def) => (k, i, y) => { const sk = def.skills[k]; return !!(sk && sk.pool && sk.pool[i] && isRight(sk.pool[i], y)); };
+export const keyCheck = (def) => (k, i, y) => { const sk = def.skills[k], it = sk && (isFresh(i) && isTest(def.type) ? null : itemAt(sk, i)); return !!(it && isRight(it, y)); };
 
 /** Score every row of an assignment. Returns rows with { grade, complete, tries, missed, viewed, mins, per }. */
 export function scoreRows(def, rows, extra = {}) {
@@ -212,13 +290,18 @@ export function scoreRows(def, rows, extra = {}) {
     return rows.map((r) => {
         const tries = r.lg.filter((x) => +x.o !== 3).length, viewed = r.lg.filter((x) => +x.o === 3).length;
         const secs = r.lg.reduce((s, x) => s + Math.max(0, Math.min(900, +x.t || 0)), 0);
-        let s;
-        if (isTest(def.type)) s = testScore(def.skills, r.ans, check);
-        else if (def.type === "fix") {
+        let s, chk = check;
+        if (isTest(def.type)) {
+            const shown = shownFor(def, r);
+            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)));
+        } else if (def.type === "fix") {
             const mine = ((def.fix || {}).who || {})[r.key] || null;
-            s = fixScore(def, mine, r.lg, check);
+            // corrections: a fresh problem counts only if it's the exact one this student missed on that question
+            const own = (k, i) => !!mine && mine.q.some((kk, j) => kk === k && +mine.i[j] === i);
+            chk = (k, i, y) => (isFresh(i) ? own(k, i) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y));
+            s = fixScore(def, mine, r.lg, chk);
         } else s = practiceScore(def.skills, r.lg, o, check);
-        const missed = r.lg.filter((x) => +x.o !== 3 && !check(+x.k, +x.i, x.y)).length;
+        const missed = r.lg.filter((x) => +x.o !== 3 && !chk(+x.k, +x.i, x.y)).length;
         return Object.assign({}, r, s, { tries, viewed, missed, mins: Math.round(secs / 6) / 10, started: tries + viewed > 0 || Object.keys(r.ans).length > 0 }, extra);
     });
 }
@@ -263,25 +346,25 @@ export function toProgress(def, per, scored, roster) {
         items: ["Grade"].concat(cols.map((sk) => sk.name)), istd: [""].concat(cols.map((sk) => sk.std || "")),
         rows: rows.map((r) => ({ s: rosterName(r), v: [r.withFix != null ? r.withFix : r.grade].concat(cols.map((sk, k) => (r.parts[k] ? (isTest(def.type) ? (r.parts[k].y ? (r.parts[k].ok ? 1 : 0) : null) : r.parts[k].grade) : null))) })),
         at: Date.now() };
-    // Effort: every problem a student met, flat-numbered across the skills' pools.
-    const base = []; let n = 0; def.skills.forEach((sk) => { base.push(n); n += (sk.pool || []).length; });
-    const qs = []; def.skills.forEach((sk) => (sk.pool || []).forEach((x) => qs.push({ q: clip(x.q, 160), a: clip(x.a, 60), std: x.std || sk.std || "", c: sk.name, n: 0, ok: 0, w: [] })));
-    const check = keyCheck(def);
+    // Effort: every problem a student met (bank or fresh numbers), numbered in the order they first came up.
+    const qs = [], qmap = new Map();
+    const qOf = (k, i) => {
+        const key = k + ":" + i; if (qmap.has(key)) return qmap.get(key);
+        const sk = def.skills[k], x = sk && itemAt(sk, i); if (!x) return -1;
+        qmap.set(key, qs.length); qs.push({ q: clip(x.q, 160), a: clip(x.a, 60), std: x.std || sk.std || "", c: sk.name, n: 0, ok: 0, w: [] }); return qs.length - 1;
+    };
     const st = rows.map((r) => {
         const lg = [];
-        if (isTest(def.type)) r.parts.forEach((x, k) => { if (x.i < 0 || !x.y) return; const qi = base[k] + x.i; lg.push(qi + ":" + (x.ok ? 1 : 0) + ":0:0"); const q = qs[qi]; q.n++; if (x.ok) q.ok++; else bumpWrong(q, x.y); });
+        if (isTest(def.type)) r.parts.forEach((x, k) => { if (x.i < 0 || !x.y) return; const qi = qOf(k, x.i); if (qi < 0) return; lg.push(qi + ":" + (x.ok ? 1 : 0) + ":0:0"); const q = qs[qi]; q.n++; if (x.ok) q.ok++; else bumpWrong(q, x.y); });
         else r.parts.flatMap((s) => s.runs.map((run) => Object.assign({ k: s.k }, run))).forEach((run) => {
-            const qi = base[run.k] + run.i, o = run.ok ? (run.tries.length > 1 || run.tries.length === 0 ? 2 : 1) : 0;
+            const qi = qOf(run.k, run.i), o = run.ok ? (run.tries.length > 1 || run.tries.length === 0 ? 2 : 1) : 0;
             const q = qs[qi]; if (!q) return; q.n++; if (run.ok && run.tries.length === 1) q.ok++; else if (run.tries[0]) bumpWrong(q, run.tries[0]);
             lg.push(qi + ":" + o + ":" + Math.round(run.secs || 0) + ":" + (run.viewed ? 1 : 0));
         });
         const right = lg.filter((x) => x.split(":")[1] === "1").length;
         return { s: rosterName(r), ta: lg.length, r: right, n: lg.length, best: 0, cr: 0, mins: r.mins || 0, lg: lg.slice(0, 400), rd: [], ex: null };
     }).filter((x) => x.lg.length);
-    // Pools grow large; keep only the problems someone met, renumbered.
-    const used = [...new Set(st.flatMap((x) => x.lg.map((s) => +s.split(":")[0])))].sort((a, b) => a - b), map = new Map(used.map((qi, j) => [qi, j]));
-    st.forEach((x) => { x.lg = x.lg.map((s) => { const p = s.split(":"); p[0] = map.get(+p[0]); return p.join(":"); }); });
-    const det = { id, date, at: Date.now(), period: per, game: "Assignment", kind: def.type, title, setId: def.id, vr: true, qs: used.map((qi) => qs[qi]), st };
+    const det = { id, date, at: Date.now(), period: per, game: "Assignment", kind: def.type, title, setId: def.id, vr: true, qs, st };
     return { imp, det };
 }
 function bumpWrong(q, y) { const t = clip(y, 40); if (!t) return; const w = q.w.find((x) => x.a === t); if (w) w.n++; else q.w.push({ a: t, n: 1 }); q.w.sort((a, b) => b.n - a.n); q.w = q.w.slice(0, 3); }

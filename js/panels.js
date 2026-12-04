@@ -9,7 +9,7 @@
 ========================================== */
 import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=89";
 import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
-import { MARKS, markUrl } from "./marks.js?v=1";
+import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "./myPhotos.js?v=1";
 import { cleanStickers } from "./stickers.js?v=1";
@@ -445,15 +445,17 @@ export const LOOK_BGS = [["anchor", "Big logo"], ["plain", "Plain"], ["rings", "
     // Board Builder, Nov 21
     ["axes", "Coordinate plane"], ["paper", "Notebook"], ["chalk", "Chalk dust"], ["shapes", "Shapes"], ["hex", "Honeycomb"],
     ["waves", "Waves"], ["hills", "Hills"], ["space", "Space"], ["sunset", "Sunset glow"], ["bokeh", "Soft lights"], ["leaves", "Fall leaves"], ["confetti", "Confetti"]];
-/* Real photos (photos/*.webp, 2560 wide; the small tiles are photos/sm/*.webp). All from Unsplash, whose licence lets anyone
-   use them free with no credit required; the photographer is still named on each tile and in photos/CREDITS.md.
-   A veil in the board's colours (css/look.css) keeps the lesson readable on top. [id, name, group key, photographer]
+/* Real photos (photos/*.webp, 2560 wide; the small tiles are photos/sm/*.webp). From Unsplash (and Soccer from Pexels), whose licences
+   let anyone use them free, commercially too, with no credit required; the photographer is still named on each tile and in photos/CREDITS.md.
+   Premier League grounds come from Wikimedia Commons (CC0, CC BY or CC BY-SA, all fine for commercial use): those need the credit, so the
+   6th field is the licence, shown under the photographer on the tile and listed with a link in photos/CREDITS.md.
+   A veil in the board's colours (css/look.css) keeps the lesson readable on top. [id, name, group key, photographer, source (Unsplash if none), licence (only when credit is required)]
    Ids never change once saved (boards and saved looks keep them); a photo can move to another group freely. */
 export const PHOTO_SECTIONS = [
     ["Places", [["mtn", "Mountains"], ["bch", "Beaches"], ["wtr", "Forests & water"], ["dsr", "Deserts & canyons"], ["cty", "Cities"], ["sky", "Night sky & space"]]],
     ["Living things", [["ani", "Animals"], ["sea", "Ocean life"]]],
     ["Seasons", [["fal", "Fall"], ["win", "Winter"], ["spr", "Spring"]]],
-    ["For class", [["mth", "Math in nature"], ["spt", "Sports"]]],
+    ["For class", [["mth", "Math in nature"], ["spt", "Sports"], ["scr", "Soccer"]]],
 ];
 const PHOTO_GROUP = new Map(PHOTO_SECTIONS.flatMap((s) => s[1]));
 export const LOOK_PHOTOS = [
@@ -492,6 +494,24 @@ export const LOOK_PHOTOS = [
     ["ph-mth-succ", "Succulent spiral", "mth", "Christian Lambert"], ["ph-mth-ammonite", "Ammonite spiral", "mth", "David Clode"],
     ["ph-spt-field", "Field at sunset", "spt", "Amina"], ["ph-spt-stadium", "Stadium", "spt", "Eliézer Fernandes"], ["ph-spt-ball", "Game ball", "spt", "Connor Coyne"],
     ["ph-spt-goals", "Practice field", "spt", "Jonathan Adams"],
+    // Soccer, Dec 4: from Pexels (free to use, including commercially, no credit required); 5th field names the source
+    ["ph-scr-forest", "Field in the forest", "scr", "Sveta K", "Pexels"], ["ph-scr-aerial", "Field from above", "scr", "Chris Flaten", "Pexels"],
+    ["ph-scr-twin", "Twin fields", "scr", "Mario Ortiz", "Pexels"], ["ph-scr-night", "Stadium at night", "scr", "Jose David Cortes", "Pexels"],
+    ["ph-scr-sunrise", "Ball at sunrise", "scr", "Markus Spiske", "Pexels"], ["ph-scr-ball", "Down the line", "scr", "BOOM Photography", "Pexels"],
+    ["ph-scr-lines", "Pitch lines", "scr", "Jan van der Wolf", "Pexels"], ["ph-scr-snow", "Snowy goal", "scr", "Henrikas Mackevicius", "Pexels"],
+    ["ph-scr-bridge", "Stamford Bridge pitch", "scr", "Umberto Andrini"], ["ph-scr-seats", "Chelsea seats", "scr", "Virginia Marinova"],
+    ["ph-scr-crest", "Chelsea FC", "scr", "Pritam Laskar"], ["ph-scr-sign", "Stamford Bridge sign", "scr", "Call Me Fred"],
+    // Premier League grounds, 2026-27 clubs (Chelsea above). Wikimedia Commons; the licence shows under the photographer.
+    ["ph-scr-arsenal", "Arsenal, Emirates", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-villa", "Aston Villa, Villa Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-bournemouth", "Bournemouth, Vitality", "scr", "Mr Ignavy", "Wikimedia Commons", "CC BY-SA 2.0"], ["ph-scr-brentford", "Brentford, Gtech", "scr", "AndyScott", "Wikimedia Commons", "CC BY-SA 4.0"],
+    ["ph-scr-brighton", "Brighton, Amex", "scr", "Dominic Alves", "Wikimedia Commons", "CC BY 2.0"], ["ph-scr-coventry", "Coventry, CBS Arena", "scr", "Asj1977", "Wikimedia Commons", "CC0"],
+    ["ph-scr-palace", "Crystal Palace, Selhurst Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-everton", "Everton, Hill Dickinson", "scr", "Dgp4004", "Wikimedia Commons", "CC0"],
+    ["ph-scr-fulham", "Fulham, Craven Cottage", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-hull", "Hull City, MKM Stadium", "scr", "Mr Ignavy", "Wikimedia Commons", "CC BY-SA 2.0"],
+    ["ph-scr-ipswich", "Ipswich, Portman Road", "scr", "John Fielding", "Wikimedia Commons", "CC BY 2.0"], ["ph-scr-leeds", "Leeds, Elland Road", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-liverpool", "Liverpool, Anfield", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-mancity", "Man City, Etihad", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-manutd", "Man United, Old Trafford", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-newcastle", "Newcastle, St James' Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-nffc", "Forest, City Ground", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-sunderland", "Sunderland, Stadium of Light", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-spurs", "Spurs, Tottenham Hotspur Stadium", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
 ];
 /* A new photo every day: pd-all from every group, pd-<group> from one group. The same photo all day on every screen. */
 export const DAILY_PHOTOS = [["pd-all", "Photo of the day", ""]].concat(PHOTO_SECTIONS.flatMap((s) => s[1].map(([k, n]) => ["pd-" + k, n + ", a new one each day", k])));
@@ -657,11 +677,15 @@ export function photoPicker(el, look, pick, after, opts) {
     } else {
         grid.setAttribute("aria-label", (PHOTO_GROUP.get(photoGroup) || "") + " photos");
         tile("pd-" + photoGroup, "A new one each day", "From these " + LOOK_PHOTOS.filter((x) => x[2] === photoGroup).length);
-        LOOK_PHOTOS.filter((x) => x[2] === photoGroup).forEach(([id, name, , who]) => tile(id, name, who, name + ". Photo: " + who + " on Unsplash"));
+        LOOK_PHOTOS.filter((x) => x[2] === photoGroup).forEach(([id, name, , who, src, lic]) => tile(id, name, who + (lic ? " · " + lic : ""), name + ". Photo: " + who + " on " + (src || "Unsplash") + (lic ? ", " + lic : "")));
     }
     box.appendChild(grid);
     if (photoGroup === "day") box.appendChild(el("p", "lookcred", "A different photo each day, the same one on every screen. It turns over at midnight."));
-    if (photoGroup !== "mine") box.appendChild(el("p", "lookcred", "Photos from Unsplash, free to use. The name under each one is the photographer."));
+    if (photoGroup !== "mine") {   // name the sites the photos on show come from (Unsplash, Pexels)
+        const srcs = [...new Set(LOOK_PHOTOS.filter((x) => photoGroup === "day" || x[2] === photoGroup).map((x) => x[4] || "Unsplash"))];
+        const list = srcs.length > 1 ? srcs.slice(0, -1).join(", ") + " and " + srcs[srcs.length - 1] : srcs[0];
+        box.appendChild(el("p", "lookcred", "Photos from " + list + ", free to use. The name under each one is the photographer" + (srcs.includes("Wikimedia Commons") ? ", with the licence for Commons photos." : ".")));
+    }
     return box;
 }
 /** Swatches for the colour scheme and tiles for the background. compact: the Remote's rail. */

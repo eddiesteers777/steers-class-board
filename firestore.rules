@@ -179,6 +179,52 @@ service cloud.firestore {
       }
     }
 
+    // Student scans (scan.html for students, the Collect scans tab of Student Work for the teacher). Found by a 6-digit code.
+    //   scan/{code}            title, period, date and the name list. Any guest with the code can read it.
+    //   scan/{code}/p/{who}    a student's own entry: the name they picked and how many pages they turned in (0 to 2).
+    //                          Only that student writes it, only while the scan is open, only these fields.
+    //   scan/{code}/i/{page}   one scanned page, named <guest>_1 (front) or <guest>_2 (back): a small grey JPEG under
+    //                          900,000 characters, so it fits one document. Only that student writes or removes their own
+    //                          pages, only while open. Students can never read any page, even their own.
+    // Only the teacher who opened it reads the pages. Filing copies them to teacher/{uid}/work/... and deletes these.
+    match /scan/{code} {
+      function scan() { return get(/databases/$(database)/documents/scan/$(code)).data; }
+      function scanOwner() { return teacher() && scan().owner == request.auth.uid; }
+      function scanOpen() { return scan().status == 'open'; }
+
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if teacher() && code.matches('^[1-9][0-9]{5}$')
+        && request.resource.data.owner == request.auth.uid && request.resource.data.kind == 'scan';
+      allow update: if teacher() && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == request.auth.uid;
+      allow delete: if teacher() && resource.data.owner == request.auth.uid;
+
+      match /p/{who} {
+        allow get: if signedIn() && (request.auth.uid == who || scanOwner());
+        allow list, delete: if scanOwner();
+        allow create, update: if signedIn() && request.auth.uid == who && scanOpen()
+          && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'n', 'at'])
+          && request.resource.data.per is string && request.resource.data.per.size() <= 12
+          && request.resource.data.ni is int && request.resource.data.ni >= 0 && request.resource.data.ni < 80
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 24
+          && request.resource.data.n is int && request.resource.data.n >= 0 && request.resource.data.n <= 2
+          && request.resource.data.at is int;
+      }
+      match /i/{page} {
+        function minePage() { return signedIn() && (page == request.auth.uid + '_1' || page == request.auth.uid + '_2'); }
+        allow get, list: if scanOwner();
+        allow delete: if scanOwner() || (minePage() && scanOpen());
+        allow create, update: if minePage() && scanOpen()
+          && request.resource.data.keys().hasOnly(['img', 'w', 'h', 'at'])
+          && request.resource.data.img is string && request.resource.data.img.size() <= 900000
+          && request.resource.data.img.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+          && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 2000
+          && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 2000
+          && request.resource.data.at is int;
+      }
+    }
+
     // Class Pages (class.html): the student version of each approved week, for students and parents.
     // Anyone can read it without signing in; only that teacher writes it (Week Review's Approve).
     // It never holds answers, keys or any student information (js/publish.js strips them).

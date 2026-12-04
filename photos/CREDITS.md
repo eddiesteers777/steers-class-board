@@ -2,6 +2,7 @@
 
 Background photos for the Board look (js/panels.js `LOOK_PHOTOS`, css/look.css).
 All come from [Unsplash](https://unsplash.com) under the [Unsplash License](https://unsplash.com/license): free to use, including commercially, with no permission or credit required. Credit is given anyway. None are Unsplash+ photos. NASA photos are NASA's own uploads to Unsplash.
+Soccer photos (Dec 4, 2026) come from [Pexels](https://www.pexels.com) under the [Pexels License](https://www.pexels.com/license/): free to use, including commercially, with no credit required. The eight Pexels photos show no club names, crests or readable sponsor logos, and no faces. Eddie asked (Dec 4) for four Stamford Bridge photos in the same group for everyone: they come from Unsplash under the [Unsplash License](https://unsplash.com/license) and show the Chelsea name and crest, which are the club's trademarks.
 Saved Nov 22, 2026 as 2560×1440 WebP (a few at 1920×1080 to keep them small) in photos/, and 480×270 tiles in photos/sm/.
 
 | File | Name | Group | Photographer | Unsplash page |
@@ -100,3 +101,38 @@ Saved Nov 22, 2026 as 2560×1440 WebP (a few at 1920×1080 to keep them small) i
 | spt-stadium.webp | Stadium | Sports | Eliézer Fernandes | https://unsplash.com/photos/n3leohvaCsw |
 | spt-ball.webp | Game ball | Sports | Connor Coyne | https://unsplash.com/photos/OgqWLzWRSaI |
 | spt-goals.webp | Practice field | Sports | Jonathan Adams | https://unsplash.com/photos/YPhivPVz0Bk |
+| scr-forest.webp | Field in the forest | Soccer | Sveta K | https://www.pexels.com/photo/top-view-of-a-football-pitch-12486370/ |
+| scr-aerial.webp | Field from above | Soccer | Chris Flaten | https://www.pexels.com/photo/aerial-view-of-a-soccer-field-5110700/ |
+| scr-twin.webp | Twin fields | Soccer | Mario Ortiz | https://www.pexels.com/photo/drone-footage-of-a-football-pitch-12039814/ |
+| scr-night.webp | Stadium at night | Soccer | Jose David Cortes | https://www.pexels.com/photo/aerial-view-of-soccer-field-13830814/ |
+| scr-sunrise.webp | Ball at sunrise | Soccer | Markus Spiske | https://www.pexels.com/photo/sky-sunset-field-sunrise-114296/ |
+| scr-ball.webp | Down the line | Soccer | BOOM Photography | https://www.pexels.com/photo/soccer-pitch-and-a-ball-12585829/ |
+| scr-lines.webp | Pitch lines | Soccer | Jan van der Wolf | https://www.pexels.com/photo/a-soccer-field-with-white-lines-on-it-21327105/ |
+| scr-snow.webp | Snowy goal | Soccer | Henrikas Mackevicius | https://www.pexels.com/photo/a-soccer-goal-with-snow-4036040/ |
+| scr-bridge.webp | Stamford Bridge pitch | Soccer | Umberto Andrini | https://unsplash.com/photos/Z6X0tpN9kQY |
+| scr-seats.webp | Chelsea seats | Soccer | Virginia Marinova | https://unsplash.com/photos/JcJVNLgeHyU |
+| scr-crest.webp | Chelsea FC | Soccer | Pritam Laskar | https://unsplash.com/photos/3NVIkdZA_0c |
+| scr-sign.webp | Stamford Bridge sign | Soccer | Call Me Fred | https://unsplash.com/photos/SOGbpYrfXWQ |
+| scr-arsenal.webp | Arsenal, Emirates | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Emirates_Stadium_arsenal.jpg |
+| scr-villa.webp | Aston Villa, Villa Park | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Birmingham_aston_villa_park_stadium.jpg |
+| scr-bournemouth.webp | Bournemouth, Vitality | Soccer | Mr Ignavy (CC BY-SA 2.0) | https://commons.wikimedia.org/wiki/File:East_Stand_-_Vitality_Stadium_-_geograph.org.uk_-_7604192.jpg |
+| scr-brentford.webp | Brentford, Gtech | Soccer | AndyScott (CC BY-SA 4.0) | https://commons.wikimedia.org/wiki/File:Brentford_Community_Stadium_2020.jpg |
+| scr-brighton.webp | Brighton, Amex | Soccer | Dominic Alves (CC BY 2.0) | https://commons.wikimedia.org/wiki/File:Falmer_Stadium_-_day.jpg |
+| scr-coventry.webp | Coventry, CBS Arena | Soccer | Asj1977 (CC0) | https://commons.wikimedia.org/wiki/File:Coventry_Building_Society_Arena_november_2025.jpg |
+| scr-palace.webp | Crystal Palace, Selhurst Park | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Selhurst_Park_crystal_palace_stadium_aerialview.JPG |
+| scr-everton.webp | Everton, Hill Dickinson | Soccer | Dgp4004 (CC0) | https://commons.wikimedia.org/wiki/File:Hill_Dickinson_Stadium_%28east_face%29.jpg |
+| scr-fulham.webp | Fulham, Craven Cottage | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Craven_Cottage_Riverside_Stand.jpg |
+| scr-hull.webp | Hull City, MKM Stadium | Soccer | Mr Ignavy (CC BY-SA 2.0) | https://commons.wikimedia.org/wiki/File:Sunset_at_the_MKM_-_geograph.org.uk_-_7563193.jpg |
+| scr-ipswich.webp | Ipswich, Portman Road | Soccer | John Fielding (CC BY 2.0) | https://commons.wikimedia.org/wiki/File:Portman_Road_aerial.jpg |
+| scr-leeds.webp | Leeds, Elland Road | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Leeds_elland_road_stadium.jpg |
+| scr-liverpool.webp | Liverpool, Anfield | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Liverpool_anfield_road_stadium.jpg |
+| scr-mancity.webp | Man City, Etihad | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Manchester_city_etihad_stadium.jpg |
+| scr-manutd.webp | Man United, Old Trafford | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Manchester_United_Old_Trafford.jpg |
+| scr-newcastle.webp | Newcastle, St James' Park | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Newcastle_st-james-park_stadium.jpg |
+| scr-nffc.webp | Forest, City Ground | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Nottingham_the_city_ground_stadium_forest.jpg |
+| scr-sunderland.webp | Sunderland, Stadium of Light | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Sunderland_stadium_of_light.jpg |
+| scr-spurs.webp | Spurs, Tottenham Hotspur Stadium | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Tottenham_Hotspur_Stadium.jpg |
+
+Soccer photos are 2016×1134 WebP (Pitch lines 1920×1080 to keep it under 600 KB), tiles 480×270.
+
+Premier League grounds (2026-27 clubs, Chelsea is the Stamford Bridge rows) come from Wikimedia Commons. Each one's licence is in brackets after the photographer, read from the file's own Commons page on Dec 4 2026: CC0 (no conditions), CC BY 2.0, or CC BY-SA 2.0 / 3.0 DE / 4.0 (free for commercial use with credit and a link to the licence; the cropped, resized copy here is shared under the same licence). The tile shows the photographer and licence under each photo. Licences: https://creativecommons.org/licenses/by/2.0/ , https://creativecommons.org/licenses/by-sa/2.0/ , https://creativecommons.org/licenses/by-sa/3.0/de/deed.en , https://creativecommons.org/licenses/by-sa/4.0/ , https://creativecommons.org/publicdomain/zero/1.0/ . Stadium photos show club names, crests and sponsor signs on the buildings; those marks belong to the clubs.

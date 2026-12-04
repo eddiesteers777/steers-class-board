@@ -18,7 +18,7 @@ import { waitForUser } from "./auth.js";
 import { signInAnonymously } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { doc, getDocFromServer, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import qrcode from "./vendor/qrcode.js?v=1";
-import { markSvg, ensureCss } from "./anchorLoader.js?v=2";
+import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
 const TV_KEY = "anchor:tvOwner";
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0/O or 1/I: easy to read across a room

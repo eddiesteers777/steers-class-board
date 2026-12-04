@@ -9,6 +9,8 @@
      teacher/{uid}/games/s_<id>   { id, title, maker: 1, per, cats: [{ n: skill, clues: [{ p, q, a, al?, h?, ch? }] }], final: null, at }
      teacher/{uid}/games/index    { sets: [{ id, title, cats, clues, final, per, maker, at }] }
    Vault Raid uses every question (js/vaultCore.js gameQuestion); the Review Board shows the first 6 skills x 6.
+   Fresh numbers (Phase 4a, Dec 4): "Fresh numbers" adds new problems from the checked templates (js/freshGames.js),
+   one category per standard, multiple choice with steps; saved as an ordinary set, so every game plays it unchanged.
 ========================================== */
 import * as V from "./vaultCore.js?v=77";
 import * as F from "./acapFormats.js?v=3";
@@ -18,6 +20,8 @@ import { extract, norm as bnorm, KINDS } from "./bank.js?v=2";
 import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL as SB_LABEL } from "./stdBank.js?v=7";
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
+import { withFigures } from "./figures.js?v=4";
+import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=4";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -25,7 +29,7 @@ const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const btn = (c, x, fn, label) => { const b = el("button", c, x); b.type = "button"; if (fn) b.onclick = fn; if (label) b.setAttribute("aria-label", label); return b; };
-const math = (tag, cls, text) => { const n = el(tag, cls); n.append(V.mathText(text)); return n; };
+const math = (tag, cls, text) => { const n = el(tag, cls); n.append(withFigures(text, V.mathText)); return n; };   // Phase 6b: a graph or number line is drawn, as Vault Raid now draws it
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 const store_ = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off */ } };
 const load_ = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
@@ -74,7 +78,7 @@ function toDoc() {
 function touch() { dirty = true; store_(DRAFT, set); drawHead(); }
 
 /* ---------- checks ---------- */
-const hasFig = (t) => /\[\[(graph|table|map)\s*\{/.test(String(t || ""));
+const hasFig = (t) => /\[\[(graph|table|map|nline|dots|box|scatter|angle)\s*\{/.test(String(t || ""));
 /** Problems with one question. stop: it cannot be played (left out when the set is saved). */
 function issues(x) {
     const out = [], add = (t, stop) => out.push({ t, stop: !!stop });
@@ -87,7 +91,7 @@ function issues(x) {
         if (new Set(ch.filter(Boolean).map((t) => t.toLowerCase())).size < ch.filter(Boolean).length) add("Two choices are the same.");
     } else if (!x.a.trim()) add("Add the answer.", true);
     else if (x.a.trim().length > 24 && /[a-z]{3,}.*\s.*[a-z]{3,}/i.test(x.a) && V.numberOf(x.a.trim()) == null) add("Long answer: students must type it the same way. Shorten it, add other answers to accept, or make it multiple choice.");
-    if (hasFig(x.q)) add("This question has a graph, table or diagram. Vault Raid shows text only, so students will not see the picture.");
+    if (hasFig(x.q) && !x.ch) add("This question has a picture but no answer choices: students must type the answer exactly. Multiple choice works best.");   // Phase 6b: Vault Raid and the games draw pictures now
     const same = set.qs.filter((y) => y !== x && y.q.trim() && bnorm(y.q) === bnorm(x.q)).length;
     if (same) add("The same question is in this set twice.");
     return out;
@@ -306,12 +310,12 @@ function bankItems() {
     const all = [], seen = new Set();
     WEEKS.forEach((w) => extract(w).forEach((x) => {
         const key = x.cls + "|" + bnorm(x.q); if (seen.has(key)) return; seen.add(key);
-        const why = hasFig(x.q) ? "Has a picture (Vault Raid shows text only)" : Array.isArray(x.choices) && /;/.test(x.a) ? "Select-all question" : !String(x.a || "").trim() ? "No answer" : "";
+        const why = hasFig(x.q) ? "Has a picture (not offered here yet)" : Array.isArray(x.choices) && /;/.test(x.a) ? "Select-all question" : !String(x.a || "").trim() ? "No answer" : "";
         all.push(Object.assign({}, x, { week: w.id, wlabel: w.label || w.id, monday: w.monday || "", key, why }));
     }));
     all.sort((a, b) => String(b.monday).localeCompare(String(a.monday)));
     // Then the standards bank: problems for every Alabama standard (js/stdBank.js), in standards order.
-    SB.forEach((x) => all.push(Object.assign({}, x, { wlabel: SB_LABEL + " · " + x.id, monday: "", key: "sb|" + x.id, why: hasFig(x.q) ? "Has a picture (Vault Raid shows text only)" : "" })));
+    SB.forEach((x) => all.push(Object.assign({}, x, { wlabel: SB_LABEL + " · " + x.id, monday: "", key: "sb|" + x.id, why: hasFig(x.q) ? "Has a picture (not offered here yet)" : "" })));
     return all;
 }
 function opts(sel, list, first) { const keep = sel.value; sel.textContent = ""; [["", first]].concat(list).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; sel.appendChild(o); }); if ([...sel.options].some((o) => o.value === keep)) sel.value = keep; }
@@ -361,6 +365,47 @@ function addQs(list) {
     if (empty) set.qs = [];
     const at = set.qs.length; set.qs.push(...list); sel = at; tryText = ""; touch(); drawAll();
     status(list.length + (list.length === 1 ? " question added" : " questions added"), "ok");
+}
+
+/* ---------- fresh numbers (Phase 4a) ---------- */
+const FR_CLASSES = ["7th", "8th", "8th-acc"].filter((c) => freshStdsFor(c).length);
+let frPick = null;
+function openFresh() {
+    const want = set.per.length ? (PERIODS.find((p) => p[0] === set.per[0]) || [])[1] : "";
+    opts($("frCls"), FR_CLASSES.map((c) => [c, CLS[c] || c]), "Pick a class");
+    if (FR_CLASSES.includes(want)) $("frCls").value = want; else if (!$("frCls").value) $("frCls").value = FR_CLASSES[0] || "";
+    if (!$("frN").options.length) { [3, 4, 5, 6, 8].forEach((n) => { const o = el("option", null, n + " questions"); o.value = String(n); $("frN").appendChild(o); }); $("frN").value = "4"; }
+    if (!$("frLv").options.length) { FR_LEVELS.forEach(([v, t]) => { const o = el("option", null, t); o.value = v; $("frLv").appendChild(o); }); }
+    frPick = null; drawFresh(); $("freshDlg").showModal();
+}
+function drawFresh() {
+    const c = $("frCls").value, stds = c ? freshStdsFor(c) : [], box = $("frStds"); box.textContent = "";
+    // Dec 4, Phase 7A: most standards have fresh numbers now, so none come ticked; the teacher picks this week's
+    if (!frPick || !frPick.every((x) => stds.includes(x))) frPick = [];
+    stds.forEach((code) => {
+        const lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.checked = frPick.includes(code);
+        cb.onchange = () => { frPick = cb.checked ? frPick.concat([code]) : frPick.filter((x) => x !== code); drawFresh(); };
+        lab.append(cb, document.createTextNode(" " + STD_PRE + code)); box.appendChild(lab);
+    });
+    const n = frPick.length * +($("frN").value || 4);
+    $("frCount").textContent = frPick.length ? n + " questions" : "";
+    $("frNote").textContent = stds.length ? (frPick.length ? "" : "Tick the standards you want. ") + stds.length + " standards have fresh numbers for this class." : "";
+    $("frGo").disabled = !frPick.length;
+    const pics = frPick.filter((x) => freshHasPics(x)); $("frPicsRow").hidden = !stds.some((x) => freshHasPics(x));
+    $("frPicsNote").textContent = pics.length ? "(" + pics.map((x) => STD_PRE + x).join(", ") + ")" : "(none of the standards picked)";
+    // Phase 7B: some standards have picture questions only; with the box unticked they would add nothing, so say so
+    const only = frPick.filter((x) => !freshHasText(x));
+    if (only.length && !$("frPics").checked) $("frNote").textContent = only.map((x) => STD_PRE + x).join(", ") + (only.length === 1 ? " has" : " have") + " picture questions only. Tick “Include graphs and pictures” to use " + (only.length === 1 ? "it." : "them.");
+    $("frGo").disabled = !frPick.length || (!$("frPics").checked && only.length === frPick.length);
+}
+function addFresh() {
+    const c = $("frCls").value, codes = freshStdsFor(c).filter((x) => frPick.includes(x));   // in standards order
+    const list = freshQuestions({ codes, n: +$("frN").value || 4, levels: $("frLv").value, seed: uidOf(), pics: $("frPics").checked });
+    if (!list.length) { $("frNote").textContent = "No questions could be made. Pick a standard."; return; }
+    addQs(list.map((x) => newQ({ s: (STD_PRE + x.std).slice(0, 60), q: x.q, a: x.a, ch: x.ch.slice(0, 5), st: x.st.join("\n") })));
+    if (!set.title.trim()) { const d = new Date(); set.title = codes.join(" + ") + " Fresh Review (" + d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ")"; $("title").value = set.title; }
+    if (!set.per.length) set.per = PERIODS.filter((p) => p[1] === c).map((p) => p[0]);   // the class's periods
+    touch(); drawAll(); $("freshDlg").close();
 }
 
 /* ---------- a pasted list ---------- */
@@ -442,6 +487,11 @@ $("openSet").onchange = () => { const v = $("openSet").value; if (v) openSet(v);
 $("fromBank").onclick = openBank;
 ["bkQ"].forEach((i) => { let t = 0; $(i).oninput = () => { clearTimeout(t); t = setTimeout(drawBank, 150); }; });
 ["bkCls", "bkKind", "bkWeek"].forEach((i) => { $(i).onchange = drawBank; });
+$("fresh").onclick = openFresh;
+$("frCls").onchange = () => { frPick = null; drawFresh(); };
+$("frN").onchange = drawFresh;
+$("frPics").onchange = drawFresh;   // Phase 7B: the picture-only note follows the box
+$("frGo").onclick = addFresh;
 $("bkAdd").onclick = () => { addQs([...picked.values()].map(fromBank)); $("bankDlg").close(); };
 $("paste").onclick = () => { $("pasteNote").textContent = ""; $("pasteDlg").showModal(); $("pasteText").focus(); };
 $("pasteGo").onclick = () => {

@@ -10,7 +10,7 @@
 ========================================== */
 import { SCHOOL_YEAR, addDays, mondayOf, isSchoolDay, nineWeeksOf } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
-import { allPapers } from "./weekPapers.js?v=7";
+import { allPapers } from "./weekPapers.js?v=8";
 import { plannedDecks } from "./weekSlides.js?v=9";
 
 const isSchoolWeek = (m) => [0, 1, 2, 3, 4].some((i) => isSchoolDay(addDays(m, i)));

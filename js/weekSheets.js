@@ -7,7 +7,7 @@
    Math markup in any text: {2/5} stacked fraction, 4{2/3} mixed number,
    x^2 or x^{10} exponent, § a dollar sign, $...$ wrappers are dropped.
 ========================================== */
-import { parseFigure, figureEl } from "./figures.js?v=1";
+import { parseFigure, figureEl } from "./figures.js?v=4";
 export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

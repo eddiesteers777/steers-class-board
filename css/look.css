@@ -334,6 +334,37 @@ body[data-bg="ph-spt-field"] #stageBg,.pv-ph-spt-field{background-image:var(--ph
 body[data-bg="ph-spt-stadium"] #stageBg,.pv-ph-spt-stadium{background-image:var(--ph-veil),url(../photos/spt-stadium.webp)}
 body[data-bg="ph-spt-ball"] #stageBg,.pv-ph-spt-ball{background-image:var(--ph-veil),url(../photos/spt-ball.webp)}
 body[data-bg="ph-spt-goals"] #stageBg,.pv-ph-spt-goals{background-image:var(--ph-veil),url(../photos/spt-goals.webp)}
+body[data-bg="ph-scr-forest"] #stageBg,.pv-ph-scr-forest{background-image:var(--ph-veil),url(../photos/scr-forest.webp)}
+body[data-bg="ph-scr-aerial"] #stageBg,.pv-ph-scr-aerial{background-image:var(--ph-veil),url(../photos/scr-aerial.webp)}
+body[data-bg="ph-scr-twin"] #stageBg,.pv-ph-scr-twin{background-image:var(--ph-veil),url(../photos/scr-twin.webp)}
+body[data-bg="ph-scr-night"] #stageBg,.pv-ph-scr-night{background-image:var(--ph-veil),url(../photos/scr-night.webp)}
+body[data-bg="ph-scr-sunrise"] #stageBg,.pv-ph-scr-sunrise{background-image:var(--ph-veil),url(../photos/scr-sunrise.webp)}
+body[data-bg="ph-scr-ball"] #stageBg,.pv-ph-scr-ball{background-image:var(--ph-veil),url(../photos/scr-ball.webp)}
+body[data-bg="ph-scr-lines"] #stageBg,.pv-ph-scr-lines{background-image:var(--ph-veil),url(../photos/scr-lines.webp)}
+body[data-bg="ph-scr-snow"] #stageBg,.pv-ph-scr-snow{background-image:var(--ph-veil),url(../photos/scr-snow.webp)}
+body[data-bg="ph-scr-bridge"] #stageBg,.pv-ph-scr-bridge{background-image:var(--ph-veil),url(../photos/scr-bridge.webp)}
+body[data-bg="ph-scr-seats"] #stageBg,.pv-ph-scr-seats{background-image:var(--ph-veil),url(../photos/scr-seats.webp)}
+body[data-bg="ph-scr-crest"] #stageBg,.pv-ph-scr-crest{background-image:var(--ph-veil),url(../photos/scr-crest.webp)}
+body[data-bg="ph-scr-sign"] #stageBg,.pv-ph-scr-sign{background-image:var(--ph-veil),url(../photos/scr-sign.webp)}
+body[data-bg="ph-scr-arsenal"] #stageBg,.pv-ph-scr-arsenal{background-image:var(--ph-veil),url(../photos/scr-arsenal.webp)}
+body[data-bg="ph-scr-villa"] #stageBg,.pv-ph-scr-villa{background-image:var(--ph-veil),url(../photos/scr-villa.webp)}
+body[data-bg="ph-scr-bournemouth"] #stageBg,.pv-ph-scr-bournemouth{background-image:var(--ph-veil),url(../photos/scr-bournemouth.webp)}
+body[data-bg="ph-scr-brentford"] #stageBg,.pv-ph-scr-brentford{background-image:var(--ph-veil),url(../photos/scr-brentford.webp)}
+body[data-bg="ph-scr-brighton"] #stageBg,.pv-ph-scr-brighton{background-image:var(--ph-veil),url(../photos/scr-brighton.webp)}
+body[data-bg="ph-scr-coventry"] #stageBg,.pv-ph-scr-coventry{background-image:var(--ph-veil),url(../photos/scr-coventry.webp)}
+body[data-bg="ph-scr-palace"] #stageBg,.pv-ph-scr-palace{background-image:var(--ph-veil),url(../photos/scr-palace.webp)}
+body[data-bg="ph-scr-everton"] #stageBg,.pv-ph-scr-everton{background-image:var(--ph-veil),url(../photos/scr-everton.webp)}
+body[data-bg="ph-scr-fulham"] #stageBg,.pv-ph-scr-fulham{background-image:var(--ph-veil),url(../photos/scr-fulham.webp)}
+body[data-bg="ph-scr-hull"] #stageBg,.pv-ph-scr-hull{background-image:var(--ph-veil),url(../photos/scr-hull.webp)}
+body[data-bg="ph-scr-ipswich"] #stageBg,.pv-ph-scr-ipswich{background-image:var(--ph-veil),url(../photos/scr-ipswich.webp)}
+body[data-bg="ph-scr-leeds"] #stageBg,.pv-ph-scr-leeds{background-image:var(--ph-veil),url(../photos/scr-leeds.webp)}
+body[data-bg="ph-scr-liverpool"] #stageBg,.pv-ph-scr-liverpool{background-image:var(--ph-veil),url(../photos/scr-liverpool.webp)}
+body[data-bg="ph-scr-mancity"] #stageBg,.pv-ph-scr-mancity{background-image:var(--ph-veil),url(../photos/scr-mancity.webp)}
+body[data-bg="ph-scr-manutd"] #stageBg,.pv-ph-scr-manutd{background-image:var(--ph-veil),url(../photos/scr-manutd.webp)}
+body[data-bg="ph-scr-newcastle"] #stageBg,.pv-ph-scr-newcastle{background-image:var(--ph-veil),url(../photos/scr-newcastle.webp)}
+body[data-bg="ph-scr-nffc"] #stageBg,.pv-ph-scr-nffc{background-image:var(--ph-veil),url(../photos/scr-nffc.webp)}
+body[data-bg="ph-scr-sunderland"] #stageBg,.pv-ph-scr-sunderland{background-image:var(--ph-veil),url(../photos/scr-sunderland.webp)}
+body[data-bg="ph-scr-spurs"] #stageBg,.pv-ph-scr-spurs{background-image:var(--ph-veil),url(../photos/scr-spurs.webp)}
 body[data-bg="ph-ani-penguin"] #stageBg,.pv-ph-ani-penguin{background-image:var(--ph-veil),url(../photos/ani-penguin.webp)}
 body[data-bg="ph-ani-king"] #stageBg,.pv-ph-ani-king{background-image:var(--ph-veil),url(../photos/ani-king.webp)}
 body[data-bg="ph-ani-owl"] #stageBg,.pv-ph-ani-owl{background-image:var(--ph-veil),url(../photos/ani-owl.webp)}
@@ -428,6 +459,37 @@ body[data-bg="ph-ani-wolf"] #stageBg,.pv-ph-ani-wolf{background-image:var(--ph-v
 :is(.lpv,.sbpv) .pv-ph-spt-stadium{background-image:var(--ph-veil),url(../photos/sm/spt-stadium.webp)}
 :is(.lpv,.sbpv) .pv-ph-spt-ball{background-image:var(--ph-veil),url(../photos/sm/spt-ball.webp)}
 :is(.lpv,.sbpv) .pv-ph-spt-goals{background-image:var(--ph-veil),url(../photos/sm/spt-goals.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-forest{background-image:var(--ph-veil),url(../photos/sm/scr-forest.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-aerial{background-image:var(--ph-veil),url(../photos/sm/scr-aerial.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-twin{background-image:var(--ph-veil),url(../photos/sm/scr-twin.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-night{background-image:var(--ph-veil),url(../photos/sm/scr-night.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-sunrise{background-image:var(--ph-veil),url(../photos/sm/scr-sunrise.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-ball{background-image:var(--ph-veil),url(../photos/sm/scr-ball.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-lines{background-image:var(--ph-veil),url(../photos/sm/scr-lines.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-snow{background-image:var(--ph-veil),url(../photos/sm/scr-snow.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-bridge{background-image:var(--ph-veil),url(../photos/sm/scr-bridge.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-seats{background-image:var(--ph-veil),url(../photos/sm/scr-seats.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-crest{background-image:var(--ph-veil),url(../photos/sm/scr-crest.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-sign{background-image:var(--ph-veil),url(../photos/sm/scr-sign.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-arsenal{background-image:var(--ph-veil),url(../photos/sm/scr-arsenal.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-villa{background-image:var(--ph-veil),url(../photos/sm/scr-villa.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-bournemouth{background-image:var(--ph-veil),url(../photos/sm/scr-bournemouth.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-brentford{background-image:var(--ph-veil),url(../photos/sm/scr-brentford.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-brighton{background-image:var(--ph-veil),url(../photos/sm/scr-brighton.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-coventry{background-image:var(--ph-veil),url(../photos/sm/scr-coventry.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-palace{background-image:var(--ph-veil),url(../photos/sm/scr-palace.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-everton{background-image:var(--ph-veil),url(../photos/sm/scr-everton.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-fulham{background-image:var(--ph-veil),url(../photos/sm/scr-fulham.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-hull{background-image:var(--ph-veil),url(../photos/sm/scr-hull.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-ipswich{background-image:var(--ph-veil),url(../photos/sm/scr-ipswich.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-leeds{background-image:var(--ph-veil),url(../photos/sm/scr-leeds.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-liverpool{background-image:var(--ph-veil),url(../photos/sm/scr-liverpool.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-mancity{background-image:var(--ph-veil),url(../photos/sm/scr-mancity.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-manutd{background-image:var(--ph-veil),url(../photos/sm/scr-manutd.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-newcastle{background-image:var(--ph-veil),url(../photos/sm/scr-newcastle.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-nffc{background-image:var(--ph-veil),url(../photos/sm/scr-nffc.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-sunderland{background-image:var(--ph-veil),url(../photos/sm/scr-sunderland.webp)}
+:is(.lpv,.sbpv) .pv-ph-scr-spurs{background-image:var(--ph-veil),url(../photos/sm/scr-spurs.webp)}
 :is(.lpv,.sbpv) .pv-ph-ani-penguin{background-image:var(--ph-veil),url(../photos/sm/ani-penguin.webp)}
 :is(.lpv,.sbpv) .pv-ph-ani-king{background-image:var(--ph-veil),url(../photos/sm/ani-king.webp)}
 :is(.lpv,.sbpv) .pv-ph-ani-owl{background-image:var(--ph-veil),url(../photos/sm/ani-owl.webp)}
@@ -450,6 +512,7 @@ body[data-bg="ph-ani-wolf"] #stageBg,.pv-ph-ani-wolf{background-image:var(--ph-v
 :is(.lpv,.sbpv) .pv-pd-spr{background-image:url(../photos/sm/lnd-flowers.webp),url(../photos/sm/spr-water.webp),url(../photos/sm/spr-mirror.webp),url(../photos/sm/spr-path.webp);background-size:50% 50%;background-position:0 0,100% 0,0 100%,100% 100%}
 :is(.lpv,.sbpv) .pv-pd-mth{background-image:url(../photos/sm/mth-hex.webp),url(../photos/sm/mth-honey.webp),url(../photos/sm/mth-nautilus.webp),url(../photos/sm/mth-sunflower.webp);background-size:50% 50%;background-position:0 0,100% 0,0 100%,100% 100%}
 :is(.lpv,.sbpv) .pv-pd-spt{background-image:url(../photos/sm/spt-field.webp),url(../photos/sm/spt-stadium.webp),url(../photos/sm/spt-ball.webp),url(../photos/sm/spt-goals.webp);background-size:50% 50%;background-position:0 0,100% 0,0 100%,100% 100%}
+:is(.lpv,.sbpv) .pv-pd-scr{background-image:url(../photos/sm/scr-forest.webp),url(../photos/sm/scr-night.webp),url(../photos/sm/scr-sunrise.webp),url(../photos/sm/scr-twin.webp);background-size:50% 50%;background-position:0 0,100% 0,0 100%,100% 100%}
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .lookpick.compact .lookbg .lnm,.lookpick.compact .lookbg .lpv .lpfx,.lookpick.compact .lookh{font-size:max(12px,.75rem)}

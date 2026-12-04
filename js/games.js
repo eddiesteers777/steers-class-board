@@ -18,6 +18,7 @@
 import { shortNames } from "./vaultCore.js?v=77";
 import * as PC from "./profileCore.js?v=2";
 import { credit as creditProfiles } from "./profiles.js?v=2";
+import { withFigures, stripFigures } from "./figures.js?v=4";
 
 // The teacher's name on the board in Class vs. Teacher (js/teacherName.js): this device's last one at once, then the
 // signed-in account's ("Mr. Steers" on the Calera account, the setup name for a new teacher). "Teacher" when unknown.
@@ -45,7 +46,7 @@ export function mathRich(text) {
     }
     frag.append(s.slice(last)); return frag;
 }
-const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(mathRich(text)); return e; };
+const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, mathRich)); return e; };   // Phase 6b: a [[graph …]] or [[nline …]] in a question is drawn
 
 /* ---------- question sets ---------- */
 /** Read the pasted table: CATEGORY | POINTS | QUESTION | ANSWER, one line each (or tab-separated,
@@ -159,8 +160,9 @@ const CHESTS = 9;
 const PRIZES = [["add", 10, 3], ["add", 20, 3], ["add", 30, 2], ["add", 50, 1], ["dbl", 0, 1], ["steal", 25, 1], ["swap", 0, 1], ["lose", 15, 1], ["none", 0, 1]];
 const closedChests = () => Array.from({ length: CHESTS }, () => ({ o: 0, k: "", n: 0, t: -1, x: -1 }));
 function questionsOf(set) {   // easiest first: by points, then in category order
-    const qs = []; set.cats.forEach((c, ci) => c.clues.forEach((k) => qs.push({ c: c.n, p: k.p, q: k.q, a: k.a, ci })));
-    return qs.sort((x, y) => x.p - y.p || x.ci - y.ci).map(({ c, q, a }) => ({ c, q, a }));
+    const qs = []; set.cats.forEach((c, ci) => c.clues.forEach((k) => qs.push({ c: c.n, p: k.p, q: k.q, a: k.a, ci, ch: k.ch })));
+    // a picture question keeps its answer choices (Phase 6b), so the board can show them; every other question is as before
+    return qs.sort((x, y) => x.p - y.p || x.ci - y.ci).map(({ c, q, a, ch }) => (ch && String(q).includes("[[") ? { c, q, a, ch } : { c, q, a }));
 }
 function newChests(set, teams) {
     return { v: 1, kind: "chests", id: set.id, title: set.title, cats: set.cats, final: null, qs: questionsOf(set), qi: 0,
@@ -860,9 +862,39 @@ function ring() {
     [["gr-bg", null], ["gr-fg", "gRingArc"]].forEach(([cls, id]) => { const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", 50); c.setAttribute("cy", 50); c.setAttribute("r", 42); c.setAttribute("class", cls); if (id) c.id = id; svg.append(c); });
     const b = el("b"); b.id = "gClock"; w.append(svg, b); return w;
 }
-const qBox = (text, plain) => { const w = el("div", "gqwrap"); w.append(plain ? el("p", "gq s2", text) : mathEl("p", "gq " + sizeOf(text), text)); return w; };
+const qBox = (text, plain, ch) => {
+    const w = el("div", "gqwrap");
+    if (plain || !String(text).includes("[[")) { w.append(plain ? el("p", "gq s2", text) : mathEl("p", "gq " + sizeOf(text), text)); return w; }
+    /* Phase 6b: a picture question (a graph or number line from the fresh-number templates), with its answer choices so the
+       class can answer a question such as "Which value is NOT a solution?". A graph sits on the left with the question and
+       choices beside it; a wide number line sits between the question and the choices. css/games.css sizes it all to the
+       space each game gives the question, so nothing is cut off. */
+    const q = mathEl("div", "gq gqp", text), pic = el("div", "gqfig"), g = el("div", "gqpic");
+    q.querySelectorAll(".fig, .fig-table").forEach((f) => pic.append(f));   // Phase 7B: a table (two-way, frequency) moves out of the words too
+    const longch = Array.isArray(ch) && ch.some((c) => String(c).length > 26);
+    // Phase 7B: dot and box plots run wide too; so does a wide table (4+ columns, such as a two-way table) with long choices: the choices go under it, not beside
+    g.classList.add(pic.querySelector(".fig-nline, .fig-dots, .fig-box") || (longch && (pic.querySelector(".fig-table tr") || { children: [] }).children.length >= 4) ? "wide" : "tall");
+    if (longch) g.classList.add("longch");   // long choices: one column
+    else if (Array.isArray(ch) && ch.every((c) => String(c).length <= 14)) g.classList.add("shortch");   // Phase 7B: short choices (a stacked fraction) sit in two columns
+    w.classList.add("gqhost"); g.append(pic, q);
+    if (Array.isArray(ch) && ch.length >= 2) { const ol = el("ol", "gqch"); ch.forEach((c, i) => { const li = el("li"); li.append(el("b", null, "ABCDE"[i]), mathEl("span", null, c)); ol.append(li); }); g.append(ol); }
+    w.append(g);
+    /* Phase 7B: the game boxes differ (a Bingo card, a Ring Race strip), and a tall dot plot or table with a long question can
+       still be taller than the box. Shrink the whole question evenly until it fits, never below 60%, and only when it spills over. */
+    const fit = () => {
+        g.style.transform = ""; const H = w.clientHeight, W = w.clientWidth; if (!H || !W) return;
+        const rs = [...g.children].map((c) => c.getBoundingClientRect()); if (!rs.length) return;   // the content's real extent (it spills both ways when centred)
+        const ch = Math.max(...rs.map((b) => b.bottom)) - Math.min(...rs.map((b) => b.top)), cw = Math.max(...rs.map((b) => b.right)) - Math.min(...rs.map((b) => b.left));
+        const r = Math.min(1, H / ch, W / cw);
+        if (r < 0.995) { g.style.transformOrigin = "center center"; g.style.transform = "scale(" + Math.max(0.6, r - 0.02).toFixed(3) + ")"; }
+    };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(w);
+    if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(fit);
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(() => {});
+    return w;
+};
 const finalName = (f) => (f.c === "Final question" ? f.c : "Final question · " + f.c);
-const sizeOf = (text) => { const n = String(text).length; return n <= 40 ? "s1" : n <= 90 ? "s2" : n <= 170 ? "s3" : "s4"; };
+const sizeOf = (text) => { const n = stripFigures(String(text)).length; return n <= 40 ? "s1" : n <= 90 ? "s2" : n <= 170 ? "s3" : "s4"; };
 
 
 function chestSvg() {
@@ -936,7 +968,7 @@ function chestStage(body) {
     if (G.cp === "q") {
         const box = el("div", "gclue");
         top.append(el("span", "gchip", "Question " + (G.qi + 1) + " of " + G.qs.length + " · " + q.c), ring());
-        box.append(top, qBox(q.q));
+        box.append(top, qBox(q.q, false, q.ch));
         if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, q.a)); box.append(a); }
         box.append(el("p", "gchnote", "Every team: write your answer. Right answers " + (G.kind === "wheel" ? "spin the wheel." : G.kind === "code" ? "score " + CODE_RIGHT + " and get a guess at the code." : "open a chest.")));
         body.append(box); return;
@@ -975,7 +1007,7 @@ function tilesStage(body) {
     if (G.cp === "q") {
         const box = el("div", "gclue gmyq"), top = el("div", "gtop");
         top.append(el("span", "gchip", "Question " + (G.qi + 1) + " of " + G.qs.length + " · " + q.c), ring());
-        box.append(top, qBox(q.q));
+        box.append(top, qBox(q.q, false, q.ch));
         if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, q.a)); box.append(a); }
         box.append(el("p", "gchnote", "Every team: write your answer. Right answers flip a tile. Think you know the mystery? Raise your hand."));
         const wrap = el("div", "gmywrap qv"); wrap.append(box, mysteryGrid(false)); body.append(wrap); return;
@@ -1005,7 +1037,7 @@ function raceRing(t, i) {
 }
 function raceStage(body) {
     const q = curQ(), top = el("div", "gtop"), box = el("div", "gclue grq");
-    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " · " + q.c + " · First to " + G.opts.goal), ring()); box.append(top, qBox(q.q));
+    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " · " + q.c + " · First to " + G.opts.goal), ring()); box.append(top, qBox(q.q, false, q.ch));
     if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, q.a)); box.append(a); }
     const row = el("div", "grrow"); G.teams.forEach((t, i) => row.append(raceRing(t, i)));
     const wrap = el("div", "grwrap"); wrap.append(box, row); body.append(wrap);
@@ -1013,7 +1045,7 @@ function raceStage(body) {
 
 function bingoStage(body) {
     const q = curQ(), top = el("div", "gtop"), box = el("div", "gclue");
-    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " of " + G.qs.length), ring()); box.append(top, qBox(q.q));
+    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " of " + G.qs.length), ring()); box.append(top, qBox(q.q, false, q.ch));
     if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Mark it if it is on your card"), mathEl("p", null, q.a)); box.append(a); }
     else box.append(el("p", "gchnote", "Solve it, then find the answer on your card."));
     const side = el("div", "gbside"), list = calledList();
@@ -1042,7 +1074,7 @@ function ropeSvg() {
 }
 function tugStage(body) {
     const q = curQ(), top = el("div", "gtop"), box = el("div", "gclue gtugq");
-    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " · " + q.c), ring()); box.append(top, qBox(q.q));
+    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " · " + q.c), ring()); box.append(top, qBox(q.q, false, q.ch));
     if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, q.a)); box.append(a); }
     const field = el("div", "gtugfield"), names = el("div", "gtugnames"), pos = tugPos(), goal = G.opts.goal;
     const side = (i) => { const d = el("div", "gtugname " + (i ? "b" : "a")); d.append(el("b", null, G.teams[i].n), el("small", null, G.teams[i].s + (G.teams[i].s === 1 ? " pull" : " pulls"))); return d; };
@@ -1059,7 +1091,7 @@ function rapidStage(body) {
         const box = el("div", "grfready"); box.append(el("p", "grfbig", G.opts.secs + " seconds"), el("p", "grfhow", "Answer as many as you can. Every right answer counts."), el("p", "grfrec", recTxt));
         main.append(box);
     } else {
-        const top = el("div", "gtop"); top.append(el("span", "gchip", q.c), ring()); main.append(top, qBox(q.q));
+        const top = el("div", "gtop"); top.append(el("span", "gchip", q.c), ring()); main.append(top, qBox(q.q, false, q.ch));
         if (G.lq >= 0 && G.last >= 0) { const l = el("div", "grflast " + ["ok", "no", "skip"][G.last]); l.append(el("small", null, G.last === 0 ? "Right! Last answer" : G.last === 1 ? "Last answer" : "Skipped. Answer"), mathEl("p", null, G.qs[G.lq].a)); main.append(l); }
     }
     const n = G.teams[0].s, beat = G.rec && n > G.rec;
@@ -1088,7 +1120,7 @@ function shotStage(body) {
     if (G.cp === "q") {
         const box = el("div", "gclue");
         top.append(el("span", "gchip", "Question " + (G.qi + 1) + " of " + G.qs.length + " · " + q.c), ring());
-        box.append(top, qBox(q.q));
+        box.append(top, qBox(q.q, false, q.ch));
         if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, q.a)); box.append(a); }
         box.append(el("p", "gchnote", "Every team: write your answer. Right answers" + (G.opts.ans ? " score " + G.opts.ans + (G.opts.ans === 1 ? " point" : " points") + " and" : "") + " earn a shot."));
         body.append(box); return;
@@ -1115,7 +1147,7 @@ function bigRing(t, i) {
 }
 function versusStage(body) {
     const q = curQ(), wrap = el("div", "gvwrap"), mid = el("div", "gclue gvmid"), top = el("div", "gtop");
-    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " · " + q.c), ring()); mid.append(top, qBox(q.q));
+    top.append(el("span", "gchip", "Question " + (G.qi + 1) + " · " + q.c), ring()); mid.append(top, qBox(q.q, false, q.ch));
     if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, q.a)); mid.append(a); }
     if (G.cp === "result") mid.append(el("p", "gvwho " + (G.won ? "teacher" : "class"), G.won ? "Point: " + G.teams[1].n : "Point: Class!" + (G.streak >= 3 ? " " + G.streak + " in a row!" : "")));
     else mid.append(el("p", "gchnote", "Everyone: answer on your whiteboard. The class scores when " + VS_RULES[G.opts.rule].toLowerCase().replace("every board right", "every board is right").replace("most boards right", "most boards are right") + "."));
@@ -1151,14 +1183,14 @@ export function drawStage(st) {
     } else if (G.phase === "final") {
         const f = G.final, box = el("div", "gclue");
         const top = el("div", "gtop"); top.append(el("span", "gchip", finalName(f))); box.append(top);
-        box.append(G.fstep === 0 ? qBox("Teams: decide how many points to risk.", true) : qBox(f.q));
+        box.append(G.fstep === 0 ? qBox("Teams: decide how many points to risk.", true) : qBox(f.q, false, f.ch));
         if (G.fstep === 2) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, f.a)); box.append(a); }
         body.append(box);
     } else if (G.open) {
         const o = G.open, k = clueAt(o), box = el("div", "gclue"), top = el("div", "gtop");
         top.append(el("span", "gchip", G.cats[o.c].n + " · " + k.p));
         if (G.dbl === keyOf(o.c, o.r)) top.append(el("span", "gdbl", "Double points: worth " + valueOf(o)));
-        top.append(ring()); box.append(top, qBox(k.q));
+        top.append(ring()); box.append(top, qBox(k.q, false, k.ch));
         if (G.show) { const a = el("div", "gans"); a.append(el("small", null, "Answer"), mathEl("p", null, k.a)); box.append(a); }
         const row = el("div", "gbtns");
         row.append(btn(null, G.show ? "Hide answer" : "Show answer", () => { G.show = !G.show; changed(); }), btn(null, "Done", () => noOne()));

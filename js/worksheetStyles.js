@@ -11,8 +11,9 @@
    Every answer is the bank's key; nothing here writes a problem or an answer. Picks are seeded, so the same seed builds
    the same sheet (New version = the next seed). Plain data in (items, codes, labels), page elements out.
 ========================================== */
-import { paperRich as rich } from "./weekSheets.js?v=66";
+import { paperRich as rich } from "./weekSheets.js?v=68";
 import { RIDDLES } from "../data/wsRiddles.js?v=1";
+import { stripFigures } from "./figures.js?v=4";   // Phase 7B: a picture's point lists hold "]]", so only the real parser finds its end
 
 export const STYLES = [
     { id: "maze", name: "Math Maze", blurb: "Find the path from Start to Finish. Each answer points to the next box; wrong answers lead to dead ends.", sub: true },
@@ -516,8 +517,11 @@ export function buildSpiral(items, o) {
 /* Graph Gallery: the bank's picture questions ([[graph]], [[table]], [[map]]; js/stdPictures.js) as cards; circle the answer. */
 export function buildGallery(items, o) {
     const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, N = 6;
-    const ok = (x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160;
-    const seen = new Set(), pics = byLevel(items.filter(ok), lv, r).filter((x) => { const k = x.id || x.q; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, N);
+    const ok = (x) => x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(stripFigures(x.q)) <= 160;
+    const seen = new Set(), all = byLevel(items.filter(ok), lv, r).filter((x) => { const k = x.id || x.q; if (seen.has(k)) return false; seen.add(k); return true; });
+    // fresh numbers (Phase 5): spread the cards over the problem types first (bank problems have no type, so nothing changes for them)
+    const types = new Set(all.map((x) => x.t || x.id)).size, cap = Math.ceil(N / Math.max(1, types)), per = {}, first = all.filter((x) => { const t = x.t || x.id; per[t] = (per[t] || 0) + 1; return per[t] <= cap; }).slice(0, N);
+    const pics = first.concat(all.filter((x) => !first.includes(x))).slice(0, N).sort((a, b) => all.indexOf(a) - all.indexOf(b));   // then fill up, keeping the level order
     if (pics.length < 4) return notEnough(4, pics.length, "a Graph Gallery", "picture questions (a graph, table or mapping diagram in the question)");
     const make = (key) => {
         const sh = sheetOf("gallery", key);
@@ -570,8 +574,30 @@ const FIT = {
     shootout: [(x) => fits(x, { q: 140, a: 22 }), 12, "short answers"],
     mast: [(x) => fits(x, { q: 120, a: 18 }), 9, "on-ramp, on-level and stretch problems on each standard"],
     spiral: [(x) => fits(x, { q: 150, a: 22 }), 3, "standards marked Taught earlier"],
-    gallery: [(x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q) && !!mcOf(x), 4, "picture questions (a graph, table or mapping diagram in the question)"],
+    gallery: [(x) => x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && !!mcOf(x), 4, "picture questions (a graph, table or mapping diagram in the question)"],
 };
+/** Fresh numbers (Phase 3, Dec 4): the exact test each style's builder puts a problem through, so a printed set can make
+    sure every version's problem in a slot fits the style (then every version keeps the same problem types in the same order). */
+const OWN_WRONG = (x) => (x.choices || []).some((c) => norm(c) && norm(c) !== norm(x.a) && plainLen(c) <= 22 && !/^[A-E]$/.test(String(c).trim()));
+const MC30 = (x) => mcOf(x).list.every(([, t]) => plainLen(t) <= 30);
+const STRICT = {
+    maze: (x) => fits(x, { q: 100, a: 14 }),
+    riddle: (x) => fits(x, { q: 150, a: 14 }),
+    pixel: (x) => fits(x, { q: 130, a: 6 }) && /[0-9a-z]/i.test(String(x.a)),
+    bank: (x) => fits(x, { q: 170, a: 22 }),
+    quest: (x) => mcFits(x, 120) && (x.steps || []).length > 0 && MC30(x),
+    chart: (x) => fits(x, { q: 120, a: 10 }),
+    vault: (x) => mcFits(x, 160) && MC30(x),
+    truths: (x) => fits(x, { q: 110, a: 22 }) && OWN_WRONG(x),
+    shootout: (x) => fits(x, { q: 140, a: 22 }),
+    mast: (x) => fits(x, { q: 120, a: 18 }),
+    spiral: (x) => fits(x, { q: 150, a: 22 }),
+    gallery: (x) => !!(x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(stripFigures(x.q)) <= 160),   // Phase 5: picture templates (js/freshPics.js)
+};
+export const styleFit = (style) => STRICT[style] || null;   // null: the style cannot use fresh numbers
+/** Phase 5 (Dec 4): styles that take picture templates (js/freshPics.js) instead of text ones. */
+export const stylePics = (style) => style === "gallery";
+export const styleNeed = (style) => (FIT[style] || [])[1] || 0;
 export function fitCount(style, items) {
     const f = FIT[style]; if (!f) return { n: 0, need: 0, ok: false, text: "" };
     const seen = new Set(); let n = 0; (items || []).forEach((x) => { const k = style === "gallery" ? (x.id || x.q) : norm(x.a); if (f[0](x) && !seen.has(k)) { seen.add(k); n++; } });   // gallery cards may share an answer ("Yes")
