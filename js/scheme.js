@@ -41,13 +41,17 @@
         if (typeof paintLogo === "function" && document.body) paintLogo();
     }
     /* The top-left logo takes the scheme's colours too (Eddie, 2026-11-23). Same drawing as brand/logo.svg,
-       only the colours change; Anchor navy keeps the real file. The amber ring stays: it is the brand's spark. */
+       only the tile and side arcs change; Anchor navy keeps the real file. Dec 4, 2026 (Eddie picked navy and gold):
+       the bottom ring and the eye are gold on every scheme, the anchor is warm white, the inner sides are pale steel. */
     function logoUrl(s) {
-        var c = s[2], k = s[3], ring = function (d, col, w) { return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/>'; };
-        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".55" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/>' +
-            ring("M101.9 317.8 A170 170 0 0 1 101.9 174.2", c[0], 30) + ring("M410.1 174.2 A170 170 0 0 1 410.1 317.8", c[0], 30) + ring("M400.2 336.1 A170 170 0 0 1 111.8 336.1", k[0], 30) +
-            ring("M353.0 190.0 A112 112 0 0 1 358.3 291.6", k[1], 28) + ring("M153.7 291.6 A112 112 0 0 1 159.0 190.0", k[1], 28) + ring("M352.0 303.7 A112 112 0 0 1 160.0 303.7", "#F6F9FD", 28) +
-            '<path d="M256 160 L256 344" stroke="#F6F9FD" stroke-width="28" stroke-linecap="round"/><path d="M204 200 L308 200" stroke="#F6F9FD" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="122" r="30" fill="none" stroke="#F2B33D" stroke-width="22"/></svg>';
+        var c = s[2], ring = function (d, col, w) { return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/>'; };
+        var gold = function (id, y1, y2) { return '<linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + y1 + '" x2="0" y2="' + y2 + '"><stop offset="0" stop-color="#F8E7B0"/><stop offset=".35" stop-color="#E2BC62"/><stop offset=".7" stop-color="#B98A2E"/><stop offset="1" stop-color="#E6C574"/></linearGradient>'; };
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".55" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>' +
+            gold("ob", 300, 420) + gold("ey", 88, 156) + '<radialGradient id="h" cx=".22" cy=".06" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' +
+            '<rect width="512" height="512" rx="112" fill="url(#g)"/><rect width="512" height="512" rx="112" fill="url(#h)"/><rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>' +
+            ring("M101.9 317.8 A170 170 0 0 1 101.9 174.2", c[0], 30) + ring("M410.1 174.2 A170 170 0 0 1 410.1 317.8", c[0], 30) + ring("M400.2 336.1 A170 170 0 0 1 111.8 336.1", "url(#ob)", 30) +
+            ring("M353.0 190.0 A112 112 0 0 1 358.3 291.6", "#C9D8EA", 28) + ring("M153.7 291.6 A112 112 0 0 1 159.0 190.0", "#C9D8EA", 28) + ring("M352.0 303.7 A112 112 0 0 1 160.0 303.7", "#F8F6F0", 28) +
+            ring("M256 160 L256 344", "#F8F6F0", 28) + ring("M204 200 L308 200", "#F8F6F0", 24) + '<circle cx="256" cy="122" r="30" fill="none" stroke="url(#ey)" stroke-width="22"/></svg>';
         return "data:image/svg+xml," + encodeURIComponent(svg);
     }
     function paintLogo() {
