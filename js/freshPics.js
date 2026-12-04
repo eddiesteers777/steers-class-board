@@ -7,6 +7,12 @@
    wrong ones come from real mistakes. Tests: tools/fresh/pics.test.mjs (answers worked out again from the picture).
 ========================================== */
 import { stream, F, frac, choices, lin, term } from "./freshCore.js?v=2";
+// Phase 7B (Dec 4): picture templates for the 7th and 8th standards that need a picture, one file per group.
+import { TEMPLATES as P7 } from "./freshPics7.js?v=1";      // 7.2, 7.10–7.12, 7.14, 7.15: graphs, dot plots, box plots
+import { TEMPLATES as P8G } from "./freshPics8g.js?v=1";    // 8.8–8.10, 8.12, 8.13, 8.15, 8.17: graphs
+import { TEMPLATES as P8D } from "./freshPics8d.js?v=1";    // 8.18–8.21: scatter plots, two-way tables
+import { TEMPLATES as P8T } from "./freshPics8t.js?v=1";
+import { TEMPLATES as PA1 } from "./freshPicsA1.js?v=1";    // Phase 7C: Alg I.14, I.18–I.20: graphs    // 7.21, 8.22–8.25: angles, shapes on a grid
 
 const I = (n) => F(n), S = (n) => frac(I(n));
 const pt = (x, y) => "(" + S(x) + ", " + S(y) + ")";
@@ -35,7 +41,7 @@ const onLine = (x, y, x0, y0, [p, q]) => (y - y0) * q === (x - x0) * p;
 /** How far (x, y) is from the line, in grid squares (so a point "on neither line" is clearly off both). */
 const away = (x, y, x0, y0, [p, q]) => Math.abs((y - y0) * q - (x - x0) * p) / Math.hypot(p, q);
 
-export const TEMPLATES = [
+const P5 = [
     /* ===== 5a: Alg I.13, systems on a graph ===== */
     { id: "AlgI.13.p01", std: "Alg I.13", lvl: 1, pic: "graph", name: "Read the solution of a system from its graph",
         make(r) {
@@ -141,14 +147,15 @@ export const TEMPLATES = [
         } },
 ];
 
+export const TEMPLATES = [...P5, ...P7, ...P8G, ...P8D, ...P8T, ...PA1];
 const BY = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const template = (id) => BY.get(id) || null;
 export const templatesFor = (std, levels = [1, 2, 3]) => TEMPLATES.filter((t) => t.std === std && levels.includes(t.lvl));
 export const hasPics = (std) => TEMPLATES.some((t) => t.std === std);
-/** One problem, the shape js/fresh.js builds: { id, std, part, q, a, al, ch, st, lvl, t }, or null. */
+/** (Phase 7B: up to 300 tries, since a few picture types turn down most draws to keep the picture readable.) One problem, the shape js/fresh.js builds: { id, std, part, q, a, al, ch, st, lvl, t }, or null. */
 export function build(id, seed) {
     const t = BY.get(id); if (!t) return null;
-    for (let k = 0; k < 80; k++) {
+    for (let k = 0; k < 300; k++) {
         let p = null; try { p = t.make(stream(id + "|" + seed + "|" + k)); } catch (e) { p = null; }
         if (p && p.ch) return { id: id + "#" + seed, std: t.std, part: "", q: p.q, a: p.a, al: [], ch: p.ch, st: p.st || [], lvl: t.lvl, t: id, pic: t.pic };
     }

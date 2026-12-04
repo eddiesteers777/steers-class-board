@@ -18,7 +18,7 @@
 import { shortNames } from "./vaultCore.js?v=77";
 import * as PC from "./profileCore.js?v=2";
 import { credit as creditProfiles } from "./profiles.js?v=2";
-import { withFigures, stripFigures } from "./figures.js?v=3";
+import { withFigures, stripFigures } from "./figures.js?v=4";
 
 // The teacher's name on the board in Class vs. Teacher (js/teacherName.js): this device's last one at once, then the
 // signed-in account's ("Mr. Steers" on the Calera account, the setup name for a new teacher). "Teacher" when unknown.
@@ -870,12 +870,27 @@ const qBox = (text, plain, ch) => {
        choices beside it; a wide number line sits between the question and the choices. css/games.css sizes it all to the
        space each game gives the question, so nothing is cut off. */
     const q = mathEl("div", "gq gqp", text), pic = el("div", "gqfig"), g = el("div", "gqpic");
-    q.querySelectorAll(".fig").forEach((f) => pic.append(f));
-    g.classList.add(pic.querySelector(".fig-nline") ? "wide" : "tall");
-    if (Array.isArray(ch) && ch.some((c) => String(c).length > 26)) g.classList.add("longch");   // long choices: one column
+    q.querySelectorAll(".fig, .fig-table").forEach((f) => pic.append(f));   // Phase 7B: a table (two-way, frequency) moves out of the words too
+    const longch = Array.isArray(ch) && ch.some((c) => String(c).length > 26);
+    // Phase 7B: dot and box plots run wide too; so does a wide table (4+ columns, such as a two-way table) with long choices: the choices go under it, not beside
+    g.classList.add(pic.querySelector(".fig-nline, .fig-dots, .fig-box") || (longch && (pic.querySelector(".fig-table tr") || { children: [] }).children.length >= 4) ? "wide" : "tall");
+    if (longch) g.classList.add("longch");   // long choices: one column
+    else if (Array.isArray(ch) && ch.every((c) => String(c).length <= 14)) g.classList.add("shortch");   // Phase 7B: short choices (a stacked fraction) sit in two columns
     w.classList.add("gqhost"); g.append(pic, q);
     if (Array.isArray(ch) && ch.length >= 2) { const ol = el("ol", "gqch"); ch.forEach((c, i) => { const li = el("li"); li.append(el("b", null, "ABCDE"[i]), mathEl("span", null, c)); ol.append(li); }); g.append(ol); }
     w.append(g);
+    /* Phase 7B: the game boxes differ (a Bingo card, a Ring Race strip), and a tall dot plot or table with a long question can
+       still be taller than the box. Shrink the whole question evenly until it fits, never below 60%, and only when it spills over. */
+    const fit = () => {
+        g.style.transform = ""; const H = w.clientHeight, W = w.clientWidth; if (!H || !W) return;
+        const rs = [...g.children].map((c) => c.getBoundingClientRect()); if (!rs.length) return;   // the content's real extent (it spills both ways when centred)
+        const ch = Math.max(...rs.map((b) => b.bottom)) - Math.min(...rs.map((b) => b.top)), cw = Math.max(...rs.map((b) => b.right)) - Math.min(...rs.map((b) => b.left));
+        const r = Math.min(1, H / ch, W / cw);
+        if (r < 0.995) { g.style.transformOrigin = "center center"; g.style.transform = "scale(" + Math.max(0.6, r - 0.02).toFixed(3) + ")"; }
+    };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(w);
+    if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(fit);
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(() => {});
     return w;
 };
 const finalName = (f) => (f.c === "Final question" ? f.c : "Final question · " + f.c);

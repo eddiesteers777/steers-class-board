@@ -9,7 +9,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 import { STD_EXAMPLES } from "../data/stdExamples.js?v=1";
 import { STD_NOTES } from "../data/stdNotes.js?v=3";
 import { contentOf, loadContent, fx } from "./stdContent.js?v=2";
-import { rich } from "./weekSheets.js?v=66";
+import { rich } from "./weekSheets.js?v=68";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 const $ = (id) => document.getElementById(id);

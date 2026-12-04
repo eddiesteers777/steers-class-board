@@ -7,8 +7,8 @@
    layout seed, the style then picks the same slots in the same places, so versions keep the problem types and their order
    and only the numbers change. Templates are code (js/fresh.js; pictures js/freshPics.js); nothing here is stored. Tests: tools/fresh/sheets.test.mjs.
 ========================================== */
-import * as TEXT from "./fresh.js?v=3";
-import * as PICS from "./freshPics.js?v=1";   // Phase 5 (Dec 4): picture templates, for Graph Gallery only (o.pics)
+import * as TEXT from "./fresh.js?v=4";
+import * as PICS from "./freshPics.js?v=2";   // Phase 5 (Dec 4): picture templates, for Graph Gallery only (o.pics)
 const kit = (pics) => (pics ? { templatesFor: PICS.templatesFor, has: PICS.hasPics, build: PICS.build } : { templatesFor: TEXT.templatesFor, has: TEXT.hasFresh, build: TEXT.build });
 
 const LV = { sub: [1, 2], mixed: [1, 2, 3], stretch: [1, 2, 3] };   // the levels each Level choice can put on a sheet

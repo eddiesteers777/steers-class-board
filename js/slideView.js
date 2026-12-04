@@ -7,7 +7,7 @@ import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, i
 import { PANEL_COLORS } from "./panelStyle.js?v=3";
 import { drawItem, geom } from "./mathTools.js?v=1";
 import { stickerFace } from "./stickers.js?v=1";
-import { parseFigure, figureEl } from "./figures.js?v=1";
+import { parseFigure, figureEl } from "./figures.js?v=4";
 
 const NS = "http://www.w3.org/2000/svg";
 function div(cls) { const d = document.createElement("div"); if (cls) d.className = cls; return d; }

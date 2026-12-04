@@ -12,8 +12,10 @@ import { TEMPLATES as G7A } from "./fresh7a.js?v=1";
 import { TEMPLATES as G7C } from "./fresh7c.js?v=1";
 import { TEMPLATES as G8A } from "./fresh8a.js?v=1";
 import { TEMPLATES as G8C } from "./fresh8c.js?v=1";
+import { TEMPLATES as A1B } from "./freshA1b.js?v=1";   // Phase 7C: Alg I.1, I.2, I.4–I.7
+import { TEMPLATES as A1C } from "./freshA1c.js?v=1";   // Phase 7C: Alg I.8–I.10, I.12, I.15–I.17
 
-export const TEMPLATES = [...G7, ...T75_79, ...G7A, ...G7C, ...G8, ...G8A, ...G8C, ...A1];
+export const TEMPLATES = [...G7, ...T75_79, ...G7A, ...G7C, ...G8, ...G8A, ...G8C, ...A1, ...A1B, ...A1C];
 const BY = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const template = (id) => BY.get(id) || null;
 /** The templates for one standard (and these levels), in order. */

@@ -169,7 +169,7 @@
 .sheet .ws-gcard{border:1.5px solid #1F3864;border-radius:8pt;padding:4pt 6pt;font-size:9.5pt;break-inside:avoid}
 .sheet .ws-gq .fig{width:9em!important;margin:2pt auto}
 .sheet .ws-gcard .ws-vch li{flex-wrap:nowrap}.sheet .ws-gcard .ws-vch li>b{flex:none}   /* a long choice wraps beside its letter */
-.sheet .ws-gq .fig-nline{width:100%!important}.sheet .ws-gq .fig-lg{width:12.5em!important}.sheet .ws-gq .fig-lg text{font-size:12px}   /* Phase 5: a number line runs the card's width; a big grid stays readable */
+.sheet .ws-gq .fig-nline,.sheet .ws-gq .fig-dots,.sheet .ws-gq .fig-box{width:100%!important}.sheet .ws-gq .fig-lg,.sheet .ws-gq .fig-scatter,.sheet .ws-gq .fig-angle{width:12.5em!important}.sheet .ws-gq .fig-lg text,.sheet .ws-gq .fig-scatter text,.sheet .ws-gq .fig-angle text{font-size:12px}   /* Phase 5: a number line runs the card's width; a big grid stays readable */
 @media (max-width:760px){.sheet .ws-cards,.sheet .ws-gallery{grid-template-columns:1fr}}
 
 /* Dec 2 (audit fix 14): every style card has its icon, drawn in the same navy and gold as the first four. */

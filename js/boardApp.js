@@ -5,7 +5,7 @@
    Both read and write the same state document, so whatever one device
    changes, the other follows. Lesson content comes from data/weeks.js.
 ========================================== */
-import { parseFigure, figureEl } from "./figures.js?v=1";
+import { parseFigure, figureEl } from "./figures.js?v=4";
 import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 // The public demo page passes its own sample week and periods (opts.weeks, opts.periods).
@@ -24,8 +24,8 @@ import { wbIcon } from "./wbIcons.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=43";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
-import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=66";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=106";
+import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=67";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=107";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=43";
 import { findItem, preloadFind } from "./findPanel.js?v=16";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -35,7 +35,7 @@ import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=7";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=8";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=9";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
 const $ = (id) => document.getElementById(id);
