@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/planner.css?v=60">
     <link rel="stylesheet" href="css/builder.css?v=68">
-    <link rel="stylesheet" href="css/worksheets.css?v=4">
+    <link rel="stylesheet" href="css/worksheets.css?v=5">
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/topbar.css?v=2">
     <meta name="theme-color" content="#081B45">
@@ -33,13 +33,17 @@
             <div class="ws-row"><span class="ws-k">Class</span><div class="pl-seg" id="classes" role="group" aria-label="Class"></div></div>
             <div class="ws-row"><span class="ws-k">Standards</span><div class="ws-chips" id="codes"></div><button class="btn ghost sm" id="pick" type="button" aria-expanded="false">Change</button></div>
             <div class="ws-stdlist" id="stdlist" hidden></div>
+            <div class="ws-row" id="srcRow" hidden><span class="ws-k">Problems</span><div class="pl-seg" id="src" role="group" aria-label="Problems"></div><span class="ws-k2" id="srcNote"></span></div>
+            <div class="ws-row" id="copyRow" hidden><span class="ws-k">Copies</span><div class="pl-seg" id="copies" role="group" aria-label="Copies"></div><select class="ws-sel" id="per" aria-label="Period" hidden></select></div>
             <div class="ws-row"><span class="ws-k">Level</span><div class="pl-seg" id="levels" role="group" aria-label="Level"></div></div>
             <div class="ws-row"><label class="ws-k" for="topic">Title</label><input class="ws-in" id="topic" type="text" maxlength="60" placeholder="Topic, for the title (optional)"></div>
+            <div class="ws-row"><label class="ws-k" for="reprint">Reprint</label><input class="ws-in sm" id="reprint" type="text" maxlength="9" placeholder="Code: 4K7-219" autocomplete="off"><button class="btn ghost sm" id="reprintGo" type="button">Rebuild it</button></div>
             <div class="ws-row"><span class="ws-k">Add</span><label class="ws-opt"><input type="checkbox" id="lifeline"> Lifeline strip (the bank's hints, folded under)</label><label class="ws-opt"><input type="checkbox" id="qron"> Catch-up QR code (opens the class page)</label></div>
         </section>
         <div class="ws-styles" id="styles" role="group" aria-label="Worksheet style"></div>
         <div class="ws-bar">
             <div class="pl-seg" id="view" role="group" aria-label="Show"></div>
+            <select class="ws-sel" id="copyPick" aria-label="Show which copy" hidden></select>
             <button class="btn ghost" id="again" type="button">New version</button>
             <button class="btn go" id="openVault" type="button" hidden>Open the vault on the board</button>
             <span class="ws-sp"></span>
@@ -52,7 +56,7 @@
         <div class="ws-preview" id="preview"></div>
     </main>
     <div id="wsPrint" aria-hidden="true"></div>
-    <script type="module" src="js/worksheetsPage.js?v=6"></script>
+    <script type="module" src="js/worksheetsPage.js?v=7"></script>
     <script type="module">import { mountPlanNav } from "./js/planNav.js?v=3"; mountPlanNav("worksheets.html");</script>
 </body>
 </html>
