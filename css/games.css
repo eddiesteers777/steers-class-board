@@ -983,7 +983,7 @@ div.gpset{cursor:default}
 .gqpic{display:grid;width:100%;height:100%;gap:3cqh 4cqw;align-content:center;justify-content:center;align-items:center}
 .gqpic.tall{grid-template-columns:auto minmax(0,auto);grid-template-areas:"fig q" "fig ch"}
 .gqpic.wide{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q q" "fig ch"}
-.gqpic.longch,.gqpic.wide.longch{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q fig" "ch ch";justify-content:stretch}
+.gqpic.wide.longch{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q fig" "ch ch";justify-content:stretch}
 .gqpic .gqfig{grid-area:fig;min-width:0}
 .gqpic .gq.gqp{grid-area:q;margin:0;text-align:left;font-size:clamp(16px,11cqh,1.35em);line-height:1.25;max-width:min(100%,30em)}
 .gqpic .gqch{grid-area:ch;list-style:none;margin:0;padding:0;display:grid;gap:1.6cqh 3cqw;font-size:clamp(15px,10cqh,1.2em);font-weight:600;text-align:left}
@@ -994,7 +994,7 @@ div.gpset{cursor:default}
 .gqfig .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.15em;margin:0;box-sizing:border-box;font-size:16px}
 .gqpic.tall .gqfig .fig{width:min(96cqh,44cqw)!important}
 .gqpic.wide .gqfig .fig{width:100%!important;height:auto;max-height:58cqh}
-.gqpic.longch .gqfig .fig{width:auto!important;height:22cqh;max-width:46cqw}
+.gqpic.wide.longch .gqfig .fig{width:auto!important;height:22cqh;max-width:46cqw}
 @container (max-aspect-ratio: 13/5) {
   .gqpic.wide:not(.longch){grid-template-columns:minmax(0,1fr);grid-template-areas:"q" "fig" "ch"}
   .gqpic.wide:not(.longch) .gq.gqp{font-size:clamp(16px,9cqh,1.35em)}
