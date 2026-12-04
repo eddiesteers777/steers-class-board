@@ -1161,7 +1161,7 @@ let NX = null, nxAsk = false, NS = null, WB = null;
 function nextIx() {
     if (NX || nxAsk) return NX;
     nxAsk = true;
-    Promise.all([import("./walkBank.js?v=15"), import("./nextStep.js?v=1")]).then(async ([wb, ns]) => {
+    Promise.all([import("./walkBank.js?v=16"), import("./nextStep.js?v=1")]).then(async ([wb, ns]) => {
         const items = await wb.loadWalkItems();
         WB = wb; NS = ns; const m = new Map();
         items.forEach((it) => { let w = null; try { w = wb.walkOf(it); } catch (e) { w = null; } if (ns.nextStops(w).length) m.set(it.id, w); });
