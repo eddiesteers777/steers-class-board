@@ -9,7 +9,7 @@ const P = await import(root + "js/freshPics.js"), FIG = await import(root + "js/
 const N = +(process.argv[2] || 400);
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;   // ONLY=8.18.,8.19. runs just those templates
 // Phase 7B: each picture file has its own solver (tools/fresh/solve-pics*.mjs): SOLVE[id](p, H) -> "" or what is wrong.
-const SOLVE = {}; for (const f of ["solve-pics7", "solve-pics8g", "solve-pics8d", "solve-pics8t"]) Object.assign(SOLVE, (await import("./" + f + ".mjs")).SOLVE);
+const SOLVE = {}; for (const f of ["solve-pics7", "solve-pics8g", "solve-pics8d", "solve-pics8t", "solve-picsA1"]) Object.assign(SOLVE, (await import("./" + f + ".mjs")).SOLVE);
 const bad = [], pos = [0, 0, 0, 0]; let checked = 0;
 
 /* ---- reading text back: fractions {1/2}, the minus sign − ---- */

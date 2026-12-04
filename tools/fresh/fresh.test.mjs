@@ -245,7 +245,7 @@ function eqNum(text, v) { const t = num(text); return !!t && qeq(t, v); }
 
 /* ---------- Phase 7A solvers live in their own files (one per template file); they get this file's helpers ---------- */
 const H = { Q, qa, qs, qm, qd, qeq, qabs, readNum, evalExpr, num, ints, algebra, relation, gap, holds, linSolved, sameRelation, ineqSolved, systemSolved, eqNum };
-for (const f of ["fresh7a", "fresh7c", "fresh8a", "fresh8c"]) {
+for (const f of ["fresh7a", "fresh7c", "fresh8a", "fresh8c", "freshA1b", "freshA1c"]) {
     const { SOLVE: more } = await import("./solve-" + f + ".mjs");
     for (const [id, fn] of Object.entries(more)) SOLVE[id] = (p) => fn(p, H);
 }

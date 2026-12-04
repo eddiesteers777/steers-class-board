@@ -11,7 +11,8 @@ import { stream, F, frac, choices, lin, term } from "./freshCore.js?v=2";
 import { TEMPLATES as P7 } from "./freshPics7.js?v=1";      // 7.2, 7.10–7.12, 7.14, 7.15: graphs, dot plots, box plots
 import { TEMPLATES as P8G } from "./freshPics8g.js?v=1";    // 8.8–8.10, 8.12, 8.13, 8.15, 8.17: graphs
 import { TEMPLATES as P8D } from "./freshPics8d.js?v=1";    // 8.18–8.21: scatter plots, two-way tables
-import { TEMPLATES as P8T } from "./freshPics8t.js?v=1";    // 7.21, 8.22–8.25: angles, shapes on a grid
+import { TEMPLATES as P8T } from "./freshPics8t.js?v=1";
+import { TEMPLATES as PA1 } from "./freshPicsA1.js?v=1";    // Phase 7C: Alg I.14, I.18–I.20: graphs    // 7.21, 8.22–8.25: angles, shapes on a grid
 
 const I = (n) => F(n), S = (n) => frac(I(n));
 const pt = (x, y) => "(" + S(x) + ", " + S(y) + ")";
@@ -146,7 +147,7 @@ const P5 = [
         } },
 ];
 
-export const TEMPLATES = [...P5, ...P7, ...P8G, ...P8D, ...P8T];
+export const TEMPLATES = [...P5, ...P7, ...P8G, ...P8D, ...P8T, ...PA1];
 const BY = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const template = (id) => BY.get(id) || null;
 export const templatesFor = (std, levels = [1, 2, 3]) => TEMPLATES.filter((t) => t.std === std && levels.includes(t.lvl));
