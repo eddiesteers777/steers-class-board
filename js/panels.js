@@ -447,7 +447,9 @@ export const LOOK_BGS = [["anchor", "Big logo"], ["plain", "Plain"], ["rings", "
     ["waves", "Waves"], ["hills", "Hills"], ["space", "Space"], ["sunset", "Sunset glow"], ["bokeh", "Soft lights"], ["leaves", "Fall leaves"], ["confetti", "Confetti"]];
 /* Real photos (photos/*.webp, 2560 wide; the small tiles are photos/sm/*.webp). From Unsplash (and Soccer from Pexels), whose licences
    let anyone use them free, commercially too, with no credit required; the photographer is still named on each tile and in photos/CREDITS.md.
-   A veil in the board's colours (css/look.css) keeps the lesson readable on top. [id, name, group key, photographer, source (Unsplash if none)]
+   Premier League grounds come from Wikimedia Commons (CC0, CC BY or CC BY-SA, all fine for commercial use): those need the credit, so the
+   6th field is the licence, shown under the photographer on the tile and listed with a link in photos/CREDITS.md.
+   A veil in the board's colours (css/look.css) keeps the lesson readable on top. [id, name, group key, photographer, source (Unsplash if none), licence (only when credit is required)]
    Ids never change once saved (boards and saved looks keep them); a photo can move to another group freely. */
 export const PHOTO_SECTIONS = [
     ["Places", [["mtn", "Mountains"], ["bch", "Beaches"], ["wtr", "Forests & water"], ["dsr", "Deserts & canyons"], ["cty", "Cities"], ["sky", "Night sky & space"]]],
@@ -499,6 +501,17 @@ export const LOOK_PHOTOS = [
     ["ph-scr-lines", "Pitch lines", "scr", "Jan van der Wolf", "Pexels"], ["ph-scr-snow", "Snowy goal", "scr", "Henrikas Mackevicius", "Pexels"],
     ["ph-scr-bridge", "Stamford Bridge pitch", "scr", "Umberto Andrini"], ["ph-scr-seats", "Chelsea seats", "scr", "Virginia Marinova"],
     ["ph-scr-crest", "Chelsea FC", "scr", "Pritam Laskar"], ["ph-scr-sign", "Stamford Bridge sign", "scr", "Call Me Fred"],
+    // Premier League grounds, 2026-27 clubs (Chelsea above). Wikimedia Commons; the licence shows under the photographer.
+    ["ph-scr-arsenal", "Arsenal, Emirates", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-villa", "Aston Villa, Villa Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-bournemouth", "Bournemouth, Vitality", "scr", "Mr Ignavy", "Wikimedia Commons", "CC BY-SA 2.0"], ["ph-scr-brentford", "Brentford, Gtech", "scr", "AndyScott", "Wikimedia Commons", "CC BY-SA 4.0"],
+    ["ph-scr-brighton", "Brighton, Amex", "scr", "Dominic Alves", "Wikimedia Commons", "CC BY 2.0"], ["ph-scr-coventry", "Coventry, CBS Arena", "scr", "Asj1977", "Wikimedia Commons", "CC0"],
+    ["ph-scr-palace", "Crystal Palace, Selhurst Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-everton", "Everton, Hill Dickinson", "scr", "Dgp4004", "Wikimedia Commons", "CC0"],
+    ["ph-scr-fulham", "Fulham, Craven Cottage", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-hull", "Hull City, MKM Stadium", "scr", "Mr Ignavy", "Wikimedia Commons", "CC BY-SA 2.0"],
+    ["ph-scr-ipswich", "Ipswich, Portman Road", "scr", "John Fielding", "Wikimedia Commons", "CC BY 2.0"], ["ph-scr-leeds", "Leeds, Elland Road", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-liverpool", "Liverpool, Anfield", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-mancity", "Man City, Etihad", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-manutd", "Man United, Old Trafford", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-newcastle", "Newcastle, St James' Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-nffc", "Forest, City Ground", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-sunderland", "Sunderland, Stadium of Light", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
+    ["ph-scr-spurs", "Spurs, Tottenham Hotspur Stadium", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
 ];
 /* A new photo every day: pd-all from every group, pd-<group> from one group. The same photo all day on every screen. */
 export const DAILY_PHOTOS = [["pd-all", "Photo of the day", ""]].concat(PHOTO_SECTIONS.flatMap((s) => s[1].map(([k, n]) => ["pd-" + k, n + ", a new one each day", k])));
@@ -664,13 +677,14 @@ export function photoPicker(el, look, pick, after, opts) {
     } else {
         grid.setAttribute("aria-label", (PHOTO_GROUP.get(photoGroup) || "") + " photos");
         tile("pd-" + photoGroup, "A new one each day", "From these " + LOOK_PHOTOS.filter((x) => x[2] === photoGroup).length);
-        LOOK_PHOTOS.filter((x) => x[2] === photoGroup).forEach(([id, name, , who, src]) => tile(id, name, who, name + ". Photo: " + who + " on " + (src || "Unsplash")));
+        LOOK_PHOTOS.filter((x) => x[2] === photoGroup).forEach(([id, name, , who, src, lic]) => tile(id, name, who + (lic ? " · " + lic : ""), name + ". Photo: " + who + " on " + (src || "Unsplash") + (lic ? ", " + lic : "")));
     }
     box.appendChild(grid);
     if (photoGroup === "day") box.appendChild(el("p", "lookcred", "A different photo each day, the same one on every screen. It turns over at midnight."));
     if (photoGroup !== "mine") {   // name the sites the photos on show come from (Unsplash, Pexels)
         const srcs = [...new Set(LOOK_PHOTOS.filter((x) => photoGroup === "day" || x[2] === photoGroup).map((x) => x[4] || "Unsplash"))];
-        box.appendChild(el("p", "lookcred", "Photos from " + srcs.join(" and ") + ", free to use. The name under each one is the photographer."));
+        const list = srcs.length > 1 ? srcs.slice(0, -1).join(", ") + " and " + srcs[srcs.length - 1] : srcs[0];
+        box.appendChild(el("p", "lookcred", "Photos from " + list + ", free to use. The name under each one is the photographer" + (srcs.includes("Wikimedia Commons") ? ", with the licence for Commons photos." : ".")));
     }
     return box;
 }
