@@ -233,10 +233,10 @@ export const TEMPLATES = [
         } },
     { id: "7.3.g08", std: "7.3", lvl: 3, name: "Find the flaw: up and down the same percent",
         make(r) {
-            const who = r.pick(NAMES), p = r.pick([10, 20, 25, 50]), S = r.int(2, 20) * 20, mid = mul(I(S), F(100 + p, 100)), end = mul(mid, F(100 - p, 100));
+            const S = r.int(2, 20) * 20, p = r.pick([10, 20, 25, 50]), who = r.pick(NAMES), item = r.pick(["jacket", "bike", "phone", "coat", "lamp", "tablet"]), mid = mul(I(S), F(100 + p, 100)), end = mul(mid, F(100 - p, 100));
             const e = centsOr(end), dn = centsOr(mul(I(S), F(100 - p, 100))); if (!e || !dn || !centsOr(mid)) return null;
             const ans = "No. It ends at " + e + ": the " + p + "% drop is taken from " + cash(mid) + ".";
-            return { q: "A " + cash(I(S)) + " jacket's price goes up " + p + "%. Then the new price goes down " + p + "%. " + who + " says the price is back to " + cash(I(S)) + ". Is " + who + " right?", a: ans,
+            return { q: "A " + cash(I(S)) + " " + item + "'s price goes up " + p + "%. Then the new price goes down " + p + "%. " + who + " says the price is back to " + cash(I(S)) + ". Is " + who + " right?", a: ans,
                 ch: choices(r, ans, ["Yes. Up " + p + "% and down " + p + "% cancel out." /* thinks equal percents cancel */, "It ends above " + cash(I(S)) + ", because it went up first." /* the rise counts more */, "It ends at " + dn + ", because only the drop counts." /* ignored the rise */]),
                 st: ["Find the price after the rise: " + cash(I(S)) + " plus " + p + "% of " + cash(I(S)) + ".", "Now take " + p + "% of THAT price off. Is the drop bigger or smaller than the rise?"] };
         } },
@@ -395,6 +395,8 @@ export const TEMPLATES = [
             const divide = r.next() < 0.4, b0 = r.int(2, 9), a0 = divide ? b0 * r.int(3, 12) : r.int(2, 9) * 10;
             const A = F(-(a0 * 10 + r.signed(1, 3)), 10), B = F(b0 * 10 + r.signed(1, 3), 10);
             const est = divide ? -(a0 / b0) : -(a0 * b0), shown = (n) => "about " + frac(I(n));
+            const exact = divide ? div(A, B) : mul(A, B), gap = abs(sub(exact, I(est)));
+            if (cmp(gap, divide ? F(1, 2) : I(Math.abs(est) / 10)) >= 0) return null;   // the rounded answer really is the closest choice
             const ans = shown(est);
             return { q: "Which is the best estimate of " + num(A) + (divide ? " ÷ " : " × ") + num(B) + "?", a: ans,
                 ch: choices(r, ans, [shown(-est) /* wrong sign */, shown(divide ? -(a0 - b0) : -(a0 + b0)) /* subtracted or added instead */, shown(est * 10) /* place value slip */], [shown(est - b0)]),

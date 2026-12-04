@@ -72,7 +72,7 @@ export const SOLVE = {
     "7.3.g06": (p, H) => { const [, B, c, S] = /earns §(\d+) a week plus (\d+)% commission .* sold §([\d,]+) of/.exec(p.q); return sameMoney(H, p.a, H.qa(H.Q(B), H.qd(H.Q(BigInt($(S)) * BigInt(c)), H.Q(100)))); },
     "7.3.g07": (p, H) => { const [, C, m, d] = /pays §(\d+) for .* marks the price up (\d+)%, then .* for (\d+)% off/.exec(p.q); return sameMoney(H, p.a, H.qm(H.qm(H.Q(C), H.Q(100n + BigInt(m), 100)), H.Q(100n - BigInt(d), 100))); },
     "7.3.g08": (p, H) => {
-        const [, S, a, b] = /^A §(\d+) jacket's price goes up (\d+)%\. Then the new price goes down (\d+)%/.exec(p.q); if (a !== b) return false;
+        const [, S, a, b] = /^A §(\d+) \w+'s price goes up (\d+)%\. Then the new price goes down (\d+)%/.exec(p.q); if (a !== b) return false;
         const end = H.qm(H.qm(H.Q(S), H.Q(100n + BigInt(a), 100)), H.Q(100n - BigInt(a), 100)), m = /^No\. It ends at (§[\d.]+):/.exec(p.a);
         return !!m && sameMoney(H, m[1], end) && end.n * 1n < BigInt(S) * end.d && p.ch.filter((c) => c !== p.a).every((c) => !/^No/.test(c));
     },

@@ -85,7 +85,7 @@ export const TEMPLATES = [
         } },
     { id: "8.1.g05", std: "8.1", part: "b", lvl: 2, name: "Repeating after one digit to a fraction",
         make(r) {
-            const b = r.int(1, 9), d = r.int(1, 9); if (d === b) return null;
+            const b = r.int(1, 9), d = r.int(1, 8); if (d === b) return null;   // not 9: 0.6999… is 0.7, a lesson of its own
             const v = F(9 * b + d, 90), ans = frac(v);
             return { q: "Write " + rep("" + b, "" + d) + " as a fraction in simplest form. (Only the " + d + " repeats.)", a: ans,
                 ch: choices(r, ans, [frac(F(10 * b + d, 99)) /* as if both digits repeated */, frac(F(10 * b + d, 100)) /* as if it ended */, frac(F(d, 9)) /* only the repeating digit */], [frac(F(10 * b + d, 90))]),
@@ -366,7 +366,7 @@ export const TEMPLATES = [
         } },
     { id: "8.5.g05", std: "8.5", lvl: 3, name: "Fix the comparison",
         make(r) {
-            const who = r.pick(NAMES), big = r.int(6, 9), sm = r.int(1, big - 2), e1 = r.int(-9, 6), gapE = r.int(2, 4), e2 = e1 + gapE;
+            const who = r.pick(NAMES), big = r.int(6, 9), sm = r.int(1, big - 2), e1 = r.int(-9, 6), gapE = r.int(2, 4), e2 = e1 + gapE; if (!e1 || !e2) return null;
             const A = big + " × 10" + sup(e1), B = sm + " × 10" + sup(e2), f = 10 ** gapE;
             const ans = "Wrong: " + B + " is greater; 10" + sup(e2) + " is " + commas(f) + " times 10" + sup(e1);
             return { q: who + " says " + A + " is greater than " + B + " because " + big + " > " + sm + ". Is that right?", a: ans,
