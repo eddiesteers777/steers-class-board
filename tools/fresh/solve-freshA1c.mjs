@@ -237,7 +237,7 @@ export const SOLVE = {
         return same(p.a) && others(p).every((c) => !same(c));
     },
     "AlgI.17.g03": (p) => {
-        const [, s, i, o, t] = /starts with (\d+) gallons\. In\(t\) = (\d+)t gallons flow in and Out\(t\) = (\d+)t gallons leak out in t minutes\. How much water is in the tank after (\d+) minutes/.exec(p.q).map(Number);
+        const [, s, i, o, t] = /starts with (\d+) gallons\. In\(t\) = (\d+)t gallons flow in and Out\(t\) = (\d*)t gallons leak out in t minutes\. How much water is in the tank after (\d+) minutes/.exec(p.q).map((v) => (v === "" ? 1 : Number(v)));
         return p.a === s + (i - o) * t + " gallons";
     },
     "AlgI.17.g04": (p, H) => {

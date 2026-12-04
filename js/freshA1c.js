@@ -198,7 +198,7 @@ export const TEMPLATES = [
             const d = a1 - a2, rhs = c1 - c2;
             const ans = "The y terms match, so subtract: " + coef(I(d)) + " = " + S(rhs) + ".";
             return { q: who + " added " + two(a1, b, c1) + " and " + two(a2, b, c2) + " to get " + coef(I(a1 + a2)) + " = " + S(c1 + c2) + ". What went wrong?", a: ans,
-                ch: choices(r, ans, ["Nothing: x = " + frac(wrongX) + " is right." /* didn't check */, "The y terms match, so subtract: " + coef(I(d)) + " = " + S(c1 + c2) + "." /* subtracted the x terms only */, "Multiply the first equation by " + b + " first, then add." /* doesn't cancel */]),
+                ch: choices(r, ans, ["Nothing: x = " + frac(wrongX) + " is right." /* didn't check */, "The y terms match, so subtract: " + coef(I(d)) + " = " + S(c1 + c2) + "." /* subtracted the x terms only */, "Multiply the first equation by " + (b === 1 ? 2 : b) + " first, then add." /* doubles y, does not cancel it */]),
                 st: ["Adding " + coef(I(b), "y") + " + " + coef(I(b), "y") + " does not cancel y: it doubles it.", "Matching terms cancel when you subtract one equation from the other."] };
         } },
     { id: "AlgI.10.g05", std: "Alg I.10", lvl: 2, name: "Solve with a table: where do the y-values match?",
@@ -429,7 +429,7 @@ export const TEMPLATES = [
             const A2 = S(val);
             return { q: "f(x) = " + lin(I(a), I(b)) + " and g(x) = x² " + (k < 0 ? "− " + -k : "+ " + k) + ". Find f(" + S(c) + ") " + op + " g(" + S(c) + ").", a: A2,
                 ch: choices(r, A2, [S(fv * gv) /* multiplied */, S(op === "+" ? fv - gv : fv + gv) /* wrong operation */, c < 0 ? S(op === "+" ? fv + (-(c * c) + k) : fv - (-(c * c) + k)) /* −c² slip */ : S(op === "+" ? fv + 2 * c + k : fv - (2 * c + k)) /* doubled, not squared */], [S(val + 1)]),
-                st: ["Work out each function at x = " + S(c) + ": f(" + S(c) + ") and g(" + S(c) + ").", "Then " + (op === "+" ? "add" : "subtract") + " the two outputs."] };
+                st: ["Put " + S(c) + " in for x in each function: work out f(" + S(c) + ") and g(" + S(c) + ") on their own.", "Then " + (op === "+" ? "add" : "subtract") + " the two outputs."] };
         } },
     { id: "AlgI.17.g02", std: "Alg I.17", lvl: 2, name: "Write f(x) − g(x)",
         make(r) {
@@ -444,9 +444,9 @@ export const TEMPLATES = [
         make(r) {
             const s = r.pick([20, 30, 40, 50, 60, 80, 100]), i = r.int(4, 12), o = r.int(1, i - 1), t = r.int(3, 20);
             const amt = s + (i - o) * t, G = (n) => n + " gallons", ans = G(amt);
-            return { q: "A tank starts with " + s + " gallons. In(t) = " + i + "t gallons flow in and Out(t) = " + o + "t gallons leak out in t minutes. How much water is in the tank after " + t + " minutes?", a: ans,
+            return { q: "A tank starts with " + s + " gallons. In(t) = " + i + "t gallons flow in and Out(t) = " + (o === 1 ? "" : o) + "t gallons leak out in t minutes. How much water is in the tank after " + t + " minutes?", a: ans,
                 ch: choices(r, ans, [G(s + (i + o) * t) /* added the leak */, G((i - o) * t) /* forgot the start */, G(s + i * t) /* forgot the leak */]),
-                st: ["Water W(t) = start + In(t) − Out(t) = " + s + " + " + i + "t − " + o + "t.", "Put t = " + t + " in and work it out."] };
+                st: ["Water W(t) = start + In(t) − Out(t) = " + s + " + " + i + "t − " + (o === 1 ? "" : o) + "t.", "Put t = " + t + " in and work it out."] };
         } },
     { id: "AlgI.17.g04", std: "Alg I.17", lvl: 2, name: "Evaluate a composition f(g(x))",
         make(r) {
