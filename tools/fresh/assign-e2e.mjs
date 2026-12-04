@@ -38,7 +38,7 @@ await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1
 await t.click("#newBtn");
 await t.selectOption(".asWho select", "7th");
 await t.waitForSelector(".asStd:has-text('7.4') .asFresh", { timeout: 20000 });
-check((await t.textContent(".asStd:has-text('7.4') .asFresh")).includes("20 problem types"), "the builder marks 7.4 with fresh numbers (20 problem types)");
+check((await t.textContent(".asStd:has-text('7.4') .asFresh")).includes("22 problem types (2 with a graph or number line)"), "the builder marks 7.4 with fresh numbers (22 problem types, 2 with a picture: Phase 6a)");
 // preview: fresh problems, a new one each time
 await t.click(".asStd:has-text('7.4') button:has-text('Preview')");
 const seen = new Set(); let freshSeen = 0;
@@ -61,7 +61,7 @@ check(/^[1-9]\d{5}$/.test(code), "assigned with code " + code);
 const pubDoc = await fetch(EMU + "/asg/" + code, { headers: H }).then((r) => r.json());
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
 const pub = unv({ mapValue: { fields: pubDoc.fields } }), skill = pub.skills[0];
-check(skill.gen.length === 20 && skill.mix === "fresh" && pub.type === "practice", "what students read carries the 20 templates");
+check(skill.gen.length === 22 && skill.mix === "fresh" && pub.type === "practice", "what students read carries the 22 templates (20 text + 2 picture)");
 
 // --- two students ---
 async function student(name) {
@@ -75,9 +75,9 @@ async function student(name) {
 const ava = await student("Ava R."), ben = await student("Ben S.");
 const iA = +(await ava.getAttribute(".dq", "data-i")), iB = +(await ben.getAttribute(".dq", "data-i"));
 check(C.isFresh(iA) && C.isFresh(iB) && iA !== iB, "both students get fresh problems, not the same one");
-const qA = await ava.textContent(".dq .dqt"), itA = C.itemAt(skill, iA);
+const qA = await ava.$eval(".dq .dqt", (e) => { const c = e.cloneNode(true); c.querySelectorAll("svg").forEach((x) => x.remove()); return c.textContent; }), itA = C.itemAt(skill, iA);   // a picture is drawn, not text (Phase 6a)
 const flat = (x) => x.replace(/[{}\/\s]/g, "");
-check(itA && flat(qA) === flat(itA.q), "the student page shows exactly the problem the template built: " + qA);
+check(itA && flat(qA) === flat(itA.q.replace(/\[\[[a-z]+ \{.*?\}\]\]/g, "")), "the student page shows exactly the problem the template built: " + qA);
 // Ava: right, wrong, right, right (MC: one try each)
 async function answer(s, right) {
     const i = +(await s.getAttribute(".dq", "data-i")), it = C.itemAt(skill, i), want = right ? it.a : it.ch.find((c) => c !== it.a);

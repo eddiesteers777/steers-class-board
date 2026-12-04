@@ -40,6 +40,19 @@ export function figuresIn(text) {
     for (let i = s.indexOf("[["); i >= 0; i = s.indexOf("[[", i + 2)) { const f = parseFigure(s, i); if (f) { out.push(f); i = f.end - 2; } }
     return out;
 }
+/** Phase 6a (Dec 4): a text with its pictures drawn, for a page that shows one question (the student's assignment page,
+    the teacher's preview). textFn draws each run of words (say vaultCore's mathText); returns a DocumentFragment. */
+export function withFigures(text, textFn) {
+    const s = String(text == null ? "" : text), out = document.createDocumentFragment(); let buf = "", i = 0;
+    const flush = () => { if (buf) { const t = textFn ? textFn(buf) : document.createTextNode(buf); out.append(t); buf = ""; } };
+    while (i < s.length) {
+        const f = s[i] === "[" && s[i + 1] === "[" ? parseFigure(s, i) : null;
+        if (f) { flush(); out.append(figureEl(f)); i = f.end; continue; }
+        buf += s[i++];
+    }
+    flush();
+    return out;
+}
 /** The text with pictures taken out (for plain-text places such as the parent message). */
 export function stripFigures(text) {
     const s = String(text == null ? "" : text); let out = "", i = 0;
