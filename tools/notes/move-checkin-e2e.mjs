@@ -60,7 +60,8 @@ await t0.close();
 const W = +(process.env.W || 1366);
 const R = await ctx.newPage(); watch(R, "remote");
 await R.goto(BASE + "/remote.html?emu&screen=blank&period=1st");
-await R.waitForSelector("#notesOpen", { timeout: 30000 });
+await R.waitForSelector("#notesOpen", { state: "attached", timeout: 30000 }); await new Promise((r) => setTimeout(r, 2500));
+if (await R.locator("#rtab-class").isVisible().catch(() => false)) await R.click("#rtab-class");   // the Remote's Class tab (Dec 3)
 await R.click("#notesOpen");
 await R.click("text=Start live notes for 1st period");
 await R.click(".lntab:has-text('Send')"); await sleep(300);

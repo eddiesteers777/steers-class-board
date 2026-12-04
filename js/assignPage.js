@@ -11,7 +11,8 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=9";
+import * as C from "./assignCore.js?v=11";
+import { templatesFor, hasFresh } from "./fresh.js?v=2";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=6";
 import { sendToProgress, sigOf } from "./asgSync.js?v=4";
 import * as V from "./vaultCore.js?v=77";
@@ -158,7 +159,7 @@ export async function mountAssign() {
         }
         wrap.append(sec("4", "Settings", st));
         // footer
-        const est = el("p", "asEst"); est.textContent = d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " skill" : " skills") + " · " + d.skills.reduce((s, x) => s + x.pool.length, 0) + " problems to draw from" : "Add at least one skill.";
+        const est = el("p", "asEst"); est.textContent = d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
         const foot = el("div", "asFoot"); foot.append(est);
         const fb = el("div", "asFootBtns");
         fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
@@ -190,13 +191,17 @@ export async function mountAssign() {
             else {
                 const STD = (STANDARDS[d.cls] || { standards: [] }).standards, q = S.q.trim().toLowerCase();
                 STD.filter((s) => !q || (s.code + " " + s.text + " " + (s.domain || "")).toLowerCase().includes(q)).forEach((s) => {
-                    const pool = D.bank.filter((x) => x.std === s.code && inClass(x, d.cls) && S.lv.includes(x.lvl)); if (!pool.length) return;
+                    const pool = D.bank.filter((x) => x.std === s.code && inClass(x, d.cls) && S.lv.includes(x.lvl));
+                    const gen = d.type === "practice" ? templatesFor(s.code, S.lv).map((t) => t.id) : [];   // Dec 4: fresh numbers (practice only for now)
+                    if (!pool.length && !gen.length) return;
                     const have = d.skills.some((x) => x.src === "bank:" + s.code);
                     const row = el("div", "asStd" + (have ? " in" : ""));
                     const t = el("div", "asStdT"); t.append(el("b", null, s.code + (s.critical ? " ★" : "")), el("span", null, short(s.text, 120)), el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => pool.filter((x) => x.lvl === n).length + " " + LEVELS[n].toLowerCase()).join(", ")));
+                    if (gen.length) t.append(el("small", "asFresh", "✦ Fresh numbers: " + gen.length + (gen.length === 1 ? " problem type" : " problem types") + ", new numbers every time"));
+                    else if (hasFresh(s.code) && C.isTest(d.type)) t.append(el("small", "asNote", "Fresh numbers work in Practice for now; quizzes and tests use the bank."));
                     const b = el("div", "asStdB");
-                    b.append(btn("btn ghost sm", "Preview", () => preview({ name: s.code + " " + short(s.text, 50), std: s.code, pool: pool.map(C.cleanItem) })));
-                    b.append(btn("btn" + (have ? " ghost" : "") + " sm", have ? "Added ✓" : "Add", () => { if (have) return; addSkill(d, { src: "bank:" + s.code, name: s.code + " " + short(s.text.split(/[,;.:]/)[0], 70), std: s.code, pool: pool.map(C.cleanItem) }); }));
+                    b.append(btn("btn ghost sm", "Preview", () => preview({ k: "pv", name: s.code + " " + short(s.text, 50), std: s.code, pool: pool.map(C.cleanItem), gen, mix: gen.length ? "mix" : "bank" })));
+                    b.append(btn("btn" + (have ? " ghost" : "") + " sm", have ? "Added ✓" : "Add", () => { if (have) return; addSkill(d, Object.assign({ src: "bank:" + s.code, name: s.code + " " + short(s.text.split(/[,;.:]/)[0], 70), std: s.code, pool: pool.map(C.cleanItem) }, gen.length ? { gen, mix: pool.length ? "mix" : "fresh" } : {})); }));
                     row.append(t, b); ul.append(row);
                 });
                 if (!ul.childNodes.length) ul.append(el("p", "asNote", "No standard matches. Try a code like 8.5 or a word like slope."));
@@ -217,8 +222,14 @@ export async function mountAssign() {
         d.skills.forEach((sk, k) => {
             const r = el("div", "asSk");
             const nm = el("input", "asSkName"); nm.value = sk.name; nm.maxLength = 80; nm.setAttribute("aria-label", "Skill name"); nm.oninput = () => { sk.name = nm.value; };
-            const meta = el("small", null, (sk.std ? "Standard " + sk.std + " · " : "") + (sk.pin >= 0 ? "1 problem for everyone" : sk.pool.length + " problems"));
+            const fr = d.type === "practice" && (sk.gen || []).length && sk.pin < 0;
+            const meta = el("small", null, (sk.std ? "Standard " + sk.std + " · " : "") + (sk.pin >= 0 ? "1 problem for everyone" : fr && sk.mix === "fresh" ? "fresh numbers only" : sk.pool.length + " problems" + (fr && sk.mix !== "bank" ? " + fresh numbers" : "")));
             const ctl = el("div", "asSkCtl");
+            if (fr) {
+                const l = el("label", "asMini asMix"), sel = el("select"); l.append(el("span", null, "Problems"));
+                [["mix", "Bank + fresh numbers"], ["fresh", "Fresh numbers only"], ["bank", "Bank only"]].forEach(([v, t]) => { if (v !== "fresh" && !sk.pool.length && v === "bank") return; const o2 = el("option", null, t); o2.value = v; o2.selected = (sk.mix || "mix") === v; sel.append(o2); });
+                sel.onchange = () => { sk.mix = sel.value; draw(); }; l.append(sel); ctl.append(l);
+            }
             if (d.type === "practice") ctl.append(mini("Need", sk.need || d.opts.need, 1, 10, (v) => { sk.need = v; }));
             if (C.isTest(d.type)) ctl.append(mini("Points", sk.w || 1, 1, 10, (v) => { sk.w = v; }));
             else ctl.append(mini("Weight", sk.w || 1, 1, 5, (v) => { sk.w = v; }));
@@ -241,18 +252,22 @@ export async function mountAssign() {
 
     /* ---------- preview: a problem as a student sees it, another one, pin it ---------- */
     function preview(sk, k) {
-        const dlg = $("prev"); dlg.textContent = ""; let i = sk.pin >= 0 ? sk.pin : Math.floor(Math.random() * sk.pool.length);
+        const dlg = $("prev"); dlg.textContent = "";
+        // Dec 4: a skill with fresh numbers previews those (and bank problems too when mixed); each "Another one" is new
+        const fresh = C.freshOn(sk) && (S.draft ? S.draft.type === "practice" : true), freshPick = () => C.FRESH + Math.floor(Math.random() * 9e8);
+        const pickOne = (not) => { if (fresh && (sk.mix === "fresh" || !sk.pool.length || Math.random() < 0.5)) return freshPick(); if (sk.pool.length < 2) return 0; let j = not; while (j === not) j = Math.floor(Math.random() * sk.pool.length); return j; };
+        let i = sk.pin >= 0 ? sk.pin : fresh && (sk.mix === "fresh" || !sk.pool.length || Math.random() < 0.5) ? freshPick() : Math.floor(Math.random() * sk.pool.length);
         const paint = () => {
-            dlg.textContent = ""; const it = sk.pool[i];
-            const h = el("div", "asPrevH"); h.append(el("b", null, sk.name), el("small", null, "Problem " + (i + 1) + " of " + sk.pool.length + (it.lvl ? " · " + LEVELS[it.lvl] : ""))); dlg.append(h);
+            dlg.textContent = ""; const it = C.itemAt(sk, i); if (!it) { dlg.close(); return; }
+            const h = el("div", "asPrevH"); h.append(el("b", null, sk.name), el("small", null, (C.isFresh(i) ? "✦ Fresh numbers · " + C.freshName(sk, i) : "Problem " + (i + 1) + " of " + sk.pool.length) + (it.lvl ? " · " + LEVELS[it.lvl] : ""))); dlg.append(h);
             dlg.append(mathEl("p", "asPrevQ", it.q));
             if (it.ch && it.ch.length) { const ul = el("ul", "asPrevCh"); it.ch.forEach((c, j) => ul.append(mathEl("li", null, "ABCDE"[j] + ". " + c))); dlg.append(ul); }
             const a = el("p", "asPrevA"); a.append("Answer: "); a.append(V.mathText(it.a)); if (it.al && it.al.length) a.append(el("small", null, "  Also accepted: " + it.al.join(", "))); dlg.append(a);
             const steps = C.stepsOf(it); if (steps.length) { const ol = el("ol", "asPrevSt"); steps.forEach((t) => ol.append(mathEl("li", null, t))); dlg.append(el("p", "asNote", "Worked steps students see after a miss:"), ol); }
             else dlg.append(el("p", "asNote", "No worked steps for this one yet; students see the answer."));
             const row = el("div", "asPrevBtns");
-            row.append(btn("btn ghost", "Another one", () => { if (sk.pool.length > 1) { let j = i; while (j === i) j = Math.floor(Math.random() * sk.pool.length); i = j; } paint(); }));
-            if (k != null && S.draft) {
+            row.append(btn("btn ghost", "Another one", () => { i = pickOne(i); paint(); }));
+            if (k != null && S.draft && !C.isFresh(i)) {
                 if (sk.pin === i) row.append(btn("btn ghost", "Use any problem from this skill", () => { sk.pin = -1; dlg.close(); draw(); }));
                 else row.append(btn("btn ghost", "Use only this problem", () => { sk.pin = i; dlg.close(); draw(); }));
             }
@@ -394,7 +409,7 @@ export async function mountAssign() {
         const box = el("div", "asHist"), check = C.keyCheck(d);
         if (C.isTest(d.type)) {
             const shown = C.shownFor(d, r);
-            r.parts.forEach((x, k) => { const sk = d.skills[k], it = sk.pool[shown[k]]; const row = el("div", "asAtt " + (x.y ? (x.ok ? "ok" : "no") : ""));
+            r.parts.forEach((x, k) => { const sk = d.skills[k], it = C.itemAt(sk, shown[k]); const row = el("div", "asAtt " + (x.y ? (x.ok ? "ok" : "no") : ""));
                 row.append(el("b", null, "Q" + (k + 1))); if (it) row.append(mathEl("span", "asAttQ", it.q)); const y = el("span", "asAttY"); y.append(x.y ? V.mathText(x.y) : "(blank)"); row.append(y);
                 if (it && !x.ok) { const a = el("small"); a.append("Key: "); a.append(V.mathText(it.a)); row.append(a); }
                 if (it && x.y && !x.ok) row.append(btn("btn ghost sm", "Count it", () => countIt(d, k, x.i, x.y)));
@@ -403,12 +418,12 @@ export async function mountAssign() {
             return box;
         }
         if (!r.lg.length) { box.append(el("p", "asNote", "No attempts yet.")); return box; }
-        r.lg.forEach((x) => { const sk = d.skills[+x.k], it = sk && sk.pool[+x.i]; if (!it) return;
+        r.lg.forEach((x) => { const sk = d.skills[+x.k], it = sk && C.itemAt(sk, +x.i); if (!it) return;
             const ok = +x.o !== 3 && check(+x.k, +x.i, x.y), row = el("div", "asAtt " + (+x.o === 3 ? "view" : ok ? "ok" : "no"));
             row.append(el("b", null, short(sk.name, 22)), mathEl("span", "asAttQ", it.q));
             const y = el("span", "asAttY"); if (+x.o === 3) y.append("Viewed the solution"); else y.append(V.mathText(x.y)); row.append(y);
             row.append(el("small", null, (x.t ? x.t + " s" : "") + (x.at ? " · " + new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "")));
-            if (+x.o !== 3 && !ok) row.append(btn("btn ghost sm", "Count it", () => countIt(d, +x.k, +x.i, x.y)));
+            if (+x.o !== 3 && !ok && !C.isFresh(x.i)) row.append(btn("btn ghost sm", "Count it", () => countIt(d, +x.k, +x.i, x.y)));
             box.append(row); });
         return box;
     }
@@ -438,7 +453,7 @@ export async function mountAssign() {
                 const res = { pts: r.points, of: r.of, at: Date.now() };
                 if (r.withFix != null) res.fix = Math.round(r.withFix * 1000) / 1000;
                 const shown = C.shownFor(d, r);
-                if (rel === "answers") res.q = r.parts.map((x, k) => { const it = d.skills[k].pool[shown[k]]; return { q: it ? it.q : "", y: x.y, ok: x.ok, a: it ? it.a : "" }; });
+                if (rel === "answers") res.q = r.parts.map((x, k) => { const it = C.itemAt(d.skills[k], shown[k]); return { q: it ? it.q : "", y: x.y, ok: x.ok, a: it ? it.a : "" }; });
                 writes.push({ path: "asg/" + d.code + "/r/" + id, data: res });
             }));
             if (writes.length) await rooms.many(writes);
