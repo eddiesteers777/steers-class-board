@@ -28,6 +28,13 @@ const NEG = [["Hours of TV", "Test score", 10, "hour", ["point", "points"]],
     ["Days of use", "Gas left (gal)", 2, "day", ["gallon", "gallons"]],
     ["Absences", "Grade (%)", 10, "absence", ["point", "points"]]];
 const NONE = [["Shoe size", "Test score", 10], ["Shirt number", "Goals scored", 2], ["Letters in name", "Test score", 10], ["Birth day of month", "Height (in.)", 10]];
+// "When there are more absences" (a count) but "When screen time is higher": the verb agrees with the axis name
+const MANY = /^(hours|practice hours|weeks|laps|days|absences)\b/i;
+export const whenMore = (X) => (MANY.test(X) ? "When there are more " + X : "When " + X + " is higher");
+export const everyMore = (X) => (MANY.test(X) ? "Every time there are more " + X : "Every time " + X + " goes up");
+const MANYY = /^(goals|savings|calories)\b/i;
+export const tends = (Y) => Y + (MANYY.test(Y) ? " tend" : " tends");
+const goes = (Y) => Y + (MANYY.test(Y) ? " go" : " goes");
 const unit = (u, n) => (Math.abs(n) <= 1 ? u[0] : u[1]);
 
 function stats(P) {
@@ -65,9 +72,14 @@ function quadSSE(P) {   // the best curve y = a + bx + cx², to tell a straight 
     return P.reduce((s, [x, y]) => s + (y - co[0] - co[1] * x - co[2] * x * x) ** 2, 0);
 }
 const sseOf = (P) => { const s = stats(P); return P.reduce((t, [x, y]) => t + (y - s.b - s.m * x) ** 2, 0); };
-const straight = (P) => quadSSE(P) >= 0.6 * sseOf(P) || sseOf(P) / P.length <= 0.3;   // no real bend
+/** The longest run of points (left to right) all on the same side of the best line: a long run means a bend or a step. */
+const runOf = (P) => { const s = stats(P); let best = 0, cur = 0, last = 0; for (const [x, y] of P) { const g = Math.sign(Math.round((y - s.b - s.m * x) * 1e9)); cur = g && g === last ? cur + 1 : g ? 1 : 0; last = g; best = Math.max(best, cur); } return best; };
+const maxOff = (P) => { const s = stats(P); return Math.max(...P.map(([x, y]) => Math.abs(y - s.b - s.m * x))); };
+const straight = (P) => runOf(P) <= 3 && maxOff(P) <= 1.25 && (quadSSE(P) >= 0.7 * sseOf(P) || sseOf(P) / P.length <= 0.3);   // no bend, no steps, every point close
+/** Points spread evenly around a drawn line: at most 60% on one side, and on average close to it (grid squares). */
+const balanced = (P, at) => { const res = P.map(([x, y]) => y - at(x)), up = res.filter((v) => v > 1e-9).length, dn = res.filter((v) => v < -1e-9).length; return Math.max(up, dn) <= 0.6 * (up + dn) && Math.abs(res.reduce((a, v) => a + v, 0) / P.length) <= 0.5; };
 const bent = (P) => quadSSE(P) < 0.25 * sseOf(P) && sseOf(P) / P.length > 0.5;
-const tight = (r, o) => { const P = cloud(r, o); return P && Math.abs(stats(P).r) >= 0.88 && straight(P) ? P : null; };   // a clear straight trend
+const tight = (r, o) => { const P = cloud(r, o); return P && Math.abs(stats(P).r) >= 0.88 && straight(P) && balanced(P, (x) => o.b + o.m * x) ? P : null; };   // a clear straight trend, evenly around the line
 function looFar(P) {   // each point's distance (grid squares) from the best line through all the others
     return P.map((p, i) => { const s = stats(P.filter((_, j) => j !== i)); return Math.abs(p[1] - (s.b + s.m * p[0])); });
 }
@@ -163,12 +175,12 @@ export const TEMPLATES = [
     { id: "8.18.p05", std: "8.18", lvl: 3, pic: "scatter", name: "Which conclusion does the scatter plot support?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), t = trendPts(r, dir, r.int(9, 12)); if (!t) return null;
-            const X = nm(c[0]), Y = nm(c[1]), more = (d) => (d > 0 ? "more" : "less");
-            const say = (d) => "More " + X + " tends to go with " + more(d) + " " + Y + ".";
+            const X = nm(c[0]), Y = nm(c[1]), hl = (d) => (d > 0 ? "higher" : "lower"), ud = (d) => (d > 0 ? "up" : "down"), cap = (t) => t[0].toUpperCase() + t.slice(1);
+            const say = (d) => whenMore(X) + ", " + tends(Y) + " to be " + hl(d) + ".";
             const ans = say(dir);
             return { q: "Which conclusion does the scatter plot support? " + plot(t.P, c), a: ans,
-                ch: choices(r, ans, ["More " + X + " causes " + more(dir) + " " + Y + "." /* association is not cause */, say(-dir) /* read the trend backwards */,
-                    "Every time " + X + " goes up, " + Y + " goes " + (dir > 0 ? "up" : "down") + "." /* a trend is not a rule for every point */]),
+                ch: choices(r, ans, [cap(X) + " going up causes " + Y + " to go " + ud(dir) + "." /* association is not cause */, say(-dir) /* read the trend backwards */,
+                    everyMore(X) + ", " + goes(Y) + " " + (dir > 0 ? "up" : "down") + "." /* a trend is not a rule for every point */]),
                 st: ["Does the data go up or down from left to right?", "A scatter plot shows what tends to happen. It cannot prove one thing causes another, and not every point follows it."] };
         } },
     { id: "8.18.p06", std: "8.18", lvl: 1, pic: "scatter", name: "Find the gap between two clusters",
@@ -219,7 +231,7 @@ export const TEMPLATES = [
         once(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
             const P = cloud(r, { n: r.int(9, 12), m: L.m, b: L.b0, noise: 2 }); if (!P) return null;
-            const res = P.map(([x, y]) => y - (L.b0 + L.m * x)); if (res.some((v) => Math.abs(v) < 0.5)) return null;
+            const res = P.map(([x, y]) => y - (L.b0 + L.m * x)); if (res.some((v) => Math.abs(v) < 0.5) || !balanced(P, (x) => L.b0 + L.m * x)) return null;
             const up = res.filter((v) => v > 0).length, dn = P.length - up; if (up === dn || up < 2 || dn < 2) return null;
             const ys = c[2], ans = String(up);
             return { q: "How many points are above the trend line? " + plot(P, c, { line: lineSpec(L.m, L.b0, ys) }), a: ans,
@@ -227,7 +239,8 @@ export const TEMPLATES = [
                 st: ["Above means higher than the line straight up and down from the point.", "Count only the points over the line."] };
         } },
     { id: "8.19.p04", std: "8.19", lvl: 3, pic: "scatter", name: "Through two points: is it a good line of fit?",
-        make(r) {
+        make(r) { for (let t = 0; t < 6; t++) { const v = this.once(r); if (v) return v; } return null; },
+        once(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
             let P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const side = r.sign(), A = P[0], B = P[P.length - 1];   // the line through the two end points, both pushed to one side
@@ -247,7 +260,7 @@ export const TEMPLATES = [
             let P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const i = r.int(2, P.length - 3), fy = Math.round(L.b0 + L.m * P[i][0]) + r.pick([-4, 4]); if (fy < 0 || fy > 10) return null;
             P = P.map((p, j) => (j === i ? [p[0], fy] : p));
-            const d = P.map(([x, y]) => Math.abs(y - (L.b0 + L.m * x))); if (Math.max(...d.filter((_, j) => j !== i)) > Math.min(1.5, d[i] - 2)) return null;
+            const d = P.map(([x, y]) => Math.abs(y - (L.b0 + L.m * x))); if (Math.max(...d.filter((_, j) => j !== i)) > Math.min(1.5, d[i] - 2) || !balanced(P.filter((_, j) => j !== i), (x) => L.b0 + L.m * x)) return null;
             const ys = c[2], sc = (p) => pt([p[0], p[1] * ys]), rest = P.filter((_, j) => j !== i), ans = sc(P[i]);
             const hi = rest.reduce((a, p) => (p[1] > a[1] ? p : a)), lo = rest.reduce((a, p) => (p[1] < a[1] ? p : a));
             return { q: "Which point is farthest from the trend line? " + plot(P, c, { line: lineSpec(L.m, L.b0, ys) }), a: ans,
@@ -288,11 +301,11 @@ export const TEMPLATES = [
             const P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const ys = c[2], s = F(L.m * 2 * ys, 2), B = F(L.b0 * ys), u = c[4];
             if (L.b0 === 0 || Math.abs(s.n) === s.d) return null;
-            const val = (f) => Math.abs(f.n) / f.d, say = (f, d) => "About " + frac(F(Math.abs(f.n), f.d)) + " " + unit(u, val(f)) + " " + d + " for each " + c[3];
-            const D = dir > 0 ? "more" : "fewer", O = dir > 0 ? "fewer" : "more", ans = say(s, D);
+            const val = (f) => Math.abs(f.n) / f.d, say = (f, d) => "Goes " + d + " about " + frac(F(Math.abs(f.n), f.d)) + " " + unit(u, val(f)) + " for each " + c[3];
+            const D = dir > 0 ? "up" : "down", O = dir > 0 ? "down" : "up", ans = say(s, D);
             return { q: "What does the slope of the trend line mean? " + plot(P, c, { line: lineSpec(L.m, L.b0, ys) }), a: ans,
                 ch: choices(r, ans, [say(F(s.d, s.n), D) /* run over rise */, say(B, D) /* used the y-intercept */, say(s, O) /* the wrong direction */]),
-                st: ["Slope = rise ÷ run: how much y changes for each 1 across.", "Use two points where the line crosses grid corners. Going down to the right means fewer."] };
+                st: ["Slope = rise ÷ run: how much y changes for each 1 across.", "Use two points where the line crosses grid corners. A line going down to the right means y goes down."] };
         } },
     { id: "8.20.p03", std: "8.20", lvl: 2, pic: "scatter", name: "What does the y-intercept mean?",
         make(r) {
@@ -329,7 +342,7 @@ export const TEMPLATES = [
     { id: "8.20.p06", std: "8.20", lvl: 2, pic: "scatter", name: "How far is a data point from the prediction?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0, noise: 2 }); if (!P) return null;
+            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0, noise: 2 }); if (!P || !balanced(P, (x) => L.b0 + L.m * x)) return null;
             const ys = c[2], k = r.int(2, 9), dot = P.find(([x]) => x === k); if (!dot) return null;
             const d = R2((dot[1] - (L.b0 + L.m * k)) * ys), u = c[4]; if (!Number.isInteger(d) || Math.abs(d) < ys) return null;
             const say = (v, w) => S(v) + " " + unit(u, v) + " " + w + " the prediction", ans = say(Math.abs(d), d > 0 ? "above" : "below");
@@ -383,7 +396,7 @@ export const TEMPLATES = [
             const wrong = yes ? [N(k1, k2) /* compared counts as if they were percents */, A(p2, p1) /* percents matched to the wrong group */, pctOK(k1, k1 + k2) && pctOK(k2, k1 + k2) ? A(P100(k1, k1 + k2), P100(k2, k1 + k2)) : null /* divided by the column total */, A(k1, k2) /* counts written as percents */]
                 : ["Association: more of " + (k1 > k2 ? g1 : g2) + " chose " + col /* raw counts with different group sizes */, A(p1, p2) /* any difference called an association */, A(k1, k2) /* counts written as percents */];
             return { q: "Is there an association between the group and choosing " + col + "? " + twTable(ctx, cells), a: ans,
-                ch: choices(r, ans, wrong), st: ["The groups are different sizes, so compare percents, not counts.", "Find the percent of each row that chose " + col + ". Far apart means an association; close means none."] };
+                ch: choices(r, ans, wrong), st: ["The groups are different sizes, so compare percents, not counts.", "Find the percent of each row that chose " + col + ". 20 points or more apart means an association; 5 points or less apart means none."] };
         } },
     { id: "8.21.p05", std: "8.21", lvl: 1, pic: "table", name: "Find the missing number in a two-way table",
         make(r) {
