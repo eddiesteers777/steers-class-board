@@ -1,0 +1,57 @@
+// Fresh numbers in review games (Phase 4a/4b, Dec 4, 2026). Every template, many times over: the game question the
+// Question Maker saves (js/freshGames.js) and the exit question the Remote builds (js/liveRoom.js bankQ) go through
+// Vault Raid's own code (vaultCore gameQuestion + checkAnswer): the right answer is taken, every wrong choice is turned
+// down, the question fits the game's limits. Then whole sets: n per standard, no repeats, standards in order.
+// node tools/fresh/games.test.mjs [per template, default 300]
+import assert from "node:assert/strict";
+const root = new URL("../../", import.meta.url).href;
+const V = await import(root + "js/vaultCore.js"), F = await import(root + "js/fresh.js"), G = await import(root + "js/freshGames.js");
+const N = +(process.argv[2] || 300);
+let checked = 0; const bad = [];
+// the Remote's exit-question conversion (js/liveRoom.js bankQ), copied so this test needs no page
+const bankText = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/\{([^{}/]+)\/([^{}/]+)\}/g, "$1/$2").replace(/§/g, "$").trim();
+const bankShown = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/§/g, "$");
+function exitQ(p) { const ch = p.ch.map(bankText).slice(0, 5); return { q: bankShown(p.q).slice(0, 400), a: bankText(p.a).slice(0, 200), al: [], ch, c: "AL " + p.std }; }
+function check(q, tag) {
+    if (!q.ch || q.ch.length !== 4) bad.push(tag + ": not 4 choices");
+    else {
+        if (!q.ch.includes(q.a)) bad.push(tag + ": the answer is not a choice: " + q.a);
+        if (!V.checkAnswer(q, q.a)) bad.push(tag + ": right answer turned down: " + q.a);
+        q.ch.filter((c) => c !== q.a).forEach((c) => { if (V.checkAnswer(q, c)) bad.push(tag + ": wrong choice taken: " + c + " (answer " + q.a + ")"); });
+        if (new Set(q.ch).size !== q.ch.length) bad.push(tag + ": two choices the same");
+    }
+    if (/undefined|NaN|\[object/.test(q.q + q.a + (q.ch || []).join())) bad.push(tag + ": broken text");
+    checked++;
+}
+for (const t of F.TEMPLATES) for (let i = 0; i < N; i++) {
+    const p = F.build(t.id, "g|" + i); if (!p) { bad.push(t.id + " #" + i + ": no problem"); continue; }
+    const g = G.gameQ(p);
+    // as the Maker saves it (toDoc: ch trimmed, at most 5) and Vault Raid reads it (gameQuestion)
+    const clue = { p: 100, q: g.q.trim(), a: g.a.trim(), ch: g.ch.map((c) => c.trim()).filter(Boolean).slice(0, 5), st: g.st };
+    check(V.gameQuestion(clue, "AL " + p.std), t.id + " #" + i + " game");
+    check(exitQ(p), t.id + " #" + i + " exit");
+}
+assert.deepEqual(bad.slice(0, 10), [], bad.slice(0, 10).join("\n"));
+console.log("game and exit questions through Vault Raid's checker:", checked, "all right answers taken, all wrong choices turned down");
+
+// whole sets
+const sets = [["7th", 4], ["8th", 6], ["8th-acc", 5]];
+for (const [cls, n] of sets) for (const levels of ["sub", "mixed", "stretch"]) for (let r = 0; r < 40; r++) {
+    const codes = G.freshStdsFor(cls), list = G.freshQuestions({ codes, n, levels, seed: cls + levels + r });
+    const tag = cls + " " + levels + " #" + r;
+    codes.forEach((c) => {
+        const mine = list.filter((x) => x.std === c);
+        if (mine.length !== n) bad.push(tag + " " + c + ": " + mine.length + " questions, wanted " + n);
+        if (new Set(mine.map((x) => x.q)).size !== mine.length || new Set(mine.map((x) => x.a)).size !== mine.length) bad.push(tag + " " + c + ": a repeat");
+        if (mine.some((x) => !G.LEVELS[levels].includes(x.lvl))) bad.push(tag + " " + c + ": a level not asked for");
+        if (mine.some((x, i) => i && x.lvl < mine[i - 1].lvl)) bad.push(tag + " " + c + ": not easiest first");
+        if (n >= 4 && new Set(mine.map((x) => x.t)).size < Math.min(n, F.templatesFor(c, G.LEVELS[levels]).length)) bad.push(tag + " " + c + ": problem types repeat before all are used");
+    });
+    if (list.map((x) => x.std).join() !== [...list.map((x) => x.std)].sort((a, b) => codes.indexOf(a) - codes.indexOf(b)).join()) bad.push(tag + ": standards out of order");
+}
+assert.deepEqual(G.freshStdsFor("7th"), ["7.4", "7.5", "7.9"]); assert.deepEqual(G.freshStdsFor("8th"), ["8.11"]); assert.deepEqual(G.freshStdsFor("8th-acc"), ["8.11", "Alg I.11", "Alg I.13"]);
+const a = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "x" }), b = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "y" });
+if (a.map((x) => x.q).join() === b.map((x) => x.q).join()) bad.push("Make another gives the same numbers");
+assert.deepEqual(bad.slice(0, 10), [], bad.slice(0, 10).join("\n"));
+console.log("sets: 360 made (7th, 8th, 8th Accelerated × 3 levels × 40), right counts, no repeats, easiest first, every type used before one repeats");
+console.log("fresh games: all checks passed");

@@ -74,9 +74,10 @@ const setKey = (per) => "anchorboard-vset:" + per;
 /** The teacher's last pick for a period on this device ("" when none). */
 /* Nov 30: each week's own sets ("Week 6 Review, 8th Grade"), made from the week file (js/weekSets.js) and listed beside the
    saved ones. Nothing is written until a room opens with one; then it is saved like any other set. */
-let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null;   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
+let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null, FRESH = null;   // FRESH: js/fresh.js, for fresh-number exit questions (Phase 4b)   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
 function wantBank() {
     if (bankAsked) return; bankAsked = true;
+    import("./fresh.js?v=2").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
     Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
         .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
 }
@@ -726,8 +727,17 @@ function exitPicker(p) {
 const LET = "ABCDE";
 const bankText = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/\{([^{}/]+)\/([^{}/]+)\}/g, "$1/$2").replace(/§/g, "$").trim();
 const bankShown = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/§/g, "$");
+/* Phase 4b (Dec 4): fresh numbers on the exit ticket, picked as "f:<template>#<seed>". The Remote builds the problem
+   (js/fresh.js) and keeps it on the ticket (H.exit.qs); students get only the question and its choices, as with any
+   exit question, and the Remote checks the answer. */
+const freshMade = new Map();
+function freshX(key) {
+    if (!FRESH) return null;
+    if (!freshMade.has(key)) { const k = String(key).slice(2), at = k.indexOf("#"), p = at > 0 ? FRESH.build(k.slice(0, at), k.slice(at + 1)) : null; freshMade.set(key, p ? { std: p.std, part: p.part || "", q: p.q, a: p.a, choices: p.ch, lvl: p.lvl } : null); }
+    return freshMade.get(key);
+}
 function bankQ(key) {
-    const x = BANK && BANK.get(String(key).slice(2)); if (!x) return null;
+    const x = String(key).startsWith("f:") ? freshX(key) : BANK && BANK.get(String(key).slice(2)); if (!x) return null;
     const ch = Array.isArray(x.choices) && x.choices.length >= 2 ? x.choices.map(bankText).slice(0, 5) : null;
     let a = bankText(x.a); const al = [];
     if (ch && !ch.includes(a)) { const k = LET.indexOf(a.toUpperCase()); a = k >= 0 && ch[k] ? ch[k] : a; }
@@ -758,6 +768,29 @@ function bankPicker(p) {
         const b = btn("vrexpq" + (on ? " on" : "") + (inGame ? "" : " fresh"), null, () => { exPick = on ? exPick.filter((y) => y !== key) : exPick.concat([key]); panelSig = ""; drawLivePanel(true); });
         b.dataset.id = key; b.disabled = full; b.setAttribute("aria-pressed", String(on));
         b.append(el("i", "vrexpbox", on ? String(exPick.indexOf(key) + 1) : ""), mathEl("span", "vrexpt", q.q), el("small", null, ["", "Level 1 · on-ramp", "Level 2 · on level", "Level 3 · stretch"][x.lvl || 2] + (inGame ? " · in this game" : " · new to them") + (q.ch ? " · multiple choice" : "")));
+        g.append(b);
+    });
+    p.append(g);
+    freshPicker(p);
+}
+let frSeeds = {};
+const frSeed = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+/** Fresh numbers for the chosen standard: one new problem per problem type; "New numbers" draws them all again. */
+function freshPicker(p) {
+    if (!FRESH || !FRESH.hasFresh(exStd)) return;
+    const temps = FRESH.templatesFor(exStd).slice().sort((a, b) => a.lvl - b.lvl);
+    const head = el("div", "gpbtns vrexpbar");
+    head.append(el("b", null, "Fresh numbers for " + exStd), btn("btn ghost", "New numbers", () => { frSeeds = {}; panelSig = ""; drawLivePanel(true); }));
+    p.append(head);
+    const g = el("div", "vrexpbank vrexpfresh"); g.dataset.id = "fresh:" + exStd;
+    temps.forEach((t) => {
+        const picked = exPick.find((y) => typeof y === "string" && y.startsWith("f:" + t.id + "#"));
+        const key = picked || "f:" + t.id + "#" + (frSeeds[t.id] = frSeeds[t.id] || frSeed()), q = bankQ(key);
+        if (!q) return;
+        const on = !!picked, full = !on && exPick.length >= EXIT_MAX;
+        const b = btn("vrexpq fresh" + (on ? " on" : ""), null, () => { exPick = on ? exPick.filter((y) => y !== key) : exPick.concat([key]); panelSig = ""; drawLivePanel(true); });
+        b.dataset.id = key; b.disabled = full; b.setAttribute("aria-pressed", String(on));
+        b.append(el("i", "vrexpbox", on ? String(exPick.indexOf(key) + 1) : ""), mathEl("span", "vrexpt", q.q), el("small", null, ["", "Level 1 · on-ramp", "Level 2 · on level", "Level 3 · stretch"][t.lvl || 2] + " · new numbers"));
         g.append(b);
     });
     p.append(g);
