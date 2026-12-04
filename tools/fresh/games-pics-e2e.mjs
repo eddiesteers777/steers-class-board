@@ -224,7 +224,9 @@ for (const kind of KINDS) {
   if (kind === "board") { for (const pg of [A1, board]) { const tile = pg.locator(".gtile:not(.used)").first(); if (!(await board.$(".gq")) && await tile.count()) { await tile.click().catch(() => {}); await sleep(2500); } } }
   if (kind === "wheel") { const sp = A1.locator("button:has-text('Spin')").first(); if (await sp.count()) { await sp.click(); await sleep(5000); } }
   if (kind === "tiles") { await A1.fill("input[aria-label='Mystery phrase']", "slope").catch(() => {}); await A1.click("button:has-text('Hide it and start')").catch(() => {}); await sleep(2500); }
-  if (kind === "rapid") { await A1.click("button:has-text('Start the round')").catch(() => {}); await sleep(2500); }
+  if (kind === "rapid") {   // Dec 4: one run's tap came before the button was ready, so the round never started: wait for it and try again
+    for (let tr = 0; tr < 4 && !(await board.$(".gq")); tr++) { const st = A1.locator("button:has-text('Start the round')").first(); await st.waitFor({ timeout: 8000 }).catch(() => {}); await st.click().catch(() => {}); await sleep(2500); }
+  }
   const all = [], seenQ = new Set();
   for (let step = 0; step < (kind === "board" || kind === "race" ? 9 : 1); step++) {
     await sleep(800);

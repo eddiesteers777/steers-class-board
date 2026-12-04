@@ -285,7 +285,7 @@ for (const t of TEMPLATES) {
     const share = pos.map((n) => n / made);
     const tol = Math.max(0.05, 3.5 * Math.sqrt(0.1875 / made)); if (share.some((s) => Math.abs(s - 0.25) > tol)) bad(t.id, "answer positions uneven: " + share.map((s) => Math.round(s * 100) + "%").join(" "));
     // 7. variety: how many different problems N seeds made
-    const seen = new Set(); for (let i = 0; i < N; i++) { const b = build(t.id, "test" + i); seen.add(b.q + "¦" + b.ch.slice().sort().join("|")); }
+    const seen = new Set(); for (let i = 0; i < N; i++) { const b = build(t.id, "test" + i); if (!b) continue; seen.add(b.q + "¦" + b.ch.slice().sort().join("|")); }
     if (seen.size < Math.min(N, 40) * 0.6) bad(t.id, "too little variety: " + seen.size + " different problems from " + N);
     console.log((fails ? "     " : "ok   ") + t.id + " L" + t.lvl + " " + t.name + ": " + made + " problems, " + seen.size + " different, answer at A-D " + share.map((s) => Math.round(s * 100) + "%").join("/"));
 }
