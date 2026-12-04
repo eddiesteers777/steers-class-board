@@ -161,7 +161,7 @@ const pickStds = async (cls, want) => {
     await p.$$eval(".ws-std", (labs, w) => labs.forEach((l) => { const cb = l.querySelector("input"), code = l.querySelector("b").textContent; if (cb.checked !== w.includes(code)) cb.click(); }), want);
     await p.click("#pick");
 };
-await pickStds("7th", ["7.6"]);
+await pickStds("7th", ["7.10"]);   // Phase 7A gave 7.6 fresh numbers; 7.10 (needs a picture) has none yet
 assert.ok(await p.$eval("#srcRow", (x) => x.hidden), "no Problems picker without templates"); checks++;
 await pickStds("7th", ["7.4", "7.5"]);
 assert.ok(!(await p.$eval("#srcRow", (x) => x.hidden)), "Problems picker shows"); checks++;
