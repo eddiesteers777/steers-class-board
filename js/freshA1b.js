@@ -32,7 +32,8 @@ function poly(cs, v = "x") {
 const bin = (a, p, v = "x") => "(" + (a === 1 ? "" : a) + v + (p < 0 ? " − " : " + ") + Math.abs(p) + ")";
 /** x + p written as a term inside parentheses: x + 3, x − 3 */
 const xp = (p, v = "x") => v + (p < 0 ? " − " : " + ") + Math.abs(p);
-const pct = (n) => decimal(F(n, 1)) + "%";
+/** a leading coefficient: 1 → "", −1 → "−", else the number */
+const lc = (a) => (a === 1 ? "" : a === -1 ? "−" : S(a));
 
 export const TEMPLATES = [
     /* ===== Alg I.1: what a fraction exponent means ===== */
@@ -90,7 +91,7 @@ export const TEMPLATES = [
         } },
     { id: "AlgI.1.g06", std: "Alg I.1", lvl: 3, name: "Find the mistake: a fraction exponent is not a fraction of the number",
         make(r) {
-            const [n, k, m] = r.pick([[2, 2, 3], [2, 4, 3], [2, 6, 3], [2, 2, 5], [3, 3, 2], [3, 3, 4], [4, 2, 3], [4, 2, 5]]);
+            const [n, k, m] = r.pick([[2, 4, 3], [2, 6, 3], [2, 8, 3], [2, 10, 3], [2, 4, 5], [3, 3, 2], [3, 3, 4], [3, 6, 2], [4, 2, 3], [4, 2, 5]]);
             const b = k ** n, wrong = (b * m) / n, right = k ** m, who = r.pick(NAMES), e = b + "^{{" + m + "/" + n + "}}";
             const ans = "It is " + right + ": (" + ROOT[n] + b + ")" + sup(m) + " = " + k + sup(m);
             return { q: who + " says " + e + " = " + wrong + " because {" + m + "/" + n + "} of " + b + " is " + wrong + ". What is the value, and why?", a: ans,
@@ -112,14 +113,14 @@ export const TEMPLATES = [
             const c = r.int(2, 9), k = r.int(2, 6), ans = c + pw("x", I(k));
             return { q: "Simplify: √(" + c * c + "x" + sup(2 * k) + "). Assume x ≥ 0.", a: ans,
                 ch: choices(r, ans, [c * c + pw("x", I(k)) /* took the root of x only */, c + pw("x", I(2 * k - 2)) /* subtracted 2 from the power */, c + pw("x", I(2 * k)) /* left the power */], [2 * c + pw("x", I(k)), c + pw("x", I(k * k))]),
-                st: ["The square root of " + c * c + " is " + c + ".", "√(x" + sup(2 * k) + ") is x to half the power: (x^{{1/2}})… multiply " + 2 * k + " by {1/2}."] };
+                st: ["The square root of " + c * c + " is " + c + ".", "√(x" + sup(2 * k) + ") is (x" + sup(2 * k) + ")^{{1/2}}: multiply the power " + 2 * k + " by {1/2}."] };
         } },
     { id: "AlgI.2.g03", std: "Alg I.2", lvl: 2, name: "Multiply powers with fraction exponents",
         make(r) {
             const e1 = F(r.int(1, 5), r.pick([2, 3, 4, 6])), e2 = F(r.int(1, 5), r.pick([2, 3, 4, 6])); if (e1.d === 1 || e2.d === 1) return null;
             const s = add(e1, e2), ans = pw("x", s);
             return { q: "Simplify: " + pw("x", e1) + " · " + pw("x", e2), a: ans,
-                ch: choices(r, ans, [pw("x", mul(e1, e2)) /* multiplied the exponents */, pw("x", F(e1.n + e2.n, e1.d + e2.d)) /* added tops and bottoms */, pw("x", F(e1.n + e2.n, e1.d * e2.d)) /* added only the tops */], [pw("x", sub(e1, e2).n > 0 ? sub(e1, e2) : sub(e2, e1))]),
+                ch: choices(r, ans, [pw("x", mul(e1, e2)) /* multiplied the exponents */, pw("x", F(e1.n + e2.n, e1.d + e2.d)) /* added tops and bottoms */, pw("x", F(e1.n + e2.n, e1.d * e2.d)) /* added only the tops */], [sub(e1, e2).n ? pw("x", sub(e1, e2).n > 0 ? sub(e1, e2) : sub(e2, e1)) : null]),
                 st: ["Same base, multiplying: add the exponents.", "Add the fractions with a common denominator, then simplify."] };
         } },
     { id: "AlgI.2.g04", std: "Alg I.2", lvl: 2, name: "Power of a power with a fraction exponent",
@@ -128,7 +129,7 @@ export const TEMPLATES = [
             const ans = pw("x", mul(e, I(c)));
             return { q: "Simplify: (" + pw("x", e) + ")" + sup(c), a: ans,
                 ch: choices(r, ans, [pw("x", add(e, I(c))) /* added the exponents */, pw("x", F(e.n, e.d * c)) /* divided by the power */, pw("x", F(e.n + c, e.d)) /* added to the top */], [pw("x", e), pw("x", F(e.n * c, e.d * e.d))]),
-                st: ["A power of a power: multiply the exponents.", "Multiply " + frac(e) + " by " + c + " and simplify."] };
+                st: ["A power of a power: multiply the exponents.", "Multiply " + frac(e, { mixed: false }) + " by " + c + " and simplify."] };
         } },
     { id: "AlgI.2.g05", std: "Alg I.2", lvl: 2, name: "Take out what you can from a root",
         make(r) {
@@ -187,7 +188,7 @@ export const TEMPLATES = [
             const kind = r.pick(["off", "off", "tax", "up"]);
             const d = kind === "off" ? r.pick([5, 10, 15, 20, 25, 30, 35, 40]) : kind === "tax" ? r.int(4, 10) : r.pick([20, 25, 30, 40, 50]);
             const m = decimal(F(kind === "off" ? 100 - d : 100 + d, 100)), item = r.pick(["jacket", "game", "lamp", "bike", "backpack"]);
-            const ctx = kind === "off" ? "On sale, a " + item + " that costs p dollars is " + m + "p." : kind === "tax" ? "With sales tax, a " + item + " that costs p dollars is " + m + "p." : "A store buys a " + item + " for p dollars and sells it for " + m + "p.";
+            const ctx = kind === "off" ? "On sale, a " + item + " that costs p dollars is " + m + "p." : kind === "tax" ? "With sales tax, a " + item + " that costs p dollars is " + m + "p." : "Next year, a " + item + " that costs p dollars now will cost " + m + "p.";
             let ans, wr;
             if (kind === "off") { ans = "You pay " + (100 - d) + "% of the price: " + d + "% off"; wr = ["You save " + (100 - d) + "% of the price" /* read the multiplier as the discount */, "The price drops by §" + m /* subtracted */, "You pay " + d + "% of the price" /* mixed up paid and saved */]; }
             else { ans = "You pay " + (100 + d) + "% of the price: " + d + "% more"; wr = ["You pay " + d + "% of the price" /* only the extra */, "The price goes up by §" + m /* added */, "You pay " + (100 + d) + "% more than the price" /* the whole multiplier as the increase */]; }
@@ -229,12 +230,12 @@ export const TEMPLATES = [
         } },
     { id: "AlgI.5.g02", std: "Alg I.5", lvl: 3, name: "Factor x⁴ − k⁴ completely",
         make(r) {
-            const a = r.pick([1, 1, 2, 3]), k = r.int(1, 3); if (gcd(a, k) !== 1) return null;
-            const A = a === 1 ? "x" : a + "x", A2 = (a === 1 ? "" : a * a) + "x²", K2 = k * k, E = (a === 1 ? "" : a ** 4) + "x⁴ − " + k ** 4;
+            const a = r.pick([1, 1, 2, 3, 4, 5]), k = r.int(1, 5), v = r.pick(["x", "y", "m"]); if (gcd(a, k) !== 1) return null;
+            const A = (a === 1 ? "" : a) + v, A2 = (a === 1 ? "" : a * a) + v + "²", K2 = k * k, E = (a === 1 ? "" : a ** 4) + v + "⁴ − " + k ** 4;
             const ans = "(" + A2 + " + " + K2 + ")(" + A + " + " + k + ")(" + A + " − " + k + ")";
             return { q: "Factor completely: " + E, a: ans,
                 ch: choices(r, ans, ["(" + A2 + " − " + K2 + ")²" /* a square, not a difference of squares */, "(" + A2 + " + " + K2 + ")(" + A + " + " + k + ")²" /* the difference written as a square of a sum */, "(" + A2 + " + " + K2 + ")(" + A + " − " + k + ")²" /* the difference written as a square of a difference */]),
-                st: ["See it as a difference of squares: (" + A2 + ")² − (" + K2 + ")².", "One of the two factors is a difference of squares again: factor it too. A sum of squares does not factor."] };
+                st: ["See it as a difference of squares: (" + A2 + ")² − " + K2 + "².", "One of the two factors is a difference of squares again: factor it too. A sum of squares does not factor."] };
         } },
     { id: "AlgI.5.g03", std: "Alg I.5", lvl: 1, name: "Factor out the greatest common factor",
         make(r) {
@@ -243,7 +244,7 @@ export const TEMPLATES = [
             const Q = mono(g * u, e1) + " + " + mono(g * v, e2), out = g + "x" + (e2 > 1 ? sup(e2) : ""), inner = (x, y) => "(" + x + " + " + y + ")";
             const ans = out + inner(mono(u, dd), v);
             return { q: "Factor out the greatest common factor: " + Q, a: ans,
-                ch: choices(r, ans, [out + inner(mono(u, dd), g * v) /* didn't divide the last term */, out + inner(mono(u, e1), v) /* didn't subtract the powers */, "x" + (e2 > 1 ? sup(e2) : "") + inner(mono(g * u, dd), v) /* took out only the x part */], [out + inner(mono(u, dd + 1), v)]),
+                ch: choices(r, ans, [out + inner(mono(u, dd), g * v) /* didn't divide the last term */, out + inner(mono(u, e1), v) /* didn't subtract the powers */, out + inner(mono(u, dd), v + "x") /* x² ÷ x² written as x instead of 1 */], [out + inner(mono(u, dd + 1), v)]),
                 st: ["Find the greatest number that divides " + g * u + " and " + g * v + ", and the smallest power of x in both terms.", "Divide each term by that factor and write what is left in parentheses."] };
         } },
     { id: "AlgI.5.g04", std: "Alg I.5", lvl: 2, name: "Rewrite a perfect-square trinomial as a square",
@@ -292,7 +293,7 @@ export const TEMPLATES = [
             const bad = "y = (" + xp(p) + ")(" + xp(q) + ")", ask = r.pick(["zeros", "vertex", "y-intercept"]);
             const C = { zeros: "Factored: " + fact, vertex: "Vertex: " + vert, "y-intercept": "Standard: " + std };
             const ans = C[ask];
-            return { q: "Three forms of the same quadratic are shown in the choices (and one with a mistake). Which shows its " + ask + " right away?", a: ans,
+            return { q: "Which choice is a correct form of " + (ask === "y-intercept" ? vert : std) + " that shows its " + ask + " right away?", a: ans,
                 ch: choices(r, ans, [...Object.keys(C).filter((x) => x !== ask).map((x) => C[x]), "Factored: " + bad /* zeros with the wrong signs */]),
                 st: ["Factored form a(x − p)(x − q) shows the zeros p and q. Vertex form a(x − h)² + k shows the vertex (h, k).", "Standard form ax² + bx + c shows the y-intercept c."] };
         } },
@@ -300,7 +301,7 @@ export const TEMPLATES = [
         make(r) {
             const a = r.pick([1, 1, 2, 3, -1]), p = r.signed(1, 9), q = r.signed(1, 9); if (p === q || p === -q) return null;
             const Z = (u, v) => { const [s, t] = u < v ? [u, v] : [v, u]; return "x = " + S(s) + " and x = " + S(t); };
-            const ans = Z(p, q), E = "y = " + (a === 1 ? "" : a === -1 ? "−" : a) + "(" + xp(-p) + ")(" + xp(-q) + ")";
+            const ans = Z(p, q), E = "y = " + lc(a) + "(" + xp(-p) + ")(" + xp(-q) + ")";
             return { q: "What are the zeros of " + E + "?", a: ans,
                 ch: choices(r, ans, [Z(-p, -q) /* read the signs as written */, Z(p, -q) /* one sign wrong */, Z(-p, q)], [Math.abs(a) !== 1 ? Z(a, p) : Z(0, p)]),
                 st: ["A zero makes y = 0, so one of the factors must be 0.", "Set each factor equal to 0 and solve: x − p = 0 gives x = p."] };
@@ -308,7 +309,7 @@ export const TEMPLATES = [
     { id: "AlgI.6.g03", std: "Alg I.6", lvl: 2, name: "Read the vertex from vertex form",
         make(r) {
             const a = r.pick([1, 2, 3, -1, -2]), h = r.signed(1, 9), k = r.signed(1, 9); if (Math.abs(h) === Math.abs(k)) return null;
-            const P = (x, y) => "(" + S(x) + ", " + S(y) + ")", ans = P(h, k), E = "y = " + (a === 1 ? "" : a === -1 ? "−" : a) + "(" + xp(-h) + ")² " + (k < 0 ? "− " : "+ ") + Math.abs(k);
+            const P = (x, y) => "(" + S(x) + ", " + S(y) + ")", ans = P(h, k), E = "y = " + lc(a) + "(" + xp(-h) + ")² " + (k < 0 ? "− " : "+ ") + Math.abs(k);
             return { q: "What is the vertex of " + E + "?", a: ans,
                 ch: choices(r, ans, [P(-h, k) /* the sign inside the parentheses */, P(k, h) /* swapped */, P(h, -k)], [P(-h, -k)]),
                 st: ["Vertex form is a(x − h)² + k, and the vertex is (h, k).", "Inside the parentheses it says x minus h: x + 3 is x − (−3)."] };
@@ -401,6 +402,6 @@ export const TEMPLATES = [
             const full = poly([b, c, a * b, a * c]), ans = "A polynomial: " + full;
             return { q: "Is (x² + " + a + ")(" + xp(c).replace("x", b + "x") + ") a polynomial? Multiply it out to decide.", a: ans,
                 ch: choices(r, ans, ["A polynomial: " + poly([b, 0, 0, a * c]) /* multiplied only firsts and lasts */, "Not a polynomial: a product still has parentheses" /* closure: products of polynomials are polynomials */, "Not a polynomial: x² times x makes x³"]),
-                st: ["Polynomials are closed under multiplication: multiply every pair of terms.", "x² · " + b + "x, x² · " + S(c) + ", " + a + " · " + b + "x, " + a + " · " + S(c) + "."] };
+                st: ["Polynomials are closed under multiplication: multiply every pair of terms.", "x² · " + b + "x, x² · " + (c < 0 ? "(" + S(c) + ")" : S(c)) + ", " + a + " · " + b + "x, " + a + " · " + (c < 0 ? "(" + S(c) + ")" : S(c)) + "."] };
         } },
 ];
