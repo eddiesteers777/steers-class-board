@@ -516,7 +516,7 @@ export function buildSpiral(items, o) {
 /* Graph Gallery: the bank's picture questions ([[graph]], [[table]], [[map]]; js/stdPictures.js) as cards; circle the answer. */
 export function buildGallery(items, o) {
     const r = rng(o.seed), lv = LEVELS[o.levels] || LEVELS.sub, N = 6;
-    const ok = (x) => x && x.q && /\[\[(graph|table|map|nline)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160;
+    const ok = (x) => x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160;
     const seen = new Set(), all = byLevel(items.filter(ok), lv, r).filter((x) => { const k = x.id || x.q; if (seen.has(k)) return false; seen.add(k); return true; });
     // fresh numbers (Phase 5): spread the cards over the problem types first (bank problems have no type, so nothing changes for them)
     const types = new Set(all.map((x) => x.t || x.id)).size, cap = Math.ceil(N / Math.max(1, types)), per = {}, first = all.filter((x) => { const t = x.t || x.id; per[t] = (per[t] || 0) + 1; return per[t] <= cap; }).slice(0, N);
@@ -573,7 +573,7 @@ const FIT = {
     shootout: [(x) => fits(x, { q: 140, a: 22 }), 12, "short answers"],
     mast: [(x) => fits(x, { q: 120, a: 18 }), 9, "on-ramp, on-level and stretch problems on each standard"],
     spiral: [(x) => fits(x, { q: 150, a: 22 }), 3, "standards marked Taught earlier"],
-    gallery: [(x) => x && x.q && /\[\[(graph|table|map|nline)\b/.test(x.q) && !!mcOf(x), 4, "picture questions (a graph, table or mapping diagram in the question)"],
+    gallery: [(x) => x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && !!mcOf(x), 4, "picture questions (a graph, table or mapping diagram in the question)"],
 };
 /** Fresh numbers (Phase 3, Dec 4): the exact test each style's builder puts a problem through, so a printed set can make
     sure every version's problem in a slot fits the style (then every version keeps the same problem types in the same order). */
@@ -591,7 +591,7 @@ const STRICT = {
     shootout: (x) => fits(x, { q: 140, a: 22 }),
     mast: (x) => fits(x, { q: 120, a: 18 }),
     spiral: (x) => fits(x, { q: 150, a: 22 }),
-    gallery: (x) => !!(x && x.q && /\[\[(graph|table|map|nline)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160),   // Phase 5: picture templates (js/freshPics.js)
+    gallery: (x) => !!(x && x.q && /\[\[(graph|table|map|nline|dots|box|scatter|angle)\b/.test(x.q) && mcOf(x) && plainLen(x.q.replace(/\[\[[\s\S]*?\]\]/g, "")) <= 160),   // Phase 5: picture templates (js/freshPics.js)
 };
 export const styleFit = (style) => STRICT[style] || null;   // null: the style cannot use fresh numbers
 /** Phase 5 (Dec 4): styles that take picture templates (js/freshPics.js) instead of text ones. */
