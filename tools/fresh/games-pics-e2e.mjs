@@ -74,7 +74,7 @@ for (let tries = 0; tries < 6 && mSvg < 4; tries++) {
   await M.click("#fresh"); await M.waitForSelector("#freshDlg[open]");
   if (!tries) check((await M.$eval("#frCls", (s) => s.value)) === "8th-acc", "6th period's class (8th Accelerated) comes first");
   const want = ["AL Alg I.11", "AL Alg I.13"];
-  for (const tx of (await M.$$eval("#frStds label", (l) => l.map((x) => x.textContent.trim())))) { const lab = M.locator("#frStds label", { hasText: tx }); if ((await lab.locator("input").isChecked()) !== want.includes(tx)) await lab.click(); await sleep(150); }
+  for (const tx of (await M.$$eval("#frStds label", (l) => l.map((x) => x.textContent.trim())))) { const lab = M.locator("#frStds label", { hasText: new RegExp("^\\s*" + tx.replace(/\./g, "\\.") + "\\s*$") }); /* exact: "AL 8.1" must not match "AL 8.11" */ if ((await lab.locator("input").isChecked()) !== want.includes(tx)) await lab.click(); await sleep(150); }
   if (!tries) check(JSON.stringify(await M.$$eval("#frStds label", (l) => l.filter((x) => x.querySelector("input").checked).map((x) => x.textContent.trim()))) === JSON.stringify(want), "Alg I.11 and Alg I.13 picked");
   if (!tries) check(await M.isVisible("#frPicsRow") && (await M.$eval("#frPics", (i) => i.checked)), "\"Include graphs and number lines\" shows, ticked: " + (await M.textContent("#frPicsRow")).trim());
   await M.selectOption("#frN", "6"); await M.selectOption("#frLv", "mixed");
