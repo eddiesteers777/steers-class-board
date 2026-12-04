@@ -2,6 +2,7 @@
 
 Background photos for the Board look (js/panels.js `LOOK_PHOTOS`, css/look.css).
 All come from [Unsplash](https://unsplash.com) under the [Unsplash License](https://unsplash.com/license): free to use, including commercially, with no permission or credit required. Credit is given anyway. None are Unsplash+ photos. NASA photos are NASA's own uploads to Unsplash.
+Soccer photos (Dec 4, 2026) come from [Pexels](https://www.pexels.com) under the [Pexels License](https://www.pexels.com/license/): free to use, including commercially, with no credit required. They show no club names, crests or readable sponsor logos, and no faces.
 Saved Nov 22, 2026 as 2560×1440 WebP (a few at 1920×1080 to keep them small) in photos/, and 480×270 tiles in photos/sm/.
 
 | File | Name | Group | Photographer | Unsplash page |
@@ -100,3 +101,13 @@ Saved Nov 22, 2026 as 2560×1440 WebP (a few at 1920×1080 to keep them small) i
 | spt-stadium.webp | Stadium | Sports | Eliézer Fernandes | https://unsplash.com/photos/n3leohvaCsw |
 | spt-ball.webp | Game ball | Sports | Connor Coyne | https://unsplash.com/photos/OgqWLzWRSaI |
 | spt-goals.webp | Practice field | Sports | Jonathan Adams | https://unsplash.com/photos/YPhivPVz0Bk |
+| scr-forest.webp | Field in the forest | Soccer | Sveta K | https://www.pexels.com/photo/top-view-of-a-football-pitch-12486370/ |
+| scr-aerial.webp | Field from above | Soccer | Chris Flaten | https://www.pexels.com/photo/aerial-view-of-a-soccer-field-5110700/ |
+| scr-twin.webp | Twin fields | Soccer | Mario Ortiz | https://www.pexels.com/photo/drone-footage-of-a-football-pitch-12039814/ |
+| scr-night.webp | Stadium at night | Soccer | Jose David Cortes | https://www.pexels.com/photo/aerial-view-of-soccer-field-13830814/ |
+| scr-sunrise.webp | Ball at sunrise | Soccer | Markus Spiske | https://www.pexels.com/photo/sky-sunset-field-sunrise-114296/ |
+| scr-ball.webp | Down the line | Soccer | BOOM Photography | https://www.pexels.com/photo/soccer-pitch-and-a-ball-12585829/ |
+| scr-lines.webp | Pitch lines | Soccer | Jan van der Wolf | https://www.pexels.com/photo/a-soccer-field-with-white-lines-on-it-21327105/ |
+| scr-snow.webp | Snowy goal | Soccer | Henrikas Mackevicius | https://www.pexels.com/photo/a-soccer-goal-with-snow-4036040/ |
+
+Soccer photos are 2016×1134 WebP (Pitch lines 1920×1080 to keep it under 600 KB), tiles 480×270.
