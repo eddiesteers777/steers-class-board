@@ -1,6 +1,6 @@
 // Pictures in Vault Raid, exit tickets and the board games (Phase 6b, Dec 4, 2026), end to end against the Firebase
 // emulators with real student pages (play.html, guest sign-in, database rules on):
-//  1. the Question Maker's Fresh numbers, 8th Accelerated, Alg I.11 + Alg I.13 with "Include graphs and number lines" ticked:
+//  1. the Question Maker's Fresh numbers, 8th Accelerated, Alg I.11 + Alg I.13 with "Include graphs and pictures" ticked:
 //     the set holds picture questions, each with its four choices; the Maker's list draws them; saved like any set.
 //  2. Vault Raid with that set for 6th period: two students on Chromebook-size pages see the graph or number line with every
 //     choice on screen; Ava picks the right choice, Ben a wrong one; the Remote scores them exactly; nothing secret is sent.
@@ -76,7 +76,7 @@ for (let tries = 0; tries < 6 && mSvg < 4; tries++) {
   const want = ["AL Alg I.11", "AL Alg I.13"];
   for (const tx of (await M.$$eval("#frStds label", (l) => l.map((x) => x.textContent.trim())))) { const lab = M.locator("#frStds label", { hasText: new RegExp("^\\s*" + tx.replace(/\./g, "\\.") + "\\s*$") }); /* exact: "AL 8.1" must not match "AL 8.11" */ if ((await lab.locator("input").isChecked()) !== want.includes(tx)) await lab.click(); await sleep(150); }
   if (!tries) check(JSON.stringify(await M.$$eval("#frStds label", (l) => l.filter((x) => x.querySelector("input").checked).map((x) => x.textContent.trim()))) === JSON.stringify(want), "Alg I.11 and Alg I.13 picked");
-  if (!tries) check(await M.isVisible("#frPicsRow") && (await M.$eval("#frPics", (i) => i.checked)), "\"Include graphs and number lines\" shows, ticked: " + (await M.textContent("#frPicsRow")).trim());
+  if (!tries) check(await M.isVisible("#frPicsRow") && (await M.$eval("#frPics", (i) => i.checked)), "\"Include graphs and pictures\" shows, ticked: " + (await M.textContent("#frPicsRow")).trim());
   await M.selectOption("#frN", "6"); await M.selectOption("#frLv", "mixed");
   await M.screenshot({ path: OUT + "/gp-1-maker-dialog.png" });
   await M.click("#frGo");

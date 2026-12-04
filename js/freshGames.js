@@ -27,6 +27,9 @@ export function freshStdsFor(cls) {
 /** True when a standard has picture types (a graph or number line). */
 export const freshHasPics = (std) => templatesFor(std).some((t) => isPic(t.id));
 
+/** Phase 7B: true when a standard has text types too (7.10, 8.18 and others have picture types only). */
+export const freshHasText = (std) => templatesFor(std).some((t) => !isPic(t.id));
+
 /** One fresh problem as a game question: { std, q, a, ch, st, t, lvl }. */
 export function gameQ(p) {
     const ch = (p.ch || []).map(typed);
