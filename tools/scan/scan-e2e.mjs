@@ -127,7 +127,9 @@ const p0 = await getDocRaw("teacher/" + uid + "/work/p_" + sp[0].p.stringValue);
 check(p0 && p0.fields.img.stringValue.startsWith("data:image/jpeg"), "page images copied into the teacher's private space");
 const widths = {};
 for (const x of sp) { const d = await getDocRaw("teacher/" + uid + "/work/p_" + x.p.stringValue); (widths[x.s.stringValue] = widths[x.s.stringValue] || []).push(+d.fields.w.integerValue); }
-check(widths["Ava R."].every((w) => w >= 480 && w < 700) && widths["Ben S."][0] >= 950, "filed widths: one picture " + widths["Ava R."].join(", ") + " px, Sharper " + widths["Ben S."][0] + " px (720p camera)");
+// the clean scan saves the page enlarged to 1400 tall for smooth stroke edges (Dec 3); the camera detail is still
+// about 677 px across (one sideways picture) or 1000 (Sharper)
+check(widths["Ava R."].every((w) => w >= 1000 && w <= 1100) && widths["Ben S."][0] >= 950, "filed widths: one picture " + widths["Ava R."].join(", ") + " px, Sharper " + widths["Ben S."][0] + " px (720p camera, saved enlarged)");
 check(!(await getDocRaw("scan/" + code)) && (await list("scan/" + code + "/i")).length === 0 && (await list("scan/" + code + "/p")).length === 0, "the scan and every student copy are deleted");
 const sl = await getDocRaw("teacher/" + uid + "/work/scans");
 check(!sl.fields.list.arrayValue.values, "the scan is gone from the teacher's scan list");

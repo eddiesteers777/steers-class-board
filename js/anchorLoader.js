@@ -68,21 +68,22 @@ const CSS = `
 }`;
 
 let n = 0;
-/** The logo's own shapes (brand/logo.svg). pathLength="1" lets every arc draw over the same time. */
+/** The logo's own shapes (brand/logo.svg, navy and gold since Dec 4, 2026). pathLength="1" lets every arc draw over the same time. */
 export function markSvg(cls = "anl-loop") {
-    const id = "anlg" + (++n);
+    const id = "anlg" + (++n), gold = (g, y1, y2) => `<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="${y1}" x2="0" y2="${y2}"><stop offset="0" stop-color="#F8E7B0"/><stop offset=".35" stop-color="#E2BC62"/><stop offset=".7" stop-color="#B98A2E"/><stop offset="1" stop-color="#E6C574"/></linearGradient>`;
     return `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173F86"/><stop offset=".55" stop-color="#0B2559"/><stop offset="1" stop-color="#081B45"/></linearGradient></defs>
-<rect width="512" height="512" rx="112" fill="url(#${id})"/>
+<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1A458F"/><stop offset=".55" stop-color="#0B2559"/><stop offset="1" stop-color="#061536"/></linearGradient>${gold(id + "b", 300, 420)}${gold(id + "e", 88, 156)}<radialGradient id="${id}h" cx=".22" cy=".06" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#${id})"/><rect width="512" height="512" rx="112" fill="url(#${id}h)"/>
+<rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>
 <g fill="none" stroke-linecap="round">
-<path d="M101.9 317.8 A170 170 0 0 1 101.9 174.2" stroke="#2F5DAE" stroke-width="30" pathLength="1" class="arc a1"/>
-<path d="M400.2 336.1 A170 170 0 0 1 111.8 336.1" stroke="#7FAEDD" stroke-width="30" pathLength="1" class="arc a2"/>
-<path d="M410.1 174.2 A170 170 0 0 1 410.1 317.8" stroke="#2F5DAE" stroke-width="30" pathLength="1" class="arc a3"/>
-<path d="M153.7 291.6 A112 112 0 0 1 159.0 190.0" stroke="#B9D3EE" stroke-width="28" pathLength="1" class="arc a4"/>
-<path d="M352.0 303.7 A112 112 0 0 1 160.0 303.7" stroke="#F6F9FD" stroke-width="28" pathLength="1" class="arc a5"/>
-<path d="M353.0 190.0 A112 112 0 0 1 358.3 291.6" stroke="#B9D3EE" stroke-width="28" pathLength="1" class="arc a6"/>
-<g class="shank" stroke="#F6F9FD"><path d="M256 160 L256 344" stroke-width="28"/><path d="M204 200 L308 200" stroke-width="24"/></g>
-<circle class="eye" cx="256" cy="122" r="30" stroke="#F2B33D" stroke-width="22"/>
+<path d="M101.9 317.8 A170 170 0 0 1 101.9 174.2" stroke="#163D80" stroke-width="30" pathLength="1" class="arc a1"/>
+<path d="M400.2 336.1 A170 170 0 0 1 111.8 336.1" stroke="url(#${id}b)" stroke-width="30" pathLength="1" class="arc a2"/>
+<path d="M410.1 174.2 A170 170 0 0 1 410.1 317.8" stroke="#163D80" stroke-width="30" pathLength="1" class="arc a3"/>
+<path d="M153.7 291.6 A112 112 0 0 1 159.0 190.0" stroke="#C9D8EA" stroke-width="28" pathLength="1" class="arc a4"/>
+<path d="M352.0 303.7 A112 112 0 0 1 160.0 303.7" stroke="#F8F6F0" stroke-width="28" pathLength="1" class="arc a5"/>
+<path d="M353.0 190.0 A112 112 0 0 1 358.3 291.6" stroke="#C9D8EA" stroke-width="28" pathLength="1" class="arc a6"/>
+<g class="shank" stroke="#F8F6F0"><path d="M256 160 L256 344" stroke-width="28"/><path d="M204 200 L308 200" stroke-width="24"/></g>
+<circle class="eye" cx="256" cy="122" r="30" stroke="url(#${id}e)" stroke-width="22"/>
 </g></svg>`;
 }
 

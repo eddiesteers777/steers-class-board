@@ -224,3 +224,43 @@
 .sc-qr{width:240px;height:240px;margin:8px auto 14px;display:block}
 .sc-two{display:flex;gap:8px;align-items:flex-start;margin:6px 0 10px;font-size:.92rem;color:var(--c-ink)}
 .sc-two input{margin-top:3px}
+/* Scan with my phone (js/teacherScan.js): big targets, one hand, phone first */
+.ps{display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
+.ps-h{font-family:var(--display);font-size:1.5rem;margin:0;color:var(--c-ink)}
+.ps-lead,.ps-mute{color:var(--c-mute);margin:0;font-size:.95rem}
+.ps-sub{margin:6px 0 0;font-size:1.05rem;color:var(--c-ink)}
+.ps-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ps-chip{min-height:44px;min-width:56px;border-radius:999px;border:2px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;font-weight:700;padding:6px 14px;cursor:pointer}
+.ps-chip[aria-pressed="true"]{background:#081B45;border-color:#081B45;color:#fff}
+.ps-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.ps-name,.ps-asg{min-height:64px;border-radius:14px;border:2px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;text-align:left;padding:10px 14px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.ps-name b,.ps-asg b{font-size:1.05rem}
+.ps-name span,.ps-asg span{font-size:.85rem;color:var(--c-mute)}
+.ps-name.done{border-color:#1F9D61;background:#E7F6EE}
+.ps-name.done span{color:#0F6B40;font-weight:700}
+.ps-name:active,.ps-asg:active{transform:scale(.98)}
+.ps-asg:disabled,.ps-name:disabled{opacity:.55}
+.ps-list{display:flex;flex-direction:column;gap:8px}
+.ps-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#081B45;color:#fff;border-radius:14px;padding:10px 14px}
+.ps-what{display:flex;flex-direction:column;min-width:0}
+.ps-what b{font-size:1.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ps-what span{font-size:.85rem;opacity:.8}
+.ps-change{min-height:44px;flex:none}
+.ps-pv .scview{aspect-ratio:3/4;max-height:70vh}
+.ps-shot{max-height:60vh;object-fit:contain}
+.ps-big{min-height:52px;font-size:1.05rem;width:100%;justify-content:center}
+.ps-acts{display:flex;flex-direction:column;gap:8px}
+.ps-acts.small{flex-direction:row;flex-wrap:wrap}
+.ps-acts.small .btn{flex:1 1 30%;min-height:44px;justify-content:center}
+.ps-undo{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#E7F6EE;color:#0F6B40;border-radius:12px;padding:8px 12px;font-weight:600}
+.ps-undo-b{min-height:40px}
+.ps-new{border:2px dashed var(--c-line);border-radius:14px;padding:10px 14px}
+.ps-new summary{font-weight:700;cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--c-ink)}
+.ps-new[open]{display:flex;flex-direction:column;gap:10px}
+.ps-field{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--c-mute);flex:1}
+.ps-field input,.ps-field select{min-height:44px;border-radius:10px;border:2px solid var(--c-line);padding:6px 10px;font:inherit;color:var(--c-ink);background:var(--c-surface)}
+.ps-row2{display:flex;gap:10px;flex-wrap:wrap}
+.ps-note{margin:0;min-height:1.2em;color:var(--c-mute)}
+.ps-note.err{color:#9B1C1C;font-weight:700}
+.ps-pick .ps-shot{max-height:30vh}
+#phoneBody{scroll-margin-top:8px}

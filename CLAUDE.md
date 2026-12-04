@@ -49,9 +49,11 @@ project, not here.
   imports at `teacher/{uid}/data/i_*`, rosters at `teacher/{uid}/rosters/all`
   (84 students, first name + last initial — the canonical key is
   period + first name + last initial).
-- Does NOT exist yet: assignment builder, student answering flow, per-student
-  longitudinal record, real graphs, grades. Plan → Review → Approve has never
-  run end-to-end in Firestore yet.
+- Assignments DO exist (checked against the live repo Dec 4): `assign.html` builder
+  (practice / quiz / test / corrections from the bank), `do.html` student page,
+  Gradebook (`grades.html`). Fresh numbers (`js/fresh*.js`, Dec 4) are templates
+  that generate practice problems: code, not a third problem store.
+  Plan → Review → Approve had never run end-to-end in Firestore (as of Nov).
 
 ## Problem bank (background context only, Nov 27, 2026)
 

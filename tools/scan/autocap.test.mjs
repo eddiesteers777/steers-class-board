@@ -11,7 +11,7 @@ if (!fs.existsSync(video)) execSync(`python3 tools/scan/make_page_video.py "${vi
 let n = 0; const ok = (m) => { n++; console.log("ok", m); };
 
 const b = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + video] });
-const ctx = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 } });
+const ctx = await b.newContext({ permissions: ["camera", "clipboard-read", "clipboard-write"], viewport: { width: 1366, height: 768 }, acceptDownloads: true });
 const p = await ctx.newPage(), errs = [];
 p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
 await p.goto("http://127.0.0.1:5000/scan.html?test"); await p.click("#go");
@@ -33,6 +33,19 @@ const shot = await p.evaluate(() => new Promise((done) => { const i = new Image(
 assert.ok(Math.abs(shot.w / shot.h - 381 / 566) < 0.04, "shape " + shot.w + "x" + shot.h);
 assert.ok(shot.edge < 0.03, "desk along the edges " + shot.edge); assert.ok(shot.dark < 0.12, "dark share " + shot.dark);
 ok("saved just the page: " + shot.w + "×" + shot.h + ", " + (shot.edge * 100).toFixed(1) + "% desk along the edges");
+// Dec 3: "it is not letting me download it on my phone". Save this picture: a download here (no share sheet on this
+// browser); the share sheet where the browser has one (stubbed as an iPhone would answer).
+const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#save")]);
+const dlPath = await dl.path(), dlHead = fs.readFileSync(dlPath).subarray(0, 3);
+assert.match(dl.suggestedFilename(), /^camera-check-scan-\d{12}\.jpg$/); assert.ok(fs.statSync(dlPath).size > 20000 && dlHead[0] === 0xff && dlHead[1] === 0xd8, "a real JPEG");
+await p.waitForSelector("text=in Downloads"); ok("Save this picture downloads the clean scan as a JPEG (" + Math.round(fs.statSync(dlPath).size / 1024) + " KB)");
+await p.evaluate(() => { navigator.canShare = (d) => !!(d && d.files && d.files.length); navigator.share = async (d) => { window.__shared = d.files[0].name + "|" + d.files[0].type + "|" + d.files[0].size; }; });
+await p.click("#save"); await p.waitForSelector("text=pick Save Image");
+const shared = (await p.evaluate(() => window.__shared)).split("|");
+assert.match(shared[0], /^camera-check-scan-/); assert.equal(shared[1], "image/jpeg"); assert.ok(+shared[2] > 20000);
+await p.evaluate(() => { navigator.share = async () => { throw new DOMException("cancelled", "AbortError"); }; });
+await p.click("#save"); await p.waitForSelector("text=Not saved.");
+ok("on a phone it opens the share sheet with the picture (Save Image puts it in Photos); cancelling says Not saved");
 await p.click("#copy"); await p.waitForSelector("text=Copied.");
 assert.match(await p.evaluate(() => navigator.clipboard.readText()), /Taken: by itself/); ok("Copy results says it took itself");
 // Take another: the camera comes back and, with the paper still there, takes itself again after the short wait
@@ -75,4 +88,40 @@ await p3.waitForTimeout(4000); assert.equal(await p3.$(".scshot"), null);
 ok("a page running off the top: says move back, and does not take the picture");
 assert.deepEqual(errs, []);
 await b3.close();
+
+// Dec 3 (1 + 2): the page held sideways, top on the left of the screen, every frame grainy and moved a pixel or two.
+// It must take itself, combine the frames, and stand the page up with its top (the dark bar) at the top.
+const sideVideo = path.join(dir, "page-side.y4m");
+if (!fs.existsSync(sideVideo)) execSync(`python3 tools/scan/make_page_video.py "${sideVideo}" side`);
+const b4 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + sideVideo] });
+const p4 = await (await b4.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p4.on("pageerror", (e) => errs.push(e.message));
+await p4.goto("http://127.0.0.1:5000/scan.html?test"); await p4.click("#go");
+await p4.waitForSelector(".scshot", { timeout: 20000 });
+const f4 = await p4.textContent("#facts");
+const s4 = await p4.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => {
+    const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, i.width, i.height).data, band = (y0, y1) => { let s = 0, n = 0; for (let y = y0; y < y1; y++) for (let xx = Math.round(i.width * 0.3); xx < i.width * 0.7; xx++) { s += d[(y * i.width + xx) * 4]; n++; } return s / n; };
+    done({ w: i.width, h: i.height, top: band(5, Math.round(i.height * 0.1)), bottom: band(Math.round(i.height * 0.9), i.height - 5) }); }; i.src = document.querySelector(".scshot").src; }));
+assert.match(f4, /Paper foundyes/); assert.match(f4, /Turned uprighta quarter turn/); assert.match(f4, /Frames combined[45] of 5/);
+assert.ok(s4.h > s4.w && s4.w >= 500, "upright " + s4.w + "x" + s4.h); assert.ok(s4.top < 120 && s4.bottom > 200, "the bar is at the top: " + JSON.stringify(s4));
+ok("sideways page: taken by itself, " + f4.match(/Frames combined(\d of 5)/)[1] + " frames combined, stood up " + s4.w + "×" + s4.h + " with its top at the top");
+assert.deepEqual(errs, []);
+await b4.close();
+// Dec 3 (b-d): a wide sheet held as it is read (two worksheets side by side), lines running across: not turned.
+const wideVideo = path.join(dir, "page-wide.y4m");
+if (!fs.existsSync(wideVideo)) execSync(`python3 tools/scan/make_page_video.py "${wideVideo}" wide`);
+const b5 = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-video-capture=" + wideVideo] });
+const p5 = await (await b5.newContext({ permissions: ["camera"], viewport: { width: 1366, height: 768 } })).newPage();
+p5.on("pageerror", (e) => errs.push(e.message));
+await p5.goto("http://127.0.0.1:5000/scan.html?test"); await p5.click("#go");
+await p5.waitForSelector(".scshot", { timeout: 20000 });
+const f5 = await p5.textContent("#facts");
+const s5 = await p5.evaluate(() => new Promise((done) => { const i = new Image(); i.onload = () => done({ w: i.width, h: i.height }); i.src = document.querySelector(".scshot").src; }));
+assert.match(f5, /Paper foundyes/); assert.match(f5, /Lines of writingrun across/); assert.doesNotMatch(f5, /Turned upright/);
+assert.ok(s5.w > s5.h, "kept wide " + s5.w + "x" + s5.h);
+ok("wide sheet with lines running across: kept as it is, " + s5.w + "×" + s5.h + ", not turned");
+assert.match(f4, /Lines of writingrun down/);
+assert.deepEqual(errs, []);
+await b5.close();
 console.log("autocap: " + n + " checks passed");

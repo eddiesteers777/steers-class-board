@@ -9,7 +9,7 @@
 ========================================== */
 import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=89";
 import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
-import { MARKS, markUrl } from "./marks.js?v=1";
+import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "./myPhotos.js?v=1";
 import { cleanStickers } from "./stickers.js?v=1";

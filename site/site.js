@@ -1,6 +1,6 @@
 // Shared header and footer for the public site (same idea as a shared header component:
 // one place to change the name, the menu and the footer links).
-import { markSvg, ensureCss, showLoader } from "../js/anchorLoader.js?v=2";
+import { markSvg, ensureCss, showLoader } from "../js/anchorLoader.js?v=3";
 export const BRAND = "Anchor Board";
 const LOGO = "../brand/logo.svg";
 

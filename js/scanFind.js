@@ -56,12 +56,41 @@ export function findPaper(grey, w, h) {
             if (r.why === "found") good.push({ r, d: Math.abs(t - t0), e });
         }
     }
-    // the biggest page wins; among pages within 3% of it (the same page traced a pixel in or out), the one traced
-    // nearest Otsu's level and with the fewest cuts, whose edge sits on the paper's real edge
-    const top = Math.max(0, ...good.map((c) => c.r.area));
-    const best = good.filter((c) => c.r.area >= top * 0.97).sort((a, b) => a.d - b.d || a.e - b.e)[0];
+    // Dec 3 (Eddie's two-worksheet sheet): a hand or sleeve touching a corner joined the paper at a darker level, and
+    // that bigger outline still passed, so a corner of the desk and an arm were saved with the page. A real page edge
+    // is a clear step from bright to dark along all four sides; a side that cuts across the desk or a hand is not. So
+    // only outlines whose weakest side is a clear step (at least 60% of the best such outline's) can win. Then the
+    // biggest page wins; among pages within 3% of it (the same page traced a pixel in or out), the one traced nearest
+    // Otsu's level and with the fewest cuts, whose edge sits on the paper's real edge.
+    for (const c of good) c.edge = edgeStep(c.r.quad, g, w, h);
+    const sharpest = Math.max(0, ...good.map((c) => c.edge)), clean = good.filter((c) => c.edge >= sharpest * 0.6);
+    const top = Math.max(0, ...clean.map((c) => c.r.area));
+    const best = clean.filter((c) => c.r.area >= top * 0.97).sort((a, b) => a.d - b.d || a.e - b.e)[0];
     const r = best ? best.r : first;
     return { ...r, contrast: Math.round(contrast), tries };
+}
+/**
+ * How clearly an outline sits on an edge: along each side (20 points, its middle 80%), the brightness 3 px inside minus
+ * 3 px outside; the middle of those per side (so a finger over part of a side does not count), and the weakest side.
+ */
+function edgeStep(q, g, w, h) {
+    const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+    const at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi >= 0 && xi < w && yi >= 0 && yi < h ? g[yi * w + xi] : null; };
+    let weakest = Infinity;
+    for (let i = 0; i < 4; i++) {
+        const a = q[i], b = q[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+        if (nx * (cx - a[0]) + ny * (cy - a[1]) < 0) { nx = -nx; ny = -ny; }   // pointing into the page
+        const steps = [];
+        for (let k = 0; k < 20; k++) {
+            const t = 0.1 + 0.8 * k / 19, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+            const vin = at(x + 3 * nx, y + 3 * ny), vout = at(x - 3 * nx, y - 3 * ny);
+            if (vin !== null && vout !== null) steps.push(vin - vout);
+        }
+        if (steps.length < 5) continue;
+        steps.sort((u, v) => u - v); weakest = Math.min(weakest, steps[steps.length >> 1]);
+    }
+    return weakest === Infinity ? 0 : weakest;
 }
 /** Is this patch a page? { corners or null, why, numbers, mask }. */
 function judge(comp, w, h, n) {
@@ -208,3 +237,22 @@ function box(q, w, h) {
     const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
     return [Math.max(0, Math.floor(Math.min(...xs))), Math.max(0, Math.floor(Math.min(...ys))), Math.min(w - 1, Math.ceil(Math.max(...xs))), Math.min(h - 1, Math.ceil(Math.max(...ys)))];
 }
+
+/* Dec 3, Teacher scan: has the paper in view changed (flipped, or the next one)? Used by scanCam's waitChange. */
+/** The paper's look, for "has it changed?": 24 x 30 cell averages inside its corners' box (inner 84%), each over the
+ *  average of all of them, so a light change cancels and a hand's wobble of a few pixels barely moves it. */
+export function pageThumb(g, w, h, c) {
+    const GX = 24, GY = 30, xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+    const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+    const x0 = bx0 + (bx1 - bx0) * 0.08, x1 = bx1 - (bx1 - bx0) * 0.08, y0 = by0 + (by1 - by0) * 0.08, y1 = by1 - (by1 - by0) * 0.08;
+    const t = new Float32Array(GX * GY); let sum = 0;
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+        const cx0 = Math.max(0, Math.floor(x0 + (x1 - x0) * i / GX)), cx1 = Math.min(w, Math.max(cx0 + 1, Math.floor(x0 + (x1 - x0) * (i + 1) / GX)));
+        const cy0 = Math.max(0, Math.floor(y0 + (y1 - y0) * j / GY)), cy1 = Math.min(h, Math.max(cy0 + 1, Math.floor(y0 + (y1 - y0) * (j + 1) / GY)));
+        let v = 0, n = 0; for (let y = cy0; y < cy1; y++) for (let x = cx0; x < cx1; x++) { v += g[y * w + x]; n++; }
+        t[j * GX + i] = n ? v / n : 0; sum += t[j * GX + i];
+    }
+    const m = sum / t.length || 1; for (let k = 0; k < t.length; k++) t[k] /= m;
+    return t;
+}
+export const thumbDiff = (a, b) => { let d = 0; for (let k = 0; k < a.length; k++) d += Math.abs(a[k] - b[k]); return d / a.length; };

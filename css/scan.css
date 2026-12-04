@@ -28,7 +28,6 @@
 .scempty,.scsent{display:grid;place-items:center;color:var(--mute);font-weight:600;background:var(--paper);border-style:dashed}
 .scsent{color:#0F6B40;background:#E7F6EE;border-style:solid}
 .sclink{background:none;border:0;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
-.scsave{text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 /* Fix corners: the whole picture with the page outlined and four big round handles */
 .sced{position:relative;width:100%;display:flex;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .sced canvas{display:block;border-radius:10px;background:#0B1530}
@@ -48,3 +47,8 @@
 .schold{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(8,27,69,.85);color:#fff;font-weight:700;
   padding:4px 14px;border-radius:999px;font-size:1rem;white-space:nowrap;pointer-events:none}
 .schold:empty{display:none}
+/* the clean scan: a short "Cleaning up your scan…" over the preview while the picture is taken and cleaned */
+.scbusy{position:absolute;inset:0;display:none;place-items:center;background:rgba(8,27,69,.55);pointer-events:none}
+.scbusy span{background:#fff;color:var(--navy);font-weight:700;padding:8px 18px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.scview.busy .scbusy{display:grid}
+.scview.busy .schold{display:none}

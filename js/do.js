@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=9";
+import * as C from "./assignCore.js?v=12";
 import { answerBox } from "./answerBox.js?v=7";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -106,7 +106,7 @@ function mySkills() {
     return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: 1, pin: mine.i[j] }));
 }
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
-const localCheck = (sk) => (i, y) => C.isRight(sk.pool[i], y);
+const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
 const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk));
 
 /* ---------- drawing ---------- */
@@ -252,7 +252,7 @@ function workCard() {
 
     // The open problem, or a fresh one.
     let i = s.cur ? s.cur.i : ST.fb ? ST.fb.i : C.nextProblem(sk, s, seed(), o.shuffle);
-    const it = sk.pool[i]; if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
+    const it = C.itemAt(sk, i); if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
     const tries = C.triesFor(it, o), used = s.cur ? s.cur.tries.length : 0;
     const qc = el("div", "dq"); qc.dataset.i = i; qc.append(el("p", "dqn", "Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)))); qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
 
@@ -293,7 +293,7 @@ function feedback(fb, it) {
     return f;
 }
 function exampleBox(sk) {
-    const j = C.exampleFor(sk, seed(), optsOf().shuffle), it = sk.pool[j], b = el("div", "dex");
+    const j = C.exampleFor(sk, seed(), optsOf().shuffle), it = C.itemAt(sk, j), b = el("div", "dex");
     if (!it) return b;
     b.append(el("b", "dexh", "Example"), mathEl("p", "dqt", it.q));
     const steps = it.st || []; if (steps.length) { const ol = el("ol", "dsteps"); steps.forEach((t) => ol.append(mathEl("li", null, t))); b.append(ol); }
@@ -331,9 +331,10 @@ function testCard() {
     const A = ST.A, c = card("wide"), n = A.skills.length, o = optsOf();
     const head = el("div", "dhead"), ht = el("div"); ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); head.append(ht); c.append(head);
     if (ST.me.done || A.status !== "open") return resultBody(c);
-    const items = C.testItems(A.skills, seed()), order = C.testOrder(n, seed(), o.shuffle);
+    // Dec 4: a fresh-numbers question shows the problem the teacher's page built for this student (no answer in it)
+    const view = C.testView(A, ST.me.per, ST.me.ni >= 0 ? ST.me.ni : -1, seed()), items = view.map((v) => v.i), order = C.testOrder(n, seed(), o.shuffle);
     if (ST.q >= n) ST.q = 0;
-    const k = order[ST.q], sk = A.skills[k], it = sk.pool[items[k]], ans = ST.me.ans || {};
+    const k = order[ST.q], sk = A.skills[k], it = view[k].it, ans = ST.me.ans || {};
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
     order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : ""), String(j + 1), () => { keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
     c.append(nav);

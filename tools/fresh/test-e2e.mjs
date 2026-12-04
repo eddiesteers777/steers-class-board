@@ -1,0 +1,135 @@
+// Fresh numbers in a TEST, end to end against the Firebase emulators. Dec 4, 2026 (Phase 2).
+// The teacher builds a 7th grade test: a 7.4 question from the bank (the default) and a 7.5 question switched to fresh
+// numbers. Two students take it on do.html: different numbers, the same problem type, and no answer anywhere they can
+// read. The teacher's page scores it, and corrections bring back the exact fresh problem a student missed.
+// Needs: firebase emulators (firestore 8080, auth 9099), the repo at 127.0.0.1:5000, FIREBASE_SDK (firebase@12.1.0).
+// Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/fresh/test-e2e.mjs <dir>"
+import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
+import * as C from "../../js/assignCore.js";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
+const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
+const EMU = "http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents", H = { Authorization: "Bearer owner", "Content-Type": "application/json" };
+fs.mkdirSync(OUT, { recursive: true });
+const fails = [], logs = [];
+const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails.push(msg); };
+const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
+async function ctx(vp) {
+    const c = await browser.newContext({ viewport: vp || { width: 1366, height: 900 } });
+    await c.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
+    await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
+    await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
+    const p = await c.newPage(); p.on("console", (m) => { if (m.type() === "error" && !/PERMISSION_DENIED|permission|Failed to load resource/i.test(m.text())) logs.push(m.text()); }); p.on("pageerror", (e) => logs.push("PAGEERROR: " + e.message));
+    return p;
+}
+// --- the teacher ---
+const t = await ctx();
+const email = "ftest" + Date.now() + "@example.com";
+await fetch(EMU + "/access?documentId=" + email, { method: "POST", headers: H, body: JSON.stringify({ fields: { email: { stringValue: email }, from: { stringValue: "added" } } }) });
+await t.goto(BASE + "/__t.html?emu");
+const uid = await t.evaluate(async (email) => {
+    const { auth, db } = await import("/js/firebase.js");
+    const A = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
+    const cr = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "fr" + Date.now(), email, email_verified: true, name: "Test Teacher" })));
+    await F.setDoc(F.doc(db, "teacher/" + cr.user.uid + "/rosters/all"), { periods: { "1st": ["Zed Q."], "2nd": [], "4th": [], "5th": ["Ava R.", "Ben S."], "6th": [] }, at: Date.now() });
+    return cr.user.uid;
+}, email);
+await t.goto(BASE + "/assign.html?emu&pack=calera");
+await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
+t.on("dialog", (d) => d.accept());
+await t.click("#newBtn");
+await t.selectOption(".asWho select", "7th");
+await t.click(".asKind:has-text('Test')");
+await t.waitForSelector(".asStd:has-text('7.5') .asFresh", { timeout: 20000 });
+check((await t.textContent(".asStd:has-text('7.5') .asFresh")).includes("The bank is the default"), "the builder says the bank is the default for a test");
+await t.click(".asStd:has-text('7.4') button:has-text('Add')");
+await t.click(".asStd:has-text('7.5') button:has-text('Add')");
+const row75 = ".asSk:has(small:has-text('Standard 7.5'))", row74 = ".asSk:has(small:has-text('Standard 7.4'))";
+await t.waitForSelector(row75 + " .asMix select");
+check((await t.$eval(row74 + " .asMix select", (s) => s.value)) === "bank" && (await t.$eval(row75 + " .asMix select", (s) => s.value)) === "bank", "both questions start on Bank");
+// the bank question: pin a multiple-choice problem so the run is repeatable (and a pinned bank question is checked too)
+await t.click(row74 + " button:has-text('Preview')");
+for (let j = 0; j < 40 && !(await t.$("#prev .asPrevCh")); j++) await t.click("#prev button:has-text('Another one')");
+await t.click("#prev button:has-text('Use only this problem')");
+await t.selectOption(row75 + " .asMix select", "fresh");
+await t.waitForSelector(row75 + " .asMix >> nth=1");
+await t.selectOption(row75 + " .asMix >> nth=1 >> select", "0");
+const meta = await t.textContent(row75 + " small");
+check(/Fresh numbers: every student gets/.test(meta), "7.5 switched to fresh numbers: " + meta.replace(/\s+/g, " ").slice(0, 110));
+// preview of a fresh test question: its one type, new numbers each time
+await t.click(row75 + " button:has-text('Preview')");
+const pv = new Set(), pvType = new Set();
+for (let j = 0; j < 5; j++) { await t.waitForSelector("#prev .asPrevQ"); pv.add(await t.textContent("#prev .asPrevQ")); pvType.add((await t.textContent("#prev .asPrevH small")).split("·")[1]); await t.click("#prev button:has-text('Another one')"); }
+check(pv.size >= 4 && pvType.size === 1, "preview: the question's one problem type with new numbers (" + pv.size + " different)");
+check(!(await t.$("#prev button:has-text('Use only this problem')")), "no 'Use only this problem' on a fresh question");
+await t.click("#prev button:has-text('Close')");
+await t.screenshot({ path: OUT + "/test-1-builder.png", fullPage: true });
+await t.click(".asFoot button:has-text('Assign it')");
+await t.waitForTimeout(2500);
+const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
+const get = async (path) => { const j = await fetch(EMU + "/" + path, { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };
+const idx = (await get("teacher/" + uid + "/asg/index")).list, ent0 = idx[idx.length - 1], code = ent0.code;
+check(/^[1-9]\d{5}$/.test(code), "assigned with code " + code);
+const def = await get("teacher/" + uid + "/asg/a_" + ent0.id), kf = def.skills.findIndex((s) => s.std === "7.5"), kb = def.skills.findIndex((s) => s.std === "7.4");
+check(def.type === "test" && def.skills[kf].mix === "fresh" && def.skills[kb].mix === "bank", "saved: a test, 7.5 fresh, 7.4 bank");
+const pub = await get("asg/" + code);
+const fqKeys = Object.keys(pub.fq || {});
+check(fqKeys.includes("5th|0") && fqKeys.includes("5th|1"), "every rostered student has fresh questions built (" + fqKeys.join(", ") + ")");
+check(!/"a":|"st":|"al":/.test(JSON.stringify(pub)) && pub.skills.every((s) => !(s.gen || []).length), "no answers, steps or templates in what students read");
+
+// --- two students ---
+async function student(name, c) {
+    const s = await ctx({ width: 1280, height: 800 }); s.on("dialog", (d) => d.accept());
+    await s.goto(BASE + "/do.html?emu&c=" + c);
+    await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
+    return s;
+}
+async function goTo(s, k) {
+    const n = (await s.$$(".dnq")).length;
+    for (let j = 0; j < n; j++) { await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; }
+    throw new Error("question " + k + " not found");
+}
+async function pick(s, it, right) { const want = right ? it.a : it.ch.find((c) => c !== it.a); await s.click(".pachoice >> nth=" + it.ch.indexOf(want)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(300); }
+const ava = await student("Ava R.", code), ben = await student("Ben S.", code);
+await ava.waitForSelector(".dq[data-k]", { timeout: 20000 }); await ben.waitForSelector(".dq[data-k]", { timeout: 20000 });
+await goTo(ava, kf); await goTo(ben, kf);
+const iA = +(await ava.getAttribute(".dq", "data-i")), iB = +(await ben.getAttribute(".dq", "data-i"));
+const itA = C.itemAt(def.skills[kf], iA), itB = C.itemAt(def.skills[kf], iB), flat = (x) => x.replace(/[{}\/\s]/g, "");
+check(C.isFresh(iA) && C.isFresh(iB) && iA !== iB, "both students get their own fresh problem");
+check(itA.t === itB.t && itA.t === def.skills[kf].gen[0], "the same problem type for both (the one the teacher picked)");
+check(flat(await ava.textContent(".dq .dqt")) === flat(itA.q) && flat(await ben.textContent(".dq .dqt")) === flat(itB.q), "each student sees exactly the problem the teacher's page built");
+await ava.screenshot({ path: OUT + "/test-2-student.png" });
+await pick(ava, itA, true); await pick(ben, itB, false);
+for (const [s, right] of [[ava, true], [ben, true]]) { await goTo(s, kb); const it = def.skills[kb].pool[+(await s.getAttribute(".dq", "data-i"))]; await pick(s, it, right); }
+for (const s of [ava, ben]) { await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 10000 }); }
+check(true, "both turned in");
+if (process.env.DEBUG) { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); for (const d of L.documents || []) { const v = unv({ mapValue: { fields: d.fields } }); console.log("DEBUG", v.ni, JSON.stringify(v.ans), "bank key:", JSON.stringify(Object.fromEntries(Object.entries(v.ans).map(([k, a]) => [k, (C.itemAt(def.skills[+k], a.i) || {}).a])))); } }
+// --- the teacher's results ---
+await t.waitForTimeout(3500);
+const resText = (await t.textContent("#out")).replace(/\s+/g, " ");
+check(/Ava R\./.test(resText) && /100%/.test(resText), "results: Ava 100%");
+check(/50%/.test(resText), "results: Ben 50% (missed the fresh question)");
+await t.click("text=Ben S.").catch(() => {}); await t.waitForTimeout(800);
+const benRows = await t.$$eval(".asAtt", (n) => n.map((x) => ({ t: x.textContent, count: !!x.querySelector("button") })));
+check(benRows[kf] && flat(benRows[kf].t).includes(flat(itB.q).slice(0, 25)) && /Key:/.test(benRows[kf].t), "the teacher sees Ben's own fresh problem with its key");
+check(benRows[kf] && !benRows[kf].count, "no Count it on a fresh problem");
+await t.screenshot({ path: OUT + "/test-3-results.png", fullPage: true });
+// --- corrections ---
+await t.click("button:has-text('Start test corrections')"); await t.waitForSelector(".asFoot button:has-text('Assign it')", { timeout: 10000 });
+await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(2500);
+const idx2 = (await get("teacher/" + uid + "/asg/index")).list, fix = idx2.find((x) => x.code && x.code !== code);
+check(!!fix, "corrections assigned with code " + (fix && fix.code));
+check((await get("teacher/" + uid + "/asg/a_" + ent0.id)).status === "closed" && (await get("asg/" + code)).status === "closed", "assigning the corrections closed the test");
+const benFix = await student("Ben S.", fix.code);
+await benFix.waitForSelector(".dskill", { timeout: 20000 });
+check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the question he missed");
+await benFix.click(".dnext"); await benFix.waitForSelector(".dq[data-i]");
+const iFix = +(await benFix.getAttribute(".dq", "data-i"));
+check(iFix === iB && flat(await benFix.textContent(".dq .dqt")) === flat(itB.q), "corrections show Ben the exact problem he missed");
+await pick(benFix, itB, true); await benFix.waitForSelector(".dfb");
+check(/Right!/.test(await benFix.textContent(".dfb")), "Ben fixes it: Right!");
+await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
+check(logs.length === 0, "no page errors" + (logs.length ? ": " + logs.join(" | ") : ""));
+await browser.close();
+if (fails.length) { console.log(fails.length + " FAILED"); process.exit(1); }
+console.log("fresh numbers test e2e passed");

@@ -572,6 +572,25 @@ const FIT = {
     spiral: [(x) => fits(x, { q: 150, a: 22 }), 3, "standards marked Taught earlier"],
     gallery: [(x) => x && x.q && /\[\[(graph|table|map)\b/.test(x.q) && !!mcOf(x), 4, "picture questions (a graph, table or mapping diagram in the question)"],
 };
+/** Fresh numbers (Phase 3, Dec 4): the exact test each style's builder puts a problem through, so a printed set can make
+    sure every version's problem in a slot fits the style (then every version keeps the same problem types in the same order). */
+const OWN_WRONG = (x) => (x.choices || []).some((c) => norm(c) && norm(c) !== norm(x.a) && plainLen(c) <= 22 && !/^[A-E]$/.test(String(c).trim()));
+const MC30 = (x) => mcOf(x).list.every(([, t]) => plainLen(t) <= 30);
+const STRICT = {
+    maze: (x) => fits(x, { q: 100, a: 14 }),
+    riddle: (x) => fits(x, { q: 150, a: 14 }),
+    pixel: (x) => fits(x, { q: 130, a: 6 }) && /[0-9a-z]/i.test(String(x.a)),
+    bank: (x) => fits(x, { q: 170, a: 22 }),
+    quest: (x) => mcFits(x, 120) && (x.steps || []).length > 0 && MC30(x),
+    chart: (x) => fits(x, { q: 120, a: 10 }),
+    vault: (x) => mcFits(x, 160) && MC30(x),
+    truths: (x) => fits(x, { q: 110, a: 22 }) && OWN_WRONG(x),
+    shootout: (x) => fits(x, { q: 140, a: 22 }),
+    mast: (x) => fits(x, { q: 120, a: 18 }),
+    spiral: (x) => fits(x, { q: 150, a: 22 }),
+};
+export const styleFit = (style) => STRICT[style] || null;   // null: the style cannot use fresh numbers (Graph Gallery needs the bank's pictures)
+export const styleNeed = (style) => (FIT[style] || [])[1] || 0;
 export function fitCount(style, items) {
     const f = FIT[style]; if (!f) return { n: 0, need: 0, ok: false, text: "" };
     const seen = new Set(); let n = 0; (items || []).forEach((x) => { const k = style === "gallery" ? (x.id || x.q) : norm(x.a); if (f[0](x) && !seen.has(k)) { seen.add(k); n++; } });   // gallery cards may share an answer ("Yes")

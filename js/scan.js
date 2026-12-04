@@ -10,7 +10,8 @@
 
    scan.html?test (Phase 0, Dec 3, 2026): the camera check. No sign-in, no upload, nothing saved anywhere.
 ========================================== */
-import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=8";
+import { CAP, esc, openCamera, stopCamera, blockedHtml, mountPreview, fromFile, finish, stitch, useHalves, PAGE, HALF, SIDE, LIGHT_MIN, SHARP_MIN } from "./scanCam.js?v=15";
+const LINES = { across: "run across (left as it is)", down: "run down (page on its side, turned)", side: "run down (page on its side: asked to tap Turn left or Turn right)", unsure: "could not tell (left as it is; Turn left / Turn right if needed)" };
 
 const $ = (s, r = document) => r.querySelector(s);
 const main = $("#main");
@@ -104,9 +105,25 @@ function convex(p) {
 /** Fix corners: one button for a single shot, one per half for a page taken in two halves. */
 function fixHtml(shot) {
     return shot.parts ? `<button class="pbtn ghost" data-fix="0">Fix top corners</button><button class="pbtn ghost" data-fix="1">Fix bottom corners</button>`
-        : `<button class="pbtn ghost" id="fix" data-fix="-1">Fix corners</button>`;
+        : `<button class="pbtn ghost" id="fix" data-fix="-1">Fix corners</button><button class="pbtn ghost" data-turn="3">↺ Turn left</button><button class="pbtn ghost" data-turn="1">Turn right ↻</button>`;
+}
+/** A tall page whose lines run down: on its side, top on the left or the right (not guessed). */
+function sideHtml(shot) {
+    return shot.meta && shot.meta.sideways ? `<div class="scverdict warn" id="sideways">This page is on its side. Tap <b>↺ Turn left</b> or <b>Turn right ↻</b> to stand it up.</div>` : "";
+}
+/** Clean scan (default) or the plain photo: the student keeps whichever reads better. */
+function lookHtml(shot) {
+    if (!shot.looks) return "";
+    return shot.look === "photo" ? `<button class="pbtn ghost" id="look">Use the clean scan</button>` : `<button class="pbtn ghost" id="look">Use the photo instead</button>`;
+}
+function wireLook(c, shot, show) {
+    const b = $("#look", c); if (!b) return;
+    b.onclick = () => { const look = shot.look === "photo" ? "clean" : "photo"; show({ ...shot, look, out: shot.looks[look] }); };
 }
 function wireFix(c, shot, show) {
+    // a quarter turn either way, if the page came out on its side or upside down (Dec 3: one Rotate, clockwise only,
+    // took three taps for a page with its top on the right)
+    c.querySelectorAll("[data-turn]").forEach((b) => { b.onclick = async () => { c.querySelectorAll("[data-turn]").forEach((x) => { x.disabled = true; }); show(await finish({ ...shot, spin: ((shot.spin || 0) + +b.dataset.turn) % 4 })); }; });
     c.querySelectorAll("[data-fix]").forEach((b) => {
         b.onclick = () => {
             const i = +b.dataset.fix;
@@ -118,7 +135,9 @@ function wireFix(c, shot, show) {
     });
 }
 /** What the frame asks for: the whole page, or (on a low-detail camera) the top half, then the bottom half. */
-function step(halves, part) {
+function step(halves, part, weak = false) {
+    // Dec 3: on a low-detail camera (the student Chromebooks) the whole page is held sideways, top on the left: about 700 px across instead of 540
+    if (!halves && weak) return { aspect: SIDE, label: "Paper sideways: top of the page on the left", line: "Turn your paper <b>sideways, top of the page on the left</b>. It shows more detail this way." };
     if (!halves) return { aspect: PAGE, label: "Fill this with the page", line: "" };
     return part ? { aspect: HALF, label: "Bottom half, from just above the middle", line: "Step 2 of 2: now the <b>bottom half</b>. Start just above the middle, so nothing is missed." }
         : { aspect: HALF, label: "Top half, to just past the middle", line: "Step 1 of 2: the <b>top half</b> of the page, down to just past the middle. Sharper is on, so each half fills the frame." };
@@ -129,6 +148,7 @@ function wireFile(c, done, note) {
     b.onclick = () => fin.click();
     fin.onchange = async () => {
         const f = fin.files && fin.files[0]; fin.value = ""; if (!f) return;
+        const n = $("#note", c); if (n) { n.classList.remove("err"); n.textContent = "Cleaning up your scan…"; }
         try { done(await fromFile(f)); }
         catch (e) { const n = $("#note", c); n.textContent = note || "That picture could not be opened (" + (e.name || e) + ")."; n.classList.add("err"); }
     };
@@ -185,7 +205,7 @@ function camPicker() {
         `<option value="${esc(d.deviceId)}"${d.deviceId === cam.info.deviceId ? " selected" : ""}>${esc(d.label || "Camera " + (i + 1))}</option>`).join("")}</select>` : "";
 }
 function testCam(part = 0, top = null) {
-    const weak = useHalves(cam), halves = weak && T.halves, st = step(halves, part);
+    const weak = useHalves(cam), halves = weak && T.halves, st = step(halves, part, weak);
     const c = card(`<h1>Camera check</h1>${st.line ? `<p class="plead scstep">${st.line}</p>` : ""}<div id="pv"></div>${camPicker()}
       ${weak ? `<label class="sccheck"><input type="checkbox" id="two"${T.halves ? " checked" : ""}> Sharper: two pictures, top half then bottom half (the teacher can turn this on for a scan)</label>` : ""}
       <label class="sccheck"><input type="checkbox" id="mir"${mirror ? " checked" : ""}> Mirror the preview (the saved page is never mirrored)</label>
@@ -201,7 +221,7 @@ function testCam(part = 0, top = null) {
     if ($("#cams", c)) $("#cams", c).onchange = (e) => testOpen(e.target.value);
     const take = async (btn, how) => {
         if (btn.disabled && how !== "auto") return;
-        btn.disabled = true; $("#note", c).textContent = "Taking the picture…";
+        btn.disabled = true; $("#note", c).textContent = "Taking the picture, then cleaning it up…";
         try {
             const shot = await pv.snap(how);
             if (!halves) testResult(shot); else if (!part) testCam(1, shot); else testResult(await stitch(top, shot));
@@ -219,27 +239,28 @@ function verdict(pageW) {
 function testResult(shot) {
     const { out, meta: m, q } = shot;
     const [cls, say] = verdict(m.pageW);
-    T.last = { ...m, w: out.w, h: out.h, bytes: out.bytes, chars: out.url.length, cls, q };
+    T.last = { ...m, look: shot.look, w: out.w, h: out.h, bytes: out.bytes, chars: out.url.length, cls, q };
     const c = card(`<h1>Camera check</h1>
       <div class="scverdict ${cls}">${m.pageW} pixels across the page. ${esc(say)}</div>
       <p class="plead">The number is only a guide. The real test: <b>can you read the pencil below?</b></p>
-      ${warnHtml(q)}
+      ${warnHtml(q)}${sideHtml(shot)}
       <img class="scshot" src="${out.url}" alt="The scanned page">
       <dl class="scfacts" id="facts"></dl>
       <div class="prow"><button class="pbtn go" id="copy">Copy results</button>
-        ${fixHtml(shot)}
+        ${lookHtml(shot)}${fixHtml(shot)}
         <button class="pbtn ghost" id="again">Take another</button>
-        <a class="pbtn ghost scsave" id="save" download="camera-check.jpg" href="${out.url}">Save this picture</a></div>
+        <button class="pbtn ghost" id="save">Save this picture</button></div>
       <p class="pnote" id="note"></p>`);
     facts($("#facts", c), [...(cam ? camFacts() : []),
         ["Picture taken from", m.source + (m.moved ? ", corners moved by hand" : m.found === "found" ? ", cut at the paper's edges" : m.cropped ? ", cut to the frame" : "")],
-        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []),
+        ...(m.found ? [["Paper found", foundSay(m.found, m.foundDetail)]] : []), ...(m.how ? [["Taken", m.how === "auto" ? "by itself (paper held still)" : "with the button"]] : []), ...(m.frames ? [["Frames combined", m.frames]] : []), ...(m.clean ? [["Saved as", (shot.look === "photo" ? "the photo" : "the clean scan" + (m.clean.mode === "gentle" ? ", gentle (sharp camera)" : "")) + " (pencil level " + m.clean.marks + ", grain " + m.clean.grain + ")"]] : []), ...(m.letter ? [["Shape", "set to letter paper (it measured " + m.letter + ", letter is 0.77)"]] : []), ...(m.turn ? [["Turned upright", m.turn === 1 ? "a quarter turn" : m.turn + " quarter turns"]] : []), ...(m.lines ? [["Lines of writing", LINES[m.lines]]] : []),
         ["Light", q.light + " (warns below " + LIGHT_MIN + ")"], ["Sharpness", q.sharp + " (warns below " + SHARP_MIN + ")"],
         ["Camera picture", m.srcW + " × " + m.srcH], ["The page in it", m.pageW + (m.pageH ? " × " + m.pageH : "") + " pixels"],
         ["Page as saved", out.w + " × " + out.h + ", " + kb(out.bytes)],
         ["Fits one saved page", out.url.length <= CAP ? "yes (" + Math.round(out.url.length / CAP * 100) + "% of the limit)" : "NO, too big"]]);
     $("#copy", c).onclick = () => copy(c);
-    wireFix(c, shot, testResult);
+    $("#save", c).onclick = () => savePicture(c, out.url, shot.look === "photo" ? "photo" : "scan");
+    wireFix(c, shot, testResult); wireLook(c, shot, testResult);
     $("#again", c).onclick = () => (cam && cam.track.readyState === "live" ? testCam() : testIntro());
 }
 /** Phase 3a: did the paper finder find the page edges? "found" or the reason it gave up (then the frame was used). */
@@ -258,10 +279,36 @@ function summary() {
         "Fits one saved page: " + (l.chars <= CAP ? "yes" : "no") + " (" + l.chars + " of " + CAP + " characters)",
         "Light: " + l.q.light + " (warns below " + LIGHT_MIN + "), sharpness: " + l.q.sharp + " (warns below " + SHARP_MIN + ")" + (l.q.warn.length ? ", warned: " + l.q.warn.join(", ") : "") + (l.moved ? ", corners moved by hand" : ""));
     if (l && l.found) lines.push("Paper found: " + foundSay(l.found, l.foundDetail));
+    if (l && l.frames) lines.push("Frames combined: " + l.frames);
+    if (l && l.clean) lines.push("Saved as: " + (l.look === "photo" ? "the photo" : "the clean scan") + ", " + (l.clean.mode || "strong") + " (pencil level " + l.clean.marks + ", grain " + l.clean.grain + ", specks removed " + l.clean.specks + ")");
+    if (l && l.letter) lines.push("Shape: set to letter paper (measured " + l.letter + ", letter is 0.77)");
+    if (l && l.lines) lines.push("Lines of writing: " + LINES[l.lines]);
+    if (l && l.turn) lines.push("Turned upright: " + l.turn + " quarter turn" + (l.turn > 1 ? "s" : ""));
     if (l && l.how) lines.push("Taken: " + (l.how === "auto" ? "by itself (paper held still)" : "with the button"));
     if (l && l.halves) lines.push("Taken as: two halves (top, then bottom)");
     lines.push("Mirrored preview: " + (mirror ? "yes" : "no"), "Browser: " + navigator.userAgent);
     return lines.join("\n");
+}
+/**
+ * Dec 3: on the iPhone the old download link did nothing. Phones and tablets that can share a file (iPhone, iPad,
+ * Android) get the share sheet: Save Image, AirDrop, Messages. Everything else (a Chromebook) downloads the file.
+ * Camera check only; the picture goes nowhere unless the person picks somewhere in the share sheet.
+ */
+async function savePicture(c, url, look) {
+    const note = $("#note", c), name = "camera-check-" + look + "-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".jpg";
+    note.classList.remove("err");
+    try {
+        const blob = await (await fetch(url)).blob(), file = new File([blob], name, { type: "image/jpeg" });
+        if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); note.textContent = "Shared. On an iPhone, pick Save Image to put it in Photos."; }
+            catch (e) { note.textContent = e && e.name === "AbortError" ? "Not saved." : "Sharing did not work. Press and hold the picture, or take a screenshot."; }
+            return;
+        }
+        const a = document.createElement("a"), href = URL.createObjectURL(blob);
+        a.href = href; a.download = name; document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 10000);
+        note.textContent = "Saved as " + name + " (in Downloads).";
+    } catch { note.textContent = "Saving did not work here. Press and hold the picture, or take a screenshot."; note.classList.add("err"); }
 }
 async function copy(c) {
     const text = summary(), note = $("#note", c);
@@ -397,7 +444,7 @@ async function drawCam(k, part = 0, top = null) {
     S.slot = k;
     const label = k ? "back" : "front";
     const c = card(`<h1>Scan the ${label}</h1>
-      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it nearly fills the screen, with all four edges showing. When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
+      <p class="plead scstep" id="step">Hold your paper up to the camera in good light. Bring it close so it nearly fills the screen, with all four edges showing (on most Chromebooks: sideways, top of the page on the left). When it is outlined, hold still: the picture takes itself. Or tap Take picture.</p>
       <div id="pv"><p class="plead">Starting the camera…</p></div>
       <div class="prow"><button class="pbtn go" id="snap" disabled>Take picture</button>
         <button class="pbtn ghost" id="file">Use the Camera app instead</button>
@@ -411,11 +458,11 @@ async function drawCam(k, part = 0, top = null) {
         return;
     }
     if (!document.body.contains(c)) return;
-    const two = !!(S.scan && S.scan.halves) && useHalves(cam), st = step(two, part);   // two halves only when the teacher turned on Sharper
-    if (st.line) $("#step", c).innerHTML = st.line + " Good light, no shadows.";
+    const weak = useHalves(cam), two = !!(S.scan && S.scan.halves) && weak, st = step(two, part, weak);   // two halves only when the teacher turned on Sharper
+    if (st.line) $("#step", c).innerHTML = st.line + (st.aspect === SIDE ? " Bring it close with all four edges showing. When it is outlined, hold still: the picture takes itself." : " Good light, no shadows.");
     const take = async (btn, how) => {
         if (btn.disabled && how !== "auto") return;
-        btn.disabled = true; $("#note", c).textContent = "Taking the picture…";
+        btn.disabled = true; $("#note", c).textContent = "Taking the picture, then cleaning it up…";
         try {
             const shot = await pv.snap(how);
             if (!two) review(shot); else if (!part) drawCam(k, 1, shot); else review(await stitch(top, shot));
@@ -430,11 +477,11 @@ function review(shot) {
     const label = S.slot ? "back" : "front";
     const c = card(`<h1>Can you read it?</h1>
       <p class="plead">Check your work is clear and the whole ${label} is in the picture${shot.parts ? ", with no line missing where the two halves meet" : ""}.</p>
-      ${warnHtml(shot.q)}
+      ${warnHtml(shot.q)}${sideHtml(shot)}
       <img class="scshot" src="${shot.out.url}" alt="The ${label} of your paper">
-      <div class="prow"><button class="pbtn go" id="keep">Keep</button>${fixHtml(shot)}<button class="pbtn ghost" id="retake">Retake</button></div>`);
+      <div class="prow"><button class="pbtn go" id="keep">Keep</button>${lookHtml(shot)}${fixHtml(shot)}<button class="pbtn ghost" id="retake">Retake</button></div>`);
     $("#keep", c).onclick = () => { S.pages[S.slot] = S.shot.out; S.shot = null; if (S.slot === 1) S.dropBack = false; drawHome(); };
-    wireFix(c, shot, review);
+    wireFix(c, shot, review); wireLook(c, shot, review);
     $("#retake", c).onclick = () => { S.shot = null; drawCam(S.slot); };
 }
 /** Pages first, then the entry (the teacher's list watches only entries, so it never counts a page that is not there yet). */

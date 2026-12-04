@@ -189,3 +189,9 @@ body.maker main.mk{max-width:1440px;margin:0 auto;padding:18px 20px 60px;width:1
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .mk-pchip,.mk-phack,.mk-ptab{font-size:max(12px,.75rem)}
+/* Fresh numbers (Phase 4a, Dec 4) */
+.mk-frstds{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 4px}
+.mk-frstds label{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-weight:600;cursor:pointer}
+.mk-frstds input{width:18px;height:18px}
+.mk-frnote{margin:4px 0 0;color:var(--c-mute,#5b6475);font-size:.9rem;min-height:1.2em}
+#frLv{min-width:200px}
