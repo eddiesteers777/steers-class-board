@@ -204,7 +204,7 @@ export const SOLVE = {
     },
     "AlgI.18.p04": (p, H) => {
         const s = lp(H.g); if (!s || s.X.length !== 2) return "cannot read the picture";
-        const m = /^(\w+) says the solutions are x = (−?\d+) and x = (−?\d+)\. (\w+) says they are (.+?)\. Who/.exec(p.q); if (!m) return "cannot read the claims";
+        const m = /^(\w+) says the solutions of the system are x = (−?\d+) and x = (−?\d+)\. (\w+) says they are (.+?)\. Who/.exec(p.q); if (!m) return "cannot read the claims";
         const want = s.X.map(([x, y]) => [Math.round(x), Math.round(y)]);
         if (JSON.stringify(ptsOf(m[5])) !== JSON.stringify(want)) return "the second person's points are not the crossings";
         if (val(m[2]) !== want[0][0] || val(m[3]) !== want[1][0]) return "the first person's x-values are not the crossings' x-values";

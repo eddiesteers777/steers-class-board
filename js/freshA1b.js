@@ -175,7 +175,7 @@ export const TEMPLATES = [
         } },
     { id: "AlgI.4.g03", std: "Alg I.4", lvl: 2, name: "What does a number in a height formula mean?",
         make(r) {
-            const v = r.pick([16, 24, 32, 40, 48, 56, 64, 72, 80]), h0 = r.int(2, 40); if (h0 === v) return null;
+            const v = r.pick([24, 32, 40, 48, 56, 64, 72, 80]), h0 = r.int(2, 40); if (h0 === v || h0 === 16) return null;   // never 16: the −16 would make "what does 16 mean" two-way
             const askStart = r.next() < 0.5, X = askStart ? h0 : v;
             const T = { start: "It starts " + X + " ft above the ground", up: "It is thrown upward at " + X + " ft per second", top: "Its greatest height is " + X + " ft", land: "It lands after " + X + " seconds" };
             const ans = askStart ? T.start : T.up;
@@ -244,7 +244,7 @@ export const TEMPLATES = [
             const Q = mono(g * u, e1) + " + " + mono(g * v, e2), out = g + "x" + (e2 > 1 ? sup(e2) : ""), inner = (x, y) => "(" + x + " + " + y + ")";
             const ans = out + inner(mono(u, dd), v);
             return { q: "Factor out the greatest common factor: " + Q, a: ans,
-                ch: choices(r, ans, [out + inner(mono(u, dd), g * v) /* didn't divide the last term */, out + inner(mono(u, e1), v) /* didn't subtract the powers */, out + inner(mono(u, dd), v + "x") /* x² ÷ x² written as x instead of 1 */], [out + inner(mono(u, dd + 1), v)]),
+                ch: choices(r, ans, [out + inner(mono(u, dd), g * v) /* didn't divide the last term */, out + inner(mono(u, e1), v) /* didn't subtract the powers */, out + inner(mono(u, dd), mono(v, 1)) /* x² ÷ x² written as x instead of 1 */], [out + inner(mono(u, dd + 1), v)]),
                 st: ["Find the greatest number that divides " + g * u + " and " + g * v + ", and the smallest power of x in both terms.", "Divide each term by that factor and write what is left in parentheses."] };
         } },
     { id: "AlgI.5.g04", std: "Alg I.5", lvl: 2, name: "Rewrite a perfect-square trinomial as a square",

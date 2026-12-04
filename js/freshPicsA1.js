@@ -245,7 +245,7 @@ export const TEMPLATES = [
             const g = cross2(r); if (!g) return null;
             const { P, A, B } = g, [n1, n2] = r.shuffle(r.pick(NAMES));
             const ans = n2 + ": a solution is an ordered pair on both graphs";
-            return { q: n1 + " says the solutions are x = " + sn(A[0]) + " and x = " + sn(B[0]) + ". " + n2 + " says they are " + pt(...A) + " and " + pt(...B) + ". Who is right? " + G6({ curve: P.C, line: [[A, B]] }), a: ans,
+            return { q: n1 + " says the solutions of the system are x = " + sn(A[0]) + " and x = " + sn(B[0]) + ". " + n2 + " says they are " + pt(...A) + " and " + pt(...B) + ". Who is right? " + G6({ curve: P.C, line: [[A, B]] }), a: ans,
                 ch: choices(r, ans, [n1 + ": only the x-values are needed" /* an x alone is not a point */, "Both: they say the same thing", "Neither: the solutions are where the parabola crosses the x-axis"]),
                 st: ["A system's solution makes BOTH equations true, so it needs an x AND a y.", "Check each crossing on the graph: it is a point (x, y)."] };
         } },

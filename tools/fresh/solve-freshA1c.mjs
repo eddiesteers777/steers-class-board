@@ -169,7 +169,8 @@ export const SOLVE = {
     },
     "AlgI.12.g04": (p, H) => {
         const [, a, b] = /charges §(\d+) for the first \w+ and §(\d+) for each extra/.exec(p.q);
-        const fits = (c) => { const e = /^C = (.+)$/.exec(c); return !!e && [1, 2, 3, 6].every((h) => H.qeq(H.algebra(e[1], { h: H.Q(h) }), H.Q(+a + +b * (h - 1)))); };
+        const L = /cost C for (\w) /.exec(p.q)[1];   // h for hours, p for pounds
+        const fits = (c) => { const e = /^C = (.+)$/.exec(c); return !!e && [1, 2, 3, 6].every((h) => H.qeq(H.algebra(e[1], { [L]: H.Q(h) }), H.Q(+a + +b * (h - 1)))); };
         return fits(p.a) && others(p).every((c) => !fits(c));
     },
     "AlgI.12.g05": (p, H) => {

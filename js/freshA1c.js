@@ -263,10 +263,10 @@ export const TEMPLATES = [
         make(r) {
             const a = r.pick([5, 6, 8, 10, 12, 15]), b = r.pick([2, 3, 4, 5, 7]); if (a === b) return null;
             const [what, u] = r.pick([["A parking garage", "hour"], ["A boat rental", "hour"], ["A tutoring center", "hour"], ["A shipping company", "pound"]]);
-            const ans = "C = " + a + " + " + b + "(h − 1)";
-            return { q: what + " charges §" + a + " for the first " + u + " and §" + b + " for each extra " + u + ". Which equation gives the cost C for h " + u + "s (h ≥ 1)?", a: ans,
-                ch: choices(r, ans, ["C = " + a + " + " + b + "h" /* charged the first one twice */, "C = " + (a + b) + "h" /* added the prices */, "C = " + a + "h + " + b /* swapped */]),
-                st: ["The first " + u + " costs " + a + ". Only the " + u + "s after the first cost " + b + " each.", "After the first, there are h − 1 extra " + u + "s."] };
+            const L = u === "pound" ? "p" : "h", ans = "C = " + a + " + " + b + "(" + L + " − 1)";   // p for pounds, h for hours
+            return { q: what + " charges §" + a + " for the first " + u + " and §" + b + " for each extra " + u + ". Which equation gives the cost C for " + L + " " + u + "s (" + L + " ≥ 1)?", a: ans,
+                ch: choices(r, ans, ["C = " + a + " + " + b + L /* charged the first one twice */, "C = " + (a + b) + L /* added the prices */, "C = " + a + L + " + " + b /* swapped */]),
+                st: ["The first " + u + " costs " + a + ". Only the " + u + "s after the first cost " + b + " each.", "After the first, there are " + L + " − 1 extra " + u + "s."] };
         } },
     { id: "AlgI.12.g05", std: "Alg I.12", lvl: 2, name: "Use the equation to predict",
         make(r) {
