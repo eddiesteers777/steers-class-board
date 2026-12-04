@@ -17,7 +17,8 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=12";
+import * as C from "./assignCore.js?v=17";
+import { withFigures } from "./figures.js?v=3";
 import { answerBox } from "./answerBox.js?v=7";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -35,7 +36,7 @@ setPersistence(auth, browserLocalPersistence).catch(() => {});
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
-const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; };
+const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6a: a graph or number line in the question is drawn
 const local = { get: (k) => { try { return localStorage.getItem("anchorboard-do-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem("anchorboard-do-" + k, v); } catch (e) { /* ok */ } } };
 const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 

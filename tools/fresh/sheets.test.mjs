@@ -15,26 +15,27 @@ let checks = 0;
 
 /* ---------- the rules, on many fresh builds ---------- */
 const res = await p.evaluate(async () => {
-    const W = await import("/js/worksheetStyles.js?v=5"), S = await import("/js/freshSheets.js?v=1"), F = await import("/js/fresh.js?v=2");
+    const W = await import("/js/worksheetStyles.js?v=6"), S = await import("/js/freshSheets.js?v=2"), F = await import("/js/fresh.js?v=2"), PICS = await import("/js/freshPics.js?v=1");
     const STD = [["7th", "7.4"], ["7th", "7.5"], ["7th", "7.9"], ["8th", "8.11"], ["8th-acc", "Alg I.11"], ["8th-acc", "Alg I.13"], ["7th", "7.4|7.5|7.9"], ["8th-acc", "8.11|Alg I.11|Alg I.13"]];   // one standard at a time, then together
-    const STY = W.STYLES.map((s) => s.id).filter((id) => W.styleFit(id) && id !== "spiral");   // Spiral Tide and Graph Gallery stay bank-only
+    const STY = W.STYLES.map((s) => s.id).filter((id) => W.styleFit(id) && id !== "spiral");   // Spiral Tide stays bank-only; Graph Gallery uses the picture templates (Phase 5)
     let s0 = 7; const rand = () => { s0 = (s0 * 16807) % 2147483647; return s0 / 2147483647; };
     const bad = [], made = {}, hidden = [], alnum = (t) => String(t).replace(/[^0-9A-Za-z]/g, "");
     const tries = {}; let keysChecked = 0, slotsCompared = 0, numbersChanged = 0, reprints = 0;
     for (const [cls, std] of STD) for (const style of STY) for (const levels of ["sub", "mixed", "stretch"]) for (let rep = 0; rep < 3; rep++) {
         const codes = std.split("|"), code = S.makeCode(rand), copies = S.versionCopies(4), fit = W.styleFit(style);
         const tag = style + " " + std + " " + levels + " " + code;
-        const o = { levels, clsLabel: cls, codes }, make = (pool, seed) => W.buildStyle(style, pool, Object.assign({}, o, { seed })), cross = style === "maze";
-        if (S.freshBuild({ codes, levels, code: "ACD-100", copies: S.versionCopies(1), fit, need: W.styleNeed(style), cross, make }, 4).error) {   /* the page's trial sheet hides this style */ if (!hidden.includes(style + " " + std + " " + levels)) hidden.push(style + " " + std + " " + levels); continue; }   // the page hides this style here
-        const got = S.freshBuild({ codes, levels, code, copies, fit, need: W.styleNeed(style), cross, make });
+        const o = { levels, clsLabel: cls, codes }, make = (pool, seed) => W.buildStyle(style, pool, Object.assign({}, o, { seed })), cross = style === "maze", pics = W.stylePics(style), B = pics ? PICS : F;
+        if (S.freshBuild({ codes, levels, code: "ACD-100", copies: S.versionCopies(1), fit, need: W.styleNeed(style), cross, pics, make }, 4).error) {   /* the page's trial sheet hides this style */ if (!hidden.includes(style + " " + std + " " + levels)) hidden.push(style + " " + std + " " + levels); continue; }   // the page hides this style here
+        const got = S.freshBuild({ codes, levels, code, copies, fit, need: W.styleNeed(style), cross, pics, make });
         if (got.error) { bad.push(tag + ": " + got.error); continue; }
         const builds = got.builds, nums = got.numbers; tries[got.tries] = (tries[got.tries] || 0) + 1;
         made[style] = (made[style] || 0) + 1;
         builds.forEach((b, ci) => {
             // keys match the templates: rebuild each problem from its template and its seed
             b.used.forEach((x, ui) => {
+                // match text and choices: a picture question can repeat its text with other choices
                 const j = x.id.split("#")[1]; let hit = null;
-                for (let a = 0; a < 16 && !hit; a++) { const q = F.build(x.t, nums + "|" + copies[ci].seed + "|" + j + "|" + a); if (q && q.q === x.q) hit = q; }
+                for (let a = 0; a < 16 && !hit; a++) { const q = B.build(x.t, nums + "|" + copies[ci].seed + "|" + j + "|" + a); if (q && q.q === x.q && q.ch.join() === (x.choices || []).join()) hit = q; }
                 if (!hit || hit.a !== x.a) bad.push(tag + ": not the template's answer " + x.q);
                 if (!(style === "maze" && ui >= b.data.k) && !alnum(b.key.textContent).includes(alnum(x.a))) bad.push(tag + ": the key does not show " + x.a);
                 keysChecked++;
@@ -115,15 +116,16 @@ const res = await p.evaluate(async () => {
         });
         // reprint: the same code rebuilds the identical sheets and keys
         if (rep === 0) {
-            const again = S.freshBuild({ codes, levels, code, copies, fit, need: W.styleNeed(style), cross, make }).builds;
-            again.forEach((b, ci) => { if (b.sheet.outerHTML !== builds[ci].sheet.outerHTML || b.key.outerHTML !== builds[ci].key.outerHTML) bad.push(tag + ": reprint differs"); else reprints++; });
+            const again = S.freshBuild({ codes, levels, code, copies, fit, need: W.styleNeed(style), cross, pics, make }).builds;
+            const H = (n) => n.outerHTML.replace(/\b(fa|fm|fn)\d+/g, "f#");   // a picture's arrowhead id counts up per drawing (unique on the page); nothing else may differ
+            again.forEach((b, ci) => { if (H(b.sheet) !== H(builds[ci].sheet) || H(b.key) !== H(builds[ci].key)) bad.push(tag + ": reprint differs"); else reprints++; });
         }
     }
     // Both: the bank's problems plus fresh ones, every style (Spiral and Gallery included, from the bank)
     const { loadStdBank, inClass } = await import("/js/stdBank.js?v=7"), bank = await loadStdBank(), both = [];
     for (const style of W.STYLES.map((s) => s.id)) {
         const code = S.makeCode(rand), f = W.styleFit(style), codes = ["7.4", "7.5"];
-        const fresh = f ? S.freshSet({ codes, levels: "sub", code, copies: S.versionCopies(1), fit: f, need: W.styleNeed(style) }).pools[0] : [];
+        const fresh = f ? S.freshSet({ codes, levels: "sub", code, copies: S.versionCopies(1), fit: f, need: W.styleNeed(style), pics: W.stylePics(style) }).pools[0] : [];
         const items = bank.filter((x) => inClass(x, "7th") && codes.includes(x.std)).concat(fresh);
         const earlier = bank.filter((x) => inClass(x, "7th") && ["7.1", "7.2", "7.3"].includes(x.std));
         const b = W.buildStyle(style, style === "gallery" ? items.filter((x) => /\[\[/.test(x.q)) : items, { seed: S.layoutSeed(code), levels: "sub", clsLabel: "7th", codes, spiral: { codes: ["7.1", "7.2", "7.3"], items: earlier } });
@@ -159,14 +161,19 @@ const pickStds = async (cls, want) => {
     await p.$$eval(".ws-std", (labs, w) => labs.forEach((l) => { const cb = l.querySelector("input"), code = l.querySelector("b").textContent; if (cb.checked !== w.includes(code)) cb.click(); }), want);
     await p.click("#pick");
 };
-await pickStds("7th", ["7.6"]);
+await pickStds("7th", ["7.10"]);   // Phase 7A gave 7.6 fresh numbers; 7.10 (needs a picture) has none yet
 assert.ok(await p.$eval("#srcRow", (x) => x.hidden), "no Problems picker without templates"); checks++;
 await pickStds("7th", ["7.4", "7.5"]);
 assert.ok(!(await p.$eval("#srcRow", (x) => x.hidden)), "Problems picker shows"); checks++;
 assert.equal(await p.textContent("#src [aria-pressed=true]"), "Bank", "Bank is the default"); checks++;
 assert.equal(await p.$(".ws-paper .ws-foot"), null, "bank sheets unchanged (no reprint footer)"); checks++;
 await p.click("#src button:has-text('Fresh numbers')");
-assert.ok(!(await p.textContent(".ws-styles")).includes("Graph Gallery") && !(await p.textContent(".ws-styles")).includes("Spiral Tide"), "styles that can't use fresh numbers are hidden"); checks++;
+assert.ok(!(await p.textContent(".ws-styles")).includes("Spiral Tide"), "styles that can't use fresh numbers are hidden"); checks++;
+assert.ok((await p.textContent(".ws-styles")).includes("Graph Gallery"), "Graph Gallery shows with fresh numbers (7.4 number lines)"); checks++;
+await p.click(".ws-style:has-text('Graph Gallery')"); await p.click("#copies button:has-text('Versions A-B')"); await p.waitForSelector("#copyPick:not([hidden])");
+assert.ok((await p.$$eval(".ws-paper .ws-gcard svg.fig", (x) => x.length)) >= 4, "Graph Gallery fresh: number lines drawn on every card"); checks++;
+assert.match(await p.textContent(".ws-paper .ws-foot"), /^Version A · Code [A-Z0-9]{3}-\d{3}$/); checks++;
+await p.screenshot({ path: OUT + "/sheets-0-gallery.png", fullPage: true });
 await p.click(".ws-style:has-text('Practice + Answer Bank')");
 await p.click("#copies button:has-text('Versions A-B')");
 await p.waitForSelector("#copyPick:not([hidden])");

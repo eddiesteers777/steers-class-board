@@ -11,10 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=12";
-import { templatesFor } from "./fresh.js?v=2";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=6";
-import { sendToProgress, sigOf } from "./asgSync.js?v=5";
+import * as C from "./assignCore.js?v=17";
+import { templatesFor } from "./freshAll.js?v=2";   // Phase 6a: text and picture templates
+import { withFigures } from "./figures.js?v=3";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=9";
+import { sendToProgress, sigOf } from "./asgSync.js?v=6";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -23,7 +24,7 @@ import qrcode from "./vendor/qrcode.js?v=1";
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
-const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; };
+const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // pictures drawn (Phase 6a)
 const short = (t, n = 90) => (t && t.length > n ? t.slice(0, n - 1).trim() + "…" : t || "");
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-asg-" + k); localStorage.setItem("anchorboard-asg-" + k, v); } catch (e) { return null; } return null; };
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -197,7 +198,8 @@ export async function mountAssign() {
                     const have = d.skills.some((x) => x.src === "bank:" + s.code);
                     const row = el("div", "asStd" + (have ? " in" : ""));
                     const t = el("div", "asStdT"); t.append(el("b", null, s.code + (s.critical ? " ★" : "")), el("span", null, short(s.text, 120)), el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => pool.filter((x) => x.lvl === n).length + " " + LEVELS[n].toLowerCase()).join(", ")));
-                    if (gen.length) t.append(el("small", "asFresh", "✦ Fresh numbers: " + gen.length + (gen.length === 1 ? " problem type" : " problem types") + (C.isTest(d.type) ? ". The bank is the default; switch a question to fresh numbers after adding it." : ", new numbers every time")));
+                    const npic = templatesFor(s.code, S.lv).filter((x) => x.pic).length;
+                    if (gen.length) t.append(el("small", "asFresh", "✦ Fresh numbers: " + gen.length + (gen.length === 1 ? " problem type" : " problem types") + (npic ? " (" + npic + " with a graph or number line)" : "") + (C.isTest(d.type) ? ". The bank is the default; switch a question to fresh numbers after adding it." : ", new numbers every time")));
                     const b = el("div", "asStdB");
                     b.append(btn("btn ghost sm", "Preview", () => preview({ k: "pv", name: s.code + " " + short(s.text, 50), std: s.code, pool: pool.map(C.cleanItem), gen: d.type === "practice" ? gen : [], mix: gen.length && d.type === "practice" ? "mix" : "bank" })));
                     b.append(btn("btn" + (have ? " ghost" : "") + " sm", have ? "Added ✓" : "Add", () => { if (have) return; addSkill(d, Object.assign({ src: "bank:" + s.code, name: s.code + " " + short(s.text.split(/[,;.:]/)[0], 70), std: s.code, pool: pool.map(C.cleanItem) }, gen.length ? { gen, mix: pool.length ? (C.isTest(d.type) ? "bank" : "mix") : "fresh" } : {})); }));
@@ -234,7 +236,7 @@ export async function mountAssign() {
                 sel.onchange = () => { sk.mix = sel.value; draw(); }; l.append(sel); ctl.append(l);
                 if (tfOn && sk.gen.length > 1) {
                     const l2 = el("label", "asMini asMix"), s2 = el("select"); l2.append(el("span", null, "Type"));
-                    sk.gen.forEach((id, j) => { const t = templatesFor(sk.std).find((x) => x.id === id); const o2 = el("option", null, t ? "L" + t.lvl + " · " + t.name : id); o2.value = String(j); o2.selected = C.testFreshType(sk) === j; s2.append(o2); });
+                    sk.gen.forEach((id, j) => { const t = templatesFor(sk.std).find((x) => x.id === id); const o2 = el("option", null, t ? "L" + t.lvl + " · " + t.name + (t.pic ? " (picture)" : "") : id); o2.value = String(j); o2.selected = C.testFreshType(sk) === j; s2.append(o2); });
                     s2.onchange = () => { sk.ft = +s2.value; draw(); }; l2.append(s2); ctl.append(l2);
                 }
             }

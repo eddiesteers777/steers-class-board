@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
-    <script src="js/scheme.js?v=3"></script>
+    <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=60">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
@@ -34,7 +34,7 @@
         import { mountCatchup } from "./js/catchupPage.js?v=9";
         import { printPapers } from "./js/weekPack.js?v=9";
         import { loadStdBank } from "./js/stdBank.js?v=7";
-        import { copyVersion, poolFor } from "./js/acapAssign.js?v=5";
+        import { copyVersion, poolFor } from "./js/acapAssign.js?v=8";
         import { localIso } from "./js/attendanceCore.js?v=1";
         const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
         const q = new URLSearchParams(location.search), per = (q.get("p") || "").slice(0, 20), key = (q.get("k") || "").replace(/[^a-z0-9-]/g, "").slice(0, 40);

@@ -11,8 +11,8 @@
    a reprint code; the set's settings are saved under that code (sheets/s_CODE, no student names) so Reprint rebuilds
    the exact sheets and keys (js/freshSheets.js).
 ========================================== */
-import { STYLES, buildStyle, fitCount, styleFit, styleNeed } from "./worksheetStyles.js?v=5";
-import { makeCode, cleanCode, freshBuild, freshCodes, freshSet, nameCopies, versionCopies } from "./freshSheets.js?v=1";
+import { STYLES, buildStyle, fitCount, styleFit, styleNeed, stylePics } from "./worksheetStyles.js?v=6";
+import { makeCode, cleanCode, freshBuild, freshCodes, freshSet, nameCopies, versionCopies } from "./freshSheets.js?v=3";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { loadStdBank, inClass } from "./stdBank.js?v=7";
 import { loadPictures } from "./stdPictures.js?v=2";
@@ -69,7 +69,7 @@ function seg(id, items, cur, pick) {
 function drawControls() {
     seg("classes", CLASSES.map((c) => [c[0], c[1]]), cls, (v) => { cls = v; keep("ws-cls", v); picked = false; codes = startCodes(); seedBump = 0; $("topic").value = ""; drawAll(); });
     seg("levels", LEVEL_OPTS, levels, (v) => { levels = v; drawAll(); });
-    const fc = freshCodes(codes), canFresh = fc.length > 0;
+    const fc = [...new Set(freshCodes(codes).concat(freshCodes(codes, true)))], canFresh = fc.length > 0;
     $("srcRow").hidden = !canFresh;
     if (!canFresh) src = "bank";
     seg("src", [["bank", "Bank"], ["fresh", "Fresh numbers"], ["both", "Both"]], src, (v) => { src = v; copyIx = 0; if (v !== "fresh") copies = "1"; drawAll(); });
@@ -97,7 +97,7 @@ function drawControls() {
             const f = styleFit(s.id);
             if (!f || (src === "fresh" && s.spiral)) { if (src === "fresh") return; }
             else {
-                const fo = { codes, levels, code: "ACD-100", copies: versionCopies(1), fit: f, need: styleNeed(s.id), cross: s.id === "maze" };
+                const fo = { codes, levels, code: "ACD-100", copies: versionCopies(1), fit: f, need: styleNeed(s.id), cross: s.id === "maze", pics: stylePics(s.id) };
                 const fresh = freshSet(fo).pools[0]; items = src === "fresh" ? fresh : items.concat(fresh);
                 if (src === "fresh" && freshBuild(Object.assign(fo, { make: (list, seed) => buildStyle(s.id, list, { seed, levels, codes, clsLabel: label() }) }), 4).error) return;   // a trial sheet: hide a style these standards can't fill
             }
@@ -163,7 +163,7 @@ function buildFresh(o, msg) {
     const list = copyList();
     if (!list.length) { last = null; drawPreview(); msg.textContent = per ? "No students on the " + per + " period roster yet. Add them on the Rosters page." : "This class has no period yet."; msg.classList.add("bad"); return; }
     const f = styleFit(style);
-    const got = f ? freshBuild({ codes, levels, code: setCode, copies: list, fit: f, need: styleNeed(style), cross: style === "maze", extra: src === "both" ? itemsFor(style) : [], make: (items, seed) => buildStyle(style, items, Object.assign({}, o, { seed })) })
+    const got = f ? freshBuild({ codes, levels, code: setCode, copies: list, fit: f, need: styleNeed(style), cross: style === "maze", pics: stylePics(style), extra: src === "both" ? itemsFor(style) : [], make: (items, seed) => buildStyle(style, items, Object.assign({}, o, { seed })) })
         : { builds: [buildStyle(style, itemsFor(style), o)] };   // Both on a bank-only style (Graph Gallery, Spiral Tide): the bank's problems
     if (!f && got.builds[0].error) got.error = got.builds[0].error;
     if (got.error) { last = null; drawPreview(); msg.textContent = got.error; msg.classList.add("bad"); return; }
@@ -211,10 +211,19 @@ function drawAll() { drawControls(); if (!$("stdlist").hidden) drawStdList(); bu
 
 const styleName = () => (STYLES.find((s) => s.id === style) || {}).name || "Worksheet";
 const fileBase = (key) => { const t = topicText(), c = set && set.length > 1 ? " - " + (copies === "per" ? per + " period" : set.length + " versions") : set ? "" : ""; return (key ? "TEACHER KEY - " : "") + styleName() + (t ? " - " + t : "") + " (" + label() + ")" + c + (set ? " - code " + setCode : ""); };
+/** Dec 4: a printed copy gets its own arrowhead ids. With the screen's ids the browser used the hidden on-screen marker, so
+    picture arrowheads (axis ends, number-line rays) vanished on paper. */
+function ownIds(n, k) {
+    n.querySelectorAll("marker[id]").forEach((m) => {
+        const was = "url(#" + m.id + ")", now = m.id + "-p" + k; m.id = now;
+        n.querySelectorAll("[marker-start],[marker-end]").forEach((e) => ["marker-start", "marker-end"].forEach((a) => { if (e.getAttribute(a) === was) e.setAttribute(a, "url(#" + now + ")"); }));
+    });
+    return n;
+}
 function printIt(key) {
     if (!last) return;
     const p = $("wsPrint"); p.textContent = "";
-    (set || [last]).forEach((b) => p.appendChild((key ? b.key : b.sheet).cloneNode(true)));   // a set prints every copy, one per page
+    (set || [last]).forEach((b, k) => p.appendChild(ownIds((key ? b.key : b.sheet).cloneNode(true), k)));   // a set prints every copy, one per page
     if (set) saveSet();
     const was = document.title; document.title = fileBase(key); document.body.dataset.print = "ws";
     const done = () => { window.removeEventListener("afterprint", done); document.title = was; delete document.body.dataset.print; p.textContent = ""; };

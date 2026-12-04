@@ -274,7 +274,22 @@ export function waitForAccountIsolation() {
 // Login
 // ==========================================
 
-export async function login() {
+/** Signs in to Firebase with a Google access token (from Google's window, on time or late). Throws on failure. */
+export async function finishWithGoogleToken(accessToken) {
+    trail("google-token", "received");
+    // The first request after Google's window closes can be dropped on iPhone: try again before giving up.
+    await retryOnNetworkError(
+        () => signInWithCredential(auth, GoogleAuthProvider.credential(null, accessToken)),
+        { onRetry: n => trail("login-retry", "network, try " + (n + 1)) }
+    );
+    await waitForAccountIsolation();
+    trail("login-ok", getCurrentUser() ? "user set" : "NO USER");
+    try { localStorage.removeItem("__cloudSyncVersion"); localStorage.removeItem("__cloudSyncFullPullAt"); } catch { /* storage unavailable */ }
+    return true;
+}
+
+/** opts.onClosed: Chrome said Google's window closed; it may still answer (js/googleSignIn.js). */
+export async function login(opts = {}) {
 
     try {
 
@@ -290,13 +305,8 @@ export async function login() {
         trail("login-start", viaGoogle ? "google window" : "popup");
         if (viaGoogle) {
             // Google's own window: no firebaseapp.com page, which iPhone Safari can't finish.
-            const accessToken = await requestGoogleAccessToken();
-            trail("google-token", "received");
-            // The first request after Google's window closes can be dropped on iPhone: try again before giving up.
-            await retryOnNetworkError(
-                () => signInWithCredential(auth, GoogleAuthProvider.credential(null, accessToken)),
-                { onRetry: n => trail("login-retry", "network, try " + (n + 1)) }
-            );
+            const accessToken = await requestGoogleAccessToken({ onClosed: () => { trail("google-closed", "still listening"); opts.onClosed && opts.onClosed(); } });
+            return await finishWithGoogleToken(accessToken);
         } else {
             await signInWithPopup(auth, provider);
         }
