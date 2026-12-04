@@ -104,3 +104,27 @@ export function choices(r, answer, wrong, spare = []) {
     if (out.length < 3) return null;
     const mixed = r.shuffle(out), at = r.int(0, 3); mixed.splice(at, 0, String(answer)); return mixed;
 }
+
+/* ---------- algebra (Dec 4, Phase 2) ---------- */
+/** The coefficient in front of a letter: x, −x, 3x, −{2/3}x, 0.5x (decimal: true writes 0.5x). */
+export function coef(a, v = "x", { decimal: asDec = false } = {}) {
+    if (a.n === 0) return "0";
+    if (a.d === 1 && Math.abs(a.n) === 1) return (a.n < 0 ? MINUS : "") + v;
+    return (asDec ? (decimal(a) ?? frac(a)) : frac(a, { mixed: false })) + v;
+}
+/** a·x + b written plainly: 3x − 7, −x + {1/2}, 4 (a = 0), 2x (b = 0). */
+export function lin(a, b, v = "x", o = {}) {
+    const show = (f) => (o.decimal ? (decimal(f) ?? frac(f)) : frac(f));
+    if (a.n === 0) return show(b);
+    const head = coef(a, v, o); if (b.n === 0) return head;
+    return head + (b.n < 0 ? " − " : " + ") + show(abs(b));
+}
+/** "+ 5" or "− 5" after something (for building expressions by hand). */
+export const plus = (b, show = frac) => (b.n < 0 ? " − " : " + ") + show(abs(b));
+/** Money the bank's way: §12.50, −§4.25 (two places, § becomes $ on the student's page). */
+export function money(a) {
+    const c = mul(a, F(100)); if (c.d !== 1) throw new Error("not whole cents");
+    const n = Math.abs(c.n); return (c.n < 0 ? MINUS : "") + "§" + Math.floor(n / 100) + "." + String(n % 100).padStart(2, "0");
+}
+/** Money with no cents shown when it is whole dollars: §12, §12.50. */
+export const cash = (a) => (isInt(a) ? (a.n < 0 ? MINUS : "") + "§" + Math.abs(a.n) : money(a));
