@@ -32,7 +32,7 @@ export const TEMPLATES = [
     /* ===== 8.12: systems by substitution ===== */
     { id: "8.12.g01", std: "8.12", lvl: 1, name: "Substitute y = kx",
         make(r) {
-            const x = r.int(1, 8), m = r.int(2, 5), y = m * x, a = r.int(1, 4), d = a * x + y;
+            const x = r.int(1, 10), m = r.int(2, 6), y = m * x, a = r.int(1, 5), d = a * x + y; if (d > 100) return null;   // Dec 4 blind check: more variety (a repeat turned up in 3 draws)
             const ans = pt(x, y), xm = (d - m) % a === 0 ? (d - m) / a : null;   // put in k for y instead of kx
             return { q: "Solve by substitution: y = " + coef(I(m)) + " and " + two(a, 1, d) + ". Give the solution as (x, y).", a: ans,
                 ch: choices(r, ans, [pt(y, x) /* swapped x and y */, ptOr(xm, xm == null ? null : m * xm) /* put in k for y, not kx */, pt(x, d) /* stopped at the total */], [pt(x + 1, m * (x + 1)), pt(-x, -y), pt(x, x + m)]),
@@ -210,7 +210,7 @@ export const TEMPLATES = [
             if (r.next() < 0.5) {   // candle burning down
                 const rate = r.int(1, 4), H0 = r.int(12, 30), t1 = r.int(1, 3), t2 = t1 + r.int(2, 4), h1 = H0 - rate * t1, h2 = H0 - rate * t2; if (h2 < 2) return null;
                 const E = (u, w) => "h = " + lin(I(u), I(w), "t"), ans = E(-rate, H0);
-                return { q: "A candle burns down at a steady rate. It is " + h1 + " cm tall after " + t1 + " hours and " + h2 + " cm tall after " + t2 + " hours. Which function gives its height h after t hours?", a: ans,
+                return { q: "A candle burns down at a steady rate. It is " + h1 + " cm tall after " + t1 + (t1 === 1 ? " hour" : " hours") + " and " + h2 + " cm tall after " + t2 + " hours. Which function gives its height h after t hours?", a: ans,
                     ch: choices(r, ans, [E(rate, h1 - rate * t1) /* forgot the slope is negative */, E(-rate, h1) /* the first reading taken as the start */, E(-(h1 - h2), H0) /* the whole drop taken as the rate */], [E(-rate, h2), E(rate, H0)]),
                     st: ["Rate: (" + h2 + " − " + h1 + ") ÷ (" + t2 + " − " + t1 + "). It burns down, so the rate is negative.", "Work back to t = 0 to find the starting height: add the rate back " + t1 + " times."] };
             }
@@ -367,12 +367,12 @@ export const TEMPLATES = [
             if (r.next() < 0.5) {   // 3.14 for π, radius a multiple of 3 so the {4/3} comes out exactly
                 const rad = r.pick([3, 6, 9, 12]), useD = r.next() < 0.4, U = (f) => dec(f) + " " + u + "³", UW = (f) => decW(f) + " " + u + "³";
                 const ans = U(mul(F(4, 3), mul(PI, I(rad ** 3))));
-                return { q: "A " + thing + " is a sphere with a " + (useD ? "diameter of " + 2 * rad : "radius of " + rad) + " " + u + ". What is its volume? Use 3.14 for π.", a: ans,
+                return { q: (/^[aeiou]/.test(thing) ? "An " : "A ") + thing + " is a sphere with a " + (useD ? "diameter of " + 2 * rad : "radius of " + rad) + " " + u + ". What is its volume? Use 3.14 for π.", a: ans,
                     ch: choices(r, ans, [U(mul(PI, I(4 * rad * rad))) /* 4πr², the surface area */, U(mul(PI, I(rad ** 3))) /* forgot the {4/3} */, useD ? UW(mul(F(4, 3), mul(PI, I(8 * rad ** 3)))) /* used the diameter */ : U(mul(F(4, 3), mul(PI, I(rad * rad)))) /* r² instead of r³ */], [UW(mul(F(4, 3), mul(PI, I(3 * rad))))]),
                     st: [(useD ? "The radius is half the diameter. " : "") + "V = {4/3}πr³: cube the radius (r × r × r).", "Multiply r³ by 3.14, then by {4/3} (multiply by 4, divide by 3)."] };
             }
             const rad = r.int(1, 10), P = (f) => (eq1(f) ? "" : frac(f, { mixed: false })) + "π " + u + "³", ans = P(F(4 * rad ** 3, 3));
-            return { q: "A " + thing + " is a sphere with a radius of " + rad + " " + u + ". What is its volume? Leave your answer in terms of π.", a: ans,
+            return { q: (/^[aeiou]/.test(thing) ? "An " : "A ") + thing + " is a sphere with a radius of " + rad + " " + u + ". What is its volume? Leave your answer in terms of π.", a: ans,
                 ch: choices(r, ans, [P(I(4 * rad * rad)) /* surface area */, P(I(rad ** 3)) /* forgot the {4/3} */, P(F(4 * rad * rad, 3)) /* r² instead of r³ */], [P(F(32 * rad ** 3, 3)), P(F(rad ** 3, 3))]),
                 st: ["V = {4/3}πr³. Cube the radius: " + rad + " × " + rad + " × " + rad + ".", "Multiply by 4 and divide by 3. Keep π as π."] };
         } },

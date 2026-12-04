@@ -21,7 +21,7 @@ const isNU = (H, s, v, unit) => { const m = /^(\S+) (.+)$/.exec(s); return !!m &
 export const SOLVE = {
     /* ---- 7.13 ---- */
     "7.13.g01": (p, H) => {
-        const w = /an event that is (.+)\?$/.exec(p.q)[1], half = H.Q(1, 2);
+        const w = /an event that is (.+)\?$/.exec(p.q)[1].replace(" to happen or not happen", ""), half = H.Q(1, 2);
         const ok = (c) => { const v = val(H, c); return wordOf(H, v) === w; };
         return only(p, ok);
     },

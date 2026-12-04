@@ -119,7 +119,7 @@ export const SOLVE = {
     },
     "8.16.g05": (p, H) => {
         let pts, letter, out;
-        let m = /It is (\d+) cm tall after (\d+) hours and (\d+) cm tall after (\d+) hours/.exec(p.q);
+        let m = /It is (\d+) cm tall after (\d+) hours? and (\d+) cm tall after (\d+) hours/.exec(p.q);
         if (m) { pts = [[+m[2], +m[1]], [+m[4], +m[3]]]; letter = "t"; out = "h"; }
         else { m = /After (\d+) weeks, \w+ has §(\d+) saved\. After (\d+) weeks, \w+ has §(\d+)\./.exec(p.q); pts = [[+m[1], +m[2]], [+m[3], +m[4]]]; letter = "w"; out = "a"; }
         const fits = (c) => { const [l, r] = c.split(" = "); return l === out && pts.every(([u, v]) => H.qeq(H.algebra(r, { [letter]: H.Q(u) }), H.Q(v))); };

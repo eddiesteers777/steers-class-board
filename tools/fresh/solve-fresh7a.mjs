@@ -22,7 +22,7 @@ export const SOLVE = {
     "7.1.g01": (p, H) => { const [a, b] = H.ints(p.q); return H.eqNum(p.a, H.qd(a, b)); },
     "7.1.g02": (p, H) => { const [, n, t] = /^(\d+) .* cost §([\d.]+)\. What is the price per/.exec(p.q); return sameMoney(H, p.a, H.qd(H.readNum(t), H.Q(n))); },
     "7.1.g03": (p, H) => { const [, a, b] = /(?:walks|mows|pours|bikes) (\S+) \w+ in (\S+) (?:hour|minute)\./.exec(p.q); return H.eqNum(p.a, H.qd(H.readNum(a), H.readNum(b))); },
-    "7.1.g04": (p, H) => { const [, a, b] = /paints (\S+) square yards? of \w+ in (\S+) hour\./.exec(p.q); return H.eqNum(p.a, H.qd(H.readNum(b), H.readNum(a))) && / hour$/.test(p.a); },
+    "7.1.g04": (p, H) => { const [, a, b] = /paints (\S+) square yards? of \w+ in (\S+) hour\./.exec(p.q); return H.eqNum(p.a, H.qd(H.readNum(b), H.readNum(a))) && (H.num(p.a).n > H.num(p.a).d ? / hours$/ : / hour$/).test(p.a); },
     "7.1.g05": (p, H) => {
         const [, n1, t1, n2, t2] = /Store A sells (\d+) .* for §([\d.]+)\. Store B sells (\d+) .* for §([\d.]+)\./.exec(p.q);
         const u1 = H.qd(H.readNum(t1), H.Q(n1)), u2 = H.qd(H.readNum(t2), H.Q(n2)), c = u1.n * u2.d - u2.n * u1.d; if (c === 0n) return false;

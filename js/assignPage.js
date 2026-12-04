@@ -11,10 +11,10 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=13";
-import { templatesFor } from "./freshAll.js?v=1";   // Phase 6a: text and picture templates
+import * as C from "./assignCore.js?v=14";
+import { templatesFor } from "./freshAll.js?v=2";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=3";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=6";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=7";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";

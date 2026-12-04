@@ -6,7 +6,7 @@
    Levels: 1 on-ramp, 2 on level, 3 stretch (ACAP: unfamiliar context, multi-step, error-fix — not bigger numbers).
    make(r) returns { q, a, ch, st } or null to try other numbers. Each wrong choice is a real mistake, named beside it.
 ========================================== */
-import { F, add, sub, mul, div, eq, isInt, frac, decimal, num, choices } from "./freshCore.js?v=2";
+import { F, add, sub, mul, div, eq, cmp, isInt, frac, decimal, num, choices } from "./freshCore.js?v=2";
 
 const I = (n) => F(n);
 const PI = F(314, 100);
@@ -34,7 +34,7 @@ export const TEMPLATES = [
             const w = r.pick(Object.keys(vals)), a = vals[w];
             // the wrong ones: the other four words' numbers (mixing up which end of 0 to 1 means likely)
             const others = r.shuffle(Object.keys(vals).filter((k) => k !== w).map((k) => vals[k]));
-            return { q: "Which probability best describes an event that is " + w + "?", a, ch: choices(r, a, others), st: LIKELY_STEPS };
+            return { q: "Which probability best describes an event that is " + (w === "equally likely" ? "equally likely to happen or not happen" : w) + "?", a, ch: choices(r, a, others), st: LIKELY_STEPS };
         } },
     { id: "7.13.g02", std: "7.13", lvl: 1, name: "Describe a probability in words",
         make(r) {
@@ -178,9 +178,11 @@ export const TEMPLATES = [
     { id: "7.17.g03", std: "7.17", lvl: 2, name: "Fraction scale on a blueprint",
         make(r) {
             const u = r.pick([F(1, 4), F(1, 2), F(3, 4), F(1, 8)]), f = r.int(2, 10), m = r.int(2, 12), len = mul(u, I(m));
+            if (cmp(len, I(1)) <= 0) return null;   // Dec 4 blind check: no "1 inches" (and no 1-inch wall at level 2)
+            const Ft = (v) => (cmp(v, I(1)) <= 0 ? null : U(v, "feet"));   // a wrong choice of 1 foot or less is left out ("1 feet")
             const a = U(I(m * f), "feet");
             return { q: "On a blueprint, " + frac(u) + " inch represents " + f + " feet. A wall is " + frac(len) + " inches long on the blueprint. How long is the actual wall?", a,
-                ch: choices(r, a, [U(mul(len, I(f)), "feet") /* ignored the fraction in the scale */, U(mul(mul(len, u), I(f)), "feet") /* multiplied by the fraction instead of dividing */, U(I(m), "feet") /* counted the pieces, forgot × " + f + " */], [U(I(m * f + f), "feet"), U(div(I(m * f), I(2)), "feet")]),
+                ch: choices(r, a, [Ft(mul(len, I(f))) /* ignored the fraction in the scale */, Ft(mul(mul(len, u), I(f))) /* multiplied by the fraction instead of dividing */, U(I(m), "feet") /* counted the pieces, forgot × " + f + " */], [U(I(m * f + f), "feet"), U(div(I(m * f), I(2)), "feet")]),
                 st: ["How many " + frac(u) + "-inch pieces fit in " + frac(len) + " inches? Divide " + frac(len) + " ÷ " + frac(u) + ".", "Each piece is " + f + " feet: multiply."] };
         } },
     { id: "7.17.g04", std: "7.17", lvl: 2, name: "Actual area from a scale drawing",
@@ -257,8 +259,9 @@ export const TEMPLATES = [
         } },
     { id: "7.20.g06", std: "7.20", part: "b", lvl: 3, name: "Window: rectangle with a half circle",
         make(r) {
-            const W = 2 * r.int(1, 6), H = r.int(2, 10), rect = I(W * H), half = div(mul(PI, F(W * W, 4)), I(2)), a = U(add(rect, half), "ft²");
-            return { q: "A window is a rectangle " + W + " feet wide and " + H + " feet tall, with a half circle on top. The half circle's diameter is the width of the window. What is the total area of the window? Use 3.14 for π.", a,
+            const W = 2 * r.int(1, 6), H = r.int(2, 12), obj = r.pick(["window", "doorway", "stage backdrop", "garden gate"]); if (H < W / 2 + 1) return null;   // Dec 4 blind check: not a window 8 ft wide and 2 ft tall
+            const rect = I(W * H), half = div(mul(PI, F(W * W, 4)), I(2)), a = U(add(rect, half), "ft²");
+            return { q: "A " + obj + " is a rectangle " + W + " feet wide and " + H + " feet tall, with a half circle on top. The half circle's diameter is the width of the " + obj + ". What is the total area of the " + obj + "? Use 3.14 for π.", a,
                 ch: choices(r, a, [U(add(rect, mul(PI, F(W * W, 4))), "ft²") /* a whole circle, not half */, U(add(rect, div(mul(PI, I(W * W)), I(2))), "ft²") /* used the width as the radius */, U(add(rect, div(mul(PI, I(W)), I(2))), "ft²") /* half the circumference */], [U(rect, "ft²")]),
                 st: ["Rectangle: width × height. Half circle: radius is half of " + W + ".", "Find the half circle's area (π × radius × radius ÷ 2) and add the two areas."] };
         } },

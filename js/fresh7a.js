@@ -65,9 +65,9 @@ export const TEMPLATES = [
     { id: "7.1.g04", std: "7.1", lvl: 2, name: "Time for one unit of area",
         make(r) {
             const a = F(r.int(2, 11), r.pick([2, 3, 4])), b = F(r.int(1, 5), r.pick([4, 6, 8])); if (isInt(a) || cmp(b, I(1)) >= 0 || b.d === 1) return null;
-            const who = r.pick(NAMES), wall = r.pick(["fence", "wall", "deck"]), t = div(b, a), u = (f) => frac(f) + " hour", ans = u(t);
+            const who = r.pick(NAMES), wall = r.pick(["fence", "wall", "deck"]), t = div(b, a), u = (f) => frac(f) + plural(f, " hour", " hours"), ans = u(t);
             return { q: who + " paints " + frac(a) + plural(a, " square yard", " square yards") + " of " + wall + " in " + frac(b) + " hour. How many hours does it take " + who + " to paint 1 square yard?", a: ans,
-                ch: choices(r, ans, [u(div(a, b)) /* square yards per hour: the other rate */, u(mul(a, b)) /* multiplied */, u(sub(a, b)) /* subtracted */], [u(add(t, F(1, 2))), u(mul(t, I(2)))]),
+                ch: choices(r, ans, [u(div(a, b)) /* square yards per hour: the other rate */, u(mul(a, b)) /* multiplied */, sub(a, b).n > 0 ? u(sub(a, b)) : null /* subtracted (never a negative time) */], [u(add(t, F(1, 2))), u(mul(t, I(2))), u(add(t, I(1)))]),
                 st: ["The question asks for hours per 1 square yard, so time goes on top: hours ÷ square yards.", "Work out " + frac(b) + " ÷ " + frac(a) + " by multiplying by the reciprocal."] };
         } },
     { id: "7.1.g05", std: "7.1", lvl: 2, name: "Better buy: compare unit prices",
@@ -85,10 +85,13 @@ export const TEMPLATES = [
         } },
     { id: "7.1.g06", std: "7.1", lvl: 3, name: "Who is faster? Compare fraction rates",
         make(r) {
-            const [A, B] = r.shuffle(NAMES).slice(0, 2), D = [2, 3, 4, 5, 6, 8];
-            const d1 = F(r.int(1, 7), r.pick(D)), t1 = F(1, r.pick([4, 6, 8, 3])), d2 = F(r.int(1, 7), r.pick(D)), t2 = F(1, r.pick([4, 6, 8, 3]));
+            const [A, B] = r.shuffle(NAMES).slice(0, 2);
+            // Dec 4 blind check: pick believable jogging speeds first (3 to 10 miles per hour, by halves), then the distance
+            const t1 = F(1, r.pick([4, 6, 8, 3])), t2 = F(1, r.pick([4, 6, 8, 3])), d1 = mul(F(r.int(6, 20), 2), t1), d2 = mul(F(r.int(6, 20), 2), t2);
             if (isInt(d1) || isInt(d2) || eq(t1, t2)) return null;
             const r1 = div(d1, t1), r2 = div(d2, t2), c = cmp(r1, r2); if (c === 0) return null;
+            // Dec 4 blind check: keep it a believable jog (3 to 10 miles per hour), not 20 mph
+            if ([r1, r2].some((v) => cmp(v, I(3)) < 0 || cmp(v, I(10)) > 0)) return null;
             const fast = c > 0 ? A : B, slow = c > 0 ? B : A, diff = abs(sub(r1, r2)), u = (who, f) => who + ", by " + frac(f) + " miles per hour";
             const back = abs(sub(div(t1, d1), div(t2, d2))), dd = abs(sub(d1, d2));
             const mi = (d) => frac(d) + " " + plural(d, "mile", "miles");
@@ -157,6 +160,7 @@ export const TEMPLATES = [
                 ["packs", "stickers", `1 pack has ${k} stickers`, `${k} packs have 1 sticker`, `1 pack has ${y0} stickers`, `There are ${k} stickers before any packs are bought`],
                 ["boxes", "crayons", `1 box holds ${k} crayons`, `${k} boxes hold 1 crayon`, `1 box holds ${y0} crayons`, `There are ${k} loose crayons with no boxes`],
             ]);
+            if (ctx[0] === "hours" && (k < 6 || k > 16)) return null;   // Dec 4 blind check: a believable bike speed, not 29 mph
             const ans = ctx[2];
             return { q: "A graph shows a proportional relationship between " + ctx[0] + " (x) and " + ctx[1] + " (y). It passes through (" + x0 + ", " + y0 + ") and (1, " + k + "). What does the point (1, " + k + ") mean?", a: ans,
                 ch: choices(r, ans, [ctx[3] /* read x and y backward */, ctx[4] /* used the other point's y */, ctx[5] /* thought it was a starting amount */]),
@@ -424,7 +428,7 @@ export const TEMPLATES = [
             const ans = "No: " + (n + 1) + " batches need " + cup(need) + ". " + who + " can make " + n + ", with " + cup(rem) + " left.";
             if (ans.length > 80) return null;
             return { q: "A recipe needs " + cup(b) + " of flour per batch. " + who + " has " + T + " cups of flour and says that is enough for " + (n + 1) + " batches. Is " + who + " right?", a: ans,
-                ch: choices(r, ans, ["Yes: " + T + " ÷ " + frac(b) + " is about " + (n + 1) + ", so " + (n + 1) + " batches." /* rounded up */, who + " can make " + n + " batches, with " + cup(short) + " left." /* used the shortfall as what is left */, who + " can make " + frac(q0) + " batches with nothing left." /* a part batch counted */]),
+                ch: choices(r, ans, ["Yes: " + T + " ÷ " + frac(b) + " is about " + (n + 1) + ", so " + (n + 1) + " batches." /* rounded up */, who + " can make " + n + " batches, with " + cup(short) + " left." /* used the shortfall as what is left */, who + " can make only " + (n - 1) + " batches." /* took one off twice */], [who + " can make " + (n + 2) + " batches."]),
                 st: ["Divide: " + T + " ÷ " + frac(b) + ". Only whole batches can be made.", "Multiply the whole number of batches by " + frac(b) + " and subtract from " + T + " to see what is left."] };
         } },
 ];

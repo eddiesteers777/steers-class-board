@@ -98,7 +98,7 @@ export const TEMPLATES = [
             if (kind === 0) {
                 q = who + " says 0.1010010001… is rational because its digits follow a pattern. Is that right?";
                 ans = "Irrational: no block of digits repeats, so it isn't a fraction";
-                wrong = ["Rational: any decimal with a pattern is a fraction", "Rational: it can be written as {1/10}", "Irrational: it is less than 1"];
+                wrong = ["Rational: any decimal with a pattern is a fraction", "Rational: it can be written as {1/10}", "Rational: it is between 0 and 1" /* size has nothing to do with it */];
             } else if (kind === 1) {
                 const n = nonSquare(r, 2, 99), k = isqrt(n), shown = Math.sqrt(n).toFixed(8);
                 q = who + "'s calculator shows √" + n + " = " + shown + ". " + who + " says √" + n + " is rational because the decimal stops. Is that right?";
@@ -224,7 +224,7 @@ export const TEMPLATES = [
                     ch: choices(r, ans, [E(c, a * n) /* didn't raise the number */, E(c * n, a * n) /* multiplied the number by the exponent */, E(c ** n, a + n) /* added the exponents */], [E(c ** n, a * n + 1)]),
                     st: ["Raise each factor to the " + n + ": (" + c + ")" + sup(n) + " and (" + v + sup(a) + ")" + sup(n) + ".", "For the variable, multiply the exponents."] };
             }
-            const a = r.int(2, 6), b = r.int(1, 5), c = a + b + r.int(1, 4), k = c - a - b, ans = "{1/" + v + sup(k) + "}";
+            const a = r.int(2, 6), b = r.int(1, 5), c = a + b + r.int(2, 5), k = c - a - b, ans = "{1/" + v + sup(k) + "}";   // k ≥ 2: never 1/x¹ (Dec 4 blind check)
             return { q: "Simplify: " + v + sup(a) + " × " + v + sup(b) + " ÷ " + v + sup(c) + ". Use only positive exponents.", a: ans,
                 ch: choices(r, ans, [v + sup(k) /* sign of the exponent lost */, MIN + v + sup(k) /* a negative exponent made it negative */, "{1/" + v + sup(a * b - c > 0 ? a * b - c : c + 1) + "}" /* multiplied a × b */], ["{1/" + v + sup(k + 1) + "}"]),
                 st: ["Multiply first: add the exponents " + a + " + " + b + ". Then divide: subtract " + c + ".", "A negative exponent means one over the positive power."] };
@@ -444,6 +444,8 @@ export const TEMPLATES = [
             const q = kind ? "A state's schools served " + S(top, m) + " lunches last year to " + S(bot, n) + " students. On average, how many lunches is that per student? Write it in scientific notation."
                 : "A hard drive holds " + S(top, m) + " bytes. One movie file is " + S(bot, n) + " bytes. How many movie files fit on the drive? Write it in scientific notation.";
             const nq = norm10(qv, 0)[0];
+            // Dec 4 blind check: whole movie files only (61.25 files makes no sense); an average number of lunches can be a decimal
+            if (!kind) { const ds = decimal(qv) || ""; const places = ds.includes(".") ? ds.split(".")[1].length : 0; if (m - n < places) return null; }
             return { q, a: ans,
                 ch: choices(r, ans, [cmp(qv, I(1)) < 0 ? S(nq, m - n) /* forgot to fix the exponent */ : S(nq, m - n - 1), sci(div(bot, top), m - n) /* divided the wrong way */, sci(mul(top, bot), m + n) /* multiplied */], [S(nq, m - n + 1)]),
                 st: ["How many times does one fit into the other? That is a division: " + S(top, m) + " ÷ " + S(bot, n) + ".", "Divide the first numbers, subtract the exponents, then put it in proper form."] };
@@ -456,7 +458,7 @@ export const TEMPLATES = [
             const P = "Proportional: y ÷ x is always " + k, N = "Not proportional: y ÷ x is not the same for every pair";
             const ans = c ? N : P;
             return { q: "x: " + xs.join(", ") + " and y: " + ys.join(", ") + ". Is the relationship proportional?", a: ans,
-                ch: choices(r, ans, c ? ["Proportional: y goes up by " + k * dx + " each time" /* a constant difference isn't enough */, "Proportional: y ÷ x is always " + k, N.replace("is not the same for every pair", "is not a whole number")] : [N, "Proportional: y goes up by " + k * dx + " each time" /* right answer, wrong reason */, "Not proportional: the table doesn't include (0, 0)"]),
+                ch: choices(r, ans, c ? ["Proportional: y goes up by " + k * dx + " each time" /* a constant difference isn't enough */, "Proportional: y ÷ x is always " + k, "Proportional: every y is bigger than its x" /* a size pattern, not a constant ratio */] : [N, (dx > 1 ? "Not proportional: y goes up by " + k * dx + ", not by " + k /* expected y to grow by k each step */ : "Not proportional: every y is bigger than its x" /* a size pattern taken as the test */), "Not proportional: the table doesn't include (0, 0)"]),
                 st: ["Divide each y by its x.", "Proportional means that quotient is the same for every pair."] };
         } },
     { id: "8.7.g02", std: "8.7", lvl: 1, name: "Proportional from an equation",
