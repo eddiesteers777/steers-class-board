@@ -35,4 +35,40 @@ console.log(frows[0].before, frows[0].after); assert.ok(Math.abs(frows[0].after-
 console.log(C.estimateMins(def), C.tableCsv(C.gradeTable([{def,rows},{def:tdef,rows:trows}],["Ava R.","Ben S."])));
 const pub=C.publicDoc(tdef,{"1st":["Ava R."]},"uid"); assert.equal(pub.skills[0].pool[0].a, undefined);
 const pub2=C.publicDoc(Object.assign({},def,{opts:{pass:"Lion"}}),{},"uid"); assert.ok(C.passOk(pub2,"123456","lion ")); assert.ok(!C.passOk(pub2,"123456","tiger"));
+
+// Dec 4: fresh numbers. A practice skill with templates: new numbers every time, each student their own.
+{
+    const gen = ["7.4.g03", "7.4.g06", "7.4.g10"];
+    const fdef = { id: "fr1", title: "Fresh", type: "practice", code: "444444", opts: { need: 3, tries: 2 }, skills: [{ k: "sF", name: "7.4", std: "7.4", pool, gen, mix: "fresh" }, { k: "sM", name: "Mix", std: "7.4", pool, gen, mix: "mix" }] };
+    const sA = C.seedOf("444444", "1st", "#0"), sB = C.seedOf("444444", "1st", "#1");
+    let lg = [], st = C.skillState(fdef.skills[0], 0, lg, fdef.opts), i1 = C.nextProblem(fdef.skills[0], st, sA);
+    assert.ok(C.isFresh(i1), "fresh only serves a fresh problem");
+    const it1 = C.itemAt(fdef.skills[0], i1); assert.ok(it1 && it1.q && it1.ch.length === 4 && it1.ch.includes(it1.a), "the fresh problem builds");
+    assert.deepEqual(C.itemAt(fdef.skills[0], i1), it1, "the same index builds the same problem");
+    const iB = C.nextProblem(fdef.skills[0], C.skillState(fdef.skills[0], 0, [], fdef.opts), sB); assert.notEqual(iB, i1, "a second student starts somewhere else");
+    lg.push({ k: 0, i: i1, y: "nope", o: 0 }, { k: 0, i: i1, y: "nope2", o: 0 });   // MC: one try, so this run ended after the first
+    st = C.skillState(fdef.skills[0], 0, lg, fdef.opts); assert.equal(st.cur, null);
+    const i2 = C.nextProblem(fdef.skills[0], st, sA); assert.equal(i2, i1 + 1, "next fresh problem is a new one");
+    lg.push({ k: 0, i: i2, y: C.itemAt(fdef.skills[0], i2).a, o: 1 });
+    // mixed: bank, fresh, bank, fresh …
+    let ml = [], kinds = [];
+    for (let j = 0; j < 6; j++) { const s2 = C.skillState(fdef.skills[1], 1, ml, fdef.opts), i = C.nextProblem(fdef.skills[1], s2, sA); kinds.push(C.isFresh(i) ? "F" : "B"); ml.push({ k: 1, i, y: "", o: 3 }); }
+    assert.equal(kinds.join(""), "BFBFBF", "mixed takes turns: " + kinds.join(""));
+    // after the bank runs out, fresh carries on
+    let bl = []; for (let j = 0; j < 12; j++) { const s2 = C.skillState(fdef.skills[1], 1, bl, fdef.opts), i = C.nextProblem(fdef.skills[1], s2, sA); bl.push({ k: 1, i, y: "", o: 3 }); }
+    assert.ok(bl.slice(-4).every((x) => C.isFresh(x.i)), "fresh numbers carry on after the bank's 4 problems");
+    // the teacher's page checks fresh answers with its own rebuild; a forged "right" doesn't count
+    const sc = C.practiceScore(fdef.skills, lg.concat([{ k: 0, i: i2 + 1, y: "made up", o: 1 }]), fdef.opts, C.keyCheck(fdef));
+    assert.equal(sc.parts[0].right, 1, "one real right answer, the forged one not counted");
+    const rows = C.scoreRows(fdef, C.joinEntries([{ id: "u9", data: { per: "1st", ni: 0, lg } }], { "1st": ["Ava R."] }));
+    const P = C.toProgress(fdef, "1st", rows, ["Ava R."]); assert.equal(P.det.qs.length, 2); assert.equal(P.det.qs[0].q, it1.q, "Student Progress gets the fresh problem's own text");
+    // what students can read: templates for practice; a bank-only skill or a test sends none
+    const pub = C.publicDoc(fdef, { "1st": ["Ava R."] }, "uid"); assert.deepEqual(pub.skills[0].gen, gen); assert.equal(pub.skills[0].mix, "fresh");
+    const tpub = C.publicDoc(Object.assign({}, fdef, { type: "test" }), {}, "uid"); assert.deepEqual(tpub.skills[0].gen, []);
+    const bpub = C.publicDoc(Object.assign({}, fdef, { skills: [Object.assign({}, fdef.skills[0], { mix: "bank" })] }), {}, "uid"); assert.deepEqual(bpub.skills[0].gen, []);
+    assert.equal(C.keyCheck(Object.assign({}, fdef, { type: "test" }))(0, i1, it1.a), false, "a test never accepts a fresh index");
+    // fresh only with an empty pool: the example is one kept back
+    const ex = C.exampleFor({ k: "e", pool: [], gen, mix: "fresh" }, sA); assert.ok(C.isFresh(ex) && C.itemAt({ k: "e", pool: [], gen }, ex));
+    console.log("ok fresh numbers in assignments");
+}
 console.log("ok");

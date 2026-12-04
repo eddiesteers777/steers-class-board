@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=9";
+import * as C from "./assignCore.js?v=10";
 import { answerBox } from "./answerBox.js?v=7";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -106,7 +106,7 @@ function mySkills() {
     return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: 1, pin: mine.i[j] }));
 }
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
-const localCheck = (sk) => (i, y) => C.isRight(sk.pool[i], y);
+const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
 const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk));
 
 /* ---------- drawing ---------- */
@@ -252,7 +252,7 @@ function workCard() {
 
     // The open problem, or a fresh one.
     let i = s.cur ? s.cur.i : ST.fb ? ST.fb.i : C.nextProblem(sk, s, seed(), o.shuffle);
-    const it = sk.pool[i]; if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
+    const it = C.itemAt(sk, i); if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
     const tries = C.triesFor(it, o), used = s.cur ? s.cur.tries.length : 0;
     const qc = el("div", "dq"); qc.dataset.i = i; qc.append(el("p", "dqn", "Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)))); qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
 
@@ -293,7 +293,7 @@ function feedback(fb, it) {
     return f;
 }
 function exampleBox(sk) {
-    const j = C.exampleFor(sk, seed(), optsOf().shuffle), it = sk.pool[j], b = el("div", "dex");
+    const j = C.exampleFor(sk, seed(), optsOf().shuffle), it = C.itemAt(sk, j), b = el("div", "dex");
     if (!it) return b;
     b.append(el("b", "dexh", "Example"), mathEl("p", "dqt", it.q));
     const steps = it.st || []; if (steps.length) { const ol = el("ol", "dsteps"); steps.forEach((t) => ol.append(mathEl("li", null, t))); b.append(ol); }

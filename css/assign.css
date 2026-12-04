@@ -161,3 +161,6 @@
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .asChip{font-size:max(12px,.75rem)}
+/* Dec 4: fresh numbers */
+.asStdT small.asFresh{color:#8a5a00;font-weight:600}
+.asMix select{font:inherit;font-size:.82rem;padding:3px 6px;border-radius:8px;border:1px solid var(--c-line,#d5dbe6);background:#fff;max-width:13rem}
