@@ -50,13 +50,16 @@ export const TEMPLATES = [
     { id: "8.11.g04", std: "8.11", part: "a", lvl: 2, name: "One, none, or infinitely many solutions",
         make(r) {
             const kind = r.pick(["one", "none", "many"]), a = r.int(2, 6), b = r.signed(1, 8);
-            let q, x = null;
+            let q, x = null, left = 0;
             if (kind === "one") { const c = r.int(1, 9); if (c === a) return null; x = r.signed(1, 8); const d = a * (x + b) - c * x; q = a + "(" + lin(I(1), I(b)) + ") = " + lin(I(c), I(d)); }
-            else if (kind === "none") { const d = r.signed(1, 20); if (d === a * b) return null; q = a + "(" + lin(I(1), I(b)) + ") = " + lin(I(a), I(d)); }
+            else if (kind === "none") { const d = r.signed(1, 20); if (d === a * b) return null; left = d - a * b; q = a + "(" + lin(I(1), I(b)) + ") = " + lin(I(a), I(d)); }
             else { const c = r.signed(1, 5); if (a + c === 0) return null; q = a + "(" + lin(I(1), I(b)) + ")" + (c < 0 ? " − " : " + ") + coef(I(Math.abs(c))) + " = " + lin(I(a + c), I(a * b)); }
             const ONE = (n) => "One solution: x = " + S(n), ans = kind === "one" ? ONE(x) : kind === "none" ? "No solution" : "Infinitely many solutions";
-            const wrongs = ["No solution", "Infinitely many solutions", ONE(0), kind === "one" ? ONE(-x) : ONE(b)].filter((w) => w !== ans);
-            return { q: "How many solutions does " + q + " have?", a: ans, ch: choices(r, ans, wrongs, [ONE(1)]),
+            // Dec 4 blind check: wrong "one solution" choices that come from real slips, not always x = 0
+            const wrongs = kind === "one" ? ["No solution", "Infinitely many solutions", ONE(-x)]
+                : kind === "none" ? ["Infinitely many solutions", ONE(left) /* the leftover number taken as x */, ONE(-b)]
+                : ["No solution", ONE(0) /* "0 = 0, so x = 0" */, ONE(-b)];
+            return { q: "How many solutions does " + q + " have?", a: ans, ch: choices(r, ans, wrongs, [ONE(x == null ? b : x + 1), ONE(b + 1)]),
                 st: ["Distribute and simplify each side as far as you can.", "Same x terms on both sides? If the numbers match too (like 5 = 5), every x works. If they don't (like 5 = 8), no x works. Otherwise solve for x."] };
         } },
     { id: "8.11.g05", std: "8.11", lvl: 3, name: "Find and fix the mistake (distributing)",
@@ -67,12 +70,12 @@ export const TEMPLATES = [
             const why = ". The " + a + " multiplies both x and " + S(b) + ".";
             const ans = "x = " + S(right) + why;
             return { q: who + " solved " + a + "(" + lin(I(1), I(b)) + ") = " + lin(I(c), I(e)) + ". The first step was " + lin(I(a), I(b)) + " = " + lin(I(c), I(e)) + ", so x = " + S(his) + ". What is the correct solution, and what went wrong?", a: ans,
-                ch: choices(r, ans, ["x = " + S(his) + ". Nothing went wrong: the work is correct.", "x = " + S(slip) + why, "x = " + S(his) + ". Subtract " + coef(I(c)) + " before distributing."], ["x = " + S(-right) + why]),
+                ch: choices(r, ans, ["x = " + S(his) + ". Nothing went wrong: the work is correct.", "x = " + S(slip) + why /* sign slip */, (e - a * b) % (a + c) === 0 ? "x = " + S((e - a * b) / (a + c)) + why : null /* added the x terms instead of subtracting */], ["x = " + S(-right) + why, "x = " + S(right + 1) + why]),
                 st: ["Distribute to every term in the parentheses: " + a + " × x and " + a + " × " + (b < 0 ? "(" + S(b) + ")" : S(b)) + ".", "Then subtract " + coef(I(c)) + " on both sides and undo the number."] };
         } },
     { id: "8.11.g06", std: "8.11", part: "b", lvl: 3, name: "Two plans: when do they cost the same?",
         make(r) {
-            const r2 = r.int(10, 30), r1 = r2 + r.int(2, 15), m = r.int(2, 12), f1 = r.int(0, 40), f2 = f1 + (r1 - r2) * m;
+            const r2 = r.int(10, 30), r1 = r2 + r.int(2, 15), m = r.int(2, 12), f1 = r.int(5, 40), f2 = f1 + (r1 - r2) * m;
             if (f2 > 300) return null;
             const cost = f1 + r1 * m, plan = r.pick([["gym", "month", "months"], ["phone plan", "month", "months"], ["streaming bundle", "month", "months"], ["dance studio", "class", "classes"]]);
             const A = (k, c) => k + " " + (k === 1 ? plan[1] : plan[2]) + ", " + cash(I(c)) + " each";

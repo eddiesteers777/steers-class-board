@@ -116,7 +116,11 @@ const SOLVE = {
         return must(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !must(c));
     },
     /* ---- 7.5 ---- */
-    "7.5.g01": (p) => { const [, s0, up, dn, u] = /starts at (−?[\d.]+) (\w+) .*rises ([\d.]+) \w+, then sinks ([\d.]+)/.exec(p.q).length ? (() => { const m = /starts at (−?[\d.]+) (\w+) .*rises ([\d.]+) \w+, then sinks ([\d.]+)/.exec(p.q); return [0, m[1], m[3], m[4], m[2]]; })() : []; return eqNum(p.a, qs(qa(readNum(s0), readNum(up)), readNum(dn))) && p.a.endsWith(" " + u); },
+    "7.5.g01": (p) => {
+        const [, s0, u, up, dn] = /starts at (−?[\d.]+) (\w+) .*rises ([\d.]+) \w+, then sinks ([\d.]+)/.exec(p.q);
+        if (num(p.a).n >= 0n || qa(readNum(s0), readNum(up)).n >= 0n) return false; // stays under water the whole time
+        return eqNum(p.a, qs(qa(readNum(s0), readNum(up)), readNum(dn))) && p.a.endsWith(" " + u);
+    },
     "7.5.g02": (p) => { const [, a, b] = /has (\S+) on top and (\S+) on the bottom/.exec(p.q); return eqNum(p.a, qd(readNum(a), readNum(b))); },
     "7.5.g03": (p) => { const [, a, b] = /\w+ (\S+) \w+ in (\S+) (hour|minute)/.exec(p.q); return eqNum(p.a, qd(readNum(a), readNum(b))); },
     "7.5.g05": (p) => {
@@ -139,7 +143,7 @@ const SOLVE = {
     "7.9.g04": (p) => ineqSolved(p.q.replace(/^Solve: /, ""), p.a),
     "7.9.g05": (p) => {
         // do Rosa's steps to the right-hand number and check they land on the x that makes the equation true
-        const [, eqn, start] = /To solve (.+) without algebra, Rosa works backward from (−?\d+)\./.exec(p.q); let v = readNum(start);
+        const [, eqn, start] = /To solve (.+) without algebra, \w+ works backward from (−?\d+)\./.exec(p.q); let v = readNum(start);
         for (const [, op, n] of p.a.matchAll(/(Subtract|Add|Divide by|Multiply by) (\d+)/gi)) { const k = Q(n); v = { subtract: qs, add: qa, "divide by": qd, "multiply by": qm }[op.toLowerCase()](v, k); }
         const ok = (a) => { let w = readNum(start); for (const [, op, n] of a.matchAll(/(Subtract|Add|Divide by|Multiply by) (\d+)/gi)) w = { subtract: qs, add: qa, "divide by": qd, "multiply by": qm }[op.toLowerCase()](w, Q(n)); return holds(relation(eqn), { x: w }); };
         return ok(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !ok(c));
@@ -176,6 +180,7 @@ const SOLVE = {
     "AlgI.11.g03": (p) => {
         let model, letter, m;
         if ((m = /charges §(\d+) to start plus §(\d+) per mile\. A ride costs §(\d+)/.exec(p.q))) { model = m[1] + " + " + m[2] + "m = " + m[3]; letter = "m"; }
+        else if ((m = /costs §(\d+) to join plus §(\d+) per visit\. \w+ can spend at most §(\d+)/.exec(p.q))) { model = m[1] + " + " + m[2] + "v ≤ " + m[3]; letter = "v"; }
         else { m = /has §(\d+) saved and adds §(\d+) each week\. \w+ wants at least §(\d+)/.exec(p.q); model = m[1] + " + " + m[2] + "n ≥ " + m[3]; letter = "n"; }
         return sameRelation(p.a, model, letter) && p.ch.filter((c) => c !== p.a).every((c) => !sameRelation(c, model, letter));
     },
@@ -208,7 +213,7 @@ const SOLVE = {
         return same(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !same(c));
     },
     "AlgI.13.g05": (p) => {
-        const [, a, b, M] = /cost §(\d+) and hats cost §(\d+)\. The constraint .* ≤ (\d+) shows/.exec(p.q).map(Number);
+        const [, a, b, M] = /cost §(\d+) and hats cost §(\d+)\. With a §\d+ budget, the constraint is .* ≤ (\d+), where/.exec(p.q).map(Number);
         const viable = (c) => { const m = /^([\d.]+) shirts? and ([\d.]+) hats?$/.exec(c); const s = +m[1], h = +m[2]; return Number.isInteger(s) && Number.isInteger(h) && a * s + b * h <= M; };
         return viable(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !viable(c));
     },

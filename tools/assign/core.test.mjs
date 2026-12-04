@@ -1,4 +1,5 @@
 // Assignments rules check: node tools/assign/core.test.mjs (no browser, no network). Uses made-up problems only.
+import { templatesFor } from "../../js/fresh.js";
 import * as C from "../../js/assignCore.js";
 import assert from "node:assert/strict";
 const pool = [{q:"1+1",a:"2"},{q:"2+2",a:"4"},{q:"3+3",a:"6"},{q:"{1/2}+{1/4}",a:"{3/4}",also:["0.75"]}].map(C.cleanItem);
@@ -69,6 +70,13 @@ const pub2=C.publicDoc(Object.assign({},def,{opts:{pass:"Lion"}}),{},"uid"); ass
     assert.equal(C.keyCheck(Object.assign({}, fdef, { type: "test" }))(0, i1, it1.a), false, "a test never accepts a fresh index");
     // fresh only with an empty pool: the example is one kept back
     const ex = C.exampleFor({ k: "e", pool: [], gen, mix: "fresh" }, sA); assert.ok(C.isFresh(ex) && C.itemAt({ k: "e", pool: [], gen }, ex));
+    // Dec 4 Phase 1b: the five new standards serve fresh problems too, each from its own standard, and a tapped wrong choice is wrong
+    for (const std of ["7.5", "7.9", "8.11", "Alg I.11", "Alg I.13"]) {
+        const g = templatesFor(std).map((t) => t.id); assert.equal(g.length, 6, std + " has 6 problem types");
+        const sk = { k: "s" + std, name: std, std, pool: [], gen: g, mix: "fresh" }, ix = C.nextProblem(sk, C.skillState(sk, 0, [], fdef.opts), sA), it = C.itemAt(sk, ix);
+        assert.ok(C.isFresh(ix) && it && it.std === std && it.ch.length === 4, std + " serves a fresh problem");
+        assert.ok(C.isRight(it, it.a) && it.ch.filter((c) => c !== it.a).every((c) => !C.isRight(it, c)), std + ": only the right choice checks");
+    }
     console.log("ok fresh numbers in assignments");
 }
 console.log("ok");

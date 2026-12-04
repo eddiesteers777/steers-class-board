@@ -275,16 +275,18 @@ export const T75_79 = [
     /* ===== 7.5: solving problems with rational numbers, complex fractions ===== */
     { id: "7.5.g01", std: "7.5", lvl: 1, name: "Story: a rise and a fall (decimals)",
         make(r) {
-            const st = F(-r.int(20, 180), 10), up = F(r.int(50, 400), 10), dn = F(r.int(20, 250), 10), end = sub(add(st, up), dn);
+            // Dec 4 blind check: keep everyone under water the whole time (a diver at +10 m would be flying)
+            const st = F(-r.int(100, 450), 10), up = F(r.int(20, -st.n - 10), 10), dn = F(r.int(15, 200), 10), end = sub(add(st, up), dn);
             if (!num(st).includes(".") && !num(up).includes(".")) return null;
+            const [who, it] = r.pick([["A diver", "She"], ["A submarine", "It"], ["A scuba instructor", "He"], ["An underwater camera", "It"]]);
             const u = (f) => num(f) + " m", a = u(end);
-            return { q: "A diver starts at " + u(st) + " (below sea level). She rises " + u(up) + ", then sinks " + u(dn) + ". Where is she now?", a,
+            return { q: who + " starts at " + u(st) + " (below sea level). " + it + " rises " + u(up) + ", then sinks " + u(dn) + ". Where is " + (it === "It" ? "it" : it === "She" ? "she" : "he") + " now?", a,
                 ch: choices(r, a, [u(add(add(st, up), dn)) /* added the sink */, u(sub(sub(st, up), dn)) /* went down for the rise */, u(sub(add(abs(st), up), dn)) /* lost the start's sign */], [u(neg(end))]),
                 st: ["Write each move with a sign: start " + num(st) + ", rise +" + num(up) + ", sink −" + num(dn) + ".", "Add them in order: " + num(st) + " + " + num(up) + " − " + num(dn) + "."] };
         } },
     { id: "7.5.g02", std: "7.5", lvl: 1, name: "Simplify a complex fraction",
         make(r) {
-            const top = F(r.int(1, 7), r.pick([2, 3, 4, 5, 6, 8])), bot = F(r.int(1, 7), r.pick([2, 3, 4, 5, 6, 8, 10]));
+            const td = r.int(2, 10), bd = r.int(2, 12), top = F(r.int(1, td - 1), td), bot = F(r.int(1, bd - 1), bd);
             if (top.d === 1 || bot.d === 1 || top.n >= top.d || bot.n >= bot.d || eq(top, bot)) return null;
             const v = div(top, bot), a = frac(v);
             return { q: "A complex fraction has " + frac(top) + " on top and " + frac(bot) + " on the bottom. Simplify it.", a,
@@ -293,12 +295,14 @@ export const T75_79 = [
         } },
     { id: "7.5.g03", std: "7.5", lvl: 2, name: "Unit rate from a complex fraction (story)",
         make(r) {
-            const per = r.pick([F(1, 2), F(1, 3), F(1, 4), F(2, 3), F(3, 4), F(1, 6), F(5, 6)]), rate = I(r.int(2, 12)), dist = mul(rate, per);
+            // Dec 4 blind check: rates a person could really do (no 12 walls an hour, no 7-mile-an-hour walk)
+            const per = r.pick([F(1, 2), F(1, 3), F(1, 4), F(2, 3), F(3, 4), F(1, 6), F(5, 6)]);
+            const [what, unitA, unitB, lo, hi] = r.pick([["walks", "mile", "hour", 2, 4], ["bikes", "mile", "hour", 8, 15], ["paints", "wall", "hour", 2, 3], ["fills", "gallon", "minute", 2, 12], ["mows", "acre", "hour", 2, 3]]);
+            const rate = I(r.int(lo, hi)), dist = mul(rate, per);
             if (dist.d === 1 && dist.n === 0) return null;
-            const [what, unitA, unitB] = r.pick([["walks", "mile", "hour"], ["paints", "wall", "hour"], ["fills", "gallon", "minute"], ["mows", "acre", "hour"]]);
-            const u = (f) => frac(f) + " " + unitA + "s per " + unitB, a = u(rate);
+            const u = (f) => (f.n <= 0 ? null : frac(f) + " " + unitA + (eq(f, I(1)) ? "" : "s") + " per " + unitB), a = u(rate);
             return { q: "Jo " + what + " " + frac(dist) + " " + unitA + (cmp(dist, I(1)) > 0 ? "s" : "") + " in " + frac(per) + " " + unitB + ". How many " + unitA + "s per " + unitB + " is that?", a,
-                ch: choices(r, a, [u(mul(dist, per)) /* multiplied */, u(div(per, dist)) /* divided the wrong way */, u(add(dist, per))], [u(sub(dist, per))]),
+                ch: choices(r, a, [u(mul(dist, per)) /* multiplied */, u(div(per, dist)) /* divided the wrong way */, u(add(dist, per))], [u(sub(dist, per)), u(add(rate, I(1))), u(sub(rate, I(1)))]),
                 st: ["Unit rate means how much for 1 " + unitB + ": " + unitA + "s ÷ " + unitB + "s.", "That's the complex fraction " + frac(dist) + " over " + frac(per) + ": " + frac(dist) + " ÷ " + frac(per) + ". Keep, change, flip."] };
         } },
     { id: "7.5.g04", std: "7.5", lvl: 2, name: "Order of operations with signed numbers",
@@ -314,21 +318,21 @@ export const T75_79 = [
         } },
     { id: "7.5.g05", std: "7.5", lvl: 3, name: "Story: how many, and how much is left?",
         make(r) {
-            const cost = F(r.pick([125, 150, 175, 225, 250, 275, 325, 350, 375, 425, 450]), 100), have = I(r.pick([10, 15, 20, 25, 30])), n = Math.floor(have.n / (cost.n / cost.d)), left = sub(have, mul(cost, I(n)));
+            const cost = F(r.pick([125, 150, 175, 225, 250, 275, 325, 350, 375, 425, 450, 475, 550, 625, 650, 725]), 100), have = I(r.pick([10, 12, 15, 18, 20, 25, 30, 40])), n = Math.floor(have.n / (cost.n / cost.d)), left = sub(have, mul(cost, I(n)));
             if (left.n === 0 || n < 2) return null;
             const [one, item] = r.pick([["notebook", "notebooks"], ["snack pack", "snack packs"], ["smoothie", "smoothies"], ["bus pass", "bus passes"], ["set of markers", "sets of markers"]]), exact = div(have, cost);
             const a = n + ", with " + money(left) + " left";
             return { q: "Each " + one + " costs " + money(cost) + ". You have " + cash(have) + ". How many can you buy, and how much money is left?", a,
-                ch: choices(r, a, [(n + 1) + ", with " + money(sub(mul(cost, I(n + 1)), have)) + " left" /* rounded up */, n + ", with " + money(add(left, F(1))) + " left", num(F(Math.floor(exact.n * 100 / exact.d), 100)) + ", with §0.00 left" /* kept the decimal */], [n + ", with " + money(cost) + " left"]),
+                ch: choices(r, a, [(n + 1) + ", with " + money(sub(mul(cost, I(n + 1)), have)) + " left" /* rounded up */, n + ", with " + money(add(left, F(1))) + " left", num(F(Math.round(exact.n * 100 / exact.d), 100)) + ", with §0.00 left" /* kept the decimal (rounded to hundredths) */], [n + ", with " + money(cost) + " left"]),
                 st: ["Divide the money by the price: " + cash(have) + " ÷ " + money(cost) + ". You can only buy whole " + item + ".", "Multiply the whole number you can buy by " + money(cost) + ", then subtract from " + cash(have) + "."] };
         } },
     { id: "7.5.g06", std: "7.5", lvl: 3, name: "Find and fix the mistake (order of operations)",
         make(r) {
-            const a = r.int(8, 20), b = r.int(2, 6), c = -r.int(2, 6), right = a - b * c, his = (a - b) * c, who = r.pick(NAMES);
-            if (right === his) return null;
+            const a = r.int(8, 25), b = r.int(2, 9), c = -r.int(2, 9), right = a - b * c, his = (a - b) * c, who = r.pick(NAMES);
+            if (new Set([right, his, a + b * c, -right]).size < 4) return null;   // four different numbers
             const ans = showInt(right) + ". Multiply " + b + " × (" + showInt(c) + ") before subtracting.";
             return { q: who + " says " + a + " − " + b + " × (" + showInt(c) + ") = " + showInt(his) + ". What is the correct value, and what went wrong?", a: ans,
-                ch: choices(r, ans, [showInt(his) + ". Nothing went wrong: work left to right.", showInt(a + b * c) + ". Multiply first, then subtract " + Math.abs(b * c) + ".", showInt(-right) + ". Multiply " + b + " × (" + showInt(c) + ") before subtracting."]),
+                ch: choices(r, ans, [showInt(his) + ". Nothing went wrong: work left to right.", showInt(a + b * c) + ". Multiply first, then " + a + " − " + Math.abs(b * c) + "." /* subtracting a negative as if positive */, showInt(-right) + ". Multiply " + b + " × (" + showInt(c) + ") before subtracting."]),
                 st: ["Order of operations: multiply before you subtract.", b + " × (" + showInt(c) + ") is " + showInt(b * c) + ". Then " + a + " − (" + showInt(b * c) + "): subtracting a negative adds."] };
         } },
 
@@ -355,7 +359,7 @@ export const T75_79 = [
     { id: "7.9.g03", std: "7.9", part: "a", lvl: 2, name: "Equation story (a fee plus a cost each, or groups)",
         make(r) { if (r.next() < 0.4) return V79_GROUPS.make(r);
             const p = r.pick([15, 18, 20, 22, 25, 30, 35, 40]), q = r.pick([10, 20, 25, 30, 40, 50, 60, 75]), m = r.int(2, 12), t = p * m + q;
-            const [what, per, unit] = r.pick([["A gym charges a §" + q + " sign-up fee plus §" + p + " a month.", "Lena has paid §" + t + " in all.", "months"], ["A music lesson studio charges a §" + q + " book fee plus §" + p + " a lesson.", "Marco's family paid §" + t + ".", "lessons"], ["A bike rental costs §" + q + " for the helmet plus §" + p + " a day.", "The bill was §" + t + ".", "days"]]);
+            const [what, per, unit] = r.pick([["A gym charges a §" + q + " sign-up fee plus §" + p + " a month.", "Lena has paid §" + t + " in all.", "months"], ["A music lesson studio charges a §" + q + " book fee plus §" + p + " a lesson.", "Marco's family paid §" + t + ".", "lessons"], ["A bike rental shop charges a §" + q + " helmet fee plus §" + p + " a day.", "The bill was §" + t + ".", "days"]]);
             const a = m + " " + unit, u = (n) => (Number.isInteger(n) ? n : num(F(Math.round(n * 100), 100))) + " " + unit;
             return { q: what + " " + per + " How many " + unit + " is that?", a,
                 ch: choices(r, a, [u((t + q) / p) /* added the fee */, u(t / p) /* forgot the fee */, u(t - q) /* forgot to divide */], [u(m + 1), u(m - 1)]),
@@ -372,17 +376,22 @@ export const T75_79 = [
         } },
     { id: "7.9.g05", std: "7.9", part: "a", lvl: 3, name: "Working backward: which order of steps?",
         make(r) {
-            const p = r.int(2, 9), q = r.int(2, 20), x = r.int(2, 12), rr = p * x + q;
-            const a = "Subtract " + q + ", then divide by " + p + ".";
-            return { q: "To solve " + p + "x + " + q + " = " + rr + " without algebra, Rosa works backward from " + rr + ". Which steps, in order, give x?", a,
-                ch: choices(r, a, ["Divide by " + p + ", then subtract " + q + ".", "Add " + q + ", then divide by " + p + ".", "Subtract " + q + ", then multiply by " + p + "."]),
-                st: ["Going forward, x is multiplied by " + p + " and then " + q + " is added.", "Working backward undoes the last step first, with the opposite operations."] };
+            // Dec 4 blind check: three forms, so the right steps aren't always "subtract, then divide"
+            const p = r.int(2, 9), q = r.int(2, 20), x = r.int(2, 12), form = r.int(0, 2), who = r.pick(NAMES);
+            let eqn, rr, a, wrong, fwd;
+            if (form === 0) { rr = p * x + q; eqn = p + "x + " + q; a = "Subtract " + q + ", then divide by " + p + "."; wrong = ["Divide by " + p + ", then subtract " + q + ".", "Add " + q + ", then divide by " + p + ".", "Subtract " + q + ", then multiply by " + p + "."]; fwd = "x is multiplied by " + p + " and then " + q + " is added"; }
+            else if (form === 1) { if (p * x - q <= 0) return null; rr = p * x - q; eqn = p + "x − " + q; a = "Add " + q + ", then divide by " + p + "."; wrong = ["Subtract " + q + ", then divide by " + p + ".", "Divide by " + p + ", then add " + q + ".", "Add " + q + ", then multiply by " + p + "."]; fwd = "x is multiplied by " + p + " and then " + q + " is subtracted"; }
+            else { rr = p * (x + q); eqn = p + "(x + " + q + ")"; a = "Divide by " + p + ", then subtract " + q + "."; wrong = ["Subtract " + q + ", then divide by " + p + ".", "Divide by " + p + ", then add " + q + ".", "Multiply by " + p + ", then subtract " + q + "."]; fwd = q + " is added to x and then the total is multiplied by " + p; }
+            return { q: "To solve " + eqn + " = " + rr + " without algebra, " + who + " works backward from " + rr + ". Which steps, in order, give x?", a,
+                ch: choices(r, a, wrong),
+                st: ["Going forward, " + fwd + ".", "Working backward undoes the last step first, with the opposite operations."] };
         } },
     { id: "7.9.g06", std: "7.9", part: "b", lvl: 3, name: "Story inequality: the most you can buy",
         make(r) {
-            const p = r.pick([4, 6, 7, 8, 9, 12, 15]), q = r.pick([5, 8, 10, 12, 15, 20]), t = r.pick([50, 60, 75, 80, 100, 120]), exact = F(t - q, p);
+            const [item, prices] = r.pick([["game tokens", [2, 3, 4, 5]], ["raffle tickets", [2, 3, 5]], ["art prints", [7, 8, 9, 12]], ["plants", [4, 6, 7, 8, 9]]]);
+            const p = r.pick(prices), q = r.pick([5, 8, 10, 12, 15, 20]), t = r.pick([30, 40, 50, 60, 75, 80, 100]), exact = F(t - q, p);
             if (isInt(exact) || exact.n / exact.d < 2) return null;
-            const n = Math.floor(exact.n / exact.d), item = r.pick(["game tokens", "raffle tickets", "art prints", "plants"]);
+            const n = Math.floor(exact.n / exact.d);
             const a = n + " " + item;
             return { q: "At a fair, " + item + " cost §" + p + " each, plus a §" + q + " entry fee. You can spend at most §" + t + ". What is the greatest number of " + item + " you can buy?", a,
                 ch: choices(r, a, [(n + 1) + " " + item /* rounded up */, num(F(Math.round(exact.n * 100 / exact.d), 100)) + " " + item /* not a whole number */, Math.floor(t / p) + " " + item /* forgot the fee */], [(n - 1) + " " + item]),

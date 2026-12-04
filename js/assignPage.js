@@ -11,8 +11,8 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=10";
-import { templatesFor, hasFresh } from "./fresh.js?v=1";
+import * as C from "./assignCore.js?v=11";
+import { templatesFor, hasFresh } from "./fresh.js?v=2";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=6";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";

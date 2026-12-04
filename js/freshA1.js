@@ -35,7 +35,15 @@ export const TEMPLATES = [
         } },
     { id: "AlgI.11.g03", std: "Alg I.11", lvl: 2, name: "Which equation or inequality models the story?",
         make(r) {
-            if (r.next() < 0.5) {
+            const pickForm = r.next();
+            if (pickForm < 1 / 3) {   // Dec 4 blind check: a third story, an "at most" budget
+                const j = r.pick([20, 25, 30, 40, 50]), k = r.pick([4, 5, 6, 8, 10]), B = j + k * r.int(4, 15);
+                const ans = j + " + " + k + "v ≤ " + B;
+                return { q: "A pool membership costs §" + j + " to join plus §" + k + " per visit. Ana can spend at most §" + B + ". Which inequality shows the number of visits v she can afford?", a: ans,
+                    ch: choices(r, ans, [j + " + " + k + "v ≥ " + B /* at most is not at least */, j + "v + " + k + " ≤ " + B /* swapped */, k + "(v + " + j + ") ≤ " + B /* the fee multiplied too */]),
+                    st: ["Start with the join fee, then add " + k + " for each of the v visits: " + j + " + " + k + "v.", "\"At most\" means less than or equal to: ≤."] };
+            }
+            if (pickForm < 2 / 3) {
                 const s = r.int(20, 150), w = r.int(5, 40), t = s + w * r.int(3, 15);
                 const ans = s + " + " + w + "n ≥ " + t;
                 return { q: "Kai has §" + s + " saved and adds §" + w + " each week. He wants at least §" + t + ". Which inequality shows the number of weeks n that works?", a: ans,
@@ -50,7 +58,7 @@ export const TEMPLATES = [
         } },
     { id: "AlgI.11.g04", std: "Alg I.11", lvl: 3, name: "Absolute value equation: both answers",
         make(r) {
-            const a = r.signed(1, 12), b = r.int(1, 12), lo = a - b, hi = a + b;
+            const a = r.signed(1, 20), b = r.int(1, 18), lo = a - b, hi = a + b;
             const two2 = (m, n) => { const [p, q] = m < n ? [m, n] : [n, m]; return "x = " + S(p) + " or x = " + S(q); };
             const ans = two2(lo, hi);
             return { q: "Solve: |" + lin(I(1), I(-a)) + "| = " + b, a: ans,
@@ -74,7 +82,7 @@ export const TEMPLATES = [
             const word = k === 2 ? "doubles" : "triples", [what, unit, units] = r.pick([["A video has " + v + " views today. Each day, its number of views " + word + ".", "day", "days"], ["A science club starts with " + v + " bacteria. Each hour, the number " + word + ".", "hour", "hours"]]);
             const D = (m) => m + " " + (m === 1 ? unit : units), ans = D(n), linear = Math.ceil((N - v) / (v * (k - 1)));
             return { q: what + " After how many " + units + " will it first be more than " + N.toLocaleString("en-US") + "?", a: ans,
-                ch: choices(r, ans, [D(n - 1) /* not over yet */, D(n + 1), linear <= n + 6 ? D(linear) : null /* added the same amount each time */], [D(n + 2), D(n - 2)]),
+                ch: choices(r, ans, [D(n - 1) /* not over yet */, D(n + 1), linear <= n + 3 ? D(linear) : null /* added the same amount each time */], [D(n + 2), n > 2 ? D(n - 2) : null]),
                 st: ["Make a table: start at " + v + " and multiply by " + k + " each " + unit + ".", "Find the first " + unit + " count where the number is more than " + N.toLocaleString("en-US") + ". (" + v + " · " + k + "ⁿ > " + N + ")"] };
         } },
 
@@ -115,13 +123,13 @@ export const TEMPLATES = [
             if (r.next() < 0.5) {
                 const a = r.pick([8, 10, 12, 15, 20]), b = r.pick([3, 4, 5, 6, 7]), T = r.pick([60, 80, 100, 120, 150]);
                 const ans = a + "s + " + b + "h ≤ " + T;
-                return { q: "You can spend at most §" + T + " on shirts (§" + a + " each) and hats (§" + b + " each). Let s be shirts and h be hats. Which inequality shows this?", a: ans,
+                return { q: "You can spend at most §" + T + " on shirts (§" + a + " each) and hats (§" + b + " each). Let s be the number of shirts and h the number of hats. Which inequality shows this?", a: ans,
                     ch: choices(r, ans, [a + "s + " + b + "h ≥ " + T /* at most is ≤ */, b + "s + " + a + "h ≤ " + T /* swapped the prices */, "s + h ≤ " + T /* counted items, not dollars */]),
                     st: ["Shirts cost " + a + " each: " + a + "s. Hats cost " + b + " each: " + b + "h.", "\"At most\" means the total is less than or equal to " + T + "."] };
             }
             const a = r.pick([5, 10, 15, 20]), b = r.pick([25, 30, 40, 50]), T = r.pick([200, 250, 300, 400]);
             const ans = a + "q + " + b + "p ≥ " + T;
-            return { q: "In a class, quizzes are worth " + a + " points and projects are worth " + b + " points. You need at least " + T + " points. Let q be quizzes and p be projects. Which inequality shows this?", a: ans,
+            return { q: "In a class, quizzes are worth " + a + " points and projects are worth " + b + " points. You need at least " + T + " points. Let q be the number of quizzes and p the number of projects. Which inequality shows this?", a: ans,
                 ch: choices(r, ans, [a + "q + " + b + "p ≤ " + T /* at least is ≥ */, b + "q + " + a + "p ≥ " + T /* swapped */, "q + p ≥ " + T]),
                 st: ["Each quiz adds " + a + ": " + a + "q. Each project adds " + b + ": " + b + "p.", "\"At least\" means the total is greater than or equal to " + T + "."] };
         } },
@@ -140,7 +148,7 @@ export const TEMPLATES = [
             const [s2, h2] = r.pick(rest);
             const half = (s0 - 1) + ".5 shirts and " + h0 + (h0 === 1 ? " hat" : " hats");   // costs less, but half a shirt can't be bought
             const ans = buy(s0, h0);
-            return { q: "Shirts cost §" + a + " and hats cost §" + b + ". The constraint " + a + "s + " + b + "h ≤ " + T + " shows a §" + T + " budget. Which purchase is viable?", a: ans,
+            return { q: "Shirts cost §" + a + " and hats cost §" + b + ". With a §" + T + " budget, the constraint is " + a + "s + " + b + "h ≤ " + T + ", where s is the number of shirts and h the number of hats. Which purchase is viable?", a: ans,
                 ch: choices(r, ans, [half, buy(s1, h1) /* over budget */, buy(s2, h2)]),
                 st: ["Put each choice into " + a + "s + " + b + "h. Is the total " + T + " or less?", "It also has to make sense: you can only buy whole shirts and hats."] };
         } },

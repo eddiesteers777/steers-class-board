@@ -99,8 +99,10 @@ export function sameKey(s) {
  * problems it lands on A, B, C and D evenly. Returns null if there aren't three different wrong answers.
  */
 export function choices(r, answer, wrong, spare = []) {
-    const keys = new Set([sameKey(answer)]), out = [];
-    for (const w of wrong.concat(spare)) { if (w == null || w === "") continue; const k = sameKey(w); if (keys.has(k)) continue; keys.add(k); out.push(String(w)); if (out.length === 3) break; }
+    // Dec 4: also no two choices that read the same with the braces taken out ({15/56} and 1{5/56}): the answer checker can't tell them apart
+    const loose = (s) => "~" + String(s).replace(/[{}\/\s]/g, "");
+    const keys = new Set([sameKey(answer), loose(answer)]), out = [];
+    for (const w of wrong.concat(spare)) { if (w == null || w === "") continue; const k = sameKey(w), l = loose(w); if (keys.has(k) || keys.has(l)) continue; keys.add(k); keys.add(l); out.push(String(w)); if (out.length === 3) break; }
     if (out.length < 3) return null;
     const mixed = r.shuffle(out), at = r.int(0, 3); mixed.splice(at, 0, String(answer)); return mixed;
 }
