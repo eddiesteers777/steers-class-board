@@ -230,7 +230,7 @@ export const TEMPLATES = [
         make(r) {
             const kind = r.pick(["corr", "corr", "ai", "ae", "ssi", "vert"]), [A, B] = orient(r, r.pick(PAIRS[kind])), tilt = tiltOf(r);
             const ans = PNAME[kind], near = { corr: ["ai", "ae", "ssi"], ai: ["ae", "ssi", "corr"], ae: ["ai", "corr", "vert"], ssi: ["ai", "corr", "ae"], vert: ["corr", "ae", "ai"] }[kind];
-            return { q: "Lines m and n are parallel. How are angles a and b related? " + parTok(tilt, [[...A, "a"], [...B, "b"]]), a: ans,
+            return { q: "Two parallel lines are cut by a transversal. How are angles a and b related? " + parTok(tilt, [[...A, "a"], [...B, "b"]]), a: ans,
                 ch: choices(r, ans, near.map((k) => PNAME[k])),
                 st: ["Interior means between the parallel lines. Exterior means outside them.", "Alternate means on opposite sides of the transversal. Corresponding means in the same spot at each crossing."] };
         } },
@@ -238,7 +238,7 @@ export const TEMPLATES = [
         make(r) {
             const kind = r.pick(["corr", "ai", "ae", "ssi", "vert", "lin"]), [A, B] = orient(r, r.pick(PAIRS[kind])), tilt = tiltOf(r);
             const v = meas(tilt, A[1]), b = meas(tilt, B[1]), ans = deg(b);
-            return { q: "Lines m and n are parallel. Angle a measures " + deg(v) + ". What is the measure of angle b? " + parTok(tilt, [[...A, "a"], [...B, "b"]]), a: ans,
+            return { q: "Two parallel lines are cut by a transversal. Angle a measures " + deg(v) + ". What is the measure of angle b? " + parTok(tilt, [[...A, "a"], [...B, "b"]]), a: ans,
                 ch: choices(r, ans, [deg(180 - b) /* equal and supplementary mixed up */, deg(Math.abs(90 - v)) /* used 90° */, deg(360 - v) /* used a full turn */]),
                 st: ["Corresponding, alternate interior, alternate exterior and vertical angles are equal.", "Same-side interior angles and a linear pair add to 180°."] };
         } },
@@ -248,7 +248,7 @@ export const TEMPLATES = [
             const rest = all.filter((s) => !(s[0] === A[0] && s[1] === A[1])), eqs = r.shuffle(rest.filter((s) => meas(tilt, s[1]) === v)), sup = r.shuffle(rest.filter((s) => meas(tilt, s[1]) !== v));
             const picks = r.shuffle([eqs[0], sup[0], sup[1], sup[2]]), L = ["b", "c", "d", "e"];
             const at = [[...A, "a"]].concat(picks.map((s, i) => [...s, L[i]])), ans = "Angle " + L[picks.indexOf(eqs[0])];
-            return { q: "Lines m and n are parallel. Angle a measures " + deg(v) + ". Which other angle also measures " + deg(v) + "? " + parTok(tilt, at), a: ans,
+            return { q: "Two parallel lines are cut by a transversal. Angle a measures " + deg(v) + ". Which other angle also measures " + deg(v) + "? " + parTok(tilt, at), a: ans,
                 ch: choices(r, ans, L.filter((l) => "Angle " + l !== ans).map((l) => "Angle " + l /* an angle that adds with a to 180° */)),
                 st: ["At each crossing, the four angles come in two sizes: two equal small ones and two equal big ones.", "The same spot at the other crossing (corresponding angles) has the same measure."] };
         } },
@@ -259,7 +259,7 @@ export const TEMPLATES = [
             if (EQUAL[kind] && m1 === m2) return null;
             const c1 = M1 - m1 * x, c2 = M2 - m2 * x; if (Math.abs(c1) > 60 || Math.abs(c2) > 60) return null;
             const ans = "x = " + x, wrongRel = EQUAL[kind] ? xIs(180 - c1 - c2, m1 + m2) : m1 !== m2 ? xIs(c2 - c1, m1 - m2) : null;
-            return { q: "Lines m and n are parallel. Find x. " + parTok(tilt, [[...A, ex(m1, c1)], [...B, ex(m2, c2)]]), a: ans,
+            return { q: "Two parallel lines are cut by a transversal. Find x. " + parTok(tilt, [[...A, ex(m1, c1)], [...B, ex(m2, c2)]]), a: ans,
                 ch: choices(r, ans, [wrongRel /* equal and supplementary mixed up */, "x = " + M1 /* gave an angle, not x */, EQUAL[kind] && m1 !== m2 ? xIs(c2 + c1, m1 - m2) /* sign slip moving a constant */ : xIs(180 + c1 + c2, m1 + m2)], ["x = " + (x + 2), "x = " + (x - 2), "x = " + M2]),
                 st: ["Name the pair first: " + PNAME[kind].toLowerCase() + (EQUAL[kind] ? " are equal." : " add to 180°."), EQUAL[kind] ? "Set the two expressions equal, then solve." : "Add the two expressions, set the sum equal to 180, then solve."] };
         } },
@@ -280,7 +280,7 @@ export const TEMPLATES = [
             const kind = r.pick(["corr", "ai", "ae", "ssi"]), [A, B] = orient(r, r.pick(PAIRS[kind])), tilt = tiltOf(r);
             const v = meas(tilt, A[1]), b = meas(tilt, B[1]), say = (m, k) => deg(m) + ": they are " + PNAME[k].toLowerCase();
             const ans = say(b, kind), alias = EQUAL[kind] ? (kind === "corr" ? "ai" : kind === "ai" ? "ae" : "corr") : "lin", flip = EQUAL[kind] ? "ssi" : "ai";
-            return { q: "Lines m and n are parallel and angle a = " + deg(v) + ". Which gives angle b and a correct reason? " + parTok(tilt, [[...A, "a"], [...B, "b"]]), a: ans,
+            return { q: "Two parallel lines are cut by a transversal, and angle a = " + deg(v) + ". Which gives angle b and a correct reason? " + parTok(tilt, [[...A, "a"], [...B, "b"]]), a: ans,
                 ch: choices(r, ans, [say(180 - b, flip) /* wrong pair name, so the wrong measure */, say(b, alias) /* right measure, wrong name */, say(180 - b, kind) /* right name, wrong rule for it */]),
                 st: ["Find where a and b are: same crossing or different, between the lines or outside, same side of the transversal or not.", "Corresponding and alternate angles are equal. Same-side interior angles add to 180°."] };
         } },
