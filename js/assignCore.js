@@ -64,7 +64,7 @@ export function cleanItem(x) {
 /** Is this typed answer right for this problem? Multiple choice compares the choice; everything else uses the game checker. */
 export function isRight(item, typed) {
     const t = String(typed == null ? "" : typed).trim(); if (!t || !item) return false;
-    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true; return sameAnswer(t, item.a, item.al); }
+    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true; return sameAnswer(t, item.a, item.al, undefined, item.ch); }   // Dec 4: a tapped wrong choice is wrong, whatever else it looks like
     return sameAnswer(t, item.a, item.al);
 }
 /** The answer box a problem wants on the student's page. */
