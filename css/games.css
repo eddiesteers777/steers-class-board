@@ -994,7 +994,7 @@ div.gpset{cursor:default}
 .gqfig .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.15em;margin:0;box-sizing:border-box;font-size:16px}
 .gqpic.tall .gqfig .fig{width:min(96cqh,44cqw)!important}
 .gqpic.wide .gqfig .fig{width:100%!important;height:auto;max-height:58cqh}
-.gqpic.wide.longch .gqfig .fig{width:auto!important;height:22cqh;max-width:46cqw}
+.gqpic.wide.longch .gqfig .fig{width:auto!important;height:32cqh;max-width:50cqw}
 @container (max-aspect-ratio: 13/5) {
   .gqpic.wide:not(.longch){grid-template-columns:minmax(0,1fr);grid-template-areas:"q" "fig" "ch"}
   .gqpic.wide:not(.longch) .gq.gqp{font-size:clamp(16px,9cqh,1.35em)}
