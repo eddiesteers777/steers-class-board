@@ -8,15 +8,20 @@
          step: grid step (1) · size: width in em (10)
      [[table {"cols":["x","y"],"rows":[[1,3],[2,5]]}]]          add "across":true to lay it out sideways
      [[map {"left":[1,2,3],"right":[4,5],"arrows":[[1,4],[2,5],[3,5]],"lt":"Input","rt":"Output"}]]
+     [[nline {"x":[-10,10],"dots":[{"at":3,"open":1}],"ray":{"at":3,"dir":-1},"jumps":[{"from":0,"to":4}],"marks":[{"at":-2,"t":"A"}]}]]
+         Dec 4 (Fresh numbers Phase 5b): a number line. x: range · step: tick (1) · every: numbers every (2 if over 12) ·
+         dots: closed (or open) dots · ray: a thick ray from at, dir −1 left / 1 right, with an arrow · seg: {"a","b"} thick ·
+         jumps: arcs above the line from one number to another, each with its change written on it · marks: a letter above a dot ·
+         size: width in em (16). Written with objects, so the token never holds "]]" before its end.
    isFunction() says whether a picture shows a function (null when it cannot tell), for Week Review's checks.
    The Word kit (tools/weekly_kit/figures.py) reads the same tokens.
 ========================================== */
 const NS = "http://www.w3.org/2000/svg";
-const TYPES = /^\[\[(graph|table|map)\s*/;
+const TYPES = /^\[\[(graph|table|map|nline)\s*/;
 
 /** At s[i] ("[[type {json}]]"): { type, spec, end } or null. */
 export function parseFigure(s, i) {
-    const m = TYPES.exec(s.slice(i, i + 12)); if (!m) return null;
+    const m = TYPES.exec(s.slice(i, i + 13)); if (!m) return null;
     let j = i + m[0].length; if (s[j] !== "{") return null;
     let d = 0, str = false, k = j;
     for (; k < s.length; k++) {
@@ -33,6 +38,19 @@ export function parseFigure(s, i) {
 export function figuresIn(text) {
     const s = String(text == null ? "" : text), out = [];
     for (let i = s.indexOf("[["); i >= 0; i = s.indexOf("[[", i + 2)) { const f = parseFigure(s, i); if (f) { out.push(f); i = f.end - 2; } }
+    return out;
+}
+/** Phase 6a (Dec 4): a text with its pictures drawn, for a page that shows one question (the student's assignment page,
+    the teacher's preview). textFn draws each run of words (say vaultCore's mathText); returns a DocumentFragment. */
+export function withFigures(text, textFn) {
+    const s = String(text == null ? "" : text), out = document.createDocumentFragment(); let buf = "", i = 0;
+    const flush = () => { if (buf) { const t = textFn ? textFn(buf) : document.createTextNode(buf); out.append(t); buf = ""; } };
+    while (i < s.length) {
+        const f = s[i] === "[" && s[i + 1] === "[" ? parseFigure(s, i) : null;
+        if (f) { flush(); out.append(figureEl(f)); i = f.end; continue; }
+        buf += s[i++];
+    }
+    flush();
     return out;
 }
 /** The text with pictures taken out (for plain-text places such as the parent message). */
@@ -64,7 +82,7 @@ function graph(g) {
     const [x0, x1] = g.x || [-5, 5], [y0, y1] = g.y || [-5, 5], step = +g.step || 1, U = 18, P = 14;
     const W = (x1 - x0) * U + 2 * P, H = (y1 - y0) * U + 2 * P;
     const X = (x) => P + (x - x0) * U, Y = (y) => P + (y1 - y) * U;
-    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-graph", role: "img", "aria-label": "Coordinate graph" });
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-graph" + (+g.size >= 11 ? " fig-lg" : ""), role: "img", "aria-label": "Coordinate graph" });   // fig-lg: a big grid that small cards must not shrink
     root.style.width = (+g.size || 10) + "em";
     const id = "fa" + (++uid); arrowDef(root, id);
     const grid = svg("g", { stroke: "currentColor", "stroke-opacity": ".2", "stroke-width": ".7" });
@@ -136,10 +154,44 @@ function mapping(m) {
     return root;
 }
 
+/** A number line (Phase 5b): ticks, numbers, dots, a ray or segment, jumps drawn as arcs, letters over points. */
+function nline(g) {
+    const [x0, x1] = g.x || [-10, 10], step = +g.step || 1, every = +g.every || ((x1 - x0) / step > 12 ? 2 * step : step);
+    const U = Math.max(14, Math.min(26, 300 / ((x1 - x0) / step))), P = 16, jumps = g.jumps || [], top = jumps.length ? 36 + 30 * (jumps.length - 1) : (g.marks || []).length ? 24 : 10;
+    const W = ((x1 - x0) / step) * U + 2 * P, base = top + 8, H = base + 30;
+    const X = (x) => P + ((x - x0) / step) * U;
+    const root = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "fig fig-nline", role: "img", "aria-label": "Number line" });
+    root.style.width = (+g.size || 16) + "em";
+    const id = "fn" + (++uid); arrowDef(root, id);
+    const ln = svg("g", { stroke: "currentColor", "stroke-width": "1.3" });
+    ln.appendChild(svg("line", { x1: X(x0) - 10, y1: base, x2: X(x1) + 10, y2: base, "marker-start": "url(#" + id + ")", "marker-end": "url(#" + id + ")" }));
+    for (let x = x0; x <= x1 + 1e-9; x += step) ln.appendChild(svg("line", { x1: X(x), y1: base - 4, x2: X(x), y2: base + 4 }));
+    root.appendChild(ln);
+    const lab = svg("g", { fill: "currentColor", "font-size": "13", "text-anchor": "middle", "font-family": "inherit" });
+    for (let x = Math.ceil(x0 / every) * every; x <= x1 + 1e-9; x += every) { const t = svg("text", { x: X(x), y: base + 20 }); t.textContent = num(Math.round(x * 1e6) / 1e6); lab.appendChild(t); }
+    root.appendChild(lab);
+    const ink = svg("g", { stroke: "currentColor", "stroke-width": "3.2", "stroke-linecap": "round", fill: "none" });
+    if (g.ray) { const a = +g.ray.at, dir = +g.ray.dir < 0 ? -1 : 1; ink.appendChild(svg("line", { x1: X(a), y1: base, x2: dir < 0 ? X(x0) - 8 : X(x1) + 8, y2: base, "marker-end": "url(#" + id + ")" })); }
+    (g.seg ? [].concat(g.seg) : []).forEach((sg) => ink.appendChild(svg("line", { x1: X(+sg.a), y1: base, x2: X(+sg.b), y2: base })));
+    root.appendChild(ink);
+    const arcs = svg("g", { stroke: "currentColor", "stroke-width": "1.5", fill: "none" }), at = svg("g", { fill: "currentColor", "font-size": "14", "text-anchor": "middle", "font-family": "inherit", "font-weight": "700", stroke: "var(--fig-bg, #fff)", "stroke-width": "4", "paint-order": "stroke", "stroke-linejoin": "round" });   // a halo: a label stays readable where a later arc passes over it
+    jumps.forEach((j, k) => {   // later jumps ride higher, so arcs never cross
+        const a = X(+j.from), b = X(+j.to), mid = (a + b) / 2, h = Math.min(20, 8 + Math.abs(b - a) / 5) + 30 * k;
+        arcs.appendChild(svg("path", { d: "M" + a + " " + (base - 3) + " Q" + mid + " " + (base - 3 - 2 * h) + " " + b + " " + (base - 3), "marker-end": "url(#" + id + ")" }));
+        const d = +j.to - +j.from, t = svg("text", { x: mid, y: base - 6 - h }); t.textContent = j.t != null ? String(j.t) : (d < 0 ? "−" : "+") + Math.abs(d); at.appendChild(t);
+    });
+    root.appendChild(arcs);
+    const dots = svg("g", { stroke: "currentColor", "stroke-width": "1.8" });
+    (g.dots || []).forEach((d) => dots.appendChild(svg("circle", { cx: X(+d.at), cy: base, r: "4.2", fill: d.open ? "#fff" : "currentColor" })));
+    (g.marks || []).forEach((m) => { const t = svg("text", { x: X(+m.at), y: base - 9 }); t.textContent = String(m.t); at.appendChild(t); });
+    root.appendChild(dots); root.appendChild(at);
+    return root;
+}
+
 /** The picture for a parsed token. */
 export function figureEl(f) {
     css();
-    try { return f.type === "graph" ? graph(f.spec) : f.type === "table" ? table(f.spec) : mapping(f.spec); }
+    try { return f.type === "graph" ? graph(f.spec) : f.type === "table" ? table(f.spec) : f.type === "nline" ? nline(f.spec) : mapping(f.spec); }
     catch (e) { const s = document.createElement("span"); s.textContent = "[picture could not be drawn]"; return s; }
 }
 

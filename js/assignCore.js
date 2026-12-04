@@ -23,7 +23,7 @@
      asg/{code}/r/{guest}           a released quiz or test result, written by the teacher
 ========================================== */
 import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=77";
-import { build as freshBuild, template as freshTemplate } from "./fresh.js?v=2";
+import { build as freshBuild, template as freshTemplate } from "./freshAll.js?v=1";   // Phase 6a: text and picture templates
 
 export const TYPES = {
     practice: { label: "Practice", word: "practice", blurb: "Mastery: each skill asks for a number right. Instant feedback and fresh problems after a miss." },
