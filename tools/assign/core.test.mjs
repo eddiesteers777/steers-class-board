@@ -77,6 +77,53 @@ const pub2=C.publicDoc(Object.assign({},def,{opts:{pass:"Lion"}}),{},"uid"); ass
         assert.ok(C.isFresh(ix) && it && it.std === std && it.ch.length === 4, std + " serves a fresh problem");
         assert.ok(C.isRight(it, it.a) && it.ch.filter((c) => c !== it.a).every((c) => !C.isRight(it, c)), std + ": only the right choice checks");
     }
+    // Dec 4 Phase 2: fresh numbers in quizzes and tests. Built on the teacher's page; only questions reach a device.
+    {
+        const g75 = templatesFor("7.5").map((t) => t.id), bankPool = templatesFor("7.4").slice(0, 3).map((t, j) => C.cleanItem({ q: "Bank Q" + j, a: String(j + 1), ch: ["1", "2", "3", "4"] }));
+        const tdef = { id: "tf1", title: "Fresh test", type: "test", code: "555555", opts: { shuffle: false }, status: "open",
+            skills: [{ k: "b1", name: "Bank", std: "7.4", pool: bankPool, gen: templatesFor("7.4").map((t) => t.id), mix: "bank", w: 1, pin: -1 },
+                     { k: "f1", name: "7.5", std: "7.5", pool: bankPool, gen: g75, mix: "fresh", w: 2, pin: -1 }] };
+        const names = { "1st": ["Ava R.", "Ben S."], "2nd": ["Cy T."] };
+        assert.ok(!C.testFreshOn(tdef.skills[0]) && C.testFreshOn(tdef.skills[1]), "the bank is the default; fresh only when chosen");
+        const pub = C.publicDoc(tdef, names, "uid");
+        assert.ok(pub.fq && pub.fq["1st|0"] && pub.fq["1st|1"] && pub.fq["2nd|0"], "every rostered student has their fresh questions");
+        assert.equal(pub.fq["1st|0"][0], undefined, "a bank question is not in fq");
+        const fa = pub.fq["1st|0"][1], fb = pub.fq["1st|1"][1];
+        assert.ok(fa.q && fa.ch.length === 4 && fa.a === undefined && fa.st === undefined && fa.al === undefined, "a fresh question carries no answer or steps");
+        assert.ok(!JSON.stringify(pub).includes('"a":'), "no answer anywhere in what students read");
+        assert.deepEqual(pub.skills[1].gen, [], "the templates are not sent with a test");
+        assert.notEqual(fa.q, fb.q, "two students get different numbers");
+        const ia = C.itemAt(tdef.skills[1], fa.i), ib = C.itemAt(tdef.skills[1], fb.i);
+        assert.equal(ia.t, ib.t, "the same problem type for everyone on a question");
+        assert.equal(ia.q, fa.q, "the teacher's page rebuilds exactly what the student saw");
+        tdef.skills[1].ft = 2; assert.equal(C.itemAt(tdef.skills[1], C.testFreshIndex("555555", "1st", 0, tdef.skills[1])).t, g75[2], "the teacher can pick the type"); delete tdef.skills[1].ft;
+        // the student's device
+        const view = C.testView(pub, "1st", 0, C.seedOf("555555", "1st", "#0"));
+        assert.equal(view[1].i, fa.i); assert.equal(view[1].it.q, fa.q); assert.ok(view[0].i >= 0 && view[0].i < 3 && view[0].it.q.startsWith("Bank"), "the bank question comes from the pool");
+        const typed = C.testView(pub, "1st", -1, C.seedOf("555555", "1st", "zed")); assert.ok(typed[1].i < C.FRESH, "a typed-in name gets the bank's question");
+        // scoring on the teacher's page
+        const ent = (id, ni, ans) => ({ id, data: { per: "1st", ni, ans, done: true, at: 1 } });
+        const right0 = C.itemAt(tdef.skills[0], view[0].i).a, wrongA = ia.ch.find((c) => c !== ia.a);
+        const forgedI = fa.i + tdef.skills[1].gen.length, forged = C.itemAt(tdef.skills[1], forgedI);
+        const rows = C.joinEntries([ent("u1", 0, { 0: { i: view[0].i, y: right0 }, 1: { i: fa.i, y: ia.a } }), ent("u2", 1, { 0: { i: 0, y: "9" }, 1: { i: forgedI, y: forged.a } })], names);
+        const sc = C.scoreRows(tdef, rows), ava = sc.find((r) => r.ni === 0), ben = sc.find((r) => r.ni === 1);
+        assert.equal(ava.points, 3, "Ava: both right (1 + 2 points)"); assert.ok(ava.parts[1].ok);
+        assert.equal(ben.parts[1].ok, false, "a forged problem number scores zero, even with that problem's right answer");
+        assert.equal(C.shownFor(tdef, ben)[1], fb.i, "the teacher sees the problem built for Ben, not the one his device sent");
+        assert.equal(C.keyCheck(tdef)(1, fa.i, ia.a), false, "the plain key check still never accepts a fresh index on a test");
+        // corrections bring back the exact fresh problem
+        const who = C.missedByStudent(tdef, sc); assert.deepEqual(who[ben.key].q, [0, 1]); assert.equal(who[ben.key].i[1], fb.i, "corrections keep Ben's own problem");
+        const fdef = { id: "fx", type: "fix", code: "666666", opts: {}, skills: JSON.parse(JSON.stringify(tdef.skills)), fix: { who, test: "tf1" } };
+        const fpub = C.publicDoc(fdef, names, "uid"); assert.ok(fpub.skills[1].gen.length === g75.length, "corrections can rebuild the problem (they carry the key, like now)");
+        const fsk = Object.assign({}, fpub.skills[1], { kid: 1, need: 1, pin: who[ben.key].i[1] });
+        assert.equal(C.nextProblem(fsk, C.skillState(fsk, 1, [], {}), "x"), fb.i, "the student's device serves the same problem in corrections");
+        const fe = (lg) => C.scoreRows(fdef, C.joinEntries([{ id: "u2", data: { per: "1st", ni: 1, lg, at: 1 } }], names))[0];
+        assert.equal(fe([{ k: 1, i: fb.i, y: ib.a, o: 1, t: 5 }]).fixed, 1, "fixing the exact problem counts");
+        assert.equal(fe([{ k: 1, i: forgedI, y: forged.a, o: 1, t: 5 }]).fixed, 0, "a different fresh problem doesn't count in corrections");
+        // a test with only bank questions is unchanged: no fq
+        assert.equal(C.publicDoc(Object.assign({}, tdef, { skills: [tdef.skills[0]] }), names, "uid").fq, null);
+        void wrongA;
+    }
     console.log("ok fresh numbers in assignments");
 }
 console.log("ok");

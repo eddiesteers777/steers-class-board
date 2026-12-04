@@ -77,7 +77,10 @@ export const stepsOf = (item) => stepsFor({ q: item && item.q, st: item && item.
    "fresh" (fresh numbers only) or "bank" (the bank only). A problem index from FRESH up is a fresh problem: the index
    says which template and which numbers, so the student's Chromebook and the teacher's page build the same problem.
    Each student starts from their own place (from their seed), so two students side by side get different numbers.
-   Quizzes and tests use the bank only for now (a later phase builds their fresh problems on the teacher's page). */
+   Quizzes and tests (Dec 4, Phase 2): a question set to mix: "fresh" gives each student on the roster their own numbers.
+   The teacher's page builds every student's problem and publishes only the question and choices (fq in the public doc);
+   the templates never reach a student's device during a test, so the answers can't be worked out there. Everyone gets
+   the same problem type on a question (fair), with different numbers. The bank is the default for tests. */
 export const FRESH = 1e6;
 export const isFresh = (i) => +i >= FRESH;
 export const freshOn = (skill) => !!(skill && (skill.gen || []).length && skill.mix !== "bank" && !(skill.pin != null && skill.pin >= 0));
@@ -93,6 +96,30 @@ export function itemAt(skill, i) {
 }
 /** Where this student's fresh problems start: their own block of 1,000 indexes. */
 const freshBase = (skill, seed) => FRESH + (hash(seed + "|" + (skill.k || "") + "|fresh") % 900000) * 1000;
+/** A quiz or test question with fresh numbers (the teacher chose it; the bank is the default). */
+export const testFreshOn = (skill) => !!(skill && (skill.gen || []).length && skill.mix === "fresh" && !(skill.pin != null && skill.pin >= 0));
+/** The problem type every student gets on this question (the same for everyone, so it's fair): the teacher's pick (ft), else one from the skill. */
+export function testFreshType(skill) {
+    const g = (skill.gen || []).length || 1, ft = +skill.ft;
+    return Number.isInteger(ft) && ft >= 0 && ft < g ? ft : hash((skill.k || "") + "|type") % g;
+}
+/** One rostered student's fresh problem on one test question: their own numbers, the question's problem type. */
+export function testFreshIndex(code, per, ni, skill) {
+    const g = (skill.gen || []).length; if (!g || !(ni >= 0)) return -1;
+    return FRESH + (hash(code + "|" + per + "|#" + ni + "|" + (skill.k || "") + "|q") % 800000) * g + testFreshType(skill);
+}
+/** Each rostered student's fresh questions, built on the teacher's page: { "per|ni": { "<k>": { i, q, ch, b } } }. No answers. */
+export function freshQuestions(def, names) {
+    const out = {}, ks = (def.skills || []).map((sk, k) => (testFreshOn(sk) ? k : -1)).filter((k) => k >= 0);
+    if (!ks.length) return null;
+    Object.entries(names || {}).forEach(([per, list]) => (list || []).forEach((nm, ni) => {
+        if (!nm) return; const row = {};
+        ks.forEach((k) => { const sk = def.skills[k], i = testFreshIndex(def.code, per, ni, sk), it = itemAt(sk, i); if (it) row[k] = { i, q: it.q, ch: it.ch || [], b: boxOf(it) }; });
+        out[per + "|" + ni] = row;
+    }));
+    if (JSON.stringify(out).length > 700000) throw Object.assign(new Error("too many fresh questions"), { code: "too-big" });
+    return out;
+}
 /** The template a fresh problem came from (its name, for the teacher's page). */
 export const freshName = (skill, i) => { const it = isFresh(i) ? itemAt(skill, i) : null, t = it && freshTemplate(it.t); return t ? t.name : ""; };
 
@@ -116,8 +143,9 @@ export function publicDoc(def, names, owner) {
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "",
         skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
-            gen: def.type === "practice" && sk.mix !== "bank" ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" })),
+            gen: (def.type === "practice" && sk.mix !== "bank") || def.type === "fix" ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" })),
         fix: def.type === "fix" ? (def.fix || {}) : null,
+        fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
     };
 }
@@ -153,7 +181,7 @@ export const triesFor = (item, o) => (item && item.ch && item.ch.length >= 2 ? 1
     the ones they haven't got right come back. Never the same one twice in a row when there is another. */
 export function nextProblem(skill, state, seed, shuffle = true) {
     const n = (skill.pool || []).length;
-    if (skill.pin != null && skill.pin >= 0 && skill.pin < n) return skill.pin;
+    if (skill.pin != null && skill.pin >= 0 && (skill.pin < n || isFresh(skill.pin))) return skill.pin;   // corrections: the exact problem, fresh or bank
     if (freshOn(skill)) {
         // fresh numbers: always a new one (never a repeat). Mixed: the bank and fresh numbers take turns, and once
         // the bank's problems have all been served, fresh numbers carry on.
@@ -189,13 +217,28 @@ export function practiceScore(skills, log, opts, check) {
 
 /* ---------- quizzes and tests ---------- */
 /** The problem each question shows this student: the pinned one, else one picked from the pool with their seed. */
-export function testItems(skills, seed) {
-    return skills.map((sk) => { const n = (sk.pool || []).length; if (!n) return -1; if (sk.pin != null && sk.pin >= 0 && sk.pin < n) return sk.pin; return Math.floor(rng(seed + "|t|" + sk.k)() * n); });
+export function testItems(skills, seed, who) {
+    return skills.map((sk) => {
+        // a fresh-numbers question: a rostered student's own problem (a typed-in name gets the bank's)
+        if (who && testFreshOn(sk) && who.ni >= 0) return testFreshIndex(who.code, who.per, who.ni, sk);
+        const n = (sk.pool || []).length; if (!n) return -1; if (sk.pin != null && sk.pin >= 0 && sk.pin < n) return sk.pin; return Math.floor(rng(seed + "|t|" + sk.k)() * n);
+    });
+}
+/** On the student's device: each question's problem index and what it shows (fresh ones from fq, no answer in them). */
+export function testView(pub, per, ni, seed) {
+    const mine = (pub.fq || {})[per + "|" + ni] || {};
+    return (pub.skills || []).map((sk, k) => {
+        if (sk.mix === "fresh" && mine[k]) return { i: +mine[k].i, it: mine[k] };
+        const n = (sk.pool || []).length; if (!n) return { i: -1, it: null };
+        const i = sk.pin != null && sk.pin >= 0 && sk.pin < n ? sk.pin : Math.floor(rng(seed + "|t|" + sk.k)() * n);
+        return { i, it: sk.pool[i] };
+    });
 }
 /** The problem index each question showed one student (their answer's, or their seed's pick for a blank). */
 export function shownFor(def, r) {
-    const seedPick = testItems(def.skills, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm).toLowerCase()));
-    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return a && +a.i >= 0 ? +a.i : seedPick[k]; });
+    const seedPick = testItems(def.skills, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm).toLowerCase()), { code: def.code, per: r.per, ni: r.ni });
+    // a fresh question is always the one built for this student (never the index their device sent)
+    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return testFreshOn(sk) && r.ni >= 0 ? seedPick[k] : a && +a.i >= 0 ? +a.i : seedPick[k]; });
 }
 /** The order the questions show in (shuffled per student when the teacher asks). */
 export const testOrder = (n, seed, shuffle) => (shuffle ? shuffled(n, seed + "|order") : Array.from({ length: n }, (_, i) => i));
@@ -239,7 +282,7 @@ export function joinEntries(entries, names) {
     return rows;
 }
 /** The key check the teacher's page uses: the private pool, plus any answer the teacher counted. */
-export const keyCheck = (def) => (k, i, y) => { const sk = def.skills[k], it = sk && (isFresh(i) && def.type !== "practice" ? null : itemAt(sk, i)); return !!(it && isRight(it, y)); };
+export const keyCheck = (def) => (k, i, y) => { const sk = def.skills[k], it = sk && (isFresh(i) && isTest(def.type) ? null : itemAt(sk, i)); return !!(it && isRight(it, y)); };
 
 /** Score every row of an assignment. Returns rows with { grade, complete, tries, missed, viewed, mins, per }. */
 export function scoreRows(def, rows, extra = {}) {
@@ -247,13 +290,18 @@ export function scoreRows(def, rows, extra = {}) {
     return rows.map((r) => {
         const tries = r.lg.filter((x) => +x.o !== 3).length, viewed = r.lg.filter((x) => +x.o === 3).length;
         const secs = r.lg.reduce((s, x) => s + Math.max(0, Math.min(900, +x.t || 0)), 0);
-        let s;
-        if (isTest(def.type)) s = testScore(def.skills, r.ans, check);
-        else if (def.type === "fix") {
+        let s, chk = check;
+        if (isTest(def.type)) {
+            const shown = shownFor(def, r);
+            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)));
+        } else if (def.type === "fix") {
             const mine = ((def.fix || {}).who || {})[r.key] || null;
-            s = fixScore(def, mine, r.lg, check);
+            // corrections: a fresh problem counts only if it's the exact one this student missed on that question
+            const own = (k, i) => !!mine && mine.q.some((kk, j) => kk === k && +mine.i[j] === i);
+            chk = (k, i, y) => (isFresh(i) ? own(k, i) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y));
+            s = fixScore(def, mine, r.lg, chk);
         } else s = practiceScore(def.skills, r.lg, o, check);
-        const missed = r.lg.filter((x) => +x.o !== 3 && !check(+x.k, +x.i, x.y)).length;
+        const missed = r.lg.filter((x) => +x.o !== 3 && !chk(+x.k, +x.i, x.y)).length;
         return Object.assign({}, r, s, { tries, viewed, missed, mins: Math.round(secs / 6) / 10, started: tries + viewed > 0 || Object.keys(r.ans).length > 0 }, extra);
     });
 }
