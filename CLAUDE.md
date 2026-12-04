@@ -70,15 +70,14 @@ positions. Part letter in its own field only.
 
 ## Open issues — check live before acting
 
-- **Pack bug (URGENT, fix NOT yet applied):** a fresh-browser check inferred
-  `starter` and persisted it to `teacher/{uid}/settings/pack`, hiding real data
-  behind the sample pack. Rosters intact. Fix (branch-only): never
-  infer-and-persist `starter`; on inconclusive inference return `calera` and
-  write nothing; do not redirect on a provisional pack. Repair needs Eddie's
-  go-ahead to set pack to `calera` / clear empty setup.
-- **Week 6 (Nov 30) is not built yet.**
-- **Vault Raid wrong set (Nov 23 audit):** defaulted to the wrong set for
-  5th-period 7th Grade, and the choice did not stick after re-sign-in.
+- **Pack bug: FIXED and live (PR #149, Nov 23; checked Dec 4).** `starter` is
+  never inferred and saved (js/contentPack.js, js/packRules.js); an old inferred
+  `starter` is not trusted. Live `settings/pack` = `calera` ("set by hand",
+  Nov 24). Leftover: an empty `settings/setup` (done: true, no classes). It is
+  harmless (only read for non-Calera accounts); clear it only on Eddie's say-so.
+- **Week 6 (Nov 30) is not built yet** (no data/week6.js as of Dec 4).
+- **Vault Raid wrong set: FIXED and live Nov 28 (7b826f8, js/vaultPick.js).**
+  Eddie to confirm on the Chromebook that 5th period opens on a 7th Grade set.
 - Queue: sign-in popup second-try bug, ~8-sec board first paint, DESIGN.md check.
 - Bell times stored Nov 16 with gaps — do NOT clear the "1 of 18 changed,
   NOT re-checked" notice without Eddie's say-so.

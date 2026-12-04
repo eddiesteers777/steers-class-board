@@ -72,7 +72,11 @@ await M.click("#fresh"); await M.waitForSelector("#freshDlg[open]");
 assert.equal(await M.$eval("#frCls", (s) => s.value), "7th", "5th period's class (7th) comes first");
 const boxes = await M.$$eval("#frStds label", (l) => l.map((x) => [x.textContent.trim(), x.querySelector("input").checked]));
 console.log("standards offered:", JSON.stringify(boxes));
-assert.deepEqual(boxes.map((b) => b[0]), ["AL 7.4", "AL 7.5", "AL 7.9"]); assert.deepEqual(boxes.map((b) => b[1]), [true, true, false]);
+// Phase 7A (Dec 4): every 7th standard with fresh numbers is offered; this week's (7.4, 7.5) come ticked
+assert.deepEqual(boxes.map((b) => b[0]), ["7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.13", "7.16", "7.17", "7.20", "7.22"].map((c) => "AL " + c));
+assert.deepEqual(boxes.filter((b) => b[1]).map((b) => b[0]), [], "none ticked to start");
+assert.ok(await M.$eval("#frGo", (b) => b.disabled), "Make is off until a standard is ticked");
+for (const code of ["AL 7.4", "AL 7.5"]) { await M.locator("#frStds label", { hasText: new RegExp("^\\s*" + code.replace(".", "\\.") + "$") }).locator("input").click(); await sleep(150); }
 await M.selectOption("#frN", "4");
 await M.screenshot({ path: OUT + "/fresh-1-maker-dialog.png" });
 await M.click("#frGo");

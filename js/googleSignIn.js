@@ -29,6 +29,11 @@ export function googleErrorCode(type) {
 let scriptPromise = null;
 let tokenClient = null;
 let pending = null;
+/* Dec 4: a token that arrives after the page stopped waiting (Chrome said "closed" early and the person took a while to
+   pick their account) is no longer dropped: it goes to whoever asked (js/signInButton.js), which finishes the sign-in. */
+const lateListeners = new Set();
+/** Call fn(accessToken) when Google answers after the page stopped waiting. Returns a function that stops listening. */
+export function onLateToken(fn) { lateListeners.add(fn); return () => lateListeners.delete(fn); }
 
 function loadScript() {
     if (typeof document === "undefined") return Promise.reject(new Error("no document"));
@@ -51,7 +56,7 @@ function buildClient(google, clientId) {
         scope: SCOPES,
         callback: response => {
             const p = pending; pending = null;
-            if (!p) return;
+            if (!p) { if (response?.access_token) lateListeners.forEach((fn) => { try { fn(response.access_token); } catch { /* a listener's problem is its own */ } }); return; }
             if (response?.access_token) p.resolve(response.access_token);
             else p.reject(Object.assign(new Error(response?.error || "no token"), { code: "auth/internal-error" }));
         },
@@ -59,10 +64,13 @@ function buildClient(google, clientId) {
             const p = pending; if (!p) return;
             // Chrome can report "popup_closed" while Google's window is still open (a known quirk when the
             // window is cut off from this page), and the token then arrives anyway. Nov 16 live test: the
-            // first window "closed without finishing". So wait a little for the token before giving up.
-            if (error?.type === "popup_closed" && !p.closedOnce) {
-                p.closedOnce = true;
-                setTimeout(() => { if (pending === p) { pending = null; p.reject(Object.assign(new Error("popup_closed"), { code: googleErrorCode("popup_closed") })); } }, POPUP_CLOSED_GRACE_MS);
+            // first window "closed without finishing". Dec 4: the 15-second wait was too short for a first
+            // sign-in (choosing the account and the school's sign-in steps take longer), so the first try
+            // failed and the second, quicker one worked. Now it keeps listening until the full wait runs out
+            // (GOOGLE_WAIT_MS), tells the page (onClosed) so the button can be tapped again, and a token that
+            // comes even later still finishes the sign-in (onLateToken).
+            if (error?.type === "popup_closed") {
+                if (!p.closedOnce) { p.closedOnce = true; try { p.onClosed && p.onClosed(); } catch { /* the page's note only */ } }
                 return;
             }
             pending = null;
@@ -82,14 +90,13 @@ export function googleSignInReady() {
     return Boolean(GOOGLE_CLIENT_ID && tokenClient);
 }
 
-/** After Google says its window closed, how long to keep listening for a token that may still come. */
-export const POPUP_CLOSED_GRACE_MS = 15000;
+/** How long to wait for Google's window to answer before saying so (the Home Screen app can lose its reply), even after
+ *  Chrome says the window closed. A token that comes later still signs in (onLateToken). */
+export const GOOGLE_WAIT_MS = 120000;
 
-/** How long to wait for Google's window to answer before saying so (the Home Screen app can lose its reply). */
-export const GOOGLE_WAIT_MS = 45000;
-
-/** Opens Google's sign-in window. Call it straight from a tap. Resolves to an access token. */
-export function requestGoogleAccessToken() {
+/** Opens Google's sign-in window. Call it straight from a tap. Resolves to an access token.
+ *  opts.onClosed: called once if Chrome says the window closed (it may still answer). */
+export function requestGoogleAccessToken(opts = {}) {
     return new Promise((resolve, reject) => {
         // A second tap replaces the first request instead of leaving it hanging.
         if (pending) pending.reject(Object.assign(new Error("replaced"), { code: "auth/cancelled-popup-request" }));
@@ -100,7 +107,7 @@ export function requestGoogleAccessToken() {
             }
         }, GOOGLE_WAIT_MS);
         const settle = fn => value => { clearTimeout(timer); fn(value); };
-        pending = { resolve: settle(resolve), reject: settle(reject), timer };
+        pending = { resolve: settle(resolve), reject: settle(reject), timer, onClosed: opts.onClosed };
         try { tokenClient.requestAccessToken({ prompt: "select_account" }); }
         catch (error) { clearTimeout(timer); pending = null; reject(Object.assign(error, { code: "auth/popup-blocked" })); }
     });

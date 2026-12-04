@@ -65,18 +65,25 @@ const room = () => get("teacher/" + uid + "/games/room");
 
 // ---- 1. the Question Maker
 const M = await T.newPage(); watch(M, "maker"); M.on("dialog", (d) => d.accept());
-await M.goto(BASE + "/maker.html?emu&pack=calera&per=6th"); await M.waitForSelector("#fresh", { timeout: 30000 }); await sleep(1500);
-await M.click("#fresh"); await M.waitForSelector("#freshDlg[open]");
-check((await M.$eval("#frCls", (s) => s.value)) === "8th-acc", "6th period's class (8th Accelerated) comes first");
-const want = ["AL Alg I.11", "AL Alg I.13"];
-for (const tx of (await M.$$eval("#frStds label", (l) => l.map((x) => x.textContent.trim())))) { const lab = M.locator("#frStds label", { hasText: tx }); if ((await lab.locator("input").isChecked()) !== want.includes(tx)) await lab.click(); await sleep(150); }
-check(JSON.stringify(await M.$$eval("#frStds label", (l) => l.filter((x) => x.querySelector("input").checked).map((x) => x.textContent.trim()))) === JSON.stringify(want), "Alg I.11 and Alg I.13 picked");
-check(await M.isVisible("#frPicsRow") && (await M.$eval("#frPics", (i) => i.checked)), "\"Include graphs and number lines\" shows, ticked: " + (await M.textContent("#frPicsRow")).trim());
-await M.selectOption("#frN", "6"); await M.selectOption("#frLv", "mixed");
-await M.screenshot({ path: OUT + "/gp-1-maker-dialog.png" });
-await M.click("#frGo");
-await M.waitForFunction(() => document.querySelectorAll("#list li").length === 12, null, { timeout: 5000 });
-const mSvg = await M.$$eval("#list li svg", (s) => s.length);
+// The Maker draws a random mix of text and picture types; redraw (up to 6 times) until the set holds at least 4 pictures,
+// so the student and review checks below always have enough to work with (Dec 4: one run drew only 1).
+let mSvg = 0;
+for (let tries = 0; tries < 6 && mSvg < 4; tries++) {
+  if (tries) await M.evaluate(() => localStorage.removeItem("anchorboard-maker-draft"));   // a reload would bring the last draw back
+  await M.goto(BASE + "/maker.html?emu&pack=calera&per=6th"); await M.waitForSelector("#fresh", { timeout: 30000 }); await sleep(1500);
+  await M.click("#fresh"); await M.waitForSelector("#freshDlg[open]");
+  if (!tries) check((await M.$eval("#frCls", (s) => s.value)) === "8th-acc", "6th period's class (8th Accelerated) comes first");
+  const want = ["AL Alg I.11", "AL Alg I.13"];
+  for (const tx of (await M.$$eval("#frStds label", (l) => l.map((x) => x.textContent.trim())))) { const lab = M.locator("#frStds label", { hasText: new RegExp("^\\s*" + tx.replace(/\./g, "\\.") + "\\s*$") }); /* exact: "AL 8.1" must not match "AL 8.11" */ if ((await lab.locator("input").isChecked()) !== want.includes(tx)) await lab.click(); await sleep(150); }
+  if (!tries) check(JSON.stringify(await M.$$eval("#frStds label", (l) => l.filter((x) => x.querySelector("input").checked).map((x) => x.textContent.trim()))) === JSON.stringify(want), "Alg I.11 and Alg I.13 picked");
+  if (!tries) check(await M.isVisible("#frPicsRow") && (await M.$eval("#frPics", (i) => i.checked)), "\"Include graphs and number lines\" shows, ticked: " + (await M.textContent("#frPicsRow")).trim());
+  await M.selectOption("#frN", "6"); await M.selectOption("#frLv", "mixed");
+  await M.screenshot({ path: OUT + "/gp-1-maker-dialog.png" });
+  await M.click("#frGo");
+  await M.waitForFunction(() => document.querySelectorAll("#list li").length === 12, null, { timeout: 5000 });
+  mSvg = await M.$$eval("#list li svg", (s) => s.length);
+  if (mSvg < 4) console.log("     the Maker drew only " + mSvg + " pictures; drawing again");
+}
 await M.screenshot({ path: OUT + "/gp-2-maker-set.png", fullPage: true });
 await M.click("#save"); await sleep(2500);
 const idx = await get("teacher/" + uid + "/games/index"), meta = idx.sets[idx.sets.length - 1];
@@ -217,7 +224,9 @@ for (const kind of KINDS) {
   if (kind === "board") { for (const pg of [A1, board]) { const tile = pg.locator(".gtile:not(.used)").first(); if (!(await board.$(".gq")) && await tile.count()) { await tile.click().catch(() => {}); await sleep(2500); } } }
   if (kind === "wheel") { const sp = A1.locator("button:has-text('Spin')").first(); if (await sp.count()) { await sp.click(); await sleep(5000); } }
   if (kind === "tiles") { await A1.fill("input[aria-label='Mystery phrase']", "slope").catch(() => {}); await A1.click("button:has-text('Hide it and start')").catch(() => {}); await sleep(2500); }
-  if (kind === "rapid") { await A1.click("button:has-text('Start the round')").catch(() => {}); await sleep(2500); }
+  if (kind === "rapid") {   // Dec 4: one run's tap came before the button was ready, so the round never started: wait for it and try again
+    for (let tr = 0; tr < 4 && !(await board.$(".gq")); tr++) { const st = A1.locator("button:has-text('Start the round')").first(); await st.waitFor({ timeout: 8000 }).catch(() => {}); await st.click().catch(() => {}); await sleep(2500); }
+  }
   const all = [], seenQ = new Set();
   for (let step = 0; step < (kind === "board" || kind === "race" ? 9 : 1); step++) {
     await sleep(800);

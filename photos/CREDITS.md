@@ -113,5 +113,26 @@ Saved Nov 22, 2026 as 2560×1440 WebP (a few at 1920×1080 to keep them small) i
 | scr-seats.webp | Chelsea seats | Soccer | Virginia Marinova | https://unsplash.com/photos/JcJVNLgeHyU |
 | scr-crest.webp | Chelsea FC | Soccer | Pritam Laskar | https://unsplash.com/photos/3NVIkdZA_0c |
 | scr-sign.webp | Stamford Bridge sign | Soccer | Call Me Fred | https://unsplash.com/photos/SOGbpYrfXWQ |
+| scr-arsenal.webp | Arsenal, Emirates | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Emirates_Stadium_arsenal.jpg |
+| scr-villa.webp | Aston Villa, Villa Park | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Birmingham_aston_villa_park_stadium.jpg |
+| scr-bournemouth.webp | Bournemouth, Vitality | Soccer | Mr Ignavy (CC BY-SA 2.0) | https://commons.wikimedia.org/wiki/File:East_Stand_-_Vitality_Stadium_-_geograph.org.uk_-_7604192.jpg |
+| scr-brentford.webp | Brentford, Gtech | Soccer | AndyScott (CC BY-SA 4.0) | https://commons.wikimedia.org/wiki/File:Brentford_Community_Stadium_2020.jpg |
+| scr-brighton.webp | Brighton, Amex | Soccer | Dominic Alves (CC BY 2.0) | https://commons.wikimedia.org/wiki/File:Falmer_Stadium_-_day.jpg |
+| scr-coventry.webp | Coventry, CBS Arena | Soccer | Asj1977 (CC0) | https://commons.wikimedia.org/wiki/File:Coventry_Building_Society_Arena_november_2025.jpg |
+| scr-palace.webp | Crystal Palace, Selhurst Park | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Selhurst_Park_crystal_palace_stadium_aerialview.JPG |
+| scr-everton.webp | Everton, Hill Dickinson | Soccer | Dgp4004 (CC0) | https://commons.wikimedia.org/wiki/File:Hill_Dickinson_Stadium_%28east_face%29.jpg |
+| scr-fulham.webp | Fulham, Craven Cottage | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Craven_Cottage_Riverside_Stand.jpg |
+| scr-hull.webp | Hull City, MKM Stadium | Soccer | Mr Ignavy (CC BY-SA 2.0) | https://commons.wikimedia.org/wiki/File:Sunset_at_the_MKM_-_geograph.org.uk_-_7563193.jpg |
+| scr-ipswich.webp | Ipswich, Portman Road | Soccer | John Fielding (CC BY 2.0) | https://commons.wikimedia.org/wiki/File:Portman_Road_aerial.jpg |
+| scr-leeds.webp | Leeds, Elland Road | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Leeds_elland_road_stadium.jpg |
+| scr-liverpool.webp | Liverpool, Anfield | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Liverpool_anfield_road_stadium.jpg |
+| scr-mancity.webp | Man City, Etihad | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Manchester_city_etihad_stadium.jpg |
+| scr-manutd.webp | Man United, Old Trafford | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Manchester_United_Old_Trafford.jpg |
+| scr-newcastle.webp | Newcastle, St James' Park | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Newcastle_st-james-park_stadium.jpg |
+| scr-nffc.webp | Forest, City Ground | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Nottingham_the_city_ground_stadium_forest.jpg |
+| scr-sunderland.webp | Sunderland, Stadium of Light | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:Sunderland_stadium_of_light.jpg |
+| scr-spurs.webp | Spurs, Tottenham Hotspur Stadium | Soccer | Arne Müseler (CC BY-SA 3.0 DE) | https://commons.wikimedia.org/wiki/File:London_Tottenham_Hotspur_Stadium.jpg |
 
 Soccer photos are 2016×1134 WebP (Pitch lines 1920×1080 to keep it under 600 KB), tiles 480×270.
+
+Premier League grounds (2026-27 clubs, Chelsea is the Stamford Bridge rows) come from Wikimedia Commons. Each one's licence is in brackets after the photographer, read from the file's own Commons page on Dec 4 2026: CC0 (no conditions), CC BY 2.0, or CC BY-SA 2.0 / 3.0 DE / 4.0 (free for commercial use with credit and a link to the licence; the cropped, resized copy here is shared under the same licence). The tile shows the photographer and licence under each photo. Licences: https://creativecommons.org/licenses/by/2.0/ , https://creativecommons.org/licenses/by-sa/2.0/ , https://creativecommons.org/licenses/by-sa/3.0/de/deed.en , https://creativecommons.org/licenses/by-sa/4.0/ , https://creativecommons.org/publicdomain/zero/1.0/ . Stadium photos show club names, crests and sponsor signs on the buildings; those marks belong to the clubs.

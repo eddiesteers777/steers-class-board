@@ -52,7 +52,9 @@ for (const [cls, n] of sets) for (const levels of ["sub", "mixed", "stretch"]) f
     });
     if (list.map((x) => x.std).join() !== [...list.map((x) => x.std)].sort((a, b) => codes.indexOf(a) - codes.indexOf(b)).join()) bad.push(tag + ": standards out of order");
 }
-assert.deepEqual(G.freshStdsFor("7th"), ["7.4", "7.5", "7.9"]); assert.deepEqual(G.freshStdsFor("8th"), ["8.11"]); assert.deepEqual(G.freshStdsFor("8th-acc"), ["8.11", "Alg I.11", "Alg I.13"]);
+// Phase 7A (Dec 4): every 7th and 8th standard that needs no picture has fresh numbers too
+const S7 = ["7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.13", "7.16", "7.17", "7.20", "7.22"], S8 = ["8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.11", "8.12", "8.14", "8.16", "8.27", "8.28", "8.30"];
+assert.deepEqual(G.freshStdsFor("7th"), S7); assert.deepEqual(G.freshStdsFor("8th"), S8); assert.deepEqual(G.freshStdsFor("8th-acc"), [...S8, "Alg I.11", "Alg I.13"]);
 const a = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "x" }), b = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "y" });
 if (a.map((x) => x.q).join() === b.map((x) => x.q).join()) bad.push("Make another gives the same numbers");
 // Phase 6b: picture questions in sets: on by default, off with pics: false, always multiple choice, the picture whole

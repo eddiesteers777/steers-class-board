@@ -21,7 +21,7 @@ import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL a
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures } from "./figures.js?v=3";
-import { freshStdsFor, freshQuestions, freshHasPics, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=2";
+import { freshStdsFor, freshQuestions, freshHasPics, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=3";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -380,7 +380,8 @@ function openFresh() {
 }
 function drawFresh() {
     const c = $("frCls").value, stds = c ? freshStdsFor(c) : [], box = $("frStds"); box.textContent = "";
-    if (!frPick || !frPick.every((x) => stds.includes(x))) frPick = stds.slice(0, 2);
+    // Dec 4, Phase 7A: most standards have fresh numbers now, so none come ticked; the teacher picks this week's
+    if (!frPick || !frPick.every((x) => stds.includes(x))) frPick = [];
     stds.forEach((code) => {
         const lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.checked = frPick.includes(code);
         cb.onchange = () => { frPick = cb.checked ? frPick.concat([code]) : frPick.filter((x) => x !== code); drawFresh(); };
@@ -388,7 +389,7 @@ function drawFresh() {
     });
     const n = frPick.length * +($("frN").value || 4);
     $("frCount").textContent = frPick.length ? n + " questions" : "";
-    $("frNote").textContent = stds.length ? "Fresh numbers are ready for " + stds.map((x) => STD_PRE + x).join(", ") + "." : "";
+    $("frNote").textContent = stds.length ? (frPick.length ? "" : "Tick the standards you want. ") + stds.length + " standards have fresh numbers for this class." : "";
     $("frGo").disabled = !frPick.length;
     const pics = frPick.filter((x) => freshHasPics(x)); $("frPicsRow").hidden = !stds.some((x) => freshHasPics(x));
     $("frPicsNote").textContent = pics.length ? "(" + pics.map((x) => STD_PRE + x).join(", ") + ")" : "(none of the standards picked)";
