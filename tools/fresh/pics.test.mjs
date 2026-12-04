@@ -123,7 +123,7 @@ for (const t of P.TEMPLATES) {
 // same template and seed, same problem
 for (const t of P.TEMPLATES) assert.equal(JSON.stringify(P.build(t.id, "x")), JSON.stringify(P.build(t.id, "x")));
 // answers spread over A-D
-for (const t of P.TEMPLATES) if (!t.id.startsWith("AlgI.") && !t.id.startsWith("7.4.p") && !SOLVE[t.id]) bad.push(t.id + ": no solver");
+for (const t of P.TEMPLATES) if ((!ONLY || ONLY.some((o) => t.id.startsWith(o))) && !t.id.startsWith("AlgI.") && !t.id.startsWith("7.4.p") && !SOLVE[t.id]) bad.push(t.id + ": no solver");
 const tot = pos.reduce((a, b) => a + b, 0); pos.forEach((n, i) => { if (n < tot * 0.18) bad.push("answer position " + "ABCD"[i] + " only " + n + " of " + tot); });
 assert.deepEqual(bad.slice(0, 12), [], bad.slice(0, 12).join("\n"));
 console.log("picture problems:", checked, "(" + P.TEMPLATES.length + " types × " + N + "), every answer worked out again from the picture; answer positions A-D:", pos.join(" / "));

@@ -30,10 +30,14 @@ function aLine(r, { b0 = 1 } = {}) {
     return { s, m: F(s[0], s[1]), b, L };
 }
 /** Story line from (0, b) with slope m on the 0..11 grid: ends at the last whole-number point with x ≤ 10 and y ≤ 10. */
-function storySeg(b, m) {
-    let last = null; for (let x = 1; x <= 10; x++) { const y = add(F(b), mul(m, F(x))); if (y.d === 1 && y.n >= 0 && y.n <= 10) last = [x, y.n]; }
-    return last ? [[0, b], last] : null;
+function storySeg(b, m, r) {   // r: end at a random whole-number point from x = 4 on (more pictures), else the last one
+    const all = []; for (let x = 1; x <= 10; x++) { const y = add(F(b), mul(m, F(x))); if (y.d === 1 && y.n >= 0 && y.n <= 10) all.push([x, y.n]); }
+    if (!all.length) return null;
+    const far = all.filter(([x]) => x >= 4), last = r && far.length ? r.pick(far) : all[all.length - 1];
+    return [[0, b], last];
 }
+/** The proportional points (x, kx) on the 0..11 grid, ending at a random one from the second on. */
+function propPts(r, [p, q]) { const P = []; for (let x = q; x <= 10; x += q) if (x * p / q <= 10) P.push([x, x * p / q]); if (P.length < 2) return null; return P.slice(0, r.int(2, P.length)); }
 const at = (m, b, x) => add(mul(m, F(x)), F(b));
 const NAMES = [["Ana", "Ben"], ["Mia", "Leo"], ["Zoe", "Kai"], ["Ivy", "Max"], ["Ella", "Sam"]];
 
@@ -57,7 +61,7 @@ export const TEMPLATES = [
     { id: "8.8.p01", std: "8.8", lvl: 1, pic: "graph", name: "Read the constant of proportionality from a graph",
         make(r) {
             const [p, q] = r.pick([[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [5, 2], [1, 3], [2, 3], [4, 3], [3, 4]]), k = F(p, q);
-            const P = []; for (let x = q; x <= 10; x += q) if (x * p / q <= 10) P.push([x, x * p / q]); if (P.length < 2) return null;
+            const P = propPts(r, [p, q]); if (!P) return null;
             const show = r.shuffle(P).slice(0, Math.min(3, P.length)).sort((a, b) => a[0] - b[0]), last = P[P.length - 1], one = show[show.length - 1];
             const ans = S(k);
             return { q: "The graph shows a proportional relationship. What is the constant of proportionality (the unit rate)? " + Q1({ seg: [[[0, 0], last]], pts: show }), a: ans,
@@ -67,9 +71,9 @@ export const TEMPLATES = [
     { id: "8.8.p02", std: "8.8", lvl: 1, pic: "graph", name: "Which equation y = mx matches the graph?",
         make(r) {
             const [p, q] = r.pick([[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [5, 2], [1, 3], [2, 3], [4, 3], [3, 4], [4, 1]]), k = F(p, q);
-            const P = []; for (let x = q; x <= 10; x += q) if (x * p / q <= 10) P.push([x, x * p / q]); if (P.length < 2) return null;
+            const P = propPts(r, [p, q]); if (!P) return null;
             const ans = eqn(k, F(0));
-            return { q: "Which equation represents the proportional relationship in the graph? " + Q1({ seg: [[[0, 0], P[P.length - 1]]], pts: P.slice(0, 3) }), a: ans,
+            return { q: "Which equation represents the proportional relationship in the graph? " + Q1({ seg: [[[0, 0], P[P.length - 1]]], pts: r.shuffle(P).slice(0, 3) }), a: ans,
                 ch: choices(r, ans, [eqn(F(q, p), F(0)) /* x over y */, eqn(F(1), k) /* "add k" instead of "times k" */, eqn(k, k) /* added a start value */], [eqn(mul(k, F(2)), F(0)), eqn(F(1), F(P[0][1]))]),
                 st: ["A proportional graph goes through (0, 0), so its equation is y = mx.", "m is the unit rate: y ÷ x for any point on the line."] };
         } },
@@ -86,8 +90,8 @@ export const TEMPLATES = [
         } },
     { id: "8.8.p04", std: "8.8", lvl: 2, pic: "graph", name: "What does the point (1, r) mean?",
         make(r) {
-            const k = r.int(2, 5), [u, us] = r.pick([["pound", "pounds"], ["foot", "feet"], ["gallon", "gallons"]]), item = { pound: "rice", foot: "rope", gallon: "paint" }[u];
-            const P = []; for (let x = 1; x * k <= 10; x++) P.push([x, x * k]); if (P.length < 2) return null;
+            const k = r.int(2, 5), [u, us] = r.pick([["pound", "pounds"], ["foot", "feet"], ["gallon", "gallons"]]), item = r.pick({ pound: ["rice", "apples", "grapes"], foot: ["rope", "ribbon"], gallon: ["paint", "juice"] }[u]);
+            const P = propPts(r, [k, 1]); if (!P) return null;
             const ans = "1 " + u + " costs " + $(k);
             return { q: "The graph shows the cost y (dollars) of x " + us + " of " + item + ". What does the point " + pt(1, k) + " mean? " + Q1({ seg: [[[0, 0], P[P.length - 1]]], pts: P }), a: ans,
                 ch: choices(r, ans, [k + " " + us + " cost " + $(1) /* read x and y swapped */, "It costs " + $(k) + " to start" /* thought it was a start fee */, "1 " + u + " costs " + $(k + 1) /* misread the grid */]),
@@ -97,7 +101,7 @@ export const TEMPLATES = [
         make(r) {
             const curved = r.next() < 0.45;
             if (!curved) {
-                const b = r.int(1, 4), m = F(...r.pick([[1, 1], [2, 1], [1, 2], [3, 2]])), sg = storySeg(b, m); if (!sg || sg[1][0] < 4) return null;
+                const b = r.int(1, 4), m = F(...r.pick([[1, 1], [2, 1], [1, 2], [3, 2]])), sg = storySeg(b, m, r); if (!sg || sg[1][0] < 4) return null;
                 const ans = "It is not proportional: it does not pass through (0, 0).";
                 return { q: "Kai says: \"It is a straight line, so it is proportional.\" Which is true? " + Q1({ seg: [sg], pts: [sg[0], sg[1]] }), a: ans,
                     ch: choices(r, ans, ["It is proportional: every straight line is." /* Kai's idea */, "It is proportional: y goes up by " + S(m) + " each time." /* constant rate only */, "It is proportional: it starts at " + b + "." /* a start value is not proportional */]),
@@ -181,7 +185,7 @@ export const TEMPLATES = [
     /* ===== 8.10: proportional vs non-proportional, in context ===== */
     { id: "8.10.p01", std: "8.10", lvl: 1, pic: "graph", name: "Is the graphed plan proportional?",
         make(r) {
-            const prop = r.next() < 0.4, b = prop ? 0 : r.int(1, 5), m = F(...r.pick([[1, 1], [2, 1], [1, 2], [3, 2]])), sg = storySeg(b, m); if (!sg || sg[1][0] < 4) return null;
+            const prop = r.next() < 0.4, b = prop ? 0 : r.int(1, 5), m = F(...r.pick([[1, 1], [2, 1], [1, 2], [3, 2], [3, 1], [5, 2]])), sg = storySeg(b, m, r); if (!sg || sg[1][0] < 4) return null;
             const ans = prop ? "It is proportional: it is a line through (0, 0)." : "It is not proportional: it starts at " + $(b) + ".";
             const w = prop ? ["It is not proportional: it costs " + $(m) + " a month." /* a rate is not a start fee */, "It is not proportional: it starts at " + $(m) + "." /* read the rate as the start */, "It is not proportional: the line goes up."]
                 : ["It is proportional: it is a straight line." /* forgot the (0, 0) test */, "It is proportional: it costs " + $(m) + " a month." /* a constant rate only */, "It is proportional: it starts at " + $(b) + "."];
@@ -191,7 +195,7 @@ export const TEMPLATES = [
         } },
     { id: "8.10.p02", std: "8.10", lvl: 2, pic: "graph", name: "Graph or rule: which costs less?",
         make(r) {
-            const b = r.int(2, 6), mA = F(...r.pick([[1, 1], [1, 2], [3, 2], [2, 1]])), k = r.int(1, 3), sg = storySeg(b, mA); if (!sg || sg[1][0] < 4) return null;
+            const b = r.int(2, 6), mA = F(...r.pick([[1, 1], [1, 2], [3, 2], [2, 1]])), k = r.int(1, 3), sg = storySeg(b, mA, r); if (!sg || sg[1][0] < 4) return null;
             const n = r.int(2, sg[1][0]), A = at(mA, b, n), B = F(k * n), d = sub(A, B); if (d.n === 0) return null;
             const D = d.n > 0 ? d : neg(d), win = d.n > 0 ? "Gym B" : "Gym A", lose = d.n > 0 ? "Gym A" : "Gym B", say = (g, v) => g + ", by " + $(v);
             const ans = say(win, D);
@@ -201,17 +205,17 @@ export const TEMPLATES = [
         } },
     { id: "8.10.p03", std: "8.10", lvl: 2, pic: "graph", name: "What does the starting value mean?",
         make(r) {
-            const b = r.int(1, 6), m = F(...r.pick([[1, 1], [2, 1], [1, 2], [3, 2]])), sg = storySeg(b, m); if (!sg || sg[1][0] < 3 || eq(m, F(b))) return null;
+            const b = r.int(1, 6), m = F(...r.pick([[1, 1], [2, 1], [1, 2], [3, 2], [5, 2]])), sg = storySeg(b, m, r); if (!sg || sg[1][0] < 3 || eq(m, F(b))) return null;
             const ans = "It costs " + $(b) + " to start (0 months).";
             return { q: "The graph shows a club's total cost y (dollars) after x months. What does the point where the line meets the y-axis mean? " + Q1({ seg: [sg], pts: [sg[0], sg[1]] }), a: ans,
-                ch: choices(r, ans, ["It costs " + $(b) + " each month." /* start fee read as the rate */, "It costs " + $(m) + " to start (0 months)." /* rate read as the start */, "It is free for the first " + b + " months." /* read the number as months */], ["It costs " + $(add(F(b), m)) + " to start (0 months)."]),
+                ch: choices(r, ans, ["It costs " + $(b) + " each month." /* start fee read as the rate */, "It costs " + $(m) + " to start (0 months)." /* rate read as the start */, "It is free for the first " + b + (b === 1 ? " month." : " months.") /* read the number as months */], ["It costs " + $(add(F(b), m)) + " to start (0 months)."]),
                 st: ["The y-axis is where x = 0: zero months.", "Before any months pass, the cost is already that much: a start fee."] };
         } },
     { id: "8.10.p04", std: "8.10", lvl: 3, pic: "graph", name: "Lower rate, always cheaper? Check the claim",
         make(r) {
-            const mA = F(...r.pick([[1, 1], [1, 2], [3, 2]])), k = r.int(1, 3); if (cmp(F(k), mA) <= 0) return null;
+            const mA = F(...r.pick([[1, 1], [1, 2], [3, 2], [2, 1]])), k = r.int(1, 4); if (cmp(F(k), mA) <= 0) return null;
             const n = r.int(2, 6), b = mul(sub(F(k), mA), F(n)); if (b.d !== 1 || b.n < 1 || b.n > 6) return null;
-            const sg = storySeg(b.n, mA); if (!sg || sg[1][0] <= n) return null;
+            const sg = storySeg(b.n, mA, r); if (!sg || sg[1][0] <= n) return null;
             const ans = "B is cheaper for fewer than " + n + " months.";
             return { q: "Plan A is graphed (x = months, y = dollars). Plan B: " + $(k) + " a month, no fee. Ella says A is always cheaper since its monthly cost is less. Which is true? " + Q1({ seg: [sg], pts: [sg[0], sg[1]] }), a: ans,
                 ch: choices(r, ans, ["Ella is right: A is always cheaper." /* ignored the start fee */, "B is always cheaper." /* ignored the rates */, "B is cheaper for more than " + n + " months." /* the wrong side of the crossing */]),

@@ -36,7 +36,7 @@ function propGraph(r) {
     const ny = Math.ceil((k * xmax) / ys), grid = [];
     for (let x = 1; x <= xmax; x++) if ((k * x) % ys === 0) grid.push([x, k * x]);
     if (grid.length < 2) return null;
-    const spec = (pts, extra) => tok("scatter", Object.assign({ x: [0, xmax], y: [0, ny * ys], xs: 1, ys, pts, xl: c.xl, yl: c.yl, line: [[0, 0], [xmax, k * xmax]], size: 14 }, extra || {}));
+    const spec = (pts, extra) => tok("scatter", Object.assign({ x: [0, xmax], y: [0, ny * ys], xs: 1, ys, pts, xl: c.xl, yl: c.yl, line: [[0, 0], [xmax, k * xmax]], size: xmax > 8 ? 17 : 14 }, extra || {}));
     return { c, k, xmax, ys, grid, spec };
 }
 
@@ -50,11 +50,12 @@ const SAMP = [
 ];
 const TOPICS = ["pick pizza for lunch", "walk to school", "play a sport", "have a library card", "want a longer recess", "read before bed"];
 const BIAS = [
-    { noun: "hours of exercise a week", xl: "Hours of exercise", club: "the soccer team", x: [0, 12] },
-    { noun: "books read last month", xl: "Books read", club: "the book club", x: [0, 12] },
-    { noun: "hours of video games a week", xl: "Hours of games", club: "the gaming club", x: [0, 12] },
-    { noun: "songs played on an instrument this week", xl: "Songs played", club: "the band", x: [0, 12] },
+    { noun: "hours of exercise a week", xl: "Hours of exercise", club: "on the soccer team", x: [0, 12] },
+    { noun: "books read last month", xl: "Books read", club: "in the book club", x: [0, 12] },
+    { noun: "hours of video games a week", xl: "Hours of games", club: "in the gaming club", x: [0, 12] },
+    { noun: "songs played on an instrument this week", xl: "Songs played", club: "in the band", x: [0, 12] },
 ];
+const poss = (t) => t + (/s$/.test(t) && t !== "Bus" ? "'" : "'s");   // Hawks', Bus's, Room 1's
 const NAMES = [["Ivy", "Ben"], ["Ava", "Leo"], ["Mia", "Eli"], ["Zoe", "Sam"], ["Ana", "Max"]];
 
 /* ---------- 7.11 and 7.12: two groups ---------- */
@@ -154,7 +155,7 @@ export const TEMPLATES = [
             const [a, b] = r.pick(g2), unit = c.per.replace(/^\S+ /, "");   // "per minute"
             const ans = "He did not divide by " + a + ". The rate is " + S(k) + " " + unit + ".";
             return { q: "Ben looked at the marked point (" + a + ", " + b + ") and said the unit rate is " + b + " " + c.per + ". What is his mistake? " + G.spec([[a, b]]), a: ans,
-                ch: choices(r, ans, ["There is no mistake. The rate is " + b + " " + unit + "." /* a point's y is not the unit rate */, "He should divide " + a + " by " + b + ". The rate is " + S(a, b) + " " + unit + "." /* x over y */, "He should subtract. The rate is " + (b - a) + " " + unit + "."]),
+                ch: choices(r, ans, ["There is no mistake. The rate is " + b + " " + unit + "." /* a point's y is not the unit rate */, "He should divide " + a + " by " + b + ". The rate is " + S(a, b) + " " + unit + "." /* x over y */, b - a !== k ? "He should subtract. The rate is " + (b - a) + " " + unit + "." : null /* subtracted */], ["He should add. The rate is " + (a + b) + " " + unit + "."]),
                 st: ["The unit rate is y for 1 unit of x.", "A point (x, y) gives the rate y ÷ x."] };
         } },
 
@@ -196,7 +197,7 @@ export const TEMPLATES = [
             const m1 = median(v1), m2 = median(v2); if (m2 - m1 < 2) return null;
             const rows = r.next() < 0.5 ? [{ t: A1, v: v1 }, { t: A2, v: v2 }] : [{ t: A2, v: v2 }, { t: A1, v: v1 }];
             const say = (who, m) => who + "'s, median " + m, ans = say(A1, m1);
-            return { q: A1 + " asked 15 random students; " + A2 + " asked 15 students in " + B.club + ": " + B.noun + ". Whose median better estimates all students'? " + tok("dots", { x: B.x, every: 2, rows, xl: B.xl }), a: ans,
+            return { q: A1 + " asked 15 random students; " + A2 + " asked 15 students " + B.club + ": " + B.noun + ". Whose median better estimates all students'? " + tok("dots", { x: B.x, every: 2, rows, xl: B.xl }), a: ans,
                 ch: choices(r, ans, [say(A2, m2) /* the club is not random */, say(A1, m2) /* read the other row */, say(A2, m1)]),
                 st: ["Which sample was chosen at random? A club is not like all students.", "Find the middle dot of that row (the 8th of 15)."] };
         } },
@@ -295,8 +296,9 @@ export const TEMPLATES = [
         } },
     { id: "7.12.p03", std: "7.12", lvl: 2, pic: "box", name: "Who scores more in a typical case? Medians, not maximums",
         make(r) {
-            const G = r.pick(GROUPS), q = 2 * r.int(3, 5), A = five(r, q), B = five(r, q); if (!A || !B) return null;
-            if (A[2] - B[2] < 4 || B[4] <= A[4]) return null;   // A's median higher, B's maximum higher
+            const G = r.pick(GROUPS), q = 2 * r.int(3, 5), A = five(r, q, 10, 36); if (!A) return null;
+            const md = A[2] - 2 * r.int(2, 5), q1 = md - 2 * r.int(1, q / 2 - 1), q3 = q1 + q, mx = Math.min(40, A[4] + 2 * r.int(1, 3)), mn = Math.max(0, q1 - 2 * r.int(1, 4)), B = [mn, q1, md, q3, mx];
+            if (mn >= q1 || q3 >= mx || mx <= A[4]) return null;   // A's median higher, B's maximum higher
             const T = { a: G.a + " is higher in a typical " + G.thing + ": greater median", b: G.b + " is higher in a typical " + G.thing + ": greater maximum",
                 c: G.b + " is higher in a typical " + G.thing + ": greater median", s: "They are about the same: the boxes overlap" };
             if (A[1] > B[3]) T.s = "They are about the same: the whiskers overlap";
@@ -323,9 +325,9 @@ export const TEMPLATES = [
             if (lo <= 0 || lo + qb >= 40 || B[0] >= B[1] || B[4] <= B[3]) return null;
             const pc = { 1: 75, 2: 50, 3: 25 }[at], ans = pc + "%";
             const [X, Y] = r.next() < 0.5 ? [[G.a, A], [G.b, B]] : [[G.b, B], [G.a, A]];
-            return { q: "About what percent of " + G.a + "'s data is greater than " + G.b + "'s median? " + tok("box", { x: [0, 40], step: 2, every: 4, rows: [{ t: X[0], f: X[1] }, { t: Y[0], f: Y[1] }], xl: G.xl }), a: ans,
+            return { q: "About what percent of " + poss(G.a) + " data is greater than " + poss(G.b) + " median? " + tok("box", { x: [0, 40], step: 2, every: 4, rows: [{ t: X[0], f: X[1] }, { t: Y[0], f: Y[1] }], xl: G.xl }), a: ans,
                 ch: choices(r, ans, ["25%", "50%", "75%", "100%"].filter((s) => s !== ans)),
-                st: ["Find " + G.b + "'s median. Where does it land on " + G.a + "'s box: Q1, the median, or Q3?", "Each part of a box plot (whisker, half box, half box, whisker) holds about 25% of the data."] };
+                st: ["Find " + poss(G.b) + " median. Where does it land on " + poss(G.a) + " box: Q1, the median, or Q3?", "Each part of a box plot (whisker, half box, half box, whisker) holds about 25% of the data."] };
         } },
 
     /* ===== 7.14: probability models from data ===== */

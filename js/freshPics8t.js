@@ -8,14 +8,16 @@
 ========================================== */
 import { F, frac, choices } from "./freshCore.js?v=2";
 
-const tok = (type, spec) => "[[" + type + " " + JSON.stringify(spec) + "]]";
+/* Point lists like [[1,2],[3,4]] would put "]]" inside the token, and some pages find a token's end by the first "]]":
+   a space between closing brackets keeps the JSON the same and the first "]]" at the real end. */
+const tok = (type, spec) => "[[" + type + " " + JSON.stringify(spec).replace(/\](?=\])/g, "] ") + "]]";
 const S = (n) => frac(F(n));
 const Sf = (n, d) => frac(F(n, d));
 const deg = (n) => n + "°";
 const pt = ([x, y]) => "(" + S(x) + ", " + S(y) + ")";
 const isWhole = (n, d) => d !== 0 && n % d === 0;
-/** x = …, a fraction when the mistake does not come out whole (null if it is not a number at all). */
-const xIs = (n, d) => (d === 0 ? null : "x = " + Sf(n, d));
+/** x = …, a fraction when the mistake does not come out whole (null if it is not a number, or not positive). */
+const xIs = (n, d) => (d === 0 || n / d <= 0 ? null : "x = " + Sf(n, d));   // a zero or negative x is no one's real answer for an angle
 
 /* ---------- angle labels: x°, 3x°, (2x + 10)° ---------- */
 function ex(m, c, unit = "°") {
@@ -32,13 +34,13 @@ const inGrid = (pts) => pts.every(([x, y]) => Math.abs(x) <= 5 && Math.abs(y) <=
 const apart = (A, B) => { const a = bbox(A), b = bbox(B); return a[1] + 1 <= b[0] || b[1] + 1 <= a[0] || a[3] + 1 <= b[2] || b[3] + 1 <= a[2]; };
 const d2 = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
 const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-/** A scalene triangle (no two sides equal, not thin) with corners in a w × h box from (0, 0). */
+/** A scalene triangle (no two sides equal, not thin; o.iso allows two equal sides) with corners in a w × h box from (0, 0). */
 function tri(r, w = 3, h = 3, o = {}) {
     for (let k = 0; k < 40; k++) {
         const P = [[r.int(0, w), r.int(0, h)], [r.int(0, w), r.int(0, h)], [r.int(0, w), r.int(0, h)]];
         if (o.flat) { P[1][1] = P[0][1]; if (P[1][0] === P[0][0]) continue; if (Math.abs(P[1][0] - P[0][0]) < 2) continue; }
         const A2 = Math.abs(cross(P[0], P[1], P[2])); if (A2 < 3) continue;
-        const s = [d2(P[0], P[1]), d2(P[1], P[2]), d2(P[2], P[0])]; if (new Set(s).size < 3) continue;
+        const s = [d2(P[0], P[1]), d2(P[1], P[2]), d2(P[2], P[0])]; if (new Set(s).size < (o.iso ? 2 : 3)) continue;   // iso: two equal sides allowed (the letters still say which corners match)
         const bb = bbox(P); if (bb[1] - bb[0] < Math.min(2, w) || bb[3] - bb[2] < Math.min(2, h)) continue;
         return P.map(([x, y]) => [x - bb[0], y - bb[2]]);
     }
@@ -78,16 +80,19 @@ const MO = {
     ccw: { f: ([x, y]) => [-y, x], long: "A rotation 90° counterclockwise about the origin", short: "a 90° counterclockwise rotation", cmd: "Rotate 90° counterclockwise", did: "She rotated it 90° counterclockwise", ask: "rotate A 90° counterclockwise about the origin", rule: "(−y, x)", step: "rotated 90° counterclockwise about the origin" },
     r180: { f: ([x, y]) => [-x, -y], long: "A rotation 180° about the origin", short: "a 180° rotation", cmd: "Rotate 180°", did: "She rotated it 180°", ask: "rotate A 180° about the origin", rule: "(−x, −y)", step: "rotated 180° about the origin" },
 };
+const U = (n) => Math.abs(n) + (Math.abs(n) === 1 ? " unit " : " units ");
 const unitsLR = (a) => Math.abs(a) + " " + (a < 0 ? "left" : "right"), unitsUD = (b) => Math.abs(b) + " " + (b < 0 ? "down" : "up");
 const plusN = (v, a) => v + (a < 0 ? " − " : " + ") + Math.abs(a);
 /** A translation a right (left if negative) and b up (down if negative). Both are never 0. */
 function TR(a, b) {
     return { f: ([x, y]) => [x + a, y + b], tr: [a, b],
-        long: "A translation " + Math.abs(a) + " units " + (a < 0 ? "left" : "right") + " and " + Math.abs(b) + " units " + (b < 0 ? "down" : "up"),
+        long: "A translation " + U(a) + (a < 0 ? "left" : "right") + " and " + U(b) + (b < 0 ? "down" : "up"),
         short: "a translation " + unitsLR(a) + ", " + unitsUD(b), cmd: "Translate " + unitsLR(a) + ", " + unitsUD(b),
         did: "She translated it " + unitsLR(a) + ", " + unitsUD(b), ask: "translate A " + unitsLR(a) + " and " + unitsUD(b),
-        rule: "(" + plusN("x", a) + ", " + plusN("y", b) + ")", step: "translated " + Math.abs(a) + " units " + (a < 0 ? "left" : "right") + " and " + Math.abs(b) + " units " + (b < 0 ? "down" : "up") };
+        rule: "(" + plusN("x", a) + ", " + plusN("y", b) + ")", step: "translated " + U(a) + (a < 0 ? "left" : "right") + " and " + U(b) + (b < 0 ? "down" : "up") };
 }
+/** "Rotations are about the origin. " when a rotation is named in a choice, else nothing. */
+const ROT = (ch) => (ch && ch.some((c) => /[Rr]otat/.test(c)) ? "Rotations are about the origin. " : "");
 const RULE = (m) => "(x, y) → " + m.rule;
 const same = (A, B) => A.length === B.length && A.every((p, i) => p[0] === B[i][0] && p[1] === B[i][1]);
 const graphOf = (polys) => tok("graph", { x: [-6, 6], y: [-6, 6], size: 12, poly: polys });
@@ -135,10 +140,10 @@ export const TEMPLATES = [
         } },
     { id: "7.21.p02", std: "7.21", lvl: 1, pic: "angle", name: "Complementary angles in a right angle: find x",
         make(r) {
-            const k = r.int(25, 65), x = 90 - k, low = r.next() < 0.5, a = low ? x : k;
-            const arcs = [{ a: 0, b: 90, sq: 1 }, { a: 0, b: a, t: low ? "x°" : deg(k) }, { a, b: 90, t: low ? deg(k) : "x°" }];
+            const k = r.int(25, 65), x = 90 - k, low = r.next() < 0.5, o = r.int(0, 18) * 5, a = o + (low ? x : k);   // o: the whole corner turned, so it is not always square to the page
+            const arcs = [{ a: o, b: o + 90, sq: 1 }, { a: o, b: a, t: low ? "x°" : deg(k) }, { a, b: o + 90, t: low ? deg(k) : "x°" }];
             const ans = "x = " + x;
-            return { q: "The two angles make a right angle. Find x. " + tok("angle", { rays: [0, a, 90], arcs }), a: ans,
+            return { q: "The two angles make a right angle. Find x. " + tok("angle", { rays: [o, a, o + 90], arcs }), a: ans,
                 ch: choices(r, ans, ["x = " + (180 - k) /* used 180° */, "x = " + k /* thought the angles are equal */, "x = " + (90 + k) /* added instead of subtracting */], ["x = " + (x + 5), "x = " + (x - 5)]),
                 st: ["The square corner means 90°. The two angles add to 90°.", "Write x + " + k + " = 90 and solve."] };
         } },
@@ -188,7 +193,7 @@ export const TEMPLATES = [
     { id: "7.21.p07", std: "7.21", lvl: 2, pic: "angle", name: "Which equation finds x?",
         make(r) {
             const right = r.next() < 0.5, T = right ? 90 : 180, k = right ? r.int(25, 60) : r.int(40, 120), A = T - k, c = r.int(5, 25) * r.sign(), xv = A - c;
-            if (xv < 5 || (right && A < 25)) return null;
+            if (xv < 5 || (right && A < 25) || A === k) return null;   // equal angles would make "x + c = k" right too
             const e = ex(1, c, ""), low = r.next() < 0.5, a = low ? A : k;
             const arcs = (right ? [{ a: 0, b: 90, sq: 1 }] : []).concat([{ a: 0, b: a, t: low ? ex(1, c) : deg(k) }, { a, b: T, t: low ? deg(k) : ex(1, c) }]);
             const eq = (t) => e + " + " + k + " = " + t, ans = eq(T);
@@ -290,8 +295,8 @@ export const TEMPLATES = [
             const [A, B] = g, sh = [B[0][0] - A[0][0], B[0][1] - A[0][1]];
             const seq = (a, b) => a.cmd + ", then " + b.cmd.toLowerCase(), ans = seq(m1, t);
             const alt = { rx: MO.ry, ry: MO.rx, cw: MO.ccw, ccw: MO.cw, r180: MO.rx }[key];
-            return { q: "Rotations are about the origin. Which sequence of rigid motions maps figure A onto figure B? " + graphOf([shapeA(A), shapeB(B)]), a: ans,
-                ch: choices(r, ans, [sh[0] && sh[1] ? seq(m1, TR(sh[0], sh[1])) /* read the slide from A to B, ignoring the first move */ : null, seq(alt, t) /* the wrong flip or turn */, seq(m1, TR(-t.tr[0], t.tr[1])) /* left and right mixed up */], [seq(m1, TR(t.tr[0], -t.tr[1])), seq(alt, TR(-t.tr[0], -t.tr[1]))]),
+            const ch = choices(r, ans, [sh[0] && sh[1] ? seq(m1, TR(sh[0], sh[1])) /* read the slide from A to B, ignoring the first move */ : null, seq(alt, t) /* the wrong flip or turn */, seq(m1, TR(-t.tr[0], t.tr[1])) /* left and right mixed up */], [seq(m1, TR(t.tr[0], -t.tr[1])), seq(alt, TR(-t.tr[0], -t.tr[1]))]);
+            return { q: ROT(ch) + "Which sequence of rigid motions maps figure A onto figure B? " + graphOf([shapeA(A), shapeB(B)]), a: ans, ch,
                 st: ["Do the first move to A in your head (or on scrap paper), then see what slide finishes the job.", "Check one corner all the way: P, then where the first move sends it, then the slide."] };
         } },
     { id: "8.22.p04", std: "8.22", lvl: 2, pic: "graph", name: "Which point is the image of P?",
@@ -301,31 +306,29 @@ export const TEMPLATES = [
             const g = pair(r, m, Q, { offAxes: true }); if (!g) return null;
             const [A, B] = g, L = r.shuffle(["D", "E", "F", "G"]), ask = r.int(0, 3);
             const ans = "Point " + L[ask];
-            return { q: "Rotations are about the origin. Figure A is " + m.step + " to make figure B. Which point is the image of " + PRE[ask] + "? " + graphOf([shapeA(A), shapeB(B, L)]), a: ans,
+            return { q: "Figure A is " + m.step + " to make figure B. Which point is the image of " + PRE[ask] + "? " + graphOf([shapeA(A), shapeB(B, L)]), a: ans,
                 ch: choices(r, ans, L.filter((l, i) => i !== ask).map((l) => "Point " + l /* followed a different corner, or the wrong motion */)),
                 st: ["Find where " + PRE[ask] + " is, then move just that one point.", key === "rx" ? "A reflection across the x-axis keeps x and changes the sign of y." : key === "ry" ? "A reflection across the y-axis keeps y and changes the sign of x." : key === "r180" ? "A 180° turn changes the sign of both coordinates." : key === "cw" ? "A 90° clockwise turn: (x, y) → (y, −x)." : "A 90° counterclockwise turn: (x, y) → (−y, x)."] };
         } },
     { id: "8.22.p05", std: "8.22", lvl: 3, pic: "graph", name: "Congruent or not? Find the rigid motion",
         make(r) {
-            const cong = r.next() < 0.6, T = tri(r, 2, 2); if (!T) return null;
+            const cong = r.next() < 0.6, T = tri(r, 3, 2); if (!T) return null;
             const C = (m) => "Congruent: " + m.short + " maps A onto B", NOT = "Not congruent: the sides are different lengths";
             if (cong) {
                 const key = r.pick(["rx", "ry", "cw", "ccw", "r180", "tr"]), m = key === "tr" ? randTR(r) : MO[key];
                 const g = pair(r, m, T, { offAxes: true }); if (!g) return null;
                 const [A, B] = g, wrong = key === "tr" ? TR(-m.tr[0], m.tr[1]) : MO[{ rx: "ry", ry: "rx", cw: "ccw", ccw: "cw", r180: "ry" }[key]];
                 const fake = key === "tr" ? "Not congruent: B is in a different place" : key[0] === "r" && key !== "r180" ? "Not congruent: B is flipped over" : "Not congruent: B is turned";
-                const ans = C(m);
-                return { q: "Rotations are about the origin. Is figure B congruent to figure A? " + graphOf([shapeA(A), shapeB(B)]), a: ans,
-                    ch: choices(r, ans, [C(wrong) /* the wrong motion */, fake /* thought moving it makes a new shape */, NOT /* misread the side lengths */]),
+                const ans = C(m), ch = choices(r, ans, [C(wrong) /* the wrong motion */, fake /* thought moving it makes a new shape */, NOT /* misread the side lengths */]);
+                return { q: ROT(ch) + "Is figure B congruent to figure A? " + graphOf([shapeA(A), shapeB(B)]), a: ans, ch,
                     st: ["Congruent means some slide, flip or turn (or a few) lands A exactly on B.", "Follow P to P′, Q to Q′ and R to R′ with the motion you pick."] };
             }
             const big = T.map(([x, y]) => [2 * x, 2 * y]);
             for (let k = 0; k < 30; k++) {
                 const A = place(r, T), B = place(r, big); if (!A || !B || !apart(A, B)) continue;
                 const sh = [B[0][0] - A[0][0], B[0][1] - A[0][1]]; if (!sh[0] || !sh[1]) continue;
-                const ans = NOT;
-                return { q: "Rotations are about the origin. Is figure B congruent to figure A? " + graphOf([shapeA(A), shapeB(B)]), a: ans,
-                    ch: choices(r, ans, ["Congruent: they are the same shape" /* same shape is similar, not congruent */, C(TR(sh[0], sh[1])) /* matched one corner only */, C(MO[r.pick(["ry", "rx", "r180"])])]),
+                const ans = NOT, ch = choices(r, ans, ["Congruent: they are the same shape" /* same shape is similar, not congruent */, C(TR(sh[0], sh[1])) /* matched one corner only */, C(MO[r.pick(["ry", "rx", "r180"])])]);
+                return { q: ROT(ch) + "Is figure B congruent to figure A? " + graphOf([shapeA(A), shapeB(B)]), a: ans, ch,
                     st: ["Compare one side on A with the matching side on B. Are they the same length?", "Rigid motions never change lengths, so different lengths means not congruent."] };
             }
             return null;
@@ -368,7 +371,7 @@ export const TEMPLATES = [
         } },
     { id: "8.23.p04", std: "8.23", lvl: 2, pic: "graph", name: "Coordinates after a dilation from the origin",
         make(r) {
-            const k = r.pick([2, 2, 3, "h"]), T = tri(r, 2, 2); if (!T) return null;
+            const k = r.pick([2, 2, 3, "h"]), T = tri(r, 2, 2, { iso: true }); if (!T) return null;
             const P0 = k === "h" ? T.map(([x, y]) => [2 * x, 2 * y]) : T;
             let A = null; for (let j = 0; j < 30 && !A; j++) { const dx = r.int(-4, 4), dy = r.int(-4, 4), C = move(P0, k === "h" ? 2 * Math.round(dx / 2) : dx, k === "h" ? 2 * Math.round(dy / 2) : dy); if (C.every(([x, y]) => Math.abs(x) <= (k === 3 ? 3 : k === 2 ? 4 : 5) && Math.abs(y) <= (k === 3 ? 3 : k === 2 ? 4 : 5))) A = C; }
             if (!A) return null;
@@ -400,7 +403,7 @@ export const TEMPLATES = [
             const T = tri(r); if (!T) return null;
             const A = place(r, T, { offAxes: true }); if (!A) return null;
             const i = r.int(0, 2), P = A[i], sh = (p) => [p[0] + a, p[1] + b];
-            const step2 = a && b ? "translated " + unitsLR(a) + " and " + unitsUD(b) : a ? "translated " + Math.abs(a) + " units " + (a < 0 ? "left" : "right") : "translated " + Math.abs(b) + " units " + (b < 0 ? "down" : "up");
+            const step2 = a && b ? "translated " + unitsLR(a) + " and " + unitsUD(b) : a ? "translated " + U(a) + (a < 0 ? "left" : "right") : "translated " + U(b) + (b < 0 ? "down" : "up");
             const ans = pt(sh(m1.f(P)));
             return { q: "Triangle A is " + m1.step + ", then " + step2 + ". What are the coordinates of " + PRE[i] + "″? " + graphOf([shapeA(A)]), a: ans,
                 ch: choices(r, ans, [pt(m1.f(sh(P))) /* did the two steps in the other order */, pt(m1.f(P)) /* stopped after the first step */, pt([m1.f(P)[0] - a, m1.f(P)[1] - b]) /* moved the wrong way */], [pt(sh(P))]),
@@ -410,7 +413,7 @@ export const TEMPLATES = [
     /* ===== 8.24: similar figures ===== */
     { id: "8.24.p01", std: "8.24", lvl: 1, pic: "graph", name: "Scale factor between similar figures",
         make(r) {
-            const k = r.pick([2, 2, 3, "h", "t"]), T = tri(r, 2, 2); if (!T) return null;
+            const k = r.pick([2, 2, 3, "h", "t"]), T = tri(r, 2, 2, { iso: true }); if (!T) return null;
             const up = k === 2 || k === 3, n = k === 3 || k === "t" ? 3 : 2, big = T.map(([x, y]) => [n * x, n * y]);
             for (let j = 0; j < 30; j++) {
                 const s = place(r, T), b = place(r, big); if (!s || !b || !apart(s, b)) continue;
@@ -425,7 +428,7 @@ export const TEMPLATES = [
         } },
     { id: "8.24.p02", std: "8.24", lvl: 2, pic: "graph", name: "Which sequence shows the figures are similar?",
         make(r) {
-            const k = r.pick([2, 2, 3, "h"]), T = tri(r, 2, 2); if (!T) return null;
+            const k = r.pick([2, 2, 3, "h"]), T = tri(r, 2, 2, { iso: true }); if (!T) return null;
             const kv = k === "h" ? 0.5 : k, ks = k === "h" ? "{1/2}" : String(k), kr = k === "h" ? "2" : "{1/" + k + "}";
             const base = k === "h" ? T.map(([x, y]) => [2 * x, 2 * y]) : T, lim = k === 3 ? 1 : 2;
             for (let j = 0; j < 40; j++) {
@@ -444,7 +447,7 @@ export const TEMPLATES = [
         } },
     { id: "8.24.p03", std: "8.24", lvl: 2, pic: "graph", name: "Similar, congruent, or neither?",
         make(r) {
-            const kind = r.pick(["cong", "sim", "sim", "none"]), T = tri(r, 2, 2); if (!T) return null;
+            const kind = r.pick(["cong", "sim", "sim", "none"]), T = tri(r, 2, 2, { iso: true }); if (!T) return null;
             const flip = r.next() < 0.5 ? (p) => [-p[0], p[1]] : (p) => p;
             const S2 = kind === "cong" ? T.map(flip) : kind === "sim" ? T.map(([x, y]) => [2 * x, 2 * y]) : T.map(([x, y]) => [2 * x, y]);
             const bb = bbox(S2), S3 = move(S2, -bb[0], -bb[2]);

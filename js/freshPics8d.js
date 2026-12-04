@@ -10,9 +10,9 @@
 import { F, frac, choices, lin } from "./freshCore.js?v=2";
 
 const tok = (type, spec) => "[[" + type + " " + JSON.stringify(spec) + "]]";
-const S = (n) => frac(F(n)).replace(/^-/, "−");
+const S = (n) => (Number.isInteger(n) ? frac(F(n)) : String(Math.round(n * 1e6) / 1e6)).replace(/^-/, "−");
 const pt = ([x, y]) => "(" + S(x) + ", " + S(y) + ")";
-const nm = (label) => label.replace(/ \(.*\)$/, "").toLowerCase();   // "Money earned ($)" -> "money earned"
+const nm = (label) => { const t = label.replace(/ \(.*\)$/, ""); return /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; };   // "Hours of TV" -> "hours of TV"   // "Money earned ($)" -> "money earned"
 const R2 = (v) => Math.round(v * 1e6) / 1e6;
 
 /* ---------- scatter data, worked in grid squares (0–10 up), then scaled by ys ---------- */
@@ -26,7 +26,7 @@ const NEG = [["Hours of TV", "Test score", 10, "hour", ["point", "points"]],
     ["Car age (years)", "Value ($1,000s)", 2, "year", ["thousand dollars", "thousand dollars"]],
     ["Screen time (h)", "Sleep (h)", 1, "hour", ["hour", "hours"]],
     ["Days of use", "Gas left (gal)", 2, "day", ["gallon", "gallons"]],
-    ["Absences", "Grade (%)", 10, "absence", ["percent", "percent"]]];
+    ["Absences", "Grade (%)", 10, "absence", ["point", "points"]]];
 const NONE = [["Shoe size", "Test score", 10], ["Shirt number", "Goals scored", 2], ["Letters in name", "Test score", 10], ["Birth day of month", "Height (in.)", 10]];
 const unit = (u, n) => (Math.abs(n) <= 1 ? u[0] : u[1]);
 
@@ -37,7 +37,9 @@ function stats(P) {
 }
 /** Points near y = b + m·x (grid squares), with whole-number noise. */
 function cloud(r, { n, m, b, noise = 1, xs = null }) {
-    const X = xs || r.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, n), out = [], seen = new Set();
+    const ok = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((x) => b + m * x >= noise && b + m * x <= 10 - noise);   // room for the noise
+    const X = xs || r.shuffle(ok).slice(0, Math.min(n, ok.length)), out = [], seen = new Set();
+    if (X.length < 8) return null;
     for (const x of X) {
         const y = Math.round(b + m * x) + r.int(-noise, noise);
         if (y < 0 || y > 10 || seen.has(x + "," + y)) return null;
@@ -49,29 +51,38 @@ const scale = (P, ys) => P.map(([x, y]) => [x, y * ys]);
 const plot = (P, c, extra) => tok("scatter", Object.assign({ x: [0, 10], y: [0, 10 * c[2]], xs: 1, ys: c[2], pts: scale(P, c[2]), xl: c[0], yl: c[1] }, extra || {}));
 const slopeFor = (r, dir) => dir * r.pick([0.5, 0.5, 1, 1, 0.75]);
 function trendPts(r, dir, n) {   // a clear linear trend inside the grid
-    const m = slopeFor(r, dir), b = dir > 0 ? r.int(0, 10 - Math.ceil(10 * m) - 1 < 0 ? 0 : 10 - Math.ceil(10 * m) - 1) + 0.5 : r.int(Math.ceil(-10 * m) + 1, 9) + 0.5;
+    const m = slopeFor(r, dir), bs = []; for (let b = -2; b <= 12; b += 0.5) { const y1 = b + m, y10 = b + 10 * m; if (Math.min(y1, y10) >= 0.5 && Math.max(y1, y10) <= 9.5) bs.push(b); }
+    if (!bs.length) return null; const b = r.pick(bs);
     const P = cloud(r, { n, m, b }); if (!P) return null;
-    const s = stats(P); if (Math.abs(s.r) < 0.85) return null;
+    const s = stats(P); if (Math.abs(s.r) < 0.88 || !straight(P)) return null;
     return { P, m, b };
 }
+function quadSSE(P) {   // the best curve y = a + bx + cx², to tell a straight pattern from a bent one
+    const S = (k) => P.reduce((s, [x]) => s + x ** k, 0), T = (k) => P.reduce((s, [x, y]) => s + y * x ** k, 0);
+    const A = [[S(0), S(1), S(2)], [S(1), S(2), S(3)], [S(2), S(3), S(4)]], v = [T(0), T(1), T(2)];
+    const det = (M) => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+    const D = det(A), co = [0, 1, 2].map((j) => det(A.map((row, i) => row.map((x, k) => (k === j ? v[i] : x)))) / D);
+    return P.reduce((s, [x, y]) => s + (y - co[0] - co[1] * x - co[2] * x * x) ** 2, 0);
+}
+const sseOf = (P) => { const s = stats(P); return P.reduce((t, [x, y]) => t + (y - s.b - s.m * x) ** 2, 0); };
+const straight = (P) => quadSSE(P) >= 0.6 * sseOf(P) || sseOf(P) / P.length <= 0.3;   // no real bend
+const bent = (P) => quadSSE(P) < 0.25 * sseOf(P) && sseOf(P) / P.length > 0.5;
+const tight = (r, o) => { const P = cloud(r, o); return P && Math.abs(stats(P).r) >= 0.88 && straight(P) ? P : null; };   // a clear straight trend
 function looFar(P) {   // each point's distance (grid squares) from the best line through all the others
     return P.map((p, i) => { const s = stats(P.filter((_, j) => j !== i)); return Math.abs(p[1] - (s.b + s.m * p[0])); });
 }
 
 /* ---------- trend lines through grid crossings, for 8.19–8.20 ---------- */
 // slope in squares per 1 across; b0 the y-intercept in squares
-const LINES = { "1": [0.5, 1, 1.5, 2], "-1": [-0.5, -1] };
-function readable(r, dir) {
-    const m = r.pick(LINES[dir]), top = 10 - 10 * m;   // keep the line inside the grid from x = 0 to x = 10 where we can
-    const b0 = dir > 0 ? r.int(0, Math.max(0, Math.min(5, Math.floor(top)))) : r.int(Math.ceil(-10 * m * 0.6), 10);
-    if (b0 + 2 * m > 10 || b0 + 2 * m < 0) return null;
+function readable(r, dir) {   // whole-number y-intercept; slope 1/2 or 1 square per 1 across, so 8+ points fit near the line
+    const m = dir * r.pick([0.5, 1]), b0 = dir > 0 ? r.int(0, Math.floor(10 - 9 * m) - 1) : r.int(Math.ceil(-9 * m) + 1, 10);
     return { m, b0 };
 }
 const lineSpec = (m, b0, ys) => { const x2 = m % 1 ? 2 : 1, x = [4, 6, 8, 10].find((k) => b0 + m * k >= 0 && b0 + m * k <= 10 && (m * k) % 1 === 0) || x2; return [[0, b0 * ys], [x, (b0 + m * x) * ys]]; };
 
 /* ---------- two-way tables ---------- */
 const TW = [[["7th grade", "8th grade"], ["Pizza", "Tacos"]], [["Band", "Choir"], ["Cats", "Dogs"]], [["7th grade", "8th grade"], ["Soccer", "Basketball"]],
-    [["Period 1", "Period 2"], ["Summer", "Winter"]], [["Bus riders", "Car riders"], ["Breakfast", "No breakfast"]], [["Team A", "Team B"], ["Math", "Art"]]];
+    [["Period 1", "Period 2"], ["Summer", "Winter"]], [["Homeroom A", "Homeroom B"], ["Apples", "Bananas"]], [["Team A", "Team B"], ["Math", "Art"]]];
 const pctOK = (k, t) => t > 0 && (100 * k) % t === 0;
 const P100 = (k, t) => (100 * k) / t;
 /** [[a, b], [c, d]] with nice totals. */
@@ -96,7 +107,7 @@ export const TEMPLATES = [
             let P, c;
             if (kind === "none") {
                 c = r.pick(NONE); P = cloud(r, { n, m: 0, b: 5, noise: 4 }); if (!P) return null;
-                const s = stats(P); if (Math.abs(s.r) > 0.2) return null;
+                const s = stats(P); if (Math.abs(s.r) > 0.2 || !straight(P)) return null;
             } else { c = r.pick(kind === "pos" ? POS : NEG); const t = trendPts(r, kind === "pos" ? 1 : -1, n); if (!t) return null; P = t.P; }
             const T = { pos: "Positive association", neg: "Negative association", none: "No association" }, ans = T[kind];
             return { q: "Which describes the association in the scatter plot? " + plot(P, c), a: ans,
@@ -112,7 +123,7 @@ export const TEMPLATES = [
                 const f = { up: (x) => 0.09 * x * x, hill: (x) => 9 - 0.36 * (x - 5.5) ** 2, down: (x) => 0.09 * (11 - x) ** 2 }[shape];
                 c = { up: ["Day", "Mold (cm²)", 2], hill: ["Time (s)", "Ball height (m)", 1], down: ["Time (min)", "Water left (L)", 1] }[shape];
                 const X = r.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, r.int(9, 10)).sort((a, b) => a - b);
-                P = X.map((x) => [x, Math.round(f(x))]); if (P.some(([, y]) => y < 0 || y > 10)) return null;
+                P = X.map((x) => [x, Math.round(f(x))]); if (P.some(([, y]) => y < 0 || y > 10) || !bent(P)) return null;
             } else { const dir = r.sign(); c = r.pick(dir > 0 ? POS : NEG); const t = trendPts(r, dir, r.int(9, 11)); if (!t) return null; P = t.P; }
             const s = stats(P), ans = curve ? "Non-linear association" : s.r > 0 ? "Positive linear association" : "Negative linear association";
             return { q: "Which best describes the association in the scatter plot? " + plot(P, c), a: ans,
@@ -127,7 +138,7 @@ export const TEMPLATES = [
             if (oy < 0 || oy > 10) return null;
             const P = t.P.filter(([x]) => x !== ox).concat([[ox, oy]]).sort((a, b) => a[0] - b[0]);
             const far = looFar(P), i = P.findIndex(([x, y]) => x === ox && y === oy), next = Math.max(...far.filter((_, j) => j !== i));
-            if (far[i] < 3.5 || next > 1.8 || P.length < 9) return null;
+            if (far[i] < 3.5 || next > 2 || P.length < 9) return null;
             const ans = pt([ox, oy * c[2]]), sc = (p) => pt([p[0], p[1] * c[2]]), rest = P.filter((_, j) => j !== i);
             const hi = rest.reduce((a, p) => (p[1] > a[1] ? p : a)), lo = rest.reduce((a, p) => (p[1] < a[1] ? p : a));
             return { q: "One point does not fit the pattern. Which point is the outlier? " + plot(P, c), a: ans,
@@ -180,8 +191,8 @@ export const TEMPLATES = [
     { id: "8.19.p01", std: "8.19", lvl: 2, pic: "scatter", name: "Which equation is the best line of fit?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
-            const ys = c[2], eq = (m, b) => "y = " + lin(F(m * 2 * ys, 2), F(b * ys)), sse = (m, b) => P.reduce((s, [x, y]) => s + (y - b - m * x) ** 2, 0);
+            const P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            const ys = c[2], eq = (m, b) => "y = " + lin(F(m * 4 * ys, 4), F(b * ys)), sse = (m, b) => P.reduce((s, [x, y]) => s + (y - b - m * x) ** 2, 0);
             const ans = eq(L.m, L.b0), opts = [[-L.m, L.b0] /* slope sign flipped */, [L.m, L.b0 + (L.b0 >= 4 ? -4 : 4)] /* starts in the wrong place */, [L.m * 2, L.b0] /* too steep */, [L.m / 2, L.b0]];
             const best = sse(L.m, L.b0); if (opts.some(([m, b]) => sse(m, b) < 2.5 * best + 4)) return null;
             return { q: "Which equation is the best line of fit for the data? " + plot(P, c), a: ans,
@@ -191,7 +202,7 @@ export const TEMPLATES = [
     { id: "8.19.p02", std: "8.19", lvl: 1, pic: "scatter", name: "Is the drawn line a good fit?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            const P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const kind = r.pick(["good", "high", "low", "flip"]), ys = c[2];
             let m = L.m, b0 = L.b0;
             if (kind === "high") b0 += 3; else if (kind === "low") b0 -= 3; else if (kind === "flip") { m = -L.m; b0 = L.b0 + 10 * L.m; }
@@ -204,7 +215,8 @@ export const TEMPLATES = [
                 st: ["A good line of fit follows the direction of the points.", "It runs through the middle: about as many points above it as below it, all close to it."] };
         } },
     { id: "8.19.p03", std: "8.19", lvl: 1, pic: "scatter", name: "How many points are above the trend line?",
-        make(r) {
+        make(r) { for (let t = 0; t < 6; t++) { const v = this.once(r); if (v) return v; } return null; },
+        once(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
             const P = cloud(r, { n: r.int(9, 12), m: L.m, b: L.b0, noise: 2 }); if (!P) return null;
             const res = P.map(([x, y]) => y - (L.b0 + L.m * x)); if (res.some((v) => Math.abs(v) < 0.5)) return null;
@@ -217,7 +229,7 @@ export const TEMPLATES = [
     { id: "8.19.p04", std: "8.19", lvl: 3, pic: "scatter", name: "Through two points: is it a good line of fit?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            let P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            let P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const side = r.sign(), A = P[0], B = P[P.length - 1];   // the line through the two end points, both pushed to one side
             const ya = Math.round(L.b0 + L.m * A[0]) + 2 * side, yb = Math.round(L.b0 + L.m * B[0]) + 2 * side; if ([ya, yb].some((y) => y < 0 || y > 10)) return null;
             P = [[A[0], ya]].concat(P.slice(1, -1), [[B[0], yb]]);
@@ -232,10 +244,10 @@ export const TEMPLATES = [
     { id: "8.19.p05", std: "8.19", lvl: 2, pic: "scatter", name: "Which point is farthest from the trend line?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            let P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
-            const i = r.int(2, P.length - 3), fy = Math.round(L.b0 + L.m * P[i][0]) + r.pick([-3, 3]); if (fy < 0 || fy > 10) return null;
+            let P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            const i = r.int(2, P.length - 3), fy = Math.round(L.b0 + L.m * P[i][0]) + r.pick([-4, 4]); if (fy < 0 || fy > 10) return null;
             P = P.map((p, j) => (j === i ? [p[0], fy] : p));
-            const d = P.map(([x, y]) => Math.abs(y - (L.b0 + L.m * x))); if (Math.max(...d.filter((_, j) => j !== i)) > 1.5) return null;
+            const d = P.map(([x, y]) => Math.abs(y - (L.b0 + L.m * x))); if (Math.max(...d.filter((_, j) => j !== i)) > Math.min(1.5, d[i] - 2)) return null;
             const ys = c[2], sc = (p) => pt([p[0], p[1] * ys]), rest = P.filter((_, j) => j !== i), ans = sc(P[i]);
             const hi = rest.reduce((a, p) => (p[1] > a[1] ? p : a)), lo = rest.reduce((a, p) => (p[1] < a[1] ? p : a));
             return { q: "Which point is farthest from the trend line? " + plot(P, c, { line: lineSpec(L.m, L.b0, ys) }), a: ans,
@@ -262,7 +274,7 @@ export const TEMPLATES = [
     { id: "8.20.p01", std: "8.20", lvl: 1, pic: "scatter", name: "Predict with the trend line",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            const P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const ys = c[2], at = (x) => R2((L.b0 + L.m * x) * ys), k = r.int(2, 9), v = at(k);
             if (v < 0 || v > 10 * ys || !Number.isInteger(v) || (L.m * k) % 1) return null;
             const dot = P.find(([x]) => x === k), ans = S(v);
@@ -273,7 +285,7 @@ export const TEMPLATES = [
     { id: "8.20.p02", std: "8.20", lvl: 2, pic: "scatter", name: "What does the slope of the trend line mean?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            const P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const ys = c[2], s = F(L.m * 2 * ys, 2), B = F(L.b0 * ys), u = c[4];
             if (L.b0 === 0 || Math.abs(s.n) === s.d) return null;
             const val = (f) => Math.abs(f.n) / f.d, say = (f, d) => "About " + frac(F(Math.abs(f.n), f.d)) + " " + unit(u, val(f)) + " " + d + " for each " + c[3];
@@ -285,7 +297,7 @@ export const TEMPLATES = [
     { id: "8.20.p03", std: "8.20", lvl: 2, pic: "scatter", name: "What does the y-intercept mean?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            const P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const ys = c[2], B = L.b0 * ys, s = R2(Math.abs(L.m) * ys); if (B === 0 || B === s || !Number.isInteger(s)) return null;
             const X = nm(c[0]), Y = nm(c[1]), cap = (t) => t[0].toUpperCase() + t.slice(1), say = (a, b, v) => "When " + a + " is 0, " + b + " is about " + S(v);
             const ans = say(X, Y, B);
@@ -296,7 +308,7 @@ export const TEMPLATES = [
     { id: "8.20.p04", std: "8.20", lvl: 1, pic: "scatter", name: "What is the equation of the trend line?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
+            const P = tight(r, { n: r.int(9, 11), m: L.m, b: L.b0 }); if (!P) return null;
             const ys = c[2], s = F(L.m * 2 * ys, 2), B = F(L.b0 * ys); if (B.n === 0 || Math.abs(s.n) === s.d) return null;
             const eq = (m, b) => "y = " + lin(m, b), ans = eq(s, B);
             return { q: "What is the equation of the trend line? " + plot(P, c, { line: lineSpec(L.m, L.b0, ys) }), a: ans,
@@ -306,7 +318,7 @@ export const TEMPLATES = [
     { id: "8.20.p05", std: "8.20", lvl: 3, pic: "scatter", name: "Which prediction is least reliable?",
         make(r) {
             const dir = r.sign(), c = r.pick(dir > 0 ? POS : NEG), L = readable(r, dir); if (!L) return null;
-            const P = cloud(r, { n: r.int(9, 10), m: L.m, b: L.b0 }); if (!P) return null;
+            const P = tight(r, { n: r.int(9, 10), m: L.m, b: L.b0 }); if (!P) return null;
             const lo = P[0][0], hi = P[P.length - 1][0], ins = r.shuffle([...new Set(P.map((p) => p[0]))].filter((x) => x > lo && x < hi)).slice(0, 4);
             if (ins.length < 4) return null;
             const far = r.pick([20, 25, 30, 40]), say = (x) => "When the " + nm(c[0]) + " is " + x, ans = say(far);
@@ -329,7 +341,7 @@ export const TEMPLATES = [
     /* ===== 8.21: two-way tables ===== */
     { id: "8.21.p01", std: "8.21", lvl: 1, pic: "table", name: "Read a two-way table",
         make(r) {
-            const ctx = r.pick(TW), cells = grid2(r, (C) => C[0][0] + C[0][1] !== C[1][0] + C[1][1] || true); if (!cells) return null;
+            const ctx = r.pick(TW), cells = grid2(r, () => true); if (!cells) return null;
             const i = r.int(0, 1), j = r.int(0, 1), v = cells[i][j];
             const ans = String(v), rowT = cells[i][0] + cells[i][1], colT = cells[0][j] + cells[1][j];
             return { q: "How many students in " + ctx[0][i] + " chose " + ctx[1][j] + "? " + twTable(ctx, cells), a: ans,
@@ -344,7 +356,7 @@ export const TEMPLATES = [
             const p = (x) => S(x) + "%", ans = p(P100(v, rowT));
             return { q: "What percent of the students in " + ctx[0][i] + " chose " + ctx[1][j] + "? " + twTable(ctx, cells), a: ans,
                 ch: choices(r, ans, [pctOK(v, colT) ? p(P100(v, colT)) : null /* divided by the column total */, pctOK(v, n) ? p(P100(v, n)) : null /* divided by everyone */, p(v) /* wrote the count as a percent */, p(100 - P100(v, rowT)) /* the other choice's percent */],
-                    [p(P100(cells[i][1 - j], rowT) + 5)]),
+                    [p(P100(v, rowT) > 50 ? P100(v, rowT) - 10 : P100(v, rowT) + 10), p(P100(v, rowT) > 50 ? P100(v, rowT) - 20 : P100(v, rowT) + 20)]),
                 st: ["The question is about " + ctx[0][i] + " only, so divide by that row's total.", "Percent = part ÷ row total × 100."] };
         } },
     { id: "8.21.p03", std: "8.21", lvl: 2, pic: "table", name: "What percent of a column?",
@@ -354,7 +366,7 @@ export const TEMPLATES = [
             const v = cells[i][j], rowT = cells[i][0] + cells[i][1], colT = cells[0][j] + cells[1][j];
             const p = (x) => S(x) + "%", ans = p(P100(v, colT));
             return { q: "Of the students who chose " + ctx[1][j] + ", what percent are in " + ctx[0][i] + "? " + twTable(ctx, cells), a: ans,
-                ch: choices(r, ans, [pctOK(v, rowT) ? p(P100(v, rowT)) : null /* divided by the row total */, p(100 - P100(v, colT)) /* the other group */, p(v) /* the count as a percent */], [p(P100(v, colT) + 10)]),
+                ch: choices(r, ans, [pctOK(v, rowT) ? p(P100(v, rowT)) : null /* divided by the row total */, p(100 - P100(v, colT)) /* the other group */, p(v) /* the count as a percent */], [p(P100(v, colT) > 50 ? P100(v, colT) - 10 : P100(v, colT) + 10), p(P100(v, colT) > 50 ? P100(v, colT) - 20 : P100(v, colT) + 20)]),
                 st: ["The question starts with everyone who chose " + ctx[1][j] + ": that column's total is the whole.", "Percent = part ÷ column total × 100."] };
         } },
     { id: "8.21.p04", std: "8.21", lvl: 3, pic: "table", name: "Is there an association? Compare row percents",
@@ -368,7 +380,7 @@ export const TEMPLATES = [
             const [g1, g2] = ctx[0], col = ctx[1][j], k1 = cells[0][j], k2 = cells[1][j], p1 = P100(k1, k1 + cells[0][1 - j]), p2 = P100(k2, k2 + cells[1][1 - j]);
             const A = (a, b) => "Association: " + S(a) + "% of " + g1 + " vs " + S(b) + "% of " + g2, N = (a, b) => "No association: " + S(a) + "% and " + S(b) + "% are close";
             const ans = yes ? A(p1, p2) : N(p1, p2);
-            const wrong = yes ? [N(k1, k2) /* compared counts as if they were percents */, A(p2, p1) /* percents matched to the wrong group */, "Association: more of " + (k1 > k2 ? g1 : g2) + " chose " + col /* raw counts, not percents */]
+            const wrong = yes ? [N(k1, k2) /* compared counts as if they were percents */, A(p2, p1) /* percents matched to the wrong group */, pctOK(k1, k1 + k2) && pctOK(k2, k1 + k2) ? A(P100(k1, k1 + k2), P100(k2, k1 + k2)) : null /* divided by the column total */, A(k1, k2) /* counts written as percents */]
                 : ["Association: more of " + (k1 > k2 ? g1 : g2) + " chose " + col /* raw counts with different group sizes */, A(p1, p2) /* any difference called an association */, A(k1, k2) /* counts written as percents */];
             return { q: "Is there an association between the group and choosing " + col + "? " + twTable(ctx, cells), a: ans,
                 ch: choices(r, ans, wrong), st: ["The groups are different sizes, so compare percents, not counts.", "Find the percent of each row that chose " + col + ". Far apart means an association; close means none."] };
@@ -390,7 +402,7 @@ export const TEMPLATES = [
             const ans = "She used the " + g + " total. It should be " + S(rt) + "%.";
             return { q: "Zoe says " + S(wr) + "% of the students who chose " + col + " are in " + g + ". What is her mistake? " + twTable(ctx, cells), a: ans,
                 ch: choices(r, ans, ["Nothing. " + S(wr) + "% is right." /* row and column percents look alike */, "She used the " + g + " total. It should be " + S(100 - wr) + "%." /* found the other cell's percent */,
-                    "She used the " + col + " total. It should be " + S(100 - rt) + "%." /* the other group */]),
+                    "She used the " + col + " total. It should be " + S(100 - rt) + "%." /* the other group */], ["She used the " + g + " total. It should be " + S(rt > 50 ? rt - 10 : rt + 10) + "%."]),
                 st: ["\"Of the students who chose " + col + "\" means the " + col + " column is the whole.", "Divide the cell by the column total, not the row total."] };
         } },
 ];
