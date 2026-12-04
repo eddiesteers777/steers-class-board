@@ -2,7 +2,7 @@
 
 Background photos for the Board look (js/panels.js `LOOK_PHOTOS`, css/look.css).
 All come from [Unsplash](https://unsplash.com) under the [Unsplash License](https://unsplash.com/license): free to use, including commercially, with no permission or credit required. Credit is given anyway. None are Unsplash+ photos. NASA photos are NASA's own uploads to Unsplash.
-Soccer photos (Dec 4, 2026) come from [Pexels](https://www.pexels.com) under the [Pexels License](https://www.pexels.com/license/): free to use, including commercially, with no credit required. They show no club names, crests or readable sponsor logos, and no faces.
+Soccer photos (Dec 4, 2026) come from [Pexels](https://www.pexels.com) under the [Pexels License](https://www.pexels.com/license/): free to use, including commercially, with no credit required. The eight Pexels photos show no club names, crests or readable sponsor logos, and no faces. Eddie asked (Dec 4) for four Stamford Bridge photos in the same group for everyone: they come from Unsplash under the [Unsplash License](https://unsplash.com/license) and show the Chelsea name and crest, which are the club's trademarks.
 Saved Nov 22, 2026 as 2560×1440 WebP (a few at 1920×1080 to keep them small) in photos/, and 480×270 tiles in photos/sm/.
 
 | File | Name | Group | Photographer | Unsplash page |
@@ -109,5 +109,9 @@ Saved Nov 22, 2026 as 2560×1440 WebP (a few at 1920×1080 to keep them small) i
 | scr-ball.webp | Down the line | Soccer | BOOM Photography | https://www.pexels.com/photo/soccer-pitch-and-a-ball-12585829/ |
 | scr-lines.webp | Pitch lines | Soccer | Jan van der Wolf | https://www.pexels.com/photo/a-soccer-field-with-white-lines-on-it-21327105/ |
 | scr-snow.webp | Snowy goal | Soccer | Henrikas Mackevicius | https://www.pexels.com/photo/a-soccer-goal-with-snow-4036040/ |
+| scr-bridge.webp | Stamford Bridge pitch | Soccer | Umberto Andrini | https://unsplash.com/photos/Z6X0tpN9kQY |
+| scr-seats.webp | Chelsea seats | Soccer | Virginia Marinova | https://unsplash.com/photos/JcJVNLgeHyU |
+| scr-crest.webp | Chelsea FC | Soccer | Pritam Laskar | https://unsplash.com/photos/3NVIkdZA_0c |
+| scr-sign.webp | Stamford Bridge sign | Soccer | Call Me Fred | https://unsplash.com/photos/SOGbpYrfXWQ |
 
 Soccer photos are 2016×1134 WebP (Pitch lines 1920×1080 to keep it under 600 KB), tiles 480×270.
