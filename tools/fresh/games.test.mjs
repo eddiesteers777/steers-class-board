@@ -2,10 +2,13 @@
 // Question Maker saves (js/freshGames.js) and the exit question the Remote builds (js/liveRoom.js bankQ) go through
 // Vault Raid's own code (vaultCore gameQuestion + checkAnswer): the right answer is taken, every wrong choice is turned
 // down, the question fits the game's limits. Then whole sets: n per standard, no repeats, standards in order.
+// Phase 6b (Dec 4): the picture types (js/freshPics.js) go through the same checks, and sets take them unless pics: false.
 // node tools/fresh/games.test.mjs [per template, default 300]
 import assert from "node:assert/strict";
 const root = new URL("../../", import.meta.url).href;
-const V = await import(root + "js/vaultCore.js"), F = await import(root + "js/fresh.js"), G = await import(root + "js/freshGames.js");
+const V = await import(root + "js/vaultCore.js"), T = await import(root + "js/fresh.js"), P = await import(root + "js/freshPics.js"), G = await import(root + "js/freshGames.js");
+// Phase 6b: text and picture templates together (js/freshAll.js), as the Question Maker and the exit ticket use them
+const F = await import(root + "js/freshAll.js"), ALL = T.TEMPLATES.concat(P.TEMPLATES);
 const N = +(process.argv[2] || 300);
 let checked = 0; const bad = [];
 // the Remote's exit-question conversion (js/liveRoom.js bankQ), copied so this test needs no page
@@ -23,7 +26,7 @@ function check(q, tag) {
     if (/undefined|NaN|\[object/.test(q.q + q.a + (q.ch || []).join())) bad.push(tag + ": broken text");
     checked++;
 }
-for (const t of F.TEMPLATES) for (let i = 0; i < N; i++) {
+for (const t of ALL) for (let i = 0; i < N; i++) {
     const p = F.build(t.id, "g|" + i); if (!p) { bad.push(t.id + " #" + i + ": no problem"); continue; }
     const g = G.gameQ(p);
     // as the Maker saves it (toDoc: ch trimmed, at most 5) and Vault Raid reads it (gameQuestion)
@@ -52,6 +55,16 @@ for (const [cls, n] of sets) for (const levels of ["sub", "mixed", "stretch"]) f
 assert.deepEqual(G.freshStdsFor("7th"), ["7.4", "7.5", "7.9"]); assert.deepEqual(G.freshStdsFor("8th"), ["8.11"]); assert.deepEqual(G.freshStdsFor("8th-acc"), ["8.11", "Alg I.11", "Alg I.13"]);
 const a = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "x" }), b = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "y" });
 if (a.map((x) => x.q).join() === b.map((x) => x.q).join()) bad.push("Make another gives the same numbers");
+// Phase 6b: picture questions in sets: on by default, off with pics: false, always multiple choice, the picture whole
+let picQs = 0;
+for (let r = 0; r < 60; r++) {
+    const on = G.freshQuestions({ codes: ["7.4", "Alg I.11", "Alg I.13"], n: 8, levels: "mixed", seed: "p" + r }), off = G.freshQuestions({ codes: ["7.4", "Alg I.11", "Alg I.13"], n: 8, levels: "mixed", seed: "p" + r, pics: false });
+    on.filter((x) => x.q.includes("[[")).forEach((x) => { picQs++; if (!/\[\[(graph|nline) \{.*\}\]\]$/.test(x.q) || x.q.length > 400 || x.ch.length !== 4) bad.push("picture question cut or without choices: " + x.q); });
+    if (off.some((x) => x.q.includes("[["))) bad.push("pics: false still gave a picture");
+}
+if (picQs < 300) bad.push("too few picture questions in sets: " + picQs);
+if (!G.freshHasPics("Alg I.13") || G.freshHasPics("8.11")) bad.push("freshHasPics");
 assert.deepEqual(bad.slice(0, 10), [], bad.slice(0, 10).join("\n"));
 console.log("sets: 360 made (7th, 8th, 8th Accelerated × 3 levels × 40), right counts, no repeats, easiest first, every type used before one repeats");
+console.log("picture questions in sets:", picQs, "(whole picture, four choices); none with the box unticked");
 console.log("fresh games: all checks passed");
