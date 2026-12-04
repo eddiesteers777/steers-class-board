@@ -221,12 +221,12 @@ for (const kind of KINDS) {
     const v = await measure();
     if (v.svg && !seenQ.has(v.q)) { seenQ.add(v.q); all.push(v); await board.screenshot({ path: OUT + "/gp-game-" + kind + (step ? "-" + step : "") + ".png" }); }
     else if (!v.svg) { all.push(v); await board.screenshot({ path: OUT + "/gp-game-" + kind + ".png" }); if (kind === "tiles") await A1.screenshot({ path: OUT + "/gp-game-tiles-remote.png" }); break; }
-    if (kind === "board") { await A1.locator("button:has-text('Done'), button:has-text('Nobody got it')").first().click().catch(() => {}); await sleep(1500); const tile = A1.locator(".gtile:not(.used)").first(); if (await tile.count()) await tile.click().catch(() => {}); else { const bt = board.locator(".gtile:not(.used)").first(); if (await bt.count()) await bt.click().catch(() => {}); } await sleep(1500); }
-    if (kind === "race") { await A1.locator("button.btn.go", { hasText: /Next question/ }).first().click().catch(() => {}); await sleep(1500); }
+    if (kind === "board") { await board.locator("button:text-is('Done')").first().click().catch(() => {}); await sleep(1500); const bt = board.locator(".gtile:not(.used)").first(); if (await bt.count()) await bt.click().catch(() => {}); await sleep(1500); }
+    if (kind === "race") { await A1.locator("button:has-text('Skip this question')").first().click().catch(() => {}); await sleep(1500); }
   }
-  const bad = all.filter((v) => !(v.svg >= 200 && v.inSvg && v.ch === 4 && v.inCh && v.textTop >= 0 && v.tf >= 22 && v.cf >= 20));
+  const bad = all.filter((v) => !(v.svg >= (v.kind === "nline" ? 450 : 200) && v.inSvg && v.ch === 4 && v.inCh && v.textTop >= 0 && v.tf >= 22 && v.cf >= 20));
   gameRes.push(kind + ": " + all.length + " questions, " + all.map((v) => v.kind + " " + v.svg + "px text " + v.tf + "px choices " + v.cf + "px").join("; "));
-  check(all.length >= 1 && !bad.length, kind + ": the board draws the picture and all 4 choices inside the screen, words ≥ 22px (" + all.length + (all.length === 1 ? " question" : " question types") + ")" + (bad.length ? " " + JSON.stringify(bad[0]) : ""));
+  check(all.length >= ((kind === "board" || kind === "race") ? 9 : 1) && !bad.length, kind + ": the board draws the picture and all 4 choices inside the screen, words ≥ 22px (" + all.length + (all.length === 1 ? " question" : " question types") + ")" + (bad.length ? " " + JSON.stringify(bad[0]) : ""));
 }
 gameRes.forEach((x) => console.log("     " + x));
 async function measure() {
