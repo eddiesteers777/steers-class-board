@@ -119,6 +119,7 @@ await t.click("button:has-text('Start test corrections')"); await t.waitForSelec
 await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(2500);
 const idx2 = (await get("teacher/" + uid + "/asg/index")).list, fix = idx2.find((x) => x.code && x.code !== code);
 check(!!fix, "corrections assigned with code " + (fix && fix.code));
+check((await get("teacher/" + uid + "/asg/a_" + ent0.id)).status === "closed" && (await get("asg/" + code)).status === "closed", "assigning the corrections closed the test");
 const benFix = await student("Ben S.", fix.code);
 await benFix.waitForSelector(".dskill", { timeout: 20000 });
 check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the question he missed");

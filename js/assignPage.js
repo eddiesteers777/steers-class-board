@@ -305,7 +305,9 @@ export async function mountAssign() {
             await saveIndex(clean);
             if (d.status !== "draft") await rooms.save("asg/" + d.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
             // Corrections, once assigned, are remembered on their test so the test's scores rise with them.
-            if (clean.type === "fix" && clean.fixOf && clean.status === "open") { const t = D.defs.get(clean.fixOf); if (t && t.fixId !== clean.id) { t.fixId = clean.id; await saveDef(t); } }
+            // Dec 4 (Eddie: "Yes"): assigning corrections also closes the test, so nobody can still be taking it while the
+            // corrections (which carry the key and the fresh-number templates) are open.
+            if (clean.type === "fix" && clean.fixOf && clean.status === "open") { const t = D.defs.get(clean.fixOf); if (t && (t.fixId !== clean.id || t.status === "open")) { t.fixId = clean.id; const was = t.status; if (was === "open") t.status = "closed"; await saveDef(t); if (was === "open") syncNow(t.id); } }
             status(demo ? "Sample data" : "Live", "ok");
             S.draft = null; S.view = d.status === "draft" ? "list" : "results"; S.id = d.id; draw(); window.scrollTo(0, 0);
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
@@ -478,7 +480,7 @@ export async function mountAssign() {
     async function makeFix(d, rows) {
         const who = C.missedByStudent(d, rows);
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
-        if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Half of the points they win back (you can change this) raises their test score.")) return;
+        if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Half of the points they win back (you can change this) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
             opts: Object.assign({}, C.DEFAULTS, { tries: 2, example: false, stuck: true, back: 0.5, pass: "" }), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
