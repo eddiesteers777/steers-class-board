@@ -879,6 +879,18 @@ const qBox = (text, plain, ch) => {
     w.classList.add("gqhost"); g.append(pic, q);
     if (Array.isArray(ch) && ch.length >= 2) { const ol = el("ol", "gqch"); ch.forEach((c, i) => { const li = el("li"); li.append(el("b", null, "ABCDE"[i]), mathEl("span", null, c)); ol.append(li); }); g.append(ol); }
     w.append(g);
+    /* Phase 7B: the game boxes differ (a Bingo card, a Ring Race strip), and a tall dot plot or table with a long question can
+       still be taller than the box. Shrink the whole question evenly until it fits, never below 60%, and only when it spills over. */
+    const fit = () => {
+        g.style.transform = ""; const H = w.clientHeight, W = w.clientWidth; if (!H || !W) return;
+        const rs = [...g.children].map((c) => c.getBoundingClientRect()); if (!rs.length) return;   // the content's real extent (it spills both ways when centred)
+        const ch = Math.max(...rs.map((b) => b.bottom)) - Math.min(...rs.map((b) => b.top)), cw = Math.max(...rs.map((b) => b.right)) - Math.min(...rs.map((b) => b.left));
+        const r = Math.min(1, H / ch, W / cw);
+        if (r < 0.995) { g.style.transformOrigin = "center center"; g.style.transform = "scale(" + Math.max(0.6, r - 0.02).toFixed(3) + ")"; }
+    };
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(w);
+    if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(fit);
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(() => {});
     return w;
 };
 const finalName = (f) => (f.c === "Final question" ? f.c : "Final question · " + f.c);
