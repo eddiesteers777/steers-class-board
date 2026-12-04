@@ -380,7 +380,8 @@ function openFresh() {
 }
 function drawFresh() {
     const c = $("frCls").value, stds = c ? freshStdsFor(c) : [], box = $("frStds"); box.textContent = "";
-    if (!frPick || !frPick.every((x) => stds.includes(x))) frPick = stds.slice(0, 2);
+    // Dec 4, Phase 7A: most standards have fresh numbers now, so none come ticked; the teacher picks this week's
+    if (!frPick || !frPick.every((x) => stds.includes(x))) frPick = [];
     stds.forEach((code) => {
         const lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.checked = frPick.includes(code);
         cb.onchange = () => { frPick = cb.checked ? frPick.concat([code]) : frPick.filter((x) => x !== code); drawFresh(); };
@@ -388,7 +389,7 @@ function drawFresh() {
     });
     const n = frPick.length * +($("frN").value || 4);
     $("frCount").textContent = frPick.length ? n + " questions" : "";
-    $("frNote").textContent = stds.length ? "Fresh numbers are ready for " + stds.map((x) => STD_PRE + x).join(", ") + "." : "";
+    $("frNote").textContent = stds.length ? (frPick.length ? "" : "Tick the standards you want. ") + stds.length + " standards have fresh numbers for this class." : "";
     $("frGo").disabled = !frPick.length;
     const pics = frPick.filter((x) => freshHasPics(x)); $("frPicsRow").hidden = !stds.some((x) => freshHasPics(x));
     $("frPicsNote").textContent = pics.length ? "(" + pics.map((x) => STD_PRE + x).join(", ") + ")" : "(none of the standards picked)";
