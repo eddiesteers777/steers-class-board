@@ -963,3 +963,36 @@ div.gpset{cursor:default}
 .vrpanel .vrexpq.on .vrexpbox{background:#F2B33D;border-color:#F2B33D;color:#081B45}
 .vrpanel .vrexpq.fresh small{color:var(--k-ok-ink,#1B6B3A);font-weight:700}
 .vrpanel .vrexpbank{display:flex;flex-direction:column;max-height:420px;overflow:auto;padding-right:2px}
+
+/* Phase 6b (Dec 4): a graph or number line in a Vault Raid question (js/figures.js). Many Vault Raid screens are navy, so a
+   picture always sits on its own white card in navy ink: an open dot then reads as open, and the label halo stays white. */
+.vrrevq .fig,.vrmissq .fig,.vrpadq .fig,.vrhq .fig,.vrexpt .fig,.vrexitqs .fig,.wbq .fig,.gpnote .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.4em;padding:.25em;margin:.3em 0;box-sizing:border-box}
+.vrrevq .fig-lg{width:min(100%,40vh)!important}
+.vrrevq .fig-nline{width:min(100%,62vw)!important}
+.vrmissq .fig-lg,.vrpadq .fig-lg,.wbq .fig-lg,.gpnote .fig-lg{width:min(100%,15em)!important}
+.vrmissq .fig-nline,.vrpadq .fig-nline,.wbq .fig-nline,.gpnote .fig-nline{width:min(100%,26em)!important}
+.vrhq .fig-lg,.vrexpt .fig-lg,.vrexitqs .fig-lg{width:min(100%,11em)!important}
+.vrhq .fig-nline,.vrexpt .fig-nline,.vrexitqs .fig-nline{width:min(100%,20em)!important}
+/* Phase 6b: a picture question in a board game (js/games.js qBox). The question box is a size container, so the picture,
+   the words and the choices are sized to the space each game gives the question (cqh / cqw), never cut off.
+   tall (a graph): the graph on the left, the question over the choices on the right.
+   wide (a number line): the question, the number line under it, the choices in two columns under that. */
+.gqwrap.gqpic{container-type:size;display:grid;gap:3cqh 4cqw;align-content:center;justify-content:center;align-items:center}
+.gqwrap.gqpic.tall{grid-template-columns:auto minmax(0,auto);grid-template-rows:auto auto;grid-template-areas:"fig q" "fig ch"}
+.gqwrap.gqpic.wide{grid-template-columns:auto;grid-template-areas:"q" "fig" "ch";justify-items:center}
+.gqpic .gqfig{grid-area:fig;min-width:0}
+.gqpic .gq.gqp{grid-area:q;margin:0;text-align:left;font-size:clamp(16px,11cqh,1.35em);line-height:1.25;max-width:min(100%,30em)}
+.gqpic .gqch{grid-area:ch;list-style:none;margin:0;padding:0;display:grid;gap:1.6cqh 3cqw;font-size:clamp(15px,10cqh,1.2em);font-weight:600;text-align:left}
+.gqpic.longch .gq.gqp{font-size:clamp(15px,8.5cqh,1.25em)}
+.gqpic.longch .gqch{font-size:clamp(14px,7.5cqh,1.1em);gap:1cqh 3cqw}
+.gqpic.wide .gqch{grid-template-columns:repeat(2,minmax(0,max-content))}
+.gqpic.wide.longch .gqch{grid-template-columns:minmax(0,max-content)}
+.gqch li{display:flex;gap:.55em;align-items:baseline}
+.gqch b{flex:none;display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--amber,#F2B33D);color:#081B45;font-size:.85em}
+.gqfig .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.15em;margin:0;box-sizing:border-box;font-size:16px}
+.gqpic.tall .gqfig .fig{width:min(96cqh,44cqw)!important}
+/* a number line is sized by its height (one with jump arrows is taller than one with a ray) */
+.gqpic.wide .gqfig .fig{width:auto!important;height:26cqh;max-width:80cqw}
+.gqpic.wide.longch .gqfig .fig{height:20cqh}
+.gpq .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.2em;margin:.3em 0;max-width:14em;box-sizing:border-box}
+.gpq .fig-nline{max-width:22em}

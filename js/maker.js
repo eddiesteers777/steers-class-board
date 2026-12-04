@@ -20,7 +20,8 @@ import { extract, norm as bnorm, KINDS } from "./bank.js?v=2";
 import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL as SB_LABEL } from "./stdBank.js?v=7";
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
-import { freshStdsFor, freshQuestions, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=1";
+import { withFigures } from "./figures.js?v=3";
+import { freshStdsFor, freshQuestions, freshHasPics, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=2";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -28,7 +29,7 @@ const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const btn = (c, x, fn, label) => { const b = el("button", c, x); b.type = "button"; if (fn) b.onclick = fn; if (label) b.setAttribute("aria-label", label); return b; };
-const math = (tag, cls, text) => { const n = el(tag, cls); n.append(V.mathText(text)); return n; };
+const math = (tag, cls, text) => { const n = el(tag, cls); n.append(withFigures(text, V.mathText)); return n; };   // Phase 6b: a graph or number line is drawn, as Vault Raid now draws it
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 const store_ = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off */ } };
 const load_ = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
@@ -90,7 +91,7 @@ function issues(x) {
         if (new Set(ch.filter(Boolean).map((t) => t.toLowerCase())).size < ch.filter(Boolean).length) add("Two choices are the same.");
     } else if (!x.a.trim()) add("Add the answer.", true);
     else if (x.a.trim().length > 24 && /[a-z]{3,}.*\s.*[a-z]{3,}/i.test(x.a) && V.numberOf(x.a.trim()) == null) add("Long answer: students must type it the same way. Shorten it, add other answers to accept, or make it multiple choice.");
-    if (hasFig(x.q)) add("This question has a graph, table or diagram. Vault Raid shows text only, so students will not see the picture.");
+    if (hasFig(x.q) && !x.ch) add("This question has a picture but no answer choices: students must type the answer exactly. Multiple choice works best.");   // Phase 6b: Vault Raid and the games draw pictures now
     const same = set.qs.filter((y) => y !== x && y.q.trim() && bnorm(y.q) === bnorm(x.q)).length;
     if (same) add("The same question is in this set twice.");
     return out;
@@ -309,12 +310,12 @@ function bankItems() {
     const all = [], seen = new Set();
     WEEKS.forEach((w) => extract(w).forEach((x) => {
         const key = x.cls + "|" + bnorm(x.q); if (seen.has(key)) return; seen.add(key);
-        const why = hasFig(x.q) ? "Has a picture (Vault Raid shows text only)" : Array.isArray(x.choices) && /;/.test(x.a) ? "Select-all question" : !String(x.a || "").trim() ? "No answer" : "";
+        const why = hasFig(x.q) ? "Has a picture (not offered here yet)" : Array.isArray(x.choices) && /;/.test(x.a) ? "Select-all question" : !String(x.a || "").trim() ? "No answer" : "";
         all.push(Object.assign({}, x, { week: w.id, wlabel: w.label || w.id, monday: w.monday || "", key, why }));
     }));
     all.sort((a, b) => String(b.monday).localeCompare(String(a.monday)));
     // Then the standards bank: problems for every Alabama standard (js/stdBank.js), in standards order.
-    SB.forEach((x) => all.push(Object.assign({}, x, { wlabel: SB_LABEL + " · " + x.id, monday: "", key: "sb|" + x.id, why: hasFig(x.q) ? "Has a picture (Vault Raid shows text only)" : "" })));
+    SB.forEach((x) => all.push(Object.assign({}, x, { wlabel: SB_LABEL + " · " + x.id, monday: "", key: "sb|" + x.id, why: hasFig(x.q) ? "Has a picture (not offered here yet)" : "" })));
     return all;
 }
 function opts(sel, list, first) { const keep = sel.value; sel.textContent = ""; [["", first]].concat(list).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; sel.appendChild(o); }); if ([...sel.options].some((o) => o.value === keep)) sel.value = keep; }
@@ -389,10 +390,12 @@ function drawFresh() {
     $("frCount").textContent = frPick.length ? n + " questions" : "";
     $("frNote").textContent = stds.length ? "Fresh numbers are ready for " + stds.map((x) => STD_PRE + x).join(", ") + "." : "";
     $("frGo").disabled = !frPick.length;
+    const pics = frPick.filter((x) => freshHasPics(x)); $("frPicsRow").hidden = !stds.some((x) => freshHasPics(x));
+    $("frPicsNote").textContent = pics.length ? "(" + pics.map((x) => STD_PRE + x).join(", ") + ")" : "(none of the standards picked)";
 }
 function addFresh() {
     const c = $("frCls").value, codes = freshStdsFor(c).filter((x) => frPick.includes(x));   // in standards order
-    const list = freshQuestions({ codes, n: +$("frN").value || 4, levels: $("frLv").value, seed: uidOf() });
+    const list = freshQuestions({ codes, n: +$("frN").value || 4, levels: $("frLv").value, seed: uidOf(), pics: $("frPics").checked });
     if (!list.length) { $("frNote").textContent = "No questions could be made. Pick a standard."; return; }
     addQs(list.map((x) => newQ({ s: (STD_PRE + x.std).slice(0, 60), q: x.q, a: x.a, ch: x.ch.slice(0, 5), st: x.st.join("\n") })));
     if (!set.title.trim()) { const d = new Date(); set.title = codes.join(" + ") + " Fresh Review (" + d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ")"; $("title").value = set.title; }
