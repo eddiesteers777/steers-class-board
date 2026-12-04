@@ -26,12 +26,23 @@ function ex(m, c, unit = "°") {
     return "(" + core + (c < 0 ? " − " : " + ") + Math.abs(c) + ")" + unit;
 }
 
+/** Would two arc labels overlap? The same placement js/figures.js uses (radius by the angle's size, label past the arc),
+ *  with each label about 7.6 px a character wide and 15 px tall on the 220 × 160 picture. */
+function crowded(arcs) {
+    const box = arcs.filter((a) => a.t).map((a) => {
+        const span = (((a.b - a.a) % 360) + 360) % 360, r = span < 40 ? 30 : 20, lr = r + (span < 40 ? 16 : 13), m = ((a.a + span / 2) * Math.PI) / 180;
+        return [lr * Math.cos(m), -lr * Math.sin(m), 7.6 * a.t.length / 2 + 2, 9];
+    });
+    for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) if (Math.abs(box[i][0] - box[j][0]) < box[i][2] + box[j][2] && Math.abs(box[i][1] - box[j][1]) < box[i][3] + box[j][3]) return true;
+    return false;
+}
+
 /* ---------- shapes on a grid ---------- */
 const PRE = ["P", "Q", "R", "S"], IMG = PRE.map((v) => v + "′");
 const bbox = (pts) => [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
 const inGrid = (pts) => pts.every(([x, y]) => Math.abs(x) <= 5 && Math.abs(y) <= 5);
-/** Apart by at least one grid square left-right or up-down, so the two shapes never overlap. */
-const apart = (A, B) => { const a = bbox(A), b = bbox(B); return a[1] + 1 <= b[0] || b[1] + 1 <= a[0] || a[3] + 1 <= b[2] || b[3] + 1 <= a[2]; };
+/** Apart by at least two grid squares left-right or up-down, so the shapes never overlap and their corner letters never touch. */
+const apart = (A, B) => { const a = bbox(A), b = bbox(B); return a[1] + 2 <= b[0] || b[1] + 2 <= a[0] || a[3] + 2 <= b[2] || b[3] + 2 <= a[2]; };
 const d2 = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
 const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 /** A scalene triangle (no two sides equal, not thin; o.iso allows two equal sides) with corners in a w × h box from (0, 0). */
@@ -59,13 +70,16 @@ function quad(r) {
     }
     return null;
 }
+/** Clear of the axes: no corner on an axis, and the shape's middle (where its name goes) not on one, so no letter sits on
+ *  the axis numbers. */
+const clear = (P) => { const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length; return P.every(([x, y]) => x !== 0 && y !== 0) && Math.abs(cx) >= 0.75 && Math.abs(cy) >= 0.75; };
 const move = (P, dx, dy) => P.map(([x, y]) => [x + dx, y + dy]);
 /** Somewhere on the grid with every corner at least 1 from both axes' ends (−5..5), at random. */
 function place(r, P, o = {}) {
     const bb = bbox(P), w = bb[1], h = bb[3];
     for (let k = 0; k < 30; k++) {
         const dx = r.int(-5, 5 - w), dy = r.int(-5, 5 - h), Q = move(P, dx, dy);
-        if (o.offAxes && Q.some(([x, y]) => x === 0 || y === 0)) continue;
+        if (!clear(Q)) continue;
         if (o.quad && !Q.every(([x, y]) => Math.sign(x) === o.quad[0] && Math.sign(y) === o.quad[1])) continue;
         return Q;
     }
@@ -102,7 +116,7 @@ const shapeB = (P, v) => ({ pts: P, t: "B", v: v || IMG.slice(0, P.length), dash
 function pair(r, m, P0, o = {}) {
     for (let k = 0; k < 30; k++) {
         const A = place(r, P0, o); if (!A) continue;
-        const B = A.map(m.f); if (!inGrid(B) || !apart(A, B)) continue;
+        const B = A.map(m.f); if (!inGrid(B) || !apart(A, B) || !clear(B)) continue;
         return [A, B];
     }
     return null;
@@ -134,6 +148,7 @@ export const TEMPLATES = [
             const k = r.int(35, 145), x = 180 - k, left = r.next() < 0.5, a = left ? x : k;   // the arc from 0° is x or the known angle
             const arcs = [{ a: 0, b: a, t: left ? "x°" : deg(k) }, { a, b: 180, t: left ? deg(k) : "x°" }];
             const ans = "x = " + x;
+            if (crowded(arcs)) return null;
             return { q: "The two angles make a straight line. Find x. " + tok("angle", { rays: [0, a, 180], arcs }), a: ans,
                 ch: choices(r, ans, ["x = " + k /* thought the angles are equal */, "x = " + (360 - k) /* used a full turn, 360° */, Math.abs(90 - k) ? "x = " + Math.abs(90 - k) /* used 90° */ : null], ["x = " + (x + 10), "x = " + (x - 10)]),
                 st: ["Angles that make a straight line add to 180°.", "Write x + " + k + " = 180, then subtract " + k + " from both sides."] };
@@ -143,6 +158,7 @@ export const TEMPLATES = [
             const k = r.int(25, 65), x = 90 - k, low = r.next() < 0.5, o = r.int(0, 18) * 5, a = o + (low ? x : k);   // o: the whole corner turned, so it is not always square to the page
             const arcs = [{ a: o, b: o + 90, sq: 1 }, { a: o, b: a, t: low ? "x°" : deg(k) }, { a, b: o + 90, t: low ? deg(k) : "x°" }];
             const ans = "x = " + x;
+            if (crowded(arcs)) return null;
             return { q: "The two angles make a right angle. Find x. " + tok("angle", { rays: [o, a, o + 90], arcs }), a: ans,
                 ch: choices(r, ans, ["x = " + (180 - k) /* used 180° */, "x = " + k /* thought the angles are equal */, "x = " + (90 + k) /* added instead of subtracting */], ["x = " + (x + 5), "x = " + (x - 5)]),
                 st: ["The square corner means 90°. The two angles add to 90°.", "Write x + " + k + " = 90 and solve."] };
@@ -153,6 +169,7 @@ export const TEMPLATES = [
             if (Math.abs(k - 90) < 12) return null;
             const xArc = vert ? { a: d1 + 180, b: d2 + 180, t: "x°" } : { a: d2, b: d1 + 180, t: "x°" }, x = vert ? k : 180 - k;
             const ans = "x = " + x;
+            if (crowded([{ a: d1, b: d2, t: deg(k) }, xArc])) return null;
             return { q: "Two lines cross. Find x. " + tok("angle", { lines: [d1, d2], arcs: [{ a: d1, b: d2, t: deg(k) }, xArc] }), a: ans,
                 ch: choices(r, ans, ["x = " + (vert ? 180 - k : k) /* mixed up vertical and side-by-side angles */, "x = " + (360 - k) /* used a full turn */, "x = " + Math.abs(90 - k) /* used 90° */]),
                 st: ["Angles straight across from each other (vertical angles) are equal.", "Angles side by side on a line add to 180°."] };
@@ -165,15 +182,19 @@ export const TEMPLATES = [
             const c = target - m * x; if (c === 0 || Math.abs(c) > 40) return null;
             const xArc = vert ? { a: d1 + 180, b: d2 + 180, t: ex(m, c) } : { a: d2, b: d1 + 180, t: ex(m, c) };
             const ans = "x = " + x, other = vert ? 180 - k : k;
+            if (crowded([{ a: d1, b: d2, t: deg(k) }, xArc])) return null;
             return { q: "Two lines cross. Find x. " + tok("angle", { lines: [d1, d2], arcs: [{ a: d1, b: d2, t: deg(k) }, xArc] }), a: ans,
                 ch: choices(r, ans, [xIs(other - c, m) /* used the wrong angle fact */, "x = " + target /* gave the angle, not x */, xIs(target + c, m) /* added the constant instead of subtracting */], ["x = " + (x + 3), "x = " + (x - 3)]),
                 st: [vert ? "The marked angles are vertical angles, so they are equal." : "The marked angles are side by side on a line, so they add to 180°.", vert ? "Write " + ex(m, c, "") + " = " + k + " and solve for x." : "Write " + ex(m, c, "") + " + " + k + " = 180 and solve for x."] };
         } },
     { id: "7.21.p05", std: "7.21", lvl: 2, pic: "angle", name: "Two expressions on a straight line: find x",
         make(r) {
-            const x = r.int(10, 40), m1 = r.int(1, 4), m2 = r.int(1, 4), A1 = r.int(40, 140), A2 = 180 - A1;
+            const x = r.int(10, 40), A1 = r.next() < 0.5 ? r.int(40, 58) : r.int(122, 140), A2 = 180 - A1;   // lopsided, so the two long labels sit at different heights
+            const fit = (A) => [1, 2, 3, 4].filter((m) => Math.abs(A - m * x) <= 40), f1 = fit(A1), f2 = fit(A2); if (!f1.length || !f2.length) return null;
+            const m1 = r.pick(f1), m2 = r.pick(f2);
             const c1 = A1 - m1 * x, c2 = A2 - m2 * x; if (Math.abs(c1) > 40 || Math.abs(c2) > 40 || (c1 === 0 && c2 === 0) || (m1 === m2 && c1 === c2)) return null;
             const ans = "x = " + x;
+            if (crowded([{ a: 0, b: A1, t: ex(m1, c1) }, { a: A1, b: 180, t: ex(m2, c2) }])) return null;
             return { q: "The two angles make a straight line. Find x. " + tok("angle", { rays: [0, A1, 180], arcs: [{ a: 0, b: A1, t: ex(m1, c1) }, { a: A1, b: 180, t: ex(m2, c2) }] }), a: ans,
                 ch: choices(r, ans, [m1 !== m2 ? xIs(c2 - c1, m1 - m2) /* set the two angles equal */ : null, xIs(90 - c1 - c2, m1 + m2) /* used 90° */, "x = " + A1 /* gave an angle, not x */], [xIs(360 - c1 - c2, m1 + m2), "x = " + (x + 5), "x = " + A2]),
                 st: ["The two angles make a straight line, so they add to 180°.", "Write " + ex(m1, c1, "") + " + " + ex(m2, c2, "") + " = 180. Combine like terms, then solve."] };
@@ -186,6 +207,7 @@ export const TEMPLATES = [
             const rays = [0, order[0][1], order[0][1] + order[1][1], 180];
             const arcs = order.map(([t], i) => ({ a: rays[i], b: rays[i + 1], t }));
             const ans = deg(A3);
+            if (crowded(arcs)) return null;
             return { q: "The three angles make a straight line. What is the measure of the angle labeled " + ex(m, c) + "? " + tok("angle", { rays, arcs }), a: ans,
                 ch: choices(r, ans, [deg(x) /* stopped at x */, deg(180 - k) /* both unknown angles together */, deg(m * x) /* left off the constant */], [deg(A3 + 10), deg(A3 - 10)]),
                 st: ["All three angles add to 180°: x + " + k + " + " + ex(m, c, "") + " = 180.", "Solve for x first. Then put x into " + ex(m, c, "") + "."] };
@@ -197,6 +219,7 @@ export const TEMPLATES = [
             const e = ex(1, c, ""), low = r.next() < 0.5, a = low ? A : k;
             const arcs = (right ? [{ a: 0, b: 90, sq: 1 }] : []).concat([{ a: 0, b: a, t: low ? ex(1, c) : deg(k) }, { a, b: T, t: low ? deg(k) : ex(1, c) }]);
             const eq = (t) => e + " + " + k + " = " + t, ans = eq(T);
+            if (crowded(arcs)) return null;
             return { q: (right ? "The two angles make a right angle." : "The two angles make a straight line.") + " Which equation can be used to find x? " + tok("angle", { rays: [0, a, T], arcs }), a: ans,
                 ch: choices(r, ans, [eq(right ? 180 : 90) /* mixed up 90° and 180° */, e + " = " + k /* thought the angles are equal */, eq(360) /* used a full turn */]),
                 st: [right ? "The square corner means the two angles add to 90°." : "Angles that make a straight line add to 180°.", "Add the two angle labels and set the sum equal to that total."] };
@@ -373,7 +396,7 @@ export const TEMPLATES = [
         make(r) {
             const k = r.pick([2, 2, 3, "h"]), T = tri(r, 2, 2, { iso: true }); if (!T) return null;
             const P0 = k === "h" ? T.map(([x, y]) => [2 * x, 2 * y]) : T;
-            let A = null; for (let j = 0; j < 30 && !A; j++) { const dx = r.int(-4, 4), dy = r.int(-4, 4), C = move(P0, k === "h" ? 2 * Math.round(dx / 2) : dx, k === "h" ? 2 * Math.round(dy / 2) : dy); if (C.every(([x, y]) => Math.abs(x) <= (k === 3 ? 3 : k === 2 ? 4 : 5) && Math.abs(y) <= (k === 3 ? 3 : k === 2 ? 4 : 5))) A = C; }
+            let A = null; for (let j = 0; j < 30 && !A; j++) { const dx = r.int(-4, 4), dy = r.int(-4, 4), C = move(P0, k === "h" ? 2 * Math.round(dx / 2) : dx, k === "h" ? 2 * Math.round(dy / 2) : dy); if (clear(C) && C.every(([x, y]) => Math.abs(x) <= (k === 3 ? 3 : k === 2 ? 4 : 5) && Math.abs(y) <= (k === 3 ? 3 : k === 2 ? 4 : 5))) A = C; }
             if (!A) return null;
             const i = r.int(0, 2), [x, y] = A[i]; if (x === 0 || y === 0 || x === y) return null;
             const f = k === "h" ? (n) => n / 2 : (n) => n * k, ks = k === "h" ? "{1/2}" : String(k);
@@ -433,9 +456,10 @@ export const TEMPLATES = [
             const base = k === "h" ? T.map(([x, y]) => [2 * x, 2 * y]) : T, lim = k === 3 ? 1 : 2;
             for (let j = 0; j < 40; j++) {
                 const dx = r.int(-lim, lim) * (k === "h" ? 2 : 1), dy = r.int(-lim, lim) * (k === "h" ? 2 : 1), A = move(base, dx, dy);
-                if (!inGrid(A)) continue;
+                const mid = [A.reduce((t, q) => t + q[0], 0) / 3, A.reduce((t, q) => t + q[1], 0) / 3];
+                if (!inGrid(A) || Math.abs(mid[0]) < 0.75 || Math.abs(mid[1]) < 0.75) continue;   // a dilation from the origin needs A near it: corners may touch an axis, its name may not
                 const D = A.map(([x, y]) => [x * kv, y * kv]), a = r.signed(2, 6), b = r.signed(2, 6), B = move(D, a, b);
-                if (!inGrid(B) || !apart(A, B) || !inGrid(D)) continue;
+                if (!inGrid(B) || !apart(A, B) || !inGrid(D) || !clear(B)) continue;
                 const sh = [B[0][0] - A[0][0], B[0][1] - A[0][1]]; if (!sh[0] || !sh[1] || (sh[0] === a && sh[1] === b)) continue;
                 const seq = (kk, t) => "Dilate by " + kk + " from the origin, then " + t.cmd.toLowerCase();
                 const ans = seq(ks, TR(a, b));
