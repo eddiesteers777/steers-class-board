@@ -135,8 +135,15 @@ export const SOLVE = {
     },
     "8.3.g07": (p, H) => { const v = ev(H, /equal to (.+)\?$/.exec(p.q)[1]); return H.qeq(ev(H, p.a), v) && others(p).every((c) => !H.qeq(ev(H, c), v)); },
     /* ----- 8.4 ----- */
-    "8.4.g01": (p) => { const n = BigInt(/√(\d+)$/.exec(p.q)[1]), ok = (c) => /^\d+$/.test(c) && BigInt(c) ** 2n === n; return ok(p.a) && others(p).every((c) => !ok(c)); },
-    "8.4.g02": (p) => { const n = BigInt(/∛(\d+)$/.exec(p.q)[1]), ok = (c) => /^\d+$/.test(c) && BigInt(c) ** 3n === n; return ok(p.a) && others(p).every((c) => !ok(c)); },
+    "8.4.g01": (p) => {
+        const roots = [...p.q.matchAll(/√(\d+)/g)].map((m) => { const n = BigInt(m[1]), k = isqrt(n); if (k * k !== n) throw new Error("not a perfect square"); return k; });
+        const v = roots.reduce((a, b) => a + b, 0n), ok = (c) => /^\d+$/.test(c) && BigInt(c) === v; return ok(p.a) && others(p).every((c) => !ok(c));
+    },
+    "8.4.g02": (p, H) => {
+        const cbrt = (n) => { let k = 0n; const a = n < 0n ? -n : n; while ((k + 1n) ** 3n <= a) k++; if (k ** 3n !== a) throw new Error("not a cube"); return n < 0n ? -k : k; };
+        const v = [...p.q.matchAll(/∛\(?(−?\d+)\)?/g)].map((m) => cbrt(BigInt(m[1].replace("−", "-")))).reduce((a, b) => a + b, 0n);
+        const ok = (c) => /^−?\d+$/.test(c) && BigInt(c.replace("−", "-")) === v; return ok(p.a) && others(p).every((c) => !ok(c));
+    },
     "8.4.g03": (p) => {
         const [, v, n] = /Solve: ([a-z])² = (\d+)$/.exec(p.q), N = BigInt(n);
         const root = sq(N) ? String(isqrt(N)) : "√" + n, want = v + " = " + root + " or " + v + " = −" + root;
@@ -158,7 +165,7 @@ export const SOLVE = {
         return ok(p.a) && others(p).every((c) => !ok(c));
     },
     /* ----- 8.5 ----- */
-    "8.5.g01": (p, H) => { const vals = p.ch.map((c) => sciV(H, c).v), a = sciV(H, p.a).v; return vals.every((v) => v === a || lt(v, a)) && vals.filter((v) => H.qeq(v, a)).length === 1; },
+    "8.5.g01": (p, H) => { const vals = p.ch.map((c) => sciV(H, c).v), a = sciV(H, p.a).v; return vals.every((v) => H.qeq(v, a) || lt(v, a)) && vals.filter((v) => H.qeq(v, a)).length === 1; },
     "8.5.g02": (p, H) => { const x = stdV(H, /Write (\S+) in/.exec(p.q)[1]), s = sciV(H, p.a); return s.proper && H.qeq(s.v, x) && others(p).every((c) => !H.qeq(sciV(H, c).v, x)); },
     "8.5.g03": (p, H) => {
         const [, A, B] = /larger is (.+) than (.+)\?$/.exec(p.q), ratio = H.qd(sciV(H, A).v, sciV(H, B).v);

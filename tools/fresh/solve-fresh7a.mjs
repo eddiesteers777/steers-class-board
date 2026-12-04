@@ -22,7 +22,7 @@ export const SOLVE = {
     "7.1.g01": (p, H) => { const [a, b] = H.ints(p.q); return H.eqNum(p.a, H.qd(a, b)); },
     "7.1.g02": (p, H) => { const [, n, t] = /^(\d+) .* cost §([\d.]+)\. What is the price per/.exec(p.q); return sameMoney(H, p.a, H.qd(H.readNum(t), H.Q(n))); },
     "7.1.g03": (p, H) => { const [, a, b] = /(?:walks|mows|pours|bikes) (\S+) \w+ in (\S+) (?:hour|minute)\./.exec(p.q); return H.eqNum(p.a, H.qd(H.readNum(a), H.readNum(b))); },
-    "7.1.g04": (p, H) => { const [, a, b] = /paints (\S+) square yards of \w+ in (\S+) hour\./.exec(p.q); return H.eqNum(p.a, H.qd(H.readNum(b), H.readNum(a))) && / hour$/.test(p.a); },
+    "7.1.g04": (p, H) => { const [, a, b] = /paints (\S+) square yards? of \w+ in (\S+) hour\./.exec(p.q); return H.eqNum(p.a, H.qd(H.readNum(b), H.readNum(a))) && / hour$/.test(p.a); },
     "7.1.g05": (p, H) => {
         const [, n1, t1, n2, t2] = /Store A sells (\d+) .* for §([\d.]+)\. Store B sells (\d+) .* for §([\d.]+)\./.exec(p.q);
         const u1 = H.qd(H.readNum(t1), H.Q(n1)), u2 = H.qd(H.readNum(t2), H.Q(n2)), c = u1.n * u2.d - u2.n * u1.d; if (c === 0n) return false;
@@ -101,8 +101,9 @@ export const SOLVE = {
     },
     /* ---- 7.7 ---- */
     "7.7.g01": (p, H) => {
-        const d = BigInt(/(\d+)% /.exec(p.q)[1]), up = /adds/.test(p.q), right = H.Q(100n + (up ? d : -d)) ;
-        const ok = (c) => { try { return [0, 1, 40, 100].every((v) => H.qeq(H.algebra(c, { p: H.Q(v) }), H.qd(H.qm(right, H.Q(v)), H.Q(100)))); } catch { return false; } };
+        const d = BigInt(/(\d+)%/.exec(p.q)[1]), up = /adds|marks up/.test(p.q), right = H.Q(100n + (up ? d : -d)), L = / ([a-z]) dollars\?$/.exec(p.q)[1];
+        if (up === /off|marked down/.test(p.q)) return false;
+        const ok = (c) => { try { return [0, 1, 40, 100].every((v) => H.qeq(H.algebra(c, { [L]: H.Q(v) }), H.qd(H.qm(right, H.Q(v)), H.Q(100)))); } catch { return false; } };
         return ok(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !ok(c));
     },
     "7.7.g02": (p, H) => {
@@ -111,8 +112,9 @@ export const SOLVE = {
         return ok(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !ok(c));
     },
     "7.7.g03": (p, H) => {
-        const k = +/With (?:a )?(\d+)% /.exec(p.q)[1], [, shown] = /What does ([\d.]+)a tell you/.exec(p.q);
-        return H.qeq(H.readNum(shown), H.Q(100 + k, 100)) && p.a === "The total is " + (100 + k) + "% of the " + (/bill/.test(p.q) ? "bill" : "price") + "." && p.ch.filter((c) => c !== p.a).every((c) => !c.includes((100 + k) + "%"));
+        const k = +/(\d+)%/.exec(p.q)[1], [, shown] = /What does ([\d.]+)a tell you/.exec(p.q), [, part] = /a \+ ([\d.]+)a or/.exec(p.q);
+        const base = /tax/.test(p.q) ? "price" : /tip/.test(p.q) ? "bill" : /marks it up/.test(p.q) ? "cost" : "old pay";
+        return H.qeq(H.readNum(shown), H.Q(100 + k, 100)) && H.qeq(H.readNum(part), H.Q(k, 100)) && new RegExp("^The [a-z ]+ is " + (100 + k) + "% of the " + base + "\\.$").test(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !c.includes((100 + k) + "%"));
     },
     "7.7.g04": (p, H) => {
         const W = { twice: 2, "three times": 3, "four times": 4, "five times": 5 }, [, k, t] = /is (\d+) more than (twice|three times|four times|five times) its width/.exec(p.q);
@@ -126,12 +128,12 @@ export const SOLVE = {
         return ok(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !ok(c));
     },
     "7.7.g06": (p, H) => {
-        const [, k1, k2] = /goes (?:up|down) (\d+)%\. Then the new price goes (?:up|down) (\d+)%/.exec(p.q); if (k1 !== k2) return false;
-        const k = BigInt(k1), right = H.qm(H.Q(100n + k, 100), H.Q(100n - k, 100));
+        const [, d1, a, d2, b] = /goes (up|down) (\d+)%\. Then the new price goes (up|down) (\d+)%/.exec(p.q); if (d1 === d2) return false;
+        const f = (d, k) => H.Q(100n + (d === "up" ? 1n : -1n) * BigInt(k), 100), right = H.qm(f(d1, a), f(d2, b));
         const ok = (c) => { try { return H.qeq(H.algebra(c, { p: H.Q(1) }), right) && H.qeq(H.algebra(c, { p: H.Q(0) }), H.Q(0)); } catch { return false; } };
         return ok(p.a) && p.ch.filter((c) => c !== p.a).every((c) => !ok(c));
     },
-    /* ---- 7.8 ---- */
+/* ---- 7.8 ---- */
     "7.8.g02": (p, H) => { const [, h, n, c] = /has §(\d+) and buys (\d+) .* at §([\d.]+) each/.exec(p.q); return sameMoney(H, p.a, H.qs(H.Q(h), H.qm(H.Q(n), H.readNum(c)))); },
     "7.8.g03": (p, H) => {
         const [, t0, r, h, d] = /temperature is (−?[\d.]+)°F\. It rises (\S+)°F each hour for (\d+) hours, then drops ([\d.]+)°F/.exec(p.q);

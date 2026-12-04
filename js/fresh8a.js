@@ -28,6 +28,13 @@ const sci = (c, e) => { const n = norm10(c, e); if (!n) return null; const d = d
 const sv = (c, e) => mul(c, e >= 0 ? I(10 ** e) : F(1, 10 ** -e));
 /** A coefficient with one or two decimal places, 1 ≤ c < 10, not ending in 0: 3.2, 4.75, 6. */
 function coefOf(r, places) { for (let t = 0; t < 30; t++) { const n = r.int(10 ** places, 10 ** (places + 1) - 1); if (places && n % 10 === 0) continue; return F(n, 10 ** places); } return F(r.int(1, 9)); }
+/** A division whose first numbers come out even: [top, bottom], bottom 2, 4, 5 or 8; the quotient is under 1 about half the time (2.4 ÷ 8 = 0.3). */
+function divPair(r) {
+    const b = r.pick([2, 4, 5, 8]);
+    const top = r.next() < 0.5 ? F(r.int(10, Math.floor(99 / b)) * b, 10) : F(r.int(10, 10 * b - 1), 10);
+    if (top.d === 1 && top.n % 10 === 0) return null;
+    const q = div(top, I(b)), d = decimal(q); return d && d.replace(/^0\.0*/, "").replace(".", "").length <= 4 ? [top, I(b), q] : null;
+}
 /** Wrong answers whose values match the answer or each other are dropped (two ways of writing one number). */
 function byValue(ans, wrong) { const seen = [ans.v], out = []; for (const w of wrong) { if (!w || !w.s || seen.some((v) => eq(v, w.v))) continue; seen.push(w.v); out.push(w.s); } return out; }
 const isSquare = (n) => n >= 0 && Math.round(Math.sqrt(n)) ** 2 === n;
@@ -40,7 +47,7 @@ export const TEMPLATES = [
     /* ===== 8.1 the real number system ===== */
     { id: "8.1.g01", std: "8.1", lvl: 1, name: "Which number is irrational?",
         make(r) {
-            const n = nonSquare(r, 2, 99), k = r.int(2, 12), [a, b] = [r.int(1, 8), r.pick([3, 7, 9, 11])];
+            const n = nonSquare(r, 2, 99), k = r.int(2, 12), [a, b] = [r.int(1, 8), r.pick([3, 7, 9, 13])];   // not 11: {3/11} would equal a repeating choice
             if (F(a, b).d !== b) return null;
             const irr = r.pick(["√" + n, "π", "0.1010010001…"]);
             const d1 = r.int(1, 9), d2 = r.int(0, 9); if (d1 === d2) return null;
@@ -115,7 +122,7 @@ export const TEMPLATES = [
     /* ===== 8.2 estimating irrational numbers ===== */
     { id: "8.2.g01", std: "8.2", lvl: 1, name: "√n is between which two whole numbers?",
         make(r) {
-            const n = nonSquare(r, 3, 220); if (!n) return null; const k = isqrt(n), P = (a, b) => a + " and " + b, ans = P(k, k + 1);
+            const n = nonSquare(r, 3, 150); if (!n) return null; const k = isqrt(n), P = (a, b) => a + " and " + b, ans = P(k, k + 1);
             return { q: "√" + n + " is between which two whole numbers?", a: ans,
                 ch: choices(r, ans, [n % 2 === 0 && n / 2 !== k ? P(n / 2 - 1, n / 2) : P(Math.floor(n / 2), Math.floor(n / 2) + 1) /* halved instead of square root */, P(k - 1, k), P(k + 1, k + 2)], [P(k + 2, k + 3)]),
                 st: ["List perfect squares near " + n + ": " + k * k + " and " + (k + 1) * (k + 1) + ".", "√" + n + " is between the square roots of those two."] };
@@ -148,7 +155,7 @@ export const TEMPLATES = [
         } },
     { id: "8.2.g04", std: "8.2", lvl: 1, name: "Closest whole number to √n",
         make(r) {
-            const n = nonSquare(r, 3, 200); if (!n) return null; const k = isqrt(n), near = n <= k * k + k ? k : k + 1, far = near === k ? k + 1 : k, ans = String(near);
+            const n = nonSquare(r, 3, 150); if (!n) return null; const k = isqrt(n), near = n <= k * k + k ? k : k + 1, far = near === k ? k + 1 : k, ans = String(near);
             return { q: "Which whole number is closest to √" + n + "?", a: ans,
                 ch: choices(r, ans, [String(far) /* the other neighbour */, n % 2 === 0 ? String(n / 2) : String((n - 1) / 2) /* halved */, String(near + (near === k ? -1 : 1))], [String(near + 2), String(far + 2)]),
                 st: ["Find the perfect squares on each side of " + n + ": " + k * k + " and " + (k + 1) * (k + 1) + ".", "Which one is " + n + " closer to?"] };
@@ -252,17 +259,32 @@ export const TEMPLATES = [
         } },
 
     /* ===== 8.4 square roots and cube roots ===== */
-    { id: "8.4.g01", std: "8.4", part: "a", lvl: 1, name: "Square root of a perfect square",
+    { id: "8.4.g01", std: "8.4", part: "a", lvl: 1, name: "Square root of a perfect square", maxNum: 225,   // the standard: perfect squares up to 225
         make(r) {
-            const k = r.int(2, 15), n = k * k, ans = String(k);
-            return { q: "Evaluate: √" + n, a: ans, ch: choices(r, ans, [n % 2 === 0 ? String(n / 2) : decimal(F(n, 2)) /* halved */, String(k + 1), String(k - 1)], [String(k + 2)]),
-                st: ["What number times itself makes " + n + "?", "Try " + (k - 1) + " × " + (k - 1) + " and " + (k + 1) + " × " + (k + 1) + " to get close."] };
+            const k = r.int(2, 15), n = k * k;
+            if (r.next() < 0.5) { const ans = String(k);
+                return { q: "Evaluate: √" + n, a: ans, ch: choices(r, ans, [n % 2 === 0 ? String(n / 2) : decimal(F(n, 2)) /* halved */, String(k + 1), String(k - 1)], [String(k + 2)]),
+                    st: ["What number times itself makes " + n + "?", "Try " + (k - 1) + " × " + (k - 1) + " and " + (k + 1) + " × " + (k + 1) + " to get close."] }; }
+            const j = r.int(1, 12), m = j * j; if (j === k) return null;
+            const ans = String(k + j);
+            return { q: "Evaluate: √" + n + " + √" + m, a: ans,
+                ch: choices(r, ans, [isSquare(n + m) ? null : String(n + m) /* added under the roots and stopped */, (n + m) % 2 === 0 ? String((n + m) / 2) : null /* halved */, String(k + j + 1), String(Math.abs(k - j)) /* subtracted */], [String(k + j - 1), String(k + j + 2)]),
+                st: ["Find each square root on its own: what times itself makes " + n + "? What times itself makes " + m + "?", "Then add the two roots."] };
         } },
-    { id: "8.4.g02", std: "8.4", part: "a", lvl: 1, name: "Cube root of a perfect cube",
+    { id: "8.4.g02", std: "8.4", part: "a", lvl: 1, name: "Cube root of a perfect cube", maxNum: 1000,   // the standard: perfect cubes up to 1000
         make(r) {
-            const k = r.int(2, 10), n = k ** 3, ans = String(k);
+            const k = r.int(2, 10), n = k ** 3, kind = r.int(0, 2);
+            if (kind === 2) { const j = r.int(1, 10), m = j ** 3; if (j === k) return null; const ans = String(k + j);
+                return { q: "Evaluate: ∛" + n + " + ∛" + m, a: ans,
+                    ch: choices(r, ans, [(n + m) % 3 === 0 ? String((n + m) / 3) : null /* divided by 3 */, String(Math.abs(k - j)) /* subtracted */, String(k + j + 1), String(k + j - 1)], [String(k + j + 2)]),
+                    st: ["Find each cube root on its own: what number used three times makes " + n + "? Makes " + m + "?", "Then add the two cube roots."] }; }
+            if (kind === 1) { const ans = MIN + k;
+                return { q: "Evaluate: ∛(" + MIN + n + ")", a: ans,
+                    ch: choices(r, ans, [String(k) /* dropped the sign */, n % 3 === 0 ? MIN + n / 3 : MIN + (k + 1) /* divided by 3 */, MIN + (k - 1)], [MIN + (k + 2)]),
+                    st: ["A negative times a negative times a negative is negative, so the cube root of a negative number is negative.", "What number used three times makes " + n + "?"] }; }
+            const ans = String(k);
             return { q: "Evaluate: ∛" + n, a: ans, ch: choices(r, ans, [n % 3 === 0 ? String(n / 3) : null /* divided by 3 */, isSquare(n) ? String(Math.sqrt(n)) : null /* took the square root */, String(k + 1), String(k - 1)], [String(k + 2)]),
-                st: ["What number used as a factor three times makes " + n + "?", "Try a few: 4 × 4 × 4 = 64, 5 × 5 × 5 = 125 …"] };
+                st: ["What number used as a factor three times makes " + n + "?", "Try a few: 3 × 3 × 3 is 27, 4 × 4 × 4 is 64 …"] };
         } },
     { id: "8.4.g03", std: "8.4", part: "a", lvl: 2, name: "Solve x² = n",
         make(r) {
@@ -310,14 +332,14 @@ export const TEMPLATES = [
         make(r) {
             const e = r.int(-6, 9), big = [coefOf(r, 1), e + 1], trap = [F(r.int(70, 99), 10), e] /* biggest first number, smaller power */;
             const others = [[coefOf(r, 1), e - 1], [coefOf(r, 1), e - 2]];
-            if (cmp(trap[0], big[0]) <= 0) return null;
+            if (cmp(trap[0], big[0]) <= 0 || [e + 1, e, e - 1, e - 2].includes(0)) return null;
             const all = [big, trap, ...others].map(([c, x]) => ({ s: sci(c, x), v: sv(c, x) }));
             if (new Set(all.map((a) => a.s)).size < 4) return null;
             const ans = all[0].s;
             return { q: "Which number is the greatest?", a: ans, ch: choices(r, ans, all.slice(1).map((a) => a.s)),
                 st: ["Compare the powers of 10 first: the bigger exponent means the bigger number.", "Only when the powers match do you compare the first numbers."] };
         } },
-    { id: "8.5.g02", std: "8.5", lvl: 1, name: "Write a number in scientific notation",
+    { id: "8.5.g02", std: "8.5", lvl: 1, name: "Write a number in scientific notation", maxNum: 1e10,   // the standard is about very large numbers, written in full
         make(r) {
             const c = coefOf(r, r.int(1, 2)), small = r.next() < 0.5, e = small ? -r.int(3, 7) : r.int(4, 9), ans = sci(c, e), x = std(sv(c, e));
             if (!x) return null;
@@ -333,7 +355,7 @@ export const TEMPLATES = [
                 ch: choices(r, ans, ["1 × 10" + sup(m - n) /* ignored the first numbers */, S(a - b, m - n) /* subtracted the first numbers */, S(k, m + n) /* added the exponents */, S(k, m - n - 1)], [S(k, m - n + 1)]),
                 st: ["Divide: " + a + " ÷ " + b + " for the first numbers.", "Then 10" + sup(m) + " ÷ 10" + sup(n) + ": subtract the exponents."] };
         } },
-    { id: "8.5.g04", std: "8.5", lvl: 2, name: "Estimate as a single digit times a power of 10",
+    { id: "8.5.g04", std: "8.5", lvl: 2, name: "Estimate as a single digit times a power of 10", maxNum: 1e10,   // the standard is about very large numbers, written in full
         make(r) {
             const lead = r.int(1, 8), next = r.pick([0, 1, 2, 3, 4, 6, 7, 8, 9]), rest = r.int(0, 99), small = r.next() < 0.4;
             const e = small ? -r.int(3, 7) : r.int(5, 9), c = F(lead * 1000 + next * 100 + rest, 1000), x = std(sv(c, e)); if (!x) return null;
@@ -387,9 +409,7 @@ export const TEMPLATES = [
         } },
     { id: "8.6.g03", std: "8.6", lvl: 2, name: "Divide in scientific notation",
         make(r) {
-            const b = r.pick([2, 4, 5, 8]), qn = coefOf(r, 1), a = mul(qn, I(b)); if (cmp(a, I(10)) >= 0 || !decimal(a)) return null;
-            const flip = r.next() < 0.5;   // sometimes the first number is the smaller one: 2.4 ÷ 8 = 0.3
-            const top = flip ? F(b) : a, bot = flip ? a : F(b), qv = div(top, bot); if (!decimal(qv) || decimal(qv).replace(/^0\.0*/, "").length > 3) return null;
+            const dp = divPair(r); if (!dp) return null; const [top, bot, qv] = dp;
             const m = r.int(-5, 9), n = r.int(-5, 9); if (!m || !n) return null;
             const ans = sci(qv, m - n), S = (c, e) => decimal(c) + " × 10" + sup(e);
             const nq = norm10(qv, 0)[0];
@@ -419,8 +439,7 @@ export const TEMPLATES = [
     { id: "8.6.g06", std: "8.6", part: "a", lvl: 3, name: "Scientific notation in a story",
         make(r) {
             const kind = r.int(0, 1);
-            const b = r.pick([2, 4, 5, 8]), k = coefOf(r, 1), a = mul(k, I(b)); if (cmp(a, I(10)) >= 0 || !decimal(a)) return null;
-            const flip = r.next() < 0.5, top = flip ? F(b) : a, bot = flip ? a : F(b), qv = div(top, bot); if (!decimal(qv) || decimal(qv).replace(/^0\.0*/, "").length > 3) return null;
+            const dp = divPair(r); if (!dp) return null; const [top, bot, qv] = dp;
             const m = kind ? r.int(8, 9) : r.int(11, 13), n = kind ? r.int(5, 6) : r.int(8, 10), S = (c, e) => decimal(c) + " × 10" + sup(e), ans = sci(qv, m - n);
             const q = kind ? "A state's schools served " + S(top, m) + " lunches last year to " + S(bot, n) + " students. On average, how many lunches is that per student? Write it in scientific notation."
                 : "A hard drive holds " + S(top, m) + " bytes. One movie file is " + S(bot, n) + " bytes. How many movie files fit on the drive? Write it in scientific notation.";

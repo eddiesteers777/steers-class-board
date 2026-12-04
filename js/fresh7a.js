@@ -57,7 +57,7 @@ export const TEMPLATES = [
                 ["pours", plural(a, "liter", "liters"), "minute", "liters per minute"],
                 ["bikes", plural(a, "mile", "miles"), "hour", "miles per hour"],
             ]);
-            const rate = div(a, b), u = (f) => frac(f) + " " + ctx[3], ans = u(rate);
+            const rate = div(a, b), u = (f) => frac(f) + " " + (eq(f, I(1)) ? ctx[3].replace(/^(\w+)s /, "$1 ") : ctx[3]), ans = u(rate);
             return { q: who + " " + ctx[0] + " " + frac(a) + " " + ctx[1] + " in " + frac(b) + " " + ctx[2] + ". At this rate, how many " + ctx[3] + "?", a: ans,
                 ch: choices(r, ans, [u(div(b, a)) /* divided the wrong way */, u(mul(a, b)) /* multiplied */, b.n !== 1 ? u(mul(a, I(b.d))) /* used only the bottom of the time */ : u(add(a, b)) /* added */], [u(add(rate, I(1))), u(sub(rate, F(1, 2)))]),
                 st: ["Unit rate: divide the distance (or amount) by the time: " + frac(a) + " ÷ " + frac(b) + ".", "To divide by a fraction, multiply by its reciprocal, then simplify."] };
@@ -66,7 +66,7 @@ export const TEMPLATES = [
         make(r) {
             const a = F(r.int(2, 11), r.pick([2, 3, 4])), b = F(r.int(1, 5), r.pick([4, 6, 8])); if (isInt(a) || cmp(b, I(1)) >= 0 || b.d === 1) return null;
             const who = r.pick(NAMES), wall = r.pick(["fence", "wall", "deck"]), t = div(b, a), u = (f) => frac(f) + " hour", ans = u(t);
-            return { q: who + " paints " + frac(a) + " square yards of " + wall + " in " + frac(b) + " hour. How many hours does it take " + who + " to paint 1 square yard?", a: ans,
+            return { q: who + " paints " + frac(a) + plural(a, " square yard", " square yards") + " of " + wall + " in " + frac(b) + " hour. How many hours does it take " + who + " to paint 1 square yard?", a: ans,
                 ch: choices(r, ans, [u(div(a, b)) /* square yards per hour: the other rate */, u(mul(a, b)) /* multiplied */, u(sub(a, b)) /* subtracted */], [u(add(t, F(1, 2))), u(mul(t, I(2)))]),
                 st: ["The question asks for hours per 1 square yard, so time goes on top: hours ÷ square yards.", "Work out " + frac(b) + " ÷ " + frac(a) + " by multiplying by the reciprocal."] };
         } },
@@ -136,13 +136,13 @@ export const TEMPLATES = [
         } },
     { id: "7.2.g04", std: "7.2", part: "c", lvl: 2, name: "The point (1, r) on the graph",
         make(r) {
-            const k = F(r.int(150, 2500), 100), h = r.int(2, 9), y = mul(k, I(h)); if (y.n / y.d > 400 || !decimal(k)) return null;
-            const m = money(k), n = num(k), ctx = r.pick([
+            const which = r.int(0, 3), k = F(r.int(...[[800, 2500], [150, 500], [250, 500], [600, 1500]][which]), 100), h = r.int(2, 9), y = mul(k, I(h)); if (y.n / y.d > 400 || !decimal(k)) return null;
+            const m = money(k), n = num(k), ctx = ([
                 ["hours worked", "pay in dollars", `1 hour of work pays ${m}`, `§1 pays for ${n} hours of work`, `0 hours of work pays ${m}`],
                 ["pounds of grapes", "cost in dollars", `1 pound of grapes costs ${m}`, `§1 buys ${n} pounds of grapes`, `0 pounds of grapes cost ${m}`],
                 ["gallons of gas", "cost in dollars", `1 gallon of gas costs ${m}`, `§1 buys ${n} gallons of gas`, `0 gallons of gas cost ${m}`],
                 ["movie tickets", "cost in dollars", `1 movie ticket costs ${m}`, `§1 buys ${n} movie tickets`, `0 movie tickets cost ${m}`],
-            ]);
+            ])[which];
             const ans = "(1, " + n + "): " + ctx[2];
             return { q: "The graph of a proportional relationship between " + ctx[0] + " (x) and " + ctx[1] + " (y) passes through (" + h + ", " + num(y) + "). Which point is also on the graph, and what does it mean?", a: ans,
                 ch: choices(r, ans, ["(" + n + ", 1): " + ctx[2] /* swapped the coordinates */, "(1, " + n + "): " + ctx[3] /* read the point backward */, "(0, " + n + "): " + ctx[4] /* put the rate at x = 0 */]),
@@ -247,8 +247,8 @@ export const TEMPLATES = [
             const a = r.signed(1, 9), c = r.signed(1, 9), b = r.signed(1, 12), d = r.signed(1, 12); if (a + c === 0 || b + d === 0 || a < 0 && b < 0) return null;
             const ex = lin(I(a), I(b)) + (c < 0 ? " − " : " + ") + coef(I(Math.abs(c))) + plus(I(d)), ans = lin(I(a + c), I(b + d));
             return { q: "Simplify: " + ex, a: ans,
-                ch: choices(r, ans, [lin(I(a + Math.abs(c)), I(b + d)) /* ignored the sign of the x term */, lin(I(a + c), I(b - d)) /* sign of the number */, coef(I(a + b + c + d)) /* combined every term */], [lin(I(a + c + 1), I(b + d)), lin(I(a + c), I(b + d + 2))]),
-                st: ["Like terms: the x terms go together and the numbers go together. Keep each sign with its term.", "Add the x terms (" + coef(I(a)) + " and " + coef(I(c)) + "), then add the numbers (" + b + " and " + d + ")."] };
+                ch: choices(r, ans, [lin(I(a + Math.abs(c)), I(b + d)) /* ignored the sign of the x term */, lin(I(a + c), I(b - d)) /* sign of the number */, (a + b + c + d ? coef(I(a + b + c + d)) : null) /* combined every term */], [lin(I(a + c + 1), I(b + d)), lin(I(a + c), I(b + d + 2))]),
+                st: ["Like terms: the x terms go together and the numbers go together. Keep each sign with its term.", "Add the x terms (" + coef(I(a)) + " and " + coef(I(c)) + "), then add the numbers (" + frac(I(b)) + " and " + frac(I(d)) + ")."] };
         } },
     { id: "7.6.g02", std: "7.6", lvl: 1, name: "Expand: distribute",
         make(r) {
@@ -300,13 +300,13 @@ export const TEMPLATES = [
     /* ================= 7.7 equivalent forms in context ================= */
     { id: "7.7.g01", std: "7.7", lvl: 1, name: "Percent off or added as one expression",
         make(r) {
-            const d = r.int(1, 12) * 5, up = r.next() < 0.5;
-            const q = up ? "A restaurant adds a " + d + "% service fee to every bill. Which expression shows the total for a bill of p dollars?"
-                : "A store takes " + d + "% off every price. Which expression shows the sale price of an item that costs p dollars?";
-            const ans = pdec(up ? 100 + d : 100 - d) + "p";
+            const d = r.int(1, 12) * 5, up = r.next() < 0.5, p = r.pick(["p", "c", "b", "m"]);
+            const q = up ? r.pick(["A restaurant adds a " + d + "% service fee to every bill. Which expression shows the total for a bill of " + p + " dollars?", "A hotel adds a " + d + "% fee to every room price. Which expression shows the total for a room that costs " + p + " dollars?", "A shop marks up every item " + d + "%. Which expression shows the new price of an item that costs " + p + " dollars?"])
+                : r.pick(["A store takes " + d + "% off every price. Which expression shows the sale price of an item that costs " + p + " dollars?", "A coupon gives " + d + "% off any meal. Which expression shows the price of a meal that costs " + p + " dollars?", "Every bike in a shop is marked down " + d + "%. Which expression shows the new price of a bike that costs " + p + " dollars?"]);
+            const ans = pdec(up ? 100 + d : 100 - d) + p;
             return { q, a: ans,
-                ch: choices(r, ans, [pdec(d) + "p" /* the percent part only */, "p " + (up ? "+ " : "− ") + d /* the percent taken as dollars */, pdec(up ? 100 - d : 100 + d) + "p" /* the wrong direction */], [d + "p", "p " + (up ? "− " : "+ ") + pdec(d)]),
-                st: ["p " + (up ? "+" : "−") + " " + pdec(d) + "p is the price " + (up ? "plus" : "minus") + " " + d + "% of it.", "Combine: 1p " + (up ? "+" : "−") + " " + pdec(d) + "p."] };
+                ch: choices(r, ans, [pdec(d) + p /* the percent part only */, p + (up ? " + " : " − ") + d /* the percent taken as dollars */, pdec(up ? 100 - d : 100 + d) + p /* the wrong direction */], [d + p, p + (up ? " − " : " + ") + pdec(d)]),
+                st: [p + " " + (up ? "+" : "−") + " " + pdec(d) + p + " is the price " + (up ? "plus" : "minus") + " " + d + "% of it.", "Combine: 1" + p + " " + (up ? "+" : "−") + " " + pdec(d) + p + "."] };
         } },
     { id: "7.7.g02", std: "7.7", lvl: 2, name: "Two expressions for the same total",
         make(r) {
@@ -318,12 +318,17 @@ export const TEMPLATES = [
         } },
     { id: "7.7.g03", std: "7.7", lvl: 2, name: "What does 1.06a mean?",
         make(r) {
-            const tip = r.next() < 0.4, k = tip ? r.pick([15, 18, 20, 25]) : r.int(4, 9), word = tip ? "tip" : "tax";
-            const big = pdec(100 + k);
-            const ans = "The total is " + (100 + k) + "% of the " + (tip ? "bill" : "price") + ".";
-            return { q: (tip ? "A bill is a dollars. With a " + k + "% tip, the total can be written a + " + pdec(k) + "a or " + big + "a." : "A price is a dollars. With " + k + "% tax, the total can be written a + " + pdec(k) + "a or " + big + "a.") + " What does " + big + "a tell you?", a: ans,
-                ch: choices(r, ans, ["The total is " + k + "% of the " + (tip ? "bill" : "price") + "." /* read the percent part as the total */, "The " + word + " is " + big + " dollars." /* read the coefficient as dollars */, "The total is §" + k + " more than the " + (tip ? "bill" : "price") + "." /* the percent taken as dollars */]),
-                st: ["a + " + pdec(k) + "a is the " + (tip ? "bill" : "price") + " plus " + k + "% of it.", big + " as a percent is " + big + " × 100%."] };
+            const ctx = r.pick([
+                [r.int(2, 9), (k) => "A price is a dollars. With " + k + "% tax", "total", "price", "tax"],
+                [r.int(10, 25), (k) => "A restaurant bill is a dollars. With a " + k + "% tip", "total", "bill", "tip"],
+                [r.int(4, 18) * 5, (k) => "A store pays a dollars for a shirt and marks it up " + k + "%. The price", "price", "cost", "markup"],
+                [r.int(2, 15), (k) => "A worker earns a dollars an hour and gets a " + k + "% raise. The new pay", "new pay", "old pay", "raise"],
+            ]);
+            const [k, lead, tot, base, part] = ctx, big = pdec(100 + k), Tot = tot[0].toUpperCase() + tot.slice(1);
+            const ans = "The " + tot + " is " + (100 + k) + "% of the " + base + ".";
+            return { q: lead(k) + (lead(k).endsWith("pay") || lead(k).endsWith("price") ? " can be written a + " : ", the " + tot + " can be written a + ") + pdec(k) + "a or " + big + "a. What does " + big + "a tell you?", a: ans,
+                ch: choices(r, ans, ["The " + tot + " is " + k + "% of the " + base + "." /* read the percent part as the whole */, "The " + part + " is " + big + " dollars." /* read the coefficient as dollars */, "The " + tot + " is §" + k + " more than the " + base + "." /* the percent taken as dollars */]),
+                st: ["a + " + pdec(k) + "a is the " + base + " plus " + k + "% of it.", Tot + " = " + big + "a. Write " + big + " as a percent: " + big + " × 100%."] };
         } },
     { id: "7.7.g04", std: "7.7", lvl: 2, name: "Perimeter expression from a description",
         make(r) {
@@ -346,14 +351,15 @@ export const TEMPLATES = [
                 ch: choices(r, ans, wrongs),
                 st: ["Distribute " + left + ": multiply " + k + " by x and by " + b + ".", "Or test it: put x = 1 into both expressions and compare."] };
         } },
-    { id: "7.7.g06", std: "7.7", lvl: 3, name: "Up a percent, then down the same percent",
+    { id: "7.7.g06", std: "7.7", lvl: 3, name: "Up one percent, then down another",
         make(r) {
-            const k = r.pick([10, 20, 25, 30, 40, 50]), down1st = r.next() < 0.5;
+            const P = [5, 10, 15, 20, 25, 30, 40, 50, 60], A = r.pick(P), B = r.pick(P), down1st = r.next() < 0.5;
+            const f1 = down1st ? 100 - A : 100 + A, f2 = down1st ? 100 + B : 100 - B;
             const co = (f) => { const s = decimal(f); return s === "1" ? "p" : s + "p"; };
-            const ans = co(F(10000 - k * k, 10000));
-            return { q: "A price p goes " + (down1st ? "down" : "up") + " " + k + "%. Then the new price goes " + (down1st ? "up" : "down") + " " + k + "%. Which expression shows the final price?", a: ans,
-                ch: choices(r, ans, ["p" /* thinks the percents cancel */, co(F(100 - k, 100)) /* only the drop */, co(F(100 + k, 100)) /* only the rise */], [co(F(10000 + k * k, 10000))]),
-                st: ["After the first change the price is " + co(F(down1st ? 100 - k : 100 + k, 100)) + ".", "Multiply that by " + pdec(down1st ? 100 + k : 100 - k) + " for the second change."] };
+            const ans = co(F(f1 * f2, 10000));
+            return { q: "A price p goes " + (down1st ? "down" : "up") + " " + A + "%. Then the new price goes " + (down1st ? "up" : "down") + " " + B + "%. Which expression shows the final price?", a: ans,
+                ch: choices(r, ans, [co(F(f1 + f2 - 100, 100)) /* added and subtracted the percents */, co(F(f2, 100)) /* only the second change */, co(F(f1, 100)) /* only the first change */], ["p", co(F(f1 * f2 + 100, 10000))]),
+                st: ["After the first change the price is " + co(F(f1, 100)) + ".", "The second change is a percent of THAT price: multiply by " + pdec(f2) + "."] };
         } },
 
     /* ================= 7.8 multi-step rational numbers ================= */
@@ -382,7 +388,7 @@ export const TEMPLATES = [
             const v = sub(add(T0, mul(rise, I(h))), D), deg = (f) => num(f) + "°F", ans = deg(v); if (v.n === 0) return null;
             return { q: "At sunrise the temperature is " + deg(T0) + ". It rises " + frac(rise) + "°F each hour for " + h + " hours, then drops " + num(D) + "°F by evening. What is the temperature in the evening?", a: ans,
                 ch: choices(r, ans, [deg(sub(add(T0, rise), D)) /* used one hour of rise */, deg(sub(add(abs(T0), mul(rise, I(h))), D)) /* dropped the negative sign */, deg(add(add(T0, mul(rise, I(h))), D)) /* added the drop */], [deg(add(v, I(1)))]),
-                st: ["Total rise: " + frac(rise) + " × " + h + " (" + frac(rise) + " = " + num(rise) + ").", "Start at " + deg(T0) + ", add the rise, then subtract " + num(D) + "."] };
+                st: ["Total rise: " + frac(rise) + " × " + h + " (" + frac(rise) + " is " + num(rise) + ").", "Start at " + deg(T0) + ", add the rise, then subtract " + num(D) + "."] };
         } },
     { id: "7.8.g04", std: "7.8", lvl: 2, name: "Best estimate",
         make(r) {
@@ -391,7 +397,7 @@ export const TEMPLATES = [
             const est = divide ? -(a0 / b0) : -(a0 * b0), shown = (n) => "about " + frac(I(n));
             const ans = shown(est);
             return { q: "Which is the best estimate of " + num(A) + (divide ? " ÷ " : " × ") + num(B) + "?", a: ans,
-                ch: choices(r, ans, [shown(-est) /* wrong sign */, shown(divide ? -(a0 - b0) : -(a0 + b0)) /* " + (divide ? "subtracted" : "added") + " instead */, shown(est * 10) /* place value slip */], [shown(est - b0)]),
+                ch: choices(r, ans, [shown(-est) /* wrong sign */, shown(divide ? -(a0 - b0) : -(a0 + b0)) /* subtracted or added instead */, shown(est * 10) /* place value slip */], [shown(est - b0)]),
                 st: ["Round each number: " + num(A) + " is close to " + frac(I(-a0)) + " and " + num(B) + " is close to " + b0 + ".", (divide ? "Divide" : "Multiply") + " the rounded numbers. A negative " + (divide ? "÷" : "×") + " a positive is negative."] };
         } },
     { id: "7.8.g05", std: "7.8", lvl: 2, name: "Least or greatest: fractions and decimals",
