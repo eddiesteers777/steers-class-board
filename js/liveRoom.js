@@ -31,11 +31,15 @@ import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=2";
 import { PACK } from "../data/weeks.js?v=64";
+import { withFigures, stripFigures } from "./figures.js?v=3";
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
-const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; };
+const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6b: a [[graph …]] or [[nline …]] in a question is drawn
+/** A question cut to n characters for a list. A picture question (at most about 170 characters) stays whole up to 400, so the
+ *  picture still draws; words only when plain = true (what is saved to Class Data). Plain text questions are cut as before. */
+const clipQ = (t, n, plain) => { const s = String(t == null ? "" : t); if (!s.includes("[[")) return s.slice(0, n); return plain || s.length > 400 ? stripFigures(s).trim().slice(0, n) : s; };
 
 // This Remote's mark as the referee. Kept for the tab's life, so a reload carries on running the game.
 const PAGE = (() => { try { let id = sessionStorage.getItem("anchorboard-live-host"); if (!id) { id = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("anchorboard-live-host", id); } return id; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
@@ -74,10 +78,10 @@ const setKey = (per) => "anchorboard-vset:" + per;
 /** The teacher's last pick for a period on this device ("" when none). */
 /* Nov 30: each week's own sets ("Week 6 Review, 8th Grade"), made from the week file (js/weekSets.js) and listed beside the
    saved ones. Nothing is written until a room opens with one; then it is saved like any other set. */
-let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null, FRESH = null;   // FRESH: js/fresh.js, for fresh-number exit questions (Phase 4b)   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
+let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null, FRESH = null;   // FRESH: js/freshAll.js (text and picture templates, Phase 6b), for fresh-number exit questions (Phase 4b)   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
 function wantBank() {
     if (bankAsked) return; bankAsked = true;
-    import("./fresh.js?v=2").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
+    import("./freshAll.js?v=1").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
     Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
         .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
 }
@@ -728,7 +732,7 @@ const LET = "ABCDE";
 const bankText = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/\{([^{}/]+)\/([^{}/]+)\}/g, "$1/$2").replace(/§/g, "$").trim();
 const bankShown = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/§/g, "$");
 /* Phase 4b (Dec 4): fresh numbers on the exit ticket, picked as "f:<template>#<seed>". The Remote builds the problem
-   (js/fresh.js) and keeps it on the ticket (H.exit.qs); students get only the question and its choices, as with any
+   (js/freshAll.js since Phase 6b: text or picture) and keeps it on the ticket (H.exit.qs); students get only the question and its choices, as with any
    exit question, and the Remote checks the answer. */
 const freshMade = new Map();
 function freshX(key) {
@@ -777,7 +781,7 @@ let frSeeds = {};
 const frSeed = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 /** Fresh numbers for the chosen standard: one new problem per problem type; "New numbers" draws them all again. */
 function freshPicker(p) {
-    if (!FRESH || !FRESH.hasFresh(exStd)) return;
+    if (!FRESH || !FRESH.templatesFor(exStd).length) return;
     const temps = FRESH.templatesFor(exStd).slice().sort((a, b) => a.lvl - b.lvl);
     const head = el("div", "gpbtns vrexpbar");
     head.append(el("b", null, "Fresh numbers for " + exStd), btn("btn ghost", "New numbers", () => { frSeeds = {}; panelSig = ""; drawLivePanel(true); }));
@@ -790,7 +794,7 @@ function freshPicker(p) {
         const on = !!picked, full = !on && exPick.length >= EXIT_MAX;
         const b = btn("vrexpq fresh" + (on ? " on" : ""), null, () => { exPick = on ? exPick.filter((y) => y !== key) : exPick.concat([key]); panelSig = ""; drawLivePanel(true); });
         b.dataset.id = key; b.disabled = full; b.setAttribute("aria-pressed", String(on));
-        b.append(el("i", "vrexpbox", on ? String(exPick.indexOf(key) + 1) : ""), mathEl("span", "vrexpt", q.q), el("small", null, ["", "Level 1 · on-ramp", "Level 2 · on level", "Level 3 · stretch"][t.lvl || 2] + " · new numbers"));
+        b.append(el("i", "vrexpbox", on ? String(exPick.indexOf(key) + 1) : ""), mathEl("span", "vrexpt", q.q), el("small", null, ["", "Level 1 · on-ramp", "Level 2 · on level", "Level 3 · stretch"][t.lvl || 2] + " · new numbers" + (FRESH.isPic(t.id) ? " · picture" : "")));
         g.append(b);
     });
     p.append(g);
@@ -1011,7 +1015,7 @@ function view(id, order) {
 }
 /** A student's own results for their screen after the game: each question they answered, what they wrote when it was wrong, and the answer. */
 function results(p) {
-    return (p.lg || []).slice(-40).map((x) => { const q = H.qs[x.i]; return q ? (x.ok ? { t: String(q.q).slice(0, 200), ok: 1 } : { t: String(q.q).slice(0, 200), ok: 0, y: x.y || "", a: String(q.a).slice(0, 80) }) : null; }).filter(Boolean);
+    return (p.lg || []).slice(-40).map((x) => { const q = H.qs[x.i]; return q ? (x.ok ? { t: clipQ(q.q, 200), ok: 1 } : { t: clipQ(q.q, 200), ok: 0, y: x.y || "", a: String(q.a).slice(0, 80) }) : null; }).filter(Boolean);
 }
 function flush(sends) {
     if (!sends.size) return;
@@ -1081,7 +1085,7 @@ async function saveResults() {
         teams: order.map((p) => ({ n: p.nm, s: p.c, m: [p.nm], ok: p.r, of: p.n })), win: order.map((p, i) => (p.c === best ? i : -1)).filter((i) => i >= 0),
         cats: tried ? (byCategory(null).length ? byCategory(null) : [{ c: "Vault Raid questions", ok: right, of: tried }]) : [], bonus: {},
         // the report: the questions missed most and the wrong answers seen
-        miss: missedList().slice(0, 20).map((x) => ({ q: x.q.q.slice(0, 200), a: x.q.a.slice(0, 60), c: x.q.c || "", ok: x.ok, of: x.n, w: x.w.slice(0, 4) })) };
+        miss: missedList().slice(0, 20).map((x) => ({ q: clipQ(x.q.q, 200), a: x.q.a.slice(0, 60), c: x.q.c || "", ok: x.ok, of: x.n, w: x.w.slice(0, 4) })) };
     r.teams.forEach((t, i) => { t.pct = pctOf(order[i].r, order[i].n); });
     // Each student's score, by category, as a Class Data set, so it shows beside their other scores.
     const roster = (A.rosters()[H.per] || []).filter(Boolean), cats = byCategory(null).map((c) => c.c);
@@ -1122,7 +1126,7 @@ function progressDoc() {
             rd: sends.filter((x) => x.res && x.res[id]).map((x) => (x.res[id].ok ? 1 : 0)),
             ex: ex ? { ok: ex.filter((x) => x.ok).length, of: ex.length } : null };
     }).filter((x) => x.lg.length || x.rd.length || x.ex);
-    const qs = H.qs.map((q, i) => { const t = (H.qst || [])[i] || { n: 0, ok: 0, w: [] }; return { q: String(q.q).slice(0, 160), a: String(q.a).slice(0, 60), c: q.c || "", n: t.n, ok: t.ok, w: t.w.slice().sort((a, b) => b.n - a.n).slice(0, 3) }; });
+    const qs = H.qs.map((q, i) => { const t = (H.qst || [])[i] || { n: 0, ok: 0, w: [] }; return { q: clipQ(q.q, 160, true), a: String(q.a).slice(0, 60), c: q.c || "", n: t.n, ok: t.ok, w: t.w.slice().sort((a, b) => b.n - a.n).slice(0, 3) }; });
     const d = new Date(), day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
     return { id: H.rid, date: day, at: Date.now(), period: H.per, game: "Vault Raid", title: H.title, setId: H.setId || "", qs, st };
 }

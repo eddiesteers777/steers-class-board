@@ -4,8 +4,10 @@
    category per standard, each question with its answer, its four choices and the template's steps. The set is saved
    like any other set, so Vault Raid and every review game play it with no change to how they check answers.
    "Make another" draws new numbers. Tests: tools/fresh/games.test.mjs (every question through Vault Raid's checker).
+   Phase 6b (Dec 4): the picture types too (js/freshPics.js, through js/freshAll.js): a graph or number line in the question,
+   always with its four choices. o.pics = false leaves them out.
 ========================================== */
-import { TEMPLATES, templatesFor, build } from "./fresh.js?v=2";
+import { templatesFor, build, isPic } from "./freshAll.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 
 /** Writing to what a student types: {2/3} -> 2/3, 4{2/3} -> 4 2/3, § -> $ (as js/maker.js fromBank does). */
@@ -18,9 +20,12 @@ export const LEVEL_OPTS = [["sub", "On-ramp + on level"], ["mixed", "Mixed (all 
 
 /** The standards with fresh-number templates that a class follows, in order. */
 export function freshStdsFor(cls) {
-    const list = ((STANDARDS[cls] || {}).standards || []).map((s) => s.code), have = new Set(TEMPLATES.map((t) => t.std));
-    return list.filter((c) => have.has(c));
+    const list = ((STANDARDS[cls] || {}).standards || []).map((s) => s.code);
+    return list.filter((c) => templatesFor(c).length);
 }
+
+/** True when a standard has picture types (a graph or number line). */
+export const freshHasPics = (std) => templatesFor(std).some((t) => isPic(t.id));
 
 /** One fresh problem as a game question: { std, q, a, ch, st, t, lvl }. */
 export function gameQ(p) {
@@ -33,14 +38,14 @@ const shuffle = (arr, seed) => { const a = arr.slice(); let x = hash(seed) || 1;
 const key = (t) => String(t).toLowerCase().replace(/[−–]/g, "-").replace(/\s+/g, "");
 
 /**
- * Fresh questions for a set: n per standard, the problem types taken in turn (shuffled), easiest first, no question or
+ * Fresh questions for a set (o.pics: false = no picture types): n per standard, the problem types taken in turn (shuffled), easiest first, no question or
  * answer repeated within a standard. o: { codes, n, levels ("sub" | "mixed" | "stretch"), seed (any string) }.
  * Returns [{ std, q, a, ch, st, t, lvl }].
  */
 export function freshQuestions(o) {
     const lv = LEVELS[o.levels] || LEVELS.sub, n = Math.max(1, Math.min(12, o.n | 0 || 4)), out = [];
     for (const std of o.codes || []) {
-        const temps = shuffle(templatesFor(std, lv), o.seed + "|" + std);
+        const temps = shuffle(templatesFor(std, lv).filter((t) => o.pics !== false || !isPic(t.id)), o.seed + "|" + std);
         if (!temps.length) continue;
         const mine = [], seenQ = new Set(), seenA = new Set();
         for (let j = 0; mine.length < n && j < n * 3; j++) {   // each type in turn; a type tries new numbers before the next type's turn

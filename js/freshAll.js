@@ -3,7 +3,7 @@
    Assignments use this one list, so a practice skill can mix both kinds and a quiz or test question can be a picture
    type. Text templates live in js/fresh.js; picture templates (a graph or a number line in the question) in
    js/freshPics.js. Their ids never clash (tools/fresh/assign-pics.test.mjs checks), so an id alone says which builds it.
-   Vault Raid, the Question Maker and exit tickets still use js/fresh.js only (they show text, not pictures).
+   Vault Raid exit tickets and the Question Maker use it too since Phase 6b (Dec 4): they draw the pictures.
 ========================================== */
 import * as TEXT from "./fresh.js?v=2";
 import * as PICS from "./freshPics.js?v=1";

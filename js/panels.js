@@ -497,6 +497,8 @@ export const LOOK_PHOTOS = [
     ["ph-scr-twin", "Twin fields", "scr", "Mario Ortiz", "Pexels"], ["ph-scr-night", "Stadium at night", "scr", "Jose David Cortes", "Pexels"],
     ["ph-scr-sunrise", "Ball at sunrise", "scr", "Markus Spiske", "Pexels"], ["ph-scr-ball", "Down the line", "scr", "BOOM Photography", "Pexels"],
     ["ph-scr-lines", "Pitch lines", "scr", "Jan van der Wolf", "Pexels"], ["ph-scr-snow", "Snowy goal", "scr", "Henrikas Mackevicius", "Pexels"],
+    ["ph-scr-bridge", "Stamford Bridge pitch", "scr", "Umberto Andrini"], ["ph-scr-seats", "Chelsea seats", "scr", "Virginia Marinova"],
+    ["ph-scr-crest", "Chelsea FC", "scr", "Pritam Laskar"], ["ph-scr-sign", "Stamford Bridge sign", "scr", "Call Me Fred"],
 ];
 /* A new photo every day: pd-all from every group, pd-<group> from one group. The same photo all day on every screen. */
 export const DAILY_PHOTOS = [["pd-all", "Photo of the day", ""]].concat(PHOTO_SECTIONS.flatMap((s) => s[1].map(([k, n]) => ["pd-" + k, n + ", a new one each day", k])));
