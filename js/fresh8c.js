@@ -171,7 +171,7 @@ export const TEMPLATES = [
             const kind = r.pick(["taxi", "plant", "pool"]); let q, m, b;
             if (kind === "taxi") { b = r.int(2, 9); m = r.int(2, 5); if (m === b) return null; q = "A taxi charges §" + b + " plus §" + m + " per mile. Which function gives the cost y, in dollars, for a ride of x miles?"; }
             else if (kind === "plant") { b = r.int(3, 20); m = r.int(2, 6); q = "A plant is " + b + " cm tall and grows " + m + " cm each week. Which function gives its height y, in cm, after x weeks?"; }
-            else { b = r.int(10, 60) * 10; m = -r.int(2, 9) * 5; q = "A pool holds " + b + " gallons and drains " + -m + " gallons each minute. Which function gives the gallons y left after x minutes?"; }
+            else { b = r.int(4, 14) * 10; m = -r.int(2, 9); q = "A fish tank holds " + b + " gallons and drains " + -m + " gallons each minute. Which function gives the gallons y left after x minutes?"; }
             const E = (u, w) => "y = " + lin(I(u), I(w)), ans = E(m, b);
             return { q, a: ans, ch: choices(r, ans, [E(b, m) /* swapped the start and the rate */, kind === "pool" ? E(-m, b) /* draining written as + */ : E(m, -b) /* sign of the start */, E(m + b, 0) /* added them into one rate */], [E(-m, -b), E(m, 0)]),
                 st: ["The amount that changes each " + (kind === "taxi" ? "mile" : kind === "plant" ? "week" : "minute") + " is the rate: it goes with x.", "The amount at the start (x = 0) is the number added on." + (kind === "pool" ? " Draining makes the rate negative." : "")] };
@@ -235,7 +235,7 @@ export const TEMPLATES = [
     { id: "8.27.g01", std: "8.27", lvl: 1, name: "Distance between two points (whole number)",
         make(r) {
             const [a, b, c] = r.pick(TRIPLES.slice(0, 3)), flip = r.next() < 0.5, dx = (flip ? b : a) * r.sign(), dy = (flip ? a : b) * r.sign();
-            const x1 = r.signed(0, 5), y1 = r.signed(0, 5), U = (n) => n + " units", ans = U(c);
+            const x1 = r.signed(0, 5), y1 = r.signed(0, 5), U = (n) => n + (n === 1 || n === "1" ? " unit" : " units"), ans = U(c);
             return { q: "What is the distance between " + pt(x1, y1) + " and " + pt(x1 + dx, y1 + dy) + "?", a: ans,
                 ch: choices(r, ans, [U(a + b) /* added the legs */, U(c * c) /* forgot the square root */, U(Math.abs(b - a)) /* subtracted the legs */], [U(c + 1), U(a * b)]),
                 st: ["Find how far apart the x's are and how far apart the y's are. Those are the legs of a right triangle.", "a² + b² = c². Find c by taking the square root."] };
@@ -252,7 +252,7 @@ export const TEMPLATES = [
     { id: "8.27.g03", std: "8.27", lvl: 2, name: "Distance to the nearest tenth",
         make(r) {
             const a = r.int(1, 9), b = r.int(1, 9), s = a * a + b * b; if (isSquare(s)) return null;
-            const dx = a * r.sign(), dy = b * r.sign(), x1 = r.signed(0, 6), y1 = r.signed(0, 6), U = (n) => n + " units", ans = U(tenth(Math.sqrt(s)));
+            const dx = a * r.sign(), dy = b * r.sign(), x1 = r.signed(0, 6), y1 = r.signed(0, 6), U = (n) => n + (n === 1 || n === "1" ? " unit" : " units"), ans = U(tenth(Math.sqrt(s)));
             return { q: "What is the distance between " + pt(x1, y1) + " and " + pt(x1 + dx, y1 + dy) + ", to the nearest tenth?", a: ans,
                 ch: choices(r, ans, [U(a + b) /* added the legs */, U(s) /* forgot the square root */, a !== b ? U(tenth(Math.sqrt(Math.abs(a * a - b * b)))) : null /* subtracted the squares */], [U(tenth(Math.sqrt(s) + 1)), U(tenth(Math.sqrt(s) - 1)), U(tenth((a + b) / 2))]),
                 st: ["The legs are " + a + " and " + b + " (the differences of the x's and the y's).", "Add " + a + "² and " + b + "², take the square root, and round to one decimal place."] };
@@ -269,7 +269,7 @@ export const TEMPLATES = [
     { id: "8.27.g05", std: "8.27", lvl: 3, name: "Walking the grid vs. a straight line (error-fix)",
         make(r) {
             const who = r.pick(NAMES), [a, b, c] = r.pick(TRIPLES), flip = r.next() < 0.5, dx = (flip ? b : a) * r.sign(), dy = (flip ? a : b) * r.sign();
-            const x1 = r.signed(0, 6), y1 = r.signed(0, 6), U = (n) => n + " units";
+            const x1 = r.signed(0, 6), y1 = r.signed(0, 6), U = (n) => n + (n === 1 || n === "1" ? " unit" : " units");
             const ans = U(c) + ": the straight line is the hypotenuse.";
             return { q: who + " says the distance from " + pt(x1, y1) + " to " + pt(x1 + dx, y1 + dy) + " is " + (a + b) + " units: " + Math.abs(dx) + " across plus " + Math.abs(dy) + " up or down. What is the straight-line distance, and why?", a: ans,
                 ch: choices(r, ans, [U(a + b) + ": " + who + " is right, the moves add up." /* missed the mistake */, U(c * c) + ": " + a + "² + " + b + "² is the distance." /* no square root */, U(Math.abs(b - a)) + ": subtract the shorter move." /* subtracted */]),
@@ -287,7 +287,7 @@ export const TEMPLATES = [
     /* ===== 8.28: unknown side of a right triangle ===== */
     { id: "8.28.g01", std: "8.28", lvl: 1, name: "Find the hypotenuse",
         make(r) {
-            const [a, b, c] = r.pick(TRIPLES.slice(0, 5)), u = r.pick(["cm", "in", "ft", "m"]), U = (n) => n + " " + u, ans = U(c);
+            const [a0, b0, c0] = r.pick(TRIPLES.slice(0, 5)), k = r.int(1, 3), [a, b] = r.shuffle([a0 * k, b0 * k]), c = c0 * k, u = r.pick(["cm", "in", "ft", "m"]), U = (n) => n + " " + u, ans = U(c);
             return { q: "A right triangle has legs of " + a + " " + u + " and " + b + " " + u + ". How long is the hypotenuse?", a: ans,
                 ch: choices(r, ans, [U(a + b) /* added the legs */, U(c * c) /* forgot the square root */, U(Math.abs(b - a)) /* subtracted */], [U(c + 1), U(a * b)]),
                 st: ["a² + b² = c², where c is the hypotenuse: " + a + "² + " + b + "².", "Take the square root of the sum."] };
@@ -303,7 +303,7 @@ export const TEMPLATES = [
         make(r) {
             const L = r.int(10, 25), d = r.int(2, 8), s = L * L - d * d; if (isSquare(s)) return null;
             const U = (n) => n + " feet", ans = U(tenth(Math.sqrt(s)));
-            return { q: "A " + L + "-foot ladder leans against a wall. Its base is " + d + " feet from the wall. How high up the wall does it reach, to the nearest tenth of a foot?", a: ans,
+            return { q: (L === 11 || L === 18 ? "An " : "A ") + L + "-foot ladder leans against a wall. Its base is " + d + " feet from the wall. How high up the wall does it reach, to the nearest tenth of a foot?", a: ans,
                 ch: choices(r, ans, [U(tenth(Math.sqrt(L * L + d * d))) /* added the squares */, U(L - d) /* subtracted the sides */, U(s) /* forgot the square root */], [U(tenth(Math.sqrt(s) - 1)), U(L)]),
                 st: ["The ladder is the hypotenuse. The wall and the ground are the legs.", "Height² = " + L + "² − " + d + "². Take the square root and round to one decimal place."] };
         } },
@@ -311,7 +311,7 @@ export const TEMPLATES = [
         make(r) {
             const kind = r.pick(["tv", "garden", "field"]); let w, h, u, q;
             if (kind === "tv") { w = r.int(16, 60); h = Math.round(w * 9 / 16) + r.int(-1, 1); u = "inches"; q = "A TV screen is " + w + " inches wide and " + h + " inches tall. How long is its diagonal, to the nearest tenth of an inch?"; }
-            else if (kind === "garden") { w = r.int(4, 20); h = r.int(3, 15); u = "feet"; q = "A rectangular garden is " + w + " feet long and " + h + " feet wide. A path runs corner to corner. How long is the path, to the nearest tenth of a foot?"; }
+            else if (kind === "garden") { h = r.int(3, 15); w = h + r.int(1, 8); u = "feet"; q = "A rectangular garden is " + w + " feet long and " + h + " feet wide. A path runs corner to corner. How long is the path, to the nearest tenth of a foot?"; }
             else { w = r.int(50, 110); h = r.int(30, 70); u = "meters"; q = "A practice field is " + w + " meters long and " + h + " meters wide. How far is it from one corner to the opposite corner, to the nearest tenth of a meter?"; }
             const s = w * w + h * h; if (isSquare(s) || w === h) return null;
             const U = (n) => n + " " + u, ans = U(tenth(Math.sqrt(s)));
@@ -328,7 +328,7 @@ export const TEMPLATES = [
         } },
     { id: "8.28.g06", std: "8.28", lvl: 3, name: "Find and fix the mistake (which side is the hypotenuse)",
         make(r) {
-            const who = r.pick(NAMES), [a, b, c] = r.pick(TRIPLES), [k, o] = r.next() < 0.5 ? [a, b] : [b, a], s = k * k + c * c;
+            const who = r.pick(NAMES), [a, b, c] = r.pick(TRIPLES.slice(0, 5)), [k, o] = r.next() < 0.5 ? [a, b] : [b, a], s = k * k + c * c;
             const ans = o + ": " + c + " is the hypotenuse, so subtract " + k + "² from " + c + "².";
             return { q: "A right triangle has a hypotenuse of " + c + " and a leg of " + k + ". " + who + " wrote " + k + "² + " + c + "² = " + s + ", so the other leg is √" + s + " ≈ " + tenth(Math.sqrt(s)) + ". What is the other leg, and what went wrong?", a: ans,
                 ch: choices(r, ans, [tenth(Math.sqrt(s)) + ": the work is correct." /* missed the mistake */, (c - k) + ": subtract the sides, not the squares." /* subtracted sides */, (c * c - k * k) + ": subtract the squares; that's the leg." /* no square root */]),
@@ -346,7 +346,7 @@ export const TEMPLATES = [
         } },
     { id: "8.30.g02", std: "8.30", lvl: 1, name: "Volume in terms of π (diameter given)",
         make(r) {
-            const rad = r.int(1, 7), d = 2 * rad, h = r.int(2, 12), u = r.pick(["cm", "in", "ft"]), U = (n) => n + "π " + u + "³", ans = U(rad * rad * h);
+            const rad = r.int(1, 7), d = 2 * rad, h = r.int(2, 12), u = r.pick(["cm", "in", "ft"]), U = (n) => (n === 1 ? "" : n) + "π " + u + "³", ans = U(rad * rad * h);
             const shape = r.pick(["can of soup", "water tank", "candle", "drum"]);
             return { q: "A " + shape + " is a cylinder with a diameter of " + d + " " + u + " and a height of " + h + " " + u + ". What is its volume? Leave your answer in terms of π.", a: ans,
                 ch: choices(r, ans, [U(d * d * h) /* used the diameter as the radius */, U(d * h) /* d × h, forgot the square */, U(rad * h) /* forgot to square */], [U(rad * rad), U(2 * rad * rad * h)]),

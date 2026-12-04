@@ -11,6 +11,7 @@ const points = (q) => [...q.matchAll(/\((−?\d+), (−?\d+)\)/g)].map((m) => [m
 const n = (s) => Number(String(s).replace(/−/g, "-"));
 const lead = (s) => n(/^(−?[\d.]+)/.exec(s)[1]);
 /** Rounds to one decimal the way the key should, from the true value. */
+const hyp = (a, b) => Math.sqrt(a * a + b * b);
 const t1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
 /** Both equations hold at the point, the system has exactly one solution, and no other choice holds in both. */
@@ -130,16 +131,16 @@ export const SOLVE = {
         return fits(p.a) && /not at x = 0/.test(p.a) && others(p).every((c) => !fits(c));
     },
     /* ---- 8.27 ---- */
-    "8.27.g01": (p) => { const [[a, b], [c, d]] = points(p.q), D = Math.hypot(c - a, d - b); return Number.isInteger(D) && lead(p.a) === D && / units$/.test(p.a); },
-    "8.27.g02": (p) => { const [[a, b], [c, d]] = points(p.q), D = Math.hypot(c - a, d - b); return Number.isInteger(D) && lead(p.a) === D && / miles$/.test(p.a); },
-    "8.27.g03": (p) => { const [[a, b], [c, d]] = points(p.q), D = Math.hypot(c - a, d - b); return /nearest tenth/.test(p.q) && p.a === t1(D) + " units" && !Number.isInteger(D); },
+    "8.27.g01": (p) => { const [[a, b], [c, d]] = points(p.q), D = hyp(c - a, d - b); return Number.isInteger(D) && lead(p.a) === D && / units?$/.test(p.a); },
+    "8.27.g02": (p) => { const [[a, b], [c, d]] = points(p.q), D = hyp(c - a, d - b); return Number.isInteger(D) && lead(p.a) === D && / miles$/.test(p.a); },
+    "8.27.g03": (p) => { const [[a, b], [c, d]] = points(p.q), D = hyp(c - a, d - b); return /nearest tenth/.test(p.q) && p.a === t1(D) + " units" && !Number.isInteger(D); },
     "8.27.g04": (p) => {
         const [[a, b], [c, d]] = points(p.q), s = (c - a) ** 2 + (d - b) ** 2, m = /^√(\d+)$/.exec(p.a);
         let free = true; for (let k = 2; k * k <= s; k++) if (s % (k * k) === 0) free = false;   // can't be simplified
         return !!m && +m[1] === s && free;
     },
     "8.27.g05": (p) => {
-        const [[a, b], [c, d]] = points(p.q), D = Math.hypot(c - a, d - b), first = (s) => lead(s);
+        const [[a, b], [c, d]] = points(p.q), D = hyp(c - a, d - b), first = (s) => lead(s);
         return Number.isInteger(D) && first(p.a) === D && /hypotenuse/.test(p.a) && others(p).every((c2) => first(c2) !== D);
     },
     "8.27.g06": (p) => {
@@ -147,22 +148,22 @@ export const SOLVE = {
         return ok(p.a) && others(p).every((c) => !ok(c));
     },
     /* ---- 8.28 ---- */
-    "8.28.g01": (p) => { const [, a, b] = /legs of (\d+) \w+ and (\d+) \w+\./.exec(p.q), c = Math.hypot(+a, +b); return Number.isInteger(c) && lead(p.a) === c; },
+    "8.28.g01": (p) => { const [, a, b] = /legs of (\d+) \w+ and (\d+) \w+\./.exec(p.q), c = hyp(+a, +b); return Number.isInteger(c) && lead(p.a) === c; },
     "8.28.g02": (p) => { const [, c, a] = /hypotenuse of (\d+) \w+ and one leg of (\d+)/.exec(p.q), b = Math.sqrt(c * c - a * a); return Number.isInteger(b) && lead(p.a) === b; },
-    "8.28.g03": (p) => { const [, L, d] = /A (\d+)-foot ladder .* base is (\d+) feet/.exec(p.q); return p.a === t1(Math.sqrt(L * L - d * d)) + " feet"; },
+    "8.28.g03": (p) => { const [, L, d] = /An? (\d+)-foot ladder .* base is (\d+) feet/.exec(p.q); return p.a === t1(Math.sqrt(L * L - d * d)) + " feet"; },
     "8.28.g04": (p) => {
         const m = /(\d+) inches wide and (\d+) inches tall|(\d+) feet long and (\d+) feet wide|(\d+) meters long and (\d+) meters wide/.exec(p.q);
         const [w, h] = m.slice(1).filter(Boolean).map(Number), u = / inches/.test(m[0]) ? "inches" : / feet/.test(m[0]) ? "feet" : "meters";
-        return p.a === t1(Math.hypot(w, h)) + " " + u;
+        return p.a === t1(hyp(w, h)) + " " + u;
     },
-    "8.28.g05": (p) => { const [, a, b] = /(\d+) meters long and (\d+) meters wide/.exec(p.q), c = Math.hypot(+a, +b); return Number.isInteger(c) && p.a === (+a + +b - c) + " meters"; },
+    "8.28.g05": (p) => { const [, a, b] = /(\d+) meters long and (\d+) meters wide/.exec(p.q), c = hyp(+a, +b); return Number.isInteger(c) && p.a === (+a + +b - c) + " meters"; },
     "8.28.g06": (p) => {
         const [, c, k] = /hypotenuse of (\d+) and a leg of (\d+)\./.exec(p.q), o = Math.sqrt(c * c - k * k), first = (s) => lead(s);
         return Number.isInteger(o) && first(p.a) === o && others(p).every((s) => first(s) !== o);
     },
     /* ---- 8.30 ---- */
     "8.30.g01": (p, H) => { const m = /radius of (\d+) (\w+) and a height of (\d+)/.exec(p.q); return H.eqNum(p.a, H.qm(H.Q(314, 100), H.Q(m[1] * m[1] * m[3]))) && p.a.endsWith(" " + m[2] + "³"); },
-    "8.30.g02": (p) => { const m = /diameter of (\d+) (\w+) and a height of (\d+)/.exec(p.q), r = m[1] / 2; return p.a === r * r * +m[3] + "π " + m[2] + "³"; },
+    "8.30.g02": (p) => { const m = /diameter of (\d+) (\w+) and a height of (\d+)/.exec(p.q), r = m[1] / 2; const k = r * r * +m[3]; return p.a === (k === 1 ? "" : k) + "π " + m[2] + "³"; },
     "8.30.g03": (p, H) => {
         const m = /(radius|diameter) of (\d+) (\w+) and a height of (\d+)/.exec(p.q), r = m[1] === "radius" ? H.Q(m[2]) : H.Q(m[2], 2n);
         return H.eqNum(p.a, H.qd(H.qm(H.Q(314, 100), H.qm(H.qm(r, r), H.Q(m[4]))), H.Q(3))) && p.a.endsWith(m[3] + "³");
