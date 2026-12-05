@@ -11,10 +11,10 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=23";
+import * as C from "./assignCore.js?v=24";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=15";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=16";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -521,6 +521,7 @@ export async function mountAssign() {
         if (d.type === "fix" && d.fixOf) act.append(btn("btn ghost", "Back to the test", () => { S.id = d.fixOf; S.period = ""; draw(); }));
         act.append(btn("btn ghost asDanger", "Delete", () => remove(d)));
         out.append(act);
+        if (d.code && d.status === "open") out.append(liveBar(d, pers));
         const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + "." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
@@ -689,6 +690,37 @@ export async function mountAssign() {
         const close = btn("btn", "Close", () => dlg.close());
         dlg.onclose = () => { dlg.className = "asPrev"; dlg.onclose = null; };
         dlg.append(head, paper, ctl, a, close); if (!dlg.open) dlg.showModal();
+    }
+    /** Dec 5 (spec 3.6: Magma's START / PAUSE / END, Freeze student screens, Pace students). For one period at a time
+        (S.period). Each tap saves the assignment once; students' pages follow on the listener they already have. */
+    function liveBar(d, pers) {
+        const box = el("div", "asLive"), L = C.liveClean(d.live), mine = L && L.per === S.period ? L : null, n = d.skills.length;
+        const set = (patch) => { d.live = patch === null ? null : Object.assign({}, mine || { per: S.period, st: "wait", fz: false, pace: 0 }, patch, { per: S.period, at: Date.now() }); saveDef(d); };
+        const head = el("div", "asLiveHead");
+        head.append(el("b", null, "Live class"), el("small", null, mine ? { wait: "Students see \"Wait for your teacher\"", go: "Students are working", pause: "Paused: students see \"Eyes up here\"", end: "Ended: students see \"Class is over\"" }[mine.st] + (mine.fz ? " · screens frozen" : "") + (mine.pace ? " · paced to " + mine.pace : "")
+            : L ? "Live for " + L.per + " period now" : "Run this with " + S.period + " period: start, pause, freeze screens and pace them"));
+        box.dataset.st = mine ? mine.st : "off"; box.append(head);
+        const row = el("div", "asLiveRow");
+        if (!mine) {
+            row.append(btn("btn go sm", L ? "Run it with " + S.period + " period instead" : "Run live with " + S.period + " period", () => set({ st: "wait", fz: false, pace: 0 })));
+        } else {
+            if (mine.st === "wait") row.append(btn("btn go sm", "▶ Start", () => set({ st: "go" })));
+            if (mine.st === "go") row.append(btn("btn ghost sm", "❚❚ Pause", () => set({ st: "pause" })));
+            if (mine.st === "pause") row.append(btn("btn go sm", "▶ Resume", () => set({ st: "go" })));
+            if (mine.st === "end") row.append(btn("btn ghost sm", "Start again", () => set({ st: "go" })));
+            if (mine.st === "go" || mine.st === "pause") {
+                const fz = btn("btn " + (mine.fz ? "go" : "ghost") + " sm", mine.fz ? "Unfreeze screens" : "Freeze screens", () => set({ fz: !mine.fz })); fz.setAttribute("aria-pressed", String(mine.fz)); row.append(fz);
+            }
+            if (mine.st !== "end") {
+                const opts = [{ v: 0, label: "No pacing" }].concat(Array.from({ length: Math.max(0, n - 1) }, (_, j) => ({ v: j + 1, label: (C.isTest(d.type) ? "Up to question " : "Up to skill ") + (j + 1) })));
+                const pc = pick("Pace", opts, mine.pace, (v) => set({ pace: +v })); pc.classList.add("asLivePace"); row.append(pc);
+                row.append(btn("btn ghost sm", "■ End", () => set({ st: "end", fz: false })));
+            }
+            row.append(btn("btn ghost sm", "Turn off live", () => set(null)));
+        }
+        box.append(row);
+        if (mine) box.append(el("p", "asNote", "Only " + S.period + " period follows these. " + (C.isTest(d.type) ? "Pacing counts each student's own question order." : "Pacing opens skills from the top of the list.") + " A student who reloads gets the same screen."));
+        return box;
     }
     /** Dec 5 (spec 3.6 "Problem Logs"): one row per attempt in this period, newest first: time, student, right or not,
         skill, the problem, their answer, time to solve, and their work when it was saved. */

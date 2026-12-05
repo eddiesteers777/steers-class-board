@@ -53,6 +53,23 @@ export const TEST_NEW = { shown: "done", sol: "yes", pts: 10 };   // spec 3.4: R
 export const FIX_NEW = { fixNeed: 4, back: 0.5 };                  // spec 3.4: Correction Required 4, Credit Back 50%
 /* Dec 5 (spec section 4, item 9: Magma's per-assignment calculator, not DeltaMath's class-level one). Off unless the
    teacher turns it on for that assignment: the spec gives no default, so nothing changes for assignments made before. */
+/* Dec 5 (spec 3.6: Magma's START / PAUSE / END, Freeze student screens, Pace students). Not Hide results: tests already
+   show nothing until released, and practice needs right or wrong to work (tries, mastery).
+   def.live, set from the results page for one period while a class works on it; null when live controls are off.
+     per   the period it is for (other periods carry on as normal)
+     st    "wait" (not started yet) · "go" · "pause" · "end"
+     fz    screens frozen (the work stays in view but can't be touched)
+     pace  how far students may go: tests, the first `pace` questions; practice, the first `pace` skills (0 = no limit)
+   Students' pages follow it on the same listener they already have on asg/{code}; nothing else is read. */
+export const LIVE_STATES = ["wait", "go", "pause", "end"];
+export function liveClean(l) {
+    if (!l || typeof l !== "object" || !l.per || !LIVE_STATES.includes(l.st)) return null;
+    return { per: String(l.per).slice(0, 12), st: l.st, fz: !!l.fz, pace: Math.max(0, Math.min(200, Math.floor(+l.pace || 0))), at: +l.at || 0 };
+}
+/** The live state for a student in period `per`, or null (no live controls for them). */
+export const liveFor = (pub, per) => { const l = liveClean(pub && pub.live); return l && per && l.per === per ? l : null; };
+/** May a student open item j (test question in shown order, or practice skill) under this live state? */
+export const livePaced = (l, j) => !l || !l.pace || j < l.pace;
 export const CALCS = [{ v: "", label: "No calculator" }, { v: "basic", label: "Basic calculator" }, { v: "sci", label: "Scientific calculator" }];
 export const calcOf = (o) => (o && (o.calc === "basic" || o.calc === "sci") ? o.calc : "");
 export const WORK_NEW = { work: true };                            // spec 3.4/3.5: Show work on for new assignments (Magma's default)
@@ -166,7 +183,7 @@ export function publicDoc(def, names, owner) {
         due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp),
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
-        rel: isTest(def.type) ? (def.rel || "none") : "",
+        rel: isTest(def.type) ? (def.rel || "none") : "", live: liveClean(def.live),
         skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
             gen: (def.type === "practice" && sk.mix !== "bank") || def.type === "fix" ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" })),
         fix: def.type === "fix" ? (def.fix || {}) : null,
