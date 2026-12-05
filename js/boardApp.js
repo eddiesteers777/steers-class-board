@@ -34,7 +34,7 @@ import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=7";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=7";
 import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=9";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
@@ -298,7 +298,7 @@ function slWatch() {
     SL.key = k; SL.lesson = null; SL.ver++; if (slUnsub) { slUnsub(); slUnsub = null; }
     slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
 }
-function slChanged() { if (!synced) return; if (S.screen === "deck") sig = ""; if (S.tools.on.slide) layerSig = ""; if (S.screen === "canvas" && spotPanels()) { push(); return; } render(); }
+function slChanged() { if (!synced) return; if (slEd) { slEdLater = true; return; } if (S.screen === "deck") sig = ""; if (S.tools.on.slide) layerSig = ""; if (S.screen === "canvas" && spotPanels()) { push(); return; } render(); }
 const slLoaded = () => slOn && SL.key === lessonKeyNow() && !!SL.lesson && !!SL.daily;
 const slList = () => (slLoaded() ? showList(SL.daily, SL.lesson) : []);
 /** Whether a lesson has slides to show: its own list once loaded, else the index. */
@@ -359,7 +359,90 @@ function drawDeck(st) {
     const pen = el("button", "deckpen"); pen.type = "button"; pen.setAttribute("aria-pressed", String(slPen)); pen.title = slPen ? "Stop drawing" : "Draw on this slide"; pen.setAttribute("aria-label", pen.title); pen.innerHTML = wbIcon("pen");
     pen.onclick = () => { slPen = !slPen; sig = ""; render(); }; box.appendChild(pen);
     box.appendChild(el("span", "deckcount", (dn.i + 1) + " / " + dn.list.length + (steps ? " \u00b7 " + (at < steps ? "more on Next" : "all shown") : "")));
+    slEditable(box, r, dn.s);
     bindCanvas(); sizeCanvas();
+}
+
+/* ---------- Change a slide's words right on the board (Dec 1, Eddie: "is there a way to make it where I can edit the text
+   on the main slides") ----------
+   Tap the words in a block (Bell Ringer, Agenda, Supplies, Reminders, Learning Target, This Week, a title...) and type.
+   Done (or a tap anywhere else) saves; Cancel or Escape puts the words back. The change is saved into that lesson's own
+   slides (slides/<week>|<class>|<day>), so other days, other classes and past weeks never change, and Slides shows it too.
+   A live field ({{agenda}}) becomes the words typed, for that lesson only. Every-day slides open every lesson, so they are
+   changed in Slides instead. A linked TV screen, the sub page and drawing never edit (the Board Builder sample, ?demo, edits its own copy). */
+let slEd = null, slEdLater = false, slEdUndo = null;
+const slCanEdit = () => signedIn && (mode !== "sub" || !!studio) && !tvView && !(store && store.isScreen && store.isScreen());
+/** Which pieces can be typed in: a text box or glass block with words (not the timer block, not a bare line or shape). */
+const slTextEl = (e) => e && e.k === "bx" && !e.tm && !!(e.html || e.hd);
+function slEditable(box, root, slide) {
+    if (!slCanEdit() || !slide) return;
+    box.classList.add("sledon");
+    root.querySelectorAll(".sle[data-id]").forEach((n) => { const e = slide.els.find((x) => x.id === n.dataset.id); if (slTextEl(e) && n.querySelector(".sltxi")) { n.dataset.ed = "1"; n.title = "Tap to change the words"; } });
+    box.addEventListener("click", (ev) => {
+        if (slEd || !root.isConnected || ((S.screen === "deck" && slPen) || spotDraw) || ev.target.closest("button,a,input,select,textarea,.sledbar,.slednote")) return;
+        let n = root.contains(ev.target) ? ev.target.closest('.sle[data-ed="1"]') : null;
+        // Spotlight keeps its (resting) drawing layer over the slide: a tap on the bare layer looks under it for the words
+        if (!n && (ev.target.tagName === "CANVAS" || ev.target.classList.contains("cv"))) n = (document.elementsFromPoint(ev.clientX, ev.clientY) || []).map((x) => x.closest && x.closest('.sle[data-ed="1"]')).find((x) => x && root.contains(x)) || null;
+        if (!n) return;
+        ev.stopPropagation(); slEdStart(box, n, slide);
+    });
+}
+function slEdStart(box, n, slide) {
+    if (slide.daily) { slEdNote(box, "This slide shows every day. Change it in Slides (Board Builder), or make a copy for this lesson there."); return; }
+    if (!slLoaded() || !SL.lesson || !SL.lesson.slides.some((x) => x.id === slide.id)) { slEdNote(box, "Still getting this lesson's slides. Try again in a moment."); return; }
+    const inner = n.querySelector(".sltxi"); if (!inner) return;
+    slEd = { box, n, inner, sid: slide.id, eid: n.dataset.id, key: SL.key, was: inner.innerHTML };
+    n.classList.add("sleding"); inner.contentEditable = "true"; inner.spellcheck = true;
+    const bar = el("div", "sledbar"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Changing the words");
+    bar.appendChild(el("span", "sledhint", "Type the new words. Saved for " + (FULL[S.day] || "this day") + ", " + ((L() && L().label) || S.cls) + " only."));
+    const ok = el("button", "sledok", "Done"), no = el("button", "sledno", "Cancel"); ok.type = no.type = "button";
+    [ok, no].forEach((b) => b.addEventListener("pointerdown", (e) => e.preventDefault()));   // keep the typing open until the tap lands
+    ok.onclick = (e) => { e.stopPropagation(); slEdEnd(true); }; no.onclick = (e) => { e.stopPropagation(); slEdEnd(false); };
+    bar.append(no, ok); box.appendChild(bar); slEd.bar = bar;
+    inner.addEventListener("keydown", (e) => {
+        e.stopPropagation();   // arrows, Space, "m", Ctrl+Z stay in the words, not the board
+        if (e.key === "Escape") { e.preventDefault(); slEdEnd(false); }
+        else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); slEdEnd(true); }
+    });
+    inner.addEventListener("blur", () => { setTimeout(() => { if (slEd && slEd.inner === inner && document.activeElement !== inner) slEdEnd(true); }, 120); });
+    inner.focus();
+    try { const r = document.createRange(); r.selectNodeContents(inner); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) { /* caret stays where the tap put it */ }
+}
+/** Finish typing: save (keep) or put the words back. */
+function slEdEnd(keep) {
+    const ed = slEd; if (!ed) return; slEd = null;
+    ed.inner.contentEditable = "false"; ed.n.classList.remove("sleding"); if (ed.bar) ed.bar.remove();
+    const html = sanitizeHtml(ed.inner.innerHTML).replace(/(<br>)+$/, ""), same = html === sanitizeHtml(ed.was);
+    if (keep && !same) slEdSave(ed, html);
+    if (!keep || same) { sig = ""; slLast = ""; }
+    if (slEdLater || !keep || same) { slEdLater = false; render(); }
+}
+function slEdSave(ed, html) {
+    if (ed.key !== SL.key || !SL.lesson) { slEdNote(ed.box, "The lesson changed before that saved. Nothing was changed."); return; }
+    const prev = SL.lesson, deck = cleanDeck(JSON.parse(JSON.stringify(prev))), s = deck.slides.find((x) => x.id === ed.sid), e = s && s.els.find((x) => x.id === ed.eid);
+    if (!e) return;
+    e.html = html;
+    slEdWrite(ed.key, deck, prev);
+    slEdUndo = { key: ed.key, deck: prev, until: Date.now() + 8000 };
+    slEdNote(ed.box, "Saved for " + (FULL[S.day] || "this day") + ", " + ((L() && L().label) || S.cls) + " only.", true);
+}
+function slEdWrite(key, deck, prev) {
+    const body = Object.assign(cleanDeck(deck), { at: Date.now(), by: "board" }); if (deck.nod) body.nod = true;
+    if (SL.key === key) { SL.lesson = cleanDeck(body); if (body.nod) SL.lesson.nod = true; SL.ver++; sig = ""; slLast = ""; render(); }
+    Promise.resolve(store.save("slides/" + key, body)).catch(() => {
+        if (SL.key === key && prev) { SL.lesson = prev; SL.ver++; sig = ""; render(); }
+        slEdNote(null, "That change did not save (no connection?). The words went back.");
+    });
+}
+/** A short note at the top of the slide; undo: an Undo button for the change just saved. */
+function slEdNote(box, text, undo) {
+    // on the page, not in the slide: the slide is drawn again when the save comes back
+    const st = (box && box.isConnected ? box : $("screenHost")); if (!st) return;
+    document.querySelectorAll(".slednote").forEach((x) => x.remove());
+    const r = st.getBoundingClientRect(), n = el("div", "slednote"); n.setAttribute("role", "status"); n.appendChild(el("span", null, text));
+    n.style.left = (r.left + r.width / 2) + "px"; n.style.top = (r.top + 10) + "px"; const host = document.body;
+    if (undo) { const u = el("button", null, "Undo"); u.type = "button"; u.onclick = (e) => { e.stopPropagation(); const x = slEdUndo; slEdUndo = null; n.remove(); if (x && Date.now() < x.until + 2000) slEdWrite(x.key, x.deck, null); }; n.appendChild(u); }
+    host.appendChild(n); setTimeout(() => n.remove(), undo ? 8000 : 5000);
 }
 /** The Remote: the open slide's notes for the teacher, under Next and Back (never on the board). */
 function deckNotes() {
@@ -965,6 +1048,7 @@ function render() {
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
     if (ns === sig) { if (S.screen === "steps") stepsSync(); renderLayer(); tick(); tickTools(toolApi); placeCard(); return; }
+    if (slEd) slEdEnd(true);   // the board moved on (Next, another lesson) while typing: keep what was typed
     sig = ns;
     if (S.screen !== "seats") seatLast = "";
     if (stepPlayer) { stepPlayer.destroy(); stepPlayer = null; stepFor = ""; }
@@ -1928,6 +2012,7 @@ function drawSpot(st) {
         const steps = revealSteps(sl), at = Math.min(S.sstep, steps), was = slLast.split(":"), fresh = at && was[0] === sl.id && +was[1] === at - 1 ? at : 0; slLast = sl.id + ":" + at;
         const r = renderSlide(sl, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
         r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r);
+        if (studio || rspotOn) slEditable(box, r, sl);   // the projected board draws on its Spotlight screens: no typing there
     } else if (sc && sc.sl && slLoaded()) { const g = el("p", "spotgone", "This slide was deleted in Slides. The screen keeps its panels and drawing."); box.appendChild(g); }
     const cv = makeCv(); cv.classList.add("spotink");
     if ((studio || rspotOn) && !spotDraw) cv.classList.add("drawoff");
