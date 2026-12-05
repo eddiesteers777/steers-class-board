@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=19";
+import * as C from "./assignCore.js?v=20";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=11";
-import { sendToProgress, sigOf } from "./asgSync.js?v=8";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=12";
+import { sendToProgress, sigOf } from "./asgSync.js?v=9";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -138,8 +138,14 @@ export async function mountAssign() {
             if (C.isTest(t) && !d.code) { if (o.shown === undefined) o.shown = C.TEST_NEW.shown; if (o.sol === undefined) o.sol = C.TEST_NEW.sol; }
             if (C.isTest(t) && !was) d.skills.forEach((sk) => { if ((+sk.w || 1) === 1) sk.w = C.TEST_NEW.pts; });
             if (!C.isTest(t) && was) d.skills.forEach((sk) => { if (+sk.w === C.TEST_NEW.pts) sk.w = 1; });
+            if (d.paper) { delete d.paper; d.skills = []; }
             draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label), el("small", null, C.TYPES[t].blurb)); kinds.append(b); });
-        if (d.type === "fix") kinds.append(chip("Test corrections", "t-fix"));
+        if (d.type === "fix" && d.fixOf) kinds.append(chip("Test corrections", "t-fix"));
+        else if (!d.code || C.isPaper(d)) {
+            // Dec 5 (spec 1.6 "Unlinked"): corrections for a test given on paper
+            const on = C.isPaper(d), b = btn("asKind" + (on ? " on" : ""), null, () => { if (on) return; d.type = "fix"; d.skills = []; d.paper = { qs: Array.from({ length: 10 }, () => ({ pts: 10, std: "" })), le: "lost" }; Object.assign(o, C.PAPER_NEW, { example: true, stuck: true, tries: 2 }); draw(); });
+            b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.append(el("b", null, "Paper test corrections"), el("small", null, "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed.")); kinds.append(b);
+        }
         wrap.append(sec("1", "What kind", kinds));
         // 2. who
         const who = el("div", "asWho");
@@ -155,14 +161,18 @@ export async function mountAssign() {
         due.append(dd, lateDates(d), lock); who.append(due);
         wrap.append(sec("2", "Who and when", who));
         // 3. skills
-        if (d.type !== "fix") wrap.append(sec("3", test ? "Questions (one per skill)" : "Skills", skillsBuilder(d)));
+        if (C.isPaper(d)) wrap.append(sec("3", "The paper test's questions", paperBuilder(d)));
+        else if (d.type !== "fix") wrap.append(sec("3", test ? "Questions (one per skill)" : "Skills", skillsBuilder(d)));
         else wrap.append(sec("3", "Questions", el("p", "asNote", "Each student gets back only the questions they missed on " + (d.fixOf || "the test") + ", the same problem they saw.")));
         // 4. settings
         const st = el("div", "asOpts");
         if (!test) {
             if (d.type === "practice") st.append(num("Required: right answers needed per skill", o.need, 1, 10, (v) => { o.need = v; }), num("Most problems per skill (0 = no limit)", o.cap, 0, 40, (v) => { o.cap = v; }),
                 pick("Penalty for a miss (lowers the score, never the grade)", C.PENALTIES.map((v) => ({ v, label: v ? v + " off" : "No penalty" })), C.penaltyOf(o), (v) => { o.penalty = +v; }));
-            if (d.type === "fix") st.append(num("Correction Required: right answers needed per missed question", C.fixNeed(d), 1, 10, (v) => { o.fixNeed = v; }));
+            if (d.type === "fix") st.append(num(C.isPaper(d) ? "Correction Required: right answers needed for a standard missed on 1 question" : "Correction Required: right answers needed per missed question", C.fixNeed(d), 1, 10, (v) => { o.fixNeed = v; }));
+            if (C.isPaper(d)) st.append(num("Add: more right answers for each extra question missed on the same standard", C.fixAdd(d), 0, 10, (v) => { o.fixAdd = v; }),
+                pick("Students type the points they", [{ v: "lost", label: "Lost on each question" }, { v: "earned", label: "Earned on each question" }], d.paper.le, (v) => { d.paper.le = v; }),
+                num("Most problems per standard (0 = no limit)", o.cap || 0, 0, 60, (v) => { o.cap = v; }));
             st.append(num("Tries per problem (multiple choice always gets 1)", o.tries, 1, 3, (v) => { o.tries = v; }));
             if (d.type === "practice") st.append(chk("Show a \"See an example\" button", o.example, (v) => { o.example = v; }));
             st.append(chk("Allow \"Still stuck?\" (shows how to solve it; that problem won't count)", o.stuck, (v) => { o.stuck = v; }));
@@ -180,11 +190,11 @@ export async function mountAssign() {
         }
         wrap.append(sec("4", "Settings", st));
         // footer
-        const est = el("p", "asEst"); est.textContent = d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
+        const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points · " + new Set(d.paper.qs.map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.std) ? " · pick a standard for every question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
         const foot = el("div", "asFoot"); foot.append(est);
         const fb = el("div", "asFootBtns");
         fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
-        const go = btn("btn go", d.status === "open" ? "Save changes" : "Assign it", () => saveDraft(true)); go.disabled = !d.skills.length || !d.periods.length; fb.append(go);
+        const go = btn("btn go", d.status === "open" ? "Save changes" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length) || !d.periods.length; fb.append(go);
         foot.append(fb); wrap.append(foot);
         if (S.err) wrap.append(el("p", "asErr", S.err));
         out.append(wrap);
@@ -206,6 +216,40 @@ export async function mountAssign() {
         if (d.late.length < 5) box.append(btn("btn ghost sm", "Add late date", () => { const last = d.late.length ? +d.late[d.late.length - 1].at || d.due : d.due; d.late.push({ at: last + 864e5, pct: "" }); draw(); }));
         box.append(el("small", "asNote", d.late.length ? "Students can still reach 100% complete. Work after the due time earns the late date's %; after the last late date it doesn't count toward the grade." : "No late dates: work after the due time counts in full."));
         return box;
+    }
+    /** Dec 5: the paper test's questions: points and a standard each. Each standard becomes a skill with the bank's
+        problems and fresh numbers (made on save). */
+    const paperReady = (d) => d.paper.qs.length > 0 && d.paper.qs.every((q) => q.std && +q.pts > 0) && !!D.bank;
+    function paperBuilder(d) {
+        const box = el("div", "asPaper"), P = d.paper, STD = (STANDARDS[d.cls] || { standards: [] }).standards;
+        const top = el("div", "asPaperTop");
+        top.append(num("How many questions", P.qs.length, 1, 50, (v) => { while (P.qs.length < v) P.qs.push({ pts: (P.qs[P.qs.length - 1] || {}).pts || 10, std: (P.qs[P.qs.length - 1] || {}).std || "" }); P.qs.length = v; draw(); }));
+        top.append(btn("btn ghost sm", "Same standard for all", () => { const s0 = (P.qs.find((q) => q.std) || {}).std; if (s0) P.qs.forEach((q) => { q.std = s0; }); draw(); }));
+        top.append(btn("btn ghost sm", "Same points for all", () => { const p0 = +(P.qs[0] || {}).pts || 10; P.qs.forEach((q) => { q.pts = p0; }); draw(); }));
+        box.append(top);
+        const list = el("div", "asPaperQs");
+        P.qs.forEach((q, j) => {
+            const row = el("div", "asPaperQ"); row.append(el("b", null, "Q" + (j + 1)), mini("Points", q.pts, 1, 100, (v) => { q.pts = v; }));
+            const l = el("label", "asMini"); l.append(el("span", null, "Standard")); const sel = el("select"); const o0 = el("option", null, "Pick one"); o0.value = ""; sel.append(o0);
+            STD.forEach((x) => { const op = el("option", null, x.code); op.title = x.text; op.value = x.code; op.selected = x.code === q.std; sel.append(op); });
+            sel.onchange = () => { q.std = sel.value; if (sel.value) P.qs.forEach((y, jj) => { if (jj > j && !y.std) y.std = sel.value; }); draw(); }; l.append(sel); row.append(l);
+            list.append(row);
+        });
+        box.append(list);
+        const total = C.paperTotal(d), stds = [...new Set(P.qs.map((q) => q.std).filter(Boolean))];
+        box.append(el("p", "asNote", total + " points in all · " + stds.length + (stds.length === 1 ? " standard" : " standards") + (stds.length ? " (" + stds.join(", ") + ")" : "") + ". Students practice only the standards they lost points on: Correction Required right for one missed question, plus Add for each more question on that standard. Problems come from the bank and fresh numbers."));
+        if (!D.bank) box.append(el("p", "asNote", "Loading the standards bank…"));
+        return box;
+    }
+    /** One skill per standard on the paper test, with the bank's problems for this class and its fresh-number types. */
+    function paperSkills(d) {
+        const stds = [...new Set(d.paper.qs.map((q) => q.std).filter(Boolean))], STD = (STANDARDS[d.cls] || { standards: [] }).standards;
+        d.skills = stds.map((code) => {
+            const have = (d.skills || []).find((sk) => sk.std === code); if (have) return have;
+            const s0 = STD.find((x) => x.code === code) || { text: "" };
+            const pool = (D.bank || []).filter((x) => x.std === code && inClass(x, d.cls)).map(C.cleanItem), gen = templatesFor(code).map((t) => t.id);
+            return Object.assign({ k: "p" + uidOf(), w: 1, pin: -1, src: "bank:" + code, name: code + " " + short(s0.text.split(/[,;.:]/)[0], 70), std: code, pool }, gen.length ? { gen, mix: pool.length ? "mix" : "fresh" } : {});
+        });
     }
     const sec = (n, h, body) => { const s = el("section", "asSec"); const hh = el("h2"); hh.append(el("span", "asNum", n), document.createTextNode(h)); s.append(hh, body); return s; };
     function num(label, v, min, max, fn) { const l = el("label", "asField asNumF"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
@@ -335,6 +379,7 @@ export async function mountAssign() {
     /* ---------- save and assign ---------- */
     async function saveDraft(assign) {
         const d = S.draft; S.err = "";
+        if (C.isPaper(d)) { paperSkills(d); if (!d.title.trim()) d.title = "Test corrections"; }
         if (!d.title.trim()) d.title = autoTitle(d);
         remember("defaults", JSON.stringify(Object.assign({}, d.opts, { pass: "", dv: 2 })));
         if (!d.id) { d.id = uidOf(); d.at = Date.now(); }
@@ -495,6 +540,7 @@ export async function mountAssign() {
     /** Every attempt, in order, with "Count it" for an answer the key missed. */
     function history(d, r) {
         const box = el("div", "asHist"), check = C.keyCheck(d);
+        if (C.isPaper(d)) box.append(paperEntryBox(d, r));
         if (C.isTest(d.type)) {
             const shown = C.shownFor(d, r);
             r.parts.forEach((x, k) => { const sk = d.skills[k], it = C.itemAt(sk, shown[k]); const row = el("div", "asAtt " + (x.y ? (x.ok ? "ok" : "no") : ""));
@@ -527,6 +573,24 @@ export async function mountAssign() {
             if (Object.keys(mine).length) d.ov[r.key] = mine; else delete d.ov[r.key];
             await saveDef(d); if (d.rel && d.rel !== "none" && C.shownOf(d) === "none") await release(d, d.rel, true); };
         l.append(i, document.createTextNode(" / " + x.w + " pts")); return l;
+    }
+    /** Dec 5: what a student typed from their paper test, and the teacher's fix of it (it must add up too). */
+    function paperEntryBox(d, r) {
+        const e = r.paper || C.paperEntry(d, r), qs = d.paper.qs, total = C.paperTotal(d), earned = d.paper.le === "earned";
+        const box = el("div", "asPaperEntry");
+        box.append(el("b", null, e.ok ? "Test score " + e.score + " of " + total + " (" + C.pct(e.T) + ")" + (e.by === "teacher" ? ", fixed by you" : ", typed by the student") : e.err === "none" ? "No test numbers typed yet" : "The numbers typed don't add up yet"));
+        const f = el("form", "asPaperFix"), vals = e.q || [], ins = [];
+        const add = (label, v, max) => { const l = el("label", "asMini"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = 0; i.max = max; i.step = "any"; i.value = v == null ? "" : v; l.append(i); f.append(l); return i; };
+        const ti = add("Score", e.t != null ? e.t : "", total);
+        qs.forEach((q, j) => ins.push(add("Q" + (j + 1) + (earned ? " earned" : " lost"), vals[j], q.pts)));
+        const msg = el("small", "asWarn");
+        const sv = btn("btn ghost sm", "Save my fix", async () => {
+            const chk2 = C.paperCheck(d, ti.value, ins.map((i) => i.value)); if (!chk2.ok) { msg.textContent = chk2.err === "total" ? "Those don't add up to the score." : "Check the numbers."; return; }
+            d.pov = Object.assign({}, d.pov, { [r.key]: { t: +ti.value, q: ins.map((i) => +i.value) } }); await saveDef(d); });
+        f.append(sv); if (d.pov && d.pov[r.key]) f.append(btn("btn ghost sm", "Use the student's numbers", async () => { const p2 = Object.assign({}, d.pov); delete p2[r.key]; d.pov = p2; await saveDef(d); }));
+        f.onclick = (ev) => ev.stopPropagation(); f.onsubmit = (ev) => ev.preventDefault();
+        box.append(f, msg);
+        return box;
     }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;
@@ -625,8 +689,9 @@ export async function mountAssign() {
         const metas = (D.index || []).filter((m) => m.status !== "draft" && (m.periods || []).includes(S.table)).sort((a, b) => (a.at || 0) - (b.at || 0));
         metas.forEach((m) => def(m.id));
         const roster = V.shortNames((D.rosters[S.table] || []).filter(Boolean));
-        const list = metas.map((m) => D.defs.get(m.id)).filter((d) => d && d.type !== "fix").map((d) => {
-            const rs = ((d.res && d.res.rows) || []).filter((r) => r.per === S.table).map((r) => ({ ni: r.ni, nm: r.nm, started: !!r.s, grade: r.g, complete: r.c, withFix: r.fx != null ? r.fx : null }));
+        // Dec 5: corrections for a paper test show as that test's column (typed score → new test grade)
+        const list = metas.map((m) => D.defs.get(m.id)).filter((d) => d && (d.type !== "fix" || C.isPaper(d))).map((d) => {
+            const rs = ((d.res && d.res.rows) || []).filter((r) => r.per === S.table).map((r) => (C.isPaper(d) ? { ni: r.ni, nm: r.nm, started: !!r.s && r.b != null, grade: r.b, complete: r.c, withFix: r.after } : { ni: r.ni, nm: r.nm, started: !!r.s, grade: r.g, complete: r.c, withFix: r.fx != null ? r.fx : null }));
             return { def: d, rows: rs };
         });
         if (!list.length) { out.append(empty("No results for " + S.table + " period yet", "Assign something to this period. Each assignment becomes a column here, with grade and complete for every student.", "New assignment", startDraft)); return; }
