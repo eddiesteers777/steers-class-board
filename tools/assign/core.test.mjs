@@ -275,3 +275,10 @@ const pub2=C.publicDoc(Object.assign({},def,{opts:{pass:"Lion"}}),{},"uid"); ass
     console.log("ok follow-up groups");
 }
 console.log("ok");
+// Dec 5: calculator per assignment (off unless set)
+{ const base = { id: "c1", title: "T", type: "practice", code: "111111", opts: { need: 2 }, skills: [] };
+  assert.equal(C.publicDoc(base, {}, "u").opts.calc, "");
+  assert.equal(C.publicDoc(Object.assign({}, base, { opts: { need: 2, calc: "sci" } }), {}, "u").opts.calc, "sci");
+  assert.equal(C.publicDoc(Object.assign({}, base, { opts: { need: 2, calc: "graph" } }), {}, "u").opts.calc, "");
+  assert.equal(C.calcOf({ calc: "basic" }), "basic"); assert.equal(C.calcOf(null), "");
+  console.log("ok calculator setting"); }

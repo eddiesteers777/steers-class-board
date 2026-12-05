@@ -97,3 +97,16 @@
 .dnote,.dnotes{border-left:5px solid var(--blue);background:var(--card,#fff);border-radius:12px;padding:10px 14px;margin:8px 0}
 .dnote b,.dnotes b{display:block;font-size:.9rem;margin-bottom:2px}
 .dnote p,.dnotes p{margin:2px 0;line-height:1.4}
+/* Dec 5: the assignment's calculator */
+.dcalc{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.dcalcTg{font:inherit;font-weight:700;font-size:.95rem;padding:8px 14px;border-radius:12px;border:1.5px solid var(--c-line,#C9D3E4);background:var(--c-surface,#fff);color:var(--c-ink,#14213D);cursor:pointer}
+.dcalc.open{width:min(360px,100%);padding:10px;border-radius:16px;background:var(--c-surface,#fff);border:1.5px solid var(--c-line,#C9D3E4)}
+.dcalcScr{width:100%;box-sizing:border-box;border-radius:12px;background:#0B2559;color:#fff;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.dcalcIn{all:unset;width:100%;font-size:1.3rem;font-weight:600;text-align:right;min-height:1.6em}
+.dcalcOut{font-size:.9rem;text-align:right;opacity:.85;min-height:1.2em}
+.dcalcOut.err{color:#FFB4B4;opacity:1}
+.dcalcKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+.dcalcK{font:inherit;font-size:1.1rem;font-weight:700;min-height:44px;border-radius:10px;border:1px solid var(--c-line,#C9D3E4);background:var(--k-sub,#EEF1F6);color:var(--c-ink,#14213D);cursor:pointer}
+.dcalcK.op{background:#F2B33D;border-color:#E0A12C;color:#2B1D00}
+.dcalcK.ac{color:#C62828}
+.dcalcK:active{transform:translateY(1px)}

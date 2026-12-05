@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=22";
+import * as C from "./assignCore.js?v=23";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=14";
-import { sendToProgress, sigOf } from "./asgSync.js?v=10";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=15";
+import { sendToProgress, sigOf } from "./asgSync.js?v=11";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -243,6 +243,8 @@ export async function mountAssign() {
                 ". Results are sent while this page is open on your Chromebook or phone." + ((o.sol || "yes") !== "no" && sv === "done" ? " Heads up: with solutions on, a student who finishes early sees the answers before other periods take it." : "")));
             st.append(el("p", "asNote", "Each student gets their own problem from each skill's pool, unless you pick one problem for everyone."));
         }
+        // Dec 5 (spec section 4, item 9): a calculator for this assignment only
+        if (!C.isPaper(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
         st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
         wrap.append(sec("4", "Settings", st));
