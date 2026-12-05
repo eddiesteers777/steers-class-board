@@ -232,3 +232,10 @@ main>.field select,#out>.field select{max-width:520px;width:100%}
 .pgEmpty{max-width:none;text-align:center;padding:44px 24px}
 .pgEmpty p{max-width:60ch;margin-left:auto;margin-right:auto}
 .pgEmpty .gbRow{justify-content:center}
+
+/* Dec 5 formatting audit, P2/P3 */
+/* Data screens use more of a wide desktop (pages with body.wideData: Students, Assignments, Gradebook, Fact Blitz) */
+@media (min-width:1440px){body.wideData main{max-width:1360px}}
+/* Students: the trend line is big enough to read, on a soft panel */
+.pgRowTrend .pgSpark{width:100%;max-width:150px;height:38px;background:var(--k-sub,#F3F6FB);border-radius:8px}
+html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}

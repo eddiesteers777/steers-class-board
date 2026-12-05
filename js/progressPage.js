@@ -114,6 +114,7 @@ export async function mountProgress() {
         if (D.index == null || D.pindex == null || [...D.imports.values()].some((x) => x === null)) { out.replaceChildren(skeleton()); return; }
         const M = model(), withData = M.P.students.filter((r) => r.sets.length || r.effort.games || r.games.played);
         out.replaceChildren();
+        const oldOrder = document.getElementById("pgOrderF"); if (oldOrder) oldOrder.remove();   // Dec 5 audit: Order lives in the settings row only on Students
         if (!(D.rosters[S.period] || []).length) out.appendChild(empty("No class list for " + S.period + " period yet.", "Progress joins every score to a roster name. Add the class on the Rosters page first.", "Open Rosters", "rosters.html"));
         else if (!withData.length) out.appendChild(empty("No results for " + S.period + " period yet.", "Bring in a quiz, exit ticket or app report on Class Data, or play Vault Raid with “Save results to Class Data” on. Progress builds from there.", "Open Class Data", "data.html"));
         else ({ today, class: classView, students, ready: readiness, questions }[S.view] || today)(out, M);
@@ -223,7 +224,10 @@ export async function mountProgress() {
         const { P, cut } = M;
         const bar = el("div", "pgBarRow"), sel = el("select"), lab = el("label", "field"); lab.append(el("span", null, "Order"), sel);
         [["need", "Needs help first"], ["growth", "Most growth first"], ["name", "Name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; sel.appendChild(o); });
-        sel.value = S.sort; sel.onchange = () => { S.sort = sel.value; draw(); }; bar.appendChild(lab); out.appendChild(bar);
+        sel.value = S.sort; sel.onchange = () => { S.sort = sel.value; draw(); };
+        // Dec 5 audit: one aligned settings row. With the Students shell, Order sits beside Needs help below.
+        const tools = document.querySelector(".sxtools"); lab.id = "pgOrderF";
+        if (tools) tools.prepend(lab); else { bar.appendChild(lab); out.appendChild(bar); }
         const list = P.students.slice();
         const g = (r) => (r.target ? r.target.earned : -1);
         if (S.sort === "need") list.sort((a, b) => b.weak.length - a.weak.length || (a.current ?? 2) - (b.current ?? 2));
