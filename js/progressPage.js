@@ -247,7 +247,7 @@ export async function mountProgress() {
             const need = el("div", "pgRowNeed"); need.title = "Lowest standard on the latest scores";
             need.appendChild(r.weak.length ? el("span", "pgBand soft", r.weak[0].code + " · " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand soft ok", "None below " + pct(cut)) : el("small", null, "No standard scores"));
             const eff = el("div", "pgRowEff"), e = r.effort;
-            eff.appendChild(el("small", null, e.games ? e.tries + " tries · " + (e.missed ? "fixed " + e.fixed + " of " + e.missed + " misses" : "no misses") : r.games.played ? r.games.played + " games, no effort detail" : "–"));
+            eff.appendChild(el("small", null, e.games ? e.tries + " tries · " + (e.missed ? "fixed " + e.fixed + " of " + e.missed + " misses" : "no misses") : r.games.played ? r.games.played + (r.games.played === 1 ? " game" : " games") + ", no effort detail" : "–"));
             eff.appendChild(el("small", null, "Solved " + (r.lastSolve ? fmtDay(r.lastSolve) : "–") + " · seen " + (r.lastSeen ? fmtDay(r.lastSeen) : "–")));
             row.append(who, trend, goal, need, eff); box.appendChild(row);
         });
@@ -538,7 +538,7 @@ export async function mountProgress() {
             e.perGame.slice().reverse().forEach((x) => { const tr = el("tr"); [fmtDay(x.d) + " · " + x.title, x.first, x.right, x.fixed, x.steps, x.mins || "–"].forEach((v, i) => tr.appendChild(el("td", i ? "num" : null, String(v)))); tb.appendChild(tr); });
             const w = el("div", "gridwrap"); w.appendChild(tb); dlg.appendChild(w);
         }
-        dlg.appendChild(el("p", "sub", "Games played: " + r.games.played + (r.games.wins ? " · wins: " + r.games.wins : "") + " · last solved " + fmtDay(r.lastSolve) + " · last seen " + fmtDay(r.lastSeen) + "."));
+        dlg.appendChild(el("p", "sub", "Games played: " + Math.max(r.games.played || 0, (r.effort && r.effort.games) || 0) + (r.games.wins ? " · wins: " + r.games.wins : "") + " · last solved " + fmtDay(r.lastSolve) + " · last seen " + fmtDay(r.lastSeen) + "."));
 
         const b = r.behavior;
         const papers = el("p", "sub"), a = el("a", null, "Open " + r.s.split(" ")[0] + "'s folder of scanned papers"); a.href = "work.html?kid=" + encodeURIComponent(r.s) + "&per=" + encodeURIComponent(S.period);

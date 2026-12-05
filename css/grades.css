@@ -137,3 +137,5 @@
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .gbCell small,.gbCol small{font-size:max(12px,.75rem)}
+/* Dec 5 (formatting audit): column titles wrap whole, no "…" mid-word */
+.gbColT{white-space:normal;display:block;min-width:8em;max-width:14em;line-height:1.25}

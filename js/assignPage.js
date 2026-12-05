@@ -1125,12 +1125,16 @@ export async function mountAssign() {
         bar.append(btn("btn ghost", "Export CSV", () => { const blob = new Blob([C.tableCsv(T)], { type: "text/csv" }), a = el("a"); a.href = URL.createObjectURL(blob); a.download = "grades-" + S.table + "-period-" + C.today() + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }));
         out.append(bar);
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asGrid"), hr = el("tr"); hr.append(el("th", null, "Student"), el("th", null, "Avg"));
-        T.cols.forEach((c) => { const th = el("th"); const b = btn("asColBtn", null, () => { S.view = "results"; S.id = c.id; S.period = S.table; draw(); }); b.append(el("b", null, short(c.title, 28)), el("small", null, C.TYPES[c.type].label + " · " + c.date.slice(5))); th.append(b); hr.append(th); });
+        T.cols.forEach((c) => { const th = el("th"); const b = btn("asColBtn", null, () => { S.view = "results"; S.id = c.id; S.period = S.table; draw(); }); const tw = C.TYPES[c.type].label, day = /^\d{4}-\d\d-\d\d/.test(c.date || "") ? new Date(c.date.slice(0, 10) + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" }) : c.date || "";
+            // Dec 5 (formatting audit): the whole title, and the kind only when the title doesn't already say it ("Week 6 - Practice", not "… Practice Practice")
+            b.append(el("b", null, c.title), el("small", null, (new RegExp("\\b" + tw + "\\b", "i").test(c.title) ? "" : tw + " · ") + day)); th.append(b); hr.append(th); });
         // Dec 5 (spec 1.3): the class average for each assignment, and each student's Avg
         const ar = el("tr", "asAvgRow"); ar.append(el("th", null, "Class average"), el("th", null, C.pct(T.avg))); T.cols.forEach((c) => ar.append(el("th", null, C.pct(c.avg))));
         const th = el("thead"); th.append(hr, ar); t.append(th); const tb = el("tbody");
-        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s), el("td", "asG", C.pct(r.avg))); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done")); td.dataset.v = c.g >= 0.8 ? "ok" : c.g >= 0.6 ? "mid" : "no"; } tr.append(td); }); tb.append(tr); });
+        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s), el("td", "asG", C.pct(r.avg))); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done")); const fb = C.followBand(c.g); td.dataset.v = fb.v === "top" ? "ok" : fb.v === "mid" ? "mid" : "no"; td.title = fb.label + " (" + fb.range + ")"; } tr.append(td); }); tb.append(tr); });
         t.append(tb); wrap.append(t); out.append(wrap);
+        // Dec 5 (formatting audit): the same three bands as follow-up groups and test readiness, so 50% doesn't look like 6%
+        const key = el("p", "asHeatKey"); C.FOLLOW.forEach((f) => { const k = el("span"), sw = el("i", "asCellSw"); sw.dataset.v = f.v === "top" ? "ok" : f.v === "mid" ? "mid" : "no"; k.append(sw, document.createTextNode(f.label + " · " + f.range)); key.append(k); }); out.append(key);
     }
 
     // Open straight to an assignment from a link (assign.html?a=<id>).

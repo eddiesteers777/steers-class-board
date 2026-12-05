@@ -228,3 +228,7 @@ main>.field select,#out>.field select{max-width:520px;width:100%}
 .pgBand.soft::before{content:"";width:7px;height:7px;border-radius:50%;background:#C9434B}
 .pgBand.soft.ok{background:#E7F5EE;color:#1E6B47}
 .pgBand.soft.ok::before{background:#2E9A69}
+/* Dec 5 (formatting audit): an empty state fills the column like a real page, not one small card in a blank field */
+.pgEmpty{max-width:none;text-align:center;padding:44px 24px}
+.pgEmpty p{max-width:60ch;margin-left:auto;margin-right:auto}
+.pgEmpty .gbRow{justify-content:center}
