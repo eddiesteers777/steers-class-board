@@ -165,3 +165,221 @@
 /* Dec 4: fresh numbers */
 .asStdT small.asFresh{color:#8a5a00;font-weight:600}
 .asMix select{font:inherit;font-size:.82rem;padding:3px 6px;border-radius:8px;border:1px solid var(--c-line,#d5dbe6);background:#fff;max-width:13rem}
+/* Dec 5: heatmap (Magma's colors), late dates, points box, grade table averages */
+.asResTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.asAnon{margin-left:auto;font-size:.85rem}
+.asHeat th.asHeatLead,.asHeat th.asHeatH{text-align:center;vertical-align:bottom}
+.asHeat th b{display:block;font-family:var(--display);font-size:1rem;color:var(--c-ink)}
+.asHeat th span{display:block;font-weight:600;max-width:8em;overflow:hidden;text-overflow:ellipsis}
+.asHeat th small{display:block;font-weight:500}
+.asHeat th.asHeatLead{text-align:left}
+.asHeatH.ace{box-shadow:inset 0 -3px 0 #F2B33D}
+.asAce{color:var(--k-warn-ink,#5A4200)}
+.asHc{text-align:center;font-weight:800;min-width:44px;border-left:2px solid var(--c-surface,#fff)}
+.asHc[data-c="g"],.asHeatKey i[data-c="g"]{background:var(--k-ok-bg,#DDF3E7);color:var(--k-ok-ink,#0F6B40)}
+.asHc[data-c="o"],.asHeatKey i[data-c="o"]{background:var(--k-warn-bg,#FFE9C2);color:var(--k-warn-ink,#5A4200)}
+.asHc[data-c="r"],.asHeatKey i[data-c="r"]{background:var(--k-bad-bg,#FBE1E3);color:var(--k-bad-ink,#8E1B21)}
+.asHc[data-c="e"],.asHeatKey i[data-c="e"]{background:var(--k-sub,#EEF1F6)}
+.asHc[data-c="x"]{background:transparent}
+.asHeatKey{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 2px 14px;font-size:.82rem;color:var(--c-mute)}
+.asHeatKey span{display:inline-flex;align-items:center;gap:6px}
+.asHeatKey i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--c-line)}
+.asLate{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.asLateRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem}
+.asLateRow input{font:inherit;padding:6px 8px;border-radius:8px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asLatePct{width:5em}
+.asLate .asNote{font-size:max(12px,.78rem)}
+.asPts{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;color:var(--c-mute);white-space:nowrap}
+.asPts input{width:4.2em;font:inherit;padding:3px 6px;border-radius:8px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asAvgRow th{position:static;color:var(--c-ink);background:var(--c-surface,#fff)}
+.asAtt{grid-template-columns:150px minmax(0,1fr) auto auto auto auto}
+/* Dec 5: corrections for a paper test */
+.asPaperTop{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.asPaperQs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.asPaperQ{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface,#fff)}
+.asPaperQ select{font:inherit;font-size:.82rem;padding:4px 6px;border-radius:8px;border:1px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink);max-width:11rem}
+.asPaperEntry{padding:8px 10px;border-radius:10px;background:var(--c-surface,#fff);display:flex;flex-direction:column;gap:6px}
+.asPaperFix{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}
+.asPaperFix input{width:4.5em}
+/* Dec 5: replaying a student's work */
+.asReplay{width:min(920px,96vw);max-width:none;max-height:94vh;overflow:auto;margin:auto}
+.asReplay[open]{display:flex;flex-direction:column;gap:10px}
+.asRpHead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--k-sub,#EEF1F6);color:var(--c-ink)}
+.asRpHead[data-c="g"]{background:var(--k-ok-bg,#DDF3E7);color:var(--k-ok-ink,#0F6B40)}
+.asRpHead[data-c="o"]{background:var(--k-warn-bg,#FFE9C2);color:var(--k-warn-ink,#5A4200)}
+.asRpHead[data-c="r"]{background:var(--k-bad-bg,#FBE1E3);color:var(--k-bad-ink,#8E1B21)}
+.asRpPaper{border:1.5px solid var(--c-line);border-radius:12px;overflow:hidden;background-color:#FBFCFE;background-image:linear-gradient(#DCE7F5 1px,transparent 1px),linear-gradient(90deg,#DCE7F5 1px,transparent 1px);background-size:25px 25px}
+.asRpCv{display:block;width:100%;height:auto}
+.asRpCtl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.asRpCtl input[type=range]{flex:1;min-width:140px}
+.asRpAtt,.asRpClock{font-size:.85rem;font-weight:600;color:var(--c-mute);white-space:nowrap}
+.asRpFb{display:flex;flex-direction:column;gap:6px}
+.asRpFb textarea{font:inherit;padding:8px 10px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink);resize:vertical;height:auto;min-height:0;flex:none}
+.asRpFbRow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.asRpFbRow small{color:var(--c-mute)}
+/* Dec 5: follow-up groups (Secure / Developing / Not yet) */
+.asFollow{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:16px;padding:12px 14px;margin:0 0 14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.asFollowHead h3{margin:0;font-size:1rem}
+.asFollowHead small{color:var(--c-mute)}
+.asFollowGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;width:100%}
+.asFollowC{border:1.5px solid var(--c-line);border-left:5px solid #9DB0CF;border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.asFollowC[data-band="top"]{border-left-color:#2E9A69}
+.asFollowC[data-band="mid"]{border-left-color:#F2B33D}
+.asFollowC[data-band="low"]{border-left-color:#C9434B}
+.asFollowC small{color:var(--c-mute)}
+.asFollowC p{margin:0;font-size:.85rem;line-height:1.4}
+.asOk{color:var(--k-ok-ink,#0F6B40)!important;font-weight:600}
+.asGrpNote{margin:0 0 4px;font-weight:600}
+/* Dec 5: Problem log + replay Back / Next */
+.asLogBar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+.asLogBar select{font:inherit;padding:6px 10px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asLogBar small{color:var(--c-mute)}
+.asLogTbl td{vertical-align:middle}
+.asLogRow td:first-child{border-left:4px solid #C9D3E4}
+.asLogRow.ok td:first-child{border-left-color:#2E9A69}
+.asLogRow.no td:first-child{border-left-color:#C9434B}
+.asLogRow.view td:first-child{border-left-color:#F2B33D}
+.asLogT{white-space:nowrap;color:var(--c-mute);font-size:.85rem}
+.asLogOk{font-weight:700;text-align:center}
+.asLogRow.ok .asLogOk{color:var(--k-ok-ink,#0F6B40)}
+.asLogRow.no .asLogOk{color:var(--k-bad-ink,#8E1B21)}
+.asLogRow td small{color:var(--c-mute)}
+.asLogAct{white-space:nowrap;text-align:right}
+.asLogAct .btn+.btn{margin-left:6px}
+.asRpPeers{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.asRpWhen{margin:0;font-size:.82rem;color:var(--c-mute)}
+/* Dec 5: Stats (students x standards) and Launch (key words + examples) */
+.asStats th small{display:block;font-weight:500;color:var(--c-mute)}
+.asStatC{min-width:120px}
+.asStatC small{display:block;font-size:.75rem;color:var(--c-mute);margin-top:3px}
+.asStatBar{height:12px;border-radius:6px;background:var(--k-sub,#EEF1F6);overflow:hidden}
+.asStatBar i{display:block;height:100%;border-radius:6px;background:#9DB0CF}
+.asStatBar i[data-band="top"],.asStatSw[data-band="top"]{background:#2E9A69}
+.asStatBar i[data-band="mid"],.asStatSw[data-band="mid"]{background:#F2B33D}
+.asStatBar i[data-band="low"],.asStatSw[data-band="low"]{background:#C9434B}
+.asMute{color:var(--c-mute)}
+.asLaunch{display:flex;flex-direction:column;gap:14px}
+.asLaunchStd{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.asLaunchHead h3{margin:0;font-size:1.05rem}
+.asLaunchHead p{margin:2px 0 0;font-size:.9rem;color:var(--c-mute);line-height:1.4}
+.asLaunchHead .asIcan{color:var(--c-ink);font-weight:600}
+.asLaunchStd h4{margin:6px 0 0;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;color:var(--c-mute)}
+.asVocab{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.asVocabC{border:1.5px solid var(--c-line);border-radius:12px;padding:8px 12px}
+.asVocabC p{margin:4px 0 0;font-size:.88rem;line-height:1.4}
+.asExs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.asExC{border:1.5px solid var(--c-line);border-top:5px solid #2E9A69;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.asExC[data-lv="2"]{border-top-color:#F2B33D}
+.asExC[data-lv="3"]{border-top-color:#D6457A}
+.asExLv{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c-mute)}
+.asExQ{font-size:1rem;line-height:1.45}
+.asExCh{margin:0;padding-left:22px;font-size:.92rem}
+.asExA{padding:6px 10px;border-radius:8px;background:var(--k-ok-bg,#DDF3E7);color:var(--k-ok-ink,#0F6B40)}
+.asExBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.asModelCv{cursor:crosshair;touch-action:none}
+.asPenB[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
+/* Dec 5: progress rings on the list + Last action */
+.asRingBox{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.asRing{width:30px;height:30px;transform:none}
+.asRingN{font-size:.78rem;font-weight:600;color:var(--c-mute);white-space:nowrap}
+.asLast td b{font-weight:600}
+.asLast td small{color:var(--c-mute)}
+.asLast tr.none td{color:var(--c-mute)}
+/* Dec 5: Classroom view (a screen to project) + editable key words */
+body.asRoom .asActs>:not(.asRoomBtn),body.asRoom .asSync,body.asRoom .asFollow,body.asRoom .asErr,body.asRoom .asOk,body.asRoom .asNoRoom{display:none!important}
+body.asRoom .asHeat,body.asRoom .asStats{font-size:1.12rem}
+body.asRoom .asRow{cursor:default}
+.asVocabEx{font-style:italic;color:var(--c-mute)}
+.asVocabEd{display:flex;flex-direction:column;gap:6px}
+.asVocabEd textarea,.asVocabEd input{font:inherit;width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asVocabBar{margin-top:8px;align-items:center}
+.asVocabEd .asMini{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+/* Dec 5: Live class controls */
+.asLive{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-left:5px solid #9DB0CF;border-radius:16px;padding:10px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
+.asLive[data-st="wait"]{border-left-color:#1552D6}
+.asLive[data-st="go"]{border-left-color:#2E9A69}
+.asLive[data-st="pause"]{border-left-color:#F2B33D}
+.asLive[data-st="end"]{border-left-color:#C9434B}
+.asLiveHead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.asLiveHead small{color:var(--c-mute)}
+.asLiveRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.asLivePace{flex-direction:row!important;align-items:center;gap:6px}
+.asLive .asNote{margin:0}
+/* Dec 5 (Eddie's live look): tables fit the screen, full skill names, full answer choices, what each percent counts */
+.asHeat th span{white-space:normal;max-width:9em;min-width:4.5em;overflow:visible;text-overflow:clip;overflow-wrap:break-word;font-size:.8rem;line-height:1.25;margin:0 auto}
+.asHeat th small.asHeatN{font-size:.7rem;color:var(--c-mute);white-space:normal;max-width:9em;margin:2px auto 0}
+.asStripC span{overflow-wrap:break-word}
+.asPctNote{margin:4px 2px 12px;font-size:.82rem;line-height:1.45}
+.asPctNote b{color:var(--c-ink)}
+.asExCh li{overflow-wrap:break-word;line-height:1.4}
+.asLogTbl td.asLogSk,.asLogTbl td.asLogQ,.asLogTbl td.asLogY,.asLogTbl td.asLogWhen{white-space:normal;overflow-wrap:break-word}
+.asLogTbl td.asLogWhen{min-width:5.5em}
+.asLogTbl td.asLogSk{min-width:8em}
+.asLogTbl td.asLogQ{min-width:11em}
+.asLogTbl td.asLogY{min-width:8em}
+.asLogTbl td.asLogY small{display:block;margin-top:2px}
+.asLogTbl td.asLogAct{white-space:normal;text-align:right}
+.asLogAct .btn{margin:2px 0 2px 6px}
+.asLogAct .btn+.btn{margin-left:6px}
+.asLast td.asLastWhat{white-space:normal;overflow-wrap:break-word;min-width:10em}
+.asLast td.asLastWhat small{display:block}
+@media (max-width:720px){
+  /* the problem log becomes one card per attempt */
+  .asLogTbl,.asLogTbl tbody{display:block}
+  .asLogTbl thead{display:none}
+  .asLogTbl tr.asLogRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;border-bottom:1px solid var(--k-bd,#EEF1F6);border-left:4px solid #C9D3E4}
+  .asLogTbl tr.asLogRow.ok{border-left-color:#2E9A69}
+  .asLogTbl tr.asLogRow.no{border-left-color:#C9434B}
+  .asLogTbl tr.asLogRow.view{border-left-color:#F2B33D}
+  .asLogTbl tr.asLogRow td{display:block;padding:0;border:0;position:static;min-width:0;white-space:normal;text-align:left}
+  .asLogRow td:first-child{border-left:0}
+  .asLogTbl td.asLogWhen{grid-column:1;grid-row:1}
+  .asLogTbl td.asNm{grid-column:2;grid-row:1;font-weight:700}
+  .asLogTbl td.asLogOk{grid-column:3;grid-row:1}
+  .asLogTbl td.asLogSk{grid-column:1/-1;font-size:.8rem;color:var(--c-mute)}
+  .asLogTbl td.asLogQ,.asLogTbl td.asLogY{grid-column:1/-1}
+  .asLogTbl td.asLogY::before{content:"Answer: ";color:var(--c-mute);font-size:.8rem}
+  .asLogTbl td.asLogTook{grid-column:1;align-self:center}
+  .asLogTbl td.asLogAct{grid-column:2/-1;justify-self:end;text-align:right}
+  .asLogTbl td.asLogTook:empty{display:none}
+  /* heatmap and Last action: tighter cells so more fits before the table scrolls */
+  .asHeat th,.asHeat td{padding:6px 5px}
+  .asHeat td.asNm small{display:block}
+  .asHc{min-width:34px}
+  .asHeat th span{font-size:.72rem;min-width:4.2em}
+  .asLast th,.asLast td{padding:8px 6px}
+  .asLast td.asLastWhat{min-width:0}
+  .asLast td.asLastAgo{white-space:normal;min-width:4.5em}
+}
+/* Dec 5, round 2: nothing slides under a bar, readable buttons on the navy code card, Count it on one line */
+.asFoot{position:static;background:none}
+.asIn{top:84px}
+.asJoin .asJoinBtns .btn,.asJoin .asJoinBtns .btn.ghost{background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)!important;box-shadow:none!important}
+.asJoin .asJoinBtns .btn:hover{background:rgba(255,255,255,.22)!important}
+.asJoinBtns{flex-wrap:wrap}
+.asLogAct .btn{white-space:nowrap}
+/* Dec 5 (formatting audit): Assignment table headers wrap whole titles; band key under the table */
+.asGrid th .asColBtn b{white-space:normal;display:block;min-width:7em;max-width:12em;line-height:1.25}
+.asCellSw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--c-line)}
+.asCellSw[data-v="ok"]{background:var(--k-ok-bg,#EAF7F0)}
+.asCellSw[data-v="mid"]{background:var(--k-warn-bg,#FFF6DF)}
+.asCellSw[data-v="no"]{background:var(--k-bad-bg,#FBEFF0)}
+/* Dec 5 (formatting audit): the results tabs stay in reach while scrolling (wide screens); solid, just under the site's top bar */
+@media (min-width:861px){
+  .tabs.asResTabs{position:sticky;top:66px;z-index:5;background:var(--c-bg,#EEF1F6)!important;box-shadow:0 0 0 6px var(--c-bg,#EEF1F6),0 12px 18px -14px rgba(8,27,69,.45)}
+  html[data-mode="dark"] .tabs.asResTabs{background:#0E1A33!important;box-shadow:0 0 0 6px #0E1A33,0 12px 18px -14px rgba(0,0,0,.7)}
+  body.asRoom .tabs.asResTabs{top:8px}
+}
+
+/* Dec 5 formatting audit, P2 */
+/* Example problems: the problem area fills the card, so short cards don't look empty above the buttons */
+.asExQ{flex:1;background:var(--k-sub,#F6F9FD);border-radius:10px;padding:10px 12px}
+html[data-mode="dark"] .asExQ{background:rgba(255,255,255,.05)}
+.asExBtns{margin-top:0}
+/* Builder: one page scroll (no box scrolling inside the page); "In this practice" stays in view beside it */
+.asStdList{max-height:none;overflow:visible;padding-right:0}
+.asStdT small.asNoFresh{color:var(--c-mute);font-weight:500}
+/* Delete looks like a destructive action */
+.btn.asDanger{border-color:#C9434B!important;background:var(--k-bad-bg,#FDECEE)!important;color:var(--k-bad-ink,#8E1B21)!important}
+.btn.asDanger:hover{background:#F9D7DB!important}
+html[data-mode="dark"] .btn.asDanger{background:rgba(201,67,75,.18)!important;color:#FFB3B8!important}

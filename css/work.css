@@ -264,3 +264,20 @@
 .ps-note.err{color:#9B1C1C;font-weight:700}
 .ps-pick .ps-shot{max-height:30vh}
 #phoneBody{scroll-margin-top:8px}
+/* Dec 5 (formatting audit): Papers' first-run page */
+.wk-first{border-style:solid;padding:28px 28px 24px;color:var(--c-ink)}
+.wk-first h3{margin:0 0 6px;font-size:1.2rem}
+.wk-first>p{margin:0 0 14px;color:var(--c-mute);max-width:60ch;line-height:1.5}
+.wk-steps{margin:0 0 16px;padding:0;list-style:none;counter-reset:st;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.wk-steps li{counter-increment:st;background:var(--k-sub,#F6F8FC);border-radius:14px;padding:12px 14px 12px 46px;position:relative;display:flex;flex-direction:column;gap:4px;font-size:.9rem;line-height:1.4;color:var(--c-mute)}
+.wk-steps li::before{content:counter(st);position:absolute;left:12px;top:12px;width:24px;height:24px;border-radius:99px;background:var(--navy,#081B45);color:#fff;font-weight:700;font-size:.8rem;display:grid;place-items:center}
+.wk-steps li b{color:var(--c-ink)}
+.wk-firstBtns{display:flex;gap:8px;flex-wrap:wrap}
+.wk-first .btn{margin-top:0}
+.wk-list>.wk-first{grid-column:1/-1}
+
+/* Dec 5 re-audit: Papers first run lists the class's folders */
+.wk-list>.wk-who{grid-column:1/-1}
+.wk-whoL{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.wk-whoC{border:1.5px dashed var(--c-line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.wk-whoC small{color:var(--c-mute);font-size:.8rem}

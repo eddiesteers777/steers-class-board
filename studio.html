@@ -16,10 +16,10 @@
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
-    <script>/* Slides tab: fetch the editor code now, not after the board syncs (keep v= in step with EDITOR in js/studio.js) */ if (/^#slides/.test(location.hash)) { var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "js/slideEditor.js?v=64"; document.head.appendChild(l); }</script>
+    <script>/* Slides tab: fetch the editor code now, not after the board syncs (keep v= in step with EDITOR in js/studio.js) */ if (/^#slides/.test(location.hash)) { var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "js/slideEditor.js?v=65"; document.head.appendChild(l); }</script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap" media="print" onload="this.media='all'">
     <script src="js/scheme.js?v=4"></script>
-    <link rel="stylesheet" href="css/board.css?v=63">
+    <link rel="stylesheet" href="css/board.css?v=64">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/steps.css?v=5">
@@ -105,8 +105,8 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=250";
-        import { studio } from "./js/studio.js?v=74";
+        import { startApp } from "./js/boardApp.js?v=252";
+        import { studio } from "./js/studio.js?v=75";
         const q = new URLSearchParams(location.search);
         if (q.has("demo")) {
             // ?demo: the made-up sample week on this device only, nothing saved (for trying it and for tests).

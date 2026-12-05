@@ -34,8 +34,8 @@ import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=7";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=9";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=8";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=10";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
 const $ = (id) => document.getElementById(id);
@@ -1044,6 +1044,7 @@ function render() {
     if (studio && studio.render) studio.render();
     if (rspotOn && rspot) rspot.renderSpot();   // Spotlight opened from the Remote, as studio.render does in the Board Builder
     if (mode === "board") queueMicrotask(boardBar);   // the projected board: Spotlight's toolbar over a whiteboard, once the screen is drawn
+    if (mode === "board") queueMicrotask(emptyNote);  // Dec 5: a note instead of a blank navy screen when nothing is showing
     const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
@@ -1101,6 +1102,28 @@ function render() {
         drawWb(st, S.screen === "blank" || !d ? "blank" : "bell");
     }
     renderLayer(); watchInk(); tick();
+}
+
+/* ---------- Dec 5 (formatting audit, Eddie picked "next lesson or plan-the-week note"): the empty board ----------
+   On the projected board, when the screen has no words, no picture and no panels (a weekend, a Spotlight screen with
+   nothing on it), a quiet note in the middle says what's next. It never covers a live lesson: anything on the screen
+   hides it, it lets touches through, and the first touch on the board puts it away until the screen changes. */
+let emptyGone = "", emptyKey = "", emptyHooked = false;
+function emptyNote() {
+    const st = $("screenHost"); if (!st) return;
+    const old = document.getElementById("emptyNote"); if (old) old.remove();
+    const key = [S.week, S.cls, S.day, S.screen].join("|"); if (emptyGone === key) return;
+    const lay = $("toolLayer"), panels = lay && [...lay.children].some((x) => !x.hidden && x.offsetWidth > 0);
+    const words = (st.innerText || "").replace(/\s+/g, "").length > 0, pic = [...st.querySelectorAll("img,svg,video,.deckhost,iframe")].some((x) => !x.closest("button,[role=toolbar]"));   // tool buttons don't count
+    if (words || pic || panels || S.screen === "seats" || S.screen === "game" || S.screen === "live") return;
+    const l = L(), d = D(), w = W(), box = el("div", "emptynote"); box.id = "emptyNote"; box.setAttribute("role", "status");
+    box.appendChild(el("b", null, "Nothing on the board right now"));
+    if (l && d) box.appendChild(el("span", null, "Up next: " + [d.name, d.agendaLine || (d.title !== d.name ? d.title : "") || d.short || (w && w.label)].filter(Boolean).join(" · ")));
+    else box.appendChild(el("span", null, "Nothing is planned for this class yet. Plan the week, then pick a screen on the Remote."));
+    if (!tvView) box.appendChild(el("small", null, "Show controls (top left) opens the Remote."));
+    $("stage").appendChild(box);
+    emptyKey = key;
+    if (!emptyHooked) { emptyHooked = true; document.addEventListener("pointerdown", () => { const n = document.getElementById("emptyNote"); if (n) { emptyGone = emptyKey; n.remove(); } }, true); }
 }
 
 /* ---------- Show Steps: a worked example from the standards bank, one step at a time (js/walk.js, js/stepPlayer.js) ----------

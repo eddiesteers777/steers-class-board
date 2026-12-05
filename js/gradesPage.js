@@ -126,6 +126,16 @@ export async function mountGrades() {
             out.append(empty("No grades for " + S.period + " period in the " + termName() + " yet",
                 nCand ? nCand + (nCand === 1 ? " score set is" : " score sets are") + " ready to bring in from Assignments and Class Data. Or type in a paper quiz or homework check." : "Bring in scores from Assignments and Class Data, or type in a paper quiz or homework check. Each one becomes a column here.",
                 nCand ? "Add scores" : "New grade", () => { S.view = "add"; draw(); }, nCand ? "New grade" : null, () => newHand()));
+            // Dec 5 re-audit: the empty gradebook shows where grades come from and who will be on it, not one card in a blank page.
+            const how = el("div", "gbStart");
+            [["1", "From Assignments", "Practice and tests from the site. Their scores are ready under Add scores."],
+             ["2", "From Class Data", "Imported quizzes, exit tickets, app reports and Vault Raid results."],
+             ["3", "Typed in", "A paper quiz or homework check. New grade makes a column you fill in."]].forEach(([n, h, t]) => {
+                const c = el("div", "gbStartC"); c.append(el("span", "gbStartN", n), el("b", null, h), el("small", null, t)); how.append(c);
+            });
+            const who = el("section", "gbWho"); who.append(el("h3", null, S.period + " period · " + roster.length + (roster.length === 1 ? " student" : " students")));
+            const chips = el("div", "gbWhoL"); roster.forEach((nm) => chips.append(el("span", null, nm))); who.append(chips);
+            out.append(how, who);
             return;
         }
         const cMin = (st.scale.find((x) => x[0] === "C") || [0, 70])[1] / 100;
@@ -151,7 +161,7 @@ export async function mountGrades() {
         T.cols.forEach((c) => {
             const th = el("th"), b = btn("gbCol" + (c.item.off ? " off" : ""), null, () => openItem(c.item.id));
             const cat = catOf(st, c.item.cat);
-            b.append(el("b", null, short(c.item.title)), el("small", null, cat.name + " · " + fmtDay(c.item.date)), el("small", null, (c.item.off ? "Not counted" : c.item.xc ? "Extra credit, up to +" + c.item.pts : "Out of " + c.item.pts) + " · avg " + G.pct(c.avg)));
+            b.append(el("b", "gbColT", c.item.title), el("small", null, cat.name + " · " + fmtDay(c.item.date)), el("small", null, (c.item.off ? "Not counted" : c.item.xc ? "Extra credit, up to +" + c.item.pts : "Out of " + c.item.pts) + " · avg " + G.pct(c.avg)));
             b.title = c.item.title + " (" + srcWord(c.item) + ")"; th.append(b); hr.append(th);
         });
         const thead = el("thead"); thead.append(hr); t.append(thead);
@@ -409,7 +419,7 @@ export async function mountGrades() {
             rec.stds.slice().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })).forEach((x) => {
                 const s = ((STANDARDS[cls] || {}).standards || []).find((y) => y.code === x.code);
                 const c = el("div", "gbKStd"); c.dataset.v = x.band === "ok" ? "ok" : x.band === "mid" ? "mid" : "no";
-                c.append(el("b", null, x.code + " · " + BAND_WORD[x.band]), el("small", null, G.pct(x.latest) + " latest · " + x.n + (x.n === 1 ? " score" : " scores") + (s && s.text ? " · " + short(s.text, 70) : "")));
+                c.append(el("b", null, x.code + " · " + BAND_WORD[x.band]), el("small", null, G.pct(x.latest) + " latest · " + x.n + (x.n === 1 ? " score" : " scores") + (s && s.text ? " · " + s.text : "")));
                 sg.append(c);
             });
             dlg.append(sg);

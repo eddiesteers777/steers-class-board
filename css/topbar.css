@@ -156,3 +156,8 @@ html[data-mode="dark"] .tbs .sk-s[aria-pressed="true"]{background:transparent}
   .tb-bar .hb-menu,.tb-bar .hb-ico,.tb-bar .hb-lines i,.tbs-body,.tbs-chev{transition:none}
 }
 @media print{.tb-bar,.tb-side,.tb-scrim,.tbs{display:none!important}}
+
+/* Dec 5 re-audit: Pages descriptions wrap in full instead of being cut off */
+.tb-side .hm-slt{white-space:normal}
+.tb-side .hm-slt b{white-space:nowrap}
+.tb-side .hm-slt small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
