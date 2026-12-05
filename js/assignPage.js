@@ -20,6 +20,7 @@ import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
 import * as W from "./padWork.js?v=1";
+import * as St from "./asgStats.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -45,7 +46,7 @@ export async function mountAssign() {
     if (!user) { location.replace("login.html"); return; }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
 
-    const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
+    const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
     const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), work: new Map(), notes: new Map() };
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
@@ -482,10 +483,10 @@ export async function mountAssign() {
         // per-skill strip
         out.append(skillStrip(d, started));
         // Dec 5: Heatmap (Magma's colors) or the students table
-        const vt = el("div", "tabs asResTabs"); [["heat", "Heatmap"], ["list", "Students"], ["log", "Problem log"]].forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
-        if (S.rv === "heat" || S.rv === "log") { const an = chk("Hide names (Student 1, 2, …)", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); vt.append(an); }
+        const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
+        if (["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names (Student 1, 2, …)", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); vt.append(an); }
         out.append(vt);
-        out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine) : studentTable(d, mine, names));
+        out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine) : S.rv === "stats" ? statsView(d, mine, { [S.period]: names }) : S.rv === "launch" ? launchView(d) : studentTable(d, mine, names));
     }
     /** Students × questions (tests, corrections) or skills (practice). Green right the first time, orange after misses
         (the number is the misses), red not yet (the number is the tries), grey not tried. Tap a row for its attempts. */
@@ -508,6 +509,95 @@ export async function mountAssign() {
         t.append(tb); wrap.append(t);
         const key = el("p", "asHeatKey"); [["g", "Right the first time"], ["o", "Right after misses (number = misses)"], ["r", "Not right yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
         const box = el("div"); box.append(wrap, key); return box;
+    }
+    /** Dec 5 (spec 3.6, Magma's Stats): students × standards, a bar for each (% right of what they tried, the heatmap's
+        rule), the class % per standard on top. Colours use the follow-up bands (80% / 50%). Tap a name for their attempts. */
+    function statsView(d, mine, names) {
+        const check = C.keyCheck(d), test = C.isTest(d.type) || d.type === "fix";
+        const count = test ? null : (r, k) => { const run = (r.lg || []).filter((x) => +x.k === k && +x.o !== 3); return { tried: run.length, good: run.filter((x) => check(k, +x.i, x.y)).length }; };
+        const B = St.byStandard(C.heatmap(d, mine, names), count), STD = (STANDARDS[d.cls] || { standards: [] }).standards;
+        const box = el("div"), wrap = el("div", "asTblWrap"), t = el("table", "asTbl asStats"), hr = el("tr");
+        hr.append(el("th", "asNm", "Student"));
+        B.stds.forEach((s2) => { const th = el("th"), info = STD.find((x) => x.code === s2.std); th.title = info ? s2.std + ": " + info.text : s2.std;
+            th.append(el("b", null, s2.std), el("small", null, s2.tried ? C.pct(s2.pct) + " right" : "not tried yet")); hr.append(th); });
+        const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
+        B.rows.forEach((row, j) => {
+            const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : ""));
+            tr.append(el("td", "asNm", S.anon ? "Student " + (j + 1) : row.nm));
+            row.cells.forEach((c) => { const td = el("td", "asStatC");
+                if (c) { const bar = el("div", "asStatBar"), fill = el("i"); fill.style.width = Math.round(c.pct * 100) + "%"; fill.dataset.band = St.band(c.pct); bar.append(fill); td.append(bar, el("small", null, C.pct(c.pct) + " · " + (Math.round(c.good * 10) / 10) + " of " + c.tried + (test ? "" : c.tried === 1 ? " answer" : " answers"))); }
+                else td.append(el("small", "asMute", "—"));
+                tr.append(td); });
+            if (r && r.started) { tr.tabIndex = 0; tr.onclick = () => { S.open = S.open === r.key ? "" : r.key; draw(); }; }
+            tb.append(tr);
+            if (r && S.open === r.key) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + B.stds.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
+        });
+        t.append(tb); wrap.append(t); box.append(wrap);
+        const key = el("p", "asHeatKey"); [["top", "80% and up"], ["mid", "50–79%"], ["low", "under 50%"]].forEach(([b, w]) => { const k = el("span"); const sw = el("i", "asStatSw"); sw.dataset.band = b; k.append(sw, document.createTextNode(w)); key.append(k); });
+        key.append(el("span", null, test ? "% right of the questions each student answered, by standard." : "% of each student's checked answers that were right, by standard."));
+        box.append(key); return box;
+    }
+    /** Dec 5 (spec 3.6, Magma's Launch): for each standard, its key words from the content bank and an example at each
+        level from the assignment's own problems (Mild = on-ramp, Medium = on level, Spicy = stretch): Show answer, New one,
+        and Model, a blank page to work it out on the board. Nothing here is saved. */
+    function launchView(d) {
+        const box = el("div", "asLaunch");
+        if (!D.content) { D.content = "loading"; import("./stdContent.js?v=2").then((m) => { D.content = m; soon(); }).catch(() => { D.content = "none"; soon(); }); }
+        const api = D.content && D.content.contentOf ? D.content : null, STD = (STANDARDS[d.cls] || { standards: [] }).standards;
+        S.ex = S.ex || {};
+        const stds = []; d.skills.forEach((sk, k) => { const code = sk.std || ""; let g = stds.find((x) => x.code === code); if (!g) stds.push((g = { code, ks: [] })); g.ks.push(k); });
+        stds.forEach((g) => {
+            const sec = el("section", "asLaunchStd"), info = STD.find((x) => x.code === g.code), c = api && g.code ? api.contentOf(g.code) : null;
+            const h = el("div", "asLaunchHead"); h.append(el("h3", null, g.code ? g.code : "Problems")); if (info) h.append(el("p", null, info.text));
+            if (c && c.student && c.student[0]) h.append(el("p", "asIcan", api.fx(c.student[0])));
+            sec.append(h);
+            if (c && (c.vocab || []).length) {
+                const vs = el("div", "asVocab"); c.vocab.slice(0, 4).forEach((v) => { if (!v.term || !v.def) return; const card = el("div", "asVocabC"); card.append(el("b", null, v.term), el("p", null, api.fx(v.def))); vs.append(card); });
+                sec.append(el("h4", null, "Key words"), vs);
+            } else if (D.content === "loading") sec.append(el("p", "asNote", "Loading key words…"));
+            const exs = el("div", "asExs"), pool = [];
+            g.ks.forEach((k) => (d.skills[k].pool || []).forEach((it, i) => pool.push({ k, i, it })));
+            [1, 2, 3].forEach((lvl) => {
+                const id = d.id + "|" + g.code + "|" + lvl, st = S.ex[id] || (S.ex[id] = { skip: [], open: false, n: Math.floor(Math.random() * 997), cur: null });
+                if (st.cur == null || !pool[st.cur]) st.cur = St.exampleAt(pool.map((y) => y.it), lvl, st.skip, st.n);
+                const at = st.cur, x = at >= 0 ? pool[at] : null;
+                const card = el("div", "asExC"); card.dataset.lv = lvl;
+                card.append(el("span", "asExLv", St.LEVEL_NAMES[lvl]));
+                if (!x) { card.append(el("p", "asNote", "No " + St.LEVEL_NAMES[lvl].toLowerCase() + " problem in this assignment.")); exs.append(card); return; }
+                card.append(mathEl("div", "asExQ", x.it.q));
+                if (x.it.ch && x.it.ch.length) { const ul = el("ol", "asExCh"); x.it.ch.forEach((ch) => ul.append(mathEl("li", null, ch))); card.append(ul); }
+                if (st.open) { const a = el("div", "asExA"); a.append(el("b", null, "Answer: ")); a.append(V.mathText(x.it.a)); card.append(a); }
+                const row = el("div", "asExBtns");
+                row.append(btn("btn ghost sm", st.open ? "Hide answer" : "Show answer", () => { st.open = !st.open; draw(); }));
+                row.append(btn("btn ghost sm", "New one", () => { st.open = false; st.n += 1 + Math.floor(Math.random() * 7); st.skip.push(at); st.cur = null; draw(); }));
+                row.append(btn("btn ghost sm", "Model", () => modelPad(x.it, St.LEVEL_NAMES[lvl])));
+                card.append(row); exs.append(card);
+            });
+            sec.append(el("h4", null, "Example problems"), exs);
+            box.append(sec);
+        });
+        box.append(el("p", "asNote", "Key words come from the standards content bank; the examples come from this assignment's own problems, so students may meet one later."));
+        return box;
+    }
+    /** A blank page to model a problem on (pen, 3 colours, undo, clear). Nothing is saved. */
+    function modelPad(it, lvl) {
+        const dlg = $("prev"); if (dlg._stop) dlg._stop(); dlg.textContent = ""; dlg.className = "asPrev asReplay";
+        const head = el("div", "asRpHead"); head.append(el("b", null, "Model it · " + lvl)); const q = mathEl("span", null, it.q); head.append(q);
+        const cv = el("canvas", "asRpCv asModelCv"); cv.width = 1000; cv.height = 600; const x = cv.getContext("2d");
+        let lines = [], cur = null, color = "#14213D";
+        const paint = () => { x.clearRect(0, 0, 1000, 600); x.lineCap = x.lineJoin = "round"; lines.forEach((l) => { x.strokeStyle = l.c; x.lineWidth = 5; x.beginPath(); l.p.forEach(([a, b], j) => (j ? x.lineTo(a, b) : x.moveTo(a, b))); if (l.p.length === 1) x.lineTo(l.p[0][0] + 0.1, l.p[0][1]); x.stroke(); }); };
+        const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * 1000 / r.width, (e.clientY - r.top) * 600 / r.height]; };
+        cv.onpointerdown = (e) => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (z) { /* ok */ } cur = { c: color, p: [at(e)] }; lines.push(cur); paint(); };
+        cv.onpointermove = (e) => { if (!cur) return; cur.p.push(at(e)); paint(); };
+        cv.onpointerup = cv.onpointercancel = () => { cur = null; };
+        const paper = el("div", "asRpPaper"); paper.append(cv);
+        const ctl = el("div", "asRpCtl");
+        [["#14213D", "Navy"], ["#1552D6", "Blue"], ["#C62828", "Red"]].forEach(([c, n]) => { const b = btn("btn ghost sm asPenB", n, () => { color = c; [...ctl.querySelectorAll(".asPenB")].forEach((y) => y.setAttribute("aria-pressed", String(y === b))); }); b.style.color = c; b.setAttribute("aria-pressed", String(c === color)); ctl.append(b); });
+        ctl.append(btn("btn ghost sm", "Undo", () => { lines.pop(); paint(); }), btn("btn ghost sm", "Clear", () => { lines = []; paint(); }));
+        const a = el("p", "asNote"); a.append("Answer: "); a.append(V.mathText(it.a));
+        const close = btn("btn", "Close", () => dlg.close());
+        dlg.onclose = () => { dlg.className = "asPrev"; dlg.onclose = null; };
+        dlg.append(head, paper, ctl, a, close); if (!dlg.open) dlg.showModal();
     }
     /** Dec 5 (spec 3.6 "Problem Logs"): one row per attempt in this period, newest first: time, student, right or not,
         skill, the problem, their answer, time to solve, and their work when it was saved. */
