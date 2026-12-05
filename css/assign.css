@@ -285,3 +285,12 @@
 .asLast td b{font-weight:600}
 .asLast td small{color:var(--c-mute)}
 .asLast tr.none td{color:var(--c-mute)}
+/* Dec 5: Classroom view (a screen to project) + editable key words */
+body.asRoom .asActs>:not(.asRoomBtn),body.asRoom .asSync,body.asRoom .asFollow,body.asRoom .asErr,body.asRoom .asOk,body.asRoom .asNoRoom{display:none!important}
+body.asRoom .asHeat,body.asRoom .asStats{font-size:1.12rem}
+body.asRoom .asRow{cursor:default}
+.asVocabEx{font-style:italic;color:var(--c-mute)}
+.asVocabEd{display:flex;flex-direction:column;gap:6px}
+.asVocabEd textarea,.asVocabEd input{font:inherit;width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asVocabBar{margin-top:8px;align-items:center}
+.asVocabEd .asMini{display:flex;flex-direction:column;align-items:stretch;gap:2px}
