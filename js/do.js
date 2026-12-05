@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=24";
+import * as C from "./assignCore.js?v=25";
 import { withFigures } from "./figures.js?v=4";
 import { answerBox } from "./answerBox.js?v=7";
 import { createStudentPad } from "./studentPad.js?v=2";
@@ -407,7 +407,7 @@ function check(sk, i, it) {
     ST.err = ""; const t = Math.round((Date.now() - ST.shownAt) / 1000), ok = C.isRight(it, y);
     const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0;
     pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i));
-    log({ k: sk.kid, i, y: y.slice(0, 80), o: ok ? 1 : 0, t: Math.min(900, t) });
+    log({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) });
     ST.shownAt = Date.now();
     const after = stateOf(sk);
     if (ok) ST.fb = { kind: "right", i, fixed: had > 0 };
@@ -462,7 +462,7 @@ function testCard() {
 function keep(k, i, loud) {
     if (!box) return true; const r = box.read();
     if (r.err) { if (loud) { ST.err = r.err; draw(); } return false; }
-    const y = String(r.t || "").trim().slice(0, 80), cur = (ST.me.ans || {})[k];
+    const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = (ST.me.ans || {})[k];
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length && JSON.stringify(pad.work()) !== JSON.stringify(WK.get(wk + "|sent") || []);
     if (dirtyWork) { WK.set(wk + "|sent", pad.work()); saveWork(wk); }
     if ((cur && cur.y) === y || (!cur && !y)) return true;
@@ -483,6 +483,7 @@ function resultBody(c) {
     const sc = el("div", "dscore"); sc.append(ring(r.of ? r.pts / r.of : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));
     if (r.fix != null) sc.lastChild.append(el("span", "dfixline", "With corrections: " + C.pct(r.fix)));
     c.append(sc);
+    if (r.later) c.append(el("p", "pnote", "The answers come out after the due date."));   // Dec 5: so they don't reach a later period first
     if (Array.isArray(r.q) && r.q.length) {
         const ol = el("ol", "dres");
         r.q.forEach((x, j) => { const li = el("li", x.ok ? "ok" : "no"); li.append(el("b", null, x.ok ? "✓" : "✗"), mathEl("span", "dresq", x.q || "Question " + (j + 1))); const p = el("small"); p.append("You: "); p.append(V.mathText(x.y || "(blank)")); if (!x.ok && x.a) { p.append(" · Answer: "); p.append(V.mathText(x.a)); } li.append(p); ol.append(li); });
