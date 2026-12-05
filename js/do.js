@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=23";
+import * as C from "./assignCore.js?v=24";
 import { withFigures } from "./figures.js?v=4";
 import { answerBox } from "./answerBox.js?v=7";
 import { createStudentPad } from "./studentPad.js?v=2";
@@ -103,7 +103,11 @@ async function open(code) {
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
         if (C.isTest(ST.A.type) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
+        // Dec 5: the teacher's live controls change this doc; keep what the student was typing across the redraw
+        const qOf = () => { const q = document.querySelector("#main .dq"); return q ? (q.dataset.k || "") + "|" + (q.dataset.i || "") : ""; };
+        const was = box && box.el && box.el.isConnected ? box.read() : null, wasQ = qOf();
         draw();
+        if (was && was.t && box && box.el.isConnected && qOf() === wasQ) { const now = box.read(); if (now && now.t === "") box.fill(was.t); }
     }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     unsubMe = onSnapshot(mineRef(), (s) => {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
@@ -159,12 +163,28 @@ function draw() {
     const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
 }
+/** Dec 5: the teacher's live controls for this student's period, or null. */
+const liveNow = () => (ST.A && ST.me ? C.liveFor(ST.A, ST.me.per) : null);
+function liveCard(title, lead) { const c = card("wide dlivecard"); c.append(el("p", "dkind", "Live class"), el("h1", null, title), el("p", "plead", lead)); return c; }
+function liveCover(L) {
+    // Pause covers the screen; Freeze keeps it in view, locked. Either way nothing underneath can be touched or typed in.
+    const m = main(); m.inert = true; m.setAttribute("aria-hidden", "true");
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const cov = el("div", "dlive" + (L.st === "pause" ? " pause" : " frozen")); cov.setAttribute("role", "alert");
+    const b = el("div", "dliveBox"); b.append(el("b", null, L.st === "pause" ? "Paused" : "Screens frozen"), el("span", null, L.st === "pause" ? "Eyes up here. Your work stays right where it is." : "Your teacher froze screens. Your work stays right where it is."));
+    cov.append(b); document.body.append(cov);
+}
 function drawInto(m) {
+    m.inert = false; m.removeAttribute("aria-hidden"); document.querySelectorAll(".dlive").forEach((x) => x.remove());
     const who = $("who");
     if (ST.me && ST.A) { who.hidden = false; who.textContent = ST.me.nm || ""; } else who.hidden = true;
     if (ST.step === "code" || !ST.A) return m.append(codeCard());
     if (ST.step === "name") return m.append(nameCard());
     if (ST.A.opts && ST.A.opts.pass && !ST.passOk && !(ST.me && ST.me.done)) return m.append(passCard());
+    const L = liveNow();
+    if (L && L.st === "wait") return m.append(liveCard("Wait for your teacher", "Your teacher will start in a moment. Keep this page open."));
+    if (L && L.st === "end") return m.append(liveCard("Class is over", "Your teacher ended this session. Your answers are saved."));
+    if (L && (L.st === "pause" || L.fz)) setTimeout(() => liveCover(L), 0);
     if (C.isTest(ST.A.type)) return m.append(testCard());
     if (C.isPaper(ST.A) && (ST.paperEdit || !myPaper().ok)) return m.append(paperCard());
     if (ST.view === "work" && ST.k >= 0) return m.append(workCard());
@@ -272,14 +292,15 @@ function homeCard() {
     if (notes.length) { const nb = el("div", "dnotes"); nb.append(el("b", null, notes.length === 1 ? "A note from your teacher" : "Notes from your teacher")); notes.slice(0, 5).forEach((x) => nb.append(el("p", null, x.t))); c.append(nb); }
     const list = el("div", "dskills");
     skills.forEach((sk, j) => {
-        const s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : ""), null, () => openSkill(j));
+        const held = !C.livePaced(liveNow(), j), s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : "") + (held ? " held" : ""), null, () => { if (held) { ST.err = "Wait for your teacher to open this skill."; draw(); return; } openSkill(j); });
         const t = el("span", "dskt"); t.append(el("b", null, skTitle(sk))); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
         const r = el("span", "dskr"); r.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, s.mastered ? "Done ✓" : s.capped ? "Ask your teacher" : s.served ? scoreWords(s, o) : "Start"));
         b.append(t, r); b.setAttribute("aria-label", (skTitle(sk)) + ", " + (s.mastered ? "done" : s.right + " of " + s.need + " right")); list.append(b);
     });
     c.append(list);
-    const nextJ = states.findIndex((s) => !s.done);
+    const nextJ = states.findIndex((s, j) => !s.done && C.livePaced(liveNow(), j));
     if (nextJ >= 0 && A.status === "open") c.append(btn("pbtn go dnext", states.some((s) => s.served) ? "Keep going" : "Start", () => openSkill(nextJ)));
+    else if (nextJ < 0 && states.some((s) => !s.done)) c.append(el("p", "dall", "Wait here. Your teacher will open the next skill."));
     else if (nextJ < 0) c.append(el("p", "dall", A.type === "fix" ? "Every correction is done. Your teacher will see your new score." : "You've finished every skill. Great work."));
     c.append(errLine());
     return c;
@@ -312,7 +333,7 @@ function home() { ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; draw
 
 /* ---------- practice: one problem at a time ---------- */
 function workCard() {
-    const A = ST.A, o = optsOf(), sk = mySkills()[ST.k]; if (!sk) { home(); return el("div"); }
+    const A = ST.A, o = optsOf(), sk = mySkills()[ST.k]; if (!sk || !C.livePaced(liveNow(), ST.k)) { ST.view = "home"; ST.k = -1; return homeCard(); }
     const s = stateOf(sk), c = card("wide dwork" + (ST.fb && ST.fb.kind === "right" ? " good" : ST.fb && ST.fb.kind !== "right" ? " miss" : ""));
     const top = el("div", "dtop");
     top.append(btn("pbtn ghost dback", "← Skills", home));
@@ -415,9 +436,11 @@ function testCard() {
     // Dec 4: a fresh-numbers question shows the problem the teacher's page built for this student (no answer in it)
     const view = C.testView(A, ST.me.per, ST.me.ni >= 0 ? ST.me.ni : -1, seed()), items = view.map((v) => v.i), order = C.testOrder(n, seed(), o.shuffle);
     if (ST.q >= n) ST.q = 0;
+    const L = liveNow(), paceN = L && L.pace ? Math.min(n, L.pace) : n;
+    if (ST.q >= paceN) ST.q = Math.max(0, paceN - 1);
     const k = order[ST.q], sk = A.skills[k], it = view[k].it, ans = ST.me.ans || {};
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
-    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : ""), String(j + 1), () => { keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
+    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
     c.append(nav);
     const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(el("p", "dqn", "Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""))); if (it) qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
     if (!it) return c;
@@ -426,7 +449,8 @@ function testCard() {
     box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
     if (ans[k] && ans[k].y) box.fill(ans[k].y);
     const f = el("form", "pform ans dform"); f.append(box.el);
-    const last = ST.q === n - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; f.append(go);
+    const last = ST.q >= paceN - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; f.append(go);
+    if (paceN < n) c.append(el("p", "pnote dheld", "Your teacher is pacing the class: questions 1 to " + paceN + " for now."));
     f.onsubmit = (e) => { e.preventDefault(); if (keep(k, items[k], true)) { if (!last) ST.q++; draw(); } };
     c.append(f, el("p", "pnote dsaved", ST.saved === "saved" ? "Saved" : ""), errLine());
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;

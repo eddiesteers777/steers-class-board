@@ -282,3 +282,12 @@ console.log("ok");
   assert.equal(C.publicDoc(Object.assign({}, base, { opts: { need: 2, calc: "graph" } }), {}, "u").opts.calc, "");
   assert.equal(C.calcOf({ calc: "basic" }), "basic"); assert.equal(C.calcOf(null), "");
   console.log("ok calculator setting"); }
+// Dec 5: live class controls
+{ assert.equal(C.liveClean(null), null); assert.equal(C.liveClean({ per: "1st", st: "dance" }), null); assert.equal(C.liveClean({ st: "go" }), null);
+  const l = C.liveClean({ per: "1st", st: "pause", fz: 1, pace: "3.7", hide: 0, extra: "x" });
+  assert.deepEqual(l, { per: "1st", st: "pause", fz: true, pace: 3, at: 0 });
+  const pub = C.publicDoc({ id: "l1", title: "T", type: "test", code: "222222", opts: {}, skills: [], live: { per: "2nd", st: "go", pace: 2 } }, {}, "u");
+  assert.equal(pub.live.st, "go"); assert.equal(C.liveFor(pub, "2nd").pace, 2); assert.equal(C.liveFor(pub, "1st"), null); assert.equal(C.liveFor(pub, ""), null);
+  assert.equal(C.publicDoc({ id: "l2", title: "T", type: "practice", code: "222223", opts: {}, skills: [] }, {}, "u").live, null);
+  assert.equal(C.livePaced(null, 9), true); assert.equal(C.livePaced({ pace: 0 }, 9), true); assert.equal(C.livePaced({ pace: 2 }, 1), true); assert.equal(C.livePaced({ pace: 2 }, 2), false);
+  console.log("ok live controls"); }
