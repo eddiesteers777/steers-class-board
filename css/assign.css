@@ -278,3 +278,10 @@
 .asExBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
 .asModelCv{cursor:crosshair;touch-action:none}
 .asPenB[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
+/* Dec 5: progress rings on the list + Last action */
+.asRingBox{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.asRing{width:30px;height:30px;transform:none}
+.asRingN{font-size:.78rem;font-weight:600;color:var(--c-mute);white-space:nowrap}
+.asLast td b{font-weight:600}
+.asLast td small{color:var(--c-mute)}
+.asLast tr.none td{color:var(--c-mute)}
