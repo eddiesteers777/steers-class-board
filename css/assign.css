@@ -305,3 +305,49 @@ body.asRoom .asRow{cursor:default}
 .asLiveRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .asLivePace{flex-direction:row!important;align-items:center;gap:6px}
 .asLive .asNote{margin:0}
+/* Dec 5 (Eddie's live look): tables fit the screen, full skill names, full answer choices, what each percent counts */
+.asHeat th span{white-space:normal;max-width:9em;min-width:4.5em;overflow:visible;text-overflow:clip;overflow-wrap:break-word;font-size:.8rem;line-height:1.25;margin:0 auto}
+.asHeat th small.asHeatN{font-size:.7rem;color:var(--c-mute);white-space:normal;max-width:9em;margin:2px auto 0}
+.asStripC span{overflow-wrap:break-word}
+.asPctNote{margin:4px 2px 12px;font-size:.82rem;line-height:1.45}
+.asPctNote b{color:var(--c-ink)}
+.asExCh li{overflow-wrap:break-word;line-height:1.4}
+.asLogTbl td.asLogSk,.asLogTbl td.asLogQ,.asLogTbl td.asLogY,.asLogTbl td.asLogWhen{white-space:normal;overflow-wrap:break-word}
+.asLogTbl td.asLogWhen{min-width:5.5em}
+.asLogTbl td.asLogSk{min-width:8em}
+.asLogTbl td.asLogQ{min-width:11em}
+.asLogTbl td.asLogY{min-width:8em}
+.asLogTbl td.asLogY small{display:block;margin-top:2px}
+.asLogTbl td.asLogAct{white-space:normal;text-align:right}
+.asLogAct .btn{margin:2px 0 2px 6px}
+.asLogAct .btn+.btn{margin-left:6px}
+.asLast td.asLastWhat{white-space:normal;overflow-wrap:break-word;min-width:10em}
+.asLast td.asLastWhat small{display:block}
+@media (max-width:720px){
+  /* the problem log becomes one card per attempt */
+  .asLogTbl,.asLogTbl tbody{display:block}
+  .asLogTbl thead{display:none}
+  .asLogTbl tr.asLogRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;border-bottom:1px solid var(--k-bd,#EEF1F6);border-left:4px solid #C9D3E4}
+  .asLogTbl tr.asLogRow.ok{border-left-color:#2E9A69}
+  .asLogTbl tr.asLogRow.no{border-left-color:#C9434B}
+  .asLogTbl tr.asLogRow.view{border-left-color:#F2B33D}
+  .asLogTbl tr.asLogRow td{display:block;padding:0;border:0;position:static;min-width:0;white-space:normal;text-align:left}
+  .asLogRow td:first-child{border-left:0}
+  .asLogTbl td.asLogWhen{grid-column:1;grid-row:1}
+  .asLogTbl td.asNm{grid-column:2;grid-row:1;font-weight:700}
+  .asLogTbl td.asLogOk{grid-column:3;grid-row:1}
+  .asLogTbl td.asLogSk{grid-column:1/-1;font-size:.8rem;color:var(--c-mute)}
+  .asLogTbl td.asLogQ,.asLogTbl td.asLogY{grid-column:1/-1}
+  .asLogTbl td.asLogY::before{content:"Answer: ";color:var(--c-mute);font-size:.8rem}
+  .asLogTbl td.asLogTook{grid-column:1;align-self:center}
+  .asLogTbl td.asLogAct{grid-column:2/-1;justify-self:end;text-align:right}
+  .asLogTbl td.asLogTook:empty{display:none}
+  /* heatmap and Last action: tighter cells so more fits before the table scrolls */
+  .asHeat th,.asHeat td{padding:6px 5px}
+  .asHeat td.asNm small{display:block}
+  .asHc{min-width:34px}
+  .asHeat th span{font-size:.72rem;min-width:4.2em}
+  .asLast th,.asLast td{padding:8px 6px}
+  .asLast td.asLastWhat{min-width:0}
+  .asLast td.asLastAgo{white-space:normal;min-width:4.5em}
+}
