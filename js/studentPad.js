@@ -39,26 +39,34 @@ export function createStudentPad() {
         const h = Math.max(200, Math.round(W * r.height / r.width)); if (h !== H || canvas.height !== h) { H = h; canvas.height = H; paint(); }
         if (mp) mp.resize();
     }
+    /* Dec 5 (Eddie): the same glass pen bar as Spotlight on the board (css/padbar.css), floating at the bottom of the paper:
+       tools | ink colors | three line sizes | math tool, undo, clear (tap twice). */
+    let clearArm = 0;
     function rail() {
-        const t = el("div", "wbrail"); t.id = "padrail"; t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Work pad tools");
+        const t = el("div", "padbar"); t.id = "padrail"; t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Work pad tools");
         const moving = !!(mp && mp.on);
-        const b = (name, label, on, fn, cls) => { const x = el("button", "rb" + (cls ? " " + cls : "")); x.type = "button"; x.innerHTML = wbIcon(name); x.title = label; x.setAttribute("aria-label", label); if (on != null) x.setAttribute("aria-pressed", String(on)); x.onclick = fn; t.append(x); return x; };
+        const b = (name, label, on, fn, cls) => { const x = el("button", "pbt" + (cls ? " " + cls : "")); x.type = "button"; x.innerHTML = wbIcon(name); x.title = label; x.setAttribute("aria-label", label); if (on != null) x.setAttribute("aria-pressed", String(on)); x.onclick = fn; t.append(x); return x; };
+        const sep = () => t.append(el("i", "pbsep"));
         const pick = (k) => () => { tool = k; if (mp) mp.setOn(false); retool(); };
         b("pen", "Pen", !moving && tool === "pen", pick("pen"));
         b("hi", "Highlighter", !moving && tool === "hi", pick("hi"));
         b("eraser", "Eraser", !moving && tool === "eraser", pick("eraser"));
         b("move", "Move the math tools", moving, () => { if (mp) mp.setOn(!mp.on); retool(); });
-        t.append(el("i", "rsep"));
-        const sw = el("div", "rsw");
-        Object.keys(PENS).forEach((k) => { const x = el("button", "sw"); x.type = "button"; x.style.background = PENS[k][0]; x.title = PENS[k][1] + " pen"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(pen === k)); x.onclick = () => { pen = k; if (tool !== "pen") tool = "pen"; if (mp) mp.setOn(false); retool(); }; sw.append(x); });
-        t.append(sw);
-        const sz = el("button", "rb size"); sz.type = "button"; sz.title = ["Thin", "Medium", "Thick"][size] + " line (tap to change)"; sz.setAttribute("aria-label", sz.title);
-        const dot = el("i"); dot.style.width = dot.style.height = [0.35, 0.6, 0.9][size] + "em"; dot.style.background = tool === "hi" ? "#F2B33D" : pen === "ink" ? "#F4F7FB" : PENS[pen][0]; sz.append(dot);
-        sz.onclick = () => { size = (size + 1) % 3; retool(); }; t.append(sz);
-        t.append(el("i", "rsep"));
+        sep();
+        Object.keys(PENS).forEach((k) => { const x = el("button", "pbink"); x.type = "button"; x.style.setProperty("--ink", PENS[k][0]); x.title = PENS[k][1] + " pen"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(pen === k && tool === "pen" && !moving)); x.onclick = () => { pen = k; tool = "pen"; if (mp) mp.setOn(false); retool(); }; t.append(x); });
+        sep();
+        const sizes = el("div", "pbsizes"); sizes.setAttribute("role", "group"); sizes.setAttribute("aria-label", "Line size");
+        ["Thin", "Medium", "Thick"].forEach((l, i) => { const x = el("button", "pbsize"); x.type = "button"; x.dataset.s = String(i); x.append(el("i")); x.title = l + " line"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(size === i)); x.onclick = () => { size = i; retool(); }; sizes.append(x); });
+        t.append(sizes);
+        sep();
         b("math", "Add a math tool", null, () => { if (mp) mp.openMenu(); }, "amber");
         b("undo", "Undo", null, undo);
-        b("trash", "Clear the pad", null, () => { if (!strokes.length && !(mp && mp.items().length)) return; snap(); log.push({ x: 1, t: tick() }); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); });
+        const armed = Date.now() - clearArm < 3000;
+        b("trash", armed ? "Tap again to clear the pad" : "Clear the pad", null, () => {
+            if (!strokes.length && !(mp && mp.items().length)) return;
+            if (Date.now() - clearArm >= 3000) { clearArm = Date.now(); retool(); setTimeout(retool, 3100); return; }
+            clearArm = 0; snap(); log.push({ x: 1, t: tick() }); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); retool();
+        }, armed ? "armed" : "");
         return t;
     }
     function retool() { const old = host && host.querySelector("#padrail"); if (old) old.replaceWith(rail()); }

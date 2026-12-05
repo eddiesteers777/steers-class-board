@@ -26,7 +26,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import { createStudentPad } from "./studentPad.js?v=2";
+import { createStudentPad } from "./studentPad.js?v=3";
 import * as PC from "./pushCore.js?v=13";
 import { toolDuo } from "./followDuo.js?v=1";
 
@@ -412,16 +412,29 @@ function checkView(card, ci) {
         setTimeout(() => { if (ST.sentQ === ci.n) { ST.sentQ = 0; ST.err = "Your teacher's Remote didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
     f.append(inp, go); right.append(f); right.append(mathKeys(inp)); note(right);
-    qc.append(left, right); card.append(qc);
+    qc.append(left, right); top.append(foldBtn(qc));
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(ci.n); host.dataset.tool = ci.tool || "";
     host.append(el("p", "ptag", ci.wb ? "Your whiteboard" : ci.work ? "Show your work here (needed to submit)" : "Show your work here"));
     if (PC.isTool(ci.tool)) {
         // The tool beside the work pad (js/followDuo.js): the student picks the bigger side; on a narrow screen, one at a time.
         const D = toolDuo({ toolName: PC.TOOL_NAMES[ci.tool], tab: ST.tab, big: store.get("big"), onTab: (v) => { ST.tab = v; }, onBig: (v) => store.set("big", v) });
         mountTool(D.tool, ci.tool, ci.ts, "c" + ci.n + ci.tool, useAnswer);
-        D.duo.append(host); card.append(D.bar, D.duo); pad.mount(host); return;
+        card.append(qc); D.duo.append(host); card.append(D.bar, D.duo); pad.mount(host); return;
     }
-    card.append(host); pad.mount(host);
+    floatOn(card, host, qc);
+}
+/* Dec 5 (Eddie): the problem card floats over the top-left of a full-height whiteboard, like the lesson card on the
+   board's whiteboard (css/padbar.css; phones keep it stacked above the pad). It folds to a small tab. */
+function floatOn(card, host, qc) {
+    if (window.innerWidth < 700) { card.append(qc, host); pad.mount(host); return; }   // a phone: problem above the pad, as before
+    card.classList.add("lnfloat"); card.append(host); pad.mount(host); host.append(qc);
+    qc.classList.toggle("folded", !!ST.qFold);
+}
+function foldBtn(qc) {
+    const b = el("button", "lnfold", ST.qFold ? "Show problem" : "Hide"); b.type = "button";
+    b.setAttribute("aria-expanded", String(!ST.qFold));
+    b.onclick = () => { ST.qFold = !ST.qFold; qc.classList.toggle("folded", ST.qFold); b.textContent = ST.qFold ? "Show problem" : "Hide"; b.setAttribute("aria-expanded", String(!ST.qFold)); };
+    return b;
 }
 /* ---------- the own-pace ladder (Dec 3): their own problem from one standard. Right moves them up a level; a miss gets
    one more try; a second miss shows the answer and gives an easier one. The teacher's Remote checks each answer. ---------- */
@@ -460,9 +473,9 @@ function ladView(card, lad, ld) {
         setTimeout(() => { if (ST.ladBusy && ST.ladBusy.key === key) { ST.ladBusy = null; ST.err = "Your teacher's Remote didn't answer. Try Check again."; draw(true); } }, 10000);
     };
     form.append(inp, go); right.append(form, mathKeys(inp)); note(right);
-    qc.append(left, right); card.append(qc);
+    qc.append(left, right); top.append(foldBtn(qc));
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.append(el("p", "ptag", "Work it out here"));
-    card.append(host); pad.mount(host);
+    floatOn(card, host, qc);
     if (ld.q && !busy) setTimeout(() => { if (document.activeElement === document.body || !document.activeElement) inp.focus(); }, 0);
 }
 /** Keys for what a Chromebook keyboard can't type easily. They go in at the cursor, and the box keeps focus. */
