@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=19";
+import * as C from "./assignCore.js?v=20";
 import { withFigures } from "./figures.js?v=4";
 import { answerBox } from "./answerBox.js?v=7";
 
@@ -103,9 +103,15 @@ const myKey = () => ST.me.per + "|" + (ST.me.ni >= 0 ? "#" + ST.me.ni : String(S
 function mySkills() {
     const A = ST.A; if (!A) return [];
     if (A.type !== "fix") return A.skills.map((sk, k) => Object.assign({ k: k }, sk, { kid: k }));
+    // Dec 5: corrections for a paper test: the standards they lost points on, each asking Correction Required (+ Add)
+    if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlan(A, e.lost).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
     const mine = ((A.fix || {}).who || {})[myKey()]; if (!mine) return [];
     return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
+/** This student's paper-test entry (their numbers, or the teacher's fix of them). */
+const myPaper = () => C.paperEntry(ST.A, { key: myKey(), ans: ST.me.ans || {} });
+/** A skill's name on the list: a test question for corrections of an Anchor Board test, else the skill. */
+const skTitle = (sk) => (ST.A.type === "fix" && !C.isPaper(ST.A) ? "Question " + (sk.kid + 1) : sk.name);
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
 const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
 const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk), C.creditOf(ST.A));
@@ -129,6 +135,7 @@ function drawInto(m) {
     if (ST.step === "name") return m.append(nameCard());
     if (ST.A.opts && ST.A.opts.pass && !ST.passOk && !(ST.me && ST.me.done)) return m.append(passCard());
     if (C.isTest(ST.A.type)) return m.append(testCard());
+    if (C.isPaper(ST.A) && (ST.paperEdit || !myPaper().ok)) return m.append(paperCard());
     if (ST.view === "work" && ST.k >= 0) return m.append(workCard());
     m.append(homeCard());
 }
@@ -221,7 +228,11 @@ function homeCard() {
     const doneN = states.filter((s) => s.mastered).length;
     const rs = el("div", "dscore"); rs.append(ring(grade, "Your score"), el("div", "dscoret")); rs.lastChild.append(el("b", null, doneN + " of " + skills.length), el("span", null, A.type === "fix" ? "fixed" : "skills done"));
     head.append(rs); c.append(head);
-    if (A.type === "fix") {
+    if (C.isPaper(A)) {
+        const e = myPaper(), after = C.newTestGrade(e.T, grade, A.opts.back);
+        c.append(el("p", "dfixline", "Your test: " + C.pct(e.T) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a standard to raise it.")));
+        if (e.by === "student" && !(ST.me.lg || []).length && A.status === "open") c.append(btn("pbtn ghost", "Change my test numbers", () => { ST.paperEdit = true; ST.err = ""; draw(); }));
+    } else if (A.type === "fix") {
         const mine = ((A.fix || {}).who || {})[myKey()];
         if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
             c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
@@ -229,15 +240,38 @@ function homeCard() {
     const list = el("div", "dskills");
     skills.forEach((sk, j) => {
         const s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : ""), null, () => openSkill(j));
-        const t = el("span", "dskt"); t.append(el("b", null, A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name)); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
+        const t = el("span", "dskt"); t.append(el("b", null, skTitle(sk))); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
         const r = el("span", "dskr"); r.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, s.mastered ? "Done ✓" : s.capped ? "Ask your teacher" : s.served ? scoreWords(s, o) : "Start"));
-        b.append(t, r); b.setAttribute("aria-label", (A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name) + ", " + (s.mastered ? "done" : s.right + " of " + s.need + " right")); list.append(b);
+        b.append(t, r); b.setAttribute("aria-label", (skTitle(sk)) + ", " + (s.mastered ? "done" : s.right + " of " + s.need + " right")); list.append(b);
     });
     c.append(list);
     const nextJ = states.findIndex((s) => !s.done);
     if (nextJ >= 0 && A.status === "open") c.append(btn("pbtn go dnext", states.some((s) => s.served) ? "Keep going" : "Start", () => openSkill(nextJ)));
     else if (nextJ < 0) c.append(el("p", "dall", A.type === "fix" ? "Every correction is done. Your teacher will see your new score." : "You've finished every skill. Great work."));
     c.append(errLine());
+    return c;
+}
+/** Dec 5: corrections for a paper test start here. The student copies their score and the points from their paper;
+    the numbers must add up before the corrections open. */
+function paperCard() {
+    const A = ST.A, c = card("wide"), qs = A.paper.qs, earned = A.paper.le === "earned", total = qs.reduce((s, q) => s + (+q.pts || 0), 0);
+    const head = el("div", "dhead"), ht = el("div"); ht.append(el("p", "dkind", C.TYPES.fix.label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); head.append(ht); c.append(head);
+    if (A.status !== "open") { c.append(el("p", "plead", "This assignment is closed.")); return c; }
+    c.append(el("p", "plead", "Get your graded test out. Type your score, then the points you " + (earned ? "earned" : "lost") + " on each question."));
+    const a = ST.me.ans || {}, f = el("form", "pform dpaper"), val = (k) => (a[k] && a[k].y != null ? String(a[k].y) : "");
+    const num = (label, v, max, aria) => { const l = el("label", "dpq"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.inputMode = "decimal"; i.min = "0"; i.max = String(max); i.step = "any"; i.value = v; i.setAttribute("aria-label", aria); l.append(i); return { l, i }; };
+    const sc = num("Your test score (out of " + total + ")", val("t"), total, "Your test score out of " + total); sc.l.classList.add("dpt"); f.append(sc.l);
+    const ins = qs.map((q, j) => { const x = num("Question " + (j + 1) + (q.std ? " · " + q.std : "") + " · " + q.pts + " pts: points " + (earned ? "earned" : "lost"), val("q" + j), q.pts, "Question " + (j + 1) + ", points " + (earned ? "earned" : "lost") + " out of " + q.pts); f.append(x.l); return x.i; });
+    const go = btn("pbtn go", "Start my corrections"); go.type = "submit"; f.append(go);
+    f.onsubmit = (e) => {
+        e.preventDefault();
+        const r = C.paperCheck(A, sc.i.value, ins.map((i) => i.value));
+        if (!r.ok) { ST.err = r.err === "score" ? "Type your test score, from 0 to " + total + "." : r.err === "q" ? "Check question " + (r.at + 1) + ": type a number from 0 to " + qs[r.at].pts + "." : "Those don't add up: your points " + (earned ? "earned" : "lost") + " give a score of " + Math.round(r.left * 100) / 100 + ", not " + sc.i.value + ". Check them with your paper and try again."; draw(); return; }
+        const now = Date.now(), ans = { t: { i: -1, y: String(sc.i.value).trim(), at: now } }; ins.forEach((i, j) => { ans["q" + j] = { i: -1, y: String(i.value).trim(), at: now }; });
+        ST.me.ans = ans; ST.paperEdit = false; ST.err = ""; save(); draw(); window.scrollTo(0, 0);
+    };
+    c.append(f, errLine());
+    if (ST.paperEdit) c.append(btn("pbtn ghost", "Cancel", () => { ST.paperEdit = false; ST.err = ""; draw(); }));
     return c;
 }
 function openSkill(j) { ST.view = "work"; ST.k = j; ST.fb = null; ST.ex = false; ST.err = ""; ST.shownAt = Date.now(); draw(); window.scrollTo(0, 0); }
@@ -249,7 +283,7 @@ function workCard() {
     const s = stateOf(sk), c = card("wide dwork" + (ST.fb && ST.fb.kind === "right" ? " good" : ST.fb && ST.fb.kind !== "right" ? " miss" : ""));
     const top = el("div", "dtop");
     top.append(btn("pbtn ghost dback", "← Skills", home));
-    const tt = el("div", "dtt"); tt.append(el("b", null, A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name)); if (sk.std) tt.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
+    const tt = el("div", "dtt"); tt.append(el("b", null, skTitle(sk))); if (sk.std) tt.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
     const pr = el("div", "dprog"); pr.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, scoreWords(s, o)));
     top.append(tt, pr); c.append(top);
 

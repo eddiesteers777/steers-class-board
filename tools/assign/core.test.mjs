@@ -215,4 +215,43 @@ const pub2=C.publicDoc(Object.assign({},def,{opts:{pass:"Lion"}}),{},"uid"); ass
     assert.equal(gt.cols[0].avg, 0.75); assert.equal(gt.rows[0].avg, (1 + 0.95) / 2); assert.ok(C.tableCsv(gt).split("\n")[1].startsWith('"Class average"'));
     console.log("ok DeltaMath + Magma spec examples");
 }
+
+// Dec 5: corrections for a paper test (spec 1.6 "Unlinked")
+{
+    const P = (n, tag) => Array.from({ length: n }, (_, j) => C.cleanItem({ q: tag + j, a: String(j + 10) }));
+    const right = (k, i) => ({ k, i, y: String(i + 10), o: 1, t: 5, at: 1 });
+    const def = { id: "pp", type: "fix", code: "121212", opts: Object.assign({}, C.PAPER_NEW), skills: [{ k: "p7.6", name: "7.6", std: "7.6", pool: P(12, "a") }, { k: "p7.7", name: "7.7", std: "7.7", pool: P(12, "b") }, { k: "p7.8", name: "7.8", std: "7.8", pool: P(12, "c") }],
+        paper: { le: "lost", qs: [{ pts: 10, std: "7.6" }, { pts: 10, std: "7.6" }, { pts: 10, std: "7.7" }, { pts: 10, std: "7.8" }, { pts: 10, std: "7.6" }] } };
+    assert.ok(C.isPaper(def)); assert.equal(C.paperTotal(def), 50); assert.equal(C.fixAdd(def), 2);
+    // the numbers must add up: 50 − (10 + 5 + 0 + 0 + 10) = 25
+    assert.equal(C.paperCheck(def, 25, [10, 5, 0, 0, 10]).ok, true);
+    assert.equal(C.paperCheck(def, 30, [10, 5, 0, 0, 10]).err, "total", "a mismatch with the total is turned back");
+    assert.equal(C.paperCheck(def, 25, [10, 5, 0, 0, 11]).err, "q", "more than a question's points is turned back");
+    assert.equal(C.paperCheck(def, 25, [10, 5, 0, "", 10]).err, "q", "a blank is turned back");
+    assert.equal(C.paperCheck(Object.assign({}, def, { paper: Object.assign({}, def.paper, { le: "earned" }) }), 25, [0, 5, 10, 10, 0]).ok, true, "points earned works too");
+    // Required + Add (spec 1.6): 7.6 missed on 3 questions → 4 + 2 + 2 = 8; 7.7 missed on none → nothing; 7.8 once → 4
+    assert.deepEqual(C.paperPlan(def, [10, 5, 0, 3, 10]), [{ k: 0, n: 3, need: 8 }, { k: 2, n: 1, need: 4 }]);
+    assert.deepEqual(C.paperPlan(Object.assign({}, def, { opts: { fixNeed: 3, fixAdd: 2 } }), [1, 1, 0, 0, 1]), [{ k: 0, n: 3, need: 7 }], "help center: Required 3, Add 2 → 3, 5, 7");
+    // scoring: test 50%, half the work done → 50% + 50% × 50% × 50%
+    const ans = { t: { y: "25", at: 1 }, q0: { y: "10", at: 1 }, q1: { y: "5", at: 1 }, q2: { y: "0", at: 1 }, q3: { y: "0", at: 1 }, q4: { y: "10", at: 1 } };
+    const lg = [0, 1, 2, 3].map((i) => right(0, i));   // 4 of 8 on 7.6
+    const row = (a, l) => C.scoreRows(def, C.joinEntries([{ id: "u", data: { per: "2nd", ni: 0, ans: a, lg: l } }], { "2nd": ["Ava R."] }))[0];
+    const r1 = row(ans, lg);
+    assert.equal(r1.before, 0.5); assert.equal(r1.grade, 0.5, "only 7.6 to fix, 4 of 8"); assert.equal(r1.after, 0.625); assert.equal(r1.started, true);
+    const r2 = row(ans, lg.concat([4, 5, 6, 7].map((i) => right(0, i))));
+    assert.equal(r2.after, 0.75, "every miss fixed: 50 → 75 at 50% Credit Back (the tooltip's 60 → 80 rule)");
+    const bad = row(Object.assign({}, ans, { t: { y: "40", at: 1 } }), lg); assert.equal(bad.after, null, "numbers that don't add up count for nothing");
+    // the teacher's fix of an entry wins
+    const fixed = C.scoreRows(Object.assign({}, def, { pov: { "2nd|#0": { t: 40, q: [10, 0, 0, 0, 0] } } }), C.joinEntries([{ id: "u", data: { per: "2nd", ni: 0, ans, lg } }], { "2nd": ["Ava R."] }))[0];
+    assert.equal(fixed.before, 0.8); assert.equal(fixed.parts[0].need, 4, "one 7.6 question missed now"); assert.equal(fixed.paper.by, "teacher");
+    // what students read: the questions and the skills with their problems, never anything about other tests
+    const pub = C.publicDoc(def, { "2nd": ["Ava R."] }, "uid");
+    assert.deepEqual(pub.paper.qs.map((q) => q.k), [0, 0, 1, 2, 0]); assert.equal(pub.opts.fixAdd, 2); assert.equal(pub.opts.fixNeed, 4);
+    // the heatmap names standards, not question numbers
+    assert.equal(C.heatmap(def, [r1], { "2nd": ["Ava R."] }).cols[0].label, "7.6");
+    // nothing missed: nothing to practice, the grade stays
+    const none = row({ t: { y: "50", at: 1 }, q0: { y: "0" }, q1: { y: "0" }, q2: { y: "0" }, q3: { y: "0" }, q4: { y: "0" } }, []);
+    assert.equal(none.parts.length, 0); assert.equal(none.after, 1);
+    console.log("ok paper-test corrections");
+}
 console.log("ok");
