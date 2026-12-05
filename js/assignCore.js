@@ -28,7 +28,7 @@ import { build as freshBuild, template as freshTemplate } from "./freshAll.js?v=
 export const TYPES = {
     practice: { label: "Practice", word: "practice", blurb: "Mastery: each skill asks for a number right. Instant feedback and fresh problems after a miss." },
     quiz: { label: "Quiz", word: "quiz", blurb: "One question per skill, one try, no feedback until you release results." },
-    test: { label: "Test", word: "test", blurb: "Like a quiz, with a passcode option. Results and answers come out when you say." },
+    test: { label: "Test", word: "test", blurb: "One question per skill, one try, no feedback until results come out. Use it for quizzes too. A passcode is optional." },
     fix: { label: "Test corrections", word: "corrections", blurb: "Each student redoes only what they missed. Part of what they fix raises the test score." },
 };
 export const isTest = (t) => t === "quiz" || t === "test";
@@ -94,17 +94,25 @@ export const today = (d = new Date()) => d.getFullYear() + "-" + ("0" + (d.getMo
 
 /** One problem, from the standards bank, a question set clue, or a saved assignment: { id, std, q, a, al, ch, st, lvl }. */
 const money = (s) => String(s == null ? "" : s).replace(/§/g, "$");   // the bank writes § for a dollar sign
+export const ANS_MAX = 240;
 export function cleanItem(x) {
     const clip = (s, n) => money(s).slice(0, n);
     const list = (v, n, m) => (Array.isArray(v) ? v.map((s) => clip(s, m).trim()).filter(Boolean).slice(0, n) : []);
-    const ch = list(x.ch || x.choices, 5, 80);
-    return { id: clip(x.id || "", 40), std: clip(x.std || "", 12), q: clip(x.q, 400), a: clip(x.a, 200), al: list(x.al || x.also, 8, 80),
+    // Dec 5: choices and answers keep up to 240 characters (the bank's longest choice is 235). They were cut at 80,
+    // so a long right choice no longer matched its answer and was marked wrong.
+    const ch = list(x.ch || x.choices, 5, ANS_MAX);
+    return { id: clip(x.id || "", 40), std: clip(x.std || "", 12), q: clip(x.q, 400), a: clip(x.a, ANS_MAX), al: list(x.al || x.also, 8, ANS_MAX),
         ch: ch.length >= 2 ? ch : [], st: list(x.st || x.steps, 4, 200), lvl: [1, 2, 3].includes(+x.lvl) ? +x.lvl : 2 };
 }
 /** Is this typed answer right for this problem? Multiple choice compares the choice; everything else uses the game checker. */
 export function isRight(item, typed) {
     const t = String(typed == null ? "" : typed).trim(); if (!t || !item) return false;
-    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true; return sameAnswer(t, item.a, item.al, undefined, item.ch); }   // Dec 4: a tapped wrong choice is wrong, whatever else it looks like
+    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true;
+        // Dec 5: assignments made before then hold choices (and saved answers) cut at 80 characters. A cut answer still
+        // counts when it is the start of the right answer and no other choice starts the same way.
+        const cut = (s) => String(s).trim().slice(0, 80).trim(), a80 = cut(item.a);
+        if (String(item.a).trim().length > 80 && t.length <= 80 && cut(t) === a80 && item.ch.filter((c) => cut(c) === a80).length <= 1) return true;
+        return sameAnswer(t, item.a, item.al, undefined, item.ch); }   // Dec 4: a tapped wrong choice is wrong, whatever else it looks like
     return sameAnswer(t, item.a, item.al);
 }
 /** The answer box a problem wants on the student's page. */
@@ -499,14 +507,23 @@ export function releaseDue(def, r, now = Date.now()) {
 }
 /** When the next timed release happens (for a timer on the teacher's page), or 0. */
 export function nextRelease(def, now = Date.now()) {
-    const v = shownOf(def), x = SHOWN.find((y) => y.v === v); if (!x || x.after == null || !def.due) return 0;
+    const v = shownOf(def), x = SHOWN.find((y) => y.v === v);
+    if (v === "done") return def.due && +def.due > now ? +def.due : 0;   // Dec 5: the solutions come out at the due time
+    if (!x || x.after == null || !def.due) return 0;
     const t = +def.due + x.after; return t > now ? t : 0;
+}
+/** Dec 5 (Eddie): with Results shown "At test completion", a student sees their score when they finish, and the
+    solutions wait until the due time passes (or the test is closed), so an early period can't pass answers to a later one. */
+export function solHeld(def, now = Date.now()) {
+    if (shownOf(def) !== "done" || def.status === "closed") return false;
+    return !def.due || now < +def.due;
 }
 /** One student's released result: points, and (by Solutions shown) each question with the key. rel: "score" | "answers". */
 export function resultDoc(def, r, rel, now = Date.now()) {
     const res = { pts: r.points, of: r.of, at: now };
     if (r.withFix != null) res.fix = Math.round(r.withFix * 1000) / 1000;
-    const sol = rel === "answers" ? "yes" : rel === "score" ? "none" : (def.opts || {}).sol || "yes";
+    let sol = rel === "answers" ? "yes" : rel === "score" ? "none" : (def.opts || {}).sol || "yes";
+    if (rel == null && solHeld(def, now)) { sol = "none"; if (((def.opts || {}).sol || "yes") !== "no") res.later = 1; }
     if (sol !== "none") {
         const shown = shownFor(def, r);
         res.q = r.parts.map((x, k) => { const it = itemAt(def.skills[k], shown[k]), give = sol === "yes" || (sol === "wrong" && !x.ok) || (sol === "right" && x.ok);

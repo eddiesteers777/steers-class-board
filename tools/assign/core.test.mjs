@@ -291,3 +291,26 @@ console.log("ok");
   assert.equal(C.publicDoc({ id: "l2", title: "T", type: "practice", code: "222223", opts: {}, skills: [] }, {}, "u").live, null);
   assert.equal(C.livePaced(null, 9), true); assert.equal(C.livePaced({ pace: 0 }, 9), true); assert.equal(C.livePaced({ pace: 2 }, 1), true); assert.equal(C.livePaced({ pace: 2 }, 2), false);
   console.log("ok live controls"); }
+// Dec 5: long answer choices (over 80 characters) are kept whole and the right one counts; old cut copies still count.
+{ const long = "No, because the lines have the same slope (40) and different y-intercepts (25 and 60), so they never cross.";
+  const other = "No, because the lines have the same slope (40) and different y-intercepts (25 and 60), so they always cross.";
+  const x = C.cleanItem({ q: "Plans", a: long, choices: ["Yes", long, "Maybe"] });
+  assert.equal(x.ch[1], long); assert.equal(x.a, long); assert.equal(C.isRight(x, long), true); assert.equal(C.isRight(x, "Yes"), false);
+  const old = { q: "Plans", a: long, al: [], ch: ["Yes", long.slice(0, 80).trim(), "Maybe"] };   // made before Dec 5
+  assert.equal(C.isRight(old, long.slice(0, 80).trim()), true); assert.equal(C.isRight(old, "Yes"), false);
+  const twin = { q: "Plans", a: long, al: [], ch: [long.slice(0, 80).trim(), other.slice(0, 80).trim()] };   // two choices cut the same: no guess
+  assert.equal(C.isRight(twin, long.slice(0, 80).trim()), false);
+  assert.equal(C.cleanItem({ q: "q", a: "a", choices: ["a", "x".repeat(300)] }).ch[1].length, C.ANS_MAX);
+  console.log("ok long choices"); }
+// Dec 5 (Eddie): "At test completion" shows the score at once and holds the solutions until the due time or close.
+{ const now = 1e12, base = { id: "t9", type: "test", status: "open", opts: { shown: "done", sol: "yes" }, skills: [{ k: "a", pool: [{ q: "1+1", a: "2" }] }] };
+  const r = { points: 1, of: 1, parts: [{ y: "2", ok: true }], shown: [0] };
+  const early = C.resultDoc(Object.assign({}, base, { due: now + 3600e3 }), r, null, now);
+  assert.equal(early.q, undefined); assert.equal(early.later, 1); assert.equal(early.pts, 1);
+  const after = C.resultDoc(Object.assign({}, base, { due: now - 1 }), r, null, now); assert.ok(Array.isArray(after.q)); assert.equal(after.later, undefined);
+  assert.ok(Array.isArray(C.resultDoc(Object.assign({}, base, { status: "closed" }), r, null, now).q));   // closed with no due date
+  assert.equal(C.resultDoc(base, r, null, now).later, 1);                                                 // open, no due date: held
+  assert.equal(C.nextRelease(Object.assign({}, base, { due: now + 5 }), now), now + 5);
+  assert.ok(Array.isArray(C.resultDoc(Object.assign({}, base, { due: now + 9 }), r, "answers", now).q)); // the teacher's own Release answers still works
+  const off = C.resultDoc(Object.assign({}, base, { opts: { shown: "done", sol: "no" }, due: now + 9 }), r, null, now); assert.equal(off.later, undefined);
+  console.log("ok answers after due"); }

@@ -87,8 +87,10 @@ body.sx-on .pgBarRow{margin-top:0}
   .sxg select{width:100%}
   .sxn{top:66px;margin-top:12px}
   .sxn a{flex-direction:column;gap:2px;min-height:56px;font-size:.74rem}
-  .sxs{flex-wrap:nowrap}
-  .sxs a{flex:none}
+  /* Dec 5 (Eddie's live look): the parts wrap onto a second row instead of scrolling, so none is cut mid-word */
+  .sxs{flex-wrap:wrap}
+  .shw>.sxs.shr{overflow:visible;-webkit-mask:none;mask:none}
+  .sxs a{flex:none;min-height:34px;padding:0 12px;font-size:.86rem}
   .sxbar{flex-direction:column;align-items:stretch}
   .sxs,.sxbar>.shw{width:100%}
   .sxtools{margin-left:0}
