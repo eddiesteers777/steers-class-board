@@ -6,8 +6,8 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=18";
-import { namesOnly } from "./acapAssign.js?v=10";
+import * as C from "./assignCore.js?v=19";
+import { namesOnly } from "./acapAssign.js?v=11";
 import { shortNames } from "./vaultCore.js?v=77";
 
 /** The name lists an assignment shows: one student's line for a one-student assignment, else each period's roster. */
