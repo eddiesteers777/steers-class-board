@@ -275,3 +275,9 @@
 .wk-firstBtns{display:flex;gap:8px;flex-wrap:wrap}
 .wk-first .btn{margin-top:0}
 .wk-list>.wk-first{grid-column:1/-1}
+
+/* Dec 5 re-audit: Papers first run lists the class's folders */
+.wk-list>.wk-who{grid-column:1/-1}
+.wk-whoL{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.wk-whoC{border:1.5px dashed var(--c-line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.wk-whoC small{color:var(--c-mute);font-size:.8rem}

@@ -169,7 +169,8 @@ export async function mountFluency() {
         const back = btn("btn ghost", "← All checks", () => { S.id = ""; S.err = ""; draw(); });
         const t = el("div", "asResT"), chips = el("div", "asChips");
         chips.append(el("span", "asChip " + (check ? "t-quiz" : "t-practice"), check ? "Speed check" : "Practice"), el("span", "asChip" + (d.status === "open" ? " s-open" : ""), d.status === "open" ? "Open" : "Closed"));
-        t.append(chips, el("h2", null, d.title), el("p", "asFacts", F.setName(d.set) + " · up to " + d.top + " · " + F.fmtSecs(d.secs) + " on the clock" + (check ? " · goal " + d.goal + " a minute · " + d.tries + (d.tries > 1 ? " tries, " + (d.counts === "best" ? "best" : "first") + " counts" : " try") : "")));
+        const twin = (D.index || []).filter((x) => x.title === d.title).length > 1;   // Dec 5 re-audit: same as the list cards, a repeated title names its period
+        t.append(chips, el("h2", null, d.title + (twin && (d.periods || []).length ? " · " + d.periods.join(", ") : "")), el("p", "asFacts", F.setName(d.set) + " · up to " + d.top + " · " + F.fmtSecs(d.secs) + " on the clock" + (check ? " · goal " + d.goal + " a minute · " + d.tries + (d.tries > 1 ? " tries, " + (d.counts === "best" ? "best" : "first") + " counts" : " try") : "")));
         top.append(back, t);
         if (d.status === "open") {
             const j = el("div", "asJoin"); j.append(el("small", null, "Students go to"), el("b", "asUrl", location.host + "/fact"), el("span", "asBigCode", d.code));
@@ -330,22 +331,25 @@ export async function mountFluency() {
         perTabs(out, list);
         const withXt = rosterOf(S.per).filter((nm) => xtOf(S.per, nm) > 1), sum = el("p", "fbXtSum");   // Dec 5 audit: say who has it, and that it saved
         sum.append(withXt.length ? "Extra time in " + S.per + ": " + withXt.map((nm) => nm + " (" + xtOf(S.per, nm) + "×)").join(", ") + "." : "Nobody in " + S.per + " has extra time.");
-        sum.append(el("span", S.xtSaved && Date.now() - S.xtSaved < 15000 ? "ok" : "", S.xtSaved && Date.now() - S.xtSaved < 15000 ? "Saved ✓" : ""));
-        sum.append(el("small", "asNote", " Changes save on their own."));
+        // Dec 5 re-audit: a clear save state, always visible (there is no Save button: each change saves when you pick it)
+        const st = el("span", "fbXtSave" + (S.xtErr ? " bad" : ""), S.xtErr ? "Not saved" : S.xtSaved ? "✓ Saved " + new Date(S.xtSaved).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "✓ All saved");
+        sum.append(st, el("small", "asNote", " Each change saves as soon as you pick it."));
         out.append(sum);
         const g = el("div", "fbXt");
         rosterOf(S.per).forEach((nm) => {
             const row = el("div", "fbXtRow" + (xtOf(S.per, nm) > 1 ? " on" : ""));
             row.append(el("b", null, nm));
             const s = sel(F.EXTRA.map((x) => [x, x === 1 ? "Standard time" : x + "× time"]), xtOf(S.per, nm), (v) => setXt(S.per, nm, +v)); s.setAttribute("aria-label", "Time for " + nm);
-            row.append(s); g.append(row);
+            row.append(s);
+            if (S.xtLast === S.per + "|" + nm && S.xtSaved && !S.xtErr) row.append(el("span", "fbXtOk", "Saved ✓"));
+            g.append(row);
         });
         out.append(g);
     }
     async function setXt(per, nm, x) {
         const xt = Object.assign({}, (D.setup && D.setup.xt) || {}); if (x > 1) xt[per + "|" + nm] = x; else delete xt[per + "|" + nm];
         D.setup = Object.assign({}, D.setup, { xt });
-        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); S.xtSaved = Date.now(); draw(); } catch (e) { S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
+        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); S.xtSaved = Date.now(); S.xtLast = per + "|" + nm; S.xtErr = false; draw(); } catch (e) { S.xtErr = true; S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
     }
 
     draw();

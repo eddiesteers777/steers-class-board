@@ -216,6 +216,10 @@ export function lessonDate(W, i, d) {
     if (W && /^\d{4}-\d\d-\d\d$/.test(W.monday || "")) { const t = new Date(W.monday + "T12:00:00"); t.setDate(t.getDate() + (+i || 0)); return t.toLocaleDateString("en-US", { month: "long", day: "numeric" }); }
     return "";
 }
+/** "magma math screener" -> "Magma Math Screener" for the This Week list (as the Class Page does). Only a line typed all in
+    lowercase words is changed; anything with a capital, number or math symbol stays exactly as typed. Small words stay small. */
+const SMALLW = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "vs", "with"]);
+const capWords = (t) => (!/^[a-z][a-z' -]*$/.test(String(t || "")) ? String(t || "") : String(t).split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) || !/^[a-z]/.test(w) ? w : i && SMALLW.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(""));
 /** The plan's words for one lesson, for live fields. W: the week, L: its class, d: the day, i: the day's number. */
 export function liveContext(W, L, d, i, dateText) {
     const FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -224,7 +228,7 @@ export function liveContext(W, L, d, i, dateText) {
         day: FULL[i] || "", date: dateText || (d && d.date) || "", topic: (d && (d.agendaLine || d.short || d.title)) || "", class: (L && (L.label || L.cls)) || "",
         lt: (d && d.lt) || "", weeklt: (L && L.weekLT) || "", bell: (d && d.bell) || "", agenda: list(d && d.agenda),
         supplies: list(d && d.supplies), reminders: list(d && d.reminders),
-        week: ((L && L.days) || []).map((x, j) => DK[j] + ": " + ((x && (x.short || x.agendaLine)) || "")).slice(0, 5),
+        week: ((L && L.days) || []).map((x, j) => DK[j] + ": " + capWords((x && (x.short || x.agendaLine)) || "")).slice(0, 5),   // Dec 5 re-audit: same capitals every day
         di: Number.isInteger(i) ? i : -1, bellsec: Math.max(30, Math.min(3600, +((d && d.bellSeconds) || (L && L.bellSeconds)) || 300)),
     };
 }

@@ -239,3 +239,10 @@ main>.field select,#out>.field select{max-width:520px;width:100%}
 /* Students: the trend line is big enough to read, on a soft panel */
 .pgRowTrend .pgSpark{width:100%;max-width:150px;height:38px;background:var(--k-sub,#F3F6FB);border-radius:8px}
 html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}
+/* Dec 5 re-audit: Standards (Class) chart + weekly practice side by side on wide screens */
+.pgDuo{display:grid;grid-template-columns:1fr;gap:0 24px}
+@media (min-width:1100px){
+  .pgDuo{grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);align-items:start}
+  .pgDuo .pgCard,.pgDuo .pgCard + .pgTrend{max-width:none}
+  .pgDuoB .pgWeeks{grid-template-columns:1fr 1fr}
+}
