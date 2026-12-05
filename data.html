@@ -84,7 +84,7 @@
         </div>
     </main>
     <script type="module">
-        import { mountStudentsShell } from "./js/studentsShell.js?v=7";
+        import { mountStudentsShell } from "./js/studentsShell.js?v=8";
         mountStudentsShell("data.html");
         import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=57";
         import { STANDARDS } from "./data/standards.js?v=60";
@@ -100,6 +100,11 @@
         const band = (x, cut) => x == null ? "" : (x < cut ? "low" : (x < Math.min(1, cut + 0.15) ? "mid" : "ok"));
 
         let index = [], loaded = new Map(), rosters = {}, period = "1st", table = null, drawGames = null, progress = {};
+        // Dec 5 (formatting audit): one name format everywhere, first name + last initial, like the rest of the site.
+        // A file brought in with full names ("Avery Turner" or "Turner, Avery") shows "Avery T."; roster numbers show the roster name.
+        const nm = (raw) => { let s = String(raw || "").trim(); const m = /^#(\d+)$/.exec(s); if (m) { const r = (rosters[period] || [])[+m[1] - 1]; if (r) s = String(r); }
+            if (/,/.test(s)) { const [last, first] = s.split(",").map((x) => x.trim()); if (first && last) s = first + " " + last; }
+            const w = s.split(/\s+/); return w.length >= 2 && !/^[A-Za-z]\.?$/.test(w[w.length - 1]) ? w[0] + " " + w[w.length - 1][0].toUpperCase() + "." : s; };
         // ---------- standards ----------
         const CLS = { "1st": "8th", "2nd": "8th", "4th": "8th", "5th": "7th", "6th": "8th-acc" };
         const stdOf = (cls, code) => ((STANDARDS[cls] || {}).standards || []).find((x) => x.code === code);
@@ -136,7 +141,7 @@
                 if (g.avg != null && g.avg < cut && m === "taught") { const b = el("button", "bx cdRe", "Mark Reteach"); b.type = "button"; b.title = "Marks " + g.code + " as Reteach on the Standards page"; b.onclick = () => setMark(cls, g.code, "reteach"); st.appendChild(b); }
                 const first = g.sets[0], last = g.sets[g.sets.length - 1];
                 const trend = g.sets.length > 1 ? pct(first.avg) + " → " + pct(last.avg) + " (" + g.sets.length + " sets)" : "1 set: " + first.title;
-                T.appendChild(row([who, st, [pct(g.avg), "num " + band(g.avg, cut)], trend, [String(g.n), "num"], [String(g.low.length), "num"], g.low.map((x) => x.s + " " + pct(x.v)).join(", ")]));
+                T.appendChild(row([who, st, [pct(g.avg), "num " + band(g.avg, cut)], trend, [String(g.n), "num"], [String(g.low.length), "num"], g.low.map((x) => nm(x.s) + " " + pct(x.v)).join(", ")]));
             });
         }
 
@@ -147,13 +152,14 @@
             const cut = +$("cut").value, mine = index.filter((m) => m.period === period).map((m) => loaded.get(m.id)).filter(Boolean)
                 .sort((a, b) => String(a.date).localeCompare(String(b.date)));
             drawStandards(mine, cut);
-            const { skills, people } = summarise(mine, cut), S = $("skills"), P = $("people"); S.replaceChildren(); P.replaceChildren();
+            const { skills, people } = summarise(mine, cut), S = $("skills"), P = $("people");
+S.replaceChildren(); P.replaceChildren();
             if (!skills.length) { S.appendChild(row(["Nothing brought in for " + period + " period yet."])); P.appendChild(row(["Nothing yet."])); }
             else {
                 S.appendChild(row(["Set and question", "Skill", "Date", "Class average", "Students", "Below " + pct(cut), "Who needs help (lowest first)"], "th"));
-                skills.forEach((k) => S.appendChild(row([k.label, k.skill, k.date, [pct(k.avg), "num " + band(k.avg, cut)], [String(k.n), "num"], [String(k.low.length), "num"], k.low.map((x) => x.s + " " + pct(x.v)).join(", ")])));
+                skills.forEach((k) => S.appendChild(row([k.label, k.skill, k.date, [pct(k.avg), "num " + band(k.avg, cut)], [String(k.n), "num"], [String(k.low.length), "num"], k.low.map((x) => nm(x.s) + " " + pct(x.v)).join(", ")])));
                 P.appendChild(row(["Student", "Average", "Scores", "Below " + pct(cut), "Lowest score"], "th"));
-                people.forEach((p) => P.appendChild(row([p.s, [pct(p.avg), "num " + band(p.avg, cut)], [String(p.n), "num"], [String(p.low), "num"], p.worst.label + " " + pct(p.worst.v)])));
+                people.forEach((p) => P.appendChild(row([nm(p.s), [pct(p.avg), "num " + band(p.avg, cut)], [String(p.n), "num"], [String(p.low), "num"], p.worst.label + " " + pct(p.worst.v)])));
             }
             if (drawGames) drawGames(period, cut, band, pct);
             const box = $("imports"); box.replaceChildren();

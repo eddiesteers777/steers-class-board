@@ -151,7 +151,7 @@ export async function mountGrades() {
         T.cols.forEach((c) => {
             const th = el("th"), b = btn("gbCol" + (c.item.off ? " off" : ""), null, () => openItem(c.item.id));
             const cat = catOf(st, c.item.cat);
-            b.append(el("b", null, short(c.item.title)), el("small", null, cat.name + " · " + fmtDay(c.item.date)), el("small", null, (c.item.off ? "Not counted" : c.item.xc ? "Extra credit, up to +" + c.item.pts : "Out of " + c.item.pts) + " · avg " + G.pct(c.avg)));
+            b.append(el("b", "gbColT", c.item.title), el("small", null, cat.name + " · " + fmtDay(c.item.date)), el("small", null, (c.item.off ? "Not counted" : c.item.xc ? "Extra credit, up to +" + c.item.pts : "Out of " + c.item.pts) + " · avg " + G.pct(c.avg)));
             b.title = c.item.title + " (" + srcWord(c.item) + ")"; th.append(b); hr.append(th);
         });
         const thead = el("thead"); thead.append(hr); t.append(thead);
@@ -409,7 +409,7 @@ export async function mountGrades() {
             rec.stds.slice().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })).forEach((x) => {
                 const s = ((STANDARDS[cls] || {}).standards || []).find((y) => y.code === x.code);
                 const c = el("div", "gbKStd"); c.dataset.v = x.band === "ok" ? "ok" : x.band === "mid" ? "mid" : "no";
-                c.append(el("b", null, x.code + " · " + BAND_WORD[x.band]), el("small", null, G.pct(x.latest) + " latest · " + x.n + (x.n === 1 ? " score" : " scores") + (s && s.text ? " · " + short(s.text, 70) : "")));
+                c.append(el("b", null, x.code + " · " + BAND_WORD[x.band]), el("small", null, G.pct(x.latest) + " latest · " + x.n + (x.n === 1 ? " score" : " scores") + (s && s.text ? " · " + s.text : "")));
                 sg.append(c);
             });
             dlg.append(sg);

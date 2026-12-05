@@ -9,7 +9,7 @@
      work/k_<period>   { notes: { "<roster name>": "private teacher note" }, at }
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { mountStudentsShell } from "./studentsShell.js?v=7";
+import { mountStudentsShell } from "./studentsShell.js?v=8";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
@@ -135,8 +135,17 @@ function drawWeek() {
     $("wMeta").textContent = w ? [ORD[w.q] + " nine weeks", w.range, w.sets.length + (w.sets.length === 1 ? " assignment" : " assignments")].join(" · ") : "";
     $("wPdf").hidden = !w;
     if (!w) {
-        const p = el("div", "wk-empty"); p.appendChild(el("p", null, "No papers for " + period + " period yet. Scan a class stack on the school copier (scan to email), then bring it in here."));
-        const b = el("button", "btn go", "Bring in a stack"); b.type = "button"; b.onclick = () => show("in"); p.appendChild(b); list.appendChild(p);
+        // Dec 5 (formatting audit): a real first-run page, not one small dashed card: what Papers is and the 3 steps to fill it.
+        const p = el("div", "wk-empty wk-first"); p.appendChild(el("h3", null, "No papers for " + period + " period yet"));
+        p.appendChild(el("p", null, "Papers files every scanned page by student and week, so you can pull up any kid's work for a parent meeting or a grade check."));
+        const ol = el("ol", "wk-steps");
+        [["Scan the class stack", "On the school copier, scan to email (or use Collect scans to take pictures with a Chromebook or phone)."], ["Bring it in", "Drop the PDF here. Anchor Board splits it into one paper per student."], ["Check the names", "Match any page it couldn't read. Each student's folder then fills week by week."]]
+            .forEach(([h, t]) => { const li = el("li"); li.append(el("b", null, h), el("span", null, t)); ol.appendChild(li); });
+        p.appendChild(ol);
+        const row = el("div", "wk-firstBtns");
+        const b = el("button", "btn go", "Bring in a stack"); b.type = "button"; b.onclick = () => show("in"); row.appendChild(b);
+        const b2 = el("button", "btn ghost", "Collect scans"); b2.type = "button"; b2.onclick = () => show("scan"); row.appendChild(b2);
+        p.appendChild(row); list.appendChild(p);
     }
     (w ? w.sets : []).forEach((m) => {
         const a = el("button", "wk-card"); a.type = "button";

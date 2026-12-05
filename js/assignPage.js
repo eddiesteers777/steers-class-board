@@ -27,6 +27,9 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // pictures drawn (Phase 6a)
 const short = (t, n = 90) => (t && t.length > n ? t.slice(0, n - 1).trim() + "…" : t || "");
+/** Dec 5 (formatting audit): a skill's name for the teacher's screens. Names made from the bank were cut with "…"
+    ("8.9 Understand that a l…"); those show the whole standard instead. A name the teacher typed stays as it is. */
+const skillName = (d, sk) => { const n = (sk && sk.name) || ""; if (!/…$/.test(n) || !sk.std) return n; const info = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((x) => x.code === sk.std); return info ? sk.std + " " + info.text : n; };
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-asg-" + k); localStorage.setItem("anchorboard-asg-" + k, v); } catch (e) { return null; } return null; };
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const fmtWhen = (ms) => { if (!ms) return ""; const d = new Date(ms); return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
@@ -153,7 +156,7 @@ export async function mountAssign() {
                 const cur = by.get(r.key) || { nm: r.nm, ni: r.ni, at: 0, solved: null }; by.set(r.key, cur);
                 const last = Math.max(+r.at || 0, +r.sub || 0, ...(r.lg || []).map((x) => +x.at || 0)); if (last > cur.at) cur.at = last;
                 if (C.isTest(d.type)) { if (r.sub && (!cur.solved || r.sub > cur.solved.at)) cur.solved = { at: +r.sub, what: "Turned in the test", title: d.title }; return; }
-                (r.lg || []).forEach((x) => { if (+x.o === 3 || !(+x.at) || !check(+x.k, +x.i, x.y)) return; if (!cur.solved || +x.at > cur.solved.at) { const sk = d.skills[+x.k]; cur.solved = { at: +x.at, what: sk ? sk.name : "", title: d.title }; } });
+                (r.lg || []).forEach((x) => { if (+x.o === 3 || !(+x.at) || !check(+x.k, +x.i, x.y)) return; if (!cur.solved || +x.at > cur.solved.at) { const sk = d.skills[+x.k]; cur.solved = { at: +x.at, what: sk ? skillName(d, sk) : "", title: d.title }; } });
             }); });
         const loading = metas.some((m) => !D.entries.has(m.id));
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asLast"), hr = el("tr");
@@ -556,7 +559,7 @@ export async function mountAssign() {
         const H = C.heatmap(d, mine, names), wrap = el("div", "asTblWrap asHeatWrap"), t = el("table", "asTbl asHeat");
         const hr = el("tr"), lead = el("th", "asHeatLead"); lead.append(el("b", null, C.pct(H.avg)), el("small", null, "class average")); hr.append(lead);
         H.cols.forEach((c) => { const th = el("th", "asHeatH" + (c.ace ? " ace" : "")); th.title = d.skills[c.k].name + (c.ace ? " · everyone who tried it got it: a discussion opportunity" : "");
-            th.append(el("b", null, C.pct(c.pct)), el("span", null, c.label), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
+            th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label : skillName(d, d.skills[c.k])), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: "not right yet", e: "not tried", x: "not missed on the test" };
         H.rows.forEach((row, j) => {
@@ -754,7 +757,7 @@ export async function mountAssign() {
             const nm = S.anon ? "Student " + (j + 1) : r.nm;
             if (test) { const shown = C.shownFor(d, r); r.parts.forEach((x, k) => { if (!x.y) return; rows.push({ r, nm, k, i: shown[k], y: x.y, ok: !!x.ok, at: +r.sub || +r.at || 0, sk: "Q" + (k + 1) }); }); return; }
             (r.lg || []).forEach((x) => { const sk = d.skills[+x.k]; if (!sk || !C.itemAt(sk, +x.i)) return;
-                const view = +x.o === 3; rows.push({ r, nm, k: +x.k, i: +x.i, y: x.y, ok: !view && check(+x.k, +x.i, x.y), view, t: +x.t || 0, at: +x.at || 0, sk: sk.name }); });
+                const view = +x.o === 3; rows.push({ r, nm, k: +x.k, i: +x.i, y: x.y, ok: !view && check(+x.k, +x.i, x.y), view, t: +x.t || 0, at: +x.at || 0, sk: skillName(d, sk) }); });
         });
         rows.sort((a, b) => b.at - a.at);
         const box = el("div", "asLog"), bar = el("div", "asLogBar");
@@ -820,14 +823,14 @@ export async function mountAssign() {
             const xs = started.map((r) => r.parts[k]).filter(Boolean), c = el("div", "asStripC");
             const v = C.isTest(d.type) ? (xs.filter((x) => x.y).length ? xs.filter((x) => x.ok).length / xs.filter((x) => x.y).length : null) : (xs.length ? xs.filter((x) => x.mastered).length / xs.length : null);
             const n = C.isTest(d.type) ? xs.filter((x) => x.y).length : xs.length, good = C.isTest(d.type) ? xs.filter((x) => x.ok).length : xs.filter((x) => x.mastered).length;
-            c.append(el("b", null, C.pct(v)), el("span", null, sk.name), el("small", null, C.isTest(d.type) ? good + " of " + n + " answers right" : good + " of " + n + " students mastered it"));
+            c.append(el("b", null, C.pct(v)), el("span", null, skillName(d, sk)), el("small", null, C.isTest(d.type) ? good + " of " + n + " answers right" : good + " of " + n + " students mastered it"));
             c.dataset.band = v == null ? "" : v < 0.6 ? "low" : v < 0.8 ? "mid" : "ok"; box.append(c);
         });
         return box;
     }
     function studentTable(d, mine, names) {
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl");
-        const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
+        const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) : sk.std && d.skills.filter((y) => y.std === sk.std).length === 1 ? sk.std : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody");
         const order = mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm));
@@ -868,7 +871,7 @@ export async function mountAssign() {
         const [k, i] = String(key).split("_").map(Number), sk = d.skills[k]; if (!sk) return null;
         if (C.isTest(d.type)) { const x = (r.parts || [])[k] || {}; return { title: "Q" + (k + 1), ok: !!x.ok, tries: x.y ? 1 : 0 }; }
         const check = C.keyCheck(d), run = (r.lg || []).filter((y) => +y.k === k && +y.i === i && +y.o !== 3);
-        return { title: short(sk.name, 40), ok: run.some((y) => check(k, i, y.y)), tries: run.length };
+        return { title: skillName(d, sk), ok: run.some((y) => check(k, i, y.y)), tries: run.length };
     }
     /** Dec 5 (Magma's Back / Next on the replay): the other students in this period with saved work on the same
         question (tests) or the same skill (practice, where each student gets their own problems; their latest one). */
@@ -904,13 +907,13 @@ export async function mountAssign() {
         const seenWork = new Set();
         r.lg.forEach((x) => { const sk = d.skills[+x.k], it = sk && C.itemAt(sk, +x.i); if (!it) return;
             const ok = +x.o !== 3 && check(+x.k, +x.i, x.y), row = el("div", "asAtt " + (+x.o === 3 ? "view" : ok ? "ok" : "no"));
-            row.append(el("b", null, short(sk.name, 22)), mathEl("span", "asAttQ", it.q));
+            row.append(el("b", null, skillName(d, sk)), mathEl("span", "asAttQ", it.q));
             const y = el("span", "asAttY"); if (+x.o === 3) y.append("Viewed the solution"); else y.append(V.mathText(x.y)); row.append(y);
             row.append(el("small", null, (x.t ? x.t + " s" : "") + (x.at ? " · " + new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "")));
             if (+x.o !== 3 && !ok && !C.isFresh(x.i)) row.append(btn("btn ghost sm", "Count it", () => countIt(d, +x.k, +x.i, x.y)));
             const wk = W.keyOf(+x.k, +x.i);
             if (!seenWork.has(wk)) { seenWork.add(wk); const run = r.lg.filter((y) => +y.k === +x.k && +y.i === +x.i && +y.o !== 3), good = run.some((y) => check(+y.k, +y.i, y.y));
-                const wb = workBtn(d, r, wk, short(sk.name, 40), good, run.length); if (wb) row.append(wb); }
+                const wb = workBtn(d, r, wk, skillName(d, sk), good, run.length); if (wb) row.append(wb); }
             box.append(row); });
         return box;
     }
@@ -1122,12 +1125,16 @@ export async function mountAssign() {
         bar.append(btn("btn ghost", "Export CSV", () => { const blob = new Blob([C.tableCsv(T)], { type: "text/csv" }), a = el("a"); a.href = URL.createObjectURL(blob); a.download = "grades-" + S.table + "-period-" + C.today() + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }));
         out.append(bar);
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asGrid"), hr = el("tr"); hr.append(el("th", null, "Student"), el("th", null, "Avg"));
-        T.cols.forEach((c) => { const th = el("th"); const b = btn("asColBtn", null, () => { S.view = "results"; S.id = c.id; S.period = S.table; draw(); }); b.append(el("b", null, short(c.title, 28)), el("small", null, C.TYPES[c.type].label + " · " + c.date.slice(5))); th.append(b); hr.append(th); });
+        T.cols.forEach((c) => { const th = el("th"); const b = btn("asColBtn", null, () => { S.view = "results"; S.id = c.id; S.period = S.table; draw(); }); const tw = C.TYPES[c.type].label, day = /^\d{4}-\d\d-\d\d/.test(c.date || "") ? new Date(c.date.slice(0, 10) + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" }) : c.date || "";
+            // Dec 5 (formatting audit): the whole title, and the kind only when the title doesn't already say it ("Week 6 - Practice", not "… Practice Practice")
+            b.append(el("b", null, c.title), el("small", null, (new RegExp("\\b" + tw + "\\b", "i").test(c.title) ? "" : tw + " · ") + day)); th.append(b); hr.append(th); });
         // Dec 5 (spec 1.3): the class average for each assignment, and each student's Avg
         const ar = el("tr", "asAvgRow"); ar.append(el("th", null, "Class average"), el("th", null, C.pct(T.avg))); T.cols.forEach((c) => ar.append(el("th", null, C.pct(c.avg))));
         const th = el("thead"); th.append(hr, ar); t.append(th); const tb = el("tbody");
-        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s), el("td", "asG", C.pct(r.avg))); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done")); td.dataset.v = c.g >= 0.8 ? "ok" : c.g >= 0.6 ? "mid" : "no"; } tr.append(td); }); tb.append(tr); });
+        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s), el("td", "asG", C.pct(r.avg))); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done")); const fb = C.followBand(c.g); td.dataset.v = fb.v === "top" ? "ok" : fb.v === "mid" ? "mid" : "no"; td.title = fb.label + " (" + fb.range + ")"; } tr.append(td); }); tb.append(tr); });
         t.append(tb); wrap.append(t); out.append(wrap);
+        // Dec 5 (formatting audit): the same three bands as follow-up groups and test readiness, so 50% doesn't look like 6%
+        const key = el("p", "asHeatKey"); C.FOLLOW.forEach((f) => { const k = el("span"), sw = el("i", "asCellSw"); sw.dataset.v = f.v === "top" ? "ok" : f.v === "mid" ? "mid" : "no"; k.append(sw, document.createTextNode(f.label + " · " + f.range)); key.append(k); }); out.append(key);
     }
 
     // Open straight to an assignment from a link (assign.html?a=<id>).
