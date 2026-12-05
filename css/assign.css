@@ -351,3 +351,22 @@ body.asRoom .asRow{cursor:default}
   .asLast td.asLastWhat{min-width:0}
   .asLast td.asLastAgo{white-space:normal;min-width:4.5em}
 }
+/* Dec 5, round 2: nothing slides under a bar, readable buttons on the navy code card, Count it on one line */
+.asFoot{position:static;background:none}
+.asIn{top:84px}
+.asJoin .asJoinBtns .btn,.asJoin .asJoinBtns .btn.ghost{background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)!important;box-shadow:none!important}
+.asJoin .asJoinBtns .btn:hover{background:rgba(255,255,255,.22)!important}
+.asJoinBtns{flex-wrap:wrap}
+.asLogAct .btn{white-space:nowrap}
+/* Dec 5 (formatting audit): Assignment table headers wrap whole titles; band key under the table */
+.asGrid th .asColBtn b{white-space:normal;display:block;min-width:7em;max-width:12em;line-height:1.25}
+.asCellSw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--c-line)}
+.asCellSw[data-v="ok"]{background:var(--k-ok-bg,#EAF7F0)}
+.asCellSw[data-v="mid"]{background:var(--k-warn-bg,#FFF6DF)}
+.asCellSw[data-v="no"]{background:var(--k-bad-bg,#FBEFF0)}
+/* Dec 5 (formatting audit): the results tabs stay in reach while scrolling (wide screens); solid, just under the site's top bar */
+@media (min-width:861px){
+  .tabs.asResTabs{position:sticky;top:66px;z-index:5;background:var(--c-bg,#EEF1F6)!important;box-shadow:0 0 0 6px var(--c-bg,#EEF1F6),0 12px 18px -14px rgba(8,27,69,.45)}
+  html[data-mode="dark"] .tabs.asResTabs{background:#0E1A33!important;box-shadow:0 0 0 6px #0E1A33,0 12px 18px -14px rgba(0,0,0,.7)}
+  body.asRoom .tabs.asResTabs{top:8px}
+}
