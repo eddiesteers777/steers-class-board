@@ -17,11 +17,12 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=22";
+import * as C from "./assignCore.js?v=23";
 import { withFigures } from "./figures.js?v=4";
 import { answerBox } from "./answerBox.js?v=7";
 import { createStudentPad } from "./studentPad.js?v=2";
 import * as W from "./padWork.js?v=1";
+import { calcBox } from "./stuCalc.js?v=1";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
@@ -73,6 +74,9 @@ function saveWork(key) {
     setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: { [key]: { o: enc.o, at: Date.now(), cut: enc.cut } } }, { merge: true }).catch(() => {});
 }
 const workOn = () => !!(ST.A && ST.A.opts && ST.A.opts.work);
+/* Dec 5: the assignment's calculator, if the teacher turned one on (Basic or Scientific). Kept open across problems. */
+const calcSt = { open: false, line: "", ans: 0, out: "" };
+const calcEl = () => { const k = C.calcOf(ST.A && ST.A.opts); return k ? calcBox(k, calcSt) : null; };
 
 /* ---------- connecting ---------- */
 async function signIn() {
@@ -338,6 +342,7 @@ function workCard() {
         return c;
     }
     if (ST.fb && ST.fb.kind === "again") c.append(feedback(ST.fb, it));
+    { const cb = calcEl(); if (cb) c.append(cb); }
     padFor(W.keyOf(sk.kid, i)); c.append(padBox(workOn() ? "Show your thinking (needed before you check)" : "Show your thinking"));
     box = answerBox(it.b || C.boxOf(it), it.ch && it.ch.length >= 2 ? it.ch : null);
     const f = el("form", "pform ans dform"); f.append(box.el);
@@ -416,6 +421,7 @@ function testCard() {
     c.append(nav);
     const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(el("p", "dqn", "Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""))); if (it) qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
     if (!it) return c;
+    { const cb = calcEl(); if (cb) c.append(cb); }
     padFor(W.keyOf(k, items[k])); c.append(padBox(workOn() ? "Show your thinking (needed before you save)" : "Show your thinking"));
     box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
     if (ans[k] && ans[k].y) box.fill(ans[k].y);
