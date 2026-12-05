@@ -82,13 +82,14 @@ export async function mountAssign() {
     $("newBtn").onclick = () => startDraft();
 
     function draw() {
-        [...$("views").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === (S.view === "table" ? "table" : "list"))));
+        [...$("views").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === (["table", "last"].includes(S.view) ? S.view : "list"))));
         $("newBtn").hidden = S.view === "build";
         const out = $("out"); out.textContent = "";
         if (D.index == null) { out.append(skel()); return; }
         if (S.view === "build") return build(out);
         if (S.view === "results" && S.id) return results(out);
         if (S.view === "table") return table(out);
+        if (S.view === "last") return lastView(out);
         list(out);
     }
     const skel = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i")); return s; };
@@ -108,12 +109,61 @@ export async function mountAssign() {
             if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
             if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
             if (m.code && m.status === "open") top.append(el("span", "asCode", m.code));
+            if (m.status !== "draft" && d) { const rg = ringFor(d); if (rg) top.append(rg); }
             c.append(top, el("h3", null, m.title));
             const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
             if (d && d.res && d.res.n != null) { const r = el("p", "asSum"); r.textContent = d.res.started + " started · average " + C.pct(d.res.avg) + (d.res.done != null ? " · " + d.res.done + " finished" : ""); c.append(r); }
             g.append(c);
         });
         out.append(g);
+    }
+
+    /** Dec 5 (spec 3.6, Magma's progress rings): one ring per assignment, a segment per student. Green 80% and up,
+        orange 50–79%, red under 50% (the follow-up bands), grey not started. Live rows when this page has them,
+        else the summary saved with the assignment. */
+    function ringFor(d) {
+        let rows = null;
+        if (D.entries.has(d.id)) rows = scored(d).map((r) => ({ ni: r.ni, s: r.started, g: r.withFix != null ? r.withFix : C.isPaper(d) ? (r.before != null ? r.before : r.grade) : r.grade }));
+        else if (d.res && d.res.rows) rows = d.res.rows.map((r) => ({ ni: r.ni, s: !!r.s, g: r.fx != null ? r.fx : C.isPaper(d) && r.b != null ? r.b : r.g }));
+        if (!rows) return null;
+        const n = { top: 0, mid: 0, low: 0, none: 0 }; rows.forEach((r) => { if (r.s) n[C.followBand(+r.g || 0).v]++; });
+        const started = n.top + n.mid + n.low, onList = Object.values(namesFor(d.periods || [], d)).reduce((a, l) => a + (l || []).filter(Boolean).length, 0);
+        n.none = Math.max(0, onList - rows.filter((r) => r.s && r.ni >= 0).length); const total = started + n.none; if (!total) return null;
+        const R = 15.9155, NS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 42 42"); svg.setAttribute("class", "asRing"); svg.setAttribute("aria-hidden", "true");
+        let off = 25;   // start at 12 o'clock (the circle's length is 100)
+        [["top", "#2E9A69"], ["mid", "#F2B33D"], ["low", "#C9434B"], ["none", "#D5DCE8"]].forEach(([b, col]) => { const len = n[b] / total * 100; if (!len) return;
+            const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", "21"); c.setAttribute("cy", "21"); c.setAttribute("r", String(R)); c.setAttribute("fill", "none"); c.setAttribute("stroke", col); c.setAttribute("stroke-width", "6");
+            c.setAttribute("stroke-dasharray", len + " " + (100 - len)); c.setAttribute("stroke-dashoffset", String(off)); svg.append(c); off -= len; });
+        const box = el("span", "asRingBox"); box.title = n.top + " at 80% and up, " + n.mid + " at 50–79%, " + n.low + " under 50%, " + n.none + " not started";
+        box.append(svg, el("span", "asRingN", started + "/" + total + " started")); return box;
+    }
+    /** Dec 5 (spec 3.6, Magma's Student Last Action): each student in a period, their last problem solved and their
+        last action, from the assignments this page has loaded (open ones, plus the period's last 30 days on opening this). */
+    function lastView(out) {
+        const pers = PER.map((p) => p[0]); if (!S.table || !pers.includes(S.table)) S.table = pers[0];
+        const pt = el("div", "tabs asPerTabs"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.table = p; remember("tper", p); draw(); }); b.setAttribute("aria-pressed", String(p === S.table)); pt.append(b); }); out.append(pt);
+        const since = Date.now() - 30 * 864e5, metas = (D.index || []).filter((m) => m.status !== "draft" && (m.periods || []).includes(S.table) && (m.status === "open" || (m.at || 0) >= since));
+        metas.forEach((m) => { const d = def(m.id); if (d) watchEntries(d); });
+        const roster = V.shortNames((D.rosters[S.table] || []).filter(Boolean)), by = new Map();
+        metas.forEach((m) => { const d = D.defs.get(m.id); if (!d || !D.entries.has(d.id)) return; const check = C.keyCheck(d);
+            scored(d).filter((r) => r.per === S.table && r.started).forEach((r) => {
+                const cur = by.get(r.key) || { nm: r.nm, ni: r.ni, at: 0, solved: null }; by.set(r.key, cur);
+                const last = Math.max(+r.at || 0, +r.sub || 0, ...(r.lg || []).map((x) => +x.at || 0)); if (last > cur.at) cur.at = last;
+                if (C.isTest(d.type)) { if (r.sub && (!cur.solved || r.sub > cur.solved.at)) cur.solved = { at: +r.sub, what: "Turned in the test", title: d.title }; return; }
+                (r.lg || []).forEach((x) => { if (+x.o === 3 || !(+x.at) || !check(+x.k, +x.i, x.y)) return; if (!cur.solved || +x.at > cur.solved.at) { const sk = d.skills[+x.k]; cur.solved = { at: +x.at, what: sk ? short(sk.name, 40) : "", title: d.title }; } });
+            }); });
+        const loading = metas.some((m) => !D.entries.has(m.id));
+        const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asLast"), hr = el("tr");
+        ["#", "Student", "Last problem solved", "Last action"].forEach((h) => hr.append(el("th", null, h)));
+        const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
+        const list = roster.map((nm, ni) => by.get(S.table + "|#" + ni) || { nm, ni, at: 0, solved: null }).concat([...by.values()].filter((x) => x.ni < 0));
+        list.forEach((x, j) => { const tr = el("tr", x.at ? "" : "none");
+            tr.append(el("td", "asMute", String(j + 1)), el("td", "asNm", x.nm));
+            const sv = el("td"); if (x.solved) { sv.append(el("b", null, x.solved.what), el("small", null, " " + short(x.solved.title, 40) + " · " + fmtWhen(x.solved.at))); } else sv.append(el("small", "asMute", "—")); tr.append(sv);
+            tr.append(el("td", "asLogT", x.at ? ago(x.at) : "No activity")); tb.append(tr); });
+        t.append(tb); wrap.append(t); out.append(wrap);
+        out.append(el("p", "asNote", (loading ? "Loading… " : "") + "From " + metas.length + (metas.length === 1 ? " assignment" : " assignments") + " for this period: the open ones and any from the last 30 days."));
     }
 
     /* ---------- the builder ---------- */
