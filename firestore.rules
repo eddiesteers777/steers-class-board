@@ -142,6 +142,20 @@ service cloud.firestore {
         allow get: if signedIn() && (request.auth.uid == who || asgOwner());
         allow list, write: if asgOwner();
       }
+      // Dec 5: a student's saved work (the pad's lines, per problem) for the teacher's replay. Only that student
+      // writes it, only while the assignment takes answers, only these fields. The teacher reads it and deletes it.
+      match /w/{who} {
+        allow get: if signedIn() && (request.auth.uid == who || asgOwner());
+        allow list, delete: if asgOwner();
+        allow create, update: if signedIn() && request.auth.uid == who && asgOpen()
+          && request.resource.data.keys().hasOnly(['per', 'ni', 'at', 'w'])
+          && request.resource.data.w is map && request.resource.data.w.size() <= 300;
+      }
+      // Dec 5: the teacher's notes on a student's work (280 characters each). Only the teacher writes them.
+      match /f/{who} {
+        allow get: if signedIn() && (request.auth.uid == who || asgOwner());
+        allow list, write: if asgOwner();
+      }
     }
 
     // Fact Blitz (fluency.html for the teacher, fact.html for students): a timed fact fluency check. Found by a 6-digit code.

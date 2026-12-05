@@ -51,6 +51,7 @@ export const SHOWN = [
 export const SOLUTIONS = [{ v: "yes", label: "Yes (with results)" }, { v: "wrong", label: "On incorrect only" }, { v: "right", label: "On correct only" }, { v: "no", label: "No" }];
 export const TEST_NEW = { shown: "done", sol: "yes", pts: 10 };   // spec 3.4: Results Shown at test completion, Solutions Yes, 10 points a question
 export const FIX_NEW = { fixNeed: 4, back: 0.5 };                  // spec 3.4: Correction Required 4, Credit Back 50%
+export const WORK_NEW = { work: true };                            // spec 3.4/3.5: Show work on for new assignments (Magma's default)
 export const PAPER_NEW = { fixNeed: 4, fixAdd: 2, back: 0.5 };     // spec 3.4: Correction Required 4, Add 2, Credit Back 50%
 export const MAX_LOG = 600;        // attempts kept per student entry (the rules allow no more)
 
@@ -159,7 +160,7 @@ export function publicDoc(def, names, owner) {
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
         due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!def.only,
-        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
+        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "",
         skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),

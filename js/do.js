@@ -17,9 +17,11 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=20";
+import * as C from "./assignCore.js?v=22";
 import { withFigures } from "./figures.js?v=4";
 import { answerBox } from "./answerBox.js?v=7";
+import { createStudentPad } from "./studentPad.js?v=2";
+import * as W from "./padWork.js?v=1";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
@@ -48,7 +50,29 @@ const ST = {
     fb: null,                   // feedback on the open problem: { kind: "right"|"again"|"out"|"stuck", hint, i }
     shownAt: 0, ex: false, q: 0, saved: "", passOk: false,
 };
-let unsubA = null, unsubMe = null, unsubR = null, box = null;
+let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, box = null;
+/* Dec 5 (spec 3.5): a work pad under every problem. Each problem's work is saved to asg/{code}/w/{guest} so the teacher
+   can replay it; the teacher's notes come back in asg/{code}/f/{guest}. */
+const pad = createStudentPad(), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
+let padKey = "";
+const wSize = new Map();   // saved size per problem, to stay under Firestore's 1 MB a document
+function padFor(key) {
+    if (padKey === key) return;
+    if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); }
+    padKey = key; const ops = WK.get(key);
+    if (ops) pad.load(ops, W.strokesAt(ops)); else pad.clear();
+}
+function padBox(prompt) {
+    const host = el("div", "wbpaper ppaper dpad"); host.append(el("p", "ptag", prompt || "Show your thinking")); pad.mount(host); return host;
+}
+/** Save one problem's work (merge, so other problems' work stays). Quiet on failure: the answer is what counts. */
+function saveWork(key) {
+    const ops = key === padKey ? pad.work() : WK.get(key) || []; if (!ops.length || !ST.me || !ST.code) return;
+    WK.set(key, ops); const enc = W.encode(ops), n = W.size(enc);
+    let total = n; wSize.forEach((v, k) => { if (k !== key) total += v; }); if (total > W.MAX_DOC) return; wSize.set(key, n);
+    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: { [key]: { o: enc.o, at: Date.now(), cut: enc.cut } } }, { merge: true }).catch(() => {});
+}
+const workOn = () => !!(ST.A && ST.A.opts && ST.A.opts.work);
 
 /* ---------- connecting ---------- */
 async function signIn() {
@@ -62,15 +86,18 @@ async function open(code) {
     ST.err = ""; ST.busy = true; draw();
     try { ST.uid = await signIn(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
-    [unsubA, unsubMe, unsubR].forEach((u) => u && u()); unsubR = null;
+    [unsubA, unsubMe, unsubR, unsubF].forEach((u) => u && u()); unsubR = unsubF = null; WK.clear(); wSize.clear(); padKey = "";
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
     // Coming back: their own entry first, so they land on their work, not the name list.
     try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = true; } } catch (e) { /* not there yet */ }
+    // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
+    if (ST.me) try { const w = await getDoc(doc(db, "asg", code, "w", ST.uid)); if (w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); } }); } catch (e) { /* none yet */ }
     unsubA = onSnapshot(doc(db, "asg", code), (s) => {
         ST.busy = false;
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
+        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
         if (C.isTest(ST.A.type) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();
     }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
@@ -81,7 +108,7 @@ async function open(code) {
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code") ST.step = "home"; ST.passOk = true; draw(); }
     }, () => {});
 }
-function stop() { [unsubA, unsubMe, unsubR].forEach((u) => u && u()); unsubA = unsubMe = unsubR = null; }
+function stop() { [unsubA, unsubMe, unsubR, unsubF].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = null; }
 
 /** Write this student's whole entry (small: who they are plus their attempts). */
 function save() {
@@ -237,6 +264,8 @@ function homeCard() {
         if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
             c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
     } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));
+    const notes = Object.values(ST.notes || {}).filter((x) => x && x.t).sort((a, b) => (b.at || 0) - (a.at || 0));
+    if (notes.length) { const nb = el("div", "dnotes"); nb.append(el("b", null, notes.length === 1 ? "A note from your teacher" : "Notes from your teacher")); notes.slice(0, 5).forEach((x) => nb.append(el("p", null, x.t))); c.append(nb); }
     const list = el("div", "dskills");
     skills.forEach((sk, j) => {
         const s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : ""), null, () => openSkill(j));
@@ -296,6 +325,7 @@ function workCard() {
     const it = C.itemAt(sk, i); if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
     const tries = C.triesFor(it, o), used = s.cur ? s.cur.tries.length : 0;
     const qc = el("div", "dq"); qc.dataset.i = i; qc.append(el("p", "dqn", "Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)))); qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
+    const note = (ST.notes || {})[W.keyOf(sk.kid, i)]; if (note && note.t) c.append(noteBox(note));
 
     if (ST.fb && ST.fb.kind !== "again") {
         c.append(feedback(ST.fb, it));
@@ -308,6 +338,7 @@ function workCard() {
         return c;
     }
     if (ST.fb && ST.fb.kind === "again") c.append(feedback(ST.fb, it));
+    padFor(W.keyOf(sk.kid, i)); c.append(padBox(workOn() ? "Show your thinking (needed before you check)" : "Show your thinking"));
     box = answerBox(it.b || C.boxOf(it), it.ch && it.ch.length >= 2 ? it.ch : null);
     const f = el("form", "pform ans dform"); f.append(box.el);
     const go = btn("pbtn go", "Check"); go.type = "submit"; f.append(go);
@@ -322,6 +353,7 @@ function workCard() {
     setTimeout(() => box && box.focus(), 0);
     return c;
 }
+function noteBox(n) { const b = el("div", "dnote"); b.append(el("b", null, "Your teacher says"), el("p", null, n.t)); return b; }
 function feedback(fb, it) {
     const f = el("div", "dfb " + fb.kind); f.setAttribute("role", "status");
     if (fb.kind === "right") { f.append(el("b", null, "Right!")); f.append(el("span", null, fb.fixed ? "You fixed it. That's how math gets learned." : "Nice work.")); return f; }
@@ -345,8 +377,10 @@ function log(entry) { ST.me.lg = (ST.me.lg || []).concat([Object.assign({ at: Da
 function check(sk, i, it) {
     if (!box) return; const r = box.read(); if (r.err) { ST.err = r.err; draw(); return; }
     const y = String(r.t || "").trim(); if (!y) { ST.err = "Type an answer first."; draw(); return; }
+    if (workOn() && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
     ST.err = ""; const t = Math.round((Date.now() - ST.shownAt) / 1000), ok = C.isRight(it, y);
     const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0;
+    pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i));
     log({ k: sk.kid, i, y: y.slice(0, 80), o: ok ? 1 : 0, t: Math.min(900, t) });
     ST.shownAt = Date.now();
     const after = stateOf(sk);
@@ -358,6 +392,7 @@ function check(sk, i, it) {
 function stuck(sk, i) {
     if (!confirm("See how this one is solved? This problem won't count, and you'll get a new one.")) return;
     log({ k: sk.kid, i, y: "", o: 3, t: Math.min(900, Math.round((Date.now() - ST.shownAt) / 1000)) });
+    saveWork(W.keyOf(sk.kid, i));
     ST.fb = { kind: "stuck", i }; save(); draw();
 }
 function burst() {
@@ -381,6 +416,7 @@ function testCard() {
     c.append(nav);
     const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(el("p", "dqn", "Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""))); if (it) qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
     if (!it) return c;
+    padFor(W.keyOf(k, items[k])); c.append(padBox(workOn() ? "Show your thinking (needed before you save)" : "Show your thinking"));
     box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
     if (ans[k] && ans[k].y) box.fill(ans[k].y);
     const f = el("form", "pform ans dform"); f.append(box.el);
@@ -397,7 +433,10 @@ function keep(k, i, loud) {
     if (!box) return true; const r = box.read();
     if (r.err) { if (loud) { ST.err = r.err; draw(); } return false; }
     const y = String(r.t || "").trim().slice(0, 80), cur = (ST.me.ans || {})[k];
+    const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length && JSON.stringify(pad.work()) !== JSON.stringify(WK.get(wk + "|sent") || []);
+    if (dirtyWork) { WK.set(wk + "|sent", pad.work()); saveWork(wk); }
     if ((cur && cur.y) === y || (!cur && !y)) return true;
+    if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
     ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(); return true;
 }
 function turnIn(k, i) {
