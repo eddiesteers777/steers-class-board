@@ -22,7 +22,7 @@ import { STICKER_SETS, WORDS, WORD_COLORS, MAX_STICKERS, makeSticker, stickerFac
 
 /* The slide editor. Nov 29 (Eddie: the Slides page "takes a while to load"): studio.html starts its download the moment the
    page opens on Slides, so it arrives while the board signs in instead of after. Keep its v= the same as this one. */
-const EDITOR = "./slideEditor.js?v=64";
+const EDITOR = "./slideEditor.js?v=65";
 
 const $ = (id) => document.getElementById(id);
 let A = null;          // the board app's studio API (boardApp.js studioApi)

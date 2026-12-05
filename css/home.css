@@ -289,3 +289,9 @@ html[data-mode="dark"] .st .sk-s[aria-pressed="true"]{background:transparent}
   .st input[type=time]::-webkit-calendar-picker-indicator{display:none}
   .st-bh,.st .st-bells .bellrow{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr)}
 }
+
+/* Dec 5 re-audit: Pages descriptions wrap in full instead of being cut mid-word */
+.hm-slt{white-space:normal}
+.hm-slt b{white-space:nowrap}
+.hm-slt small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+@media (min-width:1000px){.hm-min .hm-slt small{display:none}}

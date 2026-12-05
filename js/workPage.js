@@ -9,13 +9,13 @@
      work/k_<period>   { notes: { "<roster name>": "private teacher note" }, at }
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { mountStudentsShell } from "./studentsShell.js?v=8";
+import { mountStudentsShell } from "./studentsShell.js?v=9";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import * as W from "./workCore.js?v=1";
 import { mountScans } from "./scanCollect.js?v=2";
-import { mountPhoneScan } from "./teacherScan.js?v=3";
+import { mountPhoneScan } from "./teacherScan.js?v=4";
 
 mountStudentsShell("work.html");
 const params = new URLSearchParams(location.search);
@@ -146,6 +146,14 @@ function drawWeek() {
         const b = el("button", "btn go", "Bring in a stack"); b.type = "button"; b.onclick = () => show("in"); row.appendChild(b);
         const b2 = el("button", "btn ghost", "Collect scans"); b2.type = "button"; b2.onclick = () => show("scan"); row.appendChild(b2);
         p.appendChild(row); list.appendChild(p);
+        // Dec 5 re-audit: who each paper will be filed under, so the page shows the class, not empty space.
+        const names = roster(period);
+        if (names.length) {
+            const who = el("section", "wk-empty wk-first wk-who"); who.appendChild(el("h3", null, "Each student's folder (" + names.length + ")"));
+            who.appendChild(el("p", null, "Papers land here by name once a stack is brought in."));
+            const g = el("div", "wk-whoL"); names.forEach((nm) => { const c = el("div", "wk-whoC"); c.append(el("b", null, nm), el("small", null, "no papers yet")); g.appendChild(c); });
+            who.appendChild(g); list.appendChild(who);
+        }
     }
     (w ? w.sets : []).forEach((m) => {
         const a = el("button", "wk-card"); a.type = "button";

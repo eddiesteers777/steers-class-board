@@ -34,8 +34,8 @@ import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=7";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=9";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=8";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=10";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
 const $ = (id) => document.getElementById(id);

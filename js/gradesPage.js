@@ -126,6 +126,16 @@ export async function mountGrades() {
             out.append(empty("No grades for " + S.period + " period in the " + termName() + " yet",
                 nCand ? nCand + (nCand === 1 ? " score set is" : " score sets are") + " ready to bring in from Assignments and Class Data. Or type in a paper quiz or homework check." : "Bring in scores from Assignments and Class Data, or type in a paper quiz or homework check. Each one becomes a column here.",
                 nCand ? "Add scores" : "New grade", () => { S.view = "add"; draw(); }, nCand ? "New grade" : null, () => newHand()));
+            // Dec 5 re-audit: the empty gradebook shows where grades come from and who will be on it, not one card in a blank page.
+            const how = el("div", "gbStart");
+            [["1", "From Assignments", "Practice and tests from the site. Their scores are ready under Add scores."],
+             ["2", "From Class Data", "Imported quizzes, exit tickets, app reports and Vault Raid results."],
+             ["3", "Typed in", "A paper quiz or homework check. New grade makes a column you fill in."]].forEach(([n, h, t]) => {
+                const c = el("div", "gbStartC"); c.append(el("span", "gbStartN", n), el("b", null, h), el("small", null, t)); how.append(c);
+            });
+            const who = el("section", "gbWho"); who.append(el("h3", null, S.period + " period · " + roster.length + (roster.length === 1 ? " student" : " students")));
+            const chips = el("div", "gbWhoL"); roster.forEach((nm) => chips.append(el("span", null, nm))); who.append(chips);
+            out.append(how, who);
             return;
         }
         const cMin = (st.scale.find((x) => x[0] === "C") || [0, 70])[1] / 100;

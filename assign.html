@@ -12,13 +12,13 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/progress.css?v=9">
-    <link rel="stylesheet" href="css/assign.css?v=20">
+    <link rel="stylesheet" href="css/progress.css?v=11">
+    <link rel="stylesheet" href="css/assign.css?v=21">
     <link rel="stylesheet" href="css/skin.css?v=3">
-    <link rel="stylesheet" href="css/topbar.css?v=2">
+    <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
 </head>
-<body class="console page">
+<body class="console page wideData">
     <header class="cbar">
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <span class="live" id="status" role="status">Connecting…</span>
@@ -55,9 +55,9 @@
     </main>
     <dialog id="prev" class="asPrev"></dialog>
     <script type="module">
-        import { mountStudentsShell } from "./js/studentsShell.js?v=8";
+        import { mountStudentsShell } from "./js/studentsShell.js?v=9";
         mountStudentsShell("assign.html");
-        import { mountAssign } from "./js/assignPage.js?v=37";
+        import { mountAssign } from "./js/assignPage.js?v=38";
         mountAssign();
     </script>
 </body>

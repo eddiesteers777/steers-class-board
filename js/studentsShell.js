@@ -173,7 +173,7 @@ export function mountStudentsShell(here) {
         // Dec 5 (formatting audit): the big heading names the page you're on, not "Students" everywhere, and
         // Find a student shows only on the tabs where it finds someone (Today and Students).
         const cur = parts.find(([pg, pv]) => pg === here && (pv === v || !pv || !views)) || parts[0];
-        const title = cur === parts[0] && ["today", "students", "standards"].includes(tab[0]) ? tab[1] : cur[2];
+        const title = cur === parts[0] && ["today", "students", "standards", "grades"].includes(tab[0]) ? tab[1] : cur[2];
         const h1 = hero.querySelector("h1"); if (h1.textContent !== title) h1.textContent = title;
         const fw = $("#sxFind"), showFind = tab[0] === "today" || tab[0] === "students"; if (fw.hidden === showFind) fw.hidden = !showFind;
         // a same-page tab switches without loading the page again

@@ -12,12 +12,12 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/classdata.css?v=58">
+    <link rel="stylesheet" href="css/classdata.css?v=60">
     <link rel="stylesheet" href="css/skin.css?v=3">
-    <link rel="stylesheet" href="css/topbar.css?v=2">
+    <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
 </head>
-<body class="console page">
+<body class="console page wideData">
     <header class="cbar">
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <span class="live" id="status" role="status">Connecting…</span>
@@ -34,6 +34,7 @@
             <label class="field"><span>Needs help below</span><select id="cut"><option value="0.6">60%</option><option value="0.7" selected>70%</option><option value="0.8">80%</option></select></label>
         </div>
 
+        <p class="cdKey" aria-label="Color key"><span><i class="ok"></i>Secure 80% and up</span><span><i class="mid"></i>Developing 50–79%</span><span><i class="low"></i>Not yet under 50%</span></p>
         <h2>By standard</h2>
         <p class="sub" id="stdNote"></p>
         <div class="gridwrap"><table class="cdt" id="stds"></table></div>
@@ -84,12 +85,12 @@
         </div>
     </main>
     <script type="module">
-        import { mountStudentsShell } from "./js/studentsShell.js?v=8";
+        import { mountStudentsShell } from "./js/studentsShell.js?v=9";
         mountStudentsShell("data.html");
         import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=57";
         import { STANDARDS } from "./data/standards.js?v=60";
         import { readXlsx, guessHeaderRow } from "./js/xlsxRead.js?v=57";
-        import { mountGameResults } from "./js/gameResults.js?v=57";
+        import { mountGameResults } from "./js/gameResults.js?v=58";
         const demo = new URLSearchParams(location.search).has("demo");   // ?demo: this device only, nothing saved
         const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=60");
         const PERIODS = [["1st", "8th Grade"], ["2nd", "8th Grade"], ["4th", "8th Grade"], ["5th", "7th Grade"], ["6th", "8th Accelerated"]];
@@ -97,7 +98,9 @@
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
         const pct = (x) => x == null ? "" : Math.round(x * 100) + "%";
-        const band = (x, cut) => x == null ? "" : (x < cut ? "low" : (x < Math.min(1, cut + 0.15) ? "mid" : "ok"));
+        // Dec 5 re-audit: cell colors use the site's Secure / Developing / Not yet bands (80% and 50%), as the Assignment table does,
+        // so a 60% no longer looks like a 6%. "Needs help below" still sets who is counted and listed.
+        const band = (x) => x == null ? "" : (x >= 0.8 ? "ok" : x >= 0.5 ? "mid" : "low");
 
         let index = [], loaded = new Map(), rosters = {}, period = "1st", table = null, drawGames = null, progress = {};
         // Dec 5 (formatting audit): one name format everywhere, first name + last initial, like the rest of the site.
@@ -130,7 +133,7 @@
             list.sort((a, b) => order(a.code) - order(b.code) || a.code.localeCompare(b.code, undefined, { numeric: true }));
             $("stdNote").textContent = (list.length ? "Scores grouped by the standard each set or column is tagged with. Status comes from the Standards page." : "Give a set a standard (when you bring it in, or with the Standard box on a saved set below) and it shows here.")
                 + (untagged ? " " + untagged + (untagged === 1 ? " score column has" : " score columns have") + " no standard yet." : "");
-            if (!list.length) { T.appendChild(row(["No results are tagged with a standard for " + period + " period yet."])); return; }
+            if (!list.length) { T.appendChild(row(["None of " + period + " period's score sets has a standard tag yet, so this table is empty. The skill and student tables use the set names; give a set a standard (the Standard box on a saved set) to fill this in."])); return; }
             T.appendChild(row(["Standard", "Status", "Class average", "First → latest", "Students", "Below " + pct(cut), "Who needs help (lowest first)"], "th"));
             list.forEach((g) => {
                 const s = stdOf(cls, g.code), u = unitOf(cls, g.code), m = markOf(cls, g.code);
@@ -157,7 +160,7 @@ S.replaceChildren(); P.replaceChildren();
             if (!skills.length) { S.appendChild(row(["Nothing brought in for " + period + " period yet."])); P.appendChild(row(["Nothing yet."])); }
             else {
                 S.appendChild(row(["Set and question", "Skill", "Date", "Class average", "Students", "Below " + pct(cut), "Who needs help (lowest first)"], "th"));
-                skills.forEach((k) => S.appendChild(row([k.label, k.skill, k.date, [pct(k.avg), "num " + band(k.avg, cut)], [String(k.n), "num"], [String(k.low.length), "num"], k.low.map((x) => nm(x.s) + " " + pct(x.v)).join(", ")])));
+                skills.forEach((k) => S.appendChild(row([k.label, k.skill, [k.date, "cdDate"], [pct(k.avg), "num " + band(k.avg, cut)], [String(k.n), "num"], [String(k.low.length), "num"], k.low.map((x) => nm(x.s) + " " + pct(x.v)).join(", ")])));
                 P.appendChild(row(["Student", "Average", "Scores", "Below " + pct(cut), "Lowest score"], "th"));
                 people.forEach((p) => P.appendChild(row([nm(p.s), [pct(p.avg), "num " + band(p.avg, cut)], [String(p.n), "num"], [String(p.low), "num"], p.worst.label + " " + pct(p.worst.v)])));
             }
@@ -166,7 +169,7 @@ S.replaceChildren(); P.replaceChildren();
             const list = index.filter((m) => m.period === period);
             if (!list.length) box.appendChild(el("p", "sub", "No sets saved for this period."));
             list.forEach((m) => {
-                const d = el("div", "imp"); d.appendChild(el("b", null, m.title)); d.appendChild(el("span", null, [m.skill, m.source, m.date, m.n + " students", m.items + (m.items === 1 ? " score column" : " score columns")].filter(Boolean).join(" · ")));
+                const d = el("div", "imp"); d.appendChild(el("b", null, m.title)); d.appendChild(el("span", null, [m.skill, m.source, m.date, m.n + (m.n === 1 ? " student" : " students"), m.items + (m.items === 1 ? " score column" : " score columns")].filter(Boolean).join(" · ")));
                 const ss = el("select", "cdSetStd"); ss.setAttribute("aria-label", "Standard for " + m.title); stdOptions(ss, CLS[m.period], m.std, "Standard: none");
                 ss.onchange = async () => {
                     const imp = loaded.get(m.id); if (!imp) { status("That set has not loaded yet", "bad"); ss.value = m.std || ""; return; }
