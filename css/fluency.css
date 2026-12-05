@@ -26,3 +26,8 @@
   .fbXt{grid-template-columns:1fr}
 }
 .asPrev{margin:auto}
+
+/* Dec 5 formatting audit: Extra time shows who has it and that it saved */
+.fbXtSum{margin:0 0 10px;font-weight:600}
+.fbXtSum .ok{color:var(--k-ok-ink,#0F6B40);font-weight:700;margin-left:6px}
+.fbXtRow.on b::after{content:"Extra time";display:block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--k-warn-ink,#5A4200)}

@@ -91,12 +91,13 @@ export async function mountFluency() {
             const r = el("div", "asActs"); r.append(btn("btn go", "Open a speed check", () => newDraft("check")), btn("btn ghost", "Open a practice", () => newDraft("practice"))); e.append(r); out.append(e); return;
         }
         const g = el("div", "asList");
+        const seenT = new Map(); list.forEach((x) => seenT.set(x.title, (seenT.get(x.title) || 0) + 1));   // Dec 5 audit: same title twice -> say whose
         list.forEach((x) => {
             const c = el("button", "asCard"); c.type = "button"; c.onclick = () => { S.id = x.id; S.err = ""; draw(); window.scrollTo(0, 0); };
             const top = el("div", "asCardTop"); top.append(el("span", "asChip " + (x.mode === "check" ? "t-quiz" : "t-practice"), x.mode === "check" ? "Speed check" : "Practice"), el("span", "asChip" + (x.status === "open" ? " s-open" : ""), x.status === "open" ? "Open" : "Closed"));
             if (x.status === "open" && x.code) top.append(el("span", "asCode", x.code));
             const d = D.defs.get(x.id), res = d && d.res;
-            c.append(top, el("h3", null, x.title), el("p", "asFacts", F.setName(x.set) + " · up to " + (x.top || 12) + " · " + F.fmtSecs(x.secs) + " · " + (x.periods || []).join(", ")),
+            c.append(top, el("h3", null, x.title + (seenT.get(x.title) > 1 && (x.periods || []).length ? " · " + x.periods.join(", ") : "")), el("p", "asFacts", F.setName(x.set) + " · up to " + (x.top || 12) + " · " + F.fmtSecs(x.secs) + " · " + (x.periods || []).join(", ")),
                 el("p", "asSum", res ? res.done + " of " + res.n + " " + (x.mode === "check" ? "checked" : "played") + (res.avgR != null ? " · " + one(res.avgR) + " right on average" : "") : fmtDay(new Date(x.at).toISOString().slice(0, 10))));
             g.append(c);
         });
@@ -327,6 +328,11 @@ export async function mountFluency() {
         if (!list.length) { const e = el("div", "pgEmpty"); e.append(el("h2", null, "No class lists yet"), el("p", null, "Extra time is set per student from your Rosters page."), btn("btn go", "Open Rosters", () => { location.href = "rosters.html"; })); out.append(e); return; }
         out.append(el("p", "asNote fbPriv", "Only you see this. A student with extra time gets their own longer clock on their Chromebook; nobody else sees who has it. Their run still stops on its own when their time is up, and their grade uses the same goal as everyone (extra time doesn't raise it)."));
         perTabs(out, list);
+        const withXt = rosterOf(S.per).filter((nm) => xtOf(S.per, nm) > 1), sum = el("p", "fbXtSum");   // Dec 5 audit: say who has it, and that it saved
+        sum.append(withXt.length ? "Extra time in " + S.per + ": " + withXt.map((nm) => nm + " (" + xtOf(S.per, nm) + "×)").join(", ") + "." : "Nobody in " + S.per + " has extra time.");
+        sum.append(el("span", S.xtSaved && Date.now() - S.xtSaved < 15000 ? "ok" : "", S.xtSaved && Date.now() - S.xtSaved < 15000 ? "Saved ✓" : ""));
+        sum.append(el("small", "asNote", " Changes save on their own."));
+        out.append(sum);
         const g = el("div", "fbXt");
         rosterOf(S.per).forEach((nm) => {
             const row = el("div", "fbXtRow" + (xtOf(S.per, nm) > 1 ? " on" : ""));
@@ -339,7 +345,7 @@ export async function mountFluency() {
     async function setXt(per, nm, x) {
         const xt = Object.assign({}, (D.setup && D.setup.xt) || {}); if (x > 1) xt[per + "|" + nm] = x; else delete xt[per + "|" + nm];
         D.setup = Object.assign({}, D.setup, { xt });
-        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); draw(); } catch (e) { S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
+        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); S.xtSaved = Date.now(); draw(); } catch (e) { S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
     }
 
     draw();

@@ -370,3 +370,16 @@ body.asRoom .asRow{cursor:default}
   html[data-mode="dark"] .tabs.asResTabs{background:#0E1A33!important;box-shadow:0 0 0 6px #0E1A33,0 12px 18px -14px rgba(0,0,0,.7)}
   body.asRoom .tabs.asResTabs{top:8px}
 }
+
+/* Dec 5 formatting audit, P2 */
+/* Example problems: the problem area fills the card, so short cards don't look empty above the buttons */
+.asExQ{flex:1;background:var(--k-sub,#F6F9FD);border-radius:10px;padding:10px 12px}
+html[data-mode="dark"] .asExQ{background:rgba(255,255,255,.05)}
+.asExBtns{margin-top:0}
+/* Builder: one page scroll (no box scrolling inside the page); "In this practice" stays in view beside it */
+.asStdList{max-height:none;overflow:visible;padding-right:0}
+.asStdT small.asNoFresh{color:var(--c-mute);font-weight:500}
+/* Delete looks like a destructive action */
+.btn.asDanger{border-color:#C9434B!important;background:var(--k-bad-bg,#FDECEE)!important;color:var(--k-bad-ink,#8E1B21)!important}
+.btn.asDanger:hover{background:#F9D7DB!important}
+html[data-mode="dark"] .btn.asDanger{background:rgba(201,67,75,.18)!important;color:#FFB3B8!important}

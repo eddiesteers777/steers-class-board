@@ -12,12 +12,12 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/classdata.css?v=58">
+    <link rel="stylesheet" href="css/classdata.css?v=59">
     <link rel="stylesheet" href="css/skin.css?v=3">
     <link rel="stylesheet" href="css/topbar.css?v=2">
     <meta name="theme-color" content="#081B45">
 </head>
-<body class="console page">
+<body class="console page wideData">
     <header class="cbar">
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <span class="live" id="status" role="status">Connecting…</span>
@@ -130,7 +130,7 @@
             list.sort((a, b) => order(a.code) - order(b.code) || a.code.localeCompare(b.code, undefined, { numeric: true }));
             $("stdNote").textContent = (list.length ? "Scores grouped by the standard each set or column is tagged with. Status comes from the Standards page." : "Give a set a standard (when you bring it in, or with the Standard box on a saved set below) and it shows here.")
                 + (untagged ? " " + untagged + (untagged === 1 ? " score column has" : " score columns have") + " no standard yet." : "");
-            if (!list.length) { T.appendChild(row(["No results are tagged with a standard for " + period + " period yet."])); return; }
+            if (!list.length) { T.appendChild(row(["None of " + period + " period's score sets has a standard tag yet, so this table is empty. The skill and student tables use the set names; give a set a standard (the Standard box on a saved set) to fill this in."])); return; }
             T.appendChild(row(["Standard", "Status", "Class average", "First → latest", "Students", "Below " + pct(cut), "Who needs help (lowest first)"], "th"));
             list.forEach((g) => {
                 const s = stdOf(cls, g.code), u = unitOf(cls, g.code), m = markOf(cls, g.code);
