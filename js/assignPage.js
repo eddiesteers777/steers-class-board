@@ -11,10 +11,10 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=20";
+import * as C from "./assignCore.js?v=21";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=12";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=13";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -67,7 +67,7 @@ export async function mountAssign() {
         unsubs.set(d.id, rooms.watchAll("asg/" + d.code + "/p", (list) => { D.entries.set(d.id, list); soon(); syncSoon(d.id); }, () => {}));
     }
     // A "Work on next" assignment (Student Progress) is for one student: only that name shows, positions kept.
-    const namesFor = (periods, d) => (d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
+    const namesFor = (periods, d) => (d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))]))) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
     function scored(d) {
         const rows = C.joinEntries(D.entries.get(d.id) || [], namesFor(d.periods || [], d));
         const out = C.scoreRows(d, rows);
@@ -104,6 +104,7 @@ export async function mountAssign() {
             const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
             if (m.xc) top.append(chip("Extra credit", "s-xc"));
             if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
+            if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
             if (m.code && m.status === "open") top.append(el("span", "asCode", m.code));
             c.append(top, el("h3", null, m.title));
             const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
@@ -159,6 +160,8 @@ export async function mountAssign() {
         const lock = el("label", "asChk"), li = el("input"); li.type = "checkbox"; li.checked = !!o.lock; li.disabled = !d.due; li.onchange = () => { o.lock = li.checked; }; lock.append(li, document.createTextNode((d.late || []).length ? "Stop taking answers after the last late date" : "Stop taking answers at the due time"));
         due.append(dd, lateDates(d), lock); who.append(due);
         wrap.append(sec("2", "Who and when", who));
+        if (d.grp) { const n = Object.values(d.grp.who || {}).reduce((a, x) => a + x.length, 0), src = (D.index || []).find((x) => x.id === d.grp.from);
+            wrap.append(el("p", "asNote asGrpNote", "Follow-up for the " + C.followLabel(d.grp.band) + " group" + (src ? " from " + src.title : "") + ": only these " + n + (n === 1 ? " student sees" : " students see") + " it. Nothing goes out until you tap Assign it.")); }
         // 3. skills
         if (C.isPaper(d)) wrap.append(sec("3", "The paper test's questions", paperBuilder(d)));
         else if (d.type !== "fix") wrap.append(sec("3", test ? "Questions (one per skill)" : "Skills", skillsBuilder(d)));
@@ -399,7 +402,7 @@ export async function mountAssign() {
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
     async function saveIndex(d) {
-        const m = indexEntry(d);
+        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from };
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
     }
@@ -416,7 +419,7 @@ export async function mountAssign() {
     /* ---------- results ---------- */
     function results(out) {
         const d = def(S.id); if (!d) { out.append(skel()); return; }
-        if (S.seen !== S.id) { S.seen = S.id; S.open = ""; S.err = ""; }
+        if (S.seen !== S.id) { S.seen = S.id; S.open = ""; S.err = ""; S.note = ""; }
         watchEntries(d);
         const rows = scored(d), pers = d.periods || [];
         if (!S.period || !pers.includes(S.period)) S.period = pers[0];
@@ -458,6 +461,7 @@ export async function mountAssign() {
         out.append(act);
         const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + "." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
         if (S.err) out.append(el("p", "asErr", S.err));
+        if (S.note) out.append(el("p", "asNote asOk", S.note));
         // period tabs
         if (pers.length > 1) { const pt = el("div", "tabs asPerTabs"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); out.append(pt); }
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
@@ -471,6 +475,7 @@ export async function mountAssign() {
         if (C.isTest(d.type)) tiles.append(tile(String(mine.filter((r) => r.done).length), "turned in"));
         else tiles.append(tile(String(started.reduce((s, r) => s + r.tries, 0)), "tries", started.reduce((s, r) => s + r.viewed, 0) + " solutions viewed"));
         out.append(tiles);
+        if (d.type !== "fix" && !d.grp && started.length) out.append(followPanel(d, rows));
         // per-skill strip
         out.append(skillStrip(d, started));
         // Dec 5: Heatmap (Magma's colors) or the students table
@@ -500,6 +505,36 @@ export async function mountAssign() {
         t.append(tb); wrap.append(t);
         const key = el("p", "asHeatKey"); [["g", "Right the first time"], ["o", "Right after misses (number = misses)"], ["r", "Not right yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
         const box = el("div"); box.append(wrap, key); return box;
+    }
+    /** Dec 5: Magma-style follow-ups. Three groups by grade (all periods), each a draft practice assignment for just
+        those students, made on one tap and assigned only when the teacher opens it and taps Assign it. */
+    function followPanel(d, rows) {
+        const G = C.followGroups(d, rows), box = el("div", "asFollow"), fus = d.fus || {};
+        const head = el("div", "asFollowHead"); head.append(el("h3", null, "Follow-up groups"), el("small", null, "Every period. Same standards, different problem levels: stretch, on level, on-ramp."));
+        box.append(head);
+        const grid = el("div", "asFollowGrid");
+        G.forEach((b) => {
+            const c = el("div", "asFollowC"); c.dataset.band = b.v;
+            c.append(el("b", null, b.label), el("small", null, b.range + " · " + b.who.length + (b.who.length === 1 ? " student" : " students")));
+            c.append(el("p", null, b.who.length ? b.who.map((x, j) => (S.anon ? "Student " + (j + 1) : x.nm + (d.periods.length > 1 ? " (" + x.per + ")" : ""))).join(", ") : "Nobody"));
+            if (fus[b.v]) { const m = (D.index || []).find((x) => x.id === fus[b.v]); if (m) c.append(btn("btn ghost sm", m.status === "draft" ? "Open the draft" : "Open it", () => { if (m.status === "draft") { const f = D.defs.get(m.id) || m; S.draft = JSON.parse(JSON.stringify(f)); S.view = "build"; } else { S.view = "results"; S.id = m.id; S.period = ""; } draw(); window.scrollTo(0, 0); })); }
+            grid.append(c);
+        });
+        box.append(grid);
+        const todo = G.filter((b) => b.who.length && !(fus[b.v] && (D.index || []).some((x) => x.id === fus[b.v])));
+        if (todo.length) box.append(btn("btn go sm", "Make follow-ups (" + todo.length + (todo.length === 1 ? " draft)" : " drafts)"), () => makeFollowUps(d, todo)));
+        return box;
+    }
+    async function makeFollowUps(d, bands) {
+        try {
+            d.fus = Object.assign({}, d.fus);
+            for (const b of bands) {
+                const f = C.followDraft(d, b, uidOf()); def(f.id); D.defs.set(f.id, f);
+                await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); await saveIndex(f); d.fus[b.v] = f.id;
+            }
+            await saveDef(d); S.err = ""; S.note = bands.length + (bands.length === 1 ? " draft made." : " drafts made.") + " Open each one to check it, add a due date, and assign it.";
+        } catch (e) { S.err = "Couldn't make the follow-ups (" + ((e && e.code) || "connection") + ")."; }
+        draw();
     }
     function skillStrip(d, started) {
         const box = el("div", "asStrip"); if (d.type === "fix") return box;

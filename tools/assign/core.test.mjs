@@ -254,4 +254,24 @@ const pub2=C.publicDoc(Object.assign({},def,{opts:{pass:"Lion"}}),{},"uid"); ass
     assert.equal(none.parts.length, 0); assert.equal(none.after, 1);
     console.log("ok paper-test corrections");
 }
+
+// Dec 5: follow-up groups (Magma's trios, Anchor Board's cutoffs: 80% / 50%), made as drafts
+{
+    const pool = [1, 1, 2, 2, 3, 3].map((lvl, j) => C.cleanItem({ q: "f" + j, a: String(j), lvl }));
+    const def = { id: "src", title: "Unit test", type: "practice", cls: "7th", code: "131313", opts: { need: 1 }, skills: [{ k: "a", name: "7.6 A", std: "7.6", pool, gen: ["7.6.g01"] }, { k: "b", name: "7.6 again", std: "7.6", pool }] };
+    const rows = [{ key: "1st|#0", per: "1st", ni: 0, nm: "Ava R.", started: true, grade: 0.9 }, { key: "1st|#1", per: "1st", ni: 1, nm: "Ben S.", started: true, grade: 0.8 },
+        { key: "2nd|#0", per: "2nd", ni: 0, nm: "Cy T.", started: true, grade: 0.79 }, { key: "1st|#2", per: "1st", ni: 2, nm: "Di U.", started: true, grade: 0.4, withFix: 0.55 },
+        { key: "1st|#3", per: "1st", ni: 3, nm: "Ed V.", started: true, grade: 0.1 }, { key: "1st|#4", per: "1st", ni: 4, nm: "Flo W.", started: false, grade: 0 }, { key: "1st|zed", per: "1st", ni: -1, nm: "Zed", started: true, grade: 0.2 }];
+    const G = C.followGroups(def, rows);
+    assert.deepEqual(G.map((b) => b.who.map((x) => x.nm)), [["Ava R.", "Ben S."], ["Di U.", "Cy T."], ["Ed V."]], "80% is the top group; corrections count; not started and typed-in names are left out");
+    const d = C.followDraft(def, G[2], "n1", 5);
+    assert.equal(d.status, "draft", "made as a draft, never assigned"); assert.equal(d.type, "practice"); assert.deepEqual(d.periods, ["1st"]);
+    assert.equal(d.skills.length, 1, "one skill per standard"); assert.deepEqual(d.skills[0].pool.map((x) => x.lvl), [1, 1, 2, 2], "on-ramp and on-level"); assert.deepEqual(d.skills[0].gen, ["7.6.g01"]);
+    assert.deepEqual(C.followDraft(def, G[0], "n2").skills[0].pool.map((x) => x.lvl), [3, 3], "stretch for the top group");
+    assert.deepEqual(C.followDraft(def, G[1], "n3").periods.sort(), ["1st", "2nd"]);
+    assert.deepEqual(C.followNames(d, { "1st": ["Ava R.", "Ben S.", "Di U.", "Ed V."] }), { "1st": ["", "", "", "Ed V."] }, "only the group's names");
+    assert.equal(C.publicDoc(Object.assign({}, d, { code: "141414", status: "open" }), {}, "uid").one, true, "no \"My name isn't here\" on a follow-up");
+    assert.equal(C.followLabel("mid"), "Developing");
+    console.log("ok follow-up groups");
+}
 console.log("ok");
