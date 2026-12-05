@@ -11,10 +11,10 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=18";
+import * as C from "./assignCore.js?v=19";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=10";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=11";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -44,8 +44,8 @@ export async function mountAssign() {
     if (!user) { location.replace("login.html"); return; }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
 
-    const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "" };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map() };
+    const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: remember("rv") === "list" ? "list" : "heat", anon: false };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map() };
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
 
@@ -99,7 +99,7 @@ export async function mountAssign() {
         if (!L.length) { out.append(empty("No assignments yet", "Pick standards from the bank, choose practice, a quiz or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
         const g = el("div", "asList");
         L.forEach((m) => {
-            const d = def(m.id); if (d && d.status === "open") watchEntries(d);
+            const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
             const c = el("button", "asCard"); c.type = "button"; c.onclick = () => { if (m.status === "draft") { S.draft = JSON.parse(JSON.stringify(d || m)); S.view = "build"; } else { S.view = "results"; S.id = m.id; S.period = ""; } draw(); window.scrollTo(0, 0); };
             const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
             if (m.xc) top.append(chip("Extra credit", "s-xc"));
@@ -114,8 +114,15 @@ export async function mountAssign() {
     }
 
     /* ---------- the builder ---------- */
+    /** The settings remembered from the last assignment. Dec 5: ones saved before then (no dv) held the old built-in
+        Required 3 for everyone, so that one value is dropped and the new default (4, from Eddie's DeltaMath account) shows. */
+    function savedDefaults() {
+        let o = {}; try { o = JSON.parse(remember("defaults") || "{}") || {}; } catch (e) { o = {}; }
+        if (!o.dv) delete o.need;
+        return o;
+    }
     function startDraft() {
-        const saved = (() => { try { return JSON.parse(remember("defaults") || "{}"); } catch (e) { return {}; } })();
+        const saved = savedDefaults();
         const cls = remember("cls") && classes.includes(remember("cls")) ? remember("cls") : classes[0];
         S.draft = { id: "", title: "", type: "practice", cls, periods: PER.filter((p) => p[1] === cls).map((p) => p[0]), skills: [], opts: Object.assign({}, C.DEFAULTS, saved), due: 0, status: "draft" };
         S.view = "build"; S.prev = null; draw(); window.scrollTo(0, 0);
@@ -125,7 +132,12 @@ export async function mountAssign() {
         const wrap = el("div", "asBuild");
         // 1. kind
         const kinds = el("div", "asKinds"); kinds.setAttribute("role", "radiogroup"); kinds.setAttribute("aria-label", "Kind of assignment");
-        ["practice", "quiz", "test"].forEach((t) => { const b = btn("asKind" + (d.type === t ? " on" : ""), null, () => { d.type = t; if (C.isTest(t) && o.release === undefined) o.release = "none"; draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label), el("small", null, C.TYPES[t].blurb)); kinds.append(b); });
+        ["practice", "quiz", "test"].forEach((t) => { const b = btn("asKind" + (d.type === t ? " on" : ""), null, () => { const was = C.isTest(d.type); d.type = t; if (C.isTest(t) && o.release === undefined) o.release = "none";
+            // Dec 5 (spec 3.4): a new test shows results at test completion with solutions, 10 points a question
+            if (C.isTest(t) && !d.code) { if (o.shown === undefined) o.shown = C.TEST_NEW.shown; if (o.sol === undefined) o.sol = C.TEST_NEW.sol; }
+            if (C.isTest(t) && !was) d.skills.forEach((sk) => { if ((+sk.w || 1) === 1) sk.w = C.TEST_NEW.pts; });
+            if (!C.isTest(t) && was) d.skills.forEach((sk) => { if (+sk.w === C.TEST_NEW.pts) sk.w = 1; });
+            draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label), el("small", null, C.TYPES[t].blurb)); kinds.append(b); });
         if (d.type === "fix") kinds.append(chip("Test corrections", "t-fix"));
         wrap.append(sec("1", "What kind", kinds));
         // 2. who
@@ -138,8 +150,8 @@ export async function mountAssign() {
         pf.append(pc); who.append(title, cf, pf);
         const due = el("div", "asField"); due.append(el("span", null, "Due (optional)"));
         const dd = el("input"); dd.type = "datetime-local"; dd.value = d.due ? toLocalInput(d.due) : ""; dd.onchange = () => { d.due = dd.value ? new Date(dd.value).getTime() : 0; draw(); };
-        const lock = el("label", "asChk"), li = el("input"); li.type = "checkbox"; li.checked = !!o.lock; li.disabled = !d.due; li.onchange = () => { o.lock = li.checked; }; lock.append(li, document.createTextNode("Stop taking answers at the due time"));
-        due.append(dd, lock); who.append(due);
+        const lock = el("label", "asChk"), li = el("input"); li.type = "checkbox"; li.checked = !!o.lock; li.disabled = !d.due; li.onchange = () => { o.lock = li.checked; }; lock.append(li, document.createTextNode((d.late || []).length ? "Stop taking answers after the last late date" : "Stop taking answers at the due time"));
+        due.append(dd, lateDates(d), lock); who.append(due);
         wrap.append(sec("2", "Who and when", who));
         // 3. skills
         if (d.type !== "fix") wrap.append(sec("3", test ? "Questions (one per skill)" : "Skills", skillsBuilder(d)));
@@ -147,7 +159,9 @@ export async function mountAssign() {
         // 4. settings
         const st = el("div", "asOpts");
         if (!test) {
-            if (d.type === "practice") st.append(num("Right answers needed per skill", o.need, 1, 10, (v) => { o.need = v; }), num("Most problems per skill (0 = no limit)", o.cap, 0, 40, (v) => { o.cap = v; }));
+            if (d.type === "practice") st.append(num("Required: right answers needed per skill", o.need, 1, 10, (v) => { o.need = v; }), num("Most problems per skill (0 = no limit)", o.cap, 0, 40, (v) => { o.cap = v; }),
+                pick("Penalty for a miss (lowers the score, never the grade)", C.PENALTIES.map((v) => ({ v, label: v ? v + " off" : "No penalty" })), C.penaltyOf(o), (v) => { o.penalty = +v; }));
+            if (d.type === "fix") st.append(num("Correction Required: right answers needed per missed question", C.fixNeed(d), 1, 10, (v) => { o.fixNeed = v; }));
             st.append(num("Tries per problem (multiple choice always gets 1)", o.tries, 1, 3, (v) => { o.tries = v; }));
             if (d.type === "practice") st.append(chk("Show a \"See an example\" button", o.example, (v) => { o.example = v; }));
             st.append(chk("Allow \"Still stuck?\" (shows how to solve it; that problem won't count)", o.stuck, (v) => { o.stuck = v; }));
@@ -155,7 +169,13 @@ export async function mountAssign() {
         } else {
             const pw = el("label", "asField"); pw.append(el("span", null, "Passcode (optional, you say it out loud)")); const pi = el("input"); pi.maxLength = 30; pi.value = o.pass || ""; pi.autocomplete = "off"; pi.oninput = () => { o.pass = pi.value.trim(); }; pw.append(pi); st.append(pw);
             st.append(chk("Mix up the question order for each student", o.shuffle, (v) => { o.shuffle = v; }));
-            st.append(el("p", "asNote", "One try per question and no right or wrong until you release results from the results page. Each student gets their own problem from each skill's pool, unless you pick one problem for everyone."));
+            st.append(pick("Results shown", C.SHOWN, C.shownOf(d), (v) => { o.shown = v; draw(); }));
+            if (C.shownOf(d) !== "none") st.append(pick("Solutions shown", C.SOLUTIONS, o.sol || "yes", (v) => { o.sol = v; }));
+            const sv = C.shownOf(d);
+            st.append(el("p", "asNote", sv === "none" ? "One try per question and no right or wrong until you release results from the results page." :
+                (sv === "done" ? "Each student sees their score when they turn it in" : "Students see their scores " + C.SHOWN.find((x) => x.v === sv).label.toLowerCase() + (d.due ? "" : " (set a due time above, or nothing is shown)")) +
+                ". Results are sent while this page is open on your Chromebook or phone." + ((o.sol || "yes") !== "no" && sv === "done" ? " Heads up: with solutions on, a student who finishes early sees the answers before other periods take it." : "")));
+            st.append(el("p", "asNote", "Each student gets their own problem from each skill's pool, unless you pick one problem for everyone."));
         }
         wrap.append(sec("4", "Settings", st));
         // footer
@@ -168,8 +188,27 @@ export async function mountAssign() {
         if (S.err) wrap.append(el("p", "asErr", S.err));
         out.append(wrap);
     }
+    /** Dec 5 (spec 1.2): late dates. Each one gives part credit to work finished after the due time and by that date.
+        The % box starts blank, like DeltaMath's; a row with no % is ignored. None at all: late work counts in full. */
+    function lateDates(d) {
+        const box = el("div", "asLate"); if (!d.due) return box;
+        d.late = Array.isArray(d.late) ? d.late : [];
+        d.late.forEach((x, j) => {
+            const row = el("div", "asLateRow"); row.append(el("span", null, "Late date " + (j + 1)));
+            const t = el("input"); t.type = "datetime-local"; t.value = x.at ? toLocalInput(x.at) : ""; t.setAttribute("aria-label", "Late date " + (j + 1)); t.onchange = () => { x.at = t.value ? new Date(t.value).getTime() : 0; soon(); };
+            const p = el("input"); p.type = "number"; p.min = 0; p.max = 100; p.value = x.pct == null ? "" : x.pct; p.placeholder = "%"; p.className = "asLatePct"; p.setAttribute("aria-label", "Percent credit for late date " + (j + 1)); p.onchange = () => { x.pct = p.value === "" ? "" : Math.max(0, Math.min(100, Math.round(+p.value))); p.value = x.pct; soon(); };
+            row.append(t, p, el("span", null, "% credit"), btn("btn ghost sm", "Remove", () => { d.late.splice(j, 1); draw(); }));
+            if (x.at && x.at <= d.due) row.append(el("small", "asWarn", "Pick a time after the due time."));
+            else if (x.pct === "" || x.pct == null) row.append(el("small", "asWarn", "Type a %."));
+            box.append(row);
+        });
+        if (d.late.length < 5) box.append(btn("btn ghost sm", "Add late date", () => { const last = d.late.length ? +d.late[d.late.length - 1].at || d.due : d.due; d.late.push({ at: last + 864e5, pct: "" }); draw(); }));
+        box.append(el("small", "asNote", d.late.length ? "Students can still reach 100% complete. Work after the due time earns the late date's %; after the last late date it doesn't count toward the grade." : "No late dates: work after the due time counts in full."));
+        return box;
+    }
     const sec = (n, h, body) => { const s = el("section", "asSec"); const hh = el("h2"); hh.append(el("span", "asNum", n), document.createTextNode(h)); s.append(hh, body); return s; };
     function num(label, v, min, max, fn) { const l = el("label", "asField asNumF"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
+    function pick(label, opts, v, fn) { const l = el("label", "asField"); l.append(el("span", null, label)); const s2 = el("select"); opts.forEach((x) => { const op = el("option", null, x.label); op.value = String(x.v); op.selected = String(x.v) === String(v); s2.append(op); }); s2.onchange = () => fn(s2.value); l.append(s2); return l; }
     function chk(label, v, fn) { const l = el("label", "asChk"), i = el("input"); i.type = "checkbox"; i.checked = !!v; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(label)); return l; }
     function toLocalInput(ms) { const d = new Date(ms), p = (x) => ("0" + x).slice(-2); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes()); }
     const autoTitle = (d) => (d.skills.length === 1 ? d.skills[0].name : d.skills.map((s) => s.std).filter(Boolean).slice(0, 4).join(", ")) + " " + C.TYPES[d.type].word;
@@ -245,7 +284,7 @@ export async function mountAssign() {
                 sel.onchange = () => { sk.mix = sel.value; draw(); }; l.append(sel); ctl.append(l);
             }
             if (d.type === "practice") ctl.append(mini("Need", sk.need || d.opts.need, 1, 10, (v) => { sk.need = v; }));
-            if (C.isTest(d.type)) ctl.append(mini("Points", sk.w || 1, 1, 10, (v) => { sk.w = v; }));
+            if (C.isTest(d.type)) ctl.append(mini("Points", sk.w || 1, 1, 100, (v) => { sk.w = v; }));
             else ctl.append(mini("Weight", sk.w || 1, 1, 5, (v) => { sk.w = v; }));
             ctl.append(btn("btn ghost sm", "Preview", () => preview(sk, k)));
             if (k > 0) ctl.append(btn("btn ghost sm", "↑", () => { d.skills.splice(k - 1, 0, d.skills.splice(k, 1)[0]); draw(); }));
@@ -256,7 +295,7 @@ export async function mountAssign() {
         return box;
     }
     function mini(label, v, min, max, fn) { const l = el("label", "asMini"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
-    function addSkill(d, sk) { d.skills.push(Object.assign({ k: "s" + uidOf(), w: 1, pin: -1 }, sk)); draw(); }
+    function addSkill(d, sk) { d.skills.push(Object.assign({ k: "s" + uidOf(), w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); draw(); }
     function addSet(d, id) {
         once("games/s_" + id, (set) => {
             if (!set) { S.err = "Couldn't open that question set."; draw(); return; }
@@ -296,7 +335,7 @@ export async function mountAssign() {
     async function saveDraft(assign) {
         const d = S.draft; S.err = "";
         if (!d.title.trim()) d.title = autoTitle(d);
-        remember("defaults", JSON.stringify(Object.assign({}, d.opts, { pass: "" })));
+        remember("defaults", JSON.stringify(Object.assign({}, d.opts, { pass: "", dv: 2 })));
         if (!d.id) { d.id = uidOf(); d.at = Date.now(); }
         if (assign && d.status !== "open") { d.status = "open"; d.opened = Date.now(); }
         status("Saving…");
@@ -358,8 +397,13 @@ export async function mountAssign() {
         else act.append(btn("btn ghost", "Reopen", () => setStatus(d, "open")));
         act.append(btn("btn ghost", "Edit", () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); }));
         if (C.isTest(d.type)) {
-            const rel = d.rel || "none";
-            if (rel === "none") { act.append(btn("btn go", "Release scores", () => release(d, "score")), btn("btn ghost", "Release scores and answers", () => release(d, "answers"))); }
+            const rel = d.rel || "none", sv = C.shownOf(d);
+            if (sv !== "none") {
+                // Dec 5: Results shown on a timer (spec 1.5). This page sends them; Hide puts it back to the Release buttons.
+                const sol = (C.SOLUTIONS.find((x) => x.v === (d.opts.sol || "yes")) || C.SOLUTIONS[0]).label.toLowerCase();
+                act.append(chip("Results: " + C.SHOWN.find((x) => x.v === sv).label.toLowerCase() + " · solutions: " + sol, "s-open"));
+                act.append(btn("btn ghost", "Hide results", () => { d.opts.shown = "none"; D.relSig.delete(d.id); release(d, "none"); }));
+            } else if (rel === "none") { act.append(btn("btn go", "Release scores", () => release(d, "score")), btn("btn ghost", "Release scores and answers", () => release(d, "answers"))); }
             else { act.append(chip(rel === "answers" ? "Scores and answers released" : "Scores released", "s-open")); if (rel === "score") act.append(btn("btn ghost", "Release answers too", () => release(d, "answers"))); act.append(btn("btn ghost", "Hide results", () => release(d, "none"))); }
             if (d.fixId) act.append(btn("btn ghost", "Open the corrections", () => { S.id = d.fixId; S.period = ""; draw(); }));
             else act.append(btn("btn ghost", "Start test corrections", () => makeFix(d, rows)));
@@ -378,14 +422,39 @@ export async function mountAssign() {
         const avg = (f) => (started.length ? started.reduce((s, r) => s + f(r), 0) / started.length : null);
         tiles.append(tile(started.length + " of " + (nN || started.length), "started", nN ? (nN - mine.filter((r) => r.ni >= 0 && r.started).length) + " not yet" : ""));
         tiles.append(tile(C.pct(avg((r) => (r.withFix != null ? r.withFix : r.grade))), "average grade", "points earned"));
-        tiles.append(tile(C.pct(avg((r) => r.complete)), "average complete", "how much was attempted"));
+        tiles.append(tile(C.pct(avg((r) => r.complete)), "average complete", C.isTest(d.type) ? "how much was answered" : "how far toward the target"));
         if (C.isTest(d.type)) tiles.append(tile(String(mine.filter((r) => r.done).length), "turned in"));
         else tiles.append(tile(String(started.reduce((s, r) => s + r.tries, 0)), "tries", started.reduce((s, r) => s + r.viewed, 0) + " solutions viewed"));
         out.append(tiles);
         // per-skill strip
         out.append(skillStrip(d, started));
-        // the students
-        out.append(studentTable(d, mine, names));
+        // Dec 5: Heatmap (Magma's colors) or the students table
+        const vt = el("div", "tabs asResTabs"); [["heat", "Heatmap"], ["list", "Students"]].forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
+        if (S.rv === "heat") { const an = chk("Hide names (Student 1, 2, …)", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); vt.append(an); }
+        out.append(vt);
+        out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : studentTable(d, mine, names));
+    }
+    /** Students × questions (tests, corrections) or skills (practice). Green right the first time, orange after misses
+        (the number is the misses), red not yet (the number is the tries), grey not tried. Tap a row for its attempts. */
+    function heatGrid(d, mine, names) {
+        const H = C.heatmap(d, mine, names), wrap = el("div", "asTblWrap asHeatWrap"), t = el("table", "asTbl asHeat");
+        const hr = el("tr"), lead = el("th", "asHeatLead"); lead.append(el("b", null, C.pct(H.avg)), el("small", null, "class average")); hr.append(lead);
+        H.cols.forEach((c) => { const th = el("th", "asHeatH" + (c.ace ? " ace" : "")); th.title = d.skills[c.k].name + (c.ace ? " · everyone who tried it got it: a discussion opportunity" : "");
+            th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label : short(c.label, 14))); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
+        const th = el("thead"); th.append(hr); t.append(th);
+        const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: "not right yet", e: "not tried", x: "not missed on the test" };
+        H.rows.forEach((row, j) => {
+            const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
+            const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started")); tr.append(td0);
+            row.cells.forEach((x, k) => { const td = el("td", "asHc"); td.dataset.c = x.c; td.textContent = x.pts != null ? x.pts + "/" + x.w : x.n ? String(x.n) : x.c === "g" ? "✓" : "";
+                td.title = (S.anon ? "" : row.nm + ", ") + H.cols[k].label + ": " + word[x.c] + (x.n ? " (" + x.n + (x.c === "o" ? (x.n === 1 ? " miss)" : " misses)") : x.n === 1 ? " try)" : " tries)") : "") + (x.pts != null ? " (" + x.pts + " of " + x.w + " points, set by you)" : ""); tr.append(td); });
+            if (r && r.started) { tr.tabIndex = 0; tr.onclick = () => { S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } }; }
+            tb.append(tr);
+            if (r && S.open === r.key) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + H.cols.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
+        });
+        t.append(tb); wrap.append(t);
+        const key = el("p", "asHeatKey"); [["g", "Right the first time"], ["o", "Right after misses (number = misses)"], ["r", "Not right yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
+        const box = el("div"); box.append(wrap, key); return box;
     }
     function skillStrip(d, started) {
         const box = el("div", "asStrip"); if (d.type === "fix") return box;
@@ -409,7 +478,7 @@ export async function mountAssign() {
             tr.append(nm, el("td", "asG", r.withFix != null ? C.pct(r.grade) + " → " + C.pct(r.withFix) : C.pct(r.grade)), el("td", null, C.pct(r.complete)));
             if (d.type === "fix") tr.append(el("td", null, r.before != null ? C.pct(r.before) + " → " + C.pct(r.after) : "–"));
             else d.skills.forEach((sk, k) => { const x = r.parts[k]; const td = el("td", "asCell");
-                if (C.isTest(d.type)) { td.textContent = x && x.y ? (x.ok ? "✓" : "✗") : "–"; td.dataset.v = x && x.y ? (x.ok ? "ok" : "no") : ""; }
+                if (C.isTest(d.type)) { td.textContent = x && (x.y || x.ov) ? x.pts + "/" + x.w : "–"; td.dataset.v = x && (x.y || x.ov) ? (x.pts >= x.w ? "ok" : x.pts > 0 ? "mid" : "no") : ""; }
                 else { td.textContent = x && x.served ? Math.min(x.right, x.need) + "/" + x.need : "–"; td.dataset.v = !x || !x.served ? "" : x.mastered ? "ok" : x.right ? "mid" : "no"; }
                 tr.append(td); });
             tr.append(el("td", null, String(r.tries) + (r.viewed ? " · " + r.viewed + " viewed" : "")), el("td", null, ago(r.at)));
@@ -431,6 +500,7 @@ export async function mountAssign() {
                 row.append(el("b", null, "Q" + (k + 1))); if (it) row.append(mathEl("span", "asAttQ", it.q)); const y = el("span", "asAttY"); y.append(x.y ? V.mathText(x.y) : "(blank)"); row.append(y);
                 if (it && !x.ok) { const a = el("small"); a.append("Key: "); a.append(V.mathText(it.a)); row.append(a); }
                 if (it && x.y && !x.ok && !C.isFresh(shown[k])) row.append(btn("btn ghost sm", "Count it", () => countIt(d, k, x.i, x.y)));
+                row.append(pointsBox(d, r, k, x));
                 box.append(row); });
             if (r.sub) box.append(el("p", "asNote", "Turned in " + fmtWhen(r.sub) + "."));
             return box;
@@ -445,12 +515,25 @@ export async function mountAssign() {
             box.append(row); });
         return box;
     }
+    /** Dec 5 (spec 1.4): the teacher's points for one question, for partial credit. Never more than the question's Points
+        (the cap is an INFERENCE from DeltaMath's data table). Blank goes back to the key's score. */
+    function pointsBox(d, r, k, x) {
+        const l = el("label", "asPts"), i = el("input"); i.type = "number"; i.min = 0; i.max = x.w; i.step = "any"; i.value = x.ov ? x.pts : ""; i.placeholder = String(x.pts);
+        i.setAttribute("aria-label", "Points for question " + (k + 1) + " out of " + x.w);
+        i.onclick = (e) => e.stopPropagation();
+        i.onchange = async () => { d.ov = d.ov || {}; const mine = Object.assign({}, d.ov[r.key]);
+            if (i.value === "") delete mine[k]; else mine[k] = Math.max(0, Math.min(x.w, +i.value));
+            if (Object.keys(mine).length) d.ov[r.key] = mine; else delete d.ov[r.key];
+            await saveDef(d); if (d.rel && d.rel !== "none" && C.shownOf(d) === "none") await release(d, d.rel, true); };
+        l.append(i, document.createTextNode(" / " + x.w + " pts")); return l;
+    }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;
         if (!confirm("Count \"" + y + "\" as right for this problem? It will count for every student who wrote it.")) return;
         it.al = (it.al || []).concat([String(y).slice(0, 80)]).slice(-8);
         await saveDef(d);
-        if (d.rel && d.rel !== "none") await release(d, d.rel, true);
+        if (d.rel && d.rel !== "none" && C.shownOf(d) === "none") await release(d, d.rel, true);
+        else autoRelease(d);
     }
     async function saveDef(d) {
         try {
@@ -468,11 +551,7 @@ export async function mountAssign() {
             const rows = scored(d), writes = [];
             rows.forEach((r) => r.ids.forEach((id) => {
                 if (rel === "none") { writes.push({ path: "asg/" + d.code + "/r/" + id, del: true }); return; }
-                const res = { pts: r.points, of: r.of, at: Date.now() };
-                if (r.withFix != null) res.fix = Math.round(r.withFix * 1000) / 1000;
-                const shown = C.shownFor(d, r);
-                if (rel === "answers") res.q = r.parts.map((x, k) => { const it = C.itemAt(d.skills[k], shown[k]); return { q: it ? it.q : "", y: x.y, ok: x.ok, a: it ? it.a : "" }; });
-                writes.push({ path: "asg/" + d.code + "/r/" + id, data: res });
+                writes.push({ path: "asg/" + d.code + "/r/" + id, data: C.resultDoc(d, r, rel) });
             }));
             if (writes.length) await rooms.many(writes);
             if (!quiet) S.err = "";
@@ -482,9 +561,9 @@ export async function mountAssign() {
     async function makeFix(d, rows) {
         const who = C.missedByStudent(d, rows);
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
-        if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Half of the points they win back (you can change this) raises their test score. When you assign the corrections, the test closes.")) return;
+        if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Each missed question asks for 4 right, starting with the exact problem they missed, and half of what they fix (you can change both) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, { tries: 2, example: false, stuck: true, back: 0.5, pass: "" }), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
+            opts: Object.assign({}, C.DEFAULTS, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
     }
     async function remove(d) {
@@ -510,8 +589,22 @@ export async function mountAssign() {
     /* ---------- to Student Progress: the same Class Data + effort records Vault Raid writes ---------- */
     const syncT = new Map();
     function syncSoon(id, now) { clearTimeout(syncT.get(id)); syncT.set(id, setTimeout(() => syncNow(id), now ? 300 : 5000)); }
+    /** Dec 5: Results shown on a timer. Writes each student's result once it is due (and again if it changes, like a
+        "Count it" or a correction), and sets a timer for a release after the due time. Only while this page is open. */
+    async function autoRelease(d) {
+        if (!d || !d.code || !C.isTest(d.type) || C.shownOf(d) === "none" || d.status === "draft") return;
+        const sent = D.relSig.get(d.id) || new Map(); D.relSig.set(d.id, sent);
+        const now = Date.now(), writes = [];
+        scored(d).forEach((r) => { if (!C.releaseDue(d, r, now)) return; const res = C.resultDoc(d, r, null, now), sig = JSON.stringify(Object.assign({}, res, { at: 0 }));
+            r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + d.code + "/r/" + id, data: res }); }); });
+        const next = C.nextRelease(d, now);
+        if (next && !D.relT.has(d.id) && next - now < 2147e6) D.relT.set(d.id, setTimeout(() => { D.relT.delete(d.id); autoRelease(D.defs.get(d.id)); }, next - now + 1000));
+        if (!writes.length) return;
+        try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
+    }
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
+        autoRelease(d);
         const rows = scored(d), sig = JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]));
         if (D.synced.get(id + "|sig") === sig) return;
         try {
@@ -533,7 +626,7 @@ export async function mountAssign() {
             await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d)));
             D.synced.set(id, Date.now()); D.synced.set(id + "|sig", sig);
             // Corrections raise the test: re-send the test so its Class Data score and released results go up too.
-            if (d.type === "fix" && d.fixOf && D.defs.get(d.fixOf)) { const t = D.defs.get(d.fixOf); watchEntries(t); setTimeout(() => { syncNow(t.id); if (t.rel && t.rel !== "none") release(t, t.rel, true); }, 1500); }
+            if (d.type === "fix" && d.fixOf && D.defs.get(d.fixOf)) { const t = D.defs.get(d.fixOf); watchEntries(t); setTimeout(() => { syncNow(t.id); if (t.rel && t.rel !== "none" && C.shownOf(t) === "none") release(t, t.rel, true); autoRelease(t); }, 1500); }
             soon();
         } catch (e) { /* the attempts are safe in the assignment; this copy is tried again on the next change */ }
     }
@@ -555,10 +648,12 @@ export async function mountAssign() {
         const bar = el("div", "asTblBar"); bar.append(el("p", "asNote", "Grade is points earned; complete is how much was attempted. Test scores show corrections as 70% → 85%."));
         bar.append(btn("btn ghost", "Export CSV", () => { const blob = new Blob([C.tableCsv(T)], { type: "text/csv" }), a = el("a"); a.href = URL.createObjectURL(blob); a.download = "grades-" + S.table + "-period-" + C.today() + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }));
         out.append(bar);
-        const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asGrid"), hr = el("tr"); hr.append(el("th", null, "Student"));
+        const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asGrid"), hr = el("tr"); hr.append(el("th", null, "Student"), el("th", null, "Avg"));
         T.cols.forEach((c) => { const th = el("th"); const b = btn("asColBtn", null, () => { S.view = "results"; S.id = c.id; S.period = S.table; draw(); }); b.append(el("b", null, short(c.title, 28)), el("small", null, C.TYPES[c.type].label + " · " + c.date.slice(5))); th.append(b); hr.append(th); });
-        const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
-        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s)); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done")); td.dataset.v = c.g >= 0.8 ? "ok" : c.g >= 0.6 ? "mid" : "no"; } tr.append(td); }); tb.append(tr); });
+        // Dec 5 (spec 1.3): the class average for each assignment, and each student's Avg
+        const ar = el("tr", "asAvgRow"); ar.append(el("th", null, "Class average"), el("th", null, C.pct(T.avg))); T.cols.forEach((c) => ar.append(el("th", null, C.pct(c.avg))));
+        const th = el("thead"); th.append(hr, ar); t.append(th); const tb = el("tbody");
+        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s), el("td", "asG", C.pct(r.avg))); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done")); td.dataset.v = c.g >= 0.8 ? "ok" : c.g >= 0.6 ? "mid" : "no"; } tr.append(td); }); tb.append(tr); });
         t.append(tb); wrap.append(t); out.append(wrap);
     }
 
@@ -568,7 +663,7 @@ export async function mountAssign() {
     if (new URLSearchParams(location.search).get("from") === "timeline") {
         let h = null; try { h = JSON.parse(localStorage.getItem("anchorboard-asg-handoff") || "null"); localStorage.removeItem("anchorboard-asg-handoff"); } catch (e) { h = null; }
         if (h && h.from === "timeline" && Date.now() - (h.at || 0) < 30 * 60e3 && Array.isArray(h.skills) && h.skills.length) {
-            const saved = (() => { try { return JSON.parse(remember("defaults") || "{}"); } catch (e) { return {}; } })();
+            const saved = savedDefaults();
             const cls = classes.includes(h.cls) ? h.cls : classes[0];
             S.draft = { id: "", title: String(h.title || "").slice(0, 80), type: "practice", cls, periods: PER.filter((p) => p[1] === cls).map((p) => p[0]),
                 skills: h.skills.map((x) => ({ k: "s" + uidOf(), w: Math.max(1, Math.min(5, +x.w || 1)), pin: -1, src: String(x.src || ""), name: String(x.name || x.std || "").slice(0, 90), std: String(x.std || ""), need: Math.max(1, Math.min(10, +x.need || 4)), pool: (x.pool || []).map(C.cleanItem) })),
@@ -600,7 +695,7 @@ async function seedDemo(store, rooms) {
     await store.save("rosters/all", { periods: { "1st": names, "2nd": names.slice(0, 5), "5th": names.slice(2), "6th": names.slice(1, 7) } });
     const bank = await loadStdBank(), pick = (code) => bank.filter((x) => x.std === code && inClass(x, "8th")).map(C.cleanItem);
     const d = { id: "demo1", at: Date.now() - 864e5, opened: Date.now() - 864e5, title: "Slope and rate of change practice", type: "practice", cls: "8th", periods: ["1st", "2nd"], code: "424242", status: "open", due: Date.now() + 2 * 864e5,
-        opts: Object.assign({}, C.DEFAULTS), skills: [{ k: "a", name: "8.11 Slope from two points", std: "8.11", w: 1, pin: -1, pool: pick("8.11") }, { k: "b", name: "8.12 Proportional relationships", std: "8.12", w: 1, pin: -1, pool: pick("8.12") }, { k: "c", name: "8.13 Linear equations", std: "8.13", w: 1, pin: -1, pool: pick("8.13") }].filter((s) => s.pool.length) };
+        opts: Object.assign({}, C.DEFAULTS, { need: 3 }), skills: [{ k: "a", name: "8.11 Slope from two points", std: "8.11", w: 1, pin: -1, pool: pick("8.11") }, { k: "b", name: "8.12 Proportional relationships", std: "8.12", w: 1, pin: -1, pool: pick("8.12") }, { k: "c", name: "8.13 Linear equations", std: "8.13", w: 1, pin: -1, pool: pick("8.13") }].filter((s) => s.pool.length) };
     await store.save("asg/a_demo1", d);
     await store.save("asg/index", { list: [{ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: "open", at: d.at, due: d.due, n: d.skills.length }], at: Date.now() });
     const short = V.shortNames(names), t0 = Date.now() - 3600e3;

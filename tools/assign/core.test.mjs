@@ -126,4 +126,93 @@ const pub2=C.publicDoc(Object.assign({},def,{opts:{pass:"Lion"}}),{},"uid"); ass
     }
     console.log("ok fresh numbers in assignments");
 }
+
+// Dec 5: the DeltaMath + Magma spec (assignments-build-spec-2026-12-04), its worked examples
+{
+    const P = (n) => Array.from({ length: n }, (_, j) => C.cleanItem({ q: "q" + j, a: String(j + 10) }));
+    const right = (k, i, at) => ({ k, i, y: String(i + 10), o: 1, t: 5, at }), miss = (k, i, at) => ({ k, i, y: "x", o: 0, t: 5, at });
+    // 1.3: skill grade = high score / Required; assignment = average: (33% + 0%) / 2 rounds to 17%
+    const two = [{ k: "a", pool: P(6), need: 3 }, { k: "b", pool: P(6), need: 3 }];
+    assert.equal(C.pct(C.practiceScore(two, [right(0, 0)], { need: 3 }).grade), "17%", "(33 + 0) / 2 = 17%");
+    assert.equal(C.pct(C.practiceScore(two, [right(0, 0), right(0, 1), right(0, 2)], { need: 3 }).grade), "50%", "(100 + 0) / 2 = 50%");
+    assert.equal(C.pct(C.practiceScore(two, [right(0, 0), right(0, 1), right(0, 2), right(1, 0)], { need: 3 }).grade), "67%", "(100 + 33) / 2 = 67%");
+    // 1.3: Max Problems — Required 3, Max 10, high score 2 after 10 problems: complete 100%, grade 67%
+    const lg10 = []; for (let j = 0; j < 10; j++) lg10.push(j < 2 ? right(0, j) : { k: 0, i: j % 6, y: "x", o: 0, t: 1 }, ...(j < 2 ? [] : [{ k: 0, i: j % 6, y: "x", o: 0, t: 1 }]));
+    const cap = C.practiceScore([two[0]], lg10, { need: 3, cap: 10, tries: 2 });
+    assert.equal(cap.parts[0].served, 10); assert.equal(C.pct(cap.grade), "67%", "max problems: grade stays 2/3"); assert.equal(cap.complete, 1, "max problems: complete jumps to 100%");
+    // complete follows the high score otherwise (grade and complete differ only by lateness or the cap)
+    assert.equal(C.practiceScore([two[0]], [right(0, 0), miss(0, 1), miss(0, 1)], { need: 3 }).complete, 1 / 3);
+    // the default Required is 4 for new drafts (Eddie's DeltaMath account)
+    assert.equal(C.DEFAULTS.need, 4); assert.equal(C.DEFAULTS.penalty, 0);
+    // penalty: the score drops on a miss, the grade (high score) never does. 0.5 off, Required 4: R R W R → score 2.5, high 2.5
+    const pen = C.skillState({ k: "p", pool: P(6), need: 4 }, 0, [right(0, 0), right(0, 1), miss(0, 2), miss(0, 2), right(0, 3)], { penalty: 0.5, tries: 2 });
+    assert.equal(pen.score, 2.5); assert.equal(pen.high, 2.5); assert.equal(pen.grade, 2.5 / 4);
+    const pen2 = C.skillState({ k: "p", pool: P(6), need: 4 }, 0, [right(0, 0), right(0, 1), miss(0, 2), miss(0, 2)], { penalty: 0.5, tries: 2 });
+    assert.equal(pen2.score, 1.5); assert.equal(pen2.grade, 0.5, "a miss never lowers the grade");
+    assert.equal(C.skillState({ k: "p", pool: P(6), need: 4 }, 0, [miss(0, 0), miss(0, 0), right(0, 1)], { penalty: 5, tries: 2 }).score, 1, "never below 0");
+    assert.equal(C.skillState({ k: "p", pool: P(6), need: 4 }, 0, [{ k: 0, i: 0, y: "", o: 3 }, right(0, 1)], { penalty: 1 }).score, 1, "Still stuck? costs nothing");
+    assert.equal(C.penaltyOf({ penalty: "back" }), 0, "Back to Zero is not offered");
+    // late dates (1.2, 3.2): test grade 80% with every answer in the 90% late window → 72%, complete 100%
+    const due = Date.UTC(2026, 11, 5, 14), day = 864e5;
+    const tsk = P(10).map((it, j) => ({ k: "t" + j, name: "Q", pool: [it], pin: 0, w: 10 }));
+    const tdef = { id: "late", type: "test", code: "777777", opts: {}, due, late: [{ at: due + day, pct: 90 }], skills: tsk };
+    const ans = Object.fromEntries(tsk.map((_, j) => [j, { i: 0, y: j < 8 ? String(j + 10) : "no", at: due + 3600e3 }]));
+    const lr = C.scoreRows(tdef, C.joinEntries([{ id: "u", data: { per: "1st", ni: 0, ans, done: true } }], { "1st": ["Ava R."] }))[0];
+    assert.equal(C.pct(lr.grade), "72%", "80% × 90% = 72%"); assert.equal(lr.complete, 1);
+    const onTime = Object.fromEntries(Object.entries(ans).map(([k, a]) => [k, Object.assign({}, a, { at: due - 60e3 })]));
+    assert.equal(C.pct(C.scoreRows(tdef, C.joinEntries([{ id: "u", data: { per: "1st", ni: 0, ans: onTime, done: true } }], { "1st": ["Ava R."] }))[0].grade), "80%");
+    const tooLate = Object.fromEntries(Object.entries(ans).map(([k, a]) => [k, Object.assign({}, a, { at: due + 2 * day })]));
+    assert.equal(C.scoreRows(tdef, C.joinEntries([{ id: "u", data: { per: "1st", ni: 0, ans: tooLate, done: true } }], { "1st": ["Ava R."] }))[0].grade, 0, "after the last late date it doesn't count");
+    // practice: each rise in the high score earns the credit of when it happened; complete still reaches 100%
+    const pdef = { type: "practice", opts: { need: 2 }, due, late: [{ at: due + day, pct: 50 }] };
+    const two2 = [{ k: "a", pool: P(6), need: 2 }];
+    const pc = C.practiceScore(two2, [right(0, 0, due - 1), right(0, 1, due + 60e3)], { need: 2 }, null, C.creditOf(pdef));
+    assert.equal(pc.grade, 0.75, "1 on time + 1 at 50% of 2"); assert.equal(pc.complete, 1);
+    assert.equal(C.practiceScore(two2, [right(0, 0, due + 2 * day), right(0, 1, due + 2 * day)], { need: 2 }, null, C.creditOf(pdef)).grade, 0);
+    assert.equal(C.creditOf({ due })(due + 9 * day), 1, "no late dates: late work counts in full (unchanged)");
+    assert.deepEqual(C.lateTiers({ due, late: [{ at: due + day, pct: "" }, { at: due - 5, pct: 50 }] }), [], "blank % and dates before due are ignored");
+    assert.equal(C.cutoffOf(Object.assign({}, tdef, { late: [{ at: due + day, pct: 90 }, { at: due + 3 * day, pct: 50 }] })), due + 3 * day);
+    const lpub = C.publicDoc(Object.assign({}, tdef, { opts: { lock: true } }), {}, "uid");
+    assert.equal(lpub.due, due + day, "with lock, answers stop at the last late date"); assert.equal(lpub.due0, due);
+    // manual points (1.4): the teacher's points replace the question's, never more than its Points (the 20/10 INFERENCE)
+    const ov = Object.assign({}, tdef, { late: [], ov: { "1st|#0": { 8: 5, 9: 20 } } });
+    const or = C.scoreRows(ov, C.joinEntries([{ id: "u", data: { per: "1st", ni: 0, ans: onTime, done: true } }], { "1st": ["Ava R."] }))[0];
+    assert.equal(or.points, 95, "80 + 5 + 10 (20 capped at 10)"); assert.equal(C.pct(or.grade), "95%");
+    // test corrections (1.6): New Test = Test + Correction × (100 − Test) × Credit Back, the five rows in the spec
+    for (const [t, c, want] of [[60, 17, 63], [60, 67, 73], [50, 79, 70], [70, 100, 85], [30, 100, 65]]) assert.equal(Math.round(C.newTestGrade(t / 100, c / 100, 0.5) * 100), want, "Test " + t + ", Correction " + c + " → " + want);
+    assert.equal(Math.round(C.newTestGrade(0.6, 1, 0.5) * 100), 80, "tooltip: 60 to 80 at 50%");
+    // Correction Required 4: the exact missed problem first, then others; grade = share of Required reached
+    const fd = { id: "fx4", type: "fix", code: "888888", opts: { fixNeed: 4, back: 0.5 }, skills: [{ k: "q", name: "Q1", pool: P(6), w: 10 }, { k: "r", name: "Q2", pool: P(6), w: 10 }],
+        fix: { who: { "1st|#0": { q: [0], i: [3], g: 0.5, of: 20 } } } };
+    const fsk = Object.assign({}, fd.skills[0], { need: 4, pin: 3 });
+    assert.equal(C.nextProblem(fsk, C.skillState(fsk, 0, [], {}), "s"), 3, "first the problem they missed");
+    const after1 = C.nextProblem(fsk, C.skillState(fsk, 0, [right(0, 3)], {}), "s"); assert.notEqual(after1, 3, "then a different one");
+    const fr = C.scoreRows(fd, C.joinEntries([{ id: "u", data: { per: "1st", ni: 0, lg: [right(0, 3), right(0, after1)] } }], { "1st": ["Ava R."] }))[0];
+    assert.equal(fr.grade, 0.5, "2 of 4"); assert.equal(fr.after, 0.5 + 0.5 * 0.5 * 0.5, "50% + 50% × 50% × 50%");
+    assert.equal(C.publicDoc(fd, {}, "uid").opts.fixNeed, 4);
+    const old = C.nextProblem(Object.assign({}, fsk, { need: 1 }), C.skillState(Object.assign({}, fsk, { need: 1 }), 0, [miss(0, 3), miss(0, 3)], {}), "s");
+    assert.equal(old, 3, "corrections made before (Required 1) keep serving the exact problem");
+    assert.equal(C.fixNeed({ opts: {} }), 1);
+    // Results shown: at test completion, or a time after due; "none" keeps the Release buttons
+    const rd = { opts: { shown: "done" }, due };
+    assert.equal(C.releaseDue(rd, { done: true }), true); assert.equal(C.releaseDue(rd, { done: false }), false);
+    assert.equal(C.releaseDue({ opts: { shown: "2h" }, due }, { done: true }, due + 3600e3), false); assert.equal(C.releaseDue({ opts: { shown: "2h" }, due }, {}, due + 2 * 3600e3), true);
+    assert.equal(C.releaseDue({ opts: {} }, { done: true }), false, "old tests: the teacher releases");
+    assert.equal(C.nextRelease({ opts: { shown: "1d" }, due }, due), due + day);
+    assert.ok(!C.SHOWN.some((x) => /each question/i.test(x.label)), "After each question is not offered");
+    const res = C.resultDoc(Object.assign({}, ov, { opts: { sol: "wrong" } }), or); assert.equal(res.q[0].a, "", "on incorrect only: no answer for a right one"); assert.equal(res.q[8].a, "18");
+    assert.equal(C.resultDoc(ov, or, "score").q, undefined, "Release scores sends no questions (unchanged)");
+    // heatmap: green first try, orange after misses, red not yet, grey not tried; % per column; ace at 100%
+    const hdef = { id: "h", type: "practice", code: "999999", opts: { need: 1, tries: 2 }, skills: [{ k: "a", name: "A", pool: P(6) }, { k: "b", name: "B", pool: P(6) }] };
+    const hr = C.scoreRows(hdef, C.joinEntries([{ id: "u1", data: { per: "1st", ni: 0, lg: [right(0, 0), miss(1, 0), right(1, 0)] } }, { id: "u2", data: { per: "1st", ni: 1, lg: [right(0, 1), miss(1, 1)] } }], { "1st": ["Ava R.", "Ben S.", "Cy T."] }));
+    const hm = C.heatmap(hdef, hr, { "1st": ["Ava R.", "Ben S.", "Cy T."] });
+    assert.deepEqual(hm.rows.map((r) => r.cells.map((c) => c.c).join("")), ["go", "gr", "ee"]);
+    assert.equal(hm.rows[0].cells[1].n, 1, "orange shows the misses"); assert.equal(hm.cols[0].pct, 1); assert.equal(hm.cols[0].ace, true); assert.equal(hm.cols[1].pct, 0.5);
+    assert.equal(hm.avg, 0.75, "class average of students who started");
+    const hmT = C.heatmap(ov, [or], { "1st": ["Ava R."] }); assert.equal(hmT.rows[0].cells[0].c, "g"); assert.equal(hmT.rows[0].cells[8].c, "o"); assert.equal(hmT.rows[0].cells[8].pts, 5);
+    // grade table: Avg per student and the class average per assignment
+    const gt = C.gradeTable([{ def: hdef, rows: hr }, { def: ov, rows: [or] }], ["Ava R.", "Ben S."]);
+    assert.equal(gt.cols[0].avg, 0.75); assert.equal(gt.rows[0].avg, (1 + 0.95) / 2); assert.ok(C.tableCsv(gt).split("\n")[1].startsWith('"Class average"'));
+    console.log("ok DeltaMath + Magma spec examples");
+}
 console.log("ok");

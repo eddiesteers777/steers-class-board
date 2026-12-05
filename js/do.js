@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=18";
+import * as C from "./assignCore.js?v=19";
 import { withFigures } from "./figures.js?v=4";
 import { answerBox } from "./answerBox.js?v=7";
 
@@ -104,11 +104,14 @@ function mySkills() {
     const A = ST.A; if (!A) return [];
     if (A.type !== "fix") return A.skills.map((sk, k) => Object.assign({ k: k }, sk, { kid: k }));
     const mine = ((A.fix || {}).who || {})[myKey()]; if (!mine) return [];
-    return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: 1, pin: mine.i[j] }));
+    return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
 const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
-const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk));
+const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk), C.creditOf(ST.A));
+/** Dots and words for a skill: the high score (with a penalty the current score can be lower). */
+const scoreWords = (s, o) => (C.penaltyOf(o) ? "Score " + fmtN(s.score) + " of " + s.need + (s.high > s.score ? " (best " + fmtN(s.high) + ")" : "") : s.right + " of " + s.need + " right");
+const fmtN = (v) => String(Math.round(v * 100) / 100);
 
 /* ---------- drawing ---------- */
 const main = () => $("main");
@@ -185,9 +188,12 @@ function passCard() {
 }
 
 function dueLine() {
-    const A = ST.A; if (!A.due) return null;
-    const d = new Date(A.due), late = Date.now() > A.due;
-    return el("p", "ddue" + (late ? " late" : ""), (late ? "Was due " : "Due ") + d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    const A = ST.A, due = +(A.due0 || A.due) || 0; if (!due) return null;
+    const when = (t) => new Date(t).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const late = Date.now() > due, tiers = C.lateTiers(A), now = tiers.find((x) => Date.now() <= x.at);
+    // Dec 5: late dates. After the due time, say what work done now still earns.
+    const tail = !tiers.length ? "" : !late ? " · late credit until " + when(tiers[tiers.length - 1].at) : now ? " · work done now earns " + now.pct + "% credit until " + when(now.at) : " · new work no longer counts toward your grade";
+    return el("p", "ddue" + (late ? " late" : ""), (late ? "Was due " : "Due ") + when(due) + tail);
 }
 /** A ring that fills with the grade. */
 function ring(v, label, small) {
@@ -211,20 +217,20 @@ function homeCard() {
     head.append(ht);
     if (!skills.length) { c.append(head, el("p", "plead", A.type === "fix" ? "You have nothing to correct on this test. Nice work." : "This assignment has no problems yet.")); return c; }
     const states = skills.map(stateOf);
-    const grade = skills.reduce((s, sk, j) => s + (+sk.w || 1) * Math.min(states[j].right, states[j].need) / states[j].need, 0) / skills.reduce((s, sk) => s + (+sk.w || 1), 0);
+    const grade = skills.reduce((s, sk, j) => s + (+sk.w || 1) * states[j].grade, 0) / skills.reduce((s, sk) => s + (+sk.w || 1), 0);
     const doneN = states.filter((s) => s.mastered).length;
     const rs = el("div", "dscore"); rs.append(ring(grade, "Your score"), el("div", "dscoret")); rs.lastChild.append(el("b", null, doneN + " of " + skills.length), el("span", null, A.type === "fix" ? "fixed" : "skills done"));
     head.append(rs); c.append(head);
     if (A.type === "fix") {
         const mine = ((A.fix || {}).who || {})[myKey()];
-        if (mine && mine.g != null) { const pts = states.reduce((s, st, j) => s + (st.right ? (+skills[j].w || 1) : 0), 0), after = C.withCorrections(mine.g, pts, mine.of, A.opts.back);
-            c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (pts ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
-    } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. A miss never takes points away: you just get a new problem."));
+        if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
+            c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
+    } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));
     const list = el("div", "dskills");
     skills.forEach((sk, j) => {
         const s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : ""), null, () => openSkill(j));
         const t = el("span", "dskt"); t.append(el("b", null, A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name)); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
-        const r = el("span", "dskr"); r.append(dots(Math.min(s.right, s.need), s.need), el("small", null, s.mastered ? "Done ✓" : s.capped ? "Ask your teacher" : s.served ? s.right + " of " + s.need + " right" : "Start"));
+        const r = el("span", "dskr"); r.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, s.mastered ? "Done ✓" : s.capped ? "Ask your teacher" : s.served ? scoreWords(s, o) : "Start"));
         b.append(t, r); b.setAttribute("aria-label", (A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name) + ", " + (s.mastered ? "done" : s.right + " of " + s.need + " right")); list.append(b);
     });
     c.append(list);
@@ -244,7 +250,7 @@ function workCard() {
     const top = el("div", "dtop");
     top.append(btn("pbtn ghost dback", "← Skills", home));
     const tt = el("div", "dtt"); tt.append(el("b", null, A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name)); if (sk.std) tt.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
-    const pr = el("div", "dprog"); pr.append(dots(Math.min(s.right, s.need), s.need), el("small", null, s.right + " of " + s.need + " right"));
+    const pr = el("div", "dprog"); pr.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, scoreWords(s, o)));
     top.append(tt, pr); c.append(top);
 
     if (ST.ex) c.append(exampleBox(sk));
