@@ -51,6 +51,7 @@ export const SHOWN = [
 export const SOLUTIONS = [{ v: "yes", label: "Yes (with results)" }, { v: "wrong", label: "On incorrect only" }, { v: "right", label: "On correct only" }, { v: "no", label: "No" }];
 export const TEST_NEW = { shown: "done", sol: "yes", pts: 10 };   // spec 3.4: Results Shown at test completion, Solutions Yes, 10 points a question
 export const FIX_NEW = { fixNeed: 4, back: 0.5 };                  // spec 3.4: Correction Required 4, Credit Back 50%
+export const PAPER_NEW = { fixNeed: 4, fixAdd: 2, back: 0.5 };     // spec 3.4: Correction Required 4, Add 2, Credit Back 50%
 export const MAX_LOG = 600;        // attempts kept per student entry (the rules allow no more)
 
 /* ---------- small helpers ---------- */
@@ -158,12 +159,13 @@ export function publicDoc(def, names, owner) {
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
         due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!def.only,
-        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1,
+        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "",
         skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
             gen: (def.type === "practice" && sk.mix !== "bank") || def.type === "fix" ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" })),
         fix: def.type === "fix" ? (def.fix || {}) : null,
+        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: def.pov || {} } : null,
         fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
     };
@@ -364,6 +366,8 @@ export function scoreRows(def, rows, extra = {}) {
         if (isTest(def.type)) {
             const shown = shownFor(def, r);
             s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)), credit, (def.ov || {})[r.key]);
+        } else if (isPaper(def)) {
+            s = paperScore(def, r, check);
         } else if (def.type === "fix") {
             const mine = ((def.fix || {}).who || {})[r.key] || null;
             // corrections: a fresh problem counts only if it's the exact one this student missed on that question
@@ -393,6 +397,60 @@ export function fixScore(def, mine, log, check) {
     return { grade, complete: w ? c / w : 1, parts, fixed, fixedPts: pts, missedPts, before: mine ? mine.g : null,
         after: mine ? newTestGrade(mine.g, grade, def.opts && def.opts.back) : null };
 }
+/* ---------- corrections for a paper test (Dec 5, spec 1.6 "Unlinked") ----------
+   The teacher lists the test's questions (points and a standard each). Each student types their test score and the
+   points they lost (or earned) on each question; the numbers must add up (spec: "a mismatch with the total shows a retry
+   notice"). Each standard they lost points on becomes a skill to practice: Correction Required right for one missed
+   question, plus Add for each more question on that standard (spec 1.6: Required 3, Add 2 → 3, 5, 7). The correction
+   grade is the average of those skills' grades (spec 1.3) and New Test = Test + Correction × (1 − Test) × Credit Back.
+   def.paper = { qs: [{ pts, std }], le: "lost" | "earned" }; def.pov = { "<row key>": { t, q: [..] } } (the teacher's fix
+   of a student's entry). The student's numbers live in their entry's ans: t (score) and q0, q1, … */
+export const isPaper = (def) => !!(def && def.type === "fix" && def.paper && Array.isArray(def.paper.qs));
+export const fixAdd = (def) => Math.max(0, Math.min(10, Math.round(+((def && def.opts) || {}).fixAdd || 0)));
+export const paperTotal = (def) => (def.paper.qs || []).reduce((s, q) => s + Math.max(0, +q.pts || 0), 0);
+/** Which skill a paper question's standard practices (-1 when none). */
+export const paperSkill = (def, q) => (def.skills || []).findIndex((sk) => sk.std && sk.std === q.std);
+const numOf = (v) => { const t = String(v == null ? "" : v).trim(); return t === "" || !Number.isFinite(+t) ? null : +t; };
+/** Check a student's numbers. vals are points lost (or earned, by def.paper.le) per question. */
+export function paperCheck(def, score, vals) {
+    const qs = def.paper.qs || [], total = paperTotal(def), earned = def.paper.le === "earned", lost = [];
+    const sc = numOf(score); if (sc == null || sc < 0 || sc > total) return { ok: false, err: "score", lost: [] };
+    for (let j = 0; j < qs.length; j++) {
+        const v = numOf((vals || [])[j]), pts = Math.max(0, +qs[j].pts || 0);
+        if (v == null || v < 0 || v > pts) return { ok: false, err: "q", at: j, lost: [] };
+        lost.push(earned ? pts - v : v);
+    }
+    const left = total - lost.reduce((a, b) => a + b, 0);
+    if (Math.abs(left - sc) > 0.01) return { ok: false, err: "total", lost, left };
+    return { ok: true, err: "", lost, score: sc, total, T: total ? sc / total : 0 };
+}
+/** A student's entry: the teacher's fix if there is one, else what they typed. */
+export function paperEntry(def, r) {
+    const pov = ((def.pov || (def.paper && def.paper.pov)) || {})[r.key];
+    if (pov) return Object.assign(paperCheck(def, pov.t, pov.q), { by: "teacher", t: pov.t, q: pov.q });
+    const a = r.ans || {}, get = (k) => (a[k] && a[k].y != null ? a[k].y : "");
+    if (!a.t) return { ok: false, err: "none", by: "", lost: [] };
+    const q = (def.paper.qs || []).map((_, j) => get("q" + j));
+    return Object.assign(paperCheck(def, get("t"), q), { by: "student", t: get("t"), q });
+}
+/** The skills to practice and how many right each needs: [{ k, n (questions missed), need }]. */
+export function paperPlan(def, lost) {
+    const by = new Map();
+    (def.paper.qs || []).forEach((q, j) => { const k = paperSkill(def, q); if (k < 0 || !(lost[j] > 0)) return; by.set(k, (by.get(k) || 0) + 1); });
+    const need = fixNeed(def), add = fixAdd(def);
+    return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([k, n]) => ({ k, n, need: Math.min(30, need + add * (n - 1)) }));
+}
+/** Score one student's paper-test corrections. */
+export function paperScore(def, r, check) {
+    const e = paperEntry(def, r);
+    if (!e.ok) return { grade: 0, complete: 0, parts: [], fixed: 0, before: null, after: null, paper: e };
+    const o = Object.assign({}, DEFAULTS, def.opts || {}, { cap: 0 }), credit = creditOf(def), plan = paperPlan(def, e.lost);
+    const parts = plan.map((p) => Object.assign(skillState(Object.assign({}, def.skills[p.k], { need: p.need }), p.k, r.lg, o, (i, y) => check(p.k, i, y), credit), { k: p.k, n: p.n }));
+    const G = parts.length ? parts.reduce((s, x) => s + x.grade, 0) / parts.length : 1;
+    const comp = parts.length ? parts.reduce((s, x) => s + x.comp, 0) / parts.length : 1;
+    return { grade: G, complete: comp, parts, fixed: parts.filter((x) => x.mastered).length, before: e.T, after: newTestGrade(e.T, G, def.opts && def.opts.back), paper: e };
+}
+
 /** For test corrections: which questions each student missed, with the exact problem they saw. */
 export function missedByStudent(def, scored) {
     const who = {};
@@ -446,7 +504,7 @@ export function resultDoc(def, r, rel, now = Date.now()) {
    who tried it got it (Magma's "Discussion opportunity"). The class average is the average grade of students who started. */
 export function heatmap(def, scored, names) {
     const test = isTest(def.type), fix = def.type === "fix";
-    const cols = def.skills.map((sk, k) => ({ k, label: test || fix ? "Q" + (k + 1) : sk.name, std: sk.std || "", tried: 0, good: 0 }));
+    const cols = def.skills.map((sk, k) => ({ k, label: test || (fix && !isPaper(def)) ? "Q" + (k + 1) : sk.name, std: sk.std || "", tried: 0, good: 0 }));
     const cell = (r, k) => {
         if (!r || !r.started) return { c: "e" };
         if (test) { const x = r.parts[k]; if (!x || !x.y) return { c: "e" }; return x.ov ? { c: x.pts >= x.w ? "g" : x.pts > 0 ? "o" : "r", pts: x.pts, w: x.w } : { c: x.ok ? "g" : "r", n: x.ok ? 0 : 1 }; }

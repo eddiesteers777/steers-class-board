@@ -85,3 +85,10 @@
 
 /* fingertip-size link on a phone (Nov 28) */
 @media (pointer:coarse){.dlink{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}}
+/* Dec 5: corrections for a paper test, the student types their numbers */
+.dpaper{flex-direction:column;align-items:stretch;gap:8px;max-width:560px;margin:0 auto}
+.dpq{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card,#fff);font-weight:600}
+.dpq span{flex:1;line-height:1.3}
+.dpq input{width:6em;font:inherit;font-size:1.1rem;padding:8px 10px;border:2px solid var(--line);border-radius:10px;color:var(--ink);background:transparent}
+.dpq input:focus{border-color:var(--blue);outline:none}
+.dpt{border-color:var(--blue)}
