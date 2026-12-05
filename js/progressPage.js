@@ -198,25 +198,27 @@ export async function mountProgress() {
             row.appendChild(body); out.appendChild(row);
         });
 
-        out.appendChild(el("h2", null, "Class accuracy over time"));
+        // Dec 5 re-audit: on a wide screen the chart and weekly practice sit side by side instead of a half-empty row each
+        const duo = el("div", "pgDuo"), colA = el("section", "pgDuoA"), colB = el("section", "pgDuoB"); duo.append(colA, colB); out.appendChild(duo);
+        colA.appendChild(el("h2", null, "Class accuracy over time"));
         const over = standardOverTime(P.students).sort((a, b) => M.order.indexOf(a.code) - M.order.indexOf(b.code));
         const sel = el("select"), lab = el("label", "field"); lab.append(el("span", null, "Show"), sel);
         const o0 = el("option", null, "Every scored set (class average)"); o0.value = ""; sel.appendChild(o0);
         over.forEach((x) => { const o = el("option", null, x.code + " · " + short(stdLine(M, x.code), 60)); o.value = x.code; sel.appendChild(o); });
         sel.value = over.some((x) => x.code === S.std) ? S.std : ""; sel.onchange = () => { S.std = sel.value; draw(); };
-        out.appendChild(lab);
+        colA.appendChild(lab);
         let pts;
         if (!S.std) {
             const by = new Map(); P.students.forEach((r) => r.sets.forEach((x) => { const k = x.id; if (!by.has(k)) by.set(k, { d: x.d, title: x.title, vs: [] }); by.get(k).vs.push(x.v); }));
             pts = [...by.values()].sort((a, b) => a.d.localeCompare(b.d)).map((x) => ({ d: x.d, v: x.vs.reduce((s, v) => s + v, 0) / x.vs.length, label: x.title + " · " + x.vs.length + " students" }));
         } else pts = (over.find((x) => x.code === S.std) || { pts: [] }).pts.map((p) => ({ d: p.d, v: p.v, label: p.n + " scores" }));
-        const card = el("div", "pgCard"); card.appendChild(pts.length ? lineChart(pts, { cut, title: S.std ? "Class accuracy on " + S.std : "Class average on each set" }) : el("p", "sub", "Nothing scored yet.")); out.appendChild(card);
-        if (pts.length >= 4) { const h = Math.floor(pts.length / 2), avg = (a) => a.reduce((s, p) => s + p.v, 0) / a.length, a1 = avg(pts.slice(0, h)), a2 = avg(pts.slice(h)); out.appendChild(el("p", "pgTrend", "Earlier half: " + pct(a1) + ". Later half: " + pct(a2) + ". " + (a2 - a1 >= 0.03 ? "Going up." : a1 - a2 >= 0.03 ? "Going down." : "About the same."))); }
+        const card = el("div", "pgCard"); card.appendChild(pts.length ? lineChart(pts, { cut, title: S.std ? "Class accuracy on " + S.std : "Class average on each set" }) : el("p", "sub", "Nothing scored yet.")); colA.appendChild(card);
+        if (pts.length >= 4) { const h = Math.floor(pts.length / 2), avg = (a) => a.reduce((s, p) => s + p.v, 0) / a.length, a1 = avg(pts.slice(0, h)), a2 = avg(pts.slice(h)); colA.appendChild(el("p", "pgTrend", "Earlier half: " + pct(a1) + ". Later half: " + pct(a2) + ". " + (a2 - a1 >= 0.03 ? "Going up." : a1 - a2 >= 0.03 ? "Going down." : "About the same."))); }
 
-        out.appendChild(el("h2", null, "Practice each week"));
+        colB.appendChild(el("h2", null, "Practice each week"));
         const fid = fidelity(P.details, P.students);
-        if (!fid.weeks.length) out.appendChild(el("p", "sub", "Shows once a Vault Raid game is saved with results on."));
-        else { const t = el("div", "pgWeeks"); fid.weeks.forEach((w) => { const c = el("div", "pgWeek"); c.append(el("b", null, String(w.per)), el("span", null, "questions per student"), el("small", null, "Week of " + fmtDay(w.wk) + " · " + w.games + (w.games === 1 ? " game" : " games") + " · " + w.kids + " played")); t.appendChild(c); }); out.appendChild(t); }
+        if (!fid.weeks.length) colB.appendChild(el("p", "sub", "Shows once a Vault Raid game is saved with results on."));
+        else { const t = el("div", "pgWeeks"); fid.weeks.forEach((w) => { const c = el("div", "pgWeek"); c.append(el("b", null, String(w.per)), el("span", null, "questions per student"), el("small", null, "Week of " + fmtDay(w.wk) + " · " + w.games + (w.games === 1 ? " game" : " games") + " · " + w.kids + " played")); t.appendChild(c); }); colB.appendChild(t); }
     }
 
     // ---------- Students: one row each, tap for the full record ----------
@@ -242,8 +244,8 @@ export async function mountProgress() {
             if (r.excelling) flags.appendChild(chip("stretch", "ok"));
             if (r.idle) flags.appendChild(chip("not solving lately", "bad"));
             who.appendChild(flags);
-            const trend = el("div", "pgRowTrend"); trend.appendChild(sparkline(r.sets.map((x) => x.v), r.s + " scores"));
-            trend.appendChild(el("small", null, r.sets.length ? pct(r.baseline) + " → " + pct(r.current) : "no scores yet"));
+            const trend = el("div", "pgRowTrend"); if (r.sets.length > 1) trend.appendChild(sparkline(r.sets.map((x) => x.v), r.s + " scores"));   // Dec 5 re-audit: no empty box for one score
+            trend.appendChild(el("small", null, r.sets.length > 1 ? pct(r.baseline) + " → " + pct(r.current) : r.sets.length ? "1 score so far: " + pct(r.current) : "no scores yet"));
             const goal = el("div", "pgRowGoal");
             if (r.target) { goal.appendChild(meter(r.target.earned, r.target.need, r.s + " progress to target")); goal.appendChild(el("small", null, r.target.top ? "At the top already" : r.target.earned >= r.target.need ? "Target met: +" + r.target.earned + " points" : r.target.earned + " of " + r.target.need + " points to target")); }
             else goal.appendChild(el("small", null, r.sets.length ? (3 - r.sets.length) + " more " + (3 - r.sets.length === 1 ? "set" : "sets") + " to set a target" : ""));
