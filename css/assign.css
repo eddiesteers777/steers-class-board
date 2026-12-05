@@ -351,3 +351,10 @@ body.asRoom .asRow{cursor:default}
   .asLast td.asLastWhat{min-width:0}
   .asLast td.asLastAgo{white-space:normal;min-width:4.5em}
 }
+/* Dec 5, round 2: nothing slides under a bar, readable buttons on the navy code card, Count it on one line */
+.asFoot{position:static;background:none}
+.asIn{top:84px}
+.asJoin .asJoinBtns .btn,.asJoin .asJoinBtns .btn.ghost{background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)!important;box-shadow:none!important}
+.asJoin .asJoinBtns .btn:hover{background:rgba(255,255,255,.22)!important}
+.asJoinBtns{flex-wrap:wrap}
+.asLogAct .btn{white-space:nowrap}

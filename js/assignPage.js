@@ -341,7 +341,7 @@ export async function mountAssign() {
                     if (!pool.length && !gen.length) return;
                     const have = d.skills.some((x) => x.src === "bank:" + s.code);
                     const row = el("div", "asStd" + (have ? " in" : ""));
-                    const t = el("div", "asStdT"); t.append(el("b", null, s.code + (s.critical ? " ★" : "")), el("span", null, short(s.text, 120)), el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => pool.filter((x) => x.lvl === n).length + " " + LEVELS[n].toLowerCase()).join(", ")));
+                    const t = el("div", "asStdT"); t.append(el("b", null, s.code + (s.critical ? " ★" : "")), el("span", null, s.text), el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => pool.filter((x) => x.lvl === n).length + " " + LEVELS[n].toLowerCase()).join(", ")));
                     const npic = templatesFor(s.code, S.lv).filter((x) => x.pic).length;
                     if (gen.length) t.append(el("small", "asFresh", "✦ Fresh numbers: " + gen.length + (gen.length === 1 ? " problem type" : " problem types") + (npic ? " (" + npic + " with a graph or number line)" : "") + (C.isTest(d.type) ? ". The bank is the default; switch a question to fresh numbers after adding it." : ", new numbers every time")));
                     const b = el("div", "asStdB");

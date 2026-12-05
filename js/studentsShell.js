@@ -55,7 +55,7 @@ const CSS = `
 .sxg:focus-within{border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 3px rgba(127,174,221,.45)}
 .sxh .wk-space{margin:0}
 .sxn{display:flex;gap:4px;margin:14px 0 0;padding:4px;border-radius:16px;background:var(--k-glass,rgba(255,255,255,.72));border:1px solid var(--k-line,#DCE2EC);
-  -webkit-backdrop-filter:var(--k-glass-blur,blur(18px));backdrop-filter:var(--k-glass-blur,blur(18px));box-shadow:var(--k-shadow,0 10px 28px -12px rgba(8,27,69,.22));position:sticky;top:64px;z-index:6}
+  -webkit-backdrop-filter:var(--k-glass-blur,blur(18px));backdrop-filter:var(--k-glass-blur,blur(18px));box-shadow:var(--k-shadow,0 10px 28px -12px rgba(8,27,69,.22));position:relative;z-index:6}   /* Dec 5: scrolls with the page, so nothing slides under it */
 .sxn a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 6px;border-radius:12px;color:var(--c-mute,#55627F);font-weight:600;text-decoration:none;white-space:nowrap;transition:background .2s,color .2s}
 .sxn a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sxn a:hover{color:var(--c-ink,#0E1B3A);background:var(--k-track,rgba(8,27,69,.06))}
@@ -85,7 +85,7 @@ body.sx-on .pgBarRow{margin-top:0}
   .sxh .sxc #sxPer{flex:0 0 auto}
   .sxg input{width:100%;min-width:0}
   .sxg select{width:100%}
-  .sxn{top:66px;margin-top:12px}
+  .sxn{margin-top:12px}
   .sxn a{flex-direction:column;gap:2px;min-height:56px;font-size:.74rem}
   /* Dec 5 (Eddie's live look): the parts wrap onto a second row instead of scrolling, so none is cut mid-word */
   .sxs{flex-wrap:wrap}
