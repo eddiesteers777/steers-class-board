@@ -217,3 +217,16 @@
 .asRpFb textarea{font:inherit;padding:8px 10px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink);resize:vertical;height:auto;min-height:0;flex:none}
 .asRpFbRow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .asRpFbRow small{color:var(--c-mute)}
+/* Dec 5: follow-up groups (Secure / Developing / Not yet) */
+.asFollow{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:16px;padding:12px 14px;margin:0 0 14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.asFollowHead h3{margin:0;font-size:1rem}
+.asFollowHead small{color:var(--c-mute)}
+.asFollowGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;width:100%}
+.asFollowC{border:1.5px solid var(--c-line);border-left:5px solid #9DB0CF;border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.asFollowC[data-band="top"]{border-left-color:#2E9A69}
+.asFollowC[data-band="mid"]{border-left-color:#F2B33D}
+.asFollowC[data-band="low"]{border-left-color:#C9434B}
+.asFollowC small{color:var(--c-mute)}
+.asFollowC p{margin:0;font-size:.85rem;line-height:1.4}
+.asOk{color:var(--k-ok-ink,#0F6B40)!important;font-weight:600}
+.asGrpNote{margin:0 0 4px;font-weight:600}

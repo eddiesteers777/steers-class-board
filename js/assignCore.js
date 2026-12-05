@@ -159,7 +159,7 @@ export function publicDoc(def, names, owner) {
         owner, kind: "asg", v: 1, title: clip(def.title, 80), type: def.type, status: def.status === "open" ? "open" : "closed",
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
-        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!def.only,
+        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp),
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "",
@@ -522,6 +522,48 @@ export function heatmap(def, scored, names) {
     const gs = rows.filter((x) => x.g != null).map((x) => x.g);
     return { cols, rows, avg: gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : null };
 }
+
+/* ---------- follow-up groups (Dec 5, spec 2.5 and 3.1: Magma's follow-up trios) ----------
+   Magma doesn't show the cutoffs it uses, so these are Anchor Board's, the same as ACAP readiness (Secure 80%+,
+   Developing 50–79%, Not yet under 50%). The names are Eddie's to pick (he didn't want Challenge / Repetition /
+   Fundamentals). A follow-up is an ordinary practice assignment for some students: made as a DRAFT, never assigned
+   until the teacher taps Assign. Every group works the same standards; the problems differ by level:
+     top  stretch problems (level 3)            mid  on-level problems (level 2)      low  on-ramp and on-level (1–2)
+   (a group with no problems at its level gets the whole pool). def.grp = { band, from, who: { "<period>": [ni, …] } }. */
+export const FOLLOW = [
+    { v: "top", label: "Secure", min: 0.8, lv: [3], range: "80% and up" },
+    { v: "mid", label: "Developing", min: 0.5, lv: [2], range: "50–79%" },
+    { v: "low", label: "Not yet", min: 0, lv: [1, 2], range: "under 50%" },
+];
+export const followBand = (g) => FOLLOW.find((b) => g >= b.min - 1e-9) || FOLLOW[FOLLOW.length - 1];
+/** Sort the students who started (on the class list) into the three groups by their grade (with corrections). */
+export function followGroups(def, scored) {
+    const out = FOLLOW.map((b) => Object.assign({}, b, { who: [] }));
+    (scored || []).filter((r) => r.started && r.ni >= 0).forEach((r) => {
+        const g = r.withFix != null ? r.withFix : r.grade; out.find((b) => b.v === followBand(g).v).who.push({ key: r.key, per: r.per, ni: r.ni, nm: r.nm, g });
+    });
+    out.forEach((b) => b.who.sort((x, y) => x.per.localeCompare(y.per) || x.ni - y.ni));
+    return out;
+}
+/** A draft practice assignment for one group: the source's standards (one skill each), problems at the group's level. */
+export function followDraft(def, band, id, now = Date.now()) {
+    const b = FOLLOW.find((x) => x.v === band.v) || FOLLOW[2], seen = new Set(), skills = [];
+    (def.skills || []).forEach((sk) => {
+        const key = sk.std || sk.name; if (seen.has(key)) return; seen.add(key);
+        const pool = (sk.pool || []).filter((x) => b.lv.includes(+x.lvl || 2));
+        skills.push(Object.assign({ k: "f" + skills.length + "_" + id, name: sk.name, std: sk.std || "", w: 1, pin: -1, src: sk.src || "", pool: pool.length ? pool : (sk.pool || []).slice() },
+            (sk.gen || []).length ? { gen: sk.gen.slice(), mix: (pool.length || (sk.pool || []).length) ? "mix" : "fresh" } : {}));
+    });
+    const who = {}; band.who.forEach((x) => { (who[x.per] = who[x.per] || []).push(x.ni); });
+    return { id, at: now, title: clip(def.title, 60) + " · " + b.label, type: "practice", cls: def.cls, periods: Object.keys(who), skills,
+        opts: Object.assign({}, DEFAULTS), due: 0, status: "draft", grp: { band: b.v, from: def.id, who } };
+}
+/** The class list a follow-up shows: only its group's names (blank lines keep everyone's place). */
+export function followNames(def, rosterShort) {
+    const out = {}; Object.entries((def.grp && def.grp.who) || {}).forEach(([per, nis]) => { const list = rosterShort[per] || []; out[per] = list.map((n, i) => (nis.includes(i) ? n : "")); });
+    return out;
+}
+export const followLabel = (band) => (FOLLOW.find((b) => b.v === band) || {}).label || "";
 
 /* ---------- Student Progress (js/progress.js reads these, no separate store) ---------- */
 /**
