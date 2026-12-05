@@ -11,15 +11,16 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=20";
+import * as C from "./assignCore.js?v=22";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=12";
-import { sendToProgress, sigOf } from "./asgSync.js?v=9";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=14";
+import { sendToProgress, sigOf } from "./asgSync.js?v=10";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
+import * as W from "./padWork.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -46,7 +47,7 @@ export async function mountAssign() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: remember("rv") === "list" ? "list" : "heat", anon: false };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map() };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), work: new Map(), notes: new Map() };
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
 
@@ -68,7 +69,7 @@ export async function mountAssign() {
         unsubs.set(d.id, rooms.watchAll("asg/" + d.code + "/p", (list) => { D.entries.set(d.id, list); soon(); syncSoon(d.id); }, () => {}));
     }
     // A "Work on next" assignment (Student Progress) is for one student: only that name shows, positions kept.
-    const namesFor = (periods, d) => (d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
+    const namesFor = (periods, d) => (d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))]))) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
     function scored(d) {
         const rows = C.joinEntries(D.entries.get(d.id) || [], namesFor(d.periods || [], d));
         const out = C.scoreRows(d, rows);
@@ -105,6 +106,7 @@ export async function mountAssign() {
             const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
             if (m.xc) top.append(chip("Extra credit", "s-xc"));
             if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
+            if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
             if (m.code && m.status === "open") top.append(el("span", "asCode", m.code));
             c.append(top, el("h3", null, m.title));
             const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
@@ -125,7 +127,7 @@ export async function mountAssign() {
     function startDraft() {
         const saved = savedDefaults();
         const cls = remember("cls") && classes.includes(remember("cls")) ? remember("cls") : classes[0];
-        S.draft = { id: "", title: "", type: "practice", cls, periods: PER.filter((p) => p[1] === cls).map((p) => p[0]), skills: [], opts: Object.assign({}, C.DEFAULTS, saved), due: 0, status: "draft" };
+        S.draft = { id: "", title: "", type: "practice", cls, periods: PER.filter((p) => p[1] === cls).map((p) => p[0]), skills: [], opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, saved), due: 0, status: "draft" };
         S.view = "build"; S.prev = null; draw(); window.scrollTo(0, 0);
     }
     function build(out) {
@@ -160,6 +162,8 @@ export async function mountAssign() {
         const lock = el("label", "asChk"), li = el("input"); li.type = "checkbox"; li.checked = !!o.lock; li.disabled = !d.due; li.onchange = () => { o.lock = li.checked; }; lock.append(li, document.createTextNode((d.late || []).length ? "Stop taking answers after the last late date" : "Stop taking answers at the due time"));
         due.append(dd, lateDates(d), lock); who.append(due);
         wrap.append(sec("2", "Who and when", who));
+        if (d.grp) { const n = Object.values(d.grp.who || {}).reduce((a, x) => a + x.length, 0), src = (D.index || []).find((x) => x.id === d.grp.from);
+            wrap.append(el("p", "asNote asGrpNote", "Follow-up for the " + C.followLabel(d.grp.band) + " group" + (src ? " from " + src.title : "") + ": only these " + n + (n === 1 ? " student sees" : " students see") + " it. Nothing goes out until you tap Assign it.")); }
         // 3. skills
         if (C.isPaper(d)) wrap.append(sec("3", "The paper test's questions", paperBuilder(d)));
         else if (d.type !== "fix") wrap.append(sec("3", test ? "Questions (one per skill)" : "Skills", skillsBuilder(d)));
@@ -188,6 +192,8 @@ export async function mountAssign() {
                 ". Results are sent while this page is open on your Chromebook or phone." + ((o.sol || "yes") !== "no" && sv === "done" ? " Heads up: with solutions on, a student who finishes early sees the answers before other periods take it." : "")));
             st.append(el("p", "asNote", "Each student gets their own problem from each skill's pool, unless you pick one problem for everyone."));
         }
+        // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
+        st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
         wrap.append(sec("4", "Settings", st));
         // footer
         const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points · " + new Set(d.paper.qs.map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.std) ? " · pick a standard for every question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
@@ -400,7 +406,7 @@ export async function mountAssign() {
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
     async function saveIndex(d) {
-        const m = indexEntry(d);
+        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from };
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
     }
@@ -417,7 +423,7 @@ export async function mountAssign() {
     /* ---------- results ---------- */
     function results(out) {
         const d = def(S.id); if (!d) { out.append(skel()); return; }
-        if (S.seen !== S.id) { S.seen = S.id; S.open = ""; S.err = ""; }
+        if (S.seen !== S.id) { S.seen = S.id; S.open = ""; S.err = ""; S.note = ""; }
         watchEntries(d);
         const rows = scored(d), pers = d.periods || [];
         if (!S.period || !pers.includes(S.period)) S.period = pers[0];
@@ -459,6 +465,7 @@ export async function mountAssign() {
         out.append(act);
         const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + "." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
         if (S.err) out.append(el("p", "asErr", S.err));
+        if (S.note) out.append(el("p", "asNote asOk", S.note));
         // period tabs
         if (pers.length > 1) { const pt = el("div", "tabs asPerTabs"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); out.append(pt); }
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
@@ -472,6 +479,7 @@ export async function mountAssign() {
         if (C.isTest(d.type)) tiles.append(tile(String(mine.filter((r) => r.done).length), "turned in"));
         else tiles.append(tile(String(started.reduce((s, r) => s + r.tries, 0)), "tries", started.reduce((s, r) => s + r.viewed, 0) + " solutions viewed"));
         out.append(tiles);
+        if (d.type !== "fix" && !d.grp && started.length) out.append(followPanel(d, rows));
         // per-skill strip
         out.append(skillStrip(d, started));
         // Dec 5: Heatmap (Magma's colors) or the students table
@@ -501,6 +509,36 @@ export async function mountAssign() {
         t.append(tb); wrap.append(t);
         const key = el("p", "asHeatKey"); [["g", "Right the first time"], ["o", "Right after misses (number = misses)"], ["r", "Not right yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
         const box = el("div"); box.append(wrap, key); return box;
+    }
+    /** Dec 5: Magma-style follow-ups. Three groups by grade (all periods), each a draft practice assignment for just
+        those students, made on one tap and assigned only when the teacher opens it and taps Assign it. */
+    function followPanel(d, rows) {
+        const G = C.followGroups(d, rows), box = el("div", "asFollow"), fus = d.fus || {};
+        const head = el("div", "asFollowHead"); head.append(el("h3", null, "Follow-up groups"), el("small", null, "Every period. Same standards, different problem levels: stretch, on level, on-ramp."));
+        box.append(head);
+        const grid = el("div", "asFollowGrid");
+        G.forEach((b) => {
+            const c = el("div", "asFollowC"); c.dataset.band = b.v;
+            c.append(el("b", null, b.label), el("small", null, b.range + " · " + b.who.length + (b.who.length === 1 ? " student" : " students")));
+            c.append(el("p", null, b.who.length ? b.who.map((x, j) => (S.anon ? "Student " + (j + 1) : x.nm + (d.periods.length > 1 ? " (" + x.per + ")" : ""))).join(", ") : "Nobody"));
+            if (fus[b.v]) { const m = (D.index || []).find((x) => x.id === fus[b.v]); if (m) c.append(btn("btn ghost sm", m.status === "draft" ? "Open the draft" : "Open it", () => { if (m.status === "draft") { const f = D.defs.get(m.id) || m; S.draft = JSON.parse(JSON.stringify(f)); S.view = "build"; } else { S.view = "results"; S.id = m.id; S.period = ""; } draw(); window.scrollTo(0, 0); })); }
+            grid.append(c);
+        });
+        box.append(grid);
+        const todo = G.filter((b) => b.who.length && !(fus[b.v] && (D.index || []).some((x) => x.id === fus[b.v])));
+        if (todo.length) box.append(btn("btn go sm", "Make follow-ups (" + todo.length + (todo.length === 1 ? " draft)" : " drafts)"), () => makeFollowUps(d, todo)));
+        return box;
+    }
+    async function makeFollowUps(d, bands) {
+        try {
+            d.fus = Object.assign({}, d.fus);
+            for (const b of bands) {
+                const f = C.followDraft(d, b, uidOf()); def(f.id); D.defs.set(f.id, f);
+                await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); await saveIndex(f); d.fus[b.v] = f.id;
+            }
+            await saveDef(d); S.err = ""; S.note = bands.length + (bands.length === 1 ? " draft made." : " drafts made.") + " Open each one to check it, add a due date, and assign it.";
+        } catch (e) { S.err = "Couldn't make the follow-ups (" + ((e && e.code) || "connection") + ")."; }
+        draw();
     }
     function skillStrip(d, started) {
         const box = el("div", "asStrip"); if (d.type === "fix") return box;
@@ -538,8 +576,25 @@ export async function mountAssign() {
         return wrap;
     }
     /** Every attempt, in order, with "Count it" for an answer the key missed. */
+    /** Dec 5: a student's saved work (asg/{code}/w/{device}), read once when their row is opened. */
+    function workOf(d, r) {
+        const id = d.id + "|" + r.key; if (D.work.has(id)) return D.work.get(id);
+        D.work.set(id, null);
+        Promise.all(r.ids.map((dev) => rooms.get("asg/" + d.code + "/f/" + dev).catch(() => null))).then((list) => {
+            const m = {}; list.forEach((x) => Object.assign(m, (x && x.m) || {})); D.notes.set(d.id + "|" + r.key, m); });
+        Promise.all(r.ids.map((dev) => rooms.get("asg/" + d.code + "/w/" + dev).catch(() => null))).then((list) => {
+            const w = {}; list.forEach((x) => Object.entries((x && x.w) || {}).forEach(([k, v]) => { if (!w[k] || (+v.at || 0) > (+w[k].at || 0)) w[k] = v; }));
+            D.work.set(id, w); soon();
+        });
+        return null;
+    }
+    function workBtn(d, r, key, title, ok, tries) {
+        const w = workOf(d, r), e = w && w[key]; if (!e || !e.o || !e.o.length) return null;
+        return btn("btn ghost sm", "Work", (ev) => { ev.stopPropagation(); replay(d, r, key, e, title, ok, tries); });
+    }
     function history(d, r) {
         const box = el("div", "asHist"), check = C.keyCheck(d);
+        if (d.code) workOf(d, r);
         if (C.isPaper(d)) box.append(paperEntryBox(d, r));
         if (C.isTest(d.type)) {
             const shown = C.shownFor(d, r);
@@ -548,17 +603,22 @@ export async function mountAssign() {
                 if (it && !x.ok) { const a = el("small"); a.append("Key: "); a.append(V.mathText(it.a)); row.append(a); }
                 if (it && x.y && !x.ok && !C.isFresh(shown[k])) row.append(btn("btn ghost sm", "Count it", () => countIt(d, k, x.i, x.y)));
                 row.append(pointsBox(d, r, k, x));
+                const wb = workBtn(d, r, W.keyOf(k, shown[k]), "Q" + (k + 1), x.ok, x.y ? 1 : 0); if (wb) row.append(wb);
                 box.append(row); });
             if (r.sub) box.append(el("p", "asNote", "Turned in " + fmtWhen(r.sub) + "."));
             return box;
         }
         if (!r.lg.length) { box.append(el("p", "asNote", "No attempts yet.")); return box; }
+        const seenWork = new Set();
         r.lg.forEach((x) => { const sk = d.skills[+x.k], it = sk && C.itemAt(sk, +x.i); if (!it) return;
             const ok = +x.o !== 3 && check(+x.k, +x.i, x.y), row = el("div", "asAtt " + (+x.o === 3 ? "view" : ok ? "ok" : "no"));
             row.append(el("b", null, short(sk.name, 22)), mathEl("span", "asAttQ", it.q));
             const y = el("span", "asAttY"); if (+x.o === 3) y.append("Viewed the solution"); else y.append(V.mathText(x.y)); row.append(y);
             row.append(el("small", null, (x.t ? x.t + " s" : "") + (x.at ? " · " + new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "")));
             if (+x.o !== 3 && !ok && !C.isFresh(x.i)) row.append(btn("btn ghost sm", "Count it", () => countIt(d, +x.k, +x.i, x.y)));
+            const wk = W.keyOf(+x.k, +x.i);
+            if (!seenWork.has(wk)) { seenWork.add(wk); const run = r.lg.filter((y) => +y.k === +x.k && +y.i === +x.i && +y.o !== 3), good = run.some((y) => check(+y.k, +y.i, y.y));
+                const wb = workBtn(d, r, wk, short(sk.name, 40), good, run.length); if (wb) row.append(wb); }
             box.append(row); });
         return box;
     }
@@ -591,6 +651,48 @@ export async function mountAssign() {
         f.onclick = (ev) => ev.stopPropagation(); f.onsubmit = (ev) => ev.preventDefault();
         box.append(f, msg);
         return box;
+    }
+    /** Dec 5 (spec 2.4 and 3.5): replay a student's work line by line from a blank page, with attempts, 2x speed and a
+        note back to the student (280 characters). Green header: right the first time; orange: right after misses. */
+    function replay(d, r, key, entry, title, ok, tries) {
+        const ops = W.decode(entry.o), atts = W.attempts(ops), end = W.duration(ops), dlg = $("prev");
+        dlg.textContent = ""; dlg.className = "asPrev asReplay";
+        const head = el("div", "asRpHead"); head.dataset.c = ok ? (tries > 1 ? "o" : "g") : tries ? "r" : "e";
+        head.append(el("b", null, (S.anon ? "Student" : r.nm) + " · " + title), el("span", null, ok ? (tries > 1 ? "Right after " + (tries - 1) + (tries === 2 ? " miss" : " misses") : "Right the first time") : tries ? "Not right yet" : "Not answered"));
+        const H = Math.max(600, ...ops.filter((o) => o.s).flatMap((o) => o.s.p.map((p) => p[1] + 30)));
+        const cv = el("canvas", "asRpCv"); cv.width = 1000; cv.height = Math.min(H, 2400); const x = cv.getContext("2d");
+        const paintAt = (n) => {
+            x.clearRect(0, 0, cv.width, cv.height); x.lineCap = x.lineJoin = "round";
+            W.strokesAt(ops, n).forEach((s2) => { x.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; x.globalAlpha = s2.h ? 0.35 : 1; x.strokeStyle = s2.c; x.lineWidth = s2.w; x.beginPath(); s2.p.forEach(([a, b], j) => (j ? x.lineTo(a, b) : x.moveTo(a, b))); if (s2.p.length === 1) x.lineTo(s2.p[0][0] + 0.1, s2.p[0][1]); x.stroke(); });
+            x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+        };
+        let pos = 0, playing = false, speed = 1, last = 0, raf = 0;
+        const bar = el("input"); bar.type = "range"; bar.min = 0; bar.max = String(Math.max(1, end)); bar.value = "0"; bar.setAttribute("aria-label", "Replay position");
+        const clock = el("span", "asRpClock"), attL = el("span", "asRpAtt");
+        const fmt = (ms) => Math.floor(ms / 60000) + ":" + ("0" + Math.floor(ms / 1000) % 60).slice(-2);
+        const curAtt = () => { let n = 0; atts.forEach((a, j) => { if (a.t <= pos) n = j + 1; }); return n; };
+        const show = () => { paintAt(W.countAt(ops, pos)); bar.value = String(pos); clock.textContent = fmt(pos) + " / " + fmt(end); attL.textContent = atts.length ? "Attempt " + Math.max(1, Math.min(atts.length, curAtt() + (pos < end && curAtt() < atts.length ? 1 : 0))) + " of " + atts.length : "No answer checked here"; play.textContent = playing ? "❚❚ Pause" : "▶ Play"; };
+        const step = (now) => { if (!playing) return; pos = Math.min(end, pos + (now - last) * speed); last = now; show(); if (pos >= end) { playing = false; show(); return; } raf = requestAnimationFrame(step); };
+        const play = btn("btn go sm", "▶ Play", () => { if (playing) { playing = false; cancelAnimationFrame(raf); show(); return; } if (pos >= end) pos = 0; playing = true; last = performance.now(); raf = requestAnimationFrame(step); show(); });
+        const sp = btn("btn ghost sm", "1x", () => { speed = speed === 1 ? 2 : 1; sp.textContent = speed + "x"; });
+        const goAtt = (dir) => { const marks = [0].concat(atts.map((a) => a.t)); const cur = marks.filter((t) => t <= pos + 1).length - 1; const j = Math.max(0, Math.min(marks.length - 1, cur + dir)); pos = marks[j]; playing = false; show(); };
+        bar.oninput = () => { pos = +bar.value; playing = false; show(); };
+        const ctl = el("div", "asRpCtl"); ctl.append(btn("btn ghost sm", "‹", () => goAtt(-1)), attL, btn("btn ghost sm", "›", () => goAtt(1)), play, sp, bar, clock);
+        const fbBox = el("div", "asRpFb"), ta = el("textarea"); ta.maxLength = W.MAX_MSG; ta.rows = 2; ta.placeholder = "Write a note to " + (S.anon ? "the student" : r.nm.split(" ")[0]) + " about this problem";
+        const prevNote = ((D.notes.get(d.id + "|" + r.key) || {})[key] || {}).t || ""; ta.value = prevNote;
+        const cnt = el("small", null, ta.value.length + "/" + W.MAX_MSG), send = btn("btn go sm", prevNote ? "Update note" : "Send", async () => {
+            const m = W.cleanMsg(ta.value); if (!m) return; send.disabled = true;
+            try { await rooms.many(r.ids.map((dev) => ({ path: "asg/" + d.code + "/f/" + dev, data: { m: { [key]: { t: m, at: Date.now() } } }, merge: true })));
+                const nm = Object.assign({}, D.notes.get(d.id + "|" + r.key)); nm[key] = { t: m, at: Date.now() }; D.notes.set(d.id + "|" + r.key, nm); cnt.textContent = "Sent. They see it on their assignment."; }
+            catch (e) { cnt.textContent = "Couldn't send (" + ((e && e.code) || "connection") + ")."; }
+            send.disabled = false; });
+        ta.oninput = () => { cnt.textContent = ta.value.length + "/" + W.MAX_MSG; send.disabled = !ta.value.trim(); }; send.disabled = !ta.value.trim();
+        fbBox.append(el("b", null, "Feedback"), ta, el("div", "asRpFbRow")); fbBox.lastChild.append(cnt, send);
+        const close = btn("btn", "Close", () => dlg.close());
+        dlg.onclose = () => { playing = false; cancelAnimationFrame(raf); dlg.className = "asPrev"; dlg.onclose = null; };
+        const cvWrap = el("div", "asRpPaper"); cvWrap.append(cv);
+        dlg.append(head, cvWrap, ctl, entry.cut ? el("p", "asNote", "This work was long, so only its first part was saved.") : el("span"), fbBox, close);
+        dlg.showModal(); pos = 0; show();
     }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;
@@ -628,13 +730,13 @@ export async function mountAssign() {
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
         if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Each missed question asks for 4 right, starting with the exact problem they missed, and half of what they fix (you can change both) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
     }
     async function remove(d) {
         if (!confirm("Delete \"" + d.title + "\"? Students lose access and their attempts are deleted. Scores already sent to Student Progress and Class Data stay there.")) return;
         try {
-            if (d.code) { try { await rooms.clear("asg/" + d.code + "/p"); await rooms.clear("asg/" + d.code + "/r"); await rooms.del("asg/" + d.code); } catch (e) { /* already gone */ } }
+            if (d.code) { try { await rooms.clear("asg/" + d.code + "/p"); await rooms.clear("asg/" + d.code + "/r"); await rooms.clear("asg/" + d.code + "/w"); await rooms.clear("asg/" + d.code + "/f"); await rooms.del("asg/" + d.code); } catch (e) { /* already gone */ } }
             if (unsubs.has(d.id)) { unsubs.get(d.id)(); unsubs.delete(d.id); }
             D.index = (D.index || []).filter((x) => x.id !== d.id); await store.save("asg/index", { list: D.index, at: Date.now() });
             await store.save("asg/a_" + d.id, { id: d.id, removed: true, at: Date.now() }); D.defs.delete(d.id);
@@ -718,7 +820,7 @@ export async function mountAssign() {
             const cls = classes.includes(h.cls) ? h.cls : classes[0];
             S.draft = { id: "", title: String(h.title || "").slice(0, 80), type: "practice", cls, periods: PER.filter((p) => p[1] === cls).map((p) => p[0]),
                 skills: h.skills.map((x) => ({ k: "s" + uidOf(), w: Math.max(1, Math.min(5, +x.w || 1)), pin: -1, src: String(x.src || ""), name: String(x.name || x.std || "").slice(0, 90), std: String(x.std || ""), need: Math.max(1, Math.min(10, +x.need || 4)), pool: (x.pool || []).map(C.cleanItem) })),
-                opts: Object.assign({}, C.DEFAULTS, saved, { need: Math.max(1, Math.min(10, +h.need || 4)) }), due: 0, status: "draft" };
+                opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, saved, { need: Math.max(1, Math.min(10, +h.need || 4)) }), due: 0, status: "draft" };
             S.view = "build"; S.prev = null;
         }
         window.history.replaceState(null, "", location.pathname + (demo ? "?demo" : ""));
@@ -758,5 +860,11 @@ async function seedDemo(store, rooms) {
             if (ni === 3 && k === 0) lg.push({ k, i, y: "", o: 3, t: 80, at: t += 60e3 });
         });
         rooms._set("asg/424242/p/dev" + ni, { per: "1st", ni, nm, at: t, lg, ans: {}, done: false });
+        if (ni === 0) {   // Dec 5: sample work to replay (a few lines, an undo, a checked answer)
+            const line = (x0, y0, x1, y1) => Array.from({ length: 12 }, (_, j) => [Math.round(x0 + (x1 - x0) * j / 11), Math.round(y0 + (y1 - y0) * j / 11 + 10 * Math.sin(j))]);
+            const ops = [{ s: { c: "#14213D", w: 6, p: line(80, 120, 420, 120) }, t: 900 }, { s: { c: "#14213D", w: 6, p: line(80, 200, 380, 260) }, t: 2400 }, { u: 1, t: 3100 },
+                { s: { c: "#1552D6", w: 6, p: line(80, 220, 500, 220) }, t: 4800 }, { s: { h: 1, c: "#F2B33D", w: 22, p: line(80, 300, 300, 300) }, t: 6200 }, { a: 1, t: 7000 }];
+            rooms._set("asg/424242/w/dev0", { per: "1st", ni: 0, at: t, w: { [W.keyOf(0, 0)]: { o: W.encode(ops).o, at: t } } });
+        }
     });
 }
