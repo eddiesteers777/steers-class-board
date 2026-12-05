@@ -285,3 +285,23 @@
 .asLast td b{font-weight:600}
 .asLast td small{color:var(--c-mute)}
 .asLast tr.none td{color:var(--c-mute)}
+/* Dec 5: Classroom view (a screen to project) + editable key words */
+body.asRoom .asActs>:not(.asRoomBtn),body.asRoom .asSync,body.asRoom .asFollow,body.asRoom .asErr,body.asRoom .asOk,body.asRoom .asNoRoom{display:none!important}
+body.asRoom .asHeat,body.asRoom .asStats{font-size:1.12rem}
+body.asRoom .asRow{cursor:default}
+.asVocabEx{font-style:italic;color:var(--c-mute)}
+.asVocabEd{display:flex;flex-direction:column;gap:6px}
+.asVocabEd textarea,.asVocabEd input{font:inherit;width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asVocabBar{margin-top:8px;align-items:center}
+.asVocabEd .asMini{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+/* Dec 5: Live class controls */
+.asLive{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-left:5px solid #9DB0CF;border-radius:16px;padding:10px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
+.asLive[data-st="wait"]{border-left-color:#1552D6}
+.asLive[data-st="go"]{border-left-color:#2E9A69}
+.asLive[data-st="pause"]{border-left-color:#F2B33D}
+.asLive[data-st="end"]{border-left-color:#C9434B}
+.asLiveHead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.asLiveHead small{color:var(--c-mute)}
+.asLiveRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.asLivePace{flex-direction:row!important;align-items:center;gap:6px}
+.asLive .asNote{margin:0}
