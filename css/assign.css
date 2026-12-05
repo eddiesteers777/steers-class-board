@@ -230,3 +230,21 @@
 .asFollowC p{margin:0;font-size:.85rem;line-height:1.4}
 .asOk{color:var(--k-ok-ink,#0F6B40)!important;font-weight:600}
 .asGrpNote{margin:0 0 4px;font-weight:600}
+/* Dec 5: Problem log + replay Back / Next */
+.asLogBar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+.asLogBar select{font:inherit;padding:6px 10px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asLogBar small{color:var(--c-mute)}
+.asLogTbl td{vertical-align:middle}
+.asLogRow td:first-child{border-left:4px solid #C9D3E4}
+.asLogRow.ok td:first-child{border-left-color:#2E9A69}
+.asLogRow.no td:first-child{border-left-color:#C9434B}
+.asLogRow.view td:first-child{border-left-color:#F2B33D}
+.asLogT{white-space:nowrap;color:var(--c-mute);font-size:.85rem}
+.asLogOk{font-weight:700;text-align:center}
+.asLogRow.ok .asLogOk{color:var(--k-ok-ink,#0F6B40)}
+.asLogRow.no .asLogOk{color:var(--k-bad-ink,#8E1B21)}
+.asLogRow td small{color:var(--c-mute)}
+.asLogAct{white-space:nowrap;text-align:right}
+.asLogAct .btn+.btn{margin-left:6px}
+.asRpPeers{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.asRpWhen{margin:0;font-size:.82rem;color:var(--c-mute)}
