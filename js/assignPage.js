@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=25";
+import * as C from "./assignCore.js?v=26";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=17";
-import { sendToProgress, sigOf } from "./asgSync.js?v=13";
+import { sendToProgress, sigOf } from "./asgSync.js?v=14";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -54,7 +54,12 @@ export async function mountAssign() {
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
     const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), work: new Map(), notes: new Map() };
-    let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
+    /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
+       while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
+       the teacher leaves the box. Taps and checkboxes still redraw at once. */
+    const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && o.contains(a) && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
+    let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if (S.view === "build" && typing()) { held = true; return; } held = false; draw(); }, 60); };
+    document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
 
     if (demo) await seedDemo(store, rooms);
@@ -540,7 +545,9 @@ export async function mountAssign() {
         const tiles = el("div", "pgTiles small");
         const tile = (b, s, sm) => { const t = el("div", "pgTile"); t.append(el("b", null, b), el("span", null, s)); if (sm) t.append(el("small", null, sm)); return t; };
         const avg = (f) => (started.length ? started.reduce((s, r) => s + f(r), 0) / started.length : null);
-        tiles.append(tile(started.length + " of " + (nN || started.length), "started", nN ? (nN - mine.filter((r) => r.ni >= 0 && r.started).length) + " not yet" : ""));
+        // Dec 6 (glitch audit #4): "1 of 21 started, 21 not yet" when the one was a typed name. Count the class list, then typed names.
+        const onList = mine.filter((r) => r.ni >= 0 && r.started).length, typedN = started.length - onList;
+        tiles.append(tile(nN ? onList + " of " + nN : String(started.length), "started", (nN ? (nN - onList) + " not yet" : "") + (nN && typedN ? " · +" + typedN + (typedN === 1 ? " typed name" : " typed names") : "")));
         tiles.append(tile(C.pct(avg((r) => (r.withFix != null ? r.withFix : r.grade))), "average grade", "points earned"));
         tiles.append(tile(C.pct(avg((r) => r.complete)), "average complete", C.isTest(d.type) ? "how much was answered" : "how far toward the target"));
         if (C.isTest(d.type)) tiles.append(tile(String(mine.filter((r) => r.done).length), "turned in"));
@@ -553,7 +560,7 @@ export async function mountAssign() {
         const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].filter(([v]) => !S.room || ["launch", "heat", "stats"].includes(v)).forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names (Student 1, 2, …)", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); vt.append(an); }
         out.append(vt);
-        out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine) : S.rv === "stats" ? statsView(d, mine, { [S.period]: names }) : S.rv === "launch" ? launchView(d) : studentTable(d, mine, names));
+        out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine) : S.rv === "stats" ? statsView(d, mine, { [S.period]: names }) : S.rv === "launch" ? launchView(d) : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
     }
     /** Students × questions (tests, corrections) or skills (practice). Green right the first time, orange after misses
         (the number is the misses), red not yet (the number is the tries), grey not tried. Tap a row for its attempts. */
@@ -563,7 +570,7 @@ export async function mountAssign() {
         H.cols.forEach((c) => { const th = el("th", "asHeatH" + (c.ace ? " ace" : "")); th.title = d.skills[c.k].name + (c.ace ? " · everyone who tried it got it: a discussion opportunity" : "");
             th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label : skillName(d, d.skills[c.k])), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
-        const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: "not right yet", e: "not tried", x: "not missed on the test" };
+        const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: C.isTest(d.type) || d.type === "fix" ? "not right yet" : "working on it, target not reached yet", e: "not tried", x: "not missed on the test" };   // Dec 6 (glitch audit #4): red on practice means the target isn't reached yet, not that nothing is right
         H.rows.forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
             const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started")); tr.append(td0);
@@ -574,7 +581,7 @@ export async function mountAssign() {
             if (r && S.open === r.key) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + H.cols.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         t.append(tb); wrap.append(t);
-        const key = el("p", "asHeatKey"); [["g", "Right the first time"], ["o", "Right after misses (number = misses)"], ["r", "Not right yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
+        const key = el("p", "asHeatKey"); [["g", C.isTest(d.type) || d.type === "fix" ? "Right the first time" : "Reached the target, no misses"], ["o", C.isTest(d.type) || d.type === "fix" ? "Right after misses (number = misses)" : "Reached the target after misses (number = misses)"], ["r", C.isTest(d.type) || d.type === "fix" ? "Not right yet (number = tries)" : "Working on it, target not reached yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
         const box = el("div"); box.append(wrap, key, pctNote(d, "heat")); return box;
     }
     /** Dec 5 (spec 3.6, Magma's Stats): students × standards, a bar for each (% right of what they tried, the heatmap's
@@ -612,7 +619,10 @@ export async function mountAssign() {
             ? { heat: "A column's percent is the share of students who answered that question and got it right. Stats groups questions by standard.",
                 stats: "Each percent here is the share of answers right on that standard, across all its questions. The heatmap shows one question at a time." }
             : { heat: "A column's percent counts only students who tried that skill: how many of them reached the target. The skill cards above count every student who started, and Stats counts every answer, so the three percents can differ.",
-                stats: "Each percent here is right answers out of every answer checked on that standard, misses included. The skill cards count students who reached the target, and the heatmap counts only students who tried the skill, so the three percents can differ." };
+                stats: "Each percent here is right answers out of every answer checked on that standard, misses included. The skill cards count students who reached the target, and the heatmap counts only students who tried the skill, so the three percents can differ.",
+                list: (() => { const need = +((d.opts || {}).need) || 4, of = (d.skills || []).reduce((a, sk) => a + (+sk.need || need), 0) || need;
+                    return "Grade is right answers out of the targets for every skill added up (" + of + " here), so 2 right is " + Math.round(200 / of) + "% even when every answer so far was right. Stats counts right out of answers checked, so it can be higher."; })() };
+        if (test && here === "list") return el("span");
         p.append(el("b", null, "What this percent counts: "), document.createTextNode(txt[here]));
         return p;
     }
@@ -804,6 +814,10 @@ export async function mountAssign() {
             grid.append(c);
         });
         box.append(grid);
+        // Dec 6 (glitch audit #4): a student who typed a name ("My name isn't here") can't be put in a follow-up, which is
+        // made for roster students. Say so, instead of three "Nobody" cards that look like a mistake.
+        const typed = (rows || []).filter((r) => r.started && r.ni < 0);
+        if (typed.length) box.append(el("p", "asNote", (S.anon ? typed.length + (typed.length === 1 ? " student" : " students") : typed.map((r) => r.nm + (d.periods.length > 1 ? " (" + r.per + ")" : "")).join(", ")) + (typed.length === 1 ? " typed a name that isn't on your class list, so isn't in a group." : " typed names that aren't on your class list, so aren't in a group.") + " Groups are for students on the list."));
         const todo = G.filter((b) => b.who.length && !(fus[b.v] && (D.index || []).some((x) => x.id === fus[b.v])));
         if (todo.length) box.append(btn("btn go sm", "Make follow-ups (" + todo.length + (todo.length === 1 ? " draft)" : " drafts)"), () => makeFollowUps(d, todo)));
         return box;

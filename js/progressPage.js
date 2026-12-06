@@ -6,7 +6,7 @@
    ?demo fills a this-tab store with made-up students (js/progressDemo.js) and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=4";
+import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=5";
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import * as R from "./readiness.js?v=1";
@@ -16,8 +16,8 @@ import * as K from "./checks.js?v=11";
 import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
 import * as AF from "./acapFormats.js?v=3";
-import { catchUp } from "./asgSync.js?v=13";
-import { matchRoster } from "./progress.js?v=4";
+import { catchUp } from "./asgSync.js?v=14";
+import { matchRoster } from "./progress.js?v=5";
 import { perKey } from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=77";
 import { cleanItem as C_clean } from "./assignCore.js?v=25";
@@ -102,7 +102,7 @@ export async function mountProgress() {
     function model() {
         const cls = CLS[S.period], C = STANDARDS[cls] || { standards: [], units: [] }, codes = new Set(C.standards.map((s) => s.code));
         const imports = [...D.imports.values()].filter(Boolean), vrIds = new Set(imports.filter((i) => i.source === "Vault Raid" || i.source === "Assignment").map((i) => String(i.id).replace(/^vr/, "")));
-        const details = [...D.details.values()].filter(Boolean).map((g) => Object.assign({}, g, { vr: vrIds.has(g.id), qs: (g.qs || []).map((q) => Object.assign({}, q, { std: stdIn(q.c, codes) })) }));
+        const details = [...D.details.values()].filter((g) => g && !g.removed).map((g) => Object.assign({}, g, { vr: vrIds.has(g.id), qs: (g.qs || []).map((q) => Object.assign({}, q, { std: stdIn(q.c, codes) })) }));
         const cut = +$("cut").value;
         const P = buildProgress({ roster: (D.rosters[S.period] || []).map((n) => String(n).slice(0, 60)), codes, imports, results: D.results, details, tally: [...D.tally.values()], period: S.period, cut });
         const order = []; C.units.forEach((u) => u.standards.forEach((x) => { if (!order.includes(x.code)) order.push(x.code); })); C.standards.forEach((s) => { if (!order.includes(s.code)) order.push(s.code); });
@@ -487,6 +487,21 @@ export async function mountProgress() {
         games.forEach((g) => { const o = el("option", null, fmtDay(g.date) + " · " + g.title); o.value = g.id; sel.appendChild(o); });
         if (!games.some((g) => g.id === S.game)) S.game = games[0].id; sel.value = S.game; sel.onchange = () => { S.game = sel.value; draw(); };
         out.appendChild(lab);
+        // Dec 6 (glitch audit cleanup): take a test or mistaken record off this list (tap twice). Scores in Class Data
+        // and the assignment itself are not touched; delete those on their own pages.
+        const rm = el("button", "btn ghost sm", "Remove this record"); rm.type = "button";
+        rm.title = "Takes this record off the Questions list. It doesn't change Class Data, grades or the assignment.";
+        rm.onclick = async () => {
+            if (rm.dataset.sure !== "1") { rm.dataset.sure = "1"; rm.textContent = "Tap again to remove it"; return; }
+            rm.disabled = true; const id = S.game;
+            try {
+                D.pindex = (D.pindex || []).filter((x) => x && x.id !== id);
+                await store.save("progress/index", { games: D.pindex, at: Date.now() });
+                await store.save("progress/g_" + id, { removed: true, at: Date.now() });
+                D.details.delete(id); S.game = ""; soon();
+            } catch (e) { rm.disabled = false; rm.textContent = "Couldn't remove (" + ((e && e.code) || "connection") + ")"; }
+        };
+        out.appendChild(rm);
         const g = games.find((x) => x.id === S.game), H = heatmap(g, D.rosters[S.period] || []);
         const key = el("div", "pgKey"); [["ok", "✓ right first try"], ["mid", "↻ fixed after a miss"], ["low", "✗ missed"]].forEach(([k, t]) => { const s = el("span"); s.append(el("i", "b-" + k), document.createTextNode(t)); key.appendChild(s); }); key.appendChild(el("span", null, "Small number = steps used")); out.appendChild(key);
         const wrap = el("div", "gridwrap pgHeatWrap"), T = el("table", "pgHeat"), hr = el("tr");
