@@ -219,9 +219,11 @@ export async function mountAssign() {
         const pc = el("div", "asPers"); PER.filter((p) => p[1] === d.cls).forEach(([p]) => { const l = el("label", "asPer"), i = el("input"); i.type = "checkbox"; i.checked = d.periods.includes(p); i.onchange = () => { d.periods = i.checked ? d.periods.concat([p]) : d.periods.filter((x) => x !== p); draw(); }; l.append(i, document.createTextNode(p + ((D.rosters[p] || []).length ? " (" + D.rosters[p].length + ")" : " (no roster)"))); pc.append(l); });
         pf.append(pc); who.append(title, cf, pf);
         const due = el("div", "asField"); due.append(el("span", null, "Due (optional)"));
-        const dd = el("input"); dd.type = "datetime-local"; dd.value = d.due ? toLocalInput(d.due) : ""; dd.onchange = () => { d.due = dd.value ? new Date(dd.value).getTime() : 0; draw(); };
+        // The page isn't redrawn while a date is picked or typed (that dropped the box); only the parts that depend on it change.
+        let lateBox = null;
+        const dd = dateTime(d.due, "Due", (ms) => { const had = !!d.due; d.due = ms; li.disabled = !d.due; if (!d.due) { li.checked = false; o.lock = false; } if (had !== !!d.due) { const nb = lateDates(d); lateBox.replaceWith(nb); lateBox = nb; } }, () => { d.due = 0; d.late = []; draw(); });
         const lock = el("label", "asChk"), li = el("input"); li.type = "checkbox"; li.checked = !!o.lock; li.disabled = !d.due; li.onchange = () => { o.lock = li.checked; }; lock.append(li, document.createTextNode((d.late || []).length ? "Stop taking answers after the last late date" : "Stop taking answers at the due time"));
-        due.append(dd, lateDates(d), lock); who.append(due);
+        lateBox = lateDates(d); due.append(dd, lateBox, lock); who.append(due);
         wrap.append(sec("2", "Who and when", who));
         if (d.grp) { const n = Object.values(d.grp.who || {}).reduce((a, x) => a + x.length, 0), src = (D.index || []).find((x) => x.id === d.grp.from);
             wrap.append(el("p", "asNote asGrpNote", "Follow-up for the " + C.followLabel(d.grp.band) + " group" + (src ? " from " + src.title : "") + ": only these " + n + (n === 1 ? " student sees" : " students see") + " it. Nothing goes out until you tap Assign it.")); }
@@ -275,7 +277,7 @@ export async function mountAssign() {
         d.late = Array.isArray(d.late) ? d.late : [];
         d.late.forEach((x, j) => {
             const row = el("div", "asLateRow"); row.append(el("span", null, "Late date " + (j + 1)));
-            const t = el("input"); t.type = "datetime-local"; t.value = x.at ? toLocalInput(x.at) : ""; t.setAttribute("aria-label", "Late date " + (j + 1)); t.onchange = () => { x.at = t.value ? new Date(t.value).getTime() : 0; soon(); };
+            const t = dateTime(x.at, "Late date " + (j + 1), (ms) => { x.at = ms; }, null);
             const p = el("input"); p.type = "number"; p.min = 0; p.max = 100; p.value = x.pct == null ? "" : x.pct; p.placeholder = "%"; p.className = "asLatePct"; p.setAttribute("aria-label", "Percent credit for late date " + (j + 1)); p.onchange = () => { x.pct = p.value === "" ? "" : Math.max(0, Math.min(100, Math.round(+p.value))); p.value = x.pct; soon(); };
             row.append(t, p, el("span", null, "% credit"), btn("btn ghost sm", "Remove", () => { d.late.splice(j, 1); draw(); }));
             if (x.at && x.at <= d.due) row.append(el("small", "asWarn", "Pick a time after the due time."));
@@ -324,7 +326,28 @@ export async function mountAssign() {
     function num(label, v, min, max, fn) { const l = el("label", "asField asNumF"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
     function pick(label, opts, v, fn) { const l = el("label", "asField"); l.append(el("span", null, label)); const s2 = el("select"); opts.forEach((x) => { const op = el("option", null, x.label); op.value = String(x.v); op.selected = String(x.v) === String(v); s2.append(op); }); s2.onchange = () => fn(s2.value); l.append(s2); return l; }
     function chk(label, v, fn) { const l = el("label", "asChk"), i = el("input"); i.type = "checkbox"; i.checked = !!v; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(label)); return l; }
-    function toLocalInput(ms) { const d = new Date(ms), p = (x) => ("0" + x).slice(-2); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes()); }
+    /* Dec 6 (glitch audit #1): one date-and-time box stayed blank when only a date was picked from the calendar (the time
+       part was still empty), and the redraw then cleared it. Now a date box and a time box: picking a date is enough, and
+       the time starts at the last due time used here (3:20 PM until one is set). Clear empties both. */
+    function dateTime(ms, label, set, clear) {
+        const p = (x) => ("0" + x).slice(-2), at = ms ? new Date(ms) : null;
+        const wrap = el("span", "asWhen"), dt = el("input"), tm = el("input"); dt.type = "date"; tm.type = "time";
+        dt.setAttribute("aria-label", label + " date"); tm.setAttribute("aria-label", label + " time");
+        dt.value = at ? at.getFullYear() + "-" + p(at.getMonth() + 1) + "-" + p(at.getDate()) : "";
+        tm.value = at ? p(at.getHours()) + ":" + p(at.getMinutes()) : "";
+        let cur = ms || 0;
+        const commit = () => {
+            if (!dt.value) { if (cur) { cur = 0; set(0); } return; }
+            const t = /^\d{2}:\d{2}$/.test(tm.value) ? tm.value : (/^\d{2}:\d{2}$/.test(remember("dueTime") || "") ? remember("dueTime") : "15:20");
+            const v = new Date(dt.value + "T" + t).getTime(); if (!isFinite(v)) return;
+            if (!tm.value) tm.value = t;
+            remember("dueTime", t); if (v !== cur) { cur = v; set(v); }
+        };
+        dt.onchange = commit; tm.onchange = commit; dt.oninput = commit;
+        wrap.append(dt, tm);
+        if (clear) wrap.append(btn("btn ghost sm", "Clear", clear));
+        return wrap;
+    }
     const autoTitle = (d) => (d.skills.length === 1 ? d.skills[0].name : d.skills.map((s) => s.std).filter(Boolean).slice(0, 4).join(", ")) + " " + C.TYPES[d.type].word;
 
     function skillsBuilder(d) {
