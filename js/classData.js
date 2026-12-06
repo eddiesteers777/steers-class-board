@@ -60,12 +60,14 @@ export function rosterIndex(name, roster) {
 
 const mean = (xs) => xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
 
-/** Summaries for a list of imports (each { id, title, date, skill, items[], rows[{s, v[]}] }). cut is 0..1. */
-export function summarise(imports, cut) {
+/** Summaries for a list of imports (each { id, title, date, skill, items[], rows[{s, v[]}] }). cut is 0..1.
+    keyOf (Dec 6, glitch audit #6): one key per student, so "Ethan Taylor" in an old Vault Raid set and "Ethan T." in an
+    assignment set are one row. The page passes a roster match ("#8"); without one, the name as saved. */
+export function summarise(imports, cut, keyOf = (s) => s) {
     const skills = [], students = new Map();
     for (const imp of imports) {
         imp.items.forEach((item, k) => {
-            const got = imp.rows.map((r) => [r.s, r.v[k]]).filter(([, v]) => v != null);
+            const got = imp.rows.map((r) => [keyOf(r.s), r.v[k]]).filter(([, v]) => v != null);
             if (!got.length) return;
             const label = imp.items.length === 1 && (item === imp.title || !item) ? imp.title : imp.title + ": " + item;
             const low = got.filter(([, v]) => v < cut).sort((a, b) => a[1] - b[1]);
@@ -83,12 +85,12 @@ export function summarise(imports, cut) {
 /** Scores grouped by Alabama standard. An import carries a standard for the whole set (imp.std) and,
     optionally, one per score column (imp.istd[k], "" = same as the set). Untagged scores are counted, not shown.
     Returns { list: [{ code, avg, n, sets: [{ title, date, avg }], low: [{ s, v }] }], untagged } with sets by date. */
-export function byStandard(imports, cut) {
+export function byStandard(imports, cut, keyOf = (s) => s) {
     const map = new Map(); let untagged = 0;
     for (const imp of imports) {
         imp.items.forEach((item, k) => {
             const code = (imp.istd && imp.istd[k]) || imp.std || "";
-            const got = imp.rows.map((r) => [r.s, r.v[k]]).filter(([, v]) => v != null);
+            const got = imp.rows.map((r) => [keyOf(r.s), r.v[k]]).filter(([, v]) => v != null);
             if (!got.length) return;
             if (!code) { untagged++; return; }
             if (!map.has(code)) map.set(code, { code, sets: new Map(), people: new Map() });

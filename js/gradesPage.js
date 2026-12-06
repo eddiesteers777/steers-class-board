@@ -7,7 +7,7 @@
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=4";
+import * as G from "./gradeCore.js?v=6";
 import { shortNames } from "./vaultCore.js?v=77";
 import { buildProgress, BAND_WORD } from "./progress.js?v=4";
 import { lineChart } from "./charts.js?v=1";

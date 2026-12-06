@@ -733,7 +733,12 @@ function buildControls() {
     }
     screensUi();
     const sel = $("weekSel"); sel.textContent = "";
-    WEEKS.forEach((x) => { const o = el("option", null, x.label + " · " + (isPhone() ? String(x.dates || "").replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/g, "$1") : x.dates)); o.value = x.id; sel.appendChild(o); });
+    // Dec 6 (glitch audit #9): week numbers start over each nine weeks, so "Week 6" came up twice. Weeks sit under their nine weeks.
+    const nwOf = (id) => { const m = /^q(\d)w/.exec(String(id || "")); return m ? +m[1] : /^week\d/.test(String(id || "")) ? 2 : 0; }, groups = new Map();
+    WEEKS.forEach((x) => { const o = el("option", null, x.label + " · " + (isPhone() ? String(x.dates || "").replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/g, "$1") : x.dates)); o.value = x.id;
+        const n = nwOf(x.id); if (!n) { sel.appendChild(o); return; }
+        if (!groups.has(n)) { const g = document.createElement("optgroup"); g.label = ["", "1st", "2nd", "3rd", "4th"][n] + " nine weeks"; groups.set(n, g); sel.appendChild(g); }
+        groups.get(n).appendChild(o); });
     sel.value = w.id; $("weekField").hidden = WEEKS.length < 2;
     const fn = $("flowNext"); if (fn) { fn.textContent = stepLabel(); fn.disabled = fn.textContent === "Next" && !nextScreen(1); $("flowBack").disabled = S.screen === screenOrder()[0]; }
     const fbk = $("flowBlank"), ftm = $("flowTimer");
@@ -2613,7 +2618,7 @@ export async function startApp(opts) {
         WEEKS = list;
         // A ?week= link to a private week (Quick lesson, Library) can arrive before that week has loaded: open it once it has.
         if (wantWeek && synced && WEEKS.some((w) => w.id === wantWeek)) { S.week = wantWeek; wantWeek = ""; lateWeek = ""; resetPos(); push(); return; }
-        if (synced && Date.now() < autoWeekUntil && !wantWeek) { const dw = defaultWeek(); if (dw !== S.week) { S.week = dw; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); resetPos(); push(); return; } }
+        if (synced && Date.now() < autoWeekUntil && !wantWeek) { const dw = defaultWeek(); if (dw !== S.week) { autoWeekUntil = 0; S.week = dw; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); resetPos(); push(); return; } }
         if (lateWeek && WEEKS.some((w) => w.id === lateWeek)) { S.week = lateWeek; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); }
         if (synced) { sig = ""; render(); }
     }); }
@@ -2679,7 +2684,7 @@ export async function startApp(opts) {
             // A board left on another day must not come back on that day tomorrow: on a new calendar day, start on the real day.
             if (!guest && snap.exists && snap.data.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); changed = true; }
             // That default was picked before private weeks loaded: for a few seconds, move to a newer one when it arrives.
-            if (!guest && changed) autoWeekUntil = Date.now() + 15000;
+            if (!guest && changed) autoWeekUntil = Date.now() + 120000;   // Dec 6 (audit: board stuck on Week 5): 15 s was too short when the saved weeks load slowly
             const pq = q.get("period"), sq = q.get("screen");
             if (guest) { const pp = q.get("period"); if (pp && PERIODS.some((p) => p[0] === pp)) { S.period = pp; S.cls = classOf(pp); } if (di >= 0) S.day = di; S.screen = "today"; resetPos(); push(); return; }
             const wq = q.get("week");   // the Library opens a chosen week: remote.html?week=week5&class=8th&day=mon

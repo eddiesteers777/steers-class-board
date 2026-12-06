@@ -20,6 +20,7 @@ import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=77";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
+import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";   // Dec 6 (glitch audit #12): same period as the other Students tabs
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -44,7 +45,7 @@ export async function mountFluency() {
     if (!user) { location.replace("login.html"); return; }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
 
-    const S = { view: remember("view") || "checks", id: "", draft: null, per: remember("per") || "", set: remember("set") || "", err: "", kid: "" };
+    const S = { view: remember("view") || "checks", id: "", draft: null, per: sharedPeriod(remember("per") || ""), set: remember("set") || "", err: "", kid: "" };
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
 
     if (demo) await seedDemo(store, rooms);
@@ -187,7 +188,7 @@ export async function mountFluency() {
 
         // period tabs
         const pers = d.periods || []; if (!pers.includes(S.per)) S.per = pers[0] || "";
-        if (pers.length > 1) { const tb = el("div", "tabs asPerTabs"); tb.setAttribute("role", "group"); tb.setAttribute("aria-label", "Period"); pers.forEach((p) => { const b = btn("", p + " period", () => { S.per = p; remember("per", p); draw(); }); b.setAttribute("aria-pressed", p === S.per ? "true" : "false"); tb.append(b); }); out.append(tb); }
+        if (pers.length > 1) { const tb = el("div", "tabs asPerTabs"); tb.setAttribute("role", "group"); tb.setAttribute("aria-label", "Period"); pers.forEach((p) => { const b = btn("", p + " period", () => { S.per = p; remember("per", p); saveSharedPeriod(p); draw(); }); b.setAttribute("aria-pressed", p === S.per ? "true" : "false"); tb.append(b); }); out.append(tb); }
         const mine = rows.filter((r) => r.per === S.per);
 
         // the strip: how the class is doing
@@ -266,7 +267,7 @@ export async function mountFluency() {
     function perTabs(out, list) {
         if (!list.includes(S.per)) S.per = list[0] || "";
         const tb = el("div", "tabs asPerTabs"); tb.setAttribute("role", "group"); tb.setAttribute("aria-label", "Period");
-        list.forEach((p) => { const b = btn("", p + " period", () => { S.per = p; remember("per", p); draw(); }); b.setAttribute("aria-pressed", p === S.per ? "true" : "false"); tb.append(b); });
+        list.forEach((p) => { const b = btn("", p + " period", () => { S.per = p; remember("per", p); saveSharedPeriod(p); draw(); }); b.setAttribute("aria-pressed", p === S.per ? "true" : "false"); tb.append(b); });
         out.append(tb);
     }
     function drawProgress(out) {
