@@ -246,3 +246,7 @@ html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}
   .pgDuo .pgCard,.pgDuo .pgCard + .pgTrend{max-width:none}
   .pgDuoB .pgWeeks{grid-template-columns:1fr 1fr}
 }
+/* Dec 6: pictures in questions and answers (js/figures.js) */
+.pgQs span span,.pgQs b span,.pgQs small span{display:inline;font-size:inherit;color:inherit}
+.pgQs .fig{display:block;max-width:260px}
+.pgHeat td.pgHW .fig{display:block;width:84px;max-width:84px;margin:2px auto}

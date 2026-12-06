@@ -782,7 +782,10 @@ export async function mountAssign() {
     }
     function launchView(d) {
         const box = el("div", "asLaunch");
-        if (!D.content) { D.content = "loading"; import("./stdContent.js?v=2").then((m) => { D.content = m; soon(); }).catch(() => { D.content = "none"; soon(); }); }
+        // Dec 6 (audit: "Loading key words…" never ended on the live site): give up after 15 s and offer a retry,
+        // so the page never sits on "Loading" (the content bank is three large files).
+        if (!D.content) { D.content = "loading"; const t = setTimeout(() => { if (D.content === "loading") { D.content = "slow"; soon(); } }, 15000);
+            import("./stdContent.js?v=2").then((m) => { clearTimeout(t); D.content = m; soon(); }).catch(() => { clearTimeout(t); D.content = "slow"; soon(); }); }
         const api = D.content && D.content.contentOf ? D.content : null, STD = (STANDARDS[d.cls] || { standards: [] }).standards;
         S.ex = S.ex || {};
         const stds = []; d.skills.forEach((sk, k) => { const code = sk.std || ""; let g = stds.find((x) => x.code === code); if (!g) stds.push((g = { code, ks: [] })); g.ks.push(k); });
@@ -803,6 +806,7 @@ export async function mountAssign() {
                 if (!x) { card.append(el("p", "asNote", "No " + St.LEVEL_NAMES[lvl].toLowerCase() + " problem in this assignment.")); exs.append(card); return; }
                 card.append(mathEl("div", "asExQ", x.it.q));
                 if (x.it.ch && x.it.ch.length) { const ul = el("ol", "asExCh"); x.it.ch.forEach((ch) => ul.append(mathEl("li", null, ch))); card.append(ul); }
+                else card.append(el("p", "asNote asExTyped", "Students type the answer (no choices)."));
                 if (st.open) { const a = el("div", "asExA"); a.append(el("b", null, "Answer: ")); a.append(V.mathText(x.it.a)); card.append(a); }
                 const row = el("div", "asExBtns");
                 row.append(btn("btn ghost sm", st.open ? "Hide answer" : "Show answer", () => { st.open = !st.open; draw(); }));
@@ -823,7 +827,10 @@ export async function mountAssign() {
         if (D.words === undefined) { D.words = null; once("asg/words", (w) => { D.words = (w && w.s) || {}; soon(); }); }
         const mine = D.words && D.words[code], bank = c && c.vocab ? c.vocab.filter((v) => v.term && v.def).slice(0, 4).map((v) => ({ t: v.term, d: api.fx(v.def), ex: "" })) : [];
         const list = mine || bank, box = el("div", "asVocab"), ed = S.wordEd === code;
-        if (!list.length && !ed) box.append(el("p", "asNote", D.content === "loading" ? "Loading key words…" : "No key words for this standard yet."));
+        if (!list.length && !ed) {
+            if (D.content === "slow") { const p = el("p", "asNote", "Key words didn't load. "); p.append(btn("btn ghost sm", "Try again", () => { D.content = null; draw(); })); box.append(p); }
+            else box.append(el("p", "asNote", D.content === "loading" ? "Loading key words…" : "No key words for this standard yet."));
+        }
         if (ed) {
             const rows = (S.wordDraft = S.wordDraft || list.map((x) => Object.assign({}, x)));
             rows.forEach((x, j) => {
