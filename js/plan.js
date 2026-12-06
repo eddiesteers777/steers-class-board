@@ -388,6 +388,12 @@ function drawClass(cls, label, periods) {
     const tp = input(c.topic, (v) => { c.topic = v; }, "Topic this week"); tp.classList.add("wp-topic"); tp.setAttribute("aria-label", label + " topic this week");
     if (s.unit && s.unit !== c.topic) tp.title = "Next up on your Standards Timeline: " + s.unit;
     card.appendChild(tp);
+    // Dec 6 audit: the topic (from your plan) and the Timeline's next unit can differ when the Timeline isn't marked as you go. Say so.
+    if (s.unit && c.topic && s.unit !== c.topic) {
+        const nt = el("p", "wp-tlnote"); nt.append("Standards Timeline says next: " + s.unit + ". ");
+        const use = btn("wp-tluse", "Use it", () => { c.topic = s.unit; touch(); drawClasses(); }, "Use " + s.unit + " as the topic"); nt.append(use);
+        const why = el("small", null, " They differ when the Timeline isn't marked as you teach."); nt.append(why); card.appendChild(nt);
+    }
 
     // Standards: the Timeline's next ones as chips, everything else one tap away.
     const sw = el("div", "wp-sec"); sw.appendChild(el("span", "wp-lab", "Standards"));
