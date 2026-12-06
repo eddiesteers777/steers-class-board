@@ -755,7 +755,9 @@ export async function mountAssign() {
         (S.period). Each tap saves the assignment once; students' pages follow on the listener they already have. */
     function liveBar(d, pers) {
         const box = el("div", "asLive"), L = C.liveClean(d.live), mine = L && L.per === S.period ? L : null, n = d.skills.length;
-        const set = (patch) => { d.live = patch === null ? null : Object.assign({}, mine || { per: S.period, st: "wait", fz: false, pace: 0 }, patch, { per: S.period, at: Date.now() }); saveDef(d); };
+        // Dec 6 (glitch audit #7): the buttons used to wait for three saves before they changed, so a tap looked ignored.
+        // Now the bar changes at once and the save follows.
+        const set = (patch) => { d.live = patch === null ? null : Object.assign({}, mine || { per: S.period, st: "wait", fz: false, pace: 0 }, patch, { per: S.period, at: Date.now() }); draw(); saveDef(d); };
         const head = el("div", "asLiveHead");
         head.append(el("b", null, "Live class"), el("small", null, mine ? { wait: "Students see \"Wait for your teacher\"", go: "Students are working", pause: "Paused: students see \"Eyes up here\"", end: "Ended: students see \"Class is over\"" }[mine.st] + (mine.fz ? " · screens frozen" : "") + (mine.pace ? " · paced to " + mine.pace : "")
             : L ? "Live for " + L.per + " period now" : "Run this with " + S.period + " period: start, pause, freeze screens and pace them"));
@@ -774,7 +776,7 @@ export async function mountAssign() {
             if (mine.st !== "end") {
                 const opts = [{ v: 0, label: "No pacing" }].concat(Array.from({ length: Math.max(0, n - 1) }, (_, j) => ({ v: j + 1, label: (C.isTest(d.type) ? "Up to question " : "Up to skill ") + (j + 1) })));
                 const pc = pick("Pace", opts, mine.pace, (v) => set({ pace: +v })); pc.classList.add("asLivePace"); row.append(pc);
-                row.append(btn("btn ghost sm", "■ End", () => set({ st: "end", fz: false })));
+                row.append(btn("btn ghost sm", "■ End", () => set({ st: "end", fz: false, pace: 0 })));   // pacing ends with the class (audit #7)
             }
             row.append(btn("btn ghost sm", "Turn off live", () => set(null)));
         }
