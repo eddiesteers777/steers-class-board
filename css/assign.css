@@ -412,3 +412,14 @@ html[data-mode="dark"] .btn.asDanger{background:rgba(201,67,75,.18)!important;co
 .asFoldNew input{font:inherit;flex:1 1 240px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink)}
 .asActs .asFoldPick{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}
 .asChip.s-fold{background:var(--c-bg,#EEF3FB);color:var(--c-ink,#0B1F44)}
+
+/* Dec 6: Delete asks on the page and moves work to Deleted first. */
+.asAsk{margin:0 0 14px;padding:14px 16px;border-radius:14px;border:1.5px solid #E8A3A8;background:#FFF3F3;color:#3B0A0E}
+.asAsk p{margin:0 0 10px}
+.asAsk .asField span{color:#3B0A0E}
+.asAskBtns{display:flex;gap:8px;flex-wrap:wrap}
+.btn.asDangerGo{background:#B42318;border-color:#B42318;color:#fff}
+.asFlash{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.asChip.s-del{background:#FFF3F3;color:#8A1C24;border-color:#E8A3A8}
+html[data-mode="dark"] .asAsk{background:#3A1418;border-color:#7A2B33;color:#FFE5E7}
+html[data-mode="dark"] .asAsk .asField span{color:#FFE5E7}
