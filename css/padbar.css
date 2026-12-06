@@ -1,0 +1,47 @@
+/* Anchor Board — the students' work pad pen bar (js/studentPad.js), Dec 5.
+   The same glass bar as Spotlight's pen row on the board (css/spotlight.css .sppen): tools, ink dots, three sizes,
+   math tool / undo / clear. It floats at the bottom middle of the paper. Navy glass, because the paper is white. */
+.padbar{position:absolute;z-index:4;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:5px 7px;border-radius:18px;
+  max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none;font-family:inherit;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.82);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 14px 40px rgba(2,8,26,.35),0 2px 8px rgba(2,8,26,.2);animation:padbarUp .28s cubic-bezier(.2,.9,.25,1.15)}
+.padbar::-webkit-scrollbar{display:none}
+@keyframes padbarUp{from{opacity:0;transform:translate(-50%,10px)}}
+.padbar button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;flex:none}
+.padbar button:focus-visible{outline:2px solid #8CC8FF;outline-offset:2px}
+.pbt{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:13px;background:transparent;color:rgba(226,236,255,.78);padding:0;transition:background .18s,transform .12s,color .18s}
+.pbt svg{width:20px;height:20px}
+.pbt:hover{background:rgba(255,255,255,.12);color:#fff}
+.pbt:active{transform:scale(.94)}
+.pbt[aria-pressed="true"]{background:linear-gradient(180deg,rgba(140,200,255,.5),rgba(86,150,230,.32));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.pbt.amber{background:linear-gradient(180deg,#FFD271,#F2B33D);color:#2A1C00}
+.pbt.armed{background:rgba(229,72,77,.85);color:#fff}
+.pbsep{display:block;flex:none;width:1px;align-self:stretch;margin:6px 4px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.28),transparent)}
+.pbink{width:28px;height:28px;margin:0 2px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:var(--ink);padding:0;box-shadow:inset 0 2px 3px rgba(255,255,255,.45),0 3px 8px rgba(0,0,0,.35);transition:transform .15s}
+.pbink:hover{transform:scale(1.1)}
+.pbink[aria-pressed="true"]{box-shadow:0 0 0 3px rgba(10,24,56,.9),0 0 0 5px #fff,0 3px 10px rgba(0,0,0,.4);transform:scale(1.08)}
+.pbsizes{display:flex;gap:1px}
+.pbsize{width:34px;height:40px;border:0;border-radius:11px;background:transparent;display:grid;place-items:center;padding:0}
+.pbsize i{display:block;border-radius:50%;background:#F4F8FF}
+.pbsize[data-s="0"] i{width:5px;height:5px}.pbsize[data-s="1"] i{width:9px;height:9px}.pbsize[data-s="2"] i{width:14px;height:14px}
+.pbsize:hover{background:rgba(255,255,255,.1)}
+.pbsize[aria-pressed="true"]{background:linear-gradient(180deg,rgba(140,200,255,.5),rgba(86,150,230,.32))}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.padbar{background-color:rgba(12,28,66,.94)}}
+@media (max-width:520px){.padbar{flex-wrap:wrap;justify-content:center;width:calc(100% - 16px);overflow:visible}.pbt{width:36px;height:36px}.pbink{width:24px;height:24px}.pbsize{width:28px}.pbsep{display:none}}
+@media (prefers-reduced-motion:reduce){.padbar{animation:none}}
+
+/* Dec 5 (Eddie): on the Live notes page the problem floats over the top-left of a full-height whiteboard, like the
+   lesson card over the board's whiteboard. The card folds to a small tab (js/follow.js). Phones keep the stacked layout. */
+@media (min-width:700px){
+  body.qmode .pcard.qview.lnfloat{position:relative}
+  .lnfloat>.ppaper{flex:1;min-height:0}
+  .lnfloat .ppaper>.pqcard{position:absolute;z-index:3;left:12px;top:12px;width:min(460px,46%);max-height:calc(100% - 90px);overflow:auto;
+    box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14);border:1px solid rgba(8,27,69,.08)}
+  .lnfloat .ppaper>.pqcard .pqleft,.lnfloat .ppaper>.pqcard .pqright{flex:1 1 100%}
+  .lnfloat .ppaper>.pqcard:has(.fig){max-height:calc(100% - 90px)}
+}
+.lnfold{margin-left:auto;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line,#D5DBE6);background:#fff;color:var(--navy,#081B45);font:inherit;font-weight:700;font-size:.85rem;cursor:pointer}
+.pqcard.folded>:not(.pqleft),.pqcard.folded .pqleft>:not(.pqtop){display:none}
+.pqcard.folded{width:auto!important}
+@media (max-width:699px){.lnfold{display:none}}
