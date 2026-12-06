@@ -362,7 +362,13 @@ function stdCards(cls, picked, chips) {
     if (picked.length > 1) {
         picked.forEach((st, k) => { const d = btn(k ? "" : "on", "", () => { const c = strip.children[k]; strip.scrollTo({ left: c.offsetLeft - strip.firstChild.offsetLeft, behavior: "smooth" }); }, "Show " + st.code); dots.appendChild(d); });
         wrap.appendChild(dots);
-        const mark = () => { const w = strip.firstChild.offsetWidth || 1; const k = Math.min(picked.length - 1, Math.round(strip.scrollLeft / (w + 10))); [...dots.children].forEach((d, j) => d.classList.toggle("on", j === k)); stripAt[cls] = strip.scrollLeft; };
+        // Dec 6 audit: the next card peeking at the edge read as "cut off". The edge now fades while more cards wait, and arrows step through them.
+        const go = (dir) => { const w = strip.firstChild.offsetWidth || 1; strip.scrollBy({ left: dir * (w + 10), behavior: "smooth" }); };
+        const prev = btn("wp-scar", "", () => go(-1), "Previous standard"), next = btn("wp-scar", "", () => go(1), "Next standard");
+        prev.innerHTML = IC("chevronLeft"); next.innerHTML = IC("chevronRight"); dots.prepend(prev); dots.append(next);
+        const pips = () => [...dots.children].filter((d) => !d.classList.contains("wp-scar"));
+        const mark = () => { const w = strip.firstChild.offsetWidth || 1; const k = Math.min(picked.length - 1, Math.round(strip.scrollLeft / (w + 10))); pips().forEach((d, j) => d.classList.toggle("on", j === k));
+            const end = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4; wrap.classList.toggle("more", !end); prev.disabled = strip.scrollLeft < 4; next.disabled = end; stripAt[cls] = strip.scrollLeft; };
         strip.addEventListener("scroll", mark, { passive: true });
         requestAnimationFrame(() => { if (stripAt[cls]) strip.scrollLeft = stripAt[cls]; mark(); });
     }

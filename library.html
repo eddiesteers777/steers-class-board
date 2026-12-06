@@ -58,12 +58,14 @@
         function dayDate(week, i) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(week.monday || ""); if (!m) return ""; const d = new Date(+m[1], +m[2] - 1, +m[3] + i); return (d.getMonth() + 1) + "/" + d.getDate(); }
         function isoOf(week, i) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(week.monday || ""); if (!m) return ""; return new Date(+m[1], +m[2] - 1, +m[3] + i).toLocaleDateString("en-CA"); }
 
+        // Dec 6 (audit: Week 6 at the bottom): a saved week isn't in data/library.js, so take its nine weeks from its id (week6 = 2nd, q3w2 = 3rd).
+        function nwOf(id) { const m = /^q(\d)w\d+$/.exec(id || ""); return m ? +m[1] : /^week\d+$/.test(id || "") ? 2 : 0; }
         function draw() {
             const words = $("find").value.toLowerCase().split(/\s+/).filter(Boolean), shelf = $("shelf"); shelf.replaceChildren(); let shown = 0;
             [...$("classTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === pick)));
             const newest = [...WEEKS].reverse(), openId = ((newest.find((w) => [0, 1, 2, 3, 4].some((i) => isoOf(w, i) === todayIso)) || newest.find((w) => isoOf(w, 0) && isoOf(w, 0) <= todayIso) || newest[0]) || {}).id;
             const groups = new Map();   // nine weeks -> weeks, newest first
-            [...WEEKS].reverse().forEach((w) => { const nw = (LIBRARY[w.id] || {}).nineWeeks || 0; if (!groups.has(nw)) groups.set(nw, []); groups.get(nw).push(w); });
+            [...WEEKS].reverse().forEach((w) => { const nw = (LIBRARY[w.id] || {}).nineWeeks || nwOf(w.id); if (!groups.has(nw)) groups.set(nw, []); groups.get(nw).push(w); });
             [...groups.keys()].sort((a, b) => b - a).forEach((nw) => {
                 const sect = el("section", "nw"); if (nw) sect.appendChild(el("h2", null, "Nine weeks " + nw));
                 groups.get(nw).forEach((w) => {

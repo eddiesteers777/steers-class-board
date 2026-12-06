@@ -679,7 +679,7 @@ export async function mountAssign() {
         out.append(act);
         if (S.ask === d.id) out.append(askDelete(d, rows));
         if (d.code && d.status === "open") out.append(liveBar(d, pers));
-        const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + "." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
+        const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + ". It sends again while this page is open." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
         // period tabs
@@ -702,7 +702,7 @@ export async function mountAssign() {
         out.append(skillStrip(d, started));
         // Dec 5: Heatmap (Magma's colors) or the students table
         const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].filter(([v]) => !S.room || ["launch", "heat", "stats"].includes(v)).forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
-        if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names (Student 1, 2, …)", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); vt.append(an); }
+        if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
         out.append(vt);
         out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine) : S.rv === "stats" ? statsView(d, mine, { [S.period]: names }) : S.rv === "launch" ? launchView(d) : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
     }
@@ -931,7 +931,8 @@ export async function mountAssign() {
         who.onchange = () => { S.logWho = who.value; S.logN = 100; draw(); };
         bar.append(who, chk("Wrong answers only", !!S.logWrong, (v) => { S.logWrong = v; S.logN = 100; draw(); }));
         const list = rows.filter((x) => (!S.logWho || x.r.key === S.logWho) && (!S.logWrong || (!x.ok && !x.view)));
-        bar.append(el("small", null, list.length + (list.length === 1 ? " attempt" : " attempts"))); box.append(bar);
+        const nv = list.filter((x) => x.view).length, na = list.length - nv;   // Dec 6 audit: answers and solution views counted apart
+        bar.append(el("small", null, na + (na === 1 ? " answer" : " answers") + (nv ? ", " + nv + (nv === 1 ? " solution" : " solutions") + " viewed" : ""))); box.append(bar);
         if (!list.length) { box.append(el("p", "asNote", rows.length ? "Nothing matches." : "No attempts yet.")); return box; }
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asLogTbl"), hr = el("tr");
         ["Time", "Student", "", "Skill", "Problem", "Answer", "Took", ""].forEach((h) => hr.append(el("th", null, h)));

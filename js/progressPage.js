@@ -269,7 +269,7 @@ export async function mountProgress() {
             else goal.appendChild(el("small", null, r.sets.length ? (3 - r.sets.length) + " more " + (3 - r.sets.length === 1 ? "set" : "sets") + " to set a target" : ""));
             // Dec 2 (audit fix 15): the weakest standard is a quiet tint, not a solid red tag on every row.
             const need = el("div", "pgRowNeed"); need.title = "Lowest standard on the latest scores";
-            need.appendChild(r.weak.length ? el("span", "pgBand soft", r.weak[0].code + " · " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand soft ok", "None below " + pct(cut)) : el("small", null, "No standard scores"));
+            need.appendChild(r.weak.length ? el("span", "pgBand soft", "Lowest: " + r.weak[0].code + " · " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand soft ok", "None below " + pct(cut)) : el("small", null, "No standard scores"));
             const eff = el("div", "pgRowEff"), e = r.effort;
             eff.appendChild(el("small", null, e.games ? e.tries + " tries · " + (e.missed ? "fixed " + e.fixed + " of " + e.missed + " misses" : "no misses") : r.games.played ? r.games.played + (r.games.played === 1 ? " game" : " games") + ", no effort detail" : "–"));
             eff.appendChild(el("small", null, "Solved " + (r.lastSolve ? fmtDay(r.lastSolve) : "–") + " · seen " + (r.lastSeen ? fmtDay(r.lastSeen) : "–")));
@@ -595,7 +595,7 @@ export async function mountProgress() {
         x.cats.forEach((c) => {
             const row = el("div", "rdKCat"), bar = el("div", "rdBar");
             [["secure", "s"], ["developing", "d"], ["notyet", "n"], ["none", "0"]].forEach(([k, z]) => { if (!c[k]) return; const i = el("i", "rd-" + z); i.style.flexGrow = c[k]; bar.appendChild(i); });
-            row.append(el("b", null, c.name), el("small", null, c.pts + " of " + x.bp.total + " pts · " + c.secure + " Secure, " + c.developing + " Developing, " + c.notyet + " Not Yet, " + c.none + " not checked"), bar);
+            row.append(el("b", null, c.name), el("small", null, "worth " + c.pts + " of " + x.bp.total + " test points · " + c.secure + " Secure, " + c.developing + " Developing, " + c.notyet + " Not Yet, " + c.none + " not checked"), bar);
             cats.appendChild(row);
         });
         dlg.appendChild(cats);

@@ -282,7 +282,7 @@
             const list = schedList(), opt = ([id, name]) => { const o = el("option", null, name); o.value = id; return o; };
             $("todaySel").replaceChildren(...list.map(opt)); $("todaySel").value = todayId();
             $("editSel").replaceChildren(...list.map(opt)); if (!schedOf(editId)) editId = "regular"; $("editSel").value = editId;
-            $("aheadSel").replaceChildren(...list.map(opt)); if (!$("aheadDate").value) $("aheadDate").value = todayIso; $("aheadDate").min = todayIso;
+            $("aheadSel").replaceChildren(...list.map(opt)); if (!$("aheadDate").value) { let d = todayIso; for (let n = 0; n < 21 && !schoolDay(d); n++) d = addDays(d, 1); $("aheadDate").value = schoolDay(d) ? d : todayIso; }   // Dec 6 audit: starts on the next school day, not a weekend or day off $("aheadDate").min = todayIso;
             aheadList(); stSums();
         }
         // Planned days: a list of dates that start on a schedule other than Regular.
