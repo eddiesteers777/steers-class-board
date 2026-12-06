@@ -20,7 +20,7 @@ import { allPapers } from "./weekPapers.js?v=9";
 import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=11";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
-import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=11";
+import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=12";
 import { taughtDays, papersOf, keptIds, mergeWeek, redoWords, liveNotes, DAYS as RDAYS } from "./replan.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");

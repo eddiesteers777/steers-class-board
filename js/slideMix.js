@@ -14,7 +14,7 @@
    backgrounds, light or solid blocks on light ones), and a slide with its own fixed text color keeps its background
    when the new one would hide its words. A slide marked kl ("keep this look") is never changed.
 ========================================== */
-import { THEMES, GRADS, PALETTE, inkFor, lum, cleanTheme, themeDark, cleanBg } from "./slides.js?v=9";
+import { THEMES, GRADS, PALETTE, inkFor, lum, cleanTheme, themeDark, cleanBg } from "./slides.js?v=10";
 
 /** A small seeded random number source (mulberry32), so the preview and the fill are the same mix. */
 export function rng(seed) {
