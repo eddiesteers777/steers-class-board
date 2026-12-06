@@ -59,6 +59,13 @@ t("a slide keeps at most 80 pieces, unique ids, notes only when there are some",
     assert.deepEqual(cleanBg({ t: "color", c: "#FFF", p: "grid" }), { t: "color", c: "#fff", p: "grid" });
     assert.deepEqual(cleanBg({ t: "board", p: "grid" }), { t: "board" });
     assert.deepEqual(cleanBg({ t: "grad", g: "nope" }), { t: "grad", g: "sky" });
+    // photo backgrounds (Dec 6): a board photo or a photo of the day; anything else falls back to the board's look; no paper on a photo
+    assert.deepEqual(cleanBg({ t: "photo", ph: "ph-scr-nffc", p: "grid" }), { t: "photo", ph: "ph-scr-nffc" });
+    assert.deepEqual(cleanBg({ t: "photo", ph: "pd-scr" }), { t: "photo", ph: "pd-scr" });
+    assert.deepEqual(cleanBg({ t: "photo", ph: "pd-all" }), { t: "photo", ph: "pd-all" });
+    assert.deepEqual(cleanBg({ t: "photo", ph: "my-abc123" }), { t: "board" });
+    assert.deepEqual(cleanBg({ t: "photo", ph: "../../x" }), { t: "board" });
+    assert.deepEqual(cleanBg({ t: "photo" }), { t: "board" });
 });
 t("a lesson keeps at most 40 slides; the index keeps only real lessons", () => {
     const d = cleanDeck({ slides: Array.from({ length: 50 }, (_, i) => ({ id: "s" + i, els: [] })), nod: true });
