@@ -281,3 +281,4 @@
 .wk-whoL{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .wk-whoC{border:1.5px dashed var(--c-line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .wk-whoC small{color:var(--c-mute);font-size:.8rem}
+.wk-who summary{cursor:pointer;padding:2px 0;color:var(--c-ink)}.wk-who summary span{color:var(--c-mute);font-size:.9rem}.wk-who[open] summary{margin-bottom:10px}.wk-who .wk-whoL{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.wk-who .wk-whoC{padding:6px 10px}

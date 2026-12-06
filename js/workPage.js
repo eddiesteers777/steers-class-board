@@ -149,9 +149,9 @@ function drawWeek() {
         // Dec 5 re-audit: who each paper will be filed under, so the page shows the class, not empty space.
         const names = roster(period);
         if (names.length) {
-            const who = el("section", "wk-empty wk-first wk-who"); who.appendChild(el("h3", null, "Each student's folder (" + names.length + ")"));
-            who.appendChild(el("p", null, "Papers land here by name once a stack is brought in."));
-            const g = el("div", "wk-whoL"); names.forEach((nm) => { const c = el("div", "wk-whoC"); c.append(el("b", null, nm), el("small", null, "no papers yet")); g.appendChild(c); });
+            // Dec 6 audit: 21 "no papers yet" cards was clutter. The folders fold under one line until a stack comes in.
+            const who = el("details", "wk-empty wk-first wk-who"), sm = el("summary"); sm.append(el("b", null, "Each student's folder (" + names.length + ")"), el("span", null, " · empty until a stack is brought in")); who.appendChild(sm);
+            const g = el("div", "wk-whoL"); names.forEach((nm) => { const c = el("div", "wk-whoC"); c.append(el("b", null, nm)); g.appendChild(c); });
             who.appendChild(g); list.appendChild(who);
         }
     }
