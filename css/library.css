@@ -41,3 +41,6 @@
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .ltag{font-size:max(12px,.75rem)}
+
+/* Dec 6 design check, phone: the Files links were 19px tall and close together; each is now a full 44px tap. */
+@media (max-width:720px){.libwk>footer{row-gap:0}.libwk>footer a{display:inline-flex;align-items:center;min-height:44px}}
