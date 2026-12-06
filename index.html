@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=71">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/home.css?v=71">
+    <link rel="stylesheet" href="css/home.css?v=72">
     <link rel="stylesheet" href="css/absences.css?v=5">
     <link rel="stylesheet" href="css/footer.css?v=2">
     <link rel="stylesheet" href="css/skin.css?v=3">
@@ -449,19 +449,22 @@
             const tile = (big, small, cls) => { const d = el("div", "hm-gt" + (cls ? " " + cls : "")); d.appendChild(el("b", null, big)); d.appendChild(el("span", null, small)); G.appendChild(d); };
             const n = dayNumber(t), q = nineWeeksOf(t);
             if (n) tile("Day " + n, "of " + SCHOOL_DAYS.length + " school days", "accent");
-            else { const ev = eventsOn(t).find((e) => e.kind === "off" || e.kind === "work"); tile(ev ? ev.text : "No school today", "next school day " + (SCHOOL_DAYS.find((d) => d > t) ? short(SCHOOL_DAYS.find((d) => d > t)) : "after the summer"), "accent"); }
+            // Dec 6 audit: on a day off the top of Home already says "No school today", so this tile is left out.
             if (q) tile(daysLeftInNineWeeks(t) + " days", "left in the " + ORD[q.n] + " " + TERM_NAME + " (ends " + short(q.end, { month: "short", day: "numeric" }) + ")");
             const nb = nextBreak(t);
             if (nb) tile(nb.ev.text, (nb.ev.start === nb.ev.end ? short(nb.ev.start, { weekday: "short", month: "short", day: "numeric" }) : short(nb.ev.start, { month: "short", day: "numeric" }) + " to " + short(nb.ev.end, { month: "short", day: "numeric" })) + " · " + nb.days + " school day" + (nb.days === 1 ? "" : "s") + " until then");
             // This week, per class: unit or focus from the Planner, else the Library label; teaching marks from Standards.
             const mon = mondayOf(t), wk = WEEKS.find((w) => w.monday === mon), lib = wk && LIBRARY[wk.id] && LIBRARY[wk.id].units || {};
             const box = el("div", "hm-week"); box.appendChild(el("h2", null, "This week"));
+            const unitOf = (id) => (plans && plans.weeks && plans.weeks[mon] && plans.weeks[mon].c && plans.weeks[mon].c[id]) || lib[id] || "";
+            const noUnits = !CLS.some(([id]) => unitOf(id));   // Dec 6 audit: one line, not "No unit set yet" on every class
+            if (noUnits) { const nu = el("p", "hm-nounit"); nu.append("No units set for this week. "); const a = el("a", null, "Set them in the Planner"); a.href = "planner.html?view=week&date=" + mon; nu.append(a); box.appendChild(nu); }
             const row = el("div", "hm-weekrow");
             CLS.forEach(([id, label]) => {
                 const c = el("a", "hm-wk"); c.href = "planner.html?view=week&date=" + mon;
                 c.appendChild(el("i", null, label));
-                const unit = (plans && plans.weeks && plans.weeks[mon] && plans.weeks[mon].c && plans.weeks[mon].c[id]) || lib[id] || "";
-                c.appendChild(el("b", unit ? null : "none", unit || "No unit set yet"));
+                const unit = unitOf(id);
+                if (unit || !noUnits) c.appendChild(el("b", unit ? null : "none", unit || "No unit set yet"));
                 const teach = Object.entries((progress && progress[id]) || {}).filter(([, v]) => v && v.s === "teaching").map(([k]) => k);
                 c.appendChild(el("span", null, teach.length ? "Teaching " + teach.slice(0, 4).join(", ") + (teach.length > 4 ? "…" : "") : (progress ? "No standards marked teaching" : "")));
                 row.appendChild(c);
