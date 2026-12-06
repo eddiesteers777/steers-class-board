@@ -25,7 +25,8 @@ import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, swatchBg } from "./panelStyle.js?v=3";
 import { newItem, geom, MENU as MATH_MENU, parseStep, compileExpr, PLOT } from "./mathTools.js?v=1";
 import { STICKER_SETS, WORDS, WORD_COLORS, stickerFace } from "./stickers.js?v=1";
-import { gradOf, lookSeal, themeCols, photoPicker, photoBrowseTo, bgName, dailyPhoto } from "./panels.js?v=58";
+import { gradOf, lookSeal, themeCols, photoPicker, photoBrowseTo, bgName, dailyPhoto, photoGroupKey, LOOK_PHOTOS, PHOTO_SECTIONS } from "./panels.js?v=58";
+import { MIXES, MAX_MIXES, makeWeek, putDay, recipeOf, cleanMix, cleanMixes, themeFits } from "./slideMix.js?v=1";
 
 const PAGE = Math.random().toString(36).slice(2, 10);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -92,6 +93,7 @@ const IC = {
     every: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
     swatch: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>', fade: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15 15 3M3 21 21 3M9 21 21 9" opacity=".55"/>',
     pen: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/>',
 };
 const icon = (k) => svg(IC[k] || IC.more);
 
@@ -131,7 +133,16 @@ function restore(json) {
     if (!S0()) pickFirst();
     draw();
 }
-function undo() { if (editing) finishEdit(); if (!hist.length) return toast("Nothing to undo"); fut.push(snapshot()); restore(hist.pop()); lastTag = ""; }
+function undo() {
+    if (editing) finishEdit(); if (!hist.length) return toast("Nothing to undo");
+    const top = hist[hist.length - 1];
+    if (top.indexOf('"W":') >= 0) {   // a Week mix: put every day back; no redo for it
+        hist.pop(); const st = JSON.parse(top).W; mix.undo = null; mix.done = "";
+        restoreWeek(st).then((ok) => { if (ok) toast("Every day is back the way it was."); if (!S0()) pickFirst(); draw(); });
+        lastTag = ""; return;
+    }
+    fut.push(snapshot()); restore(hist.pop()); lastTag = "";
+}
 function redo() { if (editing) finishEdit(); if (!fut.length) return toast("Nothing to redo"); hist.push(snapshot()); restore(fut.pop()); lastTag = ""; }
 /** Change the open slide: one undo step, saved soon, drawn again. */
 function change(fn, tag) {
@@ -1076,7 +1087,7 @@ function addBlock(kind) {
    A pick changes the slide at once and the panel stays open, so a teacher can try a few; the footer keeps "every slide of this
    day" in reach without scrolling, and a "Now" line says what the slide wears. The photos are the Board Builder's own picker
    (js/panels.js photoPicker): one list, the same groups, names, photographers and licences. ---------- */
-let lookTab = 0, bgKind = "", thKind = "ready", photoFirst = true;
+let lookTab = 0, bgKind = "", thKind = "ready", photoFirst = true, lookShow = null;
 /** Change the open slide without drawing the tool bar again, so an open Look panel stays where it is (one Undo step each). */
 function quietChange(fn) {
     const s = S0(); if (!s || !canEdit(cur.key)) return false;
@@ -1091,9 +1102,11 @@ function lookMenu(p) {
     const show = (i) => {
         lookTab = i;
         [...tabs.children].forEach((b, j) => { b.classList.toggle("on", i === j); b.setAttribute("aria-selected", String(i === j)); });
-        body.textContent = ""; foot.textContent = ""; (i ? bgMenu : themeMenu)(body, foot); body.scrollTop = 0;
+        body.textContent = ""; foot.textContent = ""; foot.className = "slkfoot"; [themeMenu, bgMenu, mixMenu][i](body, foot); body.scrollTop = 0;
     };
-    [["theme", "Theme", "How this slide's glass blocks look"], ["bg", "Background", "Photos, colors and gradients behind the slide"]].forEach(([ic, n, t], i) => {
+    lookShow = show;
+    [["theme", "Theme", "How this slide's glass blocks look"], ["bg", "Background", "Photos, colors and gradients behind the slide"],
+        ["shuffle", "Week mix", "Fill Monday to Friday with photos, colors, gradients and themes"]].forEach(([ic, n, t], i) => {
         const b = btn("slktab", icon(ic) + "<span>" + n + "</span>", () => show(i), t); b.setAttribute("role", "tab"); tabs.appendChild(b);
     });
     head.append(tabs, btn("slkx", icon("close"), () => closePop(), "Close"));
@@ -1123,6 +1136,7 @@ function themeMenu(p, foot) {
     const now = el("div", "slknow"); now.append(el("span", "slknowl", "Now"), el("b", null, nowName)); p.appendChild(now);
     kindRow(p, [["ready", "Ready-made", "theme"], ["own", "Make your own", "pen"]], thKind, (k) => { thKind = k; redo(); });
     if (thKind === "ready") {
+        shuffleBar(p, "theme", redo);
         p.appendChild(el("p", "spnote", "The look of this slide's glass blocks. Tap one to try it."));
         const hasGl = s.els.some((e) => e.gl);
         if (!hasGl && !themeSample) themeSample = gridSlide("bigside");
@@ -1722,6 +1736,7 @@ function bgMenu(p, foot) {
     if (bg.t !== "board") now.appendChild(btn("spchip slkreset", "Use the board's look", () => setBg({ t: "board" }), "Show the board's own colors and background behind this slide"));
     p.appendChild(now);
     kindRow(p, [["photo", "Photos", "pic"], ["color", "Colors", "swatch"], ["grad", "Gradients", "fade"]], bgKind, (k) => { bgKind = k; redo(); });
+    shuffleBar(p, bgKind, redo);
     if (bgKind === "photo") {
         // The Board Builder's own photo picker, so both pages show the same photos (and credits) from one list
         const cur1 = bg.t === "photo" ? bg.ph : "", lk = (A && A.S && A.S.look) || {};
@@ -1745,6 +1760,283 @@ function bgMenu(p, foot) {
         const pr = el("div", "srow"); PATTERNS.forEach(([id, name]) => pr.appendChild(btn("spchip" + ((bg.p || "") === id ? " on" : ""), name, () => { const nb = Object.assign({}, bg); if (id) nb.p = id; else delete nb.p; setBg(nb); }))); p.appendChild(pr);
     }
     foot.appendChild(btn("spi slkall", icon("every") + "<span>Use this background on every slide of this day</span>", () => { closePop(); const s1 = S0() || s; setBg(JSON.parse(JSON.stringify(s1.bg || { t: "board" })), true); toast("Every slide here has this background now."); }));
+}
+/* ---------- Shuffle and Week mix (Dec 6, Eddie: "a randomization selection inside of look for each photos, color, and gradient",
+   "a mass background and theme selection... on all the different pages Monday-Friday... multiple types of generations", and
+   "a way for people to create unique and personalized generations"). Shuffle sits under each kind in Theme and Background: this
+   slide, this day, or the whole week (which opens Week mix with just that kind). Week mix is Look's third tab: pick a mix (ready-made
+   or one of the teacher's own), see the whole week as it would look, tap a slide to keep the look it has, then Fill the week.
+   One Undo puts every day back. The looks come from js/slideMix.js, which only uses the photos, gradients, colors and themes the
+   slides already have, and keeps words readable. ---------- */
+const photoList = () => LOOK_PHOTOS.map((x) => [x[0], x[2]]);
+const groupNames = () => PHOTO_SECTIONS.flatMap((s) => s[1]);
+const SHUF = { theme: "themes", photo: "photos", color: "colors", grad: "gradients" };
+/** A new pick of one kind for one slide, never the one it has now. r: a random source; avoid: picks to skip (the slide before's). */
+function shuffleOne(sl, kind, r, avoid) {
+    const any = (list) => { const ok = list.filter((x) => !(avoid || []).includes(x)); const from = ok.length ? ok : list; return from[Math.floor(r() * from.length) % from.length]; };
+    const bg = sl.bg || { t: "board" }, keepP = bg.t !== "photo" && bg.p ? { p: bg.p } : {};
+    if (kind === "photo") {
+        const g = photoGroupKey(), list = LOOK_PHOTOS.filter((x) => !g || g === "day" || g === "mine" || x[2] === g).map((x) => x[0]);
+        const id = any(list.filter((x) => !(bg.t === "photo" && bg.ph === x))); if (id) sl.bg = { t: "photo", ph: id }; return id;
+    }
+    if (kind === "color") { const c = any(PALETTE.map((x) => x[0]).filter((x) => !(bg.t === "color" && bg.c === x))); sl.bg = Object.assign({ t: "color", c }, keepP); return c; }
+    if (kind === "grad") { const g = any(GRADS.map((x) => x[0]).filter((x) => !(bg.t === "grad" && bg.g === x))); sl.bg = Object.assign({ t: "grad", g }, keepP); return g; }
+    const now = themeId(sl.th), id = any(THEMES.map((x) => x[0]).filter((x) => x !== "panels" && x !== now && themeFits(x, bg)));
+    const th = cleanTheme((THEMES.find((x) => x[0] === id) || [])[2]); if (th) sl.th = th; return id;
+}
+/** The Shuffle row under a kind: this slide, this day's slides (each its own), or the whole week in Week mix. */
+function shuffleBar(host, kind, redo) {
+    const bar = el("div", "slkshuf");
+    bar.appendChild(el("span", "slkshufl")).innerHTML = icon("shuffle") + "<span>Shuffle " + SHUF[kind] + "</span>";
+    const r = () => Math.random();
+    bar.appendChild(btn("spchip", "This slide", () => { if (quietChange((sl) => shuffleOne(sl, kind, r))) redo(); }, "A new " + SHUF[kind].replace(/s$/, "") + " for this slide"));
+    bar.appendChild(btn("spchip", DAYS[lesson.day], () => {
+        const d = deckOf(cur.key); if (!d || !canEdit(cur.key)) return;
+        before(); let last = [], n = 0;
+        d.slides.forEach((sl) => { if (sl.kl) return; last = [shuffleOne(sl, kind, r, last)]; n++; });
+        dirty(cur.key); drawFilm(); drawCanvas(); status(); enableUndo(); redo();
+        toast(n ? "Each of " + (cur.key === DAILY ? "the every-day" : DAYS[lesson.day] + "'s") + " slides has a new " + SHUF[kind].replace(/s$/, "") + "." : "Every slide here keeps its look.");
+    }, "A different " + SHUF[kind].replace(/s$/, "") + " on each of " + DAYS[lesson.day] + "'s slides"));
+    if (cur.key !== DAILY) bar.appendChild(btn("spchip", "Whole week", () => {
+        const g = photoGroupKey(), gname = (groupNames().find((x) => x[0] === g) || [])[1];
+        const rec = kind === "theme" ? { th: "fit", per: "slide" } : kind === "photo" ? { ph: gname ? [g] : "all", per: "slide" } : kind === "color" ? { c: PALETTE.map((x) => x[0]), per: "slide" } : { g: GRADS.map((x) => x[0]), per: "slide" };
+        mix.adhoc = { n: kind === "photo" && gname ? gname + " photos" : "Just " + SHUF[kind], sub: "Shuffled across the week", rec };
+        mix.style = "adhoc"; mix.per = ""; mix.what = kind === "theme" ? "th" : "bg"; mix.done = ""; mix.seed = 1 + Math.floor(Math.random() * 1e9);
+        if (lookShow) lookShow(2);
+    }, "Open Week mix with " + SHUF[kind] + " shuffled across Monday to Friday"));
+    host.appendChild(bar);
+}
+function enableUndo() { const u = [...document.querySelectorAll("#slTools .tb")].find((x) => /^Undo/.test(x.title || "")); if (u) u.disabled = false; }
+
+const mix = { style: "photos", adhoc: null, per: "", what: "both", days: [true, true, true, true, true], all: false, seed: 0,
+    keep: {}, wk: {}, wkSig: "", wkLoad: 0, busy: false, undo: null, done: "", edit: null, mine: null, mineAt: 0 };
+const MIX_KEY = "anchorboard-slidemix";
+/** The teacher's own mixes: on this device straight away, then the account's copy (settings/slidemix). */
+function loadMine(after) {
+    if (mix.mine) return;
+    try { mix.mine = cleanMixes(JSON.parse(localStorage.getItem(MIX_KEY) || "null"), groupNames().map((x) => x[0])); } catch (e) { mix.mine = []; }
+    if (A && A.guest && A.guest()) return;
+    readOnce("settings/slidemix").then((d) => {
+        if (!d || !Array.isArray(d.mixes) || (d.at || 0) <= mix.mineAt) return;
+        mix.mine = cleanMixes(d, groupNames().map((x) => x[0])); mix.mineAt = d.at || 0;
+        try { localStorage.setItem(MIX_KEY, JSON.stringify({ mixes: mix.mine, at: mix.mineAt })); } catch (e) { /* fine */ }
+        if (after) after();
+    });
+}
+function saveMine() {
+    mix.mineAt = Date.now(); const body = { mixes: mix.mine, at: mix.mineAt };
+    try { localStorage.setItem(MIX_KEY, JSON.stringify(body)); } catch (e) { /* fine */ }
+    if (!(A && A.guest && A.guest())) A.store().save("settings/slidemix", body).catch(() => toast("Saved on this computer. It goes to your account when the wifi is back."));
+}
+/** This class's five days of slides, for the preview: the ones open here, and the rest read once. */
+function loadWeek(after) {
+    const sig = lesson.week + "|" + lesson.cls;
+    if (mix.wkSig !== sig) { mix.wkSig = sig; mix.wk = {}; mix.keep = {}; }
+    for (let d = 0; d < 5; d++) {
+        const key = deckKey(lesson.week, lesson.cls, d);
+        if (decks[key] && decks[key].ready) { mix.wk[key] = deckOf(key); continue; }
+        if (key in mix.wk) continue;
+        mix.wk[key] = "loading"; mix.wkLoad++;
+        readOnce("slides/" + key).then((data) => { mix.wk[key] = data === undefined ? "failed" : cleanDeck(data); mix.wkLoad--; if (after) after(); });
+    }
+}
+const weekDeck = (d) => { const key = deckKey(lesson.week, lesson.cls, d); return decks[key] && decks[key].ready ? deckOf(key) : mix.wk[key]; };
+const mixRecipe = () => (mix.style === "adhoc" && mix.adhoc ? mix.adhoc.rec : recipeOf(mix.style, mix.mine));
+const mixPer = () => mix.per || mixRecipe().per || "slide";
+function mixLooks() {
+    const counts = [0, 1, 2, 3, 4].map((d) => { const k = weekDeck(d); return k && k.slides ? k.slides.length : 0; });
+    return makeWeek(mixRecipe(), { days: mix.days, counts, photos: photoList(), seed: mix.seed, what: mix.what, per: mixPer() });
+}
+const kept = (key, s) => { const o = mix.keep[key + "|" + s.id]; return o === undefined ? !!s.kl : o; };
+/** Five little backgrounds that show what a mix makes. */
+function mixStrip(rec, cls) {
+    const strip = el("span", cls || "smixs");
+    makeWeek(rec, { seed: 11, photos: photoList(), per: rec.per === "week" ? "week" : "day" }).forEach((day) => {
+        const lk = day[0] || {}, sw = bgSwatch(lk.bg || { t: "board" }, "smixsw");
+        if (lk.th) { const b = el("span", "smixgl"); b.style.background = swatchBg(lk.th.c, themeCols(((A && A.S && A.S.look) || {}).theme || "navy")); b.style.opacity = String(Math.max(0.55, lk.th.o / 100)); sw.appendChild(b); }
+        strip.appendChild(sw);
+    });
+    return strip;
+}
+const PER_WORDS = { slide: "A new look on each slide", day: "One look each day", week: "One look all week" };
+function mixMenu(p, foot) {
+    const redo = () => { if (!p.isConnected) return; const top = p.scrollTop; p.textContent = ""; foot.textContent = ""; foot.className = "slkfoot"; mixMenu(p, foot); p.scrollTop = top; };
+    if (!mix.seed) mix.seed = 1 + Math.floor(Math.random() * 1e9);
+    loadMine(redo); loadWeek(redo);
+    if (mix.edit) return mixBuilder(p, foot, redo);
+    const w = weekObj(), classes = Object.keys((w && w.classes) || {});
+    if (mix.done) {
+        const d = el("div", "slkdone"); d.appendChild(el("span", "slkdonet")).innerHTML = icon("check") + "<span>" + mix.done + "</span>";
+        if (mix.undo) d.appendChild(btn("spchip", "Undo", () => undoWeek(redo), "Put every day back the way it was"));
+        p.appendChild(d);
+    }
+    // 1. which mix
+    p.appendChild(el("p", "sph", "Pick a mix"));
+    const g = el("div", "smixgrid"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Mixes");
+    const card = (id, name, sub, rec, mine) => {
+        const wrap = el("div", "smixw"), on = mix.style === id;
+        const b = btn("smixc" + (on ? " on" : ""), "", () => { mix.style = id; if (id !== "adhoc") mix.adhoc = null; mix.per = ""; mix.done = ""; if (id !== "adhoc") mix.what = "both"; redo(); }, name + ": " + sub);
+        b.setAttribute("aria-pressed", String(on));
+        const tx = el("span", "smixtx"); tx.append(el("b", null, name), el("small", null, sub));
+        b.append(mixStrip(rec), tx); wrap.appendChild(b);
+        if (mine) wrap.appendChild(btn("smixed", icon("pen"), () => { mix.edit = JSON.parse(JSON.stringify(mine)); redo(); }, "Change " + name));
+        g.appendChild(wrap);
+    };
+    if (mix.adhoc) card("adhoc", mix.adhoc.n, mix.adhoc.sub, mix.adhoc.rec);
+    MIXES.forEach(([id, name, sub, rec]) => card(id, name, sub, rec));
+    (mix.mine || []).forEach((m) => card(m.id, m.n, PER_WORDS[m.per] || "", m, m));
+    if ((mix.mine || []).length < MAX_MIXES) {
+        const wrap = el("div", "smixw"), b = btn("smixc smixnew", "", () => { mix.edit = { n: "", ph: [], g: [], c: [], th: "fit", per: "slide" }; redo(); }, "Make your own mix");
+        b.appendChild(el("span", "smixplus")).innerHTML = icon("plus");
+        const tx = el("span", "smixtx"); tx.append(el("b", null, "Make your own"), el("small", null, "Pick the photos, colors and themes"));
+        b.appendChild(tx); wrap.appendChild(b); g.appendChild(wrap);
+    }
+    p.appendChild(g);
+    // 2. what it changes, and where
+    const opts = el("div", "smixopts");
+    const opt = (label, list, on, pick) => { const r = el("div", "smixopt"); r.appendChild(el("span", "smixol", label)); kindRow(r, list, on, pick); opts.appendChild(r); return r; };
+    const dr = el("div", "smixopt"); dr.appendChild(el("span", "smixol", "Days"));
+    const ds = el("div", "slkseg smixdays");
+    DK.forEach((n, i) => { const b = btn("slksegb" + (mix.days[i] ? " on" : ""), "<span>" + n + "</span>", () => { mix.days[i] = !mix.days[i]; if (!mix.days.some(Boolean)) mix.days[i] = true; mix.done = ""; redo(); }, DAYS[i]); b.setAttribute("aria-pressed", String(mix.days[i])); ds.appendChild(b); });
+    dr.appendChild(ds); opts.appendChild(dr);
+    opt("Change", [["both", "Both"], ["bg", "Backgrounds"], ["th", "Themes"]], mix.what, (k) => { mix.what = k; mix.done = ""; redo(); });
+    opt("New look", [["slide", "Each slide"], ["day", "Each day"], ["week", "All week"]], mixPer(), (k) => { mix.per = k; mix.done = ""; redo(); });
+    if (classes.length > 1) opt("Classes", [["one", (w.classes[lesson.cls] && w.classes[lesson.cls].label) || "This class"], ["all", "All " + classes.length + " classes"]], mix.all ? "all" : "one", (k) => { mix.all = k === "all"; mix.done = ""; redo(); });
+    p.appendChild(opts);
+    // 3. the week as it would look
+    p.appendChild(el("p", "sph", "Your week"));
+    p.appendChild(el("p", "spnote", "Tap a slide to keep the look it has now. Every-day slides keep theirs."));
+    const looks = mixLooks(), vo = viewOpts({ edit: false, mark: false });
+    let total = 0;
+    for (let d = 0; d < 5; d++) {
+        const key = deckKey(lesson.week, lesson.cls, d), dk = weekDeck(d), row = el("div", "smixday" + (mix.days[d] ? "" : " off"));
+        const n = dk && dk.slides ? dk.slides.length : 0;
+        const hd = el("div", "smixdh"); hd.append(el("b", null, DK[d]), el("small", null, !mix.days[d] ? "Left as it is" : dk === "loading" ? "Getting…" : dk === "failed" ? "Not reached" : n ? n + (n === 1 ? " slide" : " slides") : "No slides yet"));
+        row.appendChild(hd);
+        const strip = el("div", "smixthumbs");
+        if (n) {
+            dk.slides.slice(0, 8).forEach((s, i) => {
+                const keep = kept(key, s), c = JSON.parse(JSON.stringify(s));
+                if (mix.days[d] && !keep) { delete c.kl; putDay({ slides: [c] }, [looks[d][i % looks[d].length]]); }
+                const b = btn("smixt" + (keep ? " kept" : ""), "", () => { mix.keep[key + "|" + s.id] = !keep; mix.done = ""; redo(); }, (keep ? "Kept as it is. Tap to mix it too: " : "Tap to keep this look: ") + slideName(s));
+                b.setAttribute("aria-pressed", String(keep));
+                b.appendChild(thumb(c, vo, 104));
+                if (keep) b.appendChild(el("span", "smixlock")).innerHTML = icon("lock");
+                strip.appendChild(b);
+                if (mix.days[d] && !keep) total++;
+            });
+            if (n > 8) { strip.appendChild(el("span", "smixmore", "+" + (n - 8))); if (mix.days[d]) total += dk.slides.slice(8).filter((s) => !kept(key, s)).length; }
+        } else if (mix.days[d] && looks[d][0]) {
+            const sw = bgSwatch(looks[d][0].bg || { t: "board" }, "smixempty"); sw.appendChild(el("span", null, "Nothing to fill")); strip.appendChild(sw);
+        }
+        row.appendChild(strip); p.appendChild(row);
+    }
+    // footer: shuffle again, fill
+    foot.className = "slkfoot smixfoot";
+    foot.appendChild(btn("spi smixagain", icon("shuffle") + "<span>Shuffle again</span>", () => { mix.seed = 1 + Math.floor(Math.random() * 1e9); mix.done = ""; redo(); }, "A new mix of the same kind"));
+    const on = mix.days.filter(Boolean).length;
+    const fill = btn("smixgo", mix.busy ? "Filling…" : on === 5 ? "Fill the week" : "Fill " + on + (on === 1 ? " day" : " days"), () => fillWeek(redo),
+        "Put these looks on " + (mix.all ? "every class's" : "this class's") + " slides" + (on === 5 ? ", Monday to Friday" : ""));
+    fill.disabled = mix.busy || mix.wkLoad > 0 || (!total && !mix.all);
+    foot.appendChild(fill);
+}
+/** Put the mix on the slides: this class (or every class), the days picked. One Undo (here, or the dock's) puts it all back. */
+async function fillWeek(redo) {
+    const w = weekObj(); if (!w || mix.busy) return;
+    mix.busy = true; redo(); await flush();
+    const looks = mixLooks(), classes = mix.all ? Object.keys(w.classes) : [lesson.cls], stash = {};
+    let changed = 0, keptN = 0, words = 0, fail = 0; const daysDone = new Set(), clsDone = new Set();
+    for (const c of classes) for (let d = 0; d < 5; d++) {
+        if (!mix.days[d]) continue;
+        const key = deckKey(w.id, c, d), live = !!(decks[key] && decks[key].ready);
+        if (live && !canEdit(key)) { fail++; continue; }
+        const data = live ? deckOf(key) : await readOnce("slides/" + key);
+        if (data === undefined) { fail++; continue; }
+        if (!data || !Array.isArray(data.slides) || !data.slides.length) continue;
+        stash[key] = JSON.parse(JSON.stringify(live ? data : cleanDeck(data))); if (data.nod) stash[key].nod = true;
+        const dk = live ? decks[key].deck : cleanDeck(data); if (data.nod) dk.nod = true;
+        dk.slides.forEach((s) => { const o = mix.keep[key + "|" + s.id]; if (o === true) s.kl = true; else if (o === false) delete s.kl; });
+        const r = putDay(dk, looks[d]); changed += r.changed; keptN += r.kept; words += r.words;
+        if (r.changed) { daysDone.add(d); clsDone.add(c); }
+        if (live) { dirty(key); continue; }
+        try { await A.store().save("slides/" + key, Object.assign(dk, { at: Date.now(), by: PAGE })); idx.n[key] = countShown(dk); idxDirty = true; }
+        catch (e) { fail++; delete stash[key]; }
+    }
+    if (Object.keys(stash).length) {
+        const lk = lessonKey();
+        hist.push(JSON.stringify({ key: lk, L: stash[lk] || deckOf(lk), D: deckOf(DAILY), cur, sel, W: stash })); if (hist.length > 120) hist.shift(); fut = [];
+        mix.undo = stash;
+    }
+    saveIndex(); mix.busy = false; mix.keep = {};
+    const nd = daysDone.size;
+    mix.done = changed ? "Filled " + changed + (changed === 1 ? " slide" : " slides") + " on " + nd + (nd === 1 ? " day" : " days") + (clsDone.size > 1 ? " in " + clsDone.size + " classes" : "") + "." +
+        (keptN ? " Kept " + keptN + " as " + (keptN === 1 ? "it was" : "they were") + "." : "") + (words ? " " + words + " kept " + (words === 1 ? "its" : "their") + " background so the words stay easy to read." : "") +
+        (fail ? " " + fail + (fail === 1 ? " day" : " days") + " could not be reached; try again." : "")
+        : fail ? "Not filled. Your saved slides could not be reached; try again." : "Nothing to fill: those days have no slides yet.";
+    drawFilm(); drawCanvas(); drawDays(); status(); enableUndo(); redo();
+}
+/** Put back every day a Week mix changed. */
+async function restoreWeek(stash) {
+    for (const key of Object.keys(stash || {})) {
+        const d = cleanDeck(stash[key]); if (stash[key].nod) d.nod = true;
+        if (decks[key] && decks[key].ready) { decks[key].deck = d; dirty(key); continue; }
+        try { await A.store().save("slides/" + key, Object.assign(d, { at: Date.now(), by: PAGE })); idx.n[key] = countShown(d); idxDirty = true; } catch (e) { toast("Some days could not be put back. Try Undo again."); return false; }
+        delete mix.wk[key];
+    }
+    saveIndex(); return true;
+}
+async function undoWeek(redo) {
+    if (!mix.undo) return;
+    const st = mix.undo; mix.undo = null;
+    const i = hist.map((h) => h.indexOf('"W":') >= 0).lastIndexOf(true); if (i >= 0) hist.splice(i, 1);
+    if (!S0()) pickFirst();
+    if (await restoreWeek(st)) { mix.done = "The week is back the way it was."; toast("Every day is back the way it was."); }
+    if (!S0()) pickFirst();
+    drawFilm(); drawCanvas(); drawDays(); status(); if (redo) redo();
+}
+/** Make your own mix: a name, any photo groups, gradients, colors and themes, and how often the look changes. */
+function mixBuilder(p, foot, redo) {
+    const m = mix.edit, has = (list, x) => list.includes(x), flip = (list, x) => { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); else list.push(x); };
+    const preview = el("div", "smixprev"), paint = () => { preview.textContent = ""; preview.append(el("span", "smixol", "Sample"), mixStrip(cleanMix(m, groupNames().map((x) => x[0])) || m, "smixs big")); };
+    const again = () => { const top = p.scrollTop; p.textContent = ""; foot.textContent = ""; mixBuilder(p, foot, redo); p.scrollTop = top; };
+    p.appendChild(el("p", "sph", m.id ? "Change your mix" : "Make your own mix"));
+    const nl = el("label", "smixname"); nl.appendChild(el("span", null, "Name"));
+    const inp = el("input"); inp.maxLength = 24; inp.placeholder = "Soccer Fridays"; inp.value = m.n || ""; inp.oninput = () => { m.n = inp.value; };
+    nl.appendChild(inp); p.appendChild(nl);
+    paint(); p.appendChild(preview);
+    p.appendChild(el("p", "sph", "Photos"));
+    const pr = el("div", "srow");
+    groupNames().forEach(([k, n]) => { const b = btn("spchip" + (has(m.ph, k) ? " on" : ""), n, () => { flip(m.ph, k); again(); }); b.setAttribute("aria-pressed", String(has(m.ph, k))); pr.appendChild(b); });
+    p.appendChild(pr);
+    p.appendChild(el("p", "sph", "Gradients"));
+    const gr = el("div", "sgrads");
+    GRADS.forEach(([id, name]) => { const b = btn("sgrad" + (has(m.g, id) ? " on" : ""), "", () => { flip(m.g, id); again(); }, name); b.style.background = gradCss(id); b.setAttribute("aria-pressed", String(has(m.g, id))); gr.appendChild(b); });
+    p.appendChild(gr);
+    p.appendChild(el("p", "sph", "Colors"));
+    const cr = el("div", "ssw");
+    PALETTE.forEach(([c, n]) => { const b = btn("spsw" + (has(m.c, c) ? " on" : ""), "", () => { flip(m.c, c); again(); }, n); b.style.background = c; b.setAttribute("aria-pressed", String(has(m.c, c))); cr.appendChild(b); });
+    p.appendChild(cr);
+    p.appendChild(el("p", "sph", "Themes"));
+    const tr = el("div", "srow"), fit = m.th === "fit";
+    tr.appendChild(btn("spchip" + (fit ? " on" : ""), "Any that read well", () => { m.th = "fit"; again(); }, "Each slide gets a theme that reads well on its background"));
+    THEMES.filter((x) => x[0] !== "panels").forEach(([id, name]) => { const on = !fit && has(m.th, id); tr.appendChild(btn("spchip" + (on ? " on" : ""), name, () => { if (fit) m.th = []; flip(m.th, id); if (!m.th.length) m.th = "fit"; again(); })); });
+    p.appendChild(tr);
+    p.appendChild(el("p", "sph", "New look"));
+    kindRow(p, [["slide", "Each slide"], ["day", "Each day"], ["week", "All week"]], m.per, (k) => { m.per = k; again(); });
+    p.appendChild(el("p", "spnote", m.ph.length + m.g.length + m.c.length ? "Each slide gets a theme that reads well on what is behind it." : "No photos, gradients or colors picked: this mix changes themes only."));
+    foot.className = "slkfoot smixfoot";
+    if (m.id) foot.appendChild(btn("spi smixdel", icon("trash") + "<span>Delete</span>", (e, b) => {
+        if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.lastChild.textContent = "Delete this mix?"; return; }
+        mix.mine = mix.mine.filter((x) => x.id !== m.id); saveMine(); if (mix.style === m.id) mix.style = "photos"; mix.edit = null; redo();
+    }, "Delete this mix"));
+    foot.appendChild(btn("spi smixagain", "<span>Cancel</span>", () => { mix.edit = null; redo(); }));
+    foot.appendChild(btn("smixgo", "Save mix", () => {
+        const c = cleanMix(Object.assign({}, m, { n: inp.value }), groupNames().map((x) => x[0])); if (!c) return;
+        if (m.id) c.id = m.id;
+        const i = mix.mine.findIndex((x) => x.id === c.id); if (i >= 0) mix.mine[i] = c; else mix.mine.push(c);
+        saveMine(); mix.edit = null; mix.style = c.id; mix.per = ""; mix.what = "both"; mix.done = ""; mix.seed = 1 + Math.floor(Math.random() * 1e9); redo();
+        toast("Saved. " + c.n + " is in your mixes.");
+    }));
 }
 function wordSettings(p, id) {
     const e = byId(id); if (!e) return;

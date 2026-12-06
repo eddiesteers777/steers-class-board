@@ -804,3 +804,84 @@ body.phone .spop.slookpop{height:min(54vh,470px);max-height:none}
   .spop .slkbody .lookbg .lwho{font-size:10px}
   .spop .slkbody .lookcats{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ---------- Week mix (Dec 6, Eddie: "a way to just put a tone of photos and themes on all the different pages Monday-Friday",
+   "a way for people to create unique and personalize generations"). A third Look tab: pick a mix, see the week, fill it, one Undo.
+   The Shuffle row under each kind lives in the Theme and Background tabs. Amber is the one thing to press (DESIGN.md). ---------- */
+.spop .slkshuf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px;padding:8px 8px 8px 10px;border-radius:13px;background:var(--c-bg)}
+.spop .slkshufl{display:inline-flex;align-items:center;gap:6px;margin-right:auto;font:700 .84rem var(--ui);color:var(--c-ink)}
+.spop .slkshufl .ic{width:17px;height:17px;flex:none;color:var(--c-mute)}
+.spop .slkshuf .spchip{min-height:36px}
+.spop .slkdone{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:9px 10px 9px 12px;border-radius:13px;background:var(--k-ok-bg,#E3F5EC);color:var(--k-ok-ink,#1F6B45)}
+.spop .slkdonet{flex:1;display:flex;align-items:flex-start;gap:8px;font:600 .86rem/1.4 var(--ui)}
+.spop .slkdonet .ic{width:18px;height:18px;flex:none;margin-top:1px}
+.spop .slkdone .spchip{flex:none}
+/* the mixes */
+.spop .smixgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:0 0 14px}
+.spop .smixw{position:relative;min-width:0}
+.spop .smixc{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;height:100%;padding:7px 7px 9px;border:1.5px solid var(--c-line);border-radius:13px;background:transparent;color:var(--c-ink);text-align:left;cursor:pointer}
+.spop .smixc:hover{background:var(--c-bg)}
+.spop .smixc.on{background:var(--k-sub);border-color:color-mix(in srgb,var(--gs-sky,#5696E6) 70%,transparent);color:var(--k-ink,var(--c-ink));box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.spop .smixtx{display:flex;flex-direction:column;gap:1px;min-width:0;padding:0 2px}
+.spop .smixtx b{font:700 .9rem var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spop .smixtx small{font-size:max(12px,.74rem);line-height:1.3;color:var(--c-mute)}
+.spop .smixc.on .smixtx small{color:inherit;opacity:.8}
+.spop .smixs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;height:34px}
+.spop .smixs.big{height:52px;gap:5px}
+.spop .smixsw{position:relative;display:block;min-width:0;border-radius:6px;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.spop .smixsw .stagebg{z-index:0}
+.spop .smixgl{position:absolute;z-index:1;left:22%;right:22%;top:30%;bottom:30%;border-radius:3px}
+.spop .smixnew{align-items:center;justify-content:center;min-height:96px;border-style:dashed}
+.spop .smixnew .smixtx{align-items:center;text-align:center}
+.spop .smixplus{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--c-bg);color:var(--c-ink)}
+.spop .smixplus .ic{width:18px;height:18px}
+.spop .smixed{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:10px;background:rgba(10,20,45,.55);color:#fff;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.spop .smixed .ic{width:16px;height:16px}
+/* what it changes, and where */
+.spop .smixopts{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;padding:10px;border-radius:13px;background:var(--c-bg)}
+.spop .smixopt{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px}
+.spop .smixopt .slkseg{margin:0}
+.spop .smixopt .slksegb{min-height:38px;padding:0 8px;overflow:hidden;text-overflow:ellipsis}
+.spop .smixopt .slksegb span{overflow:hidden;text-overflow:ellipsis}
+.spop .smixol{font:700 .7rem var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--c-mute)}
+/* the week as it would look */
+.spop .smixday{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--c-line)}
+.spop .smixday.off{opacity:.45}
+.spop .smixdh{display:flex;flex-direction:column;gap:1px;min-width:0}
+.spop .smixdh b{font:700 .9rem var(--ui)}
+.spop .smixdh small{font-size:max(12px,.74rem);line-height:1.3;color:var(--c-mute)}
+.spop .smixthumbs{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;overscroll-behavior:contain;padding:2px 2px 4px;scrollbar-width:thin}
+.spop .smixt{position:relative;flex:none;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer;line-height:0;box-shadow:0 0 0 1px var(--c-line)}
+.spop .smixt:hover{box-shadow:0 0 0 2px var(--gs-sky,#5696E6)}
+.spop .smixt.kept{box-shadow:0 0 0 2px var(--c-mute)}
+.spop .smixt.kept > :not(.smixlock){opacity:.75}
+.spop .smixlock{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:rgba(10,20,45,.7);color:#fff}
+.spop .smixlock .ic{width:13px;height:13px}
+.spop .smixmore{flex:none;padding:0 6px;font:700 .82rem var(--ui);color:var(--c-mute)}
+.spop .smixempty{position:relative;display:grid;place-items:center;width:104px;height:58px;border-radius:8px;overflow:hidden;isolation:isolate;opacity:.6}
+.spop .smixempty > span:last-child{position:relative;z-index:2;padding:2px 6px;border-radius:6px;background:rgba(10,20,45,.6);color:#fff;font:600 .72rem var(--ui);line-height:1.3}
+.spop .smixempty .stagebg{z-index:0}
+/* footer: shuffle again, fill */
+.spop .slkfoot.smixfoot{display:flex;align-items:center;gap:8px}
+.spop .slkfoot.smixfoot .spi{flex:1;width:auto}
+.spop .smixgo{flex:1.3;min-height:44px;padding:0 16px;border:1px solid #E3A12F;border-radius:12px;background:linear-gradient(180deg,#F7C85C,#F2B33D);color:#3A2600;font:700 .95rem var(--ui);cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.55);white-space:nowrap}
+.spop .smixgo:hover{filter:brightness(1.04)}
+.spop .smixgo:disabled{opacity:.5;cursor:default;filter:none}
+.spop .smixdel{color:var(--k-bad-ink,#A3262C)}
+.spop .smixdel:hover{background:var(--k-bad-bg,#FBE9EA)!important}
+/* make your own */
+.spop .smixname{display:flex;align-items:center;gap:10px;margin:0 2px 10px}
+.spop .smixname span{font:700 .84rem var(--ui);color:var(--c-ink)}
+.spop .smixname input{flex:1;min-width:0;min-height:40px;padding:0 12px;border:1.5px solid var(--c-line);border-radius:10px;background:var(--c-surface);color:var(--c-ink);font:600 .92rem var(--ui)}
+.spop .smixprev{display:flex;flex-direction:column;gap:6px;margin:0 0 8px;padding:10px;border-radius:13px;background:var(--c-bg)}
+@media (max-width:520px){
+  .spop .slktab{gap:5px;padding:0 6px;font-size:.84rem}
+  .spop .slktab .ic{width:16px;height:16px}
+  .spop .smixgrid{grid-template-columns:repeat(2,1fr);gap:6px}
+  .spop .smixopt,.spop .smixday{grid-template-columns:1fr;gap:5px}
+  .spop .smixdays .slksegb{min-height:40px;padding:0 4px;font-size:.8rem}
+  .spop .smixgo{flex:1.6;padding:0 10px}
+  .spop .slkshufl{flex:1 1 100%;margin:0 0 2px}
+  .spop .slkshuf .spchip{flex:1 1 0;padding:5px 6px}
+}
+@media (max-width:379px){.spop .slktab .ic{display:none}}
