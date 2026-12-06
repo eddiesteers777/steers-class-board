@@ -203,7 +203,8 @@ export async function mountFluency() {
 
         // the table
         const wrap = el("div", "asTblWrap"), tbl = el("table", "asTbl"), thead = el("thead"), hr = el("tr");
-        (check ? ["Student", "Status", "Right", "Accurate", "Per minute", "Grade", "Practice", "Clock", ""] : ["Student", "Status", "Runs", "Best run", "Accurate", "Per minute", "Clock"]).forEach((h) => hr.append(el("th", null, h)));
+        // Dec 6 audit: Grade and Practice say what they count.
+        (check ? ["Student", "Status", "Right", "Accurate", "Per minute", "Grade (share of goal)", "Practice runs (best)", "Clock", ""] : ["Student", "Status", "Runs", "Best run", "Accurate", "Per minute", "Clock"]).forEach((h) => { const th = el("th", null, h); if (h.startsWith("Grade")) th.title = goalHint(d); hr.append(th); });
         thead.append(hr); tbl.append(thead);
         const tb = el("tbody");
         mine.forEach((r) => {
