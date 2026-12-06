@@ -284,19 +284,38 @@ const D = () => { const l = L(); return (l && l.days && l.days[S.day]) || null; 
    slides/index which lessons have any. The Slides screen shows them one at a time: Next shows the next piece set to
    appear on Next, then the next slide. S.slide and S.sstep are where the board is. */
 const SL = { idx: cleanIndex(null), daily: null, lesson: null, key: "", ver: 0 };
-let slUnsub = null, slOn = false, slPen = false, slLast = "", slImages = null;
+let slUnsub = null, slOn = false, slWatching = false, slPen = false, slLast = "", slImages = null;
+/* Dec 6 (board first paint): the board drew the lesson from this device's copy at once, but the slides waited for
+   sign-in and three database reads, so a Slides or Spotlight board sat blank for seconds. The slides of the lesson on
+   the board are now kept on the device too ("school-live:" is cleared on sign-out, like the board copy) and drawn at once. */
+const SL_QUICK = "school-live:slides", SLraw = { idx: null, daily: null, lesson: null };
+let slQuickT = 0;
+function slQuickSave() {
+    if (!quickUid || slQuickT) return;
+    slQuickT = setTimeout(() => { slQuickT = 0; if (!SLraw.daily || !SLraw.lesson) return;
+        try { localStorage.setItem(SL_QUICK, JSON.stringify({ uid: quickUid, k: SL.key, idx: SLraw.idx, daily: SLraw.daily, lesson: SLraw.lesson })); } catch (e) { /* too big or storage off: the next load waits for the database */ } }, 800);
+}
+function slQuickLoad(uid) {
+    try {
+        const q = JSON.parse(localStorage.getItem(SL_QUICK) || "null");
+        if (!q || q.uid !== uid || q.k !== lessonKeyNow() || !q.daily || !q.lesson) return;
+        Object.assign(SLraw, { idx: q.idx, daily: q.daily, lesson: q.lesson });
+        SL.idx = cleanIndex(q.idx); SL.daily = cleanDeck(q.daily, SL_MAX_DAILY); SL.lesson = cleanDeck(q.lesson); SL.key = q.k; SL.ver++; slOn = true;
+    } catch (e) { /* a bad copy: wait for the database */ }
+}
 function slStart() {   // after sign-in
-    if (slOn) return; slOn = true;
-    store.watch("slides/" + SL_INDEX, (snap) => { if (snap.pending) return; SL.idx = cleanIndex(snap.exists ? snap.data : null); SL.ver++; slChanged(); }, () => {});
-    store.watch("slides/" + SL_DAILY, (snap) => { if (snap.pending) return; SL.daily = cleanDeck(snap.exists ? snap.data : null, SL_MAX_DAILY); SL.ver++; slChanged(); }, () => { SL.daily = cleanDeck(null); });
+    if (slWatching) return; slOn = true; slWatching = true;
+    store.watch("slides/" + SL_INDEX, (snap) => { if (snap.pending) return; SLraw.idx = snap.exists ? snap.data : null; SL.idx = cleanIndex(SLraw.idx); SL.ver++; slQuickSave(); slChanged(); }, () => {});
+    store.watch("slides/" + SL_DAILY, (snap) => { if (snap.pending) return; SLraw.daily = snap.exists ? snap.data : {}; SL.daily = cleanDeck(snap.exists ? snap.data : null, SL_MAX_DAILY); SL.ver++; slQuickSave(); slChanged(); }, () => { SL.daily = cleanDeck(null); });
     slWatch();
 }
 /** Follow the slides of the lesson on the board now (called on every draw; only a new lesson starts a new watch). */
 function slWatch() {
     if (!slOn) return;
-    const k = lessonKeyNow(); if (k === SL.key) return;
-    SL.key = k; SL.lesson = null; SL.ver++; if (slUnsub) { slUnsub(); slUnsub = null; }
-    slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
+    const k = lessonKeyNow();
+    if (k !== SL.key) { SL.key = k; SL.lesson = null; SLraw.lesson = null; SL.ver++; if (slUnsub) { slUnsub(); slUnsub = null; } }
+    if (!slWatching || slUnsub) return;   // before sign-in: the device's copy only
+    slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SLraw.lesson = snap.exists ? snap.data : {}; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slQuickSave(); slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
 }
 function slChanged() { if (!synced) return; if (S.screen === "deck") sig = ""; if (S.tools.on.slide) layerSig = ""; if (S.screen === "canvas" && spotPanels()) { push(); return; } render(); }
 const slLoaded = () => slOn && SL.key === lessonKeyNow() && !!SL.lesson && !!SL.daily;
@@ -2452,7 +2471,7 @@ export async function startApp(opts) {
     if (quick) {
         applyState(quick);
         if (quick.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); }   // the same new-day rule the saved state gets below
-        lessonKey = lessonKeyNow(); arrived(); setStatus("Syncing\u2026");
+        lessonKey = lessonKeyNow(); slQuickLoad(quickQ.uid); arrived(); setStatus("Syncing\u2026");
     }
     fit(); render();
     if (mode === "remote" && !studio && $("spotApp")) { const sb = $("spotBtn"); if (sb) sb.onclick = () => setRemoteSpot(true); }   // the Board Builder's Spotlight, here
