@@ -14,10 +14,10 @@ import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml,
 import { closeoutItems, drawCloseout } from "./closeout.js?v=4";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=4";
-import { bankFor, openBankPicker } from "./bankPick.js?v=5";
+import { bankFor, openBankPicker } from "./bankPick.js?v=6";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=8";
-import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=10";
+import { allPapers } from "./weekPapers.js?v=9";
+import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=11";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
 import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=11";
