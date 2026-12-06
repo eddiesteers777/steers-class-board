@@ -1285,7 +1285,7 @@ async function openBank(mode) {
 
     let mods;
     try {
-        mods = await Promise.all([import("./stdBank.js?v=7"), import("./weekSheets.js?v=68"), import("../data/standards.js?v=60"),
+        mods = await Promise.all([import("./stdBank.js?v=7"), import("./weekSheets.js?v=69"), import("../data/standards.js?v=60"),
             walk ? import("./walkBank.js?v=15") : null, walk ? import("./stepPlayer.js?v=6") : null]);
     } catch (e) { body.textContent = ""; body.appendChild(el("p", "spk-wait", "The bank didn't load. Check the connection and try again.")); return; }
     const [sb, ws, st, wb, spm] = mods, rich = ws.rich;
