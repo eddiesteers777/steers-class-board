@@ -288,23 +288,50 @@ let slUnsub = null, slOn = false, slWatching = false, slPen = false, slLast = ""
 /* Dec 6 (board first paint): the board drew the lesson from this device's copy at once, but the slides waited for
    sign-in and three database reads, so a Slides or Spotlight board sat blank for seconds. The slides of the lesson on
    the board are now kept on the device too ("school-live:" is cleared on sign-out, like the board copy) and drawn at once. */
-const SL_QUICK = "school-live:slides", SLraw = { idx: null, daily: null, lesson: null };
+const SL_QUICK = "school-live:slides", SL_KEEP = 8, SLraw = { idx: null, daily: null, lesson: null, lessons: {} };
 let slQuickT = 0;
 function slQuickSave() {
     if (!quickUid || slQuickT) return;
     slQuickT = setTimeout(() => { slQuickT = 0; if (!SLraw.daily || !SLraw.lesson) return;
-        try { localStorage.setItem(SL_QUICK, JSON.stringify({ uid: quickUid, k: SL.key, idx: SLraw.idx, daily: SLraw.daily, lesson: SLraw.lesson })); } catch (e) { /* too big or storage off: the next load waits for the database */ } }, 800);
+        // the lesson on the board now plus the next school day's lessons (slAhead), newest last, at most SL_KEEP
+        const L2 = SLraw.lessons; if (SLraw.lesson) { delete L2[SL.key]; L2[SL.key] = SLraw.lesson; }
+        Object.keys(L2).slice(0, Math.max(0, Object.keys(L2).length - SL_KEEP)).forEach((k) => delete L2[k]);
+        try { localStorage.setItem(SL_QUICK, JSON.stringify({ uid: quickUid, idx: SLraw.idx, daily: SLraw.daily, lessons: L2 })); } catch (e) { /* too big or storage off: the next load waits for the database */ } }, 800);
 }
 function slQuickLoad(uid) {
     try {
-        const q = JSON.parse(localStorage.getItem(SL_QUICK) || "null");
-        if (!q || q.uid !== uid || q.k !== lessonKeyNow() || !q.daily || !q.lesson) return;
-        Object.assign(SLraw, { idx: q.idx, daily: q.daily, lesson: q.lesson });
-        SL.idx = cleanIndex(q.idx); SL.daily = cleanDeck(q.daily, SL_MAX_DAILY); SL.lesson = cleanDeck(q.lesson); SL.key = q.k; SL.ver++; slOn = true;
+        const q = JSON.parse(localStorage.getItem(SL_QUICK) || "null"), k = lessonKeyNow();
+        if (!q || q.uid !== uid || !q.daily) return;
+        const lessons = q.lessons && typeof q.lessons === "object" ? q.lessons : {}, lesson = lessons[k];
+        SLraw.lessons = lessons; SLraw.idx = q.idx; SLraw.daily = q.daily;
+        if (!lesson) return;
+        SLraw.lesson = lesson;
+        SL.idx = cleanIndex(q.idx); SL.daily = cleanDeck(q.daily, SL_MAX_DAILY); SL.lesson = cleanDeck(lesson); SL.key = k; SL.ver++; slOn = true;
     } catch (e) { /* a bad copy: wait for the database */ }
 }
+/* Dec 6: the first board of the morning opens on a lesson this device has not shown yet. Once a day, the board reads the
+   next school day's slides for each class (one read each, about 3 a day) and keeps them with the rest, so tomorrow's
+   first Slide 1 is drawn at once too. Only the board page does this, not the Remote or the Board Builder. */
+const SL_AHEAD = "school-live:slAhead";
+function nextSchoolDay() { const d = new Date(); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); return d; }
+function slAhead() {
+    if (mode !== "board" || guestMode() || tvView || !quickUid) return;
+    const today = localIso(); try { if (localStorage.getItem(SL_AHEAD) === today) return; localStorage.setItem(SL_AHEAD, today); } catch (e) { return; }
+    const d = nextSchoolDay(), iso = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    let wk = WEEKS[0]; for (const w of WEEKS) if (!w.monday || w.monday <= iso) wk = w;
+    const day = d.getDay() - 1, classes = [...new Set(PERIODS.map((p) => p[1]))];
+    classes.forEach((c, i) => {
+        const k = wk.id + "|" + c + "|" + day; if (k === SL.key) return;
+        setTimeout(() => {   // spread out, after the board has settled
+            let un = null; un = store.watch("slides/" + k, (snap) => {
+                if (snap.pending || snap.fromCache) return;
+                if (un) { un(); un = null; } SLraw.lessons[k] = snap.exists ? snap.data : {}; slQuickSave();
+            }, () => { if (un) { un(); un = null; } });
+        }, 20000 + i * 3000);
+    });
+}
 function slStart() {   // after sign-in
-    if (slWatching) return; slOn = true; slWatching = true;
+    if (slWatching) return; slOn = true; slWatching = true; setTimeout(slAhead, 1000);
     store.watch("slides/" + SL_INDEX, (snap) => { if (snap.pending) return; SLraw.idx = snap.exists ? snap.data : null; SL.idx = cleanIndex(SLraw.idx); SL.ver++; slQuickSave(); slChanged(); }, () => {});
     store.watch("slides/" + SL_DAILY, (snap) => { if (snap.pending) return; SLraw.daily = snap.exists ? snap.data : {}; SL.daily = cleanDeck(snap.exists ? snap.data : null, SL_MAX_DAILY); SL.ver++; slQuickSave(); slChanged(); }, () => { SL.daily = cleanDeck(null); });
     slWatch();
@@ -313,7 +340,10 @@ function slStart() {   // after sign-in
 function slWatch() {
     if (!slOn) return;
     const k = lessonKeyNow();
-    if (k !== SL.key) { SL.key = k; SL.lesson = null; SLraw.lesson = null; SL.ver++; if (slUnsub) { slUnsub(); slUnsub = null; } }
+    if (k !== SL.key) {   // a lesson kept on this device (shown before, or read the day before by slAhead) draws at once
+        const kept = SLraw.lessons[k] || null; SL.key = k; SLraw.lesson = kept; SL.lesson = kept && SL.daily ? cleanDeck(kept) : null; SL.ver++;
+        if (slUnsub) { slUnsub(); slUnsub = null; }
+    }
     if (!slWatching || slUnsub) return;   // before sign-in: the device's copy only
     slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SLraw.lesson = snap.exists ? snap.data : {}; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slQuickSave(); slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
 }
