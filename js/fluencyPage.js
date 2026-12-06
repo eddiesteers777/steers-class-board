@@ -119,7 +119,7 @@ export async function mountFluency() {
         // kind
         const s1 = el("section", "asSec"); s1.append(el("h2", null, "What kind"));
         const kinds = el("div", "asKinds");
-        [["check", "Speed check", "Graded. One try (you can give another). Scores go to the Gradebook and Student Progress."], ["practice", "Practice", "Not graded. As many runs as they want; facts they miss come back more. Runs still go on profiles."]].forEach(([k, n, t]) => {
+        [["check", "Speed check", "Graded. One try (you can give another). Scores go to Class Data and Student Progress, ready to add to the Gradebook."], ["practice", "Practice", "Not graded. As many runs as they want; facts they miss come back more. Runs still go on profiles."]].forEach(([k, n, t]) => {
             const b = btn("asKind" + (dr.mode === k ? " on" : ""), null, () => { dr.mode = k; if (k === "practice" && dr.secs === 120) dr.secs = 60; if (k === "check" && dr.secs === 60) dr.secs = 120; draw(); }); b.setAttribute("aria-pressed", dr.mode === k ? "true" : "false");
             b.append(el("b", null, n), el("small", null, t)); kinds.append(b);
         });
@@ -203,7 +203,8 @@ export async function mountFluency() {
 
         // the table
         const wrap = el("div", "asTblWrap"), tbl = el("table", "asTbl"), thead = el("thead"), hr = el("tr");
-        (check ? ["Student", "Status", "Right", "Accurate", "Per minute", "Grade", "Practice", "Clock", ""] : ["Student", "Status", "Runs", "Best run", "Accurate", "Per minute", "Clock"]).forEach((h) => hr.append(el("th", null, h)));
+        // Dec 6 audit: Grade and Practice say what they count.
+        (check ? ["Student", "Status", "Right", "Accurate", "Per minute", "Grade (share of goal)", "Practice runs (best)", "Clock", ""] : ["Student", "Status", "Runs", "Best run", "Accurate", "Per minute", "Clock"]).forEach((h) => { const th = el("th", null, h); if (h.startsWith("Grade")) th.title = goalHint(d); hr.append(th); });
         thead.append(hr); tbl.append(thead);
         const tb = el("tbody");
         mine.forEach((r) => {

@@ -15,7 +15,8 @@
          None: "Match my panels", the frosted glass of Spotlight's own panels (Nov 26)
      gd  the grid it was made from (GRIDS), so the Grid menu can show it
      pn  panels Spotlight opens when it reaches this slide: { tm: timer seconds, tg: learning target, ag: agenda } (Nov 24)
-     bg.t  "board" (the board's own look) | "color" (c) | "grad" (g); bg.p a paper pattern over a color or gradient
+     bg.t  "board" (the board's own look) | "color" (c) | "grad" (g) | "photo" (ph); bg.p a paper pattern over a color or gradient
+           ph: a photo from the board's photo library (js/panels.js LOOK_PHOTOS, "ph-..."), or "pd-..." for a new one each day (Dec 6)
    An element: { id, k, x, y, w, h, r, ap, lk, op, ...its own settings }, in slide units (1600 x 900)
      k   "bx" a box: text, a card (hd = its heading), a shape (sh) or a sticky note.
               gl 1 makes it a glass block in the slide's theme (fill and line are not used); gl 2 is the same with an amber edge (answers, targets)
@@ -103,7 +104,7 @@ export function lum(hex) {
 export const inkOn = (hex) => (lum(hex) > 0.36 ? "#14213d" : "#f6f9fd");
 /** The automatic text color on a slide's background. The board's own looks are all dark, so light text there. */
 export function inkFor(bg) {
-    if (!bg || bg.t === "board") return "#f6f9fd";
+    if (!bg || bg.t === "board" || bg.t === "photo") return "#f6f9fd";   // photos wear a dark veil, like the board's
     if (bg.t === "grad") { const g = GRADS.find((x) => x[0] === bg.g) || GRADS[0]; return (lum(g[2][0]) + lum(g[2][1])) / 2 > 0.3 ? "#14213d" : "#f6f9fd"; }
     return inkOn(color(bg.c, "#ffffff"));
 }
@@ -408,8 +409,12 @@ export function boxOf(e) {
     if (e.k !== "ln") return { x: e.x, y: e.y, w: e.w, h: e.h };
     const x = Math.min(e.x1, e.x2), y = Math.min(e.y1, e.y2); return { x, y, w: Math.max(1, Math.abs(e.x2 - e.x1)), h: Math.max(1, Math.abs(e.y2 - e.y1)) };
 }
+/** A photo background's id: one of the board's photos (ph-group-name) or a photo of the day (pd-all, pd-group). The list itself is js/panels.js. */
+const PHOTO_ID = /^(ph-[a-z]{2,4}-[a-z0-9]{2,24}|pd-[a-z]{2,4})$/;
 export function cleanBg(o) {
-    const b = o && typeof o === "object" ? o : {}, t = ["board", "color", "grad"].includes(b.t) ? b.t : "board", out = { t };
+    const b = o && typeof o === "object" ? o : {};
+    if (b.t === "photo") return PHOTO_ID.test(String(b.ph || "")) ? { t: "photo", ph: b.ph } : { t: "board" };
+    const t = ["board", "color", "grad"].includes(b.t) ? b.t : "board", out = { t };
     if (t === "color") out.c = color(b.c, "#ffffff");
     if (t === "grad") out.g = pick(b.g, GRADS, "sky");
     if (t !== "board") { const p = pick(b.p, PATTERNS, ""); if (p) out.p = p; }

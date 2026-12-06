@@ -120,7 +120,7 @@ function brief() {
     const last = [...WEEKS].filter((w) => w.monday && w.monday < plan.monday).pop();
     const out = {
         version: 2, made: new Date().toISOString(),
-        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework in classes[cls].homework as each class's homework line says (which days, and the due day; set homework.file to the paper's name with that day, like \"Homework Packet (Due Friday)\") as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
+        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. A day plan's standard (or standards, when it lists several) is that day's focus: its notes, practice, homework example and agenda line cover every one listed. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework in classes[cls].homework as each class's homework line says (which days, and the due day; set homework.file to the paper's name with that day, like \"Homework Packet (Due Friday)\") as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
         week: { id: plan.id, label: plan.label, nineWeeks: plan.nineWeeks, monday: plan.monday, dates: plan.dates,
             days: plan.days.map((d, i) => Object.assign({ day: DAYS[i], date: d.date, school: d.school, event: d.event || "", type: d.school ? (d.type || "regular") : "no school" },
                 d.school && d.type ? { periods: d.periods || ALLPERIODS, minutes: d.minutes || (d.type === "out" ? 55 : null) } : {})) },
@@ -150,7 +150,9 @@ function dayPlansFor(c) {
     return (c.day || []).map((d, i) => {
         if (!d || !plan.days[i].school) return null;
         const o = { day: DAYS[i], plan: c.plans[i] };
-        if (d.std && (c.standards || []).includes(d.std)) o.standard = d.std;   // the teacher picked this day's standard
+        const picked = dayStds(d, c.standards);   // the teacher picked this day's standards (one or more)
+        if (picked.length) o.standard = picked[0];
+        if (picked.length > 1) o.standards = picked;
         if ((d.lt || "").trim()) o.target = d.lt.trim();
         if ((d.bell || []).length) o.bellringers = d.bell.map((b) => ({ q: b.q, a: b.a, std: b.std, bankId: b.id }));
         if (d.set) o.reviewGame = d.set.title;
@@ -362,7 +364,13 @@ function stdCards(cls, picked, chips) {
     if (picked.length > 1) {
         picked.forEach((st, k) => { const d = btn(k ? "" : "on", "", () => { const c = strip.children[k]; strip.scrollTo({ left: c.offsetLeft - strip.firstChild.offsetLeft, behavior: "smooth" }); }, "Show " + st.code); dots.appendChild(d); });
         wrap.appendChild(dots);
-        const mark = () => { const w = strip.firstChild.offsetWidth || 1; const k = Math.min(picked.length - 1, Math.round(strip.scrollLeft / (w + 10))); [...dots.children].forEach((d, j) => d.classList.toggle("on", j === k)); stripAt[cls] = strip.scrollLeft; };
+        // Dec 6 audit: the next card peeking at the edge read as "cut off". The edge now fades while more cards wait, and arrows step through them.
+        const go = (dir) => { const w = strip.firstChild.offsetWidth || 1; strip.scrollBy({ left: dir * (w + 10), behavior: "smooth" }); };
+        const prev = btn("wp-scar", "", () => go(-1), "Previous standard"), next = btn("wp-scar", "", () => go(1), "Next standard");
+        prev.innerHTML = IC("chevronLeft"); next.innerHTML = IC("chevronRight"); dots.prepend(prev); dots.append(next);
+        const pips = () => [...dots.children].filter((d) => !d.classList.contains("wp-scar"));
+        const mark = () => { const w = strip.firstChild.offsetWidth || 1; const k = Math.min(picked.length - 1, Math.round(strip.scrollLeft / (w + 10))); pips().forEach((d, j) => d.classList.toggle("on", j === k));
+            const end = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4; wrap.classList.toggle("more", !end); prev.disabled = strip.scrollLeft < 4; next.disabled = end; stripAt[cls] = strip.scrollLeft; };
         strip.addEventListener("scroll", mark, { passive: true });
         requestAnimationFrame(() => { if (stripAt[cls]) strip.scrollLeft = stripAt[cls]; mark(); });
     }
@@ -382,6 +390,12 @@ function drawClass(cls, label, periods) {
     const tp = input(c.topic, (v) => { c.topic = v; }, "Topic this week"); tp.classList.add("wp-topic"); tp.setAttribute("aria-label", label + " topic this week");
     if (s.unit && s.unit !== c.topic) tp.title = "Next up on your Standards Timeline: " + s.unit;
     card.appendChild(tp);
+    // Dec 6 audit: the topic (from your plan) and the Timeline's next unit can differ when the Timeline isn't marked as you go. Say so.
+    if (s.unit && c.topic && s.unit !== c.topic) {
+        const nt = el("p", "wp-tlnote"); nt.append("Standards Timeline says next: " + s.unit + ". ");
+        const use = btn("wp-tluse", "Use it", () => { c.topic = s.unit; touch(); drawClasses(); }, "Use " + s.unit + " as the topic"); nt.append(use);
+        const why = el("small", null, " They differ when the Timeline isn't marked as you teach."); nt.append(why); card.appendChild(nt);
+    }
 
     // Standards: the Timeline's next ones as chips, everything else one tap away.
     const sw = el("div", "wp-sec"); sw.appendChild(el("span", "wp-lab", "Standards"));
@@ -412,7 +426,8 @@ function drawClass(cls, label, periods) {
         const pd = plan.days[i], d = (c.day || [])[i] || {}, n = (d.bell || []).length;
         const b = btn("wp-dp" + (!pd.school ? " is-off" : /^(Quiz|Test)$/.test(p) ? " is-qz" : pd.type === "out" ? " is-sub" : ""), "", pd.school ? () => planSheet(cls, label, i) : null);
         b.appendChild(el("small", null, DK[i])); b.appendChild(el("span", null, pd.school ? SHORT[p] || p || "Pick" : "Off"));
-        if (pd.school && d.std && (c.standards || []).includes(d.std)) b.appendChild(el("i", "wp-dstd", d.std));   // the day's own standard
+        const ds = pd.school ? dayStds(d, c.standards) : [];
+        if (ds.length) b.appendChild(el("i", "wp-dstd", ds[0] + (ds.length > 1 ? " +" + (ds.length - 1) : "")));   // the day's own standards
         else if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
         if (!pd.school) b.disabled = true; else b.setAttribute("aria-label", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
         row.appendChild(b);
@@ -497,6 +512,13 @@ function noteSheet() {
 }
 
 /* ---------- one day, in detail: target, bellringers from the bank, and the day's materials ---------- */
+/** A day's picked standards, in the week's order, only ones still in the week. Reads d.stds, or an older plan's single d.std. */
+function dayStds(d, week) {
+    const w = week || [], got = d ? (Array.isArray(d.stds) ? d.stds : d.std ? [d.std] : []) : [];
+    return w.filter((x) => got.includes(x));
+}
+function setDayStds(d, list) { if (list.length) { d.stds = list.slice(); d.std = list[0]; } else { d.stds = []; d.std = ""; } }
+const listWords = (l) => (l.length < 3 ? l.join(" and ") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
 function dayOf(c, i) { if (!Array.isArray(c.day)) c.day = [{}, {}, {}, {}, {}]; if (!c.day[i]) c.day[i] = {}; return c.day[i]; }
 function pickCodes(cls, c) {
     const ev = evidenceOf(cls), out = [...c.standards, ...(c.spiral || [])];
@@ -505,16 +527,26 @@ function pickCodes(cls, c) {
 }
 function dayDrawer(cls, label, i) {
     const c = plan.classes[cls], d = dayOf(c, i), box = el("div", "pw-drawer"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label + " " + DAYS[i] + " day plan");
-    // The day's standard (Nov 29, Eddie: "Can there be a way to choose which standards are on those days"). One of the
-    // week's standards, or the site picks: notes days take the next one not yet taught, other days follow the latest notes.
+    // The day's standards (Nov 29, Eddie: "Can there be a way to choose which standards are on those days"; Dec 6: "Can you
+    // make it where I can select more than 1 standard for that day"). Any of the week's standards, or the site picks: notes
+    // days take the next one not yet taught, other days follow the latest notes. Saved as d.stds (week order) and d.std (the first).
     if ((c.standards || []).length) {
-        const sf = el("div", "pw-field"); sf.appendChild(el("span", "pw-lab", "Standard for " + DAYS[i]));
-        const g = el("div", "wp-chips"), cur = (c.standards.includes(d.std) ? d.std : "");
-        const set = (v) => { d.std = v; g.querySelectorAll(".wp-chip").forEach((b) => { const on = b.dataset.code === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); touch(); drawClasses(); };
+        const sf = el("div", "pw-field"); sf.appendChild(el("span", "pw-lab", "Standards for " + DAYS[i]));
+        const g = el("div", "wp-chips"), hint = el("small", "pw-hint");
+        g.setAttribute("role", "group"); g.setAttribute("aria-label", "Standards for " + DAYS[i] + ", pick one or more");
+        const paint = () => {
+            const cur = dayStds(d, c.standards);
+            g.querySelectorAll(".wp-chip").forEach((b) => { const on = b.dataset.code ? cur.includes(b.dataset.code) : !cur.length; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+            hint.textContent = cur.length > 1 ? "Notes, practice, the homework example and the agenda line that day cover " + listWords(cur) + "." : "Pick one or more. Notes, practice, the homework example and the agenda line that day follow " + (cur.length ? "this standard." : "the site's pick.");
+        };
+        const set = (code) => {
+            const cur = dayStds(d, c.standards), next = !code ? [] : cur.includes(code) ? cur.filter((x) => x !== code) : c.standards.filter((x) => x === code || cur.includes(x));
+            setDayStds(d, next); paint(); touch(); drawClasses();
+        };
         [["", "Let the site choose"]].concat(c.standards.map((code) => [code, code])).forEach(([code, t]) => {
-            const b = chip(t, cur === code, () => set(code)); b.dataset.code = code; const st = stdOf(cls, code); if (st) b.title = st.text; g.appendChild(b);
+            const b = chip(t, false, () => set(code)); b.dataset.code = code; const st = stdOf(cls, code); if (st) b.title = st.text; g.appendChild(b);
         });
-        sf.appendChild(g); sf.appendChild(el("small", "pw-hint", "Notes, practice, the homework example and the agenda line that day follow this standard."));
+        sf.appendChild(g); sf.appendChild(hint); paint();
         box.appendChild(sf);
     }
     box.appendChild(field("Learning target for " + DAYS[i], input(d.lt, (v) => { d.lt = v; }, "I can …"), "Leave empty and Claude writes one."));

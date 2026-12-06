@@ -3,11 +3,12 @@
    One drawing for every place a slide shows: the board, the Remote's picture, the Board Builder's
    canvas and its little slide pictures. A slide is drawn at 1600 x 900 and scaled to fit (fitSlide).
 ========================================== */
-import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=8";
+import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=9";
 import { PANEL_COLORS } from "./panelStyle.js?v=3";
 import { drawItem, geom } from "./mathTools.js?v=1";
 import { stickerFace } from "./stickers.js?v=1";
 import { parseFigure, figureEl } from "./figures.js?v=4";
+import { dailyPhoto } from "./panels.js?v=58";
 
 const NS = "http://www.w3.org/2000/svg";
 function div(cls) { const d = document.createElement("div"); if (cls) d.className = cls; return d; }
@@ -57,6 +58,7 @@ export function richNodes(html, live, mark, raw) {
 }
 
 /* ---------- backgrounds ---------- */
+const PHOTO_VEIL = "var(--ph-veil,linear-gradient(180deg,rgba(8,27,69,.46) 0%,rgba(8,27,69,.24) 45%,rgba(8,27,69,.58) 100%))";
 const PAT_LIGHT = "rgba(16,53,138,.16)", PAT_DARK = "rgba(255,255,255,.13)";
 export function paintBg(host, bg, o) {
     host.style.background = ""; host.textContent = "";
@@ -65,6 +67,13 @@ export function paintBg(host, bg, o) {
             host.style.background = o.board.grad || "";
             if (o.board.cls) { const p = div(o.board.cls); p.setAttribute("aria-hidden", "true"); host.appendChild(p); }
         }
+        return;
+    }
+    if (bg.t === "photo") {   // one of the board's photos (Dec 6), under the same soft veil the board uses; little pictures load the small file
+        const id = /^pd-/.test(bg.ph) ? dailyPhoto(bg.ph) : bg.ph, f = (o && o.thumb ? "sm/" : "") + String(id || "").slice(3) + ".webp";
+        host.style.background = "#0B2559"; if (!id) return;
+        host.style.backgroundImage = PHOTO_VEIL + ',url("' + new URL("photos/" + f, location.href).href + '")';
+        host.style.backgroundSize = "cover"; host.style.backgroundPosition = "center";
         return;
     }
     if (bg.t === "grad") host.style.background = gradCss(bg.g);

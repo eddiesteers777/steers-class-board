@@ -163,8 +163,8 @@
                     (day.problems = day.problems || []).forEach((p, n) => {
                         const row = el("div", "brow" + (p.edited ? " changed" : "")); row.appendChild(el("span", null, (n + 1) + "."));
                         const mk = (tag, key, label) => {
-                            const x = el(tag); if (tag === "input") x.type = "text"; x.value = p[key] || ""; x.setAttribute("aria-label", DAYS[i] + " problem " + (n + 1) + " " + label);
-                            x.oninput = () => { if (x.value) p[key] = x.value; else delete p[key]; if (key !== "work") { p.edited = true; delete p.check; row.classList.add("changed"); } touch(); };
+                            const x = el(tag); if (tag === "input") x.type = "text"; x.value = String(p[key] || "").replace(/§/g, "$");   /* Dec 6 audit: week files write § for a dollar sign; the boxes show $ */ x.setAttribute("aria-label", DAYS[i] + " problem " + (n + 1) + " " + label);
+                            x.oninput = () => { if (x.value) p[key] = x.value.replace(/\$/g, "§"); else delete p[key]; if (key !== "work") { p.edited = true; delete p.check; row.classList.add("changed"); } touch(); };
                             row.appendChild(x);
                         };
                         mk("textarea", "q", "question"); mk("input", "a", "answer"); mk("input", "work", "work");

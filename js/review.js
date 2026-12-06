@@ -20,7 +20,7 @@ import { allPapers } from "./weekPapers.js?v=8";
 import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=10";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
-import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=10";
+import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=11";
 import { taughtDays, papersOf, keptIds, mergeWeek, redoWords, liveNotes, DAYS as RDAYS } from "./replan.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -282,7 +282,7 @@ async function replan() {
     if (rpBusy || !week || !plan) return; rpBusy = true; rpNote = "Building from your plan…"; drawActions();
     const school = (plan.days || []).map((d) => !!(d && d.school)), taught = rpTaught.slice(), keep = Object.assign({}, rpKeep);
     try {
-        const S = await import("./siteWeek.js?v=9");
+        const S = await import("./siteWeek.js?v=10");
         const r = await S.buildWeekFromPlan(Object.assign({ id }, plan), { avoid: keptIds(week, taught, keep) });
         const before = week; week = mergeWeek(week, r.week, taught, keep);
         rpNote = "Saving…"; drawActions();
@@ -668,7 +668,7 @@ function emptyState() {
 async function buildOnSite(btn) {
     if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
     try {
-        const S = await import("./siteWeek.js?v=9"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        const S = await import("./siteWeek.js?v=10"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
         week = r.week; await saveWeek(); draw();
         status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
     } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }
