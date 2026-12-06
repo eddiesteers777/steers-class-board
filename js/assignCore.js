@@ -640,7 +640,8 @@ export function toProgress(def, per, scored, roster) {
     const det = { id, date, at: Date.now(), period: per, game: "Assignment", kind: def.type, title, setId: def.id, vr: true, qs, st };
     return { imp, det };
 }
-function bumpWrong(q, y) { const t = clip(y, 40); if (!t) return; const w = q.w.find((x) => x.a === t); if (w) w.n++; else q.w.push({ a: t, n: 1 }); q.w.sort((a, b) => b.n - a.n); q.w = q.w.slice(0, 3); }
+// Dec 6 (glitch audit #5): { y, n }, the shape Vault Raid saves and Student Progress reads (it was { a, n })
+function bumpWrong(q, y) { const t = clip(y, 40); if (!t) return; const w = q.w.find((x) => x.y === t); if (w) w.n++; else q.w.push({ y: t, n: 1 }); q.w.sort((a, b) => b.n - a.n); q.w = q.w.slice(0, 3); }
 
 /* ---------- the grade table ---------- */
 /** One row per roster student, one column per assignment: { cols: [{ id, title, type }], rows: [{ s, cells: [{ g, c, before }] }] }. */
