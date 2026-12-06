@@ -678,7 +678,7 @@ export async function mountAssign() {
         out.append(act);
         if (S.ask === d.id) out.append(askDelete(d, rows));
         if (d.code && d.status === "open") out.append(liveBar(d, pers));
-        const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + "." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
+        const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + ". It sends again while this page is open." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
         // period tabs
@@ -930,7 +930,8 @@ export async function mountAssign() {
         who.onchange = () => { S.logWho = who.value; S.logN = 100; draw(); };
         bar.append(who, chk("Wrong answers only", !!S.logWrong, (v) => { S.logWrong = v; S.logN = 100; draw(); }));
         const list = rows.filter((x) => (!S.logWho || x.r.key === S.logWho) && (!S.logWrong || (!x.ok && !x.view)));
-        bar.append(el("small", null, list.length + (list.length === 1 ? " attempt" : " attempts"))); box.append(bar);
+        const nv = list.filter((x) => x.view).length, na = list.length - nv;   // Dec 6 audit: answers and solution views counted apart
+        bar.append(el("small", null, na + (na === 1 ? " answer" : " answers") + (nv ? ", " + nv + (nv === 1 ? " solution" : " solutions") + " viewed" : ""))); box.append(bar);
         if (!list.length) { box.append(el("p", "asNote", rows.length ? "Nothing matches." : "No attempts yet.")); return box; }
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl asLogTbl"), hr = el("tr");
         ["Time", "Student", "", "Skill", "Problem", "Answer", "Took", ""].forEach((h) => hr.append(el("th", null, h)));
