@@ -1,6 +1,6 @@
 // Assignments by nine weeks, Archive, Assign again (js/asgShelf.js). Run: node tools/board/asgshelf.test.mjs
 import assert from "node:assert/strict";
-import { shelf, termOfAsg, termNow, archCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "../../js/asgShelf.js";
+import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "../../js/asgShelf.js";
 import { SCHOOL_YEAR } from "../../data/calendar.js";
 const T = SCHOOL_YEAR.nineWeeks, at = (s) => new Date(s + "T10:00").getTime(), now = at("2026-12-07");
 const idx = [
@@ -31,6 +31,11 @@ assert.equal(c.id, ""); assert.equal(c.status, "draft"); assert.equal(c.due, 0);
 c.skills[0].qs.push("y"); c.opts.tries = 9; assert.deepEqual(d.skills[0].qs, ["x"]); assert.equal(d.opts.tries, 2, "the original never changes");
 assert.ok(canAgain(d)); for (const k of ["grp", "only", "fix", "fixOf", "fnd"]) assert.ok(!canAgain({ ...d, [k]: 1 }), k);
 assert.ok(!canAgain({ ...d, status: "draft" })); assert.ok(!canAgain({ ...d, type: "fix" }));
+// Deleted (Dec 6): only in the Deleted view, never in nine weeks, All, Archived or the counts
+const withDel = idx.concat([{ id: "z", title: "Gone test", type: "test", cls: "8th", periods: ["1st"], status: "closed", at: at("2026-12-01"), opened: at("2026-12-01"), del: at("2026-12-05"), arch: 1 }]);
+assert.deepEqual(ids(shelf(withDel, "del", T, "", now)), ["z"]);
+for (const v of [2, "all", "arch"]) assert.ok(!ids(shelf(withDel, v, T, "", now)).includes("z"), "deleted shows in " + v);
+assert.equal(delCount(withDel), 1); assert.equal(archCount(withDel), 1);
 // folders
 const F = cleanFolders({ list: [{ id: "f2", name: "Unit 4", term: 2, at: 2 }, { id: "f1", name: "Unit 3", term: 2, at: 1 }, { id: "g", name: "Old", term: 1, at: 1 }, { id: "", name: "bad", term: 2 }, { id: "x", term: 2 }] });
 assert.deepEqual(foldersIn(F, 2).map((f) => f.id), ["f1", "f2"]); assert.deepEqual(foldersIn(F, 1).map((f) => f.id), ["g"]);

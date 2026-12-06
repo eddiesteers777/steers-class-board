@@ -223,7 +223,7 @@ export function candidates(asgIndex, dataIndex, items, skip, setup) {
     const have = new Set(items.map((it) => srcKey(it.src || {})).concat(skip || []));
     const linkedImp = new Set(items.filter((it) => it.src && it.src.k === "data").flatMap((it) => Object.values(it.src.ids || {})));
     const out = [];
-    (asgIndex || []).filter((a) => a && a.id && a.status !== "draft" && a.type !== "fix").forEach((a) => {
+    (asgIndex || []).filter((a) => a && a.id && !a.del && a.status !== "draft" && a.type !== "fix").forEach((a) => {
         const src = { k: "asg", id: a.id }; if (have.has(srcKey(src))) return;
         const date = isoDay(a.opened || a.at);
         out.push({ src, title: a.title || "Assignment", date, periods: a.periods || [], kind: a.xc ? "Extra credit" : a.type === "practice" ? "Practice" : a.type === "quiz" ? "Quiz" : "Test", from: "Assignments", cat: a.cat && setup.cats.some((c) => c.id === a.cat) ? a.cat : guessCat({ type: a.type, title: a.title }, setup), at: a.at || 0, xc: !!a.xc, pts: a.xc ? XC_PTS : 0 });
