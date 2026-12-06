@@ -206,7 +206,8 @@ function standardsCard() {
     const f = cls.fam; if (!f || !(f.stds || []).length) return null;
     const s = el("section", "cp-card cp-stds");
     const h = el("div", "cp-sech"); h.appendChild(el("h2", null, "Standards this week")); s.appendChild(h);
-    f.stds.forEach((x) => { const r = el("div", "cp-std"); r.appendChild(el("b", null, x.c)); const t = el("span"); t.appendChild(rich(x.t || x.i)); r.appendChild(t); s.appendChild(r); });
+    // Dec 6 audit: in code order (7.5, 7.6, 7.7), not the order they were picked.
+    [...f.stds].sort((a, b) => String(a.c).localeCompare(String(b.c), undefined, { numeric: true })).forEach((x) => { const r = el("div", "cp-std"); r.appendChild(el("b", null, x.c)); const t = el("span"); t.appendChild(rich(x.t || x.i)); r.appendChild(t); s.appendChild(r); });
     return s;
 }
 async function share() {
