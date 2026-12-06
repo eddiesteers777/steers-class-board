@@ -383,3 +383,6 @@ html[data-mode="dark"] .asExQ{background:rgba(255,255,255,.05)}
 .btn.asDanger{border-color:#C9434B!important;background:var(--k-bad-bg,#FDECEE)!important;color:var(--k-bad-ink,#8E1B21)!important}
 .btn.asDanger:hover{background:#F9D7DB!important}
 html[data-mode="dark"] .btn.asDanger{background:rgba(201,67,75,.18)!important;color:#FFB3B8!important}
+/* Dec 6 (glitch audit #1): due date and time as two boxes side by side, Clear after them */
+.asWhen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.asWhen input[type=date]{min-width:10.5em}.asWhen input[type=time]{min-width:8.5em}
