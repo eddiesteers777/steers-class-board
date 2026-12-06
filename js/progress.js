@@ -220,14 +220,17 @@ export function missedOn(details) {
     details.forEach((g) => (g.qs || []).forEach((q) => {
         if (!q.std || !q.n || q.ok >= q.n) return;
         const cur = by.get(q.std), r = q.ok / q.n;
-        if (!cur || r < cur.r) by.set(q.std, { r, q: q.q, a: q.a, w: (q.w || [])[0] || null, title: g.title, date: g.date });
+        if (!cur || r < cur.r) by.set(q.std, { r, q: q.q, a: q.a, w: wrongs(q.w)[0] || null, title: g.title, date: g.date });
     }));
     return (code) => by.get(code) || null;
 }
 
 /** Heatmap for one Vault Raid game: rows are students, columns are questions in the order the class met them. */
+/* Dec 6 (glitch audit #5): Vault Raid saves a wrong answer as { y, n }; assignments saved before Dec 6 used { a, n },
+   which showed as "undefined". Read both. */
+const wrongs = (w) => (Array.isArray(w) ? w.map((x) => ({ y: x && x.y != null ? String(x.y) : x && x.a != null ? String(x.a) : "", n: +(x && x.n) || 0 })).filter((x) => x.y) : []);
 export function heatmap(g, roster) {
-    const qs = (g.qs || []).map((q, i) => Object.assign({ i }, q)).filter((q) => q.n > 0);
+    const qs = (g.qs || []).map((q, i) => Object.assign({ i }, q, { w: wrongs(q.w) })).filter((q) => q.n > 0);
     const rows = (g.st || []).map((x) => {
         const cells = new Map(); (x.lg || []).map(lgOf).forEach((a) => { if (!cells.has(a.i)) cells.set(a.i, a); });
         const i = matchRoster(x.s, roster);
