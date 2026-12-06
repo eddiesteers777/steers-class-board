@@ -16,8 +16,9 @@ import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and pictur
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=17";
 import { pubList, pubKey } from "./pubAsg.js?v=1";
-import { shelf, termOfAsg, termNow, archCount, canAgain, againCopy } from "./asgShelf.js?v=1";
+import { shelf, termOfAsg, termNow, archCount, canAgain, againCopy } from "./asgShelf.js?v=2";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
+import { cleanSetup, guessCat } from "./gradeCore.js?v=5";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -63,6 +64,8 @@ export async function mountAssign() {
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } held = false; draw(); }, 60); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
+    let gbRaw = null; once("gb/setup", (x) => { gbRaw = x || {}; if (S.view === "build") soon(); });   // the Gradebook's columns (Dec 6)
+    const gbSetup = () => cleanSetup(gbRaw || {});
 
     if (demo) await seedDemo(store, rooms);
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
@@ -247,6 +250,17 @@ export async function mountAssign() {
         const pf = el("div", "asField"); pf.append(el("span", null, "Periods"));
         const pc = el("div", "asPers"); PER.filter((p) => p[1] === d.cls).forEach(([p]) => { const l = el("label", "asPer"), i = el("input"); i.type = "checkbox"; i.checked = d.periods.includes(p); i.onchange = () => { d.periods = i.checked ? d.periods.concat([p]) : d.periods.filter((x) => x !== p); draw(); }; l.append(i, document.createTextNode(p + ((D.rosters[p] || []).length ? " (" + D.rosters[p].length + ")" : " (no roster)"))); pc.append(l); });
         pf.append(pc); who.append(title, cf, pf);
+        // Dec 6 (Schoology audit item 4): the Gradebook column, picked here so the assignment lands in it on its own.
+        // The columns are the Gradebook's own (gb/setup). "Pick for me" keeps the old guess (tests to Quizzes & Tests).
+        if (d.type !== "fix") {
+            const gs = gbSetup(), gf = el("label", "asField"); gf.append(el("span", null, "Gradebook column"));
+            const sel = el("select"), guess = gs.cats.find((c) => c.id === guessCat({ type: d.type, title: d.title }, gs));
+            const auto = el("option", null, "Pick for me" + (guess ? " (" + guess.name + ")" : "")); auto.value = ""; sel.append(auto);
+            gs.cats.forEach((c) => { const op = el("option", null, c.name + (c.w ? " · " + c.w + "%" : "")); op.value = c.id; op.selected = d.cat === c.id; sel.append(op); });
+            if (d.cat && !gs.cats.some((c) => c.id === d.cat)) d.cat = "";
+            sel.onchange = () => { if (sel.value) d.cat = sel.value; else delete d.cat; };
+            gf.append(sel); who.append(gf);
+        }
         const due = el("div", "asField"); due.append(el("span", null, "Due (optional)"));
         // The page isn't redrawn while a date is picked or typed (that dropped the box); only the parts that depend on it change.
         let lateBox = null;
@@ -522,7 +536,7 @@ export async function mountAssign() {
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
     async function saveIndex(d) {
-        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch;
+        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat;
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
         syncPub();

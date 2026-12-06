@@ -58,6 +58,7 @@ export function againCopy(d) {
     const c = JSON.parse(JSON.stringify({ type: d.type, title: d.title, cls: d.cls, periods: d.periods || [], skills: d.skills || [], opts: d.opts || {} }));
     if (d.paper) c.paper = JSON.parse(JSON.stringify(d.paper));
     if (d.xc) c.xc = true;
+    if (d.cat) c.cat = d.cat;
     c.opts.lock = false;
     return Object.assign(c, { id: "", due: 0, late: [], status: "draft", again: d.id });
 }
