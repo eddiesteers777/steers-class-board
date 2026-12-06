@@ -58,6 +58,23 @@ export function againCopy(d) {
     const c = JSON.parse(JSON.stringify({ type: d.type, title: d.title, cls: d.cls, periods: d.periods || [], skills: d.skills || [], opts: d.opts || {} }));
     if (d.paper) c.paper = JSON.parse(JSON.stringify(d.paper));
     if (d.xc) c.xc = true;
+    if (d.cat) c.cat = d.cat;
     c.opts.lock = false;
     return Object.assign(c, { id: "", due: 0, late: [], status: "draft", again: d.id });
+}
+
+/* ---------- folders inside a nine weeks (Eddie, Dec 5 11:07 PM CST) ----------
+   asg/folders { list: [{ id, name, term, at }] } (teacher store, private). An assignment points at its folder with fd.
+   A folder belongs to one nine weeks. Deleting a folder deletes no assignment: its work shows under "Not in a folder"
+   (an fd that names no folder is ignored). */
+export function cleanFolders(raw) {
+    return ((raw && raw.list) || []).filter((f) => f && f.id && f.name && f.term).map((f) => ({ id: String(f.id), name: String(f.name).slice(0, 60), term: +f.term, at: +f.at || 0 }));
+}
+/** The folders of one nine weeks, in the order made. */
+export const foldersIn = (folders, term) => (folders || []).filter((f) => f.term === +term).sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
+/** Cards for a nine weeks view split into folders, then the rest. Carried-forward old work stays loose. */
+export function sections(cards, folders, term) {
+    const fs = foldersIn(folders, term), ids = new Set(fs.map((f) => f.id));
+    const secs = fs.map((f) => ({ f, items: cards.filter((x) => !x.old && x.m.fd === f.id) }));
+    return { secs, loose: cards.filter((x) => x.old || !ids.has(x.m.fd)) };
 }

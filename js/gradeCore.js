@@ -226,7 +226,7 @@ export function candidates(asgIndex, dataIndex, items, skip, setup) {
     (asgIndex || []).filter((a) => a && a.id && a.status !== "draft" && a.type !== "fix").forEach((a) => {
         const src = { k: "asg", id: a.id }; if (have.has(srcKey(src))) return;
         const date = isoDay(a.opened || a.at);
-        out.push({ src, title: a.title || "Assignment", date, periods: a.periods || [], kind: a.xc ? "Extra credit" : a.type === "practice" ? "Practice" : a.type === "quiz" ? "Quiz" : "Test", from: "Assignments", cat: guessCat({ type: a.type, title: a.title }, setup), at: a.at || 0, xc: !!a.xc, pts: a.xc ? XC_PTS : 0 });
+        out.push({ src, title: a.title || "Assignment", date, periods: a.periods || [], kind: a.xc ? "Extra credit" : a.type === "practice" ? "Practice" : a.type === "quiz" ? "Quiz" : "Test", from: "Assignments", cat: a.cat && setup.cats.some((c) => c.id === a.cat) ? a.cat : guessCat({ type: a.type, title: a.title }, setup), at: a.at || 0, xc: !!a.xc, pts: a.xc ? XC_PTS : 0 });
     });
     const groups = new Map();
     (dataIndex || []).filter((m) => m && m.id && m.source !== "Assignment" && !linkedImp.has(m.id) && m.period).forEach((m) => {
