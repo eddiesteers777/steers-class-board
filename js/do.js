@@ -19,7 +19,7 @@ import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreE
 import * as V from "./vaultCore.js?v=77";
 import * as C from "./assignCore.js?v=25";
 import { withFigures } from "./figures.js?v=4";
-import { answerBox } from "./answerBox.js?v=7";
+import { answerBox } from "./answerBox.js?v=8";
 import { createStudentPad } from "./studentPad.js?v=3";
 import * as W from "./padWork.js?v=1";
 import { calcBox } from "./stuCalc.js?v=1";
@@ -103,11 +103,7 @@ async function open(code) {
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
         if (C.isTest(ST.A.type) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
-        // Dec 5: the teacher's live controls change this doc; keep what the student was typing across the redraw
-        const qOf = () => { const q = document.querySelector("#main .dq"); return q ? (q.dataset.k || "") + "|" + (q.dataset.i || "") : ""; };
-        const was = box && box.el && box.el.isConnected ? box.read() : null, wasQ = qOf();
-        draw();
-        if (was && was.t && box && box.el.isConnected && qOf() === wasQ) { const now = box.read(); if (now && now.t === "") box.fill(was.t); }
+        draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
     }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     unsubMe = onSnapshot(mineRef(), (s) => {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
@@ -157,11 +153,17 @@ const fmtN = (v) => String(Math.round(v * 100) / 100);
 /* ---------- drawing ---------- */
 const main = () => $("main");
 let lastView = "";
+/* Dec 6 (glitch audit #3): every redraw builds a new answer box, so a picked choice or a typed answer was lost whenever the
+   teacher touched live controls or sent a note, or a Check was blocked ("Show your thinking first"). draw() now puts back
+   what was in the box when the same problem is drawn again. After a checked answer (ST.clear) the box starts empty. */
+const qOf = () => { const q = document.querySelector("#main .dq"); return q ? (q.dataset.k || "") + "|" + (q.dataset.i || "") : ""; };
 function draw() {
+    const kept = !ST.clear && box && box.el && box.el.isConnected ? { q: qOf(), s: box.state() } : null; ST.clear = false;
     const m = main(); m.textContent = "";
     // The card slides in when the screen changes, not every time an answer is checked or saved.
     const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
+    if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q) box.restore(kept.s);
 }
 /** Dec 5: the teacher's live controls for this student's period, or null. */
 const liveNow = () => (ST.A && ST.me ? C.liveFor(ST.A, ST.me.per) : null);
@@ -357,7 +359,7 @@ function workCard() {
         const after = stateOf(sk);
         const row = el("div", "prow");
         if (after.mastered) { row.append(btn("pbtn go", "Skill done! Back to skills", home)); burst(); }
-        else row.append(btn("pbtn go", "Next problem", () => { ST.fb = null; ST.shownAt = Date.now(); draw(); }));
+        else row.append(btn("pbtn go", "Next problem", () => { ST.fb = null; ST.clear = true; ST.shownAt = Date.now(); draw(); }));
         c.append(row);
         setTimeout(() => { const b = c.querySelector(".prow .pbtn.go"); if (b) b.focus(); }, 0);
         return c;
@@ -370,7 +372,8 @@ function workCard() {
     const go = btn("pbtn go", "Check"); go.type = "submit"; f.append(go);
     f.onsubmit = (e) => { e.preventDefault(); check(sk, i, it); };
     c.append(f);
-    c.append(el("p", "pnote", tries > 1 ? (tries - used) + (tries - used === 1 ? " try left on this problem." : " tries on this problem.") : "One try on this problem."));
+    // Dec 6 (glitch audit #3): "2 tries on this problem" read like 2 tries used. Say what's allowed, then what's left.
+    c.append(el("p", "pnote", tries > 1 ? (used ? (tries - used) + (tries - used === 1 ? " try left on this problem." : " tries left on this problem.") : "You get " + tries + " tries on this problem.") : "You get one try on this problem."));
     const help = el("div", "dhelp");
     if (o.example) help.append(btn("pbtn ghost", ST.ex ? "Hide the example" : "See an example", () => { ST.ex = !ST.ex; draw(); }));
     if (o.stuck) help.append(btn("pbtn ghost", "Still stuck?", () => stuck(sk, i)));
@@ -410,6 +413,7 @@ function check(sk, i, it) {
     log({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) });
     ST.shownAt = Date.now();
     const after = stateOf(sk);
+    ST.clear = true;   // a checked answer doesn't come back in the box
     if (ok) ST.fb = { kind: "right", i, fixed: had > 0 };
     else if (after.cur) ST.fb = { kind: "again", i, hint: V.hintFor(y, it.a, it.q) };
     else ST.fb = { kind: "out", i };
@@ -419,7 +423,7 @@ function stuck(sk, i) {
     if (!confirm("See how this one is solved? This problem won't count, and you'll get a new one.")) return;
     log({ k: sk.kid, i, y: "", o: 3, t: Math.min(900, Math.round((Date.now() - ST.shownAt) / 1000)) });
     saveWork(W.keyOf(sk.kid, i));
-    ST.fb = { kind: "stuck", i }; save(); draw();
+    ST.fb = { kind: "stuck", i }; ST.clear = true; save(); draw();
 }
 function burst() {
     if (calm()) return;

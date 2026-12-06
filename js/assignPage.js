@@ -53,7 +53,12 @@ export async function mountAssign() {
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
     const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), work: new Map(), notes: new Map() };
-    let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
+    /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
+       while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
+       the teacher leaves the box. Taps and checkboxes still redraw at once. */
+    const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && o.contains(a) && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
+    let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if (S.view === "build" && typing()) { held = true; return; } held = false; draw(); }, 60); };
+    document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
 
     if (demo) await seedDemo(store, rooms);
