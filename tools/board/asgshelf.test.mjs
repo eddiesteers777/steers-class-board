@@ -1,6 +1,6 @@
 // Assignments by nine weeks, Archive, Assign again (js/asgShelf.js). Run: node tools/board/asgshelf.test.mjs
 import assert from "node:assert/strict";
-import { shelf, termOfAsg, termNow, archCount, canAgain, againCopy } from "../../js/asgShelf.js";
+import { shelf, termOfAsg, termNow, archCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "../../js/asgShelf.js";
 import { SCHOOL_YEAR } from "../../data/calendar.js";
 const T = SCHOOL_YEAR.nineWeeks, at = (s) => new Date(s + "T10:00").getTime(), now = at("2026-12-07");
 const idx = [
@@ -31,4 +31,12 @@ assert.equal(c.id, ""); assert.equal(c.status, "draft"); assert.equal(c.due, 0);
 c.skills[0].qs.push("y"); c.opts.tries = 9; assert.deepEqual(d.skills[0].qs, ["x"]); assert.equal(d.opts.tries, 2, "the original never changes");
 assert.ok(canAgain(d)); for (const k of ["grp", "only", "fix", "fixOf", "fnd"]) assert.ok(!canAgain({ ...d, [k]: 1 }), k);
 assert.ok(!canAgain({ ...d, status: "draft" })); assert.ok(!canAgain({ ...d, type: "fix" }));
+// folders
+const F = cleanFolders({ list: [{ id: "f2", name: "Unit 4", term: 2, at: 2 }, { id: "f1", name: "Unit 3", term: 2, at: 1 }, { id: "g", name: "Old", term: 1, at: 1 }, { id: "", name: "bad", term: 2 }, { id: "x", term: 2 }] });
+assert.deepEqual(foldersIn(F, 2).map((f) => f.id), ["f1", "f2"]); assert.deepEqual(foldersIn(F, 1).map((f) => f.id), ["g"]);
+const withFd = idx.map((m) => m.id === "c" ? { ...m, fd: "f2" } : m.id === "b" ? { ...m, fd: "g" } : m.id === "d" ? { ...m, fd: "gone" } : m);
+const sx = sections(shelf(withFd, 2, T, "", now), F, 2);
+assert.deepEqual(sx.secs.map((x) => [x.f.id, x.items.map((y) => y.m.id)]), [["f1", []], ["f2", ["c"]]]);
+assert.deepEqual(sx.loose.map((x) => x.m.id), ["d", "f", "b"], "deleted folder and carried-forward work stay loose");
+assert.equal(againCopy({ ...d, fd: "f2" }).fd, undefined, "a copy starts outside folders");
 console.log("asgshelf: all checks passed");
