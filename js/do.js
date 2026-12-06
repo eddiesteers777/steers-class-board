@@ -17,9 +17,12 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=18";
+import * as C from "./assignCore.js?v=25";
 import { withFigures } from "./figures.js?v=4";
-import { answerBox } from "./answerBox.js?v=7";
+import { answerBox } from "./answerBox.js?v=9";
+import { createStudentPad } from "./studentPad.js?v=3";
+import * as W from "./padWork.js?v=1";
+import { calcBox } from "./stuCalc.js?v=1";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
@@ -48,7 +51,32 @@ const ST = {
     fb: null,                   // feedback on the open problem: { kind: "right"|"again"|"out"|"stuck", hint, i }
     shownAt: 0, ex: false, q: 0, saved: "", passOk: false,
 };
-let unsubA = null, unsubMe = null, unsubR = null, box = null;
+let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, box = null;
+/* Dec 5 (spec 3.5): a work pad under every problem. Each problem's work is saved to asg/{code}/w/{guest} so the teacher
+   can replay it; the teacher's notes come back in asg/{code}/f/{guest}. */
+const pad = createStudentPad(), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
+let padKey = "";
+const wSize = new Map();   // saved size per problem, to stay under Firestore's 1 MB a document
+function padFor(key) {
+    if (padKey === key) return;
+    if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); }
+    padKey = key; const ops = WK.get(key);
+    if (ops) pad.load(ops, W.strokesAt(ops)); else pad.clear();
+}
+function padBox(prompt) {
+    const host = el("div", "wbpaper ppaper dpad"); host.append(el("p", "ptag", prompt || "Show your thinking")); pad.mount(host); return host;
+}
+/** Save one problem's work (merge, so other problems' work stays). Quiet on failure: the answer is what counts. */
+function saveWork(key) {
+    const ops = key === padKey ? pad.work() : WK.get(key) || []; if (!ops.length || !ST.me || !ST.code) return;
+    WK.set(key, ops); const enc = W.encode(ops), n = W.size(enc);
+    let total = n; wSize.forEach((v, k) => { if (k !== key) total += v; }); if (total > W.MAX_DOC) return; wSize.set(key, n);
+    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: { [key]: { o: enc.o, at: Date.now(), cut: enc.cut } } }, { merge: true }).catch(() => {});
+}
+const workOn = () => !!(ST.A && ST.A.opts && ST.A.opts.work);
+/* Dec 5: the assignment's calculator, if the teacher turned one on (Basic or Scientific). Kept open across problems. */
+const calcSt = { open: false, line: "", ans: 0, out: "" };
+const calcEl = () => { const k = C.calcOf(ST.A && ST.A.opts); return k ? calcBox(k, calcSt) : null; };
 
 /* ---------- connecting ---------- */
 async function signIn() {
@@ -62,17 +90,20 @@ async function open(code) {
     ST.err = ""; ST.busy = true; draw();
     try { ST.uid = await signIn(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
-    [unsubA, unsubMe, unsubR].forEach((u) => u && u()); unsubR = null;
+    [unsubA, unsubMe, unsubR, unsubF].forEach((u) => u && u()); unsubR = unsubF = null; WK.clear(); wSize.clear(); padKey = "";
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
     // Coming back: their own entry first, so they land on their work, not the name list.
     try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = true; } } catch (e) { /* not there yet */ }
+    // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
+    if (ST.me) try { const w = await getDoc(doc(db, "asg", code, "w", ST.uid)); if (w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); } }); } catch (e) { /* none yet */ }
     unsubA = onSnapshot(doc(db, "asg", code), (s) => {
         ST.busy = false;
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
+        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
         if (C.isTest(ST.A.type) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
-        draw();
+        draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
     }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     unsubMe = onSnapshot(mineRef(), (s) => {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
@@ -81,7 +112,7 @@ async function open(code) {
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code") ST.step = "home"; ST.passOk = true; draw(); }
     }, () => {});
 }
-function stop() { [unsubA, unsubMe, unsubR].forEach((u) => u && u()); unsubA = unsubMe = unsubR = null; }
+function stop() { [unsubA, unsubMe, unsubR, unsubF].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = null; }
 
 /** Write this student's whole entry (small: who they are plus their attempts). */
 function save() {
@@ -103,29 +134,61 @@ const myKey = () => ST.me.per + "|" + (ST.me.ni >= 0 ? "#" + ST.me.ni : String(S
 function mySkills() {
     const A = ST.A; if (!A) return [];
     if (A.type !== "fix") return A.skills.map((sk, k) => Object.assign({ k: k }, sk, { kid: k }));
+    // Dec 5: corrections for a paper test: the standards they lost points on, each asking Correction Required (+ Add)
+    if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlan(A, e.lost).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
     const mine = ((A.fix || {}).who || {})[myKey()]; if (!mine) return [];
-    return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: 1, pin: mine.i[j] }));
+    return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
+/** This student's paper-test entry (their numbers, or the teacher's fix of them). */
+const myPaper = () => C.paperEntry(ST.A, { key: myKey(), ans: ST.me.ans || {} });
+/** A skill's name on the list: a test question for corrections of an Anchor Board test, else the skill. */
+const skTitle = (sk) => (ST.A.type === "fix" && !C.isPaper(ST.A) ? "Question " + (sk.kid + 1) : sk.name);
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
 const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
-const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk));
+const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk), C.creditOf(ST.A));
+/** Dots and words for a skill: the high score (with a penalty the current score can be lower). */
+const scoreWords = (s, o) => (C.penaltyOf(o) ? "Score " + fmtN(s.score) + " of " + s.need + (s.high > s.score ? " (best " + fmtN(s.high) + ")" : "") : s.right + " of " + s.need + " right");
+const fmtN = (v) => String(Math.round(v * 100) / 100);
 
 /* ---------- drawing ---------- */
 const main = () => $("main");
 let lastView = "";
+/* Dec 6 (glitch audit #3): every redraw builds a new answer box, so a picked choice or a typed answer was lost whenever the
+   teacher touched live controls or sent a note, or a Check was blocked ("Show your thinking first"). draw() now puts back
+   what was in the box when the same problem is drawn again. After a checked answer (ST.clear) the box starts empty. */
+const qOf = () => { const q = document.querySelector("#main .dq"); return q ? (q.dataset.k || "") + "|" + (q.dataset.i || "") : ""; };
 function draw() {
+    const kept = !ST.clear && box && box.el && box.el.isConnected ? { q: qOf(), s: box.state() } : null; ST.clear = false;
     const m = main(); m.textContent = "";
     // The card slides in when the screen changes, not every time an answer is checked or saved.
     const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
+    if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q) box.restore(kept.s);
+}
+/** Dec 5: the teacher's live controls for this student's period, or null. */
+const liveNow = () => (ST.A && ST.me ? C.liveFor(ST.A, ST.me.per) : null);
+function liveCard(title, lead) { const c = card("wide dlivecard"); c.append(el("p", "dkind", "Live class"), el("h1", null, title), el("p", "plead", lead)); return c; }
+function liveCover(L) {
+    // Pause covers the screen; Freeze keeps it in view, locked. Either way nothing underneath can be touched or typed in.
+    const m = main(); m.inert = true; m.setAttribute("aria-hidden", "true");
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const cov = el("div", "dlive" + (L.st === "pause" ? " pause" : " frozen")); cov.setAttribute("role", "alert");
+    const b = el("div", "dliveBox"); b.append(el("b", null, L.st === "pause" ? "Paused" : "Screens frozen"), el("span", null, L.st === "pause" ? "Eyes up here. Your work stays right where it is." : "Your teacher froze screens. Your work stays right where it is."));
+    cov.append(b); document.body.append(cov);
 }
 function drawInto(m) {
+    m.inert = false; m.removeAttribute("aria-hidden"); document.querySelectorAll(".dlive").forEach((x) => x.remove());
     const who = $("who");
     if (ST.me && ST.A) { who.hidden = false; who.textContent = ST.me.nm || ""; } else who.hidden = true;
     if (ST.step === "code" || !ST.A) return m.append(codeCard());
     if (ST.step === "name") return m.append(nameCard());
     if (ST.A.opts && ST.A.opts.pass && !ST.passOk && !(ST.me && ST.me.done)) return m.append(passCard());
+    const L = liveNow();
+    if (L && L.st === "wait") return m.append(liveCard("Wait for your teacher", "Your teacher will start in a moment. Keep this page open."));
+    if (L && L.st === "end") return m.append(liveCard("Class is over", "Your teacher ended this session. Your answers are saved."));
+    if (L && (L.st === "pause" || L.fz)) setTimeout(() => liveCover(L), 0);
     if (C.isTest(ST.A.type)) return m.append(testCard());
+    if (C.isPaper(ST.A) && (ST.paperEdit || !myPaper().ok)) return m.append(paperCard());
     if (ST.view === "work" && ST.k >= 0) return m.append(workCard());
     m.append(homeCard());
 }
@@ -185,9 +248,12 @@ function passCard() {
 }
 
 function dueLine() {
-    const A = ST.A; if (!A.due) return null;
-    const d = new Date(A.due), late = Date.now() > A.due;
-    return el("p", "ddue" + (late ? " late" : ""), (late ? "Was due " : "Due ") + d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    const A = ST.A, due = +(A.due0 || A.due) || 0; if (!due) return null;
+    const when = (t) => new Date(t).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const late = Date.now() > due, tiers = C.lateTiers(A), now = tiers.find((x) => Date.now() <= x.at);
+    // Dec 5: late dates. After the due time, say what work done now still earns.
+    const tail = !tiers.length ? "" : !late ? " · late credit until " + when(tiers[tiers.length - 1].at) : now ? " · work done now earns " + now.pct + "% credit until " + when(now.at) : " · new work no longer counts toward your grade";
+    return el("p", "ddue" + (late ? " late" : ""), (late ? "Was due " : "Due ") + when(due) + tail);
 }
 /** A ring that fills with the grade. */
 function ring(v, label, small) {
@@ -211,27 +277,57 @@ function homeCard() {
     head.append(ht);
     if (!skills.length) { c.append(head, el("p", "plead", A.type === "fix" ? "You have nothing to correct on this test. Nice work." : "This assignment has no problems yet.")); return c; }
     const states = skills.map(stateOf);
-    const grade = skills.reduce((s, sk, j) => s + (+sk.w || 1) * Math.min(states[j].right, states[j].need) / states[j].need, 0) / skills.reduce((s, sk) => s + (+sk.w || 1), 0);
+    const grade = skills.reduce((s, sk, j) => s + (+sk.w || 1) * states[j].grade, 0) / skills.reduce((s, sk) => s + (+sk.w || 1), 0);
     const doneN = states.filter((s) => s.mastered).length;
     const rs = el("div", "dscore"); rs.append(ring(grade, "Your score"), el("div", "dscoret")); rs.lastChild.append(el("b", null, doneN + " of " + skills.length), el("span", null, A.type === "fix" ? "fixed" : "skills done"));
     head.append(rs); c.append(head);
-    if (A.type === "fix") {
+    if (C.isPaper(A)) {
+        const e = myPaper(), after = C.newTestGrade(e.T, grade, A.opts.back);
+        c.append(el("p", "dfixline", "Your test: " + C.pct(e.T) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a standard to raise it.")));
+        if (e.by === "student" && !(ST.me.lg || []).length && A.status === "open") c.append(btn("pbtn ghost", "Change my test numbers", () => { ST.paperEdit = true; ST.err = ""; draw(); }));
+    } else if (A.type === "fix") {
         const mine = ((A.fix || {}).who || {})[myKey()];
-        if (mine && mine.g != null) { const pts = states.reduce((s, st, j) => s + (st.right ? (+skills[j].w || 1) : 0), 0), after = C.withCorrections(mine.g, pts, mine.of, A.opts.back);
-            c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (pts ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
-    } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. A miss never takes points away: you just get a new problem."));
+        if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
+            c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
+    } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));
+    const notes = Object.values(ST.notes || {}).filter((x) => x && x.t).sort((a, b) => (b.at || 0) - (a.at || 0));
+    if (notes.length) { const nb = el("div", "dnotes"); nb.append(el("b", null, notes.length === 1 ? "A note from your teacher" : "Notes from your teacher")); notes.slice(0, 5).forEach((x) => nb.append(el("p", null, x.t))); c.append(nb); }
     const list = el("div", "dskills");
     skills.forEach((sk, j) => {
-        const s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : ""), null, () => openSkill(j));
-        const t = el("span", "dskt"); t.append(el("b", null, A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name)); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
-        const r = el("span", "dskr"); r.append(dots(Math.min(s.right, s.need), s.need), el("small", null, s.mastered ? "Done ✓" : s.capped ? "Ask your teacher" : s.served ? s.right + " of " + s.need + " right" : "Start"));
-        b.append(t, r); b.setAttribute("aria-label", (A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name) + ", " + (s.mastered ? "done" : s.right + " of " + s.need + " right")); list.append(b);
+        const held = !C.livePaced(liveNow(), j), s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : "") + (held ? " held" : ""), null, () => { if (held) { ST.err = "Wait for your teacher to open this skill."; draw(); return; } openSkill(j); });
+        const t = el("span", "dskt"); t.append(el("b", null, skTitle(sk))); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
+        const r = el("span", "dskr"); r.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, s.mastered ? "Done ✓" : held ? "🔒 Opens when your teacher says" : s.capped ? "Ask your teacher" : s.served ? scoreWords(s, o) : "Start"));   // Dec 6 (audit #10): a held skill said "Start"
+        b.append(t, r); b.setAttribute("aria-label", (skTitle(sk)) + ", " + (s.mastered ? "done" : held ? "locked until your teacher opens it" : s.right + " of " + s.need + " right")); if (held) b.setAttribute("aria-disabled", "true"); list.append(b);
     });
     c.append(list);
-    const nextJ = states.findIndex((s) => !s.done);
+    const nextJ = states.findIndex((s, j) => !s.done && C.livePaced(liveNow(), j));
     if (nextJ >= 0 && A.status === "open") c.append(btn("pbtn go dnext", states.some((s) => s.served) ? "Keep going" : "Start", () => openSkill(nextJ)));
+    else if (nextJ < 0 && states.some((s) => !s.done)) c.append(el("p", "dall", "Wait here. Your teacher will open the next skill."));
     else if (nextJ < 0) c.append(el("p", "dall", A.type === "fix" ? "Every correction is done. Your teacher will see your new score." : "You've finished every skill. Great work."));
     c.append(errLine());
+    return c;
+}
+/** Dec 5: corrections for a paper test start here. The student copies their score and the points from their paper;
+    the numbers must add up before the corrections open. */
+function paperCard() {
+    const A = ST.A, c = card("wide"), qs = A.paper.qs, earned = A.paper.le === "earned", total = qs.reduce((s, q) => s + (+q.pts || 0), 0);
+    const head = el("div", "dhead"), ht = el("div"); ht.append(el("p", "dkind", C.TYPES.fix.label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); head.append(ht); c.append(head);
+    if (A.status !== "open") { c.append(el("p", "plead", "This assignment is closed.")); return c; }
+    c.append(el("p", "plead", "Get your graded test out. Type your score, then the points you " + (earned ? "earned" : "lost") + " on each question."));
+    const a = ST.me.ans || {}, f = el("form", "pform dpaper"), val = (k) => (a[k] && a[k].y != null ? String(a[k].y) : "");
+    const num = (label, v, max, aria) => { const l = el("label", "dpq"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.inputMode = "decimal"; i.min = "0"; i.max = String(max); i.step = "any"; i.value = v; i.setAttribute("aria-label", aria); l.append(i); return { l, i }; };
+    const sc = num("Your test score (out of " + total + ")", val("t"), total, "Your test score out of " + total); sc.l.classList.add("dpt"); f.append(sc.l);
+    const ins = qs.map((q, j) => { const x = num("Question " + (j + 1) + (q.std ? " · " + q.std : "") + " · " + q.pts + " pts: points " + (earned ? "earned" : "lost"), val("q" + j), q.pts, "Question " + (j + 1) + ", points " + (earned ? "earned" : "lost") + " out of " + q.pts); f.append(x.l); return x.i; });
+    const go = btn("pbtn go", "Start my corrections"); go.type = "submit"; f.append(go);
+    f.onsubmit = (e) => {
+        e.preventDefault();
+        const r = C.paperCheck(A, sc.i.value, ins.map((i) => i.value));
+        if (!r.ok) { ST.err = r.err === "score" ? "Type your test score, from 0 to " + total + "." : r.err === "q" ? "Check question " + (r.at + 1) + ": type a number from 0 to " + qs[r.at].pts + "." : "Those don't add up: your points " + (earned ? "earned" : "lost") + " give a score of " + Math.round(r.left * 100) / 100 + ", not " + sc.i.value + ". Check them with your paper and try again."; draw(); return; }
+        const now = Date.now(), ans = { t: { i: -1, y: String(sc.i.value).trim(), at: now } }; ins.forEach((i, j) => { ans["q" + j] = { i: -1, y: String(i.value).trim(), at: now }; });
+        ST.me.ans = ans; ST.paperEdit = false; ST.err = ""; save(); draw(); window.scrollTo(0, 0);
+    };
+    c.append(f, errLine());
+    if (ST.paperEdit) c.append(btn("pbtn ghost", "Cancel", () => { ST.paperEdit = false; ST.err = ""; draw(); }));
     return c;
 }
 function openSkill(j) { ST.view = "work"; ST.k = j; ST.fb = null; ST.ex = false; ST.err = ""; ST.shownAt = Date.now(); draw(); window.scrollTo(0, 0); }
@@ -239,12 +335,12 @@ function home() { ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; draw
 
 /* ---------- practice: one problem at a time ---------- */
 function workCard() {
-    const A = ST.A, o = optsOf(), sk = mySkills()[ST.k]; if (!sk) { home(); return el("div"); }
+    const A = ST.A, o = optsOf(), sk = mySkills()[ST.k]; if (!sk || !C.livePaced(liveNow(), ST.k)) { ST.view = "home"; ST.k = -1; return homeCard(); }
     const s = stateOf(sk), c = card("wide dwork" + (ST.fb && ST.fb.kind === "right" ? " good" : ST.fb && ST.fb.kind !== "right" ? " miss" : ""));
     const top = el("div", "dtop");
     top.append(btn("pbtn ghost dback", "← Skills", home));
-    const tt = el("div", "dtt"); tt.append(el("b", null, A.type === "fix" ? "Question " + (sk.kid + 1) : sk.name)); if (sk.std) tt.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
-    const pr = el("div", "dprog"); pr.append(dots(Math.min(s.right, s.need), s.need), el("small", null, s.right + " of " + s.need + " right"));
+    const tt = el("div", "dtt"); tt.append(el("b", null, skTitle(sk))); if (sk.std) tt.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
+    const pr = el("div", "dprog"); pr.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, scoreWords(s, o)));
     top.append(tt, pr); c.append(top);
 
     if (ST.ex) c.append(exampleBox(sk));
@@ -256,32 +352,43 @@ function workCard() {
     const it = C.itemAt(sk, i); if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
     const tries = C.triesFor(it, o), used = s.cur ? s.cur.tries.length : 0;
     const qc = el("div", "dq"); qc.dataset.i = i; qc.append(el("p", "dqn", "Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)))); qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
+    const note = (ST.notes || {})[W.keyOf(sk.kid, i)]; if (note && note.t) c.append(noteBox(note));
 
     if (ST.fb && ST.fb.kind !== "again") {
         c.append(feedback(ST.fb, it));
         const after = stateOf(sk);
         const row = el("div", "prow");
         if (after.mastered) { row.append(btn("pbtn go", "Skill done! Back to skills", home)); burst(); }
-        else row.append(btn("pbtn go", "Next problem", () => { ST.fb = null; ST.shownAt = Date.now(); draw(); }));
+        else row.append(btn("pbtn go", "Next problem", () => { ST.fb = null; ST.clear = true; ST.shownAt = Date.now(); draw(); }));
         c.append(row);
-        setTimeout(() => { const b = c.querySelector(".prow .pbtn.go"); if (b) b.focus(); }, 0);
+        setTimeout(() => { const b = c.querySelector(".prow .pbtn.go"); if (b) b.focus({ preventScroll: true }); keepTop(c); }, 0);
         return c;
     }
     if (ST.fb && ST.fb.kind === "again") c.append(feedback(ST.fb, it));
+    { const cb = calcEl(); if (cb) c.append(cb); }
+    padFor(W.keyOf(sk.kid, i)); c.append(padBox(workOn() ? "Show your thinking (needed before you check)" : "Show your thinking"));
     box = answerBox(it.b || C.boxOf(it), it.ch && it.ch.length >= 2 ? it.ch : null);
     const f = el("form", "pform ans dform"); f.append(box.el);
     const go = btn("pbtn go", "Check"); go.type = "submit"; f.append(go);
     f.onsubmit = (e) => { e.preventDefault(); check(sk, i, it); };
     c.append(f);
-    c.append(el("p", "pnote", tries > 1 ? (tries - used) + (tries - used === 1 ? " try left on this problem." : " tries on this problem.") : "One try on this problem."));
+    // Dec 6 (glitch audit #3): "2 tries on this problem" read like 2 tries used. Say what's allowed, then what's left.
+    c.append(el("p", "pnote", tries > 1 ? (used ? (tries - used) + (tries - used === 1 ? " try left on this problem." : " tries left on this problem.") : "You get " + tries + " tries on this problem.") : "You get one try on this problem."));
     const help = el("div", "dhelp");
     if (o.example) help.append(btn("pbtn ghost", ST.ex ? "Hide the example" : "See an example", () => { ST.ex = !ST.ex; draw(); }));
     if (o.stuck) help.append(btn("pbtn ghost", "Still stuck?", () => stuck(sk, i)));
     if (help.childNodes.length) c.append(help);
     c.append(errLine(), el("p", "pnote dsaved", ""));
-    setTimeout(() => box && box.focus(), 0);
+    setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
     return c;
 }
+/* Dec 6 (glitch audit #11): focusing the answer box (or Next problem) scrolled the page to it, cutting off the top of the
+   problem, a graph included. Focus without scrolling, then bring the problem's top into view only if it is off screen. */
+function keepTop(c) {
+    const q = c.querySelector(".dq") || c; if (!q.isConnected) return;
+    const top = q.getBoundingClientRect().top; if (top < 70 || top > window.innerHeight - 120) q.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
+}
+function noteBox(n) { const b = el("div", "dnote"); b.append(el("b", null, "Your teacher says"), el("p", null, n.t)); return b; }
 function feedback(fb, it) {
     const f = el("div", "dfb " + fb.kind); f.setAttribute("role", "status");
     if (fb.kind === "right") { f.append(el("b", null, "Right!")); f.append(el("span", null, fb.fixed ? "You fixed it. That's how math gets learned." : "Nice work.")); return f; }
@@ -305,11 +412,14 @@ function log(entry) { ST.me.lg = (ST.me.lg || []).concat([Object.assign({ at: Da
 function check(sk, i, it) {
     if (!box) return; const r = box.read(); if (r.err) { ST.err = r.err; draw(); return; }
     const y = String(r.t || "").trim(); if (!y) { ST.err = "Type an answer first."; draw(); return; }
+    if (workOn() && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
     ST.err = ""; const t = Math.round((Date.now() - ST.shownAt) / 1000), ok = C.isRight(it, y);
     const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0;
-    log({ k: sk.kid, i, y: y.slice(0, 80), o: ok ? 1 : 0, t: Math.min(900, t) });
+    pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i));
+    log({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) });
     ST.shownAt = Date.now();
     const after = stateOf(sk);
+    ST.clear = true;   // a checked answer doesn't come back in the box
     if (ok) ST.fb = { kind: "right", i, fixed: had > 0 };
     else if (after.cur) ST.fb = { kind: "again", i, hint: V.hintFor(y, it.a, it.q) };
     else ST.fb = { kind: "out", i };
@@ -318,7 +428,8 @@ function check(sk, i, it) {
 function stuck(sk, i) {
     if (!confirm("See how this one is solved? This problem won't count, and you'll get a new one.")) return;
     log({ k: sk.kid, i, y: "", o: 3, t: Math.min(900, Math.round((Date.now() - ST.shownAt) / 1000)) });
-    ST.fb = { kind: "stuck", i }; save(); draw();
+    saveWork(W.keyOf(sk.kid, i));
+    ST.fb = { kind: "stuck", i }; ST.clear = true; save(); draw();
 }
 function burst() {
     if (calm()) return;
@@ -335,29 +446,37 @@ function testCard() {
     // Dec 4: a fresh-numbers question shows the problem the teacher's page built for this student (no answer in it)
     const view = C.testView(A, ST.me.per, ST.me.ni >= 0 ? ST.me.ni : -1, seed()), items = view.map((v) => v.i), order = C.testOrder(n, seed(), o.shuffle);
     if (ST.q >= n) ST.q = 0;
+    const L = liveNow(), paceN = L && L.pace ? Math.min(n, L.pace) : n;
+    if (ST.q >= paceN) ST.q = Math.max(0, paceN - 1);
     const k = order[ST.q], sk = A.skills[k], it = view[k].it, ans = ST.me.ans || {};
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
-    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : ""), String(j + 1), () => { keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
+    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
     c.append(nav);
     const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(el("p", "dqn", "Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""))); if (it) qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
     if (!it) return c;
+    { const cb = calcEl(); if (cb) c.append(cb); }
+    padFor(W.keyOf(k, items[k])); c.append(padBox(workOn() ? "Show your thinking (needed before you save)" : "Show your thinking"));
     box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
     if (ans[k] && ans[k].y) box.fill(ans[k].y);
     const f = el("form", "pform ans dform"); f.append(box.el);
-    const last = ST.q === n - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; f.append(go);
+    const last = ST.q >= paceN - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; f.append(go);
+    if (paceN < n) c.append(el("p", "pnote dheld", "Your teacher is pacing the class: questions 1 to " + paceN + " for now."));
     f.onsubmit = (e) => { e.preventDefault(); if (keep(k, items[k], true)) { if (!last) ST.q++; draw(); } };
     c.append(f, el("p", "pnote dsaved", ST.saved === "saved" ? "Saved" : ""), errLine());
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
     const row = el("div", "prow dturn"); row.append(btn("pbtn ghost", "Turn in" + (left ? " (" + left + " blank)" : ""), () => turnIn(k, items[k]))); c.append(row);
-    setTimeout(() => box && box.focus(), 0);
+    setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
     return c;
 }
 /** Save what's in the box for question k (when it changed). */
 function keep(k, i, loud) {
     if (!box) return true; const r = box.read();
     if (r.err) { if (loud) { ST.err = r.err; draw(); } return false; }
-    const y = String(r.t || "").trim().slice(0, 80), cur = (ST.me.ans || {})[k];
+    const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = (ST.me.ans || {})[k];
+    const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length && JSON.stringify(pad.work()) !== JSON.stringify(WK.get(wk + "|sent") || []);
+    if (dirtyWork) { WK.set(wk + "|sent", pad.work()); saveWork(wk); }
     if ((cur && cur.y) === y || (!cur && !y)) return true;
+    if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
     ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(); return true;
 }
 function turnIn(k, i) {
@@ -374,6 +493,7 @@ function resultBody(c) {
     const sc = el("div", "dscore"); sc.append(ring(r.of ? r.pts / r.of : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));
     if (r.fix != null) sc.lastChild.append(el("span", "dfixline", "With corrections: " + C.pct(r.fix)));
     c.append(sc);
+    if (r.later) c.append(el("p", "pnote", "The answers come out after the due date."));   // Dec 5: so they don't reach a later period first
     if (Array.isArray(r.q) && r.q.length) {
         const ol = el("ol", "dres");
         r.q.forEach((x, j) => { const li = el("li", x.ok ? "ok" : "no"); li.append(el("b", null, x.ok ? "✓" : "✗"), mathEl("span", "dresq", x.q || "Question " + (j + 1))); const p = el("small"); p.append("You: "); p.append(V.mathText(x.y || "(blank)")); if (!x.ok && x.a) { p.append(" · Answer: "); p.append(V.mathText(x.a)); } li.append(p); ol.append(li); });

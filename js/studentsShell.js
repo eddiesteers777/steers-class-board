@@ -21,7 +21,7 @@ const TABS = [
     ["today", "Today", "sun", [["progress.html", "today", "Today"]]],
     ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"]]],
     ["standards", "Standards", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
-    ["work", "Work", "clip", [["assign.html", "list", "Assignments"], ["fluency.html", "checks", "Fact Blitz"], ["fluency.html", "extra", "Extra time"], ["work.html", "week", "Papers"], ["work.html", "in", "Bring in a stack"], ["work.html", "scan", "Collect scans"], ["work.html", "phone", "Scan with my phone"]]],
+    ["work", "Work", "clip", [["assign.html", "list", "Assignments"], ["assign.html", "last", "Last action"], ["fluency.html", "checks", "Fact Blitz"], ["fluency.html", "extra", "Extra time"], ["work.html", "week", "Papers"], ["work.html", "in", "Bring in a stack"], ["work.html", "scan", "Collect scans"], ["work.html", "phone", "Scan with my phone"]]],
     ["grades", "Grades", "book", [["grades.html", "table", "Gradebook"], ["grades.html", "add", "Add scores"], ["assign.html", "table", "Assignment table"], ["data.html", "", "Class Data"], ["grades.html", "setup", "Setup"]]]
 ];
 const ICON = {
@@ -54,8 +54,9 @@ const CSS = `
 .sxg input::placeholder{color:rgba(255,255,255,.72)}
 .sxg:focus-within{border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 3px rgba(127,174,221,.45)}
 .sxh .wk-space{margin:0}
+.sxg[hidden]{display:none}
 .sxn{display:flex;gap:4px;margin:14px 0 0;padding:4px;border-radius:16px;background:var(--k-glass,rgba(255,255,255,.72));border:1px solid var(--k-line,#DCE2EC);
-  -webkit-backdrop-filter:var(--k-glass-blur,blur(18px));backdrop-filter:var(--k-glass-blur,blur(18px));box-shadow:var(--k-shadow,0 10px 28px -12px rgba(8,27,69,.22));position:sticky;top:64px;z-index:6}
+  -webkit-backdrop-filter:var(--k-glass-blur,blur(18px));backdrop-filter:var(--k-glass-blur,blur(18px));box-shadow:var(--k-shadow,0 10px 28px -12px rgba(8,27,69,.22));position:relative;z-index:6}   /* Dec 5: scrolls with the page, so nothing slides under it */
 .sxn a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 6px;border-radius:12px;color:var(--c-mute,#55627F);font-weight:600;text-decoration:none;white-space:nowrap;transition:background .2s,color .2s}
 .sxn a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sxn a:hover{color:var(--c-ink,#0E1B3A);background:var(--k-track,rgba(8,27,69,.06))}
@@ -85,10 +86,12 @@ body.sx-on .pgBarRow{margin-top:0}
   .sxh .sxc #sxPer{flex:0 0 auto}
   .sxg input{width:100%;min-width:0}
   .sxg select{width:100%}
-  .sxn{top:66px;margin-top:12px}
-  .sxn a{flex-direction:column;gap:2px;min-height:56px;font-size:.74rem}
-  .sxs{flex-wrap:nowrap}
-  .sxs a{flex:none}
+  .sxn{margin-top:12px}
+  .sxn a{flex-direction:column;gap:2px;min-height:56px;font-size:max(12px,.74rem)}
+  /* Dec 5 (Eddie's live look): the parts wrap onto a second row instead of scrolling, so none is cut mid-word */
+  .sxs{flex-wrap:wrap}
+  .shw>.sxs.shr{overflow:visible;-webkit-mask:none;mask:none}
+  .sxs a{flex:none;min-height:44px;padding:0 12px;font-size:.86rem}
   .sxbar{flex-direction:column;align-items:stretch}
   .sxs,.sxbar>.shw{width:100%}
   .sxtools{margin-left:0}
@@ -167,6 +170,12 @@ export function mountStudentsShell(here) {
             if (pg === here && pv && viewBtn(pv)) a.onclick = (e) => { e.preventDefault(); viewBtn(pv).click(); history.replaceState(null, "", href(pg, pv)); draw(); };
             sub.appendChild(a);
         });
+        // Dec 5 (formatting audit): the big heading names the page you're on, not "Students" everywhere, and
+        // Find a student shows only on the tabs where it finds someone (Today and Students).
+        const cur = parts.find(([pg, pv]) => pg === here && (pv === v || !pv || !views)) || parts[0];
+        const title = cur === parts[0] && ["today", "students", "standards", "grades"].includes(tab[0]) ? tab[1] : cur[2];
+        const h1 = hero.querySelector("h1"); if (h1.textContent !== title) h1.textContent = title;
+        const fw = $("#sxFind"), showFind = tab[0] === "today" || tab[0] === "students"; if (fw.hidden === showFind) fw.hidden = !showFind;
         // a same-page tab switches without loading the page again
         tabLinks.forEach((a) => {
             const t = TABS.find((x) => x[0] === a.dataset.k), [pg, pv] = t[3][0];

@@ -262,3 +262,13 @@ body.builder label.field select{max-width:100%;min-width:0}
 /* Dec 2 (audit fix 13): the paper preview folds on screen; print still shows the chosen paper. */
 .bprevh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 @media screen{.papers.folded{display:none}}
+
+/* Dec 6 design check, phone: the column names float apart from the boxes, so they go; each box says what it is when
+   empty, and the remove button sits under the problem number at full tap size instead of a full-width row. */
+@media (max-width:760px){
+  .brow.bhead{display:none}
+  .brow{grid-template-columns:44px minmax(0,1fr)}
+  .brow>input,.brow>textarea{grid-column:2}
+  .brow>.bx{grid-column:1;grid-row:2;width:44px;height:44px;padding:0}
+  .brow+.brow:not(.bhead){border-top:1px solid var(--c-line);padding-top:10px;margin-top:10px}
+}

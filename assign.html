@@ -10,15 +10,15 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=57">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/progress.css?v=3">
-    <link rel="stylesheet" href="css/assign.css?v=7">
-    <link rel="stylesheet" href="css/skin.css?v=3">
-    <link rel="stylesheet" href="css/topbar.css?v=2">
+    <link rel="stylesheet" href="css/progress.css?v=12">
+    <link rel="stylesheet" href="css/assign.css?v=26">
+    <link rel="stylesheet" href="css/skin.css?v=4">
+    <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
 </head>
-<body class="console page">
+<body class="console page wideData">
     <header class="cbar">
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <span class="live" id="status" role="status">Connecting…</span>
@@ -32,6 +32,7 @@
             <nav class="tabs" id="views" aria-label="View">
                 <button type="button" data-v="list" aria-pressed="true">Assignments</button>
                 <button type="button" data-v="table" aria-pressed="false">Grade table</button>
+                <button type="button" data-v="last" aria-pressed="false">Last action</button>
             </nav>
             <button type="button" class="btn go" id="newBtn">New assignment</button>
         </div>
@@ -54,9 +55,9 @@
     </main>
     <dialog id="prev" class="asPrev"></dialog>
     <script type="module">
-        import { mountStudentsShell } from "./js/studentsShell.js?v=4";
+        import { mountStudentsShell } from "./js/studentsShell.js?v=10";
         mountStudentsShell("assign.html");
-        import { mountAssign } from "./js/assignPage.js?v=20";
+        import { mountAssign } from "./js/assignPage.js?v=49";
         mountAssign();
     </script>
 </body>

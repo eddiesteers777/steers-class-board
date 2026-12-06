@@ -228,6 +228,7 @@ main.wp{padding-bottom:110px}
 .wp-ch h2{font-family:var(--display);font-size:1.18rem;font-weight:800;margin:0}
 .wp-ch small{color:var(--c-mute);font-weight:600;font-size:.8rem}
 .pw-in.wp-topic{min-height:40px;font-weight:600;background:color-mix(in srgb,var(--c-surface) 80%,transparent);border-color:var(--k-line2)}
+.wp-tlnote{margin:6px 0 0;font-size:.82rem;line-height:1.4;color:var(--c-mute)}.wp-tlnote small{font-size:.76rem}.wp-tluse{font:inherit;font-weight:800;color:var(--s-acc,#1B4FBF);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
 .wp-sec{display:flex;flex-direction:column;gap:6px;min-width:0}
 .wp-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .wp-chip{min-height:36px;padding:0 13px;border-radius:999px;border:1.5px solid var(--k-line2);background:color-mix(in srgb,var(--c-surface) 80%,transparent);font:inherit;font-weight:700;font-size:.86rem;color:var(--c-mute);display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;max-width:100%}
@@ -351,6 +352,13 @@ html[data-mode="dark"] .wp-sheet{background:color-mix(in srgb,var(--c-surface) 8
 .wp-scd button{width:22px;height:18px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
 .wp-scd button::before{content:"";width:6px;height:6px;border-radius:9px;background:var(--k-line2);transition:width .2s}
 .wp-scd button.on::before{width:16px;background:var(--s-acc,#1B4FBF)}
+/* Dec 6 audit: fade the right edge while more cards wait; arrows beside the dots. */
+.wp-sc.more .wp-scs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}
+.wp-scd{align-items:center}
+.wp-scd button.wp-scar{width:30px;height:30px;border-radius:999px;border:1px solid var(--k-line2);background:var(--c-surface,#fff);color:var(--s-acc,#1B4FBF);margin:0 6px}
+.wp-scd button.wp-scar::before{content:none}
+.wp-scd button.wp-scar svg{width:16px;height:16px}
+.wp-scd button.wp-scar:disabled{opacity:.35;cursor:default}
 html[data-mode="dark"] .wp-sccrit{color:#F7D28A;background:rgba(242,179,61,.16)}
 html[data-mode="dark"] .wp-sctry{background:color-mix(in srgb,var(--s-acc,#1B4FBF) 18%,transparent)}
 html[data-mode="dark"] .wp-sca{color:var(--s-sky,#9CC2F0)}

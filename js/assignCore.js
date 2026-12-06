@@ -28,12 +28,52 @@ import { build as freshBuild, template as freshTemplate } from "./freshAll.js?v=
 export const TYPES = {
     practice: { label: "Practice", word: "practice", blurb: "Mastery: each skill asks for a number right. Instant feedback and fresh problems after a miss." },
     quiz: { label: "Quiz", word: "quiz", blurb: "One question per skill, one try, no feedback until you release results." },
-    test: { label: "Test", word: "test", blurb: "Like a quiz, with a passcode option. Results and answers come out when you say." },
+    test: { label: "Test", word: "test", blurb: "One question per skill, one try, no feedback until results come out. Use it for quizzes too. A passcode is optional." },
     fix: { label: "Test corrections", word: "corrections", blurb: "Each student redoes only what they missed. Part of what they fix raises the test score." },
 };
 export const isTest = (t) => t === "quiz" || t === "test";
 export const LEVEL_MIN = { 1: 1, 2: 1.5, 3: 2.5 };   // rough minutes per problem, for the builder's time estimate
-export const DEFAULTS = { need: 3, tries: 2, cap: 0, example: true, stuck: true, pass: "", release: "none", shuffle: true, lock: false, back: 0.5 };
+// Dec 5: need 4 is the Required default saved in Eddie's DeltaMath account (spec 1.2). It only reaches NEW drafts:
+// every saved assignment keeps the need it was made with (its opts.need is saved and sent to students).
+export const DEFAULTS = { need: 4, tries: 2, cap: 0, example: true, stuck: true, pass: "", release: "none", shuffle: true, lock: false, back: 0.5, penalty: 0 };
+
+/* ---------- Dec 5: settings from the DeltaMath + Magma audit (assignments-build-spec-2026-12-04) ----------
+   Penalty: DeltaMath's list, without "Back to Zero" (Eddie, Dec 5). Results shown: DeltaMath's list, without "After each
+   question" (that needs the answer key on the student's device during a test). Solutions shown: DeltaMath's four.
+   New tests and corrections get the spec's defaults (3.4); old ones keep what they were made with. */
+export const PENALTIES = [0, 0.25, 0.5, 0.75, 1, 2, 3, 4, 5];
+const H = 3600e3;
+export const SHOWN = [
+    { v: "done", label: "At test completion", after: null }, { v: "due", label: "After due date", after: 0 }, { v: "none", label: "Not for now (you release them)", after: null },
+    { v: "2h", label: "2 hours after due", after: 2 * H }, { v: "6h", label: "6 hours after due", after: 6 * H }, { v: "12h", label: "12 hours after due", after: 12 * H },
+    { v: "1d", label: "1 day after due", after: 24 * H }, { v: "2d", label: "2 days after due", after: 48 * H }, { v: "3d", label: "3 days after due", after: 72 * H }, { v: "1w", label: "1 week after due", after: 168 * H },
+];
+export const SOLUTIONS = [{ v: "yes", label: "Yes (with results)" }, { v: "wrong", label: "On incorrect only" }, { v: "right", label: "On correct only" }, { v: "no", label: "No" }];
+export const TEST_NEW = { shown: "done", sol: "yes", pts: 10 };   // spec 3.4: Results Shown at test completion, Solutions Yes, 10 points a question
+export const FIX_NEW = { fixNeed: 4, back: 0.5 };                  // spec 3.4: Correction Required 4, Credit Back 50%
+/* Dec 5 (spec section 4, item 9: Magma's per-assignment calculator, not DeltaMath's class-level one). Off unless the
+   teacher turns it on for that assignment: the spec gives no default, so nothing changes for assignments made before. */
+/* Dec 5 (spec 3.6: Magma's START / PAUSE / END, Freeze student screens, Pace students). Not Hide results: tests already
+   show nothing until released, and practice needs right or wrong to work (tries, mastery).
+   def.live, set from the results page for one period while a class works on it; null when live controls are off.
+     per   the period it is for (other periods carry on as normal)
+     st    "wait" (not started yet) · "go" · "pause" · "end"
+     fz    screens frozen (the work stays in view but can't be touched)
+     pace  how far students may go: tests, the first `pace` questions; practice, the first `pace` skills (0 = no limit)
+   Students' pages follow it on the same listener they already have on asg/{code}; nothing else is read. */
+export const LIVE_STATES = ["wait", "go", "pause", "end"];
+export function liveClean(l) {
+    if (!l || typeof l !== "object" || !l.per || !LIVE_STATES.includes(l.st)) return null;
+    return { per: String(l.per).slice(0, 12), st: l.st, fz: !!l.fz, pace: Math.max(0, Math.min(200, Math.floor(+l.pace || 0))), at: +l.at || 0 };
+}
+/** The live state for a student in period `per`, or null (no live controls for them). */
+export const liveFor = (pub, per) => { const l = liveClean(pub && pub.live); return l && per && l.per === per ? l : null; };
+/** May a student open item j (test question in shown order, or practice skill) under this live state? */
+export const livePaced = (l, j) => !l || !l.pace || j < l.pace;
+export const CALCS = [{ v: "", label: "No calculator" }, { v: "basic", label: "Basic calculator" }, { v: "sci", label: "Scientific calculator" }];
+export const calcOf = (o) => (o && (o.calc === "basic" || o.calc === "sci") ? o.calc : "");
+export const WORK_NEW = { work: true };                            // spec 3.4/3.5: Show work on for new assignments (Magma's default)
+export const PAPER_NEW = { fixNeed: 4, fixAdd: 2, back: 0.5 };     // spec 3.4: Correction Required 4, Add 2, Credit Back 50%
 export const MAX_LOG = 600;        // attempts kept per student entry (the rules allow no more)
 
 /* ---------- small helpers ---------- */
@@ -54,17 +94,25 @@ export const today = (d = new Date()) => d.getFullYear() + "-" + ("0" + (d.getMo
 
 /** One problem, from the standards bank, a question set clue, or a saved assignment: { id, std, q, a, al, ch, st, lvl }. */
 const money = (s) => String(s == null ? "" : s).replace(/§/g, "$");   // the bank writes § for a dollar sign
+export const ANS_MAX = 240;
 export function cleanItem(x) {
     const clip = (s, n) => money(s).slice(0, n);
     const list = (v, n, m) => (Array.isArray(v) ? v.map((s) => clip(s, m).trim()).filter(Boolean).slice(0, n) : []);
-    const ch = list(x.ch || x.choices, 5, 80);
-    return { id: clip(x.id || "", 40), std: clip(x.std || "", 12), q: clip(x.q, 400), a: clip(x.a, 200), al: list(x.al || x.also, 8, 80),
+    // Dec 5: choices and answers keep up to 240 characters (the bank's longest choice is 235). They were cut at 80,
+    // so a long right choice no longer matched its answer and was marked wrong.
+    const ch = list(x.ch || x.choices, 5, ANS_MAX);
+    return { id: clip(x.id || "", 40), std: clip(x.std || "", 12), q: clip(x.q, 400), a: clip(x.a, ANS_MAX), al: list(x.al || x.also, 8, ANS_MAX),
         ch: ch.length >= 2 ? ch : [], st: list(x.st || x.steps, 4, 200), lvl: [1, 2, 3].includes(+x.lvl) ? +x.lvl : 2 };
 }
 /** Is this typed answer right for this problem? Multiple choice compares the choice; everything else uses the game checker. */
 export function isRight(item, typed) {
     const t = String(typed == null ? "" : typed).trim(); if (!t || !item) return false;
-    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true; return sameAnswer(t, item.a, item.al, undefined, item.ch); }   // Dec 4: a tapped wrong choice is wrong, whatever else it looks like
+    if (item.ch && item.ch.length >= 2) { if (t === String(item.a).trim()) return true; if ((item.al || []).includes(t)) return true;
+        // Dec 5: assignments made before then hold choices (and saved answers) cut at 80 characters. A cut answer still
+        // counts when it is the start of the right answer and no other choice starts the same way.
+        const cut = (s) => String(s).trim().slice(0, 80).trim(), a80 = cut(item.a);
+        if (String(item.a).trim().length > 80 && t.length <= 80 && cut(t) === a80 && item.ch.filter((c) => cut(c) === a80).length <= 1) return true;
+        return sameAnswer(t, item.a, item.al, undefined, item.ch); }   // Dec 4: a tapped wrong choice is wrong, whatever else it looks like
     return sameAnswer(t, item.a, item.al);
 }
 /** The answer box a problem wants on the student's page. */
@@ -138,13 +186,16 @@ export function publicDoc(def, names, owner) {
     const item = (x) => { const it = { q: x.q, ch: x.ch && x.ch.length >= 2 ? x.ch : [], b: boxOf(x) }; if (keyed) { it.a = x.a; it.al = x.al || []; it.st = stepsOf(x); } return it; };
     return {
         owner, kind: "asg", v: 1, title: clip(def.title, 80), type: def.type, status: def.status === "open" ? "open" : "closed",
-        due: +def.due || 0, lock: !!(o.lock && def.due), names, one: !!def.only,
-        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back,
+        // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
+        // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
+        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp),
+        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
-        rel: isTest(def.type) ? (def.rel || "none") : "",
+        rel: isTest(def.type) ? (def.rel || "none") : "", live: liveClean(def.live),
         skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
             gen: (def.type === "practice" && sk.mix !== "bank") || def.type === "fix" ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" })),
         fix: def.type === "fix" ? (def.fix || {}) : null,
+        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: def.pov || {} } : null,
         fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
     };
@@ -159,29 +210,51 @@ export const passOk = (pub, code, typed) => !pub.opts.pass || String(hash("ab|" 
  * the private key, so a changed or forged "o" never earns credit).
  * Returns { runs: [{ i, tries, ok, viewed, ended }], right, served, cur (open run or null), mastered, capped, done }.
  */
-export function skillState(skill, kIdx, log, opts, check) {
-    const o = Object.assign({}, DEFAULTS, opts || {}), need = skill.need || o.need;
+export function skillState(skill, kIdx, log, opts, check, credit) {
+    const o = Object.assign({}, DEFAULTS, opts || {}), need = skill.need || o.need, pen = penaltyOf(o);
     const mine = (log || []).filter((x) => x && +x.k === kIdx), runs = [];
     mine.forEach((x) => {
         let r = runs[runs.length - 1];
-        if (!r || r.ended || r.i !== +x.i) { r = { i: +x.i, tries: [], ok: false, viewed: false, ended: false, secs: 0 }; runs.push(r); }
+        if (!r || r.ended || r.i !== +x.i) { r = { i: +x.i, tries: [], ok: false, viewed: false, ended: false, secs: 0, at: 0 }; runs.push(r); }
+        r.at = +x.at || 0;   // when the run's last entry happened (the end time once it has ended)
         if (+x.o === 3) { r.viewed = true; r.ended = true; return; }
         r.tries.push(String(x.y || "")); r.secs += Math.max(0, Math.min(900, +x.t || 0));
         const ok = check ? check(r.i, x.y) : +x.o === 1;
         if (ok) { r.ok = true; r.ended = true; }
         else if (r.tries.length >= triesFor(itemAt(skill, r.i), o)) r.ended = true;
     });
+    // Dec 5 (spec 1.3): the score walks up 1 for a right problem and down by the penalty for a problem missed on every
+    // try (never below 0; "Still stuck?" costs nothing). The grade is the HIGH score over Required, so a miss never lowers
+    // the grade. Each rise in the high score earns the late credit of when it happened (spec 3.2). No penalty and no late
+    // dates is exactly the old rule: grade = right / need. (How DeltaMath applies a penalty is our reading of its help
+    // center: "Incorrect responses only affect the student's current Score".)
+    let score = 0, high = 0, earned = 0, wrong = 0;
+    runs.forEach((r) => {
+        wrong += r.tries.length - (r.ok ? 1 : 0);
+        if (!r.ended) return;
+        if (r.ok) score += 1; else if (!r.viewed) score = Math.max(0, score - pen);
+        if (score > high) { const up = Math.min(score, need) - Math.min(high, need); if (up > 0) earned += up * (credit ? credit(r.at) : 1); high = score; }
+    });
     const right = runs.filter((r) => r.ok).length, served = runs.length, cur = runs.length && !runs[runs.length - 1].ended ? runs[runs.length - 1] : null;
-    const mastered = right >= need, capped = !mastered && o.cap > 0 && served >= o.cap && !cur;
-    return { runs, right, need, served, cur, mastered, capped, done: mastered || capped };
+    const mastered = high >= need, capped = !mastered && o.cap > 0 && served >= o.cap && !cur;
+    // complete follows the high score (late or not); hitting Max Problems makes it 100% (spec 1.3: Required 3, high 2 → 67% grade, 100% complete)
+    const grade = Math.min(1, earned / need), comp = capped ? 1 : Math.min(high, need) / need;
+    return { runs, right, need, served, cur, mastered, capped, done: mastered || capped, score, high, wrong, grade, comp };
 }
+/** The penalty a miss costs (0 when off or unknown). */
+export const penaltyOf = (o) => (PENALTIES.includes(+(o && o.penalty)) ? +o.penalty : 0);
 /** Tries a problem allows: multiple choice gets 1 (guessing between 4 is not practice), others the teacher's number. */
 export const triesFor = (item, o) => (item && item.ch && item.ch.length >= 2 ? 1 : Math.max(1, +(o || DEFAULTS).tries || 2));
 /** The next problem in a skill: the student's own shuffled order, skipping ones already served; once the pool runs out,
     the ones they haven't got right come back. Never the same one twice in a row when there is another. */
 export function nextProblem(skill, state, seed, shuffle = true) {
     const n = (skill.pool || []).length;
-    if (skill.pin != null && skill.pin >= 0 && (skill.pin < n || isFresh(skill.pin))) return skill.pin;   // corrections: the exact problem, fresh or bank
+    if (skill.pin != null && skill.pin >= 0 && (skill.pin < n || isFresh(skill.pin))) {
+        // corrections: the exact problem first, fresh or bank. With Correction Required 1 (before Dec 5) it is the only
+        // one; with more, the rest come from the skill's pool and fresh numbers like practice.
+        if (!((+skill.need || 1) > 1) || !state.runs.some((r) => r.i === skill.pin)) return skill.pin;
+        return nextProblem(Object.assign({}, skill, { pin: -1 }), state, seed, shuffle);
+    }
     if (freshOn(skill)) {
         // fresh numbers: always a new one (never a repeat). Mixed: the bank and fresh numbers take turns, and once
         // the bank's problems have all been served, fresh numbers carry on.
@@ -205,15 +278,32 @@ export function exampleFor(skill, seed, shuffle = true) {
     const order = shuffle ? shuffled(n, seed + "|" + skill.k) : Array.from({ length: n }, (_, i) => i);
     return order[order.length - 1];
 }
-/** Grade and complete for practice: each skill counts min(right, N) of N (grade) and min(served, N) of N (complete), weighted. */
-export function practiceScore(skills, log, opts, check) {
+/** Grade and complete for practice: each skill's grade (high score over Required, with late credit) and complete, weighted. */
+export function practiceScore(skills, log, opts, check, credit) {
     let w = 0, g = 0, c = 0; const parts = skills.map((sk, k) => {
-        const s = skillState(sk, k, log, opts, check ? (i, y) => check(k, i, y) : null), wt = +sk.w || 1;
-        const grade = Math.min(s.right, s.need) / s.need, comp = Math.min(s.served, s.need) / s.need;
-        w += wt; g += wt * grade; c += wt * comp; return Object.assign(s, { grade, comp, k });
+        const s = skillState(sk, k, log, opts, check ? (i, y) => check(k, i, y) : null, credit), wt = +sk.w || 1;
+        w += wt; g += wt * s.grade; c += wt * s.comp; return Object.assign(s, { k });
     });
     return { grade: w ? g / w : 0, complete: w ? c / w : 0, parts };
 }
+
+/* ---------- late dates (Dec 5, spec 1.2 and 3.2) ----------
+   def.due is the due time; def.late is [{ at, pct }]: work finished after the due time and by a late date earns pct% of
+   its credit; after the last late date it earns nothing (complete still counts). No late dates keeps the old rule:
+   late work counts in full. The student's device stamps each answer with its own clock (at). */
+export function lateTiers(def) {
+    const due = +(def && (def.due0 || def.due)) || 0; if (!due) return [];
+    return (Array.isArray(def.late) ? def.late : []).filter((x) => x && x.pct !== "" && x.pct != null && Number.isFinite(+x.pct) && +x.at > due)
+        .map((x) => ({ at: +x.at, pct: Math.max(0, Math.min(100, Math.round(+x.pct))) })).sort((a, b) => a.at - b.at).slice(0, 5);
+}
+/** credit(t): 1 on time (or with no time), the late tier's share after the due time, 0 after the last late date. */
+export function creditOf(def) {
+    const due = +(def && (def.due0 || def.due)) || 0, tiers = lateTiers(def);
+    if (!due || !tiers.length) return () => 1;
+    return (t) => { t = +t || 0; if (!t || t <= due) return 1; const x = tiers.find((y) => t <= y.at); return x ? x.pct / 100 : 0; };
+}
+/** When answers stop being taken (with "lock"): the last late date, else the due time. */
+export const cutoffOf = (def) => { const t = lateTiers(def); return t.length ? t[t.length - 1].at : +def.due || 0; };
 
 /* ---------- quizzes and tests ---------- */
 /** The problem each question shows this student: the pinned one, else one picked from the pool with their seed. */
@@ -242,20 +332,32 @@ export function shownFor(def, r) {
 }
 /** The order the questions show in (shuffled per student when the teacher asks). */
 export const testOrder = (n, seed, shuffle) => (shuffle ? shuffled(n, seed + "|order") : Array.from({ length: n }, (_, i) => i));
-/** Score a turned-in test with the private key. ans: { "<q>": { i, y } }. */
-export function testScore(skills, ans, check) {
+/** Score a turned-in test with the private key. ans: { "<q>": { i, y, at } }.
+    Dec 5: a late answer earns its late credit; ov is the teacher's points for a question ({ "<q>": pts }, spec 1.4
+    manual override). A question never adds more than its Points to the grade (spec 1.5: the "20/10" row — an
+    INFERENCE from DeltaMath's data table, not stated on screen). */
+export function testScore(skills, ans, check, credit, ov) {
     let w = 0, got = 0, answered = 0; const parts = skills.map((sk, k) => {
         const a = (ans || {})[k], wt = +sk.w || 1, y = a ? String(a.y || "") : "", ok = !!(a && y && check(k, +a.i, y));
-        w += wt; if (ok) got += wt; if (y) answered++;
-        return { i: a ? +a.i : -1, y, ok, w: wt };
+        const set = ov && ov[k] != null && ov[k] !== "" && Number.isFinite(+ov[k]) ? Math.max(0, Math.min(wt, +ov[k])) : null;
+        const pts = set != null ? set : ok ? wt * (credit ? credit(a.at) : 1) : 0;
+        w += wt; got += pts; if (y) answered++;
+        return { i: a ? +a.i : -1, y, ok, w: wt, pts: Math.round(pts * 100) / 100, ov: set != null };
     });
-    return { grade: w ? got / w : 0, points: got, of: w, complete: skills.length ? answered / skills.length : 0, parts };
+    return { grade: w ? got / w : 0, points: Math.round(got * 100) / 100, of: w, complete: skills.length ? answered / skills.length : 0, parts };
 }
 /** Test corrections raise the test score by part of what was missed and then fixed: 70% with back 0.5 and every miss fixed is 85%. */
 export function withCorrections(testGrade, fixedPts, totalPts, back) {
     if (testGrade == null) return null;
     const up = totalPts ? Math.max(0, fixedPts) / totalPts * (back == null ? DEFAULTS.back : back) : 0;
     return Math.min(1, testGrade + up);
+}
+/** Dec 5, spec 1.6 (checked by Eddie on 9 live rows): New Test = Test + Correction grade × (1 − Test) × Credit Back.
+    Every grade is 0–1 here. With every miss fixed it is the same as withCorrections. */
+export function newTestGrade(testGrade, fixGrade, back) {
+    if (testGrade == null) return null;
+    const b = back == null ? DEFAULTS.back : +back;
+    return Math.min(1, testGrade + Math.max(0, Math.min(1, +fixGrade || 0)) * Math.max(0, 1 - testGrade) * b);
 }
 
 /* ---------- the teacher's results ---------- */
@@ -286,37 +388,99 @@ export const keyCheck = (def) => (k, i, y) => { const sk = def.skills[k], it = s
 
 /** Score every row of an assignment. Returns rows with { grade, complete, tries, missed, viewed, mins, per }. */
 export function scoreRows(def, rows, extra = {}) {
-    const check = keyCheck(def), o = Object.assign({}, DEFAULTS, def.opts || {});
+    const check = keyCheck(def), o = Object.assign({}, DEFAULTS, def.opts || {}), credit = creditOf(def);
     return rows.map((r) => {
         const tries = r.lg.filter((x) => +x.o !== 3).length, viewed = r.lg.filter((x) => +x.o === 3).length;
         const secs = r.lg.reduce((s, x) => s + Math.max(0, Math.min(900, +x.t || 0)), 0);
         let s, chk = check;
         if (isTest(def.type)) {
             const shown = shownFor(def, r);
-            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)));
+            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)), credit, (def.ov || {})[r.key]);
+        } else if (isPaper(def)) {
+            s = paperScore(def, r, check);
         } else if (def.type === "fix") {
             const mine = ((def.fix || {}).who || {})[r.key] || null;
             // corrections: a fresh problem counts only if it's the exact one this student missed on that question
-            const own = (k, i) => !!mine && mine.q.some((kk, j) => kk === k && +mine.i[j] === i);
+            // with Correction Required over 1 (Dec 5), the problems after the exact one come from the pool or fresh numbers
+            const own = (k, i) => !!mine && (mine.q.some((kk, j) => kk === k && +mine.i[j] === i) || (fixNeed(def) > 1 && mine.q.includes(k) && ((def.skills[k] || {}).gen || []).length > 0));
             chk = (k, i, y) => (isFresh(i) ? own(k, i) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y));
             s = fixScore(def, mine, r.lg, chk);
-        } else s = practiceScore(def.skills, r.lg, o, check);
+        } else s = practiceScore(def.skills, r.lg, o, check, credit);
         const missed = r.lg.filter((x) => +x.o !== 3 && !chk(+x.k, +x.i, x.y)).length;
         return Object.assign({}, r, s, { tries, viewed, missed, mins: Math.round(secs / 6) / 10, started: tries + viewed > 0 || Object.keys(r.ans).length > 0 }, extra);
     });
 }
-/** Corrections: one "skill" per test question; a student works only the ones listed for them, needing 1 right each. */
+/** Correction Required: how many right each missed question asks for. Corrections made before Dec 5 ask for 1. */
+export const fixNeed = (def) => Math.max(1, Math.min(10, Math.round(+((def && def.opts) || {}).fixNeed || 1)));
+/** Corrections: one "skill" per test question; a student works only the ones listed for them, needing Correction Required
+    right each (the first is the exact problem they missed). Correction grade = the points-weighted average of those
+    questions' grades; the new test grade uses newTestGrade (spec 1.6). "Add" is not used: each question is its own skill. */
 export function fixScore(def, mine, log, check) {
-    const qs = (mine && mine.q) || [], o = Object.assign({}, DEFAULTS, def.opts || {}, { need: 1, cap: 0 });
-    let fixed = 0, pts = 0, served = 0; const parts = qs.map((k) => {
-        const sk = def.skills[k]; const s = skillState(Object.assign({}, sk, { need: 1 }), k, log, o, (i, y) => check(k, i, y));
-        if (s.right) { fixed++; pts += +sk.w || 1; } if (s.served) served++;
+    const qs = (mine && mine.q) || [], need = fixNeed(def), o = Object.assign({}, DEFAULTS, def.opts || {}, { need, cap: 0 });
+    let fixed = 0, pts = 0, served = 0, w = 0, g = 0, c = 0; const credit = creditOf(def);
+    const parts = qs.map((k) => {
+        const sk = def.skills[k], wt = +(sk || {}).w || 1; const s = skillState(Object.assign({}, sk, { need }), k, log, o, (i, y) => check(k, i, y), credit);
+        if (s.mastered) fixed++; pts += wt * s.grade; if (s.served) served++; w += wt; g += wt * s.grade; c += wt * s.comp;
         return Object.assign(s, { k });
     });
-    const missedPts = qs.reduce((s, k) => s + (+(def.skills[k] || {}).w || 1), 0);
-    return { grade: qs.length ? fixed / qs.length : 1, complete: qs.length ? served / qs.length : 1, parts, fixed, fixedPts: pts, missedPts, before: mine ? mine.g : null,
-        after: mine ? withCorrections(mine.g, pts, mine.of || missedPts, def.opts && def.opts.back) : null };
+    const missedPts = w, grade = w ? g / w : 1;
+    return { grade, complete: w ? c / w : 1, parts, fixed, fixedPts: pts, missedPts, before: mine ? mine.g : null,
+        after: mine ? newTestGrade(mine.g, grade, def.opts && def.opts.back) : null };
 }
+/* ---------- corrections for a paper test (Dec 5, spec 1.6 "Unlinked") ----------
+   The teacher lists the test's questions (points and a standard each). Each student types their test score and the
+   points they lost (or earned) on each question; the numbers must add up (spec: "a mismatch with the total shows a retry
+   notice"). Each standard they lost points on becomes a skill to practice: Correction Required right for one missed
+   question, plus Add for each more question on that standard (spec 1.6: Required 3, Add 2 → 3, 5, 7). The correction
+   grade is the average of those skills' grades (spec 1.3) and New Test = Test + Correction × (1 − Test) × Credit Back.
+   def.paper = { qs: [{ pts, std }], le: "lost" | "earned" }; def.pov = { "<row key>": { t, q: [..] } } (the teacher's fix
+   of a student's entry). The student's numbers live in their entry's ans: t (score) and q0, q1, … */
+export const isPaper = (def) => !!(def && def.type === "fix" && def.paper && Array.isArray(def.paper.qs));
+export const fixAdd = (def) => Math.max(0, Math.min(10, Math.round(+((def && def.opts) || {}).fixAdd || 0)));
+export const paperTotal = (def) => (def.paper.qs || []).reduce((s, q) => s + Math.max(0, +q.pts || 0), 0);
+/** Which skill a paper question's standard practices (-1 when none). */
+export const paperSkill = (def, q) => (def.skills || []).findIndex((sk) => sk.std && sk.std === q.std);
+const numOf = (v) => { const t = String(v == null ? "" : v).trim(); return t === "" || !Number.isFinite(+t) ? null : +t; };
+/** Check a student's numbers. vals are points lost (or earned, by def.paper.le) per question. */
+export function paperCheck(def, score, vals) {
+    const qs = def.paper.qs || [], total = paperTotal(def), earned = def.paper.le === "earned", lost = [];
+    const sc = numOf(score); if (sc == null || sc < 0 || sc > total) return { ok: false, err: "score", lost: [] };
+    for (let j = 0; j < qs.length; j++) {
+        const v = numOf((vals || [])[j]), pts = Math.max(0, +qs[j].pts || 0);
+        if (v == null || v < 0 || v > pts) return { ok: false, err: "q", at: j, lost: [] };
+        lost.push(earned ? pts - v : v);
+    }
+    const left = total - lost.reduce((a, b) => a + b, 0);
+    if (Math.abs(left - sc) > 0.01) return { ok: false, err: "total", lost, left };
+    return { ok: true, err: "", lost, score: sc, total, T: total ? sc / total : 0 };
+}
+/** A student's entry: the teacher's fix if there is one, else what they typed. */
+export function paperEntry(def, r) {
+    const pov = ((def.pov || (def.paper && def.paper.pov)) || {})[r.key];
+    if (pov) return Object.assign(paperCheck(def, pov.t, pov.q), { by: "teacher", t: pov.t, q: pov.q });
+    const a = r.ans || {}, get = (k) => (a[k] && a[k].y != null ? a[k].y : "");
+    if (!a.t) return { ok: false, err: "none", by: "", lost: [] };
+    const q = (def.paper.qs || []).map((_, j) => get("q" + j));
+    return Object.assign(paperCheck(def, get("t"), q), { by: "student", t: get("t"), q });
+}
+/** The skills to practice and how many right each needs: [{ k, n (questions missed), need }]. */
+export function paperPlan(def, lost) {
+    const by = new Map();
+    (def.paper.qs || []).forEach((q, j) => { const k = paperSkill(def, q); if (k < 0 || !(lost[j] > 0)) return; by.set(k, (by.get(k) || 0) + 1); });
+    const need = fixNeed(def), add = fixAdd(def);
+    return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([k, n]) => ({ k, n, need: Math.min(30, need + add * (n - 1)) }));
+}
+/** Score one student's paper-test corrections. */
+export function paperScore(def, r, check) {
+    const e = paperEntry(def, r);
+    if (!e.ok) return { grade: 0, complete: 0, parts: [], fixed: 0, before: null, after: null, paper: e };
+    const o = Object.assign({}, DEFAULTS, def.opts || {}, { cap: 0 }), credit = creditOf(def), plan = paperPlan(def, e.lost);
+    const parts = plan.map((p) => Object.assign(skillState(Object.assign({}, def.skills[p.k], { need: p.need }), p.k, r.lg, o, (i, y) => check(p.k, i, y), credit), { k: p.k, n: p.n }));
+    const G = parts.length ? parts.reduce((s, x) => s + x.grade, 0) / parts.length : 1;
+    const comp = parts.length ? parts.reduce((s, x) => s + x.comp, 0) / parts.length : 1;
+    return { grade: G, complete: comp, parts, fixed: parts.filter((x) => x.mastered).length, before: e.T, after: newTestGrade(e.T, G, def.opts && def.opts.back), paper: e };
+}
+
 /** For test corrections: which questions each student missed, with the exact problem they saw. */
 export function missedByStudent(def, scored) {
     const who = {};
@@ -329,6 +493,115 @@ export function missedByStudent(def, scored) {
     });
     return who;
 }
+
+/* ---------- Results Shown (Dec 5, spec 1.5) ----------
+   There is no server, so the teacher's page writes a student's released result (asg/{code}/r/{guest}) when the time
+   comes, while assign.html is open. opts.shown missing or "none" keeps the old way: the teacher's Release buttons. */
+export const shownOf = (def) => { const v = ((def && def.opts) || {}).shown; return SHOWN.some((x) => x.v === v) ? v : "none"; };
+/** Is this student's result due to be shown now? */
+export function releaseDue(def, r, now = Date.now()) {
+    const v = shownOf(def); if (v === "none") return false;
+    if (v === "done") return !!r.done;
+    const x = SHOWN.find((y) => y.v === v), due = +def.due || 0;
+    return !!due && now >= due + x.after;
+}
+/** When the next timed release happens (for a timer on the teacher's page), or 0. */
+export function nextRelease(def, now = Date.now()) {
+    const v = shownOf(def), x = SHOWN.find((y) => y.v === v);
+    if (v === "done") return def.due && +def.due > now ? +def.due : 0;   // Dec 5: the solutions come out at the due time
+    if (!x || x.after == null || !def.due) return 0;
+    const t = +def.due + x.after; return t > now ? t : 0;
+}
+/** Dec 5 (Eddie): with Results shown "At test completion", a student sees their score when they finish, and the
+    solutions wait until the due time passes (or the test is closed), so an early period can't pass answers to a later one. */
+export function solHeld(def, now = Date.now()) {
+    if (shownOf(def) !== "done" || def.status === "closed") return false;
+    return !def.due || now < +def.due;
+}
+/** One student's released result: points, and (by Solutions shown) each question with the key. rel: "score" | "answers". */
+export function resultDoc(def, r, rel, now = Date.now()) {
+    const res = { pts: r.points, of: r.of, at: now };
+    if (r.withFix != null) res.fix = Math.round(r.withFix * 1000) / 1000;
+    let sol = rel === "answers" ? "yes" : rel === "score" ? "none" : (def.opts || {}).sol || "yes";
+    if (rel == null && solHeld(def, now)) { sol = "none"; if (((def.opts || {}).sol || "yes") !== "no") res.later = 1; }
+    if (sol !== "none") {
+        const shown = shownFor(def, r);
+        res.q = r.parts.map((x, k) => { const it = itemAt(def.skills[k], shown[k]), give = sol === "yes" || (sol === "wrong" && !x.ok) || (sol === "right" && x.ok);
+            return { q: it ? it.q : "", y: x.y, ok: x.ok, a: it && give && sol !== "no" ? it.a : "" }; });
+    }
+    return res;
+}
+
+/* ---------- the heatmap (Dec 5, spec 2.2 and 3.6: Magma's colors) ----------
+   One column per question (tests, corrections) or skill (practice), one row per student.
+     g  green   right the first time (practice: Required reached with no misses)
+     o  orange  right after misses (practice: reached after misses); n = misses
+     r  red     still not right (practice: started, not reached); n = tries
+     e  grey    not tried
+     x  not this student's (corrections: a question they didn't miss)
+   Each column has its % right (tests) or % reached (practice) among students who tried it, and "ace" when everyone
+   who tried it got it (Magma's "Discussion opportunity"). The class average is the average grade of students who started. */
+export function heatmap(def, scored, names) {
+    const test = isTest(def.type), fix = def.type === "fix";
+    const cols = def.skills.map((sk, k) => ({ k, label: test || (fix && !isPaper(def)) ? "Q" + (k + 1) : sk.name, std: sk.std || "", tried: 0, good: 0 }));
+    const cell = (r, k) => {
+        if (!r || !r.started) return { c: "e" };
+        if (test) { const x = r.parts[k]; if (!x || !x.y) return { c: "e" }; return x.ov ? { c: x.pts >= x.w ? "g" : x.pts > 0 ? "o" : "r", pts: x.pts, w: x.w } : { c: x.ok ? "g" : "r", n: x.ok ? 0 : 1 }; }
+        const x = fix ? r.parts.find((p) => p.k === k) : r.parts[k];
+        if (!x) return { c: fix ? "x" : "e" }; if (!x.served) return { c: "e" };
+        if (x.mastered) return x.wrong ? { c: "o", n: x.wrong } : { c: "g", n: 0 };
+        return { c: "r", n: x.tries != null ? x.tries : x.runs.reduce((s, run) => s + run.tries.length, 0) };
+    };
+    const rows = [];
+    Object.entries(names || {}).forEach(([per, list]) => (list || []).forEach((nm, ni) => { if (!nm) return; const r = scored.find((y) => y.per === per && y.ni === ni); rows.push({ per, ni, nm, r }); }));
+    scored.filter((r) => r.ni < 0 && r.started).forEach((r) => rows.push({ per: r.per, ni: -1, nm: r.nm, r }));
+    rows.forEach((row) => { row.cells = cols.map((c) => cell(row.r, c.k)); row.g = row.r && row.r.started ? (row.r.withFix != null ? row.r.withFix : row.r.grade) : null; });
+    cols.forEach((c, j) => { rows.forEach((row) => { const x = row.cells[j]; if (x.c === "e" || x.c === "x") return; c.tried++; if (x.c === "g" || x.c === "o") c.good++; }); c.pct = c.tried ? c.good / c.tried : null; c.ace = c.tried > 0 && c.good === c.tried; });
+    const gs = rows.filter((x) => x.g != null).map((x) => x.g);
+    return { cols, rows, avg: gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : null };
+}
+
+/* ---------- follow-up groups (Dec 5, spec 2.5 and 3.1: Magma's follow-up trios) ----------
+   Magma doesn't show the cutoffs it uses, so these are Anchor Board's, the same as ACAP readiness (Secure 80%+,
+   Developing 50–79%, Not yet under 50%). The names are Eddie's to pick (he didn't want Challenge / Repetition /
+   Fundamentals). A follow-up is an ordinary practice assignment for some students: made as a DRAFT, never assigned
+   until the teacher taps Assign. Every group works the same standards; the problems differ by level:
+     top  stretch problems (level 3)            mid  on-level problems (level 2)      low  on-ramp and on-level (1–2)
+   (a group with no problems at its level gets the whole pool). def.grp = { band, from, who: { "<period>": [ni, …] } }. */
+export const FOLLOW = [
+    { v: "top", label: "Secure", min: 0.8, lv: [3], range: "80% and up" },
+    { v: "mid", label: "Developing", min: 0.5, lv: [2], range: "50–79%" },
+    { v: "low", label: "Not yet", min: 0, lv: [1, 2], range: "under 50%" },
+];
+export const followBand = (g) => FOLLOW.find((b) => g >= b.min - 1e-9) || FOLLOW[FOLLOW.length - 1];
+/** Sort the students who started (on the class list) into the three groups by their grade (with corrections). */
+export function followGroups(def, scored) {
+    const out = FOLLOW.map((b) => Object.assign({}, b, { who: [] }));
+    (scored || []).filter((r) => r.started && r.ni >= 0).forEach((r) => {
+        const g = r.withFix != null ? r.withFix : r.grade; out.find((b) => b.v === followBand(g).v).who.push({ key: r.key, per: r.per, ni: r.ni, nm: r.nm, g });
+    });
+    out.forEach((b) => b.who.sort((x, y) => x.per.localeCompare(y.per) || x.ni - y.ni));
+    return out;
+}
+/** A draft practice assignment for one group: the source's standards (one skill each), problems at the group's level. */
+export function followDraft(def, band, id, now = Date.now()) {
+    const b = FOLLOW.find((x) => x.v === band.v) || FOLLOW[2], seen = new Set(), skills = [];
+    (def.skills || []).forEach((sk) => {
+        const key = sk.std || sk.name; if (seen.has(key)) return; seen.add(key);
+        const pool = (sk.pool || []).filter((x) => b.lv.includes(+x.lvl || 2));
+        skills.push(Object.assign({ k: "f" + skills.length + "_" + id, name: sk.name, std: sk.std || "", w: 1, pin: -1, src: sk.src || "", pool: pool.length ? pool : (sk.pool || []).slice() },
+            (sk.gen || []).length ? { gen: sk.gen.slice(), mix: (pool.length || (sk.pool || []).length) ? "mix" : "fresh" } : {}));
+    });
+    const who = {}; band.who.forEach((x) => { (who[x.per] = who[x.per] || []).push(x.ni); });
+    return { id, at: now, title: clip(def.title, 60) + " · " + b.label, type: "practice", cls: def.cls, periods: Object.keys(who), skills,
+        opts: Object.assign({}, DEFAULTS), due: 0, status: "draft", grp: { band: b.v, from: def.id, who } };
+}
+/** The class list a follow-up shows: only its group's names (blank lines keep everyone's place). */
+export function followNames(def, rosterShort) {
+    const out = {}; Object.entries((def.grp && def.grp.who) || {}).forEach(([per, nis]) => { const list = rosterShort[per] || []; out[per] = list.map((n, i) => (nis.includes(i) ? n : "")); });
+    return out;
+}
+export const followLabel = (band) => (FOLLOW.find((b) => b.v === band) || {}).label || "";
 
 /* ---------- Student Progress (js/progress.js reads these, no separate store) ---------- */
 /**
@@ -367,7 +640,8 @@ export function toProgress(def, per, scored, roster) {
     const det = { id, date, at: Date.now(), period: per, game: "Assignment", kind: def.type, title, setId: def.id, vr: true, qs, st };
     return { imp, det };
 }
-function bumpWrong(q, y) { const t = clip(y, 40); if (!t) return; const w = q.w.find((x) => x.a === t); if (w) w.n++; else q.w.push({ a: t, n: 1 }); q.w.sort((a, b) => b.n - a.n); q.w = q.w.slice(0, 3); }
+// Dec 6 (glitch audit #5): { y, n }, the shape Vault Raid saves and Student Progress reads (it was { a, n })
+function bumpWrong(q, y) { const t = clip(y, 40); if (!t) return; const w = q.w.find((x) => x.y === t); if (w) w.n++; else q.w.push({ y: t, n: 1 }); q.w.sort((a, b) => b.n - a.n); q.w = q.w.slice(0, 3); }
 
 /* ---------- the grade table ---------- */
 /** One row per roster student, one column per assignment: { cols: [{ id, title, type }], rows: [{ s, cells: [{ g, c, before }] }] }. */
@@ -380,10 +654,16 @@ export function gradeTable(list, roster) {
         if (!r || !r.started) return null;
         return { g: r.withFix != null ? r.withFix : r.grade, c: r.complete, before: r.withFix != null ? r.grade : null };
     }) }));
-    return { cols, rows };
+    // Dec 5 (spec 1.3 Grade Table): each student's Avg across assignments, and the class average for each assignment
+    const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+    rows.forEach((r) => { r.avg = mean(r.cells.filter(Boolean).map((c) => c.g)); });
+    cols.forEach((c, j) => { c.avg = mean(rows.map((r) => r.cells[j]).filter(Boolean).map((x) => x.g)); });
+    return { cols, rows, avg: mean(rows.filter((r) => r.avg != null).map((r) => r.avg)) };
 }
 export function tableCsv(t) {
     const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-    const head = ["Student"].concat(t.cols.flatMap((c) => [c.title + " grade", c.title + " complete"]));
-    return [head.map(q).join(",")].concat(t.rows.map((r) => [q(r.s)].concat(r.cells.flatMap((c) => (c ? [Math.round(c.g * 100), Math.round(c.c * 100)] : ["", ""]))).join(","))).join("\n");
+    const head = ["Student", "Avg"].concat(t.cols.flatMap((c) => [c.title + " grade", c.title + " complete"]));
+    const p = (v) => (v == null ? "" : Math.round(v * 100));
+    const avgRow = [q("Class average"), p(t.avg)].concat(t.cols.flatMap((c) => [p(c.avg), ""])).join(",");
+    return [head.map(q).join(","), avgRow].concat(t.rows.map((r) => [q(r.s), p(r.avg)].concat(r.cells.flatMap((c) => (c ? [Math.round(c.g * 100), Math.round(c.c * 100)] : ["", ""]))).join(","))).join("\n");
 }

@@ -26,3 +26,11 @@
   .fbXt{grid-template-columns:1fr}
 }
 .asPrev{margin:auto}
+
+/* Dec 5 formatting audit: Extra time shows who has it and that it saved */
+.fbXtSum{margin:0 0 10px;font-weight:600}
+.fbXtSum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.fbXtSave{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--k-ok-bg,#DDF3E7);color:var(--k-ok-ink,#0F6B40);font-size:.82rem;font-weight:700}
+.fbXtSave.bad{background:var(--k-bad-bg,#FDECEE);color:var(--k-bad-ink,#8E1B21)}
+.fbXtOk{font-size:.78rem;font-weight:700;color:var(--k-ok-ink,#0F6B40);white-space:nowrap}
+.fbXtRow.on b::after{content:"Extra time";display:block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--k-warn-ink,#5A4200)}

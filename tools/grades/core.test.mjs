@@ -77,6 +77,11 @@ const cands = G.candidates([{ id: "a1", title: "Unit 4 Test", type: "test", peri
     [itA, itD], ["asg:a9"], setup);
 assert.deepEqual(cands.map((c) => c.title), ["Magma Quiz 3", "Slope practice"]);
 assert.deepEqual(cands[0].src.ids, { "1st": "i2", "2nd": "i3" }); assert.equal(cands[0].cat, "qt"); assert.equal(cands[1].cat, "cw");
+// Dec 6: a column picked in the builder wins; one the setup doesn't have falls back to the guess
+const picked = G.candidates([{ id: "b1", title: "Slope practice", type: "practice", periods: ["1st"], at: 1, cat: "hw" }, { id: "b2", title: "Unit test", type: "test", periods: ["1st"], at: 2, cat: "gone" }], [], [], [], setup);
+assert.equal(picked.find((c) => c.title === "Slope practice").cat, "hw"); assert.equal(picked.find((c) => c.title === "Unit test").cat, "qt");
+// Dec 6: work in Deleted is not offered to the Gradebook
+assert.equal(G.candidates([{ id: "d1", title: "Gone", type: "practice", periods: ["1st"], at: 1, status: "closed", del: 5 }], [], [], [], setup).length, 0);
 // typed scores
 assert.equal(G.parseScore("8", 10), 8); assert.equal(G.parseScore("85%", 10), 8.5); assert.equal(G.parseScore("4/5", 10), 8); assert.equal(G.parseScore("", 10), null); assert.equal(G.parseScore("abc", 10), null);
 console.log("grades core: all checks passed");

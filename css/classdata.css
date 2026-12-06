@@ -42,3 +42,17 @@
 .cdSetStd{font:inherit;font-size:.86rem;max-width:280px;border:1.5px solid var(--c-line);border-radius:10px;padding:6px 8px;background:var(--c-surface,#fff);color:var(--c-ink)}
 .cdCol{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border:1px solid var(--c-line);border-radius:10px;padding:5px 8px;background:var(--c-surface)}
 .cdCol select{font:inherit;font-size:.8rem;max-width:220px;border:1px solid var(--c-line);border-radius:8px;padding:3px 6px;background:var(--c-surface,#fff)}
+
+/* Dec 5 formatting audit: Class Data's tables use more of a wide desktop */
+@media (min-width:1440px){body.wideData main{max-width:1360px}}
+/* Dec 5 re-audit: color key for the table bands; dates stay on one line */
+.cdKey{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 0;font-size:.85rem;color:var(--c-mute)}
+.cdKey span{display:inline-flex;align-items:center;gap:6px}
+.cdKey i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid var(--c-line)}
+.cdKey i.ok{background:var(--k-ok-bg,#E3F5EC)}.cdKey i.mid{background:var(--k-warn-bg,#FFF6DF)}.cdKey i.low{background:var(--k-bad-bg,#FBE9EA)}
+.cdt td.cdDate{white-space:nowrap}
+
+/* Dec 6 design check: a table that holds only a message ("Nothing brought in…", "None of 1st period's score sets…") is not
+   held at the data tables' 720px, so on a phone the message wraps instead of running off the side. */
+.cdt:has(> tbody > tr:only-child > td:only-child),.cdt:has(> tr:only-child > td:only-child){min-width:0}
+.cdt td:only-child{white-space:normal}

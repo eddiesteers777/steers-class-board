@@ -20,12 +20,12 @@
 ========================================== */
 import { SW, SH, MAX_SLIDES, MAX_DAILY, DAILY, INDEX, deckKey, newId, cleanDeck, cleanSlide, cleanEl, cleanIndex, newEl, mathBox, LAYOUTS, todaySlide, isOldToday, newToday, agendaSlide,
     fromPlan, liveContext, lessonDate, showList, revealSteps, countShown, sanitizeHtml, textOf, PALETTE, FONTS, SHAPES, GRADS, PATTERNS, LIVE, boxOf, shapePath, inkFor,
-    PANEL_MINS, cleanPanels, panelWords, bankSlide, walkSlide, FRAME, GRIDS, gridCells, gridSlide, snapToGrid, THEMES, themeId, cleanTheme, BLOCKS, newBlock, freeSpot, gradCss, isAurora } from "./slides.js?v=7";
-import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=9";
+    PANEL_MINS, cleanPanels, panelWords, bankSlide, walkSlide, FRAME, GRIDS, gridCells, gridSlide, snapToGrid, THEMES, themeId, cleanTheme, BLOCKS, newBlock, freeSpot, gradCss, isAurora } from "./slides.js?v=9";
+import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=11";
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, swatchBg } from "./panelStyle.js?v=3";
 import { newItem, geom, MENU as MATH_MENU, parseStep, compileExpr, PLOT } from "./mathTools.js?v=1";
 import { STICKER_SETS, WORDS, WORD_COLORS, stickerFace } from "./stickers.js?v=1";
-import { gradOf, lookSeal, themeCols } from "./panels.js?v=57";
+import { gradOf, lookSeal, themeCols, photoPicker, photoBrowseTo, bgName, dailyPhoto } from "./panels.js?v=58";
 
 const PAGE = Math.random().toString(36).slice(2, 10);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -89,7 +89,9 @@ const IC = {
     theme: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15.5" cy="7.6" r="1" fill="currentColor"/>',
     question: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3 2.4c-.6.2-1 .7-1 1.4v.4M12 17h.01"/>', answer: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>', titlebar: '<rect x="3" y="5" width="18" height="6" rx="2"/><path d="M3 15h18M3 19h12"/>',
-    every: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    every: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    swatch: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>', fade: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15 15 3M3 21 21 3M9 21 21 9" opacity=".55"/>',
+    pen: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
 };
 const icon = (k) => svg(IC[k] || IC.more);
 
@@ -1068,59 +1070,92 @@ function addBlock(kind) {
     change((sl) => { sl.els.push(e); }); sel = [e.id]; drawSel(); drawTools();
     if (!e.html) startEdit(e.id);
 }
-/** Look: one place for a slide's theme and its background, as two tabs. */
-let lookTab = 0;
+/* ---------- Look (Dec 6, Eddie: "make this look panel better... more user friendly and easy to navigate", and every real photo
+   in Background). One panel, two tabs: Theme (the glass blocks) and Background. Under each tab a short row picks which kind of
+   choice shows (Ready-made / Make your own; Photos / Colors / Gradients), so the panel never turns into one long list.
+   A pick changes the slide at once and the panel stays open, so a teacher can try a few; the footer keeps "every slide of this
+   day" in reach without scrolling, and a "Now" line says what the slide wears. The photos are the Board Builder's own picker
+   (js/panels.js photoPicker): one list, the same groups, names, photographers and licences. ---------- */
+let lookTab = 0, bgKind = "", thKind = "ready", photoFirst = true;
+/** Change the open slide without drawing the tool bar again, so an open Look panel stays where it is (one Undo step each). */
+function quietChange(fn) {
+    const s = S0(); if (!s || !canEdit(cur.key)) return false;
+    before(); fn(s); dirty(cur.key); drawFilm(); drawCanvas(); status();
+    const u = [...document.querySelectorAll("#slTools .tb")].find((x) => /^Undo/.test(x.title || "")); if (u) u.disabled = false;
+    return true;
+}
 function lookMenu(p) {
-    p.classList.add("sthemes");
-    const tabs = el("div", "stabs"), body = el("div", "slook");
-    const show = (i) => { lookTab = i; [...tabs.children].forEach((b, j) => { b.classList.toggle("on", i === j); b.setAttribute("aria-pressed", String(i === j)); }); body.textContent = ""; (i ? bgMenu : themeMenu)(body); };
-    ["Theme", "Background"].forEach((n, i) => tabs.appendChild(btn("stab", n, () => show(i))));
-    p.appendChild(tabs); p.appendChild(body); show(lookTab);
+    p.classList.add("slookpop");
+    const head = el("div", "slkhead"), tabs = el("div", "slktabs"), body = el("div", "slkbody"), foot = el("div", "slkfoot");
+    tabs.setAttribute("role", "tablist");
+    const show = (i) => {
+        lookTab = i;
+        [...tabs.children].forEach((b, j) => { b.classList.toggle("on", i === j); b.setAttribute("aria-selected", String(i === j)); });
+        body.textContent = ""; foot.textContent = ""; (i ? bgMenu : themeMenu)(body, foot); body.scrollTop = 0;
+    };
+    [["theme", "Theme", "How this slide's glass blocks look"], ["bg", "Background", "Photos, colors and gradients behind the slide"]].forEach(([ic, n, t], i) => {
+        const b = btn("slktab", icon(ic) + "<span>" + n + "</span>", () => show(i), t); b.setAttribute("role", "tab"); tabs.appendChild(b);
+    });
+    head.append(tabs, btn("slkx", icon("close"), () => closePop(), "Close"));
+    p.append(head, body, foot); show(lookTab);
+}
+/** A short row of choices (one on at a time), for the kinds under a tab. */
+function kindRow(host, list, on, pick) {
+    const r = el("div", "slkseg"); r.setAttribute("role", "group");
+    list.forEach(([id, name, ic]) => { const b = btn("slksegb" + (id === on ? " on" : ""), (ic ? icon(ic) : "") + "<span>" + name + "</span>", () => pick(id)); b.setAttribute("aria-pressed", String(id === on)); r.appendChild(b); });
+    host.appendChild(r);
 }
 /** A sample slide for the theme pictures when this slide has no glass blocks yet. */
 let themeSample = null;
 /** Theme (Nov 26, Eddie: "a lot of premium options... easily changed to different themes and color schemes"). */
-function themeMenu(p) {
+function themeMenu(p, foot) {
     const s = S0(); if (!s) return;
-    const cur0 = cleanTheme(s.th), curId = themeId(s.th);
-    const stay = () => setTimeout(() => { const b = [...document.querySelectorAll("#slTools .tb")].find((x) => x.textContent.trim() === "Look"); if (b && !pop) openPop(b, lookMenu, "wide"); }, 0);
+    const redo = () => { p.textContent = ""; foot.textContent = ""; themeMenu(p, foot); };
     // bg: a ready-made theme's own background (Aurora), null to drop the Aurora glow when another theme is picked, or undefined to keep it
     const setTh = (th, all, bg) => {
         const c = cleanTheme(th);
         const put = (sl) => { if (c) sl.th = JSON.parse(JSON.stringify(c)); else delete sl.th;
             if (bg) sl.bg = JSON.parse(JSON.stringify(bg)); else if (bg === null && isAurora(sl.bg)) sl.bg = { t: "board" }; };
-        if (all) changeDeck(cur.key, (d) => { d.slides.forEach(put); }); else change(put);
+        if (all) changeDeck(cur.key, (d) => { d.slides.forEach(put); }); else { const top = p.scrollTop; quietChange(put); redo(); p.scrollTop = top; }
     };
-    p.classList.add("sthemes");
-    p.appendChild(el("p", "spnote spfirst", "The look of this slide's glass blocks. Tap one to try it."));
-    const hasGl = s.els.some((e) => e.gl);
-    if (!hasGl && !themeSample) themeSample = gridSlide("bigside");
-    const base = hasGl ? s : themeSample;
-    const g = el("div", "sthgrid");
-    THEMES.forEach(([id, name, th, tbg]) => {
-        const b = btn("sthb" + (curId === id ? " on" : ""), "", () => { closePop(); setTh(th, false, tbg || null); stay(); }, name);
-        const pic = Object.assign({}, base, { th: th || undefined }); if (tbg) pic.bg = tbg; else if (isAurora(base.bg)) pic.bg = { t: "board" };
-        b.appendChild(thumb(pic, viewOpts({ edit: false, mark: false }), 118));
-        b.appendChild(el("span", null, name)); b.setAttribute("aria-pressed", String(curId === id)); g.appendChild(b);
-    });
-    p.appendChild(g);
-    // Make your own: any panel color, finish, corners and how solid
-    const mine = cur0 || { c: "night", f: "glass", o: 64, r: "soft" }, set = (x) => { closePop(); setTh(Object.assign({}, mine, x)); stay(); };
-    p.appendChild(el("p", "sph", "Make your own"));
-    const look = themeCols(((A && A.S && A.S.look) || {}).theme || "navy");
-    const cr = el("div", "sthsw");
-    PANEL_COLORS.forEach(([c, n]) => { const b = btn("sthc" + (cur0 && cur0.c === c ? " on" : ""), "", () => set({ c }), n); b.style.background = swatchBg(c, look); cr.appendChild(b); });
-    p.appendChild(cr);
-    const fr = el("div", "srow");
-    PANEL_FINISHES.forEach(([f, n, sub]) => fr.appendChild(btn("spchip" + (cur0 && cur0.f === f ? " on" : ""), n, () => set({ f }), sub)));
-    p.appendChild(fr);
-    const rr = el("div", "srow");
-    PANEL_CORNERS.forEach(([r, n]) => rr.appendChild(btn("spchip" + (cur0 && cur0.r === r ? " on" : ""), n + " corners", () => set({ r }))));
-    const lab = el("label", "sthsolid"); lab.appendChild(el("span", null, "How solid"));
-    const rg = el("input"); rg.type = "range"; rg.min = String(MIN_SOLID); rg.max = "100"; rg.step = "1"; rg.value = String(mine.o);
-    rg.onchange = () => set({ o: +rg.value }); lab.appendChild(rg); rr.appendChild(lab);
-    p.appendChild(rr);
-    p.appendChild(btn("spi", icon("every") + "<span>Use this theme on every slide of this day</span>", () => { closePop(); const s1 = S0() || s; setTh(s1.th, true, isAurora(s1.bg) ? s1.bg : null); toast("Every slide here wears this theme now."); }));
+    const cur0 = cleanTheme(s.th), curId = themeId(s.th);
+    const nowName = curId ? ((THEMES.find((x) => x[0] === curId) || [])[1] || "Theme") : cur0 ? "Your own look" : "Match my panels";
+    const now = el("div", "slknow"); now.append(el("span", "slknowl", "Now"), el("b", null, nowName)); p.appendChild(now);
+    kindRow(p, [["ready", "Ready-made", "theme"], ["own", "Make your own", "pen"]], thKind, (k) => { thKind = k; redo(); });
+    if (thKind === "ready") {
+        p.appendChild(el("p", "spnote", "The look of this slide's glass blocks. Tap one to try it."));
+        const hasGl = s.els.some((e) => e.gl);
+        if (!hasGl && !themeSample) themeSample = gridSlide("bigside");
+        const base = hasGl ? s : themeSample;
+        const g = el("div", "sthgrid");
+        THEMES.forEach(([id, name, th, tbg]) => {
+            const b = btn("sthb" + (curId === id ? " on" : ""), "", () => setTh(th, false, tbg || null), name);
+            const pic = Object.assign({}, base, { th: th || undefined }); if (tbg) pic.bg = tbg; else if (isAurora(base.bg)) pic.bg = { t: "board" };
+            b.appendChild(thumb(pic, viewOpts({ edit: false, mark: false }), 118));
+            b.appendChild(el("span", null, name)); b.setAttribute("aria-pressed", String(curId === id)); g.appendChild(b);
+        });
+        p.appendChild(g);
+    } else {   // Make your own: any panel color, finish, corners and how solid
+        const mine = cur0 || { c: "night", f: "glass", o: 64, r: "soft" }, set = (x) => setTh(Object.assign({}, mine, x));
+        p.appendChild(el("p", "sph", "Panel color"));
+        const look = themeCols(((A && A.S && A.S.look) || {}).theme || "navy");
+        const cr = el("div", "sthsw");
+        PANEL_COLORS.forEach(([c, n]) => { const b = btn("sthc" + (cur0 && cur0.c === c ? " on" : ""), "", () => set({ c }), n); b.style.background = swatchBg(c, look); cr.appendChild(b); });
+        p.appendChild(cr);
+        p.appendChild(el("p", "sph", "Finish"));
+        const fr = el("div", "srow");
+        PANEL_FINISHES.forEach(([f, n, sub]) => fr.appendChild(btn("spchip" + (cur0 && cur0.f === f ? " on" : ""), n, () => set({ f }), sub)));
+        p.appendChild(fr);
+        p.appendChild(el("p", "sph", "Corners"));
+        const rr = el("div", "srow");
+        PANEL_CORNERS.forEach(([r, n]) => rr.appendChild(btn("spchip" + (cur0 && cur0.r === r ? " on" : ""), n, () => set({ r }), n + " corners")));
+        p.appendChild(rr);
+        const lab = el("label", "sthsolid"); lab.appendChild(el("span", null, "How solid"));
+        const rg = el("input"); rg.type = "range"; rg.min = String(MIN_SOLID); rg.max = "100"; rg.step = "1"; rg.value = String(mine.o);
+        rg.onchange = () => set({ o: +rg.value }); lab.appendChild(rg);
+        p.appendChild(lab);
+    }
+    foot.appendChild(btn("spi slkall", icon("every") + "<span>Use this theme on every slide of this day</span>", () => { closePop(); const s1 = S0() || s; setTh(s1.th, true, isAurora(s1.bg) ? s1.bg : null); toast("Every slide here wears this theme now."); }));
 }
 /* ---------- one block's own look (Nov 29, Eddie: "make each section were I can edit the look of them like you can for the
    other panels in spotlight view"): the same colors, finishes, corners and how solid as a panel's Settings, on top of the slide's theme. ---------- */
@@ -1401,7 +1436,7 @@ function drawTools() {
     tb(g, "sticker", "Stickers", (e, b) => openPop(b, stickerMenu, "wide"), { text: "Sticker", menu: 1, dis });
     tb(g, "live", "Live fields: fill in from the day's plan", (e, b) => openPop(b, liveMenu), { text: "Live", menu: 1, dis });
     g = grp("slideg");
-    tb(g, "theme", "Look: this slide's theme and background", (e, b) => openPop(b, lookMenu, "wide"), { text: "Look", menu: 1, dis: !ready });
+    tb(g, "theme", "Look: this slide's theme and background", (e, b) => openPop(b, lookMenu), { text: "Look", menu: 1, dis: !ready });
     tb(g, "layout", "Grid: a new slide of glass blocks, or snap this slide's blocks into one", (e, b) => openPop(b, (p) => gridMenu(p, cur.key || lessonKey())), { text: "Grid", menu: 1, dis: !canEdit(cur.key || lessonKey()) });
     tb(g, "panels", s && s.pn ? "Panels for this slide: " + panelWords(s.pn) : "Open a timer, learning target or agenda when Spotlight reaches this slide", (e, b) => openPop(b, panelsMenu), { text: "Panels", menu: 1, on: !!(s && s.pn), dis: !ready }).id = "slPanelsBtn";
     tb(g, "bank", "Slides from the standards bank: practice problems or a Show Steps walkthrough", (e, b) => openPop(b, bankMenu), { text: "Bank", menu: 1, dis });
@@ -1660,25 +1695,56 @@ function liveMenu(p) {
         p.appendChild(btn("spi live", "<b>" + name + "</b><small>" + (now ? String(now).replace(/[<>&]/g, "").slice(0, 60) : "(empty for this day)") + "</small>", () => { closePop(); addLive(key); }));
     });
 }
-function bgMenu(p) {
+/** What a background is called, for the "Now" line. */
+function bgLabel(bg) {
+    if (!bg || bg.t === "board") return "The board's look";
+    if (bg.t === "photo") return bgName(bg.ph);
+    if (bg.t === "grad") return ((GRADS.find((x) => x[0] === bg.g) || [])[1] || "Gradient") + " gradient";
+    return ((PALETTE.find((x) => x[0] === bg.c) || [])[1]) || "Your color";
+}
+/** A small picture of a background: the board's stand-in, a photo, a gradient or a color. */
+function bgSwatch(bg, cls) {
+    const sw = el("span", cls);
+    if (!bg || bg.t === "board") { const st = boardStandIn(); sw.style.background = st.grad; sw.appendChild(el("span", st.cls)); }
+    else if (bg.t === "photo") { const id = /^pd-/.test(bg.ph) ? dailyPhoto(bg.ph) : bg.ph; sw.classList.add("lpv"); sw.style.background = "#0B2559"; if (id) sw.appendChild(el("span", "stagebg pv-" + id)); }
+    else if (bg.t === "grad") sw.style.background = gradCss(bg.g);
+    else sw.style.background = bg.c || "#ffffff";
+    return sw;
+}
+function bgMenu(p, foot) {
     const s = S0(); if (!s) return; const bg = s.bg || { t: "board" };
-    const setBg = (nb, all) => { if (all) changeDeck(cur.key, (d) => { d.slides.forEach((x) => { x.bg = JSON.parse(JSON.stringify(nb)); }); }); else change((sl) => { sl.bg = nb; }); };
-    const row = el("div", "sbgrow");
-    const tile = (label, on, paint, fn) => { const b = btn("sbgt" + (on ? " on" : ""), "", fn, label); const sw = el("span", "sbgsw"); paint(sw); b.appendChild(sw); b.appendChild(el("span", null, label)); row.appendChild(b); return b; };
-    const st = boardStandIn();
-    tile("The board's look", bg.t === "board", (sw) => { sw.style.background = st.grad; const pp = el("span", st.cls); sw.appendChild(pp); }, () => { setBg({ t: "board" }); });
-    p.appendChild(row);
-    p.appendChild(el("p", "sph", "Color"));
-    swatches(p, bg.t === "color" ? bg.c : "", (c, live) => { if (live) return; setBg(Object.assign({ t: "color", c: c || "#ffffff" }, bg.p ? { p: bg.p } : {})); }, { stay: false });
-    p.appendChild(el("p", "sph", "Gradient"));
-    const gr = el("div", "sgrads");
-    GRADS.forEach(([id, name, c]) => { const b = btn("sgrad" + (bg.t === "grad" && bg.g === id ? " on" : ""), "", () => { closePop(); setBg(Object.assign({ t: "grad", g: id }, bg.p ? { p: bg.p } : {})); }, name); b.style.background = gradCss(id); void c; gr.appendChild(b); });
-    p.appendChild(gr);
-    if (bg.t !== "board") {
-        p.appendChild(el("p", "sph", "Paper"));
-        const pr = el("div", "srow"); PATTERNS.forEach(([id, name]) => pr.appendChild(btn("spchip" + ((bg.p || "") === id ? " on" : ""), name, () => { closePop(); const nb = Object.assign({}, bg); if (id) nb.p = id; else delete nb.p; setBg(nb); }))); p.appendChild(pr);
+    const redo = () => { const top = p.scrollTop; p.textContent = ""; foot.textContent = ""; bgMenu(p, foot); p.scrollTop = top; };
+    const setBg = (nb, all) => { if (all) changeDeck(cur.key, (d) => { d.slides.forEach((x) => { x.bg = JSON.parse(JSON.stringify(nb)); }); }); else { quietChange((sl) => { sl.bg = nb; }); redo(); } };
+    if (!bgKind) bgKind = bg.t === "color" ? "color" : bg.t === "grad" ? "grad" : "photo";
+    // Now: what this slide wears, and a way back to the board's own look
+    const now = el("div", "slknow"); now.appendChild(bgSwatch(bg, "slknowsw"));
+    const nt = el("span", "slknowt"); nt.append(el("span", "slknowl", "Now"), el("b", null, bgLabel(bg))); now.appendChild(nt);
+    if (bg.t !== "board") now.appendChild(btn("spchip slkreset", "Use the board's look", () => setBg({ t: "board" }), "Show the board's own colors and background behind this slide"));
+    p.appendChild(now);
+    kindRow(p, [["photo", "Photos", "pic"], ["color", "Colors", "swatch"], ["grad", "Gradients", "fade"]], bgKind, (k) => { bgKind = k; redo(); });
+    if (bgKind === "photo") {
+        // The Board Builder's own photo picker, so both pages show the same photos (and credits) from one list
+        const cur1 = bg.t === "photo" ? bg.ph : "", lk = (A && A.S && A.S.look) || {};
+        if (photoFirst) { photoFirst = false; photoBrowseTo(bg.t !== "photo"); }   // no photo yet: start on the groups, so every photo is two taps away
+        const box = photoPicker(el, { bg: cur1, theme: lk.theme || "navy" }, (id) => setBg({ t: "photo", ph: id }), () => redo(), { guest: true });
+        box.querySelectorAll('.stagebg[class*="pv-pd-"]').forEach((n) => {   // each "new one each day" tile shows today's photo
+            const m = /pv-(pd-[a-z]+)/.exec(n.className), id = m ? dailyPhoto(m[1]) : "";
+            if (id) n.style.setProperty("--ph-day", 'url("photos/sm/' + id.slice(3) + '.webp")');
+        });
+        p.appendChild(box);
+        if (bg.t === "photo") p.appendChild(el("p", "spnote", "A soft veil in the board's colors keeps words and glass blocks easy to read on top."));
+    } else if (bgKind === "color") {
+        swatches(p, bg.t === "color" ? bg.c : "", (c, live) => { if (live) return; setBg(Object.assign({ t: "color", c: c || "#ffffff" }, bg.t !== "photo" && bg.p ? { p: bg.p } : {})); }, { stay: true });
+    } else {
+        const gr = el("div", "sgrads");
+        GRADS.forEach(([id, name]) => { const b = btn("sgrad" + (bg.t === "grad" && bg.g === id ? " on" : ""), "", () => setBg(Object.assign({ t: "grad", g: id }, bg.t !== "photo" && bg.p ? { p: bg.p } : {})), name); b.style.background = gradCss(id); gr.appendChild(b); });
+        p.appendChild(gr);
     }
-    p.appendChild(btn("spi", icon("every") + "<span>Use this background on every slide of this day</span>", () => { closePop(); setBg(JSON.parse(JSON.stringify(bg)), true); toast("Every slide here has this background now."); }));
+    if (bgKind !== "photo" && (bg.t === "color" || bg.t === "grad")) {
+        p.appendChild(el("p", "sph", "Paper"));
+        const pr = el("div", "srow"); PATTERNS.forEach(([id, name]) => pr.appendChild(btn("spchip" + ((bg.p || "") === id ? " on" : ""), name, () => { const nb = Object.assign({}, bg); if (id) nb.p = id; else delete nb.p; setBg(nb); }))); p.appendChild(pr);
+    }
+    foot.appendChild(btn("spi slkall", icon("every") + "<span>Use this background on every slide of this day</span>", () => { closePop(); const s1 = S0() || s; setBg(JSON.parse(JSON.stringify(s1.bg || { t: "board" })), true); toast("Every slide here has this background now."); }));
 }
 function wordSettings(p, id) {
     const e = byId(id); if (!e) return;

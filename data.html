@@ -10,14 +10,14 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=57">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/classdata.css?v=58">
-    <link rel="stylesheet" href="css/skin.css?v=3">
-    <link rel="stylesheet" href="css/topbar.css?v=2">
+    <link rel="stylesheet" href="css/classdata.css?v=61">
+    <link rel="stylesheet" href="css/skin.css?v=4">
+    <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
 </head>
-<body class="console page">
+<body class="console page wideData">
     <header class="cbar">
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <span class="live" id="status" role="status">Connecting…</span>
@@ -34,6 +34,7 @@
             <label class="field"><span>Needs help below</span><select id="cut"><option value="0.6">60%</option><option value="0.7" selected>70%</option><option value="0.8">80%</option></select></label>
         </div>
 
+        <p class="cdKey" aria-label="Color key"><span><i class="ok"></i>Secure 80% and up</span><span><i class="mid"></i>Developing 50–79%</span><span><i class="low"></i>Not yet under 50%</span></p>
         <h2>By standard</h2>
         <p class="sub" id="stdNote"></p>
         <div class="gridwrap"><table class="cdt" id="stds"></table></div>
@@ -84,12 +85,13 @@
         </div>
     </main>
     <script type="module">
-        import { mountStudentsShell } from "./js/studentsShell.js?v=4";
+        import { mountStudentsShell } from "./js/studentsShell.js?v=10";
         mountStudentsShell("data.html");
-        import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=57";
+        import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=59";
+        import { matchRoster } from "./js/progress.js?v=5";
         import { STANDARDS } from "./data/standards.js?v=60";
         import { readXlsx, guessHeaderRow } from "./js/xlsxRead.js?v=57";
-        import { mountGameResults } from "./js/gameResults.js?v=57";
+        import { mountGameResults } from "./js/gameResults.js?v=58";
         const demo = new URLSearchParams(location.search).has("demo");   // ?demo: this device only, nothing saved
         const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=60");
         const PERIODS = [["1st", "8th Grade"], ["2nd", "8th Grade"], ["4th", "8th Grade"], ["5th", "7th Grade"], ["6th", "8th Accelerated"]];
@@ -97,9 +99,19 @@
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
         const pct = (x) => x == null ? "" : Math.round(x * 100) + "%";
-        const band = (x, cut) => x == null ? "" : (x < cut ? "low" : (x < Math.min(1, cut + 0.15) ? "mid" : "ok"));
+        // Dec 5 re-audit: cell colors use the site's Secure / Developing / Not yet bands (80% and 50%), as the Assignment table does,
+        // so a 60% no longer looks like a 6%. "Needs help below" still sets who is counted and listed.
+        const band = (x) => x == null ? "" : (x >= 0.8 ? "ok" : x >= 0.5 ? "mid" : "low");
 
         let index = [], loaded = new Map(), rosters = {}, period = "1st", table = null, drawGames = null, progress = {};
+        // Dec 5 (formatting audit): one name format everywhere, first name + last initial, like the rest of the site.
+        // A file brought in with full names ("Avery Turner" or "Turner, Avery") shows "Avery T."; roster numbers show the roster name.
+        const nm = (raw) => { let s = String(raw || "").trim(); const m = /^#(\d+)$/.exec(s); if (m) { const r = (rosters[period] || [])[+m[1] - 1]; if (r) s = String(r); }
+            if (/,/.test(s)) { const [last, first] = s.split(",").map((x) => x.trim()); if (first && last) s = first + " " + last; }
+            const w = s.split(/\s+/); return w.length >= 2 && !/^[A-Za-z]\.?$/.test(w[w.length - 1]) ? w[0] + " " + w[w.length - 1][0].toUpperCase() + "." : s; };
+        // Dec 6 (glitch audit #6): one row per student. Sets saved before the roster went to first name + last initial hold
+        // "Ethan Taylor"; newer ones hold "Ethan T.". Both match the same roster line, so both count as "#8".
+        const keyOf = (raw) => { const s = String(raw || "").trim(); if (/^#\d+$/.test(s)) return s; const i = matchRoster(s, (rosters[period] || []).map(String)); return i >= 0 ? "#" + (i + 1) : s; };
         // ---------- standards ----------
         const CLS = { "1st": "8th", "2nd": "8th", "4th": "8th", "5th": "7th", "6th": "8th-acc" };
         const stdOf = (cls, code) => ((STANDARDS[cls] || {}).standards || []).find((x) => x.code === code);
@@ -120,12 +132,16 @@
         }
         function drawStandards(mine, cut) {
             const cls = CLS[period], T = $("stds"); T.replaceChildren();
-            const { list, untagged } = byStandard(mine, cut), C = STANDARDS[cls];
+            const { list, untagged } = byStandard(mine, cut, keyOf), C = STANDARDS[cls];
             const order = (code) => { const i = (C ? C.units : []).findIndex((u) => u.standards.some((x) => x.code === code)); return i < 0 ? 999 : i; };
             list.sort((a, b) => order(a.code) - order(b.code) || a.code.localeCompare(b.code, undefined, { numeric: true }));
             $("stdNote").textContent = (list.length ? "Scores grouped by the standard each set or column is tagged with. Status comes from the Standards page." : "Give a set a standard (when you bring it in, or with the Standard box on a saved set below) and it shows here.")
                 + (untagged ? " " + untagged + (untagged === 1 ? " score column has" : " score columns have") + " no standard yet." : "");
-            if (!list.length) { T.appendChild(row(["No results are tagged with a standard for " + period + " period yet."])); return; }
+            // Dec 6 (glitch audit #6): sets arrive one by one; don't claim "none is tagged" until they're all here.
+            const waiting = index.filter((m) => m.period === period && !loaded.has(m.id)).length;
+            if (waiting) $("stdNote").textContent = "Loading " + waiting + (waiting === 1 ? " more score set…" : " more score sets…");
+            if (!list.length && waiting) { T.appendChild(row(["Loading score sets…"])); return; }
+            if (!list.length) { T.appendChild(row(["None of " + period + " period's score sets has a standard tag yet, so this table is empty. The skill and student tables use the set names; give a set a standard (the Standard box on a saved set) to fill this in."])); return; }
             T.appendChild(row(["Standard", "Status", "Class average", "First → latest", "Students", "Below " + pct(cut), "Who needs help (lowest first)"], "th"));
             list.forEach((g) => {
                 const s = stdOf(cls, g.code), u = unitOf(cls, g.code), m = markOf(cls, g.code);
@@ -136,7 +152,7 @@
                 if (g.avg != null && g.avg < cut && m === "taught") { const b = el("button", "bx cdRe", "Mark Reteach"); b.type = "button"; b.title = "Marks " + g.code + " as Reteach on the Standards page"; b.onclick = () => setMark(cls, g.code, "reteach"); st.appendChild(b); }
                 const first = g.sets[0], last = g.sets[g.sets.length - 1];
                 const trend = g.sets.length > 1 ? pct(first.avg) + " → " + pct(last.avg) + " (" + g.sets.length + " sets)" : "1 set: " + first.title;
-                T.appendChild(row([who, st, [pct(g.avg), "num " + band(g.avg, cut)], trend, [String(g.n), "num"], [String(g.low.length), "num"], g.low.map((x) => x.s + " " + pct(x.v)).join(", ")]));
+                T.appendChild(row([who, st, [pct(g.avg), "num " + band(g.avg, cut)], trend, [String(g.n), "num"], [String(g.low.length), "num"], g.low.map((x) => nm(x.s) + " " + pct(x.v)).join(", ")]));
             });
         }
 
@@ -147,21 +163,23 @@
             const cut = +$("cut").value, mine = index.filter((m) => m.period === period).map((m) => loaded.get(m.id)).filter(Boolean)
                 .sort((a, b) => String(a.date).localeCompare(String(b.date)));
             drawStandards(mine, cut);
-            const { skills, people } = summarise(mine, cut), S = $("skills"), P = $("people"); S.replaceChildren(); P.replaceChildren();
+            const { skills, people } = summarise(mine, cut, keyOf), S = $("skills"), P = $("people");
+S.replaceChildren(); P.replaceChildren();
             if (!skills.length) { S.appendChild(row(["Nothing brought in for " + period + " period yet."])); P.appendChild(row(["Nothing yet."])); }
             else {
                 S.appendChild(row(["Set and question", "Skill", "Date", "Class average", "Students", "Below " + pct(cut), "Who needs help (lowest first)"], "th"));
-                skills.forEach((k) => S.appendChild(row([k.label, k.skill, k.date, [pct(k.avg), "num " + band(k.avg, cut)], [String(k.n), "num"], [String(k.low.length), "num"], k.low.map((x) => x.s + " " + pct(x.v)).join(", ")])));
+                skills.forEach((k) => S.appendChild(row([k.label, k.skill, [k.date, "cdDate"], [pct(k.avg), "num " + band(k.avg, cut)], [String(k.n), "num"], [String(k.low.length), "num"], k.low.map((x) => nm(x.s) + " " + pct(x.v)).join(", ")])));
                 P.appendChild(row(["Student", "Average", "Scores", "Below " + pct(cut), "Lowest score"], "th"));
-                people.forEach((p) => P.appendChild(row([p.s, [pct(p.avg), "num " + band(p.avg, cut)], [String(p.n), "num"], [String(p.low), "num"], p.worst.label + " " + pct(p.worst.v)])));
+                people.forEach((p) => P.appendChild(row([nm(p.s), [pct(p.avg), "num " + band(p.avg, cut)], [String(p.n), "num"], [String(p.low), "num"], p.worst.label + " " + pct(p.worst.v)])));
             }
             if (drawGames) drawGames(period, cut, band, pct);
             const box = $("imports"); box.replaceChildren();
             const list = index.filter((m) => m.period === period);
             if (!list.length) box.appendChild(el("p", "sub", "No sets saved for this period."));
             list.forEach((m) => {
-                const d = el("div", "imp"); d.appendChild(el("b", null, m.title)); d.appendChild(el("span", null, [m.skill, m.source, m.date, m.n + " students", m.items + (m.items === 1 ? " score column" : " score columns")].filter(Boolean).join(" · ")));
-                const ss = el("select", "cdSetStd"); ss.setAttribute("aria-label", "Standard for " + m.title); stdOptions(ss, CLS[m.period], m.std, "Standard: none");
+                const d = el("div", "imp"); d.appendChild(el("b", null, m.title)); d.appendChild(el("span", null, [m.skill, m.source, m.date, m.n + (m.n === 1 ? " student" : " students"), m.items + (m.items === 1 ? " score column" : " score columns")].filter(Boolean).join(" · ")));
+                const ss = el("select", "cdSetStd"); ss.setAttribute("aria-label", "Standard for " + m.title); const li = loaded.get(m.id), cols = li && li.istd ? [...new Set(Object.values(li.istd).filter(Boolean))].sort((x, y) => x.localeCompare(y, undefined, { numeric: true })) : [];
+                stdOptions(ss, CLS[m.period], m.std, cols.length ? "Standards by column: " + cols.slice(0, 3).join(", ") + (cols.length > 3 ? "…" : "") : "Standard: none");   // Dec 6 audit: a set tagged per column no longer reads "none"
                 ss.onchange = async () => {
                     const imp = loaded.get(m.id); if (!imp) { status("That set has not loaded yet", "bad"); ss.value = m.std || ""; return; }
                     status("Saving…");
@@ -271,13 +289,13 @@
             $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
             drawGames = mountGameResults({ store, el, status });
             store.watch("standards/progress", (snap) => { if (snap.pending) return; const d = (snap.exists && snap.data) || {}; progress = d && typeof d === "object" ? d : {}; draw(); }, () => {});
-            store.watch("rosters/all", (snap) => { if (!snap.pending) rosters = (snap.exists && snap.data && snap.data.periods) || {}; }, () => {});
+            store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (index.length) draw(); }, () => {});   // names join on the roster (Dec 6)
             let first = true;
             store.watch("data/index", (snap) => {
                 if (snap.pending || !first) return; first = false;
                 index = (snap.exists && snap.data && snap.data.imports) || [];
                 status(demo ? "This device only" : "Live", "ok"); draw();
-                index.forEach((m) => { let got = false; store.watch("data/i_" + m.id, (s2) => { if (got || s2.pending) return; got = true; if (s2.exists && s2.data && s2.data.rows) { loaded.set(m.id, s2.data); draw(); } }, () => {}); });
+                index.forEach((m) => { let got = false; store.watch("data/i_" + m.id, (s2) => { if (got || s2.pending) return; got = true; loaded.set(m.id, s2.exists && s2.data && s2.data.rows ? s2.data : null); draw(); }, () => { if (got) return; got = true; loaded.set(m.id, null); draw(); }); });
             }, (e) => status("Could not load class data (" + ((e && e.code) || "error") + ")", "bad"));
         }
     </script>

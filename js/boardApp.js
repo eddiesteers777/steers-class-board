@@ -15,14 +15,14 @@ import { trail } from "./signInTrail.js";
 import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=57";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=58";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=64";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=43";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=44";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=67";
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=107";
@@ -34,8 +34,8 @@ import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=7";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=9";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=9";
+import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=11";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
 const $ = (id) => document.getElementById(id);
@@ -284,19 +284,68 @@ const D = () => { const l = L(); return (l && l.days && l.days[S.day]) || null; 
    slides/index which lessons have any. The Slides screen shows them one at a time: Next shows the next piece set to
    appear on Next, then the next slide. S.slide and S.sstep are where the board is. */
 const SL = { idx: cleanIndex(null), daily: null, lesson: null, key: "", ver: 0 };
-let slUnsub = null, slOn = false, slPen = false, slLast = "", slImages = null;
+let slUnsub = null, slOn = false, slWatching = false, slPen = false, slLast = "", slImages = null;
+/* Dec 6 (board first paint): the board drew the lesson from this device's copy at once, but the slides waited for
+   sign-in and three database reads, so a Slides or Spotlight board sat blank for seconds. The slides of the lesson on
+   the board are now kept on the device too ("school-live:" is cleared on sign-out, like the board copy) and drawn at once. */
+const SL_QUICK = "school-live:slides", SL_KEEP = 8, SLraw = { idx: null, daily: null, lesson: null, lessons: {} };
+let slQuickT = 0;
+function slQuickSave() {
+    if (!quickUid || slQuickT) return;
+    slQuickT = setTimeout(() => { slQuickT = 0; if (!SLraw.daily || !SLraw.lesson) return;
+        // the lesson on the board now plus the next school day's lessons (slAhead), newest last, at most SL_KEEP
+        const L2 = SLraw.lessons; if (SLraw.lesson) { delete L2[SL.key]; L2[SL.key] = SLraw.lesson; }
+        Object.keys(L2).slice(0, Math.max(0, Object.keys(L2).length - SL_KEEP)).forEach((k) => delete L2[k]);
+        try { localStorage.setItem(SL_QUICK, JSON.stringify({ uid: quickUid, idx: SLraw.idx, daily: SLraw.daily, lessons: L2 })); } catch (e) { /* too big or storage off: the next load waits for the database */ } }, 800);
+}
+function slQuickLoad(uid) {
+    try {
+        const q = JSON.parse(localStorage.getItem(SL_QUICK) || "null"), k = lessonKeyNow();
+        if (!q || q.uid !== uid || !q.daily) return;
+        const lessons = q.lessons && typeof q.lessons === "object" ? q.lessons : {}, lesson = lessons[k];
+        SLraw.lessons = lessons; SLraw.idx = q.idx; SLraw.daily = q.daily;
+        if (!lesson) return;
+        SLraw.lesson = lesson;
+        SL.idx = cleanIndex(q.idx); SL.daily = cleanDeck(q.daily, SL_MAX_DAILY); SL.lesson = cleanDeck(lesson); SL.key = k; SL.ver++; slOn = true;
+    } catch (e) { /* a bad copy: wait for the database */ }
+}
+/* Dec 6: the first board of the morning opens on a lesson this device has not shown yet. Once a day, the board reads the
+   next school day's slides for each class (one read each, about 3 a day) and keeps them with the rest, so tomorrow's
+   first Slide 1 is drawn at once too. Only the board page does this, not the Remote or the Board Builder. */
+const SL_AHEAD = "school-live:slAhead";
+function nextSchoolDay() { const d = new Date(); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); return d; }
+function slAhead() {
+    if (mode !== "board" || guestMode() || tvView || !quickUid) return;
+    const today = localIso(); try { if (localStorage.getItem(SL_AHEAD) === today) return; localStorage.setItem(SL_AHEAD, today); } catch (e) { return; }
+    const d = nextSchoolDay(), iso = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    let wk = WEEKS[0]; for (const w of WEEKS) if (!w.monday || w.monday <= iso) wk = w;
+    const day = d.getDay() - 1, classes = [...new Set(PERIODS.map((p) => p[1]))];
+    classes.forEach((c, i) => {
+        const k = wk.id + "|" + c + "|" + day; if (k === SL.key) return;
+        setTimeout(() => {   // spread out, after the board has settled
+            let un = null; un = store.watch("slides/" + k, (snap) => {
+                if (snap.pending || snap.fromCache) return;
+                if (un) { un(); un = null; } SLraw.lessons[k] = snap.exists ? snap.data : {}; slQuickSave();
+            }, () => { if (un) { un(); un = null; } });
+        }, 20000 + i * 3000);
+    });
+}
 function slStart() {   // after sign-in
-    if (slOn) return; slOn = true;
-    store.watch("slides/" + SL_INDEX, (snap) => { if (snap.pending) return; SL.idx = cleanIndex(snap.exists ? snap.data : null); SL.ver++; slChanged(); }, () => {});
-    store.watch("slides/" + SL_DAILY, (snap) => { if (snap.pending) return; SL.daily = cleanDeck(snap.exists ? snap.data : null, SL_MAX_DAILY); SL.ver++; slChanged(); }, () => { SL.daily = cleanDeck(null); });
+    if (slWatching) return; slOn = true; slWatching = true; setTimeout(slAhead, 1000);
+    store.watch("slides/" + SL_INDEX, (snap) => { if (snap.pending) return; SLraw.idx = snap.exists ? snap.data : null; SL.idx = cleanIndex(SLraw.idx); SL.ver++; slQuickSave(); slChanged(); }, () => {});
+    store.watch("slides/" + SL_DAILY, (snap) => { if (snap.pending) return; SLraw.daily = snap.exists ? snap.data : {}; SL.daily = cleanDeck(snap.exists ? snap.data : null, SL_MAX_DAILY); SL.ver++; slQuickSave(); slChanged(); }, () => { SL.daily = cleanDeck(null); });
     slWatch();
 }
 /** Follow the slides of the lesson on the board now (called on every draw; only a new lesson starts a new watch). */
 function slWatch() {
     if (!slOn) return;
-    const k = lessonKeyNow(); if (k === SL.key) return;
-    SL.key = k; SL.lesson = null; SL.ver++; if (slUnsub) { slUnsub(); slUnsub = null; }
-    slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
+    const k = lessonKeyNow();
+    if (k !== SL.key) {   // a lesson kept on this device (shown before, or read the day before by slAhead) draws at once
+        const kept = SLraw.lessons[k] || null; SL.key = k; SLraw.lesson = kept; SL.lesson = kept && SL.daily ? cleanDeck(kept) : null; SL.ver++;
+        if (slUnsub) { slUnsub(); slUnsub = null; }
+    }
+    if (!slWatching || slUnsub) return;   // before sign-in: the device's copy only
+    slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SLraw.lesson = snap.exists ? snap.data : {}; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slQuickSave(); slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
 }
 function slChanged() { if (!synced) return; if (S.screen === "deck") sig = ""; if (S.tools.on.slide) layerSig = ""; if (S.screen === "canvas" && spotPanels()) { push(); return; } render(); }
 const slLoaded = () => slOn && SL.key === lessonKeyNow() && !!SL.lesson && !!SL.daily;
@@ -650,7 +699,12 @@ function buildControls() {
     }
     screensUi();
     const sel = $("weekSel"); sel.textContent = "";
-    WEEKS.forEach((x) => { const o = el("option", null, x.label + " · " + (isPhone() ? String(x.dates || "").replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/g, "$1") : x.dates)); o.value = x.id; sel.appendChild(o); });
+    // Dec 6 (glitch audit #9): week numbers start over each nine weeks, so "Week 6" came up twice. Weeks sit under their nine weeks.
+    const nwOf = (id) => { const m = /^q(\d)w/.exec(String(id || "")); return m ? +m[1] : /^week\d/.test(String(id || "")) ? 2 : 0; }, groups = new Map();
+    WEEKS.forEach((x) => { const o = el("option", null, x.label + " · " + (isPhone() ? String(x.dates || "").replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/g, "$1") : x.dates)); o.value = x.id;
+        const n = nwOf(x.id); if (!n) { sel.appendChild(o); return; }
+        if (!groups.has(n)) { const g = document.createElement("optgroup"); g.label = ["", "1st", "2nd", "3rd", "4th"][n] + " nine weeks"; groups.set(n, g); sel.appendChild(g); }
+        groups.get(n).appendChild(o); });
     sel.value = w.id; $("weekField").hidden = WEEKS.length < 2;
     const fn = $("flowNext"); if (fn) { fn.textContent = stepLabel(); fn.disabled = fn.textContent === "Next" && !nextScreen(1); $("flowBack").disabled = S.screen === screenOrder()[0]; }
     const fbk = $("flowBlank"), ftm = $("flowTimer");
@@ -961,6 +1015,7 @@ function render() {
     if (studio && studio.render) studio.render();
     if (rspotOn && rspot) rspot.renderSpot();   // Spotlight opened from the Remote, as studio.render does in the Board Builder
     if (mode === "board") queueMicrotask(boardBar);   // the projected board: Spotlight's toolbar over a whiteboard, once the screen is drawn
+    if (mode === "board") queueMicrotask(emptyNote);  // Dec 5: a note instead of a blank navy screen when nothing is showing
     const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
@@ -1017,6 +1072,28 @@ function render() {
         drawWb(st, S.screen === "blank" || !d ? "blank" : "bell");
     }
     renderLayer(); watchInk(); tick();
+}
+
+/* ---------- Dec 5 (formatting audit, Eddie picked "next lesson or plan-the-week note"): the empty board ----------
+   On the projected board, when the screen has no words, no picture and no panels (a weekend, a Spotlight screen with
+   nothing on it), a quiet note in the middle says what's next. It never covers a live lesson: anything on the screen
+   hides it, it lets touches through, and the first touch on the board puts it away until the screen changes. */
+let emptyGone = "", emptyKey = "", emptyHooked = false;
+function emptyNote() {
+    const st = $("screenHost"); if (!st) return;
+    const old = document.getElementById("emptyNote"); if (old) old.remove();
+    const key = [S.week, S.cls, S.day, S.screen].join("|"); if (emptyGone === key) return;
+    const lay = $("toolLayer"), panels = lay && [...lay.children].some((x) => !x.hidden && x.offsetWidth > 0);
+    const words = (st.innerText || "").replace(/\s+/g, "").length > 0, pic = [...st.querySelectorAll("img,svg,video,.deckhost,iframe")].some((x) => !x.closest("button,[role=toolbar]"));   // tool buttons don't count
+    if (words || pic || panels || S.screen === "seats" || S.screen === "game" || S.screen === "live") return;
+    const l = L(), d = D(), w = W(), box = el("div", "emptynote"); box.id = "emptyNote"; box.setAttribute("role", "status");
+    box.appendChild(el("b", null, "Nothing on the board right now"));
+    if (l && d) box.appendChild(el("span", null, "Up next: " + [d.name, d.agendaLine || (d.title !== d.name ? d.title : "") || d.short || (w && w.label)].filter(Boolean).join(" · ")));
+    else box.appendChild(el("span", null, "Nothing is planned for this class yet. Plan the week, then pick a screen on the Remote."));
+    if (!tvView) box.appendChild(el("small", null, "Show controls (top left) opens the Remote."));
+    $("stage").appendChild(box);
+    emptyKey = key;
+    if (!emptyHooked) { emptyHooked = true; document.addEventListener("pointerdown", () => { const n = document.getElementById("emptyNote"); if (n) { emptyGone = emptyKey; n.remove(); } }, true); }
 }
 
 /* ---------- Show Steps: a worked example from the standards bank, one step at a time (js/walk.js, js/stepPlayer.js) ----------
@@ -1893,7 +1970,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=60"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=61"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -1913,7 +1990,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=60").then((m) => {
+    import("./spotlight.js?v=61").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -2424,7 +2501,7 @@ export async function startApp(opts) {
     if (quick) {
         applyState(quick);
         if (quick.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); }   // the same new-day rule the saved state gets below
-        lessonKey = lessonKeyNow(); arrived(); setStatus("Syncing\u2026");
+        lessonKey = lessonKeyNow(); slQuickLoad(quickQ.uid); arrived(); setStatus("Syncing\u2026");
     }
     fit(); render();
     if (mode === "remote" && !studio && $("spotApp")) { const sb = $("spotBtn"); if (sb) sb.onclick = () => setRemoteSpot(true); }   // the Board Builder's Spotlight, here
@@ -2505,7 +2582,7 @@ export async function startApp(opts) {
         WEEKS = list;
         // A ?week= link to a private week (Quick lesson, Library) can arrive before that week has loaded: open it once it has.
         if (wantWeek && synced && WEEKS.some((w) => w.id === wantWeek)) { S.week = wantWeek; wantWeek = ""; lateWeek = ""; resetPos(); push(); return; }
-        if (synced && Date.now() < autoWeekUntil && !wantWeek) { const dw = defaultWeek(); if (dw !== S.week) { S.week = dw; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); resetPos(); push(); return; } }
+        if (synced && Date.now() < autoWeekUntil && !wantWeek) { const dw = defaultWeek(); if (dw !== S.week) { autoWeekUntil = 0; S.week = dw; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); resetPos(); push(); return; } }
         if (lateWeek && WEEKS.some((w) => w.id === lateWeek)) { S.week = lateWeek; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); }
         if (synced) { sig = ""; render(); }
     }); }
@@ -2571,7 +2648,7 @@ export async function startApp(opts) {
             // A board left on another day must not come back on that day tomorrow: on a new calendar day, start on the real day.
             if (!guest && snap.exists && snap.data.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); changed = true; }
             // That default was picked before private weeks loaded: for a few seconds, move to a newer one when it arrives.
-            if (!guest && changed) autoWeekUntil = Date.now() + 15000;
+            if (!guest && changed) autoWeekUntil = Date.now() + 120000;   // Dec 6 (audit: board stuck on Week 5): 15 s was too short when the saved weeks load slowly
             const pq = q.get("period"), sq = q.get("screen");
             if (guest) { const pp = q.get("period"); if (pp && PERIODS.some((p) => p[0] === pp)) { S.period = pp; S.cls = classOf(pp); } if (di >= 0) S.day = di; S.screen = "today"; resetPos(); push(); return; }
             const wq = q.get("week");   // the Library opens a chosen week: remote.html?week=week5&class=8th&day=mon

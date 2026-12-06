@@ -86,15 +86,27 @@ export function answerBox(kind, options) {
     wrap.append(tabs, field); show();
     return {
         el: wrap,
-        focus() { first().focus(); },
+        focus(o) { first().focus(o); },
         /** Put an answer read from the work pad into the box: into the fraction or exponent boxes when it fits them, otherwise the plain box. */
         fill(t) {
             t = String(t || "").trim(); if (!t) return;
             let m;
+            // Dec 6 (glitch audit #3): a choice answer goes back on its choice, never into a plain box.
+            if (mode === "sol" || mode === "mc") { const k = (sk === "mc" ? options : SOLS).findIndex((x) => String(x).trim() === t); if (k >= 0) choiceEl.children[k].click(); return; }
             if ((mode === "frac" || mode === "mixed") && (m = /^(-?)(?:(\d+) )?(\d+)\/(\d+)$/.exec(t))) { if (neg !== !!m[1]) sign.click(); whole.value = m[2] || ""; top.value = m[3]; bot.value = m[4]; if (m[2] && mode === "frac") { mode = "mixed"; show(); } return; }
             if (mode === "pow" && (m = /^(-?[\da-z.]+)\^(-?\d+)$/i.exec(t))) { base.value = m[1]; exp.value = m[2]; return; }
             if (mode === "list") { const parts = t.split(/\s*(?:,|and|&)\s*|\s+/).filter(Boolean); if (parts.length === count) { boxes.forEach((b, i) => { b.value = parts[i]; }); return; } }
             mode = ""; text.value = t.slice(0, 80); show();
+        },
+        /** Dec 6 (glitch audit #3): everything in the box, half-typed parts included, so a redraw can put it back. */
+        state() { return { mode, neg, choice, text: text.value, whole: whole.value, top: top.value, bot: bot.value, base: base.value, exp: exp.value, boxes: boxes.map((b) => b.value) }; },
+        restore(s) {
+            if (!s) return;
+            if (s.mode !== mode && kinds.some((k) => k[0] === s.mode)) { mode = s.mode; show(); }
+            if (!!s.neg !== neg) sign.click();
+            text.value = s.text || ""; whole.value = s.whole || ""; top.value = s.top || ""; bot.value = s.bot || ""; base.value = s.base || ""; exp.value = s.exp || "";
+            boxes.forEach((b, i) => { b.value = (s.boxes || [])[i] || ""; });
+            if (s.choice) { const k = (sk === "mc" ? options : SOLS).indexOf(s.choice); if (k >= 0) choiceEl.children[k].click(); }
         },
         /** The answer as text ("3/4", "-1 1/2", "12", "3^3", "8 × 10^5", "6, 7"), or an error message to show. */
         read() {

@@ -178,3 +178,20 @@ body.paper-open{overflow:hidden}
 .cp-glance .sh-table td.d{white-space:nowrap}
 .cp-gcontact{margin-top:10px}
 .cp-gurl{font-size:9pt;color:#555;margin-top:6px;overflow-wrap:anywhere}
+
+/* Dec 6: open assignments (pub/{uid}/asg/list). */
+.cp-asg{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:14px}
+.cp-asgh{font-size:.78rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--c-mute);margin:10px 0 6px}
+.cp-asgh:first-of-type{margin-top:0}
+.cp-asgh.late{color:#B42318}
+.cp-asgl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cp-asgi{border:1.5px solid var(--c-line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.cp-asgi.hot{background:#FFF4DC;border-color:#F2B33D}
+.cp-asgi.late{border-color:#F4B4AE}
+.cp-asgt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cp-asgt b{font-size:1.02rem}
+.cp-asgt small{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--c-mute);white-space:nowrap}
+.cp-asgi span{font-size:.88rem;color:var(--c-mute)}
+.cp-asgn{font-size:.85rem;color:var(--c-mute);margin:10px 0 0}
+.cp-asgi.hot b{color:#1E1400}
+.cp-asgi.hot span,.cp-asgi.hot small{color:#4A3000}
