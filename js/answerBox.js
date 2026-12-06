@@ -86,7 +86,7 @@ export function answerBox(kind, options) {
     wrap.append(tabs, field); show();
     return {
         el: wrap,
-        focus() { first().focus(); },
+        focus(o) { first().focus(o); },
         /** Put an answer read from the work pad into the box: into the fraction or exponent boxes when it fits them, otherwise the plain box. */
         fill(t) {
             t = String(t || "").trim(); if (!t) return;

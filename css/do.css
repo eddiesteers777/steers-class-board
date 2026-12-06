@@ -119,6 +119,8 @@
 .dliveBox span{font-size:1.05rem}
 .dlive.pause .dliveBox{background:transparent;color:#fff;box-shadow:none}
 .dlive.pause .dliveBox b{font-size:2.6rem;color:#F2B33D}
-.dnq.held,.dskill.held{opacity:.45}
+.dnq.held,.dskill.held{opacity:.55}
+.dskill.held{cursor:not-allowed;border-style:dashed}   /* Dec 6 (audit #10): locked, not just faded */
 .dheld{font-weight:600}
 .dlivecard h1{margin:4px 0 8px}
+.dq{scroll-margin-top:76px}   /* Dec 6 (audit #11): keepTop() brings the problem top in under the header */

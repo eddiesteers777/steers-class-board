@@ -650,7 +650,12 @@ function buildControls() {
     }
     screensUi();
     const sel = $("weekSel"); sel.textContent = "";
-    WEEKS.forEach((x) => { const o = el("option", null, x.label + " · " + (isPhone() ? String(x.dates || "").replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/g, "$1") : x.dates)); o.value = x.id; sel.appendChild(o); });
+    // Dec 6 (glitch audit #9): week numbers start over each nine weeks, so "Week 6" came up twice. Weeks sit under their nine weeks.
+    const nwOf = (id) => { const m = /^q(\d)w/.exec(String(id || "")); return m ? +m[1] : /^week\d/.test(String(id || "")) ? 2 : 0; }, groups = new Map();
+    WEEKS.forEach((x) => { const o = el("option", null, x.label + " · " + (isPhone() ? String(x.dates || "").replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/g, "$1") : x.dates)); o.value = x.id;
+        const n = nwOf(x.id); if (!n) { sel.appendChild(o); return; }
+        if (!groups.has(n)) { const g = document.createElement("optgroup"); g.label = ["", "1st", "2nd", "3rd", "4th"][n] + " nine weeks"; groups.set(n, g); sel.appendChild(g); }
+        groups.get(n).appendChild(o); });
     sel.value = w.id; $("weekField").hidden = WEEKS.length < 2;
     const fn = $("flowNext"); if (fn) { fn.textContent = stepLabel(); fn.disabled = fn.textContent === "Next" && !nextScreen(1); $("flowBack").disabled = S.screen === screenOrder()[0]; }
     const fbk = $("flowBlank"), ftm = $("flowTimer");

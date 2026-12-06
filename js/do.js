@@ -19,7 +19,7 @@ import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreE
 import * as V from "./vaultCore.js?v=77";
 import * as C from "./assignCore.js?v=25";
 import { withFigures } from "./figures.js?v=4";
-import { answerBox } from "./answerBox.js?v=8";
+import { answerBox } from "./answerBox.js?v=9";
 import { createStudentPad } from "./studentPad.js?v=3";
 import * as W from "./padWork.js?v=1";
 import { calcBox } from "./stuCalc.js?v=1";
@@ -296,8 +296,8 @@ function homeCard() {
     skills.forEach((sk, j) => {
         const held = !C.livePaced(liveNow(), j), s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : "") + (held ? " held" : ""), null, () => { if (held) { ST.err = "Wait for your teacher to open this skill."; draw(); return; } openSkill(j); });
         const t = el("span", "dskt"); t.append(el("b", null, skTitle(sk))); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
-        const r = el("span", "dskr"); r.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, s.mastered ? "Done ✓" : s.capped ? "Ask your teacher" : s.served ? scoreWords(s, o) : "Start"));
-        b.append(t, r); b.setAttribute("aria-label", (skTitle(sk)) + ", " + (s.mastered ? "done" : s.right + " of " + s.need + " right")); list.append(b);
+        const r = el("span", "dskr"); r.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, s.mastered ? "Done ✓" : held ? "🔒 Opens when your teacher says" : s.capped ? "Ask your teacher" : s.served ? scoreWords(s, o) : "Start"));   // Dec 6 (audit #10): a held skill said "Start"
+        b.append(t, r); b.setAttribute("aria-label", (skTitle(sk)) + ", " + (s.mastered ? "done" : held ? "locked until your teacher opens it" : s.right + " of " + s.need + " right")); if (held) b.setAttribute("aria-disabled", "true"); list.append(b);
     });
     c.append(list);
     const nextJ = states.findIndex((s, j) => !s.done && C.livePaced(liveNow(), j));
@@ -361,7 +361,7 @@ function workCard() {
         if (after.mastered) { row.append(btn("pbtn go", "Skill done! Back to skills", home)); burst(); }
         else row.append(btn("pbtn go", "Next problem", () => { ST.fb = null; ST.clear = true; ST.shownAt = Date.now(); draw(); }));
         c.append(row);
-        setTimeout(() => { const b = c.querySelector(".prow .pbtn.go"); if (b) b.focus(); }, 0);
+        setTimeout(() => { const b = c.querySelector(".prow .pbtn.go"); if (b) b.focus({ preventScroll: true }); keepTop(c); }, 0);
         return c;
     }
     if (ST.fb && ST.fb.kind === "again") c.append(feedback(ST.fb, it));
@@ -379,8 +379,14 @@ function workCard() {
     if (o.stuck) help.append(btn("pbtn ghost", "Still stuck?", () => stuck(sk, i)));
     if (help.childNodes.length) c.append(help);
     c.append(errLine(), el("p", "pnote dsaved", ""));
-    setTimeout(() => box && box.focus(), 0);
+    setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
     return c;
+}
+/* Dec 6 (glitch audit #11): focusing the answer box (or Next problem) scrolled the page to it, cutting off the top of the
+   problem, a graph included. Focus without scrolling, then bring the problem's top into view only if it is off screen. */
+function keepTop(c) {
+    const q = c.querySelector(".dq") || c; if (!q.isConnected) return;
+    const top = q.getBoundingClientRect().top; if (top < 70 || top > window.innerHeight - 120) q.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
 }
 function noteBox(n) { const b = el("div", "dnote"); b.append(el("b", null, "Your teacher says"), el("p", null, n.t)); return b; }
 function feedback(fb, it) {
@@ -459,7 +465,7 @@ function testCard() {
     c.append(f, el("p", "pnote dsaved", ST.saved === "saved" ? "Saved" : ""), errLine());
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
     const row = el("div", "prow dturn"); row.append(btn("pbtn ghost", "Turn in" + (left ? " (" + left + " blank)" : ""), () => turnIn(k, items[k]))); c.append(row);
-    setTimeout(() => box && box.focus(), 0);
+    setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
     return c;
 }
 /** Save what's in the box for question k (when it changed). */
