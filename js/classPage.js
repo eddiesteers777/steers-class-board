@@ -186,7 +186,7 @@ function familyCard() {
     const f = cls.fam; if (!f || !(f.stds || []).length) return null;
     const s = el("section", "cp-card cp-fam"); s.setAttribute("aria-label", "For families");
     s.appendChild(el("p", "cp-eyebrow", "For families"));
-    s.appendChild(el("h2", null, cls.topic ? cls.topic.replace(/^(Topic|Unit)\s+\w+:\s*/i, "") : "What we are learning"));
+    s.appendChild(el("h2", null, "What your child is learning"));   // Dec 6 audit: the hero already names the topic
     const ul = el("ul", "cp-ican"); f.stds.forEach((x) => { if (x.i) { const li = el("li"); li.appendChild(rich(x.i)); ul.appendChild(li); } }); if (ul.children.length) s.appendChild(ul);
     if (f.ask) {
         const box = el("div", "cp-ask"); box.appendChild(el("b", null, "Ask tonight"));
@@ -281,7 +281,7 @@ function aboutCard() {
     }));
     const row = el("div", "cp-abacts");
     if (a.pdf) { const x = el("a", "cp-btn go", "Full syllabus (PDF)"); x.href = a.pdf; x.target = "_blank"; x.rel = "noopener"; row.appendChild(x); }
-    if (a.email) { const x = el("a", "cp-btn", "Email " + (a.teacher || "your teacher")); x.href = "mailto:" + a.email; row.appendChild(x); }
+    // Dec 6 audit: no second Email button here; the Email card above and the top bar already have it.
     if (row.children.length) s.appendChild(row);
     return s;
 }
