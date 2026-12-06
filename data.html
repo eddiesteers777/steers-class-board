@@ -87,7 +87,7 @@
     <script type="module">
         import { mountStudentsShell } from "./js/studentsShell.js?v=9";
         mountStudentsShell("data.html");
-        import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=58";
+        import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=59";
         import { matchRoster } from "./js/progress.js?v=5";
         import { STANDARDS } from "./data/standards.js?v=60";
         import { readXlsx, guessHeaderRow } from "./js/xlsxRead.js?v=57";
@@ -178,7 +178,8 @@ S.replaceChildren(); P.replaceChildren();
             if (!list.length) box.appendChild(el("p", "sub", "No sets saved for this period."));
             list.forEach((m) => {
                 const d = el("div", "imp"); d.appendChild(el("b", null, m.title)); d.appendChild(el("span", null, [m.skill, m.source, m.date, m.n + (m.n === 1 ? " student" : " students"), m.items + (m.items === 1 ? " score column" : " score columns")].filter(Boolean).join(" · ")));
-                const ss = el("select", "cdSetStd"); ss.setAttribute("aria-label", "Standard for " + m.title); stdOptions(ss, CLS[m.period], m.std, "Standard: none");
+                const ss = el("select", "cdSetStd"); ss.setAttribute("aria-label", "Standard for " + m.title); const li = loaded.get(m.id), cols = li && li.istd ? [...new Set(Object.values(li.istd).filter(Boolean))].sort((x, y) => x.localeCompare(y, undefined, { numeric: true })) : [];
+                stdOptions(ss, CLS[m.period], m.std, cols.length ? "Standards by column: " + cols.slice(0, 3).join(", ") + (cols.length > 3 ? "…" : "") : "Standard: none");   // Dec 6 audit: a set tagged per column no longer reads "none"
                 ss.onchange = async () => {
                     const imp = loaded.get(m.id); if (!imp) { status("That set has not loaded yet", "bad"); ss.value = m.std || ""; return; }
                     status("Saving…");
