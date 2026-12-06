@@ -120,7 +120,7 @@ function brief() {
     const last = [...WEEKS].filter((w) => w.monday && w.monday < plan.monday).pop();
     const out = {
         version: 2, made: new Date().toISOString(),
-        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. A day plan's standard (or standards, when it lists several) is that day's focus: its notes, practice, homework example and agenda line cover every one listed. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework in classes[cls].homework as each class's homework line says (which days, and the due day; set homework.file to the paper's name with that day, like \"Homework Packet (Due Friday)\") as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
+        rules: "Day plans are the teacher's own: keep each picked bellringer exactly as written (they are checked standards-bank problems, bankId), keep the day's learning target if one is given, and build everything else around them. A class can have more than one quiz or test day (plans says which): assess is the main one, which goes in classes[cls].quiz, and assess.also lists the others, which the teacher gives on their own paper, so their days still say Quiz or Test in the agenda. A day plan's standard (or standards, when it lists several) is that day's focus: its notes, practice, homework example and agenda line cover every one listed. Use the review standards for spiral bellringers. Evidence is counts only. Put the homework in classes[cls].homework as each class's homework line says (which days, and the due day; set homework.file to the paper's name with that day, like \"Homework Packet (Due Friday)\") as { title, directions, days: [{ day: \"Monday\", example: { q, steps[] }, problems: [{ q, a, work }] }] } so Week Review prints it with its key.",
         week: { id: plan.id, label: plan.label, nineWeeks: plan.nineWeeks, monday: plan.monday, dates: plan.dates,
             days: plan.days.map((d, i) => Object.assign({ day: DAYS[i], date: d.date, school: d.school, event: d.event || "", type: d.school ? (d.type || "regular") : "no school" },
                 d.school && d.type ? { periods: d.periods || ALLPERIODS, minutes: d.minutes || (d.type === "out" ? 55 : null) } : {})) },
@@ -219,23 +219,43 @@ function sheet(title, build) {
 }
 const busy = () => !!document.querySelector("dialog[open]") || !!(document.activeElement && $("view").contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
 
-/* ---------- one place for the quiz: the seg and the day tiles are the same setting ---------- */
-function setAssess(c, kind, i) {
-    const school = schoolIdx();
-    if (i == null) i = DK.indexOf(c.assess.day);
-    if (!school.includes(i)) i = school.includes(3) ? 3 : school[school.length - 1];
-    c.assess.kind = kind; if (i != null) c.assess.day = DK[i];
-    c.plans = c.plans.map((p, k) => {
-        if (!plan.days[k].school) return p;
-        if (kind !== "none" && k === i) return kind === "test" ? "Test" : "Quiz";
-        return /^(Quiz|Test)$/.test(p) ? pattern(k, { kind: "none" }, false) : p;
-    });
+/* ---------- the quiz or test lives on its day tile ----------
+   Dec 6 (Eddie: "if I click TEST for a Friday it changes Tuesday to speed dating ... change it so I can change one day
+   without it affecting another"). Picking Quiz or Test on a day used to turn every other quiz or test day back into the
+   usual plan for that weekday. Now a day only changes when you change that day, so a class can have a quiz Tuesday and a
+   test Friday. The Quiz or test row changes the main one (a test before a quiz, then the later day), and when a quiz is
+   taken off, its day goes back to what it was before the quiz went on. */
+const isAssess = (p) => /^(Quiz|Test)$/.test(p || "");
+function putAssess(c, i, kind) {
+    const d = dayOf(c, i);
+    if (!isAssess(c.plans[i])) d.before = c.plans[i];
+    c.plans[i] = kind === "test" ? "Test" : "Quiz";
 }
-/** A saved plan can say "no quiz" while a day says "Quiz" (it had two places for one job). The day wins. */
+function takeAssess(c, i) {
+    const d = dayOf(c, i);
+    c.plans[i] = d.before && !isAssess(d.before) ? d.before : pattern(i, { kind: "none" }, false);
+    delete d.before;
+}
+const assessDays = (c) => schoolIdx().filter((k) => isAssess(c.plans[k]));
+/** The Quiz or test row. No quiz: every quiz or test day goes back to what it was. Quiz or Test: changes the main one,
+    or puts one on its usual day (the last one you had, else Thursday, else the last school day) when there is none. */
+function setAssess(c, kind) {
+    const school = schoolIdx(), have = assessDays(c);
+    if (kind === "none") { have.forEach((k) => takeAssess(c, k)); return; }
+    let i = DK.indexOf(c.assess.day);
+    if (!have.includes(i)) i = have.length ? have[have.length - 1] : school.includes(i) ? i : school.includes(3) ? 3 : school[school.length - 1];
+    if (i == null || i < 0) return;
+    putAssess(c, i, kind);
+}
+/** assess says the class's main quiz or test (the one the site prints) and assess.also any others. The day tiles decide. */
 function normalize(c) {
-    const k = c.plans.findIndex((p, i) => plan.days[i].school && /^(Quiz|Test)$/.test(p));
-    if (k >= 0) { c.assess.kind = c.plans[k] === "Test" ? "test" : "quiz"; c.assess.day = DK[k]; }
-    else if (c.assess.kind !== "none") c.assess.kind = "none";
+    const ks = assessDays(c);
+    if (ks.length) {
+        const tests = ks.filter((k) => c.plans[k] === "Test"), k = (tests.length ? tests : ks)[(tests.length ? tests : ks).length - 1];
+        c.assess.kind = c.plans[k] === "Test" ? "test" : "quiz"; c.assess.day = DK[k];
+        const also = ks.filter((x) => x !== k).map((x) => ({ kind: c.plans[x] === "Test" ? "test" : "quiz", day: DK[x] }));
+        if (also.length) c.assess.also = also; else delete c.assess.also;
+    } else { if (c.assess.kind !== "none") c.assess.kind = "none"; delete c.assess.also; }
     const a = c.plans.findIndex((p, i) => plan.days[i].school && ACTIVITIES.includes(p) && p !== "None");
     c.activity = a >= 0 ? { day: DK[a], type: c.plans[a] } : { day: (c.activity && c.activity.day) || "Tue", type: "None" };
 }
@@ -251,8 +271,10 @@ async function fillBells(cls) {
     const days = plan.days.map((pd, i) => ({ school: !!pd.school, bell: (dayOf(c, i).bell || []) }));
     const add = bellWeek({ cls, bank: await loadStdBank(), now: c.standards, review, days });
     let n = 0; add.forEach((list, i) => { if (!list.length) return; const d = dayOf(c, i); d.bell = [...(d.bell || []), ...list.map((x) => ({ id: x.id, q: x.q, a: x.a, std: x.std, lvl: x.lvl, also: x.also }))]; n += list.length; });
-    // The newest Vault Raid spiral for this class (Student Progress > Readiness) becomes the last school day's review game, if that day has none.
-    const sp = sets.filter((x) => x.sp && x.cls === cls).sort((x, y) => (y.at || 0) - (x.at || 0))[0], last = schoolIdx().pop();
+    // The newest Vault Raid spiral for this class (Student Progress > Readiness) becomes the review game on the last school day
+    // planned as a Review game (else a Review day), if that day has none. Dec 6: it used to land on the last school day even when that day was a test.
+    const gameDay = (t) => schoolIdx().filter((k) => c.plans[k] === t).pop();
+    const sp = sets.filter((x) => x.sp && x.cls === cls).sort((x, y) => (y.at || 0) - (x.at || 0))[0], last = gameDay("Review game") ?? gameDay("Review");
     let game = ""; if (sp && last != null && !dayOf(c, last).set) { dayOf(c, last).set = { id: sp.id, title: sp.title || "" }; game = " " + DAYS[last] + "'s review game: " + (sp.title || "your Vault Raid spiral") + "."; }
     bellMsg[cls] = (n ? "Added " + n + " bellringers" + (review.length ? ", review " + review.join(", ") : "") + "." : "Every day already has 4.") + game;
     if (n || game) touch();
@@ -264,8 +286,10 @@ const bellCount = (c) => (c.day || []).reduce((n, d, i) => n + (d && plan.days[i
 function summary() {
     if (!plan) return;
     const sd = plan.days.filter((d) => d.school).length, out = plan.days.filter((d) => d.school && d.type === "out").length;
-    const qs = CLASSES.map(([cls]) => plan.classes[cls].assess).filter((a) => a.kind !== "none");
-    const quiz = qs.length ? CLASSES.filter(([cls]) => plan.classes[cls].assess.kind !== "none").map(([cls]) => { const a = plan.classes[cls].assess; return cls.replace("-acc", " Acc") + " " + a.kind + " " + a.day; }).join(", ") : "no quizzes";
+    // Every quiz and test, a class's in day order (Dec 6: a class can have a quiz Tuesday and a test Friday).
+    const allOf = (a) => (a.kind === "none" ? [] : [a, ...(a.also || [])].sort((x, y) => DK.indexOf(x.day) - DK.indexOf(y.day)));
+    const qs = CLASSES.flatMap(([cls]) => allOf(plan.classes[cls].assess));
+    const quiz = qs.length ? CLASSES.filter(([cls]) => plan.classes[cls].assess.kind !== "none").map(([cls]) => cls.replace("-acc", " Acc") + " " + allOf(plan.classes[cls].assess).map((a) => a.kind + " " + a.day).join(", ")).join(", ") : "no quizzes";
     const bells = CLASSES.some(([cls]) => plan.classes[cls].bellAuto !== false) ? " · bellringers from the bank" : "";
     const long = CLASSES.length + " classes · " + sd + " school day" + (sd === 1 ? "" : "s") + (out ? ", " + out + " with a sub" : "") + " · " + quiz + bells;
     const sum = $("barSum"); sum.textContent = ""; sum.classList.remove("warn");
@@ -414,7 +438,7 @@ function drawClass(cls, label, periods) {
     // Quiz or test: one setting. The day it falls on is the day tile that says Quiz or Test.
     const qa = el("div", "wp-sec"); qa.appendChild(el("span", "wp-lab", "Quiz or test"));
     const qr = el("div", "wp-qrow"), sg = el("div", "wp-seg"); sg.setAttribute("role", "group"); sg.setAttribute("aria-label", label + " quiz or test");
-    [["none", "No quiz"], ["quiz", "Quiz"], ["test", "Test"]].forEach(([v, t]) => { const b = btn(c.assess.kind === v ? "on" : "", "", () => { setAssess(c, v); touch(); drawClasses(); }); b.textContent = t; b.setAttribute("aria-pressed", String(c.assess.kind === v)); sg.appendChild(b); });
+    [["none", "No quiz"], ["quiz", "Quiz"], ["test", "Test"]].forEach(([v, t]) => { const b = btn(c.assess.kind === v ? "on" : "", "", () => { setAssess(c, v); normalize(c); touch(); drawClasses(); }); b.textContent = t; b.setAttribute("aria-pressed", String(c.assess.kind === v)); sg.appendChild(b); });
     qr.appendChild(sg);
     if (c.assess.kind !== "none") qr.appendChild(chip("I write it", !!c.assess.teacherWrites, () => { c.assess.teacherWrites = !c.assess.teacherWrites; touch(); drawClasses(); }, "sm", c.assess.teacherWrites ? "check" : "edit"));
     qa.appendChild(qr); card.appendChild(qa);
@@ -482,8 +506,8 @@ function planSheet(cls, label, i) {
         body.appendChild(el("span", "wp-lab", "The plan"));
         const g = el("div", "wp-chips");
         DAYPLANS.forEach((t) => g.appendChild(chip(t, p === t, () => {
-            if (/^(Quiz|Test)$/.test(t)) setAssess(c, t === "Test" ? "test" : "quiz", i);
-            else { c.plans[i] = t; if (/^(Quiz|Test)$/.test(p)) { c.assess.kind = "none"; } }
+            if (isAssess(t)) putAssess(c, i, t === "Test" ? "test" : "quiz");   // only this day changes
+            else { c.plans[i] = t; delete dayOf(c, i).before; }
             normalize(c); touch(); drawClasses();
         })));
         body.appendChild(g);

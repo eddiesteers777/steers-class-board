@@ -159,4 +159,16 @@ ok(f.focusAll[2].join() === "8.25" && !f.untaught.length, "the next notes day ta
     ok(/8\.25/.test(c8.days[2].notes.standard) && !/8\.13/.test(c8.days[2].notes.standard), "an older single pick still works");
     console.log("  agenda:", c8.days[0].agendaLine, "| title:", n0.title, "| hw:", c8.homework.days[0].heading);
 }
+// Dec 6: a quiz Tuesday and a test Friday in one class. Each day keeps its own plan; the test is the printed one.
+{
+    const p4 = JSON.parse(JSON.stringify(plan)); p4.id = "week6d";
+    p4.classes["8th"].plans = ["Guided notes", "Quiz", "Speed dating", "Review game", "Test"];
+    p4.classes["8th"].assess = { kind: "test", day: "Fri", teacherWrites: false, also: [{ kind: "quiz", day: "Tue" }] };
+    const c8 = (await buildWeekFromPlan(p4)).week.classes["8th"];
+    ok(c8.days[0].reminders.includes("Quiz tomorrow"), "Monday reminds about Tuesday's quiz: " + c8.days[0].reminders.join(" | "));
+    ok(/show what I know/.test(c8.days[1].lt), "Tuesday's target is a quiz target");
+    ok(c8.days[2].reminders.includes("Test Friday"), "Wednesday reminds about Friday's test: " + c8.days[2].reminders.join(" | "));
+    ok(c8.days[4].reminders.includes("Test today") && /show what I know/.test(c8.days[4].lt), "Friday is the test");
+    ok(c8.quiz && c8.quiz.kind === "test" && c8.quiz.day === 4, "the printed paper is Friday's test");
+}
 console.log("site-built week: " + checks + " checks passed");

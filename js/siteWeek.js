@@ -351,6 +351,10 @@ function buildClass(plan, cid, pool, taken, avoid) {
     });
     const out = { label: LABEL[cid] || c.label || cid, cls: LABEL[cid] || cid, weekLT: "", bellSeconds: 300, links: [], days: [] };
     const sdDay = c.activity && c.activity.type === "Speed dating" ? DK.indexOf(c.activity.day) : -1;
+    // Every quiz or test day (Dec 6: a class can have a quiz Tuesday and a test Friday). The main one (assess) gets the printed paper.
+    const qDays = plans.map((k, i) => (school[i] && /^(Quiz|Test)$/.test(k) ? i : -1)).filter((i) => i >= 0);
+    if (!qDays.length && assess && assess.day >= 0) qDays.push(assess.day);
+    const qWord = (k) => (plans[k] === "Test" || (plans[k] !== "Quiz" && assess && assess.kind === "test") ? "Test" : "Quiz");
     plan.days.forEach((d, i) => {
         const pd = (c.day || [])[i] || {}, name = DAYS[i], date = fmtDate(d.date);
         if (!school[i]) { out.days.push({ name, title: name, date, agendaLine: "No School" + (d.event ? ": " + d.event : ""), short: "No school", bell: "", agenda: ["No School"], supplies: [], reminders: [], lt: "", problems: [] }); return; }
@@ -360,11 +364,12 @@ function buildClass(plan, cid, pool, taken, avoid) {
         if (d.type === "half") line += " (Half Day)";
         const sup = ["Bellringer"]; if (SUPPLY[kind]) sup.push(SUPPLY[kind]); if (hw && (hw.days.includes(i) || name === hw.due)) sup.push(cid === "7th" ? "Extra Practice" : "Homework"); sup.push("Pencil");
         const rem = [];
-        if (assess && assess.day >= i) rem.push(assess.day === i ? (assess.kind === "test" ? "Test today" : "Quiz today") : (assess.kind === "test" ? "Test " : "Quiz ") + (assess.day === i + 1 ? "tomorrow" : DAYS[assess.day]));
+        const nx = qDays.find((k) => k >= i);
+        if (nx != null) rem.push(qWord(nx) + " " + (nx === i ? "today" : nx === i + 1 ? "tomorrow" : DAYS[nx]));
         if (hw && hw.due) { const di = DAYS.indexOf(hw.due); if (di === i) rem.push("Turn in your " + (cid === "7th" ? "Extra Practice" : "Homework Packet")); else if (di > i) rem.push((cid === "7th" ? "Extra Practice" : "Homework Packet") + " due " + hw.due); }
         if (sdDay === i + 1) rem.push("Speed Dating tomorrow");
         const tl = topicShort(c.topic).toLowerCase();
-        const lt = (pd.lt || "").trim() || (assess && assess.day === i ? "I can show what I know about " + tl + "." : kind === "Speed dating" ? "I can solve " + tl + " problems and check a partner's work." : NEW.includes(kind) ? ican(focus[i], cid) || "I can practice " + tl + "." : "I can review " + tl + " and fix my mistakes.");
+        const lt = (pd.lt || "").trim() || (qDays.includes(i) ? "I can show what I know about " + tl + "." : kind === "Speed dating" ? "I can solve " + tl + " problems and check a partner's work." : NEW.includes(kind) ? ican(focus[i], cid) || "I can practice " + tl + "." : "I can review " + tl + " and fix my mistakes.");
         out.days.push({ name, title: name, date, agendaLine: line, short: kind.toLowerCase(), bell: "Bellringer Sheet", agenda: line.replace(/\s*\([^)]*\)$/, "").split(/\s+\+\s+/), supplies: sup, reminders: rem.slice(0, 2), lt, problems: bells[i] });
     });
     out.weekLT = ican(codes.find((x) => STD_EXAMPLES[x]) || codes[0], cid) || "I can " + topicShort(c.topic).toLowerCase() + ".";
