@@ -7,7 +7,7 @@
 ========================================== */
 import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=68";
+import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=69";
 import { vidOf, videoBlock } from "./catchupVideo.js?v=2";
 import { titleCase } from "./classAbout.js?v=3";
 import { forClass, dueWords } from "./pubAsg.js?v=1";

@@ -272,3 +272,9 @@ body.builder label.field select{max-width:100%;min-width:0}
   .brow>.bx{grid-column:1;grid-row:2;width:44px;height:44px;padding:0}
   .brow+.brow:not(.bhead){border-top:1px solid var(--c-line);padding-top:10px;margin-top:10px}
 }
+
+/* Guided notes print (Dec 6, QUEUE #17): a labelled work box under "show your work" practice, and the key's worked line */
+.sheet .sh-pk{break-inside:avoid}
+.sheet .sh-wbox{display:block;margin:3pt 0 6pt;border:1pt solid #9DB0CF;border-radius:4pt;padding:2pt 6pt;box-sizing:border-box}
+.sheet .sh-wbox span{font-size:8.5pt;font-style:italic;color:#5B6B88}
+.sheet .sh-worked{margin:1pt 0 3pt 14pt;font-size:9.5pt;color:#3B4A66}

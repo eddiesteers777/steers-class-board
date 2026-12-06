@@ -7,7 +7,7 @@
    style cannot be built from the bank on those standards, the next one is tried. Seeded by week and class, so printing again,
    the Word file and the Drive copy are the same sheet. Nothing is added to the week file.
 ========================================== */
-import { buildStyle, STYLES } from "./worksheetStyles.js?v=7";
+import { buildStyle, STYLES } from "./worksheetStyles.js?v=8";
 
 const TURN = ["quest", "maze", "riddle", "chart", "pixel"];
 const hash = (t) => { let h = 2166136261; for (const ch of String(t)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };

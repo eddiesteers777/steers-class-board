@@ -11,7 +11,7 @@
    Every answer is the bank's key; nothing here writes a problem or an answer. Picks are seeded, so the same seed builds
    the same sheet (New version = the next seed). Plain data in (items, codes, labels), page elements out.
 ========================================== */
-import { paperRich as rich } from "./weekSheets.js?v=68";
+import { paperRich as rich } from "./weekSheets.js?v=69";
 import { RIDDLES } from "../data/wsRiddles.js?v=1";
 import { stripFigures } from "./figures.js?v=4";   // Phase 7B: a picture's point lists hold "]]", so only the real parser finds its end
 
