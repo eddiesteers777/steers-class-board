@@ -167,7 +167,7 @@
 .asMix select{font:inherit;font-size:.82rem;padding:3px 6px;border-radius:8px;border:1px solid var(--c-line,#d5dbe6);background:#fff;max-width:13rem}
 /* Dec 5: heatmap (Magma's colors), late dates, points box, grade table averages */
 .asResTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
-.asAnon{margin-left:auto;font-size:.85rem}
+.asAnon{margin-left:auto;font-size:.85rem;padding:0 10px;white-space:nowrap}
 .asHeat th.asHeatLead,.asHeat th.asHeatH{text-align:center;vertical-align:bottom}
 .asHeat th b{display:block;font-family:var(--display);font-size:1rem;color:var(--c-ink)}
 .asHeat th span{display:block;font-weight:600;max-width:8em;overflow:hidden;text-overflow:ellipsis}
