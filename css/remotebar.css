@@ -59,3 +59,7 @@ body.console:not(.phone):not(.board) .wrap{padding:8px 16px 12px;align-items:fle
 body.console:not(.phone) .rail>*{flex-shrink:0}
 body.console:not(.phone) .rail .btn.tallyopen{height:auto;white-space:normal;line-height:1.25;padding-top:9px;padding-bottom:9px}
 body.console:not(.phone):not(.board) .toolshelf{align-self:flex-start}
+
+/* Dec 6 design check: at 1366 (a Chromebook) the brand read "Anchor Boa…" and the music pill "Mu…". Tighter gaps give
+   them the few pixels they need; the pickers keep their full text. */
+@media (min-width:861px) and (max-width:1500px){body.console:not(.phone) .cbar{gap:8px;padding:8px 12px}}
