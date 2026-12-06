@@ -36,6 +36,8 @@ export function shelf(index, view, terms, q = "", now = Date.now()) {
     (index || []).forEach((m) => {
         if (!m || !m.id) return;
         if (words.length && !words.every((w) => hay(m).includes(w))) return;
+        if (view === "del") { if (m.del) out.push({ m, old: false }); return; }
+        if (m.del) return;   // Dec 6: Delete moves work to "Deleted" first (restorable); only "Delete forever" removes it
         const arch = !!m.arch;
         if (view === "arch") { if (arch) out.push({ m, old: false }); return; }
         if (arch) return;
@@ -48,7 +50,9 @@ export function shelf(index, view, terms, q = "", now = Date.now()) {
 }
 
 /** How many archived. */
-export const archCount = (index) => (index || []).filter((m) => m && m.arch).length;
+export const archCount = (index) => (index || []).filter((m) => m && m.arch && !m.del).length;
+/** How many in Deleted. */
+export const delCount = (index) => (index || []).filter((m) => m && m.del).length;
 
 /** Work for chosen students (follow-ups, one student, corrections, building blocks) can't be assigned again as is. */
 export const canAgain = (d) => !!d && d.status !== "draft" && !d.grp && !d.only && !d.fix && !d.fixOf && !d.fnd && d.type !== "fix";

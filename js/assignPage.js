@@ -17,9 +17,9 @@ import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=17";
 import { sendToProgress, sigOf } from "./asgSync.js?v=14";
 import { pubList, pubKey } from "./pubAsg.js?v=1";
-import { shelf, termOfAsg, termNow, archCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=3";
+import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=4";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { cleanSetup, guessCat } from "./gradeCore.js?v=5";
+import { cleanSetup, guessCat } from "./gradeCore.js?v=6";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -123,6 +123,7 @@ export async function mountAssign() {
     const TERMS = (SCHOOL_YEAR && SCHOOL_YEAR.nineWeeks) || [];
     const ORD = ["", "1st", "2nd", "3rd", "4th"];
     function list(out) {
+        if (S.flash && Date.now() < S.flash.until) { const f = S.flash; const n = el("p", "asNote asOk asFlash", f.text); if (f.undo) n.append(" ", btn("btn ghost sm", "Undo", f.undo)); n.setAttribute("role", "status"); out.append(n); }
         if (!D.index.length) { out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
         const cur = termNow(TERMS) || 1;
         if (S.term == null) S.term = remember("term") === "all" ? "all" : cur;
@@ -131,6 +132,7 @@ export async function mountAssign() {
         if (TERMS.length) TERMS.forEach((t) => tab(t.n, (ORD[t.n] || t.n) + " nine weeks"));
         tab("all", "All");
         const na = archCount(D.index); tab("arch", "Archived" + (na ? " (" + na + ")" : ""));
+        const nd = delCount(D.index); if (nd || S.term === "del") tab("del", "Deleted" + (nd ? " (" + nd + ")" : ""));
         bar.append(tabs);
         const sq = el("input", "asSearch"); sq.type = "search"; sq.placeholder = "Search titles, periods"; sq.setAttribute("aria-label", "Search assignments"); sq.value = S.lq || "";
         bar.append(sq);
@@ -149,7 +151,7 @@ export async function mountAssign() {
             g.textContent = ""; g.className = "asList";
             const L = shelf(D.index, S.term, TERMS, S.lq, Date.now());
             if (inTerm && !S.lq && foldersIn(D.folders, S.term).length) { folderView(g, L); return; }
-            if (!L.length) { g.append(el("p", "asNone", S.lq ? "Nothing matches \u201c" + S.lq + "\u201d here." : S.term === "arch" ? "Nothing archived. Closed assignments get an Archive button." : "No assignments in this nine weeks.")); return; }
+            if (!L.length) { g.append(el("p", "asNone", S.lq ? "Nothing matches \u201c" + S.lq + "\u201d here." : S.term === "arch" ? "Nothing archived. Closed assignments get an Archive button." : S.term === "del" ? "Nothing in Deleted." : "No assignments in this nine weeks.")); return; }
             L.forEach(({ m, old }) => card(g, m, old));
         };
         sq.oninput = () => { S.lq = sq.value; fill(); };
@@ -206,6 +208,7 @@ export async function mountAssign() {
             if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
             if (old) top.append(chip("From the " + (ORD[termOfAsg(m, TERMS)] || "last") + " nine weeks", "s-old"));
             if (m.arch) top.append(chip("Archived", "s-arch"));
+            if (m.del) top.append(chip("Deleted " + new Date(m.del).toLocaleDateString([], { month: "short", day: "numeric" }), "s-del"));
             { const fo = !inFold && m.fd && (D.folders || []).find((f) => f.id === m.fd); if (fo) top.append(chip("📁 " + fo.name, "s-fold")); }
             if (m.code && m.status === "open") top.append(el("span", "asCode", m.code));
             if (m.status !== "draft" && d) { const rg = ringFor(d); if (rg) top.append(rg); }
@@ -234,7 +237,8 @@ export async function mountAssign() {
             const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", "21"); c.setAttribute("cy", "21"); c.setAttribute("r", String(R)); c.setAttribute("fill", "none"); c.setAttribute("stroke", col); c.setAttribute("stroke-width", "6");
             c.setAttribute("stroke-dasharray", len + " " + (100 - len)); c.setAttribute("stroke-dashoffset", String(off)); svg.append(c); off -= len; });
         const box = el("span", "asRingBox"); box.title = n.top + " at 80% and up, " + n.mid + " at 50–79%, " + n.low + " under 50%, " + n.none + " not started";
-        box.append(svg, el("span", "asRingN", started + "/" + total + " started")); return box;
+        box.title += " (all periods)";
+        box.append(svg, el("span", "asRingN", started + "/" + total + " started" + ((d.periods || []).length > 1 ? ", all periods" : ""))); return box;
     }
     /** Dec 5 (spec 3.6, Magma's Student Last Action): each student in a period, their last problem solved and their
         last action, from the assignments this page has loaded (open ones, plus the period's last 30 days on opening this). */
@@ -594,7 +598,7 @@ export async function mountAssign() {
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
     async function saveIndex(d) {
-        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat; if (d.fd) m.fd = d.fd;
+        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat; if (d.fd) m.fd = d.fd; if (d.del) m.del = d.del;
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
         syncPub();
@@ -651,7 +655,8 @@ export async function mountAssign() {
             S.room = !S.room; if (S.room) { S.anonWas = S.anon; S.anon = true; S.open = ""; if (!["launch", "heat", "stats"].includes(S.rv)) S.rv = "heat"; } else S.anon = !!S.anonWas;
             document.body.classList.toggle("asRoom", S.room); draw(); window.scrollTo(0, 0); });
         rb.title = "A screen to project: student names hidden, no settings or student answers"; act.append(rb);
-        if (d.arch) act.append(btn("btn go", "Restore", () => archive(d, false)));
+        if (d.del) act.append(btn("btn go", "Restore", () => undelete(d)));
+        else if (d.arch) act.append(btn("btn go", "Restore", () => archive(d, false)));
         else if (d.status === "open") act.append(btn("btn ghost", "Close it", () => setStatus(d, "closed")));
         else act.append(btn("btn ghost", "Reopen", () => setStatus(d, "open")), btn("btn ghost", "Archive", () => archive(d, true)));
         { const fp = folderPick(d, () => saveDef(d)); if (fp) act.append(fp); }
@@ -670,8 +675,9 @@ export async function mountAssign() {
             else act.append(btn("btn ghost", "Start test corrections", () => makeFix(d, rows)));
         }
         if (d.type === "fix" && d.fixOf) act.append(btn("btn ghost", "Back to the test", () => { S.id = d.fixOf; S.period = ""; draw(); }));
-        act.append(btn("btn ghost asDanger", "Delete", () => remove(d)));
+        act.append(btn("btn ghost asDanger", d.del ? "Delete forever" : "Delete", () => { S.ask = S.ask === d.id ? "" : d.id; draw(); }));
         out.append(act);
+        if (S.ask === d.id) out.append(askDelete(d, rows));
         if (d.code && d.status === "open") out.append(liveBar(d, pers));
         const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + "." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
         if (S.err) out.append(el("p", "asErr", S.err));
@@ -685,7 +691,7 @@ export async function mountAssign() {
         const avg = (f) => (started.length ? started.reduce((s, r) => s + f(r), 0) / started.length : null);
         // Dec 6 (glitch audit #4): "1 of 21 started, 21 not yet" when the one was a typed name. Count the class list, then typed names.
         const onList = mine.filter((r) => r.ni >= 0 && r.started).length, typedN = started.length - onList;
-        tiles.append(tile(nN ? onList + " of " + nN : String(started.length), "started", (nN ? (nN - onList) + " not yet" : "") + (nN && typedN ? " · +" + typedN + (typedN === 1 ? " typed name" : " typed names") : "")));
+        tiles.append(tile(nN ? onList + " of " + nN : String(started.length), "started in " + S.period + " period", (nN ? (nN - onList) + " not yet" : "") + (nN && typedN ? " · +" + typedN + (typedN === 1 ? " typed name" : " typed names") : "")));
         tiles.append(tile(C.pct(avg((r) => (r.withFix != null ? r.withFix : r.grade))), "average grade", "points earned"));
         tiles.append(tile(C.pct(avg((r) => r.complete)), "average complete", C.isTest(d.type) ? "how much was answered" : "how far toward the target"));
         if (C.isTest(d.type)) tiles.append(tile(String(mine.filter((r) => r.done).length), "turned in"));
@@ -777,7 +783,10 @@ export async function mountAssign() {
     }
     function launchView(d) {
         const box = el("div", "asLaunch");
-        if (!D.content) { D.content = "loading"; import("./stdContent.js?v=2").then((m) => { D.content = m; soon(); }).catch(() => { D.content = "none"; soon(); }); }
+        // Dec 6 (audit: "Loading key words…" never ended on the live site): give up after 15 s and offer a retry,
+        // so the page never sits on "Loading" (the content bank is three large files).
+        if (!D.content) { D.content = "loading"; const t = setTimeout(() => { if (D.content === "loading") { D.content = "slow"; soon(); } }, 15000);
+            import("./stdContent.js?v=2").then((m) => { clearTimeout(t); D.content = m; soon(); }).catch(() => { clearTimeout(t); D.content = "slow"; soon(); }); }
         const api = D.content && D.content.contentOf ? D.content : null, STD = (STANDARDS[d.cls] || { standards: [] }).standards;
         S.ex = S.ex || {};
         const stds = []; d.skills.forEach((sk, k) => { const code = sk.std || ""; let g = stds.find((x) => x.code === code); if (!g) stds.push((g = { code, ks: [] })); g.ks.push(k); });
@@ -798,6 +807,7 @@ export async function mountAssign() {
                 if (!x) { card.append(el("p", "asNote", "No " + St.LEVEL_NAMES[lvl].toLowerCase() + " problem in this assignment.")); exs.append(card); return; }
                 card.append(mathEl("div", "asExQ", x.it.q));
                 if (x.it.ch && x.it.ch.length) { const ul = el("ol", "asExCh"); x.it.ch.forEach((ch) => ul.append(mathEl("li", null, ch))); card.append(ul); }
+                else card.append(el("p", "asNote asExTyped", "Students type the answer (no choices)."));
                 if (st.open) { const a = el("div", "asExA"); a.append(el("b", null, "Answer: ")); a.append(V.mathText(x.it.a)); card.append(a); }
                 const row = el("div", "asExBtns");
                 row.append(btn("btn ghost sm", st.open ? "Hide answer" : "Show answer", () => { st.open = !st.open; draw(); }));
@@ -818,7 +828,10 @@ export async function mountAssign() {
         if (D.words === undefined) { D.words = null; once("asg/words", (w) => { D.words = (w && w.s) || {}; soon(); }); }
         const mine = D.words && D.words[code], bank = c && c.vocab ? c.vocab.filter((v) => v.term && v.def).slice(0, 4).map((v) => ({ t: v.term, d: api.fx(v.def), ex: "" })) : [];
         const list = mine || bank, box = el("div", "asVocab"), ed = S.wordEd === code;
-        if (!list.length && !ed) box.append(el("p", "asNote", D.content === "loading" ? "Loading key words…" : "No key words for this standard yet."));
+        if (!list.length && !ed) {
+            if (D.content === "slow") { const p = el("p", "asNote", "Key words didn't load. "); p.append(btn("btn ghost sm", "Try again", () => { D.content = null; draw(); })); box.append(p); }
+            else box.append(el("p", "asNote", D.content === "loading" ? "Loading key words…" : "No key words for this standard yet."));
+        }
         if (ed) {
             const rows = (S.wordDraft = S.wordDraft || list.map((x) => Object.assign({}, x)));
             rows.forEach((x, j) => {
@@ -1207,15 +1220,48 @@ export async function mountAssign() {
             opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
     }
+    /* Dec 6 (Eddie's audit: a Test vanished and Delete showed no question). The browser's own confirm() box can be
+       blocked ("don't let this page make more dialogs") or answered by a tool with no one seeing it, so Delete now asks
+       on the page, says what it did, and moves the work to Deleted first. Students can't open it there; their
+       answers stay, and Restore brings everything back. Only "Delete forever" in Deleted removes it, after a second ask. */
+    function askDelete(d, rows) {
+        const box = el("div", "asAsk"); box.setAttribute("role", "alertdialog"); box.setAttribute("aria-label", "Delete " + d.title);
+        const n = (rows || []).filter((r) => r.started).length, who = n ? n + (n === 1 ? " student has" : " students have") + " started it." : "No one has started it.";
+        const cancel = btn("btn ghost", "Cancel", () => { S.ask = ""; draw(); });
+        if (!d.del) {
+            box.append(el("p", null, "Move \u201c" + d.title + "\u201d to Deleted? " + who + " Students can't open it while it's there. Their answers are kept, and Restore brings it back."));
+            const go = btn("btn asDangerGo", "Move to Deleted", async () => { go.disabled = true; go.textContent = "Moving…"; await softDelete(d); });
+            const row = el("div", "asAskBtns"); row.append(go, cancel); box.append(row);
+        } else {
+            box.append(el("p", null, "Delete \u201c" + d.title + "\u201d forever? " + who + " Their answers and the join code are gone for good. Scores already in Class Data and Student Progress stay. This can't be undone."));
+            const lab = el("label", "asField"); lab.append(el("span", null, "Type DELETE to confirm")); const inp = el("input"); inp.autocomplete = "off"; lab.append(inp); box.append(lab);
+            const go = btn("btn asDangerGo", "Delete forever", async () => { if (inp.value.trim().toUpperCase() !== "DELETE") { inp.focus(); hint.textContent = "Type DELETE first."; return; } go.disabled = true; go.textContent = "Deleting…"; await remove(d); });
+            const hint = el("p", "asErr", ""); const row = el("div", "asAskBtns"); row.append(go, cancel); box.append(row, hint);
+        }
+        return box;
+    }
+    async function softDelete(d) {
+        status("Moving to Deleted…");
+        d.delWas = d.status; d.del = Date.now(); if (d.status === "open") d.status = "closed";
+        await saveDef(d);
+        if (S.err) { delete d.del; d.status = d.delWas; delete d.delWas; status("Not moved", "bad"); draw(); return; }
+        if (unsubs.has(d.id)) { unsubs.get(d.id)(); unsubs.delete(d.id); }
+        S.ask = ""; S.view = "list"; S.id = ""; status("Live", "ok");
+        S.flash = { text: "Moved \u201c" + d.title + "\u201d to Deleted.", undo: () => undelete(d), until: Date.now() + 15000 }; draw(); window.scrollTo(0, 0);
+    }
+    async function undelete(d) {
+        const was = d.delWas; delete d.del; delete d.delWas; d.status = was === "open" ? "open" : d.status;
+        await saveDef(d);
+        S.flash = { text: "Restored \u201c" + d.title + "\u201d" + (was === "open" ? " and opened it again." : "."), until: Date.now() + 15000 }; S.view = "list"; S.id = ""; if (S.term === "del") S.term = null; draw();
+    }
     async function remove(d) {
-        if (!confirm("Delete \"" + d.title + "\"? Students lose access and their attempts are deleted. Scores already sent to Student Progress and Class Data stay there.")) return;
         try {
             if (d.code) { try { await rooms.clear("asg/" + d.code + "/p"); await rooms.clear("asg/" + d.code + "/r"); await rooms.clear("asg/" + d.code + "/w"); await rooms.clear("asg/" + d.code + "/f"); await rooms.del("asg/" + d.code); } catch (e) { /* already gone */ } }
             if (unsubs.has(d.id)) { unsubs.get(d.id)(); unsubs.delete(d.id); }
             D.index = (D.index || []).filter((x) => x.id !== d.id); await store.save("asg/index", { list: D.index, at: Date.now() }); syncPub();
             await store.save("asg/a_" + d.id, { id: d.id, removed: true, at: Date.now() }); D.defs.delete(d.id);
-            S.view = "list"; S.id = ""; draw();
-        } catch (e) { S.err = "Couldn't delete (" + ((e && e.code) || "connection") + ")."; draw(); }
+            S.ask = ""; S.view = "list"; S.id = ""; S.flash = { text: "Deleted \u201c" + d.title + "\u201d for good.", until: Date.now() + 15000 }; draw();
+        } catch (e) { S.err = "Couldn't delete (" + ((e && e.code) || "connection") + "). Nothing was removed, or only part; try again."; draw(); }
     }
     function bigCode(d) {
         const dlg = $("prev"); dlg.textContent = ""; dlg.classList.add("big");
