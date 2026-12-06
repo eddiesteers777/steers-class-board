@@ -15,6 +15,7 @@ import * as C from "./assignCore.js?v=26";
 import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=17";
+import { pubList, pubKey } from "./pubAsg.js?v=1";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -63,7 +64,8 @@ export async function mountAssign() {
 
     if (demo) await seedDemo(store, rooms);
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
-    store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); status(demo ? "Sample data" : "Live", "ok"); soon(); }, (e) => status("Could not load (" + ((e && e.code) || "error") + ")", "bad"));
+    let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
+    store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); status(demo ? "Sample data" : "Live", "ok"); soon(); clearTimeout(pubT); pubT = setTimeout(syncPub, 1500); }, (e) => status("Could not load (" + ((e && e.code) || "error") + ")", "bad"));
     store.watch("games/index", (s) => { if (s.pending) return; D.sets = ((s.exists && s.data && s.data.sets) || []).filter((x) => x && x.id); }, () => {});
     loadStdBank().then((b) => { D.bank = b; soon(); });
 
@@ -496,6 +498,18 @@ export async function mountAssign() {
         const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from };
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
+        syncPub();
+    }
+    /* Dec 6 (Schoology audit, Eddie's pick: title, type and due date, no code): the Class Page lists each class's open
+       assignments from pub/{uid}/asg/list. Written only when that public list changes; quiet on failure (it's extra). */
+    async function syncPub() {
+        if (D.index == null) return;
+        const list = pubList(D.index), key = pubKey(list);
+        try {
+            if (pubWas == null) { const cur = await rooms.get("pub/" + user.uid + "/asg/list"); pubWas = pubKey(cur && cur.list); }
+            if (key === pubWas) return;
+            await rooms.save("pub/" + user.uid + "/asg/list", { list, at: Date.now() }); pubWas = key;
+        } catch (e) { /* the class page keeps its last list; the next change tries again */ }
     }
     async function freeCode() {
         for (let t = 0; t < 8; t++) {
@@ -1086,7 +1100,7 @@ export async function mountAssign() {
         try {
             if (d.code) { try { await rooms.clear("asg/" + d.code + "/p"); await rooms.clear("asg/" + d.code + "/r"); await rooms.clear("asg/" + d.code + "/w"); await rooms.clear("asg/" + d.code + "/f"); await rooms.del("asg/" + d.code); } catch (e) { /* already gone */ } }
             if (unsubs.has(d.id)) { unsubs.get(d.id)(); unsubs.delete(d.id); }
-            D.index = (D.index || []).filter((x) => x.id !== d.id); await store.save("asg/index", { list: D.index, at: Date.now() });
+            D.index = (D.index || []).filter((x) => x.id !== d.id); await store.save("asg/index", { list: D.index, at: Date.now() }); syncPub();
             await store.save("asg/a_" + d.id, { id: d.id, removed: true, at: Date.now() }); D.defs.delete(d.id);
             S.view = "list"; S.id = ""; draw();
         } catch (e) { S.err = "Couldn't delete (" + ((e && e.code) || "connection") + ")."; draw(); }

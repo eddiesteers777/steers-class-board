@@ -10,6 +10,7 @@ import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-
 import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=68";
 import { vidOf, videoBlock } from "./catchupVideo.js?v=2";
 import { titleCase } from "./classAbout.js?v=3";
+import { forClass, dueWords } from "./pubAsg.js?v=1";
 
 const qs = new URLSearchParams(location.search), T = qs.get("t") || "", C = qs.get("c") || "";
 const $ = (id) => document.getElementById(id);
@@ -25,7 +26,8 @@ function unpackLists(x) {
     if (x && typeof x === "object") { const k = Object.keys(x); if (k.length === 1 && k[0] === "_a" && Array.isArray(x._a)) return x._a.map(unpackLists); const o = {}; k.forEach((n) => { o[n] = unpackLists(x[n]); }); return o; }
     return x;
 }
-let index = null, week = null, cls = null, cvDoc = null, about = null;   // about: pub/{uid}/about/{cls}, the syllabus (Dec 1)   // cvDoc: the catch-up videos Mr. Steers checked (pub/{uid}/cv/{weekId})
+let index = null, week = null, cls = null, cvDoc = null, about = null, asgList = null;   // asgList: pub/{uid}/asg/list, open assignments (Dec 6)
+   // about: pub/{uid}/about/{cls}, the syllabus (Dec 1)   // cvDoc: the catch-up videos Mr. Steers checked (pub/{uid}/cv/{weekId})
 
 function fail(msg) { $("skel").hidden = true; const m = $("main"); m.textContent = ""; const b = el("section", "cp-empty"); b.appendChild(el("h1", null, "This page is not ready")); b.appendChild(el("p", null, msg)); m.appendChild(b); }
 
@@ -121,6 +123,28 @@ function dueTiles(t) {
         row.appendChild(f);
     }
     return row.children.length ? row : null;
+}
+
+// Open assignments (Dec 6): title, type, due date. No code: students get it in class.
+function asgCard() {
+    const g = forClass(asgList, C);
+    if (!g.today.length && !g.soon.length && !g.past.length) return null;
+    const s = el("section", "cp-sec cp-asg"); s.appendChild(el("h2", null, "Assignments"));
+    const group = (name, list, cl) => {
+        if (!list.length) return;
+        s.appendChild(el("h3", "cp-asgh" + (cl ? " " + cl : ""), name));
+        const ul = el("ul", "cp-asgl");
+        list.forEach((x) => {
+            const li = el("li", "cp-asgi" + (cl ? " " + cl : ""));
+            const top = el("div", "cp-asgt"); top.appendChild(el("b", null, x.t)); top.appendChild(el("small", null, x.ty)); li.appendChild(top);
+            li.appendChild(el("span", null, dueWords(x.due) + ((x.pers || []).length ? " · " + x.pers.join(", ") + " period" : "")));
+            ul.appendChild(li);
+        });
+        s.appendChild(ul);
+    };
+    group("Due today", g.today, "hot"); group("Coming up", g.soon, ""); group("Past due", g.past, "late");
+    s.appendChild(el("p", "cp-asgn", "Your teacher gives you the join code in class."));
+    return s;
 }
 
 function weekStrip(t) {
@@ -304,6 +328,7 @@ function draw() {
 
     m.appendChild(todayCard(t));
     const due = dueTiles(t); if (due) m.appendChild(due);
+    const asg = asgCard(); if (asg) m.appendChild(asg);
     m.appendChild(weekStrip(t));
     const fam = familyCard(); if (fam) m.appendChild(fam);
 
@@ -351,9 +376,10 @@ async function start() {
         if (!pick) { pick = index.weeks[0]; for (const w of index.weeks) if (w.monday && dayIso(w, -2) <= t) pick = w; }   // from the Saturday before, a week is "this week"
         const ws = await getDoc(doc(db, "pub/" + T + "/weeks/" + pick.id));
         week = ws.exists() ? unpackLists(ws.data()) : null; cls = week && week.classes && week.classes[C];
-        const [cv, ab] = await Promise.all([getDoc(doc(db, "pub/" + T + "/cv/" + pick.id)).catch(() => null), getDoc(doc(db, "pub/" + T + "/about/" + C)).catch(() => null)]);
+        const [cv, ab, al] = await Promise.all([getDoc(doc(db, "pub/" + T + "/cv/" + pick.id)).catch(() => null), getDoc(doc(db, "pub/" + T + "/about/" + C)).catch(() => null), getDoc(doc(db, "pub/" + T + "/asg/list")).catch(() => null)]);
         cvDoc = cv && cv.exists() ? cv.data() : null;   // no videos is fine
         about = ab && ab.exists() ? ab.data() : null; if (about && about.off) about = null;   // no syllabus is fine too
+        asgList = al && al.exists() ? (al.data().list || []) : null;   // no assignments is fine
         if (!cls) { fail("This class has nothing posted for " + pick.label + " yet."); return; }
         draw();
     } catch (e) { fail("The page could not load. Check the internet connection and try again."); }
