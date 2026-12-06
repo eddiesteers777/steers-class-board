@@ -386,3 +386,29 @@ html[data-mode="dark"] .btn.asDanger{background:rgba(201,67,75,.18)!important;co
 /* Dec 6 (glitch audit #1): due date and time as two boxes side by side, Clear after them */
 .asWhen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .asWhen input[type=date]{min-width:10.5em}.asWhen input[type=time]{min-width:8.5em}
+
+/* Dec 6: the list by nine weeks, Archived, search (js/asgShelf.js). */
+.asShelf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px}
+.asShelf .tabs{margin:0}
+.asSearch{font:inherit;min-width:220px;flex:0 1 300px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink)}
+.asNone{grid-column:1/-1;color:var(--c-mute);margin:6px 2px}
+.asChip.s-old{background:#FFF4D6;color:#6B4A00;border-color:#F1D48A}
+.asChip.s-arch{background:var(--c-bg,#EEF3FB);color:var(--c-mute,#5B6B86)}
+@media (max-width:600px){.asSearch{flex:1 1 100%;min-width:0}}
+
+/* Dec 5 (Eddie): folders inside a nine weeks. */
+.asFolders{display:flex;flex-direction:column;gap:14px}
+.asFold{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:12px 14px}
+.asFold.loose{background:transparent;border-style:dashed}
+.asFold .asList{margin-top:10px}
+.asFoldHd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.asFoldName{all:unset;cursor:pointer;display:flex;align-items:baseline;gap:8px;flex:1 1 auto;min-width:0;padding:4px 2px}
+.asFoldName:focus-visible{outline:3px solid #2F6FDB;outline-offset:2px;border-radius:8px}
+.asFoldName b{font-family:var(--display);font-size:1.15rem;font-weight:800;color:var(--c-ink)}
+.asFoldName small{color:var(--c-mute);font-size:.85rem}
+.asFold.shut .asFoldIco{opacity:.6}
+.asFoldLoose{margin:0;font-size:.8rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--c-mute)}
+.asFoldNew{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.asFoldNew input{font:inherit;flex:1 1 240px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink)}
+.asActs .asFoldPick{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}
+.asChip.s-fold{background:var(--c-bg,#EEF3FB);color:var(--c-ink,#0B1F44)}

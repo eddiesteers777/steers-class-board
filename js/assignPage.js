@@ -17,6 +17,9 @@ import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=17";
 import { sendToProgress, sigOf } from "./asgSync.js?v=14";
 import { pubList, pubKey } from "./pubAsg.js?v=1";
+import { shelf, termOfAsg, termNow, archCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=3";
+import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
+import { cleanSetup, guessCat } from "./gradeCore.js?v=5";
 import * as V from "./vaultCore.js?v=77";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -59,9 +62,13 @@ export async function mountAssign() {
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
     const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && o.contains(a) && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
-    let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if (S.view === "build" && typing()) { held = true; return; } held = false; draw(); }, 60); };
+    let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } held = false; draw(); }, 60); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
+    let gbRaw = null; once("gb/setup", (x) => { gbRaw = x || {}; if (S.view === "build") soon(); });   // the Gradebook's columns (Dec 6)
+    const gbSetup = () => cleanSetup(gbRaw || {});
+    D.folders = []; store.watch("asg/folders", (s) => { if (s.pending) return; D.folders = cleanFolders(s.exists && s.data); if (D.index != null) soon(); }, () => {});
+    const saveFolders = (list) => { D.folders = list; draw(); return store.save("asg/folders", { list, at: Date.now() }).catch(() => { S.err = "Couldn't save the folder. Try again."; draw(); }); };
 
     if (demo) await seedDemo(store, rooms);
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
@@ -110,25 +117,103 @@ export async function mountAssign() {
     const chip = (text, cls) => el("span", "asChip " + (cls || ""), text);
 
     /* ---------- the list ---------- */
+    /* Dec 6 (Schoology audit item 3): the list by nine weeks (the Gradebook's rule: the day it opened), an Archived
+       view with search and one-tap Restore. Open work and drafts from an earlier nine weeks still show in the current
+       one, so nothing open hides. js/asgShelf.js holds the rules. */
+    const TERMS = (SCHOOL_YEAR && SCHOOL_YEAR.nineWeeks) || [];
+    const ORD = ["", "1st", "2nd", "3rd", "4th"];
     function list(out) {
-        const L = D.index.slice().sort((a, b) => (b.at || 0) - (a.at || 0));
-        if (!L.length) { out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
-        const g = el("div", "asList");
-        L.forEach((m) => {
+        if (!D.index.length) { out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
+        const cur = termNow(TERMS) || 1;
+        if (S.term == null) S.term = remember("term") === "all" ? "all" : cur;
+        const bar = el("div", "asShelf"), tabs = el("div", "tabs asTermTabs");
+        const tab = (v, label) => { const b = btn(null, label, () => { S.term = v; if (v !== "arch") remember("term", v === "all" ? "all" : ""); S.lq = ""; draw(); }); b.setAttribute("aria-pressed", String(S.term === v)); tabs.append(b); };
+        if (TERMS.length) TERMS.forEach((t) => tab(t.n, (ORD[t.n] || t.n) + " nine weeks"));
+        tab("all", "All");
+        const na = archCount(D.index); tab("arch", "Archived" + (na ? " (" + na + ")" : ""));
+        bar.append(tabs);
+        const sq = el("input", "asSearch"); sq.type = "search"; sq.placeholder = "Search titles, periods"; sq.setAttribute("aria-label", "Search assignments"); sq.value = S.lq || "";
+        bar.append(sq);
+        const inTerm = typeof S.term === "number" && TERMS.length > 0;
+        if (inTerm) bar.append(btn("btn ghost sm asNewFold", "+ New folder", () => { S.newFold = true; draw(); const i = $("out").querySelector(".asFoldNew input"); if (i) i.focus(); }));
+        out.append(bar);
+        if (inTerm && S.newFold) {
+            const f = el("form", "asFoldNew"), i = el("input"); i.placeholder = "Folder name, like: Unit 4 Slope"; i.maxLength = 60; i.setAttribute("aria-label", "Folder name");
+            f.append(i, btn("btn go sm", "Save", null), btn("btn ghost sm", "Cancel", () => { S.newFold = false; draw(); }));
+            f.querySelector(".btn.go").type = "submit";
+            f.onsubmit = (e) => { e.preventDefault(); const name = i.value.trim(); if (!name) return; S.newFold = false; i.blur(); saveFolders(D.folders.concat([{ id: uidOf(), name, term: S.term, at: Date.now() }])); };
+            out.append(f);
+        }
+        const g = el("div", "asList asFoldWrap"); out.append(g);
+        const fill = () => {
+            g.textContent = ""; g.className = "asList";
+            const L = shelf(D.index, S.term, TERMS, S.lq, Date.now());
+            if (inTerm && !S.lq && foldersIn(D.folders, S.term).length) { folderView(g, L); return; }
+            if (!L.length) { g.append(el("p", "asNone", S.lq ? "Nothing matches \u201c" + S.lq + "\u201d here." : S.term === "arch" ? "Nothing archived. Closed assignments get an Archive button." : "No assignments in this nine weeks.")); return; }
+            L.forEach(({ m, old }) => card(g, m, old));
+        };
+        sq.oninput = () => { S.lq = sq.value; fill(); };
+        fill();
+    }
+    // Dec 5 (Eddie): folders inside a nine weeks. Each folder is a section you can fold; the rest sit under "Not in a folder".
+    function folderView(g, L) {
+        g.className = "asFolders";
+        const { secs, loose } = sections(L, D.folders, S.term);
+        S.shut = S.shut || new Set();
+        secs.forEach(({ f, items }) => {
+            const box = el("section", "asFold" + (S.shut.has(f.id) ? " shut" : ""));
+            const hd = el("div", "asFoldHd");
+            const tg = btn("asFoldName", null, () => { if (S.shut.has(f.id)) S.shut.delete(f.id); else S.shut.add(f.id); draw(); });
+            tg.setAttribute("aria-expanded", String(!S.shut.has(f.id))); tg.append(el("span", "asFoldIco", "📁"), el("b", null, f.name), el("small", null, items.length + (items.length === 1 ? " assignment" : " assignments")));
+            hd.append(tg);
+            const add = btn("btn ghost sm", "+ New in this folder", () => startDraft(f.id)); hd.append(add);
+            hd.append(btn("btn ghost sm", "Rename", () => { const n = prompt("Folder name", f.name); if (n && n.trim()) saveFolders(D.folders.map((x) => x.id === f.id ? Object.assign({}, x, { name: n.trim().slice(0, 60) }) : x)); }));
+            const del = btn("btn ghost sm", "Delete folder", () => {
+                if (del.dataset.arm !== "1") { del.dataset.arm = "1"; del.textContent = "Tap again: delete folder only"; setTimeout(() => { if (del.isConnected) { del.dataset.arm = ""; del.textContent = "Delete folder"; } }, 4000); return; }
+                saveFolders(D.folders.filter((x) => x.id !== f.id));
+            }); del.title = "The folder goes away. Its assignments stay and move to Not in a folder."; hd.append(del);
+            box.append(hd);
+            if (!S.shut.has(f.id)) {
+                const grid = el("div", "asList");
+                if (items.length) items.forEach(({ m, old }) => card(grid, m, old, true));
+                else grid.append(el("p", "asNone", "Empty. Open an assignment and pick this folder, or make a new one here."));
+                box.append(grid);
+            }
+            g.append(box);
+        });
+        const rest = el("section", "asFold loose"); rest.append(el("h3", "asFoldLoose", "Not in a folder"));
+        const grid = el("div", "asList");
+        if (loose.length) loose.forEach(({ m, old }) => card(grid, m, old, true)); else grid.append(el("p", "asNone", "Everything here is in a folder."));
+        rest.append(grid); g.append(rest);
+    }
+    /** The folder picker for one assignment (results page and builder): the folders of its nine weeks. */
+    function folderPick(d, onPick) {
+        const term = termOfAsg(d.at ? d : { at: Date.now() }, TERMS), fs = foldersIn(D.folders, term);
+        if (!fs.length) return null;
+        const lab = el("label", "asField asFoldPick"); lab.append(el("span", null, "Folder"));
+        const sel = el("select"), none = el("option", null, "Not in a folder"); none.value = ""; sel.append(none);
+        fs.forEach((f) => { const op = el("option", null, f.name); op.value = f.id; op.selected = d.fd === f.id; sel.append(op); });
+        sel.onchange = () => { if (sel.value) d.fd = sel.value; else delete d.fd; onPick(); };
+        lab.append(sel); return lab;
+    }
+    function card(g, m, old, inFold) {
+        {
             const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
             const c = el("button", "asCard"); c.type = "button"; c.onclick = () => { if (m.status === "draft") { S.draft = JSON.parse(JSON.stringify(d || m)); S.view = "build"; } else { S.view = "results"; S.id = m.id; S.period = ""; } draw(); window.scrollTo(0, 0); };
             const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
             if (m.xc) top.append(chip("Extra credit", "s-xc"));
             if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
             if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
+            if (old) top.append(chip("From the " + (ORD[termOfAsg(m, TERMS)] || "last") + " nine weeks", "s-old"));
+            if (m.arch) top.append(chip("Archived", "s-arch"));
+            { const fo = !inFold && m.fd && (D.folders || []).find((f) => f.id === m.fd); if (fo) top.append(chip("📁 " + fo.name, "s-fold")); }
             if (m.code && m.status === "open") top.append(el("span", "asCode", m.code));
             if (m.status !== "draft" && d) { const rg = ringFor(d); if (rg) top.append(rg); }
             c.append(top, el("h3", null, m.title));
             const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
             if (d && d.res && d.res.n != null) { const r = el("p", "asSum"); r.textContent = d.res.started + " started · average " + C.pct(d.res.avg) + (d.res.done != null ? " · " + d.res.done + " finished" : ""); c.append(r); }
             g.append(c);
-        });
-        out.append(g);
+        }
     }
 
     /** Dec 5 (spec 3.6, Magma's progress rings): one ring per assignment, a segment per student. Green 80% and up,
@@ -187,10 +272,11 @@ export async function mountAssign() {
         if (!o.dv) delete o.need;
         return o;
     }
-    function startDraft() {
+    function startDraft(fd) {
         const saved = savedDefaults();
         const cls = remember("cls") && classes.includes(remember("cls")) ? remember("cls") : classes[0];
         S.draft = { id: "", title: "", type: "practice", cls, periods: PER.filter((p) => p[1] === cls).map((p) => p[0]), skills: [], opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, saved), due: 0, status: "draft" };
+        if (typeof fd === "string" && fd) S.draft.fd = fd;
         S.view = "build"; S.prev = null; draw(); window.scrollTo(0, 0);
     }
     function build(out) {
@@ -221,6 +307,18 @@ export async function mountAssign() {
         const pf = el("div", "asField"); pf.append(el("span", null, "Periods"));
         const pc = el("div", "asPers"); PER.filter((p) => p[1] === d.cls).forEach(([p]) => { const l = el("label", "asPer"), i = el("input"); i.type = "checkbox"; i.checked = d.periods.includes(p); i.onchange = () => { d.periods = i.checked ? d.periods.concat([p]) : d.periods.filter((x) => x !== p); draw(); }; l.append(i, document.createTextNode(p + ((D.rosters[p] || []).length ? " (" + D.rosters[p].length + ")" : " (no roster)"))); pc.append(l); });
         pf.append(pc); who.append(title, cf, pf);
+        // Dec 6 (Schoology audit item 4): the Gradebook column, picked here so the assignment lands in it on its own.
+        // The columns are the Gradebook's own (gb/setup). "Pick for me" keeps the old guess (tests to Quizzes & Tests).
+        if (d.type !== "fix") {
+            const gs = gbSetup(), gf = el("label", "asField"); gf.append(el("span", null, "Gradebook column"));
+            const sel = el("select"), guess = gs.cats.find((c) => c.id === guessCat({ type: d.type, title: d.title }, gs));
+            const auto = el("option", null, "Pick for me" + (guess ? " (" + guess.name + ")" : "")); auto.value = ""; sel.append(auto);
+            gs.cats.forEach((c) => { const op = el("option", null, c.name + (c.w ? " · " + c.w + "%" : "")); op.value = c.id; op.selected = d.cat === c.id; sel.append(op); });
+            if (d.cat && !gs.cats.some((c) => c.id === d.cat)) d.cat = "";
+            sel.onchange = () => { if (sel.value) d.cat = sel.value; else delete d.cat; };
+            gf.append(sel); who.append(gf);
+        }
+        const fp = folderPick(d, () => {}); if (fp) who.append(fp);
         const due = el("div", "asField"); due.append(el("span", null, "Due (optional)"));
         // The page isn't redrawn while a date is picked or typed (that dropped the box); only the parts that depend on it change.
         let lateBox = null;
@@ -496,7 +594,7 @@ export async function mountAssign() {
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
     async function saveIndex(d) {
-        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from };
+        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat; if (d.fd) m.fd = d.fd;
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
         syncPub();
@@ -553,8 +651,11 @@ export async function mountAssign() {
             S.room = !S.room; if (S.room) { S.anonWas = S.anon; S.anon = true; S.open = ""; if (!["launch", "heat", "stats"].includes(S.rv)) S.rv = "heat"; } else S.anon = !!S.anonWas;
             document.body.classList.toggle("asRoom", S.room); draw(); window.scrollTo(0, 0); });
         rb.title = "A screen to project: student names hidden, no settings or student answers"; act.append(rb);
-        if (d.status === "open") act.append(btn("btn ghost", "Close it", () => setStatus(d, "closed")));
-        else act.append(btn("btn ghost", "Reopen", () => setStatus(d, "open")));
+        if (d.arch) act.append(btn("btn go", "Restore", () => archive(d, false)));
+        else if (d.status === "open") act.append(btn("btn ghost", "Close it", () => setStatus(d, "closed")));
+        else act.append(btn("btn ghost", "Reopen", () => setStatus(d, "open")), btn("btn ghost", "Archive", () => archive(d, true)));
+        { const fp = folderPick(d, () => saveDef(d)); if (fp) act.append(fp); }
+        if (canAgain(d)) { const ag = btn("btn ghost", "Assign again", () => assignAgain(d)); ag.title = "A new draft with these questions and settings, no dates. This one doesn't change."; act.append(ag); }
         act.append(btn("btn ghost", "Edit", () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); }));
         if (C.isTest(d.type)) {
             const rel = d.rel || "none", sv = C.shownOf(d);
@@ -1072,6 +1173,16 @@ export async function mountAssign() {
             S.err = ""; syncSoon(d.id, true);
         } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; }
         draw();
+    }
+    // Dec 6: Archive hides closed work from the nine weeks lists. Nothing is deleted; Restore puts it back.
+    async function archive(d, on) {
+        if (on && d.status === "open") return;
+        if (on) d.arch = Date.now(); else delete d.arch;
+        if (!on && S.term === "arch") S.term = termOfAsg(d, TERMS) || "all";
+        await saveDef(d);
+    }
+    function assignAgain(d) {
+        S.draft = againCopy(d); S.view = "build"; S.id = ""; S.prev = null; draw(); window.scrollTo(0, 0);
     }
     async function setStatus(d, st) { d.status = st; await saveDef(d); if (st === "closed") syncNow(d.id); }
     async function release(d, rel, quiet) {
