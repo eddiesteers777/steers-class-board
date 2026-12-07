@@ -166,7 +166,11 @@ function mountSheet(api, host, myId) {
         const s = !boardsOn.length ? "bad" : allGot ? "ok" : "wait";
         dot.dataset.s = s; btn.dataset.s = s;
         const n = boardsOn.length;
-        bt.textContent = s === "bad" ? "Board off" : s === "wait" ? "Catching up" : (n === 1 ? "Board on" : n + " boards on");
+        // Dec 6 UX audit: "Board on" read like "live for students". It means a projector page is connected and has your change.
+        // Phones get the short words (css/livestatus.css), since the phone bar is tight.
+        const full = s === "bad" ? "No board" : s === "wait" ? "Catching up" : (n === 1 ? "Board connected" : n + " boards connected");
+        const shortW = s === "bad" ? "No board" : s === "wait" ? "Catching up" : (n === 1 ? "Connected" : n + " connected");
+        if (bt.dataset.t !== full) { bt.dataset.t = full; bt.innerHTML = ""; const a = document.createElement("span"), b = document.createElement("span"); a.className = "lsl"; b.className = "lss"; a.textContent = full; b.textContent = shortW; bt.append(a, b); }
         btn.title = (s === "bad" ? "No board is on" : s === "wait" ? "The board doesn't have your latest change yet" : n === 1 ? "The board is on and has your latest change" : "All " + n + " boards are on and have your latest change") + ". Tap for Live status.";   // Slides shows the dot alone (css/slidedit.css), so the words show on hover
         if (sheet.hidden) return;
         // the newest change, and who has it
