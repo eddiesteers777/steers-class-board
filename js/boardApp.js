@@ -7,7 +7,7 @@
 ========================================== */
 import { parseFigure, figureEl } from "./figures.js?v=4";
 import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS } from "../data/weeks.js?v=64";
-import { watchPrivateWeeks } from "./weeksLive.js?v=59";
+import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 // The public demo page passes its own sample week and periods (opts.weeks, opts.periods).
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
@@ -2513,6 +2513,10 @@ export async function startApp(opts) {
     const arrived = () => { if (synced) return; synced = true; document.body.classList.remove("syncing"); sig = ""; };
     // Draw the last board this device saw right away (see quickLoad); Firestore's copy replaces it when it arrives.
     const quickQ = !guest && !(opts && opts.store) ? quickLoad() : null, quick = quickQ && quickQ.d;
+    // Dec 7: the published weeks, before this device's copy of the approved weeks joins them (js/weeksLive.js).
+    // Drawing from that copy keeps the first paint on this week instead of Week 5 until the database answers.
+    const PUBLISHED_WEEKS = WEEKS;
+    if (quickQ && quickQ.uid) WEEKS = savedWeeks(WEEKS, quickQ.uid);
     if (quick) {
         applyState(quick);
         if (quick.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); }   // the same new-day rule the saved state gets below
@@ -2593,7 +2597,7 @@ export async function startApp(opts) {
         }).catch(() => { /* Live status is extra: the board works without it */ });
     }
     // Weeks approved on the Week Review page live in private data; add them to the published weeks.
-    if (!guest) { const base = WEEKS; watchPrivateWeeks(store, base, (list) => {
+    if (!guest) { const base = PUBLISHED_WEEKS; watchPrivateWeeks(store, base, (list) => {
         WEEKS = list;
         // A ?week= link to a private week (Quick lesson, Library) can arrive before that week has loaded: open it once it has.
         if (wantWeek && synced && WEEKS.some((w) => w.id === wantWeek)) { S.week = wantWeek; wantWeek = ""; lateWeek = ""; resetPos(); push(); return; }
