@@ -118,6 +118,17 @@ async function keepMade(id) {
 const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
 const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
 const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, teams: false, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
+/* Dec 7 (simulation): the setup switches (Bronze / Silver / Gold, Teams, how students join, and the rest) went back to their
+   defaults after a room closed or the page reloaded. They are kept on this device now; the set stays per period (keepSet). */
+const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "teams"];
+let choiceSaved = "";
+try { const k = JSON.parse(localStorage.getItem(CHOICE_KEY) || "null"); if (k && typeof k === "object") CHOICE_KEEP.forEach((f) => { if (f in k && (typeof k[f] === typeof choice[f] || (f === "goal" && /^(string|number)$/.test(typeof k[f])))) choice[f] = k[f]; }); } catch (e) { /* none saved yet */ }
+function keepChoice() {
+    const t = JSON.stringify(Object.fromEntries(CHOICE_KEEP.map((f) => [f, choice[f]])));
+    if (t === choiceSaved) return; choiceSaved = t; try { localStorage.setItem(CHOICE_KEY, t); } catch (e) { /* private window */ }
+}
+/** "questions", or how many came from the set and the bank when Bronze / Silver / Gold added bank problems (Dec 7: 30 in the Library, 42 here). */
+const qLabel = () => (H && +H.qset > 0 && H.qs.length > +H.qset ? "questions (" + H.qset + " from the set, " + (H.qs.length - H.qset) + " from the bank)" : "questions");
 
 export function mountLive(api) { A = api; }
 export const liveSig = () => stageKey() + "#" + loaded + "#" + hosting + "#" + (PAD ? PAD.it : "") + "#" + fbRev;
@@ -1119,6 +1130,7 @@ async function openRoom() {
         const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k), wholeChoices(k))); }));   // fm: an ACAP format (js/acapFormats.js)
         if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
         if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
+        const inSet = qs.length;
         if (choice.med) await medPools(qs);
         const roster = (A.rosters()[A.S.period] || []).filter(Boolean), names = choice.names === "roster" ? V.shortNames(roster) : [];
         if (choice.names === "roster" && !names.length) throw new Error("There is no class list for " + A.S.period + " period. Add one on the Rosters page, or let students type a name.");
@@ -1127,7 +1139,7 @@ async function openRoom() {
         for (let i = 0; i < 6 && !code; i++) { const c = V.newRoomCode(); try { if (!(await R0.get("rooms/" + c))) code = c; } catch (e) { code = c; } }
         if (!code) throw new Error("Could not find a free game code. Try again.");
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
-        H = { v: 1, code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, mode: choice.names, names, taken: [],
+        H = { v: 1, code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, qset: inSet, mode: choice.names, names, taken: [],
             opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: !!choice.med, teams: !!choice.teams }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now(), be };
         await RM().save("rooms/" + code, roomDoc());
@@ -1236,7 +1248,9 @@ async function closeRoom() {
         await A.store().save("games/room", { v: 1, status: "none", at: Date.now() });
         H = null; hosting = false; note = ""; peek = ""; endArm = 0;
     } catch (e) { note = "Could not close the room (" + ((e && e.code) || "connection") + "). Try again."; if (H && running()) takeHost(); }
-    busy = ""; panelSig = ""; rev++; A.redraw();
+    // Dec 7 (simulation): the side panel stayed on "Closing…". The redraw below is skipped when it comes less than 0.7 s after
+    // the one above (the busy-room limit), so the panel is redrawn on purpose too.
+    busy = ""; panelSig = ""; rev++; A.redraw(); drawLivePanel(true);
 }
 let autoClosing = false;
 async function autoClose() {
@@ -1629,7 +1643,7 @@ const handsBusy = () => hands.down || Date.now() - hands.at < 700;
 function panelEl() {
     let p = document.getElementById("livePanel");
     if (!p) {
-        p = el("aside", "gpanel vrpanel"); p.id = "livePanel"; p.setAttribute("aria-label", "Student game controls, only on this Remote"); const body = document.querySelector(".cbody"); if (body) body.append(p);
+        p = el("aside", "gpanel vrpanel"); p.id = "livePanel"; p.setAttribute("aria-label", "Student game controls, only on this Remote"); p.addEventListener("change", () => setTimeout(() => { if (!H) keepChoice(); }));   /* Dec 7: setup switches are kept */ const body = document.querySelector(".cbody"); if (body) body.append(p);
         // While the teacher presses or scrolls, updates wait (the next tick catches up), so nothing moves under their finger.
         p.addEventListener("pointerdown", () => { hands.down = true; }, true);
         const up = () => { hands.down = false; };
@@ -1682,7 +1696,7 @@ export function drawLivePanel(force) {
 function buildPanel(p) {
     if (!loaded) { p.append(hd("Student game"), el("p", "gpnote", "Checking for a game…")); return; }
     if (note) p.append(el("p", "gpnote bad", note));
-    if (!H) { setupPanel(p); return; }
+    if (!H || busy === "open") { keepChoice(); setupPanel(p); return; }   // Dec 7: while this Remote opens the room, it is not "another Remote's" game
     if (!hosting && running()) {
         p.append(hd("Vault Raid"), el("p", "gpnote", "This game is running from another Remote. Answers are checked there, so keep that one open."));
         p.append(btn("btn ghost", "Run it from this Remote instead", () => { if (H) takeHost(); panelSig = ""; rev++; A.redraw(); }));
@@ -1690,7 +1704,7 @@ function buildPanel(p) {
     }
     const n = Object.keys(H.players).length;
     if (H.status === "lobby") {
-        hero(p, "lobby", "Waiting room", null, [[n, n === 1 ? "student in" : "students in"], [H.qs.length, "questions"], [H.opts.mins ? H.opts.mins + " min" : "No limit", "game length"]]);
+        hero(p, "lobby", "Waiting room", null, [[n, n === 1 ? "student in" : "students in"], [H.qs.length, qLabel()], [H.opts.mins ? H.opts.mins + " min" : "No limit", "game length"]]);
         p.append(sec("Students, join now"));
         const code = el("div", "vrpcode"); code.append(el("small", null, "Go to " + joinUrl() + " and type"), el("b", null, H.code));
         const qr = el("div", "vrpqr"); qr.append(qrSvg(H.code), el("small", null, "Or scan this. The board shows it too.")); code.append(qr); p.append(code);
