@@ -175,12 +175,12 @@
         // A new teacher who hasn't been through setup yet goes there first (setup.html): only on a starter choice the server confirmed.
         if (PACK !== "calera" && SETUP && !SETUP.done && packInfo().confirmed) location.replace("setup.html");
         if (PACK === "calera") { const sl = document.getElementById("setupLink"); if (sl) sl.hidden = true, sl.style.display = "none"; }
-        import { watchPrivateWeeks } from "./js/weeksLive.js?v=59";
+        import { watchPrivateWeeks, savedWeeks } from "./js/weeksLive.js?v=60";
         import { closeoutItems, closeoutSummary, closeoutDue } from "./js/closeout.js?v=4";
         import { mountWeekFlow } from "./js/weekFlow.js?v=16";
         import { runAutoStandards } from "./js/autoStandards.js?v=2";
         import { homeDay, isWeekday, longDay, span } from "./js/homeDay.js?v=1";
-        let WEEKS = PUBLISHED, ABS = null;
+        let WEEKS = PACK === "calera" ? savedWeeks(PUBLISHED) : PUBLISHED, ABS = null;   // Dec 7: this device's copy of the recent approved weeks, so Today starts on this week (js/weeksLive.js)
         // A new teacher (starter pack) doesn't get Mr. Steers' Calera planning pages yet: they are built
         // around his classes, calendar and Alabama standards (js/contentPack.js). Standards is open to them (Nov 24).
         if (PACK !== "calera") document.querySelectorAll(["plan", "review", "bank", "planner", "builder"].map((p) => 'a[href="' + p + '.html"]').join(",")).forEach((a) => { a.hidden = true; a.style.display = "none"; });
