@@ -35,7 +35,7 @@ import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=10";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=12";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=12";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
 const $ = (id) => document.getElementById(id);
@@ -386,6 +386,21 @@ function drawDeckWb(st, dn, lk) {
     slLast = "";
 }
 /** A slide's Bellringer Timer block (the Today slide, Nov 29) runs the board's own bellringer countdown, Start and Reset included. */
+/* Dec 7 (Eddie: Board view showed the slide's new background as a box, with the old board background around it):
+   a slide with a background of its own (photo, color, gradient) paints it over the whole board, edge to edge, and the
+   slide itself goes see-through, so it reads as one picture. A pattern (graph paper, x-y grid) stays on the slide, lined up.
+   Slides set to "Board background" keep the board's own look. Cleared whenever the screen is drawn again. */
+let slFullK = "";
+function slFullBg(sl, r) {
+    const b = sl && sl.bg && sl.bg.t && sl.bg.t !== "board" ? sl.bg : null, k = b ? JSON.stringify([b.t, b.c, b.g, b.ph]) : "";
+    document.body.classList.toggle("slfull", !!b);
+    if (b && r) { const sb = r.querySelector(".slbg"); if (sb) sb.style.background = "transparent"; }
+    let n = $("slideFullBg");
+    if (k === slFullK && (n || !b)) return; slFullK = k;
+    if (!b) { if (n) n.remove(); return; }
+    if (!n) { n = el("div", "stagebg slfullbg"); n.id = "slideFullBg"; n.setAttribute("aria-hidden", "true"); const sb = $("stageBg"); if (sb) sb.after(n); else $("stage").prepend(n); }
+    paintBg(n, { t: b.t, c: b.c, g: b.g, ph: b.ph }, {});
+}
 function slTimer(root) { const h = root.querySelector(".sltmh"); if (!h || $("tcard")) return; h.textContent = ""; timerParts("bell", h); }
 function drawDeck(st) {
     { const dn0 = deckNow(), lk = dn0 ? slideLink(dn0.s) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
@@ -403,7 +418,7 @@ function drawDeck(st) {
     const fresh = at && was[0] === dn.s.id && +was[1] === at - 1 ? at : 0; slLast = k2;
     const r = renderSlide(dn.s, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
     r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide " + (dn.i + 1) + " of " + dn.list.length);
-    host.appendChild(r); fitSlide(host, r); slTimer(r);
+    host.appendChild(r); fitSlide(host, r); slTimer(r); slFullBg(dn.s, r);
     const cv = makeCv(); cv.classList.add("deckink"); cv.classList.toggle("drawoff", !slPen); box.appendChild(cv);
     const pen = el("button", "deckpen"); pen.type = "button"; pen.setAttribute("aria-pressed", String(slPen)); pen.title = slPen ? "Stop drawing" : "Draw on this slide"; pen.setAttribute("aria-label", pen.title); pen.innerHTML = wbIcon("pen");
     pen.onclick = () => { slPen = !slPen; sig = ""; render(); }; box.appendChild(pen);
@@ -1024,7 +1039,7 @@ function render() {
     if (S.screen !== "seats") seatLast = "";
     if (stepPlayer) { stepPlayer.destroy(); stepPlayer = null; stepFor = ""; }
     slPlayers.splice(0).forEach((p) => { try { p.destroy(); } catch (e) { /* gone */ } });
-    const st = $("screenHost"); st.textContent = ""; canvas = null; ctx = null; pad = null;
+    const st = $("screenHost"); st.textContent = ""; canvas = null; ctx = null; pad = null; slFullBg(null);
     if (S.screen === "seats") { drawSeats(st); renderLayer(); watchInk(); return; }
     if (S.screen === "steps") { drawSteps(st); renderLayer(); watchInk(); return; }
     if (S.screen === "deck") { drawDeck(st); renderLayer(); watchInk(); tick(); return; }
@@ -2004,7 +2019,7 @@ function drawSpot(st) {
         const host = el("div", "deckhost spotslide"); box.appendChild(host); box.classList.add("hasslide");
         const steps = revealSteps(sl), at = Math.min(S.sstep, steps), was = slLast.split(":"), fresh = at && was[0] === sl.id && +was[1] === at - 1 ? at : 0; slLast = sl.id + ":" + at;
         const r = renderSlide(sl, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
-        r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r);
+        r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r); slFullBg(sl, r);
     } else if (sc && sc.sl && slLoaded()) { const g = el("p", "spotgone", "This slide was deleted in Slides. The screen keeps its panels and drawing."); box.appendChild(g); }
     const cv = makeCv(); cv.classList.add("spotink");
     if ((studio || rspotOn) && !spotDraw) cv.classList.add("drawoff");
