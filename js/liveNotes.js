@@ -26,6 +26,7 @@
    (ci.to and stp.to: who it is for; each student's s doc says whether they are in it).
 ========================================== */
 import * as V from "./vaultCore.js?v=77";
+import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./pushCore.js?v=13";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
@@ -281,7 +282,7 @@ function handle(id, d, sends) {
     if (a && (+a.n || 0) > p.sa) {
         p.sa = +a.n;
         if (ci && ci.open && !ci.ex && +a.q === ci.n && inCi(ci, id) && !(ci.work && !d.img)) {
-            const y = String(a.t || "").slice(0, 80);
+            const y = CK.readText(a.t, ci.ch);   // Dec 7: a long tapped choice comes as "@c<n>" (js/choiceKey.js)
             const prev = ci.res[id] || {};
             const ok = ci.vote && ci.ak >= 0 ? ci.ch.indexOf(y) === ci.ak : ci.a ? V.sameAnswer(y, ci.a, ci.al, ci.acc, ci.wr) : null;
             ci.res[id] = { y, ok: prev.set ? prev.ok : ok, set: prev.set || 0, at: Date.now(), help: prev.help || 0, s: prev.s || 0 };
