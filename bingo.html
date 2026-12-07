@@ -65,7 +65,7 @@
         if (!user) location.replace("login.html");
         else if (!id || !seed) { status("Missing game", "bad"); $("intro").textContent = "Open this page from a Bingo game on the Remote (Print the cards), so the cards match that game."; }
         else {
-            $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+            $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
             store.watch("games/s_" + id, (snap) => {
                 if (snap.pending) return;
                 set = snap.exists ? cleanSet(snap.data) : null; status(set ? (demo ? "This device only" : "Live") : "Set not found", set ? "ok" : "bad");

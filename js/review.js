@@ -735,7 +735,7 @@ function openWeek(wid) {
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     status(demo ? "This device only" : "Live", "ok"); uid = user.uid || "";
     if (store.rooms && uid && store.rooms.watchAll) store.rooms.watchAll("teacher/" + uid + "/bank", (docs) => { bank = docs.flatMap((d) => (d.data && d.data.items) || []); if (week && !dirty) drawChecks(); }, () => {});
     store.watch("rosters/all", (s) => { if (s.pending) return; const p = (s.exists && s.data && s.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k]; }); if (week && !paperBusy) drawPaper(); }, () => {});

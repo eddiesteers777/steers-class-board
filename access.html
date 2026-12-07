@@ -101,7 +101,7 @@
         const user = await waitForUser().catch(() => null);
         if (!user || user.isAnonymous) location.replace("login.html");
         else {
-            $("who").textContent = "Signed in as " + (user.displayName || user.email || "you");
+            $("who").textContent = "For teachers";
             const a = await checkAccess(user);
             if (a !== "owner") {
                 const g = el("section", "card gate"); g.append(el("h2", null, "Only the site owner can open this page"), el("p", "sub", "This is where the owner lets teachers into early access."));

@@ -41,7 +41,7 @@
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            document.getElementById("who").textContent = "Signed in as " + (user.name || "teacher");
+            document.getElementById("who").textContent = "For teachers";
             const host = document.getElementById("cu");
             if (!PERIODS.some((p) => p[0] === per) || !key) { host.textContent = ""; host.append(el("h1", null, "Catch-up"), el("p", "cu-lead", "Open a student from the Absences card on Home.")); const a = el("a", "btn ghost", "Back to Home"); a.href = "index.html"; host.appendChild(a); }
             else {

@@ -31,7 +31,7 @@ export async function mountProfiles() {
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     if (demo) await seedDemo(store);
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; draw(); }, () => {});
     const watching = {};

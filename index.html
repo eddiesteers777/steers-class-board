@@ -19,13 +19,13 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/home.css?v=73">
+    <link rel="stylesheet" href="css/home.css?v=74">
     <link rel="stylesheet" href="css/absences.css?v=5">
     <link rel="stylesheet" href="css/footer.css?v=2">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <meta name="theme-color" content="#081B45">
     </head>
-<body class="console page hm-home">
+<body class="console page hm-home hm-wait">
     <header class="cbar hb-bar">
         <!-- Eddie, Nov 25: a simpler bar. Pages is three lines (an X while open), Settings a gear, Sign out an icon that opens one Sign out button. The anchor sits faintly behind the bar; no logo tile, no words. -->
         <button class="hb-menu" id="sideOpen" type="button" aria-controls="side" aria-expanded="false" aria-label="Pages" data-tip="Pages"><span class="hb-lines" aria-hidden="true"><i></i><i></i><i></i></span></button>
@@ -397,6 +397,8 @@
         /* ---------- side panel: minimizes to an icon rail on wide screens, slides over on phones ---------- */
         {
             const side = $("side"), scrim = $("sideScrim"), wide = matchMedia("(min-width:1000px)");
+            // Dec 6 (Eddie): the descriptions under each link are hidden; hovering shows "Name: description" (some descriptions change, so read them on hover).
+            side.querySelectorAll(".hm-sl").forEach((a) => a.addEventListener("mouseenter", () => { const b = a.querySelector(".hm-slt b"), d = a.querySelector(".hm-slt small"); if (b) a.title = b.textContent + (d && d.textContent.trim() ? ": " + d.textContent.trim() : ""); }));
             const keepGet = () => { try { return localStorage.getItem("home-side"); } catch { return null; } };
             const keepSet = (v) => { try { localStorage.setItem("home-side", v); } catch {} };
             const X = $("sideX");
@@ -551,9 +553,12 @@
             document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { show(false); btn.focus(); } });
         }
         $("signOut").onclick = async () => { try { await store.signOut(); } finally { location.replace("login.html"); } };
+        // Dec 6 UX audit: Sign out and Start showed while the page was still finding out who is signed in (hm-wait hides them).
+        const waitOff = () => document.body.classList.remove("hm-wait"); setTimeout(waitOff, 8000);   // never hide them for good
         const user = await store.ready();
         if (!user) toLoginIfSignedOut();
         else {
+            waitOff();
             // The site owner manages early access on Teacher access (access.html); nobody else sees the row.
             import("./js/auth.js").then((m) => m.waitForUser()).then((u) => import("./js/access.js?v=2").then((m) => m.checkAccess(u))).then((a) => {
                 const al = document.getElementById("accessLink"); if (al && a === "owner") { al.hidden = false; al.style.display = ""; }

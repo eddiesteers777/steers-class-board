@@ -43,7 +43,7 @@ export async function mountFluency() {
     if (!demo) import("../data/weeks.js?v=64").then((m) => { PER = m.PERIODS; soon(); }, () => {});
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: remember("view") || "checks", id: "", draft: null, per: sharedPeriod(remember("per") || ""), set: remember("set") || "", err: "", kid: "" };
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };

@@ -133,7 +133,7 @@ draw();
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    uid = user.uid || ""; $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    uid = user.uid || ""; $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     let got = 0; const go = () => { if (++got >= 3 && !ready) { ready = true; status(demo ? "This device only" : "Live", "ok"); draw(); } };
     const outs = () => { const o = $("ciOut"); if (ready && o) o.replaceWith(outcomesPreview()); };   // only the outcomes box: never redraw fields while typing
     store.watch("settings/about", (s) => {

@@ -286,7 +286,7 @@ S.replaceChildren(); P.replaceChildren();
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+            $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
             drawGames = mountGameResults({ store, el, status });
             store.watch("standards/progress", (snap) => { if (snap.pending) return; const d = (snap.exists && snap.data) || {}; progress = d && typeof d === "object" ? d : {}; draw(); }, () => {});
             store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (index.length) draw(); }, () => {});   // names join on the roster (Dec 6)

@@ -121,7 +121,7 @@
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = "Signed in as " + user.name;
+            $("who").textContent = "For teachers";
             const CLASSES = classList(PERIODS, WEEKS);
             const q = new URLSearchParams(location.search);
             // Default: today, or Monday of next week on a weekend.
