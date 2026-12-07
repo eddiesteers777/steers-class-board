@@ -135,9 +135,11 @@ function send(data) {
 function bar() {
     const s = $("stats"), m = ST.me;
     if (!m || !m.nm || !ST.room) { s.hidden = true; return; }
-    s.hidden = false; s.textContent = "";
+    s.hidden = false;
     // One live pill: a green dot (connected), the name, and what is open now.
     const ci = mineCi(), now = ci ? (ci.ex ? PC.TOOL_NAMES[ci.tool] || "Tool" : ci.wb ? "Whiteboard" : "Check-in " + ci.n) : phase() === "steps" ? "Show Steps" : "Following along";
+    const bk = m.nm + "|" + now + "|" + !!ci; if (s.dataset.k === bk && s.firstChild) return;   /* same pill: leave it, so the dot doesn't restart */
+    s.dataset.k = bk; s.textContent = "";
     const pill = el("span", "lnpill" + (ci ? " busy" : "")); pill.setAttribute("aria-label", m.nm + ", " + now);
     pill.append(el("i", "lndot"), el("b", null, m.nm), el("span", "lnnow", now)); s.append(pill);
 }

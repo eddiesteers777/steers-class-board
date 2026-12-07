@@ -216,6 +216,8 @@ function followBoard() {
     nowSig = sig; clearTimeout(nowTimer);
     nowTimer = setTimeout(() => {
         if (!running()) return; H.now = nowOf(c);
+        /* Dec 7: a problem Send on Next is about to send goes out with its check-in in one write. Sent alone first, students saw the notes card, then the check-in popped over it a second later. */
+        if (autoTimer && autoFor && c && autoFor === lessonKey() + "|" + c.src) { nowHeld = true; return; }
         // Back on a fill-in card: students who already typed in it get their boxes back.
         const done = c && c.f && H.fl && H.fl[c.f.id];
         if (done) { const s = new Set(["room"]); Object.keys(done).forEach((id) => { if (P(id)) s.add(id); }); flush(s); }
@@ -229,7 +231,7 @@ function followBoard() {
    problem, on its own screen or on a slide made from the plan) sends it to every Chromebook as a check-in, with its key.
    Each problem goes once per lesson: Back to one already sent does not send it again (Today's problems resends it).
    A tool the students have open stays beside the problem. Off with the switch in the Live notes panel (H.auto = 0). */
-let autoTimer = 0, autoFor = "";
+let autoTimer = 0, autoFor = "", nowHeld = false;
 const lessonKey = () => [A.S.week, A.S.cls, A.S.day].join("|");
 function isProblemFrame(f) { return !!(f && !f.open && !f.blanks && f.q && !/^(The big idea|Key idea|Learning targets|Where it's used|Vocabulary)/.test(f.kind) && /^(Warm-up|Example|Your turn|Practice)|\d+$/.test(f.kind)); }
 function problemOf(c) {
@@ -242,12 +244,14 @@ function problemOf(c) {
 function autoSoon(c) {
     const key = c && problemOf(c) ? lessonKey() + "|" + c.src : "";
     if (key === autoFor) return;
-    autoFor = key; clearTimeout(autoTimer);
+    autoFor = key; clearTimeout(autoTimer); autoTimer = 0; nowHeld = false;
     if (!key || H.auto === 0 || (H.asent || []).includes(key)) return;
     // A short wait, so tapping Next quickly past a problem doesn't send it.
     autoTimer = setTimeout(() => {
-        if (!hosting || !running() || H.auto === 0 || autoFor !== key || (H.asent || []).includes(key)) return;
-        const now = boardCard(); if (!now || lessonKey() + "|" + now.src !== key) return;
+        autoTimer = 0; const held = nowHeld; nowHeld = false;
+        const skip = () => { if (held && hosting && running()) A.store().rooms.save("rooms/" + H.code, roomDoc()).catch(() => {}); };   /* not sent after all: the held card still goes */
+        if (!hosting || !running() || H.auto === 0 || autoFor !== key || (H.asent || []).includes(key)) return skip();
+        const now = boardCard(); if (!now || lessonKey() + "|" + now.src !== key) return skip();
         H.asent = (H.asent || []).concat([key]).slice(-120);
         startCheck({ q: now.q, a: now.ans || "", al: [], id: now.bid || "", keep: 1 });   // keep: the board stays as the teacher has it
         panelSig = ""; rev++; redraw();
