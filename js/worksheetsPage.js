@@ -258,7 +258,7 @@ $("wordSheet").onclick = (e) => wordIt(false, e.currentTarget); $("wordKey").onc
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     uid = user.uid || "";
     [BANK, PICS] = await Promise.all([loadStdBank(), loadPictures().catch(() => [])]);
     PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;

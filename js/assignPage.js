@@ -53,7 +53,7 @@ export async function mountAssign() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
     const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), work: new Map(), notes: new Map() };

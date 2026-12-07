@@ -751,7 +751,7 @@ window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault()
 const user = await store.ready();
 if (!user) toLoginIfSignedOut();   // "Still signing in…" and one more check before login (Nov 23)
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     status(demo ? "This device only" : "Loading…", demo ? "ok" : "wait");
     // The week opens once standards marks, the Planner and the class lists are each in (Nov 22: it used to count any three
     // answers, so an empty first answer from the phone's saved copy could fill the plan with no standards marks).

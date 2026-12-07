@@ -299,3 +299,7 @@ html[data-mode="dark"] .st .sk-s[aria-pressed="true"]{background:transparent}
 
 /* Dec 6 design check, phone: full-size taps for the Planner link and the week card's next-step button. */
 @media (max-width:600px){.hm-nounit a{padding:13px 0}.hm-flow .btn.go{display:inline-flex;align-items:center;justify-content:center;min-height:44px}}
+/* Dec 6 (Eddie): no descriptions under the Pages links; hovering a link shows its name and description (index.html sets the title). */
+.hm-side .hm-slt small{display:none}
+/* Dec 6 UX audit: until sign-in is confirmed, Home hides Sign out and the Start buttons (index.html removes hm-wait). */
+body.hm-wait #signOutOpen,body.hm-wait .nowgo{visibility:hidden}

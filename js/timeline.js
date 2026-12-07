@@ -340,7 +340,7 @@ draw();
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     let got = 0; const live = () => { if (++got >= 3) status(demo ? "This device only" : "Live", "ok"); };
     store.watch("standards/floors", (snap) => {
         if (snap.pending || pending.f) return;

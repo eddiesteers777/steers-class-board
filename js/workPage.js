@@ -846,7 +846,7 @@ $("nDate").value = todayIso(); $("iDate").value = todayIso();
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     if (demo) await store.save("rosters/all", { periods: { "1st": ["Ava M.", "Ben C.", "Chloe D.", "Diego F.", "Ella G.", "Finn H."], "2nd": ["Gia K.", "Hank L."], "4th": [], "5th": [], "6th": [] } });
     if (params.has("kid")) view = "kid";
     store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (cur) drawSet(); else if (!match) draw(); }, () => {});

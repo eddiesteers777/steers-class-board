@@ -54,7 +54,7 @@ export async function mountProgress() {
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     if (demo) { const { seedDemo } = await import("./progressDemo.js?v=1"); await seedDemo(store); }
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading (each document once; the page reads, never writes) ----------
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };

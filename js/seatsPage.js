@@ -494,7 +494,7 @@ async function start() {
     PERIODS = DEMO ? ["1st", "2nd", "4th", "5th", "6th"].map((p) => [p, ""]) : (await import("../data/weeks.js?v=64")).PERIODS;
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    $("who").textContent = DEMO ? "Sample names, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = DEMO ? "Sample names, nothing is saved" : "For teachers";
     const want = Q.get("period"); per = PERIODS.some((p) => p[0] === want) ? want : PERIODS[0][0];
     try { const last = localStorage.getItem("anchor:seatsPeriod"); if (!want && PERIODS.some((p) => p[0] === last)) per = last; } catch (e) { /* ok */ }
     const ps = $("periodSel"); PERIODS.forEach((p) => { const o = el("option", null, p[0] + " period"); o.value = p[0]; ps.appendChild(o); }); ps.value = per;

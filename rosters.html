@@ -93,7 +93,7 @@
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = "Signed in as " + user.name;
+            $("who").textContent = "For teachers";
             let loaded = false;
             store.watch("rosters/all", (snap) => {
                 if (snap.pending || loaded) return; loaded = true; status("Live");

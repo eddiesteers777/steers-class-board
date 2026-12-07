@@ -116,7 +116,7 @@
         const user = guest ? { name: "" } : await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = guest ? "Looking without signing in" : (user.name ? "Signed in as " + user.name : "Signed in"); draw();
+            $("who").textContent = guest ? "Looking without signing in" : "For teachers"; draw();
             if (store) watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; draw(); });   // weeks approved on Week Review
         }
     </script>

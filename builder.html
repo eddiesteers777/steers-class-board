@@ -335,7 +335,7 @@
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+            $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
             fillPickers();
             // Load any saved copy of each published week once, then open the current week.
             let left = WEEKS.length; const done = () => { if (--left === 0) { status(demo ? "This device only" : "Live", "ok"); openWeek($("weekSel").value); } };
