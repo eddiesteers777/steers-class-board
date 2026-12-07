@@ -79,11 +79,12 @@ const setKey = (per) => "anchorboard-vset:" + per;
 /* Nov 30: each week's own sets ("Week 6 Review, 8th Grade"), made from the week file (js/weekSets.js) and listed beside the
    saved ones. Nothing is written until a room opens with one; then it is saved like any other set. */
 let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null, FRESH = null;   // FRESH: js/freshAll.js (text and picture templates, Phase 6b), for fresh-number exit questions (Phase 4b)   // BANKF: each bank file's items ({ g7, g8, alg1 }) for the exit ticket picker
+let bankP = null;   // resolves when the bank files are in (Bronze / Silver / Gold waits for it when a room opens)
 function wantBank() {
-    if (bankAsked) return; bankAsked = true;
+    if (bankAsked) return bankP; bankAsked = true;
     import("./freshAll.js?v=3").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
-    Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
-        .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); });
+    return (bankP = Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
+        .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); }));
 }
 /* Dec 1: live rooms in the Realtime Database (js/roomsRt.js), which counts no reads, when this site has one and this
    teacher may host there; otherwise in Firestore as before. The game remembers which (H.be) so the board and a second
@@ -115,7 +116,7 @@ async function keepMade(id) {
 }
 const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
 const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
-const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
+const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
 
 export function mountLive(api) { A = api; }
 export const liveSig = () => stageKey() + "#" + loaded + "#" + hosting + "#" + (PAD ? PAD.it : "") + "#" + fbRev;
@@ -271,7 +272,43 @@ function changed(now) { rev++; saveSoon(now); A.redraw(); }
 /* ---------- the referee ---------- */
 const P = (id) => H.players[id];
 const ranked = () => Object.keys(H.players).map((id) => Object.assign({ id }, H.players[id])).sort((a, b) => b.c - a.c || b.r - a.r || a.nm.localeCompare(b.nm));
-const qOf = (p, n) => H.qs[p.ord[n % p.ord.length]];
+const qOf = (p, n) => (medOn() ? H.qs[p.ord[n]] : H.qs[p.ord[n % p.ord.length]]);   // Bronze / Silver / Gold: p.ord[n] is the pick for question n, undefined until they pick
+/* ---------- Bronze / Silver / Gold (Dec 6, QUEUE #26, Eddie picked it first) ----------
+   With opts.med on, a student picks a medal before each question: Bronze (level 1, on-ramp), Silver (level 2, on level) or
+   Gold (level 3, stretch). A right first try pays the usual coins (10 plus the streak) and 5 more for Silver, 10 more for Gold.
+   A miss costs nothing. Each set question keeps its bank level when its words match a bank problem, else it counts as
+   Silver; the room adds bank problems on the set's standards for a level the set is short of (medPools). p.ord then holds
+   the question picked for each question number, in order, instead of a shuffled list. The pick travels as sb.k "md:<1-3>",
+   the same way DJ picks do, so the room rules don't change. */
+const MEDALS = [null, ["Bronze", "On-ramp"], ["Silver", "On level"], ["Gold", "Stretch"]];
+const MED_EXTRA = 5, MED_MIN = 4, MED_ADD = 12;
+const medOn = () => !!(H && H.opts && H.opts.med);
+const medPlus = (q) => (medOn() && q ? (Math.max(1, Math.min(3, +q.lv || 2)) - 1) * MED_EXTRA : 0);
+const medNeed = (p) => medOn() && H.status === "play" && !!p.code && p.ord[p.qn] == null && !(H.redo && !H.redo.done) && !(H.exit && !H.exit.done);
+/** Which medals have questions in this game. */
+const medTiers = () => [1, 2, 3].filter((l) => H.qs.some((q) => (+q.lv || 2) === l));
+function medPick(p, lv) {
+    if (!medNeed(p) || !medTiers().includes(lv)) return;
+    const pool = H.qs.map((q, i) => ((+q.lv || 2) === lv ? i : -1)).filter((i) => i >= 0), recent = new Set(p.ord.slice(-Math.min(pool.length - 1, 8)));
+    const fresh = pool.filter((i) => !recent.has(i)), from = fresh.length ? fresh : pool;
+    p.ord[p.qn] = from[Math.floor(Math.random() * from.length)]; p.qt = Date.now();
+}
+/** Levels for the set's questions, then bank problems on its standards for any level it has fewer than MED_MIN of. */
+async function medPools(qs) {
+    try { await wantBank(); } catch (e) { /* no bank: the set's own questions only */ }
+    const items = bankFor(), lvOf = new Map(); items.forEach((x) => { if (x && x.q && x.lvl) lvOf.set(normQ(bankShown(x.q)), +x.lvl); });
+    qs.forEach((q) => { const l = lvOf.get(normQ(q.q)); q.lv = l >= 1 && l <= 3 ? l : 2; });
+    const stds = [...new Set(qs.map((q) => stdOfCat(q.c)).filter(Boolean))], have = new Set(qs.map((q) => normQ(q.q)));
+    if (!stds.length) return qs;
+    [1, 3].forEach((lv) => {
+        let short = MED_MIN - qs.filter((q) => q.lv === lv).length; if (short <= 0) return;
+        const lists = stds.map((sd) => items.filter((x) => x.std === sd && +x.lvl === lv && !have.has(normQ(bankShown(x.q)))));
+        let added = 0;
+        for (let round = 0; added < Math.max(short, MED_ADD) && lists.some((l) => l.length); round++)
+            lists.forEach((l) => { if (added >= Math.max(short, MED_ADD) || !l.length) return; const x = l.splice(Math.floor(Math.random() * l.length), 1)[0], g = bankQ("b:" + x.id); if (g) { g.lv = lv; qs.push(g); have.add(normQ(g.q)); added++; } });
+    });
+    return qs;
+}
 const shielded = (p) => !p.code || (+p.sh || 0) > Date.now();
 function shuffledOrder() { const o = H.qs.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
 function feed(txt, kind, vs) { H.feed = (H.feed || []).concat([Object.assign({ t: Date.now(), txt, k: kind || "" }, vs ? { vs } : {})]).slice(-12); }
@@ -299,7 +336,7 @@ function handle(id, d, sends) {
             }
         }
         const kid = pk && PF ? PF[pk] : null, kAv = kid && Number.isInteger(kid.av) && kid.av < PC.avatarsOpen(kid.xp) ? kid.av : -1;
-        p = H.players[id] = { nm, ni, pk, c: 0, r: 0, n: 0, st: 0, best: 0, h: 0, code: "", qn: 0, ord: shuffledOrder(), g: {}, sh: 0, la: null, fb: null, hk: null, hit: null, cr: 0, sa: 0, sk: 0, sc: 0, sn: 0, at: Date.now(),
+        p = H.players[id] = { nm, ni, pk, c: 0, r: 0, n: 0, st: 0, best: 0, h: 0, code: "", qn: 0, ord: medOn() ? [] : shuffledOrder(), g: {}, sh: 0, la: null, fb: null, hk: null, hit: null, cr: 0, sa: 0, sk: 0, sc: 0, sn: 0, at: Date.now(),
             av: kAv >= 0 ? kAv : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0))), pu: "", dbl: 0, blk: 0, ins: 0, box: 0, vs: 0, top: 0, qt: Date.now(), sm: 0, sp: 0, su: 0 };
         if (ni >= 0) H.taken = (H.taken || []).concat([ni]);
         if (kid && Number.isInteger(kid.vs) && kid.vs < skOpen(p)) p.vs = kid.vs;   // the vault skin they picked last game
@@ -322,7 +359,7 @@ function handle(id, d, sends) {
         else if (H.exit && !H.exit.done) exitAnswer(id, p, a);
         else if (H.redo && !H.redo.done) redoAnswer(id, p, a);
         else if ((+p.cd || 0) > Date.now()) { /* slowing down after 2 misses in a row */ }
-        else if (H.status === "play" && +a.q === p.qn && p.code && !(H.opts.work !== false && !d.img)) {   // work required: an answer with no pad picture is not taken
+        else if (H.status === "play" && +a.q === p.qn && p.code && qOf(p, p.qn) && !(H.opts.work !== false && !d.img)) {   // work required: an answer with no pad picture is not taken
             p.ta = (+p.ta || 0) + 1; p.f0 = +p.f0 || Date.now(); p.f1 = Date.now();   // effort for Student Progress: every try, first and last answer time
             const q = qOf(p, p.qn), typed = String(a.t || "").slice(0, 80), ok = V.checkAnswer(q, typed), qi = p.ord[p.qn % p.ord.length];
             const second = p.rt === p.qn;   // this is their second (or later) try at this question
@@ -332,7 +369,7 @@ function handle(id, d, sends) {
             else if (second) {
                 // Only the first try counts for percent right and the report; a fix on the second try earns half coins.
                 if (ok) {
-                    plus = Math.round(V.coinsFor(1) / 2); p.st = 1; classRight();
+                    plus = Math.round((V.coinsFor(1) + medPlus(q)) / 2); p.st = 1; classRight();
                     if (bonusOn()) { plus *= 2; x2.push("bonus"); }
                     p.c += plus;
                     const last = (p.lg || []).slice().reverse().find((x) => x.i === qi && !x.ok); if (last) last.fx = 1;
@@ -343,7 +380,7 @@ function handle(id, d, sends) {
             } else {
                 p.n++;
                 if (ok) {
-                    p.r++; p.st++; p.best = Math.max(p.best, p.st); plus = V.coinsFor(p.st); classRight(); p.h = Math.min(V.MAX_HACKS, p.h + 1);
+                    p.r++; p.st++; p.best = Math.max(p.best, p.st); plus = V.coinsFor(p.st) + medPlus(q); classRight(); p.h = Math.min(V.MAX_HACKS, p.h + 1);
                     if (p.dbl > 0) { plus *= 2; p.dbl--; x2.push("double"); }
                     if (bonusOn()) { plus *= 2; x2.push("bonus"); }
                     if (comeback(id)) { const cb = V.comebackPlus(plus); plus += cb; x2.push("comeback"); }
@@ -412,6 +449,7 @@ function handle(id, d, sends) {
         p.ssb = +sb.n;
         if (V.djKey(sb.k)) { djPick(id, p, V.djKey(sb.k)); sends.add(id); return; }
         if (sb.k === "bk:shld") { bankShield(p); sends.add(id); return; }
+        if (/^md:[123]$/.test(String(sb.k))) { medPick(p, +String(sb.k).slice(3)); sends.add(id); return; }
         const t = P(sb.to), s = V.sabotage(sb.k), now = Date.now(), no = (why) => { p.sbr = { n: p.ssb, ok: 0, why }; };
         if (H.status !== "play" || H.redo || H.exit || H.paused || H.opts.sab === false || !s || !t || sb.to === id) no("You can't sabotage right now.");
         else if (lockOn()) no("Lockdown! No sabotages until it ends.");
@@ -1007,7 +1045,7 @@ function view(id, order) {
         av: p.av, lk: p.lk || "", pu: p.pu || "", dbl: p.dbl || 0, blk: p.blk || 0, ins: p.ins || 0, fw: (+p.sh || 0) > Date.now() && p.code ? +p.sh : 0, bonus: +H.bonus || 0,
         lock: +H.lock || 0, sab: H.opts.sab !== false ? 1 : 0, sbc: +p.sbc || 0, fog: +p.fog || 0, jam: +p.jam || 0, tax: taxOn(p) ? 1 : 0, mb: p.mb ? 1 : 0, sbr: p.sbr || null, sbh: p.sbh || null, so: p.so || null,
         dj: +p.dj || 0, djon: H.opts.dj !== false ? 1 : 0, djlock: H.opts.djlock ? 1 : 0, song: H.dj ? { k: H.dj.k, nm: H.dj.nm || "", at: +H.dj.at || 0 } : null, djg: p.djg || null,
-        vs: p.vs || 0, top: p.top, cb: (p.cbv = comebackRank(rank, order) ? 1 : 0), code: p.code, need: rd || ex ? false : !p.code, exit: ex ? exitView(id) : null, cd: +p.cd || 0, q: ex ? null : rd ? (rd.res[id] ? null : { n: redoN(), c: rq.c, t: rq.q, f: F.formOf(rq), ch: rq.ch || null }) : q ? { n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null } : null, redo: rd ? 1 : 0, best: p.best, cr: p.cr, fb: p.fb, hk: p.hk, hit: p.hit,
+        vs: p.vs || 0, top: p.top, cb: (p.cbv = comebackRank(rank, order) ? 1 : 0), code: p.code, need: rd || ex ? false : !p.code, exit: ex ? exitView(id) : null, cd: +p.cd || 0, q: ex ? null : rd ? (rd.res[id] ? null : { n: redoN(), c: rq.c, t: rq.q, f: F.formOf(rq), ch: rq.ch || null }) : q ? Object.assign({ n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null }, medOn() ? { md: +q.lv || 2 } : {}) : null, mdp: !ex && !rd && medNeed(p) ? medTiers() : null, redo: rd ? 1 : 0, best: p.best, cr: p.cr, fb: p.fb, hk: p.hk, hit: p.hit,
         targets: order.filter((x) => x.id !== id).map((x) => ({ id: x.id, nm: x.nm, av: x.av, lk: x.lk || "", vs: x.vs || 0, c: x.c, sh: shielded(x) ? 1 : 0, g: p.g[x.id] || [], sbs: (+x.sbs || 0) > Date.now() ? 1 : 0, spy: (p.spy || {})[x.id] ? V.spyShow(x.code, p.spy[x.id]) : "" })),
         res: H.status === "done" ? results(p) : null,
         // profile: their own level, XP, banked coins and next lock (never anyone else's), what they can wear, and the comeback tools
@@ -1045,6 +1083,7 @@ async function openRoom() {
         const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k))); }));   // fm: an ACAP format (js/acapFormats.js)
         if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
         if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
+        if (choice.med) await medPools(qs);
         const roster = (A.rosters()[A.S.period] || []).filter(Boolean), names = choice.names === "roster" ? V.shortNames(roster) : [];
         if (choice.names === "roster" && !names.length) throw new Error("There is no class list for " + A.S.period + " period. Add one on the Rosters page, or let students type a name.");
         let code = "";
@@ -1053,7 +1092,7 @@ async function openRoom() {
         if (!code) throw new Error("Could not find a free game code. Try again.");
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         H = { v: 1, code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, mode: choice.names, names, taken: [],
-            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
+            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: !!choice.med }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now(), be };
         await RM().save("rooms/" + code, roomDoc());
         if (H.opts.prof !== false) { try { PF = await loadKids(A.store().rooms, H.per); } catch (e) { PF = {}; } pfFor = code; }
@@ -1761,6 +1800,7 @@ function setupPanel(p) {
     const len = el("select"); LENGTHS.forEach(([m, t]) => { const o = el("option", null, t); o.value = String(m); len.append(o); }); len.value = String(choice.mins); len.onchange = () => { choice.mins = +len.value; panelSig = ""; };
     const nm = el("select"); [["roster", "Pick from my class list"], ["typed", "Type their name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; nm.append(o); }); nm.value = choice.names; nm.onchange = () => { choice.names = nm.value; panelSig = ""; };
     p.append(row("Question set", sel), row("Length", len), row("Students", nm));
+    p.append(check("Bronze / Silver / Gold questions", choice.med, (v) => { choice.med = v; if (v) wantBank(); }, "On: before each question a student picks Bronze (on-ramp, " + V.coinsFor(1) + " coins), Silver (on level, " + (V.coinsFor(1) + MED_EXTRA) + ") or Gold (stretch, " + (V.coinsFor(1) + 2 * MED_EXTRA) + "), plus the streak. A miss costs nothing. Bank problems on the set's standards fill in the levels it is short of."));
     if (choice.names === "roster") p.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
     const more = el("details", "gpopts"); more.append(el("summary", null, "Options"));
     more.append(check("Show names on the board", choice.board, (v) => { choice.board = v; }),

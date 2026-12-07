@@ -893,7 +893,7 @@ function draw(force) {
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";
-    const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
+    const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.sentM, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
     if (k === sig && !force) return;
     // Keep the pad (and anything typed) while the same question stays on screen.
     const cq = curQ(m), sameQ = !force && ST.step === "play" && ST.view === "q" && cq && document.getElementById("padhost") && +$("padhost").dataset.q === cq.n && !ST.roomGone;
@@ -1057,16 +1057,35 @@ function hackOff(m) {
     const now = Date.now(), lock = Math.max(+m.lock || 0, +(ST.room && ST.room.lock) || 0);
     return lock > now ? "Lockdown" : +m.jam > now ? "Hacks jammed" : "";
 }
+/* Bronze / Silver / Gold (Dec 6): when the teacher turns it on, a student picks how hard the next question is. More coins
+   for harder ones; a miss costs nothing. The Remote serves the question (js/liveRoom.js medPick). */
+const MEDAL = [null, ["🥉", "Bronze", "On-ramp", 0], ["🥈", "Silver", "On level", 5], ["🥇", "Gold", "Stretch", 10]];
+function medalView(card, m) {
+    card.classList.add("center", "pmedals");
+    card.append(el("h1", null, "Pick your next question"), el("p", "plead", "Harder questions pay more. A miss costs nothing."));
+    const row = el("div", "pmedrow"), wait = ST.sentM && Date.now() - ST.sentM < 4000;
+    m.mdp.forEach((lv) => {
+        const md = MEDAL[lv], b = btn("pmedbtn m" + lv, null, () => { if (ST.sentM && Date.now() - ST.sentM < 4000) return; const n = ST.sentM = Date.now(); send({ sb: { n, to: "", k: "md:" + lv } }); draw(true); });
+        b.append(el("span", "pmedic", md[0]), el("b", null, md[1]), el("small", null, md[2]), el("span", "pmedc", (V.coinsFor(1) + md[3]) + " coins" + (m.st > 0 ? " + streak" : "")));
+        b.disabled = !!wait; row.append(b);
+    });
+    card.append(row);
+    if (wait) card.append(el("p", "pnote", "Getting your question…"));
+    if (m.h > 0 && m.status === "play") card.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
+}
 function questionView(card) {
     const m = ST.me, ex = m.exit, q = curQ(m);
     if (ex && ex.done) { card.classList.add("center"); card.append(el("h1", null, "All done!"), el("p", "plead", "Thanks. Your teacher will look at how you did. Wait for your teacher.")); return; }
     if (!q && m.redo) { card.classList.add("center"); card.append(el("h1", null, "Nice work!"), el("p", "plead", "Wait for your teacher. Everyone is trying that one again.")); return; }
+    if (!q && m.mdp && m.mdp.length && !ex && !m.redo) return medalView(card, m);
     if (!q) { card.classList.add("wide"); card.append(el("p", "plead", "Getting your question…")); return; }
+    ST.sentM = 0;   // the question came: the next medal pick starts fresh
     // The question and answer sit in a slim card on top; the work pad takes the rest of the screen.
     card.classList.add("qview"); document.body.classList.add("qmode");
     const need = !!(ST.room && ST.room.work);
     const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
     top.append(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" }));
+    if (q.md && !ex && !m.redo) top.append(el("span", "pchip pmed m" + q.md, MEDAL[q.md][0] + " " + MEDAL[q.md][1]));
     if (q.c) top.append(el("span", "pchip", q.c + (ex ? " · " + (ex.i + 1) + " of " + ex.of : "")));
     top.append(qTools(m));
     left.append(top, mathEl("p", "pq", q.t));
