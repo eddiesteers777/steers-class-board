@@ -109,6 +109,7 @@ assert.ok(r.after.c > r.before.c, "it pays coins");
 // Kid 1: a miss, then the long right choice on the retry (the simulation's case).
 r = await answer(1, 0, "miss");
 assert.equal(r.after.fb.ok, false, "a wrong choice is a miss");
+{ const t = await kids[1].evaluate(() => document.body.innerText); assert.ok(/You wrote Both are proportional .*\(0, 0\) on a graph\./.test(t) && !/graph\.\./.test(t), "the wrong choice echoes whole, with one period"); }
 await kids[1].click("button:has-text('Try again')");
 r = await answer(1, 3, "retry-right");
 assert.equal(r.after.fb.ok, true, "the long right choice counts on the retry");
