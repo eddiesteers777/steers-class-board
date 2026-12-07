@@ -403,7 +403,7 @@ function slFullBg(sl, r) {
 }
 function slTimer(root) { const h = root.querySelector(".sltmh"); if (!h || $("tcard")) return; h.textContent = ""; timerParts("bell", h); }
 function drawDeck(st) {
-    { const dn0 = deckNow(), lk = dn0 ? slideLink(dn0.s) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
+    { const dn0 = deckNow(), lk = dn0 ? slideLink(dn0.s) : null; if (lk) { drawDeckWb(st, dn0, lk); slFullBg(dn0.s); return; } }
     const box = el("div", "deckx"), host = el("div", "deckhost"); box.appendChild(host); st.appendChild(box);
     const dn = deckNow();
     if (!dn) {
