@@ -20,6 +20,7 @@
    and scores keep flowing as long as either one is open.
 ========================================== */
 import * as V from "./vaultCore.js?v=77";
+import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=3";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
@@ -391,7 +392,7 @@ function handle(id, d, sends) {
         else if ((+p.cd || 0) > Date.now()) { /* slowing down after 2 misses in a row */ }
         else if (H.status === "play" && +a.q === p.qn && p.code && qOf(p, p.qn) && !(H.opts.work !== false && !d.img)) {   // work required: an answer with no pad picture is not taken
             p.ta = (+p.ta || 0) + 1; p.f0 = +p.f0 || Date.now(); p.f1 = Date.now();   // effort for Student Progress: every try, first and last answer time
-            const q = qOf(p, p.qn), typed = String(a.t || "").slice(0, 80), ok = V.checkAnswer(q, typed), qi = p.ord[p.qn % p.ord.length];
+            const q = qOf(p, p.qn), typed = answerOf(q, a.t), ok = V.checkAnswer(q, typed), qi = p.ord[p.qn % p.ord.length];
             const second = p.rt === p.qn;   // this is their second (or later) try at this question
             let plus = 0, x2 = [], box = null, taxed = null;
             const steps = H.opts.steps !== false ? V.stepsFor(q) : [];
@@ -559,7 +560,7 @@ const REDO_COINS = 15;
 const redoN = () => 100000 + (H.redo ? H.redo.k : 0);   // a question number no regular question uses
 function redoAnswer(id, p, a) {
     const rd = H.redo; if (+a.q !== redoN() || rd.res[id]) return;
-    const q = H.qs[rd.qi], typed = String(a.t || "").slice(0, 80), ok = V.checkAnswer(q, typed);
+    const q = H.qs[rd.qi], typed = answerOf(q, a.t), ok = V.checkAnswer(q, typed);
     rd.res[id] = { ok: ok ? 1 : 0, y: typed.slice(0, 40) };
     const plus = ok ? REDO_COINS : 0; p.c += plus;
     p.fb = { q: redoN(), ok, y: typed, a: ok ? "" : q.a, plus, x2: [], box: null, redo: 1 };
@@ -747,7 +748,7 @@ function startExit(picked) {
 function exitAnswer(id, p, a) {
     const ex = H.exit, mine = ex.res[id] = ex.res[id] || [], i = mine.length;
     if (i >= ex.qis.length || +a.q !== exitN(i)) return;
-    const q = exitQ(ex, i), typed = String(a.t || "").slice(0, 80);
+    const q = exitQ(ex, i), typed = answerOf(q, a.t);
     mine.push({ ok: V.checkAnswer(q, typed) ? 1 : 0, y: typed.slice(0, 40) });
     p.fb = { q: exitN(i), ok: true, y: typed, a: "", plus: 0, x2: [], box: null, exit: 1, last: mine.length >= ex.qis.length ? 1 : 0 };
 }
@@ -1115,7 +1116,7 @@ async function openRoom() {
     try {
         const made = isMade(meta.id);
         const set = made ? await keepMade(meta.id) : await RM().get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
-        const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k))); }));   // fm: an ACAP format (js/acapFormats.js)
+        const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k), wholeChoices(k))); }));   // fm: an ACAP format (js/acapFormats.js)
         if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
         if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
         if (choice.med) await medPools(qs);
@@ -1214,6 +1215,15 @@ async function saveProgress() {
         await A.store().save("progress/index", { games, at: Date.now() });
     } catch (e) { /* the game and its Class Data result are already saved; this extra record can wait for the next save */ }
 }
+/** Dec 7: a set's choices whole (up to 200 characters, like its key). gameQuestion cuts them at 80, so a long right choice
+    showed cut and could never equal its key. */
+function wholeChoices(k) {
+    const g = V.gameQuestion(k, ""); if (!g.ch) return {};
+    const ch = k.ch.map((x) => String(x == null ? "" : x).trim().slice(0, 200)).filter(Boolean).slice(0, 5);
+    return ch.length === g.ch.length ? { ch } : {};
+}
+/** Dec 7: the answer to check, with a long tapped choice made whole again (js/choiceKey.js). */
+const answerOf = (q, raw) => CK.readText(raw, q && q.ch);
 async function closeRoom() {
     if (!H || busy) return; busy = "close"; panelSig = ""; drawLivePanel(true);
     const code = H.code;

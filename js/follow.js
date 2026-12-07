@@ -26,6 +26,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
+import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=3";
 import * as PC from "./pushCore.js?v=13";
 import { toolDuo } from "./followDuo.js?v=1";
@@ -386,7 +387,7 @@ function voteView(card, ci) {
 }
 function castVote(ci, c) {
     ST.vote = c; ST.err = "";
-    send({ a: { n: Date.now(), q: ci.n, t: String(c).slice(0, 80) } }).then((ok) => { if (ok && ST.sure) send({ k: { n: Date.now(), to: "sure", g: String(ST.sure) } }); });
+    send({ a: { n: Date.now(), q: ci.n, t: CK.sendText(c, ci.ch) } }).then((ok) => { if (ok && ST.sure) send({ k: { n: Date.now(), to: "sure", g: String(ST.sure) } }); });
     draw(true);
 }
 const goLabel = (ci) => ci.wb ? "Send to my teacher" : "Submit";
