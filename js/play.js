@@ -112,7 +112,7 @@ const ST = {
     step: "code",        // code → name → vault → (playing)
     pick: null,          // { ni } or { nm } while joining
     view: "q",           // q (question) · fb (answer result) · targets · guess
-    sentQ: -1, sentK: 0, coins: null, picks: {}, pickErr: false, opened: {}, seenBlock: 0, target: "", guess: "", vault: "", typed: "", err: "", seenHit: 0, busy: false,
+    sentQ: -1, sentN: 0, nkMsg: null, sentK: 0, coins: null, picks: {}, pickErr: false, opened: {}, seenBlock: 0, target: "", guess: "", vault: "", typed: "", err: "", seenHit: 0, busy: false,
     skin: null, skinsSeen: null, skinFb: "", newSkin: -1, back: "q", lastBonus: null, lastStatus: "", endSnd: false,
 };
 let unsubRoom = null, unsubMe = null, sig = "";
@@ -218,6 +218,8 @@ async function join(code) {
             else if (d.fb.step && !d.fb.ok) ST.sentQ = -1;   // step help: they stay on the question (the step pops up on the right)
             else { ST.view = "fb"; ST.sentQ = -1; if (!d.fb.retry) pad.clear(); }   // a second try keeps the work
         }
+        /* Dec 7: the game couldn't take this answer (paused, the two-miss wait, the question moved on): say why at once, not after 10 s of "Checking…". */
+        if (ST.view === "q" && ST.sentQ >= 0 && d.nk && +d.nk.n === ST.sentN) { ST.sentQ = -1; ST.nkMsg = { why: String(d.nk.why || ""), at: Date.now() }; notices(d); draw(true); return; }
         // Step help: a new step (after a miss, or by itself when they've been stuck a while) pops up on the right, open.
         if (d.fb && d.fb.step && !d.fb.ok && d.fb.t !== ST.stepT && d.q && d.q.n === d.fb.q) {
             ST.stepT = d.fb.t; ST.stepInk = pad.len(); ST.stepNew = { kind: d.fb.kind, at: Date.now() };
@@ -232,6 +234,7 @@ async function join(code) {
 }
 function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
+    if (data && data.a) { ST.sentN = +data.a.n; ST.nkMsg = null; }
     return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {
         ST.busy = false; ST.sentQ = -1; ST.sentK = 0;
         ST.err = (e && e.code) === "permission-denied" ? "The game isn't taking answers right now." : "That didn't send. Check the Wi-Fi and try again.";
@@ -1125,6 +1128,7 @@ function questionView(card) {
     };
     f.append(box.el, go); right.append(f);
     if (sf) { const sb = left.querySelector(".pstepbar"); if (sb) sb.append(btn("pbtn ghost small pskip", "Skip it", () => { if (ST.sentQ === q.n) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" }, img: pad.image(), iq: q.n, it: Date.now() }); })); }
+    if (!ST.err && ST.nkMsg && Date.now() - ST.nkMsg.at < 15000) ST.err = ST.nkMsg.why;
     note(right);
     qc.append(left, right); card.append(qc);
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(q.n);

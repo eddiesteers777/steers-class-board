@@ -397,10 +397,16 @@ function handle(id, d, sends) {
     const a = d.a;
     if (a && (+a.n || 0) > p.sa) {
         p.sa = +a.n;
-        if (H.paused) { /* paused: nothing counts until the teacher resumes */ }
+        /* Dec 7: an answer the game can't take gets a reply (p.nk) at once. With none, the page sat on "Checking…" until its 10 s timeout. */
+        const nk = (why) => { p.nk = { n: +a.n, why }; };
+        if (H.paused) nk("The game is paused. Submit again when your teacher starts it.");   // nothing counts until the teacher resumes
         else if (H.exit && !H.exit.done) exitAnswer(id, p, a);
         else if (H.redo && !H.redo.done) redoAnswer(id, p, a);
-        else if ((+p.cd || 0) > Date.now()) { /* slowing down after 2 misses in a row */ }
+        else if ((+p.cd || 0) > Date.now()) nk("Two misses in a row. Look over your work, then submit in " + Math.ceil((p.cd - Date.now()) / 1000) + " s.");   // slowing down after 2 misses in a row
+        else if (H.status !== "play") nk("The game isn't taking answers right now.");
+        else if (!p.code) nk("Set your vault code first.");
+        else if (+a.q !== p.qn || !qOf(p, p.qn)) nk("That question already moved on. Here is your next one.");
+        else if (H.opts.work !== false && !d.img) nk("Your work didn't come through. Draw on the pad, then submit again.");
         else if (H.status === "play" && +a.q === p.qn && p.code && qOf(p, p.qn) && !(H.opts.work !== false && !d.img)) {   // work required: an answer with no pad picture is not taken
             p.ta = (+p.ta || 0) + 1; p.f0 = +p.f0 || Date.now(); p.f1 = Date.now();   // effort for Student Progress: every try, first and last answer time
             const q = qOf(p, p.qn), typed = answerOf(q, a.t), ok = V.checkAnswer(q, typed), qi = p.ord[p.qn % p.ord.length];
@@ -1089,7 +1095,7 @@ function view(id, order) {
         av: p.av, lk: p.lk || "", pu: p.pu || "", dbl: p.dbl || 0, blk: p.blk || 0, ins: p.ins || 0, fw: (+p.sh || 0) > Date.now() && p.code ? +p.sh : 0, bonus: +H.bonus || 0,
         lock: +H.lock || 0, sab: H.opts.sab !== false ? 1 : 0, sbc: +p.sbc || 0, fog: +p.fog || 0, jam: +p.jam || 0, tax: taxOn(p) ? 1 : 0, mb: p.mb ? 1 : 0, sbr: p.sbr || null, sbh: p.sbh || null, so: p.so || null,
         dj: +p.dj || 0, djon: H.opts.dj !== false ? 1 : 0, djlock: H.opts.djlock ? 1 : 0, song: H.dj ? { k: H.dj.k, nm: H.dj.nm || "", at: +H.dj.at || 0 } : null, djg: p.djg || null,
-        vs: p.vs || 0, top: p.top, cb: (p.cbv = comebackRank(rank, order) ? 1 : 0), code: p.code, need: rd || ex ? false : !p.code, exit: ex ? exitView(id) : null, cd: +p.cd || 0, q: ex ? null : rd ? (rd.res[id] ? null : { n: redoN(), c: rq.c, t: rq.q, f: F.formOf(rq), ch: rq.ch || null }) : q ? Object.assign({ n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null }, medOn() ? { md: +q.lv || 2 } : {}) : null, mdp: !ex && !rd && medNeed(p) ? medTiers() : null, redo: rd ? 1 : 0, best: p.best, cr: p.cr, fb: p.fb, hk: p.hk, hit: p.hit,
+        vs: p.vs || 0, top: p.top, cb: (p.cbv = comebackRank(rank, order) ? 1 : 0), code: p.code, need: rd || ex ? false : !p.code, exit: ex ? exitView(id) : null, cd: +p.cd || 0, q: ex ? null : rd ? (rd.res[id] ? null : { n: redoN(), c: rq.c, t: rq.q, f: F.formOf(rq), ch: rq.ch || null }) : q ? Object.assign({ n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null }, medOn() ? { md: +q.lv || 2 } : {}) : null, mdp: !ex && !rd && medNeed(p) ? medTiers() : null, redo: rd ? 1 : 0, best: p.best, cr: p.cr, fb: p.fb, nk: p.nk || null, hk: p.hk, hit: p.hit,
         tm: teamsOn() ? (() => { const ts = teamScores(), at = ts.findIndex((x) => x.t === (+p.tm || 0)), me = ts[at]; p.tmc = me ? me.c : 0; return me ? { ic: me.ic, nm: me.nm, c: me.c, rank: at + 1, of: ts.length, mates: me.ids.filter((x) => x !== id).map((x) => P(x).nm) } : null; })() : null,
         targets: order.filter((x) => x.id !== id && !mates(p, x)).map((x) => ({ id: x.id, nm: x.nm, av: x.av, lk: x.lk || "", vs: x.vs || 0, c: x.c, sh: shielded(x) ? 1 : 0, g: p.g[x.id] || [], sbs: (+x.sbs || 0) > Date.now() ? 1 : 0, spy: (p.spy || {})[x.id] ? V.spyShow(x.code, p.spy[x.id]) : "" })),
         res: H.status === "done" ? results(p) : null,
