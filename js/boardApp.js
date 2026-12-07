@@ -164,8 +164,8 @@ function writer(path) {
 }
 function seen(d) { if (!d || !d.by || !d.at) return; shown = { by: d.by, at: +d.at || 0 }; if (presence) presence.saw(shown.by, shown.at); }
 function setStatus(t) {
-    const st = (t === "Live" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
-    // data-long: a message to read (not just "Live" or the first "Connecting…"); a phone gives it its own row
+    const st = (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
+    // data-long: a message to read (not just "Connected" or the first "Connecting…"); a phone gives it its own row
     const s = $("status"); if (s) { s.textContent = t; s.dataset.state = st; s.dataset.long = st === "ok" || t.startsWith("Connecting") || t.startsWith("Syncing") ? "" : "1"; }
     // The board view hides the header, so a lost connection shows as a small pill in the corner instead.
     const pill = $("connPill"); if (pill) { pill.hidden = st === "ok" || !synced; pill.textContent = st === "bad" ? "Offline \u00b7 showing the saved lesson \u00b7 reconnecting\u2026" : "Connecting\u2026"; }
@@ -2587,7 +2587,7 @@ export async function startApp(opts) {
     // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
     if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=1").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
     if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 20 s, and answer the Remote's "Check now"
-        import("./presence.js?v=6").then((m) => {
+        import("./presence.js?v=7").then((m) => {
             presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now,
                 snap: () => ({ screen: S.screen, screenName: screenName(S.screen), period: S.period, day: DK[S.day] || "", week: S.week,
                     panels: PANEL_LIST.filter(([k]) => S.tools.on[k]).map((x) => x[1]), look: [S.look.theme, S.look.bg, S.look.fx].join(" "), conn: ($("status") || {}).textContent || "" }) });
@@ -2625,7 +2625,7 @@ export async function startApp(opts) {
     // Connection, said plainly. The Remote must never look live when the board cannot follow it.
     const LOST = mode === "remote" ? "Not connected. The board will not follow. Reconnecting\u2026" : "Not connected. This screen will not follow the Remote. Reconnecting\u2026";
     let first = true, gotServer = false, cacheSince = 0, errored = false, checks = 0, misses = 0;
-    const live = () => { cacheSince = 0; errored = false; awaySince = 0; if (Date.now() - saveFailedAt > 8000) setStatus(guest ? "This device only" : "Live"); };
+    const live = () => { cacheSince = 0; errored = false; awaySince = 0; if (Date.now() - saveFailedAt > 8000) setStatus(guest ? "This device only" : "Connected"); };   // Dec 7: was "Live", which read like Live notes or a session to end
     const lost = () => { if (!guest) setStatus(LOST); };
     window.addEventListener("offline", lost);
     window.addEventListener("online", () => { if (!guest && store.kick) store.kick(); });   // back online: reconnect now, not on the SDK's next retry
