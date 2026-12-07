@@ -550,7 +550,8 @@ const slEditHref = () => "studio.html#slides/" + encodeURIComponent(S.week) + "/
 function slideTitle(s, live) {
     const t = (s.els || []).filter((e) => e.k === "bx" && e.html).sort((a, b) => b.fs - a.fs || a.y - b.y)[0];
     const fill = (m, k) => { const v = live ? live[k] : ""; return Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v); };
-    const words = t ? textOf(t.html).replace(/\{\{\s*(\w+)\s*\}\}/g, fill).split("\n").map((x) => x.trim()).filter(Boolean)[0] || "" : "";
+    // Dec 7: a vocabulary slide's hidden word is a blank line (<u> of spaces); show it as ____ so the title doesn't start with ":"
+    const words = t ? textOf(t.html.replace(/<u>[\u00a0\s]*<\/u>/g, "____")).replace(/\{\{\s*(\w+)\s*\}\}/g, fill).split("\n").map((x) => x.trim()).filter(Boolean)[0] || "" : "";
     return words.slice(0, 80) || (s.els && s.els.some((e) => e.k === "pc") ? "Picture" : "Slide");
 }
 /** Slides: the card (what is on the board) and, when open, the day's slides as pictures to tap. */
