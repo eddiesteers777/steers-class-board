@@ -176,7 +176,9 @@ function phase() {
 }
 function draw(force) {
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
-    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [r.names && r.names.length, r.taken, r.now, ci, r.title, r.stp && r.stp.n, r.lad], m && [m.nm, m.got, m.fb, m.cin, m.st, m.fl, m.ld], ST.fillBusy, ST.ladBusy]);
+    /* Only what this screen shows. Classmates joining (taken) and the teacher's Next (now) used to rebuild every page: a blink, a jump to the top, and a fresh tool. */
+    const nameSt = ph === "name" || ph === "joining";
+    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [nameSt ? [r.mode, r.per, r.names, r.taken] : 0, ph === "follow" ? r.now : 0, ci, r.title, r.stp && r.stp.n, r.lad], m && [m.nm, m.got, m.fb, m.cin, m.st, m.fl, m.ld], ST.fillBusy, ST.ladBusy]);
     if (k === sig && !force) return;
     // Keep the pad and the typed answer while the same check-in stays on screen.
     const sameCi = !force && ph === "ci" && $("padhost") && +$("padhost").dataset.q === ci.n && ($("padhost").dataset.tool || "") === (ci.tool || "");
@@ -194,8 +196,15 @@ function draw(force) {
         const nk = "s" + r.stp.n; if (ST.seenNew !== nk) { fresh = !!ST.seenNew; if (fresh) arrived("Show Steps"); ST.seenNew = nk; }
     } else if (ph === "follow" && !ST.seenNew) ST.seenNew = "-";
     const ae = document.activeElement; ST.refocus = ae && ae.dataset && ae.dataset.bi != null ? +ae.dataset.bi : -1;
-    const main = $("main"); main.textContent = "";
+    const main = $("main"), keepY = ph === lastPh && !fresh ? window.scrollY : -1; lastPh = ph;
+    main.style.minHeight = keepY > 0 ? main.offsetHeight + "px" : ""; main.textContent = "";
     const card = el("section", "pcard" + (fresh ? " lnfresh" : "")); main.append(card);
+    paint(card, ph, r, m, ci);
+    /* Same screen, new words: stay where the student was reading. */
+    if (keepY > 0) { main.style.minHeight = ""; if (Math.abs(window.scrollY - keepY) > 1) window.scrollTo(0, keepY); }
+}
+let lastPh = "";
+function paint(card, ph, r, m, ci) {
     if (ph === "code") return codeStep(card);
     if (ph === "gone") { card.append(el("h1", null, "Live notes are over"), el("p", "plead", "Nice work today. You can close this tab.")); return; }
     if (ph === "wait") { card.classList.add("lnwait"); card.append(el("div", "lnpulse"), el("h1", null, "Waiting for your teacher"), el("p", "plead", "Keep this page open. You'll join as soon as live notes start."), el("p", "pnote", "Code " + ST.code), btn("pbtn ghost", "Use a different code", () => { stopAll(); ST.code = ""; ST.waiting = false; store.set("code", ""); draw(true); })); return; }
