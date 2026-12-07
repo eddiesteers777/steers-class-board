@@ -428,6 +428,18 @@
                 for (let i = 0; i < 5; i++) if (schoolDay(addDays(m, i))) return m;
             return null;
         }
+        // Which Monday the "This week" strip is about: on a weekend, the coming week.
+        function glanceMonday(t) { const w = new Date(t + "T12:00").getDay(); return mondayOf(w === 6 ? addDays(t, 2) : w === 0 ? addDays(t, 1) : t); }
+        // That week's plan from Plan the Week (plans/<week id>), found by its Monday in weekfiles/index or the saved weeks.
+        let wkPlan = { mon: null, id: null, data: null }, wkPlanUn = null, canWatch = false;
+        function watchWeekPlan(mon) {
+            if (!canWatch) return;
+            const hit = (coIndex.weeks || []).find((w) => w && w.monday === mon) || WEEKS.find((w) => w.monday === mon), id = hit ? hit.id : null;
+            if (wkPlan.mon === mon && wkPlan.id === id) return;
+            if (wkPlanUn) { try { wkPlanUn(); } catch { /* gone */ } wkPlanUn = null; }
+            wkPlan = { mon, id, data: null };
+            if (id) wkPlanUn = store.watch("plans/" + id, (s) => { if (s.pending || wkPlan.id !== id) return; wkPlan.data = (s.exists && s.data) || null; glance(); }, () => {});
+        }
         function glance() {
             const t = todayFn(), G = $("glance"); G.textContent = "";
             if (PACK !== "calera") {
@@ -453,20 +465,33 @@
             if (q) tile(daysLeftInNineWeeks(t) + " days", "left in the " + ORD[q.n] + " " + TERM_NAME + " (ends " + short(q.end, { month: "short", day: "numeric" }) + ")");
             const nb = nextBreak(t);
             if (nb) tile(nb.ev.text, (nb.ev.start === nb.ev.end ? short(nb.ev.start, { weekday: "short", month: "short", day: "numeric" }) : short(nb.ev.start, { month: "short", day: "numeric" }) + " to " + short(nb.ev.end, { month: "short", day: "numeric" })) + " · " + nb.days + " school day" + (nb.days === 1 ? "" : "s") + " until then");
-            // This week, per class: unit or focus from the Planner, else the Library label; teaching marks from Standards.
-            const mon = mondayOf(t), wk = WEEKS.find((w) => w.monday === mon), lib = wk && LIBRARY[wk.id] && LIBRARY[wk.id].units || {};
-            const box = el("div", "hm-week"); box.appendChild(el("h2", null, "This week"));
-            const unitOf = (id) => (plans && plans.weeks && plans.weeks[mon] && plans.weeks[mon].c && plans.weeks[mon].c[id]) || lib[id] || "";
+            // This week, per class (Dec 6 fix): the week's own plan from Plan the Week comes first (its topic and standards),
+            // then the Planner unit and the Library label. Teaching marks from Standards are only a fallback when the week has
+            // no plan, because old marks pile up (8.25 marked by hand in November still said "Teaching" in December).
+            // On a Saturday or Sunday the strip is about the coming week, not the one that just ended.
+            const mon = glanceMonday(t), wk = WEEKS.find((w) => w.monday === mon), lib = wk && LIBRARY[wk.id] && LIBRARY[wk.id].units || {};
+            watchWeekPlan(mon);
+            const wp = wkPlan.mon === mon && wkPlan.data && wkPlan.data.classes ? wkPlan.data : null, pc = (id) => (wp && wp.classes[id]) || null;
+            const ahead = mon > mondayOf(t);
+            const box = el("div", "hm-week"); box.appendChild(el("h2", null, ahead ? "Next week (" + short(mon, { month: "short", day: "numeric" }) + ")" : "This week"));
+            const unitOf = (id) => (plans && plans.weeks && plans.weeks[mon] && plans.weeks[mon].c && plans.weeks[mon].c[id]) || (pc(id) && String(pc(id).topic || "").trim()) || lib[id] || "";
+            const stdsOf = (id) => { const c = pc(id); return c && Array.isArray(c.standards) ? c.standards.map((x) => (x && typeof x === "object" ? x.code : x)).filter(Boolean) : []; };
+            const href = wp && wkPlan.id ? "plan.html?week=" + encodeURIComponent(wkPlan.id) : "planner.html?view=week&date=" + mon;
             const noUnits = !CLS.some(([id]) => unitOf(id));   // Dec 6 audit: one line, not "No unit set yet" on every class
-            if (noUnits) { const nu = el("p", "hm-nounit"); nu.append("No units set for this week. "); const a = el("a", null, "Set them in the Planner"); a.href = "planner.html?view=week&date=" + mon; nu.append(a); box.appendChild(nu); }
+            if (noUnits && !wp) { const nu = el("p", "hm-nounit"); nu.append("No plan or units set for this week. "); const a = el("a", null, "Plan the week"); a.href = "plan.html"; nu.append(a); box.appendChild(nu); }
             const row = el("div", "hm-weekrow");
             CLS.forEach(([id, label]) => {
-                const c = el("a", "hm-wk"); c.href = "planner.html?view=week&date=" + mon;
+                const c = el("a", "hm-wk"); c.href = href;
                 c.appendChild(el("i", null, label));
                 const unit = unitOf(id);
                 if (unit || !noUnits) c.appendChild(el("b", unit ? null : "none", unit || "No unit set yet"));
-                const teach = Object.entries((progress && progress[id]) || {}).filter(([, v]) => v && v.s === "teaching").map(([k]) => k);
-                c.appendChild(el("span", null, teach.length ? "Teaching " + teach.slice(0, 4).join(", ") + (teach.length > 4 ? "…" : "") : (progress ? "No standards marked teaching" : "")));
+                const std = stdsOf(id);
+                if (std.length) c.appendChild(el("span", null, "Standards " + std.join(", ")));
+                else if (wp) c.appendChild(el("span", null, "No standards picked in the plan"));
+                else {
+                    const teach = Object.entries((progress && progress[id]) || {}).filter(([, v]) => v && v.s === "teaching").map(([k]) => k);
+                    c.appendChild(el("span", null, teach.length ? "Teaching " + teach.slice(0, 4).join(", ") + (teach.length > 4 ? "…" : "") : (progress ? "No standards marked teaching" : "")));
+                }
                 row.appendChild(c);
             });
             box.appendChild(row); G.appendChild(box);
@@ -552,8 +577,9 @@
                 P.append((t ? "Marked taught after the quiz: " + t + ". " : "") + (g ? "Marked teaching this week: " + g + ". " : ""));
                 const a = el("a", null, "Change on Standards"); a.href = "standards.html"; P.append(a); P.hidden = false;
             }).catch(() => {});
-            watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; if (ABS) ABS.setWeeks(WEEKS); pickWeek(); coRefresh(); statuses(todayIso); render(); });
-            store.watch("weekfiles/index", (s) => { if (s.pending) return; coIndex = (s.exists && s.data) || { weeks: [] }; coRefresh(); statuses(todayIso); }, () => {});
+            canWatch = true;
+            watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; if (ABS) ABS.setWeeks(WEEKS); pickWeek(); coRefresh(); statuses(todayIso); render(); glance(); });
+            store.watch("weekfiles/index", (s) => { if (s.pending) return; coIndex = (s.exists && s.data) || { weeks: [] }; coRefresh(); statuses(todayIso); glance(); }, () => {});
             store.watch("settings/closeout", (s) => { if (s.pending) return; coSet = (s.exists && s.data) || {}; coRefresh(); statuses(todayIso); }, () => {});
             // Weekly Google Drive backup (account.html, js/backup.js): a reminder once the last one is a week old.
             // Site colors from the account: a newer choice made on another device wins over this device's.
