@@ -21,7 +21,7 @@ import { loadStdBank, inClass, KIND as SB_KIND, WEEK_ID as SB_WEEK, WEEK_LABEL a
 import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures } from "./figures.js?v=4";
-import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=4";
+import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=5";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");

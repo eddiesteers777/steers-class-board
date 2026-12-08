@@ -83,7 +83,7 @@ let BANK = null, bankAsked = false, madeKey = "", MADE = [], BANKF = null, FRESH
 let bankP = null;   // resolves when the bank files are in (Bronze / Silver / Gold waits for it when a room opens)
 function wantBank() {
     if (bankAsked) return bankP; bankAsked = true;
-    import("./freshAll.js?v=3").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
+    import("./freshAll.js?v=4").then((m) => { FRESH = m; panelSig = ""; drawLivePanel(true); }, () => {});
     return (bankP = Promise.all(["g7", "g8", "alg1"].map((f) => import("../data/stdbank/" + f + ".js?v=6").then((m) => m.default.items, () => [])))
         .then((files) => { const m = new Map(); files.forEach((l) => l.forEach((x) => { if (x && x.id) m.set(x.id, x); })); BANK = m; BANKF = { g7: files[0], g8: files[1], alg1: files[2] }; madeKey = ""; panelSig = ""; drawLivePanel(true); }));
 }
