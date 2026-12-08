@@ -58,7 +58,7 @@ export function mountPhoneScan(ctx) {
             b.append(el("b", null, k), el("span", null, n ? "✓ " + n + (n === 1 ? " page" : " pages") + " this week" : "none yet"));
             b.dataset.name = k; grid.append(b);
         }
-        wrap.append(grid, el("p", "ps-mute", "Counts are pages filed since " + ctx.fmtDate(S.from) + " (this week and last)."));
+        wrap.append(grid, el("p", "ps-mute", "Counts are pages filed in this school week and last week (since " + ctx.fmtDate(S.from) + ")."));
         card(wrap);
     }
 

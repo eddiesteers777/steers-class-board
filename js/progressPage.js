@@ -7,20 +7,23 @@
    ?demo fills a this-tab store with made-up students (js/progressDemo.js) and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=4";
+import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=5";
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import * as R from "./readiness.js?v=1";
 import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=2";
-import * as AA from "./acapAssign.js?v=11";
-import * as K from "./checks.js?v=5";
+import * as AA from "./acapAssign.js?v=18";
+import * as K from "./checks.js?v=12";
 import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
 import * as AF from "./acapFormats.js?v=3";
-import { matchRoster } from "./progress.js?v=4";
+import { matchRoster } from "./progress.js?v=5";
 import { perKey } from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=77";
-import { cleanItem as C_clean } from "./assignCore.js?v=19";
+import { shortNames, mathText } from "./vaultCore.js?v=77";
+import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
+const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
+const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
+import { cleanItem as C_clean } from "./assignCore.js?v=27";
 import * as AP from "./acapPrior.js?v=1";
 
 const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
@@ -53,7 +56,7 @@ export async function mountProgress() {
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     if (demo) { const { seedDemo } = await import("./progressDemo.js?v=1"); await seedDemo(store); }
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading (each document once; the page reads, never writes) ----------
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
@@ -91,7 +94,7 @@ export async function mountProgress() {
     function model() {
         const cls = CLS[S.period], C = STANDARDS[cls] || { standards: [], units: [] }, codes = new Set(C.standards.map((s) => s.code));
         const imports = [...D.imports.values()].filter(Boolean), vrIds = new Set(imports.filter((i) => i.source === "Vault Raid" || i.source === "Assignment").map((i) => String(i.id).replace(/^vr/, "")));
-        const details = [...D.details.values()].filter(Boolean).map((g) => Object.assign({}, g, { vr: vrIds.has(g.id), qs: (g.qs || []).map((q) => Object.assign({}, q, { std: stdIn(q.c, codes) })) }));
+        const details = [...D.details.values()].filter((g) => g && !g.removed).map((g) => Object.assign({}, g, { vr: vrIds.has(g.id), qs: (g.qs || []).map((q) => Object.assign({}, q, { std: stdIn(q.c, codes) })) }));
         const cut = +$("cut").value;
         const P = buildProgress({ roster: (D.rosters[S.period] || []).map((n) => String(n).slice(0, 60)), codes, imports, results: D.results, details, tally: [...D.tally.values()], period: S.period, cut });
         const order = []; C.units.forEach((u) => u.standards.forEach((x) => { if (!order.includes(x.code)) order.push(x.code); })); C.standards.forEach((s) => { if (!order.includes(s.code)) order.push(s.code); });
@@ -118,13 +121,14 @@ export async function mountProgress() {
         if (D.index == null || D.pindex == null || [...D.imports.values()].some((x) => x === null)) { out.replaceChildren(skeleton()); return; }
         const M = model(), withData = M.P.students.filter((r) => r.sets.length || r.effort.games || r.games.played);
         out.replaceChildren();
+        const oldOrder = document.getElementById("pgOrderF"); if (oldOrder) oldOrder.remove();   // Dec 5 audit: Order lives in the settings row only on Students
         if (!(D.rosters[S.period] || []).length) out.appendChild(empty("No class list for " + S.period + " period yet.", "Progress joins every score to a roster name. Add the class on the Rosters page first.", "Open Rosters", "rosters.html"));
         else if (!withData.length) out.appendChild(empty("No results for " + S.period + " period yet.", "Bring in a quiz, exit ticket or app report on Class Data, or play Vault Raid with “Save results to Class Data” on. Progress builds from there.", "Open Class Data", "data.html"));
         else ({ today, class: classView, students, ready: readiness, questions }[S.view] || today)(out, M);
     }
     const skeleton = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; };
     function empty(h, p, label, href) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); const a = el("a", "btn go", label); a.href = href; box.appendChild(a); return box; }
-    const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code); return s ? short(s.text, 90) : ""; };
+    const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code); return s ? s.text : ""; };   // Dec 5: the full standard, not cut mid-phrase
     const chip = (text, cls) => el("span", "pgChip " + (cls || ""), text);
     const nameBtn = (M, s) => { const b = el("button", "pgName", s); b.type = "button"; b.onclick = () => openKid(M, s); return b; };
 
@@ -153,7 +157,7 @@ export async function mountProgress() {
                 card.appendChild(el("p", "pgProfile", g.who.length + (g.who.length === 1 ? " student" : " students") + ", averaging " + pct(g.avg) + " on " + g.code + ". This is the lowest standard for each of them."));
                 const step = el("div", "pgNext"); step.appendChild(el("b", null, "Next step"));
                 step.appendChild(el("p", null, "Pull them for 10 minutes. Reteach " + g.code + " with one worked example, then have them do one on their own while you watch."));
-                if (g.q) { const q = el("p", "pgQ"); q.append(el("span", null, "Most missed: “" + short(g.q.q, 120) + "” (answer " + g.q.a + ")"), g.q.w ? el("small", null, "Common wrong answer: " + g.q.w.y + " (" + g.q.w.n + ")") : ""); step.appendChild(q); }
+                if (g.q) { const q = el("p", "pgQ"); q.append(el("span", null, "Most missed: “" + short(plainQ(g.q.q), 120) + "” (answer " + plainQ(g.q.a) + ")"), g.q.w ? el("small", null, "Common wrong answer: " + plainQ(g.q.w.y) + " (" + g.q.w.n + ")") : ""); step.appendChild(q); }
                 card.appendChild(step);
             } else if (g.kind === "mixed") {
                 head.append(el("span", "pgGNum", "Group " + (gi + 1)), el("h3", null, "Mixed needs"));
@@ -201,25 +205,27 @@ export async function mountProgress() {
             row.appendChild(body); out.appendChild(row);
         });
 
-        out.appendChild(el("h2", null, "Class accuracy over time"));
+        // Dec 5 re-audit: on a wide screen the chart and weekly practice sit side by side instead of a half-empty row each
+        const duo = el("div", "pgDuo"), colA = el("section", "pgDuoA"), colB = el("section", "pgDuoB"); duo.append(colA, colB); out.appendChild(duo);
+        colA.appendChild(el("h2", null, "Class accuracy over time"));
         const over = standardOverTime(P.students).sort((a, b) => M.order.indexOf(a.code) - M.order.indexOf(b.code));
         const sel = el("select"), lab = el("label", "field"); lab.append(el("span", null, "Show"), sel);
         const o0 = el("option", null, "Every scored set (class average)"); o0.value = ""; sel.appendChild(o0);
         over.forEach((x) => { const o = el("option", null, x.code + " · " + short(stdLine(M, x.code), 60)); o.value = x.code; sel.appendChild(o); });
         sel.value = over.some((x) => x.code === S.std) ? S.std : ""; sel.onchange = () => { S.std = sel.value; draw(); };
-        out.appendChild(lab);
+        colA.appendChild(lab);
         let pts;
         if (!S.std) {
             const by = new Map(); P.students.forEach((r) => r.sets.forEach((x) => { const k = x.id; if (!by.has(k)) by.set(k, { d: x.d, title: x.title, vs: [] }); by.get(k).vs.push(x.v); }));
             pts = [...by.values()].sort((a, b) => a.d.localeCompare(b.d)).map((x) => ({ d: x.d, v: x.vs.reduce((s, v) => s + v, 0) / x.vs.length, label: x.title + " · " + x.vs.length + " students" }));
         } else pts = (over.find((x) => x.code === S.std) || { pts: [] }).pts.map((p) => ({ d: p.d, v: p.v, label: p.n + " scores" }));
-        const card = el("div", "pgCard"); card.appendChild(pts.length ? lineChart(pts, { cut, title: S.std ? "Class accuracy on " + S.std : "Class average on each set" }) : el("p", "sub", "Nothing scored yet.")); out.appendChild(card);
-        if (pts.length >= 4) { const h = Math.floor(pts.length / 2), avg = (a) => a.reduce((s, p) => s + p.v, 0) / a.length, a1 = avg(pts.slice(0, h)), a2 = avg(pts.slice(h)); out.appendChild(el("p", "pgTrend", "Earlier half: " + pct(a1) + ". Later half: " + pct(a2) + ". " + (a2 - a1 >= 0.03 ? "Going up." : a1 - a2 >= 0.03 ? "Going down." : "About the same."))); }
+        const card = el("div", "pgCard"); card.appendChild(pts.length ? lineChart(pts, { cut, title: S.std ? "Class accuracy on " + S.std : "Class average on each set" }) : el("p", "sub", "Nothing scored yet.")); colA.appendChild(card);
+        if (pts.length >= 4) { const h = Math.floor(pts.length / 2), avg = (a) => a.reduce((s, p) => s + p.v, 0) / a.length, a1 = avg(pts.slice(0, h)), a2 = avg(pts.slice(h)); colA.appendChild(el("p", "pgTrend", "Earlier half: " + pct(a1) + ". Later half: " + pct(a2) + ". " + (a2 - a1 >= 0.03 ? "Going up." : a1 - a2 >= 0.03 ? "Going down." : "About the same."))); }
 
-        out.appendChild(el("h2", null, "Practice each week"));
+        colB.appendChild(el("h2", null, "Practice each week"));
         const fid = fidelity(P.details, P.students);
-        if (!fid.weeks.length) out.appendChild(el("p", "sub", "Shows once a Vault Raid game is saved with results on."));
-        else { const t = el("div", "pgWeeks"); fid.weeks.forEach((w) => { const c = el("div", "pgWeek"); c.append(el("b", null, String(w.per)), el("span", null, "questions per student"), el("small", null, "Week of " + fmtDay(w.wk) + " · " + w.games + (w.games === 1 ? " game" : " games") + " · " + w.kids + " played")); t.appendChild(c); }); out.appendChild(t); }
+        if (!fid.weeks.length) colB.appendChild(el("p", "sub", "Shows once a Vault Raid game is saved with results on."));
+        else { const t = el("div", "pgWeeks"); fid.weeks.forEach((w) => { const c = el("div", "pgWeek"); c.append(el("b", null, String(w.per)), el("span", null, "questions per student"), el("small", null, "Week of " + fmtDay(w.wk) + " · " + w.games + (w.games === 1 ? " game" : " games") + " · " + w.kids + " played")); t.appendChild(c); }); colB.appendChild(t); }
     }
 
     // ---------- Students: one row each, tap for the full record ----------
@@ -227,7 +233,10 @@ export async function mountProgress() {
         const { P, cut } = M;
         const bar = el("div", "pgBarRow"), sel = el("select"), lab = el("label", "field"); lab.append(el("span", null, "Order"), sel);
         [["need", "Needs help first"], ["growth", "Most growth first"], ["name", "Name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; sel.appendChild(o); });
-        sel.value = S.sort; sel.onchange = () => { S.sort = sel.value; draw(); }; bar.appendChild(lab); out.appendChild(bar);
+        sel.value = S.sort; sel.onchange = () => { S.sort = sel.value; draw(); };
+        // Dec 5 audit: one aligned settings row. With the Students shell, Order sits beside Needs help below.
+        const tools = document.querySelector(".sxtools"); lab.id = "pgOrderF";
+        if (tools) tools.prepend(lab); else { bar.appendChild(lab); out.appendChild(bar); }
         const list = P.students.slice();
         const g = (r) => (r.target ? r.target.earned : -1);
         if (S.sort === "need") list.sort((a, b) => b.weak.length - a.weak.length || (a.current ?? 2) - (b.current ?? 2));
@@ -242,16 +251,16 @@ export async function mountProgress() {
             if (r.excelling) flags.appendChild(chip("stretch", "ok"));
             if (r.idle) flags.appendChild(chip("not solving lately", "bad"));
             who.appendChild(flags);
-            const trend = el("div", "pgRowTrend"); trend.appendChild(sparkline(r.sets.map((x) => x.v), r.s + " scores"));
-            trend.appendChild(el("small", null, r.sets.length ? pct(r.baseline) + " → " + pct(r.current) : "no scores yet"));
+            const trend = el("div", "pgRowTrend"); if (r.sets.length > 1) trend.appendChild(sparkline(r.sets.map((x) => x.v), r.s + " scores"));   // Dec 5 re-audit: no empty box for one score
+            trend.appendChild(el("small", null, r.sets.length > 1 ? pct(r.baseline) + " → " + pct(r.current) : r.sets.length ? "1 score so far: " + pct(r.current) : "no scores yet"));
             const goal = el("div", "pgRowGoal");
             if (r.target) { goal.appendChild(meter(r.target.earned, r.target.need, r.s + " progress to target")); goal.appendChild(el("small", null, r.target.top ? "At the top already" : r.target.earned >= r.target.need ? "Target met: +" + r.target.earned + " points" : r.target.earned + " of " + r.target.need + " points to target")); }
             else goal.appendChild(el("small", null, r.sets.length ? (3 - r.sets.length) + " more " + (3 - r.sets.length === 1 ? "set" : "sets") + " to set a target" : ""));
             // Dec 2 (audit fix 15): the weakest standard is a quiet tint, not a solid red tag on every row.
             const need = el("div", "pgRowNeed"); need.title = "Lowest standard on the latest scores";
-            need.appendChild(r.weak.length ? el("span", "pgBand soft", r.weak[0].code + " · " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand soft ok", "None below " + pct(cut)) : el("small", null, "No standard scores"));
+            need.appendChild(r.weak.length ? el("span", "pgBand soft", "Lowest: " + r.weak[0].code + " · " + pct(r.weak[0].latest)) : r.stds.length ? el("span", "pgBand soft ok", "None below " + pct(cut)) : el("small", null, "No standard scores"));
             const eff = el("div", "pgRowEff"), e = r.effort;
-            eff.appendChild(el("small", null, e.games ? e.tries + " tries · " + (e.missed ? "fixed " + e.fixed + " of " + e.missed + " misses" : "no misses") : r.games.played ? r.games.played + " games, no effort detail" : "–"));
+            eff.appendChild(el("small", null, e.games ? e.tries + " tries · " + (e.missed ? "fixed " + e.fixed + " of " + e.missed + " misses" : "no misses") : r.games.played ? r.games.played + (r.games.played === 1 ? " game" : " games") + ", no effort detail" : "–"));
             eff.appendChild(el("small", null, "Solved " + (r.lastSolve ? fmtDay(r.lastSolve) : "–") + " · seen " + (r.lastSeen ? fmtDay(r.lastSeen) : "–")));
             row.append(who, trend, goal, need, eff); box.appendChild(row);
         });
@@ -297,7 +306,7 @@ export async function mountProgress() {
             focus.forEach((f, k) => {
                 const card = el("section", "pgGroup rdFocus"), head = el("div", "pgGHead");
                 head.append(el("span", "pgGNum", "#" + (k + 1)), el("h3", null, f.code + (f.critical ? " ★" : "")), chip(f.cat.name));
-                card.append(head, el("p", "pgGText", short(f.text, 140)));
+                card.append(head, el("p", "pgGText", f.text));
                 card.appendChild(el("p", "pgProfile", f.notyet + " Not Yet · " + f.developing + " Developing · " + f.secure + " Secure · about " + (Math.round(f.cat.per * 10) / 10) + " of " + bp.total + " points per standard in this category"));
                 const who = el("div", "pgWho");
                 [...RD.entries()].filter(([, x]) => x).map(([s, x]) => ({ s, r: x.rows.find((y) => y.code === f.code) })).filter((y) => y.r && (y.r.state === "notyet" || y.r.state === "developing")).sort((a, b) => a.r.latest - b.r.latest)
@@ -471,11 +480,26 @@ export async function mountProgress() {
         games.forEach((g) => { const o = el("option", null, fmtDay(g.date) + " · " + g.title); o.value = g.id; sel.appendChild(o); });
         if (!games.some((g) => g.id === S.game)) S.game = games[0].id; sel.value = S.game; sel.onchange = () => { S.game = sel.value; draw(); };
         out.appendChild(lab);
+        // Dec 6 (glitch audit cleanup): take a test or mistaken record off this list (tap twice). Scores in Class Data
+        // and the assignment itself are not touched; delete those on their own pages.
+        const rm = el("button", "btn ghost sm", "Remove this record"); rm.type = "button";
+        rm.title = "Takes this record off the Questions list. It doesn't change Class Data, grades or the assignment.";
+        rm.onclick = async () => {
+            if (rm.dataset.sure !== "1") { rm.dataset.sure = "1"; rm.textContent = "Tap again to remove it"; return; }
+            rm.disabled = true; const id = S.game;
+            try {
+                D.pindex = (D.pindex || []).filter((x) => x && x.id !== id);
+                await store.save("progress/index", { games: D.pindex, at: Date.now() });
+                await store.save("progress/g_" + id, { removed: true, at: Date.now() });
+                D.details.delete(id); S.game = ""; soon();
+            } catch (e) { rm.disabled = false; rm.textContent = "Couldn't remove (" + ((e && e.code) || "connection") + ")"; }
+        };
+        out.appendChild(rm);
         const g = games.find((x) => x.id === S.game), H = heatmap(g, D.rosters[S.period] || []);
-        const key = el("div", "pgKey"); [["ok", "✓ right first try"], ["mid", "↻ fixed after a miss"], ["low", "✗ missed"]].forEach(([k, t]) => { const s = el("span"); s.append(el("i", "b-" + k), document.createTextNode(t)); key.appendChild(s); }); key.appendChild(el("span", null, "Small number = steps used")); out.appendChild(key);
+        const key = el("div", "pgKey"); [["ok", "✓ right first try"], ["mid", "↻ fixed after a miss"], ["low", "✗ missed"]].forEach(([k, t]) => { const s = el("span"); s.append(el("i", "b-" + k), document.createTextNode(t)); key.appendChild(s); }); key.appendChild(el("span", null, "Small number = Show Steps used (none shown = no steps)")); out.appendChild(key);
         const wrap = el("div", "gridwrap pgHeatWrap"), T = el("table", "pgHeat"), hr = el("tr");
         hr.appendChild(el("th", "pgHN", "Student"));
-        H.qs.forEach((q, k) => { const th = el("th"); th.title = q.q + "  Answer: " + q.a; th.append(el("b", null, "Q" + (k + 1)), el("small", null, pct(q.n ? q.ok / q.n : null))); if (q.std) th.appendChild(el("small", null, q.std)); hr.appendChild(th); });
+        H.qs.forEach((q, k) => { const th = el("th"); th.title = plainQ(q.q) + "  Answer: " + plainQ(q.a); th.append(el("b", null, "Q" + (k + 1)), el("small", null, pct(q.n ? q.ok / q.n : null))); if (q.std) th.appendChild(el("small", null, q.std)); hr.appendChild(th); });
         hr.appendChild(el("th", null, "Right")); T.appendChild(hr);
         H.rows.forEach((r) => {
             const tr = el("tr"), n = el("th", "pgHN"); n.appendChild(nameBtn(M, r.s)); tr.appendChild(n);
@@ -483,11 +507,11 @@ export async function mountProgress() {
             tr.appendChild(el("td", "num", r.right + "/" + r.tried)); T.appendChild(tr);
         });
         const fr = el("tr"); fr.appendChild(el("th", "pgHN", "Most common wrong answer"));
-        H.qs.forEach((q) => fr.appendChild(el("td", "pgHW", q.w && q.w[0] ? q.w[0].y : ""))); fr.appendChild(el("td")); T.appendChild(fr);
+        H.qs.forEach((q) => { const td = el("td", "pgHW"); if (q.w && q.w[0]) td.append(fig(q.w[0].y)); fr.appendChild(td); }); fr.appendChild(el("td")); T.appendChild(fr);
         wrap.appendChild(T); out.appendChild(wrap);
         out.appendChild(el("h3", null, "The questions, hardest first"));
         const ol = el("ol", "pgQs");
-        H.qs.forEach((q) => { const li = el("li"); li.append(el("b", null, q.q), el("span", null, "Answer: " + q.a + " · " + q.ok + " of " + q.n + " right first try" + (q.std ? " · " + q.std : ""))); if (q.w && q.w.length) li.appendChild(el("small", null, "Wrong answers seen: " + q.w.map((w) => w.y + " (" + w.n + ")").join(", "))); ol.appendChild(li); });
+        H.qs.forEach((q) => { const li = el("li"); const qb = el("b"); qb.append(fig(q.q)); const an = el("span"); an.append("Answer: ", fig(q.a), " · " + q.ok + " of " + q.n + " right first try" + (q.std ? " · " + q.std : "")); li.append(qb, an); if (q.w && q.w.length) { const sm = el("small", null, "Wrong answers seen: "); q.w.forEach((w, k) => sm.append(k ? ", " : "", fig(w.y), " (" + w.n + ")")); li.appendChild(sm); } ol.appendChild(li); });
         out.appendChild(ol);
         out.appendChild(el("p", "sub", "Only Vault Raid keeps each student's answers. Team review games (Jeopardy-style boards, Rapid Fire and the rest) save team scores, so they count toward games played and wins only."));
     }
@@ -543,7 +567,7 @@ export async function mountProgress() {
             e.perGame.slice().reverse().forEach((x) => { const tr = el("tr"); [fmtDay(x.d) + " · " + x.title, x.first, x.right, x.fixed, x.steps, x.mins || "–"].forEach((v, i) => tr.appendChild(el("td", i ? "num" : null, String(v)))); tb.appendChild(tr); });
             const w = el("div", "gridwrap"); w.appendChild(tb); dlg.appendChild(w);
         }
-        dlg.appendChild(el("p", "sub", "Games played: " + r.games.played + (r.games.wins ? " · wins: " + r.games.wins : "") + " · last solved " + fmtDay(r.lastSolve) + " · last seen " + fmtDay(r.lastSeen) + "."));
+        dlg.appendChild(el("p", "sub", "Games played: " + Math.max(r.games.played || 0, (r.effort && r.effort.games) || 0) + (r.games.wins ? " · wins: " + r.games.wins : "") + " · last solved " + fmtDay(r.lastSolve) + " · last seen " + fmtDay(r.lastSeen) + "."));
 
         const b = r.behavior;
         const papers = el("p", "sub"), a = el("a", null, "Open " + r.s.split(" ")[0] + "'s folder of scanned papers"); a.href = "work.html?kid=" + encodeURIComponent(r.s) + "&per=" + encodeURIComponent(S.period);
@@ -563,7 +587,7 @@ export async function mountProgress() {
         x.cats.forEach((c) => {
             const row = el("div", "rdKCat"), bar = el("div", "rdBar");
             [["secure", "s"], ["developing", "d"], ["notyet", "n"], ["none", "0"]].forEach(([k, z]) => { if (!c[k]) return; const i = el("i", "rd-" + z); i.style.flexGrow = c[k]; bar.appendChild(i); });
-            row.append(el("b", null, c.name), el("small", null, c.pts + " of " + x.bp.total + " pts · " + c.secure + " Secure, " + c.developing + " Developing, " + c.notyet + " Not Yet, " + c.none + " not checked"), bar);
+            row.append(el("b", null, c.name), el("small", null, "worth " + c.pts + " of " + x.bp.total + " test points · " + c.secure + " Secure, " + c.developing + " Developing, " + c.notyet + " Not Yet, " + c.none + " not checked"), bar);
             cats.appendChild(row);
         });
         dlg.appendChild(cats);
@@ -577,7 +601,7 @@ export async function mountProgress() {
             if (!s) { card.appendChild(el("p", null, x.rows.some((y) => y.state !== "none") ? "Nothing below Secure among the standards scored so far." : "Nothing scored yet. A Monday diagnostic, a tagged Class Data set or a standards-bank Vault Raid game fills this in.")); return; }
             const h = el("div", "pgGHead"); h.append(el("h3", null, s.code + (s.critical ? " ★" : "")), el("span", "pgBand rdb-" + (s.state === "notyet" ? "n" : "d"), R.STATE_WORD[s.state] + " " + pct(s.latest)));
             if (list.length > 1) h.appendChild(el("small", "rdOf", "Suggestion " + (k + 1) + " of " + list.length));
-            card.append(h, el("p", "pgGText", short(s.text, 220)), el("p", "pgProfile", R.whyLine(s, x.bp.total)));
+            card.append(h, el("p", "pgGText", s.text), el("p", "pgProfile", R.whyLine(s, x.bp.total)));
             const calc = R.calcOf(M.cls, s.code); if (calc) card.appendChild(el("p", "pgProfile", "Calculator on ACAP for this standard: " + ({ yes: "yes", no: "no (practise without one)", neutral: "either way" }[calc])));
             card.appendChild(el("p", "pgProfile", "Approve makes a Practice assignment for " + r.s + " only: 5 right from the standards bank (" + (s.state === "notyet" ? "On-ramp and On level" : "On level and Stretch") + " problems), worked steps after a miss. It counts toward the lock."));
             const row = el("div", "rdBtns"), msg = el("p", "rdMsg"); msg.setAttribute("role", "status");

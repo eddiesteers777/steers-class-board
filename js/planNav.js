@@ -53,7 +53,7 @@ const CSS = `
 .pn-sub[hidden]{display:none}
 .pn-seg{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--s-tint,#EEF1F6)}
 .pn-seg a{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px;border-radius:9px;font-weight:600;font-size:14.5px;color:var(--c-mute,#55627F);text-decoration:none;white-space:nowrap}
-.pn-seg a i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--k-glass-line,#D5DCE9);color:var(--c-ink,#0E1B3A)}
+.pn-seg a i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:999px;font-size:12px;font-weight:700;background:var(--k-glass-line,#D5DCE9);color:var(--c-ink,#0E1B3A)}
 .pn-seg a i.ok{background:var(--k-ok-bg,#E4F6EC);color:var(--k-ok-ink,#1E7A4C)}
 .pn-seg a i svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .pn-seg a[aria-current]{background:var(--c-surface,#fff);color:var(--c-ink,#0E1B3A);box-shadow:0 1px 3px rgba(0,0,0,.12)}

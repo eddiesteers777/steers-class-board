@@ -7,7 +7,7 @@
 import { WEEKS as PUBLISHED, PACK } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 import { extract, norm, KINDS, saveBankWeek } from "./bank.js?v=2";
-import { rich } from "./weekSheets.js?v=68";
+import { rich } from "./weekSheets.js?v=69";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { loadStdBank, inClass, coverage, LEVELS, WEEK_ID, WEEK_LABEL, KIND } from "./stdBank.js?v=7";
 import { byGrade } from "./courseOrder.js?v=1";
@@ -132,7 +132,7 @@ function drawCoverage() {
         const ul = el("ul", "bk-covlist");
         rows.forEach((r) => {
             const li = el("li", r.bank + r.weeks ? "" : "none"), b = el("button", "bk-covbtn"); b.type = "button";
-            b.appendChild(el("b", null, r.code + (r.critical ? " *" : ""))); b.appendChild(el("span", null, short(r.text, 70)));
+            b.appendChild(el("b", null, r.code + (r.critical ? " *" : ""))); b.appendChild(el("span", null, r.text));
             b.appendChild(el("em", null, r.bank + r.weeks ? r.bank + " bank" + (r.weeks ? " · " + r.weeks + " from weeks" : "") : "None yet"));
             b.title = r.code + ": " + r.text; if (!(r.bank + r.weeks)) b.disabled = true;
             b.onclick = () => { $("fCls").value = cls; fillStd(); $("fWeek").value = ""; $("fStd").value = [...$("fStd").options].some((o) => o.value === r.code) ? r.code : ""; shown = PAGE; draw(); $("count").scrollIntoView({ behavior: "smooth" }); };
@@ -190,7 +190,7 @@ const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
     uid = user.uid || "";
-    $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     status(demo ? "This device only" : "Live", "ok");
     rebuild(); drawClaude();
     loadStdBank().then((list) => { SB = list; rebuild(); });

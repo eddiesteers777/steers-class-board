@@ -137,3 +137,17 @@
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .gbCell small,.gbCol small{font-size:max(12px,.75rem)}
+/* Dec 5 (formatting audit): column titles wrap whole, no "…" mid-word */
+.gbColT{white-space:normal;display:block;min-width:8em;max-width:14em;line-height:1.25}
+
+/* Dec 5 re-audit: empty gradebook = where grades come from + who is on it */
+.gbStart{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+.gbStartC{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.gbStartC small{color:var(--c-mute);line-height:1.45;font-size:.88rem}
+.gbStartN{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--c-navy,#081B45);color:#fff;font-weight:700;font-size:.85rem}
+.gbWho{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:16px;padding:16px 18px}
+.gbWho h3{margin:0 0 10px;font-size:1rem}
+.gbWhoL{display:flex;flex-wrap:wrap;gap:8px}
+.gbWhoL span{padding:6px 12px;border-radius:999px;background:var(--k-sub,#F3F6FB);font-weight:600;font-size:.9rem}
+html[data-mode="dark"] .gbWhoL span{background:rgba(255,255,255,.07)}
+.pgEmpty .gbRow{margin-top:14px}

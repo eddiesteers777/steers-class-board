@@ -1015,3 +1015,14 @@ div.gpset{cursor:default}
 }
 .gpq .fig{display:block;background:#fff;color:#081B45;--fig-bg:#fff;border-radius:.3em;padding:.2em;margin:.3em 0;max-width:14em;box-sizing:border-box}
 .gpq .fig-nline,.gpq .fig-dots,.gpq .fig-box{max-width:22em}
+
+/* Vault Raid teams (Dec 6): team standings on the board, team chips on the Remote */
+.vrteamrow .vrname{display:flex;flex-direction:column;min-width:0}
+.vrteamwho{font-size:.55em;font-weight:600;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrteamdone{display:flex;flex-wrap:wrap;justify-content:center;gap:.4em .8em;margin:.4em 0}
+.vrteamdone .vrteam{font-weight:700;padding:.2em .8em;border-radius:999px;background:var(--deep);color:var(--on,#F4F7FB)}
+.vrteamdone .vrteam.win{background:var(--amber,#F2B33D);color:#3A2A00}
+.vrteams{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.vrteams .vrteam{font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--k-sub,#EEF3FA);color:var(--c-ink,#0E1B3A)}
+.gpok.vrtmbtn{white-space:nowrap}
+.gpok.vrtmbtn:disabled{opacity:1;cursor:default}

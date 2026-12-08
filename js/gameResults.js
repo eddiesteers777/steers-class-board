@@ -69,7 +69,7 @@ export function mountGameResults({ store, el, status }) {
             if (!teams.length) who.textContent = "";
             else if (r.kind === "rapid") who.appendChild(el("b", null, "Class: " + (teams[0].s || 0) + " right"));
             else if (win.length === teams.length) who.textContent = "Tie (everyone)";
-            else win.forEach((i) => { const t = teams[i]; const b = el("b", null, (tie ? "Tie: " : "") + t.n); who.appendChild(b); if (t.m && t.m.length) who.appendChild(el("small", null, t.m.join(", "))); });
+            else win.forEach((i) => { const t = teams[i]; const b = el("b", null, (tie ? "Tie: " : "") + t.n); who.appendChild(b); const mem = (t.m || []).filter((x) => x && x !== t.n); if (mem.length) who.appendChild(el("small", null, mem.join(", "))); /* Dec 5 re-audit: a one-person team doesn't repeat the name */ });
             const cb = el("input"); cb.type = "checkbox"; cb.checked = !!(r.bonus && r.bonus.given); cb.setAttribute("aria-label", "Bonus given for " + r.title + " on " + r.date);
             cb.onchange = () => setBonus(r.id, cb.checked);
             const teacherWon = r.kind === "versus" && win.length === 1 && win[0] === 1;

@@ -31,7 +31,7 @@ export async function mountProfiles() {
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     if (demo) await seedDemo(store);
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; draw(); }, () => {});
     const watching = {};
@@ -85,7 +85,7 @@ export async function mountProfiles() {
         const by = new Map();
         rows.forEach((r) => { if (!r.kid) return; PC.topicRows(r.kid).forEach((t) => { const x = by.get(t.k) || { l: t.l, n: 0, a: 0, r: 0, rec: 0, m: 0, tr: 0 }; x.n++; x.a += t.a; x.r += t.r; x.tr += t.tr; x.rec += t.recent; if (t.m) x.m++; by.set(t.k, x); }); });
         if (!by.size) { out.append(el("p", "pgEmpty", "No topics yet for " + S.period + " period.")); return; }
-        const tb = el("table", "pfTable"), head = el("tr"); ["Topic", "Students", "Right (all time)", "Recent (last 10)", "With team", "Locks cracked"].forEach((h) => head.append(el("th", null, h))); tb.append(head);
+        const tb = el("table", "pfTable"), head = el("tr"); ["Topic", "Students", "Right (all time)", "Recent (avg of each kid's last 10)", "With team", "Locks cracked (students)"].forEach((h) => head.append(el("th", null, h))); tb.append(head);
         [...by.values()].sort((a, b) => a.rec / a.n - b.rec / b.n).forEach((x) => {
             const tr = el("tr"), rec = Math.round(x.rec / x.n);
             tr.append(el("td", null, x.l), el("td", null, String(x.n)), el("td", null, Math.round(100 * x.r / Math.max(1, x.a)) + "% of " + x.a), pctCell(rec), el("td", null, x.tr ? x.tr + " of " + x.r + " right" : "–"), el("td", null, x.m + " of " + x.n));

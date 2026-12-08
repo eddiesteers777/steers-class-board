@@ -12,8 +12,8 @@ import { PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, today, short, daysLeftInNineWeeks, nineWeeksOf } from "./schoolCal.js?v=59";
 import * as T from "./timelineCore.js?v=3";
 import { drawMap } from "./timelineMap.js?v=2";
-import { mount as mountPick, bankNow } from "./timelinePick.js?v=9";
-import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=10";
+import { mount as mountPick, bankNow } from "./timelinePick.js?v=16";
+import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=17";
 import * as K from "./timelineLinks.js?v=2";
 
 const demo = new URLSearchParams(location.search).has("demo");
@@ -340,7 +340,7 @@ draw();
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     let got = 0; const live = () => { if (++got >= 3) status(demo ? "This device only" : "Live", "ok"); };
     store.watch("standards/floors", (snap) => {
         if (snap.pending || pending.f) return;

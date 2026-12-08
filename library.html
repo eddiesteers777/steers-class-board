@@ -10,11 +10,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=57">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/library.css?v=60">
-    <link rel="stylesheet" href="css/skin.css?v=3">
-    <link rel="stylesheet" href="css/topbar.css?v=2">
+    <link rel="stylesheet" href="css/library.css?v=61">
+    <link rel="stylesheet" href="css/skin.css?v=4">
+    <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
 </head>
 <body class="console page">
@@ -22,7 +22,7 @@
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <main>
         <h1>Library</h1>
         <p class="sub">Every week on the site, by class. Open any day on the board, jump to its guided notes, or print its sheets.</p>
@@ -58,12 +58,14 @@
         function dayDate(week, i) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(week.monday || ""); if (!m) return ""; const d = new Date(+m[1], +m[2] - 1, +m[3] + i); return (d.getMonth() + 1) + "/" + d.getDate(); }
         function isoOf(week, i) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(week.monday || ""); if (!m) return ""; return new Date(+m[1], +m[2] - 1, +m[3] + i).toLocaleDateString("en-CA"); }
 
+        // Dec 6 (audit: Week 6 at the bottom): a saved week isn't in data/library.js, so take its nine weeks from its id (week6 = 2nd, q3w2 = 3rd).
+        function nwOf(id) { const m = /^q(\d)w\d+$/.exec(id || ""); return m ? +m[1] : /^week\d+$/.test(id || "") ? 2 : 0; }
         function draw() {
             const words = $("find").value.toLowerCase().split(/\s+/).filter(Boolean), shelf = $("shelf"); shelf.replaceChildren(); let shown = 0;
             [...$("classTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === pick)));
             const newest = [...WEEKS].reverse(), openId = ((newest.find((w) => [0, 1, 2, 3, 4].some((i) => isoOf(w, i) === todayIso)) || newest.find((w) => isoOf(w, 0) && isoOf(w, 0) <= todayIso) || newest[0]) || {}).id;
             const groups = new Map();   // nine weeks -> weeks, newest first
-            [...WEEKS].reverse().forEach((w) => { const nw = (LIBRARY[w.id] || {}).nineWeeks || 0; if (!groups.has(nw)) groups.set(nw, []); groups.get(nw).push(w); });
+            [...WEEKS].reverse().forEach((w) => { const nw = (LIBRARY[w.id] || {}).nineWeeks || nwOf(w.id); if (!groups.has(nw)) groups.set(nw, []); groups.get(nw).push(w); });
             [...groups.keys()].sort((a, b) => b - a).forEach((nw) => {
                 const sect = el("section", "nw"); if (nw) sect.appendChild(el("h2", null, "Nine weeks " + nw));
                 groups.get(nw).forEach((w) => {
@@ -114,10 +116,10 @@
         const user = guest ? { name: "" } : await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = guest ? "Looking without signing in" : (user.name ? "Signed in as " + user.name : "Signed in"); draw();
+            $("who").textContent = guest ? "Looking without signing in" : "For teachers"; draw();
             if (store) watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; draw(); });   // weeks approved on Week Review
         }
     </script>
-    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=3"; mountPlanNav("library.html");</script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=4"; mountPlanNav("library.html");</script>
 </body>
 </html>
