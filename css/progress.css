@@ -228,3 +228,14 @@ main>.field select,#out>.field select{max-width:520px;width:100%}
 .pgBand.soft::before{content:"";width:7px;height:7px;border-radius:50%;background:#C9434B}
 .pgBand.soft.ok{background:#E7F5EE;color:#1E6B47}
 .pgBand.soft.ok::before{background:#2E9A69}
+/* last spring's ACAP scores (school data) */
+.acPanel{background:var(--c-surface,#fff);border:1px solid var(--c-line,#E3E7EF);border-radius:16px;padding:14px 16px;margin:8px 0 18px}
+.acPanel h2{margin-top:0}
+.acPanel h3{margin:14px 0 4px;font-size:1.05rem}
+.acHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.acLevels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0}
+.acLv{border-radius:12px;padding:8px 10px;background:var(--c-bg,#F4F6FA);display:flex;flex-direction:column}
+.acLv b{font-family:var(--display);font-size:1.6rem;line-height:1}
+.acL1{border-left:5px solid #C9473D}.acL2{border-left:5px solid #F2B33D}.acL3{border-left:5px solid #3A9A5B}.acL4{border-left:5px solid #2D6CDF}
+.acLine b{color:var(--c-ink,#081B45)}
+.acPanel input[type=file]{max-width:100%}
