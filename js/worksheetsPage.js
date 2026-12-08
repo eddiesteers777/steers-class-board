@@ -11,8 +11,8 @@
    a reprint code; the set's settings are saved under that code (sheets/s_CODE, no student names) so Reprint rebuilds
    the exact sheets and keys (js/freshSheets.js).
 ========================================== */
-import { STYLES, buildStyle, fitCount, styleFit, styleNeed, stylePics } from "./worksheetStyles.js?v=7";
-import { makeCode, cleanCode, freshBuild, freshCodes, freshSet, nameCopies, versionCopies } from "./freshSheets.js?v=4";
+import { STYLES, buildStyle, fitCount, styleFit, styleNeed, stylePics } from "./worksheetStyles.js?v=8";
+import { makeCode, cleanCode, freshBuild, freshCodes, freshSet, nameCopies, versionCopies } from "./freshSheets.js?v=5";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { loadStdBank, inClass } from "./stdBank.js?v=7";
 import { loadPictures } from "./stdPictures.js?v=2";
@@ -258,7 +258,7 @@ $("wordSheet").onclick = (e) => wordIt(false, e.currentTarget); $("wordKey").onc
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     uid = user.uid || "";
     [BANK, PICS] = await Promise.all([loadStdBank(), loadPictures().catch(() => [])]);
     PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;

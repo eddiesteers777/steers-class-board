@@ -10,9 +10,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=57">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/skin.css?v=3">
+    <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
     <style>
@@ -30,7 +30,7 @@
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
         <a class="btn" href="remote.html" style="text-decoration:none">Open Remote</a>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <main>
         <h1>Rosters</h1>
         <p class="sub">One name per line for each period. Names are saved only to your private account and are never part of the site's public code. The Name picker and Group maker use them. First name and last initial is all the board needs.</p>
@@ -93,7 +93,7 @@
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = "Signed in as " + user.name;
+            $("who").textContent = "For teachers";
             let loaded = false;
             store.watch("rosters/all", (snap) => {
                 if (snap.pending || loaded) return; loaded = true; status("Live");

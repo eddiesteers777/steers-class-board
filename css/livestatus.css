@@ -48,4 +48,8 @@ html[data-mode="dark"] .lsbtn[data-s="bad"] .lsscr{background:rgba(255,255,255,.
 .lsgot[data-s="ok"]{background:var(--k-ok-bg,#E3F5EA);color:var(--k-ok-ink,#167A45)}
 .lsfoot{font-size:.8rem;color:var(--c-mute);line-height:1.4;margin-top:8px}
 body.board .lsbtn{display:none}
+/* Dec 6 UX audit: "Board connected" on wide screens, "Connected" in the tight phone bar (js/presence.js writes both). */
+#lsBtnText .lss{display:none}
+body.phone #lsBtnText .lsl{display:none}
+body.phone #lsBtnText .lss{display:inline}
 @media (max-width:560px){.lssheet{top:auto;max-height:88vh;border-left:0;border-top:1px solid var(--c-line);border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(8,27,69,.2)}}

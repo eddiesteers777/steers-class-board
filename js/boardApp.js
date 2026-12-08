@@ -7,7 +7,7 @@
 ========================================== */
 import { parseFigure, figureEl } from "./figures.js?v=4";
 import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS } from "../data/weeks.js?v=64";
-import { watchPrivateWeeks } from "./weeksLive.js?v=59";
+import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 // The public demo page passes its own sample week and periods (opts.weeks, opts.periods).
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
@@ -15,18 +15,18 @@ import { trail } from "./signInTrail.js";
 import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=57";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=59";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=64";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=43";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=45";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=67";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=107";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=43";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=113";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=45";
 import { findItem, preloadFind } from "./findPanel.js?v=16";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
@@ -34,8 +34,8 @@ import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
 import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=8";
-import { renderSlide, fitSlide, imageLoader, thumb } from "./slideView.js?v=10";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=10";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=12";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 
 const $ = (id) => document.getElementById(id);
@@ -73,7 +73,7 @@ function rich(text) {
 }
 function richEl(tag, cls, text) { const e = el(tag, cls); e.appendChild(rich(text)); return e; }
 
-const SCREENS = [["seats", "Seating Chart"], ["agenda", "Weekly Agenda"], ["today", "Today"], ["deck", "Slides"], ["bell", "Bellringer"], ["notes", "Guided Notes"], ["steps", "Show Steps"], ["speed", "Speed Dating"], ["fix", "Fix It"], ["game", "Review Game"], ["live", "Student Game"], ["timer", "Timer"], ["tools", "Tools"], ["blank", "Whiteboard"], ["canvas", "Spotlight"]];
+const SCREENS = [["seats", "Seating Chart"], ["agenda", "Weekly Agenda"], ["today", "Today"], ["deck", "Slides"], ["bell", "Bellringer"], ["notes", "Guided Notes"], ["steps", "Show Steps"], ["speed", "Speed Dating"], ["fix", "Fix It"], ["game", "Review Game"], ["live", "Student Game"], ["timer", "Full-screen timer"], ["tools", "Tools"], ["blank", "Whiteboard"], ["canvas", "Spotlight"]];
 const DK = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 // Each period and the class plan it follows.
 let PERIODS = PACK_PERIODS;
@@ -164,8 +164,8 @@ function writer(path) {
 }
 function seen(d) { if (!d || !d.by || !d.at) return; shown = { by: d.by, at: +d.at || 0 }; if (presence) presence.saw(shown.by, shown.at); }
 function setStatus(t) {
-    const st = (t === "Live" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
-    // data-long: a message to read (not just "Live" or the first "Connecting…"); a phone gives it its own row
+    const st = (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
+    // data-long: a message to read (not just "Connected" or the first "Connecting…"); a phone gives it its own row
     const s = $("status"); if (s) { s.textContent = t; s.dataset.state = st; s.dataset.long = st === "ok" || t.startsWith("Connecting") || t.startsWith("Syncing") ? "" : "1"; }
     // The board view hides the header, so a lost connection shows as a small pill in the corner instead.
     const pill = $("connPill"); if (pill) { pill.hidden = st === "ok" || !synced; pill.textContent = st === "bad" ? "Offline \u00b7 showing the saved lesson \u00b7 reconnecting\u2026" : "Connecting\u2026"; }
@@ -284,19 +284,68 @@ const D = () => { const l = L(); return (l && l.days && l.days[S.day]) || null; 
    slides/index which lessons have any. The Slides screen shows them one at a time: Next shows the next piece set to
    appear on Next, then the next slide. S.slide and S.sstep are where the board is. */
 const SL = { idx: cleanIndex(null), daily: null, lesson: null, key: "", ver: 0 };
-let slUnsub = null, slOn = false, slPen = false, slLast = "", slImages = null;
+let slUnsub = null, slOn = false, slWatching = false, slPen = false, slLast = "", slImages = null;
+/* Dec 6 (board first paint): the board drew the lesson from this device's copy at once, but the slides waited for
+   sign-in and three database reads, so a Slides or Spotlight board sat blank for seconds. The slides of the lesson on
+   the board are now kept on the device too ("school-live:" is cleared on sign-out, like the board copy) and drawn at once. */
+const SL_QUICK = "school-live:slides", SL_KEEP = 8, SLraw = { idx: null, daily: null, lesson: null, lessons: {} };
+let slQuickT = 0;
+function slQuickSave() {
+    if (!quickUid || slQuickT) return;
+    slQuickT = setTimeout(() => { slQuickT = 0; if (!SLraw.daily || !SLraw.lesson) return;
+        // the lesson on the board now plus the next school day's lessons (slAhead), newest last, at most SL_KEEP
+        const L2 = SLraw.lessons; if (SLraw.lesson) { delete L2[SL.key]; L2[SL.key] = SLraw.lesson; }
+        Object.keys(L2).slice(0, Math.max(0, Object.keys(L2).length - SL_KEEP)).forEach((k) => delete L2[k]);
+        try { localStorage.setItem(SL_QUICK, JSON.stringify({ uid: quickUid, idx: SLraw.idx, daily: SLraw.daily, lessons: L2 })); } catch (e) { /* too big or storage off: the next load waits for the database */ } }, 800);
+}
+function slQuickLoad(uid) {
+    try {
+        const q = JSON.parse(localStorage.getItem(SL_QUICK) || "null"), k = lessonKeyNow();
+        if (!q || q.uid !== uid || !q.daily) return;
+        const lessons = q.lessons && typeof q.lessons === "object" ? q.lessons : {}, lesson = lessons[k];
+        SLraw.lessons = lessons; SLraw.idx = q.idx; SLraw.daily = q.daily;
+        if (!lesson) return;
+        SLraw.lesson = lesson;
+        SL.idx = cleanIndex(q.idx); SL.daily = cleanDeck(q.daily, SL_MAX_DAILY); SL.lesson = cleanDeck(lesson); SL.key = k; SL.ver++; slOn = true;
+    } catch (e) { /* a bad copy: wait for the database */ }
+}
+/* Dec 6: the first board of the morning opens on a lesson this device has not shown yet. Once a day, the board reads the
+   next school day's slides for each class (one read each, about 3 a day) and keeps them with the rest, so tomorrow's
+   first Slide 1 is drawn at once too. Only the board page does this, not the Remote or the Board Builder. */
+const SL_AHEAD = "school-live:slAhead";
+function nextSchoolDay() { const d = new Date(); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); return d; }
+function slAhead() {
+    if (mode !== "board" || guestMode() || tvView || !quickUid) return;
+    const today = localIso(); try { if (localStorage.getItem(SL_AHEAD) === today) return; localStorage.setItem(SL_AHEAD, today); } catch (e) { return; }
+    const d = nextSchoolDay(), iso = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    let wk = WEEKS[0]; for (const w of WEEKS) if (!w.monday || w.monday <= iso) wk = w;
+    const day = d.getDay() - 1, classes = [...new Set(PERIODS.map((p) => p[1]))];
+    classes.forEach((c, i) => {
+        const k = wk.id + "|" + c + "|" + day; if (k === SL.key) return;
+        setTimeout(() => {   // spread out, after the board has settled
+            let un = null; un = store.watch("slides/" + k, (snap) => {
+                if (snap.pending || snap.fromCache) return;
+                if (un) { un(); un = null; } SLraw.lessons[k] = snap.exists ? snap.data : {}; slQuickSave();
+            }, () => { if (un) { un(); un = null; } });
+        }, 20000 + i * 3000);
+    });
+}
 function slStart() {   // after sign-in
-    if (slOn) return; slOn = true;
-    store.watch("slides/" + SL_INDEX, (snap) => { if (snap.pending) return; SL.idx = cleanIndex(snap.exists ? snap.data : null); SL.ver++; slChanged(); }, () => {});
-    store.watch("slides/" + SL_DAILY, (snap) => { if (snap.pending) return; SL.daily = cleanDeck(snap.exists ? snap.data : null, SL_MAX_DAILY); SL.ver++; slChanged(); }, () => { SL.daily = cleanDeck(null); });
+    if (slWatching) return; slOn = true; slWatching = true; setTimeout(slAhead, 1000);
+    store.watch("slides/" + SL_INDEX, (snap) => { if (snap.pending) return; SLraw.idx = snap.exists ? snap.data : null; SL.idx = cleanIndex(SLraw.idx); SL.ver++; slQuickSave(); slChanged(); }, () => {});
+    store.watch("slides/" + SL_DAILY, (snap) => { if (snap.pending) return; SLraw.daily = snap.exists ? snap.data : {}; SL.daily = cleanDeck(snap.exists ? snap.data : null, SL_MAX_DAILY); SL.ver++; slQuickSave(); slChanged(); }, () => { SL.daily = cleanDeck(null); });
     slWatch();
 }
 /** Follow the slides of the lesson on the board now (called on every draw; only a new lesson starts a new watch). */
 function slWatch() {
     if (!slOn) return;
-    const k = lessonKeyNow(); if (k === SL.key) return;
-    SL.key = k; SL.lesson = null; SL.ver++; if (slUnsub) { slUnsub(); slUnsub = null; }
-    slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
+    const k = lessonKeyNow();
+    if (k !== SL.key) {   // a lesson kept on this device (shown before, or read the day before by slAhead) draws at once
+        const kept = SLraw.lessons[k] || null; SL.key = k; SLraw.lesson = kept; SL.lesson = kept && SL.daily ? cleanDeck(kept) : null; SL.ver++;
+        if (slUnsub) { slUnsub(); slUnsub = null; }
+    }
+    if (!slWatching || slUnsub) return;   // before sign-in: the device's copy only
+    slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SLraw.lesson = snap.exists ? snap.data : {}; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slQuickSave(); slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
 }
 function slChanged() { if (!synced) return; if (S.screen === "deck") sig = ""; if (S.tools.on.slide) layerSig = ""; if (S.screen === "canvas" && spotPanels()) { push(); return; } render(); }
 const slLoaded = () => slOn && SL.key === lessonKeyNow() && !!SL.lesson && !!SL.daily;
@@ -337,9 +386,24 @@ function drawDeckWb(st, dn, lk) {
     slLast = "";
 }
 /** A slide's Bellringer Timer block (the Today slide, Nov 29) runs the board's own bellringer countdown, Start and Reset included. */
+/* Dec 7 (Eddie: Board view showed the slide's new background as a box, with the old board background around it):
+   a slide with a background of its own (photo, color, gradient) paints it over the whole board, edge to edge, and the
+   slide itself goes see-through, so it reads as one picture. A pattern (graph paper, x-y grid) stays on the slide, lined up.
+   Slides set to "Board background" keep the board's own look. Cleared whenever the screen is drawn again. */
+let slFullK = "";
+function slFullBg(sl, r) {
+    const b = sl && sl.bg && sl.bg.t && sl.bg.t !== "board" ? sl.bg : null, k = b ? JSON.stringify([b.t, b.c, b.g, b.ph]) : "";
+    document.body.classList.toggle("slfull", !!b);
+    if (b && r) { const sb = r.querySelector(".slbg"); if (sb) sb.style.background = "transparent"; }
+    let n = $("slideFullBg");
+    if (k === slFullK && (n || !b)) return; slFullK = k;
+    if (!b) { if (n) n.remove(); return; }
+    if (!n) { n = el("div", "stagebg slfullbg"); n.id = "slideFullBg"; n.setAttribute("aria-hidden", "true"); const sb = $("stageBg"); if (sb) sb.after(n); else $("stage").prepend(n); }
+    paintBg(n, { t: b.t, c: b.c, g: b.g, ph: b.ph }, {});
+}
 function slTimer(root) { const h = root.querySelector(".sltmh"); if (!h || $("tcard")) return; h.textContent = ""; timerParts("bell", h); }
 function drawDeck(st) {
-    { const dn0 = deckNow(), lk = dn0 ? slideLink(dn0.s) : null; if (lk) { drawDeckWb(st, dn0, lk); return; } }
+    { const dn0 = deckNow(), lk = dn0 ? slideLink(dn0.s) : null; if (lk) { drawDeckWb(st, dn0, lk); slFullBg(dn0.s); return; } }
     const box = el("div", "deckx"), host = el("div", "deckhost"); box.appendChild(host); st.appendChild(box);
     const dn = deckNow();
     if (!dn) {
@@ -354,7 +418,7 @@ function drawDeck(st) {
     const fresh = at && was[0] === dn.s.id && +was[1] === at - 1 ? at : 0; slLast = k2;
     const r = renderSlide(dn.s, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
     r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide " + (dn.i + 1) + " of " + dn.list.length);
-    host.appendChild(r); fitSlide(host, r); slTimer(r);
+    host.appendChild(r); fitSlide(host, r); slTimer(r); slFullBg(dn.s, r);
     const cv = makeCv(); cv.classList.add("deckink"); cv.classList.toggle("drawoff", !slPen); box.appendChild(cv);
     const pen = el("button", "deckpen"); pen.type = "button"; pen.setAttribute("aria-pressed", String(slPen)); pen.title = slPen ? "Stop drawing" : "Draw on this slide"; pen.setAttribute("aria-label", pen.title); pen.innerHTML = wbIcon("pen");
     pen.onclick = () => { slPen = !slPen; sig = ""; render(); }; box.appendChild(pen);
@@ -486,7 +550,8 @@ const slEditHref = () => "studio.html#slides/" + encodeURIComponent(S.week) + "/
 function slideTitle(s, live) {
     const t = (s.els || []).filter((e) => e.k === "bx" && e.html).sort((a, b) => b.fs - a.fs || a.y - b.y)[0];
     const fill = (m, k) => { const v = live ? live[k] : ""; return Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v); };
-    const words = t ? textOf(t.html).replace(/\{\{\s*(\w+)\s*\}\}/g, fill).split("\n").map((x) => x.trim()).filter(Boolean)[0] || "" : "";
+    // Dec 7: a vocabulary slide's hidden word is a blank line (<u> of spaces); show it as ____ so the title doesn't start with ":"
+    const words = t ? textOf(t.html.replace(/<u>[\u00a0\s]*<\/u>/g, "____")).replace(/\{\{\s*(\w+)\s*\}\}/g, fill).split("\n").map((x) => x.trim()).filter(Boolean)[0] || "" : "";
     return words.slice(0, 80) || (s.els && s.els.some((e) => e.k === "pc") ? "Picture" : "Slide");
 }
 /** Slides: the card (what is on the board) and, when open, the day's slides as pictures to tap. */
@@ -975,7 +1040,7 @@ function render() {
     if (S.screen !== "seats") seatLast = "";
     if (stepPlayer) { stepPlayer.destroy(); stepPlayer = null; stepFor = ""; }
     slPlayers.splice(0).forEach((p) => { try { p.destroy(); } catch (e) { /* gone */ } });
-    const st = $("screenHost"); st.textContent = ""; canvas = null; ctx = null; pad = null;
+    const st = $("screenHost"); st.textContent = ""; canvas = null; ctx = null; pad = null; slFullBg(null);
     if (S.screen === "seats") { drawSeats(st); renderLayer(); watchInk(); return; }
     if (S.screen === "steps") { drawSteps(st); renderLayer(); watchInk(); return; }
     if (S.screen === "deck") { drawDeck(st); renderLayer(); watchInk(); tick(); return; }
@@ -1921,7 +1986,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=60"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=62"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -1941,7 +2006,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=60").then((m) => {
+    import("./spotlight.js?v=62").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -1955,7 +2020,7 @@ function drawSpot(st) {
         const host = el("div", "deckhost spotslide"); box.appendChild(host); box.classList.add("hasslide");
         const steps = revealSteps(sl), at = Math.min(S.sstep, steps), was = slLast.split(":"), fresh = at && was[0] === sl.id && +was[1] === at - 1 ? at : 0; slLast = sl.id + ":" + at;
         const r = renderSlide(sl, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
-        r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r);
+        r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r); slFullBg(sl, r);
     } else if (sc && sc.sl && slLoaded()) { const g = el("p", "spotgone", "This slide was deleted in Slides. The screen keeps its panels and drawing."); box.appendChild(g); }
     const cv = makeCv(); cv.classList.add("spotink");
     if ((studio || rspotOn) && !spotDraw) cv.classList.add("drawoff");
@@ -2449,10 +2514,14 @@ export async function startApp(opts) {
     const arrived = () => { if (synced) return; synced = true; document.body.classList.remove("syncing"); sig = ""; };
     // Draw the last board this device saw right away (see quickLoad); Firestore's copy replaces it when it arrives.
     const quickQ = !guest && !(opts && opts.store) ? quickLoad() : null, quick = quickQ && quickQ.d;
+    // Dec 7: the published weeks, before this device's copy of the approved weeks joins them (js/weeksLive.js).
+    // Drawing from that copy keeps the first paint on this week instead of Week 5 until the database answers.
+    const PUBLISHED_WEEKS = WEEKS;
+    if (quickQ && quickQ.uid) WEEKS = savedWeeks(WEEKS, quickQ.uid);
     if (quick) {
         applyState(quick);
         if (quick.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); }   // the same new-day rule the saved state gets below
-        lessonKey = lessonKeyNow(); arrived(); setStatus("Syncing\u2026");
+        lessonKey = lessonKeyNow(); slQuickLoad(quickQ.uid); arrived(); setStatus("Syncing\u2026");
     }
     fit(); render();
     if (mode === "remote" && !studio && $("spotApp")) { const sb = $("spotBtn"); if (sb) sb.onclick = () => setRemoteSpot(true); }   // the Board Builder's Spotlight, here
@@ -2503,7 +2572,7 @@ export async function startApp(opts) {
     if (quickQ && quickQ.uid !== user.uid) { try { localStorage.removeItem(QUICK_KEY); } catch (e) { /* fine */ } location.reload(); return; }   // another account's copy: start clean
     if (!guest && !tvView && user.uid) { try { localStorage.setItem("anchor:subTeacher", user.uid); } catch (e) { /* storage off: the sub link needs ?t= */ } }   // so the guest sub page on this computer can show this teacher's approved weeks
     if (!guest) import("./callout.js?v=5").then((m) => m.mountCallout({ store, cue: (n) => snd.cue(n) })).catch(() => {});   // "Called on" banner from the phone's Class Tracker
-    signedIn = true; inkKey = ""; slStart(); $("who").textContent = tvView ? "Linked screen" : guest ? ((opts && opts.who) || "Guest teacher view, no sign-in") : (user.name ? "Signed in as " + user.name : "Signed in");
+    signedIn = true; inkKey = ""; slStart(); $("who").textContent = tvView ? "Linked screen" : guest ? ((opts && opts.who) || "Guest teacher view, no sign-in") : "For teachers";
     if (!guest && "BroadcastChannel" in window) {
         try {
             tabs = new BroadcastChannel("anchorboard-" + user.uid);
@@ -2519,7 +2588,7 @@ export async function startApp(opts) {
     // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
     if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=1").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
     if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 20 s, and answer the Remote's "Check now"
-        import("./presence.js?v=5").then((m) => {
+        import("./presence.js?v=7").then((m) => {
             presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now,
                 snap: () => ({ screen: S.screen, screenName: screenName(S.screen), period: S.period, day: DK[S.day] || "", week: S.week,
                     panels: PANEL_LIST.filter(([k]) => S.tools.on[k]).map((x) => x[1]), look: [S.look.theme, S.look.bg, S.look.fx].join(" "), conn: ($("status") || {}).textContent || "" }) });
@@ -2529,7 +2598,7 @@ export async function startApp(opts) {
         }).catch(() => { /* Live status is extra: the board works without it */ });
     }
     // Weeks approved on the Week Review page live in private data; add them to the published weeks.
-    if (!guest) { const base = WEEKS; watchPrivateWeeks(store, base, (list) => {
+    if (!guest) { const base = PUBLISHED_WEEKS; watchPrivateWeeks(store, base, (list) => {
         WEEKS = list;
         // A ?week= link to a private week (Quick lesson, Library) can arrive before that week has loaded: open it once it has.
         if (wantWeek && synced && WEEKS.some((w) => w.id === wantWeek)) { S.week = wantWeek; wantWeek = ""; lateWeek = ""; resetPos(); push(); return; }
@@ -2557,7 +2626,7 @@ export async function startApp(opts) {
     // Connection, said plainly. The Remote must never look live when the board cannot follow it.
     const LOST = mode === "remote" ? "Not connected. The board will not follow. Reconnecting\u2026" : "Not connected. This screen will not follow the Remote. Reconnecting\u2026";
     let first = true, gotServer = false, cacheSince = 0, errored = false, checks = 0, misses = 0;
-    const live = () => { cacheSince = 0; errored = false; awaySince = 0; if (Date.now() - saveFailedAt > 8000) setStatus(guest ? "This device only" : "Live"); };
+    const live = () => { cacheSince = 0; errored = false; awaySince = 0; if (Date.now() - saveFailedAt > 8000) setStatus(guest ? "This device only" : "Connected"); };   // Dec 7: was "Live", which read like Live notes or a session to end
     const lost = () => { if (!guest) setStatus(LOST); };
     window.addEventListener("offline", lost);
     window.addEventListener("online", () => { if (!guest && store.kick) store.kick(); });   // back online: reconnect now, not on the SDK's next retry

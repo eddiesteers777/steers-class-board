@@ -124,3 +124,7 @@
 .dheld{font-weight:600}
 .dlivecard h1{margin:4px 0 8px}
 .dq{scroll-margin-top:76px}   /* Dec 6 (audit #11): keepTop() brings the problem top in under the header */
+/* Dec 6 UX audit: with answer choices, Check (or Save) sits under the last choice, so it can't be pressed with choice D still off screen. */
+.dform:has(.pachoices.mc){flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+.dform:has(.pachoices.mc)>.pbtn{align-self:flex-start}
+@media (max-width:560px){.dform:has(.pachoices.mc)>.pbtn{align-self:stretch}}

@@ -94,7 +94,7 @@ body.console.page{overflow:auto;display:block;height:auto;min-height:100%}
 .fold>summary:hover{background:var(--c-bg)}
 .fold>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--c-mute);border-bottom:2px solid var(--c-mute);transform:rotate(-45deg);transition:transform .15s;margin-left:8px}
 .fold[open]>summary::after{transform:rotate(45deg)}
-.fold .count{margin-left:auto;font-size:.72rem;font-weight:600;color:var(--k-ok-ink,#0F6B40);background:var(--k-ok-bg,#E3F5EC);border-radius:999px;padding:1px 8px}
+.fold .count{margin-left:auto;font-size:12px;font-weight:600;color:var(--k-ok-ink,#0F6B40);background:var(--k-ok-bg,#E3F5EC);border-radius:999px;padding:1px 8px}
 .fold .count:empty{display:none}
 .console .rail .toolchips{display:flex;flex-direction:column;gap:1px;padding-top:4px;font-size:.9rem}
 .console .rail .toolchips button{display:flex;align-items:center;gap:9px;background:transparent;border:0;border-radius:8px;padding:6px 10px;text-align:left;font-size:.9rem;font-weight:500;color:var(--c-ink)}
@@ -351,7 +351,7 @@ body.board .recpill{display:none}
 /* ---------- On/off sliders (Eddie, 2026-11-20) ----------
    The rail's panel list and every On/Off setting (sound, music, bell timeline, period alerts) use one slider look. */
 .console .rail .toolchips button.psw::before{display:none}
-.console .rail .toolchips button.psw{min-height:40px;border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--s-acc,#1B4FBF) 13%,transparent),transparent) no-repeat 0 0/0% 100%;transition:background-size .5s cubic-bezier(.22,.9,.24,1),background-color .15s}
+.console .rail .toolchips button.psw{min-height:44px;border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--s-acc,#1B4FBF) 13%,transparent),transparent) no-repeat 0 0/0% 100%;transition:background-size .5s cubic-bezier(.22,.9,.24,1),background-color .15s}
 .console .rail .toolchips button.psw[aria-pressed="true"]{background-size:100% 100%}
 .console .rail .toolchips .pswl{flex:1;min-width:0}
 .console .rail .toolchips button.psw .dmin{margin-left:0}
@@ -412,7 +412,7 @@ body.phone:not(.board):not(.spotmode) .flowbar .flow{position:fixed;left:max(8px
   box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 18px 44px rgba(2,8,26,.45)}
 body.phone:not(.board):not(.spotmode) .flowbar .flow button{min-height:52px;margin:0;border-radius:16px}
 body.phone:not(.board):not(.spotmode) .flowbar .flow #flowBack{flex:1 1 0;min-width:0;background:rgba(255,255,255,.1);color:#F4F8FF;border:1px solid rgba(255,255,255,.18);box-shadow:none}
-body.phone:not(.board):not(.spotmode) .flowbar .flow #flowNext{flex:2.2 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.phone:not(.board):not(.spotmode) .flowbar .flow #flowNext{flex:2.2 1 0;min-width:0;overflow:hidden;white-space:normal;line-height:1.15;padding:4px 10px;text-wrap:balance}   /* Dec 6 design check: a long label ("Next: Show Steps") wraps to two lines instead of being cut */
 body.phone:not(.board):not(.spotmode) .flowbar .flow .fx{flex:none;width:58px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;
   background:transparent;border:0;color:rgba(226,236,255,.85);font:700 12px var(--ui);cursor:pointer}
 body.phone:not(.board):not(.spotmode) .flowbar .flow .fx[hidden]{display:none}
@@ -424,3 +424,6 @@ body.phone:not(.board):not(.spotmode) .cbody{padding-bottom:calc(84px + env(safe
 /* Start each class on the seating chart (Nov 28): a switch under the Screens list */
 .seatfirst{display:flex;align-items:center;gap:10px;min-height:44px;margin:6px 4px 2px;font-size:13px;font-weight:600;color:var(--c-mute);cursor:pointer}
 .seatfirst input{width:18px;height:18px;accent-color:var(--s-acc,#1B4FBF);flex:none}
+
+/* Dec 6 design check, phone: the Panels rail's "All panels" and "Board Builder" links were 30px tall. */
+body.phone .rail .toolchips .more{min-height:44px;box-sizing:border-box}

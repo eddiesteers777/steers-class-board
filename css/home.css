@@ -10,9 +10,10 @@
 .hm-weekrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .hm-wk{display:flex;flex-direction:column;gap:3px;background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:14px;padding:12px 14px;text-decoration:none;color:var(--c-ink);transition:border-color .2s,transform .2s}
 .hm-wk:hover{border-color:var(--s-edge,#9FB0CC);transform:translateY(-1px)}
-.hm-wk i{font-style:normal;font-size:.74rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--c-mute)}
+.hm-wk i{font-style:normal;font-size:max(12px,.74rem);font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--c-mute)}
 .hm-wk b{font-weight:700;line-height:1.3}
 .hm-wk b.none{color:var(--c-mute);font-weight:600}
+.hm-nounit{margin:-4px 0 8px;font-size:.9rem;color:var(--c-mute)}.hm-nounit a{font-weight:700}
 .hm-wk span{font-size:.82rem;color:var(--s-acc2,#10358A);font-weight:600}
 .hm-wk span:empty{display:none}
 
@@ -49,7 +50,7 @@
 .hm-shead{display:flex;align-items:center;gap:12px;padding:8px 14px;min-height:60px}
 .hm-stitle{font-family:var(--display);font-weight:800;font-size:1.05rem;letter-spacing:-.01em;flex:1;white-space:nowrap}
 .hm-snav{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 12px 20px;scrollbar-width:thin}
-.hm-sg{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7FAEDD;margin:16px 10px 6px;white-space:nowrap}
+.hm-sg{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7FAEDD;margin:16px 10px 6px;white-space:nowrap}
 .hm-sl{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 10px;border-radius:14px;color:#F4F7FB;text-decoration:none;position:relative;transition:background .2s}
 .hm-sl:hover,.hm-sl:focus-visible{background:rgba(255,255,255,.09);outline:none}
 .hm-sl:focus-visible{box-shadow:0 0 0 2px #F2B33D}
@@ -295,3 +296,10 @@ html[data-mode="dark"] .st .sk-s[aria-pressed="true"]{background:transparent}
 .hm-slt b{white-space:nowrap}
 .hm-slt small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
 @media (min-width:1000px){.hm-min .hm-slt small{display:none}}
+
+/* Dec 6 design check, phone: full-size taps for the Planner link and the week card's next-step button. */
+@media (max-width:600px){.hm-nounit a{padding:13px 0}.hm-flow .btn.go{display:inline-flex;align-items:center;justify-content:center;min-height:44px}}
+/* Dec 6 (Eddie): no descriptions under the Pages links; hovering a link shows its name and description (index.html sets the title). */
+.hm-side .hm-slt small{display:none}
+/* Dec 6 UX audit: until sign-in is confirmed, Home hides Sign out and the Start buttons (index.html removes hm-wait). */
+body.hm-wait #signOutOpen,body.hm-wait .nowgo{visibility:hidden}

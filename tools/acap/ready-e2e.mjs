@@ -49,15 +49,15 @@ await t.waitForSelector(".rdNext h3");
 assert.match(await t.textContent(".rdNext h3"), /^8\.5/);
 await t.screenshot({ path: OUT + "/2-ben-work-on-next.png" });
 await t.click("text=Approve practice");
-await t.waitForFunction(() => /Code \d{6}/.test(document.querySelector(".rdMsg").textContent), null, { timeout: 20000 });
-const code = (await t.textContent(".rdMsg")).match(/Code (\d{6})/)[1];
+await t.waitForFunction(() => /Code \d{6}/.test((document.querySelector(".rdNext .rdMsg") || {}).textContent || ""), null, { timeout: 20000 });
+const code = (await t.textContent(".rdNext .rdMsg")).match(/Code (\d{6})/)[1];
 console.log("assigned", code);
 await t.screenshot({ path: OUT + "/3-ben-approved.png" });
 await t.click("#kid .btn.ghost:has-text('Close')");
 // Cam: extra credit, then the extra credit button is used up for the week.
 await t.click(".rdGrid .pgName:has-text('Cam T.')"); await t.waitForSelector(".rdNext h3");
 await t.click("text=Approve as extra credit");
-await t.waitForFunction(() => /Code \d{6}/.test(document.querySelector(".rdMsg").textContent), null, { timeout: 20000 });
+await t.waitForFunction(() => /Code \d{6}/.test((document.querySelector(".rdNext .rdMsg") || {}).textContent || ""), null, { timeout: 20000 });
 await t.click("#kid .btn.ghost:has-text('Close')");
 await t.click(".rdGrid .pgName:has-text('Cam T.')"); await t.waitForSelector(".rdNext h3");
 assert.ok(await t.$("button:has-text('Extra credit used this week')"), "one extra credit a week");

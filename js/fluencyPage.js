@@ -43,7 +43,7 @@ export async function mountFluency() {
     if (!demo) import("../data/weeks.js?v=64").then((m) => { PER = m.PERIODS; soon(); }, () => {});
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: remember("view") || "checks", id: "", draft: null, per: sharedPeriod(remember("per") || ""), set: remember("set") || "", err: "", kid: "" };
     let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
@@ -119,7 +119,7 @@ export async function mountFluency() {
         // kind
         const s1 = el("section", "asSec"); s1.append(el("h2", null, "What kind"));
         const kinds = el("div", "asKinds");
-        [["check", "Speed check", "Graded. One try (you can give another). Scores go to the Gradebook and Student Progress."], ["practice", "Practice", "Not graded. As many runs as they want; facts they miss come back more. Runs still go on profiles."]].forEach(([k, n, t]) => {
+        [["check", "Speed check", "Graded. One try (you can give another). Scores go to Class Data and Student Progress, ready to add to the Gradebook."], ["practice", "Practice", "Not graded. As many runs as they want; facts they miss come back more. Runs still go on profiles."]].forEach(([k, n, t]) => {
             const b = btn("asKind" + (dr.mode === k ? " on" : ""), null, () => { dr.mode = k; if (k === "practice" && dr.secs === 120) dr.secs = 60; if (k === "check" && dr.secs === 60) dr.secs = 120; draw(); }); b.setAttribute("aria-pressed", dr.mode === k ? "true" : "false");
             b.append(el("b", null, n), el("small", null, t)); kinds.append(b);
         });

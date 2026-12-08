@@ -10,11 +10,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=57">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/progress.css?v=12">
+    <link rel="stylesheet" href="css/progress.css?v=13">
     <link rel="stylesheet" href="css/grades.css?v=5">
-    <link rel="stylesheet" href="css/skin.css?v=3">
+    <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
 </head>
@@ -24,7 +24,7 @@
         <span class="live" id="status" role="status">Connecting…</span>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <main>
         <h1>Grades</h1>
         <p class="sub">What the classroom work adds up to, one period and one nine weeks at a time. Scores come in from Assignments and Class Data, or you type them. Only you can see this page.</p>
@@ -47,9 +47,9 @@
     <dialog id="kid" class="pgKid" aria-labelledby="kidName"></dialog>
 
     <script type="module">
-        import { mountStudentsShell } from "./js/studentsShell.js?v=9";
+        import { mountStudentsShell } from "./js/studentsShell.js?v=10";
         mountStudentsShell("grades.html");
-        import { mountGrades } from "./js/gradesPage.js?v=17";
+        import { mountGrades } from "./js/gradesPage.js?v=19";
         mountGrades();
     </script>
 </body>

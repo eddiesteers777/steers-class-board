@@ -257,6 +257,8 @@ function stepTable(rows) {     // math | why. Never splits across a page.
     rows.forEach(([m, why]) => { const tr = el("tr"), a = el("td", "m"), b = el("td"); a.appendChild(prich(m)); b.appendChild(prich(why)); tr.appendChild(a); tr.appendChild(b); t.appendChild(tr); });
     return t;
 }
+/** A rule box: the first line bold, the rest plain (an example's intro). */
+function ruleBox(list) { const first = para(null, null, ""), big = el("b"); big.appendChild(prich(list[0])); first.appendChild(big); return boxed([first].concat(list.slice(1).map((t) => para(null, null, t)))); }
 function boxed(lines) { const d = el("div", "sh-box"); lines.forEach((x) => d.appendChild(x)); return d; }
 function para(cls, bold, text) { const p = el("p", cls); if (bold) p.appendChild(el("b", null, bold)); p.appendChild(prich(text)); return p; }
 
@@ -294,6 +296,7 @@ export function notesSheet(week, cid, i, key) {
         sheet.appendChild(el("h2", null, "Worked Examples"));
         n.examples.forEach((e, k) => {
             const block = el("div", "sh-keep");
+            if (e.intro && e.intro.length) block.appendChild(ruleBox(e.intro));   // the rule box before an example (QUEUE #17, as docs.py prints it)
             block.appendChild(para("sh-q", "Example " + (k + 1) + (e.title ? ": " + e.title + ". " : ". "), e.q));
             block.appendChild(stepTable(e.steps.map((x) => [n.blankExamples && !key ? "" : x.m, x.why || ""])));
             sheet.appendChild(block);
@@ -309,12 +312,17 @@ export function notesSheet(week, cid, i, key) {
         const h = el("h2", n.practicePageBreak === false ? null : "newpage", "Practice"); sheet.appendChild(h);
         if (n.practiceDirections) sheet.appendChild(para("sh-dir", null, n.practiceDirections));
         n.practice.forEach((part) => {
-            if (part.label) sheet.appendChild(el("p", "sh-part", part.label));
+            if (part.label || part.kind) sheet.appendChild(el("p", "sh-part", part.label || part.kind));
+            const lines = part.space == null ? 2 : part.space;
             part.problems.forEach((p) => {
-                const q = para("sh-prac", (p.n || "") + ". ", p.q);
-                if (key) { q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(prich(p.a)); q.appendChild(b); }
-                else q.style.marginBottom = ((part.space == null ? 2 : part.space) * 13.5 + 2) + "pt";
-                sheet.appendChild(q);
+                const q = para("sh-prac", (p.n || "") + ". ", p.q), hold = el("div", "sh-pk"); hold.appendChild(q);   // a problem and its work stay on one page
+                if (key) {
+                    q.appendChild(document.createTextNode("  →  ")); const b = el("b"); b.appendChild(prich(p.a)); q.appendChild(b);
+                    if (p.work) hold.appendChild(para("sh-worked", "Work: ", p.work));   // the worked line, key only (QUEUE #17)
+                } else if (part.showWork) {   // a labelled work box instead of blank space (QUEUE #17)
+                    const box = el("div", "sh-wbox"); box.appendChild(el("span", null, "Show your work")); box.style.height = (Math.max(3, lines) * 13.5 + 8) + "pt"; hold.appendChild(box);
+                } else q.style.marginBottom = (lines * 13.5 + 2) + "pt";
+                sheet.appendChild(hold);
             });
         });
     }

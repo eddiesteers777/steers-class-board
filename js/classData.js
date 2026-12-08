@@ -92,7 +92,7 @@ export function byStandard(imports, cut, keyOf = (s) => s) {
             const code = (imp.istd && imp.istd[k]) || imp.std || "";
             const got = imp.rows.map((r) => [keyOf(r.s), r.v[k]]).filter(([, v]) => v != null);
             if (!got.length) return;
-            if (!code) { untagged++; return; }
+            if (!code) { if (!(imp.istd || []).some(Boolean)) untagged++; return; }   // Dec 6 audit: an assignment's overall "Grade" column is not a missing tag when its skill columns are tagged
             if (!map.has(code)) map.set(code, { code, sets: new Map(), people: new Map() });
             const g = map.get(code), key = imp.id || imp.title;
             if (!g.sets.has(key)) g.sets.set(key, { title: imp.title, date: imp.date || "", vals: [] });

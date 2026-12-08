@@ -43,8 +43,8 @@ await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached" 
 await t.waitForSelector(".rdGrid", { timeout: 20000 });
 await t.click(".rdGrid .pgName:has-text('Ben S.')"); await t.waitForSelector(".rdNext h3");
 await t.click("text=Approve practice");
-await t.waitForFunction(() => /Code \d{6}/.test(document.querySelector(".rdMsg").textContent), null, { timeout: 20000 });
-const code = (await t.textContent(".rdMsg")).match(/Code (\d{6})/)[1]; console.log("practice", code);
+await t.waitForFunction(() => /Code \d{6}/.test((document.querySelector(".rdNext .rdMsg") || {}).textContent || ""), null, { timeout: 20000 });
+const code = (await t.textContent(".rdNext .rdMsg")).match(/Code (\d{6})/)[1]; console.log("practice", code);
 await t.goto(BASE + "/__t.html?emu&pack=calera");
 
 // Ben works two problems on his Chromebook.

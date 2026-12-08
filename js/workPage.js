@@ -9,7 +9,7 @@
      work/k_<period>   { notes: { "<roster name>": "private teacher note" }, at }
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { mountStudentsShell } from "./studentsShell.js?v=9";
+import { mountStudentsShell } from "./studentsShell.js?v=10";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
@@ -149,9 +149,9 @@ function drawWeek() {
         // Dec 5 re-audit: who each paper will be filed under, so the page shows the class, not empty space.
         const names = roster(period);
         if (names.length) {
-            const who = el("section", "wk-empty wk-first wk-who"); who.appendChild(el("h3", null, "Each student's folder (" + names.length + ")"));
-            who.appendChild(el("p", null, "Papers land here by name once a stack is brought in."));
-            const g = el("div", "wk-whoL"); names.forEach((nm) => { const c = el("div", "wk-whoC"); c.append(el("b", null, nm), el("small", null, "no papers yet")); g.appendChild(c); });
+            // Dec 6 audit: 21 "no papers yet" cards was clutter. The folders fold under one line until a stack comes in.
+            const who = el("details", "wk-empty wk-first wk-who"), sm = el("summary"); sm.append(el("b", null, "Each student's folder (" + names.length + ")"), el("span", null, " · empty until a stack is brought in")); who.appendChild(sm);
+            const g = el("div", "wk-whoL"); names.forEach((nm) => { const c = el("div", "wk-whoC"); c.append(el("b", null, nm)); g.appendChild(c); });
             who.appendChild(g); list.appendChild(who);
         }
     }
@@ -846,7 +846,7 @@ $("nDate").value = todayIso(); $("iDate").value = todayIso();
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     if (demo) await store.save("rosters/all", { periods: { "1st": ["Ava M.", "Ben C.", "Chloe D.", "Diego F.", "Ella G.", "Finn H."], "2nd": ["Gia K.", "Hank L."], "4th": [], "5th": [], "6th": [] } });
     if (params.has("kid")) view = "kid";
     store.watch("rosters/all", (snap) => { if (snap.pending) return; rosters = (snap.exists && snap.data && snap.data.periods) || {}; if (cur) drawSet(); else if (!match) draw(); }, () => {});

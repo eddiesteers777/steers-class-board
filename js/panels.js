@@ -599,6 +599,10 @@ export function presetTile(api, p, after) {
 let photoGroup = "", photoBrowse = false, mineMsg = "", pickerAfter = null;
 onMine(() => { if (pickerAfter) pickerAfter(); });
 /** What the photo picker shows (so a redraw check can see a group change, the grid opening or a new picture). */
+/** Open (or fold) the grid of photo groups before the picker is drawn: Slides opens on it when a slide has no photo yet (Dec 6). */
+export const photoBrowseTo = (on) => { photoBrowse = !!on; };
+/** The photo group on show in the picker ("day", "mine" or a group key), so Slides can shuffle within it (Dec 6). */
+export const photoGroupKey = () => photoGroup;
 export const photoGroupNow = () => photoGroup + "|" + (photoBrowse ? "b" : "") + "|" + mineMsg + "|" + mineList().map((x) => x.id).join(",");
 const groupOf = (bg) => { if (/^pd-/.test(bg)) return "day"; if (isMine(bg)) return "mine"; const f = LOOK_PHOTOS.find((x) => x[0] === bg); return f ? f[2] : "day"; };
 /** A group's name, a short line under it, and its picture (a class for .stagebg, or the teacher's own picture). */

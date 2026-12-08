@@ -282,7 +282,7 @@ draw();
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     let first = true;
     watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; indexWeeks(); if (!first && !(document.activeElement && document.activeElement.classList.contains("pl-in"))) draw(); });
     store.watch("standards/timeline", (snap) => {

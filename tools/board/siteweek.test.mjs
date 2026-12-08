@@ -141,4 +141,34 @@ ok(dayFocus(["Guided notes"], S3, ["9.99"], [true]).focus[0] === "8.13", "a pick
     ok(c8.homework.days[0].problems.some((x) => x.std === "8.25") && c8.homework.days[2].problems.some((x) => x.std === "8.14"), "each homework night practises that day's standard");
     ok(r.notes.some((t) => /8\.13 has no guided notes day/.test(t)), "Week Review is told 8.13 has no notes day");
 }
+// Several standards on one day (Dec 6, Eddie: "Can you make it where I can select more than 1 standard for that day")
+f = dayFocus(["Guided notes", "Practice", "Guided notes", "Practice", "Quiz"], S3, [["8.14", "8.13"], "", []], ALL);
+ok(f.focusAll[0].join() === "8.13,8.14" && f.focus[0] === "8.13" && f.focusAll[1].join() === "8.13,8.14", "a day with two picks keeps both, in the week's order, and the next day follows both");
+ok(f.focusAll[2].join() === "8.25" && !f.untaught.length, "the next notes day takes the standard nobody picked");
+{
+    const p3 = JSON.parse(JSON.stringify(plan)); p3.id = "week6c";
+    p3.classes["8th"].plans = ["Guided notes", "Practice", "Guided notes", "Speed dating", "Quiz"];
+    p3.classes["8th"].day = [{ std: "8.13", stds: ["8.13", "8.14"] }, {}, { std: "8.25" }, {}, {}];
+    const r = await buildWeekFromPlan(p3), c8 = r.week.classes["8th"], n0 = c8.days[0].notes;
+    ok(/8\.13/.test(n0.standard) && /8\.14/.test(n0.standard), "Monday's notes name both standards");
+    const ids = [...n0.examples, ...n0.practice.flatMap((x) => x.problems), ...n0.exit].map((x) => x.bankId && bank.get(x.bankId)).filter(Boolean).map((x) => x.std);
+    ok(ids.includes("8.13") && ids.includes("8.14"), "Monday's examples and practice come from both standards");
+    ok(c8.days[0].modNotes && c8.days[0].modNotes.practice.some((x) => x.std === "8.13") && c8.days[0].modNotes.practice.some((x) => x.std === "8.14"), "the modified notes cover both");
+    ok(c8.homework.days[0].problems.some((x) => x.std === "8.13") && c8.homework.days[0].problems.some((x) => x.std === "8.14"), "Monday night's homework practises both");
+    ok(/ and /.test(c8.days[0].agendaLine) || c8.days[0].agendaLine.includes("Guided Notes"), "Monday's agenda line: " + c8.days[0].agendaLine);
+    ok(/8\.25/.test(c8.days[2].notes.standard) && !/8\.13/.test(c8.days[2].notes.standard), "an older single pick still works");
+    console.log("  agenda:", c8.days[0].agendaLine, "| title:", n0.title, "| hw:", c8.homework.days[0].heading);
+}
+// Dec 6: a quiz Tuesday and a test Friday in one class. Each day keeps its own plan; the test is the printed one.
+{
+    const p4 = JSON.parse(JSON.stringify(plan)); p4.id = "week6d";
+    p4.classes["8th"].plans = ["Guided notes", "Quiz", "Speed dating", "Review game", "Test"];
+    p4.classes["8th"].assess = { kind: "test", day: "Fri", teacherWrites: false, also: [{ kind: "quiz", day: "Tue" }] };
+    const c8 = (await buildWeekFromPlan(p4)).week.classes["8th"];
+    ok(c8.days[0].reminders.includes("Quiz tomorrow"), "Monday reminds about Tuesday's quiz: " + c8.days[0].reminders.join(" | "));
+    ok(/show what I know/.test(c8.days[1].lt), "Tuesday's target is a quiz target");
+    ok(c8.days[2].reminders.includes("Test Friday"), "Wednesday reminds about Friday's test: " + c8.days[2].reminders.join(" | "));
+    ok(c8.days[4].reminders.includes("Test today") && /show what I know/.test(c8.days[4].lt), "Friday is the test");
+    ok(c8.quiz && c8.quiz.kind === "test" && c8.quiz.day === 4, "the printed paper is Friday's test");
+}
 console.log("site-built week: " + checks + " checks passed");

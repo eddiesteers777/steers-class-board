@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=26";
-import { templatesFor } from "./freshAll.js?v=3";   // Phase 6a: text and picture templates
+import * as C from "./assignCore.js?v=27";
+import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=17";
-import { sendToProgress, sigOf } from "./asgSync.js?v=14";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=18";
+import { sendToProgress, sigOf } from "./asgSync.js?v=15";
 import { pubList, pubKey } from "./pubAsg.js?v=1";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=4";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -54,7 +54,7 @@ export async function mountAssign() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
     const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), work: new Map(), notes: new Map() };

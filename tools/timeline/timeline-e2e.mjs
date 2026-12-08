@@ -30,7 +30,7 @@ await t.evaluate(async () => {
 });
 await t.goto(BASE + "/timeline.html?emu&pack=calera&cls=8th"); await t.waitForTimeout(4000);
 assert.equal(await t.locator(".tl-card").count(), 30);
-assert.equal(await t.locator("#status").textContent(), "Live");
+assert.equal(await t.locator("#status").textContent(), "Connected");
 assert.match(await t.locator("#next").textContent(), /Left open earlier in the timeline: 8\.25, 8\.26, 8\.27, 8\.28/);
 assert.equal(await t.locator("#tl-8-14").locator("..").getAttribute("data-lane"), "2");
 await t.screenshot({ path: OUT + "/1-timeline-8th.png" });
