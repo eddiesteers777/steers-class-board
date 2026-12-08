@@ -8,6 +8,7 @@
 ========================================== */
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=1";
+import { drawInk } from "./inkSmooth.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -24,8 +25,7 @@ export function createStudentPad() {
         if (!ctx) return; ctx.clearRect(0, 0, W, H); ctx.lineCap = ctx.lineJoin = "round";
         strokes.forEach((s) => {
             ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.globalAlpha = s.h ? 0.35 : 1;
-            ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-            if (s.p.length === 1) ctx.lineTo(s.p[0][0] + 0.1, s.p[0][1]); ctx.stroke();
+            drawInk(ctx, { pts: s.p, w: s.w, kind: s.e ? "eraser" : s.h ? "hi" : "pen", done: s !== cur, color: s.c, key: s, sig: W + "x" + H + "|" + s.p.length });   // Dec 8: smooth ink (js/inkSmooth.js)
         });
         ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     }
@@ -80,7 +80,7 @@ export function createStudentPad() {
             strokes.push(cur); paint();
         };
         canvas.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const p = at(e), l = cur.p[cur.p.length - 1]; if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) > 2) { cur.p.push(p); paint(); } };
-        canvas.onpointerup = canvas.onpointercancel = () => { if (cur) { log.push({ s: JSON.parse(JSON.stringify(cur)), t: tick() }); cur = null; dirty = true; } };
+        canvas.onpointerup = canvas.onpointercancel = () => { if (cur) { log.push({ s: JSON.parse(JSON.stringify(cur)), t: tick() }); cur = null; dirty = true; paint(); } };
         mp = createMathPad(host, canvas, { change: snap, commit: saved, onMode: () => retool() });
         mp.setItems(items); host.append(rail());
         if (ro) ro.disconnect();
