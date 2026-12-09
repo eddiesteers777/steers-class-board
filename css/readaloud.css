@@ -37,3 +37,19 @@ html.ff-dys{letter-spacing:.01em}html.ff-dys .pq,html.ff-dys .dqt{line-height:1.
 .ra-tip{font-size:.85rem;color:var(--mute,#55627F)}
 @media (max-width:560px){.ra-aa{height:36px;padding:0 10px}.ra-opt{padding:6px 6px;font-size:.88rem}}
 html.ff-easy .pbrand,html.ff-dys .pbrand{font-family:"Bricolage Grotesque","Instrument Sans",sans-serif}   /* the logo name keeps its own look */
+
+/* Spanish under a problem (Aa > Language > Español; js/spanish.js translates on the device) */
+.ra-es{margin-top:10px;padding:8px 12px 10px;border-radius:14px;background:rgba(16,53,138,.06);border:1px solid rgba(16,53,138,.14);color:var(--ink,#0E1B3A)}
+.ra-es[hidden]{display:none}
+.ra-es-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:22px}
+.ra-es-tag{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--blue,#10358A)}
+.ra-es-tag svg{width:16px;height:16px;flex:none}
+.ra-es-note{font-size:.85rem;color:var(--mute,#55627F)}
+.ra-es-bar{display:block;height:6px;margin-top:8px;border-radius:3px;background:rgba(16,53,138,.12);overflow:hidden}
+.ra-es-bar[hidden]{display:none}
+.ra-es-bar i{display:block;height:100%;width:0;background:var(--blue,#10358A);transition:width .3s}
+.ra-es-body:not(:empty){margin-top:4px}
+.ra-es-body>*{margin:0;font-size:1.02rem;line-height:1.45;font-weight:500}
+.pqleft .ra-es{margin-top:6px;padding:6px 10px 8px}
+.pqleft .ra-es-body>*{font-size:.98rem}
+@media (max-width:560px){.ra-es{padding:6px 10px 8px}.ra-es-body>*{font-size:.95rem}}
