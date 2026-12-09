@@ -33,6 +33,7 @@ import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=2";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
+import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -616,10 +617,7 @@ async function teacherWork(key) {
         const p = st && st.p; if (!Array.isArray(p) || p.length < 2) return;
         x.globalCompositeOperation = st.e ? "destination-out" : "source-over"; x.globalAlpha = st.h ? 0.38 : 1;
         x.strokeStyle = st.h && (st.c === "ink" || !PEN[st.c]) ? "#F2B33D" : (PEN[st.c] || PEN.ink);
-        x.lineWidth = (st.e ? 5 : st.h ? 3.4 : 1) * (SIZES[st.w] || 6) * W / 1400;
-        x.beginPath(); x.moveTo(p[0] / 10000 * W, p[1] / 10000 * Hh); if (p.length === 2) x.lineTo(p[0] / 10000 * W + 0.1, p[1] / 10000 * Hh);
-        for (let i = 2; i < p.length; i += 2) x.lineTo(p[i] / 10000 * W, p[i + 1] / 10000 * Hh);
-        x.stroke();
+        drawInk(x, { pts: boardPts(p, W, Hh), w: (st.e ? 5 : st.h ? 3.4 : 1) * (SIZES[st.w] || 6) * W / 1400, kind: st.e ? "eraser" : st.h ? "hi" : "pen", color: x.strokeStyle });   // Dec 8: smooth ink
     });
     x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
     const all = mk(), y = all.getContext("2d");

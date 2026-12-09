@@ -25,7 +25,7 @@ import { senseIdle } from "./roomSense.js?v=1";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=45";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=67";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=113";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=114";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=45";
 import { findItem, preloadFind } from "./findPanel.js?v=16";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -37,6 +37,7 @@ import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=10";
 import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=12";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
+import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -2090,10 +2091,10 @@ function drawStroke(s) {
     if (!ctx || !s.p || s.p.length < 2) return; const Wd = canvas.width, H = canvas.height, p = s.p;
     ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.strokeStyle = s.h && (s.c === "ink" || s.c === "white" || (!PENS[s.c] && !SPOT_PENS[s.c])) ? "#F2B33D" : inkColor(s.c);
     ctx.globalAlpha = s.h ? 0.38 : 1;
-    ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = (s.e ? 5 : s.h ? 3.4 : 1) * (SIZES[s.w] || 6) * Wd / 1400;
-    ctx.beginPath(); ctx.moveTo(p[0] / 10000 * Wd, p[1] / 10000 * H); if (p.length === 2) ctx.lineTo(p[0] / 10000 * Wd + 0.1, p[1] / 10000 * H);
-    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] / 10000 * Wd, p[i + 1] / 10000 * H);
-    ctx.stroke(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    // Dec 8: smooth ink (js/inkSmooth.js); same saved points, same widths and colours.
+    drawInk(ctx, { pts: () => boardPts(p, Wd, H), w: (s.e ? 5 : s.h ? 3.4 : 1) * (SIZES[s.w] || 6) * Wd / 1400, kind: s.e ? "eraser" : s.h ? "hi" : "pen",
+        done: s !== cur, color: ctx.strokeStyle, key: s, sig: Wd + "x" + H + "|" + p.length + "|" + s.c });
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
 }
 function redraw() { if (!ctx || !canvas) return; ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach(drawStroke); if (cur) drawStroke(cur); }
 function pt(e) { const r = canvas.getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 10000), Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 10000)]; }
@@ -2606,6 +2607,8 @@ export async function startApp(opts) {
         if (lateWeek && WEEKS.some((w) => w.id === lateWeek)) { S.week = lateWeek; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); }
         if (synced) { sig = ""; render(); }
     }); }
+    // Dec 9: Card check (cards.html) can put its A to D tally on the board, counts only (js/cardsBoard.js).
+    if (!studio) import("./cardsBoard.js?v=1").then((m) => m.mountCardsBoard(store, $("stage"))).catch(() => {});
     store.watch("rosters/all", (snap) => { const p = (snap.exists && snap.data && snap.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k].map((n) => String(n).slice(0, 60)); }); renderLayer(); }, () => {});
     if (!guest) {
         store.watch("walk/ok", (snap) => { if (snap.pending) return; import("./walkBank.js?v=15").then((wb) => { WALKOK = wb.cleanOk(snap.exists ? snap.data : null); walkIn = true; if (synced && ["steps", "deck", "canvas"].includes(S.screen)) render(); if (synced && FIND_KEYS.some((k) => S.tools.on[k])) { layerSig = ""; renderLayer(); } }); }, () => { walkIn = true; });

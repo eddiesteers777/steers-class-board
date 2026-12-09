@@ -20,7 +20,7 @@ import * as V from "./vaultCore.js?v=77";
 import * as C from "./assignCore.js?v=27";
 import { withFigures } from "./figures.js?v=4";
 import { answerBox } from "./answerBox.js?v=9";
-import { createStudentPad } from "./studentPad.js?v=3";
+import { createStudentPad } from "./studentPad.js?v=4";
 import * as W from "./padWork.js?v=1";
 import { calcBox } from "./stuCalc.js?v=1";
 

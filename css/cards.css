@@ -1,0 +1,112 @@
+/* ==========================================
+   Anchor Board — Card check (cards.html), Dec 9, 2026. Built on the Class Tracker's page (css/tracker.css):
+   same header, period chips, view tabs and light glass. This file adds the camera stage, the tally and the cards.
+========================================== */
+.cdpage .tk-icon svg,.cdpage .cd-ghost svg,.cdpage .tk-primary svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cdpage .tk-primary{gap:8px}
+.cd-keyrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:2px 0 12px}
+.cd-lab{font-size:14px;font-weight:700;color:var(--c-mute)}
+.cd-opt{font-size:13px;color:var(--c-mute)}
+.cd-keys{display:flex;gap:6px;flex-wrap:wrap}
+.cd-keys .tk-chip{min-width:48px;min-height:44px;font-size:16px;font-weight:700}
+.cd-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink);font:700 15px var(--ui);cursor:pointer;white-space:nowrap}
+.cd-ghost:disabled{opacity:.45;cursor:default}
+.cd-ghost.dark{background:rgba(8,20,48,.55);border-color:rgba(255,255,255,.22);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+html:not([data-mode="dark"]) .cdpage .cd-ghost:not(.dark){background:var(--tg-glass);border-color:var(--tg-edge);box-shadow:var(--tg-shadow)}
+
+/* camera beside the tally on wide screens, above it on phones */
+.cd-cols{display:grid;gap:12px}
+@media (min-width:900px){.cd-cols{grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);align-items:start}.cdpage .tk-main{max-width:1180px}.cdpage .tk-views,.cdpage .tk-toprow,.cdpage .tk-periods{max-width:1180px}}
+
+.cdpage .cd-stage{position:relative;aspect-ratio:4/3;border-radius:20px;overflow:hidden;background:radial-gradient(90% 90% at 20% 0%,color-mix(in srgb,var(--s-hi,#173F86) 70%,#000),var(--navy,#081B45) 70%);box-shadow:0 14px 34px -16px rgba(8,27,69,.55)}
+.cd-stage video,.cd-stage .cd-shot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050C1E}
+.cd-stage:not(.on) video{display:none}
+.cd-stage .cd-shot[hidden]{display:none}
+.cd-over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cd-idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#F4F7FB}
+.cd-idle[hidden]{display:none}
+.cd-idleh{margin:0;font-family:var(--display);font-size:clamp(1.25rem,4.6vw,1.7rem);font-weight:800;line-height:1.15}
+.cd-idles{margin:8px 0 18px;max-width:34ch;font-size:15px;line-height:1.45;color:#B9D3EE}
+.cd-idleb{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.cdpage .cd-idleb .cd-ghost.dark{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
+.cd-go{min-height:52px}
+.cd-cambar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cd-cambar[hidden]{display:none}
+.cd-livepill{padding:8px 14px;border-radius:999px;background:rgba(8,20,48,.62);color:#fff;font:700 15px var(--ui);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+
+/* the tally */
+.cd-results{border-radius:20px;padding:14px 16px 16px;background:var(--c-surface,#fff);border:1px solid var(--c-line)}
+html:not([data-mode="dark"]) .cdpage .cd-results,html:not([data-mode="dark"]) .cdpage .cd-ptop{background:var(--tg-glass);border-color:var(--tg-edge);box-shadow:var(--tg-shadow);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%)}
+.cd-rhead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-bottom:10px}
+.cd-rhead .cd-ghost{margin-left:auto}
+.cd-count b,.cd-pct b{font-family:var(--display);font-size:2rem;line-height:1}
+.cd-count span,.cd-pct span{font-size:15px;color:var(--c-mute);font-weight:600}
+.cd-pct b{color:var(--s-mid,#0B2559)}
+.cd-pct.good b{color:var(--good)}
+.cd-pct.low b{color:var(--work)}
+.cd-bars{display:grid;gap:8px}
+.cd-bar{display:grid;grid-template-columns:30px 1fr 34px;align-items:center;gap:10px}
+.cd-bl{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font:800 16px var(--display);background:var(--k-sub,#E8EEF8);color:var(--s-mid,#0B2559)}
+.cd-bt{height:22px;border-radius:999px;background:rgba(14,27,58,.07);overflow:hidden}
+.cd-bt i{display:block;height:100%;min-width:0;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--s-hi,#173F86) 85%,#fff),var(--s-mid,#0B2559));transition:width .35s ease}
+.cd-bn{font:800 18px var(--display);text-align:right;font-variant-numeric:tabular-nums}
+.cd-bar.key .cd-bl{background:var(--good);color:#fff}
+.cd-bar.key .cd-bt i{background:linear-gradient(90deg,#3CC487,var(--good))}
+.cd-bar.not .cd-bt i{background:#AEB8CB}
+.cd-sub{margin:14px 0 6px;font-size:14px;font-weight:700;color:var(--c-mute)}
+.cd-names{display:flex;flex-wrap:wrap;gap:6px}
+.cd-name{padding:6px 10px;border-radius:999px;background:var(--k-sub,#EEF2F8);font-size:14px;font-weight:600}
+.cd-all{margin:14px 0 0;font-weight:700;color:var(--good-ink)}
+.cd-who{margin-top:12px;border-top:1px solid var(--c-line);padding-top:6px}
+.cd-who summary{min-height:44px;display:flex;align-items:center;font-weight:700;font-size:15px;cursor:pointer}
+.cd-whorow{display:flex;gap:10px;padding:6px 0;font-size:14px;line-height:1.45}
+.cd-whorow b{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--k-sub,#E8EEF8);font-size:13px}
+.cd-whorow.ok b{background:var(--good);color:#fff}
+.cd-whorow.no b{background:var(--work-bg);color:var(--work-ink)}
+
+/* help */
+.cd-steps{margin:8px 0 6px;padding-left:22px;display:grid;gap:10px;font-size:15px;line-height:1.5}
+
+/* Print cards */
+.cd-ptop{border-radius:20px;padding:14px 16px;margin-bottom:12px;background:var(--c-surface,#fff);border:1px solid var(--c-line)}
+.cd-ph{margin:0;font-family:var(--display);font-size:1.2rem;font-weight:800}
+.cd-ptop .tk-primary.big{display:flex;margin-bottom:8px}
+.cd-sizehint{margin-top:-4px}
+.cd-pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:600px){.cd-pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:900px){.cd-pgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.cd-pick{padding:0;border:0;background:none;border-radius:14px;cursor:pointer;position:relative;transition:transform .15s ease}
+.cd-pick:active{transform:scale(.97)}
+.cd-pick .cd-card{border-radius:14px;box-shadow:0 1px 2px rgba(14,27,58,.08),0 8px 20px -12px rgba(14,27,58,.35);border:1px solid rgba(14,27,58,.1)}
+.cd-pick.on .cd-card{outline:3px solid #F2B33D;outline-offset:2px}
+
+/* one card: the marker in the middle, a letter on each edge, the card number and name in a corner.
+   The white edge around the marker is 2.5 marker squares wide: the reader needs that space to find the marker. */
+.cd-card{position:relative;aspect-ratio:1;background:#fff;color:#4B5568;container-type:inline-size;overflow:hidden}
+.cd-card .cd-mk{position:absolute;left:20.833%;top:20.833%;width:58.333%;height:58.333%}
+.cd-l{position:absolute;font:800 8cqw/1 var(--display,system-ui);color:#6B7487}
+.cd-l.t{left:50%;top:5.2cqw;transform:translateX(-50%)}
+.cd-l.b{left:50%;bottom:5.2cqw;transform:translateX(-50%) rotate(180deg)}
+.cd-l.r{right:5.2cqw;top:50%;transform:translateY(-50%) rotate(90deg)}
+.cd-l.l{left:5.2cqw;top:50%;transform:translateY(-50%) rotate(-90deg)}
+.cd-tag{position:absolute;left:4cqw;top:4cqw;display:flex;flex-direction:column;align-items:flex-start;gap:.6cqw;max-width:26cqw;text-align:left;font:600 2.8cqw/1.2 var(--ui,system-ui);color:#6B7487}
+.cd-tag b{font:800 5cqw/1 var(--display,system-ui);color:#3B4558}
+.cd-tag span{overflow-wrap:anywhere}
+
+.cd-printsheet{display:none}
+@media print{
+  @page{size:letter;margin:.4in}
+  body.cdpage{background:#fff!important;padding:0!important}
+  body.cdpage>*:not(#printSheet){display:none!important}
+  .cd-printsheet{display:block!important}
+  .cd-page{display:flex;flex-direction:column;align-items:center;justify-content:space-around;height:10.1in;break-after:page;page-break-after:always}
+  .cd-printsheet[data-size="small"] .cd-page{display:grid;grid-template-columns:repeat(2,3.7in);grid-auto-rows:3.7in;justify-content:center;align-content:space-around;gap:.25in}
+  .cd-page .cd-card{width:4.8in;border:1px dashed #B8C0CE;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cd-printsheet[data-size="small"] .cd-card{width:3.7in}
+  .cd-page:last-child{break-after:auto;page-break-after:auto}
+}
+
+/* Dec 9: put the counts on the board (js/cardsBoard.js shows them there) */
+.cd-boardrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.cd-boardrow .cd-ghost{flex:1 1 auto}
+html .cdpage .cd-boardrow .cd-ghost.on:not(.dark){background:var(--s-mid,#0B2559);border-color:transparent;color:#fff;box-shadow:0 6px 16px -8px rgba(8,27,69,.6)}

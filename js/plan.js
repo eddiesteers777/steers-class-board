@@ -310,13 +310,15 @@ function drawDays() {
     plan.days.forEach((d, i) => {
         const date = short(d.date, { month: "short", day: "numeric" });
         const b = btn("wp-day" + (!d.school ? " is-off" : d.type === "out" ? " is-sub" : d.type ? " is-alt" : ""), "", d.school ? () => daySheet(i) : null);
-        const h = el("b", null, DK[i]); h.appendChild(el("span", null, date)); b.appendChild(h);
+        const h = el("b", null, DK[i] + " "); h.appendChild(el("span", null, date)); b.appendChild(h);   /* Dec 8: the space keeps "Mon Dec 7" two words for screen readers */
         const em = el("em"); if (!d.school) em.textContent = clip(d.event || "No school", 28);
         else { if (TYPEICON[d.type]) em.innerHTML = IC(TYPEICON[d.type]); em.appendChild(document.createTextNode(TYPESHORT[d.type || ""])); }
         b.appendChild(em);
         if (d.school && d.event) { b.appendChild(el("small", null, clip(d.event, 30))); b.title = d.event; }
-        if (!d.school) { b.disabled = true; b.setAttribute("aria-label", DAYS[i] + " " + date + ", " + (d.event || "no school")); }
-        else b.setAttribute("aria-label", DAYS[i] + " " + date + ", " + TYPESHORT[d.type || ""] + ". Change the day");
+        // Dec 8 (accessibility check): no separate label, so the name a screen reader or voice control uses is the words the
+        // button shows ("Mon Dec 7 Regular"); what a tap does goes in the description.
+        if (!d.school) b.disabled = true;
+        else { b.title = b.title || "Change the day"; b.setAttribute("aria-description", "Change the day"); }
         box.appendChild(b);
     });
 }
@@ -455,7 +457,9 @@ function drawClass(cls, label, periods) {
         const ds = pd.school ? dayStds(d, c.standards) : [];
         if (ds.length) b.appendChild(el("i", "wp-dstd", ds[0] + (ds.length > 1 ? " +" + (ds.length - 1) : "")));   // the day's own standards
         else if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
-        if (!pd.school) b.disabled = true; else b.setAttribute("aria-label", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
+        // Dec 8 (accessibility check): the name is the words shown ("Mon Notes"); the class, the full plan and what a tap does
+        // are the description, so voice control's "click Notes" still finds it.
+        if (!pd.school) b.disabled = true; else b.setAttribute("aria-description", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
         row.appendChild(b);
     });
     dd.appendChild(row); card.appendChild(dd);

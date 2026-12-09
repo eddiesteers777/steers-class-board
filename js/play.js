@@ -19,6 +19,7 @@ import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
+import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
@@ -294,8 +295,8 @@ const pad = (() => {
         strokes.forEach((s) => {
             ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.globalAlpha = s.h ? 0.35 : 1;
             ctx.setLineDash(s.ring ? [14, 10] : []);
-            ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-            if (s.p.length === 1) ctx.lineTo(s.p[0][0] + 0.1, s.p[0][1]); ctx.stroke();
+            if (s.ring) { ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); return; }   // a dashed ring stays as it was
+            drawInk(ctx, { pts: s.p, w: s.w, kind: s.e ? "eraser" : s.h ? "hi" : "pen", done: s !== cur, color: s.c, key: s, sig: W + "x" + H + "|" + s.p.length });   // Dec 8: smooth ink (js/inkSmooth.js)
         });
         ctx.setLineDash([]); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     }
@@ -370,7 +371,7 @@ const pad = (() => {
         canvas.onpointerup = canvas.onpointercancel = () => {
             if (!cur) return;
             if (cur.ring) { const ring = cur; cur = null; circled(ring); return; }
-            cur = null; dirty = true;
+            cur = null; dirty = true; paint();
         };
         mp = createMathPad(host, canvas, { change: snap, commit: saved, onMode: () => retool() });
         mp.setItems(items); host.append(rail());

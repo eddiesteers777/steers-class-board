@@ -26,6 +26,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
 import * as W from "./padWork.js?v=1";
 import * as St from "./asgStats.js?v=1";
+import { drawInk } from "./inkSmooth.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -866,11 +867,11 @@ export async function mountAssign() {
         const head = el("div", "asRpHead"); head.append(el("b", null, "Model it · " + lvl)); const q = mathEl("span", null, it.q); head.append(q);
         const cv = el("canvas", "asRpCv asModelCv"); cv.width = 1000; cv.height = 600; const x = cv.getContext("2d");
         let lines = [], cur = null, color = "#14213D";
-        const paint = () => { x.clearRect(0, 0, 1000, 600); x.lineCap = x.lineJoin = "round"; lines.forEach((l) => { x.strokeStyle = l.c; x.lineWidth = 5; x.beginPath(); l.p.forEach(([a, b], j) => (j ? x.lineTo(a, b) : x.moveTo(a, b))); if (l.p.length === 1) x.lineTo(l.p[0][0] + 0.1, l.p[0][1]); x.stroke(); }); };
+        const paint = () => { x.clearRect(0, 0, 1000, 600); x.lineCap = x.lineJoin = "round"; lines.forEach((l) => drawInk(x, { pts: l.p, w: 5, color: l.c, done: l !== cur, key: l, sig: l.p.length })); };   // Dec 8: smooth ink
         const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * 1000 / r.width, (e.clientY - r.top) * 600 / r.height]; };
         cv.onpointerdown = (e) => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (z) { /* ok */ } cur = { c: color, p: [at(e)] }; lines.push(cur); paint(); };
         cv.onpointermove = (e) => { if (!cur) return; cur.p.push(at(e)); paint(); };
-        cv.onpointerup = cv.onpointercancel = () => { cur = null; };
+        cv.onpointerup = cv.onpointercancel = () => { cur = null; paint(); };
         const paper = el("div", "asRpPaper"); paper.append(cv);
         const ctl = el("div", "asRpCtl");
         [["#14213D", "Navy"], ["#1552D6", "Blue"], ["#C62828", "Red"]].forEach(([c, n]) => { const b = btn("btn ghost sm asPenB", n, () => { color = c; [...ctl.querySelectorAll(".asPenB")].forEach((y) => y.setAttribute("aria-pressed", String(y === b))); }); b.style.color = c; b.setAttribute("aria-pressed", String(c === color)); ctl.append(b); });
@@ -1139,7 +1140,7 @@ export async function mountAssign() {
         const cv = el("canvas", "asRpCv"); cv.width = 1000; cv.height = Math.min(H, 2400); const x = cv.getContext("2d");
         const paintAt = (n) => {
             x.clearRect(0, 0, cv.width, cv.height); x.lineCap = x.lineJoin = "round";
-            W.strokesAt(ops, n).forEach((s2) => { x.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; x.globalAlpha = s2.h ? 0.35 : 1; x.strokeStyle = s2.c; x.lineWidth = s2.w; x.beginPath(); s2.p.forEach(([a, b], j) => (j ? x.lineTo(a, b) : x.moveTo(a, b))); if (s2.p.length === 1) x.lineTo(s2.p[0][0] + 0.1, s2.p[0][1]); x.stroke(); });
+            W.strokesAt(ops, n).forEach((s2) => { x.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; x.globalAlpha = s2.h ? 0.35 : 1; drawInk(x, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });   // Dec 8: smooth ink, as on the student's pad
             x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
         };
         let pos = 0, playing = false, speed = 1, last = 0, raf = 0;

@@ -40,7 +40,7 @@ export async function mountFluency() {
     // The page never waits on data/weeks.js (it can take seconds on a slow connection): until it loads, the periods
     // come from the rosters in their own order; then the school's period order and list take over.
     let PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : null;
-    if (!demo) import("../data/weeks.js?v=64").then((m) => { PER = m.PERIODS; soon(); }, () => {});
+    if (!demo) import("../data/weeks.js?v=64").then((m) => { PER = m.PERIODS; try { soon(); } catch (e) { /* Dec 8: arrived before sign-in finished; the first draw uses PER */ } }, () => {});
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
