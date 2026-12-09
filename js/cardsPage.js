@@ -4,12 +4,14 @@
    phone camera reads the room. The marker in the middle of a card says whose it is (card 1 = the first name on
    the class list); the edge that points up says the answer (A top, B right, C bottom, D left). js/cardCore.js has
    the rules, js/vendor/aruco.js (js-aruco2, MIT) finds the markers.
-   Reads the class lists only (rosters/all, plus the board's period once). Saves nothing: the answers stay on this
-   phone until the next question. ?demo: made-up names.
+   Reads the class lists only (rosters/all, plus the board's period once). Nothing is kept unless the teacher taps
+   "Save to Class Tracker" (below). ?demo: made-up names.
    Dec 9: "Show on board" puts the A to D counts (never names) on the board through teacher/{uid}/board/cards
    (js/cardsBoard.js draws it). The right answer shows there only after "Show the answer".
+   Dec 9: "Save to Class Tracker" keeps this question's answers by name in teacher/{uid}/cards/{day} (cardCore.checkOf),
+   and keeps them up to date while more cards are read. Class Tracker shows them on each student and on Today.
 ========================================== */
-import * as C from "./cardCore.js?v=1";
+import * as C from "./cardCore.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
 import { shortNames } from "./vaultCore.js?v=77";
 
@@ -24,6 +26,7 @@ const ICON = {
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
     print: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
     redo: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    track: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
     board: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
@@ -33,12 +36,14 @@ function demoStore() {
     const names = ["Avery B.", "Brooklyn C.", "Carter D.", "Dakota E.", "Elliot F.", "Finley G.", "Gray H.", "Harper J.", "Indie K.", "Jordan L.", "Kai M.", "Logan N.", "Morgan P.", "Nova R.", "Oakley S.", "Parker T.", "Quinn V.", "Reese W.", "Rowan Y.", "Sage Z.", "Tatum A.", "Winter B."];
     const docs = { "rosters/all": { periods: { "1st": names, "2nd": names.slice(4).concat(["Ash C.", "Blake D."]), "4th": names.slice(2, 18) } } };
     return { async ready() { return { uid: "demo" }; }, watch(path, next) { setTimeout(() => next({ exists: !!docs[path], data: docs[path], pending: false }), 0); return () => {}; },
-        save(path, data) { docs[path] = data; window.__cardsDemo = docs; return Promise.resolve(); } };
+        save(path, data) { docs[path] = data; window.__cardsDemo = docs; return Promise.resolve(); },
+        merge(path, data) { docs[path] = deep(JSON.parse(JSON.stringify(docs[path] || {})), JSON.parse(JSON.stringify(data))); window.__cardsDemo = docs; return Promise.resolve(); } };
 }
-async function realStore() { const s = await import("./boardStore.js?v=60"); return { ready: s.ready, watch: s.watch, save: s.save }; }
+const deep = (a, b) => { Object.keys(b).forEach((k) => { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k])) { a[k] = a[k] && typeof a[k] === "object" ? a[k] : {}; deep(a[k], b[k]); } else a[k] = b[k]; }); return a; };
+async function realStore() { const s = await import("./boardStore.js?v=60"); return { ready: s.ready, watch: s.watch, save: s.save, merge: (path, data) => s.rooms.save("teacher/" + s.rooms.uid() + "/" + path, data, true) }; }
 
 /* ---------- state ---------- */
-const S = { view: remember("view") === "print" ? "print" : "check", period: "", key: "", size: remember("size") === "small" ? "small" : "big", picked: new Set(), board: false, reveal: false };
+const S = { view: remember("view") === "print" ? "print" : "check", period: "", key: "", size: remember("size") === "small" ? "small" : "big", picked: new Set(), board: false, reveal: false, saved: false, qid: "" };
 let STORE = null;
 let ROSTER = {}, PERIODS = [], rosterIn = false, R = C.newRound(), marks = [], det = null;
 const cam = { stream: null, on: false, busy: false, timer: 0, photo: null, err: "" };
@@ -61,7 +66,7 @@ function drawPeriods() {
     const box = $("periods"); box.textContent = "";
     periodList().forEach(([p]) => {
         const b = el("button", null, p); b.type = "button"; b.setAttribute("aria-pressed", String(p === S.period));
-        b.onclick = () => { if (S.period === p) return; S.period = p; remember("period", p); R = C.newRound(); marks = []; S.picked.clear(); draw(); };
+        b.onclick = () => { if (S.period === p) return; S.period = p; remember("period", p); R = C.newRound(); marks = []; S.picked.clear(); S.saved = false; S.qid = ""; draw(); };
         box.appendChild(b);
     });
 }
@@ -113,7 +118,7 @@ function drawResults() {
     head.appendChild(big);
     if (t.pct != null) { const p = el("div", "cd-pct" + (t.pct >= 80 ? " good" : t.pct < 50 ? " low" : "")); p.appendChild(el("b", null, t.pct + "%")); p.appendChild(el("span", null, " right")); head.appendChild(p); }
     const nq = el("button", "cd-ghost"); nq.type = "button"; nq.innerHTML = svgIcon(ICON.redo) + "<span>New question</span>"; nq.disabled = !t.in && !t.stray.length;
-    nq.onclick = () => { R = C.newRound(); marks = []; S.key = ""; S.reveal = false; cam.photo = null; draw(); };
+    nq.onclick = () => { R = C.newRound(); marks = []; S.key = ""; S.reveal = false; S.saved = false; S.qid = ""; cam.photo = null; draw(); };
     head.appendChild(nq);
     res.appendChild(head);
     const max = Math.max(1, ...t.n);
@@ -126,8 +131,9 @@ function drawResults() {
         bars.appendChild(row);
     });
     res.appendChild(bars);
-    res.appendChild(boardRow());
+    res.appendChild(boardRow(t));
     pushBoard(t);
+    pushTracker();
     if (!list.length) { res.appendChild(el("p", "tk-hint", rosterIn ? "No names for " + S.period + " period yet. Add them on the Rosters page, then print cards." : "Loading your class lists…")); return; }
     if (t.missing.length) {
         const m = el("div", "cd-missing"); m.appendChild(el("p", "cd-sub", t.in ? "Not in yet (" + t.missing.length + ")" : "Not in yet"));
@@ -292,7 +298,7 @@ function draw() {
 }
 
 /* ---------- the board: counts only, the answer only when shown ---------- */
-function boardRow() {
+function boardRow(t) {
     const row = el("div", "cd-boardrow");
     const b = el("button", "cd-ghost" + (S.board ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(S.board));
     b.innerHTML = svgIcon(ICON.board) + "<span>" + (S.board ? "On the board" : "Show on board") + "</span>";
@@ -304,7 +310,37 @@ function boardRow() {
         a.onclick = () => { S.reveal = !S.reveal; drawResults(); };
         row.appendChild(a);
     }
+    if (t && t.in) {   // Class Tracker: each student's answer, by name (only the teacher sees it)
+        const s = el("button", "cd-ghost" + (S.saved ? " on" : "")); s.type = "button"; s.setAttribute("aria-pressed", String(S.saved));
+        s.innerHTML = svgIcon(ICON.track) + "<span>" + (S.saved ? "Saved to Class Tracker" : "Save to Class Tracker") + "</span>";
+        s.onclick = () => {
+            if (!S.saved) { S.saved = true; if (!S.qid) { S.qid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); trackDay = isoDay(); } trackLast = ""; toast("Saved. Each student's answer is on their Class Tracker page."); }
+            else { S.saved = false; sendTracker({ [S.qid]: { x: 1 } }, true); toast("Taken out of Class Tracker."); }
+            drawResults();
+        };
+        row.appendChild(s);
+    }
     return row;
+}
+/* Class Tracker: one question = one field of today's cards document, kept up to date while more cards are read. */
+const isoDay = (d = new Date()) => d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+let trackLast = "", trackT = 0, trackWant = null, trackDay = "";
+function pushTracker() {
+    if (!S.saved || !S.qid) return;
+    const t = C.tally(R, names(), S.key);   // full class-list names, the same ones Class Tracker uses
+    sendTracker({ [S.qid]: C.checkOf(t, S.period, S.key, Date.now()) });
+}
+function sendTracker(q, now) {
+    const sig = JSON.stringify(q, (k, v) => (k === "at" ? undefined : v)); if (sig === trackLast && !now) return;
+    trackWant = Object.assign(trackWant || {}, q);
+    const go = () => {
+        trackT = 0; const w = trackWant; trackWant = null; if (!w || !STORE || !STORE.merge) return;
+        trackLast = sig;
+        const day = trackDay || isoDay();
+        STORE.merge("cards/" + day, { day, v: 1, q: w }).catch(() => { trackLast = ""; toast("That didn't save to Class Tracker. Check the internet and tap Save again."); S.saved = false; drawResults(); });
+    };
+    if (now) { clearTimeout(trackT); go(); return; }
+    if (!trackT) trackT = setTimeout(go, 600);
 }
 let boardLast = "", boardT = 0, boardWant = null;
 function pushBoard(t) {

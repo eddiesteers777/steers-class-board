@@ -68,3 +68,42 @@ export function cardsFor(names, only) {
     const all = names.slice(0, MAX_CARDS).map((name, i) => ({ id: i, num: i + 1, name }));
     return Array.isArray(only) && only.length ? all.filter((c) => only.includes(c.id)) : all;
 }
+
+/* ---------- saved checks: Class Tracker (Dec 9) ----------
+   "Save to Class Tracker" on Card check keeps one question's answers, by name, so Class Tracker can show them:
+     teacher/{uid}/cards/{YYYY-MM-DD} = { day, v: 1, q: { <id>: CHECK } }   (teacher only, never read by a screen)
+     CHECK = { p: "1st", at: ms, key: "" or "A".."D", of: class size, a: [{ n: name, c: "B" }, ...] }  (only cards that were read; Firestore takes no arrays inside arrays)
+   Written one question at a time (merge), so two saves never wipe each other. Taking a save back sets x: 1. */
+export const sameKid = (a, b) => String(a || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") === String(b || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** The saved shape for one question, from tally() (names only for the cards that were read). */
+export function checkOf(t, period, key, at) {
+    return { p: String(period || "").slice(0, 24), at: +at || Date.now(), key: CHOICES.includes(key) ? key : "", of: t.of, a: t.who.map((w) => ({ n: w.name, c: w.a })), x: 0 };
+}
+
+/** One day's saved checks, oldest first, optionally for one period. Anything odd is dropped. */
+export function checks(doc, period) {
+    const q = (doc && doc.q) || {};
+    return Object.keys(q).map((id) => {
+        const c = q[id];
+        if (!c || c.x || typeof c.p !== "string" || !Array.isArray(c.a)) return null;
+        const a = c.a.filter((r) => r && typeof r.n === "string" && CHOICES.includes(r.c)).map((r) => [r.n.slice(0, 60), r.c]);   // [name, letter] from here on
+        const key = CHOICES.includes(c.key) ? c.key : "", n = CHOICES.map((L) => a.filter((r) => r[1] === L).length);
+        const right = key ? n[CHOICES.indexOf(key)] : 0;
+        return { id, day: doc.day || "", p: c.p, at: +c.at || 0, key, of: Math.max(a.length, +c.of || 0), a, n, in: a.length, right, pct: key && a.length ? Math.round(100 * right / a.length) : null };
+    }).filter((c) => c && (!period || c.p === period)).sort((x, y) => x.at - y.at);
+}
+
+/** One student's card checks across day documents ([{ day, q }]), newest first.
+    Returns { asked, answered, keyed, right, list: [{ day, at, a, key, ok }] } (a = "" when their card wasn't read). */
+export function kidChecks(docs, period, name) {
+    const out = { asked: 0, answered: 0, keyed: 0, right: 0, list: [] };
+    (docs || []).forEach((d) => checks(d, period).forEach((c) => {
+        const r = c.a.find((x) => sameKid(x[0], name)), a = r ? r[1] : "";
+        out.asked++;
+        if (a) { out.answered++; if (c.key) { out.keyed++; if (a === c.key) out.right++; } }
+        out.list.push({ day: c.day, at: c.at, a, key: c.key, ok: a && c.key ? a === c.key : null });
+    }));
+    out.list.sort((x, y) => y.at - x.at);
+    return out;
+}

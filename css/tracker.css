@@ -299,3 +299,9 @@ html:not([data-mode="dark"]) .tkpage .tk-look{background:var(--tg-glass);border-
 .tk-ceb.on{border-color:#F2B33D;box-shadow:0 0 0 2px #F2B33D}
 html:not([data-mode="dark"]) .tkpage :is(.tk-lookb,.tk-ceb){background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.7));border-color:var(--tg-edge);box-shadow:var(--tg-shadow)}
 html:not([data-mode="dark"]) .tkpage :is(.tk-lookb,.tk-ceb).on{border-color:#F2B33D;box-shadow:0 0 0 2px #F2B33D,var(--tg-shadow)}
+/* Dec 9: Card check answers saved to Class Tracker */
+.tk-cc>div{min-width:0}
+.tk-cc .tk-note{margin:4px 0 0;font-size:13px}
+.tk-li>span.pos{color:var(--good-ink);font-weight:700}
+.tk-li>span.neg{color:var(--work-ink);font-weight:700}
+.tk-li>span{white-space:nowrap}
