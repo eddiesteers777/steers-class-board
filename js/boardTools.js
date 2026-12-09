@@ -40,9 +40,18 @@ export function defaultTools() {
         pick: { period: "", cur: -1, used: [] }, groups: { period: "", size: 3, order: [] }, absent: { day: "", periods: {} },
         palert: { on: true, at: [5, 1], sound: true },   // Period clock alerts: minutes before the end of class (0 = the bell)
         pin: {}, lock: {}, zo: [], sty: {}, slp: "",
-        find: {}, mt: {}, lns: { k: "", at: 0 } };   // mt: the math manipulatives, one entry per panel that was used (js/manipCore.js); find: the Find panel: which bank problem is up, and whether its answer and hints show (js/findPanel.js)   // panels shown on every screen, panels locked in place, the stacking order (back to front), each panel's own style (js/panelStyle.js); lns: a Send to students tapped on a screen that can't run live notes (the board), for the Remote to pick up (js/liveNotes.js)
+        find: {}, mt: {}, lns: { k: "", at: 0 },
+        ivt: { w: 120, r: 10, n: 0, nm: "rest" } };   // ivt: the Timer panel's intervals (work seconds, break seconds, rounds with 0 = keep going, the break's name)   // mt: the math manipulatives, one entry per panel that was used (js/manipCore.js); find: the Find panel: which bank problem is up, and whether its answer and hints show (js/findPanel.js)   // panels shown on every screen, panels locked in place, the stacking order (back to front), each panel's own style (js/panelStyle.js); lns: a Send to students tapped on a screen that can't run live notes (the board), for the Remote to pick up (js/liveNotes.js)
 }
 export const PALERT_MINS = [15, 10, 5, 2, 1, 0];
+/* Intervals on the Timer panel (Dec 9, Eddie: "intervals of any times like 2 mins working and 10 second"): work, then a break, round after round. */
+export const IV_NAMES = [["rest", "Rest"], ["switch", "Switch"], ["rotate", "Rotate"]];
+export const IV_PRESETS = [[120, 10], [240, 10], [45, 15], [300, 60]];
+export function cleanIvt(o) {
+    const d = { w: 120, r: 10, n: 0, nm: "rest" }; if (!o || typeof o !== "object") return d;
+    const sec = (v, lo, hi, def) => { const n = Math.round(+v); return Number.isFinite(n) && n >= lo && n <= hi ? n : def; };
+    return { w: sec(o.w, 5, 5400, d.w), r: sec(o.r, 0, 1800, d.r), n: sec(o.n, 0, 99, d.n), nm: IV_NAMES.some((x) => x[0] === o.nm) ? o.nm : d.nm };
+}
 export function mergeTools(d) {
     const t = defaultTools(); if (!d || typeof d !== "object") return t;
     if (d.on && typeof d.on === "object") { t.on = {}; PANEL_LIST.forEach(([k]) => { if (d.on[k]) t.on[k] = true; }); }
@@ -79,6 +88,7 @@ export function mergeTools(d) {
     t.find = cleanFinds(d.find);
     t.mt = cleanMt(d.mt);
     if (d.lns && typeof d.lns.k === "string" && /^[a-z0-9]{1,12}$/.test(d.lns.k) && Number.isFinite(+d.lns.at)) t.lns = { k: d.lns.k, at: Math.max(0, Math.floor(+d.lns.at)) };
+    t.ivt = cleanIvt(d.ivt);
     if (d.sw) t.sw = { running: !!d.sw.running, t0: +d.sw.t0 || 0, elapsed: +d.sw.elapsed || 0 };
     return t;
 }

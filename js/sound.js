@@ -528,11 +528,12 @@ export function watchTimer(spec) {
     if (spec.secs <= p.secs) return;
     for (let s = Math.max(p.secs + 1, spec.secs - 3); s <= spec.secs; s++) {
         if (spec.round) {
-            const { len, gap } = spec.round, x = s % (len + gap);
+            const { len, gap, n } = spec.round, x = s % (len + gap);   // n: rounds (Timer panel Intervals); none or 0 keeps going
+            if (n && s >= n * (len + gap) - gap) { if (s === n * (len + gap) - gap) cue("done"); continue; }   // the last round ends with no break
             if (x === 0) cue("go");
-            else if (x === len - 30) cue("warn");
-            else if (x === len) cue("rotate");
-            else if (x >= len + gap - 3) cue(x === len + gap - 1 ? "tock" : "tick");
+            else if (len >= 90 && x === len - 30) cue("warn");
+            else if (gap && x === len) cue("rotate");
+            else if (gap && x > len && x >= len + gap - 3) cue(x === len + gap - 1 ? "tock" : "tick");
         } else {
             const r = spec.total - s;
             if (r === 0) cue("done");

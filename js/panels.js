@@ -7,7 +7,7 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=89";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=90";
 import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
@@ -214,10 +214,16 @@ export function buildPanel(k, api) {
     if (k === "ptimer") {
         const v = api.freeView(), ring = el("div", "pring"); ring.dataset.ring = "free";
         ring.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="44"/><circle class="arc" cx="50" cy="50" r="44" pathLength="100"/></svg>';
+        if (v.iv) { const ln = el("p", "pphase", v.line); ln.dataset.ivline = "free"; b.appendChild(ln); }   // Intervals: "Work · Round 2 of 6"
         const t = el("p", "ptime", v.txt); ring.appendChild(t); b.appendChild(ring);
         const row = el("div", "minis"), go = el("button", "primary", v.running ? "Pause" : (v.elapsed ? "Resume" : "Start")), rs = el("button", null, "Reset"); go.type = rs.type = "button";
         go.dataset.go = "free"; go.onclick = () => api.timerGo(); rs.onclick = () => api.timerReset(); row.append(go, rs); b.appendChild(row);
-        const pr = el("div", "minis setup"); [1, 2, 3, 5, 10, 15].forEach((m) => { const x = el("button", null, m + " min"); x.type = "button"; x.setAttribute("aria-pressed", String(v.dur === m * 60)); x.onclick = () => { api.timerSet(m * 60); api.push(); }; pr.appendChild(x); });
+        const md = el("div", "minis setup pmodes"); md.setAttribute("role", "group"); md.setAttribute("aria-label", "Timer kind");
+        [[false, "Countdown"], [true, "Intervals"]].forEach(([on, n]) => { const x = el("button", null, n); x.type = "button"; x.setAttribute("aria-pressed", String(!!v.iv === on)); x.onclick = () => { if (!!v.iv !== on) { api.ivMode(on); api.push(); } }; md.appendChild(x); });
+        b.appendChild(md);
+        const pr = el("div", "minis setup");
+        if (v.iv) { const c = S.tools.ivt; api.IV_PRESETS.forEach(([w, r]) => { const x = el("button", null, api.ivTime(w) + " + " + api.ivTime(r)); x.type = "button"; x.title = "Work " + api.ivTime(w) + ", " + api.ivName(c.nm).toLowerCase() + " " + api.ivTime(r); x.setAttribute("aria-pressed", String(c.w === w && c.r === r)); x.onclick = () => { api.ivSet({ w, r }); api.push(); }; pr.appendChild(x); }); }
+        else [1, 2, 3, 5, 10, 15].forEach((m) => { const x = el("button", null, m + " min"); x.type = "button"; x.setAttribute("aria-pressed", String(v.dur === m * 60)); x.onclick = () => { api.timerSet(m * 60); api.push(); }; pr.appendChild(x); });
         b.appendChild(pr);
     } else if (k === "target") {
         const t = el("p", "ptarget"); t.appendChild(api.rich((d && d.lt) || (api.lesson() && api.lesson().weekLT) || "No learning target is loaded for this day.")); b.appendChild(t);
@@ -296,7 +302,8 @@ function periodTick(api, host) {
 /* ---------- live chips: what a minimized panel still shows ---------- */
 export function chipValue(k, api) {
     const T = api.S.tools, sec = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
-    if (k === "ptimer") { const v = api.freeView(); return { v: v.txt, tone: v.done ? "red" : v.hot ? "amber" : v.running ? "green" : "" }; }
+    if (k === "ptimer") { const v = api.freeView(); if (v.iv) return { v: v.done ? "Done" : (v.phase === "rest" ? api.ivName(T.ivt.nm) + " " : "") + v.txt, tone: v.done ? "red" : v.phase === "rest" || v.hot ? "amber" : v.running ? "green" : "" };
+        return { v: v.txt, tone: v.done ? "red" : v.hot ? "amber" : v.running ? "green" : "" }; }
     if (k === "stopwatch") return { v: sec(T.sw.running ? api.now() - T.sw.t0 : T.sw.elapsed), tone: T.sw.running ? "green" : "" };
     if (k === "clock") return { v: new Date(api.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) };
     if (k === "period") { const pi = periodInfo(api); return { v: pi.chip, tone: pi.hot ? "amber" : "" }; }
@@ -353,8 +360,9 @@ export function tickPanels(api) {
     const v = api.freeView();
     document.querySelectorAll('[data-ring="free"]').forEach((r) => {
         r.querySelector(".ptime").textContent = v.txt; r.querySelector(".arc").style.strokeDashoffset = String(100 - v.frac * 100);
-        r.classList.toggle("hot", v.hot && !v.done); r.classList.toggle("done", v.done); r.classList.toggle("run", v.running);
+        r.classList.toggle("hot", v.hot && !v.done); r.classList.toggle("done", v.done); r.classList.toggle("run", v.running); r.classList.toggle("rest", v.phase === "rest");
     });
+    document.querySelectorAll('[data-ivline="free"]').forEach((p) => { if (v.line && p.textContent !== v.line) p.textContent = v.line; p.dataset.phase = v.phase || ""; });
     document.querySelectorAll('[data-go="free"]').forEach((g) => { g.textContent = v.running ? "Pause" : (v.elapsed ? "Resume" : "Start"); });
     document.querySelectorAll(".tool-period .in").forEach((h) => periodTick(api, h));
     document.querySelectorAll(".pchip").forEach((b) => { const c = chipValue(b.dataset.chip, api), pv = b.querySelector(".pcv"); if (pv.textContent !== c.v) pv.textContent = c.v; if (b.dataset.tone !== (c.tone || "")) b.dataset.tone = c.tone || ""; });

@@ -12,18 +12,18 @@ import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
 import { trail } from "./signInTrail.js";
-import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
+import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=90";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=59";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=60";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
-import * as snd from "./sound.js?v=64";
+import * as snd from "./sound.js?v=65";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=3";
 import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=45";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=46";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=67";
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=114";
@@ -252,8 +252,9 @@ const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n
     // panels (js/panels.js)
     day: () => D(), lesson: () => L(), rich, bells: () => BELLS, guest: () => mode === "sub", panelOk: (k) => panelOk(k), screenOk: (id) => screenOk(id),
     defaultPos: (k) => { const d = DEFAULT_POS[k] || [10, 30]; return { x: d[0], y: d[1], s: 1 }; }, bellSeconds: () => { const l = L(); return (l && l.bellSeconds) || 300; },
-    agendaKey: () => [S.week, S.period, S.day].join("|"), noteKind: () => { if (S.screen !== "notes") return ""; const fr = notesFrames(D()); const f = fr[Math.min(S.note, fr.length - 1)]; return (f && f.kind) || ""; }, freeView, timerGo: () => timerGo("free"), timerReset: () => { S.timers.free = Object.assign(blankTimer(), { dur: S.timers.free.dur || 300 }); push(); },
+    agendaKey: () => [S.week, S.period, S.day].join("|"), noteKind: () => { if (S.screen !== "notes") return ""; const fr = notesFrames(D()); const f = fr[Math.min(S.note, fr.length - 1)]; return (f && f.kind) || ""; }, freeView, timerGo: () => timerGo("free"), timerReset: () => { ivMode(!!S.timers.free.iv); push(); },
     timerSet: (sec) => { S.timers.free = Object.assign(blankTimer(), { dur: sec }); },
+    ivMode: (on) => ivMode(on), ivSet: (p) => ivSet(p), ivTime, ivName, IV_NAMES, IV_PRESETS,
     // the Slide panel (js/panels.js slidePanel): this lesson's slides, drawn to fit the panel
     slideList: () => slList(), slidesReady: () => !slOn || slLoaded(),
     // the Find panel (js/findPanel.js): Show Steps for a bank problem that has a worked example. The board itself only
@@ -263,14 +264,30 @@ const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n
         showSteps: (id) => { S.walk = { id, step: 0 }; S.screen = "steps"; S.show = false; push(); },
         open: (k, from) => { if (!FIND_KEYS.includes(k)) return; const p = findSpot(from); panelOn(S.tools, k); if (p) S.tools.pos[k] = p; push(); } },   // "New panel": the next Find panel, beside the one it came from
     slideInto: (host, sl) => { host.textContent = ""; const r = renderSlide(sl, { step: revealSteps(sl), fresh: 0, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (host.clientWidth || 640) / 1600 }); r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); } };
-function toolSig() { const t = Object.assign({}, S.tools); delete t.text; t.goal = Object.assign({}, t.goal); delete t.goal.text; const f = S.timers.free; return JSON.stringify([t, S.period, Object.keys(ROSTERS).map((k) => k + ROSTERS[k].length), f.running, f.dur, f.t0, f.elapsed, S.week, S.cls, S.day, !!BELLS, S.tools.on.agenda ? [S.screen, S.screen === "notes" ? S.note : 0] : 0]); }
+function toolSig() { const t = Object.assign({}, S.tools); delete t.text; t.goal = Object.assign({}, t.goal); delete t.goal.text; const f = S.timers.free; return JSON.stringify([t, S.period, Object.keys(ROSTERS).map((k) => k + ROSTERS[k].length), f.running, f.dur, f.t0, f.elapsed, !!f.iv, S.week, S.cls, S.day, !!BELLS, S.tools.on.agenda ? [S.screen, S.screen === "notes" ? S.note : 0] : 0]); }
 const panelOk = (k) => !(mode === "sub" && (k === "pick" || k === "groups" || (k === "cam" && !studio)));   // a sub never gets the camera (the Board Builder demo does)
 function screenOk(id) { if (!screenOrder().includes(id)) return false; if (id === "notes") return notesFrames(D()).length > 0; if (id === "speed") return isSpeedDay(); return true; }
 /* The free Timer, shared by the Timer screen and the Timer panel. */
 function freeView() {
     const t = S.timers.free, T = t.dur || 300, ms = t.running ? now() - t.t0 : t.elapsed, e = Math.max(0, Math.floor(ms / 1000)), r = Math.max(0, T - e);
+    if (t.iv) return ivView(e, t);
     return { txt: fmt(r), frac: r / T, hot: r > 0 && r <= Math.min(60, T / 4), done: r === 0 && e > 0, running: t.running, elapsed: t.elapsed, dur: T };
 }
+/* Intervals (Dec 9): the same free Timer, counting work then a break, round after round (S.tools.ivt). The ring and the
+   time show the part that is running; the line over it says which part and which round. */
+function ivName(k) { return (IV_NAMES.find((x) => x[0] === k) || IV_NAMES[0])[1]; }
+function ivTime(s) { return s < 60 ? "0:" + ("0" + s).slice(-2) : fmt(s); }
+function ivTotal() { const c = S.tools.ivt; return c.n ? c.n * (c.w + c.r) - c.r : Infinity; }   // the last round ends without a break
+function ivView(e, t) {
+    const c = S.tools.ivt, cyc = c.w + c.r, of = c.n ? " of " + c.n : "", base = { iv: true, running: t.running, elapsed: t.elapsed, dur: -1, hot: false };
+    if (e >= ivTotal()) return Object.assign(base, { txt: "0:00", frac: 0, done: true, phase: "done", line: c.n + (c.n === 1 ? " round" : " rounds") + " done" });
+    const x = e % cyc, n = Math.floor(e / cyc) + 1;
+    if (x < c.w) { const left = c.w - x; return Object.assign(base, { txt: ivTime(left), frac: left / c.w, done: false, hot: t.running && left <= 3, phase: "work", line: "Work \u00b7 Round " + n + of }); }
+    const left = cyc - x; return Object.assign(base, { txt: ivTime(left), frac: left / c.r, done: false, phase: "rest", line: ivName(c.nm) + " \u00b7 Round " + (n + 1) + " next" });
+}
+/* Countdown or Intervals: picking one stops the timer and keeps the other one's settings. */
+function ivMode(on) { const f = S.timers.free; S.timers.free = Object.assign(blankTimer(), { dur: f.dur || 300 }, on ? { iv: true } : {}); }
+function ivSet(p) { S.tools.ivt = Object.assign({}, S.tools.ivt, p); if (!S.timers.free.iv || ["w", "r", "n"].some((k) => k in p)) ivMode(true); }   // renaming the break keeps it running
 function timerGo(kind) {
     const t = S.timers[kind];
     if (t.running) { t.elapsed = now() - t.t0; t.running = false; }
@@ -724,10 +741,11 @@ function liveControls() {
     const box = el("div", "qlive"); box.id = "qLive";
     const card = (k, title) => { const c = el("section", "qcard"); c.dataset.k = k; const h = el("div", "qch"); const ic = el("span", "qti"); ic.innerHTML = pIcon(k); h.append(ic, el("b", null, title)); if (k !== "text") { const off = el("button", "qoff", "Take off board"); off.type = "button"; off.onclick = () => { panelToggle(S.tools, k); push(); }; h.appendChild(off); } c.appendChild(h); box.appendChild(c); return c; };
     {   // timer
-        const c = card("ptimer", "Timer"), big = el("p", "qtime"); big.id = "qTime"; c.appendChild(big);
+        const c = card("ptimer", "Timer"), big = el("p", "qtime"); big.id = "qTime"; const ph = el("p", "qphase"); ph.id = "qPhase"; ph.hidden = true; c.append(ph, big);
         const row = el("div", "qrow"), go = el("button", "qgo"), rs = el("button", null, "Reset"); go.id = "qTimerGo"; go.type = rs.type = "button";
         go.onclick = () => timerGo("free"); rs.onclick = () => toolApi.timerReset(); row.append(go, rs); c.appendChild(row);
-        const pr = el("div", "qrow qmins"); [1, 2, 3, 5, 10, 15].forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.dataset.sec = m * 60; b.onclick = () => { toolApi.timerSet(m * 60); push(); }; pr.appendChild(b); }); c.appendChild(pr);
+        const pr = el("div", "qrow qmins"); [1, 2, 3, 5, 10, 15].forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.dataset.sec = m * 60; b.onclick = () => { toolApi.timerSet(m * 60); push(); }; pr.appendChild(b); });
+        const ivb = el("button", "qiv", "Intervals"); ivb.type = "button"; ivb.id = "qIv"; ivb.onclick = () => { ivMode(!S.timers.free.iv); push(); }; pr.appendChild(ivb); c.appendChild(pr);
     }
     {   // traffic light
         const c = card("traffic", "Traffic light"), row = el("div", "qrow qlights");
@@ -767,7 +785,7 @@ function liveSync() {
     box.querySelectorAll(".qcard").forEach((c) => { const k = c.dataset.k; c.hidden = k === "text" ? !panelOk("text") : !(T.on[k] && panelOk(k)); });
     box.querySelectorAll(".qlights button").forEach((b) => pressed(b, T.traffic === b.dataset.v));
     box.querySelectorAll(".qwork button").forEach((b) => pressed(b, T.work === b.dataset.v));
-    box.querySelectorAll(".qmins button").forEach((b) => pressed(b, (S.timers.free.dur || 300) === +b.dataset.sec));
+    box.querySelectorAll(".qmins button").forEach((b) => pressed(b, b.id === "qIv" ? !!S.timers.free.iv : !S.timers.free.iv && (S.timers.free.dur || 300) === +b.dataset.sec));
     const st = T.pick, names = ROSTERS[st.period || S.period] || [], w = $("qWho");
     if (w) w.textContent = !names.length ? "No names saved for this period yet." : st.cur >= 0 && names[st.cur] ? names[st.cur] : "Ready";
     const ta = $("qMsg"); if (ta && document.activeElement !== ta && ta.value !== (T.text || "")) ta.value = T.text || "";
@@ -776,7 +794,8 @@ function liveSync() {
 }
 function quickTick() {
     const t = $("qTime"); if (!t || t.closest("[hidden]")) return;
-    const v = freeView(); t.textContent = v.txt; t.classList.toggle("hot", v.hot); t.classList.toggle("done", v.done);
+    const v = freeView(); t.textContent = v.txt; t.classList.toggle("hot", v.hot || v.phase === "rest"); t.classList.toggle("done", v.done);
+    const ph = $("qPhase"); if (ph) { ph.hidden = !v.iv; if (v.iv && ph.textContent !== v.line) ph.textContent = v.line; }
     const g = $("qTimerGo"); if (g) { const l = v.running ? "Pause" : (v.elapsed && !v.done ? "Resume" : "Start"); if (g.textContent !== l) g.textContent = l; }
 }
 function buildControls() {
@@ -894,10 +913,10 @@ function timerParts(kind, host) {
     const bar = el("div", "bar"); bar.id = "tbar"; bar.appendChild(el("i"));
     const tb = el("div", "tbtns"), go = el("button", null, "Start"), rs = el("button", "alt", "Reset"); go.id = "tgo"; go.type = rs.type = "button";
     go.onclick = () => timerGo(kind);
-    rs.onclick = () => { S.timers[kind] = Object.assign(blankTimer(), kind === "free" ? { dur: S.timers.free.dur || 300 } : {}); push(); };
+    rs.onclick = () => { if (kind === "free") ivMode(!!S.timers.free.iv); else S.timers[kind] = blankTimer(); push(); };
     tb.appendChild(go); tb.appendChild(rs);
     host.appendChild(c);
-    if (kind === "round" || kind === "check") { const r = el("p", "round"); r.id = "round"; if (kind === "check") r.textContent = "Go over each master problem"; host.appendChild(r); }
+    if (kind === "round" || kind === "check" || (kind === "free" && S.timers.free.iv)) { const r = el("p", "round"); r.id = "round"; if (kind === "check") r.textContent = "Go over each master problem"; host.appendChild(r); }
     host.appendChild(bar); host.appendChild(tb);
     host.dataset.kind = kind; host.id = "tcard";
 }
@@ -951,7 +970,7 @@ function speedFixPanel(m) {
     no.onclick = () => { speedFix = null; sig = ""; render(); };
     b.appendChild(ok); b.appendChild(no); p.appendChild(b); return p;
 }
-function secsFor(kind) { if (kind === "check") return CHECK; if (kind === "free") return S.timers.free.dur || 300; const l = L(); return (l && l.bellSeconds) || 300; }
+function secsFor(kind) { if (kind === "check") return CHECK; if (kind === "free") return S.timers.free.iv ? ivTotal() : S.timers.free.dur || 300; const l = L(); return (l && l.bellSeconds) || 300; }
 const fmt = (r) => Math.floor(r / 60) + ":" + ("0" + (r % 60)).slice(-2);
 
 const unlockSound = () => snd.unlock();
@@ -971,7 +990,8 @@ const ytWantsTap = () => !!yt && yt.wantsTap();
 /* Every timer, every quarter second, whatever screen is showing. */
 function soundTick() {
     const sec = (t) => Math.max(0, Math.floor((t.running ? now() - t.t0 : t.elapsed) / 1000));
-    ["bell", "free", "check"].forEach((k) => { const t = S.timers[k]; snd.watchTimer({ kind: k, running: t.running, secs: sec(t), total: secsFor(k) }); });
+    ["bell", "free", "check"].forEach((k) => { const t = S.timers[k], c = S.tools.ivt;
+        snd.watchTimer(k === "free" && t.iv ? { kind: k, running: t.running, secs: sec(t), round: { len: c.w, gap: c.r, n: c.n } } : { kind: k, running: t.running, secs: sec(t), total: secsFor(k) }); });
     const r = S.timers.round; snd.watchTimer({ kind: "round", running: r.running, secs: sec(r), round: { len: ROUND, gap: GAP } });
     // Vault Raid: the theme song follows the game, and each big moment has its own sound.
     const g = liveSound(); snd.gameSong(g.song); snd.gamePhase(g.phase); g.cues.forEach((c) => snd.cue(c));
@@ -1097,10 +1117,13 @@ function tick() {
         if (x < ROUND) { const rr = ROUND - x; txt = fmt(rr); hot = rr <= 30; frac = rr / ROUND; phase = "work" + n; }
         else { const g = ROUND + GAP - x; txt = fmt(g); hot = true; frac = (GAP - g) / GAP; phase = "rotate" + n; }
         const rl = $("round"); rl.textContent = x < ROUND ? "Round " + n + " · then rotate" : "Rotate now! Next partner"; rl.classList.toggle("hot", x >= ROUND);
+    } else if (kind === "free" && S.timers.free.iv) {
+        const v = freeView(); txt = v.done ? "Done!" : v.txt; hot = v.hot || v.done; frac = v.frac; phase = v.phase;
+        const rl = $("round"); if (rl) { rl.textContent = v.line; rl.classList.toggle("rest", v.phase === "rest"); }
     } else {
         const T = secsFor(kind), r = Math.max(0, T - e); txt = r > 0 ? fmt(r) : "Time!"; hot = r <= Math.min(60, T / 4); frac = r / T; phase = r > 0 ? "run" : "done";
     }
-    c.textContent = txt; c.classList.toggle("hot", hot); bar.classList.toggle("hot", hot); bar.firstChild.style.width = (frac * 100) + "%";
+    c.textContent = txt; c.classList.toggle("hot", hot); bar.classList.toggle("hot", hot); c.classList.toggle("rest", phase === "rest"); bar.classList.toggle("rest", phase === "rest"); bar.firstChild.style.width = (frac * 100) + "%";
     $("tgo").textContent = t.running ? "Pause" : (t.elapsed > 0 ? "Resume" : "Start");
 }
 
@@ -1119,7 +1142,7 @@ function render() {
     if (mode === "board") queueMicrotask(boardBar);   // the projected board: Spotlight's toolbar over a whiteboard, once the screen is drawn
     if (mode === "board") queueMicrotask(emptyNote);  // Dec 5: a note instead of a blank navy screen when nothing is showing
     queueMicrotask(marksSync);   // Dec 9: board marks on the card, once the screen is drawn
-    const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
+    const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.timers.free.iv ? JSON.stringify(S.tools.ivt) : 0, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
     if (ns === sig) { if (S.screen === "steps") stepsSync(); renderLayer(); tick(); tickTools(toolApi); placeCard(); return; }
@@ -1159,9 +1182,12 @@ function render() {
     } else if (S.screen === "timer") {
         st.appendChild(header("Timer", (d ? d.name + " · " : "") + ((d && d.date) || "")));
         const box = el("div", "bigtimer"); timerParts("free", box);
+        const iv = !!S.timers.free.iv, md = el("div", "presets tmodes"); md.setAttribute("role", "group"); md.setAttribute("aria-label", "Timer kind");
+        [[false, "Countdown"], [true, "Intervals"]].forEach(([on, n]) => { const b = el("button", null, n); b.type = "button"; b.setAttribute("aria-pressed", String(iv === on)); b.onclick = () => { if (iv !== on) { ivMode(on); push(); } }; md.appendChild(b); });
         const pr = el("div", "presets");
-        PRESETS.forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.setAttribute("aria-pressed", String((S.timers.free.dur || 300) === m * 60)); b.onclick = () => { S.timers.free = Object.assign(blankTimer(), { dur: m * 60 }); push(); }; pr.appendChild(b); });
-        box.appendChild(pr); st.appendChild(box);
+        if (iv) { const c = S.tools.ivt; IV_PRESETS.forEach(([w, r]) => { const b = el("button", null, ivTime(w) + " + " + ivTime(r)); b.type = "button"; b.setAttribute("aria-pressed", String(c.w === w && c.r === r)); b.onclick = () => { ivSet({ w, r }); push(); }; pr.appendChild(b); }); }
+        else PRESETS.forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.setAttribute("aria-pressed", String((S.timers.free.dur || 300) === m * 60)); b.onclick = () => { S.timers.free = Object.assign(blankTimer(), { dur: m * 60 }); push(); }; pr.appendChild(b); });
+        box.append(md, pr); st.appendChild(box);
     } else if (S.screen === "notes") {
         drawWb(st, "notes");
     } else if (S.screen === "game") {
@@ -2383,7 +2409,7 @@ function applyState(d) {
         S.sound = { fx: o.fx !== false, fxv: v(o.fxv, 0.7), music: !!o.music, mv: v(o.mv, 0.35), style: snd.STYLES.some((x) => x[0] === o.style) ? o.style : "focus", at: typeof o.at === "string" ? o.at.slice(0, 20) : "", game: o.game !== false,
             yt: cleanYt(o.yt), ytr: cleanRecent(o.ytr), ytl: o.ytl !== false };
         S.sound.src = o.src === "yt" && S.sound.yt ? "yt" : "gen"; }
-    ["bell", "round", "check", "free"].forEach((k) => { const t = d.timers && d.timers[k]; if (t) { S.timers[k] = { running: !!t.running, t0: +t.t0 || 0, elapsed: +t.elapsed || 0 }; if (k === "free") S.timers.free.dur = +t.dur || 300; } });
+    ["bell", "round", "check", "free"].forEach((k) => { const t = d.timers && d.timers[k]; if (t) { S.timers[k] = { running: !!t.running, t0: +t.t0 || 0, elapsed: +t.elapsed || 0 }; if (k === "free") { S.timers.free.dur = +t.dur || 300; if (t.iv) S.timers.free.iv = true; } } });
 }
 /* One-tap lesson flow: Weekly Agenda -> Today -> each bellringer problem and its answer -> the day's activity. */
 function isSpeedDay() { const d = D(); return !!d && /speed dating/i.test((d.agendaLine || "") + " " + (d.agenda || []).join(" ")); }
