@@ -6,6 +6,8 @@
    the rules, js/vendor/aruco.js (js-aruco2, MIT) finds the markers.
    Reads the class lists only (rosters/all, plus the board's period once). Saves nothing: the answers stay on this
    phone until the next question. ?demo: made-up names.
+   Dec 9: "Show on board" puts the A to D counts (never names) on the board through teacher/{uid}/board/cards
+   (js/cardsBoard.js draws it). The right answer shows there only after "Show the answer".
 ========================================== */
 import * as C from "./cardCore.js?v=1";
 import { AR } from "./vendor/aruco.js?v=1";
@@ -22,18 +24,22 @@ const ICON = {
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
     print: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
     redo: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    board: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 
 /* ---------- the store: Firestore for real, made-up names for ?demo ---------- */
 function demoStore() {
     const names = ["Avery B.", "Brooklyn C.", "Carter D.", "Dakota E.", "Elliot F.", "Finley G.", "Gray H.", "Harper J.", "Indie K.", "Jordan L.", "Kai M.", "Logan N.", "Morgan P.", "Nova R.", "Oakley S.", "Parker T.", "Quinn V.", "Reese W.", "Rowan Y.", "Sage Z.", "Tatum A.", "Winter B."];
     const docs = { "rosters/all": { periods: { "1st": names, "2nd": names.slice(4).concat(["Ash C.", "Blake D."]), "4th": names.slice(2, 18) } } };
-    return { async ready() { return { uid: "demo" }; }, watch(path, next) { setTimeout(() => next({ exists: !!docs[path], data: docs[path], pending: false }), 0); return () => {}; } };
+    return { async ready() { return { uid: "demo" }; }, watch(path, next) { setTimeout(() => next({ exists: !!docs[path], data: docs[path], pending: false }), 0); return () => {}; },
+        save(path, data) { docs[path] = data; window.__cardsDemo = docs; return Promise.resolve(); } };
 }
-async function realStore() { const s = await import("./boardStore.js?v=60"); return { ready: s.ready, watch: s.watch }; }
+async function realStore() { const s = await import("./boardStore.js?v=60"); return { ready: s.ready, watch: s.watch, save: s.save }; }
 
 /* ---------- state ---------- */
-const S = { view: remember("view") === "print" ? "print" : "check", period: "", key: "", size: remember("size") === "small" ? "small" : "big", picked: new Set() };
+const S = { view: remember("view") === "print" ? "print" : "check", period: "", key: "", size: remember("size") === "small" ? "small" : "big", picked: new Set(), board: false, reveal: false };
+let STORE = null;
 let ROSTER = {}, PERIODS = [], rosterIn = false, R = C.newRound(), marks = [], det = null;
 const cam = { stream: null, on: false, busy: false, timer: 0, photo: null, err: "" };
 const names = () => ROSTER[S.period] || [];
@@ -107,7 +113,7 @@ function drawResults() {
     head.appendChild(big);
     if (t.pct != null) { const p = el("div", "cd-pct" + (t.pct >= 80 ? " good" : t.pct < 50 ? " low" : "")); p.appendChild(el("b", null, t.pct + "%")); p.appendChild(el("span", null, " right")); head.appendChild(p); }
     const nq = el("button", "cd-ghost"); nq.type = "button"; nq.innerHTML = svgIcon(ICON.redo) + "<span>New question</span>"; nq.disabled = !t.in && !t.stray.length;
-    nq.onclick = () => { R = C.newRound(); marks = []; S.key = ""; cam.photo = null; draw(); };
+    nq.onclick = () => { R = C.newRound(); marks = []; S.key = ""; S.reveal = false; cam.photo = null; draw(); };
     head.appendChild(nq);
     res.appendChild(head);
     const max = Math.max(1, ...t.n);
@@ -120,6 +126,8 @@ function drawResults() {
         bars.appendChild(row);
     });
     res.appendChild(bars);
+    res.appendChild(boardRow());
+    pushBoard(t);
     if (!list.length) { res.appendChild(el("p", "tk-hint", rosterIn ? "No names for " + S.period + " period yet. Add them on the Rosters page, then print cards." : "Loading your class lists…")); return; }
     if (t.missing.length) {
         const m = el("div", "cd-missing"); m.appendChild(el("p", "cd-sub", t.in ? "Not in yet (" + t.missing.length + ")" : "Not in yet"));
@@ -283,6 +291,39 @@ function draw() {
     else drawCheck(main);
 }
 
+/* ---------- the board: counts only, the answer only when shown ---------- */
+function boardRow() {
+    const row = el("div", "cd-boardrow");
+    const b = el("button", "cd-ghost" + (S.board ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(S.board));
+    b.innerHTML = svgIcon(ICON.board) + "<span>" + (S.board ? "On the board" : "Show on board") + "</span>";
+    b.onclick = () => { S.board = !S.board; if (!S.board) { S.reveal = false; sendBoard({ on: 0, at: Date.now() }); } toast(S.board ? "The counts are on the board. No names." : "Taken off the board."); drawResults(); };
+    row.appendChild(b);
+    if (S.board && S.key) {
+        const a = el("button", "cd-ghost" + (S.reveal ? " on" : "")); a.type = "button"; a.setAttribute("aria-pressed", String(S.reveal));
+        a.innerHTML = svgIcon(ICON.eye) + "<span>" + (S.reveal ? "Answer shown" : "Show the answer") + "</span>";
+        a.onclick = () => { S.reveal = !S.reveal; drawResults(); };
+        row.appendChild(a);
+    }
+    return row;
+}
+let boardLast = "", boardT = 0, boardWant = null;
+function pushBoard(t) {
+    if (!S.board) return;
+    const show = S.reveal && S.key;
+    sendBoard({ on: 1, per: S.period, n: t.n.slice(0, 4), in: t.in, of: t.of, key: show ? S.key : "", pct: show && t.pct != null ? t.pct : null });
+}
+/** One write at a time, at most about two a second; the same counts are not written twice. */
+function sendBoard(d) {
+    const sigNow = JSON.stringify(d); if (sigNow === boardLast) return;
+    boardWant = d;
+    if (boardT) return;
+    boardT = setTimeout(() => {
+        boardT = 0; const w = boardWant; boardWant = null; if (!w || !STORE || !STORE.save) return;
+        boardLast = JSON.stringify(w);
+        STORE.save("board/cards", Object.assign({}, w, { at: Date.now() })).catch(() => { boardLast = ""; toast("Couldn't reach the board. Check the internet."); });
+    }, 450);
+}
+
 async function start() {
     [...$("views").children].forEach((b) => { b.onclick = () => { if (S.view === b.dataset.v) return; S.view = b.dataset.v; remember("view", S.view); draw(); }; });
     $("helpBtn").onclick = () => $("help").showModal();
@@ -292,7 +333,7 @@ async function start() {
     document.addEventListener("visibilitychange", () => { if (document.hidden && cam.on) stopCam(); });
     window.addEventListener("resize", () => { const v = $("camVideo"); if (cam.on && v) drawMarks(v.videoWidth, v.videoHeight); else if (cam.photo) drawMarks(cam.photo.width, cam.photo.height); });
     draw();
-    const store = DEMO ? demoStore() : await realStore();
+    const store = DEMO ? demoStore() : await realStore(); STORE = store;
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     $("who").textContent = DEMO ? "Sample names, nothing is saved" : "Only you see this";
