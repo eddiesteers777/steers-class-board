@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Card check | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Card check">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <script src="js/scheme.js?v=4"></script>
+    <link rel="stylesheet" href="css/board.css?v=60">
+    <link rel="stylesheet" href="css/console.css?v=72">
+    <link rel="stylesheet" href="css/tracker.css?v=11">
+    <link rel="stylesheet" href="css/cards.css?v=1">
+    <link rel="stylesheet" href="css/skin.css?v=4">
+    <link rel="stylesheet" href="css/topbar.css?v=3">
+    <meta name="theme-color" content="#081B45">
+</head>
+<body class="console page tkpage cdpage">
+    <header class="tk-top">
+        <div class="tk-toprow">
+            <a class="tk-brand" href="index.html" title="Anchor Board home"><img src="brand/logo.svg" alt=""><span><b>Card check</b><small id="who">Only you see this</small></span></a>
+            <span class="live" id="status" role="status">Connecting…</span>
+            <button class="tk-icon" id="helpBtn" type="button" aria-label="How card check works" title="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6"/><path d="M12 17.2h.01"/></svg></button>
+        </div>
+        <div class="tk-periods" id="periods" role="group" aria-label="Period"></div>
+    </header>
+    <script src="js/topbar.js?v=3"></script>
+    <nav class="tk-views" id="views" aria-label="View">
+        <button type="button" data-v="check">Check</button>
+        <button type="button" data-v="print">Print cards</button>
+    </nav>
+    <main class="tk-main" id="view" aria-live="polite">
+        <div class="tk-skel" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </main>
+    <div class="tk-toast" id="toast" role="status" hidden></div>
+    <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+
+    <dialog class="tk-sheet" id="help" aria-labelledby="helpTitle">
+        <div class="tk-sheetcard">
+            <div class="tk-sheethead">
+                <div><h2 id="helpTitle">How card check works</h2><p>No student devices. Your phone reads the room.</p></div>
+                <button class="tk-icon" id="helpClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <ol class="cd-steps">
+                <li><b>Print the cards</b> once for each class. Card 1 goes to the first name on your class list, card 2 to the second, and so on.</li>
+                <li><b>Ask a question</b> with answers A, B, C and D.</li>
+                <li><b>Students hold up their card</b> with their answer's letter on top. The small letters on the card show which way to turn it.</li>
+                <li><b>Scan the room</b> with your phone's camera. Each card gets a green ring once it's counted. Go slowly; cards in the back read best from the middle of the room.</li>
+            </ol>
+            <p class="tk-hint">Answers stay on this phone and aren't saved. A student can change their answer until you start a new question.</p>
+        </div>
+    </dialog>
+    <section class="cd-printsheet" id="printSheet" aria-hidden="true"></section>
+    <script type="module" src="js/cardsPage.js?v=1"></script>
+    <script src="js/offline.js?v=1" defer></script>
+</body>
+</html>

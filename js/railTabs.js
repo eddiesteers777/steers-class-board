@@ -4,7 +4,7 @@
    whole Sound menu sat open above the things used every class (Live notes, Class tally, Who's out).
    Now a tab strip sits at the top of the panel and stays put:
      Teach   the day's slides, the screens, More screens, Edit lesson, Files
-     Class   Live notes, Class tally, Who's out, Class Tracker
+     Class   Live notes, Class tally, Who's out, Class Tracker, Card check
      Panels  every panel switch, with Find a panel (type to narrow, Enter turns on the first match, Esc clears)
      Setup   Board look, Sound, Bell timeline, Record a lesson, Start each class on the seating chart (one open at a time)
    Badges on the tabs show how many panels are on, how many students are out, and a green dot while Live notes runs.
@@ -28,7 +28,7 @@ const TABS = [
 function tabOf(e) {
     const id = e.id, href = e.getAttribute("href") || "";
     if (e.classList.contains("railh") || ["slPick", "screens", "scrMore", "editDay", "filesMenu"].includes(id)) return "teach";
-    if (["outMenu", "notesOpen", "tallyOpen"].includes(id) || /^tracker\.html/.test(href)) return "class";
+    if (["outMenu", "notesOpen", "tallyOpen"].includes(id) || /^(tracker|cards)\.html/.test(href)) return "class";
     if (id === "toolsMenu") return "panels";
     return "setup";
 }
