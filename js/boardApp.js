@@ -12,17 +12,17 @@ import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
 import { trail } from "./signInTrail.js";
-import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
+import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=90";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=59";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=60";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=64";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=45";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=46";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=67";
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=114";
@@ -32,11 +32,12 @@ import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
-import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
+import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=29";
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=10";
-import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=12";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=13";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
+import { mountSimHost } from "./simPanel.js?v=1";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -144,6 +145,7 @@ let mode = "remote", signedIn = false, sig = "", writeState = null;
 /* The Board Builder (studio.html) runs the Remote with a builder rail: stickers can be moved there, panels snap to a
    grid while they are dragged, and the panel last touched is outlined. studio = its hooks (js/studio.js), or null. */
 let studio = null, pickedPanel = "", stickerBusy = false;
+let simHost = null;   // Math sims: the running sim, behind the panels (js/simPanel.js)
 let tvView = false;   // this page is a linked screen (tv.html): it shows the board, read only, and never writes
 let presence = null, shown = { by: "", at: 0 };   // Live status check-ins (js/presence.js): which screens are on, and which change each one shows
 
@@ -1633,6 +1635,7 @@ const STY_MATCH = new Set(MATH_LIST.concat(CALC_LIST).map((x) => x[0]));   // ma
 function styOf(w, k) { const st = styShown((S.tools.sty || {})[k], STY_MATCH.has(k) ? MATCH_BOARD : null); if (st) applySty(w, st, themeCols(S.look.theme)); }
 let placed = {};   // where each panel was last drawn, so only a panel that just arrived animates in
 function renderLayer() {
+    if (simHost) simHost.sync(S.tools);   // before the early returns: the sim follows every change, and its frame is never rebuilt with the panels
     const layer = $("toolLayer"); if (!layer || dragging) return;
     const ns = toolSig(); if (ns === layerSig) return; layerSig = ns;
     const typingId = document.activeElement && (["toolMsgIn", "toolGoalIn"].includes(document.activeElement.id) || /^(findIn|mtIn)/.test(document.activeElement.id)) ? document.activeElement.id : "", typing = !!typingId, caret = typing ? document.activeElement.selectionStart : 0;
@@ -1987,7 +1990,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=62"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=63"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -2007,7 +2010,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=62").then((m) => {
+    import("./spotlight.js?v=63").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -2398,6 +2401,7 @@ export async function startApp(opts) {
     document.body.classList.toggle("board", mode === "board");
     { const bg = el("div", "stagebg"); bg.id = "stageBg"; bg.setAttribute("aria-hidden", "true"); $("stage").prepend(bg); }   // the board's background pattern (Board look)
     { const sl = el("div", "stickerlayer"); sl.id = "stickerLayer"; const tl = $("toolLayer"); if (tl) tl.before(sl); else $("stage").appendChild(sl); }   // stickers: over the lesson, under the panels
+    simHost = mountSimHost({ stage: $("stage"), before: $("stickerLayer"), el, away: () => mode === "remote" && !studio });   // Math sims: over the lesson, under stickers and panels; the Remote only says which sim is up
     mountStageLayer($("stage"));   // live notes: a check-in sent from a panel shows over any screen (js/liveNotes.js)
     {   // On the projected board the rail, pages and arrows fade after 4 s with nobody touching it, and come back on any touch.
         let idleT = 0; const wake = () => { document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (document.body.classList.contains("board") && !document.querySelector(".mathmenu,.mathpanel")) document.body.classList.add("idle"); }, 4000); };

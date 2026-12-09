@@ -1,0 +1,50 @@
+/* Anchor Board — Math sims (js/simPanel.js). Load after manip.css.
+   The panel is the same frosted glass as the other math tools (.card.tool-mt), one column: what's up, then the sims by topic.
+   The sim itself fills the lesson area under the panels (.simhost, in #stage), with PhET's credit on a glass strip under it.
+   PhET asks for its credit as close to the sim as it can be, and for its logo inside the sim to stay in view, so nothing
+   covers the bottom of the frame. */
+
+/* ---------- the panel ---------- */
+.float.tool-sim{width:26em}
+.mt.mt-sim{grid-template-columns:minmax(0,1fr);gap:.45em}
+.sim-hint{margin:.1em 0 0;font-size:.66em;line-height:1.35;opacity:.8}
+.sim-now{display:flex;align-items:center;justify-content:space-between;gap:.6em;padding:.45em .55em .45em .7em;border-radius:.8em;
+  background:color-mix(in srgb,var(--mt-acc) 26%,transparent);border:.06em solid color-mix(in srgb,var(--mt-acc) 60%,transparent)}
+.sim-nowt{display:flex;flex-direction:column;min-width:0}
+.sim-nowt b{font-size:.86em;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sim-close svg{width:1.1em;height:1.1em;flex:none}
+.sim-list{display:flex;flex-direction:column;gap:.25em;max-height:24em;overflow:auto;padding-right:.15em;scrollbar-width:thin}
+.sim-gh{display:block;margin:.45em 0 .05em}
+.sim-gh:first-child{margin-top:0}
+.sim-pick{display:flex;flex-direction:column;align-items:flex-start;gap:.08em;width:100%;text-align:left;padding:.4em .7em;border-radius:.7em;
+  border:.06em solid var(--mt-line);background:var(--mt-fill);transition:background .2s,border-color .2s,transform .12s}
+.sim-pick:hover{background:var(--mt-fill2)}
+.sim-pick:active{transform:scale(.985)}
+.sim-pick b{font-size:.74em;font-weight:700;line-height:1.2}
+.sim-pick span{font-size:.6em;line-height:1.3;opacity:.72}
+.sim-pick[aria-pressed="true"]{background:var(--mt-acc);border-color:var(--mt-acc);color:#fff}
+.sim-pick[aria-pressed="true"] span{opacity:.9}
+@media (pointer:coarse){.sim-pick{min-height:2.8em}}
+
+/* ---------- the sim on the board ---------- */
+.simhost{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:.35em;padding:.5em;pointer-events:auto;
+  background:color-mix(in srgb,var(--s-out,#0C1C42) 60%,transparent)}
+.simhost[hidden]{display:none}
+.simframe{flex:1;min-height:0;border-radius:.7em;overflow:hidden;background:#000;box-shadow:0 .6em 2em rgba(2,8,26,.45);border:.06em solid rgba(255,255,255,.22)}
+.simframe iframe{display:block;width:100%;height:100%;border:0;background:#000}
+#stage .simcredit{flex:none;margin:0;padding:.35em .8em;border-radius:.6em;font-size:clamp(10px,.62em,15px);line-height:1.35;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));background-color:color-mix(in srgb,var(--s-out,#0C1C42) 78%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border:.06em solid rgba(255,255,255,.22)}
+#stage .simcredit b{font-weight:750;margin-right:.1em}
+#stage .simcredit a{color:inherit;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:.15em}
+.simaway{display:none}
+.simhost.away .simframe{display:none}
+.simhost.away .simaway{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;text-align:center;padding:1em;color:#F4F8FF;border-radius:.8em;
+  background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));background-color:color-mix(in srgb,var(--s-out,#0C1C42) 82%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border:.06em solid rgba(255,255,255,.24)}
+.simaway-i svg{width:2.4em;height:2.4em;opacity:.9}
+.simaway b{font-size:1.05em;font-weight:750}
+.simaway span:last-child{font-size:.7em;opacity:.75;max-width:26em}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.simcredit,.simhost.away .simaway{background:var(--s-out,#0C1C42)}}
+/* Present (Spotlight) and the board's bar mode keep their toolbar along the bottom: lift the sim and its credit above it. */
+body:is(.spotmode,.spbar) .simhost{padding-bottom:84px}

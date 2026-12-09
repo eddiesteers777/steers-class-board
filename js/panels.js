@@ -7,7 +7,7 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=89";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=90";
 import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
@@ -17,6 +17,7 @@ import { findBody, findChip, findTitle } from "./findPanel.js?v=16";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
 import { mtBody } from "./manipPanels.js?v=23";
 import { isMt, mtChip } from "./manipCore.js?v=23";
+import { simBody, simChip } from "./simPanel.js?v=1";
 export { MARKS, EFFECTS, FX_AMOUNTS };
 
 const LESSON = new Set(LESSON_PANELS.map((x) => x[0])), MATH = new Set(MATH_LIST.concat(CALC_LIST).map((x) => x[0]));
@@ -63,6 +64,7 @@ const IC = {
     cmp: '<path d="M3 3v18h18"/><path d="M6 18L20 5"/><path d="M6 11l14 4" stroke-dasharray="2.4 2.2"/><circle cx="14.2" cy="13.3" r="1.7" fill="currentColor"/>',
     tape: '<rect x="2.5" y="5" width="19" height="6" rx="1"/><path d="M7.3 5v6M12 5v6M16.7 5v6"/><rect x="2.5" y="14" width="11" height="6" rx="1"/><path d="M7.3 14v6"/><path d="M2.5 11h9.5" stroke-width="3"/>',
     fn: '<rect x="6" y="7" width="12" height="10" rx="2"/><path d="M12 2v5M12 17v5M9 12h6"/><path d="M10 4.5L12 7l2-2.5"/>',
+    sim: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="9" cy="10.5" r="2"/><path d="M13 9h4M13 12h3"/>',
     counters: '<circle cx="7" cy="8" r="4"/><circle cx="17" cy="16" r="4"/><path d="M5.5 8h3M7 6.5v3M15.5 16h3"/>',
     send: '<path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5z"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
@@ -102,6 +104,7 @@ export const PANEL_INFO = {
     circ: "Roll a circle out to see C = πd, cut it into wedges to see A = πr², and solve circle problems",
     ratio: "A rate as a table, a double number line and a graph: the unit rate, and proportional or not",
     story: "A walk as a story, a walker and a distance-time graph: up, flat or down, linear or not, and match a story to its graph",
+    sim: "Free interactive math sims from PhET that fill the board: equations, ratios, functions, data and chance",
     cmp: "Two functions shown different ways: which has the greater rate of change and starting value, and where they meet",
 };
 
@@ -203,6 +206,7 @@ function slidePanel(api) {
 }
 export function buildPanel(k, api) {
     if (k === "slide") return slidePanel(api);
+    if (k === "sim") { const c = api.card(labelOf(k), "tool panel tool-mt tool-sim"); c.i.appendChild(simBody(api)); return c.c; }
     if (MATH.has(k)) { const c = api.card(labelOf(k), "tool panel tool-mt tool-" + k); c.i.appendChild(mtBody(api, k)); return c.c; }
     if (isFind(k)) { const c = api.card(findTitle(k, api.S.tools) || labelOf(k), "tool panel tool-find"); c.i.appendChild(findBody(api, k)); return c.c; }
     if (k === "cam") { const c = api.card(labelOf(k), "tool tool-cam"); c.i.appendChild(camBody(api.el)); return c.c; }
@@ -304,6 +308,7 @@ export function chipValue(k, api) {
     if (k === "work") { const w = WORK.find((x) => x[0] === T.work) || WORK[0]; return tooLoud() ? { v: "Too loud!", tone: "red" } : { v: w[1], tone: "v-" + w[0] }; }
     if (k === "cam") return { v: "Camera" };
     if (isFind(k)) return findChip(k, T);
+    if (k === "sim") return simChip(T);
     if (isMt(k)) return mtChip(k, T);
     if (k === "slide") { const l = api.slideList ? api.slideList() : [], i = Math.max(0, l.findIndex((x) => x.id === T.slp)); return { v: l.length ? "Slide " + (i + 1) + " of " + l.length : "No slides" }; }
     if (k === "text") return { v: (T.text || "No message").slice(0, 28) + ((T.text || "").length > 28 ? "…" : "") };

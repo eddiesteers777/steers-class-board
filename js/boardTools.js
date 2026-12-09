@@ -10,6 +10,7 @@ import { cleanStickers } from "./stickers.js?v=1";
 import { cleanSty } from "./panelStyle.js?v=3";
 import { cleanFinds } from "./findCore.js?v=2";
 import { cleanMt } from "./manipCore.js?v=23";
+import { cleanSim } from "./simCore.js?v=1";
 
 export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"]];
 /* Lesson panels (js/panels.js builds them) sit in the same panel system as the tools. */
@@ -17,7 +18,7 @@ export const LESSON_PANELS = [["ptimer", "Timer"], ["target", "Learning target"]
 /* More Find panels: they come from a Find panel's "New panel" button, never from the switches, so they are not in TOOL_LIST. */
 export const FIND_MORE = [["find2", "Find a problem 2"], ["find3", "Find a problem 3"], ["find4", "Find a problem 4"]];
 /* Math manipulatives (js/manipPanels.js, Eddie 2026-11-24): their own group in the panel switches. */
-export const MATH_LIST = [["balance", "Equation balance"], ["chance", "Chance lab"], ["line", "Line explorer"], ["xform", "Transformations"], ["pyth", "Pythagorean squares"], ["counters", "Integer counters"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"], ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"]];
+export const MATH_LIST = [["balance", "Equation balance"], ["chance", "Chance lab"], ["line", "Line explorer"], ["xform", "Transformations"], ["pyth", "Pythagorean squares"], ["counters", "Integer counters"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"], ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"], ["sim", "Math sims"]];
 export const CALC_LIST = [["calc", "Basic calculator"], ["sci", "Scientific calculator"], ["graph", "Graphing calculator"]];
 export const PANEL_LIST = LESSON_PANELS.concat(CALC_LIST, TOOL_LIST, MATH_LIST, FIND_MORE);
 export const PERIOD_KEYS = ["1st", "2nd", "4th", "5th", "6th"];
@@ -40,7 +41,7 @@ export function defaultTools() {
         pick: { period: "", cur: -1, used: [] }, groups: { period: "", size: 3, order: [] }, absent: { day: "", periods: {} },
         palert: { on: true, at: [5, 1], sound: true },   // Period clock alerts: minutes before the end of class (0 = the bell)
         pin: {}, lock: {}, zo: [], sty: {}, slp: "",
-        find: {}, mt: {}, lns: { k: "", at: 0 } };   // mt: the math manipulatives, one entry per panel that was used (js/manipCore.js); find: the Find panel: which bank problem is up, and whether its answer and hints show (js/findPanel.js)   // panels shown on every screen, panels locked in place, the stacking order (back to front), each panel's own style (js/panelStyle.js); lns: a Send to students tapped on a screen that can't run live notes (the board), for the Remote to pick up (js/liveNotes.js)
+        find: {}, mt: {}, sim: { id: "" }, lns: { k: "", at: 0 } };   // mt: the math manipulatives, one entry per panel that was used (js/manipCore.js); find: the Find panel: which bank problem is up, and whether its answer and hints show (js/findPanel.js)   // panels shown on every screen, panels locked in place, the stacking order (back to front), each panel's own style (js/panelStyle.js); lns: a Send to students tapped on a screen that can't run live notes (the board), for the Remote to pick up (js/liveNotes.js)
 }
 export const PALERT_MINS = [15, 10, 5, 2, 1, 0];
 export function mergeTools(d) {
@@ -78,6 +79,7 @@ export function mergeTools(d) {
     if (d.absent && typeof d.absent.day === "string" && d.absent.periods) { t.absent.day = d.absent.day.slice(0, 10); PERIOD_KEYS.forEach((k) => { if (Array.isArray(d.absent.periods[k])) t.absent.periods[k] = idx(d.absent.periods[k]); }); }
     t.find = cleanFinds(d.find);
     t.mt = cleanMt(d.mt);
+    t.sim = cleanSim(d.sim);   // Math sims: which PhET sim fills the lesson area (js/simCore.js)
     if (d.lns && typeof d.lns.k === "string" && /^[a-z0-9]{1,12}$/.test(d.lns.k) && Number.isFinite(+d.lns.at)) t.lns = { k: d.lns.k, at: Math.max(0, Math.floor(+d.lns.at)) };
     if (d.sw) t.sw = { running: !!d.sw.running, t0: +d.sw.t0 || 0, elapsed: +d.sw.elapsed || 0 };
     return t;

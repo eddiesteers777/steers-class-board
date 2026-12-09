@@ -24,8 +24,8 @@
    old drawing rail, while a whiteboard is up (body.wbon). The board keeps its own corners, arrows, keys and fade (body.idle), so
    bar mode adds none of Spotlight's: no Back, no Show on board, no screens pill, no keys, swipes or idle timer of its own.
 ========================================== */
-import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
-import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=59";
+import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=90";
+import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=60";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { FIND_KEYS } from "./findCore.js?v=2";
 
@@ -189,7 +189,7 @@ function build() {
     const rack = el("div", "sprack");
     [LESSON_PANELS, CALC_LIST, TOOL_LIST, MATH_LIST].forEach((list, li) => {
         if (li) rack.appendChild(el("i", "spsep thin"));
-        list.filter(([k]) => k !== "slide").forEach(([k, label]) => {
+        list.filter(([k]) => k !== "slide" && k !== "sim").forEach(([k, label]) => {   // Math sims fill the lesson area behind the panels, so they open from the panel list, not this rack
             const b = button("spt", icon(k) + "<span>" + shortName(k, label) + "</span>", (PANEL_INFO[k] || label), () => { if (pinMode) pinTool(k); else togglePanel(k); });
             b.dataset.k = k; rack.appendChild(b);
         });
