@@ -18,6 +18,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as F from "./factCore.js?v=1";
+import * as M from "./factMemory.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -171,6 +172,20 @@ const isCheck = () => ST.F.mode === "check";
 const checkLeft = () => (isCheck() ? Math.max(0, triesAllowed() - F.checksUsed(ST.me.runs)) : 0);
 const bestKey = (set) => "best-" + set + "-" + (ST.F.top || 12) + "-" + (ST.F.secs || 120);
 const myBest = (set) => local.json(bestKey(set), { pts: 0, r: 0 });
+/* Dec 8: each student's fact memory (js/factMemory.js) on this Chromebook, by teacher and name. The first time, the old
+   tough lists become cards due now. */
+const memKey = () => "mem-" + (ST.F.owner || "") + "-" + ((ST.me && ST.me.nm) || "");
+function myMem() {
+    const k = memKey(); if (local.get(k)) return local.json(k, {});
+    let seed = {}; F.SETS.forEach(([set]) => { seed = Object.assign(seed, M.fromTough(local.json("tough-" + set, {}))); });
+    return seed;
+}
+const saveMem = (mem) => local.set(memKey(), JSON.stringify(mem));
+/** How many facts this student is due to see again (their own memory, this Chromebook); empty when none. */
+function dueLine(Fd) {
+    let due = 0; try { due = M.dueFacts(myMem(), Fd.set, Fd.top).length; } catch (e) { due = 0; }
+    return due ? el("p", "fbins fbdue", due === 1 ? "1 fact is ready to practice again. It comes first." : due + " facts are ready to practice again. They come first.") : document.createTextNode("");
+}
 
 /* ---------- drawing ---------- */
 const main = () => $("main");
@@ -247,9 +262,11 @@ function drawHome() {
     } else if (check) {
         const cr = F.countedRun(ST.me.runs, Fd.counts, Fd.goal);
         if (cr) { const sc = F.scoreRun(cr); c.append(el("p", "fbins", left0 && !cr.end ? "Your check ended when you left the page. Ask your teacher if you need another try." : "Speed check done: " + sc.r + " right. Your teacher has it.")); }
+        c.append(dueLine(Fd));
         c.append(btn("pbtn go fbstart", "PRACTICE MORE", () => start("p")));
     } else {
-        c.append(el("p", "fbins", "Beat your high score. Facts you miss come back more often."));
+        c.append(el("p", "fbins", "Beat your high score. Facts you miss come back until you know them."));
+        c.append(dueLine(Fd));
         const go = btn("pbtn go fbstart", "PRESS START", () => start("p")); c.append(go); setTimeout(() => go.focus(), 30);
     }
     const b = myBest(Fd.set);
@@ -267,7 +284,7 @@ function start(md) {
     sfx("tap"); ST.err = "";
     const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     let dk = F.deck(Fd.set, Fd.top, seed, 400);
-    if (md === "p") dk = F.withTough(dk, local.json("tough-" + Fd.set, {}), Fd.set, Fd.top, seed);
+    if (md === "p") { try { dk = M.withMemory(dk, myMem(), Fd.set, Fd.top, seed); } catch (e) { dk = F.withTough(dk, local.json("tough-" + Fd.set, {}), Fd.set, Fd.top, seed); } }   // Dec 8: due facts first
     const b = +Fd.secs || 120, x = extra();
     ST.run = { id: uidRun(), md, set: Fd.set, top: Fd.top, b, s: Math.round(b * x), t0: Date.now(), lg: [], end: 0, pts: 0 };
     ST.me.runs = (ST.me.runs || []).concat([ST.run]).slice(-F.MAX_RUNS);
@@ -373,7 +390,10 @@ function finish() {
     const r = ST.run; r.end = Date.now(); r.pts = ST.pts;
     ST.step = "over"; sfx("over");
     const sc = F.scoreRun(r), items = F.parseLog(r.lg);
-    if (r.md === "p") local.set("tough-" + r.set, JSON.stringify(F.updateTough(local.json("tough-" + r.set, {}), sc, items)));
+    if (r.md === "p") {
+        local.set("tough-" + r.set, JSON.stringify(F.updateTough(local.json("tough-" + r.set, {}), sc, items)));   // kept as the fallback
+        try { saveMem(M.review(myMem(), items)); } catch (e) { /* memory off: practice still works */ }
+    }
     const b = myBest(r.set), isBest = ST.pts > (+b.pts || 0);
     if (isBest) local.set(bestKey(r.set), JSON.stringify({ pts: ST.pts, r: sc.r }));
     ST.last = { sc, isBest, prevBest: +b.pts || 0 };
