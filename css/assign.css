@@ -456,3 +456,21 @@ html[data-mode="dark"] .asAsk .asField span{color:#FFE5E7}
 .asQTot{margin:10px 2px 0;font-size:.9rem;color:var(--c-mute)}
 .asQTot b{color:var(--c-ink,#081B45)}
 .asPick>.asSearch{flex:none;min-width:0}   /* Dec 9: the list search rule (flex-basis 300px) made this box 300px tall in the builder column */
+/* Dec 9 (Phase 2): builder tabs (Overview / Questions / Due dates) with the standards bank beside them */
+.asBGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+.asBGrid.solo{grid-template-columns:minmax(0,1fr)}
+.asBLeft{display:flex;flex-direction:column;gap:12px;min-width:0}
+.asBTabs{display:flex;width:100%}
+.asBTabs>button{flex:1;min-height:44px;white-space:nowrap;padding-left:8px;padding-right:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.asBBadge{font-size:.72rem;font-weight:800;border-radius:999px;padding:1px 7px;background:var(--k-sub,#EEF2F8);color:var(--c-mute)}
+.asBTabs>button[aria-selected="true"] .asBBadge{background:rgba(255,255,255,.22);color:inherit}
+.asBBadge.bad{background:var(--k-bad-bg,#FBE1E3);color:var(--k-bad-ink,#8E1B21)}
+.asBPanel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.asBPanel .asIn{position:static;background:none;padding:0}
+.asBPanel .asIn>h3{display:none}
+.asBPanel .asOpts{grid-template-columns:minmax(0,1fr)}
+.asBPanel .asWho{grid-template-columns:minmax(0,1fr)}
+.asBRight{position:sticky;top:84px;background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:14px 16px;min-width:0}
+.asBRightH{margin:0 0 10px;font-family:var(--display);font-size:1.1rem}
+.asBRight .asStdList{max-height:calc(100vh - 330px);min-height:260px}
+@media (max-width:980px){.asBGrid{grid-template-columns:minmax(0,1fr)}.asBRight{position:static}.asBGrid:not(.tab-qs) .asBRight{display:none}.asBRight .asStdList{max-height:420px}}

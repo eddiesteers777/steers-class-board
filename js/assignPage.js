@@ -304,7 +304,6 @@ export async function mountAssign() {
             const on = C.isPaper(d), b = btn("asKind" + (on ? " on" : ""), null, () => { if (on) return; d.type = "fix"; d.skills = []; d.paper = { qs: Array.from({ length: 10 }, () => ({ pts: 10, std: "" })), le: "lost" }; Object.assign(o, C.PAPER_NEW, { example: true, stuck: true, tries: 2 }); draw(); });
             b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.append(el("b", null, "Paper test corrections"), el("small", null, "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed.")); kinds.append(b);
         }
-        wrap.append(sec("1", "What kind", kinds));
         // 2. who
         const who = el("div", "asWho");
         const title = el("label", "asField"); title.append(el("span", null, "Title")); const ti = el("input"); ti.value = d.title; ti.placeholder = d.skills[0] ? autoTitle(d) : "Like: Unit rates practice"; ti.maxLength = 80; ti.oninput = () => { d.title = ti.value; }; title.append(ti);
@@ -330,14 +329,14 @@ export async function mountAssign() {
         let lateBox = null;
         const dd = dateTime(d.due, "Due", (ms) => { const had = !!d.due; d.due = ms; li.disabled = !d.due; if (!d.due) { li.checked = false; o.lock = false; } if (had !== !!d.due) { const nb = lateDates(d); lateBox.replaceWith(nb); lateBox = nb; } }, () => { d.due = 0; d.late = []; draw(); });
         const lock = el("label", "asChk"), li = el("input"); li.type = "checkbox"; li.checked = !!o.lock; li.disabled = !d.due; li.onchange = () => { o.lock = li.checked; }; lock.append(li, document.createTextNode((d.late || []).length ? "Stop taking answers after the last late date" : "Stop taking answers at the due time"));
-        lateBox = lateDates(d); due.append(dd, lateBox, lock); who.append(due);
-        wrap.append(sec("2", "Who and when", who));
-        if (d.grp) { const n = Object.values(d.grp.who || {}).reduce((a, x) => a + x.length, 0), src = (D.index || []).find((x) => x.id === d.grp.from);
-            wrap.append(el("p", "asNote asGrpNote", "Follow-up for the " + C.followLabel(d.grp.band) + " group" + (src ? " from " + src.title : "") + ": only these " + n + (n === 1 ? " student sees" : " students see") + " it. Nothing goes out until you tap Assign it.")); }
-        // 3. skills
-        if (C.isPaper(d)) wrap.append(sec("3", "The paper test's questions", paperBuilder(d)));
-        else if (d.type !== "fix") wrap.append(sec("3", test ? "Questions (one per skill)" : "Skills", skillsBuilder(d)));
-        else wrap.append(sec("3", "Questions", el("p", "asNote", "Each student gets back only the questions they missed on " + (d.fixOf || "the test") + ", the same problem they saw.")));
+        lateBox = lateDates(d); due.append(dd, lateBox, lock);
+        const grpNote = d.grp ? (() => { const n = Object.values(d.grp.who || {}).reduce((a, x) => a + x.length, 0), src = (D.index || []).find((x) => x.id === d.grp.from);
+            return el("p", "asNote asGrpNote", "Follow-up for the " + C.followLabel(d.grp.band) + " group" + (src ? " from " + src.title : "") + ": only these " + n + (n === 1 ? " student sees" : " students see") + " it. Nothing goes out until you tap Assign it."); })() : null;
+        // 3. skills (Dec 9, Phase 2: the bank sits beside the tabs, like DeltaMath's Create Test page)
+        let qBody, bank = null;
+        if (C.isPaper(d)) qBody = paperBuilder(d);
+        else if (d.type !== "fix") { const sb = skillsBuilder(d); qBody = sb.inn; bank = sb.pick; }
+        else qBody = el("p", "asNote", "Each student gets back only the questions they missed on " + (d.fixOf || "the test") + ", the same problem they saw.");
         // 4. settings
         const st = el("div", "asOpts");
         if (!test) {
@@ -366,7 +365,27 @@ export async function mountAssign() {
         if (!C.isPaper(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
         st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
-        wrap.append(sec("4", "Settings", st));
+        /* Dec 9 (Eddie, "next" after the compact question list): the builder in three tabs, as on DeltaMath's
+           Create Test page: Overview (kind, who, settings), Questions, Due dates. The bank stays on the right. */
+        const qWord = test || d.type === "fix" ? "Questions" : "Skills";
+        const nQ = C.isPaper(d) ? d.paper.qs.length : d.skills.length;
+        if (S.btabFor !== d || !["over", "qs", "due"].includes(S.btab)) { S.btabFor = d; S.btab = d.id || d.skills.length ? "qs" : "over"; }
+        const TABS = [["over", "Overview", !d.periods.length ? "!" : ""], ["qs", qWord, d.type === "fix" && !C.isPaper(d) ? "" : String(nQ)], ["due", "Due dates", d.due ? fmtWhen(d.due).split(",").slice(0, 2).join(",") : ""]];
+        const tabs = el("div", "tabs asBTabs"); tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", "Assignment builder");
+        TABS.forEach(([k, n, badge]) => { const b = btn(null, null, () => { S.btab = k; draw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.btab === k)); b.setAttribute("aria-pressed", String(S.btab === k)); b.append(document.createTextNode(n)); if (badge) b.append(el("span", "asBBadge" + (badge === "!" ? " bad" : ""), badge)); tabs.append(b); });
+        const panel = el("div", "asBPanel"); panel.setAttribute("role", "tabpanel");
+        if (S.btab === "over") {
+            panel.append(sec("1", "What kind", kinds), sec("2", "Who", who)); if (grpNote) panel.append(grpNote);
+            panel.append(sec("3", "Settings", st));
+        } else if (S.btab === "qs") {
+            if (grpNote) panel.append(grpNote);
+            panel.append(sec("", C.isPaper(d) ? "The paper test's questions" : qWord, qBody));
+        } else {
+            panel.append(sec("", "Due dates", due));
+        }
+        const grid = el("div", "asBGrid tab-" + S.btab + (bank ? "" : " solo")), left = el("div", "asBLeft"); left.append(tabs, panel); grid.append(left);
+        if (bank) { const right = el("aside", "asBRight"); right.setAttribute("aria-label", "Standards bank"); right.append(el("h2", "asBRightH", test ? "Add questions" : "Add skills"), bank); grid.append(right); }
+        wrap.append(grid);
         // footer
         const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points · " + new Set(d.paper.qs.map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.std) ? " · pick a standard for every question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (C.isTest(d.type) ? (d.skills.length === 1 ? " question" : " questions") : d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
         const foot = el("div", "asFoot"); foot.append(est);
@@ -429,7 +448,7 @@ export async function mountAssign() {
             return Object.assign({ k: "p" + uidOf(), w: 1, pin: -1, src: "bank:" + code, name: code + " " + short(s0.text.split(/[,;.:]/)[0], 70), std: code, pool }, gen.length ? { gen, mix: pool.length ? "mix" : "fresh" } : {});
         });
     }
-    const sec = (n, h, body) => { const s = el("section", "asSec"); const hh = el("h2"); hh.append(el("span", "asNum", n), document.createTextNode(h)); s.append(hh, body); return s; };
+    const sec = (n, h, body) => { const s = el("section", "asSec"); const hh = el("h2"); if (n) hh.append(el("span", "asNum", n)); hh.append(document.createTextNode(h)); s.append(hh, body); return s; };
     function num(label, v, min, max, fn) { const l = el("label", "asField asNumF"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
     function pick(label, opts, v, fn) { const l = el("label", "asField"); l.append(el("span", null, label)); const s2 = el("select"); opts.forEach((x) => { const op = el("option", null, x.label); op.value = String(x.v); op.selected = String(x.v) === String(v); s2.append(op); }); s2.onchange = () => fn(s2.value); l.append(s2); return l; }
     function chk(label, v, fn) { const l = el("label", "asChk"), i = el("input"); i.type = "checkbox"; i.checked = !!v; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(label)); return l; }
@@ -458,7 +477,6 @@ export async function mountAssign() {
     const autoTitle = (d) => (d.skills.length === 1 ? d.skills[0].name : d.skills.map((s) => s.std).filter(Boolean).slice(0, 4).join(", ")) + " " + C.TYPES[d.type].word;
 
     function skillsBuilder(d) {
-        const box = el("div", "asSkills");
         // left: where problems come from
         const pick = el("div", "asPick");
         const tabs = el("div", "tabs"); [["bank", "Standards bank"], ["sets", "My question sets"]].forEach(([k, n]) => { const b = btn(null, n, () => { S.src = k; draw(); }); b.setAttribute("aria-pressed", String(S.src === k)); tabs.append(b); });
@@ -576,8 +594,7 @@ export async function mountAssign() {
         });
         inn.append(qList);
         if (testQ && d.skills.length) { const tot = el("p", "asQTot"); tot.append(el("b", null, "Total points: " + d.skills.reduce((s2, x) => s2 + (+x.w || 1), 0)), document.createTextNode(" · About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " question" : " questions"))); inn.append(tot); }
-        box.append(pick, inn);
-        return box;
+        return { pick, inn };
     }
     /** Dec 9: which levels a bank question draws from (L1 on-ramp, L2 on level, L3 stretch), like DeltaMath's problem
         types. Only on a draft: a handed-out test keeps its problems (students' answers point at them). The question's
@@ -608,11 +625,11 @@ export async function mountAssign() {
         const out = Like.addLike(d.skills, k, () => "s" + uidOf(), d.status !== "draft" && !!d.code); if (!out) return;
         const nu = out.skills[out.at];
         if ((nu.gen || []).length) nu.ft = C.testFreshType(src);   // same problem type as the one it copies, new numbers
-        d.skills = out.skills; S.justAdded = nu.k; S.openQ = nu.k; draw();
+        d.skills = out.skills; S.justAdded = nu.k; S.openQ = nu.k; S.btab = "qs"; draw();
         const row = document.querySelector(".asSk.asJust"); if (row) { row.scrollIntoView({ block: "nearest", behavior: "smooth" }); setTimeout(() => { if (S.justAdded === nu.k) { S.justAdded = ""; row.classList.remove("asJust"); } }, 2200); }
     }
     function mini(label, v, min, max, fn) { const l = el("label", "asMini"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
-    function addSkill(d, sk) { const k = "s" + uidOf(); d.skills.push(Object.assign({ k, w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); S.openQ = k; draw(); }
+    function addSkill(d, sk) { const k = "s" + uidOf(); d.skills.push(Object.assign({ k, w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); S.openQ = k; S.btab = "qs"; draw(); }
     function addSet(d, id) {
         once("games/s_" + id, (set) => {
             if (!set) { S.err = "Couldn't open that question set."; draw(); return; }
