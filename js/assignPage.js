@@ -294,6 +294,7 @@ export async function mountAssign() {
         const wrap = el("div", "asBuild");
         // 1. kind
         const kinds = el("div", "asKinds"); kinds.setAttribute("role", "radiogroup"); kinds.setAttribute("aria-label", "Kind of assignment");
+        // Dec 9 (Eddie): compact kind picker, one row of buttons, descriptions on hover only
         // Dec 5 (Eddie): Quiz is folded into Test, as in the spec. A quiz made before (or by the ACAP checks) keeps its kind.
         (d.type === "quiz" ? ["practice", "quiz", "test"] : ["practice", "test"]).forEach((t) => { const b = btn("asKind" + (d.type === t ? " on" : ""), null, () => { const was = C.isTest(d.type); d.type = t; if (C.isTest(t) && o.release === undefined) o.release = "none";
             // Dec 5 (spec 3.4): a new test shows results at test completion with solutions, 10 points a question
@@ -301,12 +302,12 @@ export async function mountAssign() {
             if (C.isTest(t) && !was) d.skills.forEach((sk) => { if ((+sk.w || 1) === 1) sk.w = C.TEST_NEW.pts; });
             if (!C.isTest(t) && was) d.skills.forEach((sk) => { if (+sk.w === C.TEST_NEW.pts) sk.w = 1; });
             if (d.paper) { delete d.paper; d.skills = []; }
-            draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label)); if (d.type === t) b.append(el("small", null, C.TYPES[t].blurb)); else b.title = C.TYPES[t].blurb; kinds.append(b); });
+            draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label)); b.title = C.TYPES[t].blurb; kinds.append(b); });
         if (d.type === "fix" && d.fixOf) kinds.append(chip("Test corrections", "t-fix"));
         else if (!d.code || C.isPaper(d)) {
             // Dec 5 (spec 1.6 "Unlinked"): corrections for a test given on paper
             const on = C.isPaper(d), b = btn("asKind" + (on ? " on" : ""), null, () => { if (on) return; d.type = "fix"; d.skills = []; d.paper = { qs: Array.from({ length: 10 }, () => ({ pts: 10, std: "" })), le: "lost" }; Object.assign(o, C.PAPER_NEW, { example: true, stuck: true, tries: 2 }); draw(); });
-            b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); const pb = "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed."; b.append(el("b", null, "Paper test corrections")); if (on) b.append(el("small", null, pb)); else b.title = pb; kinds.append(b);
+            b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); const pb = "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed."; b.append(el("b", null, "Paper corrections")); b.title = pb; kinds.append(b);
         }
         // 2. who
         const who = el("div", "asWho");
