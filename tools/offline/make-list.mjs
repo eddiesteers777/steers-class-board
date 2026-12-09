@@ -8,9 +8,10 @@ import { join } from "node:path";
 const DIRS = ["js", "css", "data", "brand", "icons"];
 const SKIP_HTML = new Set(["googleea7ac023f8b74807.html"]);
 const files = [];
+const p0 = (dir, name) => join(dir, name).split("\\").join("/");
 const walk = (dir) => {
     for (const name of readdirSync(dir)) {
-        if (name.startsWith(".")) continue;
+        if (name.startsWith(".") || p0(dir, name) === "js/vendor/bergamot") continue;   // the Spanish engine loads only for Español (js/spanish.js)
         const p = join(dir, name), st = statSync(p);
         if (st.isDirectory()) walk(p);
         else if (!/\.(md|map|log|patch|py|mjs\.test)$/.test(name)) files.push(p.split("\\").join("/"));
