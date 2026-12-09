@@ -2,13 +2,15 @@
    Anchor Board — Student Profiles page (profiles.html). Reads only; writes nothing.
    Reads teacher/{uid}/profiles/{period} (written by the Remote after each game, js/profiles.js)
    and the roster, and shows each student's level, XP, banked coins, badges and every topic's
-   accuracy over time. ?demo shows made-up students in this tab and saves nothing.
+   accuracy over time. Dec 9: a student's Card check answers saved to Class Tracker (cards/{day}, js/cardCore.js)
+   show under In class, kept apart from the level, XP and score. ?demo shows made-up students in this tab and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import { shortNames } from "./vaultCore.js?v=77";
 import * as PC from "./profileCore.js?v=2";
 import * as F from "./factCore.js?v=1";
 import * as TC from "./trackCore.js?v=2";
+import * as CC from "./cardCore.js?v=3";
 import { SCHOOL_YEAR, SCHOOL_DAYS } from "./schoolCal.js?v=59";
 
 const $ = (id) => document.getElementById(id);
@@ -102,7 +104,7 @@ export async function mountProfiles() {
             const t = el("div"); t.append(el("h2", null, nm), el("p", null, "No games saved to this profile yet.")); head.append(t);
             const x = el("button", "btn ghost", "Close"); x.type = "button"; x.onclick = () => d.close(); head.append(x); d.append(head);
             d.querySelector("h2").id = "kidName";
-            d.append(inClass(nm), outOfClass(nm), classWork(nm));
+            d.append(inClass(nm), cardChecks(nm), outOfClass(nm), classWork(nm));
             d.showModal(); return;
         }
         const s = PC.summary(kid);
@@ -128,7 +130,7 @@ export async function mountProfiles() {
             const a = el("a", null, "See Fact Blitz progress"); a.href = "fluency.html";
             d.append(el("h3", "pfSec", "Fact fluency"), ul, a);
         }
-        d.append(inClass(nm), outOfClass(nm), classWork(nm));
+        d.append(inClass(nm), cardChecks(nm), outOfClass(nm), classWork(nm));
         d.showModal();
     }
     // Every document read once (the page only reads).
@@ -154,6 +156,28 @@ export async function mountProfiles() {
             }
             sec.append(el("p", "pfLine small", "Behaviour notes are yours only. They never change a level, XP or score, and students never see them."));
             const a = el("a", "btn ghost", "Open in Class Tracker"); a.href = "tracker.html?per=" + encodeURIComponent(S.period) + "&kid=" + encodeURIComponent(nm) + (demo ? "&demo" : ""); sec.append(a);
+        })();
+        return sec;
+    }
+    /** Card checks (Dec 9): this student's letters from Card check over the last six weeks, kept apart from the level. */
+    const CARDS = new Map();
+    const fullName = (nm) => { const r = (D.rosters[S.period] || []).filter(Boolean), i = shortNames(r).indexOf(nm); return i >= 0 ? r[i] : nm; };   // answers are saved by full roster name
+    const clock = (at) => (at ? new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "");
+    function cardChecks(nm) {
+        const sec = el("section", "pfIn"); sec.append(el("h3", "pfSec", "Card checks"), el("p", "pfLine", "Loading the last six weeks\u2026"));
+        (async () => {
+            const want = [];
+            for (let i = 0; i < 42; i++) { const x = new Date(); x.setDate(x.getDate() - i); const k = TC.localIso(x); if (!CARDS.has(k)) want.push(k); }
+            await Promise.all(want.map((k) => once("cards/" + k).then((t) => CARDS.set(k, t && t.q ? Object.assign({ day: k }, t) : null))));
+            const k = CC.kidChecks([...CARDS.values()].filter(Boolean), S.period, fullName(nm));
+            sec.textContent = ""; sec.append(el("h3", "pfSec", "Card checks"));
+            if (!k.asked) sec.append(el("p", "pfLine", "No card checks saved for " + S.period + " period in the last six weeks. In Card check, tap Save to Class Tracker after a question."));
+            else {
+                sec.append(el("p", "pfLine", "Card read " + k.answered + " of " + k.asked + " times" + (k.keyed ? " · right " + k.right + " of " + k.keyed + " with an answer key (" + Math.round(100 * k.right / k.keyed) + "%)" : " · no answer key set yet")));
+                k.list.slice(0, 6).forEach((x) => sec.append(el("p", "pfNote" + (x.ok === false ? " miss" : ""), fmtDay(x.day) + ", " + clock(x.at) + ": " + (!x.a ? "card not read" : "held up " + x.a + (!x.key ? " (no answer key)" : x.ok ? ", right" : ", not right (answer " + x.key + ")")))));
+                if (k.list.length > 6) sec.append(el("p", "pfLine", (k.list.length - 6) + " older card checks."));
+            }
+            sec.append(el("p", "pfLine small", "Card checks never change a level, XP or score."));
         })();
         return sec;
     }
@@ -285,4 +309,13 @@ async function seedDemo(store) {
         if (n < 7) kids[PC.kidKey(nm)] = kid;   // Hana hasn't played with a profile yet
     });
     await store.save("profiles/1st", { v: 1, per: "1st", kids, at: Date.now() });
+    // Dec 9: a few Card check answers saved to Class Tracker on recent school days
+    const L = ["A", "B", "C", "D"], cards = {};
+    [[7, "C"], [5, "A"], [3, ""], [2, "B"], [0, "D"]].forEach(([back, key], ci) => {
+        const d = new Date(); for (let left = back; left > 0;) { d.setDate(d.getDate() - 1); if (d.getDay() % 6) left--; } d.setHours(8, 12 + ci * 4, 0, 0);
+        const day = TC.localIso(d), right = key || L[ci % 4], a = [];
+        names.forEach((nm, n) => { if ((n + ci) % 6 === 4) return; a.push({ n: nm, c: rnd() < 0.45 + 0.07 * n ? right : L[(L.indexOf(right) + 1 + n % 3) % 4] }); });
+        (cards[day] = cards[day] || { day, v: 1, q: {} }).q["demo" + ci] = { p: "1st", at: d.getTime(), key, of: names.length, a, x: 0 };
+    });
+    for (const day of Object.keys(cards)) await store.save("cards/" + day, cards[day]);
 }
