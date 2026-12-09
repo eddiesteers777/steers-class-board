@@ -368,7 +368,7 @@ export async function mountAssign() {
         st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
         wrap.append(sec("4", "Settings", st));
         // footer
-        const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points · " + new Set(d.paper.qs.map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.std) ? " · pick a standard for every question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
+        const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points · " + new Set(d.paper.qs.map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.std) ? " · pick a standard for every question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (C.isTest(d.type) ? (d.skills.length === 1 ? " question" : " questions") : d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
         const foot = el("div", "asFoot"); foot.append(est);
         const fb = el("div", "asFootBtns");
         fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
@@ -506,8 +506,38 @@ export async function mountAssign() {
         // right: what's in it
         const inn = el("div", "asIn"); inn.append(el("h3", null, "In this " + C.TYPES[d.type].word + " (" + d.skills.length + ")"));
         if (!d.skills.length) inn.append(el("p", "asNote", "Nothing yet. Add a standard on the left."));
+        const testQ = C.isTest(d.type);
+        // Dec 9 (Eddie picked "compact question list", after a look at DeltaMath's test builder): on a quiz or test each
+        // question is one line; only the open one shows its controls. Drag a line (or ↑ ↓) to reorder.
+        if (testQ && d.skills.length && !d.skills.some((x) => x.k === S.openQ)) S.openQ = d.skills[d.skills.length - 1].k;
+        const qList = el("div", testQ ? "asQList" : "asSkList");
         d.skills.forEach((sk, k) => {
-            const r = el("div", "asSk" + (S.justAdded && S.justAdded === sk.k ? " asJust" : ""));
+            const r = el("div", "asSk" + (testQ ? " asQ" + (S.openQ === sk.k ? " open" : "") : "") + (S.justAdded && S.justAdded === sk.k ? " asJust" : ""));
+            r.dataset.k = sk.k;
+            const repeat = testQ && sk.src && sk.mix !== "fresh" && !(sk.pin >= 0) && Like.mayRepeat(d.skills, sk.src);
+            if (testQ) {
+                const head = el("div", "asQHead"), grip = el("span", "asGrip", "⠿"); grip.setAttribute("aria-hidden", "true"); grip.title = "Drag to move";
+                const open = btn("asQOpen", null, () => { S.openQ = S.openQ === sk.k ? "" : sk.k; draw(); });
+                open.setAttribute("aria-expanded", String(S.openQ === sk.k));
+                const fresh = (sk.gen || []).length && sk.pin < 0 && (sk.mix === "fresh" || !sk.pool.length);
+                const lvs = sk.pin >= 0 || fresh ? "" : [1, 2, 3].filter((n) => sk.pool.some((x) => x.lvl === n)).map((n) => "L" + n).join(" ");
+                const txt = el("span", "asQTxt"), tags = el("span", "asQTags");
+                tags.append(el("span", "asQTag", (sk.w || 1) + " pts"), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : fresh ? "✦ Fresh numbers" : "Bank · " + sk.pool.length + (lvs ? " · " + lvs : "")));
+                if (repeat) tags.append(el("span", "asQTag warn", "may repeat"));
+                txt.append(el("span", "asQName", skillName(d, sk)), tags);
+                open.append(el("b", "asQNum", "Q" + (k + 1)), txt);
+                const cp = btn("btn ghost sm asQIcon asLikeB", "⧉", () => likeThis(d, k)); cp.title = "+ Like this: one more question like this one"; cp.setAttribute("aria-label", "Add another question like question " + (k + 1));
+                const rm = btn("btn ghost sm asQIcon asRm", "✕", () => { d.skills.splice(k, 1); draw(); }); rm.title = "Remove"; rm.setAttribute("aria-label", "Remove question " + (k + 1));
+                head.append(grip, open, cp, rm); r.append(head);
+                // drag to reorder (mouse and Promethean pen; touch screens use ↑ ↓ inside the open question)
+                head.draggable = true;
+                head.ondragstart = (e) => { S.dragQ = k; r.classList.add("asDrag"); try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(k)); } catch (x) { /* ok */ } };
+                head.ondragend = () => { r.classList.remove("asDrag"); document.querySelectorAll(".asQ.asOver").forEach((n) => n.classList.remove("asOver")); };
+                r.ondragover = (e) => { if (S.dragQ == null) return; e.preventDefault(); r.classList.add("asOver"); };
+                r.ondragleave = () => r.classList.remove("asOver");
+                r.ondrop = (e) => { e.preventDefault(); const from = S.dragQ; S.dragQ = null; if (from == null || from === k) { draw(); return; } d.skills.splice(k, 0, d.skills.splice(from, 1)[0]); draw(); };
+                if (S.openQ !== sk.k) { qList.append(r); return; }
+            }
             const nm = el("input", "asSkName"); nm.value = sk.name; nm.maxLength = 80; nm.setAttribute("aria-label", "Skill name"); nm.oninput = () => { sk.name = nm.value; };
             const fr = d.type === "practice" && (sk.gen || []).length && sk.pin < 0;
             // Dec 4 Phase 2: a quiz or test question can use fresh numbers: one problem type for everyone, each student's own numbers
@@ -535,14 +565,41 @@ export async function mountAssign() {
             if (C.isTest(d.type)) ctl.append(mini("Points", sk.w || 1, 1, 100, (v) => { sk.w = v; }));
             else ctl.append(mini("Weight", sk.w || 1, 1, 5, (v) => { sk.w = v; }));
             ctl.append(btn("btn ghost sm", "Preview", () => preview(sk, k)));
-            if (k > 0) ctl.append(btn("btn ghost sm", "↑", () => { d.skills.splice(k - 1, 0, d.skills.splice(k, 1)[0]); draw(); }));
-            ctl.append(btn("btn ghost sm asRm", "Remove", () => { d.skills.splice(k, 1); draw(); }));
-            if (C.isTest(d.type)) { const lb = btn("btn ghost sm asLikeB", "+ Like this", () => likeThis(d, k)); lb.title = "One more question like this: same standard, points and settings, a different problem"; lb.setAttribute("aria-label", "Add another question like " + sk.name); ctl.insertBefore(lb, ctl.querySelector(".asRm")); }
-            r.append(nm, meta, ctl);
-            if (C.isTest(d.type) && sk.src && sk.mix !== "fresh" && !(sk.pin >= 0) && Like.mayRepeat(d.skills, sk.src)) r.append(el("small", "asWarn", "Not enough " + (sk.std || "") + " bank problems to give each question its own: a student could see one twice. Try Fresh numbers on one."));
-            inn.append(r);
+            if (k > 0) { const up = btn("btn ghost sm", "↑", () => { d.skills.splice(k - 1, 0, d.skills.splice(k, 1)[0]); draw(); }); up.setAttribute("aria-label", "Move up"); ctl.append(up); }
+            if (testQ && k < d.skills.length - 1) { const dn = btn("btn ghost sm", "↓", () => { d.skills.splice(k + 1, 0, d.skills.splice(k, 1)[0]); draw(); }); dn.setAttribute("aria-label", "Move down"); ctl.append(dn); }
+            if (testQ) { const lb = btn("btn ghost sm asLikeB", "+ Like this", () => likeThis(d, k)); lb.title = "One more question like this: same standard, points and settings, a different problem"; lb.setAttribute("aria-label", "Add another question like " + sk.name); ctl.append(lb); }
+            else ctl.append(btn("btn ghost sm asRm", "Remove", () => { d.skills.splice(k, 1); draw(); }));
+            const lvBox = testQ ? levelPick(d, sk) : null;
+            r.append(nm, meta); if (lvBox) r.append(lvBox); r.append(ctl);
+            if (repeat) r.append(el("small", "asWarn", "Not enough " + (sk.std || "") + " bank problems to give each question its own: a student could see one twice. Try Fresh numbers on one."));
+            qList.append(r);
         });
+        inn.append(qList);
+        if (testQ && d.skills.length) { const tot = el("p", "asQTot"); tot.append(el("b", null, "Total points: " + d.skills.reduce((s2, x) => s2 + (+x.w || 1), 0)), document.createTextNode(" · About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " question" : " questions"))); inn.append(tot); }
         box.append(pick, inn);
+        return box;
+    }
+    /** Dec 9: which levels a bank question draws from (L1 on-ramp, L2 on level, L3 stretch), like DeltaMath's problem
+        types. Only on a draft: a handed-out test keeps its problems (students' answers point at them). The question's
+        problems are rebuilt from the bank at those levels, leaving out the ones its same-standard questions hold. */
+    function levelPick(d, sk) {
+        if (d.status !== "draft" || !D.bank || !/^bank:/.test(sk.src || "") || sk.pin >= 0 || (sk.mix === "fresh" && (sk.gen || []).length)) return null;
+        const all = D.bank.filter((x) => x.std === sk.std && inClass(x, d.cls)); if (!all.length) return null;
+        const have = [1, 2, 3].filter((n) => all.some((x) => x.lvl === n)); if (have.length < 2) return null;
+        const on = Array.isArray(sk.lv) && sk.lv.length ? sk.lv : have.filter((n) => sk.pool.some((x) => x.lvl === n));
+        const box = el("div", "asLv asQLv"); box.append(el("span", null, "Levels"));
+        have.forEach((n) => {
+            const l = el("label", "asChk sm"), i = el("input"); i.type = "checkbox"; i.checked = on.includes(n);
+            i.onchange = () => {
+                let lv = i.checked ? on.concat([n]) : on.filter((x) => x !== n); if (!lv.length) { i.checked = true; return; }
+                lv = [...new Set(lv)].sort();
+                const key = (it) => (it.id || "") + "|" + it.q + "|" + it.a;
+                const taken = new Set(d.skills.filter((o) => o !== sk && o.src === sk.src && !(o.pin >= 0) && !(o.mix === "fresh" && (o.gen || []).length)).flatMap((o) => (o.pool || []).map(key)));
+                const at = all.filter((x) => lv.includes(x.lvl)).map(C.cleanItem), free = at.filter((x) => !taken.has(key(x)));
+                sk.lv = lv; sk.pool = free.length ? free : at; draw();
+            };
+            l.append(i, document.createTextNode(LEVELS[n] + " (" + all.filter((x) => x.lvl === n).length + ")")); box.append(l);
+        });
         return box;
     }
     /** Dec 9 (Eddie): "+ Another" / "+ Like this" on a quiz or test: one more question like skills[k], then point at it. */
@@ -551,11 +608,11 @@ export async function mountAssign() {
         const out = Like.addLike(d.skills, k, () => "s" + uidOf(), d.status !== "draft" && !!d.code); if (!out) return;
         const nu = out.skills[out.at];
         if ((nu.gen || []).length) nu.ft = C.testFreshType(src);   // same problem type as the one it copies, new numbers
-        d.skills = out.skills; S.justAdded = nu.k; draw();
+        d.skills = out.skills; S.justAdded = nu.k; S.openQ = nu.k; draw();
         const row = document.querySelector(".asSk.asJust"); if (row) { row.scrollIntoView({ block: "nearest", behavior: "smooth" }); setTimeout(() => { if (S.justAdded === nu.k) { S.justAdded = ""; row.classList.remove("asJust"); } }, 2200); }
     }
     function mini(label, v, min, max, fn) { const l = el("label", "asMini"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
-    function addSkill(d, sk) { d.skills.push(Object.assign({ k: "s" + uidOf(), w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); draw(); }
+    function addSkill(d, sk) { const k = "s" + uidOf(); d.skills.push(Object.assign({ k, w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); S.openQ = k; draw(); }
     function addSet(d, id) {
         once("games/s_" + id, (set) => {
             if (!set) { S.err = "Couldn't open that question set."; draw(); return; }

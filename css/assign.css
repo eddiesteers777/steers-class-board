@@ -429,3 +429,30 @@ html[data-mode="dark"] .asAsk .asField span{color:#FFE5E7}
 .asSk.asJust{animation:asJust 2.2s ease-out}
 @keyframes asJust{0%{box-shadow:0 0 0 3px var(--k-warn-line,#F2B33D);background:var(--k-warn-bg,#FFF6DF)}70%{box-shadow:0 0 0 3px var(--k-warn-line,#F2B33D);background:var(--k-warn-bg,#FFF6DF)}100%{box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.asSk.asJust{animation:none;outline:3px solid var(--k-warn-line,#F2B33D)}}
+/* Dec 9: compact test question list (one line per question, the open one shows its controls; drag to reorder) */
+.asQList{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.asSkList{display:contents}
+.asQ{padding:0;gap:0;overflow:hidden}
+.asQ.open{gap:6px}
+.asQHead{display:flex;align-items:center;gap:4px;padding:4px 6px 4px 4px;min-height:48px}
+.asQ.open .asQHead{border-bottom:1px solid var(--c-line);background:var(--k-sub,#F7F9FC)}
+.asGrip{cursor:grab;color:var(--c-mute);font-size:1.05rem;padding:0 4px;user-select:none;line-height:1}
+.asQOpen{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;padding:6px 4px;min-height:40px;border-radius:8px}
+.asQOpen:hover{background:var(--k-sub,#F2F5FA)}
+.asQNum{flex:none;min-width:2.2em;font-size:.85rem}
+.asQTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.asQName{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;font-weight:600}
+.asQTags{display:flex;flex-wrap:wrap;gap:4px}
+.asQTag{flex:none;font-size:.72rem;font-weight:700;color:var(--c-mute);background:var(--c-surface,#fff);border:1px solid var(--c-line);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.asQTag.fr{color:var(--k-warn-ink,#7A5200)}
+.asQTag.warn{color:var(--k-bad-ink,#8E1B21);border-color:currentColor}
+.asQIcon{min-width:40px;min-height:40px;padding:0 8px}
+.asQ.open>:not(.asQHead){margin:0 10px}
+.asQ.open>.asSkName{margin-top:8px}
+.asQ.open>:last-child{margin-bottom:10px}
+.asQ.asDrag{opacity:.45}
+.asQ.asOver{box-shadow:0 -3px 0 0 var(--k-warn-line,#F2B33D)}
+.asQLv{padding-left:6px}
+.asQTot{margin:10px 2px 0;font-size:.9rem;color:var(--c-mute)}
+.asQTot b{color:var(--c-ink,#081B45)}
+.asPick>.asSearch{flex:none;min-width:0}   /* Dec 9: the list search rule (flex-basis 300px) made this box 300px tall in the builder column */
