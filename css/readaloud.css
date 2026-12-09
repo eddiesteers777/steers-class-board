@@ -1,0 +1,39 @@
+/* Anchor Board — read-aloud button and reading options (js/readAloud.js) on student pages.
+   Fonts: SIL Open Font License 1.1 (fonts/OFL-*.txt). A browser fetches a font file only when the font is in use. */
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url("../fonts/atkinson-hyperlegible-next-latin-400-normal.woff2") format("woff2");font-weight:400 500;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url("../fonts/atkinson-hyperlegible-next-latin-700-normal.woff2") format("woff2");font-weight:600 800;font-style:normal;font-display:swap}
+@font-face{font-family:"OpenDyslexic";src:url("../fonts/opendyslexic-latin-400-normal.woff2") format("woff2");font-weight:400 500;font-style:normal;font-display:swap}
+@font-face{font-family:"OpenDyslexic";src:url("../fonts/opendyslexic-latin-700-normal.woff2") format("woff2");font-weight:600 800;font-style:normal;font-display:swap}
+html.ff-easy{--ui:"Atkinson Hyperlegible Next","Instrument Sans",system-ui,sans-serif;--display:"Atkinson Hyperlegible Next","Instrument Sans",sans-serif}
+html.ff-dys{--ui:"OpenDyslexic","Instrument Sans",system-ui,sans-serif;--display:"OpenDyslexic","Instrument Sans",sans-serif}
+html.ff-easy body,html.ff-easy button,html.ff-easy input,html.ff-easy textarea,html.ff-easy select,
+html.ff-dys body,html.ff-dys button,html.ff-dys input,html.ff-dys textarea,html.ff-dys select{font-family:var(--ui)}
+html.ff-dys{letter-spacing:.01em}html.ff-dys .pq,html.ff-dys .dqt{line-height:1.6}
+
+/* the speaker on a problem */
+.ra-say{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;border:2px solid var(--line,#D5DCE9);background:#fff;color:var(--blue,#10358A);cursor:pointer;padding:0}
+.ra-say svg{width:24px;height:24px}
+.ra-say:hover{border-color:var(--sky,#7FAEDD)}
+.ra-say:focus-visible,.ra-aa:focus-visible,.ra-opt:focus-visible{outline:3px solid var(--amber,#F2B33D);outline-offset:2px}
+.ra-say.on{background:var(--amber,#F2B33D);border-color:var(--amber,#F2B33D);color:var(--amber-ink,#3A2A00)}
+.dqhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pqtop .ra-say{order:-1}
+
+/* the Aa button and its panel */
+.ra-wrap{position:relative;flex:none}
+.ra-aa{min-width:44px;height:40px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:var(--on,#F4F7FB);font-family:var(--display);font-weight:800;font-size:1.05rem;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.ra-aa[aria-expanded=true]{background:rgba(255,255,255,.24)}
+.ra-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:min(320px,calc(100vw - 24px));padding:14px;border-radius:16px;color:var(--ink,#0E1B3A);
+  background:rgba(246,249,253,.94);border:1px solid rgba(255,255,255,.7);box-shadow:0 14px 40px rgba(4,14,40,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:12px}
+.ra-pop[hidden]{display:none}
+.ra-h{font-family:var(--display);font-size:1.05rem;color:var(--navy,#081B45)}
+.ra-row{display:flex;flex-direction:column;gap:6px}
+.ra-lbl{font-size:.8rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute,#55627F)}
+.ra-seg{display:flex;gap:6px;flex-wrap:wrap}
+.ra-opt{flex:1 1 0;min-width:0;min-height:44px;padding:6px 10px;border-radius:12px;border:2px solid var(--line,#D5DCE9);background:#fff;color:var(--ink,#0E1B3A);font-weight:700;font-size:.95rem;cursor:pointer;white-space:nowrap}
+.ra-opt.on{border-color:var(--blue,#10358A);background:#E7EFFB;color:var(--navy,#081B45)}
+.ra-col{flex-direction:column}.ra-col .ra-opt{flex:none;text-align:left;padding:6px 14px}
+.ra-f-easy{font-family:"Atkinson Hyperlegible Next",var(--ui)}.ra-f-dys{font-family:"OpenDyslexic",var(--ui);font-size:.9rem}
+.ra-tip{font-size:.85rem;color:var(--mute,#55627F)}
+@media (max-width:560px){.ra-aa{height:36px;padding:0 10px}.ra-opt{padding:6px 6px;font-size:.88rem}}
+html.ff-easy .pbrand,html.ff-dys .pbrand{font-family:"Bricolage Grotesque","Instrument Sans",sans-serif}   /* the logo name keeps its own look */

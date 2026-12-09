@@ -30,6 +30,8 @@ import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=4";
 import * as PC from "./pushCore.js?v=13";
 import { toolDuo } from "./followDuo.js?v=1";
+import { mountReading } from "./readAloud.js?v=1";
+mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
 const app = initializeApp(firebaseConfig, "play");
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
