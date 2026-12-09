@@ -7,9 +7,9 @@
    Everything writes to the shared board state, so the projector follows.
 ========================================== */
 
-import { WORK, PALERT_MINS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
+import { WORK, PALERT_MINS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=90";
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, MATCH_BOARD, cleanSty, applySty, swatchBg, styToSave, styShown } from "./panelStyle.js?v=3";
-import { themeCols } from "./panels.js?v=59";
+import { themeCols } from "./panels.js?v=60";
 import { micSens, setMicSens, micState, micStart, micStop, camMirror, setCamMirror, camState, camStart, camStop, recStart, recStop } from "./roomSense.js?v=1";
 
 let open = "", api = null, box = null, sigWas = "", focusTo = "", paintedFor = "";
@@ -38,7 +38,7 @@ export function refreshSettings() {
 
 function sig() {
     const T = api.S.tools, k = open;
-    const own = { ptimer: api.S.timers && api.S.timers.free, period: T.palert, text: T.text, work: T.work, traffic: T.traffic, dice: T.dice && T.dice.n, score: T.score, goal: T.goal, groups: T.groups && T.groups.size }[k];
+    const own = { ptimer: [api.S.timers && api.S.timers.free, T.ivt], period: T.palert, text: T.text, work: T.work, traffic: T.traffic, dice: T.dice && T.dice.n, score: T.score, goal: T.goal, groups: T.groups && T.groups.size }[k];
     return JSON.stringify([k, (T.sty || {})[k] || null, T.on, T.pos[k] || null, !!T.min[k], !!(T.pin || {})[k], !!(T.lock || {})[k], (T.zo || []).indexOf(k), (T.zo || []).length, own === undefined ? null : own]);
 }
 
@@ -98,11 +98,14 @@ function paint() {
 function own(k, sec, row, chips, toggle) {
     const { S, el, push, quiet, toolApi } = api, T = S.tools;
     if (k === "ptimer") {
-        const tm = (S.timers && S.timers.free) || {}, dur = tm.dur || 300;
-        const s = sec("Timer", "Set it here, then start it from the panel or below.");
-        chips(s, [1, 2, 3, 5, 10, 15, 20].map((m) => [m * 60, m + " min"]), dur, (v) => { toolApi.timerSet(v); push(); });
-        const r = row(s, "psinline"); const n = num(1, 90, Math.round(dur / 60)); r.append(el("span", null, "Custom"), n, el("span", null, "minutes"));
-        r.appendChild(btn("psbtn small", "Set", "Set minutes", () => { const m = Math.min(90, Math.max(1, Math.round(+n.value || 1))); toolApi.timerSet(m * 60); push(); }));
+        const tm = (S.timers && S.timers.free) || {}, dur = tm.dur || 300, iv = !!tm.iv;
+        const s = sec("Timer", iv ? "Work, then a break, round after round. Set it here, then start it from the panel or below." : "Set it here, then start it from the panel or below.");
+        chips(s, [[false, "Countdown"], [true, "Intervals"]], iv, (v) => { if (v !== iv) { toolApi.ivMode(v); push(); } }, "sizes");
+        if (!iv) {
+            chips(s, [1, 2, 3, 5, 10, 15, 20].map((m) => [m * 60, m + " min"]), dur, (v) => { toolApi.timerSet(v); push(); });
+            const r = row(s, "psinline"); const n = num(1, 90, Math.round(dur / 60)); r.append(el("span", null, "Custom"), n, el("span", null, "minutes"));
+            r.appendChild(btn("psbtn small", "Set", "Set minutes", () => { const m = Math.min(90, Math.max(1, Math.round(+n.value || 1))); toolApi.timerSet(m * 60); push(); }));
+        } else ivRows(s, row, chips);
         const g = row(s, "pslayer"); g.append(btn("psbtn go", tm.running ? "Running" : "Start", "Start the timer", () => toolApi.timerGo()), btn("psbtn", "Reset", "Reset the timer", () => toolApi.timerReset()));
     } else if (k === "period") {
         const A = T.palert, s = sec("Bell alerts", "A heads-up on the board before class ends. 0 is the bell.");
@@ -221,5 +224,24 @@ function styleSec(k, sec, row, chips) {
 }
 
 function sensWord(v) { return v < 0.8 ? "Low" : v > 1.4 ? "High" : "Normal"; }
+/* Intervals (Dec 9): any work and break time, minutes and seconds; how many rounds (0 = keep going); what the break is called. */
+function ivRows(s, row, chips) {
+    const { S, el, push, toolApi } = api, c = S.tools.ivt, t = toolApi.ivTime;
+    chips(s, IV_PRESETS.map(([w, r]) => [w + "|" + r, t(w) + " + " + t(r)]), c.w + "|" + c.r, (v) => { const [w, r] = v.split("|").map(Number); toolApi.ivSet({ w, r }); push(); });
+    const time = (label, key, lo, hi) => {
+        const r = row(s, "psinline psiv"), m = num(0, Math.floor(hi / 60), Math.floor(c[key] / 60)), x = num(0, 59, c[key] % 60);
+        m.setAttribute("aria-label", label + " minutes"); x.setAttribute("aria-label", label + " seconds");
+        const set = () => { const v = Math.max(lo, Math.min(hi, Math.round(+m.value || 0) * 60 + Math.round(+x.value || 0))); if (v !== c[key]) { toolApi.ivSet({ [key]: v }); push(); } else { m.value = String(Math.floor(v / 60)); x.value = String(v % 60); } };
+        m.onchange = set; x.onchange = set;
+        r.append(el("span", "psivl", label), m, el("span", null, "min"), x, el("span", null, "sec"));
+    };
+    time("Work", "w", 5, 5400);
+    time("Break", "r", 0, 1800);
+    s.appendChild(el("p", "psnote", "The break shows on the board as"));
+    chips(s, IV_NAMES.map(([k, n]) => [k, n]), c.nm, (v) => { toolApi.ivSet({ nm: v }); push(); }, "sizes");
+    const r = row(s, "psinline psiv"), val = el("span", "psivn", c.n ? String(c.n) : "Keep going");
+    const step = (d) => { toolApi.ivSet({ n: Math.max(0, Math.min(99, c.n + d)) }); push(); };
+    r.append(el("span", "psivl", "Rounds"), btn("psbtn small", "\u2212", "Fewer rounds", () => step(-1)), val, btn("psbtn small", "+", "More rounds", () => step(1)));
+}
 function num(min, max, v) { const n = document.createElement("input"); n.type = "number"; n.min = String(min); n.max = String(max); n.value = String(v); n.className = "psnum"; n.inputMode = "numeric"; return n; }
 function btn(cls, html, label, fn) { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.innerHTML = html; b.title = label; b.setAttribute("aria-label", label); b.onclick = (e) => { e.stopPropagation(); fn(); }; return b; }
