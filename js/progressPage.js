@@ -359,6 +359,9 @@ export async function mountProgress() {
         const wrap = el("div", "gridwrap rdWrap"), T = el("table", "rdGrid"), h1 = el("tr"), h2 = el("tr");
         h1.appendChild(el("th", "rdN", "")); h2.appendChild(el("th", "rdN", "Student"));
         bp.cats.forEach((c) => { const mine = codes.filter((x) => R.catOf(M.cls, x).id === c.id); if (!mine.length) return; const th = el("th", "rdCh", c.name + " · " + c.pts + " pts"); th.colSpan = mine.length; h1.appendChild(th); mine.forEach((x, i) => { const t = el("th", i === 0 ? "rdC first" : "rdC", x.split(".")[1]); t.title = x + " " + short((M.std(x) || {}).text || "", 120); h2.appendChild(t); }); });
+        // Dec 9: Magma MOY beside the grid (school data, own columns; never changes a square)
+        const scrOn = !!(D.scr && SC.periodScreen(D.scr, S.period));
+        if (scrOn) { const th = el("th", "rdCh rdScrH", "Magma screener"); th.colSpan = 2; h1.appendChild(th); [["MOY", "Magma MOY screener score (Dec)"], ["+/−", "Change from BOY (Aug) to MOY. Different tests, so a rough guide."]].forEach(([t, ti], i) => { const c = el("th", "rdC rdScrC" + (i === 0 ? " first" : ""), t); c.title = ti; h2.appendChild(c); }); }
         T.append(h1, h2);
         [...RD.entries()].forEach(([s, x]) => {
             if (!x) return; const tr = el("tr"), n = el("th", "rdN"); n.appendChild(nameBtn(M, s)); tr.appendChild(n);
@@ -367,10 +370,15 @@ export async function mountProgress() {
                 td.title = s + " · " + code + ": " + R.STATE_WORD[r.state] + (r.latest != null ? ", " + pct(r.latest) + " latest" : "") + (r.state !== "none" && !r.lock.met ? " · lock: " + r.lock.left : r.lock.met ? " · lock met" : "");
                 tr.appendChild(td);
             }));
+            if (scrOn) {
+                const k = SC.kidScreen(D.scr, s), m = el("td", "rdScr first" + (k && k.moy != null && k.group ? " sc-" + k.group : ""), k ? SC.pctTxt(k.moy) : "–"), d = el("td", "rdScr rdScrD" + (k && k.pts > 0 ? " up" : k && k.pts < 0 ? " down" : ""), k && k.pts != null ? (k.pts > 0 ? "+" : k.pts < 0 ? "−" : "±") + Math.abs(k.pts) : "–");
+                m.title = d.title = s + " · " + (k ? SC.kidLine(k) : "no Magma screener result in the file");
+                tr.append(m, d);
+            }
             T.appendChild(tr);
         });
         wrap.appendChild(T); out.appendChild(wrap);
-        out.appendChild(el("p", "sub", "Column numbers are standard numbers (" + bp.key + ".1, " + bp.key + ".2, …). Hover or tap and hold a square for the score and what the lock still needs."));
+        out.appendChild(el("p", "sub", "Column numbers are standard numbers (" + bp.key + ".1, " + bp.key + ".2, …). Hover or tap and hold a square for the score and what the lock still needs." + (scrOn ? " The two Magma columns are the district screener (MOY score, and points up or down since BOY), tinted by Magma's group. They sit beside the squares and never change them." : "")));
     }
 
     // ---------- the checks: Monday diagnostic, Friday check, cumulative check, Fact Blitz ----------

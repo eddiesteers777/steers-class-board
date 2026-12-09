@@ -163,6 +163,10 @@ main>.field select,#out>.field select{max-width:520px;width:100%}
 .rdGrid td{width:26px;height:26px;text-align:center;font-weight:800;border-radius:6px}
 .rdGrid .first{box-shadow:-3px 0 0 var(--c-surface,#fff),-5px 0 0 var(--c-line)}
 .rdGrid th.rdN{position:sticky;left:0;background:var(--c-surface);text-align:left;padding-right:8px;z-index:1}
+.rdGrid td.rdScr{width:auto;min-width:42px;padding:0 6px;font-weight:700;font-size:.78rem;background:var(--c-soft,#F2F4F8);color:var(--c-ink,#081B45)}
+.rdGrid td.rdScr.sc-challenge{background:#DDF3E4}.rdGrid td.rdScr.sc-repetition{background:#FFF0C9}.rdGrid td.rdScr.sc-fundamentals{background:#FBE1DC}
+.rdGrid td.rdScrD.up{color:#1E7A43}.rdGrid td.rdScrD.down{color:#B3261E}
+.rdGrid th.rdScrC{min-width:42px}
 .rdGrid th.rdN .pgName{min-height:32px;padding:2px 10px;font-size:.85rem}
 .rdKCats{display:grid;gap:10px;margin-top:6px;margin-bottom:6px}
 .rdKCat{display:grid;gap:4px}
