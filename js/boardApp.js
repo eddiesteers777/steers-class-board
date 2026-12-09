@@ -20,7 +20,8 @@ import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=64";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
-import { wbIcon } from "./wbIcons.js?v=1";
+import { wbIcon } from "./wbIcons.js?v=3";
+import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=45";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
@@ -98,7 +99,7 @@ function defaultWeek() {
 }
 const wd = new Date().getDay();
 /* Canvas-first whiteboard: where the lesson card sits (fractions of the paper), its size, and the extra pages per board. */
-function defaultWb() { return { card: { x: 0.06, y: 0.05, w: 1, hide: false }, pg: { k: "", n: 0 }, pages: {}, spot: {} }; }
+function defaultWb() { return { card: { x: 0.06, y: 0.05, w: 1, hide: false }, pg: { k: "", n: 0 }, pages: {}, spot: {}, mk: {} }; }
 /* Spotlight (the Board Builder's full-screen tab, js/spotlight.js): the look's own background, ink on top and panels over it.
    Each lesson keeps a short run of Spotlight screens in wb.spot["<week>_<class>_d<day>"] = { n: the screen showing, s: one saved
    panel layout per screen }. Each screen's drawing is its own ink doc, like a whiteboard page. */
@@ -126,6 +127,7 @@ function cleanWb(o) {
     if (o.pg && typeof o.pg.k === "string") d.pg = { k: o.pg.k.slice(0, 120), n: num(o.pg.n, 0, 11, 0) };
     if (o.pages && typeof o.pages === "object") Object.keys(o.pages).slice(-40).forEach((k) => { const n = Math.floor(+o.pages[k]); if (n > 1) d.pages[k.slice(0, 120)] = Math.min(12, n); });
     d.spot = cleanSpot(o.spot);
+    d.mk = cleanMarks(o.mk);   // board marks on the card's words (js/boardMarks.js)
     return d;
 }
 const S = { week: defaultWeek(), period: "1st", cls: "8th", day: (wd >= 1 && wd <= 5) ? wd - 1 : 0, screen: "today", prob: 0, show: false, note: 0, step: 0, slide: 0, sstep: 0,
@@ -1116,6 +1118,7 @@ function render() {
     if (rspotOn && rspot) rspot.renderSpot();   // Spotlight opened from the Remote, as studio.render does in the Board Builder
     if (mode === "board") queueMicrotask(boardBar);   // the projected board: Spotlight's toolbar over a whiteboard, once the screen is drawn
     if (mode === "board") queueMicrotask(emptyNote);  // Dec 5: a note instead of a blank navy screen when nothing is showing
+    queueMicrotask(marksSync);   // Dec 9: board marks on the card, once the screen is drawn
     const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
@@ -1982,12 +1985,14 @@ const spotApi = {
         d.s.splice(gone, 1); d.n = Math.min(gone, d.s.length - 1); applyScene(S, d.s[d.n], Object.assign({}, toolApi, { push: () => {} })); push(); return true;
     },
     draw(on) { if (on === undefined) return spotDraw; spotDraw = !!on; const cv = $("cv"); if (cv && S.screen === "canvas") cv.classList.toggle("drawoff", !spotDraw); return spotDraw; },
-    tool: () => (pad && pad.on ? "move" : tool), setTool(k) { if (k === "move") { if (pad) pad.setOn(true); } else { tool = k; if (pad) pad.setOn(false); } retool(); },
+    tool: () => (pad && pad.on ? "move" : toolNow()), setTool(k) { if (k === "move") { if (pad) pad.setOn(true); retool(); } else setTool(k); },
+    /** Board marks: whether the Mark tool fits the screen up now, and which of the four marks is picked. */
+    markable: () => markable(), marks: () => MARK_KINDS.map(([k, l]) => [k, l, MARK_ICON[k]]), markKind: () => markKind, setMarkKind(i) { markKind = Math.max(0, Math.min(MARK_KINDS.length - 1, i)); retool(); },
     pens: () => penSet().map((k) => [k, inkColor(k), SPOT_PENS[k] ? SPOT_PENS[k][1] : k]), pen: () => { fixPen(); return pen; }, setPen(k) { pen = k; if (tool === "eraser") tool = "pen"; if (pad) pad.setOn(false); retool(); },
     size: () => size, setSize(n) { size = Math.max(0, Math.min(2, n)); retool(); },
     undo: () => undo(), math: () => { if (pad) pad.openMenu(); },
-    clear() { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); },
-    hasInk: () => strokes.length > 0 || padItems.length > 0,
+    clear() { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); clearMarks(); },
+    hasInk: () => strokes.length > 0 || padItems.length > 0 || !!(S.wb.mk && S.wb.mk[inkBase()]),
     // Slides in Spotlight: the lesson's slides (they arrive after sign-in), and screens that show them
     slides: () => slList().map((x) => ({ id: x.id, daily: !!x.daily, s: x })),
     slidesReady: () => !slOn || slLoaded(),
@@ -2024,6 +2029,7 @@ const lessonSpot = {
     /** The screen up has a whiteboard to draw on (a slide or Today does not). */
     canDraw: () => !!$("cv"),
     tool: spotApi.tool, setTool: spotApi.setTool, pens: spotApi.pens, pen: spotApi.pen, setPen: spotApi.setPen, size: spotApi.size, setSize: spotApi.setSize,
+    markable: spotApi.markable, marks: spotApi.marks, markKind: spotApi.markKind, setMarkKind: spotApi.setMarkKind,
     undo: spotApi.undo, math: spotApi.math, clear: spotApi.clear, hasInk: spotApi.hasInk,
     /** The whiteboard's paper (Plain, Grid, Dots, Lines): [name now, name next], and a tap moves to the next one. Not on Spotlight's own screens. */
     paper: () => { if (S.screen === "canvas") return null; const i = Math.max(0, PAPERS.findIndex((x) => x[0] === paper)); return [PAPERS[i][1], PAPERS[(i + 1) % PAPERS.length][1]]; },
@@ -2071,7 +2077,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=62"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=63"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -2091,7 +2097,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=62").then((m) => {
+    import("./spotlight.js?v=63").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -2143,34 +2149,73 @@ function penSet() { return S.screen === "canvas" ? Object.keys(SPOT_PENS) : Obje
 function fixPen() { const set = penSet(); if (!set.includes(pen)) pen = set[0]; }
 /* The tool rail floats on the left of the paper: pen, highlighter, eraser, move; four inks and a size;
    then math tools, undo, paper and clear. Icons only, with names for screen readers and on hover. */
-let tool = "pen";   // "pen", "hi" (highlighter) or "eraser"
+let tool = "pen";   // "pen", "hi" (highlighter), "eraser" or "mark" (board marks on the card's words)
 function rail() {
     const t = el("div", "wbrail"); t.id = "tools"; t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Whiteboard tools");
     const moving = !!(pad && pad.on);
     const b = (name, label, on, fn, cls) => { const x = el("button", "rb" + (cls ? " " + cls : "")); x.type = "button"; x.innerHTML = wbIcon(name); x.title = label; x.setAttribute("aria-label", label); if (on != null) x.setAttribute("aria-pressed", String(on)); x.onclick = fn; t.appendChild(x); return x; };
-    const pick = (k) => () => { tool = k; if (pad) pad.setOn(false); retool(); };
-    b("pen", "Pen", !moving && tool === "pen", pick("pen"));
-    b("hi", "Highlighter", !moving && tool === "hi", pick("hi"));
-    b("eraser", "Eraser", !moving && tool === "eraser", pick("eraser"));
+    const pick = (k) => () => { setTool(k); };
+    const tl = toolNow();
+    b("pen", "Pen", !moving && tl === "pen", pick("pen"));
+    b("hi", "Highlighter", !moving && tl === "hi", pick("hi"));
+    b("eraser", "Eraser", !moving && tl === "eraser", pick("eraser"));
+    if (markable()) b("mark", "Mark words: circle, underline, box or highlight", !moving && tl === "mark", pick("mark"));
     b("move", "Move the math tools", moving, () => { if (pad) pad.setOn(!pad.on); retool(); });
     t.appendChild(el("i", "rsep"));
     const sw = el("div", "rsw");
     fixPen(); penSet().forEach((k) => { const x = el("button", "sw"); x.type = "button"; x.style.background = inkColor(k); x.title = SPOT_PENS[k] ? SPOT_PENS[k][1] : k === "ink" ? "Navy ink" : k[0].toUpperCase() + k.slice(1) + " ink"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(pen === k)); x.onclick = () => { pen = k; if (tool === "eraser") tool = "pen"; if (pad) pad.setOn(false); retool(); }; sw.appendChild(x); });
     t.appendChild(sw);
+    if (!moving && tl === "mark") {   // the four marks take the line size's place: a mark sizes itself to the words
+        MARK_KINDS.forEach(([k, l], i) => b(MARK_ICON[k], l, markKind === i, () => { markKind = i; retool(); }));
+    } else {
     const sz = el("button", "rb size"); sz.type = "button"; sz.title = ["Thin", "Medium", "Thick"][size] + " line (tap to change)"; sz.setAttribute("aria-label", sz.title);
     const dot = el("i"); dot.style.width = dot.style.height = [0.35, 0.6, 0.9][size] + "em"; dot.style.background = tool === "hi" ? "#F2B33D" : pen === "ink" ? "#F4F7FB" : inkColor(pen); sz.appendChild(dot); sz.onclick = () => { size = (size + 1) % 3; retool(); }; t.appendChild(sz);
+    }
     t.appendChild(el("i", "rsep"));
     b("math", "Add a math tool", null, () => { if (pad) pad.openMenu(); }, "amber");
     b("undo", "Undo", null, undo);
     const pi = Math.max(0, PAPERS.findIndex((x) => x[0] === paper));
     b("paper", "Paper: " + PAPERS[pi][1] + " (tap for " + PAPERS[(pi + 1) % PAPERS.length][1].toLowerCase() + ")", null, () => { setPaper(PAPERS[(pi + 1) % PAPERS.length][0]); saveInk(); retool(); });
     const cl = b("trash", Date.now() - clearArm < 3000 ? "Tap again to clear this page" : "Clear this page", null, () => {
-        if (Date.now() - clearArm < 3000) { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); clearArm = 0; retool(); }
+        if (Date.now() - clearArm < 3000) { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); clearArm = 0; clearMarks(); retool(); }
         else { clearArm = Date.now(); retool(); setTimeout(() => { if (Date.now() - clearArm >= 2900) retool(); }, 3000); }
     }, Date.now() - clearArm < 3000 ? "armed" : "");
     void cl; return t;
 }
-function retool() { const old = $("tools"); if (old) old.parentNode.replaceChild(rail(), old); }
+function retool() { const old = $("tools"); if (old) old.parentNode.replaceChild(rail(), old); marksSync(); }
+/* ---------- Board marks (Dec 9, js/boardMarks.js) ----------
+   Mark is a drawing tool beside the pen: tap a word on the card (or drag across a few) to circle, underline, box or
+   highlight it in the chosen ink; tap a marked word to take the mark off. Marks live in S.wb.mk by the same key as the
+   page's drawing (inkBase), so each problem, notes frame and slide keeps its own, and the board follows the Remote. */
+const MARK_ICON = { circle: "mkCircle", underline: "mkUnder", box: "mkBox", highlight: "mkHi" };
+let markKind = 0;
+/** A card with words is up on a whiteboard this device can change. */
+const markable = () => !tvView && !S.wb.card.hide && (S.screen === "canvas" ? !!$("wbcard") : !!wbKind());   // Present: only while its slide shows a problem card
+const toolNow = () => (tool === "mark" && !markable() ? "pen" : tool);
+function setTool(k) {
+    tool = k; if (pad) pad.setOn(false);
+    if (k === "mark") { if (pen === "ink" && PENS.red) pen = "red"; note("Tap a word to mark it, or drag across a few. Tap a mark to take it off."); }
+    else note("");
+    retool();
+}
+const marking = () => toolNow() === "mark" && !(pad && pad.on) && !((document.body.classList.contains("spotmode") || bbarOn) && !spotDraw);
+const markColor = (k) => (k === "ink" || k === "white" ? (k === "white" ? "#F2B33D" : inkColor("ink")) : inkColor(k));
+function clearMarks() { const k = inkBase(); if (S.wb.mk && S.wb.mk[k]) { delete S.wb.mk[k]; push(); } }
+function marksSync() {
+    const card = $("wbcard"), on = !!card && marking();
+    document.body.classList.toggle("marking", on);
+    if (!card) { dropMarks(); return; }
+    if (!card.dataset.mb) {
+        card.dataset.mb = "1";
+        bindMarking(card, marking, (a, b) => {
+            const k = inkBase(), list = toggleMark(S.wb.mk[k], a, b, markKind, pen);
+            if (list.length) { delete S.wb.mk[k]; S.wb.mk[k] = list; } else delete S.wb.mk[k];
+            const ks = Object.keys(S.wb.mk); while (ks.length > MARK_KEYS) delete S.wb.mk[ks.shift()];
+            note(""); push();
+        });
+    }
+    drawMarks(card, S.wb.mk[inkBase()] || [], inkBase(), markColor);
+}
 function sizeCanvas() { fitPdf(); if (!canvas) return; const r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2); if (r.width < 2) return; canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); ctx = canvas.getContext("2d"); redraw(); if (pad) pad.resize(); }
 function drawStroke(s) {
     if (!ctx || !s.p || s.p.length < 2) return; const Wd = canvas.width, H = canvas.height, p = s.p;
@@ -2184,7 +2229,7 @@ function drawStroke(s) {
 function redraw() { if (!ctx || !canvas) return; ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach(drawStroke); if (cur) drawStroke(cur); }
 function pt(e) { const r = canvas.getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 10000), Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 10000)]; }
 function bindCanvas() {
-    canvas.addEventListener("pointerdown", (e) => { if (e.button || (pad && pad.on)) return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } fixPen(); const p = pt(e); cur = { c: pen, w: size, e: tool === "eraser" ? 1 : 0, p: [p[0], p[1]] }; if (tool === "hi") cur.h = 1; redraw(); });
+    canvas.addEventListener("pointerdown", (e) => { if (e.button || (pad && pad.on) || toolNow() === "mark") return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } fixPen(); const p = pt(e); cur = { c: pen, w: size, e: tool === "eraser" ? 1 : 0, p: [p[0], p[1]] }; if (tool === "hi") cur.h = 1; redraw(); });
     canvas.addEventListener("pointermove", (e) => { if (!cur) return; const p = pt(e), a = cur.p, n = a.length; if (Math.abs(p[0] - a[n - 2]) + Math.abs(p[1] - a[n - 1]) < 14) return; a.push(p[0], p[1]); redraw(); });
     const end = () => { if (!cur) return; snap(); strokes.push(cur); cur = null; redraw(); saveInk(); };
     canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);

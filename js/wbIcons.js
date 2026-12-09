@@ -15,6 +15,12 @@ const P = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
-    doc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>'
+    doc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    // board marks (Dec 9): the Mark tool, then circle, underline, box and highlight
+    mark: '<path d="M9 12.2h6"/><path d="M18.6 7.6C16.4 5 12.4 4.4 8.6 5.6 4.6 6.9 2.8 10 4 13.4c1.3 3.4 5.8 5.2 10.2 4.4 4.4-.8 6.6-3.9 5.6-7.4"/>',
+    mkCircle: '<ellipse cx="12" cy="12" rx="9" ry="6.2"/><path d="M9 12h6"/>',
+    mkUnder: '<path d="M7 9.5h10"/><path d="M4 16.5c2.6-1 5.4-1.2 8-.7 2.6.5 5.2.5 8-.6"/>',
+    mkBox: '<rect x="3.5" y="6.5" width="17" height="11" rx="1.5"/><path d="M8.5 12h7"/>',
+    mkHi: '<rect x="3" y="8" width="18" height="8" rx="2.5" fill="currentColor" fill-opacity=".38" stroke="none"/><path d="M7.5 12h9"/>'
 };
 export function wbIcon(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + (P[name] || "") + "</svg>"; }
