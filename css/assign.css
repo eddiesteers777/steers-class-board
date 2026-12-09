@@ -456,3 +456,62 @@ html[data-mode="dark"] .asAsk .asField span{color:#FFE5E7}
 .asQTot{margin:10px 2px 0;font-size:.9rem;color:var(--c-mute)}
 .asQTot b{color:var(--c-ink,#081B45)}
 .asPick>.asSearch{flex:none;min-width:0}   /* Dec 9: the list search rule (flex-basis 300px) made this box 300px tall in the builder column */
+/* Dec 9 (Phase 2): builder tabs (Overview / Questions / Due dates) with the standards bank beside them */
+.asBGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+.asBGrid.solo{grid-template-columns:minmax(0,1fr)}
+.asBLeft{display:flex;flex-direction:column;gap:12px;min-width:0}
+.asBTabs{display:flex;width:100%}
+.asBTabs>button{flex:1;min-height:44px;white-space:nowrap;padding-left:8px;padding-right:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.asBBadge{font-size:.72rem;font-weight:800;border-radius:999px;padding:1px 7px;background:var(--k-sub,#EEF2F8);color:var(--c-mute)}
+.asBTabs>button[aria-selected="true"] .asBBadge{background:rgba(255,255,255,.22);color:inherit}
+.asBBadge.bad{background:var(--k-bad-bg,#FBE1E3);color:var(--k-bad-ink,#8E1B21)}
+.asBPanel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.asBPanel .asIn{position:static;background:none;padding:0}
+.asBPanel .asIn>h3{display:none}
+.asBPanel .asOpts{grid-template-columns:minmax(0,1fr)}
+.asBPanel .asWho{grid-template-columns:minmax(0,1fr)}
+.asBRight{position:sticky;top:84px;background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:14px 16px;min-width:0}
+.asBRightH{margin:0 0 10px;font-family:var(--display);font-size:1.1rem}
+.asBRight .asStdList{max-height:calc(100vh - 330px);min-height:260px}
+@media (max-width:980px){.asBGrid{grid-template-columns:minmax(0,1fr)}.asBRight{position:static}.asBGrid:not(.tab-qs) .asBRight{display:none}.asBRight .asStdList{max-height:420px}}
+/* Dec 9 (Eddie: "color contrast that will make it easier to navigate ... differentiation between stuff").
+   Each standard has its own color (--sc, set in js): a stripe and a numbered dot on its questions, a stripe on its bank row.
+   The bank column is a cool tint so "pick from here" and "what's in it" never blur together; the open question has a
+   navy header; tabs carry one color each. */
+.asQ{border-left:6px solid var(--sc,var(--c-line))}
+.asQNum{display:inline-grid;place-items:center;min-width:34px;height:28px;border-radius:999px;background:var(--sc,var(--navy,#081B45));color:#fff;font-size:.8rem}
+.asQ.open{border-color:var(--sc,var(--navy,#081B45));box-shadow:0 6px 18px -10px color-mix(in srgb,var(--sc,#081B45) 70%,transparent)}
+.asQ.open .asQHead{background:linear-gradient(90deg,color-mix(in srgb,var(--sc,#081B45) 16%,var(--c-surface,#fff)),var(--c-surface,#fff))}
+.asQ.open .asQName{font-weight:800}
+.asQTag{border-color:color-mix(in srgb,var(--sc,#8A96AE) 45%,var(--c-line))}
+.asQTag.fr{background:color-mix(in srgb,#F2B33D 22%,var(--c-surface,#fff));border-color:#E0A42E;color:var(--k-warn-ink,#6B4700)}
+.asQTag.warn{background:var(--k-bad-bg,#FBE1E3)}
+.asStd{border-left:6px solid color-mix(in srgb,var(--sc,var(--c-line)) 70%,var(--c-line))}
+.asStd.in{border-left-color:var(--sc,#1F9D61)}
+.asStdT>b{color:color-mix(in srgb,var(--sc,#0E1B3A) 75%,var(--c-ink,#0E1B3A))}
+.asBRight{background:color-mix(in srgb,#7FAEDD 16%,var(--c-surface,#fff));border-color:color-mix(in srgb,#7FAEDD 55%,var(--c-line))}
+.asBRightH{display:flex;align-items:center;gap:8px}
+.asBRightH::before{content:"+";display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#2F6FDB;color:#fff;font-size:1.1rem;font-weight:800}
+.asBTabs>button{position:relative}
+.asBTabs>button[aria-selected="true"]::after{content:"";position:absolute;left:18%;right:18%;bottom:3px;height:3px;border-radius:3px;background:var(--tc,#F2B33D)}
+.asBTabs>button:nth-child(1){--tc:#7FAEDD}
+.asBTabs>button:nth-child(2){--tc:#F2B33D}
+.asBTabs>button:nth-child(3){--tc:#5FD39A}
+.asBPanel>.asSec:first-child{border-top:4px solid var(--tc0,#7FAEDD)}
+.asBGrid.tab-qs .asBPanel>.asSec:first-child{border-top-color:#F2B33D}
+.asBGrid.tab-due .asBPanel>.asSec:first-child{border-top-color:#1F9D61}
+.asQTot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--navy,#081B45);color:#DCE6F5;border-radius:12px;padding:10px 14px}
+.asQTot b{color:#fff}
+html[data-mode="dark"] .asBRight{background:color-mix(in srgb,#7FAEDD 9%,var(--c-surface))}
+html[data-mode="dark"] .asQTot{background:color-mix(in srgb,#7FAEDD 14%,var(--c-surface));color:var(--c-ink)}
+html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,.asSearch){background:color-mix(in srgb,#fff 6%,var(--c-surface));color:var(--c-ink);border-color:var(--k-line2,rgba(255,255,255,.18))}
+/* Dec 9 (Eddie: "minimize some of the words unless expanded"): long text folds; tap to read it all */
+.asClamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.asClamp.open{display:block;-webkit-line-clamp:unset}
+.asClamp:hover{text-decoration:underline dotted;text-underline-offset:3px}
+.asMore{grid-column:1/-1;border:1.5px solid var(--c-line);border-radius:12px;padding:8px 12px;background:var(--k-sub,#F7F9FC)}
+.asMore>summary{cursor:pointer;font-weight:700;color:var(--c-mute);min-height:32px;display:flex;align-items:center}
+.asMore[open]>summary{margin-bottom:6px}
+.asMore>.asNote{margin:4px 0}
+.asKind:not(.on)>b{margin:auto 0}
+.asKind:not(.on){justify-content:center;min-height:64px}
