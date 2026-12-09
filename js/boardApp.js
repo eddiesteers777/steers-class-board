@@ -2607,6 +2607,8 @@ export async function startApp(opts) {
         if (lateWeek && WEEKS.some((w) => w.id === lateWeek)) { S.week = lateWeek; lateWeek = ""; if (!W().classes[S.cls]) S.cls = classOf(S.period); }
         if (synced) { sig = ""; render(); }
     }); }
+    // Dec 9: Card check (cards.html) can put its A to D tally on the board, counts only (js/cardsBoard.js).
+    if (!studio) import("./cardsBoard.js?v=1").then((m) => m.mountCardsBoard(store, $("stage"))).catch(() => {});
     store.watch("rosters/all", (snap) => { const p = (snap.exists && snap.data && snap.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k].map((n) => String(n).slice(0, 60)); }); renderLayer(); }, () => {});
     if (!guest) {
         store.watch("walk/ok", (snap) => { if (snap.pending) return; import("./walkBank.js?v=15").then((wb) => { WALKOK = wb.cleanOk(snap.exists ? snap.data : null); walkIn = true; if (synced && ["steps", "deck", "canvas"].includes(S.screen)) render(); if (synced && FIND_KEYS.some((k) => S.tools.on[k])) { layerSig = ""; renderLayer(); } }); }, () => { walkIn = true; });

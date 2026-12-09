@@ -105,3 +105,8 @@ html:not([data-mode="dark"]) .cdpage .cd-results,html:not([data-mode="dark"]) .c
   .cd-printsheet[data-size="small"] .cd-card{width:3.7in}
   .cd-page:last-child{break-after:auto;page-break-after:auto}
 }
+
+/* Dec 9: put the counts on the board (js/cardsBoard.js shows them there) */
+.cd-boardrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.cd-boardrow .cd-ghost{flex:1 1 auto}
+html .cdpage .cd-boardrow .cd-ghost.on:not(.dark){background:var(--s-mid,#0B2559);border-color:transparent;color:#fff;box-shadow:0 6px 16px -8px rgba(8,27,69,.6)}
