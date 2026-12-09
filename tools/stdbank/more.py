@@ -15,6 +15,11 @@ checked the same way and added after Set 2, so no earlier id moves. 6th Set 3 is
 more_2026_12_set4.json (Dec 3, 2026) is Set 4: 9 more Gemini problems per standard, staged by import_set4.py (fractions set in
 board notation, a few problems held back and sent for repair), added after Set 3. 6th Set 4 is appended to g6.json the same way.
 Hints for Set 4 are in hints_2026_12.json (not built into the bank: nothing shows a hint yet).
+
+words_2026_12.json (Dec 9, 2026) is 36 word problems for 7th grade (9 each for 7.1, 7.3, 7.5 and 7.8), picked from the GSM8K
+test set (github.com/openai/grade-school-math, MIT licence, (c) 2021 OpenAI; licence text in data/stdbank/gsm8k.LICENSE).
+Each one was re-solved by hand, lightly reworded for the board (§ for dollars, names and units made plain), and given
+Vault Raid steps ("steps") and a Show Steps setup ("walk"). The setup is read by walks.py, not copied into the bank.
 """
 import json, os
 
@@ -23,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def more(course):
     out = []
-    for name in ("more_2026_11.json", "more_2026_11_set2.json", "more_2026_11_set3.json", "more_2026_12_set4.json"):
+    for name in ("more_2026_11.json", "more_2026_11_set2.json", "more_2026_11_set3.json", "more_2026_12_set4.json", "words_2026_12.json"):
         with open(os.path.join(HERE, name), encoding="utf-8") as f:
-            out += [{k: v for k, v in x.items() if k != "src"} for x in json.load(f).get(course, [])]
+            out += [{k: v for k, v in x.items() if k not in ("src", "walk")} for x in json.load(f).get(course, [])]
     return out

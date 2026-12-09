@@ -997,3 +997,17 @@ WALKS = {
     'Which pair of variables would most likely show a strong negative linear association on a scatter plot?': {'reason': {'key': 'Distance driven', 'steps': [['Test the pair', 'As you drive more miles, the gas left goes down at a steady rate. More of one, less of the other, close to a line: strong negative.', {'kind': 'graph', 'xr': [0, 9], 'yr': [0, 16], 'pts': [[0.5, 15], [1.5, 13.4], [2.5, 11.8], [3.5, 10.1], [4.5, 8.6], [5.5, 6.9], [6.5, 5.3], [7.5, 3.7]], 'xl': 'miles driven', 'yl': 'gallons left'}]], 'move': 'graph'}},
     "A student sees a scatter plot where points slope steeply downward from (1, 95) to (10, 10) very tightly along a line, and says, 'This has a weak association because the slope is negative.' Evaluate the student's statement.": {'reason': {'key': 'The student is incorrect', 'steps': [['Strength and direction', "Strength is how close the points sit to a line. Direction is up or down. These points hug the line, so it's strong; the downward slope makes it negative.", {'kind': 'graph', 'xr': [0, 11], 'yr': [0, 100], 'pts': [[1, 95], [2, 86], [3, 76], [4, 67], [5, 57], [6, 48], [7, 38], [8, 29], [9, 19], [10, 10]], 'xt': [1, 10], 'yt': [10, 95]}], ['Check the claim', 'A negative slope tells the direction, not the strength.', "no: Negative doesn't mean weak"]], 'move': 'graph'}},
 }
+
+
+def _words():
+    """Word problems from GSM8K (words_2026_12.json, Dec 2026) carry their own setup as "walk"."""
+    import json, os
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "words_2026_12.json"), encoding="utf-8") as f:
+        for course in json.load(f).values():
+            for x in course:
+                if x["q"] in WALKS:
+                    raise SystemExit("Walk written twice: " + x["q"])
+                WALKS[x["q"]] = x["walk"]
+
+
+_words()
