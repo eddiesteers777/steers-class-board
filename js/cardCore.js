@@ -107,3 +107,21 @@ export function kidChecks(docs, period, name) {
     out.list.sort((x, y) => y.at - x.at);
     return out;
 }
+
+/** The class's card checks across day documents, for Student Progress (Dec 9). Newest first.
+    missers: roster students wrong on at least `miss` of the last `last` checks with an answer key that read their card,
+    worst first. Kept apart from scores: nothing here changes a score, group or target. */
+export function classCards(docs, period, roster, last = 5, miss = 2) {
+    const list = [];
+    (docs || []).forEach((d) => checks(d, period).forEach((c) => list.push(c)));
+    list.sort((x, y) => y.at - x.at);
+    const keyed = list.filter((c) => c.key && c.in), inAll = keyed.reduce((s, c) => s + c.in, 0), rightAll = keyed.reduce((s, c) => s + c.right, 0);
+    const missers = [];
+    (roster || []).forEach((name) => {
+        const mine = []; keyed.forEach((c) => { if (mine.length >= last) return; const r = c.a.find((x) => sameKid(x[0], name)); if (r) mine.push(r[1] === c.key); });
+        const wrong = mine.filter((ok) => !ok).length;
+        if (wrong >= miss) missers.push({ s: name, right: mine.length - wrong, of: mine.length, wrong });
+    });
+    missers.sort((a, b) => b.wrong - a.wrong || a.right - b.right || a.s.localeCompare(b.s));
+    return { list, count: list.length, keyed: keyed.length, pct: inAll ? Math.round(100 * rightAll / inAll) : null, missers };
+}

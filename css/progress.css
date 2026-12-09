@@ -270,3 +270,6 @@ html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}
 .scTable{border-collapse:collapse;width:100%;font-size:.9rem}
 .scTable th,.scTable td{border-bottom:1px solid var(--c-line,#E3E7EF);padding:4px 8px;text-align:left}
 .scTable td.up{color:#1E6B47;font-weight:700}.scTable td.down{color:#B3261E;font-weight:700}
+/* Dec 9: Card checks on a student's sheet (kept apart, like the tally) */
+.pgKCards{min-width:0;width:100%}.pgKCards td,.pgKCards th{white-space:normal}
+.pgKCards td.pos{color:#1E6B47;font-weight:700}.pgKCards td.neg{color:#B3261E;font-weight:700}
