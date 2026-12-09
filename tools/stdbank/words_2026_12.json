@@ -1,0 +1,1812 @@
+{
+ "g7": [
+  {
+   "src": "gsm8k test 192",
+   "std": "7.1",
+   "q": "A duck needs to eat 3.5 pounds of insects each week. How many pounds of insects does a flock of 10 ducks need per day?",
+   "a": "5 pounds",
+   "lvl": 1,
+   "also": [
+    "5"
+   ],
+   "steps": [
+    "Per week for 10 ducks: 10 ducks at 3.5 pounds each.",
+    "Divide by 7 days to get pounds per day: 35 ÷ 7."
+   ],
+   "walk": {
+    "expr": "35 ÷ 7",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "3.5 pounds",
+      "3.5"
+     ],
+     [
+      "10 ducks",
+      "10"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Per week for 10 ducks",
+      "why": "10 ducks at 3.5 pounds each.",
+      "expr": "10 × 3.5",
+      "is": 35
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 110",
+   "std": "7.1",
+   "q": "Gas costs §3.00 a gallon. An app gives §0.20 cash back per gallon. Someone buys 10 gallons. How much does the gas cost after the cash back?",
+   "a": "§28",
+   "lvl": 1,
+   "also": [
+    "28",
+    "§28.00",
+    "28.00"
+   ],
+   "steps": [
+    "Price of the gas: 10 gallons at §3 a gallon.",
+    "The cash back: §0.20 back on each of 10 gallons.",
+    "Subtract the cash back: 30 − 2."
+   ],
+   "walk": {
+    "expr": "30 − 2",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§3.00",
+      "3"
+     ],
+     [
+      "§0.20",
+      "0.20"
+     ],
+     [
+      "10 gallons",
+      "10"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Price of the gas",
+      "why": "10 gallons at §3 a gallon.",
+      "expr": "3 × 10",
+      "is": 30
+     },
+     {
+      "title": "The cash back",
+      "why": "§0.20 back on each of 10 gallons.",
+      "expr": "0.20 × 10",
+      "is": 2
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 487",
+   "std": "7.1",
+   "q": "James runs 12 miles a day, 5 days a week. He runs at 10 miles an hour. How many hours does he run each week?",
+   "a": "6 hours",
+   "lvl": 1,
+   "also": [
+    "6"
+   ],
+   "steps": [
+    "Miles each week: 12 miles a day for 5 days.",
+    "Divide the miles by 10 miles an hour: 60 ÷ 10."
+   ],
+   "walk": {
+    "expr": "60 ÷ 10",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "12 miles",
+      "12"
+     ],
+     [
+      "5 days",
+      "5"
+     ],
+     [
+      "10 miles",
+      "10"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Miles each week",
+      "why": "12 miles a day for 5 days.",
+      "expr": "12 × 5",
+      "is": 60
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 225",
+   "std": "7.1",
+   "q": "Carlos rents a canoe for §30 an hour and Benji rents a raft for §18 an hour. Carlos uses the canoe for 3 hours and Benji uses the raft for 5 hours. How much do they pay altogether?",
+   "a": "§180",
+   "lvl": 1,
+   "also": [
+    "180",
+    "§180.00",
+    "180.00"
+   ],
+   "steps": [
+    "Carlos's canoe: §30 an hour for 3 hours.",
+    "Benji's raft: §18 an hour for 5 hours.",
+    "Add the two rentals: 90 + 90."
+   ],
+   "walk": {
+    "expr": "90 + 90",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§30",
+      "30"
+     ],
+     [
+      "§18",
+      "18"
+     ],
+     [
+      "3 hours",
+      "3"
+     ],
+     [
+      "5 hours",
+      "5"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Carlos's canoe",
+      "why": "§30 an hour for 3 hours.",
+      "expr": "30 × 3",
+      "is": 90
+     },
+     {
+      "title": "Benji's raft",
+      "why": "§18 an hour for 5 hours.",
+      "expr": "18 × 5",
+      "is": 90
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 52",
+   "std": "7.1",
+   "q": "Tom's boat travels at 10 miles per hour. He sails out from 1 PM to 4 PM. Then he sails back the same distance at 6 miles per hour. How long does the trip back take?",
+   "a": "5 hours",
+   "lvl": 2,
+   "also": [
+    "5"
+   ],
+   "steps": [
+    "Hours sailing out: From 1 PM to 4 PM.",
+    "Miles out: 10 miles per hour for 3 hours.",
+    "Divide the miles by 6 miles per hour: 30 ÷ 6."
+   ],
+   "walk": {
+    "expr": "30 ÷ 6",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "10 miles",
+      "10"
+     ],
+     [
+      "1",
+      "1"
+     ],
+     [
+      "4",
+      "4"
+     ],
+     [
+      "6 miles",
+      "6"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Hours sailing out",
+      "why": "From 1 PM to 4 PM.",
+      "expr": "4 − 1",
+      "is": 3
+     },
+     {
+      "title": "Miles out",
+      "why": "10 miles per hour for 3 hours.",
+      "expr": "10 × 3",
+      "is": 30
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 608",
+   "std": "7.1",
+   "q": "A bottle of shampoo costs §24.00. Using 2 pumps per wash, the bottle lasts 120 washes. Jackie uses only 1 pump per wash. How much does each pump cost, in cents?",
+   "a": "10 cents",
+   "lvl": 2,
+   "also": [
+    "10"
+   ],
+   "steps": [
+    "Pumps in the bottle: 120 washes with 2 pumps each.",
+    "Price in cents: §1 is 100 cents.",
+    "Divide the cents by the pumps: 2400 ÷ 240."
+   ],
+   "walk": {
+    "expr": "2400 ÷ 240",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§24.00",
+      "24"
+     ],
+     [
+      "2 pumps",
+      "2"
+     ],
+     [
+      "120 washes",
+      "120"
+     ],
+     [
+      "1 pump",
+      "1"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Pumps in the bottle",
+      "why": "120 washes with 2 pumps each.",
+      "expr": "120 × 2",
+      "is": 240
+     },
+     {
+      "title": "Price in cents",
+      "why": "§1 is 100 cents.",
+      "expr": "24 × 100",
+      "is": 2400
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 595",
+   "std": "7.1",
+   "q": "A cup of mushrooms weighs 100 grams and has 3 grams of protein. John eats 200 grams of mushrooms every day. How many grams of protein does he get in a week?",
+   "a": "42 grams",
+   "lvl": 2,
+   "also": [
+    "42"
+   ],
+   "steps": [
+    "Cups each day: 200 grams is how many 100-gram cups?",
+    "Protein each day: 3 grams in each cup.",
+    "Multiply by 7 days: 6 × 7."
+   ],
+   "walk": {
+    "expr": "6 × 7",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "100 grams",
+      "100"
+     ],
+     [
+      "3 grams",
+      "3"
+     ],
+     [
+      "200 grams",
+      "200"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Cups each day",
+      "why": "200 grams is how many 100-gram cups?",
+      "expr": "200 ÷ 100",
+      "is": 2
+     },
+     {
+      "title": "Protein each day",
+      "why": "3 grams in each cup.",
+      "expr": "2 × 3",
+      "is": 6
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 229",
+   "std": "7.1",
+   "q": "Kalinda can place 4 puzzle pieces per minute. Her mom places half as many pieces per minute. Working together, how many hours will it take them to finish a 360-piece puzzle?",
+   "a": "1 hour",
+   "lvl": 3,
+   "also": [
+    "1"
+   ],
+   "steps": [
+    "Mom's rate: Half of 4 pieces per minute.",
+    "Their rate together: Add the two rates.",
+    "Minutes to finish: 360 pieces at 6 pieces per minute.",
+    "Change minutes to hours: divide by 60: 60 ÷ 60."
+   ],
+   "walk": {
+    "expr": "60 ÷ 60",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "4 puzzle",
+      "4"
+     ],
+     [
+      "360-piece",
+      "360"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Mom's rate",
+      "why": "Half of 4 pieces per minute.",
+      "expr": "4 ÷ 2",
+      "is": 2
+     },
+     {
+      "title": "Their rate together",
+      "why": "Add the two rates.",
+      "expr": "4 + 2",
+      "is": 6
+     },
+     {
+      "title": "Minutes to finish",
+      "why": "360 pieces at 6 pieces per minute.",
+      "expr": "360 ÷ 6",
+      "is": 60
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 20",
+   "std": "7.1",
+   "q": "Marissa is hiking a 12-mile trail. She walks the first 4 miles in 1 hour and the next 2 miles in another hour. She wants her average speed for the whole trail to be 4 miles per hour. How fast must she walk the rest of the trail, in miles per hour?",
+   "a": "6 miles per hour",
+   "lvl": 3,
+   "also": [
+    "6",
+    "6 mph"
+   ],
+   "steps": [
+    "Hours for the whole trail: 12 miles at 4 miles per hour.",
+    "Hours left: She has used 1 hour and 1 more hour.",
+    "Miles left: She has walked 4 miles and 2 more miles.",
+    "Divide the miles left by the hours left: 6 ÷ 1."
+   ],
+   "walk": {
+    "expr": "6 ÷ 1",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "12-mile",
+      "12"
+     ],
+     [
+      "4 miles",
+      "4"
+     ],
+     [
+      "1 hour",
+      "1"
+     ],
+     [
+      "2 miles",
+      "2"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Hours for the whole trail",
+      "why": "12 miles at 4 miles per hour.",
+      "expr": "12 ÷ 4",
+      "is": 3
+     },
+     {
+      "title": "Hours left",
+      "why": "She has used 1 hour and 1 more hour.",
+      "expr": "3 − 1 − 1",
+      "is": 1
+     },
+     {
+      "title": "Miles left",
+      "why": "She has walked 4 miles and 2 more miles.",
+      "expr": "12 − 4 − 2",
+      "is": 6
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 80",
+   "std": "7.3",
+   "q": "A dog groomer charges §100. New customers get a 30% discount. How much does the grooming cost for a new customer?",
+   "a": "§70",
+   "lvl": 1,
+   "also": [
+    "70",
+    "§70.00",
+    "70.00"
+   ],
+   "steps": [
+    "The discount: 30% = 0.30, so the discount is 0.30 × §100.",
+    "Subtract the discount from §100: 100 − 30."
+   ],
+   "walk": {
+    "expr": "100 − 30",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§100",
+      "100"
+     ],
+     [
+      "30%",
+      "0.3"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The discount",
+      "why": "30% = 0.30, so the discount is 0.30 × §100.",
+      "expr": "0.30 × 100",
+      "is": 30
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 348",
+   "std": "7.3",
+   "q": "Davos buys 2 shirts that cost §30 each. The shirts are 40% off. How much does Davos pay for the 2 shirts?",
+   "a": "§36",
+   "lvl": 1,
+   "also": [
+    "36",
+    "§36.00",
+    "36.00"
+   ],
+   "steps": [
+    "Full price: 2 shirts at §30 each.",
+    "The discount: 40% = 0.40 of the full price.",
+    "Subtract the discount from the full price: 60 − 24."
+   ],
+   "walk": {
+    "expr": "60 − 24",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "2 shirts",
+      "2"
+     ],
+     [
+      "§30",
+      "30"
+     ],
+     [
+      "40%",
+      "0.4"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Full price",
+      "why": "2 shirts at §30 each.",
+      "expr": "2 × 30",
+      "is": 60
+     },
+     {
+      "title": "The discount",
+      "why": "40% = 0.40 of the full price.",
+      "expr": "0.40 × 60",
+      "is": 24
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 415",
+   "std": "7.3",
+   "q": "Misha picks out 4 blouses from the 30% off rack. The regular price of each blouse is §20. What is the total cost of the 4 blouses after the discount?",
+   "a": "§56",
+   "lvl": 2,
+   "also": [
+    "56",
+    "§56.00",
+    "56.00"
+   ],
+   "steps": [
+    "Regular price: 4 blouses at §20 each.",
+    "The discount: 30% = 0.30 of the regular price.",
+    "Subtract the discount from the regular price: 80 − 24."
+   ],
+   "walk": {
+    "expr": "80 − 24",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "4 blouses",
+      "4"
+     ],
+     [
+      "30%",
+      "0.3"
+     ],
+     [
+      "§20",
+      "20"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Regular price",
+      "why": "4 blouses at §20 each.",
+      "expr": "4 × 20",
+      "is": 80
+     },
+     {
+      "title": "The discount",
+      "why": "30% = 0.30 of the regular price.",
+      "expr": "0.30 × 80",
+      "is": 24
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 62",
+   "std": "7.3",
+   "q": "Janet pays §500 for the materials for a brooch and §800 for a jeweler to make it. Then she pays 10% of that total to insure it. How much does she pay in all?",
+   "a": "§1,430",
+   "lvl": 2,
+   "also": [
+    "1430",
+    "1,430",
+    "§1430"
+   ],
+   "steps": [
+    "Cost to make it: Materials plus the jeweler.",
+    "The insurance: 10% = 0.10 of that total.",
+    "Add the insurance to the cost: 1300 + 130."
+   ],
+   "walk": {
+    "expr": "1300 + 130",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§500",
+      "500"
+     ],
+     [
+      "§800",
+      "800"
+     ],
+     [
+      "10%",
+      "0.1"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Cost to make it",
+      "why": "Materials plus the jeweler.",
+      "expr": "500 + 800",
+      "is": 1300
+     },
+     {
+      "title": "The insurance",
+      "why": "10% = 0.10 of that total.",
+      "expr": "0.10 × 1300",
+      "is": 130
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 462",
+   "std": "7.3",
+   "q": "Frederick has 10 plants. Toni has 60% more plants than Frederick. Shondra has 7 fewer plants than Toni. How many plants does Shondra have?",
+   "a": "9 plants",
+   "lvl": 2,
+   "also": [
+    "9"
+   ],
+   "steps": [
+    "Toni's extra plants: 60% more means 0.60 × Frederick's 10 more.",
+    "Toni's plants: Frederick's 10 plus the extra.",
+    "Take away 7 for Shondra: 16 − 7."
+   ],
+   "walk": {
+    "expr": "16 − 7",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "10 plants",
+      "10"
+     ],
+     [
+      "60%",
+      "0.6"
+     ],
+     [
+      "7 fewer",
+      "7"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Toni's extra plants",
+      "why": "60% more means 0.60 × Frederick's 10 more.",
+      "expr": "0.60 × 10",
+      "is": 6
+     },
+     {
+      "title": "Toni's plants",
+      "why": "Frederick's 10 plus the extra.",
+      "expr": "10 + 6",
+      "is": 16
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 255",
+   "std": "7.3",
+   "q": "Mitchel went down the water slide 30 times. Anne went down 30% fewer times than Mitchel. Robert went down 4 times as many times as Anne. How many times did Robert go down the slide?",
+   "a": "84 times",
+   "lvl": 2,
+   "also": [
+    "84"
+   ],
+   "steps": [
+    "How many fewer: 30% fewer means 0.30 × Mitchel's 30 fewer.",
+    "Anne's turns: Mitchel's 30 minus 9.",
+    "Multiply Anne's turns by 4 for Robert: 4 × 21."
+   ],
+   "walk": {
+    "expr": "4 × 21",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "30 times",
+      "30"
+     ],
+     [
+      "30%",
+      "0.3"
+     ],
+     [
+      "4 times",
+      "4"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "How many fewer",
+      "why": "30% fewer means 0.30 × Mitchel's 30 fewer.",
+      "expr": "0.30 × 30",
+      "is": 9
+     },
+     {
+      "title": "Anne's turns",
+      "why": "Mitchel's 30 minus 9.",
+      "expr": "30 − 9",
+      "is": 21
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 431",
+   "std": "7.3",
+   "q": "Charlotte buys a set of pots and pans for §120.00, a set of mixing bowls for §20.00, and 5 utensils at §5.00 each. At checkout, everything is 20% off. How much is her order?",
+   "a": "§132",
+   "lvl": 3,
+   "also": [
+    "132",
+    "§132.00",
+    "132.00"
+   ],
+   "steps": [
+    "The utensils: 5 utensils at §5 each.",
+    "Total before the sale: Pots and pans, bowls and utensils.",
+    "The discount: 20% = 0.20 of the total.",
+    "Subtract the discount from the total: 165 − 33."
+   ],
+   "walk": {
+    "expr": "165 − 33",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§120.00",
+      "120"
+     ],
+     [
+      "§20.00",
+      "20"
+     ],
+     [
+      "5 utensils",
+      "5"
+     ],
+     [
+      "§5.00",
+      "5"
+     ],
+     [
+      "20%",
+      "0.2"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The utensils",
+      "why": "5 utensils at §5 each.",
+      "expr": "5 × 5",
+      "is": 25
+     },
+     {
+      "title": "Total before the sale",
+      "why": "Pots and pans, bowls and utensils.",
+      "expr": "120 + 20 + 25",
+      "is": 165
+     },
+     {
+      "title": "The discount",
+      "why": "20% = 0.20 of the total.",
+      "expr": "0.20 × 165",
+      "is": 33
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 514",
+   "std": "7.3",
+   "q": "Julie had §500. She spent 20% of it on clothes, then 25% of the money she had left on books. How much money does Julie have left?",
+   "a": "§300",
+   "lvl": 3,
+   "also": [
+    "300",
+    "§300.00",
+    "300.00"
+   ],
+   "steps": [
+    "Spent on clothes: 20% = 0.20 of §500.",
+    "Left after clothes: §500 minus the clothes.",
+    "Spent on books: 25% = 0.25 of what was left, not of §500.",
+    "Subtract the books from what was left: 400 − 100."
+   ],
+   "walk": {
+    "expr": "400 − 100",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§500",
+      "500"
+     ],
+     [
+      "20%",
+      "0.2"
+     ],
+     [
+      "25%",
+      "0.25"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Spent on clothes",
+      "why": "20% = 0.20 of §500.",
+      "expr": "0.20 × 500",
+      "is": 100
+     },
+     {
+      "title": "Left after clothes",
+      "why": "§500 minus the clothes.",
+      "expr": "500 − 100",
+      "is": 400
+     },
+     {
+      "title": "Spent on books",
+      "why": "25% = 0.25 of what was left, not of §500.",
+      "expr": "0.25 × 400",
+      "is": 100
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 25",
+   "std": "7.3",
+   "q": "Kyle bought a book for §19.50. That price is 25% off the original price. What was the original price of the book?",
+   "a": "§26",
+   "lvl": 3,
+   "also": [
+    "26",
+    "§26.00",
+    "26.00"
+   ],
+   "steps": [
+    "Percent Kyle paid: 25% off means he paid the rest: 100% − 25%. So 0.75 × the original price = §19.50.",
+    "Divide by 0.75 to undo the multiply: 19.50 ÷ 0.75."
+   ],
+   "walk": {
+    "expr": "19.50 ÷ 0.75",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§19.50",
+      "19.50"
+     ],
+     [
+      "25%",
+      "0.25"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Percent Kyle paid",
+      "why": "25% off means he paid the rest: 100% − 25%. So 0.75 × the original price = §19.50.",
+      "expr": "100 − 25",
+      "is": 75
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 27",
+   "std": "7.5",
+   "q": "Mishka buys 3 pairs of shorts at §16.50 each, 3 pairs of pants at §22.50 each, and 3 pairs of shoes at §42 each. How much does Mishka spend in all?",
+   "a": "§243",
+   "lvl": 1,
+   "also": [
+    "243",
+    "§243.00",
+    "243.00"
+   ],
+   "steps": [
+    "One of each: One pair of shorts, pants and shoes.",
+    "Multiply by 3 for 3 of each: 3 × 81."
+   ],
+   "walk": {
+    "expr": "3 × 81",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "3 pairs",
+      "3"
+     ],
+     [
+      "§16.50",
+      "16.50"
+     ],
+     [
+      "§22.50",
+      "22.50"
+     ],
+     [
+      "§42",
+      "42"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "One of each",
+      "why": "One pair of shorts, pants and shoes.",
+      "expr": "16.50 + 22.50 + 42",
+      "is": 81
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 159",
+   "std": "7.5",
+   "q": "Raphael buys 4 pens at §1.50 each, 2 notebooks at §4 each, and a pack of printer paper for §20. How much does he spend in all?",
+   "a": "§34",
+   "lvl": 1,
+   "also": [
+    "34",
+    "§34.00",
+    "34.00"
+   ],
+   "steps": [
+    "The pens: 4 pens at §1.50 each.",
+    "The notebooks: 2 notebooks at §4 each.",
+    "Add the pens, notebooks and paper: 6 + 8 + 20."
+   ],
+   "walk": {
+    "expr": "6 + 8 + 20",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "4 pens",
+      "4"
+     ],
+     [
+      "§1.50",
+      "1.50"
+     ],
+     [
+      "2 notebooks",
+      "2"
+     ],
+     [
+      "§4",
+      "4"
+     ],
+     [
+      "§20",
+      "20"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The pens",
+      "why": "4 pens at §1.50 each.",
+      "expr": "4 × 1.50",
+      "is": 6
+     },
+     {
+      "title": "The notebooks",
+      "why": "2 notebooks at §4 each.",
+      "expr": "2 × 4",
+      "is": 8
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 273",
+   "std": "7.5",
+   "q": "A shopper buys cocoa for §4.20, laundry soap for §9.45, and pasta for §1.35. She pays with §20. How much change does she get?",
+   "a": "§5",
+   "lvl": 1,
+   "also": [
+    "5",
+    "§5.00",
+    "5.00"
+   ],
+   "steps": [
+    "The total: Add the three prices.",
+    "Subtract the total from §20: 20 − 15."
+   ],
+   "walk": {
+    "expr": "20 − 15",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§4.20",
+      "4.20"
+     ],
+     [
+      "§9.45",
+      "9.45"
+     ],
+     [
+      "§1.35",
+      "1.35"
+     ],
+     [
+      "§20",
+      "20"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The total",
+      "why": "Add the three prices.",
+      "expr": "4.20 + 9.45 + 1.35",
+      "is": 15
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 281",
+   "std": "7.5",
+   "q": "Peter buys 20 popsicles at §0.25 each and 4 ice cream bars at §0.50 each. How much does he pay in all?",
+   "a": "§7",
+   "lvl": 1,
+   "also": [
+    "7",
+    "§7.00",
+    "7.00"
+   ],
+   "steps": [
+    "The popsicles: 20 popsicles at §0.25 each.",
+    "The ice cream bars: 4 bars at §0.50 each.",
+    "Add the two costs: 5 + 2."
+   ],
+   "walk": {
+    "expr": "5 + 2",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "20 popsicles",
+      "20"
+     ],
+     [
+      "§0.25",
+      "0.25"
+     ],
+     [
+      "4 ice",
+      "4"
+     ],
+     [
+      "§0.50",
+      "0.50"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The popsicles",
+      "why": "20 popsicles at §0.25 each.",
+      "expr": "20 × 0.25",
+      "is": 5
+     },
+     {
+      "title": "The ice cream bars",
+      "why": "4 bars at §0.50 each.",
+      "expr": "4 × 0.50",
+      "is": 2
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 196",
+   "std": "7.5",
+   "q": "A pen costs as much as a pencil and an eraser together. A pencil costs §1.20 and an eraser costs §0.30. How much do 8 pens cost?",
+   "a": "§12",
+   "lvl": 1,
+   "also": [
+    "12",
+    "§12.00",
+    "12.00"
+   ],
+   "steps": [
+    "One pen: A pencil plus an eraser.",
+    "Multiply by 8 pens: 8 × 1.50."
+   ],
+   "walk": {
+    "expr": "8 × 1.50",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§1.20",
+      "1.20"
+     ],
+     [
+      "§0.30",
+      "0.30"
+     ],
+     [
+      "8 pens",
+      "8"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "One pen",
+      "why": "A pencil plus an eraser.",
+      "expr": "1.20 + 0.30",
+      "is": "1.5"
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 249",
+   "std": "7.5",
+   "q": "A chef buys 4 bags of onions. Each bag weighs 50 pounds, and onions cost §1.50 a pound. How much does the chef spend?",
+   "a": "§300",
+   "lvl": 1,
+   "also": [
+    "300",
+    "§300.00",
+    "300.00"
+   ],
+   "steps": [
+    "One bag: 50 pounds at §1.50 a pound.",
+    "Multiply by 4 bags: 4 × 75."
+   ],
+   "walk": {
+    "expr": "4 × 75",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "4 bags",
+      "4"
+     ],
+     [
+      "50 pounds",
+      "50"
+     ],
+     [
+      "§1.50",
+      "1.50"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "One bag",
+      "why": "50 pounds at §1.50 a pound.",
+      "expr": "50 × 1.50",
+      "is": 75
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 53",
+   "std": "7.5",
+   "q": "Uriah needs to take 15 pounds out of his book bag. Each comic book weighs {1/4} pound and each toy weighs {1/2} pound. He takes out 30 comic books. How many toys does he need to take out?",
+   "a": "15 toys",
+   "lvl": 2,
+   "also": [
+    "15"
+   ],
+   "steps": [
+    "Comic book weight: 30 comic books at {1/4} pound each.",
+    "Weight still to take out: 15 pounds minus the comic books.",
+    "Divide by {1/2} pound for each toy: 7{1/2} ÷ {1/2}."
+   ],
+   "walk": {
+    "expr": "7{1/2} ÷ {1/2}",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "15 pounds",
+      "15"
+     ],
+     [
+      "{1/4}",
+      "{1/4}"
+     ],
+     [
+      "{1/2}",
+      "{1/2}"
+     ],
+     [
+      "30 comic",
+      "30"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Comic book weight",
+      "why": "30 comic books at {1/4} pound each.",
+      "expr": "30 × {1/4}",
+      "is": "7.5"
+     },
+     {
+      "title": "Weight still to take out",
+      "why": "15 pounds minus the comic books.",
+      "expr": "15 − 7{1/2}",
+      "is": "7.5"
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 190",
+   "std": "7.5",
+   "q": "Three friends spend §20.25 on fair tickets. They spend §4.50 less on food than on the tickets. They also go on 2 rides that cost §33 each. They split all the costs evenly. How much does each friend pay?",
+   "a": "§34",
+   "lvl": 3,
+   "also": [
+    "34",
+    "§34.00",
+    "34.00"
+   ],
+   "steps": [
+    "The food: §4.50 less than the tickets.",
+    "The rides: 2 rides at §33 each.",
+    "All the costs: Tickets, food and rides.",
+    "Split the total 3 ways: 102 ÷ 3."
+   ],
+   "walk": {
+    "expr": "102 ÷ 3",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§20.25",
+      "20.25"
+     ],
+     [
+      "§4.50",
+      "4.50"
+     ],
+     [
+      "2 rides",
+      "2"
+     ],
+     [
+      "§33",
+      "33"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The food",
+      "why": "§4.50 less than the tickets.",
+      "expr": "20.25 − 4.50",
+      "is": "15.75"
+     },
+     {
+      "title": "The rides",
+      "why": "2 rides at §33 each.",
+      "expr": "2 × 33",
+      "is": 66
+     },
+     {
+      "title": "All the costs",
+      "why": "Tickets, food and rides.",
+      "expr": "20.25 + 15.75 + 66",
+      "is": 102
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 297",
+   "std": "7.5",
+   "q": "Each person in a family eats 0.2 kg of rice at every meal. 5 family members eat rice at lunch and dinner every day. How many weeks will a 42 kg bag of rice last?",
+   "a": "3 weeks",
+   "lvl": 3,
+   "also": [
+    "3"
+   ],
+   "steps": [
+    "One person each day: 0.2 kg at 2 meals.",
+    "The family each day: 5 people at 0.4 kg each.",
+    "The family each week: 2 kg a day for 7 days.",
+    "Divide the bag by the rice used each week: 42 ÷ 14."
+   ],
+   "walk": {
+    "expr": "42 ÷ 14",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "0.2 kg",
+      "0.2"
+     ],
+     [
+      "5 family",
+      "5"
+     ],
+     [
+      "42 kg",
+      "42"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "One person each day",
+      "why": "0.2 kg at 2 meals.",
+      "expr": "0.2 × 2",
+      "is": "0.4"
+     },
+     {
+      "title": "The family each day",
+      "why": "5 people at 0.4 kg each.",
+      "expr": "0.4 × 5",
+      "is": 2
+     },
+     {
+      "title": "The family each week",
+      "why": "2 kg a day for 7 days.",
+      "expr": "2 × 7",
+      "is": 14
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 81",
+   "std": "7.8",
+   "q": "Two girls each get {1/6} of 24 liters of water. Then a boy gets 6 liters. How many liters of water are left?",
+   "a": "10 liters",
+   "lvl": 2,
+   "also": [
+    "10"
+   ],
+   "steps": [
+    "Each girl's share: {1/6} of 24 liters.",
+    "Both girls: 2 girls at 4 liters each.",
+    "All the water given out: The girls plus the boy.",
+    "Subtract from 24 liters: 24 − 14."
+   ],
+   "walk": {
+    "expr": "24 − 14",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "{1/6}",
+      "{1/6}"
+     ],
+     [
+      "24 liters",
+      "24"
+     ],
+     [
+      "6 liters",
+      "6"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Each girl's share",
+      "why": "{1/6} of 24 liters.",
+      "expr": "{1/6} × 24",
+      "is": 4
+     },
+     {
+      "title": "Both girls",
+      "why": "2 girls at 4 liters each.",
+      "expr": "2 × 4",
+      "is": 8
+     },
+     {
+      "title": "All the water given out",
+      "why": "The girls plus the boy.",
+      "expr": "8 + 6",
+      "is": 14
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 105",
+   "std": "7.8",
+   "q": "Poppy is doing a 1,000-piece puzzle. She places {1/4} of the pieces. Then her mom places {1/3} of the pieces that are left. How many pieces are still left to place?",
+   "a": "500 pieces",
+   "lvl": 2,
+   "also": [
+    "500"
+   ],
+   "steps": [
+    "Poppy's pieces: {1/4} of 1,000.",
+    "Pieces left: 1,000 minus Poppy's pieces.",
+    "Mom's pieces: {1/3} of what was left, not of 1,000.",
+    "Subtract Mom's pieces from what was left: 750 − 250."
+   ],
+   "walk": {
+    "expr": "750 − 250",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "1,000-piece",
+      "1000"
+     ],
+     [
+      "{1/4}",
+      "{1/4}"
+     ],
+     [
+      "{1/3}",
+      "{1/3}"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Poppy's pieces",
+      "why": "{1/4} of 1,000.",
+      "expr": "{1/4} × 1000",
+      "is": 250
+     },
+     {
+      "title": "Pieces left",
+      "why": "1,000 minus Poppy's pieces.",
+      "expr": "1000 − 250",
+      "is": 750
+     },
+     {
+      "title": "Mom's pieces",
+      "why": "{1/3} of what was left, not of 1,000.",
+      "expr": "{1/3} × 750",
+      "is": 250
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 262",
+   "std": "7.8",
+   "q": "A cup holds 9,300 pennies. A stack has {2/3} of the pennies in the cup. How many dollars is the stack worth?",
+   "a": "§62",
+   "lvl": 2,
+   "also": [
+    "62",
+    "§62.00",
+    "62.00"
+   ],
+   "steps": [
+    "Pennies in the stack: {2/3} of 9,300.",
+    "Divide by 100 pennies in a dollar: 6200 ÷ 100."
+   ],
+   "walk": {
+    "expr": "6200 ÷ 100",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "9,300 pennies",
+      "9300"
+     ],
+     [
+      "{2/3}",
+      "{2/3}"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Pennies in the stack",
+      "why": "{2/3} of 9,300.",
+      "expr": "{2/3} × 9300",
+      "is": 6200
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 37",
+   "std": "7.8",
+   "q": "Terry eats 2 yogurts a day. Yogurt is on sale at 4 for §5.00. How much does he spend on yogurt over 30 days?",
+   "a": "§75",
+   "lvl": 2,
+   "also": [
+    "75",
+    "§75.00",
+    "75.00"
+   ],
+   "steps": [
+    "Yogurts needed: 2 a day for 30 days.",
+    "Packs of 4: 60 yogurts, 4 in each pack.",
+    "Multiply the packs by §5: 15 × 5."
+   ],
+   "walk": {
+    "expr": "15 × 5",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "2 yogurts",
+      "2"
+     ],
+     [
+      "4 for",
+      "4"
+     ],
+     [
+      "§5.00",
+      "5"
+     ],
+     [
+      "30 days",
+      "30"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Yogurts needed",
+      "why": "2 a day for 30 days.",
+      "expr": "2 × 30",
+      "is": 60
+     },
+     {
+      "title": "Packs of 4",
+      "why": "60 yogurts, 4 in each pack.",
+      "expr": "60 ÷ 4",
+      "is": 15
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 45",
+   "std": "7.8",
+   "q": "Charlie makes beeswax candles. One pound of beeswax makes 10 candles, and each pound with its wicks costs §10.00. He sells each candle for §2.00. What is his profit if he makes and sells 20 candles?",
+   "a": "§20",
+   "lvl": 2,
+   "also": [
+    "20",
+    "§20.00",
+    "20.00"
+   ],
+   "steps": [
+    "Pounds of beeswax: 20 candles, 10 per pound.",
+    "Cost of supplies: 2 pounds at §10 each.",
+    "Money from sales: 20 candles at §2 each.",
+    "Profit is sales minus supplies: 40 − 20."
+   ],
+   "walk": {
+    "expr": "40 − 20",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "10 candles",
+      "10"
+     ],
+     [
+      "§10.00",
+      "10"
+     ],
+     [
+      "§2.00",
+      "2"
+     ],
+     [
+      "20 candles",
+      "20"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Pounds of beeswax",
+      "why": "20 candles, 10 per pound.",
+      "expr": "20 ÷ 10",
+      "is": 2
+     },
+     {
+      "title": "Cost of supplies",
+      "why": "2 pounds at §10 each.",
+      "expr": "2 × 10",
+      "is": 20
+     },
+     {
+      "title": "Money from sales",
+      "why": "20 candles at §2 each.",
+      "expr": "20 × 2",
+      "is": 40
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 96",
+   "std": "7.8",
+   "q": "A grade has 200 students. {2/5} of them are boys. {2/3} of the girls are in a club. How many girls are not in the club?",
+   "a": "40 girls",
+   "lvl": 3,
+   "also": [
+    "40"
+   ],
+   "steps": [
+    "The boys: {2/5} of 200.",
+    "The girls: Everyone who is not a boy.",
+    "Girls in the club: {2/3} of the girls, not of 200.",
+    "Subtract the girls in the club from all the girls: 120 − 80."
+   ],
+   "walk": {
+    "expr": "120 − 80",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "200 students",
+      "200"
+     ],
+     [
+      "{2/5}",
+      "{2/5}"
+     ],
+     [
+      "{2/3}",
+      "{2/3}"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The boys",
+      "why": "{2/5} of 200.",
+      "expr": "{2/5} × 200",
+      "is": 80
+     },
+     {
+      "title": "The girls",
+      "why": "Everyone who is not a boy.",
+      "expr": "200 − 80",
+      "is": 120
+     },
+     {
+      "title": "Girls in the club",
+      "why": "{2/3} of the girls, not of 200.",
+      "expr": "{2/3} × 120",
+      "is": 80
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 21",
+   "std": "7.8",
+   "q": "Ana has 10 liters of orange drink that is {2/3} water and 15 liters of pineapple drink that is {3/5} water. She spills 1 liter of the orange drink, then mixes the rest together. How many liters of water are in the 24 liters of mix?",
+   "a": "15 liters",
+   "lvl": 3,
+   "also": [
+    "15"
+   ],
+   "steps": [
+    "Water in the pineapple drink: {3/5} of 15 liters.",
+    "Orange drink left: 10 liters minus the 1 spilled.",
+    "Water in the orange drink: {2/3} of the 9 liters left.",
+    "Add the water from both drinks: 9 + 6."
+   ],
+   "walk": {
+    "expr": "9 + 6",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "10 liters",
+      "10"
+     ],
+     [
+      "{2/3}",
+      "{2/3}"
+     ],
+     [
+      "15 liters",
+      "15"
+     ],
+     [
+      "{3/5}",
+      "{3/5}"
+     ],
+     [
+      "1 liter",
+      "1"
+     ],
+     [
+      "24 liters",
+      "24"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Water in the pineapple drink",
+      "why": "{3/5} of 15 liters.",
+      "expr": "{3/5} × 15",
+      "is": 9
+     },
+     {
+      "title": "Orange drink left",
+      "why": "10 liters minus the 1 spilled.",
+      "expr": "10 − 1",
+      "is": 9
+     },
+     {
+      "title": "Water in the orange drink",
+      "why": "{2/3} of the 9 liters left.",
+      "expr": "{2/3} × 9",
+      "is": 6
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 213",
+   "std": "7.8",
+   "q": "Gary walks once around the edge of a park shaped like a rectangle, 1.5 miles by 6 miles. He walks 3 miles per hour. How many hours does he walk?",
+   "a": "5 hours",
+   "lvl": 3,
+   "also": [
+    "5"
+   ],
+   "steps": [
+    "The long sides: 2 sides of 6 miles.",
+    "The short sides: 2 sides of 1.5 miles.",
+    "All the way around: Add the sides.",
+    "Divide the miles by 3 miles per hour: 15 ÷ 3."
+   ],
+   "walk": {
+    "expr": "15 ÷ 3",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "1.5 miles",
+      "1.5"
+     ],
+     [
+      "6 miles",
+      "6"
+     ],
+     [
+      "3 miles",
+      "3"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "The long sides",
+      "why": "2 sides of 6 miles.",
+      "expr": "2 × 6",
+      "is": 12
+     },
+     {
+      "title": "The short sides",
+      "why": "2 sides of 1.5 miles.",
+      "expr": "2 × 1.5",
+      "is": 3
+     },
+     {
+      "title": "All the way around",
+      "why": "Add the sides.",
+      "expr": "12 + 3",
+      "is": 15
+     }
+    ]
+   }
+  },
+  {
+   "src": "gsm8k test 13",
+   "std": "7.8",
+   "q": "Carlos plants a lemon tree for §90. Each year it grows 7 lemons, which he sells for §1.50 each. Watering and feeding the tree costs §3 a year. After how many years will the lemons have paid back the §90?",
+   "a": "12 years",
+   "lvl": 3,
+   "also": [
+    "12"
+   ],
+   "steps": [
+    "Lemon sales each year: 7 lemons at §1.50 each.",
+    "Money kept each year: Sales minus §3 for water and food.",
+    "Divide §90 by the money kept each year: 90 ÷ 7.50."
+   ],
+   "walk": {
+    "expr": "90 ÷ 7.50",
+    "why": "Find the numbers in the story and what each one means.",
+    "story": [
+     [
+      "§90",
+      "90"
+     ],
+     [
+      "7 lemons",
+      "7"
+     ],
+     [
+      "§1.50",
+      "1.50"
+     ],
+     [
+      "§3",
+      "3"
+     ]
+    ],
+    "parts": [
+     {
+      "title": "Lemon sales each year",
+      "why": "7 lemons at §1.50 each.",
+      "expr": "7 × 1.50",
+      "is": "10.5"
+     },
+     {
+      "title": "Money kept each year",
+      "why": "Sales minus §3 for water and food.",
+      "expr": "10.50 − 3",
+      "is": "7.5"
+     }
+    ]
+   }
+  }
+ ]
+}

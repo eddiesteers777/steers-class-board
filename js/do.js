@@ -19,6 +19,8 @@ import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreE
 import * as V from "./vaultCore.js?v=77";
 import * as C from "./assignCore.js?v=27";
 import { withFigures } from "./figures.js?v=4";
+import * as RA from "./readAloud.js?v=1";
+RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=9";
 import { createStudentPad } from "./studentPad.js?v=4";
 import * as W from "./padWork.js?v=1";
@@ -39,6 +41,8 @@ setPersistence(auth, browserLocalPersistence).catch(() => {});
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
+/** "Problem 3" with the read-aloud speaker beside it. */
+const qHead = (label, it) => { const h = el("div", "dqhead"), say = it ? RA.speakBtn(() => ({ q: it.q, choices: it.ch && it.ch.length >= 2 ? it.ch : null })) : null; h.append(el("p", "dqn", label)); if (say) h.append(say); return h; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6a: a graph or number line in the question is drawn
 const local = { get: (k) => { try { return localStorage.getItem("anchorboard-do-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem("anchorboard-do-" + k, v); } catch (e) { /* ok */ } } };
 const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -351,7 +355,7 @@ function workCard() {
     let i = s.cur ? s.cur.i : ST.fb ? ST.fb.i : C.nextProblem(sk, s, seed(), o.shuffle);
     const it = C.itemAt(sk, i); if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
     const tries = C.triesFor(it, o), used = s.cur ? s.cur.tries.length : 0;
-    const qc = el("div", "dq"); qc.dataset.i = i; qc.append(el("p", "dqn", "Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)))); qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
+    const qc = el("div", "dq"); qc.dataset.i = i; qc.append(qHead("Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)), it)); qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
     const note = (ST.notes || {})[W.keyOf(sk.kid, i)]; if (note && note.t) c.append(noteBox(note));
 
     if (ST.fb && ST.fb.kind !== "again") {
@@ -452,7 +456,7 @@ function testCard() {
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
     order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
     c.append(nav);
-    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(el("p", "dqn", "Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""))); if (it) qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
+    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); if (it) qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
     if (!it) return c;
     { const cb = calcEl(); if (cb) c.append(cb); }
     padFor(W.keyOf(k, items[k])); c.append(padBox(workOn() ? "Show your thinking (needed before you save)" : "Show your thinking"));
