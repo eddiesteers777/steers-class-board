@@ -1222,3 +1222,17 @@ WALKS = {
     "A student claims that {22/7} and π are both irrational because their decimals go on forever without ending. Which statement correctly evaluates the student's claim?": {'reason': {'key': 'The student is incorrect', 'steps': [['{22/7}', 'It is a ratio of two integers, so it is rational. Its decimal repeats.', '22 ÷ 7 > 3.142', 'fact: 3.142857142857… repeats'], ['π', 'π never ends or repeats, so it is irrational. {22/7} is only close to π.', 'fact: π = 3.14159…']]}},
     'A student simplified (5² · 5⁻⁶) as 25⁻⁴. Identify the error the student made and give the correct simplified form with a positive exponent.': {'reason': {'key': 'The student multiplied the bases', 'steps': [['Same base: add exponents', 'Keep the base 5 and add 2 + (−6).', '2 + (−6) = −4', '5^{2} × 5^{−6} = 5^{−4}'], ['Positive exponent', 'A negative exponent means 1 over.', '5^{−4} = 1 ÷ 5^{4}', '25^{−4} ≠ 5^{−4}']]}},
 }
+
+
+def _words():
+    """Word problems from GSM8K (words_2026_12.json, Dec 2026) carry their own setup as "walk"."""
+    import json, os
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "words_2026_12.json"), encoding="utf-8") as f:
+        for course in json.load(f).values():
+            for x in course:
+                if x["q"] in WALKS:
+                    raise SystemExit("Walk written twice: " + x["q"])
+                WALKS[x["q"]] = x["walk"]
+
+
+_words()

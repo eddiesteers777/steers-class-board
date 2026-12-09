@@ -1,0 +1,23 @@
+// Card check -> Class Tracker (Dec 9): the saved shape and how a student's checks add up.
+import * as C from "../../js/cardCore.js";
+let bad = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) bad++; };
+const names = ["Ava R.", "Ben S.", "Cy T.", "Dee U."], R = C.newRound();
+C.see(R, 0, "A", 1, { photo: true }); C.see(R, 1, "B", 1, { photo: true }); C.see(R, 2, "A", 1, { photo: true });
+const ck = C.checkOf(C.tally(R, names, "A"), "1st", "A", 1000);
+ok(JSON.stringify(ck.a) === JSON.stringify([{ n: "Ava R.", c: "A" }, { n: "Ben S.", c: "B" }, { n: "Cy T.", c: "A" }]), "only the cards that were read are kept, by name");
+ok(!ck.a.some(Array.isArray) && !Object.values(ck).some((v) => Array.isArray(v) && v.some(Array.isArray)), "no arrays inside arrays (Firestore can't save those)");
+ok(ck.key === "A" && ck.of === 4 && ck.x === 0, "answer key, class size, and not taken back");
+ok(C.checkOf(C.tally(R, names, ""), "1st", "Z", 1).key === "", "a key that isn't A to D is dropped");
+const day1 = { day: "2026-12-08", q: { a: ck, b: Object.assign({}, ck, { x: 1 }), c: Object.assign({}, ck, { p: "2nd" }) } };
+ok(C.checks(day1, "1st").length === 1, "taken-back checks and other periods don't count");
+const c1 = C.checks(day1, "1st")[0];
+ok(c1.right === 2 && c1.in === 3 && c1.pct === 67 && c1.n.join() === "2,1,0,0", "counts and percent right");
+ok(C.checks({ day: "x", q: { z: { p: "1st", at: 1, a: [{ n: "Ava R.", c: "E" }, null, { n: 5, c: "A" }] } } }, "1st")[0].in === 0, "odd answers are dropped");
+const day2 = { day: "2026-12-09", q: { d: C.checkOf(C.tally(R, names, ""), "1st", "", 2000) } };
+const k = C.kidChecks([day1, day2], "1st", "ava r");
+ok(k.asked === 2 && k.answered === 2 && k.keyed === 1 && k.right === 1, "a student's checks add up, names matched loosely");
+ok(k.list[0].day === "2026-12-09" && k.list[0].ok === null && k.list[1].ok === true, "newest first; no key means neither right nor wrong");
+const d = C.kidChecks([day1], "1st", "Dee U.");
+ok(d.asked === 1 && d.answered === 0 && d.list[0].a === "", "a card that wasn't read shows as not read");
+ok(C.kidChecks([day1], "1st", "Ben S.").right === 0, "a wrong answer isn't counted right");
+console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);

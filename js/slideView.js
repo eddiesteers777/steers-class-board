@@ -3,12 +3,12 @@
    One drawing for every place a slide shows: the board, the Remote's picture, the Board Builder's
    canvas and its little slide pictures. A slide is drawn at 1600 x 900 and scaled to fit (fitSlide).
 ========================================== */
-import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=9";
+import { SW, SH, shapePath, textInset, fontOf, fillLive, sanitizeHtml, inkFor, inkOn, gradCss, boxOf, walkStep, cleanTheme } from "./slides.js?v=10";
 import { PANEL_COLORS } from "./panelStyle.js?v=3";
 import { drawItem, geom } from "./mathTools.js?v=1";
 import { stickerFace } from "./stickers.js?v=1";
 import { parseFigure, figureEl } from "./figures.js?v=4";
-import { dailyPhoto } from "./panels.js?v=58";
+import { dailyPhoto } from "./panels.js?v=59";
 
 const NS = "http://www.w3.org/2000/svg";
 function div(cls) { const d = document.createElement("div"); if (cls) d.className = cls; return d; }

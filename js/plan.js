@@ -11,7 +11,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
 import { MY_CLASSES } from "./myStandards.js?v=2";
 import { toLoginIfSignedOut } from "./signedOut.js?v=1";
-import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
+import { SCHOOL_YEAR, addDays, today, weekday, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
 import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
 import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=59";
 import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
@@ -67,11 +67,13 @@ function weekNumber(m) {   // school weeks from the week the nine weeks starts i
 }
 const built = (m) => WEEKS.some((w) => w.monday === m);
 function defaultMonday() {   // the first school week from this one on that is not built yet
-    let m = mondayOf(today());
+    // Dec 6 audit: on a Saturday or Sunday the week just ended is over, so start looking at the coming Monday.
+    const t = today(), wk = weekday(t);
+    let m = wk === 0 || wk === 6 ? addDays(mondayOf(t), 7) : mondayOf(t);
     for (let i = 0; i < 60; i++, m = addDays(m, 7)) if (isSchoolWeek(m) && !built(m)) return m;
     return mondayOf(today());
 }
-function stepWeek(dir) { let m = mon; for (let i = 0; i < 60; i++) { m = addDays(m, 7 * dir); if (m < mondayOf(SCHOOL_YEAR.first) || m > SCHOOL_YEAR.last) return; if (isSchoolWeek(m)) { openWeek(m); return; } } }
+function stepWeek(dir) { autoPick = false; let m = mon; for (let i = 0; i < 60; i++) { m = addDays(m, 7 * dir); if (m < mondayOf(SCHOOL_YEAR.first) || m > SCHOOL_YEAR.last) return; if (isSchoolWeek(m)) { openWeek(m); return; } } }
 const fmtRange = (m) => { const a = parse(m), b = parse(addDays(m, 4)); const mo = (d) => d.toLocaleDateString([], { month: "long" }); return mo(a) + " " + a.getDate() + "–" + (mo(a) === mo(b) ? "" : mo(b) + " ") + b.getDate(); };
 
 /* ---------- prefill ---------- */
@@ -105,7 +107,7 @@ function freshPlan(m) {
 }
 
 /* ---------- save ---------- */
-function touch() { dirty = true; status("Saving…"); clearTimeout(saveT); saveT = setTimeout(save, 600); summary(); }
+function touch() { autoPick = false; dirty = true; status("Saving…"); clearTimeout(saveT); saveT = setTimeout(save, 600); summary(); }
 async function save() {
     if (!plan) return; plan.at = Date.now();
     // Nov 28 audit: a change made after Send used to stay out of the brief, so Claude would build the old plan (live Week 6: the page says 7th's
@@ -297,7 +299,7 @@ function summary() {
     sum.append(l, el("span", "short", sd + " school days · " + (qs.length ? [["quiz", "quiz", "quizzes"], ["test", "test", "tests"]].map(([k, one, many]) => { const n = qs.filter((x) => x.kind === k).length; return n ? n + " " + (n === 1 ? one : many) : ""; }).filter(Boolean).join(", ") : "no quizzes")));
     const sent = plan.status === "sent", changed = sent && (plan.at || 0) > (plan.sentAt || 0) + 5000;
     $("sendBtn").innerHTML = IC("send") + "<span>" + (!sent ? "Send to Claude" : changed ? "Send the changes" : "Send again") + "</span>";
-    const st = $("state"); st.textContent = sent ? (isBuilt() ? "Claude built it" : "Sent to Claude") : built(plan.monday) ? "On the board" : "Draft · filled in for you";
+    const st = $("state"); st.textContent = built(plan.monday) ? "On the board" : sent ? (isBuilt() ? "Claude built it" : "Sent to Claude") : "Draft · filled in for you";
     st.dataset.state = sent ? "sent" : "draft";
 }
 
@@ -308,13 +310,15 @@ function drawDays() {
     plan.days.forEach((d, i) => {
         const date = short(d.date, { month: "short", day: "numeric" });
         const b = btn("wp-day" + (!d.school ? " is-off" : d.type === "out" ? " is-sub" : d.type ? " is-alt" : ""), "", d.school ? () => daySheet(i) : null);
-        const h = el("b", null, DK[i]); h.appendChild(el("span", null, date)); b.appendChild(h);
+        const h = el("b", null, DK[i] + " "); h.appendChild(el("span", null, date)); b.appendChild(h);   /* Dec 8: the space keeps "Mon Dec 7" two words for screen readers */
         const em = el("em"); if (!d.school) em.textContent = clip(d.event || "No school", 28);
         else { if (TYPEICON[d.type]) em.innerHTML = IC(TYPEICON[d.type]); em.appendChild(document.createTextNode(TYPESHORT[d.type || ""])); }
         b.appendChild(em);
         if (d.school && d.event) { b.appendChild(el("small", null, clip(d.event, 30))); b.title = d.event; }
-        if (!d.school) { b.disabled = true; b.setAttribute("aria-label", DAYS[i] + " " + date + ", " + (d.event || "no school")); }
-        else b.setAttribute("aria-label", DAYS[i] + " " + date + ", " + TYPESHORT[d.type || ""] + ". Change the day");
+        // Dec 8 (accessibility check): no separate label, so the name a screen reader or voice control uses is the words the
+        // button shows ("Mon Dec 7 Regular"); what a tap does goes in the description.
+        if (!d.school) b.disabled = true;
+        else { b.title = b.title || "Change the day"; b.setAttribute("aria-description", "Change the day"); }
         box.appendChild(b);
     });
 }
@@ -453,7 +457,9 @@ function drawClass(cls, label, periods) {
         const ds = pd.school ? dayStds(d, c.standards) : [];
         if (ds.length) b.appendChild(el("i", "wp-dstd", ds[0] + (ds.length > 1 ? " +" + (ds.length - 1) : "")));   // the day's own standards
         else if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
-        if (!pd.school) b.disabled = true; else b.setAttribute("aria-label", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
+        // Dec 8 (accessibility check): the name is the words shown ("Mon Notes"); the class, the full plan and what a tap does
+        // are the description, so voice control's "click Notes" still finds it.
+        if (!pd.school) b.disabled = true; else b.setAttribute("aria-description", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
         row.appendChild(b);
     });
     dd.appendChild(row); card.appendChild(dd);
@@ -669,8 +675,10 @@ let wfAt = 0;   // when Claude last saved this week's file
 const isBuilt = () => !!(plan && plan.status === "sent" && wfAt && wfAt >= (plan.sentAt || 0) - 60000);
 const claudeUrl = () => "https://claude.ai/new?q=" + encodeURIComponent(plan.brief.prompt);
 function drawSend() {
-    const box = $("sendCard"), weekBuilt = isBuilt(); box.textContent = "";
+    const box = $("sendCard"); box.textContent = "";
     box.hidden = plan.status !== "sent"; if (box.hidden) return;
+    // Dec 6 audit: an approved week said both "already on the board" (top note) and "approve it" (here). Once approved, say one thing.
+    if (built(plan.monday)) return drawOnBoard(box);
     const h = el("div", "wp-sh2"); const ok = el("span", "wp-ok"); ok.innerHTML = IC("check"); h.appendChild(ok);
     const t = el("div"); t.appendChild(el("h2", null, isBuilt() ? "Claude built " + plan.label : "Sent to Claude"));
     t.appendChild(el("p", "pw-hint", isBuilt() ? "Check it on Week Review, then approve it to put it on the board." : "Claude opens in a new tab with the message typed in. Send it there and Claude builds the week."));
@@ -689,20 +697,36 @@ function drawSend() {
     acts.append(isBuilt() ? rv : a, isBuilt() ? a : rv, all); box.appendChild(acts);
 }
 
+function drawOnBoard(box) {
+    const h = el("div", "wp-sh2"); const ok = el("span", "wp-ok"); ok.innerHTML = IC("check"); h.appendChild(ok);
+    const t = el("div"); t.appendChild(el("h2", null, plan.label + " is on the board"));
+    t.appendChild(el("p", "pw-hint", "You approved it. To change days you haven't taught yet, use \"Change the rest of the week\" on Week Review."));
+    h.appendChild(t); box.appendChild(h);
+    const tr = el("div", "wp-track");
+    [["Sent", new Date(plan.sentAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })], ["Claude built it", "Saved to Anchor Board"], ["You approved it", "On the board"]].forEach(([b, s]) => { const d = el("div", "done"); const bb = el("b"); bb.innerHTML = IC("check"); bb.appendChild(document.createTextNode(b)); d.append(bb, el("span", null, s)); tr.appendChild(d); });
+    box.appendChild(tr);
+    const acts = el("div", "wp-acts");
+    const rv = el("a", "btn ghost", ""); rv.innerHTML = IC("eye") + "<span>Week Review</span>"; rv.href = "review.html?week=" + plan.id + (demo ? "&demo" : "");
+    acts.append(rv); box.appendChild(acts);
+}
+
+// A sent week says "on the board" in its own card (drawOnBoard), so the top note is only for weeks never sent.
 function draw() {
     $("wkTitle").textContent = plan.label; $("wkDates").textContent = plan.dates;
     $("prevWk").disabled = false; $("nextWk").disabled = false;
-    $("builtNote").hidden = !built(plan.monday); $("bar").hidden = false;
+    $("builtNote").hidden = !built(plan.monday) || plan.status === "sent"; $("bar").hidden = false;
     CLASSES.forEach(([cls]) => normalize(plan.classes[cls]));
     drawDays(); drawSend(); drawClasses();
     showWeek();
 }
 // The Plan row's week picker (js/planNav.js, Dec 1) is the one week picker for Plan, Check and Print: tell it which week this is.
 const showWeek = () => window.dispatchEvent(new CustomEvent("planweek:show", { detail: window.planWeekShown = plan ? { id: plan.id, sent: plan.status === "sent", approved: built(plan.monday) } : { id: weekIdFor(weekNumber(mon).n, weekNumber(mon).q) } }));
-window.planWeekGo = (w) => { if (!w || !w.monday) return false; openWeek(w.monday); };
+window.planWeekGo = (w) => { if (!w || !w.monday) return false; autoPick = false; openWeek(w.monday); };
 
 /* ---------- open a week ---------- */
 let unwatch = 0;
+// True while the week on screen was picked for the teacher (no ?week= and no taps yet): it may move once the approved weeks load.
+let autoPick = false;
 function openWeek(m) {
     mon = m; const fresh = freshPlan(m), id = fresh.id; plan = null; const my = ++unwatch;
     history.replaceState(null, "", "?week=" + id + (demo ? "&demo" : ""));
@@ -731,13 +755,13 @@ window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault()
 const user = await store.ready();
 if (!user) toLoginIfSignedOut();   // "Still signing in…" and one more check before login (Nov 23)
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     status(demo ? "This device only" : "Loading…", demo ? "ok" : "wait");
     // The week opens once standards marks, the Planner and the class lists are each in (Nov 22: it used to count any three
     // answers, so an empty first answer from the phone's saved copy could fill the plan with no standards marks).
     // An empty saved copy waits for the server; after 5 s the week opens with what is in.
     let opened = false;
-    const open = () => { if (opened) return; opened = true; const w = qs.get("week"); const hit = w && /^(week|q\d+w)\d+$/.test(w) ? findMonday(w) : ""; openWeek(hit || defaultMonday()); };
+    const open = () => { if (opened) return; opened = true; const w = qs.get("week"); const hit = w && /^(week|q\d+w)\d+$/.test(w) ? findMonday(w) : ""; autoPick = !hit; openWeek(hit || defaultMonday()); };
     const ready = (k) => {
         const was = got.size; got.add(k); quickSave();
         if (got.size < 3 || was === 3) return;
@@ -765,7 +789,13 @@ else {
         if (was === JSON.stringify(tlOrder) || !opened || !plan) return;
         if (!plan.at && !dirty && !busy()) openWeek(mon); else drawClasses();
     }, () => {});
-    watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; if (plan) summary(); });
+    // Dec 6 audit: approved weeks load after the page opens. A week picked for the teacher that turns out to be approved
+    // moves on to the next unbuilt week; otherwise the page's "on the board" note and Send card are brought up to date.
+    watchPrivateWeeks(store, PUBLISHED, (list) => {
+        WEEKS = list;
+        if (autoPick && opened && !dirty && !busy()) { const m = defaultMonday(); if (m !== mon) { openWeek(m); return; } }
+        if (plan) { $("builtNote").hidden = !built(plan.monday) || plan.status === "sent"; summary(); drawSend(); showWeek(); }
+    });
     // the first time scores are ready, redraw the class cards too, so each Review row swaps "Reading your scores…" for what was flagged
     watchEvidence(store, (d) => {
         const first = !(evDocs && evDocs.ready) && d.ready; evDocs = d; if (!plan) return;

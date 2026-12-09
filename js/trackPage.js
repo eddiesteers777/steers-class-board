@@ -5,8 +5,11 @@
    Teacher-only: everything lives under teacher/{uid}/track/{day} and settings/track (rules already
    lock teacher/{uid}/** to the teacher). Nothing here reaches the board or any student screen.
    ?demo: made-up names, a this-tab store, nothing is saved.
+   Dec 9: Card check answers saved with "Save to Class Tracker" (teacher/{uid}/cards/{day}, js/cardCore.js) show on
+   Today and on each student (Today and History). They are kept apart from the taps, so behaviour counts don't change.
 ========================================== */
 import * as T from "./trackCore.js?v=2";
+import * as CC from "./cardCore.js?v=2";
 import { LOOKS, CELEBRATIONS, cleanLook, calloutCss, previewCallout, previewCheer } from "./callout.js?v=5";
 import { perKey, kidKey, summary as profileSummary } from "./profileCore.js?v=2";
 import * as A from "./attendanceCore.js?v=2";
@@ -45,6 +48,15 @@ function demoStore() {
         });
         ev["d" + i + "n"] = { p: "1st", n: names[i % 5], k: "note", t: ["Asked a great question about slope.", "Needed help starting the warm-up.", "Worked well with partner.", "Left notebook in another class.", "Explained step 2 to the table."][i % 5], at: now - i * 864e5 };
         docs.set("track/" + day, { day, v: 1, ev });
+        // a card check most days (Card check's "Save to Class Tracker")
+        if (i % 2) docs.set("cards/" + day, { day, v: 1, q: { ["c" + i]: { p: "1st", at: d.setHours(9, 40, 0, 0), key: "ABCD"[i % 4], of: names.length, a: names.filter((n, j) => (i + j) % 9).map((n, j) => ({ n, c: (i * 3 + j) % 5 < 3 ? "ABCD"[i % 4] : "ABCD"[(i + j) % 4] })) } } });
+    }
+    { // today: two card checks in 1st period
+        const day = T.localIso(), at = (h, m) => new Date().setHours(h, m, 0, 0);
+        docs.set("cards/" + day, { day, v: 1, q: {
+            t1: { p: "1st", at: at(8, 12), key: "B", of: names.length, a: names.slice(0, 20).map((n, j) => ({ n, c: j % 4 === 1 ? "D" : j % 7 === 3 ? "A" : "B" })) },
+            t2: { p: "1st", at: at(8, 31), key: "", of: names.length, a: names.slice(0, 18).map((n, j) => ({ n, c: "ABCD"[(j * 5) % 4] })) },
+        } });
     }
     return {
         async ready() { return { uid: "demo", name: "Sample class" }; },
@@ -73,6 +85,8 @@ let store = null, PERIODS = [], ROSTER = {}, DOC = null, TAGS = T.cleanTags(null
 /* Dec 2 (Eddie): today's absences are ONE list, shared with the Remote's "Who's out" (attendance/{day}, js/attendanceCore.js).
    ATT is that record; evs() reads absences from it, and an Absent tap here writes it. */
 let ATT = null, unsubAtt = null;
+let CARDS = null, unsubCards = null;   // today's saved card checks (cards/{day})
+const cardChecks = () => CC.checks(CARDS ? Object.assign({ day: S.day }, CARDS) : null, S.period);
 // Taps made while the page is still signing in wait here and save as soon as it is ready.
 let readyNow; const readyP = new Promise((r) => { readyNow = r; });
 // rosterIn: the class lists came from the server (or Firestore's saved copy that has them). fromQuick: drawn from this
@@ -423,7 +437,8 @@ function roll(skipSame) {
 function drawToday() {
     const host = $("view"); host.textContent = "";
     const e = evs(), by = T.dayByKid(e, TAGS), list = names();
-    if (!e.length) return host.appendChild(empty("Nothing yet for " + S.period + " period today.", "Tap a student on the Class tab to add a positive, a needs-work note, a restroom trip or a note.", null));
+    const cks = cardChecks();
+    if (!e.length && !cks.length) return host.appendChild(empty("Nothing yet for " + S.period + " period today.", "Tap a student on the Class tab to add a positive, a needs-work note, a restroom trip or a note.", null));
     // counts by tag
     const counts = {}; e.forEach((x) => { if (T.signOf(TAGS, x.k)) counts[x.k] = (counts[x.k] || 0) + 1; });
     const tagBox = el("div", "tk-tagsum");
@@ -431,6 +446,21 @@ function drawToday() {
         const d = el("div", "tk-ts " + (t.s > 0 ? "pos" : "neg")); d.appendChild(el("b", null, String(counts[t.k]))); d.appendChild(el("span", null, t.l)); tagBox.appendChild(d);
     });
     if (tagBox.childNodes.length) { host.appendChild(el("h2", "tk-h", "This period")); host.appendChild(tagBox); }
+    // card checks saved from Card check
+    if (cks.length) {
+        host.appendChild(el("h2", "tk-h", "Card checks"));
+        const box = el("div", "tk-list");
+        cks.slice().reverse().forEach((c) => {
+            const row = el("div", "tk-li tk-cc"), txt = el("div");
+            txt.appendChild(el("b", null, time(c.at) + (c.key ? " · Answer " + c.key : " · No answer key")));
+            const miss = c.key ? c.a.filter((x) => x[1] !== c.key) : [];
+            if (miss.length) txt.appendChild(el("p", "tk-note", "Not right: " + miss.map((x) => x[0] + " (" + x[1] + ")").join(", ")));
+            row.appendChild(txt);
+            row.appendChild(el("span", null, c.key ? c.right + " of " + c.in + " right" : c.in + " of " + c.of + " in"));
+            box.appendChild(row);
+        });
+        host.appendChild(box);
+    }
     // passes out of class
     const rr = e.filter((x) => x.k === "rr");
     if (rr.length) {
@@ -447,6 +477,7 @@ function drawToday() {
         noGood.forEach((n) => { const b = el("button", "tk-handb"); b.type = "button"; b.appendChild(el("span", null, n)); b.onclick = () => openSheet([n]); box.appendChild(b); });
         host.appendChild(box);
     }
+    if (!e.length) return;
     host.appendChild(el("h2", "tk-h", "Everything, newest first"));
     host.appendChild(feed(e.slice().reverse(), true));
 }
@@ -569,7 +600,21 @@ function drawSheet() {
     if (!many) {
         const today = evs().filter((e) => e.n === n && e.k !== "pick").reverse();
         if (today.length) { box.appendChild(el("h3", "tk-sh", "Today")); box.appendChild(feed(today, false)); }
+        const cc = CC.kidChecks(CARDS ? [Object.assign({ day: S.day }, CARDS)] : [], S.period, n);
+        if (cc.asked) { box.appendChild(el("h3", "tk-sh", "Card check today")); box.appendChild(ccList(cc.list, false)); }
     }
+}
+
+/* Card check rows for one student: time, what they held up, and right or not when there was an answer key. */
+function ccList(list, withDay) {
+    const box = el("div", "tk-list");
+    list.forEach((x) => {
+        const row = el("div", "tk-li tk-cc"), state = !x.a ? "Card not read" : x.ok === true ? "Right" : x.ok === false ? "Not right (answer " + x.key + ")" : "No answer key";
+        row.appendChild(el("b", null, (withDay ? dayLabel(x.day) + " · " : "") + time(x.at) + (x.a ? " · Held up " + x.a : "")));
+        const s = el("span", x.ok === true ? "pos" : x.ok === false ? "neg" : null, state); row.appendChild(s);
+        box.appendChild(row);
+    });
+    return box;
 }
 
 /* ---------- history for one student ---------- */
@@ -579,15 +624,18 @@ async function loadHistory(days) {
     for (let i = 0; i < days; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = T.localIso(d); if (k !== S.day && !HIST.has(k)) want.push(k); }
     const st = await readyP;
     await Promise.all(want.map((k) => st.get("track/" + k).then((d) => HIST.set(k, d && d.ev ? Object.assign({ day: k }, d) : null)).catch(() => HIST.set(k, null))));
+    await Promise.all(want.map((k) => st.get("cards/" + k).then((d) => CARDHIST.set(k, d && d.q ? Object.assign({ day: k }, d) : null)).catch(() => CARDHIST.set(k, null))));
     return [...HIST.values()].filter(Boolean).concat(DOC ? [Object.assign({ day: S.day }, DOC)] : []);
 }
+const CARDHIST = new Map();   // day -> saved card checks (null when none), loaded with HIST
+const cardHistory = () => [...CARDHIST.values()].filter(Boolean).concat(CARDS ? [Object.assign({ day: S.day }, CARDS)] : []);
 async function drawHistory(box, n) {
     box.appendChild(el("p", "tk-hint", "Loading the last 30 days…"));
     const docs = await loadHistory(42);
     if (S.sheetTab !== "history" || !S.sheetFor || S.sheetFor[0] !== n) return;
     box.textContent = "";
-    const h = T.kidHistory(docs, S.period, n, TAGS);
-    if (!h.days.length) { box.appendChild(empty("Nothing saved yet for " + n + ".", "Taps and notes from the last six weeks show here.", null)); return; }
+    const h = T.kidHistory(docs, S.period, n, TAGS), cc = CC.kidChecks(cardHistory(), S.period, n);
+    if (!h.days.length && !cc.asked) { box.appendChild(empty("Nothing saved yet for " + n + ".", "Taps and notes from the last six weeks show here.", null)); return; }
     const stats = el("div", "tk-hstats");
     const st = (v, l, c) => { const d = el("div", "tk-stat " + c); d.appendChild(el("b", null, String(v))); d.appendChild(el("small", null, l)); stats.appendChild(d); };
     st(h.good, "positive", "pos"); st(h.work, "needs work", "neg"); st(h.rr, h.rr === 1 ? "pass out" : "passes out", "plain"); st(h.absent, "absent", "plain");
@@ -616,6 +664,11 @@ async function drawHistory(box, n) {
         tagRows.forEach((t) => { const r = el("div", "tk-barrow"); r.appendChild(el("span", null, t.l)); const bar = el("i", t.s > 0 ? "pos" : "neg"); bar.style.width = (h.tags[t.k] / top * 100) + "%"; const w = el("span", "tk-barw"); w.appendChild(bar); r.appendChild(w); r.appendChild(el("b", null, String(h.tags[t.k]))); list.appendChild(r); });
         box.appendChild(list);
     }
+    if (cc.asked) {
+        box.appendChild(el("h3", "tk-sh", "Card checks"));
+        box.appendChild(el("p", "tk-hint", "Card read " + cc.answered + " of " + cc.asked + " times" + (cc.keyed ? ". Right " + cc.right + " of " + cc.keyed + " with an answer key (" + Math.round(100 * cc.right / cc.keyed) + "%)." : ".")));
+        box.appendChild(ccList(cc.list.slice(0, 8), true));
+    }
     if (h.notes.length) {
         box.appendChild(el("h3", "tk-sh", "Notes"));
         const list = el("div", "tk-list");
@@ -625,7 +678,9 @@ async function drawHistory(box, n) {
     const copy = el("button", "tk-chip", "Copy a summary"); copy.type = "button";
     copy.onclick = () => {
         const lines = [n + " · " + S.period + " period · last six weeks", h.good + " positive, " + h.work + " needs work, " + h.rr + " passes out of class (" + T.hm(h.rrMins) + "), " + h.absent + " absent"]
-            .concat(tagRows.map((t) => t.l + ": " + h.tags[t.k])).concat(h.notes.map((x) => dayLabel(x.day) + ": " + x.t));
+            .concat(tagRows.map((t) => t.l + ": " + h.tags[t.k]))
+            .concat(cc.keyed ? ["Card checks: right " + cc.right + " of " + cc.keyed + " (" + Math.round(100 * cc.right / cc.keyed) + "%)"] : [])
+            .concat(h.notes.map((x) => dayLabel(x.day) + ": " + x.t));
         navigator.clipboard.writeText(lines.join("\n")).then(() => toast("Summary copied. Paste it into an email or a parent note."), () => toast("Could not copy on this device."));
     };
     box.appendChild(copy);
@@ -692,6 +747,12 @@ function watchDay() {
         ATT = A.cleanDoc(snap.exists ? snap.data : null, day);
         quickSave(); if (!rolling) draw();
     }, () => {});
+    if (unsubCards) unsubCards();
+    unsubCards = store.watch("cards/" + day, (snap) => {   // Card check's saved questions (read only here)
+        if (snap.pending) return;
+        CARDS = snap.exists && snap.data && snap.data.q ? snap.data : null;
+        if (!rolling) draw();
+    }, () => {});
     if (unsubDay) unsubDay();
     unsubDay = store.watch("track/" + S.day, (snap) => {
         if (snap.pending) return;
@@ -757,7 +818,7 @@ async function start() {
     watchDay();
     // a new day (the page left open overnight), and the live restroom clocks
     setInterval(() => {
-        if (T.localIso() !== S.day) { S.day = T.localIso(); DOC = null; ATT = null; S.pickName = ""; watchDay(); }
+        if (T.localIso() !== S.day) { S.day = T.localIso(); DOC = null; ATT = null; CARDS = null; S.pickName = ""; watchDay(); }
         document.querySelectorAll(".tk-out, .tk-rrb.live").forEach((b) => { const c = b.querySelector(".tk-outclock"); if (c) c.textContent = T.clock(Date.now() - +b.dataset.at); });
     }, 1000);
     draw();

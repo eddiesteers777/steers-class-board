@@ -25,7 +25,7 @@
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <main class="cu" id="cu" aria-live="polite"><div class="cu-skel"></div></main>
     <script type="module">
         import { WEEKS as PUBLISHED, PERIODS } from "./data/weeks.js?v=64";
@@ -34,14 +34,14 @@
         import { mountCatchup } from "./js/catchupPage.js?v=11";
         import { printPapers } from "./js/weekPack.js?v=11";
         import { loadStdBank } from "./js/stdBank.js?v=7";
-        import { copyVersion, poolFor } from "./js/acapAssign.js?v=17";
+        import { copyVersion, poolFor } from "./js/acapAssign.js?v=18";
         import { localIso } from "./js/attendanceCore.js?v=1";
         const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
         const q = new URLSearchParams(location.search), per = (q.get("p") || "").slice(0, 20), key = (q.get("k") || "").replace(/[^a-z0-9-]/g, "").slice(0, 40);
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            document.getElementById("who").textContent = "Signed in as " + (user.name || "teacher");
+            document.getElementById("who").textContent = "For teachers";
             const host = document.getElementById("cu");
             if (!PERIODS.some((p) => p[0] === per) || !key) { host.textContent = ""; host.append(el("h1", null, "Catch-up"), el("p", "cu-lead", "Open a student from the Absences card on Home.")); const a = el("a", "btn ghost", "Back to Home"); a.href = "index.html"; host.appendChild(a); }
             else {

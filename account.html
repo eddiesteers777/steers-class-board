@@ -48,7 +48,7 @@
         <span class="live" id="status" role="status">Connecting…</span>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <main class="acct">
         <h1>Your data</h1>
         <p class="sub">Everything below is saved only to your own account. Nobody else can see it, and it is never part of the site's public code.</p>
@@ -146,7 +146,7 @@
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = "Signed in as " + user.name;
+            $("who").textContent = "For teachers";
             try {
                 const rows = await summary(), t = $("counts"); t.textContent = "";
                 rows.forEach((r) => { const tr = t.insertRow(); tr.insertCell().textContent = r.label; const c = tr.insertCell(); c.className = "n"; c.textContent = r.count ? r.count + (r.count === 1 ? " item" : " items") : "none"; });

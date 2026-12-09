@@ -134,3 +134,9 @@ body.board.idle .deckpen:not([aria-pressed="true"]){opacity:0}
 .sl .sltmgo,.sl .sltmrs,.sl .sltmh .tbtns button{font:600 .66em "Instrument Sans",system-ui,sans-serif;text-align:center;border-radius:2em;padding:.3em 1.1em;cursor:pointer;background:#3e9a6a;color:#fff;border:.12em solid #3e9a6a}
 .sl .sltmrs,.sl .sltmh .tbtns button.alt{background:transparent;color:inherit;border-color:currentColor}
 .sl .slnow{display:inline-block;background:#10358a;color:#fff;font-weight:700;border-left:.22em solid #f2b33d;border-radius:.4em;padding:.02em .45em;margin:.06em 0}
+/* Dec 7: a slide with its own background covers the whole board (js/boardApp.js slFullBg); the board's own background waits underneath */
+#slideFullBg{z-index:-1;opacity:1;filter:none;background-size:cover;background-position:center;background-repeat:no-repeat}
+body.slfull #stageBg{visibility:hidden}
+/* Board view and the Remote's Board view (Spotlight): edge to edge, like a board photo (css/boardglass.css, css/spotlight.css) */
+:is(body.board,body.spotmode) #slideFullBg{position:fixed;inset:0;border-radius:0;z-index:0}
+:is(body.board,body.spotmode).slfull #stage{background:transparent!important;box-shadow:none}

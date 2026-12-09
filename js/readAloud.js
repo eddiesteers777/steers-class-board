@@ -1,0 +1,100 @@
+/* ==========================================
+   Anchor Board — read-aloud and easy-read fonts for student pages (Vault Raid, Assignments, Live notes).
+   - speakBtn(get): a speaker button that reads a problem out loud with the browser's own voice
+     (speechSynthesis; no account, nothing sent anywhere). Math is said in words (js/speakMath.js).
+   - mountReading(): one "Aa" button in the page's top bar with the reading choices:
+     font (Standard, Easy-read = Atkinson Hyperlegible Next, OpenDyslexic) and read-aloud speed.
+     Saved on this device only. The font files (fonts/, SIL Open Font License) load only once picked.
+========================================== */
+import { speakQuestion } from "./speakMath.js?v=1";
+
+const KEY = "anchorboard-reading";
+const FONTS = [["", "Standard"], ["easy", "Easy-read"], ["dys", "OpenDyslexic"]];
+const SPEEDS = [[0.8, "Slower"], [1, "Normal"]];
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: still works for this visit */ } };
+let PREF = load();
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = (paths) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = paths; return s; };
+const ICON_SPEAK = '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+const ICON_STOP = '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/>';
+
+/* ---------- fonts ---------- */
+function css() {
+    if (document.getElementById("ra-css")) return;
+    const l = document.createElement("link"); l.id = "ra-css"; l.rel = "stylesheet"; l.href = "css/readaloud.css?v=1"; document.head.append(l);
+}
+function applyFont() {
+    const h = document.documentElement;
+    h.classList.toggle("ff-easy", PREF.f === "easy"); h.classList.toggle("ff-dys", PREF.f === "dys");
+}
+
+/* ---------- speaking ---------- */
+export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+let NOW = null, NOW_T = "", TURN = 0;   // the button that is reading right now, and what it reads
+function voice() {
+    const vs = speechSynthesis.getVoices().filter((v) => /^en[-_]?US/i.test(v.lang) || /^en/i.test(v.lang));
+    return vs.find((v) => /^en[-_]?US/i.test(v.lang) && v.localService) || vs.find((v) => /^en[-_]?US/i.test(v.lang)) || vs[0] || null;
+}
+function mark(b, on) {
+    if (!b) return;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    b.replaceChildren(svg(on ? ICON_STOP : ICON_SPEAK)); b.title = on ? "Stop reading" : "Read it to me";
+}
+export function stop() { TURN++; if (canSpeak()) speechSynthesis.cancel(); const b = NOW; NOW = null; mark(b, false); }
+
+/** A speaker button. get() returns { q, choices } or a plain string. Null where the browser has no voice. */
+export function speakBtn(get) {
+    if (!canSpeak()) return null;
+    css();
+    const words = () => { const g = typeof get === "function" ? get() : get; return typeof g === "string" ? speakQuestion(g) : speakQuestion(g && g.q, g && g.choices); };
+    const b = el("button", "ra-say"); b.type = "button"; b.setAttribute("aria-label", "Read the problem out loud"); mark(b, false);
+    // The page drew the same problem again while it is being read: this button takes over as the Stop button.
+    if (NOW && !NOW.isConnected && speechSynthesis.speaking && words() === NOW_T) { NOW = b; mark(b, true); }
+    b.onclick = () => {
+        if (NOW === b) { stop(); return; }
+        stop();
+        const text = words();
+        if (!text) return;
+        const u = new SpeechSynthesisUtterance(text), v = voice();
+        if (v) u.voice = v; u.lang = (v && v.lang) || "en-US"; u.rate = +PREF.r || 1;
+        const turn = ++TURN;
+        u.onend = u.onerror = () => { if (turn === TURN && NOW) { const n = NOW; NOW = null; mark(n, false); } };
+        NOW = b; NOW_T = text; mark(b, true); speechSynthesis.speak(u);
+    };
+    return b;
+}
+
+/* ---------- the Aa menu ---------- */
+function row(label, opts, key, cur) {
+    const g = el("div", "ra-row"), name = el("span", "ra-lbl", label), seg = el("div", "ra-seg" + (key === "f" ? " ra-col" : "")); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", label);
+    opts.forEach(([v, t]) => {
+        const b = el("button", "ra-opt" + (key === "f" && v ? " ra-f-" + v : ""), t); b.type = "button"; b.setAttribute("role", "radio");
+        const on = String(cur) === String(v); b.setAttribute("aria-checked", String(on)); b.classList.toggle("on", on);
+        b.onclick = () => { PREF = { ...PREF, [key]: v }; if (!v && key === "f") delete PREF.f; save(PREF); applyFont(); [...seg.children].forEach((x) => { const o = x === b; x.classList.toggle("on", o); x.setAttribute("aria-checked", String(o)); }); };
+        seg.append(b);
+    });
+    g.append(name, seg); return g;
+}
+
+/** Adds the Aa button to the page's top bar (once). */
+export function mountReading({ speak = true, bar = document.querySelector(".pbar") } = {}) {
+    if (!bar || bar.querySelector(".ra-aa")) return;
+    css();
+    const wrap = el("div", "ra-wrap"), b = el("button", "ra-aa", "Aa"); b.type = "button";
+    b.setAttribute("aria-label", "Reading options"); b.setAttribute("aria-expanded", "false"); b.title = "Reading options";
+    const pop = el("div", "ra-pop"); pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Reading options");
+    const draw = () => {
+        pop.replaceChildren(el("b", "ra-h", "Reading"), row("Font", FONTS, "f", PREF.f || ""));
+        if (speak && canSpeak()) pop.append(row("Read-aloud speed", SPEEDS, "r", +PREF.r || 1), el("p", "ra-tip", "Tap the speaker on a problem to hear it."));
+    };
+    const close = () => { pop.hidden = true; b.setAttribute("aria-expanded", "false"); };
+    b.onclick = (e) => { e.stopPropagation(); if (pop.hidden) { draw(); pop.hidden = false; b.setAttribute("aria-expanded", "true"); } else close(); };
+    document.addEventListener("click", (e) => { if (!pop.hidden && !wrap.contains(e.target)) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { close(); b.focus(); } });
+    wrap.append(b, pop); bar.append(wrap);
+}
+
+if (typeof document !== "undefined") { if (PREF.f) css(); applyFont(); }
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => { if (canSpeak()) speechSynthesis.cancel(); });

@@ -54,7 +54,7 @@ for (const [cls, n] of sets) for (const levels of ["sub", "mixed", "stretch"]) f
 }
 // Phase 7A (Dec 4): every 7th and 8th standard that needs no picture has fresh numbers too
 const S7 = ["7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.10", "7.11", "7.12", "7.13", "7.14", "7.15", "7.16", "7.17", "7.20", "7.21", "7.22"], S8 = ["8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "8.10", "8.11", "8.12", "8.13", "8.14", "8.15", "8.16", "8.17", "8.18", "8.19", "8.20", "8.21", "8.22", "8.23", "8.24", "8.25", "8.27", "8.28", "8.30"];   // Phase 7B: every standard but the explain ones (7.18, 7.19, 8.26, 8.29)
-assert.deepEqual(G.freshStdsFor("7th"), S7); assert.deepEqual(G.freshStdsFor("8th"), S8); assert.deepEqual(G.freshStdsFor("8th-acc"), [...S8, "Alg I.11", "Alg I.13"]);
+assert.deepEqual(G.freshStdsFor("7th"), S7); assert.deepEqual(G.freshStdsFor("8th"), S8); assert.deepEqual(G.freshStdsFor("8th-acc"), [...S8, ...["1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"].map((n) => "Alg I." + n)]);   // Phase 7C, first half
 const a = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "x" }), b = G.freshQuestions({ codes: ["7.5"], n: 4, levels: "sub", seed: "y" });
 if (a.map((x) => x.q).join() === b.map((x) => x.q).join()) bad.push("Make another gives the same numbers");
 // Phase 6b: picture questions in sets: on by default, off with pics: false, always multiple choice, the picture whole

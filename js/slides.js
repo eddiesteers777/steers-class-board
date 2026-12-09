@@ -14,6 +14,7 @@
      th  the theme its glass blocks wear: { c, f, o, r } from js/panelStyle.js (color, finish, how solid, corners).
          None: "Match my panels", the frosted glass of Spotlight's own panels (Nov 26)
      gd  the grid it was made from (GRIDS), so the Grid menu can show it
+     kl  keep this look: Look > Week mix never changes its background or theme (Dec 6)
      pn  panels Spotlight opens when it reaches this slide: { tm: timer seconds, tg: learning target, ag: agenda } (Nov 24)
      bg.t  "board" (the board's own look) | "color" (c) | "grad" (g) | "photo" (ph); bg.p a paper pattern over a color or gradient
            ph: a photo from the board's photo library (js/panels.js LOOK_PHOTOS, "ph-..."), or "pd-..." for a new one each day (Dec 6)
@@ -427,6 +428,7 @@ export function cleanSlide(o) {
     (Array.isArray(o.els) ? o.els : []).forEach((x) => { const e = cleanEl(x); if (e && s.els.length < MAX_ELS) { if (seen.has(e.id)) e.id = newId("e"); seen.add(e.id); s.els.push(e); } });
     const nt = str(o.nt, MAX_NOTES); if (nt.trim()) s.nt = nt;
     if (o.hide === true) s.hide = true;
+    if (o.kl === true) s.kl = true;   // "keep this look": Week mix leaves it as it is (Dec 6)
     const pn = cleanPanels(o.pn); if (pn) s.pn = pn;
     const th = cleanTheme(o.th); if (th) s.th = th;
     if (GRIDS.some((g) => g[0] === o.gd)) s.gd = o.gd;

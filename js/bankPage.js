@@ -190,7 +190,7 @@ const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
     uid = user.uid || "";
-    $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     status(demo ? "This device only" : "Live", "ok");
     rebuild(); drawClaude();
     loadStdBank().then((list) => { SB = list; rebuild(); });

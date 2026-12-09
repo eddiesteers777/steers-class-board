@@ -14,7 +14,7 @@
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=60">
     <link rel="stylesheet" href="css/console.css?v=72">
-    <link rel="stylesheet" href="css/tracker.css?v=11">
+    <link rel="stylesheet" href="css/tracker.css?v=12">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
@@ -22,7 +22,7 @@
 <body class="console page tkpage">
     <header class="tk-top">
         <div class="tk-toprow">
-            <a class="tk-brand" href="index.html" aria-label="Anchor Board home"><img src="brand/logo.svg" alt=""><span><b>Class Tracker</b><small id="who">Only you see this</small></span></a>
+            <a class="tk-brand" href="index.html" title="Anchor Board home"><img src="brand/logo.svg" alt=""><span><b>Class Tracker</b><small id="who">Only you see this</small></span></a>
             <span class="live" id="status" role="status">Connecting…</span>
             <button class="tk-icon" id="tagsBtn" type="button" aria-label="Edit tags" title="Edit tags"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
         </div>
@@ -30,7 +30,7 @@
         <div class="tk-summary" id="summary" aria-live="polite"></div>
         <div class="tk-outs" id="outNow" hidden aria-label="Out of the room"></div>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <nav class="tk-views" id="views" aria-label="View">
         <button type="button" data-v="class">Class</button>
         <button type="button" data-v="pick">Pick</button>
@@ -71,7 +71,7 @@
             <button class="tk-primary big" id="tagsSave" type="button">Save tags</button>
         </div>
     </dialog>
-    <script type="module" src="js/trackPage.js?v=11"></script>
+    <script type="module" src="js/trackPage.js?v=12"></script>
     <script src="js/offline.js?v=1" defer></script>
 </body>
 </html>
