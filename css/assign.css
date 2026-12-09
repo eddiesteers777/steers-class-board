@@ -423,3 +423,9 @@ html[data-mode="dark"] .btn.asDanger{background:rgba(201,67,75,.18)!important;co
 .asChip.s-del{background:#FFF3F3;color:#8A1C24;border-color:#E8A3A8}
 html[data-mode="dark"] .asAsk{background:#3A1418;border-color:#7A2B33;color:#FFE5E7}
 html[data-mode="dark"] .asAsk .asField span{color:#FFE5E7}
+/* Dec 9: "+ Another" / "+ Like this" on a quiz or test, and the new question's flash */
+.asLikeB{white-space:nowrap}
+.asStd.in .asStdB{flex-wrap:wrap;justify-content:flex-end}
+.asSk.asJust{animation:asJust 2.2s ease-out}
+@keyframes asJust{0%{box-shadow:0 0 0 3px var(--k-warn-line,#F2B33D);background:var(--k-warn-bg,#FFF6DF)}70%{box-shadow:0 0 0 3px var(--k-warn-line,#F2B33D);background:var(--k-warn-bg,#FFF6DF)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.asSk.asJust{animation:none;outline:3px solid var(--k-warn-line,#F2B33D)}}

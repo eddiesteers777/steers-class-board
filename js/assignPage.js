@@ -26,6 +26,7 @@ import qrcode from "./vendor/qrcode.js?v=1";
 import * as W from "./padWork.js?v=1";
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
+import * as Like from "./assignLike.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -34,7 +35,8 @@ const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigure
 const short = (t, n = 90) => (t && t.length > n ? t.slice(0, n - 1).trim() + "…" : t || "");
 /** Dec 5 (formatting audit): a skill's name for the teacher's screens. Names made from the bank were cut with "…"
     ("8.9 Understand that a l…"); those show the whole standard instead. A name the teacher typed stays as it is. */
-const skillName = (d, sk) => { const n = (sk && sk.name) || ""; if (!/…$/.test(n) || !sk.std) return n; const info = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((x) => x.code === sk.std); return info ? sk.std + " " + info.text : n; };
+const skillName = (d, sk) => { const n = (sk && sk.name) || ""; if (!/…$/.test(n) || !sk.std) return n; const info = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((x) => x.code === sk.std); const no = n.startsWith(sk.std + " (") ? (n.slice(sk.std.length).match(/^ \(\d+\)/) || [""])[0] : "";   // Dec 9: keep "(2)" from + Another
+    return info ? sk.std + no + " " + info.text : n; };
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-asg-" + k); localStorage.setItem("anchorboard-asg-" + k, v); } catch (e) { return null; } return null; };
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const fmtWhen = (ms) => { if (!ms) return ""; const d = new Date(ms); return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
@@ -483,7 +485,10 @@ export async function mountAssign() {
                     else t.append(el("small", "asFresh asNoFresh", "Bank problems only (no fresh numbers for this standard yet)"));   // Dec 5 audit: every row says which it is
                     const b = el("div", "asStdB");
                     b.append(btn("btn ghost sm", "Preview", () => preview({ k: "pv", name: s.code + " " + short(s.text, 50), std: s.code, pool: pool.map(C.cleanItem), gen: d.type === "practice" ? gen : [], mix: gen.length && d.type === "practice" ? "mix" : "bank" })));
-                    b.append(btn("btn" + (have ? " ghost" : "") + " sm", have ? "Added ✓" : "Add", () => { if (have) return; addSkill(d, Object.assign({ src: "bank:" + s.code, name: s.code + " " + short(s.text.split(/[,;.:]/)[0], 70), std: s.code, pool: pool.map(C.cleanItem) }, gen.length ? { gen, mix: pool.length ? (C.isTest(d.type) ? "bank" : "mix") : "fresh" } : {})); }));
+                    const many = have ? Like.countFor(d.skills, "bank:" + s.code) : 0;
+                    b.append(btn("btn" + (have ? " ghost" : "") + " sm", have ? (many > 1 ? many + " added ✓" : "Added ✓") : "Add", () => { if (have) return; addSkill(d, Object.assign({ src: "bank:" + s.code, name: s.code + " " + short(s.text.split(/[,;.:]/)[0], 70), std: s.code, pool: pool.map(C.cleanItem) }, gen.length ? { gen, mix: pool.length ? (C.isTest(d.type) ? "bank" : "mix") : "fresh" } : {})); }));
+                    // Dec 9 (Eddie): on a quiz or test, one more question on this standard, with no repeat problems
+                    if (have && C.isTest(d.type)) { const ab = btn("btn sm asLikeB", "+ Another", () => { const sib = Like.siblingsOf(d.skills, "bank:" + s.code); likeThis(d, sib[sib.length - 1].k); }); ab.title = "Add one more " + s.code + " question, a different problem"; ab.setAttribute("aria-label", "Add another " + s.code + " question"); b.append(ab); }
                     row.append(t, b); ul.append(row);
                 });
                 if (!ul.childNodes.length) ul.append(el("p", "asNote", "No standard matches. Try a code like 8.5 or a word like slope."));
@@ -502,19 +507,19 @@ export async function mountAssign() {
         const inn = el("div", "asIn"); inn.append(el("h3", null, "In this " + C.TYPES[d.type].word + " (" + d.skills.length + ")"));
         if (!d.skills.length) inn.append(el("p", "asNote", "Nothing yet. Add a standard on the left."));
         d.skills.forEach((sk, k) => {
-            const r = el("div", "asSk");
+            const r = el("div", "asSk" + (S.justAdded && S.justAdded === sk.k ? " asJust" : ""));
             const nm = el("input", "asSkName"); nm.value = sk.name; nm.maxLength = 80; nm.setAttribute("aria-label", "Skill name"); nm.oninput = () => { sk.name = nm.value; };
             const fr = d.type === "practice" && (sk.gen || []).length && sk.pin < 0;
             // Dec 4 Phase 2: a quiz or test question can use fresh numbers: one problem type for everyone, each student's own numbers
             const tf = C.isTest(d.type) && (sk.gen || []).length && sk.pin < 0, tfOn = tf && (sk.mix === "fresh" || !sk.pool.length);
             if (tf && !sk.pool.length) sk.mix = "fresh";
             const tname = tfOn ? ((templatesFor(sk.std).find((t) => t.id === sk.gen[C.testFreshType(sk)]) || {}).name || "") : "";
-            const meta = el("small", null, (sk.std ? "Standard " + sk.std + " · " : "") + (sk.pin >= 0 ? "1 problem for everyone" : tfOn ? "✦ Fresh numbers: every student gets \u201c" + tname + "\u201d with their own numbers" : fr && sk.mix === "fresh" ? "fresh numbers only" : sk.pool.length + " problems" + (fr && sk.mix !== "bank" ? " + fresh numbers" : "")));
+            const meta = el("small", null, (sk.std ? "Standard " + sk.std + " · " : "") + (sk.pin >= 0 ? "1 problem for everyone" : tfOn ? "✦ Fresh numbers: every student gets \u201c" + tname + "\u201d with their own numbers" : fr && sk.mix === "fresh" ? "fresh numbers only" : sk.pool.length + " problems" + (fr && sk.mix !== "bank" ? " + fresh numbers" : "") + (C.isTest(d.type) && sk.src && Like.countFor(d.skills, sk.src) > 1 && !Like.mayRepeat(d.skills, sk.src) ? ", none shared with its other " + (sk.std || "") + " questions" : "")));
             const ctl = el("div", "asSkCtl");
             if (tf) {
                 const l = el("label", "asMini asMix"), sel = el("select"); l.append(el("span", null, "Problem"));
                 [["bank", "Bank"], ["fresh", "Fresh numbers"]].forEach(([v, t]) => { if (v === "bank" && !sk.pool.length) return; const o2 = el("option", null, t); o2.value = v; o2.selected = (tfOn ? "fresh" : "bank") === v; sel.append(o2); });
-                sel.onchange = () => { sk.mix = sel.value; draw(); }; l.append(sel); ctl.append(l);
+                sel.onchange = () => { sk.mix = sel.value; if (d.status === "draft" && sk.src) d.skills = Like.redeal(d.skills, sk.src); draw(); }; l.append(sel); ctl.append(l);
                 if (tfOn && sk.gen.length > 1) {
                     const l2 = el("label", "asMini asMix"), s2 = el("select"); l2.append(el("span", null, "Type"));
                     sk.gen.forEach((id, j) => { const t = templatesFor(sk.std).find((x) => x.id === id); const o2 = el("option", null, t ? "L" + t.lvl + " · " + t.name + (t.pic ? " (picture)" : "") : id); o2.value = String(j); o2.selected = C.testFreshType(sk) === j; s2.append(o2); });
@@ -532,10 +537,22 @@ export async function mountAssign() {
             ctl.append(btn("btn ghost sm", "Preview", () => preview(sk, k)));
             if (k > 0) ctl.append(btn("btn ghost sm", "↑", () => { d.skills.splice(k - 1, 0, d.skills.splice(k, 1)[0]); draw(); }));
             ctl.append(btn("btn ghost sm asRm", "Remove", () => { d.skills.splice(k, 1); draw(); }));
-            r.append(nm, meta, ctl); inn.append(r);
+            if (C.isTest(d.type)) { const lb = btn("btn ghost sm asLikeB", "+ Like this", () => likeThis(d, k)); lb.title = "One more question like this: same standard, points and settings, a different problem"; lb.setAttribute("aria-label", "Add another question like " + sk.name); ctl.insertBefore(lb, ctl.querySelector(".asRm")); }
+            r.append(nm, meta, ctl);
+            if (C.isTest(d.type) && sk.src && sk.mix !== "fresh" && !(sk.pin >= 0) && Like.mayRepeat(d.skills, sk.src)) r.append(el("small", "asWarn", "Not enough " + (sk.std || "") + " bank problems to give each question its own: a student could see one twice. Try Fresh numbers on one."));
+            inn.append(r);
         });
         box.append(pick, inn);
         return box;
+    }
+    /** Dec 9 (Eddie): "+ Another" / "+ Like this" on a quiz or test: one more question like skills[k], then point at it. */
+    function likeThis(d, k) {
+        const src = d.skills[k]; if (!src) return;
+        const out = Like.addLike(d.skills, k, () => "s" + uidOf(), d.status !== "draft" && !!d.code); if (!out) return;
+        const nu = out.skills[out.at];
+        if ((nu.gen || []).length) nu.ft = C.testFreshType(src);   // same problem type as the one it copies, new numbers
+        d.skills = out.skills; S.justAdded = nu.k; draw();
+        const row = document.querySelector(".asSk.asJust"); if (row) { row.scrollIntoView({ block: "nearest", behavior: "smooth" }); setTimeout(() => { if (S.justAdded === nu.k) { S.justAdded = ""; row.classList.remove("asJust"); } }, 2200); }
     }
     function mini(label, v, min, max, fn) { const l = el("label", "asMini"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
     function addSkill(d, sk) { d.skills.push(Object.assign({ k: "s" + uidOf(), w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); draw(); }
