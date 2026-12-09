@@ -128,3 +128,9 @@
 .dform:has(.pachoices.mc){flex-direction:column;align-items:stretch;flex-wrap:nowrap}
 .dform:has(.pachoices.mc)>.pbtn{align-self:flex-start}
 @media (max-width:560px){.dform:has(.pachoices.mc)>.pbtn{align-self:stretch}}
+
+/* Dec 9 (Eddie): start test corrections right from the finished test */
+.dfixgo{display:flex;flex-direction:column;gap:6px;margin:14px 0;padding:14px 16px;border-radius:14px;border:2px solid var(--k-warn-bd,#F2B33D);background:var(--k-warn-bg,#FFF8E6)}
+.dfixgo b{font-size:1.05rem}
+.dfixgo span{color:var(--c-mute,#4A5872)}
+.dfixgo .pbtn{align-self:flex-start;margin-top:4px}

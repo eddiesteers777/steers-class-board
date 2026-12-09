@@ -181,9 +181,26 @@ export function estimateMins(def) {
 }
 /** What a student's device may read: the title, the names to pick from and the problems.
     Practice and corrections carry the key (instant feedback needs it on the device). Quizzes and tests never do. */
-export function publicDoc(def, names, owner) {
-    const o = Object.assign({}, DEFAULTS, def.opts || {}), keyed = !isTest(def.type);
+/** Dec 9 (Eddie): test corrections made ahead of time, with the test. Their public doc carries no key and no templates;
+    each student's own missed questions (with the key) go to asg/{code}/r/{guest} once the teacher's page has graded
+    their test, so a period still taking the test never has the answers. */
+export const fixAhead = (def) => !!(def && def.type === "fix" && def.fix && def.fix.auto);
+/** One skill as a student's device sees it. keyed: with the answers, steps and fresh-number templates. */
+function skillPub(def, sk, keyed) {
+    const o = Object.assign({}, DEFAULTS, def.opts || {});
     const item = (x) => { const it = { q: x.q, ch: x.ch && x.ch.length >= 2 ? x.ch : [], b: boxOf(x) }; if (keyed) { it.a = x.a; it.al = x.al || []; it.st = stepsOf(x); } return it; };
+    return { k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
+        gen: keyed && ((def.type === "practice" && sk.mix !== "bank") || def.type === "fix") ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" };
+}
+/** A student's own corrections, for corrections made ahead: the questions they missed (their exact problem first),
+    their test grade, and just those skills with the key. mine: one entry of missedByStudent, or null (nothing missed). */
+export function fixDoc(def, mine, now = Date.now()) {
+    if (!mine) return { q: [], i: [], at: now };
+    const sk = {}; mine.q.forEach((k) => { if (def.skills[k]) sk[k] = skillPub(def, def.skills[k], true); });
+    return { q: mine.q.slice(), i: mine.i.slice(), g: mine.g, of: mine.of, sk, at: now };
+}
+export function publicDoc(def, names, owner) {
+    const o = Object.assign({}, DEFAULTS, def.opts || {}), keyed = !isTest(def.type) && !fixAhead(def), ahead = fixAhead(def);
     return {
         owner, kind: "asg", v: 1, title: clip(def.title, 80), type: def.type, status: def.status === "open" ? "open" : "closed",
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
@@ -192,9 +209,9 @@ export function publicDoc(def, names, owner) {
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "", live: liveClean(def.live),
-        skills: (def.skills || []).map((sk) => ({ k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
-            gen: (def.type === "practice" && sk.mix !== "bank") || def.type === "fix" ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" })),
-        fix: def.type === "fix" ? (def.fix || {}) : null,
+        skills: (def.skills || []).map((sk) => skillPub(def, sk, keyed)),
+        fix: def.type === "fix" ? (ahead ? { auto: 1, test: def.fix.test || "" } : (def.fix || {})) : null,
+        fx: isTest(def.type) && def.fixCode ? String(def.fixCode) : "",
         paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: def.pov || {} } : null,
         fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
