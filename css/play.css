@@ -566,3 +566,24 @@ body.qmode .pmain{flex:1;min-height:0;padding:0 10px 10px}
 .pq .fig-lg,.pq .fig-scatter,.pq .fig-angle{width:min(100%,36vh)!important}
 .pq .fig-nline,.pq .fig-dots,.pq .fig-box{width:min(100%,30em)!important}
 .presq .fig{display:block;max-width:14em;margin:.3em 0}
+
+/* Bronze / Silver / Gold (Dec 6): pick the next question's medal */
+.pmedrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;width:100%;margin:14px 0}
+.pmedbtn{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:150px;padding:16px 8px;border-radius:18px;border:2px solid transparent;font:inherit;cursor:pointer;color:var(--navy);touch-action:manipulation}
+.pmedbtn:disabled{opacity:.55;cursor:default}
+.pmedbtn .pmedic{font-size:2.6rem;line-height:1}
+.pmedbtn b{font-size:1.25rem}
+.pmedbtn small{font-size:.9rem;opacity:.8}
+.pmedbtn .pmedc{margin-top:4px;font-weight:800;font-size:1rem;background:rgba(255,255,255,.7);border-radius:999px;padding:3px 12px}
+.pmedbtn.m1{background:linear-gradient(180deg,#F6E1CC,#E8C29E);border-color:#C98B55}
+.pmedbtn.m2{background:linear-gradient(180deg,#F1F4F8,#D5DCE6);border-color:#9AA6B8}
+.pmedbtn.m3{background:linear-gradient(180deg,#FFF0C2,#F2C75C);border-color:#C98F1F}
+.pmedbtn:hover:not(:disabled){filter:brightness(1.04)}
+.pchip.pmed.m1{background:#F6E1CC;color:#6B3E12}
+.pchip.pmed.m2{background:#E6EAF0;color:#334155}
+.pchip.pmed.m3{background:#FFE9A8;color:#6B4A00}
+@media (prefers-reduced-motion:no-preference){.pmedbtn{transition:transform .2s}.pmedbtn:active:not(:disabled){transform:scale(.97)}}
+
+/* Teams (Dec 6) */
+.pteam{margin:0 0 10px;padding:8px 14px;border-radius:999px;background:var(--light);color:var(--navy);font-weight:700;text-align:center}
+.pstat.team b{white-space:nowrap}

@@ -9,7 +9,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 import { STD_EXAMPLES } from "../data/stdExamples.js?v=1";
 import { STD_NOTES } from "../data/stdNotes.js?v=3";
 import { contentOf, loadContent, fx } from "./stdContent.js?v=2";
-import { rich } from "./weekSheets.js?v=68";
+import { rich } from "./weekSheets.js?v=69";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 const $ = (id) => document.getElementById(id);
@@ -152,5 +152,5 @@ await draw(start);
 const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
 const user = await store.ready();
 if (!user) location.replace("login.html");
-else { $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name; status(demo ? "This device only" : "Ready", "ok"); }
+else { $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers"; status(demo ? "This device only" : "Ready", "ok"); }
 

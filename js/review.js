@@ -14,13 +14,13 @@ import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml,
 import { closeoutItems, drawCloseout } from "./closeout.js?v=4";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=4";
-import { bankFor, openBankPicker } from "./bankPick.js?v=5";
+import { bankFor, openBankPicker } from "./bankPick.js?v=6";
 import { STANDARDS } from "../data/standards.js?v=60";
-import { allPapers } from "./weekPapers.js?v=8";
-import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=10";
+import { allPapers } from "./weekPapers.js?v=9";
+import { printPapers, saveToDrive, wordFiles } from "./weekPack.js?v=11";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
-import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=11";
+import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=12";
 import { taughtDays, papersOf, keptIds, mergeWeek, redoWords, liveNotes, DAYS as RDAYS } from "./replan.js?v=1";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -282,7 +282,7 @@ async function replan() {
     if (rpBusy || !week || !plan) return; rpBusy = true; rpNote = "Building from your plan…"; drawActions();
     const school = (plan.days || []).map((d) => !!(d && d.school)), taught = rpTaught.slice(), keep = Object.assign({}, rpKeep);
     try {
-        const S = await import("./siteWeek.js?v=10");
+        const S = await import("./siteWeek.js?v=11");
         const r = await S.buildWeekFromPlan(Object.assign({ id }, plan), { avoid: keptIds(week, taught, keep) });
         const before = week; week = mergeWeek(week, r.week, taught, keep);
         rpNote = "Saving…"; drawActions();
@@ -668,7 +668,7 @@ function emptyState() {
 async function buildOnSite(btn) {
     if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
     try {
-        const S = await import("./siteWeek.js?v=10"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        const S = await import("./siteWeek.js?v=11"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
         week = r.week; await saveWeek(); draw();
         status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
     } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }
@@ -735,7 +735,7 @@ function openWeek(wid) {
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else {
-    $("who").textContent = demo ? "This device only, nothing is saved" : (user.name ? "Signed in as " + user.name : "Signed in");
+    $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
     status(demo ? "This device only" : "Live", "ok"); uid = user.uid || "";
     if (store.rooms && uid && store.rooms.watchAll) store.rooms.watchAll("teacher/" + uid + "/bank", (docs) => { bank = docs.flatMap((d) => (d.data && d.data.items) || []); if (week && !dirty) drawChecks(); }, () => {});
     store.watch("rosters/all", (s) => { if (s.pending) return; const p = (s.exists && s.data && s.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k]; }); if (week && !paperBusy) drawPaper(); }, () => {});

@@ -26,9 +26,12 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import { createStudentPad } from "./studentPad.js?v=3";
+import * as CK from "./choiceKey.js?v=1";
+import { createStudentPad } from "./studentPad.js?v=4";
 import * as PC from "./pushCore.js?v=13";
 import { toolDuo } from "./followDuo.js?v=1";
+import { mountReading } from "./readAloud.js?v=1";
+mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
 const app = initializeApp(firebaseConfig, "play");
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
@@ -134,9 +137,11 @@ function send(data) {
 function bar() {
     const s = $("stats"), m = ST.me;
     if (!m || !m.nm || !ST.room) { s.hidden = true; return; }
-    s.hidden = false; s.textContent = "";
+    s.hidden = false;
     // One live pill: a green dot (connected), the name, and what is open now.
     const ci = mineCi(), now = ci ? (ci.ex ? PC.TOOL_NAMES[ci.tool] || "Tool" : ci.wb ? "Whiteboard" : "Check-in " + ci.n) : phase() === "steps" ? "Show Steps" : "Following along";
+    const bk = m.nm + "|" + now + "|" + !!ci; if (s.dataset.k === bk && s.firstChild) return;   /* same pill: leave it, so the dot doesn't restart */
+    s.dataset.k = bk; s.textContent = "";
     const pill = el("span", "lnpill" + (ci ? " busy" : "")); pill.setAttribute("aria-label", m.nm + ", " + now);
     pill.append(el("i", "lndot"), el("b", null, m.nm), el("span", "lnnow", now)); s.append(pill);
 }
@@ -175,7 +180,9 @@ function phase() {
 }
 function draw(force) {
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
-    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [r.names && r.names.length, r.taken, r.now, ci, r.title, r.stp && r.stp.n, r.lad], m && [m.nm, m.got, m.fb, m.cin, m.st, m.fl, m.ld], ST.fillBusy, ST.ladBusy]);
+    /* Only what this screen shows. Classmates joining (taken) and the teacher's Next (now) used to rebuild every page: a blink, a jump to the top, and a fresh tool. */
+    const nameSt = ph === "name" || ph === "joining";
+    const k = JSON.stringify([ph, ST.err, ST.busy, ST.code, ST.help, ST.sentQ, ST.tab, r && [nameSt ? [r.mode, r.per, r.names, r.taken] : 0, ph === "follow" ? r.now : 0, ci, r.title, r.stp && r.stp.n, r.lad], m && [m.nm, m.got, m.fb, m.cin, m.st, m.fl, m.ld], ST.fillBusy, ST.ladBusy]);
     if (k === sig && !force) return;
     // Keep the pad and the typed answer while the same check-in stays on screen.
     const sameCi = !force && ph === "ci" && $("padhost") && +$("padhost").dataset.q === ci.n && ($("padhost").dataset.tool || "") === (ci.tool || "");
@@ -193,8 +200,15 @@ function draw(force) {
         const nk = "s" + r.stp.n; if (ST.seenNew !== nk) { fresh = !!ST.seenNew; if (fresh) arrived("Show Steps"); ST.seenNew = nk; }
     } else if (ph === "follow" && !ST.seenNew) ST.seenNew = "-";
     const ae = document.activeElement; ST.refocus = ae && ae.dataset && ae.dataset.bi != null ? +ae.dataset.bi : -1;
-    const main = $("main"); main.textContent = "";
+    const main = $("main"), keepY = ph === lastPh && !fresh ? window.scrollY : -1; lastPh = ph;
+    main.style.minHeight = keepY > 0 ? main.offsetHeight + "px" : ""; main.textContent = "";
     const card = el("section", "pcard" + (fresh ? " lnfresh" : "")); main.append(card);
+    paint(card, ph, r, m, ci);
+    /* Same screen, new words: stay where the student was reading. */
+    if (keepY > 0) { main.style.minHeight = ""; if (Math.abs(window.scrollY - keepY) > 1) window.scrollTo(0, keepY); }
+}
+let lastPh = "";
+function paint(card, ph, r, m, ci) {
     if (ph === "code") return codeStep(card);
     if (ph === "gone") { card.append(el("h1", null, "Live notes are over"), el("p", "plead", "Nice work today. You can close this tab.")); return; }
     if (ph === "wait") { card.classList.add("lnwait"); card.append(el("div", "lnpulse"), el("h1", null, "Waiting for your teacher"), el("p", "plead", "Keep this page open. You'll join as soon as live notes start."), el("p", "pnote", "Code " + ST.code), btn("pbtn ghost", "Use a different code", () => { stopAll(); ST.code = ""; ST.waiting = false; store.set("code", ""); draw(true); })); return; }
@@ -386,7 +400,7 @@ function voteView(card, ci) {
 }
 function castVote(ci, c) {
     ST.vote = c; ST.err = "";
-    send({ a: { n: Date.now(), q: ci.n, t: String(c).slice(0, 80) } }).then((ok) => { if (ok && ST.sure) send({ k: { n: Date.now(), to: "sure", g: String(ST.sure) } }); });
+    send({ a: { n: Date.now(), q: ci.n, t: CK.sendText(c, ci.ch) } }).then((ok) => { if (ok && ST.sure) send({ k: { n: Date.now(), to: "sure", g: String(ST.sure) } }); });
     draw(true);
 }
 const goLabel = (ci) => ci.wb ? "Send to my teacher" : "Submit";

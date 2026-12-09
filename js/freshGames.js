@@ -7,7 +7,7 @@
    Phase 6b (Dec 4): the picture types too (js/freshPics.js, through js/freshAll.js): a graph or number line in the question,
    always with its four choices. o.pics = false leaves them out.
 ========================================== */
-import { templatesFor, build, isPic } from "./freshAll.js?v=3";
+import { templatesFor, build, isPic } from "./freshAll.js?v=4";
 import { STANDARDS } from "../data/standards.js?v=60";
 
 /** Writing to what a student types: {2/3} -> 2/3, 4{2/3} -> 4 2/3, § -> $ (as js/maker.js fromBank does). */

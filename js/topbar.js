@@ -24,6 +24,7 @@
         games: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         plan: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
         library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+        grades: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12M15 9v12"/>',
         students: '<path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/>',
         seats: '<rect x="3" y="3" width="18" height="3" rx="1"/><rect x="4" y="10" width="6" height="4" rx="1"/><rect x="14" y="10" width="6" height="4" rx="1"/><rect x="4" y="17" width="6" height="4" rx="1"/><rect x="14" y="17" width="6" height="4" rx="1"/>',
         rosters: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -48,7 +49,8 @@
             ["lesson.html", "Quick lesson", I.lesson, []], ["sub.html", "Sub view", I.sub, []], ["games.html", "Game Library", I.games, ["bingo.html", "maker.html"]]]],
         ["Plan", [["plan.html", "Plan", I.plan, ["review.html", "builder.html", "planner.html", "standards.html", "timeline.html", "bank.html", "walk.html"]],
             ["library.html", "Library", I.library, []]]],
-        ["Track", [["progress.html", "Students", I.students, ["profiles.html", "grades.html", "assign.html", "data.html", "work.html", "catchup.html", "fluency.html"]],
+        ["Track", [["progress.html", "Students", I.students, ["profiles.html", "assign.html", "data.html", "work.html", "catchup.html", "fluency.html"]],
+            ["grades.html", "Grades", I.grades, []],
             ["seats.html", "Seating Charts", I.seats, []], ["rosters.html", "Rosters", I.rosters, []]]]
     ];
     var inCard = {};

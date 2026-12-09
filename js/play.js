@@ -14,11 +14,15 @@ import { firebaseConfig } from "./firebaseConfig.js?v=3";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
+import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
+import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
+import * as RA from "./readAloud.js?v=1";
+RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
 const app = initializeApp(firebaseConfig, "play");
@@ -111,7 +115,7 @@ const ST = {
     step: "code",        // code → name → vault → (playing)
     pick: null,          // { ni } or { nm } while joining
     view: "q",           // q (question) · fb (answer result) · targets · guess
-    sentQ: -1, sentK: 0, coins: null, picks: {}, pickErr: false, opened: {}, seenBlock: 0, target: "", guess: "", vault: "", typed: "", err: "", seenHit: 0, busy: false,
+    sentQ: -1, sentN: 0, nkMsg: null, sentK: 0, coins: null, picks: {}, pickErr: false, opened: {}, seenBlock: 0, target: "", guess: "", vault: "", typed: "", err: "", seenHit: 0, busy: false,
     skin: null, skinsSeen: null, skinFb: "", newSkin: -1, back: "q", lastBonus: null, lastStatus: "", endSnd: false,
 };
 let unsubRoom = null, unsubMe = null, sig = "";
@@ -217,6 +221,8 @@ async function join(code) {
             else if (d.fb.step && !d.fb.ok) ST.sentQ = -1;   // step help: they stay on the question (the step pops up on the right)
             else { ST.view = "fb"; ST.sentQ = -1; if (!d.fb.retry) pad.clear(); }   // a second try keeps the work
         }
+        /* Dec 7: the game couldn't take this answer (paused, the two-miss wait, the question moved on): say why at once, not after 10 s of "Checking…". */
+        if (ST.view === "q" && ST.sentQ >= 0 && d.nk && +d.nk.n === ST.sentN) { ST.sentQ = -1; ST.nkMsg = { why: String(d.nk.why || ""), at: Date.now() }; notices(d); draw(true); return; }
         // Step help: a new step (after a miss, or by itself when they've been stuck a while) pops up on the right, open.
         if (d.fb && d.fb.step && !d.fb.ok && d.fb.t !== ST.stepT && d.q && d.q.n === d.fb.q) {
             ST.stepT = d.fb.t; ST.stepInk = pad.len(); ST.stepNew = { kind: d.fb.kind, at: Date.now() };
@@ -231,6 +237,7 @@ async function join(code) {
 }
 function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
+    if (data && data.a) { ST.sentN = +data.a.n; ST.nkMsg = null; }
     return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {
         ST.busy = false; ST.sentQ = -1; ST.sentK = 0;
         ST.err = (e && e.code) === "permission-denied" ? "The game isn't taking answers right now." : "That didn't send. Check the Wi-Fi and try again.";
@@ -290,8 +297,8 @@ const pad = (() => {
         strokes.forEach((s) => {
             ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.globalAlpha = s.h ? 0.35 : 1;
             ctx.setLineDash(s.ring ? [14, 10] : []);
-            ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-            if (s.p.length === 1) ctx.lineTo(s.p[0][0] + 0.1, s.p[0][1]); ctx.stroke();
+            if (s.ring) { ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath(); s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); return; }   // a dashed ring stays as it was
+            drawInk(ctx, { pts: s.p, w: s.w, kind: s.e ? "eraser" : s.h ? "hi" : "pen", done: s !== cur, color: s.c, key: s, sig: W + "x" + H + "|" + s.p.length });   // Dec 8: smooth ink (js/inkSmooth.js)
         });
         ctx.setLineDash([]); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     }
@@ -366,7 +373,7 @@ const pad = (() => {
         canvas.onpointerup = canvas.onpointercancel = () => {
             if (!cur) return;
             if (cur.ring) { const ring = cur; cur = null; circled(ring); return; }
-            cur = null; dirty = true;
+            cur = null; dirty = true; paint();
         };
         mp = createMathPad(host, canvas, { change: snap, commit: saved, onMode: () => retool() });
         mp.setItems(items); host.append(rail());
@@ -857,6 +864,7 @@ function stats() {
     const was = ST.coins; ST.coins = m.c;
     chip("Name", m.nm); s.lastChild.lastChild.prepend(buddyEl(myLook(m), { face: true, size: 22 })); const fog = fogged(m); ST.fogOn = fog;
     if (m.pf) chip("Level", String(m.pf.lv), "lvl");
+    if (m.tm) { chip("Team", m.tm.ic + " " + m.tm.nm + (m.status !== "lobby" ? " · " + m.tm.c : ""), "team"); const c = s.lastChild; c.title = m.tm.mates.length ? "With " + m.tm.mates.join(", ") : "Just you so far"; }
     chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h)); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : "");
     const t = el("span", "pstat"); t.append(el("small", null, "Time"), el("b", null, "")); t.id = "ptime"; s.append(t); tickTime();
     if (!(ST.room && ST.room.snd === false)) {
@@ -893,7 +901,7 @@ function draw(force) {
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";
-    const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
+    const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.sentM, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.tm ? [m.tm.nm, m.tm.mates.join()] : 0, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
     if (k === sig && !force) return;
     // Keep the pad (and anything typed) while the same question stays on screen.
     const cq = curQ(m), sameQ = !force && ST.step === "play" && ST.view === "q" && cq && document.getElementById("padhost") && +$("padhost").dataset.q === cq.n && !ST.roomGone;
@@ -915,13 +923,16 @@ function draw(force) {
     if (!m) { card.append(el("h1", null, "Joining…"), el("p", "plead", "Hang on a second.")); return; }
     if (m.status === "lobby") {
         if (m.need) return vaultStep(card, true);
-        return waitingRoom(card, m);
+        waitingRoom(card, m);
+        if (m.tm) card.prepend(el("p", "pteam", "Your team: " + m.tm.ic + " " + m.tm.nm + (m.tm.mates.length ? " with " + m.tm.mates.join(", ") : "")));
+        return;
     }
     if (m.status === "done") {
         card.classList.add("done");
         const gd = el("div", "pdonefig"); gd.append(buddyEl(myLook(m), { size: 150, move: m.rank <= 3 ? "dance" : "cheer", loop: true }), medal(m.rank));
         card.append(el("h1", null, "Game over!"), gd, el("p", "pbig", ordinal(m.rank) + " place"));
         const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); };
+        if (m.tm) tile(m.tm.ic + " " + ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.c + " coins");
         tile(m.c, "coins"); tile(m.r + " of " + m.of, "right"); if (m.best != null) tile(m.best, "best streak"); if (m.cr != null) tile(m.cr, m.cr === 1 ? "vault cracked" : "vaults cracked");
         if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
         card.append(tiles, el("p", "pnote", m.rank <= 3 ? "Top 3! Look at the board for the winners." : "Great work. Look at the board for the winners."));
@@ -1057,18 +1068,38 @@ function hackOff(m) {
     const now = Date.now(), lock = Math.max(+m.lock || 0, +(ST.room && ST.room.lock) || 0);
     return lock > now ? "Lockdown" : +m.jam > now ? "Hacks jammed" : "";
 }
+/* Bronze / Silver / Gold (Dec 6): when the teacher turns it on, a student picks how hard the next question is. More coins
+   for harder ones; a miss costs nothing. The Remote serves the question (js/liveRoom.js medPick). */
+const MEDAL = [null, ["🥉", "Bronze", "On-ramp", 0], ["🥈", "Silver", "On level", 5], ["🥇", "Gold", "Stretch", 10]];
+function medalView(card, m) {
+    card.classList.add("center", "pmedals");
+    card.append(el("h1", null, "Pick your next question"), el("p", "plead", "Harder questions pay more. A miss costs nothing."));
+    const row = el("div", "pmedrow"), wait = ST.sentM && Date.now() - ST.sentM < 4000;
+    m.mdp.forEach((lv) => {
+        const md = MEDAL[lv], b = btn("pmedbtn m" + lv, null, () => { if (ST.sentM && Date.now() - ST.sentM < 4000) return; const n = ST.sentM = Date.now(); send({ sb: { n, to: "", k: "md:" + lv } }); draw(true); });
+        b.append(el("span", "pmedic", md[0]), el("b", null, md[1]), el("small", null, md[2]), el("span", "pmedc", (V.coinsFor(1) + md[3]) + " coins" + (m.st > 0 ? " + streak" : "")));
+        b.disabled = !!wait; row.append(b);
+    });
+    card.append(row);
+    if (wait) card.append(el("p", "pnote", "Getting your question…"));
+    if (m.h > 0 && m.status === "play") card.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
+}
 function questionView(card) {
     const m = ST.me, ex = m.exit, q = curQ(m);
     if (ex && ex.done) { card.classList.add("center"); card.append(el("h1", null, "All done!"), el("p", "plead", "Thanks. Your teacher will look at how you did. Wait for your teacher.")); return; }
     if (!q && m.redo) { card.classList.add("center"); card.append(el("h1", null, "Nice work!"), el("p", "plead", "Wait for your teacher. Everyone is trying that one again.")); return; }
+    if (!q && m.mdp && m.mdp.length && !ex && !m.redo) return medalView(card, m);
     if (!q) { card.classList.add("wide"); card.append(el("p", "plead", "Getting your question…")); return; }
+    ST.sentM = 0;   // the question came: the next medal pick starts fresh
     // The question and answer sit in a slim card on top; the work pad takes the rest of the screen.
     card.classList.add("qview"); document.body.classList.add("qmode");
     const need = !!(ST.room && ST.room.work);
     const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
     top.append(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" }));
+    if (q.md && !ex && !m.redo) top.append(el("span", "pchip pmed m" + q.md, MEDAL[q.md][0] + " " + MEDAL[q.md][1]));
     if (q.c) top.append(el("span", "pchip", q.c + (ex ? " · " + (ex.i + 1) + " of " + ex.of : "")));
     top.append(qTools(m));
+    { const say = RA.speakBtn(() => ({ q: q.t, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }   // read the problem out loud
     left.append(top, mathEl("p", "pq", q.t));
     // Step help after a miss: the steps so far sit under the question while they work.
     const sf = !ex && !m.redo && m.fb && m.fb.step && m.fb.q === q.n ? m.fb : null;
@@ -1096,11 +1127,12 @@ function questionView(card) {
         if (sf && need && pad.len() - (+ST.stepInk || 0) < 40) { ST.err = (sf.sp || []).length ? "Use the step: add new work on your pad, then submit." : "Change something in your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (ST.sentQ === q.n || go.disabled) return;
         ST.sentQ = q.n; ST.err = ""; go.disabled = true; go.textContent = "Checking…";
-        const img = pad.image(); pad.sent(); send({ a: { n: Date.now(), q: q.n, t: t.slice(0, 80) }, img, iq: q.n, it: Date.now() });
+        const img = pad.image(); pad.sent(); send({ a: { n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, img, iq: q.n, it: Date.now() });
         setTimeout(() => { if (ST.sentQ === q.n && ST.view === "q") { ST.sentQ = -1; ST.err = "Your teacher's screen didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
     f.append(box.el, go); right.append(f);
     if (sf) { const sb = left.querySelector(".pstepbar"); if (sb) sb.append(btn("pbtn ghost small pskip", "Skip it", () => { if (ST.sentQ === q.n) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" }, img: pad.image(), iq: q.n, it: Date.now() }); })); }
+    if (!ST.err && ST.nkMsg && Date.now() - ST.nkMsg.at < 15000) ST.err = ST.nkMsg.why;
     note(right);
     qc.append(left, right); card.append(qc);
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(q.n);
@@ -1169,7 +1201,7 @@ function stepView(card, m, f, key, fresh) {
         card.append(el("h1", null, "Read the step first"), el("p", "plead", "Take a few seconds with it and add it to your work."), stepsCard(f, false), stepMeter(f));
     } else {
         card.append(el("h1", null, sp === 1 ? "Not quite. Here's a step to help." : "Still not it. Here's step " + sp + "."));
-        const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); y.append(document.createTextNode(".")); card.append(y);
+        const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y);
         card.append(stepsCard(f, false), stepMeter(f));
         if (f.hack) card.append(el("p", "pnote hackon", "Get it with this step and you still earn a hack."));
     }
@@ -1214,7 +1246,7 @@ function fbView(card) {
         // First miss: a hint and one more try for half coins. The answer stays hidden.
         if (fresh) card.classList.add("shake");
         card.append(buddyEl(myLook(m), { size: 84, move: fresh ? "oops" : "", live: true }, "pfbbuddy miss"), el("h1", null, "Not quite. Try once more!"));
-        const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); y.append(document.createTextNode(".")); card.append(y);
+        const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y);
         if (f.hint) { const h = el("div", "phint"); h.append(el("small", null, "Hint"), mathEl("p", null, f.hint)); card.append(h); }
         once(key, () => { sfx("miss"); });
         const row = el("div", "prow");
@@ -1227,7 +1259,7 @@ function fbView(card) {
         card.append(buddyEl(myLook(m), { size: 84, move: fresh && !f.skip ? "oops" : "", live: true }, "pfbbuddy miss"), el("h1", null, f.skip ? "Skipped" : f.second ? "Still not it" : "Not quite"));
         if (f.a) { const a = el("div", "pansbox"); a.append(el("small", null, "The answer was"), mathEl("p", null, f.a)); card.append(a); }
         if (f.allsteps && (f.sp || []).length) { card.append(stepsCard(f, false)); card.append(el("p", "pnote", "Look at how each step leads to the answer. You'll see this kind again.")); }
-        if (!f.skip) { const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); y.append(document.createTextNode(".")); card.append(y); }
+        if (!f.skip) { const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y); }
         card.append(el("p", "pnote", f.skip ? "Check how the answer works, then keep going." : MISS_WORDS[(f.q || 0) % MISS_WORDS.length]));
         once(key, () => { sfx("miss"); });
     }

@@ -82,3 +82,9 @@ body.board:not(.phone) .wrap{margin-top:54px}
 /* 7. (Eddie, 2026-11-30: "the current tools and panels I want on every view") the Remote's whiteboard gets the same Spotlight
       pen bar as the board: glass, flat at the bottom middle, instead of the old navy rail down the left side. */
 :is(body.board,body.console:not(.phone)) .wbrail{-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);color:#F4F8FF}
+
+/* 8. (Eddie, 2026-12-06: "the whiteboard slightly transparent but not too much to be distracting", picked the light one)
+      In Board view, over a photo (the board's own photo look, or a slide's own background, js/boardApp.js slFullBg),
+      the whiteboard sheet lets a little of the picture through. Plain color looks keep the solid sheet. */
+body.board:is([data-bg^="ph-"],[data-bg^="my-"],.slfull) .wbpaper{background:rgba(251,252,254,.92)}
+body.board:is([data-bg^="ph-"],[data-bg^="my-"],.slfull) .wbpaper .cv{background:transparent}

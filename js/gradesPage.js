@@ -46,7 +46,7 @@ export async function mountGrades() {
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
     if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=1"); await seedDemo(store); }
-    $("who").textContent = demo ? "Sample students, nothing is saved" : "Signed in as " + user.name;
+    $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading ----------
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
@@ -124,8 +124,8 @@ export async function mountGrades() {
         const T = G.gradeTable(D.items, S.period, roster, ctx(), st, S.term, TERMS);
         if (!T.cols.length) {
             out.append(empty("No grades for " + S.period + " period in the " + termName() + " yet",
-                nCand ? nCand + (nCand === 1 ? " score set is" : " score sets are") + " ready to bring in from Assignments and Class Data. Or type in a paper quiz or homework check." : "Bring in scores from Assignments and Class Data, or type in a paper quiz or homework check. Each one becomes a column here.",
-                nCand ? "Add scores" : "New grade", () => { S.view = "add"; draw(); }, nCand ? "New grade" : null, () => newHand()));
+                nCand ? nCand + (nCand === 1 ? " score set" : " score sets") + " for " + S.period + " period " + (nCand === 1 ? "is" : "are") + " ready to bring in from Assignments and Class Data. Or type in a paper quiz or homework check." : "Bring in scores from Assignments and Class Data, or type in a paper quiz or homework check. Each one becomes a column here.",
+                nCand ? "Bring them in" : "New grade", () => { S.view = "add"; draw(); }, nCand ? "New grade" : null, () => newHand()));
             // Dec 5 re-audit: the empty gradebook shows where grades come from and who will be on it, not one card in a blank page.
             const how = el("div", "gbStart");
             [["1", "From Assignments", "Practice and tests from the site. Their scores are ready under Add scores."],
@@ -148,7 +148,7 @@ export async function mountGrades() {
             tile(String(blanks), "blank scores", "On columns you type in. Blank is left out, never a 0"));
         out.append(tiles);
         if (!G.weighted(st)) out.append(note("No category weights are set, so the grade is total points. Add your school's percentages to switch to a weighted average. ", "Set weights", () => { S.view = "setup"; draw(); }));
-        if (nCand) out.append(note(nCand + (nCand === 1 ? " new score set is" : " new score sets are") + " ready to bring in. ", "Add scores", () => { S.view = "add"; draw(); }));
+        if (nCand) out.append(note(nCand + (nCand === 1 ? " new score set" : " new score sets") + " for " + S.period + " period " + (nCand === 1 ? "is" : "are") + " ready to bring in. ", "Add scores", () => { S.view = "add"; draw(); }));
         const bar = el("div", "gbBar2");
         bar.append(el("p", "gbHint", "Big number: the grade. Small: how much was done. Tap a name for the student, a column or score to enter or fix."));
         const acts = el("div", "gbRow"); acts.append(btn("btn go", "New grade", () => newHand()), btn("btn ghost", "Export CSV", () => {
@@ -302,11 +302,14 @@ export async function mountGrades() {
         out.append(hand);
         if (!cands.length) { out.append(el("p", "pgWarn", "Nothing new from Assignments or Class Data. When you assign something or import a set, it shows here.")); return; }
         const mine = cands.filter((c) => c.periods.includes(S.period)), other = cands.filter((c) => !c.periods.includes(S.period));
+        // Dec 6 UX audit: two assignments with one title (one per period) read as a duplicate. Name the periods on the title.
+        const seen = {}; cands.forEach((c) => { seen[c.title] = (seen[c.title] || 0) + 1; });
+        const titleOf = (c) => seen[c.title] > 1 ? c.title + " (" + c.periods.join(", ") + ")" : c.title;
         const group = (title, list) => {
             if (!list.length) return; out.append(el("h3", "gbH3", title));
             list.forEach((c) => {
                 const row = el("div", "gbCand"), info = el("div");
-                info.append(el("b", null, c.title), el("small", null, c.from + " · " + c.kind + " · " + fmtDay(c.date) + " (" + ord(G.termOf(c.date, TERMS)) + " nine weeks) · " + c.periods.join(", ")));
+                info.append(el("b", null, titleOf(c)), el("small", null, c.from + " · " + c.kind + " · " + fmtDay(c.date) + " (" + ord(G.termOf(c.date, TERMS)) + " nine weeks) · " + c.periods.join(", ")));
                 const sel = el("select", "gbSel"); sel.setAttribute("aria-label", "Category for " + c.title); st.cats.forEach((x) => { const o = el("option", null, x.name); o.value = x.id; sel.append(o); }); sel.value = c.cat;
                 const acts = el("div", "gbRow");
                 acts.append(sel, btn("btn go", "Add", () => {

@@ -10,10 +10,10 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=57">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/library.css?v=60">
-    <link rel="stylesheet" href="css/skin.css?v=3">
+    <link rel="stylesheet" href="css/library.css?v=61">
+    <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
 </head>
@@ -22,7 +22,7 @@
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <main>
         <h1>Library</h1>
         <p class="sub">Every week on the site, by class. Open any day on the board, jump to its guided notes, or print its sheets.</p>
@@ -116,10 +116,10 @@
         const user = guest ? { name: "" } : await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = guest ? "Looking without signing in" : (user.name ? "Signed in as " + user.name : "Signed in"); draw();
+            $("who").textContent = guest ? "Looking without signing in" : "For teachers"; draw();
             if (store) watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; draw(); });   // weeks approved on Week Review
         }
     </script>
-    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=3"; mountPlanNav("library.html");</script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=4"; mountPlanNav("library.html");</script>
 </body>
 </html>

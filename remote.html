@@ -22,30 +22,30 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap" media="print" onload="this.media='all'">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=64">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/steps.css?v=5">
     <link rel="stylesheet" href="css/boardnav.css?v=1">
-    <link rel="stylesheet" href="css/games.css?v=84">
+    <link rel="stylesheet" href="css/games.css?v=85">
     <link rel="stylesheet" href="css/buddy.css?v=2">
     <link rel="stylesheet" href="css/wb.css?v=10">
     <link rel="stylesheet" href="css/panels.css?v=8">
     <link rel="stylesheet" href="css/look.css?v=13">
-    <link rel="stylesheet" href="css/boardglass.css?v=4">
-    <link rel="stylesheet" href="css/slides.css?v=5">
+    <link rel="stylesheet" href="css/boardglass.css?v=5">
+    <link rel="stylesheet" href="css/slides.css?v=6">
     <link rel="stylesheet" href="css/seats.css?v=6">
     <link rel="stylesheet" href="css/bellplan.css?v=7">
     <link rel="stylesheet" href="css/ytmusic.css?v=3">
     <link rel="stylesheet" href="css/find.css?v=1">
     <link rel="stylesheet" href="css/manip.css?v=25">
-    <link rel="stylesheet" href="css/livestatus.css?v=3">
+    <link rel="stylesheet" href="css/livestatus.css?v=4">
     <meta name="theme-color" content="#081B45">
     <link rel="stylesheet" href="css/phone.css?v=12">
     <link rel="stylesheet" href="css/attendance.css?v=1">
-    <link rel="stylesheet" href="css/skin.css?v=3">
+    <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/glass.css?v=2">
-    <link rel="stylesheet" href="css/remotebar.css?v=2">
-    <link rel="stylesheet" href="css/railtabs.css?v=1">
+    <link rel="stylesheet" href="css/remotebar.css?v=3">
+    <link rel="stylesheet" href="css/railtabs.css?v=2">
     <link rel="stylesheet" href="css/spotlight.css?v=16">
     <link rel="stylesheet" href="css/lnpanel.css?v=7">
 </head>
@@ -67,6 +67,7 @@
             <details class="menu fold" id="filesMenu"><summary>Files</summary><div class="files" id="files"></div></details>
             <button class="btn tallyopen" id="tallyOpen" type="button" aria-expanded="false" aria-controls="tally">Class tally (private)</button>
             <a class="btn ghost tallyopen tallyfull" href="tracker.html" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Class Tracker</a>
+            <a class="btn ghost tallyopen tallyfull" href="cards.html" title="Students hold up a printed card, your phone counts the answers" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Card check</a>
             <a class="btn ghost tallyopen tallyfull" href="link.html" title="Show the board on a TV, Chromebook or computer: a code, a QR or Cast" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Show on another screen</a>
             <details class="menu fold" id="recMenu"><summary>Record a lesson</summary>
                 <div class="recbox">
@@ -95,13 +96,13 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=255";
+        import { startApp } from "./js/boardApp.js?v=275";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=60").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());
     </script>
     <script type="module" src="js/railSize.js?v=1"></script>
-    <script type="module" src="js/railTabs.js?v=1"></script>
+    <script type="module" src="js/railTabs.js?v=2"></script>
     <!-- Freeze this screen (Dec 2, 2026): a snowflake in Spotlight's top-right group, opens freeze.html (no database). -->
     <script type="module">import("./js/freeze.js?v=1").then((m) => m.mountSpotlight()).catch(() => {});</script>
     <script src="js/offline.js?v=1" defer></script>

@@ -147,3 +147,9 @@ body.board.idle .deckpen:not([aria-pressed="true"]){opacity:0}
 .sledbar .sledno,.slednote button{background:rgba(185,211,238,.18);color:#f6f9fd}
 .slednote{padding:.5em .5em .5em 1em}
 .slednote{position:fixed;z-index:60;font-size:16px}
+/* Dec 7: a slide with its own background covers the whole board (js/boardApp.js slFullBg); the board's own background waits underneath */
+#slideFullBg{z-index:-1;opacity:1;filter:none;background-size:cover;background-position:center;background-repeat:no-repeat}
+body.slfull #stageBg{visibility:hidden}
+/* Board view and the Remote's Board view (Spotlight): edge to edge, like a board photo (css/boardglass.css, css/spotlight.css) */
+:is(body.board,body.spotmode) #slideFullBg{position:fixed;inset:0;border-radius:0;z-index:0}
+:is(body.board,body.spotmode).slfull #stage{background:transparent!important;box-shadow:none}

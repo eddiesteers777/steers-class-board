@@ -229,3 +229,9 @@ html.sc-ready body.console,html.sc-ready .cbar,html.sc-ready .nowcard,html.sc-re
   input[type=date],input[type=time],input[type=datetime-local],input[type=month]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;box-sizing:border-box}
   input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.2em}
 }
+
+/* Dec 6 design check: on a phone every field is at least 16px, so Safari does not zoom in on a tap (DESIGN.md, phone first).
+   Rosters, Week Builder, Library search and Class Data had 13-15px fields. */
+@media (max-width:600px){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=button]):not([type=submit]),select,textarea{font-size:max(16px,1em)!important}
+}

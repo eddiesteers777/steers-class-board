@@ -10,10 +10,10 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=57">
-    <link rel="stylesheet" href="css/console.css?v=71">
+    <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/builder.css?v=69">
-    <link rel="stylesheet" href="css/skin.css?v=3">
+    <link rel="stylesheet" href="css/builder.css?v=71">
+    <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=3">
     <meta name="theme-color" content="#081B45">
     <script type="module" src="js/caleraOnly.js?v=1"></script>
@@ -24,7 +24,7 @@
         <span class="live" id="status" role="status">Connecting…</span>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=2"></script>
+    <script src="js/topbar.js?v=3"></script>
     <main>
         <h1>Week Builder</h1>
         <p class="sub">Pick a class, fix or add bellringer problems, then print the bellringer sheet, its key, the guided notes, the study guide and speed dating straight from this page. Your changes save only to your private account.</p>
@@ -100,9 +100,9 @@
           let first = false; try { first = localStorage.getItem("ab.builderPreview") === "1"; } catch (e) { /* none */ }
           set(first); tog.onclick = () => set(box.classList.contains("folded")); }
         let WEEKS = PUBLISHED;
-        import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet, pageCheck } from "./js/moreSheets.js?v=70";
-        import { papersFor, homeworkFile } from "./js/weekPapers.js?v=8";
-        import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=68";
+        import { quizSheet, quizKey, modQuizSheet, modQuizKey, modStudyGuideSheet, modStudyGuideKey, modNotesSheet, modNotesKey, modHomeworkSheet, modHomeworkKey, subPlanSheet, subWorksheetSheet, sudokuSheet, pageCheck } from "./js/moreSheets.js?v=71";
+        import { papersFor, homeworkFile } from "./js/weekPapers.js?v=9";
+        import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=69";
         // ?demo runs on this device only, like the guest teacher page: nothing is saved to any account.
         const demo = new URLSearchParams(location.search).has("demo");
         const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=60");
@@ -163,7 +163,7 @@
                     (day.problems = day.problems || []).forEach((p, n) => {
                         const row = el("div", "brow" + (p.edited ? " changed" : "")); row.appendChild(el("span", null, (n + 1) + "."));
                         const mk = (tag, key, label) => {
-                            const x = el(tag); if (tag === "input") x.type = "text"; x.value = String(p[key] || "").replace(/§/g, "$");   /* Dec 6 audit: week files write § for a dollar sign; the boxes show $ */ x.setAttribute("aria-label", DAYS[i] + " problem " + (n + 1) + " " + label);
+                            const x = el(tag); if (tag === "input") x.type = "text"; x.value = String(p[key] || "").replace(/§/g, "$");   /* Dec 6 audit: week files write § for a dollar sign; the boxes show $ */ x.setAttribute("aria-label", DAYS[i] + " problem " + (n + 1) + " " + label); x.placeholder = { question: "Problem", answer: "Answer", work: "Work (key only)" }[label] || "";
                             x.oninput = () => { if (x.value) p[key] = x.value.replace(/\$/g, "§"); else delete p[key]; if (key !== "work") { p.edited = true; delete p.check; row.classList.add("changed"); } touch(); };
                             row.appendChild(x);
                         };
@@ -335,7 +335,7 @@
         const user = await store.ready();
         if (!user) location.replace("login.html");
         else {
-            $("who").textContent = demo ? "This device only, nothing is saved" : "Signed in as " + user.name;
+            $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers";
             fillPickers();
             // Load any saved copy of each published week once, then open the current week.
             let left = WEEKS.length; const done = () => { if (--left === 0) { status(demo ? "This device only" : "Live", "ok"); openWeek($("weekSel").value); } };
@@ -356,6 +356,6 @@
             });
         }
     </script>
-    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=3"; mountPlanNav("builder.html");</script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=4"; mountPlanNav("builder.html");</script>
 </body>
 </html>
