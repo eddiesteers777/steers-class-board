@@ -26,7 +26,7 @@
 ========================================== */
 import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
 import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=59";
-import { wbIcon } from "./wbIcons.js?v=1";
+import { wbIcon } from "./wbIcons.js?v=3";
 import { FIND_KEYS } from "./findCore.js?v=2";
 
 let canWas = false;   // bar mode: a whiteboard was up at the last paint
@@ -383,7 +383,7 @@ function keys(e) {
 function paintFull() { const b = host && host.querySelector(".spfull"); if (!b) return; const f = isFull(); b.innerHTML = svg(f ? IC.unfull : IC.full); b.title = f ? "Leave full screen" : "Full screen"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", String(f)); setTimeout(() => A && A.fit(), 80); }
 function paint() {
     const S = A.S, T = S.tools, drawing = A.spot.draw(), p = A.spot.pages();
-    const sig = JSON.stringify([S.screen, T.on, T.min, Object.keys(T.pos), drawing, tucked, sheet, picked, p, allTools, pinMode, FAV.join(), photoGroupNow(), sheet === "screens" || sheet === "slides" ? String(T.slp) + A.spot.slides().map((x) => x.id).join(",") + A.spot.slidesReady() + JSON.stringify(A.S.wb.spot) : "", A.spot.slideIdOf(p.n), A.spot.reveal ? A.spot.reveal() : 0, A.spot.tool(), A.spot.pen(), A.spot.size(), A.spot.paper ? A.spot.paper() : 0, S.look, Date.now() - delArm < 3000, picked && T.pos[picked] ? T.pos[picked].s : 0,
+    const sig = JSON.stringify([S.screen, T.on, T.min, Object.keys(T.pos), drawing, tucked, sheet, picked, p, allTools, pinMode, FAV.join(), photoGroupNow(), sheet === "screens" || sheet === "slides" ? String(T.slp) + A.spot.slides().map((x) => x.id).join(",") + A.spot.slidesReady() + JSON.stringify(A.S.wb.spot) : "", A.spot.slideIdOf(p.n), A.spot.reveal ? A.spot.reveal() : 0, A.spot.tool(), A.spot.pen(), A.spot.size(), A.spot.markable ? [A.spot.markable(), A.spot.markKind()] : 0, A.spot.paper ? A.spot.paper() : 0, S.look, Date.now() - delArm < 3000, picked && T.pos[picked] ? T.pos[picked].s : 0,
         A.followsLesson ? [A.spot.canDraw(), A.nextLabel(), A.screenName(), A.status(), S.period, S.day, S.slide, S.sstep] : ""]);
     if (sig === lastSig) return; lastSig = sig;
     if (A.onBoard) {   // bar mode: a whiteboard coming up starts in Draw, as the board's old rail always did
@@ -456,7 +456,8 @@ function paintPen(drawing) {
     if (!drawing) { row.textContent = ""; return; }
     row.textContent = "";
     const tool = A.spot.tool(), pen = A.spot.pen();
-    [["pen", "Pen"], ["hi", "Highlighter"], ["eraser", "Eraser"], ["move", "Move the math tools"]].forEach(([k, l]) => {
+    const canMark = !!(A.spot.markable && A.spot.markable());   // board marks (Dec 9): only while a card with words is up
+    [["pen", "Pen"], ["hi", "Highlighter"], ["eraser", "Eraser"], ...(canMark ? [["mark", "Mark words: circle, underline, box or highlight"]] : []), ["move", "Move the math tools"]].forEach(([k, l]) => {
         const b = button("spb sptool", wbIcon(k), l, () => { A.spot.setTool(k); lastSig = ""; paint(); });
         b.setAttribute("aria-pressed", String(tool === k)); row.appendChild(b);
     });
@@ -466,9 +467,15 @@ function paintPen(drawing) {
         b.style.setProperty("--ink", col); b.setAttribute("aria-pressed", String(pen === k && tool !== "eraser")); row.appendChild(b);
     });
     row.appendChild(el("i", "spsep"));
+    if (canMark && tool === "mark") {   // the four marks take the line sizes' place: a mark sizes itself to the words
+        const kinds = el("div", "spsizes spmarks"); kinds.setAttribute("role", "group"); kinds.setAttribute("aria-label", "Mark");
+        A.spot.marks().forEach(([k, l, ic], i) => { const b = button("spb sptool", wbIcon(ic), l, () => { A.spot.setMarkKind(i); lastSig = ""; paint(); }); b.setAttribute("aria-pressed", String(A.spot.markKind() === i)); kinds.appendChild(b); });
+        row.appendChild(kinds);
+    } else {
     const sizes = el("div", "spsizes"); sizes.setAttribute("role", "group"); sizes.setAttribute("aria-label", "Line size");
     ["Thin", "Medium", "Thick"].forEach((l, i) => { const b = button("spsize", "<i></i>", l + " line", () => { A.spot.setSize(i); lastSig = ""; paint(); }); b.dataset.s = i; b.setAttribute("aria-pressed", String(A.spot.size() === i)); sizes.appendChild(b); });
     row.appendChild(sizes);
+    }
     row.appendChild(el("i", "spsep"));
     row.append(button("spb sptool amber", wbIcon("math"), "Add a math tool", () => A.spot.math()),
         button("spb sptool", wbIcon("undo"), "Undo", () => A.spot.undo()));

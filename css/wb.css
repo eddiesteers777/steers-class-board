@@ -208,3 +208,12 @@ body.board.idle .spotcount,body.spotmode .spotcount{opacity:0}
 .lnvmove b{color:#7EE2AE}
 /* on a short board (a laptop or Chromebook as the board) the four lines sit two by two, so the box clears the pen tray */
 @media (max-height:760px){.lnvoteb.next .lngblist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45em .6em}.lnvoteb.next .lngbrow{grid-template-columns:minmax(0,2.2fr) minmax(2.5em,1fr) 1.6em}.lnvoteb.next .lngby{white-space:nowrap}}
+/* Board marks (Dec 9, js/boardMarks.js): with Mark picked, each word on the card is a tap target; marks are drawn by rough-notation */
+#wbcard .mw{border-radius:.18em;transition:background .12s}
+body.marking #wbcard .mw{cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+body.marking #wbcard .wbq,body.marking #wbcard .nm,body.marking #wbcard .nw,body.marking #wbcard .wbans,body.marking #wbcard .vrrevq{-webkit-user-select:none;user-select:none}
+@media (hover:hover){body.marking #wbcard .mw:hover{background:rgba(127,174,221,.24)}}
+#wbcard .mw.mwsel{background:rgba(242,179,61,.38)}
+#wbcard .rough-annotation{z-index:1}
+/* marks ride with their words: anchor each mark to its own text block, so a card that moves or resizes after drawing keeps them in place */
+#wbcard :is(.wbq,.nm,.nw,.wbans,.vrrevq){position:relative}
