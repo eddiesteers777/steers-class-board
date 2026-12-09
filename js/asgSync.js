@@ -6,7 +6,7 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=27";
+import * as C from "./assignCore.js?v=28";
 import { namesOnly } from "./acapAssign.js?v=18";
 import { shortNames } from "./vaultCore.js?v=77";
 
@@ -40,14 +40,16 @@ export async function sendToProgress(io, d, rows, rosters) {
 /**
  * Student Progress opening: bring every open assignment (opened in the last `days` days, not corrections) up to date.
  * index: the asg/index list; entriesOf(code) -> Promise<[attempts]> (asg/{code}/p). Returns how many were copied.
- * A test with corrections, or a correction itself, is left to the Assignments page (it joins the two).
+ * A correction itself, or a test once anyone has started its corrections, is left to the Assignments page (it joins the two).
  */
 export async function catchUp(io, index, rosters, entriesOf, { days = 21, now = Date.now() } = {}) {
     const open = (index || []).filter((m) => m && m.code && m.status === "open" && m.type !== "fix" && now - (m.opened || m.at || 0) < days * 864e5);
     let n = 0;
     for (const m of open) {
         try {
-            const d = await io.get("asg/a_" + m.id); if (!d || d.removed || d.fixId || !d.skills) continue;
+            const d = await io.get("asg/a_" + m.id); if (!d || d.removed || !d.skills) continue;
+            // Corrections made ahead (Dec 9) give a test its fixId at assign time: copy it while nobody has started them.
+            if (d.fixId) { if (!d.fixCode) continue; const fl = await entriesOf(d.fixCode); if (fl && fl.length) continue; }
             const list = await entriesOf(m.code); if (!list || !list.length) continue;
             const rows = C.scoreRows(d, C.joinEntries(list, namesFor(rosters, d)));
             if (d.res && d.res.sig === sigOf(rows)) continue;

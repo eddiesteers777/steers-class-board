@@ -515,3 +515,9 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asMore>.asNote{margin:4px 0}
 .asKind:not(.on)>b{margin:auto 0}
 .asKind:not(.on){justify-content:center;min-height:64px}
+
+/* Dec 9 (Eddie): compact kind picker, one row of buttons */
+.asKinds{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.asKind,.asKind:not(.on){flex:0 0 auto;min-height:40px;padding:7px 16px;border-radius:999px;justify-content:center;align-items:center}
+.asKind b{font-size:.98rem}
+.asKind:not(.on)>b{margin:0}

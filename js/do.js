@@ -17,9 +17,9 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=27";
+import * as C from "./assignCore.js?v=28";
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=1";
+import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=9";
 import { createStudentPad } from "./studentPad.js?v=4";
@@ -55,7 +55,7 @@ const ST = {
     fb: null,                   // feedback on the open problem: { kind: "right"|"again"|"out"|"stuck", hint, i }
     shownAt: 0, ex: false, q: 0, saved: "", passOk: false,
 };
-let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, box = null;
+let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, unsubX = null, box = null;
 /* Dec 5 (spec 3.5): a work pad under every problem. Each problem's work is saved to asg/{code}/w/{guest} so the teacher
    can replay it; the teacher's notes come back in asg/{code}/f/{guest}. */
 const pad = createStudentPad(), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
@@ -94,7 +94,7 @@ async function open(code) {
     ST.err = ""; ST.busy = true; draw();
     try { ST.uid = await signIn(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
-    [unsubA, unsubMe, unsubR, unsubF].forEach((u) => u && u()); unsubR = unsubF = null; WK.clear(); wSize.clear(); padKey = "";
+    [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubR = unsubF = unsubX = null; ST.fxr = undefined; WK.clear(); wSize.clear(); padKey = "";
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
     // Coming back: their own entry first, so they land on their work, not the name list.
     try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = true; } } catch (e) { /* not there yet */ }
@@ -106,7 +106,8 @@ async function open(code) {
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
-        if (C.isTest(ST.A.type) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
+        // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
+        if ((C.isTest(ST.A.type) || C.fixAhead(ST.A)) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
     }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     unsubMe = onSnapshot(mineRef(), (s) => {
@@ -116,7 +117,7 @@ async function open(code) {
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code") ST.step = "home"; ST.passOk = true; draw(); }
     }, () => {});
 }
-function stop() { [unsubA, unsubMe, unsubR, unsubF].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = null; }
+function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = null; }
 
 /** Write this student's whole entry (small: who they are plus their attempts). */
 function save() {
@@ -140,6 +141,8 @@ function mySkills() {
     if (A.type !== "fix") return A.skills.map((sk, k) => Object.assign({ k: k }, sk, { kid: k }));
     // Dec 5: corrections for a paper test: the standards they lost points on, each asking Correction Required (+ Add)
     if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlan(A, e.lost).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
+    if (C.fixAhead(A)) { const mine = ST.res; if (!mine || !Array.isArray(mine.q)) return [];
+        return mine.q.map((k, j) => Object.assign({}, (mine.sk || {})[k] || A.skills[k], { kid: k, need: C.fixNeed(A), pin: mine.i[j] })).filter((sk) => sk.pool); }
     const mine = ((A.fix || {}).who || {})[myKey()]; if (!mine) return [];
     return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
@@ -279,6 +282,7 @@ function homeCard() {
     ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due);
     if (A.status !== "open") ht.append(el("p", "ddue late", "Closed. You can look, but new answers won't save."));
     head.append(ht);
+    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections open after your test is checked. Turn in the test first, then keep this page open.")); return c; }
     if (!skills.length) { c.append(head, el("p", "plead", A.type === "fix" ? "You have nothing to correct on this test. Nice work." : "This assignment has no problems yet.")); return c; }
     const states = skills.map(stateOf);
     const grade = skills.reduce((s, sk, j) => s + (+sk.w || 1) * states[j].grade, 0) / skills.reduce((s, sk) => s + (+sk.w || 1), 0);
@@ -290,7 +294,7 @@ function homeCard() {
         c.append(el("p", "dfixline", "Your test: " + C.pct(e.T) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a standard to raise it.")));
         if (e.by === "student" && !(ST.me.lg || []).length && A.status === "open") c.append(btn("pbtn ghost", "Change my test numbers", () => { ST.paperEdit = true; ST.err = ""; draw(); }));
     } else if (A.type === "fix") {
-        const mine = ((A.fix || {}).who || {})[myKey()];
+        const mine = C.fixAhead(A) ? ST.res : ((A.fix || {}).who || {})[myKey()];
         if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
             c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
     } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));
@@ -355,7 +359,7 @@ function workCard() {
     let i = s.cur ? s.cur.i : ST.fb ? ST.fb.i : C.nextProblem(sk, s, seed(), o.shuffle);
     const it = C.itemAt(sk, i); if (!it) { c.append(el("p", "plead", "This skill has no problems.")); return c; }
     const tries = C.triesFor(it, o), used = s.cur ? s.cur.tries.length : 0;
-    const qc = el("div", "dq"); qc.dataset.i = i; qc.append(qHead("Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)), it)); qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
+    const qc = el("div", "dq"); qc.dataset.i = i; qc.append(qHead("Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)), it)); qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); c.append(qc);
     const note = (ST.notes || {})[W.keyOf(sk.kid, i)]; if (note && note.t) c.append(noteBox(note));
 
     if (ST.fb && ST.fb.kind !== "again") {
@@ -456,7 +460,7 @@ function testCard() {
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
     order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
     c.append(nav);
-    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); if (it) qc.append(mathEl("p", "dqt", it.q)); c.append(qc);
+    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); if (it) qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); c.append(qc);
     if (!it) return c;
     { const cb = calcEl(); if (cb) c.append(cb); }
     padFor(W.keyOf(k, items[k])); c.append(padBox(workOn() ? "Show your thinking (needed before you save)" : "Show your thinking"));
@@ -493,6 +497,7 @@ function resultBody(c) {
     const A = ST.A, r = ST.res;
     if (!ST.me.done && A.status !== "open") c.append(el("p", "plead", "This " + C.TYPES[A.type].word + " is closed."));
     else c.append(el("p", "dall", "Turned in. Nice work."));
+    if (ST.me.done && A.fx) fixStart(c);
     if (!r) { c.append(el("p", "pnote", "Your teacher will share your results.")); return c; }
     const sc = el("div", "dscore"); sc.append(ring(r.of ? r.pts / r.of : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));
     if (r.fix != null) sc.lastChild.append(el("span", "dfixline", "With corrections: " + C.pct(r.fix)));
@@ -504,6 +509,28 @@ function resultBody(c) {
         c.append(ol);
     }
     return c;
+}
+
+/* Dec 9 (Eddie): corrections made with the test. After turning it in, the student starts theirs right here: their own
+   doc on the corrections code says which questions they missed, once the teacher's page has checked the test. */
+function fixStart(c) {
+    const fx = ST.A.fx;
+    if (!unsubX) unsubX = onSnapshot(doc(db, "asg", fx, "r", ST.uid), (s) => { ST.fxr = s.exists() ? s.data() : null; draw(); }, () => { ST.fxr = null; });
+    const box = el("div", "dfixgo"), x = ST.fxr;
+    if (x === undefined || x === null) box.append(el("b", null, "Test corrections"), el("span", null, "Getting your corrections ready. Keep this page open."));
+    else if (!(x.q || []).length) box.append(el("b", null, "Nothing to correct"), el("span", null, "You got every question. Nice work."));
+    else {
+        const n = x.q.length; box.append(el("b", null, "Test corrections"), el("span", null, "Fix the " + (n === 1 ? "question" : n + " questions") + " you missed to raise your test score."));
+        box.append(btn("pbtn go", "Start corrections", async (e) => {
+            e.currentTarget.disabled = true; const m = ST.me;
+            try { const ref = doc(db, "asg", fx, "p", ST.uid), had = await getDoc(ref);
+                if (!had.exists()) await setDoc(ref, { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: [], ans: {}, done: false }); }
+            catch (err) { ST.err = "Couldn't open your corrections. Tell your teacher."; draw(); return; }
+            try { history.replaceState(null, "", location.pathname + "?c=" + fx); } catch (err) { /* ok */ }
+            open(fx);
+        }));
+    }
+    c.append(box);
 }
 
 /* ---------- start ---------- */

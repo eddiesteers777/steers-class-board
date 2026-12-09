@@ -30,7 +30,7 @@ import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=4";
 import * as PC from "./pushCore.js?v=13";
 import { toolDuo } from "./followDuo.js?v=1";
-import { mountReading } from "./readAloud.js?v=1";
+import { mountReading, esLine } from "./readAloud.js?v=2";
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
 const app = initializeApp(firebaseConfig, "play");
@@ -412,6 +412,7 @@ function checkView(card, ci) {
     const hb = btn("pbtn ghost lnhelp", "", toggleHelp); hb.id = "helpBtn"; setHelp(hb); top.append(hb);
     // A blank whiteboard (no problem): the pad is theirs to draw on, and sending it is up to them.
     left.append(top, ci.wb ? el("p", "plead lnwbhint", "Your whiteboard. Draw or write on it, then tap Send when your teacher asks.") : mathEl("p", "pq", ci.q));
+    if (!ci.wb && ci.q) left.append(esLine(ci.q, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
     const right = el("div", "pqright");
     const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = ci.wb ? "Answer or note (optional)" : "Your answer"; inp.setAttribute("aria-label", ci.wb ? "Answer or note" : "Your answer"); inp.value = ST.answer;
     inp.oninput = () => { ST.answer = inp.value; };
@@ -474,6 +475,7 @@ function ladView(card, lad, ld) {
         left.append(f);
     }
     left.append(ld.q ? mathEl("p", "pq", ld.q) : el("p", "plead", "Getting your problem…"));
+    if (ld.q) left.append(esLine(ld.q, (t) => mathEl("p", null, t)));
     const right = el("div", "pqright");
     const form = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer");
     inp.value = ST.ladAns || ""; inp.oninput = () => { ST.ladAns = inp.value; };

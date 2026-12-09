@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=27";
+import * as C from "./assignCore.js?v=28";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=18";
-import { sendToProgress, sigOf } from "./asgSync.js?v=15";
+import { sendToProgress, sigOf } from "./asgSync.js?v=16";
 import { pubList, pubKey } from "./pubAsg.js?v=1";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=4";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -54,6 +54,7 @@ export async function mountAssign() {
     const demo = new URLSearchParams(location.search).has("demo");
     const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const rooms = demo ? demoRooms() : store.rooms;
+    if (demo) window.__asgDemoRooms = rooms;   // sample data only: lets a local test play a student
     const PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER), classes = [...new Set(PER.map((p) => p[1]))].filter((c) => STANDARDS[c]);
     const clsLabel = (c) => (STANDARDS[c] && STANDARDS[c].label) || c;
@@ -64,7 +65,7 @@ export async function mountAssign() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), work: new Map(), notes: new Map() };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), work: new Map(), notes: new Map() };
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
@@ -295,19 +296,20 @@ export async function mountAssign() {
         const wrap = el("div", "asBuild");
         // 1. kind
         const kinds = el("div", "asKinds"); kinds.setAttribute("role", "radiogroup"); kinds.setAttribute("aria-label", "Kind of assignment");
+        // Dec 9 (Eddie): compact kind picker, one row of buttons, descriptions on hover only
         // Dec 5 (Eddie): Quiz is folded into Test, as in the spec. A quiz made before (or by the ACAP checks) keeps its kind.
         (d.type === "quiz" ? ["practice", "quiz", "test"] : ["practice", "test"]).forEach((t) => { const b = btn("asKind" + (d.type === t ? " on" : ""), null, () => { const was = C.isTest(d.type); d.type = t; if (C.isTest(t) && o.release === undefined) o.release = "none";
             // Dec 5 (spec 3.4): a new test shows results at test completion with solutions, 10 points a question
-            if (C.isTest(t) && !d.code) { if (o.shown === undefined) o.shown = C.TEST_NEW.shown; if (o.sol === undefined) o.sol = C.TEST_NEW.sol; }
+            if (C.isTest(t) && !d.code) { if (o.shown === undefined) o.shown = C.TEST_NEW.shown; if (o.sol === undefined) o.sol = C.TEST_NEW.sol; if (o.fixAuto === undefined) o.fixAuto = true; }
             if (C.isTest(t) && !was) d.skills.forEach((sk) => { if ((+sk.w || 1) === 1) sk.w = C.TEST_NEW.pts; });
             if (!C.isTest(t) && was) d.skills.forEach((sk) => { if (+sk.w === C.TEST_NEW.pts) sk.w = 1; });
             if (d.paper) { delete d.paper; d.skills = []; }
-            draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label)); if (d.type === t) b.append(el("small", null, C.TYPES[t].blurb)); else b.title = C.TYPES[t].blurb; kinds.append(b); });
+            draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label)); b.title = C.TYPES[t].blurb; kinds.append(b); });
         if (d.type === "fix" && d.fixOf) kinds.append(chip("Test corrections", "t-fix"));
         else if (!d.code || C.isPaper(d)) {
             // Dec 5 (spec 1.6 "Unlinked"): corrections for a test given on paper
             const on = C.isPaper(d), b = btn("asKind" + (on ? " on" : ""), null, () => { if (on) return; d.type = "fix"; d.skills = []; d.paper = { qs: Array.from({ length: 10 }, () => ({ pts: 10, std: "" })), le: "lost" }; Object.assign(o, C.PAPER_NEW, { example: true, stuck: true, tries: 2 }); draw(); });
-            b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); const pb = "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed."; b.append(el("b", null, "Paper test corrections")); if (on) b.append(el("small", null, pb)); else b.title = pb; kinds.append(b);
+            b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); const pb = "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed."; b.append(el("b", null, "Paper corrections")); b.title = pb; kinds.append(b);
         }
         // 2. who
         const who = el("div", "asWho");
@@ -358,6 +360,8 @@ export async function mountAssign() {
         } else {
             const pw = el("label", "asField"); pw.append(el("span", null, "Passcode (optional, you say it out loud)")); const pi = el("input"); pi.maxLength = 30; pi.value = o.pass || ""; pi.autocomplete = "off"; pi.oninput = () => { o.pass = pi.value.trim(); }; pw.append(pi); st.append(pw);
             st.append(chk("Mix up the question order for each student", o.shuffle, (v) => { o.shuffle = v; }));
+            // Dec 9 (Eddie): corrections made with the test; each student starts theirs when they turn the test in
+            if (!d.fixId) st.append(chk("Corrections ready: students start them when they turn it in", !!o.fixAuto, (v) => { o.fixAuto = v; }));
             st.append(pick("Results shown", C.SHOWN, C.shownOf(d), (v) => { o.shown = v; draw(); }));
             if (C.shownOf(d) !== "none") st.append(pick("Solutions shown", C.SOLUTIONS, o.sol || "yes", (v) => { o.sol = v; }));
             const sv = C.shownOf(d);
@@ -685,6 +689,7 @@ export async function mountAssign() {
         status("Saving…");
         try {
             if (d.status === "open" && !d.code) d.code = await freeCode();
+            if (d.status === "open" && C.isTest(d.type) && d.opts.fixAuto && !d.fixId) await makeFixAhead(d);
             const clean = JSON.parse(JSON.stringify(d));
             await store.save("asg/a_" + d.id, clean); D.defs.set(d.id, clean);
             await saveIndex(clean);
@@ -692,7 +697,7 @@ export async function mountAssign() {
             // Corrections, once assigned, are remembered on their test so the test's scores rise with them.
             // Dec 4 (Eddie: "Yes"): assigning corrections also closes the test, so nobody can still be taking it while the
             // corrections (which carry the key and the fresh-number templates) are open.
-            if (clean.type === "fix" && clean.fixOf && clean.status === "open") { const t = D.defs.get(clean.fixOf); if (t && (t.fixId !== clean.id || t.status === "open")) { t.fixId = clean.id; const was = t.status; if (was === "open") t.status = "closed"; await saveDef(t); if (was === "open") syncNow(t.id); } }
+            if (clean.type === "fix" && clean.fixOf && clean.status === "open" && !C.fixAhead(clean)) { const t = D.defs.get(clean.fixOf); if (t && (t.fixId !== clean.id || t.status === "open")) { t.fixId = clean.id; const was = t.status; if (was === "open") t.status = "closed"; await saveDef(t); if (was === "open") syncNow(t.id); } }
             status(demo ? "Sample data" : "Live", "ok");
             S.draft = null; S.view = d.status === "draft" ? "list" : "results"; S.id = d.id; draw(); window.scrollTo(0, 0);
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
@@ -1313,6 +1318,31 @@ export async function mountAssign() {
         } catch (e) { S.err = "Couldn't release results (" + ((e && e.code) || "connection") + ")."; }
         draw();
     }
+    /* Dec 9 (Eddie): the test's corrections, made when the test is assigned. Open, with nobody on them yet: this page adds
+       each student (only the questions they missed, with the key in their own asg/{code}/r/{guest}) once they turn it in. */
+    async function makeFixAhead(d) {
+        const f = { id: uidOf(), at: Date.now(), title: (d.title.trim() || autoTitle(d)) + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "open", opened: Date.now(), fix: { who: {}, test: d.id, auto: 1 }, fixOf: d.id };
+        f.code = await freeCode();
+        const clean = JSON.parse(JSON.stringify(f));
+        await store.save("asg/a_" + f.id, clean); D.defs.set(f.id, clean); await saveIndex(clean);
+        await rooms.save("asg/" + f.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
+        d.fixId = f.id; d.fixCode = f.code;
+    }
+    /** Corrections made ahead: give each student who turned in the test their own corrections (or "nothing to fix"). */
+    async function handOut(d) {
+        if (!d || !C.isTest(d.type) || !d.fixId || !d.code) return;
+        const f = D.defs.get(d.fixId) || def(d.fixId); if (!f || !C.fixAhead(f) || !f.code) return;
+        const rows = scored(d).filter((r) => r.done); if (!rows.length) return;
+        const who = C.missedByStudent(d, rows), sent = D.fixSig.get(d.id) || new Map(); D.fixSig.set(d.id, sent);
+        const src = Object.assign({}, f, { skills: d.skills }), writes = []; let changed = false;
+        rows.forEach((r) => { const mine = who[r.key] || null, sig = JSON.stringify(mine);
+            if (JSON.stringify((f.fix.who || {})[r.key] || null) !== sig) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
+            r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: C.fixDoc(src, mine) }); }); });
+        if (JSON.stringify(f.skills) !== JSON.stringify(d.skills)) { f.skills = JSON.parse(JSON.stringify(d.skills)); changed = true; }   // a "Count it" on the test counts in the corrections too
+        try { if (changed) await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); if (writes.length) await rooms.many(writes); }
+        catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
+    }
     async function makeFix(d, rows) {
         const who = C.missedByStudent(d, rows);
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
@@ -1392,7 +1422,7 @@ export async function mountAssign() {
     }
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
-        autoRelease(d);
+        autoRelease(d); handOut(d);
         const rows = scored(d), sig = sigOf(rows);
         if (D.synced.get(id + "|sig") === sig) return;
         try {

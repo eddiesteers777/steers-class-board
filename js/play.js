@@ -21,7 +21,7 @@ import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=1";
+import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
@@ -1100,7 +1100,7 @@ function questionView(card) {
     if (q.c) top.append(el("span", "pchip", q.c + (ex ? " · " + (ex.i + 1) + " of " + ex.of : "")));
     top.append(qTools(m));
     { const say = RA.speakBtn(() => ({ q: q.t, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }   // read the problem out loud
-    left.append(top, mathEl("p", "pq", q.t));
+    left.append(top, mathEl("p", "pq", q.t), RA.esLine(q.t, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
     // Step help after a miss: the steps so far sit under the question while they work.
     const sf = !ex && !m.redo && m.fb && m.fb.step && m.fb.q === q.n ? m.fb : null;
     if (sf) left.append(stepStrip(sf));
