@@ -505,3 +505,13 @@ html[data-mode="dark"] .asAsk .asField span{color:#FFE5E7}
 html[data-mode="dark"] .asBRight{background:color-mix(in srgb,#7FAEDD 9%,var(--c-surface))}
 html[data-mode="dark"] .asQTot{background:color-mix(in srgb,#7FAEDD 14%,var(--c-surface));color:var(--c-ink)}
 html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,.asSearch){background:color-mix(in srgb,#fff 6%,var(--c-surface));color:var(--c-ink);border-color:var(--k-line2,rgba(255,255,255,.18))}
+/* Dec 9 (Eddie: "minimize some of the words unless expanded"): long text folds; tap to read it all */
+.asClamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.asClamp.open{display:block;-webkit-line-clamp:unset}
+.asClamp:hover{text-decoration:underline dotted;text-underline-offset:3px}
+.asMore{grid-column:1/-1;border:1.5px solid var(--c-line);border-radius:12px;padding:8px 12px;background:var(--k-sub,#F7F9FC)}
+.asMore>summary{cursor:pointer;font-weight:700;color:var(--c-mute);min-height:32px;display:flex;align-items:center}
+.asMore[open]>summary{margin-bottom:6px}
+.asMore>.asNote{margin:4px 0}
+.asKind:not(.on)>b{margin:auto 0}
+.asKind:not(.on){justify-content:center;min-height:64px}

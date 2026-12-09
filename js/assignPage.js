@@ -301,12 +301,12 @@ export async function mountAssign() {
             if (C.isTest(t) && !was) d.skills.forEach((sk) => { if ((+sk.w || 1) === 1) sk.w = C.TEST_NEW.pts; });
             if (!C.isTest(t) && was) d.skills.forEach((sk) => { if (+sk.w === C.TEST_NEW.pts) sk.w = 1; });
             if (d.paper) { delete d.paper; d.skills = []; }
-            draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label), el("small", null, C.TYPES[t].blurb)); kinds.append(b); });
+            draw(); }); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(d.type === t)); b.append(el("b", null, C.TYPES[t].label)); if (d.type === t) b.append(el("small", null, C.TYPES[t].blurb)); else b.title = C.TYPES[t].blurb; kinds.append(b); });
         if (d.type === "fix" && d.fixOf) kinds.append(chip("Test corrections", "t-fix"));
         else if (!d.code || C.isPaper(d)) {
             // Dec 5 (spec 1.6 "Unlinked"): corrections for a test given on paper
             const on = C.isPaper(d), b = btn("asKind" + (on ? " on" : ""), null, () => { if (on) return; d.type = "fix"; d.skills = []; d.paper = { qs: Array.from({ length: 10 }, () => ({ pts: 10, std: "" })), le: "lost" }; Object.assign(o, C.PAPER_NEW, { example: true, stuck: true, tries: 2 }); draw(); });
-            b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.append(el("b", null, "Paper test corrections"), el("small", null, "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed.")); kinds.append(b);
+            b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); const pb = "For a test on paper. Each student types their score and the points they lost, then practices the standards they missed."; b.append(el("b", null, "Paper test corrections")); if (on) b.append(el("small", null, pb)); else b.title = pb; kinds.append(b);
         }
         // 2. who
         const who = el("div", "asWho");
@@ -365,6 +365,8 @@ export async function mountAssign() {
                 ". Results are sent while this page is open on your Chromebook or phone." + ((o.sol || "yes") !== "no" && sv === "done" ? " The solutions wait until the due time" + (d.due ? "" : " (set one above)") + " or until you close the test, so an early period can't pass answers on." : "")));
             st.append(el("p", "asNote", "Each student gets their own problem from each skill's pool, unless you pick one problem for everyone."));
         }
+        // Dec 9 (Eddie: less wording unless expanded): the long notes under Settings fold into one "How this works"
+        { const notes = [...st.querySelectorAll(":scope > .asNote")]; if (notes.length) { const det = el("details", "asMore"), sm = el("summary", null, "How this works"); det.append(sm); notes.forEach((n) => det.append(n)); st.append(det); } }
         // Dec 5 (spec section 4, item 9): a calculator for this assignment only
         if (!C.isPaper(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
@@ -383,9 +385,9 @@ export async function mountAssign() {
             panel.append(sec("3", "Settings", st));
         } else if (S.btab === "qs") {
             if (grpNote) panel.append(grpNote);
-            panel.append(sec("", C.isPaper(d) ? "The paper test's questions" : qWord, qBody));
+            panel.append(sec("", C.isPaper(d) ? "The paper test's questions" : "", qBody));
         } else {
-            panel.append(sec("", "Due dates", due));
+            panel.append(sec("", "", due));
         }
         const grid = el("div", "asBGrid tab-" + S.btab + (bank ? "" : " solo")), left = el("div", "asBLeft"); left.append(tabs, panel); grid.append(left);
         if (bank) { const right = el("aside", "asBRight"); right.setAttribute("aria-label", "Standards bank"); right.append(el("h2", "asBRightH", test ? "Add questions" : "Add skills"), bank); grid.append(right); }
@@ -415,7 +417,7 @@ export async function mountAssign() {
             box.append(row);
         });
         if (d.late.length < 5) box.append(btn("btn ghost sm", "Add late date", () => { const last = d.late.length ? +d.late[d.late.length - 1].at || d.due : d.due; d.late.push({ at: last + 864e5, pct: "" }); draw(); }));
-        box.append(el("small", "asNote", d.late.length ? "Students can still reach 100% complete. Work after the due time earns the late date's %; after the last late date it doesn't count toward the grade." : "No late dates: work after the due time counts in full."));
+        { const ln = el("small", "asNote", d.late.length ? "Late work earns that date's %. After the last one it doesn't count." : "No late dates: late work counts in full."); ln.title = "Students can still reach 100% complete. Work after the due time earns the late date's %; after the last late date it doesn't count toward the grade."; box.append(ln); }
         return box;
     }
     /** Dec 5: the paper test's questions: points and a standard each. Each standard becomes a skill with the bank's
@@ -452,7 +454,7 @@ export async function mountAssign() {
             return Object.assign({ k: "p" + uidOf(), w: 1, pin: -1, src: "bank:" + code, name: code + " " + short(s0.text.split(/[,;.:]/)[0], 70), std: code, pool }, gen.length ? { gen, mix: pool.length ? "mix" : "fresh" } : {});
         });
     }
-    const sec = (n, h, body) => { const s = el("section", "asSec"); const hh = el("h2"); if (n) hh.append(el("span", "asNum", n)); hh.append(document.createTextNode(h)); s.append(hh, body); return s; };
+    const sec = (n, h, body) => { const s = el("section", "asSec"); if (h) { const hh = el("h2"); if (n) hh.append(el("span", "asNum", n)); hh.append(document.createTextNode(h)); s.append(hh); } s.append(body); return s; };
     function num(label, v, min, max, fn) { const l = el("label", "asField asNumF"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
     function pick(label, opts, v, fn) { const l = el("label", "asField"); l.append(el("span", null, label)); const s2 = el("select"); opts.forEach((x) => { const op = el("option", null, x.label); op.value = String(x.v); op.selected = String(x.v) === String(v); s2.append(op); }); s2.onchange = () => fn(s2.value); l.append(s2); return l; }
     function chk(label, v, fn) { const l = el("label", "asChk"), i = el("input"); i.type = "checkbox"; i.checked = !!v; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(label)); return l; }
@@ -501,10 +503,11 @@ export async function mountAssign() {
                     if (!pool.length && !gen.length) return;
                     const have = d.skills.some((x) => x.src === "bank:" + s.code);
                     const row = el("div", "asStd" + (have ? " in" : "")); row.style.setProperty("--sc", stdHue(s.code));
-                    const t = el("div", "asStdT"); t.append(el("b", null, s.code + (s.critical ? " ★" : "")), el("span", null, s.text), el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => pool.filter((x) => x.lvl === n).length + " " + LEVELS[n].toLowerCase()).join(", ")));
+                    const t = el("div", "asStdT"); const txt = el("span", "asClamp" + (S.openStd === s.code ? " open" : ""), s.text); txt.title = S.openStd === s.code ? "Tap to fold" : "Tap to read it all"; txt.onclick = () => { S.openStd = S.openStd === s.code ? "" : s.code; draw(); };
+                    t.append(el("b", null, s.code + (s.critical ? " ★" : "")), txt, el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => "L" + n + " " + pool.filter((x) => x.lvl === n).length).join(" · ")));   // Dec 9: shorter (Eddie: less wording)
                     const npic = templatesFor(s.code, S.lv).filter((x) => x.pic).length;
-                    if (gen.length) t.append(el("small", "asFresh", "✦ Fresh numbers: " + gen.length + (gen.length === 1 ? " problem type" : " problem types") + (npic ? " (" + npic + " with a graph or number line)" : "") + (C.isTest(d.type) ? ". The bank is the default; switch a question to fresh numbers after adding it." : ", new numbers every time")));
-                    else t.append(el("small", "asFresh asNoFresh", "Bank problems only (no fresh numbers for this standard yet)"));   // Dec 5 audit: every row says which it is
+                    if (gen.length) { const f = el("small", "asFresh", "✦ Fresh numbers · " + gen.length + (gen.length === 1 ? " type" : " types") + (npic ? " · " + npic + " with pictures" : "")); f.title = "Fresh numbers: " + gen.length + " problem types" + (npic ? " (" + npic + " with a graph or number line)" : "") + (C.isTest(d.type) ? ". The bank is the default; switch a question to fresh numbers after adding it." : ", new numbers every time."); t.append(f); }
+                    else { const f = el("small", "asFresh asNoFresh", "Bank only"); f.title = "Bank problems only (no fresh numbers for this standard yet)"; t.append(f); }   // Dec 5 audit: every row says which it is
                     const b = el("div", "asStdB");
                     b.append(btn("btn ghost sm", "Preview", () => preview({ k: "pv", name: s.code + " " + short(s.text, 50), std: s.code, pool: pool.map(C.cleanItem), gen: d.type === "practice" ? gen : [], mix: gen.length && d.type === "practice" ? "mix" : "bank" })));
                     const many = have ? Like.countFor(d.skills, "bank:" + s.code) : 0;
@@ -566,7 +569,8 @@ export async function mountAssign() {
             const tf = C.isTest(d.type) && (sk.gen || []).length && sk.pin < 0, tfOn = tf && (sk.mix === "fresh" || !sk.pool.length);
             if (tf && !sk.pool.length) sk.mix = "fresh";
             const tname = tfOn ? ((templatesFor(sk.std).find((t) => t.id === sk.gen[C.testFreshType(sk)]) || {}).name || "") : "";
-            const meta = el("small", null, (sk.std ? "Standard " + sk.std + " · " : "") + (sk.pin >= 0 ? "1 problem for everyone" : tfOn ? "✦ Fresh numbers: every student gets \u201c" + tname + "\u201d with their own numbers" : fr && sk.mix === "fresh" ? "fresh numbers only" : sk.pool.length + " problems" + (fr && sk.mix !== "bank" ? " + fresh numbers" : "") + (C.isTest(d.type) && sk.src && Like.countFor(d.skills, sk.src) > 1 && !Like.mayRepeat(d.skills, sk.src) ? ", none shared with its other " + (sk.std || "") + " questions" : "")));
+            const meta = el("small", null, (sk.pin >= 0 ? "1 problem for everyone" : tfOn ? "✦ Fresh numbers: \u201c" + tname + "\u201d, each student's own numbers" : fr && sk.mix === "fresh" ? "Fresh numbers only" : sk.pool.length + " problems" + (fr && sk.mix !== "bank" ? " + fresh numbers" : "") + (C.isTest(d.type) && sk.src && Like.countFor(d.skills, sk.src) > 1 && !Like.mayRepeat(d.skills, sk.src) ? " · no repeats" : "")));
+            if (testQ) meta.title = (sk.std ? "Standard " + sk.std + ". " : "") + "No repeats: no problem is shared with its other " + (sk.std || "") + " questions.";
             const ctl = el("div", "asSkCtl");
             if (tf) {
                 const l = el("label", "asMini asMix"), sel = el("select"); l.append(el("span", null, "Problem"));
