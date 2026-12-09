@@ -55,7 +55,21 @@ export function demoData() {
     });
     const tally = { day: "2026-11-17", periods: { "1st": { "Avery B.": { p: 2, t: 1, r: 0 }, "Skyler L.": { p: 0, t: 0, r: 2 }, "Mason E.": { p: 3, t: 1, r: 0 } } } };
     const progress = { "8th": { "8.3": { s: "taught" }, "8.5": { s: "taught" }, "8.6": { s: "teaching" }, "8.11": { s: "reteach" } } };
-    return { roster: NAMES, imports, index, results, details, pindex, tally, progress };
+    // Dec 9: Card check answers saved to Class Tracker on a few recent school days (cards/{day}).
+    const cards = [], L = ["A", "B", "C", "D"], lday = (d) => d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    [[8, "B"], [6, "C"], [5, ""], [3, "A"], [1, "D"], [0, "B"]].forEach(([back, key], ci) => {
+        const d = new Date(); for (let left = back; left > 0;) { d.setDate(d.getDate() - 1); if (d.getDay() % 6) left--; } d.setHours(8, 10 + ci * 3, 0, 0);   // school days back
+        const a = [];
+        kid.forEach((c, i) => {
+            if ((i + ci) % 7 === 3) return;   // a card the phone didn't read
+            const lvl = clamp(c.base + c.grow * 8 - (i === 1 || i === 12 ? 0.35 : 0));
+            const right = key ? key : L[(i + ci) % 4];
+            a.push({ n: c.s, c: rnd() < lvl ? right : L[(L.indexOf(right) + 1 + Math.floor(rnd() * 3)) % 4] });
+        });
+        const day = lday(d), doc = cards.find((x) => x.day === day) || (cards.push({ day, v: 1, q: {} }), cards[cards.length - 1]);
+        doc.q["demo" + ci] = { p: "1st", at: d.getTime(), key, of: NAMES.length, a, x: 0 };
+    });
+    return { roster: NAMES, imports, index, results, details, pindex, tally, progress, cards };
 }
 
 /** Put the sample into the this-tab store under the same paths the real page reads. */
@@ -69,4 +83,5 @@ export async function seedDemo(store) {
     for (const g of d.details) await store.save("progress/g_" + g.id, g);
     await store.save("tally/" + d.tally.day, d.tally);
     await store.save("standards/progress", d.progress);
+    for (const c of d.cards) await store.save("cards/" + c.day, c);
 }
