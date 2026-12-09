@@ -38,6 +38,10 @@ const short = (t, n = 90) => (t && t.length > n ? t.slice(0, n - 1).trim() + "�
 const skillName = (d, sk) => { const n = (sk && sk.name) || ""; if (!/…$/.test(n) || !sk.std) return n; const info = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((x) => x.code === sk.std); const no = n.startsWith(sk.std + " (") ? (n.slice(sk.std.length).match(/^ \(\d+\)/) || [""])[0] : "";   // Dec 9: keep "(2)" from + Another
     return info ? sk.std + no + " " + info.text : n; };
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-asg-" + k); localStorage.setItem("anchorboard-asg-" + k, v); } catch (e) { return null; } return null; };
+/** Dec 9 (Eddie: more color to tell things apart): each standard gets its own color in the builder, so questions on
+    the same standard (and its bank row) match. Eight hues that read on white and on Night. */
+const STD_HUES = ["#2F6FDB", "#1F9D61", "#D9622B", "#7C4DDB", "#0E8FA8", "#C8344C", "#B8860B", "#D1489A"];
+const stdHue = (code) => { let h = 0; for (const ch of String(code || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return STD_HUES[h % STD_HUES.length]; };
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const fmtWhen = (ms) => { if (!ms) return ""; const d = new Date(ms); return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
 // Dec 5: always "how long ago" (it showed a date after a day); the date is in the cell's tooltip where it matters.
@@ -496,7 +500,7 @@ export async function mountAssign() {
                     const gen = templatesFor(s.code, S.lv).map((t) => t.id);   // Dec 4: fresh numbers (tests too since Phase 2; the bank stays their default)
                     if (!pool.length && !gen.length) return;
                     const have = d.skills.some((x) => x.src === "bank:" + s.code);
-                    const row = el("div", "asStd" + (have ? " in" : ""));
+                    const row = el("div", "asStd" + (have ? " in" : "")); row.style.setProperty("--sc", stdHue(s.code));
                     const t = el("div", "asStdT"); t.append(el("b", null, s.code + (s.critical ? " ★" : "")), el("span", null, s.text), el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => pool.filter((x) => x.lvl === n).length + " " + LEVELS[n].toLowerCase()).join(", ")));
                     const npic = templatesFor(s.code, S.lv).filter((x) => x.pic).length;
                     if (gen.length) t.append(el("small", "asFresh", "✦ Fresh numbers: " + gen.length + (gen.length === 1 ? " problem type" : " problem types") + (npic ? " (" + npic + " with a graph or number line)" : "") + (C.isTest(d.type) ? ". The bank is the default; switch a question to fresh numbers after adding it." : ", new numbers every time")));
@@ -531,7 +535,7 @@ export async function mountAssign() {
         const qList = el("div", testQ ? "asQList" : "asSkList");
         d.skills.forEach((sk, k) => {
             const r = el("div", "asSk" + (testQ ? " asQ" + (S.openQ === sk.k ? " open" : "") : "") + (S.justAdded && S.justAdded === sk.k ? " asJust" : ""));
-            r.dataset.k = sk.k;
+            r.dataset.k = sk.k; if (sk.std) r.style.setProperty("--sc", stdHue(sk.std));
             const repeat = testQ && sk.src && sk.mix !== "fresh" && !(sk.pin >= 0) && Like.mayRepeat(d.skills, sk.src);
             if (testQ) {
                 const head = el("div", "asQHead"), grip = el("span", "asGrip", "⠿"); grip.setAttribute("aria-hidden", "true"); grip.title = "Drag to move";
