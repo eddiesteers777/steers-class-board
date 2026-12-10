@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/steps.css?v=5">
     <link rel="stylesheet" href="css/boardnav.css?v=1">
-    <link rel="stylesheet" href="css/games.css?v=87">
+    <link rel="stylesheet" href="css/games.css?v=88">
     <link rel="stylesheet" href="css/buddy.css?v=2">
     <link rel="stylesheet" href="css/wb.css?v=11">
     <link rel="stylesheet" href="css/panels.css?v=9">
@@ -96,7 +96,7 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=279";
+        import { startApp } from "./js/boardApp.js?v=280";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=60").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());

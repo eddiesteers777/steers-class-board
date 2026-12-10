@@ -76,7 +76,7 @@ const lkMe = (p) => { const s = livePf(p); return s ? { xp: s.xp, lv: s.lv, b: s
 const rosterShort = () => V.shortNames((A.rosters()[H.per] || []).filter(Boolean));
 let exPick = null;   // the exit ticket being picked on this Remote: [question numbers], or null when the picker is closed
 let SETS = null, setsWatched = false, note = "", busy = "", tab = "players", dtab = "report", peek = "", endArm = 0, resetArm = 0;
-let aq = -1, agOpen = null, apeek = "";   // the Answers tab: the question open (-1: none), the answer group open, the entry whose work shows
+let aq = -1, agOpen = null, apeek = "", rvSeen = -1;   // the Answers tab: the question open (-1: none), the answer group open, the entry whose work shows
 /* Each first try's work picture, on the Remote running the game only (never saved: pictures are big). Key: code|student|question. */
 const WK = new Map(), WK_MAX = 600;
 function keepWork(id, qi, img) { if (!img || !H) return; const k = H.code + "|" + id + "|" + qi; WK.delete(k); WK.set(k, img); while (WK.size > WK_MAX) WK.delete(WK.keys().next().value); }
@@ -1063,6 +1063,12 @@ function untally(qi, typed) {
     const st = H.qst && H.qst[qi]; if (st) { st.ok++; const k = String(typed || "").trim().toLowerCase().replace(/\s+/g, ""); const w = st.w.find((x) => x.y.toLowerCase().replace(/\s+/g, "") === k); if (w) { w.n--; if (w.n <= 0) st.w = st.w.filter((x) => x !== w); } }
 }
 const pctOf = (ok, of) => (of ? Math.round(100 * ok / of) : 0);
+/** The order to go over the missed questions on the board. Kept from when the review started, so counting an answer right
+    never reshuffles it or drops the question on the board out of it (Dec 10). */
+function reviewList() {
+    const keep = Array.isArray(H.rvl) ? H.rvl.filter((qi) => H.qs[qi]) : [];
+    return keep.length ? keep : missedList().map((x) => x.qi);
+}
 /** The questions students missed, worst first: [{ qi, q, n, ok, w (wrong answers, most common first) }]. */
 function missedList() {
     return (H.qst || []).map((st, qi) => ({ qi, q: H.qs[qi], n: st.n, ok: st.ok, w: st.w.slice().sort((a, b) => b.n - a.n) }))
@@ -1079,6 +1085,8 @@ function byCategory(p) {
 /** Put one question on the board to go over (null: back to the final scores). Saved straight away, even after the game. */
 function review(qi, ans) {
     claim();
+    if (qi == null) H.rvl = null; else if (!H.review || !Array.isArray(H.rvl)) H.rvl = missedList().map((x) => x.qi);
+    if (qi != null && !H.rvl.includes(qi)) H.rvl.push(qi);
     H.review = qi == null ? null : { qi, ans: !!ans }; H.rv = (+H.rv || 0) + 1; if (qi != null && H.heat) H.heat.on = false; rev++; panelSig = "";
     if (hosting) lastSave = Date.now();
     A.store().save("games/room", clean(H)).catch((e) => { note = "Could not update the board (" + ((e && e.code) || "connection") + ")."; });
@@ -1422,8 +1430,8 @@ export function liveSound() {
 export function liveReview() {
     if (!H || !(H.status === "done" || (H.redo && !H.redo.done)) || !H.review || !H.qs || !H.qs[H.review.qi]) return null;
     if (H.status === "play" && H.show && P(H.show.id)) return null;   // a student is called up: their screen has the board
-    const list = missedList(), at = list.findIndex((x) => x.qi === H.review.qi);
-    return { key: "vr" + String(H.rid || H.code || "").replace(/\W/g, "") + "q" + H.review.qi, qi: H.review.qi, at, count: list.length, list: list.map((x) => x.qi), title: H.title || "Student Game", ans: !!H.review.ans };
+    const list = reviewList(), at = list.indexOf(H.review.qi);
+    return { key: "vr" + String(H.rid || H.code || "").replace(/\W/g, "") + "q" + H.review.qi, qi: H.review.qi, at, count: list.length, list, title: H.title || "Student Game", ans: !!H.review.ans };
 }
 /** Go to a missed question (null: back to the final scores), or show or hide its answer. Works from the board or the Remote. */
 export function goReview(qi, ans) { ask("review", qi, ans); }
@@ -1693,7 +1701,7 @@ export function drawLiveStage(st) {
             body.append(o);
         }
     } else if (H.review && H.qs[H.review.qi]) {
-        const qi = H.review.qi, q = H.qs[qi], st = (H.qst || [])[qi] || { n: 0, ok: 0, w: [] }, list = missedList(), at = list.findIndex((x) => x.qi === qi);
+        const qi = H.review.qi, q = H.qs[qi], st = (H.qst || [])[qi] || { n: 0, ok: 0, w: [] }, list = reviewList(), at = list.indexOf(qi);
         const card = el("div", "vrrev"), top = el("div", "vrrevtop");
         top.append(el("span", "gchip", "Let's go over it" + (at >= 0 ? " · " + (at + 1) + " of " + list.length : "")));
         if (q.c) top.append(el("span", "gchip alt", q.c));
@@ -1891,13 +1899,18 @@ function reportPanel(p) {
     void tiles; void tile;   // the header card shows class right, answers and players now
 
     if (H.review) {
-        const box = el("div", "vrrevctl"), at = list.findIndex((x) => x.qi === H.review.qi);
-        box.append(el("b", null, "On the board: question " + (at >= 0 ? at + 1 + " of " + list.length : "")));
+        const rl = reviewList(), qi = H.review.qi, at = rl.indexOf(qi);
+        if (qi !== rvSeen) { rvSeen = qi; agOpen = null; apeek = ""; }   // a new question on the board: start with its groups closed
+        const box = el("div", "vrrevctl");
+        box.append(el("b", null, "On the board: question " + (at + 1) + " of " + rl.length));
         const row = el("div", "gpbtns");
-        row.append(btn("btn ghost", "Back", () => review(list[Math.max(0, at - 1)].qi)), btn("btn go", H.review.ans ? "Hide answer" : "Show answer", () => review(H.review.qi, !H.review.ans)),
-            btn("btn ghost", at + 1 < list.length ? "Next" : "Done", () => (at + 1 < list.length ? review(list[at + 1].qi) : review(null))));
+        row.append(btn("btn ghost", "Back", () => review(rl[Math.max(0, at - 1)])), btn("btn go", H.review.ans ? "Hide answer" : "Show answer", () => review(qi, !H.review.ans)),
+            btn("btn ghost", at + 1 < rl.length ? "Next" : "Done", () => (at + 1 < rl.length ? review(rl[at + 1]) : review(null))));
         if (at <= 0) row.firstChild.disabled = true;
-        box.append(row, btn("btn go", "Send it back with my work (+" + REDO_COINS + " coins if right)", () => ask("send", H.review.qi)), btn("btn ghost", "Send it back blank", () => ask("send", H.review.qi, true)), btn("btn ghost", "Back to final scores", () => review(null))); p.append(box);
+        box.append(row);
+        // Dec 10: the class's answers to the question on the board, right here, following Back and Next (only on this Remote, never on the board)
+        const ans = el("div", "vrrevans2"); ans.append(el("p", "vrlab", "Their answers · only on this Remote"), questionAnswers(qi)); box.append(ans);
+        box.append(btn("btn go", "Send it back with my work (+" + REDO_COINS + " coins if right)", () => ask("send", qi)), btn("btn ghost", "Send it back blank", () => ask("send", qi, true)), btn("btn ghost", "Back to final scores", () => review(null))); p.append(box);
     } else if (list.length) p.append(tileBtn("vrwide vrgoover", "↺", "Go over the missed questions", list.length + (list.length === 1 ? " question" : " questions") + " on the board, then send them back", () => review(list[0].qi)));
 
     p.append(hd("Top 3"));
