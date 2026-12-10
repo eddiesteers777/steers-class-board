@@ -18,8 +18,31 @@
 
 /** What a missed question shows as the student's answer (never a real answer, so it is never counted right). */
 export const MISS = "Missed in the other app";
+export const MISS_PAPER = "Missed on the paper test";
 export const isExt = (def) => !!(def && def.ext && typeof def.ext === "object");
-export const appName = (def) => String((def && def.ext && def.ext.app) || "").trim().slice(0, 40) || "another app";
+export const appName = (def) => (isPaper(def) ? "paper" : String((def && def.ext && def.ext.app) || "").trim().slice(0, 40) || "another app");
+/** Dec 10: a test printed from here, taken on paper and scanned back in (js/paperScan.js). def.ext.via = "paper";
+    def.ext.pr = the print runs (layout, periods, printed names); each saved row may carry y: the letter bubbled per question. */
+export const isPaper = (def) => !!(def && def.ext && typeof def.ext === "object" && def.ext.via === "paper");
+/** Dec 10 (Eddie: "some kids take it on the computer and some on paper"): a test taken here, with paper copies printed
+    for some students. def.pp = { i: [problem per question], pr: [print runs], got: { "<period>": { at, src, rows } } },
+    the same shape as a paper test's def.ext. A student with a saved paper row counts by their paper, not a device. */
+export const hasPaperSome = (def) => !!(def && !isExt(def) && def.pp && typeof def.pp === "object");
+/** Where a test's paper copies and scanned results live: a paper test's def.ext, else def.pp (null when neither). */
+export const paperOf = (def) => (isPaper(def) ? def.ext : hasPaperSome(def) ? def.pp : null);
+/** Can this test print paper copies for some students? Only a quiz or test taken here, for whole periods. */
+export const canPaperSome = (def) => !!(def && (def.type === "quiz" || def.type === "test") && !isExt(def) && !def.only && !def.grp);
+/** Questions a paper copy can't show the same way as the screen, 1-based: no bank problem, or fresh numbers made per student. */
+export function paperUnprintable(def) {
+    const picks = extPicks(def);
+    return (def.skills || []).map((sk, k) => (picks[k] < 0 || (!!(sk.gen || []).length && sk.mix === "fresh" && !(sk.pin != null && sk.pin >= 0)) ? k + 1 : 0)).filter(Boolean);
+}
+/** "per|ni" for every student with a saved paper row on a test taken here (their device answers don't count). */
+export function paperKeys(def) {
+    const out = new Set(); if (!hasPaperSome(def)) return out;
+    Object.entries(def.pp.got || {}).forEach(([per, g]) => ((g && g.rows) || []).forEach((r) => { if (r.ni >= 0) out.add(per + "|" + r.ni); }));
+    return out;
+}
 
 /** The problem everyone gets for each question: the picked one, else the first in the pool (-1 when the pool is empty). */
 export function extPicks(def) {
@@ -117,14 +140,18 @@ function splitCsv(line, sep) {
 /* ---------- the saved results, as test entries ---------- */
 /** Each saved period's rows as the entries a test taken here would have: every question answered (or blank). */
 export function extEntries(def) {
-    if (!isExt(def)) return [];
-    const picks = (Array.isArray(def.ext.i) && def.ext.i.length === (def.skills || []).length) ? def.ext.i : extPicks(def), out = [];
-    Object.entries(def.ext.got || {}).forEach(([per, g]) => {
+    const X = isExt(def) ? def.ext : hasPaperSome(def) ? def.pp : null; if (!X) return [];
+    const paper = isPaper(def) || X === def.pp;
+    const picks = (Array.isArray(X.i) && X.i.length === (def.skills || []).length) ? X.i : extPicks(def), out = [];
+    Object.entries(X.got || {}).forEach(([per, g]) => {
         ((g && g.rows) || []).forEach((r) => {
             if (!(r.ni >= 0) && !r.nm) return;
-            const ans = {}, at = +g.at || 0;
+            // Dec 10: a paper answer was written in class, not when the teacher scanned it, so it is never late (at 0)
+            const ans = {}, at = +g.at || 0, aAt = paper ? 0 : at;
             (def.skills || []).forEach((sk, k) => { const v = (r.ok || [])[k], it = (sk.pool || [])[picks[k]];
-                if (v === 1 && it) ans[k] = { i: picks[k], y: String(it.a), at }; else if (v === 0) ans[k] = { i: picks[k], y: MISS, at }; else ans[k] = { i: picks[k], y: "", at }; });
+                // Dec 10: a bubbled paper answer keeps the choice the student picked, so corrections can show it
+                const L = Array.isArray(r.y) ? String(r.y[k] || "") : "", ci = "ABCDE".indexOf(L), mine = it && L && ci >= 0 && it.ch && it.ch[ci] != null ? String(it.ch[ci]) : "";
+                if (v === 1 && it) ans[k] = { i: picks[k], y: String(it.a), at: aAt }; else if (v === 0) ans[k] = { i: picks[k], y: mine && mine !== String(it.a) ? mine : paper ? MISS_PAPER : MISS, at: aAt }; else ans[k] = { i: picks[k], y: "", at: aAt }; });
             out.push({ id: "ext-" + per + "-" + (r.ni >= 0 ? r.ni : String(r.nm).toLowerCase().replace(/[^a-z0-9]+/g, "_")), data: { per, ni: r.ni >= 0 ? r.ni : -1, nm: r.nm || "", ans, done: true, at, sub: at, ext: 1 } });
         });
     });

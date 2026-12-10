@@ -567,3 +567,82 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
   .asPrStd{color:#555}
   .asPrint svg{max-width:3.2in;height:auto}
 }
+
+/* Dec 10: paper tests that scan back in (js/paperPrint.js, js/paperPanel.js). Sizes are in inches so the scan can find everything. */
+.ppSheet{font-family:"Instrument Sans",Arial,sans-serif;font-size:11pt;line-height:1.3;color:#000}
+.ppMeasure{display:block!important;position:absolute!important;left:-9999px;top:0;visibility:hidden;pointer-events:none}
+.ppBody{display:flex;flex-direction:column;gap:5pt}
+.ppText{overflow-wrap:anywhere}
+.ppText svg,.ppChI svg{max-width:3.2in;height:auto}
+.ppCh{display:flex;flex-wrap:wrap;gap:3pt 18pt}
+.ppChI{display:flex;gap:6pt;align-items:baseline;min-width:1.4in}
+.ppChI>b{font-weight:800}
+.ppLine{margin-top:12pt;border-bottom:1px solid #555;width:2.6in;font-size:8pt;color:#555;padding-bottom:1pt}
+@media print{
+  body.asPrinting .asPrint.ppSheet{display:block;font-size:11pt;line-height:1.3}
+  .ppPage{position:relative;overflow:hidden;break-after:page;page-break-after:always;margin:0}
+  .ppPage:last-child{break-after:auto;page-break-after:auto}
+  .ppPage>*{position:absolute;margin:0}
+  .ppMk{display:block}
+  .ppHead{display:flex;flex-direction:column;gap:2pt}
+  .ppHeadTop{display:flex;justify-content:space-between;align-items:baseline;gap:12pt}
+  .ppTitle{font-size:14pt;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ppPg{font-size:9pt;color:#444;white-space:nowrap}
+  .ppWho{display:flex;justify-content:space-between;align-items:baseline;gap:12pt}
+  .ppName{font-size:14pt}
+  .ppNameLine{flex:1;border-bottom:1px solid #000;font-size:9pt;color:#444;padding-bottom:10pt;margin-right:24pt}
+  .ppPer{font-size:10pt;white-space:nowrap}
+  .ppHow{margin:0;font-size:8.5pt;color:#333}
+  .ppQ{border-top:1px solid #9a9a9a}
+  .ppQ>*{position:absolute}
+  .ppNum{font-size:12pt;font-weight:800}
+  .ppBub{display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:1.2px solid #222;border-radius:50%;font-style:normal;font-size:7.5pt;font-weight:600;color:#b4b4b4;background:#fff}
+  .ppBub svg{width:62%;height:62%;color:#b4b4b4}
+  .ppTeach{font-size:7pt;color:#555;text-align:center}
+  .ppSq{background:#000;display:block}
+  .ppFoot{font-size:7pt;color:#666;text-align:center;bottom:auto}
+}
+
+/* the results page: printing and scanning */
+.asPpLast{margin-top:6px}
+.asPpPrint .asPpPers{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.asPpLab{font-weight:700;margin-right:4px}
+/* Dec 10: paper copies for some students (a test taken here) */
+.asPpWho{border:1.5px solid var(--c-line);border-radius:12px;padding:8px 12px 10px;margin:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.asPpWho legend{font-weight:700;padding:0 4px}
+.asPpWho .asChk{min-width:8.5em}
+.asPpRow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
+.asPpRow .asField{display:flex;flex-direction:column;gap:4px;font-size:.88rem}
+.asPpRow .asField span{color:var(--c-mute)}
+.asPpRow input[type=number]{width:5.5em}
+.asPpRow input,.asPpRow select{font:inherit;padding:6px 8px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asPpLoad .btn.off{opacity:.55;pointer-events:none}
+.asPpBusy{font-weight:600}
+.asPpWarn{background:var(--k-warn-bg,#FFF6DF);color:var(--c-ink);padding:8px 10px;border-radius:12px;margin:0}
+.asErr.asNote{color:var(--k-bad-ink,#8E1B21)}
+.asPpSum{display:flex;flex-direction:column;gap:6px}
+.asPpSum p{margin:0}
+.asPpBad{border:1.5px solid var(--c-line);border-radius:12px;padding:6px 10px}
+.asPpBad summary{cursor:pointer;font-weight:700}
+.asPpBadRow{display:flex;gap:10px;align-items:center;margin:8px 0}
+.asPpBadRow img{width:64px;height:auto;border-radius:6px;border:1px solid var(--c-line)}
+.asPpBadRow div{display:flex;flex-direction:column}
+.asPpBadRow small{color:var(--c-mute)}
+.asPpRev{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:var(--k-warn-bg,#FFF6DF)}
+.asPpRevH{font-size:.95rem}
+.asPpRevRow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px;border-radius:12px;background:var(--c-surface,#fff);border:1px solid var(--c-line)}
+.asPpRevT{display:flex;flex-direction:column;min-width:11em}
+.asPpRevT small{color:var(--c-mute)}
+.asPpRevImg{height:44px;width:auto;max-width:100%;border-radius:6px;border:1px solid var(--c-line);background:#fff}
+.asPpRevImg.wide{height:36px}
+.asPpRevB{display:flex;flex-wrap:wrap;gap:6px}
+.asPpRevB .btn{min-width:40px}
+.asPpLetter.likely{border-color:var(--s-acc,#1B4FBF)!important;box-shadow:inset 0 0 0 1.5px var(--s-acc,#1B4FBF)}
+.asPpRevRow select{font:inherit;padding:6px 8px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asPpCam{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.asPpVideo{width:100%;max-width:520px;border-radius:14px;background:#000;aspect-ratio:3/4;object-fit:cover}
+.asPpCamSay{margin:0;font-weight:600}
+.asPpCamSay.ok{color:var(--k-ok-ink,#0F6B40)}
+.asExtC[data-v="?"],.asExtSw[data-v="?"]{background:var(--k-warn-bg,#FFF6DF);color:#8A5A00;border-color:#E3B341}
+@media (max-width:620px){.asPpRevRow{flex-direction:column;align-items:flex-start}.asPpVideo{max-width:100%}}
+.asPpGo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
