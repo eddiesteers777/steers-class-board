@@ -44,11 +44,11 @@ assert.equal(C.publicDoc(Object.assign({}, test, { fixCode: "" }), {}, "u").fx, 
         { id: "ext-1", data: { per: "1st", ni: 1, done: true, at: T + 500000, ans: { b: { i: 0, y: "6", at: T + 500000 } } } },
     ];
     const rows = C.joinEntries(ent, names, { test: true }), ava = rows.find((r) => r.ni === 0), ben = rows.find((r) => r.ni === 1);
-    assert.equal(ava.ans.b.y, "6", "the turned-in answer stands"); assert.equal(ava.ans.a.y, "4"); assert.equal(ava.after, 2); assert.equal(ava.devices, 3);
+    assert.equal(ava.ans.b.y, "6", "the turned-in answer stands"); assert.equal(ava.ans.a.y, "4"); assert.equal(ava.cutN, 2); assert.equal(ava.devices, 3);
     assert.equal(ben.ans.a.y, "4", "answers from a dead device before turn-in count"); assert.equal(ben.ans.b.y, "6", "an answer saved at the turn-in time counts");
-    assert.equal(ben.after, 0, "ext rows are not cut");
+    assert.equal(ben.cutN, 0, "ext rows are not cut");
     const plain = C.joinEntries(ent, names).find((r) => r.ni === 0);
-    assert.equal(plain.ans.b.y, "7", "practice (not a test) keeps newest-wins"); assert.equal(plain.ans.a.y, "5"); assert.equal(plain.after, 0);
+    assert.equal(plain.ans.b.y, "7", "practice (not a test) keeps newest-wins"); assert.equal(plain.ans.a.y, "5"); assert.equal(plain.cutN, 0);
 }
 // Dec 10 (#2, #3): corrections open with the results; worked answers wait while the test's solutions are held.
 {

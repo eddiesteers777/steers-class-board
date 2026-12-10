@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=31";
+import * as C from "./assignCore.js?v=32";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
@@ -1015,7 +1015,7 @@ export async function mountAssign() {
         H.rows.forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
             const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started"));
-            if (r && r.after > 0) { const w = el("small", "asWarn", " ⚑ " + r.after + " not counted"); w.title = r.after + (r.after === 1 ? " answer was" : " answers were") + " changed after this student turned in the test (on any device). Those don't count; the score is what they turned in. Details on the Students tab."; td0.append(w); }   // Dec 10 (test audit #1)
+            if (r && r.cutN > 0) { const w = el("small", "asWarn", " ⚑ " + r.cutN + " not counted"); w.title = r.cutN + (r.cutN === 1 ? " answer was" : " answers were") + " changed after this student turned in the test (on any device). Those don't count; the score is what they turned in. Details on the Students tab."; td0.append(w); }   // Dec 10 (test audit #1)
             tr.append(td0);
             row.cells.forEach((x, k) => { const td = el("td", "asHc"); td.dataset.c = x.c; td.textContent = x.pts != null ? x.pts + "/" + x.w : x.n ? String(x.n) : x.c === "g" ? "✓" : "";
                 td.title = (S.anon ? "" : row.nm + ", ") + H.cols[k].label + ": " + word[x.c] + (x.n ? " (" + x.n + (x.c === "o" ? (x.n === 1 ? " miss)" : " misses)") : x.n === 1 ? " try)" : " tries)") : "") + (x.pts != null ? " (" + x.pts + " of " + x.w + " points, set by you)" : ""); tr.append(td); });
@@ -1306,7 +1306,7 @@ export async function mountAssign() {
         order.forEach((r) => {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
-            if (r.after > 0) { const w = el("small", "asWarn", " · " + r.after + (r.after === 1 ? " change" : " changes") + " after turn-in not counted"); w.title = "Answers saved after this student turned in the test (on any device) don't count. Their score is what they turned in."; nm.append(w); }
+            if (r.cutN > 0) { const w = el("small", "asWarn", " · " + r.cutN + (r.cutN === 1 ? " change" : " changes") + " after turn-in not counted"); w.title = "Answers saved after this student turned in the test (on any device) don't count. Their score is what they turned in."; nm.append(w); }
             tr.append(nm, el("td", "asG", r.withFix != null ? C.pct(r.grade) + " → " + C.pct(r.withFix) : C.pct(r.grade)), el("td", null, C.pct(r.complete)));
             if (d.type === "fix") tr.append(el("td", null, r.before != null ? C.pct(r.before) + " → " + C.pct(r.after) : "–"));
             else d.skills.forEach((sk, k) => { const x = r.parts[k]; const td = el("td", "asCell");

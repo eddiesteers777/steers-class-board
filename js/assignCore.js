@@ -412,11 +412,11 @@ export function joinEntries(entries, names, opts) {
     (entries || []).forEach(({ id, data: d }) => {
         const w = who(d); if (!w) return;
         const { ni, nm, key } = w, T = String(id || "").startsWith("ext-") ? 0 : cut.get(key) || 0;
-        if (!by.has(key)) by.set(key, { key, per: d.per, ni, nm, ids: [], lg: [], ans: {}, done: false, at: 0, sub: 0, after: 0 });
+        if (!by.has(key)) by.set(key, { key, per: d.per, ni, nm, ids: [], lg: [], ans: {}, done: false, at: 0, sub: 0, cutN: 0 });
         const r = by.get(key); r.ids.push(id);
         (Array.isArray(d.lg) ? d.lg : []).forEach((x) => r.lg.push(Object.assign({ dev: id }, x)));
         Object.entries(d.ans || {}).forEach(([q, a]) => {
-            if (a && T && (+a.at || 0) > T) { r.after++; return; }   // the turning-in device saves its last answer before sub is set
+            if (a && T && (+a.at || 0) > T) { r.cutN++; return; }   // the turning-in device saves its last answer before sub is set
             const cur = r.ans[q]; if (a && (!cur || (+a.at || 0) >= (+cur.at || 0))) r.ans[q] = a; });
         r.done = r.done || !!d.done; r.at = Math.max(r.at, +d.at || 0); r.sub = Math.max(r.sub, +d.sub || 0);
     });
