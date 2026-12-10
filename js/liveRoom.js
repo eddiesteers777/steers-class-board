@@ -34,6 +34,7 @@ import { makeRoomsRt } from "./roomsRt.js?v=2";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
+import { answerGroups } from "./pushCore.js?v=13";
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -75,6 +76,10 @@ const lkMe = (p) => { const s = livePf(p); return s ? { xp: s.xp, lv: s.lv, b: s
 const rosterShort = () => V.shortNames((A.rosters()[H.per] || []).filter(Boolean));
 let exPick = null;   // the exit ticket being picked on this Remote: [question numbers], or null when the picker is closed
 let SETS = null, setsWatched = false, note = "", busy = "", tab = "players", dtab = "report", peek = "", endArm = 0, resetArm = 0;
+let aq = -1, agOpen = null, apeek = "";   // the Answers tab: the question open (-1: none), the answer group open, the entry whose work shows
+/* Each first try's work picture, on the Remote running the game only (never saved: pictures are big). Key: code|student|question. */
+const WK = new Map(), WK_MAX = 600;
+function keepWork(id, qi, img) { if (!img || !H) return; const k = H.code + "|" + id + "|" + qi; WK.delete(k); WK.set(k, img); while (WK.size > WK_MAX) WK.delete(WK.keys().next().value); }
 let saveTimer = 0, lastSave = 0, panelSig = "", panelAt = 0, padWatch = null, padFor = "", PAD = null;
 const setKey = (per) => "anchorboard-vset:" + per;
 /** The teacher's last pick for a period on this device ("" when none). */
@@ -441,7 +446,7 @@ function handle(id, d, sends) {
                 else p.st = 0;
                 const stepIn = !ok && steps.length > 0, retry = !ok && !stepIn && H.opts.retry !== false;
                 p.la = { qi, q: p.qn, y: typed, ok };
-                tally(p, qi, typed, ok);
+                tally(p, qi, typed, ok); keepWork(id, qi, d.img);
                 if (stepIn) {
                     // Step-by-step help: a real first try unlocks step 1. A quick guess unlocks nothing yet.
                     const fast = Date.now() - (+p.qt || 0) < V.STEP_TRY_MS;
@@ -1051,12 +1056,11 @@ function tally(p, qi, typed, ok) {
         if (w) w.n++; else if (st.w.length < 12) st.w.push({ y, n: 1 });
     }
     const t = Math.max(0, Math.min(900, Math.round((Date.now() - (+p.qt || Date.now())) / 1000)));   // seconds on this question before the first try
-    p.lg = (p.lg || []).concat([ok ? { i: qi, ok: 1, t } : { i: qi, ok: 0, y: String(typed || "").trim().slice(0, 40), t }]).slice(-80);
+    p.lg = (p.lg || []).concat([{ i: qi, ok: ok ? 1 : 0, y: String(typed || "").trim().slice(0, 40), t }]).slice(-80);   // Dec 10: right answers keep what was typed too, for the Answers tab
 }
 /** Undo the miss when the teacher counts a wrong answer as right. */
-function untally(p, qi, typed) {
+function untally(qi, typed) {
     const st = H.qst && H.qst[qi]; if (st) { st.ok++; const k = String(typed || "").trim().toLowerCase().replace(/\s+/g, ""); const w = st.w.find((x) => x.y.toLowerCase().replace(/\s+/g, "") === k); if (w) { w.n--; if (w.n <= 0) st.w = st.w.filter((x) => x !== w); } }
-    const last = (p.lg || []).slice().reverse().find((x) => x.i === qi && !x.ok); if (last) last.ok = 1;
 }
 const pctOf = (ok, of) => (of ? Math.round(100 * ok / of) : 0);
 /** The questions students missed, worst first: [{ qi, q, n, ok, w (wrong answers, most common first) }]. */
@@ -1273,14 +1277,66 @@ function removePlayer(id) {
     RM().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }]).catch(() => {});
     changed(true);
 }
-function acceptAnswer(id) {
-    const p = P(id); if (!p || !p.la || p.la.ok) return;
-    const q = H.qs[p.la.qi]; if (q && p.la.y && !q.al.includes(p.la.y)) q.al = q.al.concat([p.la.y]).slice(-6);
-    untally(p, p.la.qi, p.la.y);
-    p.la.ok = true; p.r++; p.st = 1; classRight(); p.c += V.coinsFor(1); p.h = Math.min(V.MAX_HACKS, p.h + 1);
-    if (p.fb && p.fb.q === p.la.q) p.fb = Object.assign({}, p.fb, { ok: true, a: "", plus: V.coinsFor(1), fixed: 1, retry: 0, step: 0, hint: "" });
-    if (p.rt === p.qn && p.la.q === p.qn) { p.rt = -1; nextQ(p); }   // counted while they were on their second try: move them on
-    flush(new Set([id]));
+/* ---------- Answers: every first try to a question, grouped, and a close one counted right (Dec 10, Eddie: "see all the
+   submissions and mark them right if they are close, just like the live notes"). Same look and wording as live notes'
+   answer groups (js/liveNotes.js groupsBox, js/pushCore.js answerGroups). Scores only go up: there is no "mark wrong". */
+/** Every first try at question qi, newest log first: { k: "student#index", id, x (the log entry), y, ok }. */
+function answerEntries(qi) {
+    const out = [];
+    Object.keys(H.players).forEach((id) => (H.players[id].lg || []).forEach((x, i) => { if (x.i === qi) out.push({ k: id + "#" + i, id, x, y: String(x.y || "").trim(), ok: !!x.ok }); }));
+    return out;
+}
+const sameY = (a, b) => V.sameAnswer(a, b) || V.sameAnswer(b, a);
+/** The answer groups for one question: right ones first (by what was typed), then the misses, most common first. */
+function answerGroupsFor(qi) {
+    const es = answerEntries(qi), res = {}; es.forEach((e) => { res[e.k] = { y: e.y, ok: e.ok }; });
+    const right = answerGroups(res, es.filter((e) => e.ok).map((e) => e.k), sameY), miss = answerGroups(res, es.filter((e) => !e.ok).map((e) => e.k), sameY);
+    right.forEach((g) => { g.ok = true; }); miss.forEach((g) => { g.ok = false; });
+    return { es, gs: right.concat(miss) };
+}
+/** The questions with at least one answer, the ones with the most misses first: [{ qi, n, ok, miss }]. */
+function answeredQs() {
+    const m = new Map();
+    Object.values(H.players).forEach((p) => (p.lg || []).forEach((x) => { if (!H.qs[x.i]) return; const r = m.get(x.i) || { qi: x.i, n: 0, ok: 0 }; r.n++; if (x.ok) r.ok++; m.set(x.i, r); }));
+    return [...m.values()].map((r) => Object.assign(r, { miss: r.n - r.ok })).sort((a, b) => b.miss - a.miss || a.qi - b.qi);
+}
+/**
+ * Count one group of missed first tries right. What each student gets is what a right first try earns, minus the extras
+ * that depend on the moment (streak, bonus round, double, comeback, tax, mystery box): +1 right (their percent goes up),
+ * the base coins (plus the Silver / Gold extra), and, while the game runs, one hack. A miss they already fixed on the
+ * second try got half coins then, so it gets the other half now. The typed answer is added to the question's key, so the
+ * same answer from anyone later counts right on its own. Saved results are saved again.
+ */
+function countGroup(qi, gy) {
+    const q = H.qs[qi]; if (!q || !gy) return;
+    const g = answerGroupsFor(qi).gs.find((x) => !x.ok && !x.blank && x.y === gy); if (!g) return;
+    const play = H.status === "play", sends = new Set(["room"]), full = V.coinsFor(1) + medPlus(q), es = answerEntries(qi);
+    g.ids.forEach((k) => {
+        const e = es.find((x) => x.k === k); if (!e || e.x.ok) return;
+        const p = P(e.id), fixed = !!e.x.fx;
+        e.x.ok = 1; e.x.ct = 1; untally(qi, e.y);
+        p.r++; p.c += fixed ? full - Math.round(full / 2) : full;
+        if (play) { p.h = Math.min(V.MAX_HACKS, p.h + 1); if (!fixed) classRight(); }
+        // Their latest answer: the row on Players shows it right, and a student still on that question moves on.
+        if (p.la && p.la.qi === qi && !p.la.ok && sameY(String(p.la.y || ""), gy)) {
+            p.la.ok = true; if (play && !p.st) p.st = 1;
+            if (p.fb && p.fb.q === p.la.q) p.fb = Object.assign({}, p.fb, { ok: true, a: "", plus: full, fixed: 1, retry: 0, step: 0, hint: "" });
+            if (play && p.rt === p.qn && p.la.q === p.qn) { p.rt = -1; nextQ(p); }
+        }
+        sends.add(e.id);
+    });
+    if (!q.al.includes(gy)) q.al = q.al.concat([gy]).slice(-6);
+    flush(sends); saveSoon(true);
+    if (H.saved && !busy) { H.saved = false; saveResults(); }   // Class Data and Student Progress get the new score
+    panelSig = ""; drawLivePanel(true);
+}
+/** Open the Answers tab on one question (and one student's answer group), from a Players row. */
+function openAnswers(qi, id) {
+    aq = qi; agOpen = null; apeek = "";
+    const { es, gs } = answerGroupsFor(qi), mine = es.filter((e) => e.id === id).pop();
+    if (mine) { const g = gs.find((x) => x.ids.includes(mine.k)); if (g) agOpen = (g.ok ? "r:" : "m:") + (g.blank ? "" : g.y); apeek = mine.k; }
+    if (H.status === "play") tab = "answers"; else dtab = "answers";
+    panelSig = ""; drawLivePanel(true);
 }
 function setLive(on) { H.opts.live = on; flush(new Set(["room"])); saveSoon(true); }
 function showWork(id, withName) {
@@ -1720,7 +1776,7 @@ export function drawLivePanel(force) {
     checkRt();
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;   // many students answering at once: redraw about once a second (tickLive catches up)
-    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
+    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + aq + "#" + agOpen + "#" + apeek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
     if (sig === panelSig || typing || handsBusy()) return; panelSig = sig; panelAt = Date.now();
     // Built off the page, then only the changes go in (js/morph.js): the scroll spot, pictures and buttons stay put.
@@ -1785,10 +1841,11 @@ function buildPanel(p) {
             check("Lock the music", !!H.opts.djlock, setDjLock, "On: only you can change the song."));
         p.append(goalRow(H.opts.goal, setGoal));
         p.append(sec("What you see"));
-        const tabs = el("div", "vrtabs"); [["players", "Players"], ["heat", "Heat map"], ["work", "Work"]].forEach(([k, label]) => { const b = btn("btn " + (tab === k ? "go" : "ghost"), label, () => { tab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(tab === k)); tabs.append(b); });
+        const tabs = el("div", "vrtabs"); [["players", "Players"], ["answers", "Answers"], ["heat", "Heat map"], ["work", "Work"]].forEach(([k, label]) => { const b = btn("btn " + (tab === k ? "go" : "ghost"), label, () => { tab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(tab === k)); tabs.append(b); });
         p.append(tabs);
         boardSwitch(p);
         if (tab === "work") workGrid(p);
+        else if (tab === "answers") answersPanel(p);
         else if (tab === "heat") {
             const hm = H.heat || {}, row = el("div", "vrheatctl");
             row.append(btn("btn " + (hm.on ? "ghost" : "go"), hm.on ? "Back to the scores on the board" : "Show it on the board", () => setHeat(!hm.on, hm.names)),
@@ -1797,7 +1854,7 @@ function buildPanel(p) {
         } else playerRows(p, true);
     } else {
         const ls = liveStats(); hero(p, "done", "Game over", null, [[ls.pct, "class right"], [ls.ans, "answers"], [ls.n, "players"]]);
-        const tabs = el("div", "vrtabs"); [["report", "Report"], ["players", "Standings"]].forEach(([k, label]) => { const b = btn("btn " + (dtab === k ? "go" : "ghost"), label, () => { dtab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(dtab === k)); tabs.append(b); });
+        const tabs = el("div", "vrtabs"); [["report", "Report"], ["answers", "Answers"], ["players", "Standings"]].forEach(([k, label]) => { const b = btn("btn " + (dtab === k ? "go" : "ghost"), label, () => { dtab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(dtab === k)); tabs.append(b); });
         p.append(tabs);
         if (!H.review && !(H.exit && !H.exit.done)) boardSwitch(p);
         if (dtab === "report") {
@@ -1807,6 +1864,7 @@ function buildPanel(p) {
             if (Object.keys(H.players).length) p.append(tileBtn("vrwide vrexitbtn", "✎", H.exit && H.exit.done ? "Another exit ticket" : "Exit ticket", "Pick 1 to " + EXIT_MAX + " questions by standard, no coins", openPick));
             reportPanel(p); saveRow(p);
         }
+        else if (dtab === "answers") { answersPanel(p); saveRow(p); }
         else { p.append(hd("Final standings")); saveRow(p); playerRows(p, false, true); }
     }
     const foot = el("div", "vrfoot"), close = btn("btn ghost gpend", busy === "close" ? "Closing…" : "Close the room", closeRoom); close.disabled = !!busy;
@@ -1940,18 +1998,17 @@ function playerRows(p, live, final) {
         r.append(el("span", "vrav", V.avatar(x.av)[0]));
         const info = el("small", "vrinfo", final || live ? x.c + " coins · " + x.r + " of " + x.n + " right" + (x.cr ? " · cracked " + x.cr : "") : x.code ? "Vault set" : "Setting a vault code…");
         const left = el("div", "vrpl"); left.append(name, info);
-        if (live && x.la) { const la = el("small", "vrla " + (x.la.ok ? "ok" : "no"), (x.la.ok ? "✓ " : "✗ ") + (x.la.y || "(blank)")); left.append(la); }
+        if (live && x.la) { const la = btn("vrla vrlab " + (x.la.ok ? "ok" : "no"), (x.la.ok ? "✓ " : "✗ ") + (x.la.y || "(blank)"), () => openAnswers(x.la.qi, x.id)); la.title = "See the class's answers to this question"; la.setAttribute("aria-label", x.nm + "'s last answer, " + (x.la.y || "blank") + (x.la.ok ? ", right" : ", missed") + ". See the class's answers to this question"); left.append(la); }
         if (live && x.sm && x.rt === x.qn) { const n = V.stepsFor(qOf(x, x.qn)).length; left.append(el("small", "vrstepchip", x.sp ? "On step " + x.sp + " of " + n : "Working before step 1")); }
         r.append(left);
         if (teamsOn()) { const tb = btn("gpok vrtmbtn", teamOf(x)[0] + " " + teamOf(x)[1], () => moveTeam(x.id)); tb.disabled = H.status !== "lobby"; tb.title = H.status === "lobby" ? "Move " + x.nm + " to the next team" : x.nm + "'s team"; r.append(tb); }
-        if (live && x.la && !x.la.ok && x.la.y) r.append(btn("gpok", "Count it", () => acceptAnswer(x.id)));
         if (live && H.opts.dj !== false) { const g = btn("gpok vrdjgive", "🎧" + (x.dj ? " " + x.dj : ""), () => giveDj(x.id)); g.title = "Give " + x.nm + " a DJ Ticket"; g.setAttribute("aria-label", "Give " + x.nm + " a DJ Ticket" + (x.dj ? " (has " + x.dj + ")" : "")); r.append(g); }
         if (live) { const so = btn("gpok vrshout", "★ +" + V.SHOUT_COINS, () => shoutOut(x.id)); so.title = "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"; so.setAttribute("aria-label", "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"); r.append(so); }
         if (!final) { const rm = btn("gpno vrrm", "Remove", () => removePlayer(x.id)); rm.title = "Remove " + x.nm + " and free the name"; rm.setAttribute("aria-label", "Remove " + x.nm + " and free the name"); r.append(rm); }
         box.append(r);
     });
     p.append(box);
-    if (live) p.append(el("p", "gpnote", "Count it accepts that answer from now on and gives the coins. ★ +" + V.SHOUT_COINS + " is a shout-out: " + V.SHOUT_COINS + " coins for great effort, and it shows on the board. Remove frees the name so a student can pick it again on another device."));
+    if (live) p.append(el("p", "gpnote", "Tap a student's answer to see the class's answers to that question and count a close one right. ★ +" + V.SHOUT_COINS + " is a shout-out: " + V.SHOUT_COINS + " coins for great effort, and it shows on the board. Remove frees the name so a student can pick it again on another device."));
 }
 function workGrid(p) {
     const order = ranked();
@@ -1972,6 +2029,66 @@ function workGrid(p) {
         grid.append(b);
     });
     p.append(grid);
+}
+
+/** The Answers tab: each question students answered, the most missed first. Open one for its answer groups. */
+function answersPanel(p) {
+    const list = answeredQs();
+    if (!list.length) { p.append(el("p", "gpnote", "Answers show here as students send them.")); return; }
+    p.append(el("p", "gpnote", "Every first try, by question. Open an answer to see who sent it and their work. Count it right gives them the coins and the percent, and counts that answer for anyone who sends it later."));
+    const box = el("div", "vransq");
+    list.forEach((r) => {
+        const q = H.qs[r.qi], on = aq === r.qi;
+        const b = btn("vrqrow" + (on ? " on" : ""), null, () => { aq = on ? -1 : r.qi; agOpen = null; apeek = ""; panelSig = ""; drawLivePanel(true); });
+        b.setAttribute("aria-expanded", String(on));
+        const t = el("span", "vrqt"); t.append(V.mathText(clipQ(q.q, 110, true)));
+        b.append(el("span", "vrqn", "Q" + (r.qi + 1)), t, el("span", "vrqc" + (r.miss ? " no" : " ok"), r.miss ? r.miss + " missed" : "All right"), el("small", "vrqof", r.ok + " of " + r.n + " right"));
+        box.append(b);
+        if (on) box.append(questionAnswers(r.qi));
+    });
+    p.append(box);
+    if (H.pfSaved) p.append(el("p", "gpnote", "Student profiles were saved before, so counting an answer now changes the game and Class Data, not the profiles."));
+}
+/** One question's answers, grouped like live notes: tap a group for who sent it, tap a name for their work. */
+function questionAnswers(qi) {
+    const q = H.qs[qi], wrap = el("div", "vrqbody"), { es, gs } = answerGroupsFor(qi);
+    wrap.append(mathEl("p", "vrqfull", q.q));
+    const key = el("p", "vrqkey"); key.append(el("b", null, "Key "), V.mathText(String(q.a))); wrap.append(key);
+    const max = Math.max(1, ...gs.map((g) => g.n)), box = el("div", "lngroups");
+    gs.forEach((g) => {
+        const gk = (g.ok ? "r:" : "m:") + (g.blank ? "" : g.y), isOpen = agOpen === gk, st = g.ok ? "ok" : "no", byYou = g.ok && g.ids.some((k) => { const e = es.find((x) => x.k === k); return e && e.x.ct; });
+        const b = btn("lngrp " + st + (isOpen ? " on" : ""), null, () => { agOpen = isOpen ? null : gk; apeek = ""; panelSig = ""; drawLivePanel(true); });
+        b.setAttribute("aria-expanded", String(isOpen));
+        const label = el("span", "lngy"); if (g.blank) label.append("No answer"); else label.append(V.mathText(g.y)); if (byYou) label.append(el("small", "vrbyyou", " counted by you"));
+        const bar = el("span", "lngbar"), fill = el("i"); fill.style.width = Math.round(g.n / max * 100) + "%"; bar.append(fill);
+        b.append(el("span", "lngmk", g.ok ? "✓" : "✗"), label, bar, el("b", "lngn", String(g.n)));
+        b.setAttribute("aria-label", (g.blank ? "No answer" : g.y) + ": " + g.n + (g.n === 1 ? " answer" : " answers") + (g.ok ? ", right" : ", missed"));
+        box.append(b);
+        if (!isOpen) return;
+        const more = el("div", "lngmore"), names = el("div", "lnnames");
+        g.ids.forEach((k) => { const e = es.find((x) => x.k === k), x = e && P(e.id); if (!x) return; names.append(btn("lnname" + (apeek === k ? " on" : ""), x.nm + (e.x.fx ? " · fixed it" : ""), () => { apeek = apeek === k ? "" : k; panelSig = ""; drawLivePanel(true); })); });
+        more.append(names);
+        const pe = es.find((x) => x.k === apeek && g.ids.includes(x.k));
+        if (pe) more.append(workOf(pe, qi));
+        if (!g.ok && !g.blank) {
+            const r = el("div", "gpbtns"), plus = V.coinsFor(1) + medPlus(q);
+            r.append(btn("gpok vrcount", "Count it right" + (g.n > 1 ? " for all " + g.n : ""), () => countGroup(qi, g.y)));
+            more.append(r, el("small", "vrsub", "+1 right and " + plus + " coins each" + (H.status === "play" ? ", plus a hack" : "") + ". Anyone who sends " + g.y + " later gets it right too."));
+        }
+        box.append(more);
+    });
+    wrap.append(box);
+    return wrap;
+}
+/** One student's work for one first try: the picture kept when they answered, or their pad if it is still on that question. */
+function workOf(e, qi) {
+    const x = P(e.id), big = el("div", "vrpeek vrawork");
+    big.append(el("b", null, x.nm + ": " + (e.y || "(blank)")));
+    let img = WK.get(H.code + "|" + e.id + "|" + qi) || "", late = false;
+    if (!img) { const pad = padOf(e.id); if (pad && pad.img && x.ord && x.ord[pad.iq % x.ord.length] === qi) { img = pad.img; late = true; } }
+    if (img) { const im = el("img"); im.src = img; im.alt = x.nm + "'s work"; big.append(im); if (late) big.append(el("small", "vrsub", "Their pad now. It may include a second try.")); }
+    else big.append(el("p", "gpnote", "No picture of this work on this Remote. Work is kept here from the moment this Remote runs the game."));
+    return big;
 }
 
 /* ---------- Fact Blitz on the Student Game screen ----------

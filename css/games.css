@@ -1049,3 +1049,26 @@ div.gpset{cursor:default}
 .vrteams .vrteam{font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--k-sub,#EEF3FA);color:var(--c-ink,#0E1B3A)}
 .gpok.vrtmbtn{white-space:nowrap}
 .gpok.vrtmbtn:disabled{opacity:1;cursor:default}
+/* Vault Raid Answers tab (Dec 10): each question students answered, opening to the live notes answer groups */
+.vransq{display:flex;flex-direction:column;gap:6px}
+.vrqrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"n t c" "n t f";align-items:center;column-gap:10px;row-gap:2px;width:100%;min-height:50px;padding:8px 10px;border-radius:12px;border:1px solid var(--k-bd,#E1E7F0);background:var(--c-surface,#fff);color:var(--c-ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 0 rgba(8,27,69,.04)}
+.vrqrow:hover{border-color:var(--k-bd,#C9D9EE)}
+.vrqrow.on{border-color:var(--s-acc2,#10358A);box-shadow:0 0 0 2px rgba(16,53,138,.12)}
+.vrqn{grid-area:n;align-self:start;font-weight:800;font-size:.78rem;color:var(--k-mute,#3A4A6B);background:var(--k-sub,#EEF3FA);border-radius:8px;padding:4px 7px}
+.vrqt{grid-area:t;min-width:0;font-weight:600;font-size:.88rem;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.vrqc{grid-area:c;justify-self:end;font-size:.76rem;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.vrqc.no{background:var(--k-bad-bg,#FBE9EA);color:var(--k-bad-ink,#8E1B21)}
+.vrqc.ok{background:var(--k-ok-bg,#E3F5EC);color:var(--k-ok-ink,#0F6B40)}
+.vrqof{grid-area:f;justify-self:end;font-size:.74rem;color:var(--c-mute);white-space:nowrap}
+.vrqbody{display:flex;flex-direction:column;gap:8px;margin:0 0 6px 14px;padding:6px 2px 8px 10px;border-left:3px solid var(--k-sub,#E2E9F3)}
+.vrqfull{margin:0;font-weight:600;line-height:1.4}
+.vrqkey{margin:0;font-size:.86rem;color:var(--k-mute,#3A4A6B)}
+.vrqkey b{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.vrqbody .lngy{white-space:normal}
+.vrbyyou{font-weight:600;font-size:.74rem;color:var(--k-mute,#3A4A6B)}
+.vrqbody .lngmore{padding-left:2em}
+.vrqbody .vrsub{padding-left:0}
+.vrqbody .lnname.on{border-color:var(--s-acc2,#10358A);background:var(--k-sub,#EEF3FA)}
+.vrpanel .gpok.vrcount{min-height:40px;font-size:.85rem;padding:6px 14px}
+.vrawork img{max-height:240px;object-fit:contain}
+.vrlab{font:inherit;font-size:.8rem;font-weight:600;border:0;background:none;padding:2px 0;margin:0;text-align:left;cursor:pointer;max-width:100%;text-decoration:underline dotted;text-underline-offset:3px}
