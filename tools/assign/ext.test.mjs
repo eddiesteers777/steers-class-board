@@ -41,4 +41,14 @@ const who = C.missedByStudent(def, rows);
 assert.deepEqual(Object.keys(who), ["1st|#0"]); assert.deepEqual(who["1st|#0"].q, [1, 2]); assert.deepEqual(who["1st|#0"].i, [0, 0]);
 assert.ok(E.extEntries(def).every((e) => E.isExtId(e.id)));
 assert.deepEqual(E.extProblemsMissing({ skills: [sk("a", [["1", "1"]]), { k: "z", pool: [] }] }), [2]);
+// Magma Math's "Download Heatmap" (.xlsx, Dec 10 sample): blank A1 and B1, problems "1".."n" from C, 1 or 0 per problem,
+// a blank row and two rows of formulas under it (they read as empty), names in A ("Student 1" when anonymized), B blank
+const mh = [["", "", ...Array.from({ length: 6 }, (_, i) => String(i + 1))],
+    ["Student 1", "", "1", "1", "0", "1", "1", "0", "", "", ""], ["Student 2", "", "1", "1", "1", "1", "1", "1"], ["Ava Rivera", "", "0", "1", "1", "1", "0", "0"]];
+const m = E.readReport(mh, 5);
+assert.ok(m.ok, m.why); assert.deepEqual(m.nameCols, [0]); assert.equal(m.rows.length, 3); assert.equal(m.cols.length, 5);
+assert.deepEqual(m.rows[0].ok, [1, 1, 0, 1, 1]); assert.deepEqual(m.rows[2].ok, [0, 1, 1, 1, 0]); assert.equal(m.rows[2].nm, "Ava Rivera"); assert.equal(m.unread, 0);
+// partial credit, and a first/last split across A and B
+const m2 = E.readReport([["", "", "1", "2"], ["Ava", "Rivera", "1", "0.5"], ["Ben", "Shaw", "0", "1"]], 2);
+assert.deepEqual(m2.nameCols, [0, 1]); assert.equal(m2.rows[0].nm, "Ava Rivera"); assert.deepEqual(m2.rows[0].ok, [1, 0]);
 console.log("other-app test checks passed");

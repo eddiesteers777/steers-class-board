@@ -12,11 +12,10 @@
         Class Data, Student Progress and "Start test corrections" all work the way they do for a test taken here.
 
    Saved on the private assignment (teacher/{uid}/asg/a_<id>), never shared with students:
-     def.ext = { app: "Magma Math", i: [problem index per question],
+     def.ext = { app: "the name the teacher typed", i: [problem index per question],
                  got: { "<period>": { at, src, rows: [{ ni, nm, ok: [1 | 0 | null per question] }] } } }
 ========================================== */
 
-export const APPS = ["Magma Math", "DeltaMath", "Google Forms", "Paper"];
 /** What a missed question shows as the student's answer (never a real answer, so it is never counted right). */
 export const MISS = "Missed in the other app";
 export const isExt = (def) => !!(def && def.ext && typeof def.ext === "object");
@@ -63,6 +62,8 @@ export function findHeader(rows) {
         const h = (rows[r] || []).map(clean); if (!h.some((x) => NAME.test(x) || FIRST.test(x) || LAST.test(x))) continue;
         if (h.filter((x) => headerQ(x)).length >= 2) return r;
     }
+    // Magma Math's heatmap: no name header, just the problem numbers 1, 2, 3, … across the top
+    for (let r = 0; r < Math.min(15, rows.length); r++) { const f = (rows[r] || []).map(clean).filter(Boolean); if (f.length && f.every((x) => /^\d{1,3}$/.test(x)) && (rows[r] || []).map(clean)[0] === "") return r; }
     for (let r = 0; r < Math.min(15, rows.length); r++) if ((rows[r] || []).map(clean).filter(Boolean).length >= 3) return r;
     return 0;
 }
@@ -76,7 +77,10 @@ export function readReport(rows, nQ) {
     const hr = findHeader(rows), head = rows[hr].map(clean), body = rows.slice(hr + 1).filter((r) => r.some((c) => clean(c)));
     let nameCols = []; const full = head.findIndex((h) => NAME.test(h)), fi = head.findIndex((h) => FIRST.test(h)), la = head.findIndex((h) => LAST.test(h));
     if (fi >= 0 && la >= 0) nameCols = [fi, la]; else if (full >= 0) nameCols = [full]; else if (fi >= 0) nameCols = [fi];
-    else { const t = head.findIndex((_, c) => body.some((r) => /[a-z]{2,}/i.test(clean(r[c]))) && body.filter((r) => /^[a-z' .,-]+$/i.test(clean(r[c]))).length >= body.length * 0.6); nameCols = t >= 0 ? [t] : [0]; }
+    else { const t = head.findIndex((_, c) => body.some((r) => /[a-z]{2,}/i.test(clean(r[c]))) && body.filter((r) => /^[a-z' .,-]+$/i.test(clean(r[c]))).length >= body.length * 0.6); nameCols = t >= 0 ? [t] : [0];
+        // Magma Math's heatmap download: names in column A under a blank header, then a blank-headed column B. Use B too when it holds names
+        const nx = nameCols[0] + 1, nxText = body.filter((r) => /[a-z]{2,}/i.test(clean(r[nx])) && !/@/.test(clean(r[nx])));
+        if (!head[nx] && headerQ(head[nx]) < 1 && nxText.length >= body.length * 0.6) nameCols.push(nx); }
     // question columns: numbered headers first; else every column right of the name that isn't a score or a date
     let cols = head.map((h, c) => ({ col: c, q: headerQ(h) - 1, label: h })).filter((x) => x.q >= 0 && !nameCols.includes(x.col));
     if (cols.length < 1) cols = head.map((h, c) => ({ col: c, label: h })).filter((x) => x.col > Math.max(...nameCols) && !NOT_Q.test(x.label) && body.some((r) => cellOk(r[x.col], 1) != null)).map((x, j) => Object.assign(x, { q: j }));

@@ -363,8 +363,8 @@ export async function mountAssign() {
             // Dec 10 (Eddie: give the test in Magma Math, corrections on Anchor Board): a test taken in another app
             st.append(wherePick(d));
             const an = el("label", "asField"); an.append(el("span", null, "Which app"));
-            const ai = el("input"); ai.value = d.ext.app || ""; ai.maxLength = 40; ai.setAttribute("list", "asExtApps"); ai.placeholder = "Magma Math"; ai.oninput = () => { d.ext.app = ai.value.trim(); };
-            const dl = el("datalist"); dl.id = "asExtApps"; E.APPS.forEach((a) => { const op = el("option"); op.value = a; dl.append(op); }); an.append(ai, dl); st.append(an);
+            const ai = el("input"); ai.value = d.ext.app || ""; ai.maxLength = 40; ai.setAttribute("list", "asExtApps"); ai.placeholder = "Type where students take this test"; ai.oninput = () => { d.ext.app = ai.value.trim(); };
+            const dl = el("datalist"); dl.id = "asExtApps"; extRecent().forEach((a) => { const op = el("option"); op.value = a; dl.append(op); }); an.append(ai, dl); st.append(an);
             st.append(el("p", "asNote", "Everyone gets the same problem for each question: the one you pick, or the first in its pool. After you save it, print the test from its page and upload the PDF to " + E.appName(d) + ". When students finish, bring their results back here, then start test corrections. Corrections are done on Anchor Board with the usual code."));
         } else {
             if (!d.code) st.append(wherePick(d));
@@ -498,10 +498,12 @@ export async function mountAssign() {
         return wrap;
     }
     /** Dec 10: where students take a test: here (with a code) or in another app (printed, results brought back). */
+    /** Names the teacher has typed for other apps, newest first, offered as suggestions (nothing built in). */
+    function extRecent() { try { const a = JSON.parse(remember("extApps") || "[]"); return Array.isArray(a) ? a.filter((x) => typeof x === "string" && x.trim()).slice(0, 8) : []; } catch (e) { return []; } }
     function wherePick(d) {
-        return pick("Students take it", [{ v: "here", label: "Here on Anchor Board (with a code)" }, { v: "ext", label: "In another app, like Magma Math" }], E.isExt(d) ? "ext" : "here", (v) => {
+        return pick("Students take it", [{ v: "here", label: "Here on Anchor Board (with a code)" }, { v: "ext", label: "In another app (you type its name)" }], E.isExt(d) ? "ext" : "here", (v) => {
             const o = d.opts;
-            if (v === "ext") { d.ext = { app: (d.ext && d.ext.app) || remember("extApp") || "Magma Math" }; o.fixAuto = false; o.shown = "none"; o.shuffle = false; o.pass = ""; }
+            if (v === "ext") { d.ext = { app: (d.ext && d.ext.app) || "" }; o.fixAuto = false; o.shown = "none"; o.shuffle = false; o.pass = ""; }
             else { delete d.ext; o.shown = C.TEST_NEW.shown; o.fixAuto = true; }
             draw(); });
     }
@@ -708,7 +710,7 @@ export async function mountAssign() {
         if (assign && d.status !== "open") { d.status = "open"; d.opened = Date.now(); }
         status("Saving…");
         try {
-            if (E.isExt(d)) { d.ext.i = E.extPicks(d); d.ext.app = E.appName(d) === "another app" ? "" : E.appName(d); if (d.ext.app) remember("extApp", d.ext.app); d.opts.fixAuto = false; }
+            if (E.isExt(d)) { d.ext.i = E.extPicks(d); d.ext.app = E.appName(d) === "another app" ? "" : E.appName(d); if (d.ext.app) remember("extApps", JSON.stringify([d.ext.app].concat(extRecent().filter((a) => a.toLowerCase() !== d.ext.app.toLowerCase())).slice(0, 8))); d.opts.fixAuto = false; }
             if (d.status === "open" && !d.code && !E.isExt(d)) d.code = await freeCode();
             if (d.status === "open" && C.isTest(d.type) && d.opts.fixAuto && !d.fixId && !E.isExt(d)) await makeFixAhead(d);
             const clean = JSON.parse(JSON.stringify(d));
@@ -895,7 +897,7 @@ export async function mountAssign() {
             r.rows.forEach((x) => { const i = matchRoster(x.nm, roster); if (i < 0 || hit.has(i)) odd.push({ nm: x.nm, ok: x.ok, pick: "" }); else { hit.add(i); grid[i] = x.ok; } });
             X.grid = grid; X.odd = odd; X.src = src;
             const miss = nQ - r.cols.length;
-            X.msg = "Read " + r.rows.length + (r.rows.length === 1 ? " student" : " students") + " and " + r.cols.length + " of " + nQ + " questions." + (miss > 0 ? " " + miss + (miss === 1 ? " question wasn't" : " questions weren't") + " in the report; tap those in." : "") + (r.unread ? " " + r.unread + (r.unread === 1 ? " box couldn't" : " boxes couldn't") + " be read and show as not taken." : "") + (odd.length ? " " + odd.length + (odd.length === 1 ? " name needs" : " names need") + " a match." : "");
+            X.msg = "Read " + r.rows.length + (r.rows.length === 1 ? " student" : " students") + " and " + r.cols.length + " of " + nQ + " questions." + (miss > 0 ? " " + miss + (miss === 1 ? " question wasn't" : " questions weren't") + " in the report; tap those in." : "") + (r.unread ? " " + r.unread + (r.unread === 1 ? " box couldn't" : " boxes couldn't") + " be read and show as not taken." : "") + (odd.length ? " " + odd.length + (odd.length === 1 ? " name needs" : " names need") + " a match." : "") + (r.rows.length && r.rows.every((x) => /^student \d+$/i.test(x.nm)) ? " The names are hidden (Student 1, Student 2, …). Download the report again with names showing, or match each one below." : "");
             draw();
         };
         fi.onchange = async () => { const f = fi.files[0]; fi.value = ""; if (!f) return;
