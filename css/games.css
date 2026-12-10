@@ -465,6 +465,29 @@ div.gpset{cursor:default}
 .vrchips{display:flex;flex-wrap:wrap;gap:.35em;align-content:flex-start;min-height:0;overflow:hidden;flex:1}
 .vrchip{background:var(--blue);border:.07em solid var(--sky);border-radius:2em;padding:.15em .8em;font-size:.85em;font-weight:600}
 .vrrule{font-size:.8em;color:var(--soft);line-height:1.4}
+/* Vault Raid lobby (Dec 10): how to join on the left, only the names on the right, so the rules never cover a name.
+   Both sides are the same panel in the teacher's colors. js/liveRoom.js fitLobby() shrinks the names to fit and
+   stacks the sides on a tall stage (.vrstack). */
+.vrlobby{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.vrlobby .vrhow{margin:0;font-size:1em;color:var(--on);background:var(--deep);border:.07em solid color-mix(in srgb,var(--sky) 55%,transparent);border-radius:.8em;padding:1em 1.3em;box-shadow:none;justify-content:center;min-height:0;overflow:hidden}
+.vrlobby .vrurl{font-size:1.4em;margin-bottom:.3em}
+.vrlobby .vrcode{font-size:3.2em;margin-bottom:.2em}
+.vrscan{display:flex;align-items:center;gap:1em;margin-top:.5em}
+.vrlobby .vrqr{width:7.5em}
+.vrlobby .vrqr p{font-size:.75em}
+.vrlobby .vrscan .vrrule{flex:1;min-width:0;font-size:.78em}
+.vrlobby .vrwho{border:.07em solid color-mix(in srgb,var(--sky) 55%,transparent)}
+.vrlobby .vrchips{gap:.35em .4em}
+.vrlobby .vrchip{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.vrchip[hidden]{display:none}
+.vrmore{background:transparent;border-style:dashed;color:var(--soft)}
+.vrwait{font-size:.85em;color:var(--soft)}
+.vrlobby.vrstack{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:.7em}
+.vrlobby.vrstack .vrhow{padding:.7em 1em}
+.vrlobby.vrstack .vrurl{font-size:1.3em}
+.vrlobby.vrstack .vrcode{font-size:2.6em}
+.vrlobby.vrstack .vrqr{width:6em}
+.vrlobby.vrstack .vrscan .vrrule{font-size:.95em}
 .vrplay{flex:1;min-height:0;display:grid;grid-template-columns:1.5fr 1fr;gap:1em}
 .vrlead{background:var(--navy);border:.13em solid var(--sky);border-radius:.8em;padding:.8em 1.2em;display:flex;flex-direction:column;gap:.35em;min-height:0;overflow:hidden}
 .vrrow{display:grid;grid-template-columns:2.2em 1fr auto;align-items:center;gap:.6em;background:var(--deep);border-radius:.5em;padding:.25em .7em}
