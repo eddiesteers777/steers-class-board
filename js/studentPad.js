@@ -2,7 +2,7 @@
    Focal — the student work pad, as its own module.
    A copy of the Vault Raid pad in js/play.js (same look, same math tools), so the live
    notes student page (follow.html) can use it without touching the game page.
-   createStudentPad() returns { mount(host), image(), clear(), dirty(), sent(), sentAt(), has(), shown(), work(), mark(n) }.
+   createStudentPad() returns { mount(host), image(), clear(), dirty(), sent(), sentAt(), has(), shown(), ink(), work(), mark(n) }.
    Dec 5: the pad also keeps a log of every line, undo and clear with its time (work(), see js/padWork.js), so the
    teacher can replay a student's work on an assignment. mark(n) notes an answer checked at that moment.
 ========================================== */
@@ -109,6 +109,13 @@ export function createStudentPad() {
             let len = 0;
             strokes.forEach((s) => { if (s.e) return; for (let i = 1; i < s.p.length; i++) len += Math.hypot(s.p[i][0] - s.p[i - 1][0], s.p[i][1] - s.p[i - 1][1]); });
             return len >= 60 || (mp ? mp.items() : items).some((it) => it.k === "text" && String(it.txt || "").replace(/\s/g, "").length >= 2);
+        },
+        /** Dec 10 (#15): what's on the pad for the real-work check: pen lines' points (not eraser or highlighter) and typed text. */
+        ink() {
+            return {
+                strokes: strokes.filter((s) => !s.e && !s.h && Array.isArray(s.p)).map((s) => s.p),
+                texts: (mp ? mp.items() : items).filter((it) => it.k === "text").map((it) => String(it.txt || "")),
+            };
         }
     };
 })();

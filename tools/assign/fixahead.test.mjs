@@ -110,3 +110,61 @@ assert.equal(C.publicDoc(Object.assign({}, test, { fixCode: "" }), {}, "u").fx, 
     assert.equal(sc.points, 5, "the test score uses it");
 }
 console.log("fix ahead ok");
+
+// Dec 10 (#15): "What went wrong?" and the test answer on the student's own doc only
+{
+    const who = { "1st|#0": { q: [1], i: [2], g: 0.5, of: 20, l: [10], n: [2], y: ["-7"] } };
+    const own = C.fixDoc(fix, who["1st|#0"]);
+    assert.deepEqual(own.y, ["-7"], "the student's own corrections doc has their test answer");
+    const btnFix = Object.assign({}, fix, { fix: { who, test: "t" } });
+    const pubB = C.publicDoc(Object.assign({}, btnFix, { fix: { who } }), { "1st": ["Ava R."] }, "u");
+    assert.equal(C.fixAhead(Object.assign({}, btnFix, { fix: { who } })), false);
+    assert.equal(pubB.fix.who["1st|#0"].y, undefined, "no test answers on the public doc"); assert.deepEqual(pubB.fix.who["1st|#0"].q, [1]);
+    assert.ok(who["1st|#0"].y, "publicDoc doesn't change the teacher's own copy");
+    assert.equal(C.whyOk("sign", "check every sign twice"), true);
+    assert.equal(C.whyOk("sign", "check signs"), false, "4 words");
+    assert.equal(C.whyOk("sign", "1 2 3 4"), false, "words need letters");
+    assert.equal(C.whyOk("nope", "check every sign twice"), false);
+    assert.equal(C.whyOf({ w1: { c: "op", t: "x" } }, 1).c, "op");
+    assert.equal(C.whyOf({ w1: { c: "zz", t: "x" } }, 1), null);
+    assert.equal(C.whyOf({ w1: "junk" }, 1), null);
+    const t = C.whyTally([{ nm: "Ava R.", ans: { w1: { c: "sign", t: "a b c d" } } }, { nm: "Ben S.", ans: { w1: { c: "sign", t: "e f g h" }, w0: { c: "read", t: "i j k l" } } }, { nm: "Cal T.", ans: {} }], 2);
+    assert.deepEqual(t.map((q) => [q.k, q.n]), [[0, { read: 1 }], [1, { sign: 2 }]]);
+    assert.equal(t[1].said.length, 2);
+}
+// missedByStudent carries the test answers (clipped), blank as ""
+{
+    const def = { code: "333333", type: "test", skills: [{ w: 10 }, { w: 10 }], opts: {} };
+    const rows = [{ key: "1st|#0", per: "1st", ni: 0, done: true, ans: { 1: { y: "x".repeat(80) } }, grade: 0, of: 20, parts: [{ ok: false, w: 10, pts: 0 }, { ok: false, w: 10, pts: 0, y: "x" }] }];
+    const m = C.missedByStudent(def, rows);
+    assert.deepEqual(m["1st|#0"].y.map((v) => v.length), [0, 60]);
+}
+console.log("why ok");
+
+// Dec 10 (#10): scores leave the public doc; each student's own doc carries theirs
+{
+    const who = { "1st|#0": { q: [1], i: [2], g: 0.5, of: 20, l: [10], n: [2], y: ["-7"] }, "1st|#1": { q: [], i: [], g: 1, of: 20, l: [] } };
+    const btn = Object.assign({}, fix, { fix: { who, test: "t" } });
+    assert.equal(C.usesPriv(btn), true); assert.equal(C.usesPriv(fix), false, "corrections made with the test use fixDoc");
+    assert.equal(C.usesPriv({ type: "test" }), false);
+    const pub = C.publicDoc(btn, { "1st": ["Ava R.", "Ben S."] }, "u");
+    assert.deepEqual(pub.fix.who["1st|#0"], { q: [1], i: [2], n: [2] }, "only what a student needs to start");
+    assert.deepEqual(pub.fix.who["1st|#1"], { q: [], i: [] }, "nothing to correct: still no grade");
+    assert.ok(!/"(g|of|l|y)":/.test(JSON.stringify(pub.fix)), "no grade, points or answers in the public who list");
+    assert.deepEqual(C.privDoc(btn, "1st|#0"), { g: 0.5, of: 20 });
+    assert.deepEqual(C.privDoc(btn, "1st|#9"), { g: null, of: null }, "not on the list");
+    // paper corrections: the teacher's fix of a student's numbers
+    const paper = { type: "fix", code: "444444", title: "P", status: "open", periods: ["1st"], skills, opts: Object.assign({}, C.DEFAULTS), fix: { who: {} },
+        paper: { qs: [{ pts: 10, std: "8.1" }, { pts: 10, std: "8.2" }], le: "lost" }, pov: { "1st|#0": { t: 12, q: [8, 0] } } };
+    assert.equal(C.usesPriv(paper), true);
+    const pp = C.publicDoc(paper, { "1st": ["Ava R."] }, "u");
+    assert.deepEqual(pp.paper.pov, {}, "no teacher fixes on the public doc");
+    assert.deepEqual(C.privDoc(paper, "1st|#0"), { pov: { t: 12, q: [8, 0] } });
+    assert.deepEqual(C.privDoc(paper, "1st|#1"), { pov: null });
+    // the student's page puts their own fix back in: same result as the teacher's copy
+    const fromOwn = C.paperEntry(Object.assign({}, pp, { pov: { "1st|#0": C.privDoc(paper, "1st|#0").pov } }), { key: "1st|#0", ans: {} });
+    assert.deepEqual(fromOwn, C.paperEntry(paper, { key: "1st|#0", ans: {} }));
+    assert.equal(fromOwn.by, "teacher");
+    assert.equal(C.paperEntry(pp, { key: "1st|#0", ans: { t: { y: "15" }, q0: { y: "5" }, q1: { y: "0" } } }).by, "student", "without their own doc: their typed numbers");
+}
+console.log("priv ok");

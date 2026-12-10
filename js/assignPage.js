@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=36";
+import * as C from "./assignCore.js?v=38";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
-import { sendToProgress, sigOf } from "./asgSync.js?v=21";
+import { sendToProgress, sigOf } from "./asgSync.js?v=22";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -24,7 +24,7 @@ import * as V from "./vaultCore.js?v=78";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
-import * as W from "./padWork.js?v=1";
+import * as W from "./padWork.js?v=2";
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
@@ -69,7 +69,7 @@ export async function mountAssign() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), work: new Map(), notes: new Map() };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), work: new Map(), notes: new Map() };
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
@@ -123,6 +123,7 @@ export async function mountAssign() {
         $("newBtn").hidden = S.view === "build";
         const out = $("out"); out.textContent = "";
         if (D.index == null) { out.append(skel()); return; }
+        privSweep();
         if (S.view === "build") return build(out);
         if (S.view === "results" && S.id) return results(out);
         if (S.view === "table") return table(out);
@@ -875,6 +876,7 @@ export async function mountAssign() {
         if (d.type !== "fix" && !d.grp && started.length) out.append(followPanel(d, rows));
         // per-skill strip
         out.append(skillStrip(d, started));
+        if (d.type === "fix" && !C.isPaper(d)) { const wp = whyPanel(d, mine); if (wp) out.append(wp); }
         // Dec 5: Heatmap (Magma's colors) or the students table
         if (E.isExt(d) && S.rv === "launch") S.rv = "heat";   // Dec 10: an outside-app test has no code to launch
         const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].filter(([v]) => (!S.room || ["launch", "heat", "stats"].includes(v)) && !(v === "launch" && E.isExt(d))).forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
@@ -1357,6 +1359,30 @@ export async function mountAssign() {
             return kk && w[kk] && w[kk].o && w[kk].o.length ? { p, kk, e: w[kk] } : null;
         }).filter(Boolean);
     }
+    /** Dec 10 (#15): how much work was on the pad when a corrections answer was checked. ⚑ when it went through on one
+        line (the safety valve) or only just passed (under 6 marks): worth a look at the Work replay. */
+    function workNote(x) {
+        if (x.wr == null && x.wm == null) return null;
+        const thin = !!x.wv || +x.wm < 6, n = el("small", "asWorkN" + (thin ? " thin" : ""));
+        n.textContent = (thin ? "⚑ " : "") + "work: " + (+x.wr || 0) + ((+x.wr || 0) === 1 ? " line" : " lines") + " · " + (+x.wm || 0) + " marks" + (x.wv ? " · let through on one line" : thin ? " · thin" : "");
+        n.title = "Lines and marks of writing on the pad when they checked. Tap Work to replay it.";
+        return n;
+    }
+    /** Dec 10 (#15): corrections results: what students said went wrong, per question, for this period. */
+    function whyPanel(d, mine) {
+        const t = C.whyTally(mine, d.skills.length); if (!t.length) return null;
+        const box = el("details", "asWhyP"), n = new Set(); t.forEach((q) => q.said.forEach((x) => n.add(x.nm)));
+        box.append(el("summary", null, "What went wrong: " + n.size + (n.size === 1 ? " student" : " students") + " explained their mistakes"));
+        t.forEach((q) => {
+            const sk = d.skills[q.k], g = el("div", "asWhyQ"); g.append(el("b", null, skillName(d, sk)));
+            const chips = el("div", "asWhyChips");
+            C.WHY.filter((x) => q.n[x.c]).sort((a, b) => q.n[b.c] - q.n[a.c]).forEach((x) => chips.append(el("span", "asWhyChip", x.t + " · " + q.n[x.c])));
+            g.append(chips);
+            const ul = el("ul", "asWhyL"); q.said.forEach((x) => { const li = el("li"); li.append(el("b", null, (S.anon ? "Student" : x.nm) + ": "), C.whyText(x.c) + ". Next time I will " + String(x.t).replace(/^next time i will\s*/i, "")); ul.append(li); });
+            g.append(ul); box.append(g);
+        });
+        return box;
+    }
     function workBtn(d, r, key, title, ok, tries) {
         const w = workOf(d, r), e = w && w[key]; if (!e || !e.o || !e.o.length) return null;
         return btn("btn ghost sm", "Work", (ev) => { ev.stopPropagation(); replay(d, r, key, e, title, ok, tries); });
@@ -1377,6 +1403,10 @@ export async function mountAssign() {
             if (r.sub) box.append(el("p", "asNote", "Turned in " + fmtWhen(r.sub) + "."));
             return box;
         }
+        // Dec 10 (#15): what the student said went wrong on each question, before they started it
+        if (d.type === "fix" && !C.isPaper(d)) d.skills.forEach((sk, k) => { const w = C.whyOf(r.ans, k); if (!w) return;
+            const row = el("div", "asAtt asWhy"); row.append(el("b", null, skillName(d, sk)), el("span", "asWhyC", C.whyText(w.c)), el("span", "asWhyT", "Next time I will " + String(w.t || "").replace(/^next time i will\s*/i, "")));
+            box.append(row); });
         if (!r.lg.length) { box.append(el("p", "asNote", "No attempts yet.")); return box; }
         const seenWork = new Set();
         r.lg.forEach((x) => { const sk = d.skills[+x.k], it = sk && C.itemAt(sk, +x.i); if (!it) return;
@@ -1384,6 +1414,7 @@ export async function mountAssign() {
             row.append(el("b", null, skillName(d, sk)), mathEl("span", "asAttQ", it.q));
             const y = el("span", "asAttY"); if (+x.o === 3) y.append("Viewed the solution"); else y.append(V.mathText(x.y)); row.append(y);
             row.append(el("small", null, (x.t ? x.t + " s" : "") + (x.at ? " · " + new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "")));
+            { const wn = workNote(x); if (wn) row.append(wn); }
             if (+x.o !== 3 && !ok && !C.isFresh(x.i)) row.append(btn("btn ghost sm", "Count it", () => countIt(d, +x.k, +x.i, x.y)));
             const wk = W.keyOf(+x.k, +x.i);
             if (!seenWork.has(wk)) { seenWork.add(wk); const run = r.lg.filter((y) => +y.k === +x.k && +y.i === +x.i && +y.o !== 3), good = run.some((y) => check(+y.k, +y.i, y.y));
@@ -1487,6 +1518,7 @@ export async function mountAssign() {
     async function saveDef(d) {
         try {
             await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d))); D.defs.set(d.id, d); await saveIndex(d);
+            if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); await privSend(d); }   // Dec 10 (#10)
             if (d.code) await rooms.save("asg/" + d.code, C.publicDoc(d, namesFor(d.periods, d), user.uid));
             S.err = ""; syncSoon(d.id, true);
         } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; }
@@ -1550,6 +1582,37 @@ export async function mountAssign() {
         try { if (changed) await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); if (writes.length) await rooms.many(writes); }
         catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
     }
+    /* Dec 10 (test audit #10): corrections made with the button, and corrections for a paper test, used to carry every
+       student's test grade (or the teacher's fix of their typed score) on the public doc, which any student with the code
+       can read. Each student's now goes to their own asg/{code}/r/{guest} (C.privDoc), on every device they open it on,
+       sent again only when it changes. Corrections made with the test already work this way (handOut). */
+    async function privSend(f) {
+        if (!f || !C.usesPriv(f) || !f.code || f.status === "draft") return;
+        watchEntries(f); const ent = D.entries.get(f.id); if (!ent || !ent.length) return;
+        const rows = C.joinEntries(ent, namesFor(f.periods || [], f)), sent = D.privSig.get(f.id) || new Map(); D.privSig.set(f.id, sent);
+        const writes = [], now = Date.now();
+        rows.forEach((r) => { const mine = C.privDoc(f, r.key), sig = JSON.stringify(mine);
+            r.ids.forEach((id) => { if (E.isExtId(id) || sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: Object.assign({}, mine, { at: now }) }); }); });
+        if (!writes.length) return;
+        try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
+    }
+    /** Every corrections assignment (open, closed or archived) not yet moved off the public doc: load it and watch its
+        entries, so syncNow sends each student's own doc and then publishes the public doc without scores (privMove). */
+    function privSweep() {
+        (D.index || []).forEach((m) => { if (!m || m.type !== "fix" || m.status === "draft") return;
+            const d = def(m.id); if (d && C.usesPriv(d) && !d.priv && !d.del) watchEntries(d); });
+    }
+    /** Wait (up to 4 s) for an assignment's student entries to load, so privSend has everyone before the public doc changes. */
+    function entriesReady(d) {
+        watchEntries(d); if (D.entries.has(d.id)) return Promise.resolve();
+        return new Promise((res) => { const t0 = Date.now(), tick = () => (D.entries.has(d.id) || Date.now() - t0 > 4000 ? res() : setTimeout(tick, 150)); tick(); });
+    }
+    /** Corrections from before Dec 10 (#10) still have scores on their public doc: once this page has sent everyone their
+        own doc, publish the public doc again without them (once; d.priv marks it done). */
+    async function privMove(d) {
+        if (!C.usesPriv(d) || d.priv || !d.code || d.status === "draft" || d.del || !D.entries.has(d.id)) return;
+        d.priv = 1; await saveDef(d);
+    }
     /* Dec 10 (test audit #4): corrections made with the button keep their list from when they were made. When a score on
        the test changes (by hand or "Count it"), refresh the students already on them: their test grade, and which
        questions are left to correct. Saved (and published) only when something changed. */
@@ -1565,7 +1628,7 @@ export async function mountAssign() {
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
         if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Each missed question asks for 4 right, starting with the exact problem they missed, and half of what they fix (you can change both) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id, priv: 1 };   // priv: scores go to each student's own doc (#10)
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
     }
     /* Dec 6 (Eddie's audit: a Test vanished and Delete showed no question). The browser's own confirm() box can be
@@ -1640,6 +1703,7 @@ export async function mountAssign() {
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
         autoRelease(d); handOut(d); refreshFix(d);
+        if (C.usesPriv(d)) privSend(d).then(() => privMove(d));   // Dec 10 (#10): a student's own test grade / paper fix
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
         const rows = scored(d), sig = sigOf(rows);
         if (D.synced.get(id + "|sig") === sig) return;

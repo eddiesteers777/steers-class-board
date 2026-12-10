@@ -654,3 +654,16 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asPickAct .btn{min-height:32px;padding:2px 12px}
 .asPickWho .asChk{min-width:8.5em}
 .asPickSum{margin:0;font-weight:600}
+/* Dec 10 (#15): corrections: work notes on attempts and "What went wrong" */
+.asAtt small.asWorkN{grid-column:2/-1;order:99;font-size:.8rem}
+.asAtt small.asWorkN.thin{color:#9A5B00;font-weight:700}
+.asAtt.asWhy{border-left-color:#7FAEDD;grid-template-columns:150px minmax(0,1fr) minmax(0,2fr)}
+.asWhyC{font-weight:700}
+.asWhyT{color:var(--c-mute)}
+.asWhyP{margin:12px 0;border:1.5px solid var(--k-bd,#C9D3E4);border-radius:12px;padding:10px 14px;background:var(--c-surface,#fff)}
+.asWhyP summary{font-weight:700;cursor:pointer}
+.asWhyQ{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.asWhyChips{display:flex;flex-wrap:wrap;gap:6px}
+.asWhyChip{font-size:.82rem;font-weight:700;padding:3px 10px;border-radius:999px;background:#FFF4D9;color:#5A4200}
+.asWhyL{margin:0;padding-left:18px;font-size:.9rem;line-height:1.5}
+@media (max-width:640px){.asAtt.asWhy{grid-template-columns:1fr}}

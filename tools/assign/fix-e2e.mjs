@@ -62,13 +62,31 @@ async function student(name, code) { const s = await ctx({ width: 1280, height: 
 async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
 async function answer(s, it, right) {
   const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);
-  if ((await s.$$(".pachoice")).length) await s.click(".pachoice >> nth=" + it.ch.indexOf(want)); else await s.fill(".dform input", right ? String(it.a) : "999999");
+  // a mixed-number or fraction key like "−1{1/4}" goes in the whole / top / bottom boxes (Dec 10: the plain fill typed it as text)
+  const mx = right && /^([−-]?)(?:(\d+))?\{(\d+)\/(\d+)\}(?:\s*[a-z].*)?$/i.exec(String(it.a).trim());
+  if ((await s.$$(".pachoice")).length) await s.click(".pachoice >> nth=" + it.ch.indexOf(want));
+  else if (mx && await s.$(".dform input[aria-label='Top number (numerator)']:visible")) {
+    if (mx[1]) await s.click(".dform .pasign"); if (mx[2]) await s.fill(".dform input[aria-label='Whole number']", mx[2]);
+    await s.fill(".dform input[aria-label='Top number (numerator)']", mx[3]); await s.fill(".dform input[aria-label='Bottom number (denominator)']", mx[4]);
+  } else await s.fill(".dform input", right ? String(it.a) : "999999");
   await s.click(".dform button[type=submit]"); await s.waitForTimeout(400);
 }
 async function take(s, def, rights, turn) {
   await s.waitForSelector(".dq[data-k]", { timeout: 20000 });
   for (let k = 0; k < rights.length; k++) { if (rights[k] == null) continue; await goTo(s, k); const i = +(await s.getAttribute(".dq", "data-i")); await answer(s, C.itemAt(def.skills[k], i), rights[k]); }
   if (turn) { await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }); }
+}
+// Dec 10 (#15): pen helpers. A line of handwriting-like glyphs (short strokes about 30 px tall), a scribble, nothing else.
+async function pen(s, pts) { await s.mouse.move(pts[0][0], pts[0][1]); await s.mouse.down(); for (const [x, y] of pts.slice(1)) await s.mouse.move(x, y, { steps: 3 }); await s.mouse.up(); }
+async function writeLine(s, row, n) {
+  const cv = await s.$("canvas"), b = await cv.boundingBox(), y = b.y + 40 + row * 70;
+  for (let g = 0; g < n; g++) { const x = b.x + 40 + g * 40; if (g % 2) await pen(s, [[x, y], [x + 12, y + 15], [x + 24, y + 30]]); else await pen(s, [[x + 12, y], [x + 12, y + 15], [x + 12, y + 30]]); }
+  await s.waitForTimeout(250);
+}
+async function scribble(s) {
+  const cv = await s.$("canvas"), b = await cv.boundingBox(), pts = [];
+  for (let z = 0; z < 40; z++) pts.push([b.x + 300 + (z % 2) * 90, b.y + 60 + (z % 3) * 12]);
+  await pen(s, pts); await s.waitForTimeout(250);
 }
 const idOf = async (code, ni, done) => { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); const d = (L.documents || []).find((d) => { const v = unv({ mapValue: { fields: d.fields } }); return v.ni === ni && (done == null || !!v.done === done); }); return d ? d.name.split("/").pop() : ""; };
 const entries = async (code) => { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); return (L.documents || []).map((d) => unv({ mapValue: { fields: d.fields } })); };
@@ -90,15 +108,54 @@ const benBody = await txt(ben, "body"); say("Ben after turn-in: " + benBody.slic
 const sc = ben.locator("button:has-text('Start corrections')"); ok("Ben gets Start corrections (shown at completion)", (await sc.count()) === 1);
 if (await sc.count()) {
   await sc.click(); await ben.waitForTimeout(2500);
-  const st = ben.locator("button:has-text('Start')").first(); if (!(await ben.$(".dq[data-i]")) && await st.count()) { await st.click(); await ben.waitForTimeout(700); }
+  const st = ben.locator("button:has-text('Start')").first(); if (!(await ben.$(".dq[data-i]")) && !(await ben.$(".dwhy")) && await st.count()) { await st.click(); await ben.waitForTimeout(700); }
+  // ---- #15: "What went wrong?" comes first ----
+  await ben.waitForSelector(".dwhy", { timeout: 10000 }).catch(() => {});
+  const w0 = await txt(ben, "body");
+  ok("#15 corrections start with What went wrong?", /What went wrong\?/.test(w0) && !(await ben.$(".dq[data-i]")), w0.slice(0, 200));
+  ok("#15 it shows Ben's test answer (or that he left it blank)", /Your answer on the test: \S|You left this one blank/.test(w0), (w0.match(/(Your answer on the test[^\n]{0,40}|You left[^\n]{0,40}|Look back[^\n]{0,40})/) || [""])[0]);
+  await ben.screenshot({ path: OUT + "/why-card.png", fullPage: true });
+  { const vp = ben.viewportSize(); await ben.setViewportSize({ width: 390, height: 844 }); await ben.waitForTimeout(300);
+    ok("#15 the card fits a phone (no sideways scroll)", await ben.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    await ben.screenshot({ path: OUT + "/why-card-phone.png", fullPage: true }); await ben.setViewportSize(vp); await ben.waitForTimeout(300); }
+  await ben.click(".dwhyf button[type=submit]"); await ben.waitForTimeout(300);
+  ok("#15 a reason is required", /Pick what went wrong first/.test(await txt(ben, "body")));
+  await ben.click(".dwhyo:has-text('I mixed up a sign')"); await ben.fill(".dwhyt input", "check"); await ben.click(".dwhyf button[type=submit]"); await ben.waitForTimeout(300);
+  ok("#15 the sentence needs 4 words", /at least 4 words/.test(await txt(ben, "body")) && (await ben.isChecked(".dwhyo:has-text('I mixed up a sign') input")), "reason kept after the error");
+  await ben.fill(".dwhyt input", "check each sign before I combine"); await ben.click(".dwhyf button[type=submit]");
+  await ben.waitForSelector(".dq[data-i]", { timeout: 10000 }).catch(() => {});
+  ok("#15 after saving, the problem opens", !!(await ben.$(".dq[data-i]")) && !(await ben.$(".dwhy")));
+  await ben.waitForTimeout(1500);
+  { const fe = (await entries(T1.def.fixCode)).find((e) => e.ni === 1) || {}; const wk = Object.keys(fe.ans || {}).find((x) => /^w\d+$/.test(x)), wv = wk ? fe.ans[wk] : null;
+    ok("#15 the reason is saved in Ben's entry", !!(wv && wv.c === "sign" && /check each sign/.test(wv.t)), JSON.stringify(fe.ans || {}).slice(0, 160)); }
   const fdef = await get("teacher/" + uid + "/asg/a_" + T1.fixE.id);
+  // ---- #15: real work on the pad ----
+  {
+    const k = +(await ben.getAttribute(".dq", "data-k")), i = +(await ben.getAttribute(".dq", "data-i")), it = C.itemAt(fdef.skills[k] || T1.def.skills[k], i);
+    await scribble(ben); await answer(ben, it, false);
+    const e1 = await txt(ben, "body"); ok("#15 a scribble doesn't count", /looks like a scribble/.test(e1) && !(await ben.$(".dfb")), (e1.match(/[^.]*scribble[^.]*\./) || [""])[0]);
+    await writeLine(ben, 1, 7); await ben.click(".dform button[type=submit]"); await ben.waitForTimeout(400);
+    const e2 = await txt(ben, "body"); ok("#15 work on one line is sent back once", /separate lines/.test(e2) && /tap Check again/.test(e2) && !(await ben.$(".dfb")));
+    await ben.click(".dform button[type=submit]"); await ben.waitForTimeout(600);
+    ok("#15 second tap lets one-line work through", !!(await ben.$(".dfb")), (await txt(ben, ".dfb, .pnote.err")).slice(0, 120));
+    await ben.waitForTimeout(1500);
+    const fe = (await entries(T1.def.fixCode)).find((e) => e.ni === 1) || {}, last = (fe.lg || []).slice(-1)[0] || {};
+    ok("#15 the try is flagged for the teacher (wv, lines, marks)", last.wv === 1 && last.wr === 1 && last.wm >= 6, JSON.stringify(last));
+    ok("#15 the scribble and the first one-line tap made no tries", (fe.lg || []).length === 1, "tries " + (fe.lg || []).length);
+    // the next try (or the next problem): two short lines of real work go through on the first tap
+    const nx = ben.locator("button:has-text('Next problem')"); if (await nx.count()) { await nx.click(); await ben.waitForSelector(".dform", { timeout: 10000 }).catch(() => {}); }
+    const k2 = +(await ben.getAttribute(".dq", "data-k")), i2 = +(await ben.getAttribute(".dq", "data-i")), it2 = C.itemAt(fdef.skills[k2] || T1.def.skills[k2], i2);
+    await writeLine(ben, 0, 3); await writeLine(ben, 1, 3); await answer(ben, it2, false); await ben.waitForTimeout(500);
+    ok("#15 two lines of real work go through on the first tap", !!(await ben.$(".dfb")) && !/scribble|separate lines|Show more/.test(await txt(ben, "body")), (await txt(ben, ".dfb, .pnote.err")).slice(0, 100));
+  }
   ok("#3 no 'Still stuck?' while answers are held", (await ben.locator("button:has-text('Still stuck?')").count()) === 0);
   ok("#3 no 'See an example' while answers are held", (await ben.locator("button:has-text('See an example')").count()) === 0);
   // miss the first problem until the tries run out
   for (let n = 0; n < 3; n++) {
     await ben.waitForSelector(".dq[data-i]", { timeout: 10000 }).catch(() => {}); const q = await ben.$(".dq[data-i]"); if (!q) break;
+    { const fb0 = await txt(ben, ".dfb"); if (/Not this time|That one's done/.test(fb0)) { ok("#3 out of tries shows no steps or answer while held", /Not this time/.test(fb0) && !/Answer:/.test(fb0) && !(await ben.$(".dfb .dsteps")), fb0.slice(0, 120)); await ben.screenshot({ path: OUT + "/held-out.png", fullPage: true }); break; } }
     const k = +(await ben.getAttribute(".dq", "data-k")), i = +(await ben.getAttribute(".dq", "data-i")), it = C.itemAt(fdef.skills[k] || T1.def.skills[k], i);
-    const cv = await ben.$("canvas"); if (cv) { const b = await cv.boundingBox(); await ben.mouse.move(b.x + 60, b.y + 60); await ben.mouse.down(); for (let z = 1; z <= 12; z++) await ben.mouse.move(b.x + 60 + z * 15, b.y + 60 + (z % 3) * 12); await ben.mouse.up(); await ben.waitForTimeout(300); }
+    if (await ben.$("canvas")) await writeLine(ben, 2 + n, 3);   // a new line of work each try (#15: lines add up on the same problem)
     await answer(ben, it, false); await ben.waitForTimeout(500);
     const fb = await txt(ben, ".dfb"); say("  wrong try " + (n + 1) + ": " + fb.slice(0, 160) + (fb ? "" : " | page: " + (await txt(ben, ".pcard, body")).slice(0, 260)));
     if (/Not this time|That one's done/.test(fb)) { ok("#3 out of tries shows no steps or answer while held", /Not this time/.test(fb) && !/Answer:/.test(fb) && !(await ben.$(".dfb .dsteps")), fb.slice(0, 120)); await ben.screenshot({ path: OUT + "/held-out.png", fullPage: true }); break; }
@@ -113,6 +170,19 @@ await t.click("button:has-text('Students')").catch((e) => say("students tab: " +
 const st2 = await txt(t, "#out"); ok("#1 Students tab flag", /2 devices · 1 change after turn-in not counted/.test(st2), (st2.match(/Ava R\.[^%]{0,120}/) || [""])[0]);
 ok("Ava 100% on the teacher table", /Ava R\.[^%]*100%/.test(tt));
 await t.screenshot({ path: OUT + "/teacher-flag.png", fullPage: true });
+// ---- #15: the teacher sees what went wrong and the work notes ----
+{
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.click(".asCard:has-text('7.4, 7.5 test corrections')").catch((e) => say("open corrections: " + e.message.split("\n")[0])); await t.waitForTimeout(3000);
+  const wp = await txt(t, ".asWhyP"); ok("#15 corrections results show What went wrong", /1 student explained/.test(wp), wp.slice(0, 120));
+  await t.click(".asWhyP summary").catch(() => {}); await t.waitForTimeout(300);
+  const wp2 = await txt(t, ".asWhyP"); ok("#15 the tally and Ben's sentence", /I mixed up a sign · 1/.test(wp2) && /Ben S\.: I mixed up a sign\. Next time I will check each sign before I combine/.test(wp2), wp2.slice(0, 220));
+  await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(800);
+  await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch((e) => say("Ben row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
+  const h = await txt(t, ".asHist"); ok("#15 Ben's attempts show the work note and flag", /⚑ work: 1 line · \d+ marks · let through on one line/.test(h) && /work: 2 lines/.test(h), (h.match(/work:[^\n]{0,60}/g) || []).join(" | "));
+  ok("#15 Ben's reason is on his attempts", /I mixed up a sign/.test(h) && /Next time I will check each sign/.test(h));
+  await t.screenshot({ path: OUT + "/teacher-why.png", fullPage: true });
+}
 
 // ---- Batch 3 #12: the corrections say the number the question had on Ben's test ----
 {
@@ -204,6 +274,63 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
     await t.click("button:has-text('Turn off live')"); await t.waitForTimeout(3000);
     ok("#9 Turn off live clears it", !(await get("asg/" + T2.testE.code)).live);
   }
+}
+// ---- #10: classmates' scores leave the public doc ----
+// A button-made corrections from before #10 (scores on its public doc) and a paper-test corrections, written straight
+// into the emulator as the teacher; then the real Assign page moves the scores to each student's own doc.
+{
+  const names = { "5th": ["Ava R.", "Ben S.", "Cal T."] }, now = Date.now();
+  const base = { cls: T1.def.cls, periods: ["5th"], skills: T1.def.skills, due: 0, status: "open", opened: now, at: now,
+    opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW) };
+  const oldFix = Object.assign({}, base, { id: "old10", code: "510510", title: "Old button corrections", type: "fix",
+    fix: { who: { "5th|#0": { q: [0], i: [0], g: 0.5, of: 20, l: [10], n: [1] } }, test: T1.testE.id }, fixOf: T1.testE.id });
+  const oldPub = C.publicDoc(oldFix, names, uid); oldPub.fix = JSON.parse(JSON.stringify(oldFix.fix));   // what the public doc held before #10
+  const pap = Object.assign({}, base, { id: "pap10", code: "520520", title: "Paper corrections", type: "fix", fix: { who: {} },
+    paper: { qs: [{ pts: 10, std: T1.def.skills[0].std }, { pts: 10, std: T1.def.skills[1].std }], le: "lost" } });
+  const papPub = C.publicDoc(pap, names, uid);
+  await t.goto(BASE + "/__t.html?emu");
+  await t.evaluate(async ({ uid, defs, pubs }) => {
+    const { db } = await import("/js/firebase.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
+    const ix = (await F.getDoc(F.doc(db, "teacher/" + uid + "/asg/index"))).data() || { list: [] };
+    for (const d of defs) { await F.setDoc(F.doc(db, "teacher/" + uid + "/asg/a_" + d.id), d);
+      ix.list = ix.list.filter((m) => m.id !== d.id).concat([{ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: d.status, at: d.at, due: 0, n: d.skills.length }]); }
+    await F.setDoc(F.doc(db, "teacher/" + uid + "/asg/index"), { list: ix.list, at: Date.now() });
+    for (const [code, pub] of pubs) await F.setDoc(F.doc(db, "asg/" + code), pub);
+  }, { uid, defs: [oldFix, pap], pubs: [["510510", oldPub], ["520520", papPub]] });
+  ok("#10 setup: the old corrections' public doc has Ava's grade", ((await get("asg/510510")).fix.who["5th|#0"] || {}).g === 0.5);
+  // the students open them first (the teacher's page is closed)
+  const ava10 = await student("Ava R.", "510510"); await ava10.waitForTimeout(1500);
+  ok("#10 before the move, Ava still sees her test score (from the old public doc)", /Your test: 50%/.test(await txt(ava10, "body")), (await txt(ava10, ".dfixline")));
+  const cal10 = await student("Cal T.", "520520"); await cal10.waitForTimeout(1500);
+  ok("#10 paper: Cal is asked for his test numbers (no fix yet)", !!(await cal10.$(".dpaper input, form input")) && !/Your test:/.test(await txt(cal10, "body")), (await txt(cal10, "main")).slice(0, 120));
+  { const ci = cal10.locator(".dpaper input"); await ci.nth(0).fill("15"); await ci.nth(1).fill("5"); await ci.nth(2).fill("0");
+    await cal10.click(".dpaper button[type=submit]"); await cal10.waitForTimeout(1200); }
+  ok("#10 paper: Cal's own numbers give 75%", /Your test: 75%/.test(await txt(cal10, "body")), await txt(cal10, ".dfixline"));
+  // the teacher opens Assign: the old corrections move
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(8000);
+  const avaId = await idOf("510510", 0), pub1 = await get("asg/510510"), r1 = await get("asg/510510/r/" + avaId), d1 = await get("teacher/" + uid + "/asg/a_old10");
+  ok("#10 Ava's own doc has her test grade", !!(r1 && r1.g === 0.5 && r1.of === 20), JSON.stringify(r1));
+  ok("#10 the public doc no longer has anyone's grade", JSON.stringify(pub1.fix.who["5th|#0"]) === JSON.stringify({ q: [0], i: [0], n: [1] }), JSON.stringify(pub1.fix.who));
+  ok("#10 the move is marked done", d1 && d1.priv === 1);
+  await ava10.waitForTimeout(1000);
+  ok("#10 Ava still sees her test score after the move", /Your test: 50%/.test(await txt(ava10, "body")), (await txt(ava10, ".dfixline")));
+  const ava10b = await student("Ava R.", "510510"); await ava10b.waitForTimeout(9000);   // a fresh device: the open Assign page sends her doc
+  ok("#10 a new Chromebook gets Ava's test score from her own doc", /Your test: 50%/.test(await txt(ava10b, "body")), (await txt(ava10b, ".dfixline")));
+  // paper: the teacher fixes Cal's numbers with the real form
+  await t.click(".asCard:has-text('Paper corrections')"); await t.waitForTimeout(2500);
+  await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);
+  await t.click("tr:has(td.asNm:has-text('Cal T.'))").catch((e) => say("Cal row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
+  const fins = t.locator(".asPaperFix input"); say("paper fix inputs: " + (await fins.count()));
+  await fins.nth(0).fill("10"); await fins.nth(1).fill("10"); await fins.nth(2).fill("0");
+  await t.click(".asPaperFix button:has-text('Save my fix')"); await t.waitForTimeout(2500);
+  const calId = await idOf("520520", 2), pub2 = await get("asg/520520"), r2 = await get("asg/520520/r/" + calId), d2 = await get("teacher/" + uid + "/asg/a_pap10");
+  ok("#10 paper: the teacher's fix is saved on the teacher's copy", JSON.stringify((d2.pov || {})["5th|#2"]) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(d2.pov));
+  ok("#10 paper: the fix is in Cal's own doc", JSON.stringify(r2 && r2.pov) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(r2));
+  ok("#10 paper: the public doc has no teacher fixes", JSON.stringify(pub2.paper.pov) === "{}", JSON.stringify(pub2.paper.pov));
+  await cal10.waitForTimeout(1500);
+  const cb = await txt(cal10, "body");
+  ok("#10 paper: Cal's page uses the teacher's fix", /Your test: 50%/.test(cb) && cb.includes(T1.def.skills[0].std), (await txt(cal10, "main")).slice(0, 200));
+  await t.screenshot({ path: OUT + "/paper-fix.png", fullPage: true });
 }
 console.log("\nCHECKS:\n" + CHECK.join("\n"));
 console.log("LOGS:", JSON.stringify(logs.slice(0, 15)));

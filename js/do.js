@@ -17,13 +17,13 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=36";
+import * as C from "./assignCore.js?v=38";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=10";
-import { createStudentPad } from "./studentPad.js?v=4";
-import * as W from "./padWork.js?v=1";
+import { createStudentPad } from "./studentPad.js?v=5";
+import * as W from "./padWork.js?v=2";
 import { calcBox } from "./stuCalc.js?v=1";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -107,7 +107,7 @@ async function open(code) {
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
-        if ((C.isTest(ST.A.type) || C.fixAhead(ST.A)) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
+        if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
     }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     unsubMe = onSnapshot(mineRef(), (s) => {
@@ -151,12 +151,13 @@ function mySkills() {
     // Dec 5: corrections for a paper test: the standards they lost points on, each asking Correction Required (+ Add)
     if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlan(A, e.lost).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
     if (C.fixAhead(A)) { const mine = ST.res; if (!mine || !Array.isArray(mine.q)) return [];
-        return mine.q.map((k, j) => Object.assign({}, (mine.sk || {})[k] || A.skills[k], { kid: k, qn: (mine.n || [])[j], need: C.fixNeed(A), pin: mine.i[j] })).filter((sk) => sk.pool); }
+        return mine.q.map((k, j) => Object.assign({}, (mine.sk || {})[k] || A.skills[k], { kid: k, qn: (mine.n || [])[j], ty: Array.isArray(mine.y) ? String(mine.y[j] || "") : null, need: C.fixNeed(A), pin: mine.i[j] })).filter((sk) => sk.pool); }
     const mine = ((A.fix || {}).who || {})[myKey()]; if (!mine) return [];
     return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, qn: (mine.n || [])[j], need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
 /** This student's paper-test entry (their numbers, or the teacher's fix of them). */
-const myPaper = () => C.paperEntry(ST.A, { key: myKey(), ans: ST.me.ans || {} });
+// Dec 10 (#10): the teacher's fix of these numbers is in this student's own doc (ST.res.pov), no longer on the public doc
+const myPaper = () => { const pv = C.usesPriv(ST.A) && ST.res && ST.res.pov; return C.paperEntry(pv ? Object.assign({}, ST.A, { pov: { [myKey()]: pv } }) : ST.A, { key: myKey(), ans: ST.me.ans || {} }); };
 /** A skill's name on the list: a test question for corrections of an Anchor Board test, else the skill. */
 const skTitle = (sk) => (ST.A.type === "fix" && !C.isPaper(ST.A) ? "Question " + (sk.qn || sk.kid + 1) : sk.name);   // Dec 10 (test audit #12): the number it had on this student's test
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
@@ -303,7 +304,7 @@ function homeCard() {
         c.append(el("p", "dfixline", "Your test: " + C.pct(e.T) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a standard to raise it.")));
         if (e.by === "student" && !(ST.me.lg || []).length && A.status === "open") c.append(btn("pbtn ghost", "Change my test numbers", () => { ST.paperEdit = true; ST.err = ""; draw(); }));
     } else if (A.type === "fix") {
-        const mine = C.fixAhead(A) ? ST.res : ((A.fix || {}).who || {})[myKey()];
+        const mine = C.fixAhead(A) ? ST.res : ST.res && ST.res.g != null ? ST.res : ((A.fix || {}).who || {})[myKey()];   // Dec 10 (#10)
         if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
             c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
     } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));
@@ -362,6 +363,7 @@ function workCard() {
 
     if (ST.ex && !solsHeld()) c.append(exampleBox(sk));
     if (s.mastered && !(ST.fb && ST.fb.kind === "right")) { c.append(el("p", "dall", "You've mastered this one."), btn("pbtn go", "Back to skills", home)); return c; }
+    if (needWhy(sk)) { c.append(whyCard(sk)); return c; }
     if (s.capped && !ST.fb) { c.append(el("p", "plead", "That's the most problems this skill gives. Move on to another skill, and ask your teacher about this one."), btn("pbtn go", "Back to skills", home)); return c; }
 
     // The open problem, or a fresh one.
@@ -400,6 +402,46 @@ function workCard() {
     setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
     return c;
 }
+/* ---------- Dec 10 (Eddie, test audit #15): "What went wrong?" ----------
+   Corrections of an Anchor Board test (not paper) start each question by looking back: the student sees the problem they
+   missed and their test answer, picks what went wrong, and finishes "Next time I will…". It's asked once per question,
+   before the first try (a question already started before this came in isn't stopped). Saved in their entry's ans. */
+const realFix = () => !!(ST.A && ST.A.type === "fix" && !C.isPaper(ST.A));
+function needWhy(sk) {
+    if (!realFix() || ST.A.status !== "open" || C.whyOf(ST.me.ans, sk.kid)) return false;
+    return !(ST.me.lg || []).some((x) => x && +x.k === sk.kid);
+}
+function whyCard(sk) {
+    const b = el("div", "dwhy"), w = ST.why && ST.why.k === sk.kid ? ST.why : (ST.why = { k: sk.kid, c: "", t: "" });
+    b.append(el("p", "dkind", "Before you start"), el("h2", null, "What went wrong?"));
+    let it = null; try { it = sk.pin != null && sk.pin >= 0 ? C.itemAt(sk, sk.pin) : null; } catch (e) { it = null; }
+    if (it && it.q) { const q = el("div", "dwhyq"); q.append(el("small", null, "The problem you missed"), mathEl("p", "dqt", it.q)); b.append(q); }
+    const ya = el("p", "dwhyy");
+    if (sk.ty) { ya.append("Your answer on the test: "); const v = el("b"); v.append(V.mathText(sk.ty)); ya.append(v); }
+    else ya.textContent = sk.ty === "" ? "You left this one blank on the test." : "Look back at your test to see what you wrote.";
+    b.append(ya);
+    const f = el("form", "dwhyf"), fs = el("fieldset", "dwhyc"); fs.append(el("legend", null, "Pick the one that fits best."));
+    C.WHY.forEach((x) => {
+        const lab = el("label", "dwhyo" + (w.c === x.c ? " on" : "")), r = el("input"); r.type = "radio"; r.name = "why"; r.value = x.c; r.checked = w.c === x.c;
+        r.onchange = () => { w.c = x.c; fs.querySelectorAll(".dwhyo").forEach((l) => l.classList.toggle("on", l === lab)); };
+        lab.append(r, el("span", null, x.t)); fs.append(lab);
+    });
+    const tl = el("label", "dwhyt"); tl.append(el("span", null, "Next time I will…"));
+    const ti = el("input"); ti.type = "text"; ti.maxLength = C.WHY_MAX; ti.value = w.t; ti.placeholder = "e.g. check each sign before I combine terms"; ti.autocomplete = "off";
+    ti.oninput = () => { w.t = ti.value; }; tl.append(ti);
+    const go = btn("pbtn go", "Save and try it again"); go.type = "submit";
+    f.append(fs, tl, go);
+    f.onsubmit = (e) => {
+        e.preventDefault();
+        if (!C.WHY.some((x) => x.c === w.c)) { ST.err = "Pick what went wrong first."; draw(); return; }
+        if (!C.whyOk(w.c, w.t)) { ST.err = "Finish the sentence with at least " + C.WHY_MIN_WORDS + " words: what will you do differently?"; draw(); return; }
+        const key = C.whyKey(sk.kid);
+        ST.me.ans = Object.assign({}, ST.me.ans, { [key]: { c: w.c, t: String(w.t).trim().slice(0, C.WHY_MAX), at: Date.now() } });
+        ST.why = null; ST.err = ""; ST.shownAt = Date.now(); save(key); draw(); window.scrollTo(0, 0);
+    };
+    b.append(f, errLine(), el("p", "pnote dsaved", ""));
+    return b;
+}
 /* Dec 6 (glitch audit #11): focusing the answer box (or Next problem) scrolled the page to it, cutting off the top of the
    problem, a graph included. Focus without scrolling, then bring the problem's top into view only if it is off screen. */
 function keepTop(c) {
@@ -434,11 +476,18 @@ function log(entry) { ST.me.lg = (ST.me.lg || []).concat([Object.assign({ at: Da
 function check(sk, i, it) {
     if (!box) return; const r = box.read(); if (r.err) { ST.err = r.err; draw(); return; }
     const y = String(r.t || "").trim(); if (!y) { ST.err = "Type an answer first."; draw(); return; }
-    if (workOn() && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
+    // Dec 10 (#15): corrections need real work (steps on separate lines, not a scribble); see W.inkCheck
+    let wk = null;
+    if (workOn() && realFix()) {
+        const key = W.keyOf(sk.kid, i), ink = pad.ink(), seen = (ST.wkBlock || {})[key] || 0;
+        wk = W.inkCheck(ink.strokes, ink.texts, seen);
+        if (!wk.ok) { if (wk.why === "oneLine") ST.wkBlock = Object.assign({}, ST.wkBlock, { [key]: seen + 1 }); ST.err = wk.msg; draw(); return; }
+    } else if (workOn() && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
     ST.err = ""; const t = Math.round((Date.now() - ST.shownAt) / 1000), ok = C.isRight(it, y);
     const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0;
     pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i));
-    log({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) });
+    // wr / wm: lines and marks of work on the pad when they checked; wv: let through on one line (the safety valve)
+    log(Object.assign({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) }, wk ? { wr: wk.rows, wm: wk.marks } : {}, wk && wk.valve ? { wv: 1 } : {}));
     ST.shownAt = Date.now();
     const after = stateOf(sk);
     ST.clear = true;   // a checked answer doesn't come back in the box

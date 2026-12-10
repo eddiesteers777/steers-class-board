@@ -223,6 +223,7 @@ export function fixDoc(def, mine, now = Date.now(), hold = 0) {
     const sk = {}; mine.q.forEach((k) => { if (def.skills[k]) sk[k] = skillPub(def, def.skills[k], true); });
     const out = { q: mine.q.slice(), i: mine.i.slice(), g: mine.g, of: mine.of, sk, at: now };
     if (Array.isArray(mine.n)) out.n = mine.n.slice();
+    if (Array.isArray(mine.y)) out.y = mine.y.map((v) => clip(String(v || ""), 60));
     if (hold) out.h = hold;
     return out;
 }
@@ -244,12 +245,59 @@ export function publicDoc(def, names, owner) {
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "", live: liveClean(def.live),
         skills: (def.skills || []).map((sk) => skillPub(def, sk, keyed)),
-        fix: def.type === "fix" ? (ahead ? { auto: 1, test: def.fix.test || "" } : (def.fix || {})) : null,
+        fix: def.type === "fix" ? (ahead ? { auto: 1, test: def.fix.test || "" } : noAnswers(def.fix || {})) : null,
         fx: isTest(def.type) && def.fixCode ? String(def.fixCode) : "",
-        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: def.pov || {} } : null,
+        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: {} } : null,   // Dec 10 (#10): the teacher's fixes go to each student's own doc (privDoc)
         fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
     };
+}
+/** Button-made corrections keep on the public doc only what a student needs to start: which questions (q), which problem
+    (i) and the number it had on their test (n). Dec 10 (#15): no test answers. Dec 10 (#10): no test grade or points
+    either (g, of, l): those go to each student's own doc (privDoc), so classmates can't read them. */
+const PUB_WHO = ["q", "i", "n"];
+function noAnswers(fix) {
+    if (!fix.who) return fix;
+    const who = {}; Object.entries(fix.who).forEach(([k, v]) => { if (v && typeof v === "object") { const c = {}; PUB_WHO.forEach((f) => { if (v[f] !== undefined) c[f] = v[f]; }); who[k] = c; } else who[k] = v; });
+    return Object.assign({}, fix, { who });
+}
+/** Dec 10 (#10): one student's own doc (asg/{code}/r/{guest}) for corrections made with the button or for a paper test:
+    their test grade (button-made), or the teacher's fix of the numbers they typed (paper; null = their own numbers).
+    Only that student and the teacher can read it. Not for corrections made with the test (fixDoc does those). */
+export function privDoc(def, key) {
+    if (isPaper(def)) { const p = (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
+    const m = ((def.fix || {}).who || {})[key];
+    return { g: m && m.g != null ? m.g : null, of: m && m.of != null ? m.of : null };
+}
+/** Does this assignment hand out privDoc? */
+export const usesPriv = (def) => !!(def && def.type === "fix" && !fixAhead(def));
+/* ---------- Dec 10 (#15): "What went wrong?" before a corrections question ----------
+   The student names what went wrong on the test and what they'll do next time, before their first try. It is kept in
+   their entry's ans as "w<question>": { c: a WHY code, t: their sentence, at } (ans already holds a student's own
+   answers, so no change to the database rules). */
+export const WHY = [
+    { c: "sign", t: "I mixed up a sign" }, { c: "op", t: "I used the wrong operation" }, { c: "slip", t: "I made a math slip" },
+    { c: "read", t: "I misread the question" }, { c: "start", t: "I didn't know how to start" }, { c: "other", t: "Something else" },
+];
+export const WHY_MIN_WORDS = 4, WHY_MAX = 140;
+export const whyKey = (k) => "w" + k;
+export const whyText = (c) => (WHY.find((x) => x.c === c) || {}).t || "";
+/** Is a "What went wrong?" answer complete? c must be a listed reason; t needs 4+ words with letters in them. */
+export function whyOk(c, t) {
+    if (!WHY.some((x) => x.c === c)) return false;
+    return String(t || "").trim().split(/\s+/).filter((w) => /[a-z]/i.test(w)).length >= WHY_MIN_WORDS;
+}
+/** A student's "What went wrong?" for question k, or null. */
+export const whyOf = (ans, k) => { const w = (ans || {})[whyKey(k)]; return w && typeof w === "object" && WHY.some((x) => x.c === w.c) ? w : null; };
+/** The teacher's tally for corrections: per question, how many chose each reason, and each student's sentence. */
+export function whyTally(rows, nQ) {
+    const out = [];
+    for (let k = 0; k < nQ; k++) {
+        const n = {}, said = [];
+        (rows || []).forEach((r) => { const w = whyOf(r.ans, k); if (!w) return; n[w.c] = (n[w.c] || 0) + 1; said.push({ nm: r.nm, c: w.c, t: clip(String(w.t || ""), WHY_MAX) }); });
+        if (said.length) out.push({ k, n, said });
+    }
+    return out;
 }
 export const passOk = (pub, code, typed) => !pub.opts.pass || String(hash("ab|" + code + "|" + String(typed || "").trim().toLowerCase())) === pub.opts.pass;
 
@@ -589,7 +637,9 @@ export function missedByStudent(def, scored) {
         // l: the points lost on each missed question. Corrections win back part of those, not points lost for lateness (#8).
         // n (Dec 10, test audit #12): the number each question had on this student's test (it may have been shuffled)
         const order = testOrder(def.skills.length, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
-        who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100), n: miss.map((k) => order.indexOf(k) + 1) };
+        who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100), n: miss.map((k) => order.indexOf(k) + 1),
+            // y (Dec 10, #15): what they answered on the test, for "What went wrong?" (only on their own doc, never the public one)
+            y: miss.map((k) => clip(String(((r.ans || {})[k] || {}).y || ""), 60)) };
     });
     return who;
 }

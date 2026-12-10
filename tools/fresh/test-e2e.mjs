@@ -133,11 +133,32 @@ check((await get("teacher/" + uid + "/asg/a_" + ent0.id)).status === "closed" &&
 const benFix = await student("Ben S.", fix.code);
 await benFix.waitForSelector(".dskill", { timeout: 20000 });
 check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the question he missed");
-await benFix.click(".dnext"); await benFix.waitForSelector(".dq[data-i]");
+// Dec 10 (#10): the public doc has which question to correct but no grades; Ben's grade is in his own doc
+{
+  const pubF = await get("asg/" + fix.code), whoB = (pubF.fix && pubF.fix.who) || {};
+  check(Object.keys(whoB).length > 0 && Object.values(whoB).every((w) => w.g === undefined && w.of === undefined && w.l === undefined), "no grades on the corrections' public doc: " + JSON.stringify(whoB).slice(0, 120));
+  let rB = null;
+  for (let n = 0; n < 20 && !(rB && rB.g != null); n++) {
+    await benFix.waitForTimeout(1000);
+    const L = await fetch(EMU + "/asg/" + fix.code + "/r", { headers: H }).then((r) => r.json());
+    rB = (L.documents || []).map((d) => unv({ mapValue: { fields: d.fields } }))[0] || null;
+  }
+  check(rB && rB.g === 0.5, "Ben's own doc has his test grade (" + JSON.stringify(rB) + ")");
+  check(/Your test: 50%/.test(await benFix.textContent("body")), "Ben's page shows his test score from his own doc");
+}
+await benFix.click(".dnext");
+// Dec 10 (#15): "What went wrong?" first. Corrections made from the button keep no test answers on the public doc.
+await benFix.waitForSelector(".dwhy", { timeout: 10000 });
+check(/Look back at your test/.test(await benFix.textContent(".dwhy")), "button-made corrections don't show a test answer (none on the public doc)");
+await benFix.click(".dwhyo:has-text('I misread the question')"); await benFix.fill(".dwhyt input", "read the whole question first");
+await benFix.click(".dwhyf button[type=submit]"); await benFix.waitForSelector(".dq[data-i]");
 const iFix = +(await benFix.getAttribute(".dq", "data-i"));
 check(iFix === iB && flat(await benFix.textContent(".dq .dqt")) === flat(itB.q), "corrections show Ben the exact problem he missed");
 // corrections always ask for work on the pad: draw a few strokes first
-{ const cv = await benFix.$("canvas"); if (cv) { const b = await cv.boundingBox(); await benFix.mouse.move(b.x + 60, b.y + 60); await benFix.mouse.down(); for (let z = 1; z <= 12; z++) await benFix.mouse.move(b.x + 60 + z * 15, b.y + 60 + (z % 3) * 12); await benFix.mouse.up(); await benFix.waitForTimeout(300); } }
+// Dec 10 (#15): real work = 4+ marks on 2+ lines, so write two short lines of strokes
+{ const cv = await benFix.$("canvas"); if (cv) { const b = await cv.boundingBox();
+  for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + 40 + g * 40, y = b.y + 40 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); }
+  await benFix.waitForTimeout(300); } }
 await pick(benFix, itB, true); await benFix.waitForSelector(".dfb");
 check(/Right!/.test(await benFix.textContent(".dfb")), "Ben fixes it: Right!");
 await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });

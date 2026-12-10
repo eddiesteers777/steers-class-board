@@ -20,7 +20,8 @@ import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=65";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
 import { createMathPad } from "./mathPad.js?v=2";
-import { wbIcon } from "./wbIcons.js?v=3";
+import { newItem, geom } from "./mathTools.js?v=1";
+import { wbIcon } from "./wbIcons.js?v=4";
 import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=46";
@@ -1428,6 +1429,7 @@ function drawWb(st, kind) {
     paperEl.appendChild(pagesBar());
     drawNotesOverlay(paperEl, kind);   // live notes: the check-in ring and join code (js/liveNotes.js)
     st.appendChild(wrap); bindCanvas(); sizeCanvas(); placeCard();
+    if (card && !S.wb.card.hide) liftable(card);   // drag the problem's words onto the whiteboard (Dec 10)
     const list = paperEl.querySelector(".nlines"); if (list) list.scrollTop = list.scrollHeight;
 }
 function cardShell(label, aria) {
@@ -1554,6 +1556,104 @@ function dragCard(c, handle) {
     });
     const end = () => { if (!st0) return; const s0 = st0; st0 = null; c.classList.remove("dragging"); S.wb.card.x = Math.round(c.offsetLeft / s0.W * 1000) / 1000; S.wb.card.y = Math.round(c.offsetTop / s0.H * 1000) / 1000; push(); };
     handle.addEventListener("pointerup", end); handle.addEventListener("pointercancel", end);
+}
+/* ---------- Drag a problem onto the whiteboard (Dec 10) ----------
+   Like Magma Math: press the problem's words on the card and drag them onto the paper. They land as a Math text
+   item (js/mathTools.js), so they sit under the ink, save with the page, follow the Remote, and Move, Undo and Clear
+   work on them like any math tool. Only the words come over; a graph or table stays on the card.
+   The arrow button in the card's top row does the same without a drag: it sets the words beside the card. */
+const LIFT_FS = 0.026, LIFT_MIN_FS = 0.016, LIFT_WIDTH = 0.42, LIFT_WRAP = 34, LIFT_TOP = 0.09;   // LIFT_TOP: keeps the words under the Page buttons
+/** The card's words in Math text form: {a/b} fractions, ^{…} powers, √{…} roots. Pictures are left out. */
+function liftText(n) {
+    let s = "";
+    n.childNodes.forEach((c) => {
+        if (c.nodeType === 3) { s += c.nodeValue; return; }
+        if (c.nodeType !== 1) return;
+        const k = c.classList, tag = c.tagName.toUpperCase();
+        if (k.contains("fig") || /^(SVG|CANVAS|IMG|TABLE|BUTTON)$/.test(tag)) return;
+        if ((k.contains("frac") || k.contains("slfrac")) && c.children.length === 2) s += "{" + liftText(c.children[0]).trim() + "/" + liftText(c.children[1]).trim() + "}";
+        else if (tag === "SUP") s += "^{" + liftText(c).trim() + "}";
+        else if (k.contains("slroot")) { const r = c.querySelector(".slrad"); s += "√{" + (r ? liftText(r).trim() : "") + "}"; }
+        else if (k.contains("blank")) s += " ____ ";
+        else if (tag === "BR") s += "\n";
+        else s += liftText(c);
+    });
+    return s;
+}
+/** Break long words into lines of about LIFT_WRAP letters, never inside a {…}. */
+function liftWrap(str) {
+    const shown = (w) => w.replace(/[{}^]/g, "").length;
+    return String(str).split("\n").map((line) => {
+        const out = []; let cur = "";
+        line.split(/\s+/).filter(Boolean).forEach((w) => { if (cur && shown(cur) + 1 + shown(w) > LIFT_WRAP) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; });
+        if (cur) out.push(cur); return out.join("\n");
+    }).filter(Boolean).join("\n").slice(0, 400);
+}
+/** Put the words on the page as a Math text item. at: the drop point on the ink canvas (0-1), or null for beside the card. */
+function dropLift(text, at) {
+    if (!pad || !canvas || !text) return false;
+    const r = canvas.getBoundingClientRect(), W = canvas.width, H = canvas.height; if (r.width < 10 || W < 10) return false;
+    const ctx2 = canvas.getContext("2d"), it = newItem("text", { x: 0.5, y: 0.5 }); it.txt = text; it.fs = LIFT_FS;
+    let g = geom(it, W, H, ctx2);
+    if (g.w > W * LIFT_WIDTH) { it.fs = Math.max(LIFT_MIN_FS, Math.round(it.fs * W * LIFT_WIDTH / g.w * 10000) / 10000); g = geom(it, W, H, ctx2); }
+    const gw = g.w / W, gh = g.h / H, fit = (v, half, lo) => Math.min(Math.max(v, half + (lo || 0.01)), 1 - half - 0.01);
+    if (at) { it.x = fit(at[0], gw / 2); it.y = fit(at[1], gh / 2); }
+    else {   // beside the card: to its right if there's room, else to its left, else under it
+        const c = $("wbcard"), cr = c ? c.getBoundingClientRect() : null, gap = 0.025;
+        const L0 = cr ? (cr.left - r.left) / r.width : 0, R0 = cr ? (cr.right - r.left) / r.width : 0, T0 = cr ? (cr.top - r.top) / r.height : 0.1, B0 = cr ? (cr.bottom - r.top) / r.height : 0.1;
+        if (!cr) { it.x = 0.5; it.y = fit(0.2, gh / 2, LIFT_TOP); }
+        else if (1 - R0 >= gw + gap * 2) { it.x = R0 + gap + gw / 2; it.y = fit(T0 + gh / 2, gh / 2, LIFT_TOP); }
+        else if (L0 >= gw + gap * 2) { it.x = L0 - gap - gw / 2; it.y = fit(T0 + gh / 2, gh / 2, LIFT_TOP); }
+        else { it.x = fit(L0 + gw / 2, gw / 2); it.y = fit(B0 + gap + gh / 2, gh / 2); }
+    }
+    it.x = Math.round(it.x * 10000) / 10000; it.y = Math.round(it.y * 10000) / 10000;
+    snap(); pad.setItems(pad.items().concat([it])); saveInk();
+    if (!document.body.classList.contains("board")) {   // the Remote says how to move it; the board stays clean
+        const t = "The problem is on the whiteboard. Tap Move to slide it or make it bigger."; note(t);
+        setTimeout(() => { const n = $("inknote"); if (n && n.textContent === t) note(""); }, 5000);
+    }
+    return true;
+}
+function liftable(card) {
+    const q = card.querySelector(".wbq"); if (!q || tvView || !pad) return;
+    const words = () => liftWrap(liftText(q).replace(/[ \t]+/g, " ").trim());
+    if (!words()) return;
+    q.classList.add("lift"); q.title = "Drag the problem onto the whiteboard";
+    const top = card.querySelector(".wbctop"), first = top && top.querySelector(".wbcb");
+    if (top) {
+        const b = el("button", "wbcb wblift"); b.type = "button"; b.innerHTML = wbIcon("lift"); b.title = "Put the problem on the whiteboard"; b.setAttribute("aria-label", b.title);
+        b.onclick = () => dropLift(words(), null); top.insertBefore(b, first || null);
+    }
+    let st0 = null, ghost = null;
+    const spot = (e) => {   // where a drop would land: on the paper and off the card, or null
+        if (!canvas) return null; const r = canvas.getBoundingClientRect(), cr = card.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+        if (x >= cr.left && x <= cr.right && y >= cr.top && y <= cr.bottom) return null;
+        return [(x - r.left) / r.width, (y - r.top) / r.height];
+    };
+    const stop = () => { st0 = null; if (ghost) { ghost.remove(); ghost = null; } card.classList.remove("wbqgo"); };
+    q.addEventListener("pointerdown", (e) => {
+        if (e.button || marking() || (pad && pad.on)) return;
+        e.preventDefault(); st0 = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        try { q.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+    });
+    q.addEventListener("pointermove", (e) => {
+        if (!st0 || e.pointerId !== st0.id) return;
+        if (!ghost) {
+            if (Math.abs(e.clientX - st0.x) + Math.abs(e.clientY - st0.y) < 8) return;
+            ghost = el("div", "liftghost"); const cl = q.cloneNode(true); cl.removeAttribute("title"); cl.classList.remove("lift"); ghost.appendChild(cl);
+            const k = q.offsetWidth ? q.getBoundingClientRect().width / q.offsetWidth : 1;   // the Remote's board picture is drawn scaled down
+            ghost.style.fontSize = parseFloat(getComputedStyle(q).fontSize) * k + "px"; ghost.style.maxWidth = Math.max(120, Math.round(card.getBoundingClientRect().width * 0.95)) + "px";
+            document.body.appendChild(ghost); card.classList.add("wbqgo");
+        }
+        ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px"; ghost.classList.toggle("no", !spot(e));
+    });
+    q.addEventListener("pointerup", (e) => {
+        if (!st0 || e.pointerId !== st0.id) return; const was = !!ghost, at = was ? spot(e) : null; stop();
+        if (!was) return;
+        if (at) dropLift(words(), at); else if (!document.body.classList.contains("board")) note("Drop it on the whiteboard, beside the card.");
+    });
+    q.addEventListener("pointercancel", stop);
 }
 /* Pages: more room on the same problem. Each page is its own saved drawing. */
 function pagesBar() {
@@ -2600,7 +2700,7 @@ export async function startApp(opts) {
     }
     {   // Phone: swipe the board picture left for Next, right for Back (the picture shows the result at once)
         const w = $("wrap"); let sx = 0, sy = 0, st = 0, on = false;
-        w.addEventListener("pointerdown", (e) => { on = phoneMirror() && e.pointerType !== "mouse" && !e.target.closest("button,input,select,a,textarea,.stk,.float h3,.grip"); sx = e.clientX; sy = e.clientY; st = Date.now(); }, true);
+        w.addEventListener("pointerdown", (e) => { on = phoneMirror() && e.pointerType !== "mouse" && !e.target.closest("button,input,select,a,textarea,.stk,.float h3,.grip,.wbq.lift"); sx = e.clientX; sy = e.clientY; st = Date.now(); }, true);
         w.addEventListener("pointercancel", () => { on = false; }, true);
         w.addEventListener("pointerup", (e) => {
             if (!on) return; on = false;

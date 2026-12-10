@@ -139,3 +139,20 @@
 .dother{margin-top:14px}
 .plink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--navy,#081B45);text-decoration:underline;cursor:pointer}
 .plink:focus-visible{outline:3px solid #F2B33D;outline-offset:2px;border-radius:4px}
+/* Dec 10 (#15): "What went wrong?" before a corrections question */
+.dwhy{display:flex;flex-direction:column;gap:12px}
+.dwhy h2{font-family:var(--display);font-size:1.4rem;color:var(--navy);margin:0}
+.dwhyq{background:var(--paper);border-radius:16px;padding:12px 16px;border:1.5px solid var(--line);--fig-bg:var(--paper)}
+.dwhyq small{font-size:.78rem;font-weight:800;color:var(--mute);letter-spacing:.05em;text-transform:uppercase}
+.dwhyy{font-weight:600;color:var(--ink)}
+.dwhyy b{color:var(--red)}
+.dwhyf{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.dwhyc{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.dwhyc legend{font-weight:700;color:var(--mute);margin-bottom:6px;padding:0}
+.dwhyo{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;font-weight:600;color:var(--ink)}
+.dwhyo:hover{border-color:var(--blue)}
+.dwhyo.on{border-color:var(--amber);background:#FFF8E6}
+.dwhyo input{width:20px;height:20px;accent-color:var(--navy);flex:none}
+.dwhyt{display:flex;flex-direction:column;gap:6px;font-weight:700;color:var(--navy)}
+.dwhyt input{font:inherit;font-weight:500;font-size:1.05rem;padding:12px 14px;border-radius:12px;border:2px solid var(--line);width:100%;box-sizing:border-box}
+.dwhyt input:focus{outline:none;border-color:var(--blue)}
