@@ -12,7 +12,7 @@
    Fresh numbers (Phase 4a, Dec 4): "Fresh numbers" adds new problems from the checked templates (js/freshGames.js),
    one category per standard, multiple choice with steps; saved as an ordinary set, so every game plays it unchanged.
 ========================================== */
-import * as V from "./vaultCore.js?v=78";
+import * as V from "./vaultCore.js?v=79";
 import * as F from "./acapFormats.js?v=4";
 import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks } from "./weeksLive.js?v=59";

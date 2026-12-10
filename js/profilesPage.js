@@ -6,7 +6,7 @@
    show under In class, kept apart from the level, XP and score. ?demo shows made-up students in this tab and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { shortNames } from "./vaultCore.js?v=78";
+import { shortNames } from "./vaultCore.js?v=79";
 import * as PC from "./profileCore.js?v=2";
 import * as F from "./factCore.js?v=1";
 import * as TC from "./trackCore.js?v=2";

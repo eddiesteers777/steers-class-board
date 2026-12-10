@@ -38,7 +38,7 @@ await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1
 await t.click("#newBtn");
 await t.selectOption(".asWho select", "7th");
 await t.waitForSelector(".asStd:has-text('7.4') .asFresh", { timeout: 20000 });
-check((await t.textContent(".asStd:has-text('7.4') .asFresh")).includes("22 problem types (2 with a graph or number line)"), "the builder marks 7.4 with fresh numbers (22 problem types, 2 with a picture: Phase 6a)");
+{ const ft = await t.textContent(".asStd:has-text('7.4') .asFresh"); check(/22 types/.test(ft) && /2 with pictures/.test(ft), "the builder marks 7.4 with fresh numbers (22 types, 2 with pictures: Phase 6a) — " + ft); }   // Dec 10 audit: the label was reworded
 // preview: fresh problems, a new one each time
 await t.click(".asStd:has-text('7.4') button:has-text('Preview')");
 const seen = new Set(); let freshSeen = 0;
@@ -50,7 +50,8 @@ await t.click(".asStd:has-text('7.4') button:has-text('Add')");
 await t.waitForSelector(".asMix select");
 check((await t.$eval(".asMix select", (s) => s.value)) === "mix", "added as Bank + fresh numbers");
 await t.selectOption(".asMix select", "fresh");
-check((await t.textContent(".asSk small")).includes("fresh numbers only"), "switched to fresh numbers only");
+check((await t.$eval(".asMix select", (s) => s.value)) === "fresh", "switched to fresh numbers only");   // Dec 10 audit: checks the setting, not old wording
+{ const work = t.locator("label:has-text('show their work') input"); if (await work.count() && await work.isChecked()) await work.uncheck(); }   // Show work is on for new assignments since Dec 8; this test answers without the pad
 await t.screenshot({ path: OUT + "/fresh-2-builder.png", fullPage: true });
 await t.click(".asFoot button:has-text('Assign it')");
 await t.waitForSelector(".asCode, text=/\\b[1-9]\\d{5}\\b/", { timeout: 20000 }).catch(() => {});

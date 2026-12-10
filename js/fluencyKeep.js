@@ -12,7 +12,7 @@
 ========================================== */
 import * as F from "./factCore.js?v=1";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=78";
+import { shortNames } from "./vaultCore.js?v=79";
 
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const one = (x) => (Math.round((+x || 0) * 10) / 10).toString();

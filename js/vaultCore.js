@@ -372,7 +372,9 @@ export function sameAnswer(typed, answer, also, accepted, wrongs) {
         const ra = ratioOf(a) || ratioOf(a.replace(/\s+[a-z][a-z ]*$/, "")); if (ra) { const rt = ratioOf(t); if (rt) return rt[0] === ra[0] && rt[1] === ra[1]; }
         // Dec 1: a list in order is an ordering answer: same numbers, same order.
         const lo = listOf(a, true); if (lo && inOrder(lo)) { const tl = listOf(t, true); if (tl) return tl.length === lo.length && tl.every((v, i) => Math.abs(v - lo[i]) < 1e-9); }
-        if (t.replace(/ /g, "") === a.replace(/ /g, "")) return true;
+        // Dec 10 audit: spaces don't matter, except one between two digits ("1 1/2" is not "11/2", "4 5" is not "45")
+        const nsp = (x) => x.replace(/(\d) +(?=\d)/g, "$1#").replace(/ /g, "");
+        if (nsp(t) === nsp(a)) return true;
         if (wordKey(t) != null && wordKey(t) === wordKey(a)) return true;   // Dec 10: "non linear" for "non-linear"
 
         const ia = ineqOf(a); if (ia) { const it = ineqOf(t); if (it) return it === ia; }
@@ -392,7 +394,7 @@ export function sameAnswer(typed, answer, also, accepted, wrongs) {
         const lt = listOf(t), la = listOf(a);
         if (lt && la) return lt.length === la.length && lt.every((v, i) => Math.abs(v - la[i]) < 1e-9);
         if (sameExpr(t, a)) return true;
-        return au && !tu ? tn.replace(/ /g, "") === an.replace(/ /g, "") : false;
+        return au && !tu ? nsp(tn) === nsp(an) : false;
     });
 }
 

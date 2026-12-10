@@ -16,14 +16,14 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=39";
+import * as V from "./vaultCore.js?v=79";
+import * as C from "./assignCore.js?v=40";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=10";
 import { createStudentPad } from "./studentPad.js?v=5";
-import * as W from "./padWork.js?v=2";
+import * as W from "./padWork.js?v=3";
 import { calcBox } from "./stuCalc.js?v=1";
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -96,6 +96,9 @@ async function open(code) {
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
     [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubR = unsubF = unsubX = null; ST.fxr = undefined; WK.clear(); wSize.clear(); padKey = "";
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
+    // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
+    // step still "home" and no entry, so the page drew a skill list with no student and went blank.
+    ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = "";
     // Coming back: their own entry first, so they land on their work, not the name list.
     try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = true; } } catch (e) { /* not there yet */ }
     // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
@@ -305,7 +308,8 @@ function homeCard() {
         if (e.by === "student" && !(ST.me.lg || []).length && A.status === "open") c.append(btn("pbtn ghost", "Change my test numbers", () => { ST.paperEdit = true; ST.err = ""; draw(); }));
     } else if (A.type === "fix") {
         const mine = C.fixAhead(A) ? ST.res : ST.res && ST.res.g != null ? ST.res : ((A.fix || {}).who || {})[myKey()];   // Dec 10 (#10)
-        if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
+        if (mine && mine.g != null) { const list = C.fixAhead(A) ? ST.res : ((A.fix || {}).who || {})[myKey()] || {}, l = ST.res && Array.isArray(ST.res.l) ? ST.res.l : mine.l;
+            const after = C.afterFor({ g: mine.g, of: mine.of, l }, list.q, (k) => { const j = skills.findIndex((s) => s.kid === k); return j < 0 ? 0 : states[j].grade; }, grade, A.opts.back);   // Dec 10 audit: the same number the teacher sees (late credit)
             c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
     } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));
     const notes = Object.values(ST.notes || {}).filter((x) => x && x.t).sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -464,7 +468,7 @@ function feedback(fb, it) {
     if (fb.kind === "right") { f.append(el("b", null, "Right!")); f.append(el("span", null, fb.redo ? "Redone. Your teacher can see your new work." : fb.fixed ? "You fixed it. That's how math gets learned." : "Nice work.")); return f; }
     if (fb.kind === "again") { f.append(el("b", null, "Not yet. Try again.")); if (fb.hint) f.append(el("span", null, fb.hint)); return f; }
     // Dec 10 (test audit #3): while the test's answers are held, corrections don't show worked answers either
-    if (solsHeld()) { f.append(el("b", null, "Not this time.")); f.append(el("span", null, "The worked answers come out after the due date. You'll get a new problem.")); return f; }
+    if (solsHeld()) { f.append(el("b", null, "Not this time.")); f.append(el("span", null, "Your teacher shares the worked answers later. You'll get a new problem.")); return f; }
     f.append(el("b", null, fb.kind === "stuck" ? "Here's how it's done" : "That one's done. Here's how it works."));
     const steps = it.st || [];
     if (steps.length) { const ol = el("ol", "dsteps"); steps.forEach((t) => ol.append(mathEl("li", null, t))); f.append(ol); }
@@ -549,14 +553,14 @@ function testCard() {
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
     const row = el("div", "prow dturn"); row.append(btn("pbtn ghost", "Turn in" + (left ? " (" + left + " blank)" : ""), () => turnIn(k, items[k]))); c.append(row);
     // Dec 10 (test audit #7): turned it in on another Chromebook? Their corrections open here too (same name).
-    if (A.fx) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => { try { history.replaceState(null, "", location.pathname + "?c=" + A.fx); } catch (e) { /* ok */ } open(A.fx); })); c.append(p); }
+    if (A.fx) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => goFix(A.fx))); c.append(p); }
     setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
     return c;
 }
 /** Save what's in the box for question k (when it changed). */
 function keep(k, i, loud) {
     if (!box) return true; const r = box.read();
-    if (r.err) { if (loud === true) { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before
+    if (r.err) { if (loud === true || loud === "turn") { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before; Turn in stops (Dec 10 audit: a half-filled fraction was dropped and turned in blank)
     const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = (ST.me.ans || {})[k];
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length && JSON.stringify(pad.work()) !== JSON.stringify(WK.get(wk + "|sent") || []);
     if (dirtyWork) { WK.set(wk + "|sent", pad.work()); saveWork(wk); }
@@ -565,7 +569,7 @@ function keep(k, i, loud) {
     ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(k); return true;
 }
 function turnIn(k, i) {
-    if (!keep(k, i, "work")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too
+    if (!keep(k, i, "turn")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too, and a half-filled box stops it
     const n = ST.A.skills.length, left = n - Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;
     if (!confirm(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank. Turn it in anyway? You can't change it after." : "Turn it in? You can't change it after.")) return;
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
@@ -589,7 +593,7 @@ function resultBody(c) {
     const A = ST.A, r = ST.res;
     if (!ST.me.done && A.status !== "open") c.append(el("p", "plead", "This " + C.TYPES[A.type].word + " is closed."));
     else c.append(el("p", "dall", "Turned in. Nice work."));
-    if (ST.me.done && A.fx) fixStart(c);
+    if ((ST.me.done || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
     if (!r) { c.append(el("p", "pnote", "Your teacher will share your results.")); return c; }
     const sc = el("div", "dscore"); sc.append(ring(r.of ? r.pts / r.of : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));
     if (r.fix != null) sc.lastChild.append(el("span", "dfixline", "With corrections: " + C.pct(r.fix)));
@@ -605,6 +609,16 @@ function resultBody(c) {
 
 /* Dec 9 (Eddie): corrections made with the test. After turning it in, the student starts theirs right here: their own
    doc on the corrections code says which questions they missed, once the teacher's page has checked the test. */
+/** Open the test's corrections as this student: their entry there first (same period and name), so the teacher's page
+    sends their corrections to this Chromebook too. Used by "Start corrections" and "Go to your corrections". */
+async function goFix(fx) {
+    const m = ST.me;
+    if (m) try { const ref = doc(db, "asg", fx, "p", ST.uid), had = await getDoc(ref);
+        if (!had.exists()) await setDoc(ref, { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: [], ans: {}, done: false }); }
+    catch (err) { ST.err = "Couldn't open your corrections. Tell your teacher."; draw(); return; }
+    try { history.replaceState(null, "", location.pathname + "?c=" + fx); } catch (err) { /* ok */ }
+    open(fx);
+}
 function fixStart(c) {
     const fx = ST.A.fx;
     // Dec 10 (test audit #2): corrections show which questions were missed, so they wait for the test results
@@ -616,12 +630,7 @@ function fixStart(c) {
     else {
         const n = x.q.length; box.append(el("b", null, "Test corrections"), el("span", null, "Fix the " + (n === 1 ? "question" : n + " questions") + " you missed to raise your test score."));
         box.append(btn("pbtn go", "Start corrections", async (e) => {
-            e.currentTarget.disabled = true; const m = ST.me;
-            try { const ref = doc(db, "asg", fx, "p", ST.uid), had = await getDoc(ref);
-                if (!had.exists()) await setDoc(ref, { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: [], ans: {}, done: false }); }
-            catch (err) { ST.err = "Couldn't open your corrections. Tell your teacher."; draw(); return; }
-            try { history.replaceState(null, "", location.pathname + "?c=" + fx); } catch (err) { /* ok */ }
-            open(fx);
+            e.currentTarget.disabled = true; goFix(fx);
         }));
     }
     c.append(box);

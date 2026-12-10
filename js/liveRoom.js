@@ -19,7 +19,7 @@
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
 ========================================== */
-import * as V from "./vaultCore.js?v=78";
+import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
