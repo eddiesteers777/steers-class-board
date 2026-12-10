@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=37";
+import * as C from "./assignCore.js?v=38";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
@@ -68,7 +68,7 @@ export async function mountAssign() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), work: new Map(), notes: new Map() };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), work: new Map(), notes: new Map() };
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
@@ -122,6 +122,7 @@ export async function mountAssign() {
         $("newBtn").hidden = S.view === "build";
         const out = $("out"); out.textContent = "";
         if (D.index == null) { out.append(skel()); return; }
+        privSweep();
         if (S.view === "build") return build(out);
         if (S.view === "results" && S.id) return results(out);
         if (S.view === "table") return table(out);
@@ -1516,6 +1517,7 @@ export async function mountAssign() {
     async function saveDef(d) {
         try {
             await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d))); D.defs.set(d.id, d); await saveIndex(d);
+            if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); await privSend(d); }   // Dec 10 (#10)
             if (d.code) await rooms.save("asg/" + d.code, C.publicDoc(d, namesFor(d.periods, d), user.uid));
             S.err = ""; syncSoon(d.id, true);
         } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; }
@@ -1579,6 +1581,37 @@ export async function mountAssign() {
         try { if (changed) await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); if (writes.length) await rooms.many(writes); }
         catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
     }
+    /* Dec 10 (test audit #10): corrections made with the button, and corrections for a paper test, used to carry every
+       student's test grade (or the teacher's fix of their typed score) on the public doc, which any student with the code
+       can read. Each student's now goes to their own asg/{code}/r/{guest} (C.privDoc), on every device they open it on,
+       sent again only when it changes. Corrections made with the test already work this way (handOut). */
+    async function privSend(f) {
+        if (!f || !C.usesPriv(f) || !f.code || f.status === "draft") return;
+        watchEntries(f); const ent = D.entries.get(f.id); if (!ent || !ent.length) return;
+        const rows = C.joinEntries(ent, namesFor(f.periods || [], f)), sent = D.privSig.get(f.id) || new Map(); D.privSig.set(f.id, sent);
+        const writes = [], now = Date.now();
+        rows.forEach((r) => { const mine = C.privDoc(f, r.key), sig = JSON.stringify(mine);
+            r.ids.forEach((id) => { if (E.isExtId(id) || sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: Object.assign({}, mine, { at: now }) }); }); });
+        if (!writes.length) return;
+        try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
+    }
+    /** Every corrections assignment (open, closed or archived) not yet moved off the public doc: load it and watch its
+        entries, so syncNow sends each student's own doc and then publishes the public doc without scores (privMove). */
+    function privSweep() {
+        (D.index || []).forEach((m) => { if (!m || m.type !== "fix" || m.status === "draft") return;
+            const d = def(m.id); if (d && C.usesPriv(d) && !d.priv && !d.del) watchEntries(d); });
+    }
+    /** Wait (up to 4 s) for an assignment's student entries to load, so privSend has everyone before the public doc changes. */
+    function entriesReady(d) {
+        watchEntries(d); if (D.entries.has(d.id)) return Promise.resolve();
+        return new Promise((res) => { const t0 = Date.now(), tick = () => (D.entries.has(d.id) || Date.now() - t0 > 4000 ? res() : setTimeout(tick, 150)); tick(); });
+    }
+    /** Corrections from before Dec 10 (#10) still have scores on their public doc: once this page has sent everyone their
+        own doc, publish the public doc again without them (once; d.priv marks it done). */
+    async function privMove(d) {
+        if (!C.usesPriv(d) || d.priv || !d.code || d.status === "draft" || d.del || !D.entries.has(d.id)) return;
+        d.priv = 1; await saveDef(d);
+    }
     /* Dec 10 (test audit #4): corrections made with the button keep their list from when they were made. When a score on
        the test changes (by hand or "Count it"), refresh the students already on them: their test grade, and which
        questions are left to correct. Saved (and published) only when something changed. */
@@ -1594,7 +1627,7 @@ export async function mountAssign() {
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
         if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Each missed question asks for 4 right, starting with the exact problem they missed, and half of what they fix (you can change both) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id };
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id, priv: 1 };   // priv: scores go to each student's own doc (#10)
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
     }
     /* Dec 6 (Eddie's audit: a Test vanished and Delete showed no question). The browser's own confirm() box can be
@@ -1669,6 +1702,7 @@ export async function mountAssign() {
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
         autoRelease(d); handOut(d); refreshFix(d);
+        if (C.usesPriv(d)) privSend(d).then(() => privMove(d));   // Dec 10 (#10): a student's own test grade / paper fix
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
         const rows = scored(d), sig = JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]));
         if (D.synced.get(id + "|sig") === sig) return;

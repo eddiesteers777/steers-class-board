@@ -63,7 +63,7 @@ async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 
 async function answer(s, it, right) {
   const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);
   // a mixed-number or fraction key like "−1{1/4}" goes in the whole / top / bottom boxes (Dec 10: the plain fill typed it as text)
-  const mx = right && /^([−-]?)(?:(\d+))?\{(\d+)\/(\d+)\}$/.exec(String(it.a).trim());
+  const mx = right && /^([−-]?)(?:(\d+))?\{(\d+)\/(\d+)\}(?:\s*[a-z].*)?$/i.exec(String(it.a).trim());
   if ((await s.$$(".pachoice")).length) await s.click(".pachoice >> nth=" + it.ch.indexOf(want));
   else if (mx && await s.$(".dform input[aria-label='Top number (numerator)']:visible")) {
     if (mx[1]) await s.click(".dform .pasign"); if (mx[2]) await s.fill(".dform input[aria-label='Whole number']", mx[2]);
@@ -274,6 +274,63 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
     await t.click("button:has-text('Turn off live')"); await t.waitForTimeout(3000);
     ok("#9 Turn off live clears it", !(await get("asg/" + T2.testE.code)).live);
   }
+}
+// ---- #10: classmates' scores leave the public doc ----
+// A button-made corrections from before #10 (scores on its public doc) and a paper-test corrections, written straight
+// into the emulator as the teacher; then the real Assign page moves the scores to each student's own doc.
+{
+  const names = { "5th": ["Ava R.", "Ben S.", "Cal T."] }, now = Date.now();
+  const base = { cls: T1.def.cls, periods: ["5th"], skills: T1.def.skills, due: 0, status: "open", opened: now, at: now,
+    opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW) };
+  const oldFix = Object.assign({}, base, { id: "old10", code: "510510", title: "Old button corrections", type: "fix",
+    fix: { who: { "5th|#0": { q: [0], i: [0], g: 0.5, of: 20, l: [10], n: [1] } }, test: T1.testE.id }, fixOf: T1.testE.id });
+  const oldPub = C.publicDoc(oldFix, names, uid); oldPub.fix = JSON.parse(JSON.stringify(oldFix.fix));   // what the public doc held before #10
+  const pap = Object.assign({}, base, { id: "pap10", code: "520520", title: "Paper corrections", type: "fix", fix: { who: {} },
+    paper: { qs: [{ pts: 10, std: T1.def.skills[0].std }, { pts: 10, std: T1.def.skills[1].std }], le: "lost" } });
+  const papPub = C.publicDoc(pap, names, uid);
+  await t.goto(BASE + "/__t.html?emu");
+  await t.evaluate(async ({ uid, defs, pubs }) => {
+    const { db } = await import("/js/firebase.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
+    const ix = (await F.getDoc(F.doc(db, "teacher/" + uid + "/asg/index"))).data() || { list: [] };
+    for (const d of defs) { await F.setDoc(F.doc(db, "teacher/" + uid + "/asg/a_" + d.id), d);
+      ix.list = ix.list.filter((m) => m.id !== d.id).concat([{ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: d.status, at: d.at, due: 0, n: d.skills.length }]); }
+    await F.setDoc(F.doc(db, "teacher/" + uid + "/asg/index"), { list: ix.list, at: Date.now() });
+    for (const [code, pub] of pubs) await F.setDoc(F.doc(db, "asg/" + code), pub);
+  }, { uid, defs: [oldFix, pap], pubs: [["510510", oldPub], ["520520", papPub]] });
+  ok("#10 setup: the old corrections' public doc has Ava's grade", ((await get("asg/510510")).fix.who["5th|#0"] || {}).g === 0.5);
+  // the students open them first (the teacher's page is closed)
+  const ava10 = await student("Ava R.", "510510"); await ava10.waitForTimeout(1500);
+  ok("#10 before the move, Ava still sees her test score (from the old public doc)", /Your test: 50%/.test(await txt(ava10, "body")), (await txt(ava10, ".dfixline")));
+  const cal10 = await student("Cal T.", "520520"); await cal10.waitForTimeout(1500);
+  ok("#10 paper: Cal is asked for his test numbers (no fix yet)", !!(await cal10.$(".dpaper input, form input")) && !/Your test:/.test(await txt(cal10, "body")), (await txt(cal10, "main")).slice(0, 120));
+  { const ci = cal10.locator(".dpaper input"); await ci.nth(0).fill("15"); await ci.nth(1).fill("5"); await ci.nth(2).fill("0");
+    await cal10.click(".dpaper button[type=submit]"); await cal10.waitForTimeout(1200); }
+  ok("#10 paper: Cal's own numbers give 75%", /Your test: 75%/.test(await txt(cal10, "body")), await txt(cal10, ".dfixline"));
+  // the teacher opens Assign: the old corrections move
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(8000);
+  const avaId = await idOf("510510", 0), pub1 = await get("asg/510510"), r1 = await get("asg/510510/r/" + avaId), d1 = await get("teacher/" + uid + "/asg/a_old10");
+  ok("#10 Ava's own doc has her test grade", !!(r1 && r1.g === 0.5 && r1.of === 20), JSON.stringify(r1));
+  ok("#10 the public doc no longer has anyone's grade", JSON.stringify(pub1.fix.who["5th|#0"]) === JSON.stringify({ q: [0], i: [0], n: [1] }), JSON.stringify(pub1.fix.who));
+  ok("#10 the move is marked done", d1 && d1.priv === 1);
+  await ava10.waitForTimeout(1000);
+  ok("#10 Ava still sees her test score after the move", /Your test: 50%/.test(await txt(ava10, "body")), (await txt(ava10, ".dfixline")));
+  const ava10b = await student("Ava R.", "510510"); await ava10b.waitForTimeout(9000);   // a fresh device: the open Assign page sends her doc
+  ok("#10 a new Chromebook gets Ava's test score from her own doc", /Your test: 50%/.test(await txt(ava10b, "body")), (await txt(ava10b, ".dfixline")));
+  // paper: the teacher fixes Cal's numbers with the real form
+  await t.click(".asCard:has-text('Paper corrections')"); await t.waitForTimeout(2500);
+  await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);
+  await t.click("tr:has(td.asNm:has-text('Cal T.'))").catch((e) => say("Cal row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
+  const fins = t.locator(".asPaperFix input"); say("paper fix inputs: " + (await fins.count()));
+  await fins.nth(0).fill("10"); await fins.nth(1).fill("10"); await fins.nth(2).fill("0");
+  await t.click(".asPaperFix button:has-text('Save my fix')"); await t.waitForTimeout(2500);
+  const calId = await idOf("520520", 2), pub2 = await get("asg/520520"), r2 = await get("asg/520520/r/" + calId), d2 = await get("teacher/" + uid + "/asg/a_pap10");
+  ok("#10 paper: the teacher's fix is saved on the teacher's copy", JSON.stringify((d2.pov || {})["5th|#2"]) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(d2.pov));
+  ok("#10 paper: the fix is in Cal's own doc", JSON.stringify(r2 && r2.pov) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(r2));
+  ok("#10 paper: the public doc has no teacher fixes", JSON.stringify(pub2.paper.pov) === "{}", JSON.stringify(pub2.paper.pov));
+  await cal10.waitForTimeout(1500);
+  const cb = await txt(cal10, "body");
+  ok("#10 paper: Cal's page uses the teacher's fix", /Your test: 50%/.test(cb) && cb.includes(T1.def.skills[0].std), (await txt(cal10, "main")).slice(0, 200));
+  await t.screenshot({ path: OUT + "/paper-fix.png", fullPage: true });
 }
 console.log("\nCHECKS:\n" + CHECK.join("\n"));
 console.log("LOGS:", JSON.stringify(logs.slice(0, 15)));

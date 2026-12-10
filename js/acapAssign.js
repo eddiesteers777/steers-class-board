@@ -12,7 +12,7 @@
    Also: a plain-text copy of the same practice for DeltaMath or Magma Math (one worked example, then 8 to 10
    problems, then the answer key), since neither app takes an import from this site.
 ========================================== */
-import * as C from "./assignCore.js?v=37";
+import * as C from "./assignCore.js?v=38";
 import { shortNames } from "./vaultCore.js?v=78";
 import { levelsFor } from "./readiness.js?v=1";
 

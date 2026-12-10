@@ -133,6 +133,19 @@ check((await get("teacher/" + uid + "/asg/a_" + ent0.id)).status === "closed" &&
 const benFix = await student("Ben S.", fix.code);
 await benFix.waitForSelector(".dskill", { timeout: 20000 });
 check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the question he missed");
+// Dec 10 (#10): the public doc has which question to correct but no grades; Ben's grade is in his own doc
+{
+  const pubF = await get("asg/" + fix.code), whoB = (pubF.fix && pubF.fix.who) || {};
+  check(Object.keys(whoB).length > 0 && Object.values(whoB).every((w) => w.g === undefined && w.of === undefined && w.l === undefined), "no grades on the corrections' public doc: " + JSON.stringify(whoB).slice(0, 120));
+  let rB = null;
+  for (let n = 0; n < 20 && !(rB && rB.g != null); n++) {
+    await benFix.waitForTimeout(1000);
+    const L = await fetch(EMU + "/asg/" + fix.code + "/r", { headers: H }).then((r) => r.json());
+    rB = (L.documents || []).map((d) => unv({ mapValue: { fields: d.fields } }))[0] || null;
+  }
+  check(rB && rB.g === 0.5, "Ben's own doc has his test grade (" + JSON.stringify(rB) + ")");
+  check(/Your test: 50%/.test(await benFix.textContent("body")), "Ben's page shows his test score from his own doc");
+}
 await benFix.click(".dnext");
 // Dec 10 (#15): "What went wrong?" first. Corrections made from the button keep no test answers on the public doc.
 await benFix.waitForSelector(".dwhy", { timeout: 10000 });

@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=37";
+import * as C from "./assignCore.js?v=38";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -107,7 +107,7 @@ async function open(code) {
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
-        if ((C.isTest(ST.A.type) || C.fixAhead(ST.A)) && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
+        if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
     }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     unsubMe = onSnapshot(mineRef(), (s) => {
@@ -156,7 +156,8 @@ function mySkills() {
     return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, qn: (mine.n || [])[j], need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
 /** This student's paper-test entry (their numbers, or the teacher's fix of them). */
-const myPaper = () => C.paperEntry(ST.A, { key: myKey(), ans: ST.me.ans || {} });
+// Dec 10 (#10): the teacher's fix of these numbers is in this student's own doc (ST.res.pov), no longer on the public doc
+const myPaper = () => { const pv = C.usesPriv(ST.A) && ST.res && ST.res.pov; return C.paperEntry(pv ? Object.assign({}, ST.A, { pov: { [myKey()]: pv } }) : ST.A, { key: myKey(), ans: ST.me.ans || {} }); };
 /** A skill's name on the list: a test question for corrections of an Anchor Board test, else the skill. */
 const skTitle = (sk) => (ST.A.type === "fix" && !C.isPaper(ST.A) ? "Question " + (sk.qn || sk.kid + 1) : sk.name);   // Dec 10 (test audit #12): the number it had on this student's test
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
@@ -303,7 +304,7 @@ function homeCard() {
         c.append(el("p", "dfixline", "Your test: " + C.pct(e.T) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a standard to raise it.")));
         if (e.by === "student" && !(ST.me.lg || []).length && A.status === "open") c.append(btn("pbtn ghost", "Change my test numbers", () => { ST.paperEdit = true; ST.err = ""; draw(); }));
     } else if (A.type === "fix") {
-        const mine = C.fixAhead(A) ? ST.res : ((A.fix || {}).who || {})[myKey()];
+        const mine = C.fixAhead(A) ? ST.res : ST.res && ST.res.g != null ? ST.res : ((A.fix || {}).who || {})[myKey()];   // Dec 10 (#10)
         if (mine && mine.g != null) { const after = C.newTestGrade(mine.g, grade, A.opts.back);   // Dec 5: spec 1.6
             c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
     } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));

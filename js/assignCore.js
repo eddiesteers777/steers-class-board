@@ -247,17 +247,30 @@ export function publicDoc(def, names, owner) {
         skills: (def.skills || []).map((sk) => skillPub(def, sk, keyed)),
         fix: def.type === "fix" ? (ahead ? { auto: 1, test: def.fix.test || "" } : noAnswers(def.fix || {})) : null,
         fx: isTest(def.type) && def.fixCode ? String(def.fixCode) : "",
-        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: def.pov || {} } : null,
+        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: {} } : null,   // Dec 10 (#10): the teacher's fixes go to each student's own doc (privDoc)
         fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
     };
 }
-/** Dec 10 (#15): button-made corrections keep their who list on the public doc (as before), but not anyone's test answers. */
+/** Button-made corrections keep on the public doc only what a student needs to start: which questions (q), which problem
+    (i) and the number it had on their test (n). Dec 10 (#15): no test answers. Dec 10 (#10): no test grade or points
+    either (g, of, l): those go to each student's own doc (privDoc), so classmates can't read them. */
+const PUB_WHO = ["q", "i", "n"];
 function noAnswers(fix) {
     if (!fix.who) return fix;
-    const who = {}; Object.entries(fix.who).forEach(([k, v]) => { if (v && typeof v === "object") { const c = Object.assign({}, v); delete c.y; who[k] = c; } else who[k] = v; });
+    const who = {}; Object.entries(fix.who).forEach(([k, v]) => { if (v && typeof v === "object") { const c = {}; PUB_WHO.forEach((f) => { if (v[f] !== undefined) c[f] = v[f]; }); who[k] = c; } else who[k] = v; });
     return Object.assign({}, fix, { who });
 }
+/** Dec 10 (#10): one student's own doc (asg/{code}/r/{guest}) for corrections made with the button or for a paper test:
+    their test grade (button-made), or the teacher's fix of the numbers they typed (paper; null = their own numbers).
+    Only that student and the teacher can read it. Not for corrections made with the test (fixDoc does those). */
+export function privDoc(def, key) {
+    if (isPaper(def)) { const p = (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
+    const m = ((def.fix || {}).who || {})[key];
+    return { g: m && m.g != null ? m.g : null, of: m && m.of != null ? m.of : null };
+}
+/** Does this assignment hand out privDoc? */
+export const usesPriv = (def) => !!(def && def.type === "fix" && !fixAhead(def));
 /* ---------- Dec 10 (#15): "What went wrong?" before a corrections question ----------
    The student names what went wrong on the test and what they'll do next time, before their first try. It is kept in
    their entry's ans as "w<question>": { c: a WHY code, t: their sentence, at } (ans already holds a student's own
