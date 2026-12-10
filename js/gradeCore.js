@@ -37,7 +37,9 @@ export const XC_PTS = 5;
 const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const day = (x) => String(x || "").slice(0, 10);
-export const pct = (v, dp = 0) => (v == null || !isFinite(v) ? "–" : (Math.round(v * 100 * 10 ** dp) / 10 ** dp) + "%");
+// Dec 10 (test audit #13): round half up after trimming floating-point dust (0.575 × 100 is 57.4999…, which showed 57%)
+const pctNum = (v, dp = 0) => { const k = 10 ** dp; return Math.round(+(v * 100 * k).toFixed(6)) / k; };
+export const pct = (v, dp = 0) => (v == null || !isFinite(v) ? "–" : pctNum(v, dp) + "%");
 export const keyOf = (per, name) => per + "|" + name;
 
 /** The setup with every field present and sane (weights 0..100, a scale sorted high to low that ends at 0). */
@@ -59,7 +61,7 @@ export const weightTotal = (setup) => setup.cats.reduce((s, c) => s + c.w, 0);
 /** Letter for a 0..1 grade on the teacher's scale. */
 export function letter(v, scale) {
     if (v == null || !isFinite(v)) return "";
-    const p = Math.round(v * 1000) / 10;   // 89.95% rounds to 90.0 and earns the A, the way a printed report card shows it
+    const p = pctNum(v, 1);   // 89.95% rounds to 90.0 and earns the A, the way a printed report card shows it
     for (const [l, min] of scale) if (p >= min) return l;
     return scale[scale.length - 1][0];
 }
