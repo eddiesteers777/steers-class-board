@@ -27,8 +27,8 @@ import * as W from "./padWork.js?v=1";
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
-import * as E from "./extTest.js?v=2";   // Dec 10: a test given in another app (Magma Math and the like)
-import { mountPaper } from "./paperPanel.js?v=1";   // Dec 10: a paper test printed here and scanned back in
+import * as E from "./extTest.js?v=3";   // Dec 10: a test given in another app (Magma Math and the like)
+import { mountPaper } from "./paperPanel.js?v=2";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=5";
 
@@ -102,7 +102,10 @@ export async function mountAssign() {
     // A "Work on next" assignment (Student Progress) is for one student: only that name shows, positions kept.
     const namesFor = (periods, d) => (d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))]))) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
     function scored(d) {
-        const rows = C.joinEntries((D.entries.get(d.id) || []).concat(E.extEntries(d)), namesFor(d.periods || [], d));   // Dec 10: plus results brought in from another app
+        // Dec 10: plus results brought in from another app or scanned from paper; a student's saved paper copy
+        // stands in for anything they answered on a device for this test
+        const pk = E.paperKeys(d), dev = (D.entries.get(d.id) || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
+        const rows = C.joinEntries(dev.concat(E.extEntries(d)), namesFor(d.periods || [], d));
         const out = C.scoreRows(d, rows);
         if (C.isTest(d.type) && d.fixId) { const f = D.defs.get(d.fixId), fr = f && f.res && f.res.rows || []; out.forEach((r) => { const x = fr.find((y) => y.key === r.key); if (x && x.after != null) r.withFix = Math.max(r.grade, x.after); }); }
         return out;
@@ -777,12 +780,13 @@ export async function mountAssign() {
             const jb = el("div", "asJoinBtns");
             jb.append(btn("btn ghost sm", "Copy link", (e) => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(d.code)).then(() => { e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy link"; }, 1500); }, () => {}); }));
             jb.append(btn("btn ghost sm", "Show code big", () => bigCode(d)));
+            if (E.canPaperSome(d)) jb.append(paperUi().someBtn(d));   // Dec 10: paper copies for some students
             // Google's free "Share to Classroom" link: Classroom opens with the link ready to post (the teacher picks the class).
             jb.append(btn("btn ghost sm", "Share to Google Classroom", () => { window.open("https://classroom.google.com/share?url=" + encodeURIComponent(joinUrl(d.code)) + "&title=" + encodeURIComponent(d.title || "Assignment") + "&body=" + encodeURIComponent("Open the link, or go to " + location.host + "/do and type code " + d.code + "."), "_blank", "noopener,width=640,height=720"); }));
             join.append(jb); top.append(join);
         } else if (E.isExt(d)) top.append(E.isPaper(d) ? paperUi().box(d) : extBox(d));
         out.append(top);
-        if (E.isPaper(d)) { const pp = paperUi().printPanel(d); if (pp) out.append(pp); }
+        if (E.isPaper(d) || (d.code && E.canPaperSome(d))) { const pp = paperUi().printPanel(d); if (pp) out.append(pp); }
         // actions
         const act = el("div", "asActs");
         // Dec 5 (spec 3.6: Magma's Teacher / Classroom view): a screen safe to project. No names, no settings, no answers
@@ -823,6 +827,7 @@ export async function mountAssign() {
         if (pers.length > 1) { const pt = el("div", "tabs asPerTabs"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); out.append(pt); }
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
         if (E.isExt(d)) out.append(E.isPaper(d) ? paperUi().panel(d, S.period) : extPanel(d, S.period));
+        else if (E.hasPaperSome(d)) { const pn = paperUi().panel(d, S.period); if (pn) out.append(pn); }
         // tiles
         const tiles = el("div", "pgTiles small");
         const tile = (b, s, sm) => { const t = el("div", "pgTile"); t.append(el("b", null, b), el("span", null, s)); if (sm) t.append(el("small", null, sm)); return t; };
@@ -848,7 +853,7 @@ export async function mountAssign() {
     // Dec 10: a paper test printed here and scanned back in (js/paperPanel.js)
     var paperM = null;   // var: draw() can run before this line
     function paperUi() { return paperM || (paperM = mountPaper({ S, D, el, btn, draw, saveDef, mathEl, extPrint, extGrid, fmtWhen, remember, matchRoster,
-        rosterNames: (per) => V.shortNames((D.rosters[per] || []).filter(Boolean)) })); }
+        rosterNames: (per) => V.shortNames((D.rosters[per] || []).filter(Boolean)), unprintable: (d) => E.paperUnprintable(d) })); }
     /* ---------- Dec 10: a test given in another app (Magma Math and the like) ----------
        The navy box where a code would be: which app, and the two printouts. The panel under the period tabs brings
        one period's results in (a report file, a paste, or taps), then everything below reads them like any test. */
@@ -1491,7 +1496,11 @@ export async function mountAssign() {
         const rows = scored(d).filter((r) => r.done); if (!rows.length) return;
         const who = C.missedByStudent(d, rows), sent = D.fixSig.get(d.id) || new Map(); D.fixSig.set(d.id, sent);
         const src = Object.assign({}, f, { skills: d.skills }), writes = []; let changed = false;
-        rows.forEach((r) => { r = Object.assign({}, r, { ids: r.ids.filter((id) => !E.isExtId(id)) }); const mine = who[r.key] || null, sig = JSON.stringify(mine);
+        // Dec 10: a student who took it on paper has no device on the test; their corrections go to the device they
+        // open the corrections on (its entry there, same period and name)
+        const fe = E.hasPaperSome(d) ? (watchEntries(f), D.entries.get(f.id) || []) : [];
+        const onFix = (r) => fe.filter((e) => e.data && e.data.per === r.per && r.ni >= 0 && +e.data.ni === r.ni).map((e) => e.id);
+        rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)); r = Object.assign({}, r, { ids: dev.length || !r.ids.length ? dev : onFix(r) }); const mine = who[r.key] || null, sig = JSON.stringify(mine);
             if (JSON.stringify((f.fix.who || {})[r.key] || null) !== sig) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
             r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: C.fixDoc(src, mine) }); }); });
         if (JSON.stringify(f.skills) !== JSON.stringify(d.skills)) { f.skills = JSON.parse(JSON.stringify(d.skills)); changed = true; }   // a "Count it" on the test counts in the corrections too
@@ -1569,7 +1578,7 @@ export async function mountAssign() {
         const sent = D.relSig.get(d.id) || new Map(); D.relSig.set(d.id, sent);
         const now = Date.now(), writes = [];
         scored(d).forEach((r) => { if (!C.releaseDue(d, r, now)) return; const res = C.resultDoc(d, r, null, now), sig = JSON.stringify(Object.assign({}, res, { at: 0 }));
-            r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + d.code + "/r/" + id, data: res }); }); });
+            r.ids.forEach((id) => { if (E.isExtId(id) || sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + d.code + "/r/" + id, data: res }); }); });
         const next = C.nextRelease(d, now);
         if (next && !D.relT.has(d.id) && next - now < 2147e6) D.relT.set(d.id, setTimeout(() => { D.relT.delete(d.id); autoRelease(D.defs.get(d.id)); }, next - now + 1000));
         if (!writes.length) return;
@@ -1578,6 +1587,7 @@ export async function mountAssign() {
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
         autoRelease(d); handOut(d);
+        if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
         const rows = scored(d), sig = JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]));
         if (D.synced.get(id + "|sig") === sig) return;
         try {

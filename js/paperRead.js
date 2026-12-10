@@ -4,7 +4,7 @@
    row, with anything unsure marked so the teacher looks before it counts. Everything runs on this device: no page
    or picture is uploaded or saved.
 ========================================== */
-import * as P from "./paperScan.js?v=1";
+import * as P from "./paperScan.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
 
 let det = null;

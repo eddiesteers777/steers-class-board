@@ -51,4 +51,24 @@ assert.deepEqual(m.rows[0].ok, [1, 1, 0, 1, 1]); assert.deepEqual(m.rows[2].ok, 
 // partial credit, and a first/last split across A and B
 const m2 = E.readReport([["", "", "1", "2"], ["Ava", "Rivera", "1", "0.5"], ["Ben", "Shaw", "0", "1"]], 2);
 assert.deepEqual(m2.nameCols, [0, 1]); assert.equal(m2.rows[0].nm, "Ava Rivera"); assert.deepEqual(m2.rows[0].ok, [1, 0]);
+// Dec 10: a test taken here with paper copies for some students (def.pp): the paper row stands in for the device
+{
+    const t = { id: "m", type: "test", code: "ABC123", periods: ["1st"], due: 1000, late: [], opts: { late: [] }, skills: [sk("a", [["1+1", "2"], ["2+2", "4"]]), sk("b", [["3+3", "6"]])] };
+    assert.equal(E.hasPaperSome(t), false); assert.equal(E.canPaperSome(t), true); assert.deepEqual(E.extEntries(t), []);
+    assert.equal(E.canPaperSome(Object.assign({}, t, { only: { per: "1st" } })), false); assert.equal(E.canPaperSome(Object.assign({}, t, { type: "practice" })), false);
+    assert.deepEqual(E.paperUnprintable(t), []);
+    assert.deepEqual(E.paperUnprintable({ skills: [sk("a", [["1", "1"]]), { k: "f", pool: [{ q: "x", a: "1" }], gen: [{}], mix: "fresh", pin: -1 }, { k: "z", pool: [] }] }), [2, 3]);
+    t.pp = { i: [0, 0], got: { "1st": { at: 99999, rows: [{ ni: 1, nm: "Blake T.", ok: [0, 1], y: ["B", "A"] }] } } };
+    assert.ok(E.hasPaperSome(t)); assert.equal(E.paperOf(t), t.pp); assert.deepEqual([...E.paperKeys(t)], ["1st|1"]);
+    const pe = E.extEntries(t); assert.equal(pe.length, 1); assert.ok(E.isExtId(pe[0].id));
+    assert.equal(pe[0].data.ans[0].y, E.MISS_PAPER); assert.equal(pe[0].data.ans[1].y, "6"); assert.equal(pe[0].data.ans[0].at, 0);   // never late
+    // the device entry for Blake is dropped by the results page (paperKeys); Avery stays on her device
+    const devs = [{ id: "u1", data: { per: "1st", ni: 0, ans: { 0: { i: 1, y: "4", at: 500 }, 1: { i: 0, y: "6", at: 500 } }, done: true, at: 500 } },
+        { id: "u2", data: { per: "1st", ni: 1, ans: { 0: { i: 0, y: "2", at: 500 } }, done: true, at: 500 } }];
+    const pk = E.paperKeys(t), kept = devs.filter((e) => !pk.has(e.data.per + "|" + e.data.ni));
+    const rr = C.scoreRows(t, C.joinEntries(kept.concat(pe), { "1st": ["Avery T.", "Blake T."] }));
+    const bl = rr.find((x) => x.ni === 1), avy = rr.find((x) => x.ni === 0);
+    assert.deepEqual(bl.ids, [pe[0].id]); assert.equal(Math.round(bl.grade * 100), 50); assert.equal(avy.grade, 1);
+    const w2 = C.missedByStudent(t, rr); assert.deepEqual(Object.keys(w2), ["1st|#1"]); assert.deepEqual(w2["1st|#1"].q, [0]); assert.deepEqual(w2["1st|#1"].i, [0]);
+}
 console.log("other-app test checks passed");
