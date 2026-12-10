@@ -575,7 +575,7 @@
                 else if (info.source === "decided" && /no data found/.test(info.why)) card("New to Anchor Board?", "These are sample Calera lessons. Start with your own classes instead (you can set them up next).", "Start with my own classes", async () => { await choosePack("starter", "chosen on Home"); location.replace("setup.html"); });
             }
             if (PACK === "calera") mountWeekFlow(store, $("weekflow"), PUBLISHED, todayIso);
-            if (PACK === "calera") import("./js/absenceHome.js?v=7").then((m) => { ABS = m.mountAbsences({ store, host: $("absent"), el, periods: PERIODS, today: todayIso, weeks: WEEKS, classLabel: (c) => ((WEEKS[WEEKS.length - 1] || { classes: {} }).classes[c] || {}).label || c }); }).catch(() => {});   // absences by period (Phase 2B); a failure here never blocks Home
+            if (PACK === "calera") import("./js/absenceHome.js?v=8").then((m) => { ABS = m.mountAbsences({ store, host: $("absent"), el, periods: PERIODS, today: todayIso, weeks: WEEKS, classLabel: (c) => ((WEEKS[WEEKS.length - 1] || { classes: {} }).classes[c] || {}).label || c }); }).catch(() => {});   // absences by period (Phase 2B); a failure here never blocks Home
             // Standards mark themselves from approved weeks: Teaching from Monday, Taught the day after the quiz or test.
             if (PACK === "calera") runAutoStandards(store, todayIso).then((ch) => {
                 if (!ch.length) return;
