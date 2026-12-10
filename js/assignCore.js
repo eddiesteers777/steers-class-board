@@ -87,7 +87,10 @@ export function shuffled(n, seed) { const r = rng(seed), a = Array.from({ length
 /** The seed for one student: the same on any Chromebook they use, so their problems don't change if they move. */
 export const seedOf = (code, per, who) => code + "|" + per + "|" + who;
 const clip = (s, n) => String(s == null ? "" : s).slice(0, n);
-export const pct = (v) => (v == null || !isFinite(v) ? "–" : Math.round(v * 100) + "%");
+/** Dec 10 (test audit #13): 0.575 × 100 is 57.4999… in floating point, so 57.5% showed as 57%. Round the percent
+    itself half up (to dp decimals) after trimming that floating-point dust. */
+export const pctNum = (v, dp = 0) => { const k = 10 ** dp; return Math.round(+(v * 100 * k).toFixed(6)) / k; };
+export const pct = (v) => (v == null || !isFinite(v) ? "–" : pctNum(v) + "%");
 export const newCode = (rand = Math.random) => String(100000 + Math.floor(rand() * 900000));
 export const validCode = (s) => /^[1-9]\d{5}$/.test(String(s || ""));
 export const today = (d = new Date()) => d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
@@ -464,9 +467,29 @@ export function fixScore(def, mine, log, check) {
         if (s.mastered) fixed++; pts += wt * s.grade; if (s.served) served++; w += wt; g += wt * s.grade; c += wt * s.comp;
         return Object.assign(s, { k });
     });
-    const missedPts = w, grade = w ? g / w : 1;
+    const missedPts = w, grade = w ? g / w : 1, back = def.opts && def.opts.back;
     return { grade, complete: w ? c / w : 1, parts, fixed, fixedPts: pts, missedPts, before: mine ? mine.g : null,
-        after: mine ? newTestGrade(mine.g, grade, def.opts && def.opts.back) : null };
+        after: mine ? (Array.isArray(mine.l) && mine.l.length === qs.length && +mine.of > 0 ? winBack(mine, parts, back) : newTestGrade(mine.g, grade, back)) : null };
+}
+/** Dec 10 (test audit #4, #8): the new test grade from the points actually lost on each corrected question. With no late
+    penalty and no hand-set scores this is exactly newTestGrade (spec 1.6); a right-but-late answer's lost points are not
+    won back. Corrections made before Dec 10 have no l and keep newTestGrade. */
+export function winBack(mine, parts, back) {
+    const b = back == null ? DEFAULTS.back : +back;
+    const up = parts.reduce((s, x, j) => s + Math.max(0, Math.min(1, +x.grade || 0)) * Math.max(0, +mine.l[j] || 0), 0) / +mine.of;
+    return Math.min(1, +mine.g + up * b);
+}
+/** Dec 10 (test audit #4): corrections made with the "Start test corrections" button keep each student's list from when
+    they were made. When the teacher later changes a score (by hand or "Count it"), refresh the students already on it:
+    old: the saved who; cur: missedByStudent now; rows: the test's scored rows. A student with nothing left to correct
+    keeps an entry with no questions (their test grade still shows). Nobody new is added. */
+export function liveWho(old, cur, rows) {
+    const out = {};
+    Object.keys(old || {}).forEach((key) => {
+        const r = (rows || []).find((x) => x.key === key);
+        out[key] = cur[key] ? cur[key] : r ? { q: [], i: [], g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: [] } : old[key];
+    });
+    return out;
 }
 /* ---------- corrections for a paper test (Dec 5, spec 1.6 "Unlinked") ----------
    The teacher lists the test's questions (points and a standard each). Each student types their test score and the
@@ -527,10 +550,14 @@ export function missedByStudent(def, scored) {
     const who = {};
     scored.forEach((r) => {
         if (!r.done && !Object.keys(r.ans).length) return;
-        const miss = r.parts.map((x, k) => (!x.ok ? k : -1)).filter((k) => k >= 0); if (!miss.length) return;
+        // Dec 10 (test audit #4): a score the teacher set by hand decides it. Full points: nothing to correct. Less than
+        // full on a right answer: it can be corrected. Otherwise a wrong or blank answer is missed (a right answer that
+        // lost points for being late is not: there is nothing to fix).
+        const miss = r.parts.map((x, k) => ((x.ov ? x.pts < x.w : !x.ok) ? k : -1)).filter((k) => k >= 0); if (!miss.length) return;
         // A blank question gets the problem that student was shown (their own seed), so it is the same one.
         const shown = shownFor(def, r);
-        who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of };
+        // l: the points lost on each missed question. Corrections win back part of those, not points lost for lateness (#8).
+        who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100) };
     });
     return who;
 }
@@ -725,7 +752,7 @@ export function gradeTable(list, roster) {
 export function tableCsv(t) {
     const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
     const head = ["Student", "Avg"].concat(t.cols.flatMap((c) => [c.title + " grade", c.title + " complete"]));
-    const p = (v) => (v == null ? "" : Math.round(v * 100));
+    const p = (v) => (v == null ? "" : pctNum(v));
     const avgRow = [q("Class average"), p(t.avg)].concat(t.cols.flatMap((c) => [p(c.avg), ""])).join(",");
-    return [head.map(q).join(","), avgRow].concat(t.rows.map((r) => [q(r.s), p(r.avg)].concat(r.cells.flatMap((c) => (c ? [Math.round(c.g * 100), Math.round(c.c * 100)] : ["", ""]))).join(","))).join("\n");
+    return [head.map(q).join(","), avgRow].concat(t.rows.map((r) => [q(r.s), p(r.avg)].concat(r.cells.flatMap((c) => (c ? [pctNum(c.g), pctNum(c.c)] : ["", ""]))).join(","))).join("\n");
 }

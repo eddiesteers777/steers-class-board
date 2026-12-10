@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=32";
+import * as C from "./assignCore.js?v=33";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -265,12 +265,12 @@ function dueLine() {
 /** A ring that fills with the grade. */
 function ring(v, label, small) {
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), r = 42, C2 = 2 * Math.PI * r;
-    s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("class", "dring" + (small ? " sm" : "")); s.setAttribute("role", "img"); s.setAttribute("aria-label", label + ": " + Math.round(v * 100) + "%");
+    s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("class", "dring" + (small ? " sm" : "")); s.setAttribute("role", "img"); s.setAttribute("aria-label", label + ": " + C.pctNum(v) + "%");
     const bg = document.createElementNS(NS, "circle"), fg = document.createElementNS(NS, "circle");
     [bg, fg].forEach((c) => { c.setAttribute("cx", "50"); c.setAttribute("cy", "50"); c.setAttribute("r", String(r)); c.setAttribute("fill", "none"); c.setAttribute("stroke-width", "10"); });
     bg.setAttribute("stroke", "#E4E9F2"); fg.setAttribute("stroke", v >= 1 ? "#1F9D61" : "#F2B33D"); fg.setAttribute("stroke-linecap", "round");
     fg.setAttribute("stroke-dasharray", (C2 * Math.max(0, Math.min(1, v))).toFixed(1) + " " + C2.toFixed(1)); fg.setAttribute("transform", "rotate(-90 50 50)");
-    const t = document.createElementNS(NS, "text"); t.setAttribute("x", "50"); t.setAttribute("y", "57"); t.setAttribute("text-anchor", "middle"); t.setAttribute("class", "dringt"); t.textContent = Math.round(v * 100) + "%";
+    const t = document.createElementNS(NS, "text"); t.setAttribute("x", "50"); t.setAttribute("y", "57"); t.setAttribute("text-anchor", "middle"); t.setAttribute("class", "dringt"); t.textContent = C.pctNum(v) + "%";
     s.append(bg, fg, t); return s;
 }
 function dots(right, need) { const d = el("span", "ddots"); d.setAttribute("aria-hidden", "true"); for (let j = 0; j < need; j++) d.append(el("i", j < right ? "on" : "")); return d; }

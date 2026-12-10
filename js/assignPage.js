@@ -11,14 +11,14 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=32";
+import * as C from "./assignCore.js?v=33";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { cleanSetup, guessCat } from "./gradeCore.js?v=6";
+import { cleanSetup, guessCat } from "./gradeCore.js?v=7";
 import * as V from "./vaultCore.js?v=78";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -1545,6 +1545,16 @@ export async function mountAssign() {
         try { if (changed) await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); if (writes.length) await rooms.many(writes); }
         catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
     }
+    /* Dec 10 (test audit #4): corrections made with the button keep their list from when they were made. When a score on
+       the test changes (by hand or "Count it"), refresh the students already on them: their test grade, and which
+       questions are left to correct. Saved (and published) only when something changed. */
+    async function refreshFix(d) {
+        if (!d || !C.isTest(d.type) || !d.fixId) return;
+        const f = D.defs.get(d.fixId); if (!f || f.type !== "fix" || C.fixAhead(f) || !f.fix || !f.fix.who || f.status === "draft" || f.del) return;
+        const rows = scored(d).filter((r) => r.done || Object.keys(r.ans).length), now = C.liveWho(f.fix.who, C.missedByStudent(d, rows), rows);
+        if (JSON.stringify(now) === JSON.stringify(f.fix.who)) return;
+        f.fix.who = now; await saveDef(f);
+    }
     async function makeFix(d, rows) {
         const who = C.missedByStudent(d, rows);
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
@@ -1624,7 +1634,7 @@ export async function mountAssign() {
     }
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
-        autoRelease(d); handOut(d);
+        autoRelease(d); handOut(d); refreshFix(d);
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
         const rows = scored(d), sig = JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]));
         if (D.synced.get(id + "|sig") === sig) return;

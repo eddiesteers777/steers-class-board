@@ -68,4 +68,32 @@ assert.equal(C.publicDoc(Object.assign({}, test, { fixCode: "" }), {}, "u").fx, 
     assert.equal(C.fixDoc(fix, fix.fix.who["1st|#0"], now, due).h, due);
     assert.equal(C.fixDoc(fix, fix.fix.who["1st|#0"], now).h, undefined, "no hold field when not held");
 }
+// Dec 10 (test audit batch 2): hand-set scores reach corrections (#4); late points aren't won back (#8); rounding (#13).
+{
+    const row = (parts, extra) => Object.assign({ key: "1st|#0", per: "1st", ni: 0, nm: "Ava R.", done: true, ans: { 0: { i: 0, y: "x" }, 1: { i: 1, y: "x" } }, of: 20,
+        grade: parts.reduce((s, x) => s + x.pts, 0) / 20, parts }, extra || {});
+    const P = (ok, pts, ov) => ({ ok, pts, w: 10, ov: !!ov, y: "x", i: 0 });
+    // full credit by hand on a wrong answer: nothing to correct
+    assert.equal(C.missedByStudent(test, [row([P(true, 10), P(false, 10, true)])])["1st|#0"], undefined);
+    // a right answer marked down by hand: it can be corrected
+    assert.deepEqual(C.missedByStudent(test, [row([P(true, 0, true), P(true, 10)])])["1st|#0"].q, [0]);
+    // right but late (half credit): not missed; the wrong one is, and only its 10 lost points count
+    const late = C.missedByStudent(test, [row([P(true, 5), P(false, 0)])])["1st|#0"];
+    assert.deepEqual(late.q, [1]); assert.deepEqual(late.l, [10]); assert.equal(late.g, 0.25);
+    assert.equal(C.winBack(late, [{ grade: 1 }], 0.5), 0.5, "50%, not 62.5% (late points aren't won back)");
+    assert.equal(C.newTestGrade(0.25, 1, 0.5), 0.625, "the old formula, for comparison");
+    // with no lateness and no hand scores, winBack is exactly spec 1.6
+    const plain = { g: 0.5, of: 20, l: [10] };
+    [0, 0.25, 0.5, 1].forEach((fg) => assert.equal(C.winBack(plain, [{ grade: fg }], 0.5), C.newTestGrade(0.5, fg, 0.5)));
+    // corrections made before Dec 10 (no l) keep the old formula
+    const fx = Object.assign({}, fix, { opts: Object.assign({}, fix.opts, { back: 0.5 }) });
+    assert.equal(C.fixScore(fx, { q: [1], i: [2], g: 0.5, of: 20 }, [], () => false).after, 0.5);
+    // liveWho: refresh students already on button-made corrections; add nobody
+    const oldWho = { "1st|#0": { q: [0, 1], i: [3, 4], g: 0.0, of: 20 }, "1st|#1": { q: [1], i: [2], g: 0.5, of: 20 } };
+    const cur = { "1st|#0": { q: [1], i: [4], g: 0.5, of: 20, l: [10] }, "1st|#2": { q: [0], i: [1], g: 0.5, of: 20, l: [10] } };
+    const lw = C.liveWho(oldWho, cur, [{ key: "1st|#0", grade: 0.5, of: 20 }, { key: "1st|#1", grade: 1, of: 20 }, { key: "1st|#2", grade: 0.5, of: 20 }]);
+    assert.deepEqual(lw["1st|#0"], cur["1st|#0"]); assert.deepEqual(lw["1st|#1"], { q: [], i: [], g: 1, of: 20, l: [] }); assert.equal(lw["1st|#2"], undefined);
+    // #13: 57.5% shows 58%
+    assert.equal(C.pct(0.575), "58%"); assert.equal(C.pct(0.285), "29%"); assert.equal(C.pct(0.5749), "57%"); assert.equal(C.pct(2 / 3), "67%");
+}
 console.log("fix ahead ok");
