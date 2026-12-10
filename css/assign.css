@@ -607,6 +607,10 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asPpLast{margin-top:6px}
 .asPpPrint .asPpPers{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
 .asPpLab{font-weight:700;margin-right:4px}
+/* Dec 10: paper copies for some students (a test taken here) */
+.asPpWho{border:1.5px solid var(--c-line);border-radius:12px;padding:8px 12px 10px;margin:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.asPpWho legend{font-weight:700;padding:0 4px}
+.asPpWho .asChk{min-width:8.5em}
 .asPpRow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
 .asPpRow .asField{display:flex;flex-direction:column;gap:4px;font-size:.88rem}
 .asPpRow .asField span{color:var(--c-mute)}

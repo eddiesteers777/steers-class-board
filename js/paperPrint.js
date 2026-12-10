@@ -4,7 +4,7 @@
    corner markers, the code strip and a row of bubbles beside each question. The run is returned so the page can
    save it on the test before printing (def.ext.pr): the scan is read against exactly this layout.
 ========================================== */
-import * as P from "./paperScan.js?v=1";
+import * as P from "./paperScan.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

@@ -219,7 +219,7 @@ export function stripBits(darks) {
  *   { c: run code, at, pz: "letter" | "a4", pages: [{ q: [{ k, top, h, n, t }] }], per: ["1st", …], nm: { "1st": [names] } }
  * n = number of bubbles, t = "mc" (choices A…) or "tm" (teacher marks: right, missed).
  */
-export function findRun(def, code) { return ((def && def.ext && def.ext.pr) || []).find((r) => r && r.c === code) || null; }
+export function findRun(def, code) { return ((def && def.ext && def.ext.pr) || (def && def.pp && def.pp.pr) || []).find((r) => r && r.c === code) || null; }
 export function keepRuns(list, run) { return [run].concat((list || []).filter((r) => r && r.c !== run.c)).slice(0, 6); }
 
 /**
