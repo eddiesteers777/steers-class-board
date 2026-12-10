@@ -1405,7 +1405,7 @@ export async function mountAssign() {
         });
     }
     async function sbWrite(d, r, k, v) {
-        const id = d.id + "|" + r.key, at = Date.now(), entry = Object.assign({ at, off: 0 }, v)   // off: 0 always written: a merge kept an old "Take back" (Dec 10 audit), devs = r.ids.filter((x) => !E.isExtId(x));
+        const id = d.id + "|" + r.key, at = Date.now(), entry = Object.assign({ at, off: 0 }, v), devs = r.ids.filter((x) => !E.isExtId(x));   // off: 0 always written: a merge kept an old "Take back" (Dec 10 audit)
         if (!devs.length) { S.err = "That student has no device on these corrections to send it to."; draw(); return; }
         try {
             await rooms.many(devs.map((dev) => ({ path: "asg/" + d.code + "/f/" + dev, data: { sb: { [k]: entry } }, merge: true })));
