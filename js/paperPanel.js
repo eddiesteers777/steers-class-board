@@ -236,6 +236,12 @@ export function mountPaper(ctx) {
         // 3. what needs a look
         if (C.review.length) card.append(reviewList(d, C.review));
         if (C.blanks.length) card.append(blankList(d, per, C.blanks, names));
+        // Dec 10 audit: a spare copy already given to a student can be given to someone else (the pick couldn't be undone)
+        { const R = sc(d), picked = R ? R.pages.filter((r) => r.per === per && r.ni === PS.BLANK && R.who[r.key] != null && R.who[r.key] !== "") : [];
+          if (picked.length) { const box = el("div", "asPpRev"); box.append(el("b", "asPpRevH", "Spare copies you named"));
+            picked.forEach((r) => { const row = el("div", "asPpRevRow"); row.append(el("b", null, "Page " + (r.pg + 1)), el("span", null, names[+R.who[r.key]] || "?"));
+                const b = el("button", "btn ghost sm", "Change"); b.type = "button"; b.onclick = () => { delete R.who[r.key]; draw(); }; row.append(b); box.append(row); });
+            card.append(box); } }
         if (C.odd.length) { const o = el("p", "asNote asPpWarn"); o.textContent = C.odd.length + (C.odd.length === 1 ? " page has a name" : " pages have names") + " not on today's " + per + " period roster (" + [...new Set(C.odd.map((r) => r.nm))].join(", ") + "). Add them to the roster, then scan again, to keep their results."; card.append(o); }
         if (C.missing.length) { const m = el("p", "asNote asPpWarn"); m.textContent = "Not in the scan yet: " + C.missing.map((x) => (S.anon ? "Student " + (x.idx + 1) : x.nm) + " page " + (x.pg + 1)).join(", ") + ". Scan those pages, or those questions count as not taken."; card.append(m); }
         // 4. the grid: saved results, the scan on top, taps on top of that (on a test taken here, only the paper students)

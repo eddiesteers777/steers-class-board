@@ -15,7 +15,7 @@ import * as K from "./absenceCore.js?v=2";
 import * as CU from "./catchupCore.js?v=3";
 import { papersFor } from "./weekPapers.js?v=9";
 import { kidKey, perKey } from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=78";
+import { shortNames } from "./vaultCore.js?v=79";
 import * as V from "./catchupVideo.js?v=2";
 
 /**

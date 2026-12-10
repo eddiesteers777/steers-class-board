@@ -25,7 +25,7 @@
    and after a check-in sends a fresh try, or Show Steps, to only the students who didn't get it
    (ci.to and stp.to: who it is for; each student's s doc says whether they are in it).
 ========================================== */
-import * as V from "./vaultCore.js?v=78";
+import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./pushCore.js?v=13";
 import qrcode from "./vendor/qrcode.js?v=1";

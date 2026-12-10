@@ -11,27 +11,28 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=39";
+import * as C from "./assignCore.js?v=40";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
-import { sendToProgress, sigOf } from "./asgSync.js?v=23";
+import { sendToProgress, sigOf } from "./asgSync.js?v=24";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import { cleanSetup, guessCat } from "./gradeCore.js?v=7";
-import * as V from "./vaultCore.js?v=78";
+import * as V from "./vaultCore.js?v=79";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
-import * as W from "./padWork.js?v=2";
+import * as W from "./padWork.js?v=3";
+import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (free)
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
 import * as E from "./extTest.js?v=3";   // Dec 10: a test given in another app (Magma Math and the like)
-import { mountPaper } from "./paperPanel.js?v=3";   // Dec 10: a paper test printed here and scanned back in
+import { mountPaper } from "./paperPanel.js?v=4";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
-import { matchRoster } from "./progress.js?v=5";
+import { matchRoster } from "./progress.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -70,7 +71,7 @@ export async function mountAssign() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), work: new Map(), notes: new Map(), sb: new Map() };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), manSig: new Map(), work: new Map(), notes: new Map(), sb: new Map() };
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
@@ -111,7 +112,7 @@ export async function mountAssign() {
         const pk = E.paperKeys(d), dev = (D.entries.get(d.id) || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
         const rows = C.joinEntries(dev.concat(E.extEntries(d)), namesFor(d.periods || [], d), { test: C.isTest(d.type) });
         const out = C.scoreRows(d, rows);
-        if (C.isTest(d.type) && d.fixId) { const f = D.defs.get(d.fixId), fr = f && f.res && f.res.rows || []; out.forEach((r) => { const x = fr.find((y) => y.key === r.key); if (x && x.after != null) r.withFix = Math.max(r.grade, x.after); }); }
+        if (C.isTest(d.type) && d.fixId) { const f = D.defs.get(d.fixId), fr = f && f.res && f.res.rows || []; out.forEach((r) => { const x = fr.find((y) => y.key === r.key); if (x && x.after != null) r.withFix = Math.round(Math.max(r.grade, x.after) * 1e4) / 1e4; }); }   // rounded as the gradebook's fx (Dec 10 audit: 37% here, 38% there)
         return out;
     }
 
@@ -832,7 +833,11 @@ export async function mountAssign() {
         if (d.del) act.append(btn("btn go", "Restore", () => undelete(d)));
         else if (d.arch) act.append(btn("btn go", "Restore", () => archive(d, false)));
         else if (d.status === "open") act.append(btn("btn ghost", "Close it", () => setStatus(d, "closed")));
-        else act.append(btn("btn ghost", "Reopen", () => setStatus(d, "open")), btn("btn ghost", "Archive", () => archive(d, true)));
+        else act.append(btn("btn ghost", "Reopen", () => {
+            // Dec 10 audit: corrections made with the button carry the test's answers (anyone with their code can read them)
+            const f = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null;
+            if (f && f.type === "fix" && !C.fixAhead(f) && f.status === "open" && !f.del && !confirm("This test's corrections are open, and they include the answers to every question. A student taking the test now could open the corrections and see them. Reopen it anyway? (Closing the corrections first is safer.)")) return;
+            setStatus(d, "open"); }), btn("btn ghost", "Archive", () => archive(d, true)));
         { const fp = folderPick(d, () => saveDef(d)); if (fp) act.append(fp); }
         if (canAgain(d)) { const ag = btn("btn ghost", "Assign again", () => assignAgain(d)); ag.title = "A new draft with these questions and settings, no dates. This one doesn't change."; act.append(ag); }
         act.append(btn("btn ghost", "Edit", () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); }));
@@ -847,7 +852,7 @@ export async function mountAssign() {
             } else if (rel === "none") { act.append(btn("btn go", "Release scores", () => release(d, "score")), btn("btn ghost", "Release scores and answers", () => release(d, "answers"))); }
             else { act.append(chip(rel === "answers" ? "Scores and answers released" : "Scores released", "s-open")); if (rel === "score") act.append(btn("btn ghost", "Release answers too", () => release(d, "answers"))); act.append(btn("btn ghost", "Hide results", () => release(d, "none"))); }
             if (d.fixId) act.append(btn("btn ghost", "Open the corrections", () => { S.id = d.fixId; S.period = ""; draw(); }));
-            else act.append(btn("btn ghost", "Start test corrections", () => makeFix(d, rows)));
+            else { fixDraftOf(d); act.append(btn("btn ghost", "Start test corrections", () => makeFix(d, rows))); }
         }
         if (d.type === "fix" && d.fixOf) act.append(btn("btn ghost", "Back to the test", () => { S.id = d.fixOf; S.period = ""; draw(); }));
         act.append(btn("btn ghost asDanger", d.del ? "Delete forever" : "Delete", () => { S.ask = S.ask === d.id ? "" : d.id; draw(); }));
@@ -924,11 +929,10 @@ export async function mountAssign() {
     function extPanel(d, per) {
         const nQ = d.skills.length, roster = (D.rosters[per] || []).filter(Boolean), names = V.shortNames(roster);
         const got = ((d.ext.got || {})[per]) || null;
-        if (!S.xr || S.xr.id !== d.id || S.xr.per !== per) {
-            const grid = names.map(() => Array.from({ length: nQ }, () => null));
-            ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < grid.length) grid[r.ni] = (r.ok || []).slice(0, nQ).concat(Array(Math.max(0, nQ - (r.ok || []).length)).fill(null)); });
-            S.xr = { id: d.id, per, grid, odd: [], msg: "", src: got ? got.src : "", open: !got };
-        }
+        // Dec 10 audit: the saved results are the starting point for every report loaded (a makeup report used to wipe the period)
+        const savedGrid = () => { const g = names.map(() => Array.from({ length: nQ }, () => null));
+            ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < g.length) g[r.ni] = (r.ok || []).slice(0, nQ).concat(Array(Math.max(0, nQ - (r.ok || []).length)).fill(null)); }); return g; };
+        if (!S.xr || S.xr.id !== d.id || S.xr.per !== per) S.xr = { id: d.id, per, grid: savedGrid(), odd: [], msg: "", src: got ? got.src : "", open: !got };
         const X = S.xr, app = E.appName(d), card = el("section", "asExtPanel"), on = C.pickIn(d, per);   // Dec 10: only the picked students
         const head = el("div", "asExtHead"), ht = el("div"); ht.append(el("h3", null, "Results from " + app + ", " + per + " period"));
         ht.append(el("small", null, got ? got.rows.length + (got.rows.length === 1 ? " student" : " students") + " brought in " + fmtWhen(got.at) : "Not brought in yet"));
@@ -945,12 +949,14 @@ export async function mountAssign() {
         card.append(el("p", "asNote", "Download the results from " + app + " and load the file, or copy the table and paste it. Names match your roster, and Problem 1 is question 1. You can also just tap the boxes below."), how);
         const take = (rows, src) => {
             const r = E.readReport(rows, nQ); if (!r.ok) { X.msg = r.why; draw(); return; }
-            const grid = names.map(() => Array.from({ length: nQ }, () => null)), odd = [], hit = new Set(); let off = 0;
+            const grid = savedGrid(), odd = [], hit = new Set(); let off = 0;
+            const kept = grid.filter((g) => g.some((v) => v != null)).length;
             r.rows.forEach((x) => { const i = matchRoster(x.nm, roster); if (i >= 0 && on && !on.has(i)) { off++; return; } if (i < 0 || hit.has(i)) odd.push({ nm: x.nm, ok: x.ok, pick: "" }); else { hit.add(i); grid[i] = x.ok; } });
-            X.grid = grid; X.odd = odd; X.src = src;
+            X.grid = grid; X.odd = odd; X.src = src; X.base = grid.map((g) => g.slice()); X.hit = hit;
             const miss = nQ - r.cols.length;
             X.msg = "Read " + r.rows.length + (r.rows.length === 1 ? " student" : " students") + " and " + r.cols.length + " of " + nQ + " questions." + (miss > 0 ? " " + miss + (miss === 1 ? " question wasn't" : " questions weren't") + " in the report; tap those in." : "") + (r.unread ? " " + r.unread + (r.unread === 1 ? " box couldn't" : " boxes couldn't") + " be read and show as not taken." : "") + (odd.length ? " " + odd.length + (odd.length === 1 ? " name needs" : " names need") + " a match." : "") + (r.rows.length && r.rows.every((x) => /^student \d+$/i.test(x.nm)) ? " The names are hidden (Student 1, Student 2, …). Download the report again with names showing, or match each one below." : "");
             if (off) X.msg += " Left out " + off + (off === 1 ? " student" : " students") + " who weren't picked for this test.";
+            if (kept) X.msg += " Results already saved for students not in this report are kept.";
             draw();
         };
         fi.onchange = async () => { const f = fi.files[0]; fi.value = ""; if (!f) return;
@@ -963,8 +969,10 @@ export async function mountAssign() {
         if (X.odd.length) {
             const ob = el("div", "asExtOdd"); ob.append(el("b", null, "Match these names to your roster"));
             X.odd.forEach((o) => { const l = el("label", "asExtOddRow"); l.append(el("span", null, o.nm));
-                const sel = el("select"); [["", "Leave out"]].concat(names.map((n, i) => [String(i), n]).filter(([v]) => !on || on.has(+v))).forEach(([v, t]) => { const op = el("option", null, t); op.value = v; op.selected = o.pick === v; sel.append(op); });
-                sel.onchange = () => { o.pick = sel.value; if (sel.value !== "") X.grid[+sel.value] = o.ok.slice(); draw(); }; l.append(sel); ob.append(l); });
+                // Dec 10 audit: a student the report already matched, or another name here picked, isn't offered; changing a pick puts the old student back
+                const taken = new Set([...(X.hit || [])].map(String).concat(X.odd.filter((p) => p !== o && p.pick !== "").map((p) => p.pick)));
+                const sel = el("select"); [["", "Leave out"]].concat(names.map((n, i) => [String(i), n]).filter(([v]) => (!on || on.has(+v)) && !taken.has(v))).forEach(([v, t]) => { const op = el("option", null, t); op.value = v; op.selected = o.pick === v; sel.append(op); });
+                sel.onchange = () => { const was = o.pick; if (was !== "" && X.base) X.grid[+was] = X.base[+was].slice(); o.pick = sel.value; if (sel.value !== "") X.grid[+sel.value] = o.ok.slice(); draw(); }; l.append(sel); ob.append(l); });
             card.append(ob);
         }
         // 3. the grid: tap a box for right, missed, not taken
@@ -1332,12 +1340,21 @@ export async function mountAssign() {
     }
     /** Every attempt, in order, with "Count it" for an answer the key missed. */
     /** Dec 5: a student's saved work (asg/{code}/w/{device}), read once when their row is opened. */
+    // Dec 10 audit: read again after a minute or when the student has a new Chromebook (it was read once per page load),
+    // and a send-back or note one of their devices doesn't have yet is copied to it (it reached only the devices they had then).
+    const workKey = new Map();
     function workOf(d, r) {
-        const id = d.id + "|" + r.key; if (D.work.has(id)) return D.work.get(id);
-        D.work.set(id, null);
+        const id = d.id + "|" + r.key, dk = r.ids.join(","), was = workKey.get(id);
+        if (D.work.has(id) && was && was.dk === dk && Date.now() - was.at < 60000) return D.work.get(id);
+        workKey.set(id, { dk, at: Date.now() }); if (!D.work.has(id)) D.work.set(id, null);
         Promise.all(r.ids.map((dev) => rooms.get("asg/" + d.code + "/f/" + dev).catch(() => null))).then((list) => {
-            const m = {}; list.forEach((x) => Object.assign(m, (x && x.m) || {})); D.notes.set(d.id + "|" + r.key, m);
-            D.sb.set(d.id + "|" + r.key, C.mergeSb(list)); soon(); });
+            const m = {}; list.forEach((x) => Object.entries((x && x.m) || {}).forEach(([k, v]) => { if (v && (!m[k] || (+v.at || 0) > (+m[k].at || 0))) m[k] = v; }));
+            const sb = {}; Object.entries(C.mergeSb(list)).forEach(([k, v]) => { sb[k] = Object.assign({}, v, { off: v.off ? 1 : 0 }); });
+            D.notes.set(id, m); D.sb.set(id, sb); soon();
+            const stale = (have, want) => Object.keys(want).some((k) => !have || !have[k] || (+have[k].at || 0) < (+want[k].at || 0));
+            const writes = []; r.ids.forEach((dev, j) => { if (E.isExtId(dev) || !d.code) return; const x = list[j] || {};
+                if (stale(x.m, m) || stale(x.sb, sb)) writes.push({ path: "asg/" + d.code + "/f/" + dev, data: { m, sb }, merge: true }); });
+            if (writes.length) rooms.many(writes).catch(() => {}); });
         Promise.all(r.ids.map((dev) => rooms.get("asg/" + d.code + "/w/" + dev).catch(() => null))).then((list) => {
             const w = {}; list.forEach((x) => Object.entries((x && x.w) || {}).forEach(([k, v]) => { if (!w[k] || (+v.at || 0) > (+w[k].at || 0)) w[k] = v; }));
             D.work.set(id, w); soon();
@@ -1389,7 +1406,7 @@ export async function mountAssign() {
         });
     }
     async function sbWrite(d, r, k, v) {
-        const id = d.id + "|" + r.key, at = Date.now(), entry = Object.assign({ at }, v), devs = r.ids.filter((x) => !E.isExtId(x));
+        const id = d.id + "|" + r.key, at = Date.now(), entry = Object.assign({ at, off: 0 }, v), devs = r.ids.filter((x) => !E.isExtId(x));   // off: 0 always written: a merge kept an old "Take back" (Dec 10 audit)
         if (!devs.length) { S.err = "That student has no device on these corrections to send it to."; draw(); return; }
         try {
             await rooms.many(devs.map((dev) => ({ path: "asg/" + d.code + "/f/" + dev, data: { sb: { [k]: entry } }, merge: true })));
@@ -1560,8 +1577,8 @@ export async function mountAssign() {
         }
         return (await callWork(data)).data;
     }
-    /** The final pad as a white JPEG, cropped to the ink (erasing applied), at most 1000 px wide. Null when there is no ink. */
-    function workJpeg(ops) {
+    /** The final pad on white, cropped to the ink (erasing applied), at most 1000 px wide. Null when there is no ink. */
+    function workCanvas(ops) {
         const ss = W.strokesAt(ops), pts = ss.filter((s2) => !s2.e).flatMap((s2) => s2.p);
         if (!pts.length) return null;
         const pad = 24, x0 = Math.max(0, Math.min(...pts.map((p) => p[0])) - pad), y0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - pad);
@@ -1570,14 +1587,14 @@ export async function mountAssign() {
         ss.forEach((s2) => { g.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; g.globalAlpha = s2.h ? 0.35 : 1; drawInk(g, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });
         const k = Math.min(1, 1000 / w), out = document.createElement("canvas"); out.width = Math.round(w * k); out.height = Math.round(h * k);
         const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height); o.drawImage(ink, 0, 0, out.width, out.height);
-        return out.toDataURL("image/jpeg", 0.8);
+        return out;
     }
+    const workJpeg = (ops) => { const c = workCanvas(ops); return c ? c.toDataURL("image/jpeg", 0.8) : null; };
     const CK_SAYS = { yes: ["g", "Matches: the work leads to their answer"], partly: ["o", "Partly: some steps are missing"], no: ["r", "Doesn't match: the work doesn't lead to their answer"], unreadable: ["e", "Couldn't read the writing"] };
     const CK_SURE = { high: "Claude is sure", medium: "Claude is fairly sure", low: "Claude is not sure" };
     const ckSeen = new Map();   // this tab only: the same work is never paid for twice
     function workAsk(d, r, key, ops) {
         const box = el("div", "asCk");
-        if (!demo && remember("claudework") !== "on") { box.hidden = true; return box; }
         const [k, i] = String(key).split("_").map(Number), it = C.itemAt(d.skills[k], i);
         if (!it || !W.strokesAt(ops).some((s2) => !s2.e)) { box.hidden = true; return box; }
         const y = C.isTest(d.type) ? String(((r.parts || [])[k] || {}).y || "") : String(((r.lg || []).filter((x) => +x.k === k && +x.i === i && +x.o !== 3 && x.y).pop() || {}).y || "");
@@ -1604,14 +1621,44 @@ export async function mountAssign() {
             }
             ask.disabled = false;
         });
-        box.append(el("div", "asCkRow"), out); box.firstChild.append(ask, note);
-        if (ckSeen.has(id)) show(ckSeen.get(id));
+        box.append(copyRow(d, k, it, y, ops));
+        if (demo || remember("claudework") === "on") { const paid = el("div", "asCkRow"); paid.append(ask, note); box.append(paid, out); if (ckSeen.has(id)) show(ckSeen.get(id)); }   // the paid check: only once functions are set up
         return box;
+    }
+    /* Dec 10: "Copy for Claude", the free way (no Blaze plan, no API key). Copies the work picture, then the question;
+       the teacher pastes both into their own Claude chat. No student name is copied. */
+    function copyRow(d, k, it, y, ops) {
+        const row = el("div", "asCkRow asCkCopy"), say = el("small", "asCkNote", "Free: copy the picture and the question, then paste both into your own Claude chat. No name is copied.");
+        const done = (b, t) => { const was = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = was; }, 2200); };
+        const pic = btn("btn ghost sm", "1. Copy picture", async () => {
+            const c = workCanvas(ops); if (!c) return;
+            const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+            try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); done(pic, "Picture copied ✓"); }
+            catch (e) {   // no image clipboard here: save the picture instead, to attach in Claude
+                const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "work-" + (C.isTest(d.type) ? "Q" + (k + 1) : "problem") + ".png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                done(pic, "Picture saved ✓"); say.textContent = "This browser can't copy pictures, so it was saved to Downloads. Attach it in Claude, then paste the question.";
+            }
+        });
+        const txt = workPrompt({ q: it.q || "", key: it.a == null ? "" : String(it.a), y });
+        const qb = btn("btn ghost sm", "2. Copy question", async () => {
+            try { await navigator.clipboard.writeText(txt); done(qb, "Question copied ✓"); }
+            catch (e) { const ta = el("textarea", "asCkTxt"); ta.value = txt; ta.rows = 6; ta.readOnly = true; if (!row.querySelector(".asCkTxt")) row.append(ta); ta.select(); say.textContent = "Copy this text (Ctrl+C), then paste it in Claude."; }
+        });
+        const go = el("a", "btn ghost sm", "Open Claude ↗"); go.href = "https://claude.ai/new"; go.target = "_blank"; go.rel = "noopener";
+        row.append(pic, qb, go, say);
+        return row;
     }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;
         if (!confirm("Count \"" + y + "\" as right for this problem? It will count for every student who wrote it.")) return;
-        it.al = (it.al || []).concat([String(y).slice(0, 80)]).slice(-8);
+        // Dec 10 audit: the whole answer (a long choice cut at 80 never matched), and on every copy of this question:
+        // corrections made ahead copy the test's questions (the copy was put back over a Count it there), and corrections
+        // made with the button copied them when made (a Count it on the test didn't reach them).
+        const v = String(y).slice(0, C.ANS_MAX), add = (x) => { const p = x && x.skills && x.skills[k] && x.skills[k].pool && x.skills[k].pool[i];
+            if (!p || p.q !== it.q) return false; if (!(p.al || []).includes(v)) p.al = (p.al || []).concat([v]).slice(-8); return true; };
+        add(d);
+        const test = C.fixAhead(d) && d.fixOf ? D.defs.get(d.fixOf) : null; if (test && add(test)) await saveDef(test);
+        const made = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null; if (made && made.type === "fix" && !C.fixAhead(made) && !made.del && add(made)) await saveDef(made);
         await saveDef(d);
         if (d.rel && d.rel !== "none" && C.shownOf(d) === "none") await release(d, d.rel, true);
         else autoRelease(d);
@@ -1637,20 +1684,27 @@ export async function mountAssign() {
     }
     async function setStatus(d, st) { d.status = st; await saveDef(d); if (st === "closed") syncNow(d.id); }
     async function release(d, rel, quiet) {
-        d.rel = rel;
+        d.rel = rel; D.manSig.delete(d.id);
         try {
             await saveDef(d);
-            const rows = scored(d), writes = [];
-            rows.forEach((r) => r.ids.forEach((id) => {
-                if (E.isExtId(id)) return;   // Dec 10: a result brought in from another app has no student device to send to
-                if (rel === "none") { writes.push({ path: "asg/" + d.code + "/r/" + id, del: true }); return; }
-                writes.push({ path: "asg/" + d.code + "/r/" + id, data: C.resultDoc(d, r, rel) });
-            }));
-            if (writes.length) await rooms.many(writes);
+            if (rel === "none") { const writes = []; scored(d).forEach((r) => r.ids.forEach((id) => { if (!E.isExtId(id)) writes.push({ path: "asg/" + d.code + "/r/" + id, del: true }); })); if (writes.length) await rooms.many(writes); }
+            else await relSend(d, true);
             if (!quiet) S.err = "";
         } catch (e) { S.err = "Couldn't release results (" + ((e && e.code) || "connection") + ")."; }
         handOut(d);   // Dec 10 (audit, batch 1): corrections made ahead open once results are released
         draw();
+    }
+    /* Dec 10 audit: results released by hand go to each student who has finished (turned in, or the test is closed),
+       and keep going as more finish or open it on another Chromebook (they were written once, to whoever had an entry
+       then, including students still taking the test). Sent again only when a student's result changes. */
+    async function relSend(d, loud) {
+        if (!d || !d.code || !C.isTest(d.type) || !d.rel || d.rel === "none" || d.status === "draft" || C.shownOf(d) !== "none") return;   // an automatic "Results shown" setting is autoRelease's
+        const sent = D.manSig.get(d.id) || new Map(); D.manSig.set(d.id, sent);
+        const writes = [];
+        scored(d).forEach((r) => { if (!C.finished(d, r)) return; const res = C.resultDoc(d, r, d.rel), sig = JSON.stringify(Object.assign({}, res, { at: 0 }));
+            r.ids.forEach((id) => { if (E.isExtId(id) || sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + d.code + "/r/" + id, data: res }); }); });
+        if (!writes.length) return;
+        try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); if (loud) throw e; }
     }
     /* Dec 9 (Eddie): the test's corrections, made when the test is assigned. Open, with nobody on them yet: this page adds
        each student (only the questions they missed, with the key in their own asg/{code}/r/{guest}) once they turn it in. */
@@ -1667,7 +1721,7 @@ export async function mountAssign() {
     async function handOut(d) {
         if (!d || !C.isTest(d.type) || !d.fixId || !d.code) return;
         const f = D.defs.get(d.fixId) || def(d.fixId); if (!f || !C.fixAhead(f) || !f.code) return;
-        const rows = scored(d).filter((r) => r.done); if (!rows.length) return;
+        const rows = scored(d).filter((r) => C.finished(d, r)); if (!rows.length) return;   // Dec 10 audit: closed with answers counts as finished
         const who = C.missedByStudent(d, rows), sent = D.fixSig.get(d.id) || new Map(); D.fixSig.set(d.id, sent);
         const src = Object.assign({}, f, { skills: d.skills }), writes = [], now = Date.now(), hold = C.fixHold(d, now); let changed = false;
         // Dec 10: a student who took it on paper has no device on the test; their corrections go to the device they
@@ -1675,7 +1729,7 @@ export async function mountAssign() {
         // Dec 10 (test audit #7): also any device the student opens the corrections on (a different Chromebook from the test)
         watchEntries(f); const fe = D.entries.get(f.id) || [];
         const onFix = (r) => fe.filter((e) => e.data && e.data.per === r.per && r.ni >= 0 && +e.data.ni === r.ni).map((e) => e.id);
-        rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)), ready = C.fixReady(d, r, now); r = Object.assign({}, r, { ids: [...new Set(dev.concat(onFix(r)))] }); const mine = who[r.key] || null, sig = JSON.stringify([mine, hold]);
+        rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)), ready = C.fixReady(d, r, now); r = Object.assign({}, r, { ids: [...new Set(dev.concat(onFix(r)))] }); const mine = who[r.key] || null, sig = JSON.stringify([mine, hold, mine ? mine.q.map((k) => ((d.skills[k] || {}).pool || []).map((p) => p.al || [])) : 0]);   // al: a Count it reaches their key too (Dec 10 audit)
             if (JSON.stringify((f.fix.who || {})[r.key] || null) !== JSON.stringify(mine)) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
             // Dec 10 (audit, batch 1): nothing goes to the device until this student's result is released
             if (ready) r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: C.fixDoc(src, mine, now, hold) }); }); });
@@ -1724,9 +1778,16 @@ export async function mountAssign() {
         if (JSON.stringify(now) === JSON.stringify(f.fix.who)) return;
         f.fix.who = now; await saveDef(f);
     }
+    /** Dec 10 audit: a corrections draft already saved for this test (Start test corrections made a new one each tap). */
+    function fixDraftOf(d) {
+        return (D.index || []).filter((m) => m && m.type === "fix" && m.status === "draft" && !m.del).map((m) => def(m.id)).find((x) => x && x.fixOf === d.id && !x.del) || null;
+    }
     async function makeFix(d, rows) {
         const who = C.missedByStudent(d, rows);
         if (!Object.keys(who).length) { S.err = "Nobody has a missed question to correct yet."; draw(); return; }
+        const old = fixDraftOf(d);
+        if (old) { if (confirm("This test already has a saved corrections draft (\"" + old.title + "\"). Open it? Its list of students and missed questions is brought up to date.")) {
+            const cp = JSON.parse(JSON.stringify(old)); cp.fix = Object.assign({}, cp.fix, { who }); S.draft = cp; S.view = "build"; draw(); window.scrollTo(0, 0); } return; }
         if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Each missed question asks for 4 right, starting with the exact problem they missed, and half of what they fix (you can change both) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
             opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id, priv: 1 };   // priv: scores go to each student's own doc (#10)
@@ -1797,22 +1858,26 @@ export async function mountAssign() {
         scored(d).forEach((r) => { if (!C.releaseDue(d, r, now)) return; const res = C.resultDoc(d, r, null, now), sig = JSON.stringify(Object.assign({}, res, { at: 0 }));
             r.ids.forEach((id) => { if (E.isExtId(id) || sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + d.code + "/r/" + id, data: res }); }); });
         const next = C.nextRelease(d, now);
-        if (next && !D.relT.has(d.id) && next - now < 2147e6) D.relT.set(d.id, setTimeout(() => { D.relT.delete(d.id); const x = D.defs.get(d.id); autoRelease(x); handOut(x); }, next - now + 1000));
+        // Dec 10 audit: a due date moved earlier moves the timer too (the old one kept results back until the old time)
+        if (D.relT.has(d.id) && D.relAt && D.relAt.get(d.id) !== next) { clearTimeout(D.relT.get(d.id)); D.relT.delete(d.id); }
+        if (next && !D.relT.has(d.id) && next - now < 2147e6) { (D.relAt = D.relAt || new Map()).set(d.id, next); D.relT.set(d.id, setTimeout(() => { D.relT.delete(d.id); const x = D.defs.get(d.id); autoRelease(x); handOut(x); }, next - now + 1000)); }
         if (!writes.length) return;
         try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
     }
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
-        autoRelease(d); handOut(d); refreshFix(d);
+        autoRelease(d); if (C.shownOf(d) === "none") relSend(d); handOut(d); refreshFix(d);
         if (C.usesPriv(d)) privSend(d).then(() => privMove(d));   // Dec 10 (#10): a student's own test grade / paper fix
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
+        // Dec 10 audit: not before the students' entries have loaded (it saved an empty result list, so the gradebook column went blank); they sync this again when they arrive
+        if (d.code && !D.entries.has(id)) { watchEntries(d); return; }
         const rows = scored(d), sig = sigOf(rows);
         if (D.synced.get(id + "|sig") === sig) return;
         try {
-            await sendToProgress({ save: (p, x) => store.save(p, x), get: getDoc }, d, rows, D.rosters);
+            await sendToProgress({ save: (p, x) => store.save(p, x), get: getDoc, latest: (x) => D.defs.get(x.id) || x }, d, rows, D.rosters);
             D.synced.set(id, Date.now()); D.synced.set(id + "|sig", sig);
             // Corrections raise the test: re-send the test so its Class Data score and released results go up too.
-            if (d.type === "fix" && d.fixOf && D.defs.get(d.fixOf)) { const t = D.defs.get(d.fixOf); watchEntries(t); setTimeout(() => { syncNow(t.id); if (t.rel && t.rel !== "none" && C.shownOf(t) === "none") release(t, t.rel, true); autoRelease(t); }, 1500); }
+            if (d.type === "fix" && d.fixOf && D.defs.get(d.fixOf)) { const t = D.defs.get(d.fixOf); watchEntries(t); setTimeout(() => { syncNow(t.id); relSend(t); autoRelease(t); }, 1500); }   // Dec 10 audit: relSend sends only what changed (release() re-saved the test and rewrote every result each time)
             soon();
         } catch (e) { /* the attempts are safe in the assignment; this copy is tried again on the next change */ }
     }

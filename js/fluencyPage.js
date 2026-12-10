@@ -17,7 +17,7 @@
 import * as F from "./factCore.js?v=1";
 import { createKeeper } from "./fluencyKeep.js?v=3";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=78";
+import { shortNames } from "./vaultCore.js?v=79";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";   // Dec 6 (glitch audit #12): same period as the other Students tabs

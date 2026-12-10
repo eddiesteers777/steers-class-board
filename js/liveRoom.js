@@ -19,7 +19,7 @@
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
 ========================================== */
-import * as V from "./vaultCore.js?v=78";
+import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
@@ -646,6 +646,59 @@ function finishRedo() {
     const r = Object.values(rd.res); rd.done = 1; H.show = null;
     H.redos = (H.redos || []).filter((x) => x.qi !== rd.qi).concat([{ qi: rd.qi, ok: r.filter((x) => x.ok).length, of: r.length }]);
     H.status = "done"; flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
+}
+/** The answers sent back so far for the question tried again, grouped like live notes (right ones first, then the misses, most common first). */
+function redoGroups() {
+    const rd = H.redo, res = {}; if (!rd) return [];
+    Object.keys(rd.res || {}).forEach((id) => { if (P(id)) res[id] = { y: String(rd.res[id].y || "").trim(), ok: !!rd.res[id].ok }; });
+    const ids = Object.keys(res), right = answerGroups(res, ids.filter((id) => res[id].ok), sameY), miss = answerGroups(res, ids.filter((id) => !res[id].ok), sameY);
+    right.forEach((g) => { g.ok = true; g.byYou = g.ids.some((id) => rd.res[id].ct); }); miss.forEach((g) => { g.ok = false; });
+    return right.concat(miss);
+}
+/** Count one group of missed answers to the question tried again right: each student gets what a right try earns
+    (the +REDO_COINS), and anyone who sends the same answer later in this try gets it right on their own. Scores only go up. */
+function countRedo(gy) {
+    const rd = H && H.redo; if (!rd || rd.done || !gy) return;
+    const q = H.qs[rd.qi], g = redoGroups().find((x) => !x.ok && !x.blank && x.y === gy); if (!q || !g) return;
+    const sends = new Set(["room"]);
+    g.ids.forEach((id) => {
+        const r = rd.res[id], p = P(id); if (!r || r.ok || !p) return;
+        r.ok = 1; r.ct = 1; p.c += REDO_COINS;
+        if (p.fb && p.fb.redo && p.fb.q === redoN()) p.fb = Object.assign({}, p.fb, { ok: true, a: "", plus: REDO_COINS, fixed: 1 });
+        sends.add(id);
+    });
+    if (!q.al.includes(gy)) q.al = q.al.concat([gy]).slice(-6);
+    flush(sends); saveSoon(true); panelSig = ""; drawLivePanel(true);
+}
+let rdOpen = null, rdSeen = 0;   // the answer group opened on the Trying it again panel, and which send-back it was for
+/** The Trying it again panel's answers: one row per answer, tap a row for who sent it and Count it right. */
+function redoAnswers() {
+    const rd = H.redo, gs = redoGroups(), wrap = el("div", "vrqbody vrredoans");
+    if (rdSeen !== rd.k) { rdSeen = rd.k; rdOpen = null; }
+    if (!gs.length) { wrap.append(el("p", "gpnote", "Answers show here as they come in.")); return wrap; }
+    const max = Math.max(1, ...gs.map((g) => g.n)), box = el("div", "lngroups");
+    gs.forEach((g) => {
+        const gk = (g.ok ? "r:" : "m:") + (g.blank ? "" : g.y), isOpen = rdOpen === gk, st = g.ok ? "ok" : "no";
+        const b = btn("lngrp " + st + (isOpen ? " on" : ""), null, () => { rdOpen = isOpen ? null : gk; panelSig = ""; drawLivePanel(true); });
+        b.setAttribute("aria-expanded", String(isOpen));
+        const label = el("span", "lngy"); if (g.blank) label.append("No answer"); else label.append(V.mathText(g.y)); if (g.byYou) label.append(el("small", "vrbyyou", " counted by you"));
+        const bar = el("span", "lngbar"), fill = el("i"); fill.style.width = Math.round(g.n / max * 100) + "%"; bar.append(fill);
+        b.append(el("span", "lngmk", g.ok ? "✓" : "✗"), label, bar, el("b", "lngn", String(g.n)));
+        b.setAttribute("aria-label", (g.blank ? "No answer" : g.y) + ": " + g.n + (g.n === 1 ? " answer" : " answers") + (g.ok ? ", right" : ", missed"));
+        box.append(b);
+        if (!isOpen) return;
+        const more = el("div", "lngmore"), names = el("div", "lnnames");
+        g.ids.forEach((id) => { const x = P(id); if (x) names.append(el("span", "lnname", x.nm)); });
+        more.append(names);
+        if (!g.ok && !g.blank) {
+            const r = el("div", "gpbtns");
+            r.append(btn("gpok vrcount", "Count it right" + (g.n > 1 ? " for all " + g.n : ""), () => countRedo(g.y)));
+            more.append(r, el("small", "vrsub", "+" + REDO_COINS + " coins each. Anyone who sends " + g.y + " later in this try gets it right too."));
+        }
+        box.append(more);
+    });
+    wrap.append(box);
+    return wrap;
 }
 const redoCount = () => { const r = Object.values((H.redo && H.redo.res) || {}); return { of: r.length, ok: r.filter((x) => x.ok).length, n: Object.keys(H.players).length }; };
 
@@ -1824,7 +1877,7 @@ function buildPanel(p) {
             row.append(btn("btn " + (on ? "go" : "ghost") + " vrcall", on ? "On the board" : "Call on", () => showWork(on ? "" : x.id, true)));
             box.append(row);
         });
-        p.append(btn("btn go vrbig", "Stop and show the results", () => ask("finish")), sec("Students"), box);
+        p.append(btn("btn go vrbig", "Stop and show the results", () => ask("finish")), sec("Answers"), redoAnswers(), sec("Students"), box);
     } else if (H.status === "play") {
         const ls = liveStats(), clock = el("b", "vrhclock", clockText()); clock.id = "livePClock";
         hero(p, H.paused ? "paused" : bonusOn() ? "bonus" : "live", H.paused ? "Paused" : bonusOn() ? "Bonus round" : "Live", clock, [[ls.n, "playing"], [ls.pct, "right so far"], [ls.ans, "answers"]]);

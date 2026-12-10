@@ -177,6 +177,14 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   check(/↩ Sent back .*Show the step where you combine the numbers · waiting for Ben/.test(hist1), "teacher row says sent back, waiting");
   const F = await fetch(EMU + "/asg/" + fix.code + "/f", { headers: H }).then((r) => r.json()), fd = (F.documents || []).map((d) => unv({ mapValue: { fields: d.fields } }));
   check(fd.length > 0 && fd.every((x) => x.sb && Object.values(x.sb)[0].t === "Show the step where you combine the numbers"), "the send-back is in Ben's feedback doc");
+  // Dec 10 audit: Take back, then Send back again, must reach Ben (a merge kept the old "taken back" mark, so it stayed hidden)
+  await t.click(".asHist button:has-text('Take back')"); await t.waitForTimeout(1500);
+  await benFix.click("button:has-text('Skills')").catch(() => {}); await benFix.waitForTimeout(1500);
+  check(!(await benFix.$(".dskill.sback")), "audit: taken back, Ben's list no longer shows it");
+  await t.click(".asHist button:has-text('Send back')"); await t.fill(".asSbForm input", "Show the step where you combine the numbers");
+  await t.click(".asSbForm button[type=submit]"); await t.waitForTimeout(1500);
+  { const F2 = await fetch(EMU + "/asg/" + fix.code + "/f", { headers: H }).then((r) => r.json()), fd2 = (F2.documents || []).map((d) => unv({ mapValue: { fields: d.fields } }));
+    check(fd2.length > 0 && fd2.every((x) => x.sb && !Object.values(x.sb)[0].off), "audit: sent back again after Take back: no 'off' left in Ben's doc"); }
   // Ben's page
   await benFix.click("button:has-text('Skills')").catch(() => {}); await benFix.waitForTimeout(1500);
   check(/Your teacher sent a question back/.test(await benFix.textContent("body")) && !!(await benFix.$(".dskill.sback")), "Ben's list shows the sent-back question");

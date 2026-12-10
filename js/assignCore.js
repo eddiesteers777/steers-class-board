@@ -22,7 +22,7 @@
      asg/{code}/p/{guest}           one student's own entry: who they are and every attempt
      asg/{code}/r/{guest}           a released quiz or test result, written by the teacher
 ========================================== */
-import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=78";
+import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=79";
 import { build as freshBuild, template as freshTemplate } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 
 export const TYPES = {
@@ -136,6 +136,9 @@ export function isRight(item, typed) {
         // counts when it is the start of the right answer and no other choice starts the same way.
         const cut = (s) => String(s).trim().slice(0, 80).trim(), a80 = cut(item.a);
         if (String(item.a).trim().length > 80 && t.length <= 80 && cut(t) === a80 && item.ch.filter((c) => cut(c) === a80).length <= 1) return true;
+        // Dec 10 audit: a tapped choice that is another listed choice is wrong, even when it tidies up to the key ("5" for "x = 5")
+        // (only when the key itself is one of the choices: a key typed differently from its choice still matches that choice)
+        if (item.ch.some((c) => String(c).trim() === String(item.a).trim()) && item.ch.some((c) => String(c).trim() === t)) return false;
         return sameAnswer(t, item.a, item.al, undefined, item.ch); }   // Dec 4: a tapped wrong choice is wrong, whatever else it looks like
     return sameAnswer(t, item.a, item.al);
 }
@@ -231,6 +234,7 @@ export function fixDoc(def, mine, now = Date.now(), hold = 0) {
     const out = { q: mine.q.slice(), i: mine.i.slice(), g: mine.g, of: mine.of, sk, at: now };
     if (Array.isArray(mine.n)) out.n = mine.n.slice();
     if (Array.isArray(mine.y)) out.y = mine.y.map((v) => clip(String(v || ""), 60));
+    if (Array.isArray(mine.l)) out.l = mine.l.slice();   // Dec 10 audit: the student's page works out the same new test grade as the teacher's (winBack)
     if (hold) out.h = hold;
     return out;
 }
@@ -239,7 +243,8 @@ export function fixDoc(def, mine, now = Date.now(), hold = 0) {
 export const fixReady = (test, r, now = Date.now()) => releaseDue(test, r, now) || (!!test.rel && test.rel !== "none");
 /** While the test's solutions are held (an early period can't pass answers on), corrections still say right or not
     yet, but show no worked steps, answer or "Still stuck?". 1 = until the test is closed; a time = until then; 0 = off. */
-export const fixHold = (test, now = Date.now()) => (solHeld(test, now) ? (+test.due > now ? +test.due : 1) : 0);
+export const fixHold = (test, now = Date.now()) => (solHeld(test, now) ? (+test.due > now ? +test.due : 1)
+    : shownOf(test) === "none" && test.rel === "score" ? 1 : 0);   // Dec 10 audit: "Release scores" (not answers) holds them too, until "Release answers too"
 export const fixHeld = (res, now = Date.now()) => !!(res && res.h && (res.h === 1 || +res.h > now));
 export function publicDoc(def, names, owner) {
     const o = Object.assign({}, DEFAULTS, def.opts || {}), keyed = !isTest(def.type) && !fixAhead(def), ahead = fixAhead(def);
@@ -274,7 +279,7 @@ function noAnswers(fix) {
 export function privDoc(def, key) {
     if (isPaper(def)) { const p = (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
     const m = ((def.fix || {}).who || {})[key];
-    return { g: m && m.g != null ? m.g : null, of: m && m.of != null ? m.of : null };
+    return { g: m && m.g != null ? m.g : null, of: m && m.of != null ? m.of : null, l: m && Array.isArray(m.l) ? m.l.slice() : null };   // l: Dec 10 audit (same grade as the teacher's)
 }
 /** Does this assignment hand out privDoc? */
 export const usesPriv = (def) => !!(def && def.type === "fix" && !fixAhead(def));
@@ -580,6 +585,14 @@ export function fixScore(def, mine, log, check) {
 /** Dec 10 (test audit #4, #8): the new test grade from the points actually lost on each corrected question. With no late
     penalty and no hand-set scores this is exactly newTestGrade (spec 1.6); a right-but-late answer's lost points are not
     won back. Corrections made before Dec 10 have no l and keep newTestGrade. */
+/** Dec 10 audit: the new test grade the student's page shows, worked out exactly as fixScore does for the teacher.
+    mine: { g, of, l }; q: the question numbers in mine's order; gradeOf(k): that question's corrections grade (0–1);
+    fixGrade: the whole corrections grade (used when there is no l, as before Dec 10). */
+export function afterFor(mine, q, gradeOf, fixGrade, back) {
+    if (!mine || mine.g == null) return null;
+    if (Array.isArray(mine.l) && Array.isArray(q) && mine.l.length === q.length && +mine.of > 0) return winBack(mine, q.map((k) => ({ grade: gradeOf(k) })), back);
+    return newTestGrade(mine.g, fixGrade, back);
+}
 export function winBack(mine, parts, back) {
     const b = back == null ? DEFAULTS.back : +back;
     const up = parts.reduce((s, x, j) => s + Math.max(0, Math.min(1, +x.grade || 0)) * Math.max(0, +mine.l[j] || 0), 0) / +mine.of;
@@ -588,13 +601,15 @@ export function winBack(mine, parts, back) {
 /** Dec 10 (test audit #4): corrections made with the "Start test corrections" button keep each student's list from when
     they were made. When the teacher later changes a score (by hand or "Count it"), refresh the students already on it:
     old: the saved who; cur: missedByStudent now; rows: the test's scored rows. A student with nothing left to correct
-    keeps an entry with no questions (their test grade still shows). Nobody new is added. */
+    keeps an entry with no questions (their test grade still shows). Dec 10 audit: a student who turns the test in later
+    (a makeup) is added too, once turned in; before, they were told "nothing to correct". */
 export function liveWho(old, cur, rows) {
     const out = {};
     Object.keys(old || {}).forEach((key) => {
         const r = (rows || []).find((x) => x.key === key);
         out[key] = cur[key] ? cur[key] : r ? { q: [], i: [], g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: [] } : old[key];
     });
+    Object.keys(cur || {}).forEach((key) => { if (out[key]) return; const r = (rows || []).find((x) => x.key === key); if (r && r.done) out[key] = cur[key]; });
     return out;
 }
 /* ---------- corrections for a paper test (Dec 5, spec 1.6 "Unlinked") ----------
@@ -664,7 +679,9 @@ export function missedByStudent(def, scored) {
         const shown = shownFor(def, r);
         // l: the points lost on each missed question. Corrections win back part of those, not points lost for lateness (#8).
         // n (Dec 10, test audit #12): the number each question had on this student's test (it may have been shuffled)
-        const order = testOrder(def.skills.length, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
+        // Dec 10 audit: a student who took it on paper (only paper/other-app results, ids "ext-…") had the printed order 1..n
+        const onPaper = (r.ids || []).length > 0 && r.ids.every((id) => String(id).startsWith("ext-"));
+        const order = onPaper ? def.skills.map((_, k) => k) : testOrder(def.skills.length, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
         who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100), n: miss.map((k) => order.indexOf(k) + 1),
             // y (Dec 10, #15): what they answered on the test, for "What went wrong?" (only on their own doc, never the public one)
             y: miss.map((k) => clip(String(((r.ans || {})[k] || {}).y || ""), 60)) };
@@ -677,9 +694,17 @@ export function missedByStudent(def, scored) {
    comes, while assign.html is open. opts.shown missing or "none" keeps the old way: the teacher's Release buttons. */
 export const shownOf = (def) => { const v = ((def && def.opts) || {}).shown; return SHOWN.some((x) => x.v === v) ? v : "none"; };
 /** Is this student's result due to be shown now? */
+/** Dec 10 audit: has this student finished the test? Turned in, or answers saved and the teacher has closed the test
+    (the student's page then shows the result too). Before, a student the bell caught before they tapped Turn in never
+    got results or corrections. */
+export const answered = (r) => Object.values((r && r.ans) || {}).some((a) => a && typeof a === "object" && String(a.y == null ? "" : a.y).trim() !== "");
+export function finished(def, r, now = Date.now()) {
+    if (!r) return false; if (r.done) return true;
+    return answered(r) && !!def && def.status !== "open" && def.status !== "draft";
+}
 export function releaseDue(def, r, now = Date.now()) {
     const v = shownOf(def); if (v === "none") return false;
-    if (v === "done") return !!r.done;
+    if (v === "done") return finished(def, r, now);
     const x = SHOWN.find((y) => y.v === v), due = +def.due || 0;
     return !!due && now >= due + x.after;
 }
@@ -699,7 +724,7 @@ export function solHeld(def, now = Date.now()) {
 /** One student's released result: points, and (by Solutions shown) each question with the key. rel: "score" | "answers". */
 export function resultDoc(def, r, rel, now = Date.now()) {
     const res = { pts: r.points, of: r.of, at: now };
-    if (r.withFix != null) res.fix = Math.round(r.withFix * 1000) / 1000;
+    if (r.withFix != null) res.fix = Math.round(r.withFix * 1e4) / 1e4;   // Dec 10 audit: the same rounding as the teacher's page and the gradebook
     let sol = rel === "answers" ? "yes" : rel === "score" ? "none" : (def.opts || {}).sol || "yes";
     if (rel == null && solHeld(def, now)) { sol = "none"; if (((def.opts || {}).sol || "yes") !== "no") res.later = 1; }
     if (sol !== "none") {

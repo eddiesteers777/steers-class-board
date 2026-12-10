@@ -47,13 +47,15 @@ export const size = (entry) => (entry && Array.isArray(entry.o) ? entry.o.reduce
 
 /** The strokes on the pad after the first `upto` log entries (undo and clear work as they do on the pad). */
 export function strokesAt(ops, upto = Infinity) {
-    let strokes = []; const hist = [];
-    (ops || []).slice(0, upto).forEach((op) => {
-        if (op.s) { hist.push(strokes); strokes = strokes.concat([op.s]); }
-        else if (op.x) { if (!strokes.length) return; hist.push(strokes); strokes = []; }
-        else if (op.u) { if (hist.length) strokes = hist.pop(); }
-    });
-    return strokes;
+    // Dec 10 audit: one pass (it copied the whole list on every stroke, so a huge log could freeze the teacher's replay).
+    // hist holds a length for a stroke (undo cuts back to it) or the cleared list for a clear (undo brings it back).
+    let strokes = []; const hist = [], list = ops || [], n = Math.min(list.length, upto);
+    for (let j = 0; j < n; j++) { const op = list[j];
+        if (op.s) { hist.push(strokes.length); strokes.push(op.s); }
+        else if (op.x) { if (!strokes.length) continue; hist.push(strokes); strokes = []; }
+        else if (op.u) { if (!hist.length) continue; const h = hist.pop(); if (typeof h === "number") strokes.length = h; else strokes = h; }
+    }
+    return strokes.slice();
 }
 /** How many log entries have happened by time t (ms from the first touch). */
 export const countAt = (ops, t) => { let n = 0; while (n < (ops || []).length && ops[n].t <= t) n++; return n; };

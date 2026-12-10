@@ -684,3 +684,6 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asCkSays{font-weight:700}
 .asCkSays[data-c="g"]{color:var(--k-ok-ink,#0F6B40)}.asCkSays[data-c="o"]{color:var(--k-warn-ink,#5A4200)}.asCkSays[data-c="r"]{color:var(--k-bad-ink,#8E1B21)}.asCkSays[data-c="e"]{color:var(--c-mute,#5b6475)}
 .asCkErr{color:var(--k-bad-ink,#8E1B21)}
+.asCkCopy .asCkNote{flex-basis:100%}
+.asCkTxt{flex-basis:100%;font:inherit;font-size:.85rem;padding:8px 10px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asCkCopy a.btn{text-decoration:none}

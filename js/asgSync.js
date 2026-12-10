@@ -6,9 +6,9 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=39";
+import * as C from "./assignCore.js?v=40";
 import { namesOnly } from "./acapAssign.js?v=19";
-import { shortNames } from "./vaultCore.js?v=78";
+import { shortNames } from "./vaultCore.js?v=79";
 import * as E from "./extTest.js?v=3";
 
 const shortOf = (rosters, p) => shortNames(((rosters || {})[p] || []).filter(Boolean));
@@ -44,7 +44,11 @@ export async function sendToProgress(io, d, rows, rosters) {
     d.res = { n: rows.length, started: started.length, done: C.isTest(d.type) ? rows.filter((r) => r.done).length : started.filter((r) => r.grade >= 1).length,
         avg: started.length ? started.reduce((s, r) => s + r.grade, 0) / started.length : null, at: Date.now(), sig: sigOf(rows),
         rows: rows.map((r) => ({ key: r.key, per: r.per, ni: r.ni, nm: r.nm, g: Math.round(r.grade * 1e4) / 1e4, c: Math.round(r.complete * 1e4) / 1e4, s: r.started ? 1 : 0, after: r.after != null ? Math.round(r.after * 1e4) / 1e4 : null, b: r.before != null ? Math.round(r.before * 1e4) / 1e4 : null, fx: r.withFix != null ? Math.round(r.withFix * 1e4) / 1e4 : null })) };
-    await io.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d)));
+    // Onto the newest copy (Dec 10 audit: a tap during the reads above, like Pause or a hand-set score, was saved over).
+    // io.latest(d) gives the page's live copy; without it, read the assignment again.
+    const cur = (io.latest ? io.latest(d) : await io.get("asg/a_" + d.id)) || d; if (cur !== d) cur.res = d.res;
+    if (cur.removed) return d;
+    await io.save("asg/a_" + d.id, JSON.parse(JSON.stringify(cur)));
     return d;
 }
 
