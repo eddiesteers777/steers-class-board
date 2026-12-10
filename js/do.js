@@ -16,12 +16,12 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=29";
+import * as V from "./vaultCore.js?v=78";
+import * as C from "./assignCore.js?v=30";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
-import { answerBox } from "./answerBox.js?v=9";
+import { answerBox } from "./answerBox.js?v=10";
 import { createStudentPad } from "./studentPad.js?v=4";
 import * as W from "./padWork.js?v=1";
 import { calcBox } from "./stuCalc.js?v=1";

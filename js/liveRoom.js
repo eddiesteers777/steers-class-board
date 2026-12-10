@@ -19,9 +19,9 @@
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
 ========================================== */
-import * as V from "./vaultCore.js?v=77";
+import * as V from "./vaultCore.js?v=78";
 import * as CK from "./choiceKey.js?v=1";
-import * as F from "./acapFormats.js?v=3";
+import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
@@ -2122,7 +2122,7 @@ function fbWatch() {
 }
 function fkEnsure() {
     if (FK || fkLoading) return; fkLoading = true;
-    Promise.all([import("./fluencyKeep.js?v=2"), import("./factCore.js?v=1")]).then(([m, f]) => {
+    Promise.all([import("./fluencyKeep.js?v=3"), import("./factCore.js?v=1")]).then(([m, f]) => {
         FX = f; fkLoading = false;
         FK = m.createKeeper({ store: A.store(), rooms: A.store().rooms, periods: () => null, onChange: fbChanged, onErr: (msg) => { note = msg; fbChanged(); } });
         fbChanged();
