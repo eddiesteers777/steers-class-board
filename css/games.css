@@ -1077,3 +1077,5 @@ div.gpset{cursor:default}
 .vrrevans2>.vrlab{margin:0 0 4px;color:var(--c-ink,#14213D);opacity:.75}
 .vrrevans2 .vrqfull{display:none}
 .vrrevans2 .vrqbody{margin:0;padding:8px;border-left:0;background:color-mix(in srgb,var(--c-surface,#fff) 70%,transparent);border-radius:10px}
+.vrqbody.vrredoans{margin:0 0 4px;padding:0;border-left:0}
+.vrredoans .lnname{cursor:default}
