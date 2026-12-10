@@ -20,6 +20,12 @@ t("and the near misses stay wrong", () => {
         ["x = 3, y = 2", "(2, 3)"], ["3 to 2", "2:3"], ["6 to 17", "17 to 6"], ["−3, −7, 0, 4", "−7, −3, 0, 4"], ["3(8y + 6)", "6(4y + 3)"], ["y = 5", "x = 5"], ["10", "10i"]]
         .forEach(([typed, key]) => assert.ok(!sameAnswer(typed, key), typed + " is not " + key));
 });
+t("word answers match with or without hyphens and spaces (Dec 10)", () => {
+    [["non linear", "non-linear"], ["nonlinear", "Non-linear"], ["Non Linear", "non-linear"], ["non-linear", "Nonlinear"], ["y intercept", "y-intercept"], ["nonproportional", "non-proportional"]]
+        .forEach(([typed, key]) => assert.ok(sameAnswer(typed, key), typed + " for " + key));
+    [["linear", "non-linear"], ["proportional", "non-proportional"], ["x - y", "xy"], ["x-3", "x3"], ["non-linear", "linear"]]
+        .forEach(([typed, key]) => assert.ok(!sameAnswer(typed, key), typed + " is not " + key));
+});
 t("every bank answer matches itself, with and without its list", () => items.forEach((x) => {
     assert.ok(sameAnswer(x.a, x.a, x.also, null, wrongOf(x)), x.id);
     if (ACC[x.id]) assert.ok(sameAnswer(x.a, x.a, x.also, ACC[x.id], wrongOf(x)), x.id + " with list");
