@@ -521,3 +521,49 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asKind,.asKind:not(.on){flex:0 0 auto;min-height:40px;padding:7px 16px;border-radius:999px;justify-content:center;align-items:center}
 .asKind b{font-size:.98rem}
 .asKind:not(.on)>b{margin:0}
+/* Dec 10: a test given in another app (Magma Math and the like): the app box, the results panel and the printout */
+.asExtApp{font-family:var(--display);font-size:1.5rem;color:#F2B33D;line-height:1.15}
+.asExtPanel{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:16px;padding:12px 14px;margin:0 0 14px;display:flex;flex-direction:column;gap:10px}
+.asExtHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.asExtHead h3{margin:0;font-size:1rem}
+.asExtHead small{color:var(--c-mute)}
+.asExtLoad{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.asExtFile{cursor:pointer;display:inline-flex;align-items:center}
+.asExtLoad .asExtPaste{flex:1 1 220px;height:44px;min-height:44px;max-height:200px;box-sizing:border-box;font:inherit;font-size:.88rem;border:1.5px solid var(--c-line);border-radius:10px;padding:8px 10px;background:var(--c-surface,#fff);color:var(--c-ink);resize:vertical}
+.asExtMsg{color:var(--c-ink)}
+.asExtOdd{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:var(--k-warn-bg,#FFF6DF)}
+.asExtOddRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.9rem}
+.asExtOddRow span{min-width:10em;font-weight:600}
+.asExtOddRow select{font:inherit;font-size:.88rem;padding:4px 6px;border-radius:8px;border:1px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
+.asExtWrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.asExtGrid{border-collapse:separate;border-spacing:3px;font-size:.88rem}
+.asExtGrid th{font-weight:700;color:var(--c-mute);text-align:center;padding:2px 4px}
+.asExtGrid th.asExtName{text-align:left;color:var(--c-ink);white-space:nowrap;padding-right:10px;position:sticky;left:0;background:var(--c-surface,#fff);z-index:1}
+.asExtGrid tr.blank th.asExtName{color:var(--c-mute);font-weight:500}
+.asExtC{width:36px;height:34px;border-radius:8px;border:1px solid var(--c-line);background:var(--k-sub,#EEF1F6);color:var(--c-mute);font:inherit;font-weight:800;cursor:pointer;padding:0}
+.asExtC[data-v="1"],.asExtSw[data-v="1"]{background:var(--k-ok-bg,#DDF3E7);color:var(--k-ok-ink,#0F6B40);border-color:transparent}
+.asExtC[data-v="0"],.asExtSw[data-v="0"]{background:var(--k-bad-bg,#FBE1E3);color:var(--k-bad-ink,#8E1B21);border-color:transparent}
+.asExtSw[data-v=""]{background:var(--k-sub,#EEF1F6)}
+.asExtC:focus-visible{outline:3px solid var(--s-acc,#1B4FBF);outline-offset:1px}
+.asExtPct{font-weight:700;text-align:right;padding-left:8px;white-space:nowrap}
+.asExtKey{margin:0}
+.asExtFoot{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:620px){.asExtC{width:32px;height:32px}.asExtGrid th.asExtName{max-width:7.5em;overflow:hidden;text-overflow:ellipsis}}
+.asPrint{display:none}
+@media print{
+  @page{margin:.6in}
+  body.asPrinting>*:not(#asPrint){display:none!important}
+  body.asPrinting{background:#fff!important}
+  body.asPrinting .asPrint{display:block;color:#000;font-family:"Instrument Sans",Arial,sans-serif;font-size:12pt}
+  .asPrHead h1{font-size:18pt;margin:0 0 4pt}
+  .asPrName{margin:8pt 0 2pt;font-size:12pt}
+  .asPrSub{margin:0 0 12pt;color:#444;font-size:10pt}
+  .asPrQs{padding-left:24pt;margin:0}
+  .asPrQ{margin:0 0 22pt;break-inside:avoid;page-break-inside:avoid}
+  .asPrint:not(.key) .asPrQ{min-height:1.5in;margin-bottom:10pt}
+  .asPrint.key .asPrQ{margin:0 0 6pt}
+  .asPrCh{margin:6pt 0 0;padding-left:20pt}
+  .asPrCh li{margin:2pt 0}
+  .asPrStd{color:#555}
+  .asPrint svg{max-width:3.2in;height:auto}
+}
