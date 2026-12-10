@@ -158,12 +158,19 @@ export const isFresh = (i) => +i >= FRESH;
 export const freshOn = (skill) => !!(skill && (skill.gen || []).length && skill.mix !== "bank" && !(skill.pin != null && skill.pin >= 0));
 const built = new Map();
 /** The problem at index i of a skill: from its pool, or built fresh from its templates. */
+/** Dec 10: fresh problems are built on the device, so they skip cleanItem: turn the bank's § into $ here too (students
+    saw "§20"). Answers still match either way (the checker reads § as $). */
+function dollars(it) {
+    if (!it) return it;
+    const m = (v) => (typeof v === "string" ? money(v) : v), ml = (v) => (Array.isArray(v) ? v.map(m) : v);
+    return Object.assign({}, it, { q: m(it.q), a: m(it.a), ch: ml(it.ch), st: ml(it.st), al: ml(it.al) });
+}
 export function itemAt(skill, i) {
     i = +i; if (!skill || !Number.isInteger(i) || i < 0) return null;
     if (i < FRESH) return (skill.pool || [])[i] || null;
     const g = skill.gen || []; if (!g.length) return null;
     const n = i - FRESH, tid = g[n % g.length], key = tid + "|" + (skill.k || "") + "|" + n;
-    if (!built.has(key)) { if (built.size > 800) built.clear(); built.set(key, freshBuild(tid, (skill.k || "") + "|" + n)); }
+    if (!built.has(key)) { if (built.size > 800) built.clear(); built.set(key, dollars(freshBuild(tid, (skill.k || "") + "|" + n))); }
     return built.get(key);
 }
 /** Where this student's fresh problems start: their own block of 1,000 indexes. */
@@ -298,6 +305,27 @@ export function whyTally(rows, nQ) {
         if (said.length) out.push({ k, n, said });
     }
     return out;
+}
+/* ---------- Dec 10 (#15 Phase 2): "Send back, show more work" ----------
+   The teacher sends one corrections question back to a student with a note. It goes in the student's feedback doc
+   (asg/{code}/f/{guest}, which already holds the teacher's notes) as sb: { "<question>": { t: note, at, off? } }.
+   The student redoes it: one more right answer on a new problem after the send-back time clears it. Nothing is taken
+   away: points already earned stay (scores only go up). off: the teacher took it back. */
+export const SB_MAX = 200;
+export const SB_DEFAULT = "Show every step on its own line, then check again.";
+/** The latest send-back per question across a student's devices' feedback docs. */
+export function mergeSb(docs) {
+    const out = {};
+    (docs || []).forEach((x) => Object.entries((x && x.sb) || {}).forEach(([k, v]) => {
+        if (v && typeof v === "object" && +v.at > 0 && (!out[k] || +v.at > +out[k].at)) out[k] = v; }));
+    return out;
+}
+/** Question k's send-back for one student, or null: { t, at, done } (done: when it was redone, or 0 = still waiting).
+    check(i, y): is that answer right (the student's own key, or the teacher's private one). */
+export function sentBack(sb, k, log, check) {
+    const v = (sb || {})[k]; if (!v || typeof v !== "object" || v.off || !(+v.at > 0)) return null;
+    const T = +v.at, hit = (log || []).find((x) => x && +x.k === +k && (+x.at || 0) > T && +x.o !== 3 && !!check(+x.i, x.y));
+    return { t: clip(String(v.t || ""), SB_MAX), at: T, done: hit ? +hit.at : 0 };
 }
 export const passOk = (pub, code, typed) => !pub.opts.pass || String(hash("ab|" + code + "|" + String(typed || "").trim().toLowerCase())) === pub.opts.pass;
 

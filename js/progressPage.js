@@ -19,14 +19,14 @@ import * as K from "./checks.js?v=13";
 import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
 import * as AF from "./acapFormats.js?v=4";
-import { catchUp } from "./asgSync.js?v=22";
+import { catchUp } from "./asgSync.js?v=23";
 import { matchRoster } from "./progress.js?v=5";
 import { perKey } from "./profileCore.js?v=2";
 import { shortNames, mathText } from "./vaultCore.js?v=78";
 import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
-import { cleanItem as C_clean } from "./assignCore.js?v=38";
+import { cleanItem as C_clean } from "./assignCore.js?v=39";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
 import * as CC from "./cardCore.js?v=3";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores

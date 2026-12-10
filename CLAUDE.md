@@ -78,11 +78,20 @@ positions. Part letter in its own field only.
 - **Week 6 (Nov 30) is not built yet** (no data/week6.js as of Dec 4).
 - **Vault Raid wrong set: FIXED and live Nov 28 (7b826f8, js/vaultPick.js).**
   Eddie to confirm on the Chromebook that 5th period opens on a 7th Grade set.
-- Queue: sign-in popup second-try bug, ~8-sec board first paint, DESIGN.md check.
+- Old queue, all done (checked Dec 10): sign-in popup first-try fix LIVE Dec 4
+  (QUEUE #147; Eddie to confirm on the Chromebook); board first paint fixed Dec 6
+  (slides kept on the device; `?signincheck` shows timings); DESIGN.md check done Dec 6.
+- Test → corrections audit (Dec 10): all 15 findings handled and LIVE except #14
+  (recommended leave). #15 Phase 1 (What went wrong? + real-work check) and Phase 2
+  (Send back, show more work) LIVE. Phase 3 (Claude reads a student's work,
+  teacher-side only) approved Dec 10. Scores on corrections live in each
+  student's own asg/{code}/r/{guest}, never the public doc (#10).
+- The deploy workflow runs `firebase deploy --only firestore:rules` on every push
+  to main: any firestore.rules change goes live with "push it" — say so first.
 - Bell times stored Nov 16 with gaps — do NOT clear the "1 of 18 changed,
   NOT re-checked" notice without Eddie's say-so.
-- YouTube / music panel (approved Nov 23, not built): paste a link or pick a
-  saved instrumental; full video panel OR minimised corner bar. Apple Music /
+- YouTube / music panel: LIVE since Nov 24 (player, saved library, Spotlight Music
+  button). Search waits on Eddie's YouTube Data API key (QUEUE #44). Apple Music /
   Spotify playback and Bluetooth / AirPlay mirroring cannot be built into a website.
 - Desmos Trial Key: personal non-commercial / 90-day internal trial only; selling
   AnchorBoard counts as commercial and needs a paid plan or written addendum first.

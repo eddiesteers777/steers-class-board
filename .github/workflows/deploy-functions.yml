@@ -1,6 +1,7 @@
 name: Deploy functions
 
-# Run by hand (Actions > Deploy functions > Run workflow). Deploys functions/ (readNames: Claude
+# Run by hand (Actions > Deploy functions > Run workflow). Deploys functions/ (checkWork: Claude reads
+# a student's work for the teacher; readNames: Claude
 # reads the name box on scanned papers). It is not part of every push because it needs the Blaze
 # plan and the ANTHROPIC_API_KEY secret in Google Secret Manager first (see functions/index.js).
 on:
