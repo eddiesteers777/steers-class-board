@@ -96,4 +96,17 @@ assert.equal(C.publicDoc(Object.assign({}, test, { fixCode: "" }), {}, "u").fx, 
     // #13: 57.5% shows 58%
     assert.equal(C.pct(0.575), "58%"); assert.equal(C.pct(0.285), "29%"); assert.equal(C.pct(0.5749), "57%"); assert.equal(C.pct(2 / 3), "67%");
 }
+// Dec 10 (test audit #8): late credit uses the server's time on an answer, not the Chromebook's clock
+{
+    const due = Date.UTC(2026, 11, 10, 15), def = { due, late: [{ at: due + 864e5, pct: 50 }] }, credit = C.creditOf(def);
+    const backdated = { i: 0, y: "4", at: due - 864e5, st: { seconds: Math.floor((due + 3600e3) / 1000), nanoseconds: 0 } };
+    assert.equal(C.ansTime(backdated), due + 3600e3, "server time wins");
+    assert.equal(credit(C.ansTime(backdated)), 0.5, "saved an hour after the due time: late credit, whatever the clock said");
+    assert.equal(C.ansTime({ at: 123 }), 123, "older answers keep the device time");
+    assert.equal(C.ansTime({ at: 5, st: { toMillis: () => 99 } }), 99, "a Firestore Timestamp");
+    assert.equal(C.ansTime(null), 0);
+    const sk = [{ k: "a", w: 10, pin: -1, pool: [{ q: "2 + 2", a: "4" }] }];
+    const sc = C.testScore(sk, { 0: backdated }, () => true, credit, null);
+    assert.equal(sc.points, 5, "the test score uses it");
+}
 console.log("fix ahead ok");

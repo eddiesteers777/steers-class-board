@@ -347,6 +347,14 @@ export function lateTiers(def) {
     return (Array.isArray(def.late) ? def.late : []).filter((x) => x && x.pct !== "" && x.pct != null && Number.isFinite(+x.pct) && +x.at > due)
         .map((x) => ({ at: +x.at, pct: Math.max(0, Math.min(100, Math.round(+x.pct))) })).sort((a, b) => a.at - b.at).slice(0, 5);
 }
+/** Dec 10 (test audit #8): when an answer was saved. The server's own time (st, set by Firestore when the save arrives)
+    when there is one, so a Chromebook clock set back doesn't earn on-time credit; else the device's time (answers saved
+    before Dec 10, and paper or other-app results). */
+export function ansTime(a) {
+    if (!a) return 0; const s = a.st;
+    const ms = s ? (typeof s.toMillis === "function" ? s.toMillis() : s.seconds != null ? s.seconds * 1000 + Math.floor((+s.nanoseconds || 0) / 1e6) : +s || 0) : 0;
+    return ms > 0 ? ms : (+a.at || 0);
+}
 /** credit(t): 1 on time (or with no time), the late tier's share after the due time, 0 after the last late date. */
 export function creditOf(def) {
     const due = +(def && (def.due0 || def.due)) || 0, tiers = lateTiers(def);
@@ -391,7 +399,7 @@ export function testScore(skills, ans, check, credit, ov) {
     let w = 0, got = 0, answered = 0; const parts = skills.map((sk, k) => {
         const a = (ans || {})[k], wt = +sk.w || 1, y = a ? String(a.y || "") : "", ok = !!(a && y && check(k, +a.i, y));
         const set = ov && ov[k] != null && ov[k] !== "" && Number.isFinite(+ov[k]) ? Math.max(0, Math.min(wt, +ov[k])) : null;
-        const pts = set != null ? set : ok ? wt * (credit ? credit(a.at) : 1) : 0;
+        const pts = set != null ? set : ok ? wt * (credit ? credit(ansTime(a)) : 1) : 0;
         w += wt; got += pts; if (y) answered++;
         return { i: a ? +a.i : -1, y, ok, w: wt, pts: Math.round(pts * 100) / 100, ov: set != null };
     });
