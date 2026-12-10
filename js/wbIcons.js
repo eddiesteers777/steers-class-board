@@ -15,6 +15,8 @@ const P = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
+    // Dec 10: put the problem's words on the whiteboard (a line of text with an arrow out of the card)
+    lift: '<rect x="3" y="4" width="11" height="13" rx="2"/><path d="M6 9h5M6 12.5h3"/><path d="M13 14h8M18 11l3 3-3 3"/>',
     doc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     // board marks (Dec 9): the Mark tool, then circle, underline, box and highlight
     mark: '<path d="M9 12.2h6"/><path d="M18.6 7.6C16.4 5 12.4 4.4 8.6 5.6 4.6 6.9 2.8 10 4 13.4c1.3 3.4 5.8 5.2 10.2 4.4 4.4-.8 6.6-3.9 5.6-7.4"/>',
