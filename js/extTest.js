@@ -18,8 +18,12 @@
 
 /** What a missed question shows as the student's answer (never a real answer, so it is never counted right). */
 export const MISS = "Missed in the other app";
+export const MISS_PAPER = "Missed on the paper test";
 export const isExt = (def) => !!(def && def.ext && typeof def.ext === "object");
-export const appName = (def) => String((def && def.ext && def.ext.app) || "").trim().slice(0, 40) || "another app";
+export const appName = (def) => (isPaper(def) ? "paper" : String((def && def.ext && def.ext.app) || "").trim().slice(0, 40) || "another app");
+/** Dec 10: a test printed from here, taken on paper and scanned back in (js/paperScan.js). def.ext.via = "paper";
+    def.ext.pr = the print runs (layout, periods, printed names); each saved row may carry y: the letter bubbled per question. */
+export const isPaper = (def) => !!(def && def.ext && typeof def.ext === "object" && def.ext.via === "paper");
 
 /** The problem everyone gets for each question: the picked one, else the first in the pool (-1 when the pool is empty). */
 export function extPicks(def) {
@@ -124,7 +128,9 @@ export function extEntries(def) {
             if (!(r.ni >= 0) && !r.nm) return;
             const ans = {}, at = +g.at || 0;
             (def.skills || []).forEach((sk, k) => { const v = (r.ok || [])[k], it = (sk.pool || [])[picks[k]];
-                if (v === 1 && it) ans[k] = { i: picks[k], y: String(it.a), at }; else if (v === 0) ans[k] = { i: picks[k], y: MISS, at }; else ans[k] = { i: picks[k], y: "", at }; });
+                // Dec 10: a bubbled paper answer keeps the choice the student picked, so corrections can show it
+                const L = Array.isArray(r.y) ? String(r.y[k] || "") : "", ci = "ABCDE".indexOf(L), mine = it && L && ci >= 0 && it.ch && it.ch[ci] != null ? String(it.ch[ci]) : "";
+                if (v === 1 && it) ans[k] = { i: picks[k], y: String(it.a), at }; else if (v === 0) ans[k] = { i: picks[k], y: mine && mine !== String(it.a) ? mine : isPaper(def) ? MISS_PAPER : MISS, at }; else ans[k] = { i: picks[k], y: "", at }; });
             out.push({ id: "ext-" + per + "-" + (r.ni >= 0 ? r.ni : String(r.nm).toLowerCase().replace(/[^a-z0-9]+/g, "_")), data: { per, ni: r.ni >= 0 ? r.ni : -1, nm: r.nm || "", ans, done: true, at, sub: at, ext: 1 } });
         });
     });
