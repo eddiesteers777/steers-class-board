@@ -1072,3 +1072,8 @@ div.gpset{cursor:default}
 .vrpanel .gpok.vrcount{min-height:40px;font-size:.85rem;padding:6px 14px}
 .vrawork img{max-height:240px;object-fit:contain}
 .vrlab{font:inherit;font-size:.8rem;font-weight:600;border:0;background:none;padding:2px 0;margin:0;text-align:left;cursor:pointer;max-width:100%;text-decoration:underline dotted;text-underline-offset:3px}
+/* Dec 10: the answers to the question on the board, inside the go-over box on the Remote */
+.vrrevans2{border-top:1px solid color-mix(in srgb,var(--amber,#F2B33D) 45%,transparent);padding-top:6px;margin-top:2px}
+.vrrevans2>.vrlab{margin:0 0 4px;color:var(--c-ink,#14213D);opacity:.75}
+.vrrevans2 .vrqfull{display:none}
+.vrrevans2 .vrqbody{margin:0;padding:8px;border-left:0;background:color-mix(in srgb,var(--c-surface,#fff) 70%,transparent);border-radius:10px}
