@@ -60,14 +60,35 @@ export const FIX_NEW = { fixNeed: 4, back: 0.5 };                  // spec 3.4: 
      st    "wait" (not started yet) · "go" · "pause" · "end"
      fz    screens frozen (the work stays in view but can't be touched)
      pace  how far students may go: tests, the first `pace` questions; practice, the first `pace` skills (0 = no limit)
+     ended (Dec 10, test audit #9) other periods whose session was ended: they stay on "Class is over" while the teacher
+           runs another period, until the teacher runs that period again or turns live off there
    Students' pages follow it on the same listener they already have on asg/{code}; nothing else is read. */
 export const LIVE_STATES = ["wait", "go", "pause", "end"];
 export function liveClean(l) {
     if (!l || typeof l !== "object" || !l.per || !LIVE_STATES.includes(l.st)) return null;
-    return { per: String(l.per).slice(0, 12), st: l.st, fz: !!l.fz, pace: Math.max(0, Math.min(200, Math.floor(+l.pace || 0))), at: +l.at || 0 };
+    const per = String(l.per).slice(0, 12), out = { per, st: l.st, fz: !!l.fz, pace: Math.max(0, Math.min(200, Math.floor(+l.pace || 0))), at: +l.at || 0 };
+    const ended = Array.isArray(l.ended) ? [...new Set(l.ended.map((p) => String(p).slice(0, 12)))].filter((p) => p && p !== per).slice(0, 12) : [];
+    if (ended.length) out.ended = ended;
+    return out;
+}
+/** Dec 10 (test audit #9): the next live state when the teacher taps a control for period `per` (patch null = Turn off
+    live for it). A period whose session was ended stays ended when the teacher moves on to another period. */
+export function liveNext(cur, per, patch, now = Date.now()) {
+    const L = liveClean(cur), mine = L && L.per === per ? L : null, ended = new Set((L && L.ended) || []);
+    // Turn off live for an ended period that isn't the one running: reopen just that period; the running one carries on
+    if (patch === null && L && !mine) { ended.delete(per); return liveClean(Object.assign({}, L, { ended: [...ended] })); }
+    if (L && L.per !== per && L.st === "end") ended.add(L.per);
+    ended.delete(per);
+    const rest = [...ended];
+    if (patch === null) return rest.length ? liveClean({ per: rest[0], st: "end", at: now, ended: rest.slice(1) }) : null;
+    return liveClean(Object.assign({}, mine || { per, st: "wait", fz: false, pace: 0 }, patch, { per, at: now, ended: rest }));
 }
 /** The live state for a student in period `per`, or null (no live controls for them). */
-export const liveFor = (pub, per) => { const l = liveClean(pub && pub.live); return l && per && l.per === per ? l : null; };
+export const liveFor = (pub, per) => {
+    const l = liveClean(pub && pub.live); if (!l || !per) return null;
+    if (l.per === per) return l;
+    return (l.ended || []).includes(per) ? { per, st: "end", fz: false, pace: 0, at: l.at } : null;
+};
 /** May a student open item j (test question in shown order, or practice skill) under this live state? */
 export const livePaced = (l, j) => !l || !l.pace || j < l.pace;
 export const CALCS = [{ v: "", label: "No calculator" }, { v: "basic", label: "Basic calculator" }, { v: "sci", label: "Scientific calculator" }];

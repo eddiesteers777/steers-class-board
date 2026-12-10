@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=34";
+import * as C from "./assignCore.js?v=35";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
@@ -1182,10 +1182,10 @@ export async function mountAssign() {
     /** Dec 5 (spec 3.6: Magma's START / PAUSE / END, Freeze student screens, Pace students). For one period at a time
         (S.period). Each tap saves the assignment once; students' pages follow on the listener they already have. */
     function liveBar(d, pers) {
-        const box = el("div", "asLive"), L = C.liveClean(d.live), mine = L && L.per === S.period ? L : null, n = d.skills.length;
+        const box = el("div", "asLive"), L = C.liveClean(d.live), mine = C.liveFor({ live: L }, S.period), n = d.skills.length;   // Dec 10: an ended period shows as ended
         // Dec 6 (glitch audit #7): the buttons used to wait for three saves before they changed, so a tap looked ignored.
         // Now the bar changes at once and the save follows.
-        const set = (patch) => { d.live = patch === null ? null : Object.assign({}, mine || { per: S.period, st: "wait", fz: false, pace: 0 }, patch, { per: S.period, at: Date.now() }); draw(); saveDef(d); };
+        const set = (patch) => { d.live = C.liveNext(d.live, S.period, patch); draw(); saveDef(d); };   // Dec 10 (test audit #9): ended periods stay ended
         const head = el("div", "asLiveHead");
         head.append(el("b", null, "Live class"), el("small", null, mine ? { wait: "Students see \"Wait for your teacher\"", go: "Students are working", pause: "Paused: students see \"Eyes up here\"", end: "Ended: students see \"Class is over\"" }[mine.st] + (mine.fz ? " · screens frozen" : "") + (mine.pace ? " · paced to " + mine.pace : "")
             : L ? "Live for " + L.per + " period now" : "Run this with " + S.period + " period: start, pause, freeze screens and pace them"));
@@ -1209,6 +1209,9 @@ export async function mountAssign() {
             row.append(btn("btn ghost sm", "Turn off live", () => set(null)));
         }
         box.append(row);
+        // Dec 10 (test audit #9): periods whose session was ended stay on "Class is over" until run live again
+        const ended = ((L && L.ended) || []).concat(L && L.st === "end" ? [L.per] : []).filter((p) => p !== S.period);
+        if (ended.length) box.append(el("p", "asNote", "Ended for " + ended.join(", ") + " period" + (ended.length > 1 ? "s" : "") + ": students there see \"Class is over\". To reopen one, pick that period and tap Start again or Turn off live."));
         if (mine) box.append(el("p", "asNote", "Only " + S.period + " period follows these. " + (C.isTest(d.type) ? "Pacing counts each student's own question order." : "Pacing opens skills from the top of the list.") + " A student who reloads gets the same screen."));
         return box;
     }
