@@ -423,6 +423,8 @@ setInterval(() => {
    (3³), scientific notation (8 × 10⁵) or one box per number (6 and 7). The Remote says which one
    fits the question (V.answerKind); a student can still switch to a plain box. */
 const KINDS = [["", "Number"], ["frac", "Fraction"], ["mixed", "Mixed number"]];
+/** About how many letters a choice shows: {3/4} reads as a short fraction, a picture token counts as a long choice. */
+const plainLen = (t) => { const s = String(t || ""); return /\[\[/.test(s) ? 60 : s.replace(/\{([^{}\/]*)\/([^{}]*)\}/g, "$1$2").replace(/[§^]/g, "").length; };
 const SPECIAL = { sol: ["Choose", "✓"], mc: ["Choose", "✓"], ms: ["Select all", "✓✓"], ord: ["Order", "1 2 3"], pow: ["Exponent", "xⁿ"], sci: ["Sci. notation", "×10ⁿ"], list: ["Boxes", "□ □"] };
 const SOLS = ["One solution", "No solution", "Infinitely many solutions"];
 function answerBox(kind, options) {
@@ -473,22 +475,27 @@ function answerBox(kind, options) {
         const c = btn("pachoice", listy ? null : label, () => {
             if (many) { const at = tapped.indexOf(k); if (at >= 0) tapped.splice(at, 1); else tapped.push(k); marks(); return; }
             choice = label; [...choiceEl.children].forEach((x) => { const on = x === c; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
+            if (sk === "mc" && mode !== "mc") { mode = "mc"; show(); }   // back from the typed box (a circled answer) to the choices
         });
         if (listy) { c.append(el("b", "pachl", "ABCDE"[k]), mathEl("span", "pacht", label)); c.setAttribute("aria-label", "ABCDE"[k] + ": " + label); }
         if (sk === "ms") c.setAttribute("role", "checkbox"); else if (sk === "ord") c.setAttribute("aria-pressed", "false"); else c.setAttribute("role", "radio");
         if (sk !== "ord") c.setAttribute("aria-checked", "false"); choiceEl.append(c);
     });
+    // Dec 10: multiple choice sits full width under the question too, laid out by how long the choices are (fitQ picks the columns).
+    if (listy) { const len = Math.max(...options.map((o) => plainLen(o))); choiceEl.dataset.len = len <= 14 ? "s" : len <= 44 ? "m" : "l"; }
     const help = many ? el("p", "pamany", sk === "ms" ? "Tap every one that is true. Tap again to undo." : "Tap the steps in order: first step first. Tap again to undo.") : null;
     const first = () => mode === "" ? text : mode === "mixed" ? whole : mode === "frac" ? top : mode === "list" ? boxes[0] : mode === "sol" || mode === "mc" || mode === "ms" || mode === "ord" ? choiceEl.firstChild : base;
     function show() {
         field.textContent = ""; field.classList.toggle("choices", mode === "sol" || mode === "mc" || many);
         if (mode === "") { field.append(text); if (syms.childNodes.length) field.append(syms); }
-        else if (mode === "sol" || mode === "mc") field.append(choiceEl);
+        else if (mode === "sol") field.append(choiceEl);
+        else if (mode === "mc") { /* the choices sit under the question (wide), see box.wide */ }
         else if (mode === "ms" || mode === "ord") field.append(help);   // the choices go under the question (wide), see box.wide
         else if (mode === "pow" || mode === "sci") field.append(powEl);
         else if (mode === "list") field.append(listEl);
         else { field.append(sign); if (mode === "mixed") field.append(whole); field.append(frac); }
         [...tabs.children].forEach((b) => { const on = b.dataset.k === mode; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+        field.hidden = mode === "mc"; wrap.classList.toggle("mc", mode === "mc");
     }
     kinds.forEach(([k, n]) => {
         const b = btn("patab", null, () => { mode = k; show(); first().focus(); });
@@ -502,12 +509,17 @@ function answerBox(kind, options) {
     wrap.append(tabs, field); show();
     return {
         el: wrap,
-        wide: many ? choiceEl : null,
+        wide: listy ? choiceEl : null,
         focus() { first().focus(); },
         /** Put an answer read from the work pad into the box: into the fraction or exponent boxes when it fits them, otherwise the plain box. */
         fill(t) {
             t = String(t || "").trim(); if (!t || many) return;
             let m;
+            if (sk === "mc") {   // a circled letter or choice picks that choice
+                const norm = (x) => String(x).toLowerCase().replace(/\s+/g, "").replace(/[−–]/g, "-");
+                const k = /^[a-e]$/i.test(t) ? "ABCDE".indexOf(t.toUpperCase()) : options.findIndex((o) => norm(o) === norm(t));
+                if (k >= 0 && choiceEl.children[k]) { choiceEl.children[k].click(); return; }
+            }
             if ((mode === "frac" || mode === "mixed") && (m = /^(-?)(?:(\d+) )?(\d+)\/(\d+)$/.exec(t))) { if (neg !== !!m[1]) sign.click(); whole.value = m[2] || ""; top.value = m[3]; bot.value = m[4]; if (m[2] && mode === "frac") { mode = "mixed"; show(); } return; }
             if (mode === "pow" && (m = /^(-?[\da-z.]+)\^(-?\d+)$/i.exec(t))) { base.value = m[1]; exp.value = m[2]; return; }
             if (mode === "list") { const parts = t.split(/\s*(?:,|and|&)\s*|\s+/).filter(Boolean); if (parts.length === count) { boxes.forEach((b, i) => { b.value = parts[i]; }); return; } }
@@ -1094,19 +1106,26 @@ function questionView(card) {
     // The question and answer sit in a slim card on top; the work pad takes the rest of the screen.
     card.classList.add("qview"); document.body.classList.add("qmode");
     const need = !!(ST.room && ST.room.work);
-    const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
+    const qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
     top.append(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" }));
     if (q.md && !ex && !m.redo) top.append(el("span", "pchip pmed m" + q.md, MEDAL[q.md][0] + " " + MEDAL[q.md][1]));
     if (q.c) top.append(el("span", "pchip", q.c + (ex ? " · " + (ex.i + 1) + " of " + ex.of : "")));
     top.append(qTools(m));
     { const say = RA.speakBtn(() => ({ q: q.t, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }   // read the problem out loud
-    left.append(top, mathEl("p", "pq", q.t), RA.esLine(q.t, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
+    const qp = mathEl("p", "pq", q.t);
+    left.append(top, qp, RA.esLine(q.t, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
     // Step help after a miss: the steps so far sit under the question while they work.
     const sf = !ex && !m.redo && m.fb && m.fb.step && m.fb.q === q.n ? m.fb : null;
     if (sf) left.append(stepStrip(sf));
     const right = el("div", "pqright");
     const f = el("form", "pform ans"), box = answerBox(q.f || "", q.ch); ST.box = box;
-    if (box.wide) left.append(box.wide);   // select all / order the steps: long choices read better full width under the question
+    if (box.wide) {
+        qc.classList.add("wch");
+        // A graph or table at the end of the problem goes beside the choices, so the card stays short on a wide screen.
+        const figs = qp.querySelectorAll(":scope > .fig"), fig = figs.length === 1 ? figs[0] : null; let after = fig && fig.nextSibling;
+        while (after && after.nodeType === 3 && !after.textContent.trim()) after = after.nextSibling;
+        if (fig && !after) { const row = el("div", "pqfig"); row.append(fig, box.wide); left.append(row); } else left.append(box.wide);
+    }   // choices read better full width under the question (Dec 10: multiple choice too)
     const go = el("button", "pbtn go", "Submit"); go.type = "submit";
     // Two misses in a row: a short wait before the next answer, to look over the work.
     const cool = () => Math.ceil(((+m.cd || 0) - Date.now()) / 1000);
@@ -1134,7 +1153,7 @@ function questionView(card) {
     if (sf) { const sb = left.querySelector(".pstepbar"); if (sb) sb.append(btn("pbtn ghost small pskip", "Skip it", () => { if (ST.sentQ === q.n) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" }, img: pad.image(), iq: q.n, it: Date.now() }); })); }
     if (!ST.err && ST.nkMsg && Date.now() - ST.nkMsg.at < 15000) ST.err = ST.nkMsg.why;
     note(right);
-    qc.append(left, right); card.append(qc);
+    qc.append(left, right); card.append(qc); fitQ();
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(q.n);
     host.append(el("p", "ptag", need ? "Show your work here (needed to submit)" : "Show your work here"));
     card.append(host); pad.mount(host);
@@ -1142,6 +1161,41 @@ function questionView(card) {
     const rw = ST.room && ST.room.rw, withWork = !!(rw && q.n === 100000 + (+rw.k || 0)); pad.setBg(withWork ? rw : null);
     if (withWork) teacherTag(host, need);
 }
+/* Dec 10: the whole question fits on the screen with no scrolling: the problem, every choice and Submit.
+   The question card takes the room it needs, up to what leaves the work pad a usable strip, and its words get
+   a little smaller (to about two thirds) when that isn't enough. Choices go in as many columns as fit their length:
+   short ones side by side, long ones two across, one across on a phone. Runs again when the screen or the words change. */
+const COLW = { s: 120, m: 230, l: 330 };
+function fitQ() {
+    const card = document.querySelector(".pcard.qview"), qc = card && card.querySelector(".pqcard"); if (!qc || !qc.isConnected) return;
+    const ch = qc.querySelector(".pqleft .pachoices.mc"), left = qc.querySelector(".pqleft");
+    const cols = () => {
+        if (!ch || !left) return;
+        const n = ch.children.length, w = ch.clientWidth, gap = 6, minW = COLW[ch.dataset.len] || COLW.l;
+        let c = Math.max(1, Math.min(n, Math.floor((w + gap) / (minW * fitQ.z + gap))));
+        if (c < n && c > 1) c = Math.ceil(n / Math.ceil(n / c));   // even rows: 4 as 2 + 2, 5 as 3 + 2, never 3 + 1
+        ch.style.setProperty("--c", String(c));
+    };
+    const room = card.clientHeight, gap = 8;
+    if (room < 50) return;
+    // The pad keeps a good strip (190 to 240 px) when it can, and never less than 150 px. Words shrink to 88% for the good
+    // strip, and to 76% (about 12 px on a phone) before the pad gives up more room. Only a question too long even then scrolls.
+    const padGood = room < 480 ? 150 : room < 700 ? 190 : 240, capGood = Math.max(120, room - padGood - gap), capMost = Math.max(120, room - 150 - gap);
+    const aim = Math.min(capGood, Math.round(room * 0.58));
+    const fits = (h) => qc.scrollHeight <= Math.min(h, qc.clientHeight) + 1;
+    const zoom = (z) => { fitQ.z = Math.round(z * 100) / 100; qc.style.setProperty("--qz", String(fitQ.z)); cols(); };
+    qc.style.maxHeight = capGood + "px"; zoom(1);
+    while (!fits(aim) && fitQ.z > 0.88) zoom(fitQ.z - 0.04);
+    while (!fits(capGood) && fitQ.z > 0.76) zoom(fitQ.z - 0.04);
+    if (!fits(capGood)) { qc.style.maxHeight = capMost + "px"; zoom(fitQ.z); while (!fits(capMost) && fitQ.z > 0.7) zoom(fitQ.z - 0.03); }
+    if (!fitQ.ro && window.ResizeObserver) {   // the screen turned or resized, the reading font changed, a step strip came in
+        let t = 0; fitQ.ro = new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { const v = document.querySelector(".pcard.qview"), c = v && v.querySelector(".pqcard"); if (c && (c.dataset.w !== v.clientWidth + "x" + v.clientHeight || c.dataset.h !== String(c.querySelector(".pqleft").scrollHeight))) fitQ(); }); });
+    }
+    if (fitQ.ro) { fitQ.ro.disconnect(); fitQ.ro.observe(card); if (left) fitQ.ro.observe(left); }
+    qc.dataset.w = card.clientWidth + "x" + card.clientHeight; if (left) qc.dataset.h = String(left.scrollHeight);
+}
+fitQ.z = 1;
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitQ());
 /** Under the question in step help: what just happened, and what a right answer is worth now. The steps themselves pop up on the right. */
 function stepStrip(f) {
     const sp = (f.sp || []).length, fresh = ST.stepNew && Date.now() - ST.stepNew.at < 1500, b = el("div", "pstepbar" + (fresh ? " fresh" : "") + (sp ? "" : " wait"));
