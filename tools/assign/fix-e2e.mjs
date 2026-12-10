@@ -68,6 +68,8 @@ async function answer(s, it, right) {
   else if (mx && await s.$(".dform input[aria-label='Top number (numerator)']:visible")) {
     if (mx[1]) await s.click(".dform .pasign"); if (mx[2]) await s.fill(".dform input[aria-label='Whole number']", mx[2]);
     await s.fill(".dform input[aria-label='Top number (numerator)']", mx[3]); await s.fill(".dform input[aria-label='Bottom number (denominator)']", mx[4]);
+  } else if (!right && await s.$(".dform input[aria-label='Top number (numerator)']:visible")) {   // a wrong answer in a fraction box: both boxes, or the page asks for them first
+    await s.fill(".dform input[aria-label='Top number (numerator)']", "999"); await s.fill(".dform input[aria-label='Bottom number (denominator)']", "7");
   } else await s.fill(".dform input", right ? String(it.a) : "999999");
   await s.click(".dform button[type=submit]"); await s.waitForTimeout(400);
 }
