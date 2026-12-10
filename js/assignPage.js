@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=33";
+import * as C from "./assignCore.js?v=34";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
@@ -384,7 +384,7 @@ export async function mountAssign() {
             const pw = el("label", "asField"); pw.append(el("span", null, "Passcode (optional, you say it out loud)")); const pi = el("input"); pi.maxLength = 30; pi.value = o.pass || ""; pi.autocomplete = "off"; pi.oninput = () => { o.pass = pi.value.trim(); }; pw.append(pi); st.append(pw);
             st.append(chk("Mix up the question order for each student", o.shuffle, (v) => { o.shuffle = v; }));
             // Dec 9 (Eddie): corrections made with the test; each student starts theirs when they turn the test in
-            if (!d.fixId) st.append(chk("Corrections ready: students start them when they turn it in", !!o.fixAuto, (v) => { o.fixAuto = v; }));
+            if (!d.fixId) st.append(chk("Corrections ready: students start them when they turn it in (sent while this Assign page is open somewhere, like results)", !!o.fixAuto, (v) => { o.fixAuto = v; }));
             st.append(pick("Results shown", C.SHOWN, C.shownOf(d), (v) => { o.shown = v; draw(); }));
             if (C.shownOf(d) !== "none") st.append(pick("Solutions shown", C.SOLUTIONS, o.sol || "yes", (v) => { o.sol = v; }));
             const sv = C.shownOf(d);
@@ -1535,9 +1535,10 @@ export async function mountAssign() {
         const src = Object.assign({}, f, { skills: d.skills }), writes = [], now = Date.now(), hold = C.fixHold(d, now); let changed = false;
         // Dec 10: a student who took it on paper has no device on the test; their corrections go to the device they
         // open the corrections on (its entry there, same period and name)
-        const fe = E.hasPaperSome(d) ? (watchEntries(f), D.entries.get(f.id) || []) : [];
+        // Dec 10 (test audit #7): also any device the student opens the corrections on (a different Chromebook from the test)
+        watchEntries(f); const fe = D.entries.get(f.id) || [];
         const onFix = (r) => fe.filter((e) => e.data && e.data.per === r.per && r.ni >= 0 && +e.data.ni === r.ni).map((e) => e.id);
-        rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)), ready = C.fixReady(d, r, now); r = Object.assign({}, r, { ids: dev.length || !r.ids.length ? dev : onFix(r) }); const mine = who[r.key] || null, sig = JSON.stringify([mine, hold]);
+        rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)), ready = C.fixReady(d, r, now); r = Object.assign({}, r, { ids: [...new Set(dev.concat(onFix(r)))] }); const mine = who[r.key] || null, sig = JSON.stringify([mine, hold]);
             if (JSON.stringify((f.fix.who || {})[r.key] || null) !== JSON.stringify(mine)) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
             // Dec 10 (audit, batch 1): nothing goes to the device until this student's result is released
             if (ready) r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: C.fixDoc(src, mine, now, hold) }); }); });

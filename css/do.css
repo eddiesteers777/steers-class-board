@@ -134,3 +134,8 @@
 .dfixgo b{font-size:1.05rem}
 .dfixgo span{color:var(--c-mute,#4A5872)}
 .dfixgo .pbtn{align-self:flex-start;margin-top:4px}
+
+/* Dec 10 (test audit #7): a quiet text link under the test for a student on a second Chromebook */
+.dother{margin-top:14px}
+.plink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--navy,#081B45);text-decoration:underline;cursor:pointer}
+.plink:focus-visible{outline:3px solid #F2B33D;outline-offset:2px;border-radius:4px}

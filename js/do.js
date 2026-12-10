@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=33";
+import * as C from "./assignCore.js?v=34";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -142,14 +142,14 @@ function mySkills() {
     // Dec 5: corrections for a paper test: the standards they lost points on, each asking Correction Required (+ Add)
     if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlan(A, e.lost).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
     if (C.fixAhead(A)) { const mine = ST.res; if (!mine || !Array.isArray(mine.q)) return [];
-        return mine.q.map((k, j) => Object.assign({}, (mine.sk || {})[k] || A.skills[k], { kid: k, need: C.fixNeed(A), pin: mine.i[j] })).filter((sk) => sk.pool); }
+        return mine.q.map((k, j) => Object.assign({}, (mine.sk || {})[k] || A.skills[k], { kid: k, qn: (mine.n || [])[j], need: C.fixNeed(A), pin: mine.i[j] })).filter((sk) => sk.pool); }
     const mine = ((A.fix || {}).who || {})[myKey()]; if (!mine) return [];
-    return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
+    return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, qn: (mine.n || [])[j], need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
 /** This student's paper-test entry (their numbers, or the teacher's fix of them). */
 const myPaper = () => C.paperEntry(ST.A, { key: myKey(), ans: ST.me.ans || {} });
 /** A skill's name on the list: a test question for corrections of an Anchor Board test, else the skill. */
-const skTitle = (sk) => (ST.A.type === "fix" && !C.isPaper(ST.A) ? "Question " + (sk.kid + 1) : sk.name);
+const skTitle = (sk) => (ST.A.type === "fix" && !C.isPaper(ST.A) ? "Question " + (sk.qn || sk.kid + 1) : sk.name);   // Dec 10 (test audit #12): the number it had on this student's test
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
 const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
 const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk), C.creditOf(ST.A));
@@ -464,7 +464,8 @@ function testCard() {
     if (ST.q >= paceN) ST.q = Math.max(0, paceN - 1);
     const k = order[ST.q], sk = A.skills[k], it = view[k].it, ans = ST.me.ans || {};
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
-    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } keep(k, items[k]); ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
+    // Dec 10 (test audit #11): moving to another question keeps the show-work rule (keep(..., "work"))
+    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
     c.append(nav);
     const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); if (it) qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); c.append(qc);
     if (!it) return c;
@@ -479,13 +480,15 @@ function testCard() {
     c.append(f, el("p", "pnote dsaved", ST.saved === "saved" ? "Saved" : ""), errLine());
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
     const row = el("div", "prow dturn"); row.append(btn("pbtn ghost", "Turn in" + (left ? " (" + left + " blank)" : ""), () => turnIn(k, items[k]))); c.append(row);
+    // Dec 10 (test audit #7): turned it in on another Chromebook? Their corrections open here too (same name).
+    if (A.fx) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => { try { history.replaceState(null, "", location.pathname + "?c=" + A.fx); } catch (e) { /* ok */ } open(A.fx); })); c.append(p); }
     setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
     return c;
 }
 /** Save what's in the box for question k (when it changed). */
 function keep(k, i, loud) {
     if (!box) return true; const r = box.read();
-    if (r.err) { if (loud) { ST.err = r.err; draw(); } return false; }
+    if (r.err) { if (loud === true) { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before
     const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = (ST.me.ans || {})[k];
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length && JSON.stringify(pad.work()) !== JSON.stringify(WK.get(wk + "|sent") || []);
     if (dirtyWork) { WK.set(wk + "|sent", pad.work()); saveWork(wk); }
@@ -494,7 +497,7 @@ function keep(k, i, loud) {
     ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(); return true;
 }
 function turnIn(k, i) {
-    keep(k, i);
+    if (!keep(k, i, "work")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too
     const n = ST.A.skills.length, left = n - Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;
     if (!confirm(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank. Turn it in anyway? You can't change it after." : "Turn it in? You can't change it after.")) return;
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
@@ -540,7 +543,7 @@ function fixStart(c) {
     if (!ST.res) { const w = el("div", "dfixgo"); w.append(el("b", null, "Test corrections"), el("span", null, "Your corrections open when your teacher shares your test results.")); c.append(w); return; }
     if (!unsubX) unsubX = onSnapshot(doc(db, "asg", fx, "r", ST.uid), (s) => { ST.fxr = s.exists() ? s.data() : null; draw(); }, () => { ST.fxr = null; });
     const box = el("div", "dfixgo"), x = ST.fxr;
-    if (x === undefined || x === null) box.append(el("b", null, "Test corrections"), el("span", null, "Getting your corrections ready. Keep this page open."));
+    if (x === undefined || x === null) box.append(el("b", null, "Test corrections"), el("span", null, "Getting your corrections ready. Keep this page open. If it takes more than a minute, tell your teacher."));
     else if (!(x.q || []).length) box.append(el("b", null, "Nothing to correct"), el("span", null, "You got every question. Nice work."));
     else {
         const n = x.q.length; box.append(el("b", null, "Test corrections"), el("span", null, "Fix the " + (n === 1 ? "question" : n + " questions") + " you missed to raise your test score."));

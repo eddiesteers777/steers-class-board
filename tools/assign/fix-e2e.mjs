@@ -1,0 +1,176 @@
+// Test -> corrections, end to end on the Firebase emulators (Dec 10, the test-corrections audit, batches 1-3).
+// Made-up students (Ava R., Ben S., Cal T.) in 5th period. Checks: turn-in lock (#1), corrections wait for results (#2),
+// held answers (#3), hand-set scores reach corrections (#4), confirmed turn-in (#5), corrections on another Chromebook
+// (#7), show-work on Turn in (#11), corrections question numbers (#12).
+// Needs: firebase emulators (firestore 8080, auth 9099), the repo served at 127.0.0.1:5000, FIREBASE_SDK (firebase@12.1.0),
+// PLAYWRIGHT (path to the playwright package).
+// Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/fix-e2e.mjs <dir>"
+import fs from "node:fs"; import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const C = await import("../../js/assignCore.js");
+const { chromium } = require(process.env.PLAYWRIGHT);
+const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK, OUT = process.argv[2];
+const EMU = "http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents", H = { Authorization: "Bearer owner", "Content-Type": "application/json" };
+fs.mkdirSync(OUT, { recursive: true });
+const logs = [], say = (m) => console.log("• " + m);
+const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
+async function ctx(vp, tag) {
+  const c = await browser.newContext({ viewport: vp || { width: 1366, height: 900 } });
+  await c.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
+  await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
+  await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
+  const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
+  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
+  p.on("dialog", (d) => d.accept()); return p;
+}
+const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
+const get = async (path) => { const j = await fetch(EMU + "/" + path, { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };
+const txt = async (p, s) => ((await p.textContent(s).catch(() => "")) || "").replace(/\s+/g, " ").trim();
+// teacher
+const t = await ctx(null, "teacher");
+const email = "fix" + Date.now() + "@example.com";
+await fetch(EMU + "/access?documentId=" + email, { method: "POST", headers: H, body: JSON.stringify({ fields: { email: { stringValue: email }, from: { stringValue: "added" } } }) });
+await t.goto(BASE + "/__t.html?emu");
+const uid = await t.evaluate(async (email) => {
+  const { auth, db } = await import("/js/firebase.js");
+  const A = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
+  const cr = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "fx" + Date.now(), email, email_verified: true, name: "Test Teacher" })));
+  await F.setDoc(F.doc(db, "teacher/" + cr.user.uid + "/rosters/all"), { periods: { "1st": [], "2nd": [], "4th": [], "5th": ["Ava R.", "Ben S.", "Cal T."], "6th": [] }, at: Date.now() });
+  return cr.user.uid;
+}, email);
+async function build(shownNone, keepWork) {
+await t.goto(BASE + "/assign.html?emu&pack=calera");
+await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
+await t.click("#newBtn"); await t.waitForTimeout(500);
+await t.selectOption(".asWho select", "7th").catch((e) => say("class select: " + e.message.split("\n")[0]));
+await t.click(".asKind:has-text('Test')"); await t.waitForTimeout(400);
+const fixBox = t.locator("label:has-text('Corrections ready') input"); if (await fixBox.count() && !(await fixBox.isChecked())) await fixBox.check();
+const work = t.locator("label:has-text('show their work') input"); if (await work.count() && await work.isChecked() !== !!keepWork) { if (keepWork) await work.check(); else await work.uncheck(); }
+if (shownNone) { const sel = t.locator("label:has-text('Results shown') select").first(); say("results-shown select: " + (await sel.count())); const opts = await sel.locator("option").evaluateAll((o) => o.map((x) => x.value + "=" + x.textContent)); say("options " + opts.join(" | ")); await sel.selectOption("none"); await t.waitForTimeout(300); }
+for (const s of shownNone ? ["7.6"] : ["7.4", "7.5"]) { await t.waitForSelector(".asBRight .asStd:has-text('" + s + "') button:has-text('Add')", { timeout: 20000 }); await t.click(".asBRight .asStd:has-text('" + s + "') button:has-text('Add')"); await t.waitForTimeout(300); }
+await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(3000);
+const idx = (await get("teacher/" + uid + "/asg/index")).list;
+const testE = idx.filter((x) => x.type === "test").sort((a, b) => (b.at || 0) - (a.at || 0)).find((x) => !BUILT.has(x.id)), fixE = idx.find((x) => x.type === "fix" && !BUILT.has(x.id));
+BUILT.add(testE.id); if (fixE) BUILT.add(fixE.id);
+const def = await get("teacher/" + uid + "/asg/a_" + testE.id);
+say("built test " + testE.code + ": shown " + def.opts.shown + ", fixCode " + def.fixCode + ", due " + def.due + ", skills " + def.skills.map((x) => x.std).join(","));
+return { testE, fixE, def };
+}
+const BUILT = new Set();
+// students
+async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await s.goto(BASE + "/do.html?emu&c=" + code); await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')"); return s; }
+async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
+async function answer(s, it, right) {
+  const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);
+  if ((await s.$$(".pachoice")).length) await s.click(".pachoice >> nth=" + it.ch.indexOf(want)); else await s.fill(".dform input", right ? String(it.a) : "999999");
+  await s.click(".dform button[type=submit]"); await s.waitForTimeout(400);
+}
+async function take(s, def, rights, turn) {
+  await s.waitForSelector(".dq[data-k]", { timeout: 20000 });
+  for (let k = 0; k < rights.length; k++) { if (rights[k] == null) continue; await goTo(s, k); const i = +(await s.getAttribute(".dq", "data-i")); await answer(s, C.itemAt(def.skills[k], i), rights[k]); }
+  if (turn) { await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }); }
+}
+const idOf = async (code, ni, done) => { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); const d = (L.documents || []).find((d) => { const v = unv({ mapValue: { fields: d.fields } }); return v.ni === ni && (done == null || !!v.done === done); }); return d ? d.name.split("/").pop() : ""; };
+const entries = async (code) => { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); return (L.documents || []).map((d) => unv({ mapValue: { fields: d.fields } })); };
+const CHECK = []; const ok = (name, pass, info) => { CHECK.push((pass ? "PASS " : "FAIL ") + name + (info ? " — " + info : "")); say((pass ? "PASS " : "FAIL ") + name + (info ? " — " + info : "")); };
+
+// ---- Test 1: default settings (score at turn-in, answers held: no due date, so until closed) ----
+const T1 = await build(false);
+const ava = await student("Ava R.", T1.testE.code); await take(ava, T1.def, [true, true], true);
+ok("#5 turn-in shows Turned in after the save", /Turned in/.test(await txt(ava, "body")));
+// Ava's second device after turn-in: changes question 2 to a wrong answer
+{ const e0 = (await entries(T1.testE.code))[0]; say("Ava device 1 answers: " + Object.entries(e0.ans).map(([k, a]) => { const it = C.itemAt(T1.def.skills[k], a.i); return "q" + k + " y=" + a.y + " key=" + JSON.stringify(it && it.a) + " box=" + C.boxOf(it) + " ch=" + JSON.stringify(it && it.ch) + " right=" + C.isRight(it, a.y); }).join(" | ")); }
+const ava2 = await student("Ava R.", T1.testE.code); await ava2.waitForTimeout(800); await take(ava2, T1.def, [null, false], false); await ava2.waitForTimeout(1500);
+say("Ava device-2 entries: " + JSON.stringify((await entries(T1.testE.code)).filter((e) => e.ni === 0).map((e) => ({ done: e.done, sub: e.sub, ans: e.ans }))));
+const ben = await student("Ben S.", T1.testE.code); await take(ben, T1.def, [false, true], true);
+await t.waitForTimeout(9000);
+const ra = await get("asg/" + T1.testE.code + "/r/" + (await idOf(T1.testE.code, 0, true)));
+ok("#1 second device after turn-in doesn't change Ava's score", ra && ra.pts === ra.of, ra ? ra.pts + " of " + ra.of : "no result doc");
+const benBody = await txt(ben, "body"); say("Ben after turn-in: " + benBody.slice(0, 300));
+const sc = ben.locator("button:has-text('Start corrections')"); ok("Ben gets Start corrections (shown at completion)", (await sc.count()) === 1);
+if (await sc.count()) {
+  await sc.click(); await ben.waitForTimeout(2500);
+  const st = ben.locator("button:has-text('Start')").first(); if (!(await ben.$(".dq[data-i]")) && await st.count()) { await st.click(); await ben.waitForTimeout(700); }
+  const fdef = await get("teacher/" + uid + "/asg/a_" + T1.fixE.id);
+  ok("#3 no 'Still stuck?' while answers are held", (await ben.locator("button:has-text('Still stuck?')").count()) === 0);
+  ok("#3 no 'See an example' while answers are held", (await ben.locator("button:has-text('See an example')").count()) === 0);
+  // miss the first problem until the tries run out
+  for (let n = 0; n < 3; n++) {
+    await ben.waitForSelector(".dq[data-i]", { timeout: 10000 }).catch(() => {}); const q = await ben.$(".dq[data-i]"); if (!q) break;
+    const k = +(await ben.getAttribute(".dq", "data-k")), i = +(await ben.getAttribute(".dq", "data-i")), it = C.itemAt(fdef.skills[k] || T1.def.skills[k], i);
+    const cv = await ben.$("canvas"); if (cv) { const b = await cv.boundingBox(); await ben.mouse.move(b.x + 60, b.y + 60); await ben.mouse.down(); for (let z = 1; z <= 12; z++) await ben.mouse.move(b.x + 60 + z * 15, b.y + 60 + (z % 3) * 12); await ben.mouse.up(); await ben.waitForTimeout(300); }
+    await answer(ben, it, false); await ben.waitForTimeout(500);
+    const fb = await txt(ben, ".dfb"); say("  wrong try " + (n + 1) + ": " + fb.slice(0, 160) + (fb ? "" : " | page: " + (await txt(ben, ".pcard, body")).slice(0, 260)));
+    if (/Not this time|That one's done/.test(fb)) { ok("#3 out of tries shows no steps or answer while held", /Not this time/.test(fb) && !/Answer:/.test(fb) && !(await ben.$(".dfb .dsteps")), fb.slice(0, 120)); await ben.screenshot({ path: OUT + "/held-out.png", fullPage: true }); break; }
+  }
+}
+// teacher table flag
+await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+await t.click(".asCard:has-text('7.4, 7.5 test'):not(:has-text('corrections')), a:text-is('7.4, 7.5 test'), button:text-is('7.4, 7.5 test')").catch((e) => say("open test: " + e.message.split("\n")[0])); await t.waitForTimeout(3000);
+const tt = await txt(t, "#out"); say("teacher table: " + tt.slice(300, 1400));
+ok("#1 heatmap flag", /Ava R\. 100% ⚑ 1 not counted/.test(tt));
+await t.click("button:has-text('Students')").catch((e) => say("students tab: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
+const st2 = await txt(t, "#out"); ok("#1 Students tab flag", /2 devices · 1 change after turn-in not counted/.test(st2), (st2.match(/Ava R\.[^%]{0,120}/) || [""])[0]);
+ok("Ava 100% on the teacher table", /Ava R\.[^%]*100%/.test(tt));
+await t.screenshot({ path: OUT + "/teacher-flag.png", fullPage: true });
+
+// ---- Batch 3 #12: the corrections say the number the question had on Ben's test ----
+{
+  const benId = await idOf(T1.testE.code, 1, true), fr = await get("asg/" + T1.def.fixCode + "/r/" + benId);
+  const order = C.testOrder(T1.def.skills.length, C.seedOf(T1.testE.code, "5th", "#1"), Object.assign({}, C.DEFAULTS, T1.def.opts).shuffle);
+  const want = (fr.q || []).map((k) => order.indexOf(k) + 1);
+  ok("#12 corrections doc carries the test's question numbers", JSON.stringify(fr.n) === JSON.stringify(want), "n=" + JSON.stringify(fr.n) + " want " + JSON.stringify(want) + " q=" + JSON.stringify(fr.q));
+  const back = ben.locator("button:has-text('Skills')"); if (await back.count()) { await back.first().click(); await ben.waitForTimeout(600); }
+  const list = await txt(ben, "body"); ok("#12 Ben's corrections list says Question " + want[0], list.includes("Question " + want[0]), list.slice(0, 160));
+}
+// ---- Batch 3 #7: Ben opens his corrections on a different Chromebook ----
+{
+  const ben2 = await student("Ben S.", T1.def.fixCode); await t.waitForTimeout(9000); await ben2.waitForTimeout(500);
+  const b2 = await txt(ben2, "body"); ok("#7 corrections open on a second Chromebook", /Question \d/.test(b2) && !/open when your teacher/.test(b2), b2.slice(0, 160));
+  const testPage = await student("Ben S.", T1.testE.code); await testPage.waitForTimeout(1500);
+  ok("#7 the test page offers 'Go to your corrections'", (await testPage.locator("button:has-text('Go to your corrections')").count()) === 1);
+}
+// ---- Batch 2 #4: full credit by hand on Ben's missed question reaches his corrections ----
+{
+  const path = "teacher/" + uid + "/asg/a_" + T1.testE.id;
+  const r = await fetch(EMU + "/" + path + "?updateMask.fieldPaths=ov", { method: "PATCH", headers: H, body: JSON.stringify({ fields: { ov: { mapValue: { fields: { "5th|#1": { mapValue: { fields: { "0": { integerValue: "10" } } } } } } } } }) });
+  say("set ov: " + r.status);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.click(".asCard:has-text('7.4, 7.5 test'):not(:has-text('corrections')), a:text-is('7.4, 7.5 test'), button:text-is('7.4, 7.5 test')").catch(() => {}); await t.waitForTimeout(9000);
+  const benId = await idOf(T1.testE.code, 1, true), fr = await get("asg/" + T1.def.fixCode + "/r/" + benId), fd = await get(path.replace(T1.testE.id, T1.fixE.id));
+  ok("#4 Ben's corrections list is empty after full credit by hand", fr && Array.isArray(fr.q) && fr.q.length === 0, "doc q=" + JSON.stringify(fr && fr.q) + ", who=" + JSON.stringify(((fd.fix || {}).who || {})["5th|#1"] || null));
+  await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(800);
+  const g3 = await txt(t, "tr:has(td.asNm:has-text('Ben S.')) td.asG"); ok("#4 Ben shows 100% on the teacher table", /^100%/.test(g3), "grade cell: " + g3);
+  await ben.goto(BASE + "/do.html?emu&c=" + T1.testE.code).catch(() => {}); await ben.waitForTimeout(4000);
+  ok("#4 Ben's page says nothing to correct", /Nothing to correct/.test(await txt(ben, "body")), (await txt(ben, "body")).slice(0, 200));
+}
+// ---- Test 2: Results shown "none" ----
+const T2 = await build(true, true);
+const cal = await student("Cal T.", T2.testE.code); await cal.waitForSelector(".dq[data-k]", { timeout: 20000 });
+{ // #11: an answer typed with no work shown can't slip in through Turn in
+  const i = +(await cal.getAttribute(".dq", "data-i")), it = C.itemAt(T2.def.skills[0], i), want = (it.ch || []).find((c) => c !== it.a);
+  if ((await cal.$$(".pachoice")).length) await cal.click(".pachoice >> nth=" + it.ch.indexOf(want)); else await cal.fill(".dform input", "999999");
+  await cal.click(".dturn .pbtn"); await cal.waitForTimeout(800);
+  const e = await txt(cal, "body"); ok("#11 Turn in asks for work first", /Show your thinking on the pad first/.test(e) && !/Turning it in|Turned in/.test(e), e.slice(0, 160));
+  const cv = await cal.$("canvas"); const bx = await cv.boundingBox(); await cal.mouse.move(bx.x + 60, bx.y + 60); await cal.mouse.down(); for (let z = 1; z <= 12; z++) await cal.mouse.move(bx.x + 60 + z * 15, bx.y + 60 + (z % 3) * 12); await cal.mouse.up(); await cal.waitForTimeout(300);
+  await cal.click(".dform button[type=submit]"); await cal.waitForTimeout(600);
+}
+// turn in while offline: pending, then slow, then goes through when back online
+await cal.context().setOffline(true);
+await cal.click(".dturn .pbtn"); await cal.waitForTimeout(1000);
+const p1 = await txt(cal, "body"); ok("#5 pending text while sending", /Turning it in/.test(p1) && !/Turned in\./.test(p1), p1.slice(0, 120));
+await cal.waitForTimeout(8500);
+const p2 = await txt(cal, "body"); ok("#5 slow text after 8 s", /Still turning it in/.test(p2), p2.slice(0, 160));
+await cal.screenshot({ path: OUT + "/cal-slow.png", fullPage: true });
+await cal.context().setOffline(false);
+await cal.waitForSelector("text=Turned in", { timeout: 30000 }).then(() => ok("#5 goes through when the Wi-Fi is back", true)).catch(() => ok("#5 goes through when the Wi-Fi is back", false));
+await t.waitForTimeout(9000); await cal.waitForTimeout(500);
+const cb = await txt(cal, "body"); say("Cal after turn-in: " + cb.slice(0, 300));
+ok("#2 corrections wait for the results (shown none)", /open when your teacher shares your test results/.test(cb) && !(await cal.locator("button:has-text('Start corrections')").count()));
+const calUid = await idOf(T2.testE.code, 2);
+ok("#2 no corrections doc written for Cal yet", !(await get("asg/" + T2.def.fixCode + "/r/" + calUid)));
+await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
+console.log("\nCHECKS:\n" + CHECK.join("\n"));
+console.log("LOGS:", JSON.stringify(logs.slice(0, 15)));
+await browser.close();
+if (CHECK.some((x) => x.startsWith("FAIL")) || logs.length) process.exit(1);

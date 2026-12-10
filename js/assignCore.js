@@ -201,6 +201,7 @@ export function fixDoc(def, mine, now = Date.now(), hold = 0) {
     if (!mine) return { q: [], i: [], at: now };
     const sk = {}; mine.q.forEach((k) => { if (def.skills[k]) sk[k] = skillPub(def, def.skills[k], true); });
     const out = { q: mine.q.slice(), i: mine.i.slice(), g: mine.g, of: mine.of, sk, at: now };
+    if (Array.isArray(mine.n)) out.n = mine.n.slice();
     if (hold) out.h = hold;
     return out;
 }
@@ -557,7 +558,9 @@ export function missedByStudent(def, scored) {
         // A blank question gets the problem that student was shown (their own seed), so it is the same one.
         const shown = shownFor(def, r);
         // l: the points lost on each missed question. Corrections win back part of those, not points lost for lateness (#8).
-        who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100) };
+        // n (Dec 10, test audit #12): the number each question had on this student's test (it may have been shuffled)
+        const order = testOrder(def.skills.length, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
+        who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100), n: miss.map((k) => order.indexOf(k) + 1) };
     });
     return who;
 }

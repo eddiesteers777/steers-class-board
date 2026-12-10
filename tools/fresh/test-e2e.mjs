@@ -40,22 +40,30 @@ t.on("dialog", (d) => d.accept());
 await t.click("#newBtn");
 await t.selectOption(".asWho select", "7th");
 await t.click(".asKind:has-text('Test')");
-await t.waitForSelector(".asStd:has-text('7.5') .asFresh", { timeout: 20000 });
-check((await t.textContent(".asStd:has-text('7.5') .asFresh")).includes("The bank is the default"), "the builder says the bank is the default for a test");
-await t.click(".asStd:has-text('7.4') button:has-text('Add')");
-await t.click(".asStd:has-text('7.5') button:has-text('Add')");
-const row75 = ".asSk:has(small:has-text('Standard 7.5'))", row74 = ".asSk:has(small:has-text('Standard 7.4'))";
-await t.waitForSelector(row75 + " .asMix select");
-check((await t.$eval(row74 + " .asMix select", (s) => s.value)) === "bank" && (await t.$eval(row75 + " .asMix select", (s) => s.value)) === "bank", "both questions start on Bank");
+// this run is about fresh numbers: turn off "show their work" so answers save without drawing (the show-work rule has its own check in tools/assign/fix-e2e.mjs)
+{ const w = t.locator("label:has-text('show their work') input"); if (await w.count() && await w.isChecked()) await w.uncheck(); }
+// and turn off "Corrections ready" so this run covers the "Start test corrections" button (corrections made ahead are in fix-e2e.mjs)
+{ const w = t.locator("label:has-text('Corrections ready') input"); if (await w.count() && await w.isChecked()) await w.uncheck(); }
+// Dec 10: the builder moved to tabs, with one question open at a time (updated with the test-corrections audit)
+await t.waitForSelector(".asBRight .asStd:has-text('7.5') .asFresh", { timeout: 20000 });
+check((await t.textContent(".asBRight .asStd:has-text('7.5') .asFresh")).includes("Fresh numbers"), "the builder offers fresh numbers for 7.5");
+await t.click(".asBRight .asStd:has-text('7.4') button:has-text('Add')");
+await t.click(".asBRight .asStd:has-text('7.5') button:has-text('Add')");
+const row75 = ".asSk:has(.asQName:has-text('7.5 '))", row74 = ".asSk:has(.asQName:has-text('7.4 '))";
+const openQ = async (row) => { if ((await t.getAttribute(row + " .asQOpen", "aria-expanded")) !== "true") await t.click(row + " .asQOpen"); await t.waitForSelector(row + " .asMix select"); };
+await t.waitForSelector(row75 + " .asQTag");
+check(/^Bank/.test(await t.textContent(row74 + " .asQTag >> nth=1")) && /^Bank/.test(await t.textContent(row75 + " .asQTag >> nth=1")), "both questions start on Bank (the default for a test)");
+await openQ(row74);
 // the bank question: pin a multiple-choice problem so the run is repeatable (and a pinned bank question is checked too)
 await t.click(row74 + " button:has-text('Preview')");
 for (let j = 0; j < 40 && !(await t.$("#prev .asPrevCh")); j++) await t.click("#prev button:has-text('Another one')");
 await t.click("#prev button:has-text('Use only this problem')");
+await openQ(row75);
 await t.selectOption(row75 + " .asMix select", "fresh");
 await t.waitForSelector(row75 + " .asMix >> nth=1");
 await t.selectOption(row75 + " .asMix >> nth=1 >> select", "0");
 const meta = await t.textContent(row75 + " small");
-check(/Fresh numbers: every student gets/.test(meta), "7.5 switched to fresh numbers: " + meta.replace(/\s+/g, " ").slice(0, 110));
+check(/Fresh numbers: .*each student.s own numbers/.test(meta), "7.5 switched to fresh numbers: " + meta.replace(/\s+/g, " ").slice(0, 110));
 // preview of a fresh test question: its one type, new numbers each time
 await t.click(row75 + " button:has-text('Preview')");
 const pv = new Set(), pvType = new Set();
@@ -81,7 +89,7 @@ check(!/"a":|"st":|"al":/.test(JSON.stringify(pub)) && pub.skills.every((s) => !
 async function student(name, c) {
     const s = await ctx({ width: 1280, height: 800 }); s.on("dialog", (d) => d.accept());
     await s.goto(BASE + "/do.html?emu&c=" + c);
-    await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
+    await s.waitForSelector(".pname", { timeout: 30000 }).catch(async (e) => { console.log("student page: " + (await s.textContent("body")).replace(/\s+/g, " ").slice(0, 300) + " errors: " + logs.join(" | ")); throw e; }); await s.click(".pname:has-text('" + name + "')");
     return s;
 }
 async function goTo(s, k) {
@@ -109,7 +117,9 @@ await t.waitForTimeout(3500);
 const resText = (await t.textContent("#out")).replace(/\s+/g, " ");
 check(/Ava R\./.test(resText) && /100%/.test(resText), "results: Ava 100%");
 check(/50%/.test(resText), "results: Ben 50% (missed the fresh question)");
-await t.click("text=Ben S.").catch(() => {}); await t.waitForTimeout(800);
+// Dec 10: results open on the Heatmap now; Ben's attempts are under the Students tab (tap his row)
+await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(500);
+await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch(() => {}); await t.waitForTimeout(800);
 const benRows = await t.$$eval(".asAtt", (n) => n.map((x) => ({ t: x.textContent, count: !!x.querySelector("button") })));
 check(benRows[kf] && flat(benRows[kf].t).includes(flat(itB.q).slice(0, 25)) && /Key:/.test(benRows[kf].t), "the teacher sees Ben's own fresh problem with its key");
 check(benRows[kf] && !benRows[kf].count, "no Count it on a fresh problem");
@@ -126,6 +136,8 @@ check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the questio
 await benFix.click(".dnext"); await benFix.waitForSelector(".dq[data-i]");
 const iFix = +(await benFix.getAttribute(".dq", "data-i"));
 check(iFix === iB && flat(await benFix.textContent(".dq .dqt")) === flat(itB.q), "corrections show Ben the exact problem he missed");
+// corrections always ask for work on the pad: draw a few strokes first
+{ const cv = await benFix.$("canvas"); if (cv) { const b = await cv.boundingBox(); await benFix.mouse.move(b.x + 60, b.y + 60); await benFix.mouse.down(); for (let z = 1; z <= 12; z++) await benFix.mouse.move(b.x + 60 + z * 15, b.y + 60 + (z % 3) * 12); await benFix.mouse.up(); await benFix.waitForTimeout(300); } }
 await pick(benFix, itB, true); await benFix.waitForSelector(".dfb");
 check(/Right!/.test(await benFix.textContent(".dfb")), "Ben fixes it: Right!");
 await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
