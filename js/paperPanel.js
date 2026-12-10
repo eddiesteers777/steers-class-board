@@ -56,7 +56,10 @@ export function mountPaper(ctx) {
     function printPanel(d) {
         if (!S.pp || S.pp.id !== d.id || !S.pp.open) return null;
         const P0 = S.pp, pers = d.periods || [], some = someMode(d);
-        if (!P0.pers) P0.pers = some ? pers.filter((p) => p === S.period && ctx.rosterNames(p).length) : pers.filter((p) => ctx.rosterNames(p).length);
+        // Dec 10: an assignment for picked students prints (and offers) only them
+        const okIn = (p) => { const w = ctx.who ? ctx.who(d, p) : null; return (i) => !w || w.has(i); };
+        const cnt = (p) => ctx.rosterNames(p).filter((_, i) => okIn(p)(i)).length;
+        if (!P0.pers) P0.pers = some ? pers.filter((p) => p === S.period && cnt(p)) : pers.filter((p) => cnt(p));
         if (!P0.who) P0.who = {};
         if (P0.blanks == null) P0.blanks = some ? +(ctx.remember("ppBlanksSome") || 0) : +(ctx.remember("ppBlanks") || 2);
         if (!P0.paper) P0.paper = ctx.remember("ppPaper") === "a4" ? "a4" : "letter";
@@ -64,7 +67,7 @@ export function mountPaper(ctx) {
         const head = el("div", "asExtHead"); head.append(el("h3", null, some ? "Paper copies for some students" : "Print a copy for each student"));
         head.append(btn("btn ghost sm", "Close", () => { P0.open = false; draw(); })); card.append(head);
         const per = el("div", "asPpPers"); per.append(el("span", "asPpLab", "Periods"));
-        pers.forEach((p) => { const n = ctx.rosterNames(p).length, l = el("label", "asChk"), i = el("input"); i.type = "checkbox"; i.checked = P0.pers.includes(p); i.disabled = !n;
+        pers.forEach((p) => { const n = cnt(p), l = el("label", "asChk"), i = el("input"); i.type = "checkbox"; i.checked = P0.pers.includes(p); i.disabled = !n;
             i.onchange = () => { P0.pers = i.checked ? pers.filter((x) => x === p || P0.pers.includes(x)) : P0.pers.filter((x) => x !== p); draw(); };
             l.append(i, document.createTextNode(p + " (" + (n ? n + " students" : "no roster yet") + ")")); per.append(l); });
         card.append(per);
@@ -75,7 +78,7 @@ export function mountPaper(ctx) {
             P0.pers.forEach((p) => {
                 const names = ctx.rosterNames(p), box2 = el("fieldset", "asPpWho"), mine = P0.who[p] || [];
                 box2.append(el("legend", null, p + " period" + (mine.length ? ": " + mine.length + " picked" : "")));
-                names.forEach((n, i) => { const l = el("label", "asChk"), c = el("input"); c.type = "checkbox"; c.checked = mine.includes(i);
+                names.forEach((n, i) => { if (!okIn(p)(i)) return; const l = el("label", "asChk"), c = el("input"); c.type = "checkbox"; c.checked = mine.includes(i);
                     c.onchange = () => { const cur = new Set(P0.who[p] || []); if (c.checked) cur.add(i); else cur.delete(i); P0.who[p] = [...cur].sort((a, b) => a - b); draw(); };
                     l.append(c, document.createTextNode(S.anon ? "Student " + (i + 1) : n)); box2.append(l); });
                 card.append(box2);
@@ -88,7 +91,7 @@ export function mountPaper(ctx) {
         const ps = el("select"); Object.entries(PS.PAPERS).forEach(([k, v]) => { const o = el("option", null, v.label); o.value = k; o.selected = P0.paper === k; ps.append(o); });
         ps.onchange = () => { P0.paper = ps.value; ctx.remember("ppPaper", ps.value); }; pz.append(ps);
         row.append(bl, pz); card.append(row);
-        const n = P0.pers.reduce((s, p) => s + (some ? picked(p).length : ctx.rosterNames(p).length) + P0.blanks, 0);
+        const n = P0.pers.reduce((s, p) => s + (some ? picked(p).length : cnt(p)) + P0.blanks, 0);
         const cant = some ? ctx.unprintable(d) : [];
         if (cant.length) card.append(el("p", "asNote asPpWarn", (cant.length === 1 ? "Question " + cant[0] + " has" : "Questions " + cant.join(", ") + " have") + " fresh numbers made for each student, so a paper copy can't match the screen. In Edit, pick a bank problem for " + (cant.length === 1 ? "it" : "them") + ", then print."));
         card.append(el("p", "asNote", "Print one-sided. Each copy has the student's name, the corner squares and a bubble row for each question; keep the corners and the squares along the bottom clear of staples and writing. Print again any time: earlier copies still scan."));
@@ -102,7 +105,7 @@ export function mountPaper(ctx) {
         try {
             const M = await import("./paperPrint.js?v=2"), E = await import("./extTest.js?v=3");
             const some = someMode(d), sheet = E.extSheet(d), names = {};
-            P0.pers.forEach((p) => { names[p] = some ? ctx.rosterNames(p).filter((_, i) => (P0.who[p] || []).includes(i)) : ctx.rosterNames(p); });
+            P0.pers.forEach((p) => { const w = ctx.who ? ctx.who(d, p) : null; names[p] = ctx.rosterNames(p).filter((_, i) => (some ? (P0.who[p] || []).includes(i) : true) && (!w || w.has(i))); });
             const pers = some ? P0.pers.filter((p) => names[p].length || P0.blanks) : P0.pers;
             if (document.fonts && document.fonts.ready) await document.fonts.ready;
             const { run, root } = M.buildRun(d, sheet, ctx.mathEl, { paper: P0.paper, pers, names, blanks: P0.blanks, title: d.title, runs: runsOf(d) });
@@ -190,7 +193,12 @@ export function mountPaper(ctx) {
         Object.entries(R.hand).forEach(([key, v]) => { const [p, i, k] = key.split("|"); if (p === per && +i < grid.length && +k < nQ) { grid[+i][+k] = v; y[+i][+k] = ""; } });
         // Dec 10: on a test taken here, only the paper students show: those printed for, scanned, saved or tapped
         let only = null;
-        if (someMode(d)) {
+        const w = ctx.who ? ctx.who(d, per) : null;
+        if (w && !someMode(d)) {
+            // Dec 10: a paper test for picked students shows them (and anyone already saved or scanned)
+            only = new Set(w); ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < names.length) only.add(r.ni); });
+            C.rows.forEach((r, i) => { if (r.ok && r.ok.some((v) => v != null)) only.add(i); });
+        } else if (someMode(d)) {
             only = new Set();
             runsOf(d).forEach((run) => ((run.nm || {})[per] || []).forEach((n) => { let i = names.indexOf(n); if (i < 0) i = ctx.matchRoster(n, names); if (i >= 0) only.add(i); }));
             ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < names.length) only.add(r.ni); });
