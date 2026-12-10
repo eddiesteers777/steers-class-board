@@ -110,3 +110,33 @@ assert.equal(C.publicDoc(Object.assign({}, test, { fixCode: "" }), {}, "u").fx, 
     assert.equal(sc.points, 5, "the test score uses it");
 }
 console.log("fix ahead ok");
+
+// Dec 10 (#15): "What went wrong?" and the test answer on the student's own doc only
+{
+    const who = { "1st|#0": { q: [1], i: [2], g: 0.5, of: 20, l: [10], n: [2], y: ["-7"] } };
+    const own = C.fixDoc(fix, who["1st|#0"]);
+    assert.deepEqual(own.y, ["-7"], "the student's own corrections doc has their test answer");
+    const btnFix = Object.assign({}, fix, { fix: { who, test: "t" } });
+    const pubB = C.publicDoc(Object.assign({}, btnFix, { fix: { who } }), { "1st": ["Ava R."] }, "u");
+    assert.equal(C.fixAhead(Object.assign({}, btnFix, { fix: { who } })), false);
+    assert.equal(pubB.fix.who["1st|#0"].y, undefined, "no test answers on the public doc"); assert.deepEqual(pubB.fix.who["1st|#0"].q, [1]);
+    assert.ok(who["1st|#0"].y, "publicDoc doesn't change the teacher's own copy");
+    assert.equal(C.whyOk("sign", "check every sign twice"), true);
+    assert.equal(C.whyOk("sign", "check signs"), false, "4 words");
+    assert.equal(C.whyOk("sign", "1 2 3 4"), false, "words need letters");
+    assert.equal(C.whyOk("nope", "check every sign twice"), false);
+    assert.equal(C.whyOf({ w1: { c: "op", t: "x" } }, 1).c, "op");
+    assert.equal(C.whyOf({ w1: { c: "zz", t: "x" } }, 1), null);
+    assert.equal(C.whyOf({ w1: "junk" }, 1), null);
+    const t = C.whyTally([{ nm: "Ava R.", ans: { w1: { c: "sign", t: "a b c d" } } }, { nm: "Ben S.", ans: { w1: { c: "sign", t: "e f g h" }, w0: { c: "read", t: "i j k l" } } }, { nm: "Cal T.", ans: {} }], 2);
+    assert.deepEqual(t.map((q) => [q.k, q.n]), [[0, { read: 1 }], [1, { sign: 2 }]]);
+    assert.equal(t[1].said.length, 2);
+}
+// missedByStudent carries the test answers (clipped), blank as ""
+{
+    const def = { code: "333333", type: "test", skills: [{ w: 10 }, { w: 10 }], opts: {} };
+    const rows = [{ key: "1st|#0", per: "1st", ni: 0, done: true, ans: { 1: { y: "x".repeat(80) } }, grade: 0, of: 20, parts: [{ ok: false, w: 10, pts: 0 }, { ok: false, w: 10, pts: 0, y: "x" }] }];
+    const m = C.missedByStudent(def, rows);
+    assert.deepEqual(m["1st|#0"].y.map((v) => v.length), [0, 60]);
+}
+console.log("why ok");

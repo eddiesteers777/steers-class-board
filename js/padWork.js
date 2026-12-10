@@ -70,6 +70,46 @@ export function shown(ops) {
     strokesAt(ops).forEach((s) => { if (s.e) return; for (let i = 1; i < s.p.length; i++) len += Math.hypot(s.p[i][0] - s.p[i - 1][0], s.p[i][1] - s.p[i - 1][1]); });
     return len >= 60;
 }
+/* Dec 10 (Eddie, test audit #15): corrections ask for real work, not a scribble. The pad's own lines decide, right on the
+   Chromebook when the student taps Check (nothing is sent anywhere). The pad is 1000 units wide whatever the screen.
+     marks   pen lines that are real writing: not a dot, not a scribble, not highlighter or eraser
+     rows    lines of writing (strokes whose middles sit inside the same band of height)
+     scrib   scribbles: one stroke going back and forth over a small area (its length is many times its size)
+   Typed math in a text box counts too: each box with 3 or more characters is a line of 2 marks.
+   Real work = at least 4 marks on at least 2 lines. Someone determined can still fake that; the teacher's replay and the
+   work notes on the results page are there for that. */
+export const INK = { minMarks: 4, minRows: 2, dot: 8, scribLen: 120, scribCoil: 5, valveMarks: 6 };
+/** strokes: [[x, y], …] point lists (pen only); texts: the strings typed in the pad's text boxes. */
+export function inkStats(strokes, texts) {
+    const S = (strokes || []).filter((p) => Array.isArray(p) && p.length > 1).map((p) => {
+        let len = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        p.forEach(([x, y], i) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); if (i) len += Math.hypot(x - p[i - 1][0], y - p[i - 1][1]); });
+        const diag = Math.hypot(x1 - x0, y1 - y0);
+        return { len, y0, y1, h: y1 - y0, cy: (y0 + y1) / 2, scrib: len >= INK.scribLen && len / (diag + 20) > INK.scribCoil };
+    });
+    const real = S.filter((s) => !s.scrib && s.len >= INK.dot), scrib = S.filter((s) => s.scrib).length;
+    // lines of writing: tall strokes (brackets, long arrows) don't make or join lines; dashes like "=" or a fraction bar do
+    const hs = real.map((s) => s.h).filter((h) => h > 0).sort((a, b) => a - b), med = hs.length ? hs[Math.floor(hs.length / 2)] : 0;
+    const tol = Math.max(6, med * 0.25), bands = [];
+    real.filter((s) => !med || s.h <= med * 2.5).sort((a, b) => a.cy - b.cy).forEach((s) => {
+        const b = bands[bands.length - 1];
+        if (b && s.cy <= b.y1 + tol) { b.y1 = Math.max(b.y1, s.y1); } else bands.push({ y0: s.y0, y1: s.y1 });
+    });
+    const typed = (texts || []).filter((t) => String(t || "").replace(/\s/g, "").length >= 3).length;
+    return { marks: real.length + typed * 2, rows: bands.length + typed, scrib, ink: S.length };
+}
+/** Is this real work? seen: how many times this problem was already sent back for being on one line (the safety valve:
+    lots of real writing on one line goes through on the second tap, flagged for the teacher). */
+export function inkCheck(strokes, texts, seen = 0) {
+    const st = inkStats(strokes, texts), out = Object.assign({ ok: false, msg: "", why: "", valve: false }, st);
+    if (!st.ink && !st.marks) return Object.assign(out, { why: "none", msg: "Show your work on the pad first, then check." });
+    if (st.marks < INK.minMarks) return Object.assign(out, st.scrib ? { why: "scribble", msg: "That looks like a scribble. Write the steps you used, one step per line." } : { why: "few", msg: "Show more of your work: write out each step you used." });
+    if (st.rows < INK.minRows) {
+        if (seen >= 1 && st.marks >= INK.valveMarks) return Object.assign(out, { ok: true, valve: true });
+        return Object.assign(out, { why: "oneLine", msg: "Write your steps on separate lines, one step per line." + (st.marks >= INK.valveMarks ? " (If it really fits on one line, tap Check again.)" : "") });
+    }
+    return Object.assign(out, { ok: true });
+}
 /** The key for one problem's work. */
 export const keyOf = (k, i) => String(k) + "_" + String(i);
 /** Teacher feedback, trimmed to MAX_MSG. */

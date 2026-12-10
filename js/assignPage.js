@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=36";
+import * as C from "./assignCore.js?v=37";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
@@ -23,7 +23,7 @@ import * as V from "./vaultCore.js?v=78";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
-import * as W from "./padWork.js?v=1";
+import * as W from "./padWork.js?v=2";
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
@@ -874,6 +874,7 @@ export async function mountAssign() {
         if (d.type !== "fix" && !d.grp && started.length) out.append(followPanel(d, rows));
         // per-skill strip
         out.append(skillStrip(d, started));
+        if (d.type === "fix" && !C.isPaper(d)) { const wp = whyPanel(d, mine); if (wp) out.append(wp); }
         // Dec 5: Heatmap (Magma's colors) or the students table
         if (E.isExt(d) && S.rv === "launch") S.rv = "heat";   // Dec 10: an outside-app test has no code to launch
         const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].filter(([v]) => (!S.room || ["launch", "heat", "stats"].includes(v)) && !(v === "launch" && E.isExt(d))).forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
@@ -1356,6 +1357,30 @@ export async function mountAssign() {
             return kk && w[kk] && w[kk].o && w[kk].o.length ? { p, kk, e: w[kk] } : null;
         }).filter(Boolean);
     }
+    /** Dec 10 (#15): how much work was on the pad when a corrections answer was checked. ⚑ when it went through on one
+        line (the safety valve) or only just passed (under 6 marks): worth a look at the Work replay. */
+    function workNote(x) {
+        if (x.wr == null && x.wm == null) return null;
+        const thin = !!x.wv || +x.wm < 6, n = el("small", "asWorkN" + (thin ? " thin" : ""));
+        n.textContent = (thin ? "⚑ " : "") + "work: " + (+x.wr || 0) + ((+x.wr || 0) === 1 ? " line" : " lines") + " · " + (+x.wm || 0) + " marks" + (x.wv ? " · let through on one line" : thin ? " · thin" : "");
+        n.title = "Lines and marks of writing on the pad when they checked. Tap Work to replay it.";
+        return n;
+    }
+    /** Dec 10 (#15): corrections results: what students said went wrong, per question, for this period. */
+    function whyPanel(d, mine) {
+        const t = C.whyTally(mine, d.skills.length); if (!t.length) return null;
+        const box = el("details", "asWhyP"), n = new Set(); t.forEach((q) => q.said.forEach((x) => n.add(x.nm)));
+        box.append(el("summary", null, "What went wrong: " + n.size + (n.size === 1 ? " student" : " students") + " explained their mistakes"));
+        t.forEach((q) => {
+            const sk = d.skills[q.k], g = el("div", "asWhyQ"); g.append(el("b", null, skillName(d, sk)));
+            const chips = el("div", "asWhyChips");
+            C.WHY.filter((x) => q.n[x.c]).sort((a, b) => q.n[b.c] - q.n[a.c]).forEach((x) => chips.append(el("span", "asWhyChip", x.t + " · " + q.n[x.c])));
+            g.append(chips);
+            const ul = el("ul", "asWhyL"); q.said.forEach((x) => { const li = el("li"); li.append(el("b", null, (S.anon ? "Student" : x.nm) + ": "), C.whyText(x.c) + ". Next time I will " + String(x.t).replace(/^next time i will\s*/i, "")); ul.append(li); });
+            g.append(ul); box.append(g);
+        });
+        return box;
+    }
     function workBtn(d, r, key, title, ok, tries) {
         const w = workOf(d, r), e = w && w[key]; if (!e || !e.o || !e.o.length) return null;
         return btn("btn ghost sm", "Work", (ev) => { ev.stopPropagation(); replay(d, r, key, e, title, ok, tries); });
@@ -1376,6 +1401,10 @@ export async function mountAssign() {
             if (r.sub) box.append(el("p", "asNote", "Turned in " + fmtWhen(r.sub) + "."));
             return box;
         }
+        // Dec 10 (#15): what the student said went wrong on each question, before they started it
+        if (d.type === "fix" && !C.isPaper(d)) d.skills.forEach((sk, k) => { const w = C.whyOf(r.ans, k); if (!w) return;
+            const row = el("div", "asAtt asWhy"); row.append(el("b", null, skillName(d, sk)), el("span", "asWhyC", C.whyText(w.c)), el("span", "asWhyT", "Next time I will " + String(w.t || "").replace(/^next time i will\s*/i, "")));
+            box.append(row); });
         if (!r.lg.length) { box.append(el("p", "asNote", "No attempts yet.")); return box; }
         const seenWork = new Set();
         r.lg.forEach((x) => { const sk = d.skills[+x.k], it = sk && C.itemAt(sk, +x.i); if (!it) return;
@@ -1383,6 +1412,7 @@ export async function mountAssign() {
             row.append(el("b", null, skillName(d, sk)), mathEl("span", "asAttQ", it.q));
             const y = el("span", "asAttY"); if (+x.o === 3) y.append("Viewed the solution"); else y.append(V.mathText(x.y)); row.append(y);
             row.append(el("small", null, (x.t ? x.t + " s" : "") + (x.at ? " · " + new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "")));
+            { const wn = workNote(x); if (wn) row.append(wn); }
             if (+x.o !== 3 && !ok && !C.isFresh(x.i)) row.append(btn("btn ghost sm", "Count it", () => countIt(d, +x.k, +x.i, x.y)));
             const wk = W.keyOf(+x.k, +x.i);
             if (!seenWork.has(wk)) { seenWork.add(wk); const run = r.lg.filter((y) => +y.k === +x.k && +y.i === +x.i && +y.o !== 3), good = run.some((y) => check(+y.k, +y.i, y.y));
