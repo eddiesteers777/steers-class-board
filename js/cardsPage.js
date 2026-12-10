@@ -13,7 +13,7 @@
 ========================================== */
 import * as C from "./cardCore.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
-import { shortNames } from "./vaultCore.js?v=77";
+import { shortNames } from "./vaultCore.js?v=78";
 
 const Q = new URLSearchParams(location.search), DEMO = Q.has("demo");
 const $ = (id) => document.getElementById(id);

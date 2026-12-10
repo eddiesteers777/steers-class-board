@@ -465,6 +465,29 @@ div.gpset{cursor:default}
 .vrchips{display:flex;flex-wrap:wrap;gap:.35em;align-content:flex-start;min-height:0;overflow:hidden;flex:1}
 .vrchip{background:var(--blue);border:.07em solid var(--sky);border-radius:2em;padding:.15em .8em;font-size:.85em;font-weight:600}
 .vrrule{font-size:.8em;color:var(--soft);line-height:1.4}
+/* Vault Raid lobby (Dec 10): how to join on the left, only the names on the right, so the rules never cover a name.
+   Both sides are the same panel in the teacher's colors. js/liveRoom.js fitLobby() shrinks the names to fit and
+   stacks the sides on a tall stage (.vrstack). */
+.vrlobby{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.vrlobby .vrhow{margin:0;font-size:1em;color:var(--on);background:var(--deep);border:.07em solid color-mix(in srgb,var(--sky) 55%,transparent);border-radius:.8em;padding:1em 1.3em;box-shadow:none;justify-content:center;min-height:0;overflow:hidden}
+.vrlobby .vrurl{font-size:1.4em;margin-bottom:.3em}
+.vrlobby .vrcode{font-size:3.2em;margin-bottom:.2em}
+.vrscan{display:flex;align-items:center;gap:1em;margin-top:.5em}
+.vrlobby .vrqr{width:7.5em}
+.vrlobby .vrqr p{font-size:.75em}
+.vrlobby .vrscan .vrrule{flex:1;min-width:0;font-size:.78em}
+.vrlobby .vrwho{border:.07em solid color-mix(in srgb,var(--sky) 55%,transparent)}
+.vrlobby .vrchips{gap:.35em .4em}
+.vrlobby .vrchip{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.vrchip[hidden]{display:none}
+.vrmore{background:transparent;border-style:dashed;color:var(--soft)}
+.vrwait{font-size:.85em;color:var(--soft)}
+.vrlobby.vrstack{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:.7em}
+.vrlobby.vrstack .vrhow{padding:.7em 1em}
+.vrlobby.vrstack .vrurl{font-size:1.3em}
+.vrlobby.vrstack .vrcode{font-size:2.6em}
+.vrlobby.vrstack .vrqr{width:6em}
+.vrlobby.vrstack .vrscan .vrrule{font-size:.95em}
 .vrplay{flex:1;min-height:0;display:grid;grid-template-columns:1.5fr 1fr;gap:1em}
 .vrlead{background:var(--navy);border:.13em solid var(--sky);border-radius:.8em;padding:.8em 1.2em;display:flex;flex-direction:column;gap:.35em;min-height:0;overflow:hidden}
 .vrrow{display:grid;grid-template-columns:2.2em 1fr auto;align-items:center;gap:.6em;background:var(--deep);border-radius:.5em;padding:.25em .7em}
@@ -1026,3 +1049,31 @@ div.gpset{cursor:default}
 .vrteams .vrteam{font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--k-sub,#EEF3FA);color:var(--c-ink,#0E1B3A)}
 .gpok.vrtmbtn{white-space:nowrap}
 .gpok.vrtmbtn:disabled{opacity:1;cursor:default}
+/* Vault Raid Answers tab (Dec 10): each question students answered, opening to the live notes answer groups */
+.vransq{display:flex;flex-direction:column;gap:6px}
+.vrqrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"n t c" "n t f";align-items:center;column-gap:10px;row-gap:2px;width:100%;min-height:50px;padding:8px 10px;border-radius:12px;border:1px solid var(--k-bd,#E1E7F0);background:var(--c-surface,#fff);color:var(--c-ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 0 rgba(8,27,69,.04)}
+.vrqrow:hover{border-color:var(--k-bd,#C9D9EE)}
+.vrqrow.on{border-color:var(--s-acc2,#10358A);box-shadow:0 0 0 2px rgba(16,53,138,.12)}
+.vrqn{grid-area:n;align-self:start;font-weight:800;font-size:.78rem;color:var(--k-mute,#3A4A6B);background:var(--k-sub,#EEF3FA);border-radius:8px;padding:4px 7px}
+.vrqt{grid-area:t;min-width:0;font-weight:600;font-size:.88rem;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.vrqc{grid-area:c;justify-self:end;font-size:.76rem;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.vrqc.no{background:var(--k-bad-bg,#FBE9EA);color:var(--k-bad-ink,#8E1B21)}
+.vrqc.ok{background:var(--k-ok-bg,#E3F5EC);color:var(--k-ok-ink,#0F6B40)}
+.vrqof{grid-area:f;justify-self:end;font-size:.74rem;color:var(--c-mute);white-space:nowrap}
+.vrqbody{display:flex;flex-direction:column;gap:8px;margin:0 0 6px 14px;padding:6px 2px 8px 10px;border-left:3px solid var(--k-sub,#E2E9F3)}
+.vrqfull{margin:0;font-weight:600;line-height:1.4}
+.vrqkey{margin:0;font-size:.86rem;color:var(--k-mute,#3A4A6B)}
+.vrqkey b{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.vrqbody .lngy{white-space:normal}
+.vrbyyou{font-weight:600;font-size:.74rem;color:var(--k-mute,#3A4A6B)}
+.vrqbody .lngmore{padding-left:2em}
+.vrqbody .vrsub{padding-left:0}
+.vrqbody .lnname.on{border-color:var(--s-acc2,#10358A);background:var(--k-sub,#EEF3FA)}
+.vrpanel .gpok.vrcount{min-height:40px;font-size:.85rem;padding:6px 14px}
+.vrawork img{max-height:240px;object-fit:contain}
+.vrlab{font:inherit;font-size:.8rem;font-weight:600;border:0;background:none;padding:2px 0;margin:0;text-align:left;cursor:pointer;max-width:100%;text-decoration:underline dotted;text-underline-offset:3px}
+/* Dec 10: the answers to the question on the board, inside the go-over box on the Remote */
+.vrrevans2{border-top:1px solid color-mix(in srgb,var(--amber,#F2B33D) 45%,transparent);padding-top:6px;margin-top:2px}
+.vrrevans2>.vrlab{margin:0 0 4px;color:var(--c-ink,#14213D);opacity:.75}
+.vrrevans2 .vrqfull{display:none}
+.vrrevans2 .vrqbody{margin:0;padding:8px;border-left:0;background:color-mix(in srgb,var(--c-surface,#fff) 70%,transparent);border-radius:10px}

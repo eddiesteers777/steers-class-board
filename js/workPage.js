@@ -9,7 +9,7 @@
      work/k_<period>   { notes: { "<roster name>": "private teacher note" }, at }
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { mountStudentsShell } from "./studentsShell.js?v=10";
+import { mountStudentsShell } from "./studentsShell.js?v=11";
 import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";

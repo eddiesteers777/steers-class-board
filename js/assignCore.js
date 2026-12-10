@@ -22,7 +22,7 @@
      asg/{code}/p/{guest}           one student's own entry: who they are and every attempt
      asg/{code}/r/{guest}           a released quiz or test result, written by the teacher
 ========================================== */
-import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=77";
+import { sameAnswer, stepsFor, answerKind } from "./vaultCore.js?v=78";
 import { build as freshBuild, template as freshTemplate } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 
 export const TYPES = {

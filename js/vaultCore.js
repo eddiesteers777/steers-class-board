@@ -190,6 +190,9 @@ function norm(s) {
         .replace(/\s*°\s*/g, "°").replace(/(\d)\s*degrees?\b/g, "$1°");
     return t.replace(/^\s*[a-z]\s*=(?![<>=])\s*/, "").replace(/^(-?[\d./ ]*\d)\s*=\s*[a-z]$/, "$1").replace(/[.\\/\s]+$/, "").replace(/^\$\s*/, "").trim();
 }
+/** Dec 10: a word answer ("non-linear", "y-intercept") with its hyphens and spaces taken out, so "non linear", "nonlinear"
+    and "non-linear" match. Only for letters and hyphens with a word of 3 or more letters, so math like "x - y" is untouched. */
+const wordKey = (x) => (/^[a-z][a-z '-]*$/.test(x) && /[a-z]{3}/.test(x) ? x.replace(/[ '-]/g, "") : null);
 /** A plain number, fraction, mixed number or decimal as a value; null for anything else. */
 export function numberOf(s) {
     const t = String(s).replace(/\s+/g, " ").trim();
@@ -347,7 +350,7 @@ export function sameAnswer(typed, answer, also, accepted, wrongs) {
     // No near misses: the lists hold every right way to write it, and a wrong choice one character away stays wrong.
     if (Array.isArray(accepted) && accepted.length) {
         const yn = yesNoOf(norm(answer)); if (yn) { const ty = yesNoOf(t); if (ty) return ty === yn; }
-        return [answer].concat(accepted, also || []).some((x) => norm(x) === t);
+        return [answer].concat(accepted, also || []).some((x) => norm(x) === t || (wordKey(t) != null && wordKey(norm(x)) === wordKey(t)));
     }
     // An answer key with two forms, like "14/3 = 4 2/3", accepts either one.
     // Dec 1 audit: only when every side is the same plain number ("14/3 = 4 2/3"). A key like "1 cm = 40 m" or "5t² = 80" stays
@@ -370,6 +373,8 @@ export function sameAnswer(typed, answer, also, accepted, wrongs) {
         // Dec 1: a list in order is an ordering answer: same numbers, same order.
         const lo = listOf(a, true); if (lo && inOrder(lo)) { const tl = listOf(t, true); if (tl) return tl.length === lo.length && tl.every((v, i) => Math.abs(v - lo[i]) < 1e-9); }
         if (t.replace(/ /g, "") === a.replace(/ /g, "")) return true;
+        if (wordKey(t) != null && wordKey(t) === wordKey(a)) return true;   // Dec 10: "non linear" for "non-linear"
+
         const ia = ineqOf(a); if (ia) { const it = ineqOf(t); if (it) return it === ia; }
         const sk = solKind(a); if (sk) return solTyped(t) === sk;
         // A comparison like "-3/4 > -0.8": the sign on its own is right too.

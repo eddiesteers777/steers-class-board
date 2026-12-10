@@ -11,16 +11,16 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=29";
+import * as C from "./assignCore.js?v=30";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=18";
-import { sendToProgress, sigOf } from "./asgSync.js?v=17";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
+import { sendToProgress, sigOf } from "./asgSync.js?v=18";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import { cleanSetup, guessCat } from "./gradeCore.js?v=6";
-import * as V from "./vaultCore.js?v=77";
+import * as V from "./vaultCore.js?v=78";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";

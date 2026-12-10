@@ -6,9 +6,9 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=29";
-import { namesOnly } from "./acapAssign.js?v=18";
-import { shortNames } from "./vaultCore.js?v=77";
+import * as C from "./assignCore.js?v=30";
+import { namesOnly } from "./acapAssign.js?v=19";
+import { shortNames } from "./vaultCore.js?v=78";
 import * as E from "./extTest.js?v=3";
 
 const shortOf = (rosters, p) => shortNames(((rosters || {})[p] || []).filter(Boolean));
