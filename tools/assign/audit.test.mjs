@@ -62,4 +62,24 @@ t("pad replay: same strokes, fast on a huge log", () => {
     assert.deepEqual(W.strokesAt(ops).map((s) => s.id), [1, 4]); assert.deepEqual(W.strokesAt(ops, 4).map((s) => s.id), []); assert.deepEqual(W.strokesAt(ops, 2).map((s) => s.id), [1, 2]);
     const big = Array.from({ length: 40000 }, (_, j) => ({ s: { p: [[j, j]] } })), t0 = Date.now(); assert.equal(W.strokesAt(big).length, 40000); assert.ok(Date.now() - t0 < 1000);
 });
+// Dec 10 audit #4: which questions a student missed leaves the public doc once their own doc has reached them
+t("audit #4: which questions a student missed leaves the public doc once their own doc reached them", () => {
+    const skills = [{ k: "a", std: "7.1", pool: [{ q: "1+1", a: "2" }] }, { k: "b", std: "7.2", pool: [{ q: "2+2", a: "4" }] }];
+    const who = { "1st|#0": { q: [1], i: [0], n: [2], g: 0.5, of: 20, l: [10], y: ["5"] }, "1st|#1": { q: [0], i: [0], n: [1], g: 0.5, of: 20, l: [10] } };
+    const btn = { type: "fix", code: "555555", title: "C", status: "open", periods: ["1st"], skills, opts: Object.assign({}, C.DEFAULTS), fix: { who, test: "t", pv: { "1st|#0": 1 } } };
+    const pub = C.publicDoc(btn, { "1st": ["Ava R.", "Ben S."] }, "u");
+    assert.equal(pub.fix.who["1st|#0"], 1, "reached: only a 1 on the public doc");
+    assert.equal(JSON.stringify(pub.fix.who["1st|#1"]), JSON.stringify({ q: [0], i: [0], n: [1] }), "not reached yet (paper / other app): their list stays so they can start");
+    assert.equal("pv" in pub.fix, false, "the reached marks themselves aren't published");
+    assert.equal(/"(g|of|l|y)":/.test(JSON.stringify(pub.fix)), false, "still no grades or answers");
+    const own = C.privDoc(btn, "1st|#0");
+    assert.equal(JSON.stringify(C.fixMine(pub, own, "1st|#0")), JSON.stringify({ q: [1], i: [0], n: [2] }), "the student's page reads the list from their own doc");
+    assert.equal(C.fixMine(pub, null, "1st|#0"), 1, "own doc not here yet: on the list, waiting");
+    assert.equal(JSON.stringify(C.fixMine(pub, null, "1st|#1")), JSON.stringify({ q: [0], i: [0], n: [1] }), "falls back to the public list");
+    assert.equal(C.fixMine(pub, null, "1st|#7"), null, "not on the list");
+    assert.equal(C.fixMine(pub, C.privDoc(btn, "1st|#7"), "1st|#7"), null, "own doc with no questions and not on the list: nothing to correct");
+    const old = C.publicDoc(Object.assign({}, btn, { fix: { who, test: "t" } }), { "1st": ["Ava R.", "Ben S."] }, "u");
+    assert.equal(JSON.stringify(C.fixMine(old, null, "1st|#0")), JSON.stringify({ q: [1], i: [0], n: [2] }), "corrections from before the change still work");
+});
 console.log(n + " passed");
+

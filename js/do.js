@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=40";
+import * as C from "./assignCore.js?v=41";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -155,7 +155,7 @@ function mySkills() {
     if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlan(A, e.lost).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
     if (C.fixAhead(A)) { const mine = ST.res; if (!mine || !Array.isArray(mine.q)) return [];
         return mine.q.map((k, j) => Object.assign({}, (mine.sk || {})[k] || A.skills[k], { kid: k, qn: (mine.n || [])[j], ty: Array.isArray(mine.y) ? String(mine.y[j] || "") : null, need: C.fixNeed(A), pin: mine.i[j] })).filter((sk) => sk.pool); }
-    const mine = ((A.fix || {}).who || {})[myKey()]; if (!mine) return [];
+    const mine = C.fixMine(A, ST.res, myKey()); if (!mine || mine === 1) return [];   // Dec 10 audit #4: their own doc first
     return mine.q.map((k, j) => Object.assign({}, A.skills[k], { kid: k, qn: (mine.n || [])[j], need: C.fixNeed(A), pin: mine.i[j] }));   // Correction Required (1 before Dec 5)
 }
 /** This student's paper-test entry (their numbers, or the teacher's fix of them). */
@@ -296,6 +296,8 @@ function homeCard() {
     if (A.status !== "open") ht.append(el("p", "ddue late", "Closed. You can look, but new answers won't save."));
     head.append(ht);
     if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections open when your teacher shares your test results. Turn in the test first.")); return c; }
+    // Dec 10 audit #4: on the list, but this Chromebook hasn't got their own list of questions yet (the teacher's page sends it)
+    if (!skills.length && A.type === "fix" && !C.isPaper(A) && !C.fixAhead(A) && C.fixMine(A, ST.res, myKey()) === 1) { c.append(head, el("p", "plead", "Your teacher is getting your corrections ready. Wait a moment, or ask your teacher to open Assignments.")); return c; }
     if (!skills.length) { c.append(head, el("p", "plead", A.type === "fix" ? "You have nothing to correct on this test. Nice work." : "This assignment has no problems yet.")); return c; }
     const states = skills.map(stateOf);
     const grade = skills.reduce((s, sk, j) => s + (+sk.w || 1) * states[j].grade, 0) / skills.reduce((s, sk) => s + (+sk.w || 1), 0);
@@ -307,8 +309,8 @@ function homeCard() {
         c.append(el("p", "dfixline", "Your test: " + C.pct(e.T) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a standard to raise it.")));
         if (e.by === "student" && !(ST.me.lg || []).length && A.status === "open") c.append(btn("pbtn ghost", "Change my test numbers", () => { ST.paperEdit = true; ST.err = ""; draw(); }));
     } else if (A.type === "fix") {
-        const mine = C.fixAhead(A) ? ST.res : ST.res && ST.res.g != null ? ST.res : ((A.fix || {}).who || {})[myKey()];   // Dec 10 (#10)
-        if (mine && mine.g != null) { const list = C.fixAhead(A) ? ST.res : ((A.fix || {}).who || {})[myKey()] || {}, l = ST.res && Array.isArray(ST.res.l) ? ST.res.l : mine.l;
+        const pub = C.fixMine(A, ST.res, myKey()), mine = C.fixAhead(A) ? ST.res : ST.res && ST.res.g != null ? ST.res : pub;   // Dec 10 (#10)
+        if (mine && mine.g != null) { const list = C.fixAhead(A) ? ST.res : pub && pub !== 1 ? pub : {}, l = ST.res && Array.isArray(ST.res.l) ? ST.res.l : mine.l;
             const after = C.afterFor({ g: mine.g, of: mine.of, l }, list.q, (k) => { const j = skills.findIndex((s) => s.kid === k); return j < 0 ? 0 : states[j].grade; }, grade, A.opts.back);   // Dec 10 audit: the same number the teacher sees (late credit)
             c.append(el("p", "dfixline", "Your test: " + C.pct(mine.g) + (grade > 0 ? " → " + C.pct(after) + " with what you've fixed" : ". Fix a question to raise it."))); }
     } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));

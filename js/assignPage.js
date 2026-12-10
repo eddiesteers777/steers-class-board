@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=40";
+import * as C from "./assignCore.js?v=41";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
@@ -1664,8 +1664,9 @@ export async function mountAssign() {
     }
     async function saveDef(d) {
         try {
+            // Dec 10 (#10): each student's own doc first. Audit #4: before the save, so the "reached them" marks (fix.pv) are saved too
+            if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); if (d.fixOf && D.defs.get(d.fixOf)) await entriesReady(D.defs.get(d.fixOf)); await privSend(d); }
             await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d))); D.defs.set(d.id, d); await saveIndex(d);
-            if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); await privSend(d); }   // Dec 10 (#10)
             if (d.code) await rooms.save("asg/" + d.code, C.publicDoc(d, namesFor(d.periods, d), user.uid));
             S.err = ""; syncSoon(d.id, true);
         } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; }
@@ -1741,20 +1742,35 @@ export async function mountAssign() {
        can read. Each student's now goes to their own asg/{code}/r/{guest} (C.privDoc), on every device they open it on,
        sent again only when it changes. Corrections made with the test already work this way (handOut). */
     async function privSend(f) {
-        if (!f || !C.usesPriv(f) || !f.code || f.status === "draft") return;
-        watchEntries(f); const ent = D.entries.get(f.id); if (!ent || !ent.length) return;
+        if (!f || !C.usesPriv(f) || !f.code || f.status === "draft") return false;
+        watchEntries(f); const ent = D.entries.get(f.id) || [];
         const rows = C.joinEntries(ent, namesFor(f.periods || [], f)), sent = D.privSig.get(f.id) || new Map(); D.privSig.set(f.id, sent);
-        const writes = [], now = Date.now();
-        rows.forEach((r) => { const mine = C.privDoc(f, r.key), sig = JSON.stringify(mine);
-            r.ids.forEach((id) => { if (E.isExtId(id) || sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: Object.assign({}, mine, { at: now }) }); }); });
-        if (!writes.length) return;
-        try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
+        /* Dec 10 (audit #4): which questions each student missed now goes in their own doc too, so it also goes to the
+           Chromebooks they took the test on: they have it before they open the corrections, and the public doc can drop it. */
+        const devs = new Map(); rows.forEach((r) => devs.set(r.key, { key: r.key, ids: r.ids.slice() }));
+        const test = !C.isPaper(f) && f.fixOf ? D.defs.get(f.fixOf) : null;
+        if (test && f.fix && f.fix.who) { watchEntries(test);
+            C.joinEntries(D.entries.get(test.id) || [], namesFor(test.periods || [], test), { test: true }).forEach((r) => { if (!f.fix.who[r.key]) return;
+                const x = devs.get(r.key) || { key: r.key, ids: [] }; x.ids = [...new Set(x.ids.concat(r.ids))]; devs.set(r.key, x); }); }
+        if (!devs.size) return false;
+        const writes = [], now = Date.now(), keyOf = new Map();
+        devs.forEach((r) => { const mine = C.privDoc(f, r.key), sig = JSON.stringify(mine);
+            r.ids.forEach((id) => { if (E.isExtId(id)) return; keyOf.set(id, r.key); if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: Object.assign({}, mine, { at: now }) }); }); });
+        if (writes.length) try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
+        // a student whose own doc has reached a Chromebook: the public doc keeps only a 1 for them (C.publicDoc)
+        if (C.isPaper(f) || !f.fix || !f.fix.who) return false;
+        const pv = Object.assign({}, f.fix.pv || {}); let grew = false;
+        keyOf.forEach((key, id) => { if (sent.has(id) && f.fix.who[key] && !pv[key]) { pv[key] = 1; grew = true; } });
+        if (grew) f.fix.pv = pv;
+        return grew;
     }
     /** Every corrections assignment (open, closed or archived) not yet moved off the public doc: load it and watch its
         entries, so syncNow sends each student's own doc and then publishes the public doc without scores (privMove). */
     function privSweep() {
         (D.index || []).forEach((m) => { if (!m || m.type !== "fix" || m.status === "draft") return;
-            const d = def(m.id); if (d && C.usesPriv(d) && !d.priv && !d.del) watchEntries(d); });
+            const d = def(m.id); if (!d || !C.usesPriv(d) || d.del) return;
+            const open4 = !C.isPaper(d) && d.status === "open" && d.fix && d.fix.who && Object.keys(d.fix.who).some((k) => !(d.fix.pv || {})[k]);   // Dec 10 audit #4: lists still on the public doc
+            if (!d.priv || open4) watchEntries(d); });
     }
     /** Wait (up to 4 s) for an assignment's student entries to load, so privSend has everyone before the public doc changes. */
     function entriesReady(d) {
@@ -1866,7 +1882,9 @@ export async function mountAssign() {
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
         autoRelease(d); if (C.shownOf(d) === "none") relSend(d); handOut(d); refreshFix(d);
-        if (C.usesPriv(d)) privSend(d).then(() => privMove(d));   // Dec 10 (#10): a student's own test grade / paper fix
+        // Dec 10 audit #4: the test's Chromebooks get each student's list for corrections made with the button (their entries may load after the corrections')
+        { const bf = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null; if (bf && C.usesPriv(bf) && !C.isPaper(bf) && D.entries.has(bf.id)) privSend(bf).then((g) => g && saveDef(bf)); }
+        if (C.usesPriv(d)) privSend(d).then((grew) => (grew ? saveDef(d) : privMove(d)));   // Dec 10 (#10): a student's own test grade / paper fix. Audit #4: and publish without their list once it reached them
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
         // Dec 10 audit: not before the students' entries have loaded (it saved an empty result list, so the gradebook column went blank); they sync this again when they arrive
         if (d.code && !D.entries.has(id)) { watchEntries(d); return; }

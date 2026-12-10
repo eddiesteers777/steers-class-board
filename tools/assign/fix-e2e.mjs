@@ -295,6 +295,8 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   const pap = Object.assign({}, base, { id: "pap10", code: "520520", title: "Paper corrections", type: "fix", fix: { who: {} },
     paper: { qs: [{ pts: 10, std: T1.def.skills[0].std }, { pts: 10, std: T1.def.skills[1].std }], le: "lost" } });
   const papPub = C.publicDoc(pap, names, uid);
+  // Dec 10 audit #4: on the list, but their own doc hasn't reached this Chromebook (no teacher's page sends it here)
+  const waitPub = C.publicDoc(Object.assign({}, oldFix, { id: "wait4", code: "530530", fix: { who: { "5th|#2": { q: [1], i: [0], n: [2], g: 0.5, of: 20, l: [10] } }, test: T1.testE.id, pv: { "5th|#2": 1 } } }), names, uid);
   await t.goto(BASE + "/__t.html?emu");
   await t.evaluate(async ({ uid, defs, pubs }) => {
     const { db } = await import("/js/firebase.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
@@ -303,8 +305,11 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
       ix.list = ix.list.filter((m) => m.id !== d.id).concat([{ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: d.status, at: d.at, due: 0, n: d.skills.length }]); }
     await F.setDoc(F.doc(db, "teacher/" + uid + "/asg/index"), { list: ix.list, at: Date.now() });
     for (const [code, pub] of pubs) await F.setDoc(F.doc(db, "asg/" + code), pub);
-  }, { uid, defs: [oldFix, pap], pubs: [["510510", oldPub], ["520520", papPub]] });
+  }, { uid, defs: [oldFix, pap], pubs: [["510510", oldPub], ["520520", papPub], ["530530", waitPub]] });
   ok("#10 setup: the old corrections' public doc has Ava's grade", ((await get("asg/510510")).fix.who["5th|#0"] || {}).g === 0.5);
+  { const calW = await student("Cal T.", "530530"); await calW.waitForTimeout(1500);
+    ok("audit #4: on the list without their own doc yet: 'getting your corrections ready', not 'nothing to correct'", /getting your corrections ready/.test(await txt(calW, "main")) && !/nothing to correct/i.test(await txt(calW, "main")), (await txt(calW, "main")).slice(0, 160));
+    ok("audit #4: that public doc says nothing about which question", (await get("asg/530530")).fix.who["5th|#2"] === 1); await calW.close(); }
   // the students open them first (the teacher's page is closed)
   const ava10 = await student("Ava R.", "510510"); await ava10.waitForTimeout(1500);
   ok("#10 before the move, Ava still sees her test score (from the old public doc)", /Your test: 50%/.test(await txt(ava10, "body")), (await txt(ava10, ".dfixline")));
@@ -317,12 +322,16 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(8000);
   const avaId = await idOf("510510", 0), pub1 = await get("asg/510510"), r1 = await get("asg/510510/r/" + avaId), d1 = await get("teacher/" + uid + "/asg/a_old10");
   ok("#10 Ava's own doc has her test grade", !!(r1 && r1.g === 0.5 && r1.of === 20), JSON.stringify(r1));
-  ok("#10 the public doc no longer has anyone's grade", JSON.stringify(pub1.fix.who["5th|#0"]) === JSON.stringify({ q: [0], i: [0], n: [1] }), JSON.stringify(pub1.fix.who));
+  ok("#10 the public doc no longer has anyone's grade", !/"(g|of|l)":/.test(JSON.stringify(pub1.fix)), JSON.stringify(pub1.fix.who));
+  // Dec 10 audit #4: her own doc carries which question she missed, and the public doc keeps only a 1 for her
+  ok("audit #4: Ava's own doc has her list", !!(r1 && JSON.stringify([r1.q, r1.i, r1.n]) === JSON.stringify([[0], [0], [1]])), JSON.stringify(r1));
+  ok("audit #4: the public doc no longer says which question Ava missed", pub1.fix.who["5th|#0"] === 1 && !("pv" in pub1.fix), JSON.stringify(pub1.fix));
   ok("#10 the move is marked done", d1 && d1.priv === 1);
   await ava10.waitForTimeout(1000);
   ok("#10 Ava still sees her test score after the move", /Your test: 50%/.test(await txt(ava10, "body")), (await txt(ava10, ".dfixline")));
   const ava10b = await student("Ava R.", "510510"); await ava10b.waitForTimeout(9000);   // a fresh device: the open Assign page sends her doc
   ok("#10 a new Chromebook gets Ava's test score from her own doc", /Your test: 50%/.test(await txt(ava10b, "body")), (await txt(ava10b, ".dfixline")));
+  ok("audit #4: Ava's new Chromebook lists the question she missed (from her own doc)", (await ava10b.$$(".dskill")).length === 1 && /Question 1/.test(await txt(ava10b, "main")), (await txt(ava10b, "main")).slice(0, 160));
   // paper: the teacher fixes Cal's numbers with the real form
   await t.click(".asCard:has-text('Paper corrections')"); await t.waitForTimeout(2500);
   await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);

@@ -154,8 +154,9 @@ console.log("why ok");
     assert.deepEqual(pub.fix.who["1st|#0"], { q: [1], i: [2], n: [2] }, "only what a student needs to start");
     assert.deepEqual(pub.fix.who["1st|#1"], { q: [], i: [] }, "nothing to correct: still no grade");
     assert.ok(!/"(g|of|l|y)":/.test(JSON.stringify(pub.fix)), "no grade, points or answers in the public who list");
-    assert.deepEqual(C.privDoc(btn, "1st|#0"), { g: 0.5, of: 20, l: [10] }, "Dec 10 audit: l too, so the student sees the teacher's number");
-    assert.deepEqual(C.privDoc(btn, "1st|#9"), { g: null, of: null, l: null }, "not on the list");
+    assert.deepEqual(C.privDoc(btn, "1st|#0"), { g: 0.5, of: 20, l: [10], q: [1], i: [2], n: [2] }, "Dec 10 audit: l too, so the student sees the teacher's number; audit #4: and their list");
+    assert.deepEqual(C.privDoc(btn, "1st|#9"), { g: null, of: null, l: null, q: [], i: [], n: [] }, "not on the list");
+    assert.ok(!/"y":/.test(JSON.stringify(C.privDoc(btn, "1st|#0"))), "no test answers in the student's own doc either");
     // paper corrections: the teacher's fix of a student's numbers
     const paper = { type: "fix", code: "444444", title: "P", status: "open", periods: ["1st"], skills, opts: Object.assign({}, C.DEFAULTS), fix: { who: {} },
         paper: { qs: [{ pts: 10, std: "8.1" }, { pts: 10, std: "8.2" }], le: "lost" }, pov: { "1st|#0": { t: 12, q: [8, 0] } } };
