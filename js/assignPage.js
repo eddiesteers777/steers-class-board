@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=30";
+import * as C from "./assignCore.js?v=32";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
-import { sendToProgress, sigOf } from "./asgSync.js?v=18";
+import { sendToProgress, sigOf } from "./asgSync.js?v=19";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -108,7 +108,7 @@ export async function mountAssign() {
         // Dec 10: plus results brought in from another app or scanned from paper; a student's saved paper copy
         // stands in for anything they answered on a device for this test
         const pk = E.paperKeys(d), dev = (D.entries.get(d.id) || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
-        const rows = C.joinEntries(dev.concat(E.extEntries(d)), namesFor(d.periods || [], d));
+        const rows = C.joinEntries(dev.concat(E.extEntries(d)), namesFor(d.periods || [], d), { test: C.isTest(d.type) });
         const out = C.scoreRows(d, rows);
         if (C.isTest(d.type) && d.fixId) { const f = D.defs.get(d.fixId), fr = f && f.res && f.res.rows || []; out.forEach((r) => { const x = fr.find((y) => y.key === r.key); if (x && x.after != null) r.withFix = Math.max(r.grade, x.after); }); }
         return out;
@@ -1015,7 +1015,9 @@ export async function mountAssign() {
         const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: C.isTest(d.type) || d.type === "fix" ? "not right yet" : "working on it, target not reached yet", e: "not tried", x: "not missed on the test" };   // Dec 6 (glitch audit #4): red on practice means the target isn't reached yet, not that nothing is right
         H.rows.forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
-            const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started")); tr.append(td0);
+            const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started"));
+            if (r && r.cutN > 0) { const w = el("small", "asWarn", " ⚑ " + r.cutN + " not counted"); w.title = r.cutN + (r.cutN === 1 ? " answer was" : " answers were") + " changed after this student turned in the test (on any device). Those don't count; the score is what they turned in. Details on the Students tab."; td0.append(w); }   // Dec 10 (test audit #1)
+            tr.append(td0);
             row.cells.forEach((x, k) => { const td = el("td", "asHc"); td.dataset.c = x.c; td.textContent = x.pts != null ? x.pts + "/" + x.w : x.n ? String(x.n) : x.c === "g" ? "✓" : "";
                 td.title = (S.anon ? "" : row.nm + ", ") + H.cols[k].label + ": " + word[x.c] + (x.n ? " (" + x.n + (x.c === "o" ? (x.n === 1 ? " miss)" : " misses)") : x.n === 1 ? " try)" : " tries)") : "") + (x.pts != null ? " (" + x.pts + " of " + x.w + " points, set by you)" : ""); tr.append(td); });
             if (r && r.started) { tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } }; }
@@ -1305,6 +1307,7 @@ export async function mountAssign() {
         order.forEach((r) => {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
+            if (r.cutN > 0) { const w = el("small", "asWarn", " · " + r.cutN + (r.cutN === 1 ? " change" : " changes") + " after turn-in not counted"); w.title = "Answers saved after this student turned in the test (on any device) don't count. Their score is what they turned in."; nm.append(w); }
             tr.append(nm, el("td", "asG", r.withFix != null ? C.pct(r.grade) + " → " + C.pct(r.withFix) : C.pct(r.grade)), el("td", null, C.pct(r.complete)));
             if (d.type === "fix") tr.append(el("td", null, r.before != null ? C.pct(r.before) + " → " + C.pct(r.after) : "–"));
             else d.skills.forEach((sk, k) => { const x = r.parts[k]; const td = el("td", "asCell");
@@ -1510,6 +1513,7 @@ export async function mountAssign() {
             if (writes.length) await rooms.many(writes);
             if (!quiet) S.err = "";
         } catch (e) { S.err = "Couldn't release results (" + ((e && e.code) || "connection") + ")."; }
+        handOut(d);   // Dec 10 (audit, batch 1): corrections made ahead open once results are released
         draw();
     }
     /* Dec 9 (Eddie): the test's corrections, made when the test is assigned. Open, with nobody on them yet: this page adds
@@ -1529,14 +1533,15 @@ export async function mountAssign() {
         const f = D.defs.get(d.fixId) || def(d.fixId); if (!f || !C.fixAhead(f) || !f.code) return;
         const rows = scored(d).filter((r) => r.done); if (!rows.length) return;
         const who = C.missedByStudent(d, rows), sent = D.fixSig.get(d.id) || new Map(); D.fixSig.set(d.id, sent);
-        const src = Object.assign({}, f, { skills: d.skills }), writes = []; let changed = false;
+        const src = Object.assign({}, f, { skills: d.skills }), writes = [], now = Date.now(), hold = C.fixHold(d, now); let changed = false;
         // Dec 10: a student who took it on paper has no device on the test; their corrections go to the device they
         // open the corrections on (its entry there, same period and name)
         const fe = E.hasPaperSome(d) ? (watchEntries(f), D.entries.get(f.id) || []) : [];
         const onFix = (r) => fe.filter((e) => e.data && e.data.per === r.per && r.ni >= 0 && +e.data.ni === r.ni).map((e) => e.id);
-        rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)); r = Object.assign({}, r, { ids: dev.length || !r.ids.length ? dev : onFix(r) }); const mine = who[r.key] || null, sig = JSON.stringify(mine);
-            if (JSON.stringify((f.fix.who || {})[r.key] || null) !== sig) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
-            r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: C.fixDoc(src, mine) }); }); });
+        rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)), ready = C.fixReady(d, r, now); r = Object.assign({}, r, { ids: dev.length || !r.ids.length ? dev : onFix(r) }); const mine = who[r.key] || null, sig = JSON.stringify([mine, hold]);
+            if (JSON.stringify((f.fix.who || {})[r.key] || null) !== JSON.stringify(mine)) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
+            // Dec 10 (audit, batch 1): nothing goes to the device until this student's result is released
+            if (ready) r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: C.fixDoc(src, mine, now, hold) }); }); });
         if (JSON.stringify(f.skills) !== JSON.stringify(d.skills)) { f.skills = JSON.parse(JSON.stringify(d.skills)); changed = true; }   // a "Count it" on the test counts in the corrections too
         try { if (changed) await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); if (writes.length) await rooms.many(writes); }
         catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
@@ -1614,7 +1619,7 @@ export async function mountAssign() {
         scored(d).forEach((r) => { if (!C.releaseDue(d, r, now)) return; const res = C.resultDoc(d, r, null, now), sig = JSON.stringify(Object.assign({}, res, { at: 0 }));
             r.ids.forEach((id) => { if (E.isExtId(id) || sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + d.code + "/r/" + id, data: res }); }); });
         const next = C.nextRelease(d, now);
-        if (next && !D.relT.has(d.id) && next - now < 2147e6) D.relT.set(d.id, setTimeout(() => { D.relT.delete(d.id); autoRelease(D.defs.get(d.id)); }, next - now + 1000));
+        if (next && !D.relT.has(d.id) && next - now < 2147e6) D.relT.set(d.id, setTimeout(() => { D.relT.delete(d.id); const x = D.defs.get(d.id); autoRelease(x); handOut(x); }, next - now + 1000));
         if (!writes.length) return;
         try { await rooms.many(writes); } catch (e) { writes.forEach((w) => sent.delete(w.path.split("/").pop())); }
     }

@@ -6,7 +6,7 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=30";
+import * as C from "./assignCore.js?v=32";
 import { namesOnly } from "./acapAssign.js?v=19";
 import { shortNames } from "./vaultCore.js?v=78";
 import * as E from "./extTest.js?v=3";
@@ -22,7 +22,7 @@ export const namesFor = (rosters, d) => (d && C.isPick(d) ? C.pickNames(d, Objec
  *  and a student's saved paper copy stands in for anything they answered on a device. */
 export function scoreDef(d, list, rosters) {
     const pk = E.paperKeys(d), dev = (list || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
-    return C.scoreRows(d, C.joinEntries(dev.concat(E.extEntries(d)), namesFor(rosters, d)));
+    return C.scoreRows(d, C.joinEntries(dev.concat(E.extEntries(d)), namesFor(rosters, d), { test: C.isTest(d.type) }));
 }
 /** What changed in the attempts (the copy is skipped when this matches the last one sent). */
 export const sigOf = (rows) => JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, (r.lg || []).length, Object.keys(r.ans || {}).length, r.withFix]));
