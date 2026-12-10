@@ -16,7 +16,7 @@ import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and pictur
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=18";
 import { sendToProgress, sigOf } from "./asgSync.js?v=16";
-import { pubList, pubKey } from "./pubAsg.js?v=1";
+import { pubList, pubKey } from "./pubAsg.js?v=2";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=4";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import { cleanSetup, guessCat } from "./gradeCore.js?v=6";
@@ -28,6 +28,9 @@ import * as W from "./padWork.js?v=1";
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
+import * as E from "./extTest.js?v=1";   // Dec 10: a test given in another app (Magma Math and the like)
+import { readXlsx } from "./xlsxRead.js?v=57";
+import { matchRoster } from "./progress.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -99,7 +102,7 @@ export async function mountAssign() {
     // A "Work on next" assignment (Student Progress) is for one student: only that name shows, positions kept.
     const namesFor = (periods, d) => (d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))]))) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
     function scored(d) {
-        const rows = C.joinEntries(D.entries.get(d.id) || [], namesFor(d.periods || [], d));
+        const rows = C.joinEntries((D.entries.get(d.id) || []).concat(E.extEntries(d)), namesFor(d.periods || [], d));   // Dec 10: plus results brought in from another app
         const out = C.scoreRows(d, rows);
         if (C.isTest(d.type) && d.fixId) { const f = D.defs.get(d.fixId), fr = f && f.res && f.res.rows || []; out.forEach((r) => { const x = fr.find((y) => y.key === r.key); if (x && x.after != null) r.withFix = Math.max(r.grade, x.after); }); }
         return out;
@@ -343,7 +346,7 @@ export async function mountAssign() {
         let qBody, bank = null;
         if (C.isPaper(d)) qBody = paperBuilder(d);
         else if (d.type !== "fix") { const sb = skillsBuilder(d); qBody = sb.inn; bank = sb.pick; }
-        else qBody = el("p", "asNote", "Each student gets back only the questions they missed on " + (d.fixOf || "the test") + ", the same problem they saw.");
+        else qBody = el("p", "asNote", "Each student gets back only the questions they missed on " + ((d.title || "").replace(/ corrections$/, "") || "the test") + ", the same problem they saw.");
         // 4. settings
         const st = el("div", "asOpts");
         if (!test) {
@@ -357,7 +360,15 @@ export async function mountAssign() {
             if (d.type === "practice") st.append(chk("Show a \"See an example\" button", o.example, (v) => { o.example = v; }));
             st.append(chk("Allow \"Still stuck?\" (shows how to solve it; that problem won't count)", o.stuck, (v) => { o.stuck = v; }));
             if (d.type === "fix") st.append(num("Share of the missed points a fix wins back (%)", Math.round(o.back * 100), 10, 100, (v) => { o.back = v / 100; }));
+        } else if (E.isExt(d)) {
+            // Dec 10 (Eddie: give the test in Magma Math, corrections on Anchor Board): a test taken in another app
+            st.append(wherePick(d));
+            const an = el("label", "asField"); an.append(el("span", null, "Which app"));
+            const ai = el("input"); ai.value = d.ext.app || ""; ai.maxLength = 40; ai.setAttribute("list", "asExtApps"); ai.placeholder = "Type where students take this test"; ai.oninput = () => { d.ext.app = ai.value.trim(); };
+            const dl = el("datalist"); dl.id = "asExtApps"; extRecent().forEach((a) => { const op = el("option"); op.value = a; dl.append(op); }); an.append(ai, dl); st.append(an);
+            st.append(el("p", "asNote", "Everyone gets the same problem for each question: the one you pick, or the first in its pool. After you save it, print the test from its page and upload the PDF to " + E.appName(d) + ". When students finish, bring their results back here, then start test corrections. Corrections are done on Anchor Board with the usual code."));
         } else {
+            if (!d.code) st.append(wherePick(d));
             const pw = el("label", "asField"); pw.append(el("span", null, "Passcode (optional, you say it out loud)")); const pi = el("input"); pi.maxLength = 30; pi.value = o.pass || ""; pi.autocomplete = "off"; pi.oninput = () => { o.pass = pi.value.trim(); }; pw.append(pi); st.append(pw);
             st.append(chk("Mix up the question order for each student", o.shuffle, (v) => { o.shuffle = v; }));
             // Dec 9 (Eddie): corrections made with the test; each student starts theirs when they turn the test in
@@ -373,9 +384,9 @@ export async function mountAssign() {
         // Dec 9 (Eddie: less wording unless expanded): the long notes under Settings fold into one "How this works"
         { const notes = [...st.querySelectorAll(":scope > .asNote")]; if (notes.length) { const det = el("details", "asMore"), sm = el("summary", null, "How this works"); det.append(sm); notes.forEach((n) => det.append(n)); st.append(det); } }
         // Dec 5 (spec section 4, item 9): a calculator for this assignment only
-        if (!C.isPaper(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
+        if (!C.isPaper(d) && !E.isExt(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
-        st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
+        if (!E.isExt(d)) st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
         /* Dec 9 (Eddie, "next" after the compact question list): the builder in three tabs, as on DeltaMath's
            Create Test page: Overview (kind, who, settings), Questions, Due dates. The bank stays on the right. */
         const qWord = test || d.type === "fix" ? "Questions" : "Skills";
@@ -402,7 +413,9 @@ export async function mountAssign() {
         const foot = el("div", "asFoot"); foot.append(est);
         const fb = el("div", "asFootBtns");
         fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
-        const go = btn("btn go", d.status === "open" ? "Save changes" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length) || !d.periods.length; fb.append(go);
+        const extMiss = E.isExt(d) ? E.extProblemsMissing(d) : [];
+        if (extMiss.length) est.textContent += " · question" + (extMiss.length > 1 ? "s " : " ") + extMiss.join(", ") + " need" + (extMiss.length > 1 ? "" : "s") + " a bank problem to print (switch it from fresh numbers)";
+        const go = btn("btn go", d.status === "open" ? "Save changes" : E.isExt(d) ? "Save it" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length) || !d.periods.length || extMiss.length > 0; fb.append(go);
         foot.append(fb); wrap.append(foot);
         if (S.err) wrap.append(el("p", "asErr", S.err));
         out.append(wrap);
@@ -484,6 +497,16 @@ export async function mountAssign() {
         wrap.append(dt, tm);
         if (clear) wrap.append(btn("btn ghost sm", "Clear", clear));
         return wrap;
+    }
+    /** Dec 10: where students take a test: here (with a code) or in another app (printed, results brought back). */
+    /** Names the teacher has typed for other apps, newest first, offered as suggestions (nothing built in). */
+    function extRecent() { try { const a = JSON.parse(remember("extApps") || "[]"); return Array.isArray(a) ? a.filter((x) => typeof x === "string" && x.trim()).slice(0, 8) : []; } catch (e) { return []; } }
+    function wherePick(d) {
+        return pick("Students take it", [{ v: "here", label: "Here on Anchor Board (with a code)" }, { v: "ext", label: "In another app (you type its name)" }], E.isExt(d) ? "ext" : "here", (v) => {
+            const o = d.opts;
+            if (v === "ext") { d.ext = { app: (d.ext && d.ext.app) || "" }; o.fixAuto = false; o.shown = "none"; o.shuffle = false; o.pass = ""; }
+            else { delete d.ext; o.shown = C.TEST_NEW.shown; o.fixAuto = true; }
+            draw(); });
     }
     const autoTitle = (d) => (d.skills.length === 1 ? d.skills[0].name : d.skills.map((s) => s.std).filter(Boolean).slice(0, 4).join(", ")) + " " + C.TYPES[d.type].word;
 
@@ -683,17 +706,18 @@ export async function mountAssign() {
         const d = S.draft; S.err = "";
         if (C.isPaper(d)) { paperSkills(d); if (!d.title.trim()) d.title = "Test corrections"; }
         if (!d.title.trim()) d.title = autoTitle(d);
-        remember("defaults", JSON.stringify(Object.assign({}, d.opts, { pass: "", dv: 2 })));
+        if (!E.isExt(d)) remember("defaults", JSON.stringify(Object.assign({}, d.opts, { pass: "", dv: 2 })));   // Dec 10: another app's settings don't become the next test's
         if (!d.id) { d.id = uidOf(); d.at = Date.now(); }
         if (assign && d.status !== "open") { d.status = "open"; d.opened = Date.now(); }
         status("Saving…");
         try {
-            if (d.status === "open" && !d.code) d.code = await freeCode();
-            if (d.status === "open" && C.isTest(d.type) && d.opts.fixAuto && !d.fixId) await makeFixAhead(d);
+            if (E.isExt(d)) { d.ext.i = E.extPicks(d); d.ext.app = E.appName(d) === "another app" ? "" : E.appName(d); if (d.ext.app) remember("extApps", JSON.stringify([d.ext.app].concat(extRecent().filter((a) => a.toLowerCase() !== d.ext.app.toLowerCase())).slice(0, 8))); d.opts.fixAuto = false; }
+            if (d.status === "open" && !d.code && !E.isExt(d)) d.code = await freeCode();
+            if (d.status === "open" && C.isTest(d.type) && d.opts.fixAuto && !d.fixId && !E.isExt(d)) await makeFixAhead(d);
             const clean = JSON.parse(JSON.stringify(d));
             await store.save("asg/a_" + d.id, clean); D.defs.set(d.id, clean);
             await saveIndex(clean);
-            if (d.status !== "draft") await rooms.save("asg/" + d.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
+            if (d.status !== "draft" && d.code) await rooms.save("asg/" + d.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
             // Corrections, once assigned, are remembered on their test so the test's scores rise with them.
             // Dec 4 (Eddie: "Yes"): assigning corrections also closes the test, so nobody can still be taking it while the
             // corrections (which carry the key and the fresh-number templates) are open.
@@ -703,7 +727,7 @@ export async function mountAssign() {
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
     async function saveIndex(d) {
-        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat; if (d.fd) m.fd = d.fd; if (d.del) m.del = d.del;
+        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat; if (d.fd) m.fd = d.fd; if (d.del) m.del = d.del; if (E.isExt(d)) m.ext = 1;
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
         syncPub();
@@ -750,7 +774,7 @@ export async function mountAssign() {
             // Google's free "Share to Classroom" link: Classroom opens with the link ready to post (the teacher picks the class).
             jb.append(btn("btn ghost sm", "Share to Google Classroom", () => { window.open("https://classroom.google.com/share?url=" + encodeURIComponent(joinUrl(d.code)) + "&title=" + encodeURIComponent(d.title || "Assignment") + "&body=" + encodeURIComponent("Open the link, or go to " + location.host + "/do and type code " + d.code + "."), "_blank", "noopener,width=640,height=720"); }));
             join.append(jb); top.append(join);
-        }
+        } else if (E.isExt(d)) top.append(extBox(d));
         out.append(top);
         // actions
         const act = el("div", "asActs");
@@ -769,7 +793,8 @@ export async function mountAssign() {
         act.append(btn("btn ghost", "Edit", () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); }));
         if (C.isTest(d.type)) {
             const rel = d.rel || "none", sv = C.shownOf(d);
-            if (sv !== "none") {
+            if (E.isExt(d)) { /* Dec 10: results came from the other app; nothing is sent to students' devices */ }
+            else if (sv !== "none") {
                 // Dec 5: Results shown on a timer (spec 1.5). This page sends them; Hide puts it back to the Release buttons.
                 const sol = (C.SOLUTIONS.find((x) => x.v === (d.opts.sol || "yes")) || C.SOLUTIONS[0]).label.toLowerCase();
                 act.append(chip("Results: " + C.SHOWN.find((x) => x.v === sv).label.toLowerCase() + " · solutions: " + sol, "s-open"));
@@ -784,19 +809,20 @@ export async function mountAssign() {
         out.append(act);
         if (S.ask === d.id) out.append(askDelete(d, rows));
         if (d.code && d.status === "open") out.append(liveBar(d, pers));
-        const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + ". It sends again while this page is open." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
+        const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + ". It sends again while this page is open." : E.isExt(d) ? "Results go to Student Progress and Class Data when you bring them in below." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
         // period tabs
         if (pers.length > 1) { const pt = el("div", "tabs asPerTabs"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); out.append(pt); }
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
+        if (E.isExt(d)) out.append(extPanel(d, S.period));
         // tiles
         const tiles = el("div", "pgTiles small");
         const tile = (b, s, sm) => { const t = el("div", "pgTile"); t.append(el("b", null, b), el("span", null, s)); if (sm) t.append(el("small", null, sm)); return t; };
         const avg = (f) => (started.length ? started.reduce((s, r) => s + f(r), 0) / started.length : null);
         // Dec 6 (glitch audit #4): "1 of 21 started, 21 not yet" when the one was a typed name. Count the class list, then typed names.
         const onList = mine.filter((r) => r.ni >= 0 && r.started).length, typedN = started.length - onList;
-        tiles.append(tile(nN ? onList + " of " + nN : String(started.length), "started in " + S.period + " period", (nN ? (nN - onList) + " not yet" : "") + (nN && typedN ? " · +" + typedN + (typedN === 1 ? " typed name" : " typed names") : "")));
+        tiles.append(tile(nN ? onList + " of " + nN : String(started.length), (E.isExt(d) ? "results in, " : "started in ") + S.period + " period", (nN ? (nN - onList) + " not yet" : "") + (nN && typedN ? " · +" + typedN + (typedN === 1 ? " typed name" : " typed names") : "")));
         tiles.append(tile(C.pct(avg((r) => (r.withFix != null ? r.withFix : r.grade))), "average grade", "points earned"));
         tiles.append(tile(C.pct(avg((r) => r.complete)), "average complete", C.isTest(d.type) ? "how much was answered" : "how far toward the target"));
         if (C.isTest(d.type)) tiles.append(tile(String(mine.filter((r) => r.done).length), "turned in"));
@@ -806,10 +832,120 @@ export async function mountAssign() {
         // per-skill strip
         out.append(skillStrip(d, started));
         // Dec 5: Heatmap (Magma's colors) or the students table
-        const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].filter(([v]) => !S.room || ["launch", "heat", "stats"].includes(v)).forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
+        if (E.isExt(d) && S.rv === "launch") S.rv = "heat";   // Dec 10: an outside-app test has no code to launch
+        const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].filter(([v]) => (!S.room || ["launch", "heat", "stats"].includes(v)) && !(v === "launch" && E.isExt(d))).forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
         out.append(vt);
         out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine) : S.rv === "stats" ? statsView(d, mine, { [S.period]: names }) : S.rv === "launch" ? launchView(d) : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
+    }
+    /* ---------- Dec 10: a test given in another app (Magma Math and the like) ----------
+       The navy box where a code would be: which app, and the two printouts. The panel under the period tabs brings
+       one period's results in (a report file, a paste, or taps), then everything below reads them like any test. */
+    function extBox(d) {
+        const box = el("div", "asJoin asExtBox");
+        box.append(el("small", null, "Students take it in"), el("b", "asExtApp", E.appName(d)));
+        const jb = el("div", "asJoinBtns");
+        const p1 = btn("btn ghost sm", "Print the test", () => extPrint(d, false)); p1.title = "Save it as a PDF and upload it to " + E.appName(d) + ". Numbered questions, no answers.";
+        const p2 = btn("btn ghost sm", "Print the answer key", () => extPrint(d, true)); p2.title = "To check the answers " + E.appName(d) + " reads from the PDF";
+        jb.append(p1, p2); box.append(jb);
+        return box;
+    }
+    /** The test or its key, printed from this page (the browser's Save as PDF makes the file to upload). */
+    function extPrint(d, key) {
+        document.getElementById("asPrint")?.remove();
+        const sheet = E.extSheet(d), pg = el("div"); pg.id = "asPrint"; pg.className = "asPrint" + (key ? " key" : "");
+        const h = el("header", "asPrHead"); h.append(el("h1", null, d.title + (key ? " (answer key)" : "")));
+        if (!key) h.append(el("p", "asPrName", "Name ______________________________     Period ______"));
+        h.append(el("p", "asPrSub", clsLabel(d.cls) + " · " + sheet.length + " questions"));
+        pg.append(h);
+        const ol = el("ol", "asPrQs");
+        sheet.forEach((x) => {
+            const li = el("li", "asPrQ");
+            if (key) { li.append(mathEl("span", "asPrA", String(x.a))); const ci = x.ch.findIndex((c) => String(c) === String(x.a)); if (ci >= 0) li.append(el("span", "asPrL", " (" + "ABCDEFGH"[ci] + ")")); if (x.std) li.append(el("small", "asPrStd", "  " + x.std)); }
+            else { li.append(mathEl("div", "asPrText", x.q)); if (x.ch.length) { const cl = el("ol", "asPrCh"); cl.type = "A"; x.ch.forEach((c) => cl.append(mathEl("li", null, String(c)))); li.append(cl); } }
+            ol.append(li);
+        });
+        pg.append(ol); document.body.append(pg); document.body.classList.add("asPrinting");
+        const done = () => { document.body.classList.remove("asPrinting"); pg.remove(); window.removeEventListener("afterprint", done); };
+        window.addEventListener("afterprint", done); setTimeout(() => window.print(), 60);
+    }
+    /** One period's results from the other app: load or paste the report, fix anything by tapping, then save. */
+    function extPanel(d, per) {
+        const nQ = d.skills.length, roster = (D.rosters[per] || []).filter(Boolean), names = V.shortNames(roster);
+        const got = ((d.ext.got || {})[per]) || null;
+        if (!S.xr || S.xr.id !== d.id || S.xr.per !== per) {
+            const grid = names.map(() => Array.from({ length: nQ }, () => null));
+            ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < grid.length) grid[r.ni] = (r.ok || []).slice(0, nQ).concat(Array(Math.max(0, nQ - (r.ok || []).length)).fill(null)); });
+            S.xr = { id: d.id, per, grid, odd: [], msg: "", src: got ? got.src : "", open: !got };
+        }
+        const X = S.xr, app = E.appName(d), card = el("section", "asExtPanel");
+        const head = el("div", "asExtHead"), ht = el("div"); ht.append(el("h3", null, "Results from " + app + ", " + per + " period"));
+        ht.append(el("small", null, got ? got.rows.length + (got.rows.length === 1 ? " student" : " students") + " brought in " + fmtWhen(got.at) : "Not brought in yet"));
+        head.append(ht);
+        if (!X.open) { head.append(btn("btn ghost sm", "Change results", () => { X.open = true; draw(); })); card.append(head); return card; }
+        card.append(head);
+        if (!roster.length) { card.append(el("p", "asNote", "Add the " + per + " period roster on the Rosters page first, so results can match your students.")); return card; }
+        // 1. the report
+        const how = el("div", "asExtLoad");
+        const lab = el("label", "btn ghost sm asExtFile"); lab.append(document.createTextNode("Load the report (Excel or CSV)"));
+        const fi = el("input"); fi.type = "file"; fi.accept = ".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"; fi.hidden = true; lab.append(fi);
+        const ta = el("textarea", "asExtPaste"); ta.rows = 2; ta.placeholder = "or paste the table here"; ta.setAttribute("aria-label", "Paste the results table");
+        how.append(lab, ta);
+        card.append(el("p", "asNote", "Download the results from " + app + " and load the file, or copy the table and paste it. Names match your roster, and Problem 1 is question 1. You can also just tap the boxes below."), how);
+        const take = (rows, src) => {
+            const r = E.readReport(rows, nQ); if (!r.ok) { X.msg = r.why; draw(); return; }
+            const grid = names.map(() => Array.from({ length: nQ }, () => null)), odd = [], hit = new Set();
+            r.rows.forEach((x) => { const i = matchRoster(x.nm, roster); if (i < 0 || hit.has(i)) odd.push({ nm: x.nm, ok: x.ok, pick: "" }); else { hit.add(i); grid[i] = x.ok; } });
+            X.grid = grid; X.odd = odd; X.src = src;
+            const miss = nQ - r.cols.length;
+            X.msg = "Read " + r.rows.length + (r.rows.length === 1 ? " student" : " students") + " and " + r.cols.length + " of " + nQ + " questions." + (miss > 0 ? " " + miss + (miss === 1 ? " question wasn't" : " questions weren't") + " in the report; tap those in." : "") + (r.unread ? " " + r.unread + (r.unread === 1 ? " box couldn't" : " boxes couldn't") + " be read and show as not taken." : "") + (odd.length ? " " + odd.length + (odd.length === 1 ? " name needs" : " names need") + " a match." : "") + (r.rows.length && r.rows.every((x) => /^student \d+$/i.test(x.nm)) ? " The names are hidden (Student 1, Student 2, …). Download the report again with names showing, or match each one below." : "");
+            draw();
+        };
+        fi.onchange = async () => { const f = fi.files[0]; fi.value = ""; if (!f) return;
+            if (/\.xlsx$/i.test(f.name)) { try { const sh = (await readXlsx(f)).filter((x) => x.rows.length); const best = sh.reduce((b, x) => (!b || x.rows.length > b.rows.length ? x : b), null); if (!best) throw new Error("empty"); take(best.rows, "file"); } catch (e) { X.msg = "Couldn't read that Excel file. Try downloading it as CSV, or copy the table and paste it."; draw(); } return; }
+            if (/\.(xls|pdf|png|jpe?g)$/i.test(f.name)) { X.msg = "That file is a picture or an old Excel file. Load an .xlsx or .csv, or copy the table and paste it."; draw(); return; }
+            take(E.splitText(await f.text()), "file"); };
+        ta.onchange = () => { if (ta.value.trim()) take(E.splitText(ta.value), "paste"); };
+        if (X.msg) card.append(el("p", "asNote asExtMsg", X.msg));
+        // 2. names that didn't match the roster
+        if (X.odd.length) {
+            const ob = el("div", "asExtOdd"); ob.append(el("b", null, "Match these names to your roster"));
+            X.odd.forEach((o) => { const l = el("label", "asExtOddRow"); l.append(el("span", null, o.nm));
+                const sel = el("select"); [["", "Leave out"]].concat(names.map((n, i) => [String(i), n])).forEach(([v, t]) => { const op = el("option", null, t); op.value = v; op.selected = o.pick === v; sel.append(op); });
+                sel.onchange = () => { o.pick = sel.value; if (sel.value !== "") X.grid[+sel.value] = o.ok.slice(); draw(); }; l.append(sel); ob.append(l); });
+            card.append(ob);
+        }
+        // 3. the grid: tap a box for right, missed, not taken
+        const wrap = el("div", "asExtWrap"), t = el("table", "asExtGrid"), hr = el("tr");
+        hr.append(el("th", "asExtName", "Student")); for (let k = 0; k < nQ; k++) { const th = el("th", null, String(k + 1)); th.title = skillName(d, d.skills[k]); hr.append(th); } hr.append(el("th", null, "%"));
+        const thead = el("thead"); thead.append(hr); t.append(thead);
+        const tb = el("tbody"), wts = d.skills.map((sk) => +sk.w || 1), tot = wts.reduce((a, b) => a + b, 0) || 1, SYM = { 1: "✓", 0: "✗" }, LBL = { 1: "right", 0: "missed" };
+        names.forEach((n, i) => {
+            const row = X.grid[i], tr = el("tr"), nm = el("th", "asExtName", S.anon ? "Student " + (i + 1) : n); nm.scope = "row"; tr.append(nm);
+            row.forEach((v, k) => { const td = el("td"), b = btn("asExtC", v == null ? "–" : SYM[v], () => { row[k] = v == null ? 1 : v === 1 ? 0 : null; draw(); });
+                b.dataset.v = v == null ? "" : String(v); b.setAttribute("aria-label", (S.anon ? "Student " + (i + 1) : n) + ", question " + (k + 1) + ": " + (v == null ? "not taken" : LBL[v])); td.append(b); tr.append(td); });
+            const any = row.some((v) => v != null), pc = row.reduce((s2, v, k) => s2 + (v === 1 ? wts[k] : 0), 0) / tot;
+            tr.append(el("td", "asExtPct", any ? Math.round(pc * 100) + "%" : ""));
+            if (!any) tr.classList.add("blank");
+            tb.append(tr);
+        });
+        t.append(tb); wrap.append(t); card.append(wrap);
+        const key = el("p", "asHeatKey asExtKey"); [["1", "✓ right"], ["0", "✗ missed"], ["", "– not taken (leave a whole row blank for a student who was absent)"]].forEach(([v, txt]) => { const sp = el("span"), i2 = el("i", "asExtSw"); i2.dataset.v = v; sp.append(i2, document.createTextNode(txt)); key.append(sp); });
+        card.append(key);
+        // 4. save
+        const n = X.grid.filter((r) => r.some((v) => v != null)).length, fb = el("div", "asExtFoot");
+        const sv = btn("btn go", "Save " + n + (n === 1 ? " result" : " results") + " for " + per + " period", async () => {
+            d.ext.got = d.ext.got || {};
+            d.ext.got[per] = { at: Date.now(), src: X.src || "tap", rows: X.grid.map((ok, ni) => ({ ni, nm: names[ni], ok })).filter((r) => r.ok.some((v) => v != null)) };
+            await saveDef(d); if (S.err) return;
+            X.open = false; X.msg = ""; X.odd = [];
+            const left = (d.periods || []).filter((p) => !(d.ext.got || {})[p]);
+            S.note = "Saved " + n + (n === 1 ? " result" : " results") + " for " + per + " period." + (left.length ? " Still to bring in: " + left.join(", ") + "." : " Every period is in. Start test corrections when you're ready."); draw();
+        });
+        sv.disabled = !n; fb.append(sv);
+        if (got) fb.append(btn("btn ghost", "Cancel", () => { S.xr = null; draw(); }));
+        card.append(fb);
+        return card;
     }
     /** Students × questions (tests, corrections) or skills (practice). Green right the first time, orange after misses
         (the number is the misses), red not yet (the number is the tries), grey not tried. Tap a row for its attempts. */
@@ -1310,6 +1446,7 @@ export async function mountAssign() {
             await saveDef(d);
             const rows = scored(d), writes = [];
             rows.forEach((r) => r.ids.forEach((id) => {
+                if (E.isExtId(id)) return;   // Dec 10: a result brought in from another app has no student device to send to
                 if (rel === "none") { writes.push({ path: "asg/" + d.code + "/r/" + id, del: true }); return; }
                 writes.push({ path: "asg/" + d.code + "/r/" + id, data: C.resultDoc(d, r, rel) });
             }));
@@ -1336,7 +1473,7 @@ export async function mountAssign() {
         const rows = scored(d).filter((r) => r.done); if (!rows.length) return;
         const who = C.missedByStudent(d, rows), sent = D.fixSig.get(d.id) || new Map(); D.fixSig.set(d.id, sent);
         const src = Object.assign({}, f, { skills: d.skills }), writes = []; let changed = false;
-        rows.forEach((r) => { const mine = who[r.key] || null, sig = JSON.stringify(mine);
+        rows.forEach((r) => { r = Object.assign({}, r, { ids: r.ids.filter((id) => !E.isExtId(id)) }); const mine = who[r.key] || null, sig = JSON.stringify(mine);
             if (JSON.stringify((f.fix.who || {})[r.key] || null) !== sig) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
             r.ids.forEach((id) => { if (sent.get(id) === sig) return; sent.set(id, sig); writes.push({ path: "asg/" + f.code + "/r/" + id, data: C.fixDoc(src, mine) }); }); });
         if (JSON.stringify(f.skills) !== JSON.stringify(d.skills)) { f.skills = JSON.parse(JSON.stringify(d.skills)); changed = true; }   // a "Count it" on the test counts in the corrections too

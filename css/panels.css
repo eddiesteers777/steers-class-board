@@ -396,3 +396,26 @@ body.board .lntoast{font-size:1.4rem}
 
 /* 12px floor (Nov 28 audit): DESIGN.md says text is never under 12px on teacher pages. Same selectors, so only the size changes. */
 .console .rail .toolchips .dockh{font-size:max(12px,.75rem)}
+
+/* ---------- Timer: Intervals (Dec 9) ---------- */
+.tool-ptimer .pphase{margin:.1em 0 0;font-size:.72em;font-weight:700;letter-spacing:.01em;display:inline-flex;align-items:center;gap:.45em;align-self:center;color:var(--navy)}
+.tool-ptimer .pphase::before{content:"";width:.6em;height:.6em;border-radius:50%;background:#1F9D61;flex:none}
+.tool-ptimer .pphase[data-phase="rest"]::before{background:var(--amber,#F2B33D)}
+.tool-ptimer .pphase[data-phase="done"]::before{background:#E5484D}
+.pring.rest .arc{stroke:var(--amber,#F2B33D)}
+.pring.rest .ptime{color:#9A6300}
+.minis.pmodes button{font-size:.62em}
+:is(#stage,body) .card.psty.pdark .tool-ptimer .pphase,:is(#stage,body) .card.psty.pdark.tool-ptimer .pphase{color:#F4F7FB}
+:is(#stage,body) .card.psty.pdark .pring.rest .ptime{color:var(--amber,#F2B33D)}
+.bigtimer .clock.rest{color:var(--amber,#F2B33D)}
+.bigtimer .bar.rest i{background:var(--amber,#F2B33D)}
+.bigtimer .round{color:var(--on);font-size:1.4em}
+.bigtimer .round.rest{color:var(--amber,#F2B33D)}
+.bigtimer .presets.tmodes button{font-weight:700}
+/* the phone's Timer card and the Settings drawer */
+.qphase{margin:0 0 2px;text-align:center;font-weight:700;font-size:.95rem;color:var(--k-mute,#55627F)}
+.qmins .qiv{flex-basis:100%}
+.psiv{flex-wrap:wrap}
+.psiv .psivl{min-width:58px;font-weight:700;color:#fff}
+.psiv .psnum{width:64px}
+.psivn{min-width:96px;text-align:center;font-weight:700;color:#fff}
