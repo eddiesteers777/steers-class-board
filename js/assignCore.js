@@ -205,7 +205,7 @@ export function publicDoc(def, names, owner) {
         owner, kind: "asg", v: 1, title: clip(def.title, 80), type: def.type, status: def.status === "open" ? "open" : "closed",
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
-        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp),
+        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp || isPick(def)),
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
         rel: isTest(def.type) ? (def.rel || "none") : "", live: liveClean(def.live),
@@ -617,6 +617,27 @@ export function followDraft(def, band, id, now = Date.now()) {
 export function followNames(def, rosterShort) {
     const out = {}; Object.entries((def.grp && def.grp.who) || {}).forEach(([per, nis]) => { const list = rosterShort[per] || []; out[per] = list.map((n, i) => (nis.includes(i) ? n : "")); });
     return out;
+}
+/* Dec 10 (Eddie: "select specific students to assign something to ... for online test or printed"):
+   an assignment for some students, picked by name in the builder. def.pick = { "<period>": [ni, …] }, roster
+   positions in each period's class list (as def.grp.who). No def.pick means everyone in the periods. */
+export const isPick = (def) => !!(def && def.pick && typeof def.pick === "object" && !def.only && !def.grp);
+/** The picked roster positions in one period, as a Set (null when the assignment is for everyone). */
+export function pickIn(def, per) { return isPick(def) ? new Set(((def.pick || {})[per] || []).map(Number)) : null; }
+/** How many students are picked, over the assignment's periods. */
+export const pickCount = (def) => (isPick(def) ? (def.periods || []).reduce((s, p) => s + ((def.pick[p] || []).length), 0) : 0);
+/** The class list a picked assignment shows: only the picked names (blank lines keep everyone's place), and only
+    the periods with someone picked. */
+export function pickNames(def, rosterShort) {
+    const out = {}; (def.periods || []).forEach((per) => { const on = pickIn(def, per); if (!on || !on.size) return; out[per] = (rosterShort[per] || []).map((n, i) => (on.has(i) ? n : "")); });
+    return out;
+}
+/** Before saving: picks only for the assignment's periods; once assigned (drop), the periods with nobody picked left off. */
+export function pickTidy(def, drop) {
+    if (!isPick(def)) { delete def.pick; return def; }
+    const keep = {}; (def.periods || []).forEach((p) => { const a = [...new Set((def.pick[p] || []).map(Number))].filter((i) => i >= 0).sort((x, y) => x - y); if (a.length) keep[p] = a; });
+    def.pick = keep; if (drop) def.periods = (def.periods || []).filter((p) => keep[p]);
+    return def;
 }
 export const followLabel = (band) => (FOLLOW.find((b) => b.v === band) || {}).label || "";
 

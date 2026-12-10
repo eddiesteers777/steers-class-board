@@ -3,14 +3,15 @@
    Eddie, Dec 5 (decision card): title, type and due date only. No join code, no student names, no problems.
      pub/{uid}/asg/list   { at, list: [{ t, ty, cls, pers, due }] }   written by assign.html whenever the list changes
    pub/{uid}/** is readable by anyone and writable only by that teacher (firestore.rules), so nothing private goes in.
-   Left out on purpose: drafts, closed assignments, follow-ups for some students, one-student and building-block work.
+   Left out on purpose: drafts, closed assignments, follow-ups for some students, work for picked students (Dec 10),
+   one-student and building-block work.
 ========================================== */
 const TYPE = { practice: "Practice", quiz: "Quiz", test: "Test", fix: "Test corrections" };
 
 /** The public list from the teacher's assignment index (asg/index list entries). */
 export function pubList(index) {
     return (index || [])
-        .filter((m) => m && m.status === "open" && !m.ext && !m.grp && !m.only && !m.fnd && m.cls && m.title)
+        .filter((m) => m && m.status === "open" && !m.ext && !m.grp && !m.only && !m.pick && !m.fnd && m.cls && m.title)
         .map((m) => ({ t: String(m.title).slice(0, 80), ty: TYPE[m.type] || "Assignment", cls: String(m.cls), pers: (m.periods || []).map(String).slice(0, 8), due: +m.due || 0 }))
         .sort((a, b) => (a.due || 9e15) - (b.due || 9e15) || a.t.localeCompare(b.t));
 }

@@ -11,12 +11,12 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=28";
+import * as C from "./assignCore.js?v=29";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=18";
-import { pubList, pubKey } from "./pubAsg.js?v=2";
-import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=4";
+import { pubList, pubKey } from "./pubAsg.js?v=3";
+import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import { cleanSetup, guessCat } from "./gradeCore.js?v=6";
 import * as V from "./vaultCore.js?v=77";
@@ -28,7 +28,7 @@ import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
 import * as E from "./extTest.js?v=3";   // Dec 10: a test given in another app (Magma Math and the like)
-import { mountPaper } from "./paperPanel.js?v=2";   // Dec 10: a paper test printed here and scanned back in
+import { mountPaper } from "./paperPanel.js?v=3";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=5";
 
@@ -100,7 +100,9 @@ export async function mountAssign() {
         unsubs.set(d.id, rooms.watchAll("asg/" + d.code + "/p", (list) => { D.entries.set(d.id, list); soon(); syncSoon(d.id); }, () => {}));
     }
     // A "Work on next" assignment (Student Progress) is for one student: only that name shows, positions kept.
-    const namesFor = (periods, d) => (d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))]))) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
+    const shortOf = (p) => V.shortNames((D.rosters[p] || []).filter(Boolean));
+    // Dec 10: an assignment for students picked in the builder shows only their names, as a follow-up does
+    const namesFor = (periods, d) => (d && C.isPick(d) ? C.pickNames(Object.assign({}, d, { periods }), Object.fromEntries((periods || []).map((p) => [p, shortOf(p)]))) : d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))]))) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
     function scored(d) {
         // Dec 10: plus results brought in from another app or scanned from paper; a student's saved paper copy
         // stands in for anything they answered on a device for this test
@@ -220,6 +222,7 @@ export async function mountAssign() {
             if (m.xc) top.append(chip("Extra credit", "s-xc"));
             if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
             if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
+            if (m.pick) top.append(chip("For " + m.pick + (m.pick === 1 ? " student" : " students"), "s-one"));
             if (old) top.append(chip("From the " + (ORD[termOfAsg(m, TERMS)] || "last") + " nine weeks", "s-old"));
             if (m.arch) top.append(chip("Archived", "s-arch"));
             if (m.del) top.append(chip("Deleted " + new Date(m.del).toLocaleDateString([], { month: "short", day: "numeric" }), "s-del"));
@@ -325,6 +328,7 @@ export async function mountAssign() {
         const pf = el("div", "asField"); pf.append(el("span", null, "Periods"));
         const pc = el("div", "asPers"); PER.filter((p) => p[1] === d.cls).forEach(([p]) => { const l = el("label", "asPer"), i = el("input"); i.type = "checkbox"; i.checked = d.periods.includes(p); i.onchange = () => { d.periods = i.checked ? d.periods.concat([p]) : d.periods.filter((x) => x !== p); draw(); }; l.append(i, document.createTextNode(p + ((D.rosters[p] || []).length ? " (" + D.rosters[p].length + ")" : " (no roster)"))); pc.append(l); });
         pf.append(pc); who.append(title, cf, pf);
+        const pk = pickBox(d); if (pk) who.append(pk);
         // Dec 6 (Schoology audit item 4): the Gradebook column, picked here so the assignment lands in it on its own.
         // The columns are the Gradebook's own (gb/setup). "Pick for me" keeps the old guess (tests to Quizzes & Tests).
         if (d.type !== "fix") {
@@ -400,7 +404,7 @@ export async function mountAssign() {
         const qWord = test || d.type === "fix" ? "Questions" : "Skills";
         const nQ = C.isPaper(d) ? d.paper.qs.length : d.skills.length;
         if (S.btabFor !== d || !["over", "qs", "due"].includes(S.btab)) { S.btabFor = d; S.btab = d.id || d.skills.length ? "qs" : "over"; }
-        const TABS = [["over", "Overview", !d.periods.length ? "!" : ""], ["qs", qWord, d.type === "fix" && !C.isPaper(d) ? "" : String(nQ)], ["due", "Due dates", d.due ? fmtWhen(d.due).split(",").slice(0, 2).join(",") : ""]];
+        const TABS = [["over", "Overview", !d.periods.length || (C.isPick(d) && !C.pickCount(d)) ? "!" : ""], ["qs", qWord, d.type === "fix" && !C.isPaper(d) ? "" : String(nQ)], ["due", "Due dates", d.due ? fmtWhen(d.due).split(",").slice(0, 2).join(",") : ""]];
         const tabs = el("div", "tabs asBTabs"); tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", "Assignment builder");
         TABS.forEach(([k, n, badge]) => { const b = btn(null, null, () => { S.btab = k; draw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.btab === k)); b.setAttribute("aria-pressed", String(S.btab === k)); b.append(document.createTextNode(n)); if (badge) b.append(el("span", "asBBadge" + (badge === "!" ? " bad" : ""), badge)); tabs.append(b); });
         const panel = el("div", "asBPanel"); panel.setAttribute("role", "tabpanel");
@@ -423,7 +427,7 @@ export async function mountAssign() {
         fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
         const extMiss = E.isExt(d) ? E.extProblemsMissing(d) : [];
         if (extMiss.length) est.textContent += " · question" + (extMiss.length > 1 ? "s " : " ") + extMiss.join(", ") + " need" + (extMiss.length > 1 ? "" : "s") + " a bank problem to print (switch it from fresh numbers)";
-        const go = btn("btn go", d.status === "open" ? "Save changes" : E.isExt(d) ? "Save it" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length) || !d.periods.length || extMiss.length > 0; fb.append(go);
+        const go = btn("btn go", d.status === "open" ? "Save changes" : E.isExt(d) ? "Save it" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length) || !d.periods.length || (C.isPick(d) && !C.pickCount(d)) || extMiss.length > 0; fb.append(go);
         foot.append(fb); wrap.append(foot);
         if (S.err) wrap.append(el("p", "asErr", S.err));
         out.append(wrap);
@@ -482,6 +486,32 @@ export async function mountAssign() {
     }
     const sec = (n, h, body) => { const s = el("section", "asSec"); if (h) { const hh = el("h2"); if (n) hh.append(el("span", "asNum", n)); hh.append(document.createTextNode(h)); s.append(hh); } s.append(body); return s; };
     function num(label, v, min, max, fn) { const l = el("label", "asField asNumF"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
+    /* Dec 10 (Eddie: "select specific students to assign something to ... for online test or printed"): who gets it,
+       everyone in the periods or only the students picked by name. Students not picked never see their name on the
+       join page, so they can't open it; a paper test prints only for the picked students. */
+    function pickBox(d) {
+        if (d.only || d.grp || (d.type === "fix" && !C.isPaper(d))) return null;
+        const on = C.isPick(d), box = el("div", "asPickF");
+        const mode = pick("Who gets it", [{ v: "all", label: "Everyone in the periods" }, { v: "pick", label: "Only the students I pick" }], on ? "pick" : "all", (v) => { if (v === "pick") d.pick = d.pick && typeof d.pick === "object" ? d.pick : {}; else delete d.pick; draw(); });
+        box.append(mode);
+        if (!on) return box;
+        if (!d.periods.length) { box.append(el("p", "asNote", "Tick a period above, then pick its students.")); return box; }
+        d.periods.forEach((p) => {
+            const names = shortOf(p), mine = new Set((d.pick[p] || []).map(Number)), fs = el("fieldset", "asPickWho");
+            const lg = el("legend"); lg.append(document.createTextNode(p + " period: " + mine.size + " of " + names.length + " picked"));
+            const set = (list) => { d.pick[p] = list; draw(); };
+            fs.append(lg);
+            if (names.length) { const act = el("div", "asPickAct"); act.append(btn("btn ghost sm", "All", () => set(names.map((_, i) => i))), btn("btn ghost sm", "None", () => set([]))); fs.append(act); }
+            if (!names.length) fs.append(el("p", "asNote", "No roster for " + p + " period yet. Add it on the Rosters page."));
+            names.forEach((n, i) => { const l = el("label", "asChk"), c = el("input"); c.type = "checkbox"; c.checked = mine.has(i);
+                c.onchange = () => { const cur = new Set((d.pick[p] || []).map(Number)); if (c.checked) cur.add(i); else cur.delete(i); d.pick[p] = [...cur].sort((a, b) => a - b); draw(); };
+                l.append(c, document.createTextNode(S.anon ? "Student " + (i + 1) : n)); fs.append(l); });
+            box.append(fs);
+        });
+        const n = C.pickCount(d), none = d.periods.filter((p) => !((d.pick[p] || []).length));
+        box.append(el("p", "asNote asPickSum", n ? "Only these " + n + (n === 1 ? " student" : " students") + " can open it with the code." + (C.isTest(d.type) ? " Paper copies print only for them." : "") + (none.length ? " Nobody is picked in " + none.join(", ") + " period, so it's left off." : "") : "Pick at least one student to assign it."));
+        return box;
+    }
     function pick(label, opts, v, fn) { const l = el("label", "asField"); l.append(el("span", null, label)); const s2 = el("select"); opts.forEach((x) => { const op = el("option", null, x.label); op.value = String(x.v); op.selected = String(x.v) === String(v); s2.append(op); }); s2.onchange = () => fn(s2.value); l.append(s2); return l; }
     function chk(label, v, fn) { const l = el("label", "asChk"), i = el("input"); i.type = "checkbox"; i.checked = !!v; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(label)); return l; }
     /* Dec 6 (glitch audit #1): one date-and-time box stayed blank when only a date was picked from the calendar (the time
@@ -718,6 +748,7 @@ export async function mountAssign() {
         if (!E.isExt(d)) remember("defaults", JSON.stringify(Object.assign({}, d.opts, { pass: "", dv: 2 })));   // Dec 10: another app's settings don't become the next test's
         if (!d.id) { d.id = uidOf(); d.at = Date.now(); }
         if (assign && d.status !== "open") { d.status = "open"; d.opened = Date.now(); }
+        C.pickTidy(d, d.status !== "draft");
         status("Saving…");
         try {
             if (E.isExt(d)) { d.ext.i = E.extPicks(d); d.ext.app = E.isPaper(d) || E.appName(d) === "another app" ? "" : E.appName(d); if (d.ext.app) remember("extApps", JSON.stringify([d.ext.app].concat(extRecent().filter((a) => a.toLowerCase() !== d.ext.app.toLowerCase())).slice(0, 8))); d.opts.fixAuto = false; }
@@ -736,7 +767,7 @@ export async function mountAssign() {
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
     async function saveIndex(d) {
-        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat; if (d.fd) m.fd = d.fd; if (d.del) m.del = d.del; if (E.isExt(d)) m.ext = 1;
+        const m = indexEntry(d); if (d.grp) m.grp = { band: d.grp.band, from: d.grp.from }; if (C.isPick(d)) m.pick = C.pickCount(d); if (d.arch) m.arch = d.arch; if (d.cat) m.cat = d.cat; if (d.fd) m.fd = d.fd; if (d.del) m.del = d.del; if (E.isExt(d)) m.ext = 1;
         D.index = (D.index || []).filter((x) => x.id !== d.id).concat([m]);
         await store.save("asg/index", { list: D.index, at: Date.now() });
         syncPub();
@@ -853,7 +884,7 @@ export async function mountAssign() {
     // Dec 10: a paper test printed here and scanned back in (js/paperPanel.js)
     var paperM = null;   // var: draw() can run before this line
     function paperUi() { return paperM || (paperM = mountPaper({ S, D, el, btn, draw, saveDef, mathEl, extPrint, extGrid, fmtWhen, remember, matchRoster,
-        rosterNames: (per) => V.shortNames((D.rosters[per] || []).filter(Boolean)), unprintable: (d) => E.paperUnprintable(d) })); }
+        rosterNames: (per) => V.shortNames((D.rosters[per] || []).filter(Boolean)), unprintable: (d) => E.paperUnprintable(d), who: (d, per) => C.pickIn(d, per) })); }
     /* ---------- Dec 10: a test given in another app (Magma Math and the like) ----------
        The navy box where a code would be: which app, and the two printouts. The panel under the period tabs brings
        one period's results in (a report file, a paste, or taps), then everything below reads them like any test. */
@@ -894,7 +925,7 @@ export async function mountAssign() {
             ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < grid.length) grid[r.ni] = (r.ok || []).slice(0, nQ).concat(Array(Math.max(0, nQ - (r.ok || []).length)).fill(null)); });
             S.xr = { id: d.id, per, grid, odd: [], msg: "", src: got ? got.src : "", open: !got };
         }
-        const X = S.xr, app = E.appName(d), card = el("section", "asExtPanel");
+        const X = S.xr, app = E.appName(d), card = el("section", "asExtPanel"), on = C.pickIn(d, per);   // Dec 10: only the picked students
         const head = el("div", "asExtHead"), ht = el("div"); ht.append(el("h3", null, "Results from " + app + ", " + per + " period"));
         ht.append(el("small", null, got ? got.rows.length + (got.rows.length === 1 ? " student" : " students") + " brought in " + fmtWhen(got.at) : "Not brought in yet"));
         head.append(ht);
@@ -910,11 +941,12 @@ export async function mountAssign() {
         card.append(el("p", "asNote", "Download the results from " + app + " and load the file, or copy the table and paste it. Names match your roster, and Problem 1 is question 1. You can also just tap the boxes below."), how);
         const take = (rows, src) => {
             const r = E.readReport(rows, nQ); if (!r.ok) { X.msg = r.why; draw(); return; }
-            const grid = names.map(() => Array.from({ length: nQ }, () => null)), odd = [], hit = new Set();
-            r.rows.forEach((x) => { const i = matchRoster(x.nm, roster); if (i < 0 || hit.has(i)) odd.push({ nm: x.nm, ok: x.ok, pick: "" }); else { hit.add(i); grid[i] = x.ok; } });
+            const grid = names.map(() => Array.from({ length: nQ }, () => null)), odd = [], hit = new Set(); let off = 0;
+            r.rows.forEach((x) => { const i = matchRoster(x.nm, roster); if (i >= 0 && on && !on.has(i)) { off++; return; } if (i < 0 || hit.has(i)) odd.push({ nm: x.nm, ok: x.ok, pick: "" }); else { hit.add(i); grid[i] = x.ok; } });
             X.grid = grid; X.odd = odd; X.src = src;
             const miss = nQ - r.cols.length;
             X.msg = "Read " + r.rows.length + (r.rows.length === 1 ? " student" : " students") + " and " + r.cols.length + " of " + nQ + " questions." + (miss > 0 ? " " + miss + (miss === 1 ? " question wasn't" : " questions weren't") + " in the report; tap those in." : "") + (r.unread ? " " + r.unread + (r.unread === 1 ? " box couldn't" : " boxes couldn't") + " be read and show as not taken." : "") + (odd.length ? " " + odd.length + (odd.length === 1 ? " name needs" : " names need") + " a match." : "") + (r.rows.length && r.rows.every((x) => /^student \d+$/i.test(x.nm)) ? " The names are hidden (Student 1, Student 2, …). Download the report again with names showing, or match each one below." : "");
+            if (off) X.msg += " Left out " + off + (off === 1 ? " student" : " students") + " who weren't picked for this test.";
             draw();
         };
         fi.onchange = async () => { const f = fi.files[0]; fi.value = ""; if (!f) return;
@@ -927,12 +959,12 @@ export async function mountAssign() {
         if (X.odd.length) {
             const ob = el("div", "asExtOdd"); ob.append(el("b", null, "Match these names to your roster"));
             X.odd.forEach((o) => { const l = el("label", "asExtOddRow"); l.append(el("span", null, o.nm));
-                const sel = el("select"); [["", "Leave out"]].concat(names.map((n, i) => [String(i), n])).forEach(([v, t]) => { const op = el("option", null, t); op.value = v; op.selected = o.pick === v; sel.append(op); });
+                const sel = el("select"); [["", "Leave out"]].concat(names.map((n, i) => [String(i), n]).filter(([v]) => !on || on.has(+v))).forEach(([v, t]) => { const op = el("option", null, t); op.value = v; op.selected = o.pick === v; sel.append(op); });
                 sel.onchange = () => { o.pick = sel.value; if (sel.value !== "") X.grid[+sel.value] = o.ok.slice(); draw(); }; l.append(sel); ob.append(l); });
             card.append(ob);
         }
         // 3. the grid: tap a box for right, missed, not taken
-        card.append(extGrid(d, X, names));
+        card.append(extGrid(d, X, names, on ? { hide: (i) => !on.has(i) } : {}));
         // 4. save
         const n = X.grid.filter((r) => r.some((v) => v != null)).length, fb = el("div", "asExtFoot");
         const sv = btn("btn go", "Save " + n + (n === 1 ? " result" : " results") + " for " + per + " period", async () => {
@@ -957,6 +989,7 @@ export async function mountAssign() {
         const thead = el("thead"); thead.append(hr); t.append(thead);
         const tb = el("tbody"), wts = d.skills.map((sk) => +sk.w || 1), tot = wts.reduce((a, b) => a + b, 0) || 1, SYM = { 1: "✓", 0: "✗" }, LBL = { 1: "right", 0: "missed" };
         names.forEach((n, i) => {
+            if (opts.hide && opts.hide(i)) return;   // Dec 10: a student not picked for this assignment
             const row = X.grid[i], tr = el("tr"), nm = el("th", "asExtName", S.anon ? "Student " + (i + 1) : n); nm.scope = "row"; tr.append(nm);
             row.forEach((v, k) => { const fl = opts.flag ? opts.flag(i, k) : false, td = el("td"), b = btn("asExtC", fl ? "?" : v == null ? "–" : SYM[v], () => { row[k] = v == null ? 1 : v === 1 ? 0 : null; if (opts.tap) opts.tap(i, k, row[k]); draw(); });
                 b.dataset.v = fl ? "?" : v == null ? "" : String(v); b.setAttribute("aria-label", (S.anon ? "Student " + (i + 1) : n) + ", question " + (k + 1) + ": " + (fl ? "needs a look" : v == null ? "not taken" : LBL[v])); td.append(b); tr.append(td); });
