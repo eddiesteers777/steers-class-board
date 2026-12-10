@@ -72,8 +72,10 @@ const CSS = `
 .sxs a{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:99px;font-weight:600;font-size:.92rem;text-decoration:none;color:var(--c-mute,#55627F);border:1px solid var(--k-line2,#D5DCE9);background:var(--c-surface,#fff);white-space:nowrap}
 .sxs a:hover{color:var(--c-ink,#0E1B3A)}
 .sxs a[aria-current]{color:var(--s-acc2,#10358A);background:var(--s-tint,#E6EEFA);border-color:var(--s-tint2,#BFD0EE)}
-main > .sxbar + *{margin-top:18px}
-body.sx-on main > .sxn + .sxbar[hidden] + *{margin-top:18px}
+/* Dec 10 (Eddie: "way to close"): the space sits under the row itself. It was on the next element, which is the
+   page's own hidden title, so the first thing you see sat right against the row (0 px). */
+body.sx-on main > .sxbar:not([hidden]){margin-bottom:18px}
+body.sx-on main > .sxn:has(+ .sxbar[hidden]){margin-bottom:18px}
 body.sx-on .sxhide{display:none!important}
 body.sx-on :is(.pgBarRow,.wk-bar,.cdbar):not(:has(> :not(.sxhide))){display:none}
 body.sx-on .pgBarRow{margin-top:0}
