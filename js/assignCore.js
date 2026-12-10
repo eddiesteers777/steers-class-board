@@ -158,12 +158,19 @@ export const isFresh = (i) => +i >= FRESH;
 export const freshOn = (skill) => !!(skill && (skill.gen || []).length && skill.mix !== "bank" && !(skill.pin != null && skill.pin >= 0));
 const built = new Map();
 /** The problem at index i of a skill: from its pool, or built fresh from its templates. */
+/** Dec 10: fresh problems are built on the device, so they skip cleanItem: turn the bank's § into $ here too (students
+    saw "§20"). Answers still match either way (the checker reads § as $). */
+function dollars(it) {
+    if (!it) return it;
+    const m = (v) => (typeof v === "string" ? money(v) : v), ml = (v) => (Array.isArray(v) ? v.map(m) : v);
+    return Object.assign({}, it, { q: m(it.q), a: m(it.a), ch: ml(it.ch), st: ml(it.st), al: ml(it.al) });
+}
 export function itemAt(skill, i) {
     i = +i; if (!skill || !Number.isInteger(i) || i < 0) return null;
     if (i < FRESH) return (skill.pool || [])[i] || null;
     const g = skill.gen || []; if (!g.length) return null;
     const n = i - FRESH, tid = g[n % g.length], key = tid + "|" + (skill.k || "") + "|" + n;
-    if (!built.has(key)) { if (built.size > 800) built.clear(); built.set(key, freshBuild(tid, (skill.k || "") + "|" + n)); }
+    if (!built.has(key)) { if (built.size > 800) built.clear(); built.set(key, dollars(freshBuild(tid, (skill.k || "") + "|" + n))); }
     return built.get(key);
 }
 /** Where this student's fresh problems start: their own block of 1,000 indexes. */
