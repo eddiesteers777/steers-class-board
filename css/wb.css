@@ -49,6 +49,14 @@ body.board .cv .inknote:empty{display:none}
 .wbcb:disabled{opacity:.35;cursor:default}
 .wbcbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:.35em;padding:.1em .7em .6em;overflow:auto}
 .wbq{font-family:var(--display);font-size:1em;font-weight:700;line-height:1.22;color:var(--navy)}
+/* Dec 10: drag the problem's words onto the whiteboard */
+.wbq.lift{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:.3em;margin:0 -.2em;padding:0 .2em;transition:background .15s}
+.wbq.lift:hover{background:rgba(140,200,255,.16)}
+.wbcard.wbqgo .wbq.lift{background:rgba(140,200,255,.22);cursor:grabbing}
+body.marking .wbq.lift{cursor:auto;touch-action:auto;background:none}
+.liftghost{position:fixed;z-index:9999;left:0;top:0;pointer-events:none;transform:translate(-50%,-50%) rotate(-1.2deg);box-sizing:border-box;padding:.3em .65em;border-radius:.6em;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:.08em dashed var(--sky,#8CC8FF);box-shadow:0 14px 40px rgba(8,27,69,.28);color:var(--navy,#081B45)}
+.liftghost .wbq{margin:0}
+.liftghost.no{opacity:.6;border-color:#C9D3E3}
 .wbans{align-self:flex-start;font-family:var(--display);font-size:.95em;font-weight:700;background:#E3F5EC;color:#0F6B40;border-radius:.4em;padding:.1em .6em;animation:pop .22s ease-out}
 .wbcrow{display:flex;align-items:center;gap:.35em;flex-wrap:wrap;margin-top:.15em}
 .wbbtn{font:inherit;font-size:.56em;font-weight:700;display:inline-flex;align-items:center;gap:.4em;border:0;border-radius:2em;padding:.5em 1em;min-height:2.4em;background:#EEF3FA;color:var(--blue);cursor:pointer}
