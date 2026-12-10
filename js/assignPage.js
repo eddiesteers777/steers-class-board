@@ -24,6 +24,7 @@ import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
 import * as W from "./padWork.js?v=2";
+import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (free)
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
@@ -1559,8 +1560,8 @@ export async function mountAssign() {
         }
         return (await callWork(data)).data;
     }
-    /** The final pad as a white JPEG, cropped to the ink (erasing applied), at most 1000 px wide. Null when there is no ink. */
-    function workJpeg(ops) {
+    /** The final pad on white, cropped to the ink (erasing applied), at most 1000 px wide. Null when there is no ink. */
+    function workCanvas(ops) {
         const ss = W.strokesAt(ops), pts = ss.filter((s2) => !s2.e).flatMap((s2) => s2.p);
         if (!pts.length) return null;
         const pad = 24, x0 = Math.max(0, Math.min(...pts.map((p) => p[0])) - pad), y0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - pad);
@@ -1569,14 +1570,14 @@ export async function mountAssign() {
         ss.forEach((s2) => { g.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; g.globalAlpha = s2.h ? 0.35 : 1; drawInk(g, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });
         const k = Math.min(1, 1000 / w), out = document.createElement("canvas"); out.width = Math.round(w * k); out.height = Math.round(h * k);
         const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height); o.drawImage(ink, 0, 0, out.width, out.height);
-        return out.toDataURL("image/jpeg", 0.8);
+        return out;
     }
+    const workJpeg = (ops) => { const c = workCanvas(ops); return c ? c.toDataURL("image/jpeg", 0.8) : null; };
     const CK_SAYS = { yes: ["g", "Matches: the work leads to their answer"], partly: ["o", "Partly: some steps are missing"], no: ["r", "Doesn't match: the work doesn't lead to their answer"], unreadable: ["e", "Couldn't read the writing"] };
     const CK_SURE = { high: "Claude is sure", medium: "Claude is fairly sure", low: "Claude is not sure" };
     const ckSeen = new Map();   // this tab only: the same work is never paid for twice
     function workAsk(d, r, key, ops) {
         const box = el("div", "asCk");
-        if (!demo && remember("claudework") !== "on") { box.hidden = true; return box; }
         const [k, i] = String(key).split("_").map(Number), it = C.itemAt(d.skills[k], i);
         if (!it || !W.strokesAt(ops).some((s2) => !s2.e)) { box.hidden = true; return box; }
         const y = C.isTest(d.type) ? String(((r.parts || [])[k] || {}).y || "") : String(((r.lg || []).filter((x) => +x.k === k && +x.i === i && +x.o !== 3 && x.y).pop() || {}).y || "");
@@ -1603,9 +1604,32 @@ export async function mountAssign() {
             }
             ask.disabled = false;
         });
-        box.append(el("div", "asCkRow"), out); box.firstChild.append(ask, note);
-        if (ckSeen.has(id)) show(ckSeen.get(id));
+        box.append(copyRow(d, k, it, y, ops));
+        if (demo || remember("claudework") === "on") { const paid = el("div", "asCkRow"); paid.append(ask, note); box.append(paid, out); if (ckSeen.has(id)) show(ckSeen.get(id)); }   // the paid check: only once functions are set up
         return box;
+    }
+    /* Dec 10: "Copy for Claude", the free way (no Blaze plan, no API key). Copies the work picture, then the question;
+       the teacher pastes both into their own Claude chat. No student name is copied. */
+    function copyRow(d, k, it, y, ops) {
+        const row = el("div", "asCkRow asCkCopy"), say = el("small", "asCkNote", "Free: copy the picture and the question, then paste both into your own Claude chat. No name is copied.");
+        const done = (b, t) => { const was = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = was; }, 2200); };
+        const pic = btn("btn ghost sm", "1. Copy picture", async () => {
+            const c = workCanvas(ops); if (!c) return;
+            const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+            try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); done(pic, "Picture copied ✓"); }
+            catch (e) {   // no image clipboard here: save the picture instead, to attach in Claude
+                const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "work-" + (C.isTest(d.type) ? "Q" + (k + 1) : "problem") + ".png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                done(pic, "Picture saved ✓"); say.textContent = "This browser can't copy pictures, so it was saved to Downloads. Attach it in Claude, then paste the question.";
+            }
+        });
+        const txt = workPrompt({ q: it.q || "", key: it.a == null ? "" : String(it.a), y });
+        const qb = btn("btn ghost sm", "2. Copy question", async () => {
+            try { await navigator.clipboard.writeText(txt); done(qb, "Question copied ✓"); }
+            catch (e) { const ta = el("textarea", "asCkTxt"); ta.value = txt; ta.rows = 6; ta.readOnly = true; if (!row.querySelector(".asCkTxt")) row.append(ta); ta.select(); say.textContent = "Copy this text (Ctrl+C), then paste it in Claude."; }
+        });
+        const go = el("a", "btn ghost sm", "Open Claude ↗"); go.href = "https://claude.ai/new"; go.target = "_blank"; go.rel = "noopener";
+        row.append(pic, qb, go, say);
+        return row;
     }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;

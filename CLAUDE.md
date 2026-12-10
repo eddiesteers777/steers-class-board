@@ -83,8 +83,10 @@ positions. Part letter in its own field only.
   (slides kept on the device; `?signincheck` shows timings); DESIGN.md check done Dec 6.
 - Test → corrections audit (Dec 10): all 15 findings handled and LIVE except #14
   (recommended leave). #15 Phase 1 (What went wrong? + real-work check) and Phase 2
-  (Send back, show more work) LIVE. Phase 3 (Claude reads a student's work,
-  teacher-side only) approved Dec 10. Scores on corrections live in each
+  (Send back, show more work) LIVE. Phase 3 (Claude reads a student's work)
+  LIVE Dec 10, but its paid button (functions checkWork) and readNames are PARKED:
+  Eddie will not turn on the Blaze plan (Dec 10). Don't ask again. The free way is
+  "Copy for Claude" in the Work replay (QUEUE #187). Scores on corrections live in each
   student's own asg/{code}/r/{guest}, never the public doc (#10).
 - The deploy workflow runs `firebase deploy --only firestore:rules` on every push
   to main: any firestore.rules change goes live with "push it" — say so first.
