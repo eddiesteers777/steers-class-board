@@ -194,11 +194,20 @@ function skillPub(def, sk, keyed) {
 }
 /** A student's own corrections, for corrections made ahead: the questions they missed (their exact problem first),
     their test grade, and just those skills with the key. mine: one entry of missedByStudent, or null (nothing missed). */
-export function fixDoc(def, mine, now = Date.now()) {
+export function fixDoc(def, mine, now = Date.now(), hold = 0) {
     if (!mine) return { q: [], i: [], at: now };
     const sk = {}; mine.q.forEach((k) => { if (def.skills[k]) sk[k] = skillPub(def, def.skills[k], true); });
-    return { q: mine.q.slice(), i: mine.i.slice(), g: mine.g, of: mine.of, sk, at: now };
+    const out = { q: mine.q.slice(), i: mine.i.slice(), g: mine.g, of: mine.of, sk, at: now };
+    if (hold) out.h = hold;
+    return out;
 }
+/** Dec 10 (audit, batch 1): a student's corrections made ahead go to their device only once their test result is
+    released (Results shown), so corrections never tell a score or which questions were wrong before results do. */
+export const fixReady = (test, r, now = Date.now()) => releaseDue(test, r, now) || (!!test.rel && test.rel !== "none");
+/** While the test's solutions are held (an early period can't pass answers on), corrections still say right or not
+    yet, but show no worked steps, answer or "Still stuck?". 1 = until the test is closed; a time = until then; 0 = off. */
+export const fixHold = (test, now = Date.now()) => (solHeld(test, now) ? (+test.due > now ? +test.due : 1) : 0);
+export const fixHeld = (res, now = Date.now()) => !!(res && res.h && (res.h === 1 || +res.h > now));
 export function publicDoc(def, names, owner) {
     const o = Object.assign({}, DEFAULTS, def.opts || {}), keyed = !isTest(def.type) && !fixAhead(def), ahead = fixAhead(def);
     return {
@@ -383,17 +392,32 @@ export function newTestGrade(testGrade, fixGrade, back) {
  * entries: [{ id, data: { per, ni, nm, lg, ans, done, at } }]; names: { period: ["Ava R.", …] }.
  * Two devices that picked the same name are merged (their attempts in time order) and flagged.
  */
-export function joinEntries(entries, names) {
-    const by = new Map();
-    (entries || []).forEach(({ id, data: d }) => {
-        if (!d || !d.per) return;
+export function joinEntries(entries, names, opts) {
+    const by = new Map(), test = !!(opts && opts.test);
+    const who = (d) => {
+        if (!d || !d.per) return null;
         const list = (names || {})[d.per] || [], ni = Number.isInteger(+d.ni) && +d.ni >= 0 && +d.ni < list.length ? +d.ni : -1;
-        const nm = ni >= 0 ? list[ni] : clip(d.nm, 24).trim(); if (!nm) return;
-        const key = d.per + "|" + (ni >= 0 ? "#" + ni : nm.toLowerCase());
-        if (!by.has(key)) by.set(key, { key, per: d.per, ni, nm, ids: [], lg: [], ans: {}, done: false, at: 0, sub: 0 });
+        const nm = ni >= 0 ? list[ni] : clip(d.nm, 24).trim(); if (!nm) return null;
+        return { ni, nm, key: d.per + "|" + (ni >= 0 ? "#" + ni : nm.toLowerCase()) };
+    };
+    /* Dec 10 (audit, batch 1): on a test, once a student turns it in on one device, an answer saved after that from any
+       device (a second Chromebook, an incognito window, someone picking their name) doesn't count. Answers saved before
+       the turn-in still count, so a student whose Chromebook died can finish on another one. Results brought in from
+       paper or another app (ids "ext-…", see extTest.js) are never cut. cut: key -> the first turn-in time. */
+    const cut = new Map();
+    if (test) (entries || []).forEach(({ id, data: d }) => {
+        const w = who(d); if (!w || !d.done || !(+d.sub > 0) || String(id || "").startsWith("ext-")) return;
+        cut.set(w.key, Math.min(cut.get(w.key) || Infinity, +d.sub));
+    });
+    (entries || []).forEach(({ id, data: d }) => {
+        const w = who(d); if (!w) return;
+        const { ni, nm, key } = w, T = String(id || "").startsWith("ext-") ? 0 : cut.get(key) || 0;
+        if (!by.has(key)) by.set(key, { key, per: d.per, ni, nm, ids: [], lg: [], ans: {}, done: false, at: 0, sub: 0, after: 0 });
         const r = by.get(key); r.ids.push(id);
         (Array.isArray(d.lg) ? d.lg : []).forEach((x) => r.lg.push(Object.assign({ dev: id }, x)));
-        Object.entries(d.ans || {}).forEach(([q, a]) => { const cur = r.ans[q]; if (a && (!cur || (+a.at || 0) >= (+cur.at || 0))) r.ans[q] = a; });
+        Object.entries(d.ans || {}).forEach(([q, a]) => {
+            if (a && T && (+a.at || 0) > T) { r.after++; return; }   // the turning-in device saves its last answer before sub is set
+            const cur = r.ans[q]; if (a && (!cur || (+a.at || 0) >= (+cur.at || 0))) r.ans[q] = a; });
         r.done = r.done || !!d.done; r.at = Math.max(r.at, +d.at || 0); r.sub = Math.max(r.sub, +d.sub || 0);
     });
     const rows = [...by.values()];

@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=30";
+import * as C from "./assignCore.js?v=31";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -282,7 +282,7 @@ function homeCard() {
     ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due);
     if (A.status !== "open") ht.append(el("p", "ddue late", "Closed. You can look, but new answers won't save."));
     head.append(ht);
-    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections open after your test is checked. Turn in the test first, then keep this page open.")); return c; }
+    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections open when your teacher shares your test results. Turn in the test first.")); return c; }
     if (!skills.length) { c.append(head, el("p", "plead", A.type === "fix" ? "You have nothing to correct on this test. Nice work." : "This assignment has no problems yet.")); return c; }
     const states = skills.map(stateOf);
     const grade = skills.reduce((s, sk, j) => s + (+sk.w || 1) * states[j].grade, 0) / skills.reduce((s, sk) => s + (+sk.w || 1), 0);
@@ -351,7 +351,7 @@ function workCard() {
     const pr = el("div", "dprog"); pr.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, scoreWords(s, o)));
     top.append(tt, pr); c.append(top);
 
-    if (ST.ex) c.append(exampleBox(sk));
+    if (ST.ex && !solsHeld()) c.append(exampleBox(sk));
     if (s.mastered && !(ST.fb && ST.fb.kind === "right")) { c.append(el("p", "dall", "You've mastered this one."), btn("pbtn go", "Back to skills", home)); return c; }
     if (s.capped && !ST.fb) { c.append(el("p", "plead", "That's the most problems this skill gives. Move on to another skill, and ask your teacher about this one."), btn("pbtn go", "Back to skills", home)); return c; }
 
@@ -383,8 +383,9 @@ function workCard() {
     // Dec 6 (glitch audit #3): "2 tries on this problem" read like 2 tries used. Say what's allowed, then what's left.
     c.append(el("p", "pnote", tries > 1 ? (used ? (tries - used) + (tries - used === 1 ? " try left on this problem." : " tries left on this problem.") : "You get " + tries + " tries on this problem.") : "You get one try on this problem."));
     const help = el("div", "dhelp");
-    if (o.example) help.append(btn("pbtn ghost", ST.ex ? "Hide the example" : "See an example", () => { ST.ex = !ST.ex; draw(); }));
-    if (o.stuck) help.append(btn("pbtn ghost", "Still stuck?", () => stuck(sk, i)));
+    const held = solsHeld();
+    if (o.example && !held) help.append(btn("pbtn ghost", ST.ex ? "Hide the example" : "See an example", () => { ST.ex = !ST.ex; draw(); }));
+    if (o.stuck && !held) help.append(btn("pbtn ghost", "Still stuck?", () => stuck(sk, i)));
     if (help.childNodes.length) c.append(help);
     c.append(errLine(), el("p", "pnote dsaved", ""));
     setTimeout(() => { if (box) box.focus({ preventScroll: true }); keepTop(c); }, 0);
@@ -401,6 +402,8 @@ function feedback(fb, it) {
     const f = el("div", "dfb " + fb.kind); f.setAttribute("role", "status");
     if (fb.kind === "right") { f.append(el("b", null, "Right!")); f.append(el("span", null, fb.fixed ? "You fixed it. That's how math gets learned." : "Nice work.")); return f; }
     if (fb.kind === "again") { f.append(el("b", null, "Not yet. Try again.")); if (fb.hint) f.append(el("span", null, fb.hint)); return f; }
+    // Dec 10 (test audit #3): while the test's answers are held, corrections don't show worked answers either
+    if (solsHeld()) { f.append(el("b", null, "Not this time.")); f.append(el("span", null, "The worked answers come out after the due date. You'll get a new problem.")); return f; }
     f.append(el("b", null, fb.kind === "stuck" ? "Here's how it's done" : "That one's done. Here's how it works."));
     const steps = it.st || [];
     if (steps.length) { const ol = el("ol", "dsteps"); steps.forEach((t) => ol.append(mathEl("li", null, t))); f.append(ol); }
@@ -408,6 +411,8 @@ function feedback(fb, it) {
     f.append(el("span", null, "This one doesn't count. You'll get a new problem."));
     return f;
 }
+/** Corrections made with a test, while the test's answers are still held (classmates may still be testing). */
+function solsHeld() { return !!(ST.A && C.fixAhead(ST.A) && C.fixHeld(ST.res)); }
 function exampleBox(sk) {
     const j = C.exampleFor(sk, seed(), optsOf().shuffle), it = C.itemAt(sk, j), b = el("div", "dex");
     if (!it) return b;
@@ -450,6 +455,7 @@ function burst() {
 function testCard() {
     const A = ST.A, c = card("wide"), n = A.skills.length, o = optsOf();
     const head = el("div", "dhead"), ht = el("div"); ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); head.append(ht); c.append(head);
+    if (ST.turning) return sendingBody(c);
     if (ST.me.done || A.status !== "open") return resultBody(c);
     // Dec 4: a fresh-numbers question shows the problem the teacher's page built for this student (no answer in it)
     const view = C.testView(A, ST.me.per, ST.me.ni >= 0 ? ST.me.ni : -1, seed()), items = view.map((v) => v.i), order = C.testOrder(n, seed(), o.shuffle);
@@ -491,7 +497,22 @@ function turnIn(k, i) {
     keep(k, i);
     const n = ST.A.skills.length, left = n - Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;
     if (!confirm(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank. Turn it in anyway? You can't change it after." : "Turn it in? You can't change it after.")) return;
-    ST.me.done = true; ST.me.sub = Date.now(); save().then(draw); draw();
+    // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
+    ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
+    window.addEventListener("beforeunload", holdPage);
+    const slow = setTimeout(() => { if (ST.turning) { ST.turning = "slow"; draw(); } }, 8000);
+    save().then(() => {
+        clearTimeout(slow); window.removeEventListener("beforeunload", holdPage);
+        if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Not turned in yet. " + (/Wi-Fi/.test(ST.err) ? "Check the Wi-Fi, then tap Turn in again." : ST.err); }
+        ST.turning = ""; draw();
+    });
+    draw();
+}
+function holdPage(e) { e.preventDefault(); e.returnValue = ""; return ""; }
+function sendingBody(c) {
+    c.append(el("p", "plead", ST.turning === "slow" ? "Still turning it in…" : "Turning it in…"));
+    c.append(el("p", "pnote", ST.turning === "slow" ? "The Wi-Fi is slow. Keep this page open and don't close the Chromebook until it says Turned in." : "Keep this page open."));
+    return c;
 }
 function resultBody(c) {
     const A = ST.A, r = ST.res;
@@ -515,6 +536,8 @@ function resultBody(c) {
    doc on the corrections code says which questions they missed, once the teacher's page has checked the test. */
 function fixStart(c) {
     const fx = ST.A.fx;
+    // Dec 10 (test audit #2): corrections show which questions were missed, so they wait for the test results
+    if (!ST.res) { const w = el("div", "dfixgo"); w.append(el("b", null, "Test corrections"), el("span", null, "Your corrections open when your teacher shares your test results.")); c.append(w); return; }
     if (!unsubX) unsubX = onSnapshot(doc(db, "asg", fx, "r", ST.uid), (s) => { ST.fxr = s.exists() ? s.data() : null; draw(); }, () => { ST.fxr = null; });
     const box = el("div", "dfixgo"), x = ST.fxr;
     if (x === undefined || x === null) box.append(el("b", null, "Test corrections"), el("span", null, "Getting your corrections ready. Keep this page open."));

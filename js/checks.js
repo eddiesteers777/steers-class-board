@@ -11,7 +11,7 @@
    This file only proposes. The teacher sees every question's standard, can swap any of them, and nothing is
    assigned until they tap Approve. Fluency (Fact Blitz) is the fourth check and keeps its own page.
 ========================================== */
-import * as C from "./assignCore.js?v=30";
+import * as C from "./assignCore.js?v=31";
 import { catOf } from "./readiness.js?v=1";
 
 export const KINDS = {
