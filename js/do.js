@@ -15,9 +15,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=34";
+import * as C from "./assignCore.js?v=36";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -119,13 +119,22 @@ async function open(code) {
 }
 function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = null; }
 
-/** Write this student's whole entry (small: who they are plus their attempts). */
-function save() {
+/** Write this student's entry (small: who they are plus their attempts).
+    Dec 10 (test audit #8): an answer that changed goes up with the server's own time on it (st), so late credit doesn't
+    depend on the Chromebook's clock. Only the answers that changed are sent (merge), so an answer saved on time is never
+    stamped again later. k: the answer that just changed; full: replace every answer (the paper-score form). */
+const dirty = new Set();
+function save(k, full) {
     const m = ST.me; if (!m) return Promise.resolve();
-    const data = { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: (m.lg || []).slice(-C.MAX_LOG), ans: m.ans || {}, done: !!m.done };
+    if (k != null) dirty.add(String(k));
+    const data = { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: (m.lg || []).slice(-C.MAX_LOG), done: !!m.done };
     if (m.sub) data.sub = m.sub;
+    const send = full ? [] : [...dirty]; dirty.clear();
+    if (full) data.ans = m.ans || {};
+    else if (send.length) data.ans = Object.fromEntries(send.filter((q) => (m.ans || {})[q]).map((q) => [q, Object.assign({}, m.ans[q], { st: serverTimestamp() })]));
     ST.saved = "saving";
-    return setDoc(mineRef(), data).then(() => { ST.saved = "saved"; drawSaved(); }, (e) => {
+    return setDoc(mineRef(), data, full ? {} : { merge: true }).then(() => { ST.saved = "saved"; drawSaved(); }, (e) => {
+        send.forEach((q) => dirty.add(q));   // sent again with the next save
         ST.saved = "fail"; ST.err = /permission/.test((e && e.code) || "") ? (ST.A && ST.A.status !== "open" ? "This assignment is closed, so new answers can't be saved." : "Your answer couldn't be saved. Tell your teacher.") : "Not saved yet: check the Wi-Fi. Keep going; it will try again.";
         draw();
     });
@@ -332,7 +341,7 @@ function paperCard() {
         const r = C.paperCheck(A, sc.i.value, ins.map((i) => i.value));
         if (!r.ok) { ST.err = r.err === "score" ? "Type your test score, from 0 to " + total + "." : r.err === "q" ? "Check question " + (r.at + 1) + ": type a number from 0 to " + qs[r.at].pts + "." : "Those don't add up: your points " + (earned ? "earned" : "lost") + " give a score of " + Math.round(r.left * 100) / 100 + ", not " + sc.i.value + ". Check them with your paper and try again."; draw(); return; }
         const now = Date.now(), ans = { t: { i: -1, y: String(sc.i.value).trim(), at: now } }; ins.forEach((i, j) => { ans["q" + j] = { i: -1, y: String(i.value).trim(), at: now }; });
-        ST.me.ans = ans; ST.paperEdit = false; ST.err = ""; save(); draw(); window.scrollTo(0, 0);
+        ST.me.ans = ans; ST.paperEdit = false; ST.err = ""; save(null, true); draw(); window.scrollTo(0, 0);
     };
     c.append(f, errLine());
     if (ST.paperEdit) c.append(btn("pbtn ghost", "Cancel", () => { ST.paperEdit = false; ST.err = ""; draw(); }));
@@ -494,7 +503,7 @@ function keep(k, i, loud) {
     if (dirtyWork) { WK.set(wk + "|sent", pad.work()); saveWork(wk); }
     if ((cur && cur.y) === y || (!cur && !y)) return true;
     if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
-    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(); return true;
+    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(k); return true;
 }
 function turnIn(k, i) {
     if (!keep(k, i, "work")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too

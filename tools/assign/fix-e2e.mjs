@@ -170,6 +170,41 @@ ok("#2 corrections wait for the results (shown none)", /open when your teacher s
 const calUid = await idOf(T2.testE.code, 2);
 ok("#2 no corrections doc written for Cal yet", !(await get("asg/" + T2.def.fixCode + "/r/" + calUid)));
 await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
+// ---- #8: a Chromebook clock set back 2 days: the answer still carries the server's time ----
+{
+  const back = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await back.addInitScript(() => { const real = Date.now.bind(Date), off = -2 * 864e5; Date.now = () => real() + off; });
+  await back.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
+  await back.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
+  const cb = await back.newPage(); cb.on("pageerror", (e) => logs.push("clock pageerror: " + e.message)); cb.on("dialog", (d) => d.accept());
+  await cb.goto(BASE + "/do.html?emu&c=" + T1.testE.code); await cb.waitForSelector(".pname", { timeout: 30000 }); await cb.click(".pname:has-text('Cal T.')");
+  await cb.waitForSelector(".dq[data-k]", { timeout: 20000 });
+  const k = +(await cb.getAttribute(".dq", "data-k")), i = +(await cb.getAttribute(".dq", "data-i"));
+  await answer(cb, C.itemAt(T1.def.skills[k], i), true); await cb.waitForTimeout(2500);
+  const L = await fetch(EMU + "/asg/" + T1.testE.code + "/p", { headers: H }).then((r) => r.json());
+  const d = (L.documents || []).map((x) => x.fields).find((f) => f.ni && +f.ni.integerValue === 2);
+  const a = d && d.ans && d.ans.mapValue.fields[String(k)] && d.ans.mapValue.fields[String(k)].mapValue.fields;
+  const dev = a ? +a.at.integerValue : 0, st = a && a.st && a.st.timestampValue ? Date.parse(a.st.timestampValue) : 0, now = Date.now();
+  ok("#8 answer carries the server time", st > 0 && Math.abs(st - now) < 120000, "server " + (st ? new Date(st).toISOString() : "none") + ", device " + (dev ? new Date(dev).toISOString() : "none"));
+  ok("#8 the device time is the wrong clock (2 days back)", dev > 0 && now - dev > 1.9 * 864e5);
+  ok("#8 ansTime uses the server time", C.ansTime({ at: dev, st: { seconds: Math.floor(st / 1000), nanoseconds: 0 } }) >= st - 1000);
+  await back.close();
+}
+// ---- #9: live controls still drive a period (End -> "Class is over"); cross-period rules are in live.test.mjs ----
+{
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.click(".asCard:has-text('" + T2.testE.code + "')").catch((e) => say("open T2: " + e.message.split("\n")[0])); await t.waitForTimeout(2500);
+  say("opened: " + (await txt(t, "#out h2, #out h1, .asDetHead")).slice(0, 80) + " | cards: " + (await t.$$eval(".asCard", (n) => n.map((x) => x.textContent.replace(/\s+/g, " ").slice(0, 40)))).join(" / "));
+  const run = t.locator("button:has-text('Run live with')"); ok("#9 live bar shows", (await run.count()) > 0);
+  if (await run.count()) {
+    await run.first().click(); await t.waitForTimeout(1500); await t.click(".asLive button:has-text('▶ Start')"); await t.waitForTimeout(1500); await t.click(".asLive button:has-text('■ End')"); await t.waitForTimeout(3000);
+    say("live bar: " + (await txt(t, ".asLive")).slice(0, 200));
+    const lv = await get("asg/" + T2.testE.code); ok("#9 public doc says ended for 5th", lv.live && lv.live.per === "5th" && lv.live.st === "end", JSON.stringify(lv.live));
+    await cal.waitForTimeout(1500); ok("#9 Cal sees Class is over", /Class is over/.test(await txt(cal, "body")));
+    await t.click("button:has-text('Turn off live')"); await t.waitForTimeout(3000);
+    ok("#9 Turn off live clears it", !(await get("asg/" + T2.testE.code)).live);
+  }
+}
 console.log("\nCHECKS:\n" + CHECK.join("\n"));
 console.log("LOGS:", JSON.stringify(logs.slice(0, 15)));
 await browser.close();
