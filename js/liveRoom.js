@@ -1552,6 +1552,28 @@ function nowPlaying() {
     else if (H.opts.dj !== false && !H.opts.djlock) t.append(el("small", null, "Earn a DJ Ticket to pick the song"));
     w.append(t); return w;
 }
+/** The lobby on the board: stack the two sides on a tall (phone) stage, then make every joined name fit (Dec 10).
+    Names shrink step by step down to about half size. Past that, the newest names stay and "+N more" stands for
+    the earliest ones, so a name is never cut in half. Runs again when the board changes size. */
+function fitLobby(join, chips) {
+    let busy = false;
+    const go = () => {
+        if (!chips.isConnected) { if (ro) ro.disconnect(); return; }
+        if (busy) return; busy = true;
+        join.classList.toggle("vrstack", join.clientWidth < join.clientHeight * 1.15);
+        const all = [...chips.querySelectorAll(".vrchip:not(.vrmore)")], over = () => chips.scrollHeight > chips.clientHeight + 1 || (all.length > 0 && all[all.length - 1].getBoundingClientRect().bottom > chips.getBoundingClientRect().bottom - 2);
+        chips.querySelectorAll(".vrmore").forEach((m) => m.remove()); all.forEach((c) => { c.hidden = false; });
+        let lo = 0.5, hi = join.classList.contains("vrstack") ? 1.5 : 1.15, f = hi; chips.style.fontSize = f + "em";
+        if (over()) { for (let i = 0; i < 7; i++) { f = (lo + hi) / 2; chips.style.fontSize = f + "em"; if (over()) hi = f; else lo = f; } f = lo; chips.style.fontSize = f + "em"; }
+        if (over() && all.length > 1) {
+            const more = el("span", "vrchip vrmore"); chips.prepend(more);
+            for (let n = 1; n < all.length; n++) { all[n - 1].hidden = true; more.textContent = "+" + n + " more"; if (!over()) break; }
+        }
+        busy = false;
+    };
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => requestAnimationFrame(go)) : null;
+    if (ro) ro.observe(chips); else requestAnimationFrame(go);
+}
 export function drawLiveStage(st) {
     const per = A.S.period + " period";
     if (!loaded) { st.append(A.header("Student Game", per), el("div", "gbody")); return; }
@@ -1564,13 +1586,20 @@ export function drawLiveStage(st) {
     st.append(A.header("Vault Raid", H.title));
     const body = el("div", "gbody vr");
     if (H.status === "lobby") {
-        const join = el("div", "vrjoin"), how = el("div", "vrhow");
+        // Dec 10 (Eddie's board photo: the third row of names was cut in half and the rest never showed): how to join
+        // (link, code, QR, the rules) all sits on the left, so the right side is only the names, and they shrink to fit.
+        const join = el("div", "vrjoin vrlobby"), how = el("div", "vrhow");
         how.append(el("p", "vrlab", "Go to"), el("p", "vrurl", joinUrl()), el("p", "vrlab", "Game code"), el("p", "vrcode", H.code.slice(0, 3) + " " + H.code.slice(3)));
+        const qr = el("div", "vrqr"), scan = el("div", "vrscan"); qr.append(qrSvg(H.code), el("p", null, "Scan to join"));
+        scan.append(qr, el("p", "vrrule", "Pick your name, then set a secret vault code: 3 different digits, 1 to 9. Right answers earn coins and hacks. Use a hack to guess a classmate's code and take a share of their coins."));
+        how.append(scan);
         const who = el("div", "vrwho"), names = Object.values(H.players);
-        const qr = el("div", "vrqr"), head = el("div", "vrwhohead"); qr.append(qrSvg(H.code), el("p", null, "Scan to join"));
-        head.append(qr, el("p", "vrcount", names.length + (names.length === 1 ? " player is in" : " players are in"))); who.append(head);
-        if (H.opts.board) { const chips = el("div", "vrchips"); names.slice(-40).forEach((p) => chips.append(el("span", "vrchip", V.avatar(p.av)[0] + " " + p.nm))); who.append(chips); }
-        who.append(el("p", "vrrule", "Pick your name, then set a secret vault code: 3 different digits, 1 to 9. Right answers earn coins and hacks. Use a hack to guess a classmate's code and take a share of their coins."));
+        who.append(el("p", "vrcount", names.length + (names.length === 1 ? " player is in" : " players are in")));
+        if (H.opts.board) {
+            const chips = el("div", "vrchips"); names.forEach((p) => chips.append(el("span", "vrchip", V.avatar(p.av)[0] + " " + p.nm)));
+            if (!names.length) chips.append(el("p", "vrwait", "Names show here as students join."));
+            who.append(chips); fitLobby(join, chips);
+        }
         join.append(how, who); body.append(join);
     } else if (H.status === "play" && H.exit && !H.exit.done) {
         const rows = exitRows(), fin = rows.filter((r) => r.n >= r.of).length, card = el("div", "vrexit");
