@@ -55,6 +55,7 @@ const joinUrl = (code) => location.origin + "/do.html?c=" + code;
 
 export async function mountAssign() {
     const demo = new URLSearchParams(location.search).has("demo");
+    { const cw = new URLSearchParams(location.search).get("claudework"); if (cw) remember("claudework", cw === "on" ? "on" : ""); }   // #15 Phase 3: ?claudework=on once shows "Ask Claude"
     const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const rooms = demo ? demoRooms() : store.rooms;
     if (demo) window.__asgDemoRooms = rooms;   // sample data only: lets a local test play a student
@@ -1540,9 +1541,71 @@ export async function mountAssign() {
         dlg.onclose = () => { playing = false; cancelAnimationFrame(raf); dlg.className = "asPrev"; dlg.onclose = null; dlg._stop = null; };
         const cvWrap = el("div", "asRpPaper"); cvWrap.append(cv);
         const when = el("p", "asRpWhen"); if (entry.at) when.textContent = "Saved " + fmtWhen(+entry.at) + (end ? " · " + fmt(end) + " of work" : "");
-        dlg.append(peerNav, head, cvWrap, ctl, when, entry.cut ? el("p", "asNote", "This work was long, so only its first part was saved.") : el("span"), fbBox, close);
+        dlg.append(peerNav, head, cvWrap, ctl, when, entry.cut ? el("p", "asNote", "This work was long, so only its first part was saved.") : el("span"), workAsk(d, r, key, ops), fbBox, close);
         dlg._stop = () => { playing = false; cancelAnimationFrame(raf); };
         if (!dlg.open) dlg.showModal(); pos = 0; show();
+    }
+    /* Dec 10 (#15 Phase 3): "Ask Claude about this work". One tap sends a picture of the student's final pad (ink only,
+       no name), the problem, the key and the answer they typed to functions/index.js checkWork. Claude says whether the
+       work leads to that answer and where it first slips. It never grades. Off until it is set up (Blaze plan + API key):
+       open assign.html?claudework=on once to show it. ?demo shows a sample answer, nothing is sent. */
+    let callWork = null;
+    async function workCall(data) {
+        if (demo) { window.__ckLast = data; await new Promise((ok) => setTimeout(ok, 400)); return { check: { matches: "partly", summary: "Sample check: the first steps are shown, then the last line jumps to the answer.", first_error: "", sure: "medium" } }; }
+        if (!callWork) {
+            const { app } = await import("./firebase.js");
+            const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js");
+            callWork = httpsCallable(getFunctions(app, "us-central1"), "checkWork", { timeout: 130000 });
+        }
+        return (await callWork(data)).data;
+    }
+    /** The final pad as a white JPEG, cropped to the ink (erasing applied), at most 1000 px wide. Null when there is no ink. */
+    function workJpeg(ops) {
+        const ss = W.strokesAt(ops), pts = ss.filter((s2) => !s2.e).flatMap((s2) => s2.p);
+        if (!pts.length) return null;
+        const pad = 24, x0 = Math.max(0, Math.min(...pts.map((p) => p[0])) - pad), y0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - pad);
+        const w = Math.max(200, Math.max(...pts.map((p) => p[0])) + pad - x0), h = Math.min(2400, Math.max(120, Math.max(...pts.map((p) => p[1])) + pad - y0));
+        const ink = document.createElement("canvas"); ink.width = w; ink.height = h; const g = ink.getContext("2d"); g.lineCap = g.lineJoin = "round"; g.translate(-x0, -y0);
+        ss.forEach((s2) => { g.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; g.globalAlpha = s2.h ? 0.35 : 1; drawInk(g, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });
+        const k = Math.min(1, 1000 / w), out = document.createElement("canvas"); out.width = Math.round(w * k); out.height = Math.round(h * k);
+        const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height); o.drawImage(ink, 0, 0, out.width, out.height);
+        return out.toDataURL("image/jpeg", 0.8);
+    }
+    const CK_SAYS = { yes: ["g", "Matches: the work leads to their answer"], partly: ["o", "Partly: some steps are missing"], no: ["r", "Doesn't match: the work doesn't lead to their answer"], unreadable: ["e", "Couldn't read the writing"] };
+    const CK_SURE = { high: "Claude is sure", medium: "Claude is fairly sure", low: "Claude is not sure" };
+    const ckSeen = new Map();   // this tab only: the same work is never paid for twice
+    function workAsk(d, r, key, ops) {
+        const box = el("div", "asCk");
+        if (!demo && remember("claudework") !== "on") { box.hidden = true; return box; }
+        const [k, i] = String(key).split("_").map(Number), it = C.itemAt(d.skills[k], i);
+        if (!it || !W.strokesAt(ops).some((s2) => !s2.e)) { box.hidden = true; return box; }
+        const y = C.isTest(d.type) ? String(((r.parts || [])[k] || {}).y || "") : String(((r.lg || []).filter((x) => +x.k === k && +x.i === i && +x.o !== 3 && x.y).pop() || {}).y || "");
+        const id = d.id + "|" + r.key + "|" + key + "|" + ops.length, out = el("div", "asCkOut"), note = el("small", "asCkNote", "Sends the work picture, the problem and the answer to Claude (no name). Each check costs a little.");
+        const show = (c) => {
+            out.textContent = ""; const [tone, said] = CK_SAYS[c.matches] || CK_SAYS.unreadable;
+            const top = el("b", "asCkSays", said); top.dataset.c = tone; out.append(top);
+            if (c.summary) out.append(el("p", null, c.summary));
+            if (c.first_error) out.append(el("p", "asCkErr", "First slip: " + c.first_error));
+            out.append(el("small", null, (CK_SURE[c.sure] || CK_SURE.low) + ". Claude can be wrong: check the replay."));
+            ask.textContent = "Ask again"; note.hidden = true;
+        };
+        const ask = btn("btn ghost sm", "Ask Claude about this work", async () => {
+            const img = workJpeg(ops); if (!img) return;
+            ask.disabled = true; out.textContent = ""; out.append(el("small", null, "Claude is reading the work…"));
+            try { const res = await workCall({ q: it.q || "", key: String(it.a == null ? "" : it.a), y, img }); ckSeen.set(id, res.check || {}); show(res.check || {}); }
+            catch (e) {
+                console.warn(e);
+                const code = String((e && e.code) || "").replace("functions/", "");
+                const notSetUp = code === "not-found" || (code === "internal" && /^internal$/i.test((e && e.message) || ""));   // no function deployed answers like this
+                out.textContent = ""; out.append(el("small", "asCkErr", notSetUp ? "Claude work checks are not set up yet."
+                    : code === "failed-precondition" ? "Claude work checks need the API key."
+                    : "Claude could not read this work (" + ((e && e.message) || code || "error") + ")."));
+            }
+            ask.disabled = false;
+        });
+        box.append(el("div", "asCkRow"), out); box.firstChild.append(ask, note);
+        if (ckSeen.has(id)) show(ckSeen.get(id));
+        return box;
     }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;

@@ -2,6 +2,7 @@
    Anchor Board — server functions (Firebase Cloud Functions, 2nd gen).
 
    readNames: Claude reads the handwritten name at the top of scanned papers.
+   checkWork (#15 Phase 3): Claude reads one student's work picture for the teacher (functions/workCheck.js).
    The Student Work page (js/workPage.js) sends ONLY a small strip cut from the top of each
    paper (where the name box is) plus that period's roster names. Nothing else from the paper
    leaves the browser, and nothing is stored here. Claude picks a roster name for each strip,
@@ -17,6 +18,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { createHash } from "node:crypto";
+import { WORK_TOOL, workInput, workContent, workResult } from "./workCheck.js";
 
 initializeApp();
 
@@ -116,4 +118,37 @@ export const readNames = onCall({ secrets: [ANTHROPIC_API_KEY], region: "us-cent
         out[i] = { written: String(p.written || "").slice(0, 60), match: set.has(p.match) ? p.match : "", sure: ["high", "medium", "low"].includes(p.sure) ? p.sure : "low" };
     }
     return { papers: out, usage: { input: res.usage?.input_tokens || 0, output: res.usage?.output_tokens || 0 } };
+});
+
+/* #15 Phase 3 (Dec 10): checkWork — Claude reads one student's work picture from the teacher's Work replay
+   (js/assignPage.js) and says whether it leads to the answer they typed. Teacher-only, like readNames.
+   Sent: the pad picture (ink only), the problem, the key and the typed answer. No student name. Nothing stored. */
+export const checkWork = onCall({ secrets: [ANTHROPIC_API_KEY], region: "us-central1", timeoutSeconds: 120, memory: "512MiB", maxInstances: 3 }, async (req) => {
+    const auth = req.auth;
+    if (!auth || !auth.token || auth.token.firebase?.sign_in_provider === "anonymous") throw new HttpsError("permission-denied", "Teacher sign-in needed.");
+    if (!(await approvedTeacher(auth.token))) throw new HttpsError("permission-denied", "This account isn't on the Anchor Board early access list yet.");
+    const inp = workInput(req.data);
+    if (inp.error) throw new HttpsError("invalid-argument", inp.error);
+    const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+    let res;
+    try {
+        res = await client.beta.messages.create({
+            model: "claude-opus-5-5",
+            max_tokens: 4000,
+            betas: ["server-side-fallback-2026-07-01"],
+            fallbacks: "default",
+            tools: [WORK_TOOL],
+            tool_choice: { type: "auto" },
+            messages: [{ role: "user", content: workContent(inp) }],
+        });
+    } catch (e) {
+        if (e instanceof Anthropic.AuthenticationError) throw new HttpsError("failed-precondition", "The Claude API key is missing or wrong.");
+        if (e instanceof Anthropic.RateLimitError) throw new HttpsError("resource-exhausted", "Claude is busy. Try again in a minute.");
+        if (e instanceof Anthropic.APIError) throw new HttpsError("unavailable", "Claude could not read the work (" + e.status + ").");
+        throw new HttpsError("internal", "Could not reach Claude.");
+    }
+    if (res.stop_reason === "refusal") throw new HttpsError("unavailable", "Claude declined to read this work. Watch the replay instead.");
+    const call = res.content.find((b) => b.type === "tool_use" && b.name === WORK_TOOL.name);
+    if (!call) throw new HttpsError("unavailable", "Claude did not return a check. Watch the replay instead.");
+    return { check: workResult(call.input), usage: { input: res.usage?.input_tokens || 0, output: res.usage?.output_tokens || 0 } };
 });
