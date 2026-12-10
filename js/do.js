@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=78";
-import * as C from "./assignCore.js?v=38";
+import * as C from "./assignCore.js?v=39";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -105,7 +105,7 @@ async function open(code) {
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
-        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; draw(); }, () => {});
+        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
         if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
@@ -310,15 +310,20 @@ function homeCard() {
     } else c.append(el("p", "pnote dleft", "Get " + (o.need === 1 ? "1 right" : o.need + " right") + " in each skill. " + (C.penaltyOf(o) ? "A miss takes " + C.penaltyOf(o) + " off your score, never off your grade: your best score counts." : "A miss never takes points away: you just get a new problem.")));
     const notes = Object.values(ST.notes || {}).filter((x) => x && x.t).sort((a, b) => (b.at || 0) - (a.at || 0));
     if (notes.length) { const nb = el("div", "dnotes"); nb.append(el("b", null, notes.length === 1 ? "A note from your teacher" : "Notes from your teacher")); notes.slice(0, 5).forEach((x) => nb.append(el("p", null, x.t))); c.append(nb); }
+    const back = skills.filter(sbWaiting);
+    if (back.length) { const bb = el("div", "dnotes dsbbox"); bb.append(el("b", null, back.length === 1 ? "Your teacher sent a question back" : "Your teacher sent " + back.length + " questions back"));
+        back.forEach((sk) => { const p = el("p"); p.append(el("strong", null, skTitle(sk) + ": "), sbOf(sk).t || C.SB_DEFAULT); bb.append(p); });
+        bb.append(el("small", null, "Open it and get one more right, showing your steps. Your points stay.")); c.append(bb); }
     const list = el("div", "dskills");
     skills.forEach((sk, j) => {
         const held = !C.livePaced(liveNow(), j), s = states[j], b = btn("dskill" + (s.mastered ? " done" : s.capped ? " capped" : s.served ? " going" : "") + (held ? " held" : ""), null, () => { if (held) { ST.err = "Wait for your teacher to open this skill."; draw(); return; } openSkill(j); });
         const t = el("span", "dskt"); t.append(el("b", null, skTitle(sk))); if (sk.std) t.append(el("small", null, /^F:/.test(sk.std) ? "Building block skill" : "Standard " + sk.std));
         const r = el("span", "dskr"); r.append(dots(Math.floor(Math.min(s.high, s.need)), s.need), el("small", null, s.mastered ? "Done ✓" : held ? "🔒 Opens when your teacher says" : s.capped ? "Ask your teacher" : s.served ? scoreWords(s, o) : "Start"));   // Dec 6 (audit #10): a held skill said "Start"
-        b.append(t, r); b.setAttribute("aria-label", (skTitle(sk)) + ", " + (s.mastered ? "done" : held ? "locked until your teacher opens it" : s.right + " of " + s.need + " right")); if (held) b.setAttribute("aria-disabled", "true"); list.append(b);
+        if (sbWaiting(sk)) { b.classList.add("sback"); t.append(el("small", "dsbtag", "↩ Sent back: redo it")); }
+        b.append(t, r); b.setAttribute("aria-label", (skTitle(sk)) + ", " + (sbWaiting(sk) ? "sent back by your teacher, " : "") + (s.mastered ? "done" : held ? "locked until your teacher opens it" : s.right + " of " + s.need + " right")); if (held) b.setAttribute("aria-disabled", "true"); list.append(b);
     });
     c.append(list);
-    const nextJ = states.findIndex((s, j) => !s.done && C.livePaced(liveNow(), j));
+    const nextJ = (() => { const b = skills.findIndex((sk, j) => sbWaiting(sk) && C.livePaced(liveNow(), j)); return b >= 0 ? b : states.findIndex((s, j) => !s.done && C.livePaced(liveNow(), j)); })();
     if (nextJ >= 0 && A.status === "open") c.append(btn("pbtn go dnext", states.some((s) => s.served) ? "Keep going" : "Start", () => openSkill(nextJ)));
     else if (nextJ < 0 && states.some((s) => !s.done)) c.append(el("p", "dall", "Wait here. Your teacher will open the next skill."));
     else if (nextJ < 0) c.append(el("p", "dall", A.type === "fix" ? "Every correction is done. Your teacher will see your new score." : "You've finished every skill. Great work."));
@@ -362,9 +367,11 @@ function workCard() {
     top.append(tt, pr); c.append(top);
 
     if (ST.ex && !solsHeld()) c.append(exampleBox(sk));
-    if (s.mastered && !(ST.fb && ST.fb.kind === "right")) { c.append(el("p", "dall", "You've mastered this one."), btn("pbtn go", "Back to skills", home)); return c; }
+    const sbk = sbOf(sk), redo = !!(sbk && !sbk.done);
+    if (redo) { const nb = el("div", "dnote dsbnote"); nb.append(el("b", null, "Your teacher sent this back"), el("p", null, sbk.t || C.SB_DEFAULT), el("small", null, "Get one more right on a new problem, with your steps on the pad. Your points stay.")); c.append(nb); }
+    if (s.mastered && !redo && !(ST.fb && ST.fb.kind === "right")) { c.append(el("p", "dall", "You've mastered this one."), btn("pbtn go", "Back to skills", home)); return c; }
     if (needWhy(sk)) { c.append(whyCard(sk)); return c; }
-    if (s.capped && !ST.fb) { c.append(el("p", "plead", "That's the most problems this skill gives. Move on to another skill, and ask your teacher about this one."), btn("pbtn go", "Back to skills", home)); return c; }
+    if (s.capped && !redo && !ST.fb) { c.append(el("p", "plead", "That's the most problems this skill gives. Move on to another skill, and ask your teacher about this one."), btn("pbtn go", "Back to skills", home)); return c; }
 
     // The open problem, or a fresh one.
     let i = s.cur ? s.cur.i : ST.fb ? ST.fb.i : C.nextProblem(sk, s, seed(), o.shuffle);
@@ -377,7 +384,7 @@ function workCard() {
         c.append(feedback(ST.fb, it));
         const after = stateOf(sk);
         const row = el("div", "prow");
-        if (after.mastered) { row.append(btn("pbtn go", "Skill done! Back to skills", home)); burst(); }
+        if (after.mastered && !sbWaiting(sk)) { row.append(btn("pbtn go", ST.fb.redo ? "Back to skills" : "Skill done! Back to skills", home)); burst(); }   // #15 P2: a redo that isn't done yet goes on
         else row.append(btn("pbtn go", "Next problem", () => { ST.fb = null; ST.clear = true; ST.shownAt = Date.now(); draw(); }));
         c.append(row);
         setTimeout(() => { const b = c.querySelector(".prow .pbtn.go"); if (b) b.focus({ preventScroll: true }); keepTop(c); }, 0);
@@ -407,6 +414,9 @@ function workCard() {
    missed and their test answer, picks what went wrong, and finishes "Next time I will…". It's asked once per question,
    before the first try (a question already started before this came in isn't stopped). Saved in their entry's ans. */
 const realFix = () => !!(ST.A && ST.A.type === "fix" && !C.isPaper(ST.A));
+/** Dec 10 (#15 Phase 2): this question's send-back from the teacher, or null: { t, at, done } (done 0 = still to redo). */
+const sbOf = (sk) => (realFix() ? C.sentBack(ST.sb, sk.kid, ST.me.lg, localCheck(sk)) : null);
+const sbWaiting = (sk) => { const b = sbOf(sk); return !!(b && !b.done); };
 function needWhy(sk) {
     if (!realFix() || ST.A.status !== "open" || C.whyOf(ST.me.ans, sk.kid)) return false;
     return !(ST.me.lg || []).some((x) => x && +x.k === sk.kid);
@@ -451,7 +461,7 @@ function keepTop(c) {
 function noteBox(n) { const b = el("div", "dnote"); b.append(el("b", null, "Your teacher says"), el("p", null, n.t)); return b; }
 function feedback(fb, it) {
     const f = el("div", "dfb " + fb.kind); f.setAttribute("role", "status");
-    if (fb.kind === "right") { f.append(el("b", null, "Right!")); f.append(el("span", null, fb.fixed ? "You fixed it. That's how math gets learned." : "Nice work.")); return f; }
+    if (fb.kind === "right") { f.append(el("b", null, "Right!")); f.append(el("span", null, fb.redo ? "Redone. Your teacher can see your new work." : fb.fixed ? "You fixed it. That's how math gets learned." : "Nice work.")); return f; }
     if (fb.kind === "again") { f.append(el("b", null, "Not yet. Try again.")); if (fb.hint) f.append(el("span", null, fb.hint)); return f; }
     // Dec 10 (test audit #3): while the test's answers are held, corrections don't show worked answers either
     if (solsHeld()) { f.append(el("b", null, "Not this time.")); f.append(el("span", null, "The worked answers come out after the due date. You'll get a new problem.")); return f; }
@@ -484,14 +494,14 @@ function check(sk, i, it) {
         if (!wk.ok) { if (wk.why === "oneLine") ST.wkBlock = Object.assign({}, ST.wkBlock, { [key]: seen + 1 }); ST.err = wk.msg; draw(); return; }
     } else if (workOn() && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
     ST.err = ""; const t = Math.round((Date.now() - ST.shownAt) / 1000), ok = C.isRight(it, y);
-    const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0;
+    const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0, wasBack = sbWaiting(sk);
     pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i));
     // wr / wm: lines and marks of work on the pad when they checked; wv: let through on one line (the safety valve)
     log(Object.assign({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) }, wk ? { wr: wk.rows, wm: wk.marks } : {}, wk && wk.valve ? { wv: 1 } : {}));
     ST.shownAt = Date.now();
     const after = stateOf(sk);
     ST.clear = true;   // a checked answer doesn't come back in the box
-    if (ok) ST.fb = { kind: "right", i, fixed: had > 0 };
+    if (ok) ST.fb = { kind: "right", i, fixed: had > 0, redo: wasBack };
     else if (after.cur) ST.fb = { kind: "again", i, hint: V.hintFor(y, it.a, it.q) };
     else ST.fb = { kind: "out", i };
     save(); draw();

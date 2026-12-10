@@ -299,6 +299,27 @@ export function whyTally(rows, nQ) {
     }
     return out;
 }
+/* ---------- Dec 10 (#15 Phase 2): "Send back, show more work" ----------
+   The teacher sends one corrections question back to a student with a note. It goes in the student's feedback doc
+   (asg/{code}/f/{guest}, which already holds the teacher's notes) as sb: { "<question>": { t: note, at, off? } }.
+   The student redoes it: one more right answer on a new problem after the send-back time clears it. Nothing is taken
+   away: points already earned stay (scores only go up). off: the teacher took it back. */
+export const SB_MAX = 200;
+export const SB_DEFAULT = "Show every step on its own line, then check again.";
+/** The latest send-back per question across a student's devices' feedback docs. */
+export function mergeSb(docs) {
+    const out = {};
+    (docs || []).forEach((x) => Object.entries((x && x.sb) || {}).forEach(([k, v]) => {
+        if (v && typeof v === "object" && +v.at > 0 && (!out[k] || +v.at > +out[k].at)) out[k] = v; }));
+    return out;
+}
+/** Question k's send-back for one student, or null: { t, at, done } (done: when it was redone, or 0 = still waiting).
+    check(i, y): is that answer right (the student's own key, or the teacher's private one). */
+export function sentBack(sb, k, log, check) {
+    const v = (sb || {})[k]; if (!v || typeof v !== "object" || v.off || !(+v.at > 0)) return null;
+    const T = +v.at, hit = (log || []).find((x) => x && +x.k === +k && (+x.at || 0) > T && +x.o !== 3 && !!check(+x.i, x.y));
+    return { t: clip(String(v.t || ""), SB_MAX), at: T, done: hit ? +hit.at : 0 };
+}
 export const passOk = (pub, code, typed) => !pub.opts.pass || String(hash("ab|" + code + "|" + String(typed || "").trim().toLowerCase())) === pub.opts.pass;
 
 /* ---------- practice: mastery to a target ---------- */

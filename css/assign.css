@@ -667,3 +667,10 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asWhyChip{font-size:.82rem;font-weight:700;padding:3px 10px;border-radius:999px;background:#FFF4D9;color:#5A4200}
 .asWhyL{margin:0;padding-left:18px;font-size:.9rem;line-height:1.5}
 @media (max-width:640px){.asAtt.asWhy{grid-template-columns:1fr}}
+/* Dec 10 (#15 Phase 2): send back, show more work */
+.asAtt.asSb{border-left-color:#C9D3E4;grid-template-columns:150px minmax(0,1fr) auto}
+.asAtt.asSb.waiting{border-left-color:#F2B33D;background:#FFF8E6}
+.asAtt.asSb.redone{border-left-color:#2E9A69}
+.asSbSt{font-weight:600;font-size:.88rem}
+.asSbForm{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.asSbForm input{flex:1 1 260px;font:inherit;padding:6px 10px;border-radius:8px;border:1.5px solid var(--k-bd,#C9D3E4)}

@@ -162,6 +162,81 @@ check(iFix === iB && flat(await benFix.textContent(".dq .dqt")) === flat(itB.q),
 await pick(benFix, itB, true); await benFix.waitForSelector(".dfb");
 check(/Right!/.test(await benFix.textContent(".dfb")), "Ben fixes it: Right!");
 await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
+// ---- Dec 10 (#15 Phase 2): the teacher sends the question back; Ben redoes it; his points stay ----
+{
+  const fixDef = await get("teacher/" + uid + "/asg/a_" + fix.id);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.click(".asCard:has-text('" + fixDef.title + "')"); await t.waitForTimeout(2500);
+  await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);
+  const g0 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
+  await t.click("tr:has(td.asNm:has-text('Ben S.'))"); await t.waitForSelector(".asHist button:has-text('Send back')", { timeout: 10000 });
+  await t.click(".asHist button:has-text('Send back')"); await t.fill(".asSbForm input", "Show the step where you combine the numbers");
+  await t.click(".asSbForm button[type=submit]"); await t.waitForTimeout(1500);
+  const norm = (x) => String(x || "").replace(/\s+/g, " ");
+  const hist1 = norm(await t.textContent(".asHist"));
+  check(/↩ Sent back .*Show the step where you combine the numbers · waiting for Ben/.test(hist1), "teacher row says sent back, waiting");
+  const F = await fetch(EMU + "/asg/" + fix.code + "/f", { headers: H }).then((r) => r.json()), fd = (F.documents || []).map((d) => unv({ mapValue: { fields: d.fields } }));
+  check(fd.length > 0 && fd.every((x) => x.sb && Object.values(x.sb)[0].t === "Show the step where you combine the numbers"), "the send-back is in Ben's feedback doc");
+  // Ben's page
+  await benFix.click("button:has-text('Skills')").catch(() => {}); await benFix.waitForTimeout(1500);
+  check(/Your teacher sent a question back/.test(await benFix.textContent("body")) && !!(await benFix.$(".dskill.sback")), "Ben's list shows the sent-back question");
+  await benFix.click(".dskill.sback"); await benFix.waitForSelector(".dsbnote", { timeout: 10000 });
+  check(/Show the step where you combine the numbers/.test(await benFix.textContent(".dsbnote")), "Ben sees the teacher's note on the question");
+  await benFix.waitForSelector(".dq[data-i]");
+  const k2 = ((fixDef.fix.who || {})["5th|#1"] || { q: [kf] }).q[0], i2 = +(await benFix.getAttribute(".dq", "data-i")), it2 = C.itemAt(fixDef.skills[k2], i2);
+  { const cv = await benFix.$("canvas"), b = await cv.boundingBox();
+    for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + 40 + g * 40, y = b.y + 200 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } }
+  if (await benFix.$(".pachoice")) await pick(benFix, it2, true); else { await benFix.fill(".dform input", String(it2.a)); await benFix.click(".dform button[type=submit]"); }
+  await benFix.waitForSelector(".dfb", { timeout: 10000 });
+  check(/Redone/.test(await benFix.textContent(".dfb")), "Ben redoes it: Redone (" + norm(await benFix.textContent(".dfb")).slice(0, 60) + ")");
+  await benFix.screenshot({ path: OUT + "/test-5-redone.png" });
+  await t.waitForTimeout(7000);
+  const hist2 = norm(await t.textContent(".asHist").catch(() => ""));
+  check(/✓ Redone/.test(hist2), "teacher row says redone");
+  const g1 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
+  check(parseFloat(g1) >= parseFloat(g0), "Ben's corrections grade didn't drop (" + g0 + " -> " + g1 + ")");
+  await t.screenshot({ path: OUT + "/test-6-teacher-sendback.png", fullPage: true });
+}
+// ---- the same on a question Ben has finished: it opens a new problem, a wrong try costs nothing ----
+{
+  const fixDef = await get("teacher/" + uid + "/asg/a_" + fix.id), k2 = ((fixDef.fix.who || {})["5th|#1"] || { q: [kf] }).q[0];
+  const norm = (x) => String(x || "").replace(/\s+/g, " ");
+  let row = 0;
+  const work = async () => { const cv = await benFix.$("canvas"), b = await cv.boundingBox(); row = (row + 2) % 6;
+    for (let r2 = 0; r2 < 2; r2++) for (let g = 0; g < 3; g++) { const x = b.x + 40 + g * 40, y = b.y + 40 + r2 * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } };
+  const answer = async (right) => { await benFix.waitForSelector(".dq[data-i]"); const it = C.itemAt(fixDef.skills[k2], +(await benFix.getAttribute(".dq", "data-i")));
+    await work(); if (await benFix.$(".pachoice")) await pick(benFix, it, right); else { await benFix.fill(".dform input", right ? String(it.a) : "999999"); await benFix.click(".dform button[type=submit]"); }
+    await benFix.waitForSelector(".dfb", { timeout: 10000 }).catch(async (e) => { await benFix.screenshot({ path: OUT + "/stuck.png", fullPage: true }); console.log("STUCK: box=" + (it.b || C.boxOf(it)) + " a=" + it.a + " err=" + norm(await benFix.textContent(".pnote.err").catch(() => ""))); throw e; }); };
+  // finish the question (4 right in all)
+  for (let n = 0; n < 6; n++) {
+    const nx = benFix.locator(".prow button:has-text('Next problem')"); if (await nx.count()) await nx.click(); else break;
+    await answer(true); if (await benFix.locator(".prow button:has-text('Skill done')").count()) break;
+  }
+  check((await benFix.locator(".prow button:has-text('Skill done')").count()) === 1, "Ben finishes the question");
+  await benFix.click(".prow button:has-text('Skill done')"); await benFix.waitForTimeout(800);
+  await t.waitForTimeout(6000);
+  const g0 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
+  await t.click(".asHist button:has-text('Send back again')"); await t.click(".asSbForm button[type=submit]"); await t.waitForTimeout(1500);
+  check(/↩ Sent back .*waiting for Ben/.test(norm(await t.textContent(".asHist"))), "sent back again after he finished it (default note)");
+  await benFix.waitForTimeout(1500);
+  await benFix.click(".dskill.sback"); await benFix.waitForSelector(".dsbnote", { timeout: 10000 });
+  check(!!(await benFix.$(".dq[data-i]")) && !/You've mastered this one/.test(await benFix.textContent("main")), "a finished question that was sent back opens a new problem");
+  check(/Show every step on its own line/.test(await benFix.textContent(".dsbnote")), "the default note shows");
+  await answer(false);
+  for (let n = 0; n < 2 && /Try again/.test(await benFix.textContent(".dfb")); n++) await answer(false);
+  const fb = norm(await benFix.textContent(".prow, .dfb"));
+  check(!/Skill done/.test(fb) && (await benFix.locator(".prow button:has-text('Next problem')").count()) === 1, "a wrong redo try: no 'Skill done', a new problem instead (" + fb.slice(0, 80) + ")");
+  await t.waitForTimeout(6000);
+  const g1 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
+  check(g1 === g0 && /waiting/.test(norm(await t.textContent(".asHist"))), "wrong redo tries don't lower his grade (" + g0 + " -> " + g1 + "), still waiting");
+  await benFix.click(".prow button:has-text('Next problem')"); await answer(true);
+  check(/Redone/.test(await benFix.textContent(".dfb")) && (await benFix.locator(".prow button:has-text('Back to skills')").count()) === 1, "the redo clears it: Redone, Back to skills");
+  await t.waitForTimeout(6000);
+  const g2 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
+  check(g2 === g0 && /✓ Redone/.test(norm(await t.textContent(".asHist"))), "teacher sees it redone, grade " + g2);
+  await benFix.click(".prow button:has-text('Back to skills')"); await benFix.waitForTimeout(600);
+  check(!(await benFix.$(".dskill.sback")) && !/sent a question back/.test(await benFix.textContent("body")), "Ben's list is back to normal");
+}
 check(logs.length === 0, "no page errors" + (logs.length ? ": " + logs.join(" | ") : ""));
 await browser.close();
 if (fails.length) { console.log(fails.length + " FAILED"); process.exit(1); }

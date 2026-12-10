@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=38";
+import * as C from "./assignCore.js?v=39";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=19";
@@ -68,7 +68,7 @@ export async function mountAssign() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), work: new Map(), notes: new Map() };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), work: new Map(), notes: new Map(), sb: new Map() };
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
@@ -1334,7 +1334,8 @@ export async function mountAssign() {
         const id = d.id + "|" + r.key; if (D.work.has(id)) return D.work.get(id);
         D.work.set(id, null);
         Promise.all(r.ids.map((dev) => rooms.get("asg/" + d.code + "/f/" + dev).catch(() => null))).then((list) => {
-            const m = {}; list.forEach((x) => Object.assign(m, (x && x.m) || {})); D.notes.set(d.id + "|" + r.key, m); });
+            const m = {}; list.forEach((x) => Object.assign(m, (x && x.m) || {})); D.notes.set(d.id + "|" + r.key, m);
+            D.sb.set(d.id + "|" + r.key, C.mergeSb(list)); soon(); });
         Promise.all(r.ids.map((dev) => rooms.get("asg/" + d.code + "/w/" + dev).catch(() => null))).then((list) => {
             const w = {}; list.forEach((x) => Object.entries((x && x.w) || {}).forEach(([k, v]) => { if (!w[k] || (+v.at || 0) > (+w[k].at || 0)) w[k] = v; }));
             D.work.set(id, w); soon();
@@ -1357,6 +1358,42 @@ export async function mountAssign() {
             const kk = w[key] ? key : Object.keys(w).filter((x) => x.split("_")[0] === k).sort((a, b) => (+w[b].at || 0) - (+w[a].at || 0))[0];
             return kk && w[kk] && w[kk].o && w[kk].o.length ? { p, kk, e: w[kk] } : null;
         }).filter(Boolean);
+    }
+    /* Dec 10 (#15 Phase 2): "Send back, show more work". One tap returns a corrections question to the student with a
+       note; they redo it (one more right on a new problem) and their points stay. Saved in each of the student's
+       devices' feedback docs (asg/{code}/f/{guest}, where notes already go), so no rules change. */
+    function sbRows(d, r, box, check) {
+        const id = d.id + "|" + r.key; if (!D.sb.has(id)) { box.append(el("p", "asNote", "Loading send-backs…")); return; }
+        const sb = D.sb.get(id), ks = [...new Set(r.lg.filter((x) => x && +x.o !== 3).map((x) => +x.k))].filter((k) => d.skills[k]).sort((a, b) => a - b);
+        if (!ks.length) return;
+        const first = S.anon ? "the student" : String(r.nm || "").split(" ")[0];
+        ks.forEach((k) => {
+            const st = C.sentBack(sb, k, r.lg, (i, y) => check(k, i, y)), row = el("div", "asAtt asSb" + (st ? (st.done ? " redone" : " waiting") : ""));
+            row.append(el("b", null, skillName(d, d.skills[k])));
+            const when = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+            row.append(el("span", "asSbSt", !st ? "" : st.done ? "✓ Redone " + when(st.done) + " (sent back " + when(st.at) + ")" : "↩ Sent back " + when(st.at) + ": " + (st.t || C.SB_DEFAULT) + " · waiting for " + first));
+            const tag = id + "|" + k;
+            if (S.sbOpen === tag) {
+                const f = el("form", "asSbForm"), ta = el("input"); ta.type = "text"; ta.maxLength = C.SB_MAX; ta.value = S.sbText != null ? S.sbText : C.SB_DEFAULT; ta.setAttribute("aria-label", "Note to " + first);
+                ta.oninput = () => { S.sbText = ta.value; }; ta.onclick = (e) => e.stopPropagation();
+                const go = btn("btn go sm", "Send back"); go.type = "submit";
+                f.onclick = (e) => e.stopPropagation();
+                f.onsubmit = (e) => { e.preventDefault(); sbWrite(d, r, k, { t: String(ta.value || "").trim().slice(0, C.SB_MAX) || C.SB_DEFAULT }); };
+                f.append(ta, go, btn("btn ghost sm", "Cancel", (e) => { e.stopPropagation(); S.sbOpen = ""; draw(); }));
+                row.append(f); setTimeout(() => { if (ta.isConnected) ta.focus(); }, 0);
+            } else if (st && !st.done) row.append(btn("btn ghost sm", "Take back", (e) => { e.stopPropagation(); sbWrite(d, r, k, { t: st.t, off: 1 }); }));
+            else row.append(btn("btn ghost sm", st ? "Send back again" : "Send back", (e) => { e.stopPropagation(); S.sbOpen = tag; S.sbText = null; draw(); }));
+            box.append(row);
+        });
+    }
+    async function sbWrite(d, r, k, v) {
+        const id = d.id + "|" + r.key, at = Date.now(), entry = Object.assign({ at }, v), devs = r.ids.filter((x) => !E.isExtId(x));
+        if (!devs.length) { S.err = "That student has no device on these corrections to send it to."; draw(); return; }
+        try {
+            await rooms.many(devs.map((dev) => ({ path: "asg/" + d.code + "/f/" + dev, data: { sb: { [k]: entry } }, merge: true })));
+            const sb = Object.assign({}, D.sb.get(id)); sb[k] = entry; D.sb.set(id, sb); S.sbOpen = ""; S.sbText = null; S.err = "";
+        } catch (e) { S.err = "Couldn't send it back (" + ((e && e.code) || "connection") + ")."; }
+        draw();
     }
     /** Dec 10 (#15): how much work was on the pad when a corrections answer was checked. ⚑ when it went through on one
         line (the safety valve) or only just passed (under 6 marks): worth a look at the Work replay. */
@@ -1406,6 +1443,7 @@ export async function mountAssign() {
         if (d.type === "fix" && !C.isPaper(d)) d.skills.forEach((sk, k) => { const w = C.whyOf(r.ans, k); if (!w) return;
             const row = el("div", "asAtt asWhy"); row.append(el("b", null, skillName(d, sk)), el("span", "asWhyC", C.whyText(w.c)), el("span", "asWhyT", "Next time I will " + String(w.t || "").replace(/^next time i will\s*/i, "")));
             box.append(row); });
+        if (d.type === "fix" && !C.isPaper(d) && d.code) sbRows(d, r, box, check);
         if (!r.lg.length) { box.append(el("p", "asNote", "No attempts yet.")); return box; }
         const seenWork = new Set();
         r.lg.forEach((x) => { const sk = d.skills[+x.k], it = sk && C.itemAt(sk, +x.i); if (!it) return;
