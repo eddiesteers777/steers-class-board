@@ -314,3 +314,16 @@ console.log("ok");
   assert.ok(Array.isArray(C.resultDoc(Object.assign({}, base, { due: now + 9 }), r, "answers", now).q)); // the teacher's own Release answers still works
   const off = C.resultDoc(Object.assign({}, base, { opts: { shown: "done", sol: "no" }, due: now + 9 }), r, null, now); assert.equal(off.later, undefined);
   console.log("ok answers after due"); }
+// Dec 10 (Eddie): an assignment for students picked in the builder
+{ const roster = { "1st": ["Ana B.", "Ben C.", "Cy D."], "2nd": ["Di E.", "Ed F."] };
+  const d = { id: "p1", type: "test", periods: ["1st", "2nd"], pick: { "1st": [2, 0], "2nd": [] }, skills: [] };
+  assert.equal(C.isPick(d), true); assert.equal(C.isPick({ pick: {}, grp: { who: {} } }), false); assert.equal(C.isPick({}), false);
+  assert.deepEqual([...C.pickIn(d, "1st")].sort(), [0, 2]); assert.equal(C.pickIn({}, "1st"), null);
+  assert.equal(C.pickCount(d), 2);
+  assert.deepEqual(C.pickNames(d, roster), { "1st": ["Ana B.", "", "Cy D."] });   // 2nd: nobody picked, no list
+  assert.equal(C.publicDoc(d, {}, "u").one, true); assert.equal(C.publicDoc({ type: "test", skills: [] }, {}, "u").one, false);
+  const draft = JSON.parse(JSON.stringify(d)); C.pickTidy(draft, false); assert.deepEqual(draft.periods, ["1st", "2nd"]); assert.deepEqual(draft.pick, { "1st": [0, 2] });
+  const live = JSON.parse(JSON.stringify(d)); live.pick["3rd"] = [1]; C.pickTidy(live, true); assert.deepEqual(live.periods, ["1st"]); assert.deepEqual(live.pick, { "1st": [0, 2] });
+  const all = { periods: ["1st"], pick: null }; C.pickTidy(all, true); assert.equal("pick" in all, false);
+  const empty = { periods: ["1st"], pick: {} }; C.pickTidy(empty, false); assert.equal(C.isPick(empty), true); assert.equal(C.pickCount(empty), 0);
+  console.log("ok picked students"); }

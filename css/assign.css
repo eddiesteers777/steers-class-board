@@ -646,3 +646,11 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asExtC[data-v="?"],.asExtSw[data-v="?"]{background:var(--k-warn-bg,#FFF6DF);color:#8A5A00;border-color:#E3B341}
 @media (max-width:620px){.asPpRevRow{flex-direction:column;align-items:flex-start}.asPpVideo{max-width:100%}}
 .asPpGo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+/* Dec 10: who gets it, everyone in the periods or only the students picked by name */
+.asPickF{display:grid;gap:10px;min-width:0}
+.asPickWho{border:1.5px solid var(--c-line);border-radius:12px;padding:8px 12px 10px;margin:0;display:flex;flex-wrap:wrap;gap:6px 10px;min-width:0}
+.asPickWho legend{font-weight:700;padding:0 4px}
+.asPickAct{flex-basis:100%;display:flex;gap:8px}
+.asPickAct .btn{min-height:32px;padding:2px 12px}
+.asPickWho .asChk{min-width:8.5em}
+.asPickSum{margin:0;font-weight:600}

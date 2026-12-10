@@ -6,13 +6,24 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=28";
+import * as C from "./assignCore.js?v=29";
 import { namesOnly } from "./acapAssign.js?v=18";
 import { shortNames } from "./vaultCore.js?v=77";
+import * as E from "./extTest.js?v=3";
 
-/** The name lists an assignment shows: one student's line for a one-student assignment, else each period's roster. */
-export const namesFor = (rosters, d) => (d && d.only ? namesOnly((rosters || {})[d.only.per] || [], d.only)
-    : Object.fromEntries((d.periods || []).map((p) => [p, shortNames(((rosters || {})[p] || []).filter(Boolean))])));
+const shortOf = (rosters, p) => shortNames(((rosters || {})[p] || []).filter(Boolean));
+/** The names an assignment is for: the same rules as the Assignments page (picked students, one "Work on next" student,
+ *  a follow-up group, else the whole class list of each period). */
+export const namesFor = (rosters, d) => (d && C.isPick(d) ? C.pickNames(d, Object.fromEntries((d.periods || []).map((p) => [p, shortOf(rosters, p)])))
+    : d && d.only ? namesOnly((rosters || {})[d.only.per] || [], d.only)
+    : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, shortOf(rosters, p)])))
+    : Object.fromEntries((d.periods || []).map((p) => [p, shortOf(rosters, p)])));
+/** Score the attempts as the Assignments page does: results brought in from another app or scanned from paper count,
+ *  and a student's saved paper copy stands in for anything they answered on a device. */
+export function scoreDef(d, list, rosters) {
+    const pk = E.paperKeys(d), dev = (list || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
+    return C.scoreRows(d, C.joinEntries(dev.concat(E.extEntries(d)), namesFor(rosters, d)));
+}
 /** What changed in the attempts (the copy is skipped when this matches the last one sent). */
 export const sigOf = (rows) => JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, (r.lg || []).length, Object.keys(r.ans || {}).length, r.withFix]));
 
@@ -50,8 +61,8 @@ export async function catchUp(io, index, rosters, entriesOf, { days = 21, now = 
             const d = await io.get("asg/a_" + m.id); if (!d || d.removed || !d.skills) continue;
             // Corrections made ahead (Dec 9) give a test its fixId at assign time: copy it while nobody has started them.
             if (d.fixId) { if (!d.fixCode) continue; const fl = await entriesOf(d.fixCode); if (fl && fl.length) continue; }
-            const list = await entriesOf(m.code); if (!list || !list.length) continue;
-            const rows = C.scoreRows(d, C.joinEntries(list, namesFor(rosters, d)));
+            const list = await entriesOf(m.code); if ((!list || !list.length) && !E.extEntries(d).length) continue;
+            const rows = scoreDef(d, list, rosters);
             if (d.res && d.res.sig === sigOf(rows)) continue;
             await sendToProgress(io, d, rows, rosters); n++;
         } catch (e) { /* tried again next time the page opens */ }

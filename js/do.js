@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=77";
-import * as C from "./assignCore.js?v=28";
+import * as C from "./assignCore.js?v=29";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -215,7 +215,7 @@ function codeCard() {
 }
 
 function nameCard() {
-    const A = ST.A, c = card("wide"), pers = Object.keys(A.names || {}).filter((p) => (A.names[p] || []).length);
+    const A = ST.A, c = card("wide"), pers = Object.keys(A.names || {}).filter((p) => (A.names[p] || []).length && (!A.one || A.names[p].some(Boolean)));
     c.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title));
     if (A.status !== "open") { c.append(el("p", "plead", "This assignment is closed. Ask your teacher if you still need to do it.")); return c; }
     if (!ST.per && pers.length === 1) ST.per = pers[0];

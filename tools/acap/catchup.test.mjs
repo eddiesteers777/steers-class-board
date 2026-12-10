@@ -14,3 +14,14 @@ assert.ok(asked.includes("Ct1"), "plain test is read");
 assert.ok(asked.includes("F2") && asked.includes("Ct2"), "test with unstarted corrections is read");
 assert.ok(asked.includes("F3") && !asked.includes("Ct3"), "test with started corrections is left alone");
 console.log("catchup test: passed");
+
+// Dec 10: the names match the Assignments page for picked students and follow-up groups (not the whole class list).
+const { namesFor } = await import("../../js/asgSync.js");
+const ros = { "2nd": ["Ava R.", "Ben S.", "Cam T."], "4th": ["Dee U."] };
+const picked = namesFor(ros, { periods: ["2nd", "4th"], pick: { "2nd": [1] } });
+assert.deepEqual(Object.keys(picked), ["2nd"], "only periods with someone picked");
+assert.deepEqual(picked["2nd"].map(Boolean), [false, true, false], "only the picked student, places kept");
+const grp = namesFor(ros, { periods: ["2nd"], grp: { who: { "2nd": [0, 2] } } });
+assert.deepEqual(grp["2nd"].map(Boolean), [true, false, true], "follow-up group names only");
+assert.equal(namesFor(ros, { periods: ["2nd"] })["2nd"].filter(Boolean).length, 3, "everyone otherwise");
+console.log("catchup names test: passed");
