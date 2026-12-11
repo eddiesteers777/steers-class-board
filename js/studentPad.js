@@ -10,6 +10,9 @@
    saves exactly like the old pad (1000 units across the screen). Students zoom out (to 50%) to see more paper and move
    around it: two fingers on a touch screen, the mouse wheel or a trackpad (Ctrl + wheel or a pinch zooms), the middle
    mouse button, or the Move the page tool on the pen bar. Without grow (Live notes) nothing changes.
+   Dec 11 (a student's corrections lost her work when she left and came back): createStudentPad({ change }) calls change()
+   after every line, undo, clear and math tool change, so the page can keep the work as it goes. items() and setItems()
+   give and put back the math tools (number lines, graphs, typed math), which the work log doesn't hold.
 ========================================== */
 import { createMathPad } from "./mathPad.js?v=3";
 import { wbIcon } from "./wbIcons.js?v=1";
@@ -26,7 +29,8 @@ const ZI = {
 const zIcon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + ZI[n] + "</svg>";
 
 export function createStudentPad(opts) {
-    const GROW = !!(opts && opts.grow);
+    const GROW = !!(opts && opts.grow), onChange = (opts && typeof opts.change === "function") ? opts.change : null;
+    const changed = () => { if (onChange) try { onChange(); } catch (e) { /* the page's own trouble */ } };
 /* ---------- the work pad ----------
    The same canvas-first whiteboard as the board: paper across most of the screen, a floating
    tool rail, and the math tools (js/mathPad.js) on a layer under the ink. */
@@ -135,8 +139,8 @@ export function createStudentPad(opts) {
     }
     const at = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * W / r.width), Math.round((e.clientY - r.top) * H / r.height)]; };
     const snap = () => { hist.push(JSON.stringify({ strokes, items: mp ? mp.items() : items })); if (hist.length > 60) hist.shift(); };
-    const saved = () => { if (mp) items = mp.items(); dirty = true; };
-    function undo() { const last = hist.pop(); if (!last) return; log.push({ u: 1, t: tick() }); const d = JSON.parse(last); strokes = d.strokes || []; items = d.items || []; if (mp) mp.setItems(items); dirty = true; paint(); }
+    const saved = () => { if (mp) items = mp.items(); dirty = true; changed(); };
+    function undo() { const last = hist.pop(); if (!last) return; log.push({ u: 1, t: tick() }); const d = JSON.parse(last); strokes = d.strokes || []; items = d.items || []; if (mp) mp.setItems(items); dirty = true; paint(); changed(); }
     /** The paper's shape follows the screen: the width is always 1000, the height follows.
         Grow: the paper is 2000 wide and three screens tall (at most 2400, never less than the work on it); it only grows. */
     function fit() {
@@ -178,7 +182,7 @@ export function createStudentPad(opts) {
         b("trash", armed ? "Tap again to clear the pad" : "Clear the pad", null, () => {
             if (!strokes.length && !(mp && mp.items().length)) return;
             if (Date.now() - clearArm >= 3000) { clearArm = Date.now(); retool(); setTimeout(retool, 3100); return; }
-            clearArm = 0; snap(); log.push({ x: 1, t: tick() }); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); retool();
+            clearArm = 0; snap(); log.push({ x: 1, t: tick() }); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); retool(); changed();
         }, armed ? "armed" : "");
         return t;
     }
@@ -218,7 +222,7 @@ export function createStudentPad(opts) {
             strokes.push(cur); paint();
         };
         canvas.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const p = at(e), l = cur.p[cur.p.length - 1]; if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) > 2) { cur.p.push(p); paint(); } };
-        canvas.onpointerup = canvas.onpointercancel = () => { if (cur) { log.push({ s: JSON.parse(JSON.stringify(cur)), t: tick() }); cur = null; dirty = true; paint(); } };
+        canvas.onpointerup = canvas.onpointercancel = () => { if (cur) { log.push({ s: JSON.parse(JSON.stringify(cur)), t: tick() }); cur = null; dirty = true; paint(); changed(); } };
         mp = createMathPad(host, canvas, GROW ? { change: snap, commit: saved, onMode: () => retool(), unit: () => [1000, 1000],
             at: () => { const r = host.getBoundingClientRect(), k = kk || r.width / 1000 || 1; return { x: Math.round((ox + r.width / 2) / k) / 1000, y: Math.round((oy + r.height / 2) / k) / 1000 }; } }
             : { change: snap, commit: saved, onMode: () => retool() });
@@ -243,6 +247,9 @@ export function createStudentPad(opts) {
         work: () => log.slice(), mark(n) { if (log.length) log.push({ a: n, t: tick() }); },
         /** Put back saved work (the log and the lines it leaves), e.g. coming back to a test question. */
         load(ops, lines) { log = (ops || []).slice(); strokes = (lines || []).map((x) => JSON.parse(JSON.stringify(x))); hist = []; items = []; if (mp) mp.clear(); t0 = log.length ? Date.now() - log[log.length - 1].t : 0; dirty = false; if (GROW && canvas && lowest() > H) { H = lowest(); canvas.height = H; if (mp) mp.resize(); } paint(); home(); },
+        /** Dec 11: the math tools on the pad now, and putting them back (coming back to a problem). */
+        items: () => JSON.parse(JSON.stringify(mp ? mp.items() : items)),
+        setItems(list) { items = Array.isArray(list) ? JSON.parse(JSON.stringify(list)) : []; if (mp) { mp.setItems(items); items = mp.items(); } },
         dirty: () => dirty, sent() { dirty = false; sentAt = Date.now(); }, sentAt: () => sentAt, has: () => strokes.length > 0,
         /** Real work on the pad: pen strokes (not eraser) adding up to more than a quick tap, or math typed in a text box. */
         shown() {

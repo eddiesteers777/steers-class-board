@@ -1047,3 +1047,13 @@ body.asDragging .asFold[data-fold-drop]{border-style:dashed}
 .spTry.ok .spTryM{background:var(--ok);color:#fff}.spTry.no .spTryM{background:var(--no);color:#fff}.spTry.view .spTryM{background:#eef1f6}
 .spTryY{font-size:1rem;overflow-wrap:anywhere}.spTryT{color:var(--c-mute,#5b6478);margin-left:auto}
 .spKey{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--okbg);color:#11683a}.spKey small{font-weight:800}
+/* Dec 11 (Eddie): a quiz or test's time limit and accommodations, in the builder's Settings */
+.tlRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tlRow .asField{min-width:0}.tlRow select{width:100%;min-width:0;max-width:100%}
+.tlAcc{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;background:var(--k-sub,#F6F9FD);border:1px solid var(--c-line,#D5DCE9)}
+.tlAcc>svg{width:22px;height:22px;flex:none;color:var(--s-acc,#1B4FBF);margin-top:2px}
+.tlAcc b{display:block}
+.tlAcc small{display:block;color:var(--k-mute,#55627F);font-size:.85rem;line-height:1.45;margin-top:2px}
+.tlAcc a{font-weight:700;color:var(--s-acc,#1B4FBF)}
+.tlAcc .asChk{margin-top:8px}
+@media (max-width:640px){.tlRow{grid-template-columns:1fr}}

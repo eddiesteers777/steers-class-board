@@ -15,6 +15,7 @@
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
 import * as F from "./factCore.js?v=1";
+import * as AC from "./accom.js?v=1";
 import { createKeeper } from "./fluencyKeep.js?v=3";
 import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
@@ -325,25 +326,52 @@ export async function mountFluency() {
         dlg.showModal();
     }
 
-    /* ---------- extra time ---------- */
+    /* ---------- accommodations (Dec 11, Eddie; was "Extra time") ----------
+       One row per student: extra time (as before, shared with Fact Blitz) and the test accommodations from js/accom.js.
+       Each tap saves. Open quizzes and tests get the change on the next sync (js/accom.js syncAll). */
+    const AIC = { clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', c3: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+        ra: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>', bt: '<path d="M4 18L9 6l5 12M5.8 14h6.4"/><path d="M15 18l3-7 3 7M15.9 16h4.2"/>',
+        br: '<path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 010 5H17"/><path d="M8 3v3M12 3v3"/>', calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>',
+        ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
+    const aico = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (AIC[n] || "") + "</svg>";
+    const AHELP = { c3: "Multiple choice shows 3 choices (one wrong choice taken away, never the right one)", ra: "A big Read it to me button on each question", bt: "Larger problem and answer text", br: "Up to " + AC.BREAKS + " breaks that stop their clock and hide the test", calc: "A basic calculator, even on a test without one" };
+    D.acc = null; let accIn = false;
+    store.watch("flu/acc", (s) => { if (s.pending) return; accIn = true; D.acc = (s.exists && s.data) || { s: {} }; D.acc.s = D.acc.s || {}; soon(); }, () => { accIn = true; D.acc = { s: {} }; soon(); });
+    // Send open quizzes and tests their accommodations (on this page's changes; the Assignments page also does it)
+    let syncT = 0;
+    const accSync = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
+        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=45"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
+            await AC.syncAll({ C, store, rooms, index: idx }); } catch (e) { /* the next change, or the Assignments page, sends it */ }
+    }, 800); };
     function drawExtra(out) {
         const list = periodsWithRoster();
-        if (!list.length) { const e = el("div", "pgEmpty"); e.append(el("h2", null, "No class lists yet"), el("p", null, "Extra time is set per student from your Rosters page."), btn("btn go", "Open Rosters", () => { location.href = "rosters.html"; })); out.append(e); return; }
-        out.append(el("p", "asNote fbPriv", "Only you see this. A student with extra time gets their own longer clock on their Chromebook; nobody else sees who has it. Their run still stops on its own when their time is up, and their grade uses the same goal as everyone (extra time doesn't raise it)."));
+        if (!list.length) { const e = el("div", "pgEmpty"); e.append(el("h2", null, "No class lists yet"), el("p", null, "Accommodations are set per student from your class lists. Add them on the Rosters page."), btn("btn go", "Open Rosters", () => { location.href = "rosters.html"; })); out.append(e); return; }
+        if (!accIn) { out.append(skel()); return; }
+        const pv = el("p", "asNote fbPriv"); pv.append(el("b", null, "Only you see this. "), "Each student gets theirs on their own Chromebook, on every quiz and test (extra time counts in Fact Blitz too). Classmates never see who has what, and nothing shows on the board.");
+        out.append(pv);
         perTabs(out, list);
-        const withXt = rosterOf(S.per).filter((nm) => xtOf(S.per, nm) > 1), sum = el("p", "fbXtSum");   // Dec 5 audit: say who has it, and that it saved
-        sum.append(withXt.length ? "Extra time in " + S.per + ": " + withXt.map((nm) => nm + " (" + xtOf(S.per, nm) + "×)").join(", ") + "." : "Nobody in " + S.per + " has extra time.");
-        // Dec 5 re-audit: a clear save state, always visible (there is no Save button: each change saves when you pick it)
-        const st = el("span", "fbXtSave" + (S.xtErr ? " bad" : ""), S.xtErr ? "Not saved" : S.xtSaved ? "✓ Saved " + new Date(S.xtSaved).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "✓ All saved");
-        sum.append(st, el("small", "asNote", " Each change saves as soon as you pick it."));
+        const names = rosterOf(S.per), n = AC.countIn(D.acc, D.setup, S.per, names), sum = el("p", "fbXtSum");
+        sum.append(el("b", null, n ? n + (n === 1 ? " student" : " students") + " in " + S.per + " " + (n === 1 ? "has" : "have") + " accommodations." : "Nobody in " + S.per + " has accommodations yet."));
+        const st = el("span", "fbXtSave" + (S.xtErr ? " bad" : ""), S.xtErr ? "Not saved" : S.xtSaved ? "Saved " + new Date(S.xtSaved).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "All saved");
+        sum.append(st, el("small", "asNote", "Each tap saves."));
         out.append(sum);
-        const g = el("div", "fbXt");
-        rosterOf(S.per).forEach((nm) => {
-            const row = el("div", "fbXtRow" + (xtOf(S.per, nm) > 1 ? " on" : ""));
-            row.append(el("b", null, nm));
-            const s = sel(F.EXTRA.map((x) => [x, x === 1 ? "Standard time" : x + "× time"]), xtOf(S.per, nm), (v) => setXt(S.per, nm, +v)); s.setAttribute("aria-label", "Time for " + nm);
-            row.append(s);
-            if (S.xtLast === S.per + "|" + nm && S.xtSaved && !S.xtErr) row.append(el("span", "fbXtOk", "Saved ✓"));
+        const key = el("div", "acKey"); AC.FLAGS.forEach(([f, label]) => { const k = el("span"); k.innerHTML = aico(f); k.append(el("b", null, label + ": "), AHELP[f]); key.append(k); }); out.append(key);
+        const g = el("div", "acList");
+        names.forEach((nm) => {
+            const fl = AC.flagsOf(D.acc, D.setup, S.per, nm) || {}, cnt = Object.keys(fl).length;
+            const row = el("div", "acRow" + (cnt ? " on" : "")), who = el("div", "acWho");
+            const just = S.xtLast === S.per + "|" + nm && S.xtSaved && !S.xtErr;
+            who.append(el("b", null, nm), el("small", null, (cnt ? cnt + " on" : "None") + (just ? " · Saved" : ""))); row.append(who);
+            const chips = el("div", "acChips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Accommodations for " + nm);
+            const xt = el("label", "acChip" + (fl.xt ? " on" : "")); xt.innerHTML = aico("clock"); xt.append("Extra time");
+            const s = sel(F.EXTRA.map((x) => [x, x === 1 ? "Off" : x + "×"]), xtOf(S.per, nm), (v) => setXt(S.per, nm, +v)); s.setAttribute("aria-label", "Extra time for " + nm);
+            xt.append(s); chips.append(xt);
+            AC.FLAGS.forEach(([f, label]) => {
+                const on = !!fl[f], b = btn("acChip" + (on ? " on" : ""), null, () => setFlag(S.per, nm, f, !on));
+                b.innerHTML = aico(on ? "ok" : f); b.append(label); b.setAttribute("aria-pressed", String(on)); b.title = AHELP[f];
+                chips.append(b);
+            });
+            row.append(chips);
             g.append(row);
         });
         out.append(g);
@@ -351,7 +379,14 @@ export async function mountFluency() {
     async function setXt(per, nm, x) {
         const xt = Object.assign({}, (D.setup && D.setup.xt) || {}); if (x > 1) xt[per + "|" + nm] = x; else delete xt[per + "|" + nm];
         D.setup = Object.assign({}, D.setup, { xt });
-        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); S.xtSaved = Date.now(); S.xtLast = per + "|" + nm; S.xtErr = false; draw(); } catch (e) { S.xtErr = true; S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
+        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); accSync(); S.xtSaved = Date.now(); S.xtLast = per + "|" + nm; S.xtErr = false; draw(); } catch (e) { S.xtErr = true; S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
+    }
+    async function setFlag(per, nm, f, on) {
+        const k = AC.keyOf(per, nm), all = Object.assign({}, (D.acc && D.acc.s) || {}), me = Object.assign({}, all[k] || {});
+        if (on) me[f] = 1; else delete me[f];
+        if (Object.keys(me).length) all[k] = me; else delete all[k];
+        D.acc = { s: all }; draw();
+        try { await store.save("flu/acc", { s: all, at: Date.now() }); accSync(); S.xtSaved = Date.now(); S.xtLast = per + "|" + nm; S.xtErr = false; draw(); } catch (e) { S.xtErr = true; S.err = "Couldn't save that (" + ((e && e.code) || "connection") + ")."; draw(); }
     }
 
     draw();
