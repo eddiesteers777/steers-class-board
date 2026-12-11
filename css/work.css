@@ -296,3 +296,10 @@
 .wk-ctable td.miss{color:var(--k-bad-ink,#8E1B21);font-weight:700;background:var(--k-bad-bg,#FBEBEB)}
 .wk-ctable td.n{color:var(--c-mute)}
 .wk-h3{font-family:var(--display);font-size:1rem;margin:14px 0 8px}
+.wk-cgb{margin:8px 0 4px;padding:12px 14px;border:1.5px solid var(--c-line);border-radius:14px;background:var(--c-surface)}
+.wk-gbon{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:40px;font-size:.92rem}
+.wk-gbon input{width:20px;height:20px}
+.wk-gbon span{color:var(--c-mute)}
+.wk-gbt select{font:inherit;min-height:38px;border:1.5px solid var(--c-line);border-radius:9px;padding:0 6px;background:var(--c-surface,#fff);color:var(--c-ink)}
+.wk-cgb .wk-cscroll{margin:8px 0}
+.wk-gbt tr.off td{color:var(--c-mute)}

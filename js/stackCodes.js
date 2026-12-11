@@ -95,3 +95,35 @@ export function filePlan(copies, runs) {
     });
     return [...sets.values()];
 }
+
+/* ---------- to the Gradebook (step 3): one completion column per paper and period, 100 turned in or M ---------- */
+/** The key that ties a column to this paper and period, so sending a later stack fills the same column. */
+export const gbKey = (per, run, pid) => "scan:" + run + "|" + pid + "|" + per;
+/**
+ * The columns a stack makes, from grid(). Returns [{ key, per, run, pid, label, title, rows: { name: 100 | "m" } }].
+ */
+export function gradePlan(grids) {
+    const out = [];
+    grids.forEach((g) => g.papers.forEach((p, k) => {
+        const rows = {};
+        g.rows.forEach((r) => { rows[r.name] = r.cells[k].n ? 100 : "m"; });
+        out.push({ key: gbKey(g.per, p.run, p.id), per: g.per, run: p.run, pid: p.id, label: p.label, title: p.title, rows });
+    }));
+    return out;
+}
+/**
+ * Merge a column's new marks into its saved scores (gb/s_ sc). Scores only go up, and the teacher's own entries win:
+ *   turned in -> 100, unless a score is already there that isn't Missing (a typed 8/10 or an Excused stays);
+ *   Missing   -> M only where nothing is saved yet (a 100 from an earlier stack, or anything typed, stays).
+ * Returns { sc, done, missing, kept } (counts for the note).
+ */
+export function mergeScores(old, col) {
+    const sc = Object.assign({}, old || {}); let done = 0, missing = 0, kept = 0;
+    Object.entries(col.rows).forEach(([name, v]) => {
+        const k = col.per + "|" + name, cur = sc[k], empty = !cur || (cur.p == null && !cur.x);
+        if (v === 100) {
+            if (empty || (cur.x === "m" && cur.p == null)) { sc[k] = Object.assign({}, cur || {}, { p: 100, x: "" }); done++; } else kept++;
+        } else if (empty) { sc[k] = Object.assign({}, cur || {}, { p: null, x: "m" }); missing++; } else kept++;
+    });
+    return { sc, done, missing, kept };
+}

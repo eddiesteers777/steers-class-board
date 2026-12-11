@@ -25,6 +25,10 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on("pageerror", (e) => errs.push(e.message));
 await page.goto("http://127.0.0.1:5000/work.html?demo"); await page.waitForTimeout(2000);
 await page.evaluate(async ([runs, per, names]) => { const S = await import("/js/localStore.js?v=57"); await S.save("work/tags", { runs }); await S.save("rosters/all", { periods: { [per]: names } }); }, [runs, T.per, T.names]);
+// the Gradebook already has a typed Study Guide column for this day, with one student Excused: it must be added to, not doubled
+await page.evaluate(async ([per, name]) => { const S = await import("/js/localStore.js?v=57");
+    await S.save("gb/items", { list: [{ id: "typed1", title: "Study Guide", date: "2026-12-04", cat: "hw", pts: 100, periods: [per], src: { k: "hand" }, std: "", off: false, xc: false, at: 1 }], skip: [] });
+    await S.save("gb/s_typed1", { sc: { [per + "|" + name]: { p: null, x: "ex", n: "out sick" } } }); }, [T.per, T.names[3]]);
 await page.$eval("[data-v=in]", (b) => b.click()); await page.waitForTimeout(300);
 await page.fill("#iDate", "2026-12-04");
 const t0 = Date.now();
@@ -54,6 +58,15 @@ await page.waitForTimeout(200);
 const flags2 = await page.$$eval("#cFlags .pill", (p) => p.map((x) => x.textContent)); console.log("after picks:", flags2.join(" | "));
 assert.ok(!flags2.some((f) => /missing/.test(f)), "the spare filled the Missing");
 assert.ok(flags2.includes((spares - 1) + " to pick"));
+const gbRows = await page.$$eval(".wk-gbt tr", (rs) => rs.slice(1).map((r) => [...r.children].map((c) => c.textContent)));
+assert.equal(gbRows.length, nPapers, "a Gradebook line per paper");
+const row = (t) => gbRows.find((r) => r[1] === t);
+assert.ok(row("Study Guide")[4].startsWith("Adds to its column"));
+assert.match(row("Quiz - Exponents and Scientific Notation")[4], /^Not sent: a quiz or test/, "a quiz is not sent as completion");
+assert.equal(gbRows.filter((r) => r[4].startsWith("New column")).length, nPapers - 2);
+// untick one more (Sudoku): it is not sent either
+await page.evaluate(() => { const r = [...document.querySelectorAll(".wk-gbt tr")].find((x) => x.children[1] && x.children[1].textContent === "Early Finishers - Sudoku"); const c = r.querySelector("input"); c.checked = false; c.dispatchEvent(new Event("change")); });
+await page.screenshot({ path: path.join(OUT, "stack-gb.png"), fullPage: true });
 console.log(await page.$eval("#cFile", (b) => b.textContent));
 await page.$eval("#cFile", (b) => b.click());
 await page.waitForFunction(() => /Filed \d+ assignment/.test(document.getElementById("status").textContent), null, { timeout: 120000 });
@@ -71,5 +84,21 @@ for (const set of named) {
 const unsorted = named.reduce((a, s) => a + s.pages.filter((p) => !p.s).length, 0);
 console.log("filed:", named.length, "assignments,", filedPages, "pages,", unsorted, "to Not sorted (the unpicked spares)");
 assert.equal(filedPages, order.length - 1, "every page but the skipped one");
+// step 3: the Gradebook got one completion column per paper (the Study Guide one added to the column already there)
+const gb = await page.evaluate(async ([per, names]) => {
+    const S = await import("/js/localStore.js?v=57"), G = await import("/js/gradeCore.js?v=8"), get = (p) => new Promise((ok) => S.watch(p, (s) => ok(s.data)));
+    const items = (await get("gb/items")).list, hand = new Map(), out = [];
+    for (const it of items) hand.set(it.id, await get("gb/s_" + it.id));
+    for (const it of items) { const cells = G.cellsFor(it, per, names, { hand, asg: new Map(), imports: new Map() }); out.push({ title: it.title, id: it.id, pts: it.pts, cat: it.cat, cells: names.map((n, i) => { const c = cells.get(i) || {}; return c.x === "m" ? "M" : c.x === "ex" ? "EX" : c.f == null ? "" : Math.round(c.f * 100); }) }); }
+    return out;
+}, [T.per, T.names]);
+gb.forEach((c) => console.log("  gb:", c.title.padEnd(44), c.cat, c.cells.join(" ")));
+assert.equal(gb.length, nPapers - 2, "one column per paper sent, the typed Study Guide column reused; no quiz, no Sudoku");
+assert.ok(!gb.some((c) => /Quiz|Sudoku/.test(c.title)));
+const sgc = gb.find((c) => c.title === "Study Guide");
+assert.equal(sgc.id, "typed1"); assert.equal(sgc.cat, "hw");
+assert.deepEqual(sgc.cells, [100, 100, 100, "EX"], "Ben's paper came in from the spare; Dee stays Excused");
+gb.filter((c) => c.id !== "typed1").forEach((c) => { assert.deepEqual(c.cells, [100, 100, 100, 100], c.title); assert.equal(c.pts, 100); });
+assert.ok(gb.some((c) => c.cat === "hw" && c.id !== "typed1"), "the homework packet goes to Homework");
 assert.deepEqual(errs, [], "no page errors");
 await browser.close(); console.log("stack e2e passed");

@@ -58,3 +58,28 @@ assert.equal(S.joinPrev(cps, 0), cps);
 const t = S.group([ok("notes0", "Ava R."), no("test"), no()]);
 assert.deepEqual(t.map((c) => [c.pages.join(","), c.look]), [["0", ""], ["1,2", "test"]]);
 console.log("stack tests passed");
+
+// ---------- step 3: Gradebook columns ----------
+{
+    const cols = S.gradePlan(S.grid(cps, [run]));
+    assert.deepEqual(cols.map((c) => [c.key, c.title]), [["scan:77|notes0|1st", "Guided Notes - Product and Quotient Rules"], ["scan:77|sg|1st", "Study Guide"]]);
+    assert.deepEqual(cols[0].rows, { "Ava R.": 100, "Ben T.": 100, "Cy L.": "m" });
+    // first send: 100 and M
+    let m = S.mergeScores({}, cols[0]);
+    assert.deepEqual(m.sc, { "1st|Ava R.": { p: 100, x: "" }, "1st|Ben T.": { p: 100, x: "" }, "1st|Cy L.": { p: null, x: "m" } });
+    assert.deepEqual([m.done, m.missing, m.kept], [2, 1, 0]);
+    // a later stack with only Cy's paper: Cy goes up to 100, Ava and Ben keep their 100 (never back to M)
+    const late = { per: "1st", rows: { "Ava R.": "m", "Ben T.": "m", "Cy L.": 100 } };
+    const m2 = S.mergeScores(m.sc, late);
+    assert.equal(m2.sc["1st|Cy L."].p, 100); assert.equal(m2.sc["1st|Ava R."].p, 100); assert.equal(m2.sc["1st|Ben T."].p, 100);
+    assert.deepEqual([m2.done, m2.missing, m2.kept], [1, 0, 2]);
+    // the teacher's own entries win: a typed 7, an Excused and a note stay
+    const typed = { "1st|Ava R.": { p: 7, x: "", n: "half done" }, "1st|Cy L.": { p: null, x: "ex" } };
+    const m3 = S.mergeScores(typed, cols[0]);
+    assert.deepEqual(m3.sc["1st|Ava R."], { p: 7, x: "", n: "half done" }); assert.deepEqual(m3.sc["1st|Cy L."], { p: null, x: "ex" });
+    assert.deepEqual(m3.sc["1st|Ben T."], { p: 100, x: "" });
+    // a Missing with a note, then the paper comes in: 100, the note kept
+    const m4 = S.mergeScores({ "1st|Cy L.": { p: null, x: "m", n: "absent Mon" } }, { per: "1st", rows: { "Cy L.": 100 } });
+    assert.deepEqual(m4.sc["1st|Cy L."], { p: 100, x: "", n: "absent Mon" });
+    console.log("gradebook tests passed");
+}
