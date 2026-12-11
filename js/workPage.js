@@ -97,10 +97,10 @@ async function saveSetDoc(set) {
 /* ---------- views ---------- */
 function show(v) {
     if (v !== "set" && v !== "match") { view = v; remember("view", v); }
-    ["weekView", "kidView", "inView", "scanView", "phoneView", "matchView", "codeView", "setView"].forEach((id) => { $(id).hidden = id !== v + "View"; });
+    ["weekView", "kidView", "inView", "scanView", "phoneView", "matchView", "codeView", "sortView", "setView"].forEach((id) => { $(id).hidden = id !== v + "View"; });
     if (v !== "phone") phone.stop();   // the camera is only on while Scan with my phone is showing
     [...$("viewTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
-    document.querySelector(".wk-bar").hidden = v === "match" || v === "code";
+    document.querySelector(".wk-bar").hidden = v === "match" || v === "code" || v === "sort";
     if (v === "week") drawWeek(); else if (v === "kid") drawKid(); else if (v === "in") drawIn(); else if (v === "scan") scans.draw(); else if (v === "phone") phone.draw();
     scrollTo({ top: 0 });
 }
@@ -358,7 +358,7 @@ function drawIn() {
         const per = +$("iPer").value, n = W.cut(stack.pages.length, per).length;
         $("iNote").textContent = stack.pages.length + " pages ÷ " + per + " = " + n + (n === 1 ? " paper" : " papers") + (r ? ". Roster has " + r + "." : ". No roster saved for this period.");
     }
-    $("iGo").disabled = !stack || !$("iTitle").value.trim();
+    $("iGo").disabled = !stack || !$("iTitle").value.trim(); $("iHand").disabled = !stack;
     if (stack && !$("iTitle").value.trim()) $("iNote").textContent += " Name the assignment.";
     suggestFromPlan();
 }
@@ -580,7 +580,8 @@ $("mLater").onclick = () => fileStack(true);
 /* ---------- a stack printed with scan codes (Dec 11, QUEUE 198 step 2; js/paperTag.js, js/stackCodes.js) ----------
    Every page is read on this device (nothing is uploaded). A stack with no codes on its first pages is left to the
    steps above, exactly as before. */
-let TAGS = [], codes = null;   // codes: { stack, reads, copies }
+let TAGS = [], codes = null;   // codes: { stack, reads, copies, runs? } (runs: a hand-sorted stack's stand-in run)
+const codeRuns = () => (codes && codes.runs) || TAGS;
 // Step 3 (Dec 11): the Gradebook's setup and columns, read only when a coded stack is sorted (js/gradeCore.js)
 let GB = null, gbSend = remember("gbsend") !== "off", gbCat = {}, gbPick = {};
 // a quiz or test has a real score, so it is not sent as completion unless the teacher ticks it
@@ -596,7 +597,7 @@ let GC = null;
 function drawGb() {
     const box = $("cGb"); box.replaceChildren(); if (!codes) return;
     loadGb(); if (!GC) { import("./gradeCore.js?v=8").then((m) => { GC = m; drawCodes(); }); return; }
-    const cols = codes.S.gradePlan(codes.S.grid(codes.copies, TAGS)); if (!cols.length) return;
+    const cols = codes.S.gradePlan(codes.S.grid(codes.copies, codeRuns())); if (!cols.length) return;
     const setup = GC.cleanSetup(GB.setup || {}), date = $("iDate").value || todayIso();
     const head = el("label", "wk-gbon"), cb = el("input"); cb.type = "checkbox"; cb.checked = gbSend;
     cb.onchange = () => { gbSend = cb.checked; remember("gbsend", gbSend ? "on" : "off"); drawCodes(); };
@@ -640,14 +641,14 @@ async function sendGb(cols, date) {
     if (made) await store.save("gb/items", { list: items, skip: skip.slice(-500), at: Date.now() });
     return { made, cols: cols.length, done, missing };
 }
-const C_LOOK = { lead: "Before the first coded page", code: "The code would not read", unknown: "A code from a print this account has not saved", spare: "Spare copy: whose is it?", test: "A paper test page (file it from the test's page)" };
+const C_LOOK = { hand: "Which paper is this?", lead: "Before the first coded page", code: "The code would not read", unknown: "A code from a print this account has not saved", spare: "Spare copy: whose is it?", test: "A paper test page (file it from the test's page)" };
 function pageCanvas(url) {
     return new Promise((ok, bad) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d", { willReadFrequently: true }).drawImage(i, 0, 0); ok(c); }; i.onerror = bad; i.src = url; });
 }
 async function readCodes(st) {
     const box = $("codeBox"), say = (t) => { if (stack !== st) return; box.hidden = false; box.replaceChildren(el("span", null, t)); };
     let R, S;
-    try { [R, S] = await Promise.all([import("./paperRead.js?v=3"), import("./stackCodes.js?v=2")]); } catch (e) { return; }
+    try { [R, S] = await Promise.all([import("./paperRead.js?v=3"), import("./stackCodes.js?v=3")]); } catch (e) { return; }
     const reads = [];
     for (let i = 0; i < st.pages.length; i++) {
         if (stack !== st) return;   // a new file was dropped
@@ -664,10 +665,92 @@ async function readCodes(st) {
     if (reads.some((x) => x.why === "unknown") && !n) box.append("These codes are from a print this account has not saved, so they can't be sorted by code.");
     else { const b = el("button", "btn go", "Sort by the codes"); b.type = "button"; b.onclick = () => { show("code"); drawCodes(); }; box.appendChild(b); }
 }
-$("cBack").onclick = () => show("in");
+/* ---------- step 4 (Dec 11): a stack with no codes, sorted page by page ---------- */
+let hand = null;   // { stack, per, titles: [..], starts: [first pages], namesAt: { first page: name }, picks: { page: paper } }
+$("iHand").onclick = async () => {
+    if (!stack) return;
+    const S = await import("./stackCodes.js?v=3"), per = $("iPeriod").value, t = $("iTitle").value.trim();
+    if (!hand || hand.stack !== stack || hand.per !== per) hand = { stack, per, S, titles: t ? [t] : [""], starts: S.everyN(stack.pages.length, +$("iPer").value || 1), namesAt: {}, picks: {} };
+    show("sort"); drawSort();
+};
+$("hBack").onclick = () => show("in");
+$("hAdd").onclick = () => { if (hand && hand.titles.length < 12) { hand.titles.push(""); drawSort(); const ins = $("hPapers").querySelectorAll("input"); ins[ins.length - 1].focus(); } };
+function handNow() {
+    const S = hand.S, run = S.handRun(hand.per, $("iDate").value || todayIso(), hand.titles, roster(hand.per));
+    const starts = [...new Set([0].concat(hand.starts))].sort((a, b) => a - b), names = {};
+    starts.forEach((a, gi) => { if (Object.prototype.hasOwnProperty.call(hand.namesAt, a)) names[gi] = hand.namesAt[a]; });
+    return Object.assign({ run }, S.handSort({ pages: hand.stack.pages.length, starts, names, picks: hand.picks, roster: roster(hand.per), run }));
+}
+function drawSort() {
+    if (!hand) return;
+    const S = hand.S, H = handNow(), r = roster(hand.per);
+    $("hMeta").textContent = [hand.per + " period", hand.stack.pages.length + " pages", H.groups.length + " students", fmtDate($("iDate").value)].filter(Boolean).join(" · ");
+    // the paper names
+    const pb = $("hPapers");
+    if (pb.querySelectorAll("input").length !== hand.titles.length) {
+        pb.replaceChildren();
+        hand.titles.forEach((t, i) => {
+            const row = el("div", "wk-hp"), inp = el("input"); inp.type = "text"; inp.value = t; inp.setAttribute("list", "titles"); inp.placeholder = "Paper " + (i + 1) + ", e.g. Monday notes"; inp.setAttribute("aria-label", "Paper " + (i + 1));
+            inp.oninput = () => { hand.titles[i] = inp.value; clearTimeout(inp._t); inp._t = setTimeout(drawSort, 400); };
+            row.appendChild(inp);
+            if (hand.titles.length > 1) { const x = el("button", "btn ghost", "Remove"); x.type = "button"; x.onclick = () => { hand.titles.splice(i, 1); drawSort(); }; row.appendChild(x); }
+            pb.appendChild(row);
+        });
+    }
+    const fl = $("hFlags"); fl.replaceChildren();
+    const left = H.copies.filter((c) => !c.skip && !c.pid).length, noName = H.groups.filter((g) => !g.name).length;
+    if (!H.run.pp.length) fl.appendChild(el("span", "pill a", "Name the papers first"));
+    if (left) fl.appendChild(el("span", "pill a", left + (left === 1 ? " page" : " pages") + " to pick a paper for"));
+    if (noName) fl.appendChild(el("span", "pill a", noName + " with no name"));
+    if (H.groups.length > r.length && r.length) fl.appendChild(el("span", "pill a", H.groups.length + " students marked, " + r.length + " on the roster"));
+    const opts = [["", "Which paper?"], ...H.run.pp.map((p) => [p.id, p.label]), [S.SAME, "Same paper, next page"], [S.SKIP, "Not a paper (skip it)"]];
+    const box = $("hGroups"); box.replaceChildren();
+    H.groups.forEach((g, gi) => {
+        const gr = el("section", "wk-hg");
+        const head = el("div", "wk-hghead"), who = el("select"); who.setAttribute("aria-label", "Student for pages " + (g.start + 1) + " on");
+        [["", "Who is this?"], ...r.map((n) => [n, n])].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; who.appendChild(o); });
+        if (g.name && !r.includes(g.name)) { const o = el("option", null, g.name); o.value = g.name; who.appendChild(o); }
+        who.value = g.name; if (g.guess) who.classList.add("guess");
+        who.onchange = () => { hand.namesAt[g.start] = who.value; drawSort(); };
+        head.append(el("b", null, "Student " + (gi + 1)), who, el("small", null, g.pages.length + (g.pages.length === 1 ? " page" : " pages")));
+        gr.appendChild(head);
+        const row = el("div", "wk-hpages");
+        g.papers.forEach((pp, j) => {
+            const card = el("div", "wk-mp wk-hpage " + (pp.pick ? (pp.guess ? "guess" : "ok") : "ask"));
+            const crop = el("button", "wk-crop whole"); crop.type = "button"; crop.title = "See the whole page";
+            const img = el("img"); img.alt = "Top of page " + (pp.page + 1); img.src = hand.stack.pages[pp.page].url; crop.appendChild(img);
+            crop.onclick = () => { open = null; $("vImg").src = hand.stack.pages[pp.page].url; $("vTitle").textContent = "Page " + (pp.page + 1); $("viewer").dataset.mode = "peek"; $("viewer").showModal(); };
+            card.appendChild(crop);
+            const sel = el("select"); sel.setAttribute("aria-label", "Which paper is page " + (pp.page + 1));
+            opts.forEach(([v, t]) => { const o = el("option", null, t); o.value = v; sel.appendChild(o); });
+            sel.value = pp.pick; sel.onchange = () => { hand.picks[pp.page] = sel.value; drawSort(); };
+            card.appendChild(sel);
+            const nb = el("button", "btn ghost wk-hnew", j === 0 ? (gi ? "Same student as before" : "First student") : "New student from here"); nb.type = "button";
+            nb.disabled = j === 0 && gi === 0;
+            nb.onclick = () => {   // a picked name stays with its student's first page
+                const at = pp.page;
+                if (j === 0) { hand.starts = hand.starts.filter((x) => x !== at); delete hand.namesAt[at]; } else hand.starts = hand.starts.concat([at]);
+                drawSort();
+            };
+            card.appendChild(nb);
+            card.appendChild(el("small", null, "Page " + (pp.page + 1)));
+            row.appendChild(card);
+        });
+        gr.appendChild(row); box.appendChild(gr);
+    });
+    $("hGo").disabled = !H.run.pp.length;
+}
+$("hGo").onclick = () => {
+    if (!hand) return;
+    const H = handNow(); if (!H.run.pp.length) return;
+    codes = { stack: hand.stack, reads: [], copies: H.copies, S: hand.S, runs: [H.run] };
+    show("code"); drawCodes();
+};
+$("cBack").onclick = () => { if (codes && codes.runs) { show("sort"); drawSort(); } else show("in"); };
 function drawCodes() {
     if (!codes) return;
-    const S = codes.S, cps = codes.copies, runs = S.runsIn(cps, TAGS), grids = S.grid(cps, TAGS), pick = S.toPick(cps);
+    const S = codes.S, cps = codes.copies, runs = S.runsIn(cps, codeRuns()), grids = S.grid(cps, codeRuns()), pick = S.toPick(cps);
+    $("cHead").textContent = codes.runs ? "Sorted page by page" : "Sorted by the scan codes";
     $("cMeta").textContent = [codes.stack.pages.length + " pages", cps.filter((c) => c.name && c.pid && !c.skip).length + " papers sorted", fmtDate($("iDate").value), fileOf($("iDate").value).label].filter(Boolean).join(" · ");
     const fl = $("cFlags"); fl.replaceChildren();
     const miss = grids.reduce((a, g) => a + g.missing, 0);
@@ -727,15 +810,15 @@ function drawCodes() {
         card.appendChild(el("small", null, c.pages.length === 1 ? "Page " + (c.pages[0] + 1) : "Pages " + (c.pages[0] + 1) + "-" + (c.pages[c.pages.length - 1] + 1)));
         box.appendChild(card);
     });
-    const plan = S.filePlan(cps, TAGS), unsorted = plan.reduce((a, p) => a + p.pages.filter((x) => !x.s).length, 0);
+    const plan = S.filePlan(cps, codeRuns()), unsorted = plan.reduce((a, p) => a + p.pages.filter((x) => !x.s).length, 0);
     $("cFile").textContent = "File " + plan.filter((p) => p.title !== "Not sorted (scan codes)").length + " assignments" + (gbSend ? " and send grades" : "") + (unsorted ? " (" + unsorted + " pages to Not sorted)" : "");
     drawGb();
     $("cFile").disabled = !plan.length;
 }
 $("cFile").onclick = async () => {
     if (!codes) return;
-    const S = codes.S, plan = S.filePlan(codes.copies, TAGS), date = $("iDate").value || todayIso(), kind = $("iKind").value;
-    const cols = gbSend && GC ? S.gradePlan(S.grid(codes.copies, TAGS)).filter(gbOn) : [];
+    const S = codes.S, plan = S.filePlan(codes.copies, codeRuns()), date = $("iDate").value || todayIso(), kind = $("iKind").value;
+    const cols = gbSend && GC ? S.gradePlan(S.grid(codes.copies, codeRuns())).filter(gbOn) : [];
     const btn = $("cFile"); btn.disabled = true; busy = true; status("Saving…");
     const total = plan.reduce((a, p) => a + p.pages.length, 0); let done = 0, last = null;
     try {
@@ -760,7 +843,7 @@ $("cFile").onclick = async () => {
             catch (e) { gbNote = " The papers are filed, but the Gradebook was not changed (" + ((e && e.code) || (e && e.message) || "connection") + "). Sort the stack again to send it."; }
         }
         saved(); busy = false;
-        const n = plan.length; codes = null; stack = null; $("codeBox").hidden = true;
+        const n = plan.length; codes = null; stack = null; hand = null; $("codeBox").hidden = true;
         $("dropTitle").textContent = "Drop the copier PDF here"; $("dropSub").textContent = "or tap to choose it. Phone photos of papers work too (pick them all at once, in stack order).";
         if (last) { period = last.period; weekKey = fileOf(date).key; }
         $("cNote").textContent = ""; show("week"); status("Filed " + n + (n === 1 ? " assignment" : " assignments") + " from the scan codes." + gbNote, gbNote && / not changed/.test(gbNote) ? "bad" : "ok");
@@ -779,7 +862,7 @@ function openSet(id, given, who) {
     history.replaceState(null, "", "#" + id);
     let first = true;
     const showSet = (data) => {
-        cur = { pages: [], ...data }; ["weekView", "kidView", "inView", "scanView", "matchView", "codeView"].forEach((v) => { $(v).hidden = true; }); $("setView").hidden = false; $("periodTabs").hidden = true;
+        cur = { pages: [], ...data }; ["weekView", "kidView", "inView", "scanView", "matchView", "codeView", "sortView"].forEach((v) => { $(v).hidden = true; }); $("setView").hidden = false; $("periodTabs").hidden = true;
         [...$("viewTabs").children].forEach((b) => b.setAttribute("aria-pressed", "false"));
         drawSet();
         if (first) { first = false; const row = focusKid && document.querySelector('.wk-stu[data-name="' + CSS.escape(focusKid) + '"]'); if (row) row.scrollIntoView({ block: "center" }); else scrollTo({ top: 0 }); }
