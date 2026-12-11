@@ -21,7 +21,12 @@ const TABS = [
     ["today", "Today", "sun", [["progress.html", "today", "Today"]]],
     ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"]]],
     ["standards", "Standards", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
-    ["work", "Work", "clip", [["assign.html", "list", "Assignments"], ["assign.html", "last", "Last action"], ["fluency.html", "checks", "Fact Blitz"], ["fluency.html", "extra", "Accommodations"], ["work.html", "week", "Papers"], ["work.html", "in", "Bring in a stack"], ["work.html", "scan", "Collect scans"], ["work.html", "phone", "Scan with my phone"]]],
+    /* Dec 11 (Eddie: "limit all those tabs and buttons", picked option A): Work's 8 parts sit in 3 groups. A part's
+       4th field is its group, the 5th a one-line note shown in that group's menu. */
+    ["work", "Work", "clip", [["assign.html", "list", "Assignments", "Assignments", "Every assignment, by folder"], ["assign.html", "last", "Last action", "Assignments", "Each student's last problem and when"],
+        ["fluency.html", "checks", "Fact Blitz", "Fact Blitz", "Timed fact checks the class plays at once"], ["fluency.html", "extra", "Accommodations", "Fact Blitz", "Extra time and other supports, per student"],
+        ["work.html", "week", "Papers", "Papers", "Every scanned page, filed by week"], ["work.html", "in", "Bring in a stack", "Papers", "Drop a copier PDF; it splits by student"],
+        ["work.html", "scan", "Collect scans", "Papers", "Students take pictures of their work"], ["work.html", "phone", "Scan with my phone", "Papers", "You scan each student's papers"]]],
     ["grades", "Grades", "book", [["grades.html", "table", "Gradebook"], ["grades.html", "add", "Add scores"], ["assign.html", "table", "Assignment table"], ["data.html", "", "Class Data"], ["grades.html", "setup", "Setup"]]]
 ];
 const ICON = {
@@ -100,6 +105,27 @@ body.sx-on .pgBarRow{margin-top:0}
   body.sx-on .pgTiles{grid-template-columns:1fr 1fr;gap:10px}
   body.sx-on .pgTile{padding:12px 14px}
 }
+/* Dec 11: grouped parts (Work): a pill per group, its arrow opens a menu of the group's parts */
+.sxgp{position:relative;display:inline-flex;align-items:stretch;border-radius:99px;border:1px solid var(--k-line2,#D5DCE9);background:var(--c-surface,#fff)}
+.sxs .sxgp>a{border:0;background:transparent;padding-right:4px;border-radius:99px 0 0 99px}
+.sxgp.on{color:var(--s-acc2,#10358A);background:var(--s-tint,#E6EEFA);border-color:var(--s-tint2,#BFD0EE)}
+.sxs .sxgp.on>a{color:var(--s-acc2,#10358A);background:transparent}
+.sxgpC{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:0 10px 0 2px;border-radius:0 99px 99px 0;color:var(--c-mute,#55627F)}
+.sxgp.on .sxgpC{color:var(--s-acc2,#10358A)}
+.sxgpC svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.sxgpC[aria-expanded="true"] svg{transform:rotate(180deg)}
+.sxgpC:hover,.sxs .sxgp>a:hover{color:var(--c-ink,#0E1B3A)}
+.sxgpC:focus-visible{outline:3px solid #7FAEDD;outline-offset:2px}
+.sxbar:has(.sxmenu){position:relative;z-index:20}
+.sxmenu{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:290px;max-width:calc(100vw - 32px);padding:6px;border-radius:14px;background:var(--c-surface,#fff);border:1px solid var(--k-line2,#D5DCE9);box-shadow:0 18px 40px -12px rgba(8,27,69,.35)}
+.sxs .sxmenu a{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:0;padding:9px 12px;border:0;border-radius:10px;background:transparent;white-space:normal;color:var(--c-ink,#0E1B3A);font-size:.95rem}
+.sxs .sxmenu a small{color:var(--c-mute,#55627F);font-weight:500;font-size:.84rem}
+.sxs .sxmenu a:hover,.sxs .sxmenu a:focus-visible{background:var(--k-track,rgba(8,27,69,.06));outline:none}
+.sxs .sxmenu a[aria-current]{background:var(--s-tint,#E6EEFA);color:var(--s-acc2,#10358A);border:0}
+html[data-mode="dark"] .sxgp{background:rgba(255,255,255,.04)}
+html[data-mode="dark"] .sxgp.on{background:color-mix(in srgb,var(--s-sky) 22%,transparent)}
+html[data-mode="dark"] .sxs .sxgp.on>a,html[data-mode="dark"] .sxgp.on .sxgpC{color:#fff}
+html[data-mode="dark"] .sxs .sxgp>a{background:transparent}
 html[data-mode="dark"] .sxs a{background:rgba(255,255,255,.04)}
 html[data-mode="dark"] .sxs a[aria-current]{color:#fff;background:color-mix(in srgb,var(--s-sky) 22%,transparent)}
 `;
@@ -158,6 +184,10 @@ export function mountStudentsShell(here) {
     };
 
     // which tab and part is showing: this page, its current view
+    let openG = "";   // Dec 11: the group whose menu is open ("" for none)
+    const closeMenu = () => { if (openG) { openG = ""; draw(); } };
+    document.addEventListener("click", (e) => { if (openG && !e.target.closest(".sxgp")) closeMenu(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openG) { const k = openG; closeMenu(); const c = [...sub.querySelectorAll(".sxgpC")].find((x) => x.title === "More in " + k); if (c) c.focus(); } });
     const draw = () => {
         const v = nowView();
         let tab = TABS.find((t) => t[3].some((p) => p[0] === here && p[1] === v)) || TABS.find((t) => t[3].some((p) => p[0] === here));
@@ -166,10 +196,44 @@ export function mountStudentsShell(here) {
         const parts = tab[3];
         sub.hidden = parts.length < 2;
         bar.hidden = sub.hidden && !tools.children.length;
-        parts.forEach(([pg, pv, label]) => {
+        const isCur = ([pg, pv]) => pg === here && (pv === v || !pv || !views);
+        const goTo = (a, pg, pv) => { if (pg === here && pv && viewBtn(pv)) a.onclick = (e) => { e.preventDefault(); openG = ""; viewBtn(pv).click(); history.replaceState(null, "", href(pg, pv)); draw(); }; else a.onclick = () => { openG = ""; }; };
+        if (parts.some((p) => p[3])) {
+            // Dec 11: grouped. The pill opens the group's first part; on the group already showing, it opens the menu.
+            const groups = []; parts.forEach((p) => { let g = groups.find((x) => x.k === p[3]); if (!g) groups.push(g = { k: p[3], parts: [] }); g.parts.push(p); });
+            if (openG && !groups.some((g) => g.k === openG)) openG = "";
+            groups.forEach((g) => {
+                const on = g.parts.some(isCur), wrap = document.createElement("span"); wrap.className = "sxgp" + (on ? " on" : "");
+                const [pg, pv] = g.parts[0], a = document.createElement("a"); a.href = href(pg, pv); a.textContent = g.k;
+                if (on) a.setAttribute("aria-current", "page");
+                const cb = document.createElement("button"); cb.type = "button"; cb.className = "sxgpC"; cb.innerHTML = svg("chev");
+                cb.setAttribute("aria-haspopup", "menu"); cb.setAttribute("aria-expanded", String(openG === g.k)); cb.setAttribute("aria-label", "More in " + g.k); cb.title = "More in " + g.k;
+                const toggle = (focusFirst) => { openG = openG === g.k ? "" : g.k; draw(); if (openG && focusFirst) { const f = sub.querySelector(".sxmenu a"); if (f) f.focus(); } else if (!openG) { const c = [...sub.querySelectorAll(".sxgpC")].find((x) => x.title === "More in " + g.k); if (c) c.focus(); } };
+                cb.onclick = (e) => { e.stopPropagation(); toggle(e.detail === 0); };
+                if (on) a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); toggle(e.detail === 0); }; else goTo(a, pg, pv);
+                wrap.append(a, cb);
+                if (openG === g.k) {
+                    const m = document.createElement("div"); m.className = "sxmenu"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", g.k);
+                    g.parts.forEach(([ppg, ppv, label, , note]) => {
+                        const it = document.createElement("a"); it.href = href(ppg, ppv); it.setAttribute("role", "menuitem");
+                        const b = document.createElement("b"); b.textContent = label; it.append(b);
+                        if (note) { const sm = document.createElement("small"); sm.textContent = note; it.append(sm); }
+                        if (isCur([ppg, ppv])) it.setAttribute("aria-current", "page");
+                        goTo(it, ppg, ppv); m.append(it);
+                    });
+                    m.onkeydown = (e) => {
+                        const its = [...m.querySelectorAll("a")], i = its.indexOf(document.activeElement);
+                        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); its[(i + (e.key === "ArrowDown" ? 1 : its.length - 1)) % its.length].focus(); }
+                    };
+                    wrap.append(m);
+                    requestAnimationFrame(() => { const r = m.getBoundingClientRect(), over = r.right - (window.innerWidth - 16); if (over > 0) m.style.left = -over + "px"; });
+                }
+                sub.appendChild(wrap);
+            });
+        } else parts.forEach(([pg, pv, label]) => {
             const a = document.createElement("a"); a.href = href(pg, pv); a.textContent = label;
-            if (pg === here && (pv === v || !pv || !views)) a.setAttribute("aria-current", "page");
-            if (pg === here && pv && viewBtn(pv)) a.onclick = (e) => { e.preventDefault(); viewBtn(pv).click(); history.replaceState(null, "", href(pg, pv)); draw(); };
+            if (isCur([pg, pv])) a.setAttribute("aria-current", "page");
+            goTo(a, pg, pv);
             sub.appendChild(a);
         });
         // Dec 5 (formatting audit): the big heading names the page you're on, not "Students" everywhere, and

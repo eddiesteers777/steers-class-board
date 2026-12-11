@@ -43,7 +43,9 @@ const uid = await t.evaluate(async (email) => {
 }, email);
 await t.goto(BASE + "/work.html?emu&per=1st");
 await t.waitForSelector("#status[data-state=ok]", { timeout: 30000 });
-await t.click(".sxs >> text=Collect scans").catch(async () => { await t.click(".sxn >> text=Work"); await t.click(".sxs >> text=Collect scans"); });
+// Dec 11: Collect scans sits in the Papers menu under Work
+const openScans = async () => { await t.click(".sxgp:has-text('Papers') .sxgpC"); await t.click(".sxmenu >> text=Collect scans"); };
+await openScans().catch(async () => { await t.click(".sxn >> text=Work"); await t.waitForSelector(".sxgp"); await openScans(); });
 await t.waitForSelector("#scOpen");
 await t.click("#scOpen"); await t.waitForSelector("text=Name the assignment."); check(true, "won't open without a title");
 await t.fill("#scTitle", "Triangle exit ticket"); await t.selectOption("#scPer", "1st");
