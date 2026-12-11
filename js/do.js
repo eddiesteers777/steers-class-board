@@ -18,6 +18,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browser
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=41";
+import * as SC from "./stuCodes.js?v=1";   // Dec 11 (test audit #1)
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
@@ -98,7 +99,7 @@ async function open(code) {
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
-    ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = "";
+    ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.pinSkip = false;
     // Coming back: their own entry first, so they land on their work, not the name list.
     try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = true; } } catch (e) { /* not there yet */ }
     // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
@@ -108,7 +109,7 @@ async function open(code) {
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : "name";
-        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; draw(); }, () => {});
+        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
         if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
@@ -132,6 +133,7 @@ function save(k, full) {
     if (k != null) dirty.add(String(k));
     const data = { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: (m.lg || []).slice(-C.MAX_LOG), done: !!m.done };
     if (m.sub) data.sub = m.sub;
+    if (m.pin) data.pin = m.pin;   // Dec 11 (#1): the student code they typed
     const send = full ? [] : [...dirty]; dirty.clear();
     if (full) data.ans = m.ans || {};
     else if (send.length) data.ans = Object.fromEntries(send.filter((q) => (m.ans || {})[q]).map((q) => [q, Object.assign({}, m.ans[q], { st: serverTimestamp() })]));
@@ -203,6 +205,7 @@ function drawInto(m) {
     if (ST.step === "code" || !ST.A) return m.append(codeCard());
     if (ST.step === "name") return m.append(nameCard());
     if (ST.A.opts && ST.A.opts.pass && !ST.passOk && !(ST.me && ST.me.done)) return m.append(passCard());
+    if (needPin()) return m.append(pinCard());   // Dec 11 (#1): the student code
     const L = liveNow();
     if (L && L.st === "wait") return m.append(liveCard("Wait for your teacher", "Your teacher will start in a moment. Keep this page open."));
     if (L && L.st === "end") return m.append(liveCard("Class is over", "Your teacher ended this session. Your answers are saved."));
@@ -259,6 +262,38 @@ function pick(ni, nm) {
     save(); draw();
 }
 
+/* ---------- Dec 11 (test audit #1): the student code ----------
+   On a quiz, test or corrections, when the teacher has codes on (A.pin), the student types the 4-digit code from
+   their card after picking their name. It goes in their own entry (pin); only the teacher's page checks it, and
+   tells this page how it went (f.ck). The code is never kept on the Chromebook, so the next student can't use it. */
+const pinOn = () => !!(ST.A && ST.A.pin && SC.gated(ST.A));
+const needPin = () => pinOn() && ST.me && !ST.me.done && ST.A.status === "open" && !ST.pinSkip && (!ST.me.pin || ST.ck === "bad");
+function pinCard() {
+    const c = card(), bad = ST.ck === "bad" && ST.me.pin;
+    c.append(el("p", "dkind", C.TYPES[ST.A.type].label), el("h1", null, "Your student code"),
+        el("p", "plead", bad ? "That code didn't match " + ST.me.nm + ". Check your card and type it again." : "Hi " + String(ST.me.nm || "").split(" ")[0] + ". Type the 4-digit code on your student card."));
+    const f = el("form", "pform"), i = el("input", "pcode"); i.inputMode = "numeric"; i.maxLength = 8; i.autocomplete = "off"; i.placeholder = "1234"; i.setAttribute("aria-label", "Your student code");
+    i.oninput = () => { i.value = SC.clean(i.value); };
+    const go = btn("pbtn go", "Continue"); go.type = "submit";
+    f.onsubmit = (e) => { e.preventDefault(); const v = SC.clean(i.value); if (v.length !== SC.CODE_LEN) { ST.err = "Your code is " + SC.CODE_LEN + " digits."; draw(); return; }
+        ST.err = ""; ST.me.pin = v; if (ST.ck === "bad") ST.ck = ""; save(); draw(); };
+    f.append(i, go); c.append(f, errLine());
+    const row = el("div", "prow"); row.append(btn("pbtn ghost", "I don't have my card", () => { ST.pinSkip = true; ST.err = ""; draw(); })); c.append(row);
+    c.append(el("p", "pnote", "Not " + ST.me.nm + "? Tell your teacher before you start."));
+    setTimeout(() => i.focus(), 0); return c;
+}
+/** A line on the student's screen while their code isn't OK yet (their work still saves). */
+function pinLine() {
+    if (!pinOn() || !ST.me || ST.ck === "ok") return null;
+    const t = ST.ck === "no" ? "Your teacher said this Chromebook isn't " + ST.me.nm + ". If you picked the wrong name, tell your teacher."
+        : ST.ck === "held" ? "Ask your teacher to OK this Chromebook. Your work is saved, but your teacher has to check it's you."
+        : !ST.me.pin ? "No student code yet: your teacher has to OK this Chromebook. Your work is saved."
+        : "Checking your code. Your work is saved.";
+    const p = el("p", "pnote dpinline" + (ST.ck === "no" || ST.ck === "held" ? " err" : ""), t); p.setAttribute("role", "status");
+    if (!ST.me.done && ST.A.status === "open" && ST.pinSkip && !ST.me.pin && ST.ck !== "no") p.append(" ", btn("plink", "Type my code", () => { ST.pinSkip = false; draw(); }));
+    return p;
+}
+
 function passCard() {
     const c = card(); c.append(el("p", "dkind", C.TYPES[ST.A.type].label), el("h1", null, ST.A.title), el("p", "plead", "Your teacher will give you the passcode."));
     const f = el("form", "pform"), i = el("input", "ptext"); i.maxLength = 30; i.autocomplete = "off"; i.setAttribute("aria-label", "Passcode"); i.placeholder = "Passcode";
@@ -295,6 +330,7 @@ function homeCard() {
     ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due);
     if (A.status !== "open") ht.append(el("p", "ddue late", "Closed. You can look, but new answers won't save."));
     head.append(ht);
+    { const pl = pinLine(); if (pl) ht.append(pl); }   // Dec 11 (#1)
     if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections open when your teacher shares your test results. Turn in the test first.")); return c; }
     // Dec 10 audit #4: on the list, but this Chromebook hasn't got their own list of questions yet (the teacher's page sends it)
     if (!skills.length && A.type === "fix" && !C.isPaper(A) && !C.fixAhead(A) && C.fixMine(A, ST.res, myKey()) === 1) { c.append(head, el("p", "plead", "Your teacher is getting your corrections ready. Wait a moment, or ask your teacher to open Assignments.")); return c; }
@@ -529,6 +565,7 @@ function burst() {
 function testCard() {
     const A = ST.A, c = card("wide"), n = A.skills.length, o = optsOf();
     const head = el("div", "dhead"), ht = el("div"); ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); head.append(ht); c.append(head);
+    { const pl = pinLine(); if (pl) c.append(pl); }   // Dec 11 (#1)
     if (ST.turning) return sendingBody(c);
     if (ST.me.done || A.status !== "open") return resultBody(c);
     // Dec 4: a fresh-numbers question shows the problem the teacher's page built for this student (no answer in it)
@@ -616,7 +653,7 @@ function resultBody(c) {
 async function goFix(fx) {
     const m = ST.me;
     if (m) try { const ref = doc(db, "asg", fx, "p", ST.uid), had = await getDoc(ref);
-        if (!had.exists()) await setDoc(ref, { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: [], ans: {}, done: false }); }
+        if (!had.exists()) await setDoc(ref, Object.assign({ per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: [], ans: {}, done: false }, m.pin ? { pin: m.pin } : {})); }   // Dec 11 (#1): the code they typed on the test
     catch (err) { ST.err = "Couldn't open your corrections. Tell your teacher."; draw(); return; }
     try { history.replaceState(null, "", location.pathname + "?c=" + fx); } catch (err) { /* ok */ }
     open(fx);

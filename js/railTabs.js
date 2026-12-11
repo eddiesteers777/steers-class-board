@@ -28,7 +28,7 @@ const TABS = [
 function tabOf(e) {
     const id = e.id, href = e.getAttribute("href") || "";
     if (e.classList.contains("railh") || ["slPick", "screens", "scrMore", "editDay", "filesMenu"].includes(id)) return "teach";
-    if (["outMenu", "notesOpen", "tallyOpen"].includes(id) || /^(tracker|cards)\.html/.test(href)) return "class";
+    if (["outMenu", "codesMenu", "notesOpen", "tallyOpen"].includes(id) || /^(tracker|cards)\.html/.test(href)) return "class";
     if (id === "toolsMenu") return "panels";
     return "setup";
 }

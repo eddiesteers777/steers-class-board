@@ -107,7 +107,7 @@ service cloud.firestore {
 
     // Assignments (assign.html for the teacher, do.html for students). Found by a 6-digit code, like a game room.
     //   asg/{code}          title, the name list and the problems. No answer key for quizzes and tests.
-    //   asg/{code}/p/{who}  a student's own entry: which name they picked and every attempt. Only that student
+    //   asg/{code}/p/{who}  a student's own entry: which name they picked, their student code (Dec 11) and every attempt. Only that student
     //                       writes it, only while the assignment is open (and before the due time when it locks),
     //                       only these fields, and never again once a quiz or test is turned in.
     //   asg/{code}/r/{who}  a quiz or test result the teacher released. Only the teacher writes it.
@@ -130,13 +130,15 @@ service cloud.firestore {
         allow list, delete: if asgOwner();
         allow create, update: if signedIn() && request.auth.uid == who && asgOpen()
           && (resource == null || resource.data.get('done', false) != true)
-          && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub'])
+          && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub', 'pin'])
           && request.resource.data.per is string && request.resource.data.per.size() <= 12
           && request.resource.data.ni is int && request.resource.data.ni >= -1 && request.resource.data.ni < 80
           && (!('nm' in request.resource.data) || (request.resource.data.nm is string && request.resource.data.nm.size() <= 24))
           && (!('lg' in request.resource.data) || (request.resource.data.lg is list && request.resource.data.lg.size() <= 600))
           && (!('ans' in request.resource.data) || (request.resource.data.ans is map && request.resource.data.ans.size() <= 60))
-          && (!('done' in request.resource.data) || request.resource.data.done is bool);
+          && (!('done' in request.resource.data) || request.resource.data.done is bool)
+          // Dec 11 (test audit #1): the student code they typed. Only the teacher's page checks it (js/stuCodes.js).
+          && (!('pin' in request.resource.data) || (request.resource.data.pin is string && request.resource.data.pin.size() <= 8));
       }
       match /r/{who} {
         allow get: if signedIn() && (request.auth.uid == who || asgOwner());
