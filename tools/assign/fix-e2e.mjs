@@ -401,6 +401,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
     await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch((e) => say("Ben row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
     const pe = await txt(t, ".asPaperEntry");
     ok("bonus paper: the teacher sees Ben's 17 of 20 (+5 bonus possible) (85%) and a Q3 bonus box", /Test score 17 of 20 \(\+5 bonus possible\) \(85%\)/.test(pe) && /Q3 bonus lost/.test(pe), pe.slice(0, 200));
+    await t.keyboard.press("Escape"); await t.waitForTimeout(400);   // Dec 11: Ben's results are in the panel; close it first
     await t.click("button:has-text('Edit')"); await t.waitForTimeout(1500);
     const rows = t.locator(".asPaperQ"), bx = await rows.evaluateAll((l) => l.map((r) => !!(r.querySelector(".asBonus input") || {}).checked));
     ok("bonus paper: the builder's Bonus box is ticked on Q3 only", JSON.stringify(bx) === JSON.stringify([false, false, true]), JSON.stringify(bx));

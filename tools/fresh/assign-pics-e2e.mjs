@@ -47,37 +47,39 @@ const uid = await t.evaluate(async (email) => {
     return cr.user.uid;
 }, email);
 await t.goto(BASE + "/assign.html?emu&pack=calera");
-await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
+await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(1500);
 t.on("dialog", (d) => d.accept());
-await t.click("#newBtn");
+await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')").catch(() => {});
 await t.selectOption(".asWho select", "8th-acc");
 await t.click(".asKind:has-text('Test')");
 await t.waitForSelector(".asStd:has-text('Alg I.13') .asFresh", { timeout: 20000 });
 const note = await t.textContent(".asStd:has-text('Alg I.13') .asFresh");
-check(/with a graph or number line/.test(note), "the builder counts the picture types: " + note.trim().slice(0, 90));
+check(/with a graph or number line|\d+ with pictures/.test(note), "the builder counts the picture types: " + note.trim().slice(0, 90));
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
 const get = async (path) => { const j = await fetch(EMU + "/" + path, { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };
 const want = { "Alg I.13": "Read the solution of a system from its graph", "Alg I.11": "Which inequality does the number line show?" };
-for (const std of ["Alg I.13", "Alg I.11"]) {
+for (const [n, std] of ["Alg I.13", "Alg I.11"].entries()) {
     await t.click(".asStd:has-text('" + std + "') button:has-text('Add')");
-    const row = ".asSk:has(small:has-text('Standard " + std + "'))";
-    await t.waitForSelector(row + " .asMix select");
-    await t.selectOption(row + " .asMix select", "fresh");
-    await t.waitForSelector(row + " .asMix >> nth=1");
-    const opts = await t.$$eval(row + " .asMix >> nth=1 >> option", (o) => o.map((x) => [x.value, x.textContent]));
+    const row = ".asSk >> nth=" + n;   // Dec 11: rows are in the order added
+    { const o = t.locator(row + " >> .asQOpen"); await o.waitFor({ timeout: 10000 }).catch(() => {}); if (await o.count() && (await o.getAttribute("aria-expanded")) !== "true") await o.click(); }   // question rows start folded
+    await t.waitForSelector(row + " >> .asMix select");
+    await t.selectOption(row + " >> .asMix select", "fresh");
+    await t.waitForSelector(row + " >> .asMix >> nth=1");
+    const opts = await t.$$eval(row + " >> .asMix >> nth=1 >> option", (o) => o.map((x) => [x.value, x.textContent]));
     const hit = opts.find(([, tx]) => tx.includes(want[std]));
     check(!!hit && /\(picture\)/.test(hit[1]), std + ": the Type list offers the picture type, marked: " + (hit ? hit[1] : "missing"));
-    await t.selectOption(row + " .asMix >> nth=1 >> select", hit[0]);
+    await t.selectOption(row + " >> .asMix >> nth=1 >> select", hit[0]);
 }
 // preview the graph question: drawn, a new graph each time
-const rowG = ".asSk:has(small:has-text('Standard Alg I.13'))";
-await t.click(rowG + " button:has-text('Preview')");
+const rowG = ".asSk >> nth=0";
+{ const o = t.locator(rowG + " >> .asQOpen"); if ((await o.getAttribute("aria-expanded")) !== "true") await o.click(); }
+await t.click(rowG + " >> button.asQPv");
 const pv = new Set();
 for (let j = 0; j < 4; j++) { await t.waitForSelector("#prev .asPrevQ svg.fig-graph"); pv.add(await t.innerHTML("#prev .asPrevQ")); await t.click("#prev button:has-text('Another one')"); }
 check(pv.size >= 3 && !/\[\[/.test(await t.textContent("#prev .asPrevQ")), "preview draws the graph (no picture code shown), a new one each time");
 await t.screenshot({ path: OUT + "/pics-1-preview.png" });
 await t.click("#prev button:has-text('Close')");
-await t.click(".asFoot button:has-text('Assign it')");
+await t.click(".asFootBtns button:has-text('Assign it')");
 await t.waitForTimeout(2500);
 const idx = (await get("teacher/" + uid + "/asg/index")).list, ent0 = idx[idx.length - 1], code = ent0.code;
 check(/^[1-9]\d{5}$/.test(code), "assigned with code " + code);
@@ -130,8 +132,8 @@ await t.click("text=Ben S.").catch(() => {}); await t.waitForTimeout(800);
 await t.screenshot({ path: OUT + "/pics-4-results.png" });
 await t.keyboard.press("Escape"); await t.waitForTimeout(400);
 // --- corrections: the exact graph Ben missed ---
-await t.click("button:has-text('Start test corrections')"); await t.waitForSelector(".asFoot button:has-text('Assign it')", { timeout: 10000 });
-await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(2500);
+await t.click("button:has-text('Start test corrections')"); await t.waitForSelector(".asFootBtns button:has-text('Assign it')", { timeout: 10000 });
+await t.click(".asFootBtns button:has-text('Assign it')"); await t.waitForTimeout(2500);
 const fix = (await get("teacher/" + uid + "/asg/index")).list.find((x) => x.code && x.code !== code);
 const benFix = await student("Ben S.", fix.code);
 await benFix.waitForSelector(".dskill", { timeout: 20000 });
@@ -142,14 +144,14 @@ await pick(benFix, its["ben" + kG].it, true); await benFix.waitForSelector(".dfb
 check(/Right!/.test(await benFix.textContent(".dfb")), "Ben fixes it: Right!");
 await benFix.screenshot({ path: OUT + "/pics-5-corrections.png" });
 // --- practice: number lines with instant feedback ---
-await t.click("#newBtn").catch(() => {}); await t.waitForTimeout(800);
-if (!(await t.$(".asWho select"))) { await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1200); await t.click("#newBtn"); }
+await t.evaluate(() => document.getElementById("newBtn").click()).catch(() => {}); await t.click(".asBTabs button:has-text('Overview')").catch(() => {}); await t.waitForTimeout(800);
+if (!(await t.$(".asWho select"))) { await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(1200); await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')").catch(() => {}); }
 await t.click(".asKind:has-text('Practice')").catch(() => {});
 await t.selectOption(".asWho select", "8th-acc");
 await t.waitForSelector(".asStd:has-text('Alg I.11') .asFresh", { timeout: 20000 });
 await t.click(".asStd:has-text('Alg I.11') button:has-text('Add')"); await t.waitForSelector(".asMix select");
 await t.selectOption(".asMix select", "fresh");
-await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(2500);
+await t.click(".asFootBtns button:has-text('Assign it')"); await t.waitForTimeout(2500);
 const pr = (await get("teacher/" + uid + "/asg/index")).list.filter((x) => x.code && x.code !== code && x.code !== fix.code).pop();
 const pdef = await get("asg/" + pr.code), psk = pdef.skills[0];
 check(pdef.type === "practice" && psk.gen.some((id) => P.template(id)), "practice carries the picture types with the text ones (" + psk.gen.length + " types)");

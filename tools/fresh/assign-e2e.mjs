@@ -43,8 +43,8 @@ const uid = await t.evaluate(async (email) => {
     return cr.user.uid;
 }, email);
 await t.goto(BASE + "/assign.html?emu&pack=calera");
-await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
-await t.click("#newBtn");
+await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(1500);
+await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')").catch(() => {});
 await t.selectOption(".asWho select", "7th");
 await t.waitForSelector(".asStd:has-text('7.4') .asFresh", { timeout: 20000 });
 { const ft = await t.textContent(".asStd:has-text('7.4') .asFresh"); check(/22 types/.test(ft) && /2 with pictures/.test(ft), "the builder marks 7.4 with fresh numbers (22 types, 2 with pictures: Phase 6a) — " + ft); }   // Dec 10 audit: the label was reworded
@@ -57,13 +57,14 @@ check(freshSeen >= 2 && seen.size >= 7, "Preview shows fresh-number problems, a 
 await t.screenshot({ path: OUT + "/fresh-1-preview.png" });
 await t.click("#prev button:has-text('Close')");
 await t.click(".asStd:has-text('7.4') button:has-text('Add')");
+{ const o = t.locator(".asSk >> nth=0 >> .asQOpen"); if (await o.count() && (await o.getAttribute("aria-expanded")) !== "true") await o.click(); }   // question rows start folded
 await t.waitForSelector(".asMix select");
 check((await t.$eval(".asMix select", (s) => s.value)) === "mix", "added as Bank + fresh numbers");
 await t.selectOption(".asMix select", "fresh");
 check((await t.$eval(".asMix select", (s) => s.value)) === "fresh", "switched to fresh numbers only");   // Dec 10 audit: checks the setting, not old wording
 { await t.click(".asBTabs button:has-text('Overview')"); const work = t.locator("label:has-text('show their work') input"); await work.waitFor({ timeout: 10000 }); if (await work.isChecked()) await work.uncheck(); check(!(await work.isChecked()), "show work turned off for this test (it answers without the pad)"); }   // Show work is on for new assignments since Dec 8; this test answers without the pad
 await t.screenshot({ path: OUT + "/fresh-2-builder.png", fullPage: true });
-await t.click(".asFoot button:has-text('Assign it')");
+await t.click(".asFootBtns button:has-text('Assign it')");
 await t.waitForSelector(".asCode, text=/\\b[1-9]\\d{5}\\b/", { timeout: 20000 }).catch(() => {});
 await t.waitForTimeout(1500);
 const asg = await fetch(EMU + "/teacher/" + uid + "/asg/index", { headers: H }).then((r) => r.json());
