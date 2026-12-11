@@ -110,7 +110,18 @@ function frame(extra) {
 function boardPad(f, prompt) { const p = padBox(prompt); p.classList.add("dfpad"); f.board.append(p); return p; }
 /** Dec 11 (Eddie: on some screens the choices took the panel and the problem was hard to see): long choices stack one to a
     row, short ones sit two to a row (css/do.css .dlong). */
-function fitChoices(box) { const ch = box && box.el.querySelector(".pachoices.mc"); if (ch && [...ch.querySelectorAll(".pacht")].some((t) => t.textContent.trim().length > 20)) ch.classList.add("dlong"); }
+function fitChoices(box) {
+    const ch = box && box.el.querySelector(".pachoices.mc"); if (!ch) return;
+    if ([...ch.querySelectorAll(".pacht")].some((t) => t.textContent.trim().length > 20)) ch.classList.add("dlong");
+    // On a short screen the choices may scroll in their own list: a "More choices" pill shows while any are out of sight,
+    // so no student misses C or D.
+    const more = btn("dmore", null, () => ch.scrollBy({ top: Math.max(40, ch.clientHeight * .8), behavior: "smooth" }));
+    more.innerHTML = ico("open"); more.append(el("span", null, "More choices")); more.hidden = true; ch.after(more);
+    const look = () => { more.hidden = !(ch.scrollHeight - ch.scrollTop - ch.clientHeight > 6); };
+    ch.addEventListener("scroll", look, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(look).observe(ch);
+    requestAnimationFrame(look);
+}
 /** The problem card hides to one line (the same words as Live notes) so nothing covers the work. */
 function foldBtn(f) {
     const b = iBtn("dffold", ST.foldQ ? "open" : "fold", ST.foldQ ? "Show problem" : "Hide", () => { ST.foldQ = !ST.foldQ; draw(); });
