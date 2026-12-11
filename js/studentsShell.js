@@ -27,7 +27,10 @@ const TABS = [
         ["fluency.html", "checks", "Fact Blitz", "Fact Blitz", "Timed fact checks the class plays at once"], ["fluency.html", "extra", "Accommodations", "Fact Blitz", "Extra time and other supports, per student"],
         ["work.html", "week", "Papers", "Papers", "Every scanned page, filed by week"], ["work.html", "in", "Bring in a stack", "Papers", "Drop a copier PDF; it splits by student"],
         ["work.html", "scan", "Collect scans", "Papers", "Students take pictures of their work"], ["work.html", "phone", "Scan with my phone", "Papers", "You scan each student's papers"]]],
-    ["grades", "Grades", "book", [["grades.html", "table", "Gradebook"], ["grades.html", "add", "Add scores"], ["assign.html", "table", "Assignment table"], ["data.html", "", "Class Data"], ["grades.html", "setup", "Setup"]]]
+    // Dec 11 (Eddie: "do the same menu grouping for the Grades tab"): 5 parts in 3 groups; Setup stands alone (no menu)
+    ["grades", "Grades", "book", [["grades.html", "table", "Gradebook", "Gradebook", "Every score for a period and nine weeks"], ["assign.html", "table", "Assignment table", "Gradebook", "Each assignment's scores, student by student"],
+        ["grades.html", "add", "Add scores", "Add scores", "Type in scores for a quiz, paper or project"], ["data.html", "", "Class Data", "Add scores", "Bring in results from Wayground, Blooket, DeltaMath, Magma"],
+        ["grades.html", "setup", "Setup", "Setup", ""]]]
 ];
 const ICON = {
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -203,6 +206,11 @@ export function mountStudentsShell(here) {
             const groups = []; parts.forEach((p) => { let g = groups.find((x) => x.k === p[3]); if (!g) groups.push(g = { k: p[3], parts: [] }); g.parts.push(p); });
             if (openG && !groups.some((g) => g.k === openG)) openG = "";
             groups.forEach((g) => {
+                if (g.parts.length === 1) {   // a group of one is a plain pill, no menu
+                    const [pg, pv] = g.parts[0], a = document.createElement("a"); a.href = href(pg, pv); a.textContent = g.k;
+                    if (isCur(g.parts[0])) a.setAttribute("aria-current", "page");
+                    goTo(a, pg, pv); sub.appendChild(a); return;
+                }
                 const on = g.parts.some(isCur), wrap = document.createElement("span"); wrap.className = "sxgp" + (on ? " on" : "");
                 const [pg, pv] = g.parts[0], a = document.createElement("a"); a.href = href(pg, pv); a.textContent = g.k;
                 if (on) a.setAttribute("aria-current", "page");
