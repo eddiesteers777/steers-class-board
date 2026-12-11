@@ -161,8 +161,9 @@ const iFix = +(await benFix.getAttribute(".dq", "data-i"));
 check(iFix === iB && flat(await benFix.textContent(".dq .dqt")) === flat(itB.q), "corrections show Ben the exact problem he missed");
 // corrections always ask for work on the pad: draw a few strokes first
 // Dec 10 (#15): real work = 4+ marks on 2+ lines, so write two short lines of strokes
+// Dec 11: work is drawn from the middle of the board; the problem card floats over its top-left
 { const cv = await benFix.$("canvas"); if (cv) { const b = await cv.boundingBox();
-  for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + 40 + g * 40, y = b.y + 40 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); }
+  for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + b.width / 2 + g * 40, y = b.y + 40 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); }
   await benFix.waitForTimeout(300); } }
 await pick(benFix, itB, true); await benFix.waitForSelector(".dfb");
 check(/Right!/.test(await benFix.textContent(".dfb")), "Ben fixes it: Right!");
@@ -198,7 +199,7 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   await benFix.waitForSelector(".dq[data-i]");
   const k2 = ((fixDef.fix.who || {})["5th|#1"] || { q: [kf] }).q[0], i2 = +(await benFix.getAttribute(".dq", "data-i")), it2 = C.itemAt(fixDef.skills[k2], i2);
   { const cv = await benFix.$("canvas"), b = await cv.boundingBox();
-    for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + 40 + g * 40, y = b.y + 200 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } }
+    for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + b.width / 2 + g * 40, y = b.y + 200 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } }
   if (await benFix.$(".pachoice")) await pick(benFix, it2, true); else { await benFix.fill(".dform input", String(it2.a)); await benFix.click(".dform button[type=submit]"); }
   await benFix.waitForSelector(".dfb", { timeout: 10000 });
   check(/Redone/.test(await benFix.textContent(".dfb")), "Ben redoes it: Redone (" + norm(await benFix.textContent(".dfb")).slice(0, 60) + ")");
@@ -216,7 +217,7 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   const norm = (x) => String(x || "").replace(/\s+/g, " ");
   let row = 0;
   const work = async () => { const cv = await benFix.$("canvas"), b = await cv.boundingBox(); row = (row + 2) % 6;
-    for (let r2 = 0; r2 < 2; r2++) for (let g = 0; g < 3; g++) { const x = b.x + 40 + g * 40, y = b.y + 40 + r2 * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } };
+    for (let r2 = 0; r2 < 2; r2++) for (let g = 0; g < 3; g++) { const x = b.x + b.width / 2 + g * 40, y = b.y + 40 + r2 * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } };
   const answer = async (right) => { await benFix.waitForSelector(".dq[data-i]"); const it = C.itemAt(fixDef.skills[k2], +(await benFix.getAttribute(".dq", "data-i")));
     await work(); if (await benFix.$(".pachoice")) await pick(benFix, it, right); else { await benFix.fill(".dform input", right ? String(it.a) : "999999"); await benFix.click(".dform button[type=submit]"); }
     await benFix.waitForSelector(".dfb", { timeout: 10000 }).catch(async (e) => { await benFix.screenshot({ path: OUT + "/stuck.png", fullPage: true }); console.log("STUCK: box=" + (it.b || C.boxOf(it)) + " a=" + it.a + " err=" + norm(await benFix.textContent(".pnote.err").catch(() => ""))); throw e; }); };

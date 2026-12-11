@@ -13,7 +13,7 @@ const pos = (e, x, y, w, h) => { e.style.left = IN(x); e.style.top = IN(y); if (
 
 let dict = null;
 /** A marker as an SVG (black border, the id's 5 x 5 code inside), the same drawing Card check prints. */
-function markerSvg(id, size) {
+export function markerSvg(id, size) {
     dict = dict || new AR.Dictionary(P.DICT);
     const n = dict.markSize, sz = n - 2, code = dict.codeList[id], NS = "http://www.w3.org/2000/svg";
     const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 " + n + " " + n); s.setAttribute("shape-rendering", "crispEdges"); s.setAttribute("class", "ppMk"); s.setAttribute("aria-hidden", "true");

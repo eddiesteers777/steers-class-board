@@ -25,6 +25,7 @@ async function ctx(vp, tag) {
 }
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
 const get = async (path) => { const j = await fetch(EMU + "/" + path, { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };
+const until = async (f, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await f(); if (v) return v; await new Promise((r) => setTimeout(r, 400)); } return null; };
 // Dec 11 (audit #1, Option B): this suite opens the same student on a second Chromebook on purpose. A name on two
 // Chromebooks waits for the teacher, so here the teacher says "Both are <name>" for every such name (as Eddie would);
 // tools/assign/samename-e2e.mjs checks the buttons themselves.
@@ -96,14 +97,15 @@ async function take(s, def, rights, turn) {
 }
 // Dec 10 (#15): pen helpers. A line of handwriting-like glyphs (short strokes about 30 px tall), a scribble, nothing else.
 async function pen(s, pts) { await s.mouse.move(pts[0][0], pts[0][1]); await s.mouse.down(); for (const [x, y] of pts.slice(1)) await s.mouse.move(x, y, { steps: 3 }); await s.mouse.up(); }
+// Dec 11: pens draw from the middle of the board; the problem card floats over its top-left (whiteboard first)
 async function writeLine(s, row, n) {
   const cv = await s.$("canvas"), b = await cv.boundingBox(), y = b.y + 40 + row * 70;
-  for (let g = 0; g < n; g++) { const x = b.x + 40 + g * 40; if (g % 2) await pen(s, [[x, y], [x + 12, y + 15], [x + 24, y + 30]]); else await pen(s, [[x + 12, y], [x + 12, y + 15], [x + 12, y + 30]]); }
+  for (let g = 0; g < n; g++) { const x = b.x + b.width / 2 + g * 40; if (g % 2) await pen(s, [[x, y], [x + 12, y + 15], [x + 24, y + 30]]); else await pen(s, [[x + 12, y], [x + 12, y + 15], [x + 12, y + 30]]); }
   await s.waitForTimeout(250);
 }
 async function scribble(s) {
   const cv = await s.$("canvas"), b = await cv.boundingBox(), pts = [];
-  for (let z = 0; z < 40; z++) pts.push([b.x + 300 + (z % 2) * 90, b.y + 60 + (z % 3) * 12]);
+  for (let z = 0; z < 40; z++) pts.push([b.x + b.width / 2 + (z % 2) * 90, b.y + 60 + (z % 3) * 12]);
   await pen(s, pts); await s.waitForTimeout(250);
 }
 const idOf = async (code, ni, done) => { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); const d = (L.documents || []).find((d) => { const v = unv({ mapValue: { fields: d.fields } }); return v.ni === ni && (done == null || !!v.done === done); }); return d ? d.name.split("/").pop() : ""; };
@@ -245,7 +247,7 @@ const cal = await student("Cal T.", T2.testE.code); await cal.waitForSelector(".
   } else if ((await cal.$$(".pachoice")).length) await cal.click(".pachoice >> nth=" + it.ch.indexOf(want)); else await cal.fill(".dform input", "999999");
   await cal.click(".dturn .pbtn"); await cal.waitForTimeout(800);
   const e = await txt(cal, "body"); ok("#11 Turn in asks for work first", /Show your thinking on the pad first/.test(e) && !/Turning it in|Turned in/.test(e), e.slice(0, 160));
-  const cv = await cal.$("canvas"); const bx = await cv.boundingBox(); await cal.mouse.move(bx.x + 60, bx.y + 60); await cal.mouse.down(); for (let z = 1; z <= 12; z++) await cal.mouse.move(bx.x + 60 + z * 15, bx.y + 60 + (z % 3) * 12); await cal.mouse.up(); await cal.waitForTimeout(300);
+  const cv = await cal.$("canvas"); const bx = await cv.boundingBox(); await cal.mouse.move(bx.x + bx.width / 2, bx.y + 60); await cal.mouse.down(); for (let z = 1; z <= 12; z++) await cal.mouse.move(bx.x + bx.width / 2 + z * 15, bx.y + 60 + (z % 3) * 12); await cal.mouse.up(); await cal.waitForTimeout(300);
   await cal.click(".dform button[type=submit]"); await cal.waitForTimeout(600);
 }
 // turn in while offline: pending, then slow, then goes through when back online
@@ -315,6 +317,10 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   const papBx = Object.assign({}, pap, { id: "papbx", code: "540540", title: "Bonus on paper",
     paper: { qs: [{ pts: 10, std: T1.def.skills[0].std }, { pts: 10, std: T1.def.skills[1].std }, { pts: 5, bx: 1 }], le: "lost" } });
   const papBxPub = C.publicDoc(papBx, names, uid);
+  // Dec 11 (Eddie): a test for picked students (Ava and Cal) and corrections made before the fix, with no pick
+  const pkTest = Object.assign({}, base, { id: "pk11", code: "550551", title: "Picked test", type: "test", pick: { "5th": [0, 2] } });
+  const pkFix = Object.assign({}, base, { id: "pkfix", code: "550550", title: "Picked test corrections", type: "fix", fix: { who: {}, test: "pk11" }, fixOf: "pk11", priv: 1 });
+  const pkFixPub = C.publicDoc(pkFix, names, uid);
   // Dec 10 audit #4: on the list, but their own doc hasn't reached this Chromebook (no teacher's page sends it here)
   const waitPub = C.publicDoc(Object.assign({}, oldFix, { id: "wait4", code: "530530", fix: { who: { "5th|#2": { q: [1], i: [0], n: [2], g: 0.5, of: 20, l: [10] } }, test: T1.testE.id, pv: { "5th|#2": 1 } } }), names, uid);
   await t.goto(BASE + "/__t.html?emu");
@@ -325,7 +331,8 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
       ix.list = ix.list.filter((m) => m.id !== d.id).concat([{ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: d.status, at: d.at, due: 0, n: d.skills.length }]); }
     await F.setDoc(F.doc(db, "teacher/" + uid + "/asg/index"), { list: ix.list, at: Date.now() });
     for (const [code, pub] of pubs) await F.setDoc(F.doc(db, "asg/" + code), pub);
-  }, { uid, defs: [oldFix, pap, papBx], pubs: [["510510", oldPub], ["520520", papPub], ["530530", waitPub], ["540540", papBxPub]] });
+  }, { uid, defs: [oldFix, pap, papBx, pkTest, pkFix], pubs: [["510510", oldPub], ["520520", papPub], ["530530", waitPub], ["540540", papBxPub], ["550550", pkFixPub]] });
+  ok("picked: before the fix, the old corrections list the whole class", JSON.stringify((await get("asg/550550")).names["5th"]) === JSON.stringify(["Ava R.", "Ben S.", "Cal T."]));
   ok("#10 setup: the old corrections' public doc has Ava's grade", ((await get("asg/510510")).fix.who["5th|#0"] || {}).g === 0.5);
   { const calW = await student("Cal T.", "530530"); await calW.waitForTimeout(1500);
     ok("audit #4: on the list without their own doc yet: 'getting your corrections ready', not 'nothing to correct'", /getting your corrections ready/.test(await txt(calW, "main")) && !/nothing to correct/i.test(await txt(calW, "main")), (await txt(calW, "main")).slice(0, 160));
@@ -357,6 +364,9 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   ok("audit #4: Ava's own doc has her list", !!(r1 && JSON.stringify([r1.q, r1.i, r1.n]) === JSON.stringify([[0], [0], [1]])), JSON.stringify(r1));
   ok("audit #4: the public doc no longer says which question Ava missed", pub1.fix.who["5th|#0"] === 1 && !("pv" in pub1.fix), JSON.stringify(pub1.fix));
   ok("#10 the move is marked done", d1 && d1.priv === 1);
+  { const pf = await until(async () => { const x = await get("teacher/" + uid + "/asg/a_pkfix"); return x && x.pick ? x : null; }, 15000), pp = await get("asg/550550");
+    ok("picked: the corrections now have the test's students", JSON.stringify(pf && pf.pick) === JSON.stringify({ "5th": [0, 2] }), JSON.stringify(pf && pf.pick));
+    ok("picked: the corrections' join page lists only Ava and Cal", JSON.stringify(pp.names["5th"]) === JSON.stringify(["Ava R.", "", "Cal T."]), JSON.stringify(pp.names)); }
   await ava10.waitForTimeout(1000);
   ok("#10 Ava still sees her test score after the move", /Your test: 50%/.test(await txt(ava10, "body")), (await txt(ava10, ".dfixline")));
   const ava10b = await student("Ava R.", "510510"); await ava10b.waitForTimeout(9000);   // a fresh device: the open Assign page sends her doc
