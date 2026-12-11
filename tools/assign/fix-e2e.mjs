@@ -57,15 +57,15 @@ const uid = await t.evaluate(async (email) => {
 }, email);
 async function build(shownNone, keepWork) {
 await t.goto(BASE + "/assign.html?emu&pack=calera");
-await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
-await t.click("#newBtn"); await t.waitForTimeout(500);
+await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(1500);
+await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')");   // Dec 11: the list has its own New button; the builder opens on Skills await t.waitForTimeout(500);
 await t.selectOption(".asWho select", "7th").catch((e) => say("class select: " + e.message.split("\n")[0]));
 await t.click(".asKind:has-text('Test')"); await t.waitForTimeout(400);
 const fixBox = t.locator("label:has-text('Corrections ready') input"); if (await fixBox.count() && !(await fixBox.isChecked())) await fixBox.check();
 const work = t.locator("label:has-text('show their work') input"); if (await work.count() && await work.isChecked() !== !!keepWork) { if (keepWork) await work.check(); else await work.uncheck(); }
 if (shownNone) { const sel = t.locator("label:has-text('Results shown') select").first(); say("results-shown select: " + (await sel.count())); const opts = await sel.locator("option").evaluateAll((o) => o.map((x) => x.value + "=" + x.textContent)); say("options " + opts.join(" | ")); await sel.selectOption("none"); await t.waitForTimeout(300); }
 for (const s of shownNone ? ["7.6"] : ["7.4", "7.5"]) { await t.waitForSelector(".asBRight .asStd:has-text('" + s + "') button:has-text('Add')", { timeout: 20000 }); await t.click(".asBRight .asStd:has-text('" + s + "') button:has-text('Add')"); await t.waitForTimeout(300); }
-await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(3000);
+await t.click(".asFootBtns button:has-text('Assign it')"); await t.waitForTimeout(3000);
 const idx = (await get("teacher/" + uid + "/asg/index")).list;
 const testE = idx.filter((x) => x.type === "test").sort((a, b) => (b.at || 0) - (a.at || 0)).find((x) => !BUILT.has(x.id)), fixE = idx.find((x) => x.type === "fix" && !BUILT.has(x.id));
 BUILT.add(testE.id); if (fixE) BUILT.add(fixE.id);
@@ -75,7 +75,7 @@ return { testE, fixE, def };
 }
 const BUILT = new Set();
 // students
-async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await s.goto(BASE + "/do.html?emu&c=" + code); await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')"); await s.waitForTimeout(1200); await sameStudent(uid); return s; }
+async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await s.goto(BASE + "/do.html?emu&c=" + code); await s.waitForSelector(".pname", { timeout: 30000 }).catch(async (e) => { console.log("DBG body: " + (await s.textContent("body")).replace(/\s+/g, " ").slice(0, 400) + " | " + logs.slice(-5).join(" | ")); throw e; }); await s.click(".pname:has-text('" + name + "')"); await s.waitForTimeout(1200); await sameStudent(uid); return s; }
 async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
 async function answer(s, it, right) {
   const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);
@@ -182,7 +182,7 @@ if (await sc.count()) {
   }
 }
 // teacher table flag
-await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(2500);
 await t.click(".asCard:has-text('7.4, 7.5 test'):not(:has-text('corrections')), a:text-is('7.4, 7.5 test'), button:text-is('7.4, 7.5 test')").catch((e) => say("open test: " + e.message.split("\n")[0])); await t.waitForTimeout(3000);
 const tt = await txt(t, "#out"); say("teacher table: " + tt.slice(300, 1400));
 ok("#1 heatmap flag", /Ava R\. 100% ⚑ 1 not counted/.test(tt));
@@ -192,7 +192,7 @@ ok("Ava 100% on the teacher table", /Ava R\.[^%]*100%/.test(tt));
 await t.screenshot({ path: OUT + "/teacher-flag.png", fullPage: true });
 // ---- #15: the teacher sees what went wrong and the work notes ----
 {
-  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(2500);
   await t.click(".asCard:has-text('7.4, 7.5 test corrections')").catch((e) => say("open corrections: " + e.message.split("\n")[0])); await t.waitForTimeout(3000);
   const wp = await txt(t, ".asWhyP"); ok("#15 corrections results show What went wrong", /1 student explained/.test(wp), wp.slice(0, 120));
   await t.click(".asWhyP summary").catch(() => {}); await t.waitForTimeout(300);
@@ -225,7 +225,7 @@ await t.screenshot({ path: OUT + "/teacher-flag.png", fullPage: true });
   const path = "teacher/" + uid + "/asg/a_" + T1.testE.id;
   const r = await fetch(EMU + "/" + path + "?updateMask.fieldPaths=ov", { method: "PATCH", headers: H, body: JSON.stringify({ fields: { ov: { mapValue: { fields: { "5th|#1": { mapValue: { fields: { "0": { integerValue: "10" } } } } } } } } }) });
   say("set ov: " + r.status);
-  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(2500);
   await t.click(".asCard:has-text('7.4, 7.5 test'):not(:has-text('corrections')), a:text-is('7.4, 7.5 test'), button:text-is('7.4, 7.5 test')").catch(() => {}); await t.waitForTimeout(9000);
   const benId = await idOf(T1.testE.code, 1, true), fr = await get("asg/" + T1.def.fixCode + "/r/" + benId), fd = await get(path.replace(T1.testE.id, T1.fixE.id));
   ok("#4 Ben's corrections list is empty after full credit by hand", fr && Array.isArray(fr.q) && fr.q.length === 0, "doc q=" + JSON.stringify(fr && fr.q) + ", who=" + JSON.stringify(((fd.fix || {}).who || {})["5th|#1"] || null));
@@ -287,10 +287,10 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
 }
 // ---- #9: live controls still drive a period (End -> "Class is over"); cross-period rules are in live.test.mjs ----
 {
-  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
-  await t.click(".asCard:has-text('" + T2.testE.code + "')").catch((e) => say("open T2: " + e.message.split("\n")[0])); await t.waitForTimeout(2500);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.click(".asCardW:has-text('" + T2.testE.code + "') .asCard").catch((e) => say("open T2: " + e.message.split("\n")[0])); await t.waitForTimeout(2500);
   say("opened: " + (await txt(t, "#out h2, #out h1, .asDetHead")).slice(0, 80) + " | cards: " + (await t.$$eval(".asCard", (n) => n.map((x) => x.textContent.replace(/\s+/g, " ").slice(0, 40)))).join(" / "));
-  const run = t.locator("button:has-text('Run live with')"); ok("#9 live bar shows", (await run.count()) > 0);
+  const run = t.locator("button:has-text('Run live')"); ok("#9 live bar shows", (await run.count()) > 0);
   if (await run.count()) {
     await run.first().click(); await t.waitForTimeout(1500); await t.click(".asLive button:has-text('▶ Start')"); await t.waitForTimeout(1500); await t.click(".asLive button:has-text('■ End')"); await t.waitForTimeout(3000);
     say("live bar: " + (await txt(t, ".asLive")).slice(0, 200));
@@ -356,7 +356,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
     ok("bonus paper: Ben's 17 of 20 gives 85%", /Your test: 85%/.test(await txt(benB, "body")), (await txt(benB, "main")).slice(0, 300));
     await benB.close(); }
   // the teacher opens Assign: the old corrections move
-  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(8000);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(8000);
   const avaId = await idOf("510510", 0), pub1 = await get("asg/510510"), r1 = await get("asg/510510/r/" + avaId), d1 = await get("teacher/" + uid + "/asg/a_old10");
   ok("#10 Ava's own doc has her test grade", !!(r1 && r1.g === 0.5 && r1.of === 20), JSON.stringify(r1));
   ok("#10 the public doc no longer has anyone's grade", !/"(g|of|l)":/.test(JSON.stringify(pub1.fix)), JSON.stringify(pub1.fix.who));
@@ -384,7 +384,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   ok("#10 paper: the fix is in Cal's own doc", JSON.stringify(r2 && r2.pov) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(r2));
   ok("#10 paper: the public doc has no teacher fixes", JSON.stringify(pub2.paper.pov) === "{}", JSON.stringify(pub2.paper.pov));
   { // bonus Phase 2, the teacher's side: Ben's typed numbers and the builder's Bonus box
-    await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(4000);
+    await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(4000);
     await t.click(".asCard:has-text('Bonus on paper')"); await t.waitForTimeout(2500);
     await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);
     await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch((e) => say("Ben row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
