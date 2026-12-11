@@ -121,3 +121,23 @@ console.log("stack tests passed");
     assert.equal(h.groups[0].name, ""); assert.deepEqual(h.groups[0].papers.map((p) => p.pick), ["a", "+ previous", "+ previous", "+ previous"]);
     console.log("hand sort tests passed");
 }
+
+// ---------- a pasted sort list ----------
+{
+    const roster = ["Ava R.", "Ben T.", "Cy L.", "Cy M.", "Dee M."];
+    const text = ["# 1st period", "1-2; Ava R.; Study guide", "3; ava; Bellringer", "4-5; skip", "6,7; Ben T.; Bellringer", "8; Ben; Study Guide", "9; Cy; Bellringer", "10; Zed Q.; Bellringer", "11; Dee M.;", "40; Dee M.; Notes", "12; Dee M.; Speed dating"].join("\n");
+    const r = S.parseSortList(text, roster, ["Study guide"], 14);
+    assert.deepEqual(r.titles, ["Study guide", "Bellringer", "Speed dating"]);
+    assert.deepEqual(r.starts, [0, 5, 11]);
+    assert.deepEqual(r.namesAt, { 0: "Ava R.", 5: "Ben T.", 11: "Dee M." });
+    assert.deepEqual(r.picks, { 0: "study-guide", 1: S.SAME, 2: "bellringer", 3: S.SKIP, 4: S.SKIP, 5: "bellringer", 6: S.SAME, 7: "study-guide", 11: "speed-dating" });
+    assert.deepEqual(r.errors.map((e) => e.n + ":" + e.why), ["7:two on the roster: Cy L., Cy M.", "8:no roster match", "9:no paper", "10:pages"]);
+    // into the hand sort: Ava 2 papers, the skipped pages with her, Ben 2 papers, pages 9-11 unpicked, Dee 1 paper
+    const run = S.handRun("1st", "2026-12-11", r.titles, roster);
+    const h = S.handSort({ pages: 14, starts: r.starts, names: { 0: "Ava R.", 1: "Ben T.", 2: "Dee M." }, picks: r.picks, roster, run, guess: false });
+    assert.deepEqual(h.groups.map((g) => g.name + ":" + g.pages.length), ["Ava R.:5", "Ben T.:6", "Dee M.:3"]);
+    const g = S.grid(h.copies, [run]);
+    assert.deepEqual(g[0].rows.map((x) => x.name + ":" + x.cells.map((c) => c.n).join("")), ["Ava R.:110", "Ben T.:110", "Cy L.:000", "Cy M.:000", "Dee M.:001"]);
+    assert.equal(S.toPick(h.copies).length, 3 + 2, "pages 9-11 and Dee's pages 13-14");
+    console.log("sort list tests passed");
+}

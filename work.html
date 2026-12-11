@@ -153,6 +153,12 @@
                 <li>Pick which paper each page is. A back side or second page is <b>Same paper, next page</b>.</li>
                 <li>Then <b>Check the table</b>, and file.</li>
             </ul>
+            <details class="wk-paste" id="hPasteBox">
+                <summary>Paste a sort list (from Claude, or typed)</summary>
+                <p class="wk-help">One line per paper: pages; student; paper. For example <code>1-2; Ava R.; Study guide</code>, or <code>55-56; skip</code> for a page that isn't one of the papers. It fills in the marks and picks below; check them, then Check the table.</p>
+                <textarea id="hList" rows="6" placeholder="1-2; Ava R.; Study guide&#10;3-4; Ava R.; Bellringer&#10;5-6; skip"></textarea>
+                <div class="rowx"><button class="btn" id="hFill" type="button">Fill in</button><span class="count2" id="hListNote" role="status"></span></div>
+            </details>
             <div class="wk-mflags" id="hFlags"></div>
             <div id="hGroups" class="wk-hgroups"></div>
             <div class="rowx wk-mgo"><button class="btn go" id="hGo" type="button">Check the table</button><span class="count2" id="hNote" role="status"></span></div>
@@ -231,6 +237,6 @@
     <datalist id="names"></datalist>
     <datalist id="titles"></datalist>
     <datalist id="stds"></datalist>
-    <script type="module" src="js/workPage.js?v=27"></script>
+    <script type="module" src="js/workPage.js?v=28"></script>
 </body>
 </html>
