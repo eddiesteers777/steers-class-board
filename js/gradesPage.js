@@ -7,7 +7,7 @@
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=7";
+import * as G from "./gradeCore.js?v=8";
 import { shortNames } from "./vaultCore.js?v=79";
 import { buildProgress, BAND_WORD } from "./progress.js?v=6";
 import { lineChart } from "./charts.js?v=1";
@@ -189,8 +189,9 @@ export async function mountGrades() {
         else {
             b.append(el("b", null, c.before != null ? G.pct(c.before) + " → " + G.pct(c.f) : G.pct(c.f)));
             const sm = c.edited ? "typed in" : c.c != null ? G.pct(c.c) + " done" : item.src.k === "hand" ? round2(c.f * item.pts) + "/" + item.pts : "";
-            if (sm) b.append(el("small", null, sm));
-            label.push(G.pct(c.f) + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
+            const bx = !c.edited && c.bx > 0 ? c.bx : 0;   // Dec 11: bonus points in this grade, so a 100% shows where it came from
+            if (sm || bx) b.append(el("small", null, (bx ? "+" + bx + " bonus" + (sm ? " · " : "") : "") + sm));
+            label.push(G.pct(c.f) + (bx ? " with " + bx + " bonus points" : "") + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
         }
         if (c && c.n) b.title = c.n;
         b.setAttribute("aria-label", item.title + ": " + label.join(", "));
@@ -261,7 +262,7 @@ export async function mountGrades() {
         roster.forEach((s, i) => {
             const k = G.keyOf(S.period, s), row = el("div", "gbEntry"), c = cells.get(i), l = linked.get(i);
             const nm = el("div", "gbENm"); nm.append(el("b", null, s));
-            if (l && l.f != null) nm.append(el("small", null, (it.src.k === "asg" ? "Assignment: " : "Class Data: ") + (l.before != null ? G.pct(l.before) + " → " : "") + G.pct(l.f) + (l.c != null ? " · " + G.pct(l.c) + " done" : "")));
+            if (l && l.f != null) nm.append(el("small", null, (it.src.k === "asg" ? "Assignment: " : "Class Data: ") + (l.before != null ? G.pct(l.before) + " → " : "") + G.pct(l.f) + (l.bx > 0 ? " · +" + l.bx + " bonus" : "") + (l.c != null ? " · " + G.pct(l.c) + " done" : "")));
             else if (it.src.k !== "hand") nm.append(el("small", null, it.src.k === "asg" ? "Not started" : "No score in the set"));
             const box = el("input", "gbIn"); box.inputMode = "decimal"; box.autocomplete = "off"; box.dataset.k = s; box.setAttribute("aria-label", "Points for " + s + " out of " + it.pts);
             const h = hand.sc[k] || {}; box.value = h.p != null ? h.p : ""; box.placeholder = l && l.f != null ? String(round2(l.f * it.pts)) : "";

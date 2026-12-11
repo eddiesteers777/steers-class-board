@@ -195,8 +195,9 @@
 .asAtt{grid-template-columns:150px minmax(0,1fr) auto auto auto auto}
 /* Dec 5: corrections for a paper test */
 .asPaperTop{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.asPaperQs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
-.asPaperQ{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface,#fff)}
+.asPaperQs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.asPaperQ{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;padding:8px 10px;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface,#fff)}
+.asPaperQ .asPaperBxNote{font-size:.8rem;color:var(--k-ok-ink,#11703A);font-weight:600}
 .asPaperQ select{font:inherit;font-size:.82rem;padding:4px 6px;border-radius:8px;border:1px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink);max-width:11rem}
 .asPaperEntry{padding:8px 10px;border-radius:10px;background:var(--c-surface,#fff);display:flex;flex-direction:column;gap:6px}
 .asPaperFix{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}
@@ -560,6 +561,7 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
   .asPrSub{margin:0 0 12pt;color:#444;font-size:10pt}
   .asPrQs{padding-left:24pt;margin:0}
   .asPrQ{margin:0 0 22pt;break-inside:avoid;page-break-inside:avoid}
+  .asPrBx{font-size:10pt}
   .asPrint:not(.key) .asPrQ{min-height:1.5in;margin-bottom:10pt}
   .asPrint.key .asPrQ{margin:0 0 6pt}
   .asPrCh{margin:6pt 0 0;padding-left:20pt}
@@ -596,6 +598,7 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
   .ppQ{border-top:1px solid #9a9a9a}
   .ppQ>*{position:absolute}
   .ppNum{font-size:12pt;font-weight:800}
+  .ppBonus{font-size:6.5pt;font-weight:700;line-height:1.15;color:#222;white-space:pre-line}
   .ppBub{display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:1.2px solid #222;border-radius:50%;font-style:normal;font-size:7.5pt;font-weight:600;color:#b4b4b4;background:#fff}
   .ppBub svg{width:62%;height:62%;color:#b4b4b4}
   .ppTeach{font-size:7pt;color:#555;text-align:center}
@@ -699,3 +702,4 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asMini.asBonus{gap:6px;cursor:pointer}
 .asMini.asBonus input{width:20px;min-height:20px;height:20px;padding:0;accent-color:#11703A}
 .asQTag.asQBonus{color:var(--k-ok-ink,#11703A);border-color:currentColor}
+.asBxNote{color:var(--k-ok-ink,#11703A);font-weight:700}

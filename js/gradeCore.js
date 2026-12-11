@@ -95,7 +95,7 @@ export function cellsFor(item, per, roster, ctx) {
         ((d && d.res && d.res.rows) || []).filter((r) => r && r.per === per && r.s).forEach((r) => {
             const i = r.ni >= 0 && r.ni < roster.length ? r.ni : matchRoster(r.nm, roster); if (i < 0) return;
             const cell = at(i), g = r.fx != null ? r.fx : r.g;
-            cell.f = clamp01(+g || 0); cell.c = r.c == null ? null : clamp01(+r.c); cell.before = r.fx != null && r.fx > r.g ? clamp01(+r.g) : null; cell.by = "asg";
+            cell.f = clamp01(+g || 0); cell.c = r.c == null ? null : clamp01(+r.c); cell.before = r.fx != null && r.fx > r.g ? clamp01(+r.g) : null; cell.by = "asg"; cell.bx = +r.bx > 0 ? +r.bx : 0;   // Dec 11: bonus points in the grade
         });
     } else if (src.k === "data") {
         const imp = ctx.imports && ctx.imports.get((src.ids || {})[per]);
@@ -113,7 +113,7 @@ export function cellsFor(item, per, roster, ctx) {
         const bar = k.indexOf("|"); if (bar < 0 || k.slice(0, bar) !== per || !h) return;
         const name = k.slice(bar + 1), i = roster.indexOf(name) >= 0 ? roster.indexOf(name) : matchRoster(name, roster); if (i < 0) return;
         const cell = at(i), p = h.p == null || h.p === "" ? null : +h.p;
-        if (p != null && isFinite(p)) { if (cell.by && cell.by !== "hand") cell.edited = true; cell.f = item.pts > 0 ? Math.max(0, p / item.pts) : null; cell.by = "hand"; cell.before = null; }
+        if (p != null && isFinite(p)) { if (cell.by && cell.by !== "hand") cell.edited = true; cell.f = item.pts > 0 ? Math.max(0, p / item.pts) : null; cell.by = "hand"; cell.before = null; cell.bx = 0; }
         if (h.x === "m" || h.x === "ex") cell.x = h.x;
         if (h.n) cell.n = String(h.n).slice(0, 200);
     });

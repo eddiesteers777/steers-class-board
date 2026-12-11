@@ -259,7 +259,7 @@ export function publicDoc(def, names, owner) {
         skills: (def.skills || []).map((sk) => skillPub(def, sk, keyed)),
         fix: def.type === "fix" ? (ahead ? { auto: 1, test: def.fix.test || "" } : noAnswers(def.fix || {})) : null,
         fx: isTest(def.type) && def.fixCode ? String(def.fixCode) : "",
-        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => ({ pts: +q.pts || 0, std: q.std || "", k: paperSkill(def, q) })), le: def.paper.le === "earned" ? "earned" : "lost", pov: {} } : null,   // Dec 10 (#10): the teacher's fixes go to each student's own doc (privDoc)
+        paper: isPaper(def) ? { qs: def.paper.qs.map((q) => Object.assign({ pts: +q.pts || 0, std: q.std || "", k: q.bx ? -1 : paperSkill(def, q) }, q.bx ? { bx: 1 } : {})), le: def.paper.le === "earned" ? "earned" : "lost", pov: {} } : null,   // Dec 10 (#10): the teacher's fixes go to each student's own doc (privDoc)
         fq: isTest(def.type) ? freshQuestions(def, names) : null,
         at: Date.now(),
     };
@@ -648,22 +648,26 @@ export function liveWho(old, cur, rows) {
    of a student's entry). The student's numbers live in their entry's ans: t (score) and q0, q1, … */
 export const isPaper = (def) => !!(def && def.type === "fix" && def.paper && Array.isArray(def.paper.qs));
 export const fixAdd = (def) => Math.max(0, Math.min(10, Math.round(+((def && def.opts) || {}).fixAdd || 0)));
-export const paperTotal = (def) => (def.paper.qs || []).reduce((s, q) => s + Math.max(0, +q.pts || 0), 0);
+/* Dec 11 (Eddie, bonus Phase 2): a paper question can be a bonus (q.bx). Its points aren't in the total, the score may go
+   past the total by what the student earned on it, the test grade stops at 100%, and it is never corrected. */
+export const paperTotal = (def) => (def.paper.qs || []).reduce((s, q) => s + (q.bx ? 0 : Math.max(0, +q.pts || 0)), 0);
+export const paperBonus = (def) => (def.paper.qs || []).reduce((s, q) => s + (q.bx ? Math.max(0, +q.pts || 0) : 0), 0);
 /** Which skill a paper question's standard practices (-1 when none). */
 export const paperSkill = (def, q) => (def.skills || []).findIndex((sk) => sk.std && sk.std === q.std);
 const numOf = (v) => { const t = String(v == null ? "" : v).trim(); return t === "" || !Number.isFinite(+t) ? null : +t; };
 /** Check a student's numbers. vals are points lost (or earned, by def.paper.le) per question. */
 export function paperCheck(def, score, vals) {
-    const qs = def.paper.qs || [], total = paperTotal(def), earned = def.paper.le === "earned", lost = [];
-    const sc = numOf(score); if (sc == null || sc < 0 || sc > total) return { ok: false, err: "score", lost: [] };
+    const qs = def.paper.qs || [], total = paperTotal(def), bonus = paperBonus(def), earned = def.paper.le === "earned", lost = [];
+    const sc = numOf(score); if (sc == null || sc < 0 || sc > total + bonus) return { ok: false, err: "score", lost: [] };
+    let left = total;
     for (let j = 0; j < qs.length; j++) {
         const v = numOf((vals || [])[j]), pts = Math.max(0, +qs[j].pts || 0);
         if (v == null || v < 0 || v > pts) return { ok: false, err: "q", at: j, lost: [] };
-        lost.push(earned ? pts - v : v);
+        const l = earned ? pts - v : v;
+        if (qs[j].bx) { left += pts - l; lost.push(0); } else { left -= l; lost.push(l); }   // a bonus adds what was earned; nothing on it is "lost"
     }
-    const left = total - lost.reduce((a, b) => a + b, 0);
     if (Math.abs(left - sc) > 0.01) return { ok: false, err: "total", lost, left };
-    return { ok: true, err: "", lost, score: sc, total, T: total ? sc / total : 0 };
+    return { ok: true, err: "", lost, score: sc, total, T: total ? Math.min(1, sc / total) : 0 };
 }
 /** A student's entry: the teacher's fix if there is one, else what they typed. */
 export function paperEntry(def, r) {
@@ -774,7 +778,7 @@ export function resultDoc(def, r, rel, now = Date.now()) {
    who tried it got it (Magma's "Discussion opportunity"). The class average is the average grade of students who started. */
 export function heatmap(def, scored, names) {
     const test = isTest(def.type), fix = def.type === "fix";
-    const cols = def.skills.map((sk, k) => ({ k, label: test || (fix && !isPaper(def)) ? "Q" + (k + 1) : sk.name, std: sk.std || "", tried: 0, good: 0 }));
+    const cols = def.skills.map((sk, k) => Object.assign({ k, label: test || (fix && !isPaper(def)) ? "Q" + (k + 1) : sk.name, std: sk.std || "", tried: 0, good: 0 }, test && isBonus(sk) ? { bx: 1 } : {}));   // Dec 11: bx marks a bonus question
     const cell = (r, k) => {
         if (!r || !r.started) return { c: "e" };
         if (test) { const x = r.parts[k]; if (!x || !x.y) return { c: "e" }; return x.ov ? { c: x.pts >= x.w ? "g" : x.pts > 0 ? "o" : "r", pts: x.pts, w: x.w } : { c: x.ok ? "g" : "r", n: x.ok ? 0 : 1 }; }
@@ -786,7 +790,7 @@ export function heatmap(def, scored, names) {
     const rows = [];
     Object.entries(names || {}).forEach(([per, list]) => (list || []).forEach((nm, ni) => { if (!nm) return; const r = scored.find((y) => y.per === per && y.ni === ni); rows.push({ per, ni, nm, r }); }));
     scored.filter((r) => r.ni < 0 && r.started).forEach((r) => rows.push({ per: r.per, ni: -1, nm: r.nm, r }));
-    rows.forEach((row) => { row.cells = cols.map((c) => cell(row.r, c.k)); row.g = row.r && row.r.started ? (row.r.withFix != null ? row.r.withFix : row.r.grade) : null; });
+    rows.forEach((row) => { row.cells = cols.map((c) => cell(row.r, c.k)); row.g = row.r && row.r.started ? (row.r.withFix != null ? row.r.withFix : row.r.grade) : null; row.bx = test && row.g != null ? +row.r.bonus || 0 : 0; });
     cols.forEach((c, j) => { rows.forEach((row) => { const x = row.cells[j]; if (x.c === "e" || x.c === "x") return; c.tried++; if (x.c === "g" || x.c === "o") c.good++; }); c.pct = c.tried ? c.good / c.tried : null; c.ace = c.tried > 0 && c.good === c.tried; });
     const gs = rows.filter((x) => x.g != null).map((x) => x.g);
     return { cols, rows, avg: gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : null };
@@ -904,7 +908,7 @@ export function gradeTable(list, roster) {
     const rows = names.concat(extra).map((s, idx) => ({ s, cells: list.map((x) => {
         const r = x.rows.find((y) => (idx < names.length ? y.ni === idx : y.ni < 0 && y.nm === s));
         if (!r || !r.started) return null;
-        return { g: r.withFix != null ? r.withFix : r.grade, c: r.complete, before: r.withFix != null ? r.grade : null };
+        return { g: r.withFix != null ? r.withFix : r.grade, c: r.complete, before: r.withFix != null ? r.grade : null, bx: +r.bonus || 0 };   // Dec 11: bonus points in the grade
     }) }));
     // Dec 5 (spec 1.3 Grade Table): each student's Avg across assignments, and the class average for each assignment
     const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);

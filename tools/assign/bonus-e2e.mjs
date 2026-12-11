@@ -117,10 +117,28 @@ const rowTxt = async (n) => txt(t, "tr:has(td.asNm:has-text('" + n + "'))");
 check(/100%/.test(await rowTxt("Ava R.")) && !/150%/.test(await rowTxt("Ava R.")), "teacher: Ava 100% — " + (await rowTxt("Ava R.")).slice(0, 50));
 check(/50%/.test(await rowTxt("Ben S.")), "teacher: Ben 50% — " + (await rowTxt("Ben S.")).slice(0, 50));
 check(/100%/.test(await rowTxt("Cal T.")), "teacher: Cal 100%");
+check(/\+5 bonus/.test(await rowTxt("Ava R.")) && /\+5 bonus/.test(await rowTxt("Ben S.")) && !/bonus/.test(await rowTxt("Cal T.")), "teacher: +5 bonus beside Ava and Ben, not Cal");
+check(/Q2 bonus/.test(await txt(t, "thead")), "teacher: the Q2 column says bonus");
 await t.screenshot({ path: OUT + "/bonus-3-teacher.png", fullPage: true });
 const d2 = await until(async () => { const x = await get("teacher/" + uid + "/asg/a_" + meta.id); return x && x.res && (x.res.rows || []).length >= 3 ? x : null; });
 const g = (ni) => ((d2.res.rows || []).find((r) => r.ni === ni) || {}).g;
+const bxOf = (ni) => ((d2.res.rows || []).find((r) => r.ni === ni) || {}).bx;
+check(bxOf(0) === 5 && bxOf(1) === 5 && bxOf(2) === undefined, "the Gradebook gets the bonus points: Ava 5, Ben 5, Cal none — " + JSON.stringify([bxOf(0), bxOf(1), bxOf(2)]));
 check(g(0) === 1 && g(1) === 0.5 && g(2) === 1, "the Gradebook's numbers: Ava 1, Ben 0.5, Cal 1 — " + JSON.stringify([g(0), g(1), g(2)]));
+
+// --- Phase 2: the Gradebook shows where a 100% came from ---
+await t.goto(BASE + "/grades.html?emu"); await t.waitForSelector("#periodTabs button[data-k='5th']", { state: "attached", timeout: 30000 }); await t.waitForTimeout(2500);
+await t.screenshot({ path: OUT + "/bonus-4a-gradebook-open.png" });
+const tap = (sel) => t.evaluate((q) => document.querySelector(q).click(), sel);   // the period list is a menu on this page
+await tap("#periodTabs button[data-k='5th']"); await t.waitForTimeout(600); await tap("#views button[data-v=add]"); await t.waitForTimeout(800);
+await t.screenshot({ path: OUT + "/bonus-4b-gradebook-add.png", fullPage: true });
+await t.click(".gbCand button:has-text('Add')", { timeout: 8000 }); await t.waitForTimeout(1500);
+await tap("#views button[data-v=table]"); await t.waitForTimeout(2500);
+const gbRow = async (n) => txt(t, "tr:has-text('" + n + "')");
+check(/\+5 bonus/.test(await gbRow("Ava R.")) && /100%/.test(await gbRow("Ava R.")), "Gradebook: Ava 100% with +5 bonus — " + (await gbRow("Ava R.")).slice(0, 80));
+check(/\+5 bonus/.test(await gbRow("Ben S.")) && /50%/.test(await gbRow("Ben S.")), "Gradebook: Ben 50% with +5 bonus — " + (await gbRow("Ben S.")).slice(0, 80));
+check(!/bonus/.test(await gbRow("Cal T.")), "Gradebook: no bonus note for Cal");
+await t.screenshot({ path: OUT + "/bonus-4-gradebook.png", fullPage: true });
 
 check(logs.length === 0, "no page errors" + (logs.length ? ": " + logs.slice(0, 4).join(" | ") : ""));
 await browser.close();

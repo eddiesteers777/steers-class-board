@@ -311,6 +311,10 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   const pap = Object.assign({}, base, { id: "pap10", code: "520520", title: "Paper corrections", type: "fix", fix: { who: {} },
     paper: { qs: [{ pts: 10, std: T1.def.skills[0].std }, { pts: 10, std: T1.def.skills[1].std }], le: "lost" } });
   const papPub = C.publicDoc(pap, names, uid);
+  // Dec 11 (bonus Phase 2): a paper test with a 5-point bonus question (20 regular points + 5 bonus)
+  const papBx = Object.assign({}, pap, { id: "papbx", code: "540540", title: "Bonus on paper",
+    paper: { qs: [{ pts: 10, std: T1.def.skills[0].std }, { pts: 10, std: T1.def.skills[1].std }, { pts: 5, bx: 1 }], le: "lost" } });
+  const papBxPub = C.publicDoc(papBx, names, uid);
   // Dec 10 audit #4: on the list, but their own doc hasn't reached this Chromebook (no teacher's page sends it here)
   const waitPub = C.publicDoc(Object.assign({}, oldFix, { id: "wait4", code: "530530", fix: { who: { "5th|#2": { q: [1], i: [0], n: [2], g: 0.5, of: 20, l: [10] } }, test: T1.testE.id, pv: { "5th|#2": 1 } } }), names, uid);
   await t.goto(BASE + "/__t.html?emu");
@@ -321,7 +325,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
       ix.list = ix.list.filter((m) => m.id !== d.id).concat([{ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: d.status, at: d.at, due: 0, n: d.skills.length }]); }
     await F.setDoc(F.doc(db, "teacher/" + uid + "/asg/index"), { list: ix.list, at: Date.now() });
     for (const [code, pub] of pubs) await F.setDoc(F.doc(db, "asg/" + code), pub);
-  }, { uid, defs: [oldFix, pap], pubs: [["510510", oldPub], ["520520", papPub], ["530530", waitPub]] });
+  }, { uid, defs: [oldFix, pap, papBx], pubs: [["510510", oldPub], ["520520", papPub], ["530530", waitPub], ["540540", papBxPub]] });
   ok("#10 setup: the old corrections' public doc has Ava's grade", ((await get("asg/510510")).fix.who["5th|#0"] || {}).g === 0.5);
   { const calW = await student("Cal T.", "530530"); await calW.waitForTimeout(1500);
     ok("audit #4: on the list without their own doc yet: 'getting your corrections ready', not 'nothing to correct'", /getting your corrections ready/.test(await txt(calW, "main")) && !/nothing to correct/i.test(await txt(calW, "main")), (await txt(calW, "main")).slice(0, 160));
@@ -334,6 +338,16 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   { const ci = cal10.locator(".dpaper input"); await ci.nth(0).fill("15"); await ci.nth(1).fill("5"); await ci.nth(2).fill("0");
     await cal10.click(".dpaper button[type=submit]"); await cal10.waitForTimeout(1200); }
   ok("#10 paper: Cal's own numbers give 75%", /Your test: 75%/.test(await txt(cal10, "body")), await txt(cal10, ".dfixline"));
+  { // bonus Phase 2: Ben lost 4 and 2, and 2 of the 5 bonus points: 20 − 6 + 3 = 17 → 85%
+    const benB = await student("Ben S.", "540540"); await benB.waitForTimeout(1500); const bt = await txt(benB, "main");
+    ok("bonus paper: Ben's form says out of 20, plus any bonus, and marks Question 3 Bonus", /out of 20, plus any bonus points/.test(bt) && /Question 3 · Bonus · 5 pts/.test(bt), bt.slice(0, 300));
+    const bi = benB.locator(".dpaper input"); await bi.nth(0).fill("19"); await bi.nth(1).fill("4"); await bi.nth(2).fill("2"); await bi.nth(3).fill("2");
+    await benB.click(".dpaper button[type=submit]"); await benB.waitForTimeout(800);
+    ok("bonus paper: 19 doesn't add up (the numbers give 17)", /give a score of 17, not 19/.test(await txt(benB, "main")), (await txt(benB, "main")).slice(0, 300));
+    ok("bonus paper: after 'doesn't add up' his numbers stay in the boxes", JSON.stringify(await bi.evaluateAll((l) => l.map((x) => x.value))) === JSON.stringify(["19", "4", "2", "2"]), JSON.stringify(await bi.evaluateAll((l) => l.map((x) => x.value))));
+    await bi.nth(0).fill("17"); await benB.click(".dpaper button[type=submit]"); await benB.waitForTimeout(1500);
+    ok("bonus paper: Ben's 17 of 20 gives 85%", /Your test: 85%/.test(await txt(benB, "body")), (await txt(benB, "main")).slice(0, 300));
+    await benB.close(); }
   // the teacher opens Assign: the old corrections move
   await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(8000);
   const avaId = await idOf("510510", 0), pub1 = await get("asg/510510"), r1 = await get("asg/510510/r/" + avaId), d1 = await get("teacher/" + uid + "/asg/a_old10");
@@ -359,6 +373,19 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   ok("#10 paper: the teacher's fix is saved on the teacher's copy", JSON.stringify((d2.pov || {})["5th|#2"]) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(d2.pov));
   ok("#10 paper: the fix is in Cal's own doc", JSON.stringify(r2 && r2.pov) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(r2));
   ok("#10 paper: the public doc has no teacher fixes", JSON.stringify(pub2.paper.pov) === "{}", JSON.stringify(pub2.paper.pov));
+  { // bonus Phase 2, the teacher's side: Ben's typed numbers and the builder's Bonus box
+    await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(4000);
+    await t.click(".asCard:has-text('Bonus on paper')"); await t.waitForTimeout(2500);
+    await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);
+    await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch((e) => say("Ben row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
+    const pe = await txt(t, ".asPaperEntry");
+    ok("bonus paper: the teacher sees Ben's 17 of 20 (+5 bonus possible) (85%) and a Q3 bonus box", /Test score 17 of 20 \(\+5 bonus possible\) \(85%\)/.test(pe) && /Q3 bonus lost/.test(pe), pe.slice(0, 200));
+    await t.click("button:has-text('Edit')"); await t.waitForTimeout(1500);
+    const rows = t.locator(".asPaperQ"), bx = await rows.evaluateAll((l) => l.map((r) => !!(r.querySelector(".asBonus input") || {}).checked));
+    ok("bonus paper: the builder's Bonus box is ticked on Q3 only", JSON.stringify(bx) === JSON.stringify([false, false, true]), JSON.stringify(bx));
+    ok("bonus paper: the builder says 20 points + 5 bonus (not corrected)", /20 points in all \+ 5 bonus \(not corrected\)/.test(await txt(t, ".asPaper")), (await txt(t, ".asPaper")).slice(-300));
+    await t.screenshot({ path: OUT + "/bonus-paper-builder.png", fullPage: true });
+  }
   await cal10.waitForTimeout(1500);
   const cb = await txt(cal10, "body");
   ok("#10 paper: Cal's page uses the teacher's fix", /Your test: 50%/.test(cb) && cb.includes(T1.def.skills[0].std), (await txt(cal10, "main")).slice(0, 200));

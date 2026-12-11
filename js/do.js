@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=42";
+import * as C from "./assignCore.js?v=43";
 import * as SN from "./sameName.js?v=1";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
@@ -364,24 +364,26 @@ function homeCard() {
 /** Dec 5: corrections for a paper test start here. The student copies their score and the points from their paper;
     the numbers must add up before the corrections open. */
 function paperCard() {
-    const A = ST.A, c = card("wide"), qs = A.paper.qs, earned = A.paper.le === "earned", total = qs.reduce((s, q) => s + (+q.pts || 0), 0);
+    const A = ST.A, c = card("wide"), qs = A.paper.qs, earned = A.paper.le === "earned", total = C.paperTotal(A), bxT = C.paperBonus(A);   // Dec 11: bonus questions aren't in the total
     const head = el("div", "dhead"), ht = el("div"); ht.append(el("p", "dkind", C.TYPES.fix.label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); head.append(ht); c.append(head);
     if (A.status !== "open") { c.append(el("p", "plead", "This assignment is closed.")); return c; }
     c.append(el("p", "plead", "Get your graded test out. Type your score, then the points you " + (earned ? "earned" : "lost") + " on each question."));
-    const a = ST.me.ans || {}, f = el("form", "pform dpaper"), val = (k) => (a[k] && a[k].y != null ? String(a[k].y) : "");
+    // Dec 11: numbers that didn't add up stay in the boxes (ST.paperDraft), so the student fixes one instead of retyping all
+    const a = ST.me.ans || {}, dr = ST.paperDraft || null, f = el("form", "pform dpaper"), val = (k) => (dr && dr[k] != null ? dr[k] : a[k] && a[k].y != null ? String(a[k].y) : "");
     const num = (label, v, max, aria) => { const l = el("label", "dpq"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.inputMode = "decimal"; i.min = "0"; i.max = String(max); i.step = "any"; i.value = v; i.setAttribute("aria-label", aria); l.append(i); return { l, i }; };
-    const sc = num("Your test score (out of " + total + ")", val("t"), total, "Your test score out of " + total); sc.l.classList.add("dpt"); f.append(sc.l);
-    const ins = qs.map((q, j) => { const x = num("Question " + (j + 1) + (q.std ? " · " + q.std : "") + " · " + q.pts + " pts: points " + (earned ? "earned" : "lost"), val("q" + j), q.pts, "Question " + (j + 1) + ", points " + (earned ? "earned" : "lost") + " out of " + q.pts); f.append(x.l); return x.i; });
+    const sc = num("Your test score (out of " + total + (bxT ? ", plus any bonus points" : "") + ")", val("t"), total + bxT, "Your test score out of " + total); sc.l.classList.add("dpt"); f.append(sc.l);
+    const ins = qs.map((q, j) => { const x = num("Question " + (j + 1) + (q.bx ? " · Bonus" : q.std ? " · " + q.std : "") + " · " + q.pts + " pts: points " + (earned ? "earned" : "lost"), val("q" + j), q.pts, "Question " + (j + 1) + ", points " + (earned ? "earned" : "lost") + " out of " + q.pts); f.append(x.l); return x.i; });
     const go = btn("pbtn go", "Start my corrections"); go.type = "submit"; f.append(go);
     f.onsubmit = (e) => {
         e.preventDefault();
         const r = C.paperCheck(A, sc.i.value, ins.map((i) => i.value));
-        if (!r.ok) { ST.err = r.err === "score" ? "Type your test score, from 0 to " + total + "." : r.err === "q" ? "Check question " + (r.at + 1) + ": type a number from 0 to " + qs[r.at].pts + "." : "Those don't add up: your points " + (earned ? "earned" : "lost") + " give a score of " + Math.round(r.left * 100) / 100 + ", not " + sc.i.value + ". Check them with your paper and try again."; draw(); return; }
+        if (!r.ok) { ST.paperDraft = { t: sc.i.value }; ins.forEach((i, j) => { ST.paperDraft["q" + j] = i.value; }); }
+        if (!r.ok) { ST.err = r.err === "score" ? "Type your test score, from 0 to " + (total + bxT) + "." : r.err === "q" ? "Check question " + (r.at + 1) + ": type a number from 0 to " + qs[r.at].pts + "." : "Those don't add up: your points " + (earned ? "earned" : "lost") + " give a score of " + Math.round(r.left * 100) / 100 + ", not " + sc.i.value + ". Check them with your paper and try again."; draw(); return; }
         const now = Date.now(), ans = { t: { i: -1, y: String(sc.i.value).trim(), at: now } }; ins.forEach((i, j) => { ans["q" + j] = { i: -1, y: String(i.value).trim(), at: now }; });
-        ST.me.ans = ans; ST.paperEdit = false; ST.err = ""; save(null, true); draw(); window.scrollTo(0, 0);
+        ST.me.ans = ans; ST.paperEdit = false; ST.paperDraft = null; ST.err = ""; save(null, true); draw(); window.scrollTo(0, 0);
     };
     c.append(f, errLine());
-    if (ST.paperEdit) c.append(btn("pbtn ghost", "Cancel", () => { ST.paperEdit = false; ST.err = ""; draw(); }));
+    if (ST.paperEdit) c.append(btn("pbtn ghost", "Cancel", () => { ST.paperEdit = false; ST.paperDraft = null; ST.err = ""; draw(); }));
     return c;
 }
 function openSkill(j) { ST.view = "work"; ST.k = j; ST.fb = null; ST.ex = false; ST.err = ""; ST.shownAt = Date.now(); draw(); window.scrollTo(0, 0); }
