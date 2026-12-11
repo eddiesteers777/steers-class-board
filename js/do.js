@@ -261,6 +261,14 @@ function nameCard() {
     const A = ST.A, c = card("wide"), pers = Object.keys(A.names || {}).filter((p) => (A.names[p] || []).length && (!A.one || A.names[p].some(Boolean)));
     c.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title));
     if (A.status !== "open") { c.append(el("p", "plead", "This assignment is closed. Ask your teacher if you still need to do it.")); return c; }
+    /* Dec 11 (Eddie: fewer clicks): this device remembers the last name picked on it. When that name is on this
+       assignment's list for the same period, one tap starts. "Not me" shows the usual period and name lists. */
+    if (!ST.notMe && !ST.repick) { const r = lastMe(), list = r && A.names[r.per] || [], ni = r ? list.indexOf(r.nm) : -1;
+        if (r && ni >= 0 && pers.includes(r.per)) {
+            const me = btn("pbtn go pme", null, () => { ST.per = r.per; pick(ni, r.nm); });
+            me.append(el("b", null, "I'm " + r.nm), el("small", null, r.per + " period"));
+            const row = el("div", "prow"); row.append(btn("pbtn ghost", "Not me", () => { ST.notMe = true; ST.per = ""; draw(); }));
+            c.append(el("p", "plead", "Is this you?"), me, row, errLine()); return c; } }
     if (!ST.per && pers.length === 1) ST.per = pers[0];
     if (!ST.per) {
         c.append(el("p", "plead", "Which class are you in?"));
@@ -284,8 +292,10 @@ function typedName() {
     f.onsubmit = (e) => { e.preventDefault(); const nm = V.cleanTyped(i.value); if (!nm) { ST.err = "Type your first name and last initial."; draw(); return; } pick(-1, nm); };
     f.append(i, go); setTimeout(() => i.focus(), 0); return f;
 }
+function lastMe() { try { const r = JSON.parse(local.get("me") || "null"); return r && typeof r.per === "string" && typeof r.nm === "string" && r.nm ? r : null; } catch (e) { return null; } }
 function pick(ni, nm) {
     const again = ST.repick && !!ST.me;
+    if (ni >= 0) local.set("me", JSON.stringify({ per: ST.per || "", nm: String(nm).slice(0, 24) }));   // Dec 11: the one-tap start next time
     ST.me = { per: ST.per || Object.keys(ST.A.names || {})[0] || "class", ni, nm: String(nm).slice(0, 24), lg: [], ans: {}, done: false };
     ST.err = ""; ST.step = "home"; ST.view = "home"; ST.k = -1; ST.passOk = !(ST.A.opts && ST.A.opts.pass) || again;
     // Dec 11 (#1): "Pick my own name" after the teacher said this Chromebook isn't the name it picked. It starts clean

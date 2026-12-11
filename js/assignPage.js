@@ -33,6 +33,8 @@ import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test prin
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
+import { ico } from "./asgIcons.js?v=1";
+import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -70,7 +72,7 @@ export async function mountAssign() {
     if (!user) { location.replace("login.html"); return; }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
-    const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
+    const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch", "fu"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
     const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), manSig: new Map(), work: new Map(), notes: new Map(), sb: new Map() };
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
@@ -79,6 +81,8 @@ export async function mountAssign() {
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } held = false; draw(); }, 60); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
+    // Dec 11: the standards on this week's Plan the Week, offered first in the builder (each teacher's own plan)
+    D.wk = null; { let w = null; try { w = currentWeek(); } catch (e) { w = null; } if (w && w.id) once("plans/" + w.id, (x) => { D.wk = x && x.classes ? x.classes : null; if (S.view === "build") soon(); }); }
     let gbRaw = null; once("gb/setup", (x) => { gbRaw = x || {}; if (S.view === "build") soon(); });   // the Gradebook's columns (Dec 6)
     const gbSetup = () => cleanSetup(gbRaw || {});
     D.folders = []; store.watch("asg/folders", (s) => { if (s.pending) return; D.folders = cleanFolders(s.exists && s.data); if (D.index != null) soon(); }, () => {});
@@ -174,7 +178,9 @@ export async function mountAssign() {
 
     function draw() {
         [...$("views").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === (["table", "last"].includes(S.view) ? S.view : "list"))));
-        $("newBtn").hidden = S.view === "build";
+        $("newBtn").hidden = S.view !== "table" && S.view !== "last";   // Dec 11: the list has its own New assignment button
+        // Dec 11: an assignment and the builder open as their own screen; the Students top and the views step aside
+        document.body.classList.toggle("asDrill", S.view === "build" || (S.view === "results" && !!S.id));
         const out = $("out"); out.textContent = "";
         if (D.index == null) { out.append(skel()); return; }
         privSweep(); whoSweep();
@@ -187,6 +193,7 @@ export async function mountAssign() {
     const skel = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i")); return s; };
     function empty(h, p, label, fn) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); if (label) box.append(btn("btn go", label, fn)); return box; }
     const chip = (text, cls) => el("span", "asChip " + (cls || ""), text);
+    const icoBtn = (name, label, fn) => { const b = btn("asIco", null, fn); b.append(ico(name)); b.title = label; b.setAttribute("aria-label", label); return b; };
 
     /* ---------- the list ---------- */
     /* Dec 6 (Schoology audit item 3): the list by nine weeks (the Gradebook's rule: the day it opened), an Archived
@@ -197,23 +204,30 @@ export async function mountAssign() {
     function list(out) {
         if (S.flash && Date.now() < S.flash.until) { const f = S.flash; const n = el("p", "asNote asOk asFlash", f.text); if (f.undo) n.append(" ", btn("btn ghost sm", "Undo", f.undo)); n.setAttribute("role", "status"); out.append(n); }
         if (!D.index.length) { out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
-        { const wait = (D.index || []).map((m) => D.defs.get(m.id)).filter((d) => d && waitList(d).length);   // Dec 11 (#1)
-          if (wait.length) { const n = el("div", "asHeld asHeldSum"); n.append(el("b", null, "Names picked on two Chromebooks"));
-            wait.forEach((d) => n.append(btn("btn ghost sm", d.title + " (" + waitList(d).length + ")", () => { S.view = "results"; S.id = d.id; draw(); })));
-            out.append(n); } }
         const cur = termNow(TERMS) || 1;
         if (S.term == null) S.term = remember("term") === "all" ? "all" : cur;
-        const bar = el("div", "asShelf"), tabs = el("div", "tabs asTermTabs");
-        const tab = (v, label) => { const b = btn(null, label, () => { S.term = v; if (v !== "arch") remember("term", v === "all" ? "all" : ""); S.lq = ""; draw(); }); b.setAttribute("aria-pressed", String(S.term === v)); tabs.append(b); };
-        if (TERMS.length) TERMS.forEach((t) => tab(t.n, (ORD[t.n] || t.n) + " nine weeks"));
-        tab("all", "All");
-        const na = archCount(D.index); tab("arch", "Archived" + (na ? " (" + na + ")" : ""));
-        const nd = delCount(D.index); if (nd || S.term === "del") tab("del", "Deleted" + (nd ? " (" + nd + ")" : ""));
-        bar.append(tabs);
+        /* Dec 11 (Eddie: organized, fewer clicks): one toolbar row. The nine weeks (and All, Archived, Deleted) is a
+           dropdown, a filter for Open / Drafts / Closed, search, a folder button and the one amber New assignment. */
+        const bar = el("div", "asTools");
+        const tsel = el("select", "asTermSel"); tsel.setAttribute("aria-label", "Which assignments");
+        const opt = (v, label) => { const o = el("option", null, label); o.value = String(v); o.selected = String(S.term) === String(v); tsel.append(o); };
+        if (TERMS.length) TERMS.forEach((t) => opt(t.n, (ORD[t.n] || t.n) + " nine weeks"));
+        opt("all", "All assignments");
+        const na = archCount(D.index); opt("arch", "Archived" + (na ? " (" + na + ")" : ""));
+        const nd = delCount(D.index); if (nd || S.term === "del") opt("del", "Deleted" + (nd ? " (" + nd + ")" : ""));
+        tsel.onchange = () => { const v = tsel.value, n = +v; S.term = String(n) === v ? n : v; if (v !== "arch" && v !== "del") remember("term", v === "all" ? "all" : ""); S.lq = ""; S.newFold = false; draw(); };
+        bar.append(tsel);
+        const shelfView = S.term !== "arch" && S.term !== "del";
+        if (shelfView) {
+            const seg = el("div", "tabs asFilt"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Show");
+            [["", "All"], ["open", "Open"], ["draft", "Drafts"], ["closed", "Closed"]].forEach(([v, label]) => { const b = btn(null, label, () => { S.lf = v; draw(); }); b.setAttribute("aria-pressed", String((S.lf || "") === v)); seg.append(b); });
+            bar.append(seg);
+        }
         const sq = el("input", "asSearch"); sq.type = "search"; sq.placeholder = "Search titles, periods"; sq.setAttribute("aria-label", "Search assignments"); sq.value = S.lq || "";
         bar.append(sq);
         const inTerm = typeof S.term === "number" && TERMS.length > 0;
-        if (inTerm) bar.append(btn("btn ghost sm asNewFold", "+ New folder", () => { S.newFold = true; draw(); const i = $("out").querySelector(".asFoldNew input"); if (i) i.focus(); }));
+        if (inTerm) { const fb = icoBtn("folder", "New folder", () => { S.newFold = !S.newFold; draw(); const i = $("out").querySelector(".asFoldNew input"); if (i) i.focus(); }); fb.classList.add("asToolIco"); fb.setAttribute("aria-pressed", String(!!S.newFold)); bar.append(fb); }
+        const nb = btn("btn go asNewBtn", null, () => startDraft()); { const t = el("span", null, "New"); t.append(el("span", "asNewW", " assignment")); nb.append(ico("plus"), t); } nb.setAttribute("aria-label", "New assignment"); bar.append(nb);
         out.append(bar);
         if (inTerm && S.newFold) {
             const f = el("form", "asFoldNew"), i = el("input"); i.placeholder = "Folder name, like: Unit 4 Slope"; i.maxLength = 60; i.setAttribute("aria-label", "Folder name");
@@ -222,16 +236,49 @@ export async function mountAssign() {
             f.onsubmit = (e) => { e.preventDefault(); const name = i.value.trim(); if (!name) return; S.newFold = false; i.blur(); saveFolders(D.folders.concat([{ id: uidOf(), name, term: S.term, at: Date.now() }])); };
             out.append(f);
         }
+        if (shelfView) { const nb2 = needsBox(); if (nb2) out.append(nb2); }
         const g = el("div", "asList asFoldWrap"); out.append(g);
         const fill = () => {
             g.textContent = ""; g.className = "asList";
-            const L = shelf(D.index, S.term, TERMS, S.lq, Date.now());
-            if (inTerm && !S.lq && foldersIn(D.folders, S.term).length) { folderView(g, L); return; }
-            if (!L.length) { g.append(el("p", "asNone", S.lq ? "Nothing matches \u201c" + S.lq + "\u201d here." : S.term === "arch" ? "Nothing archived. Closed assignments get an Archive button." : S.term === "del" ? "Nothing in Deleted." : "No assignments in this nine weeks.")); return; }
+            const L = shelf(D.index, S.term, TERMS, S.lq, Date.now()).filter(({ m }) => !shelfView || !S.lf || m.status === S.lf);
+            if (inTerm && !S.lq && !S.lf && foldersIn(D.folders, S.term).length) { folderView(g, L); return; }
+            const what = { open: "open", draft: "draft", closed: "closed" }[S.lf || ""];
+            if (!L.length) { g.append(el("p", "asNone", S.lq ? "Nothing matches “" + S.lq + "” here." : S.term === "arch" ? "Nothing archived. Closed assignments get an Archive button." : S.term === "del" ? "Nothing in Deleted." : what ? "No " + what + " assignments here." : "No assignments in this nine weeks.")); return; }
             L.forEach(({ m, old }) => card(g, m, old));
         };
         sq.oninput = () => { S.lq = sq.value; fill(); };
         fill();
+    }
+    /* Dec 11 (Eddie: "Needs you"): what is waiting on the teacher, at the top of the list. Names picked on two
+       Chromebooks, a test that was turned in with scores not out yet (closed or past due), and drafts. */
+    function needsBox() {
+        const rows = [], now = Date.now();
+        (D.index || []).forEach((m) => {
+            if (!m || m.del || m.arch) return;
+            const d = D.defs.get(m.id);
+            if (m.status === "draft") { rows.push({ o: 2, at: m.at || 0, t: m.title || "Untitled draft", why: "Draft, not assigned yet", b: "Finish it", fn: () => openCard(m) }); return; }
+            if (!d) return;
+            const w = waitList(d).length;
+            if (w) rows.push({ o: 0, at: m.at || 0, t: d.title, why: w === 1 ? "A name was picked on two Chromebooks" : w + " names were picked on two Chromebooks", b: "Pick", fn: () => openCard(m) });
+            if (C.isTest(d.type) && !E.isExt(d) && C.shownOf(d) === "none" && (d.rel || "none") === "none" && (d.status === "closed" || (d.due && +d.due < now))) {
+                const n = D.entries.has(d.id) ? scored(d).filter((r) => r.done).length : d.res && d.res.done || 0;
+                if (n) rows.push({ o: 1, at: m.at || 0, t: d.title, why: n + " turned in, scores not out yet", b: "Release scores", fn: () => release(d, "score"), go: true });
+            }
+        });
+        if (!rows.length) return null;
+        rows.sort((a, b) => a.o - b.o || b.at - a.at);
+        const box = el("section", "asNeeds"); box.setAttribute("aria-label", "Needs you");
+        box.append(el("h2", null, "Needs you"));
+        rows.slice(0, 5).forEach((r) => { const row = el("div", "asNeedRow"), tx = el("div", "asNeedTx");
+            tx.append(el("b", null, r.t), el("small", null, r.why));
+            row.append(tx, btn(r.go ? "btn go sm" : "btn ghost sm", r.b, r.fn)); box.append(row); });
+        if (rows.length > 5) box.append(el("small", "asNeedMore", "And " + (rows.length - 5) + " more in the list below."));
+        return box;
+    }
+    function openCard(m) {
+        const d = def(m.id);
+        if (m.status === "draft") { S.draft = JSON.parse(JSON.stringify(d || m)); S.view = "build"; } else { S.view = "results"; S.id = m.id; S.period = ""; }
+        draw(); window.scrollTo(0, 0);
     }
     // Dec 5 (Eddie): folders inside a nine weeks. Each folder is a section you can fold; the rest sit under "Not in a folder".
     function folderView(g, L) {
@@ -242,7 +289,7 @@ export async function mountAssign() {
             const box = el("section", "asFold" + (S.shut.has(f.id) ? " shut" : ""));
             const hd = el("div", "asFoldHd");
             const tg = btn("asFoldName", null, () => { if (S.shut.has(f.id)) S.shut.delete(f.id); else S.shut.add(f.id); draw(); });
-            tg.setAttribute("aria-expanded", String(!S.shut.has(f.id))); tg.append(el("span", "asFoldIco", "📁"), el("b", null, f.name), el("small", null, items.length + (items.length === 1 ? " assignment" : " assignments")));
+            tg.setAttribute("aria-expanded", String(!S.shut.has(f.id))); const fi = el("span", "asFoldIco"); fi.append(ico("folder", 20)); tg.append(fi, el("b", null, f.name), el("small", null, items.length + (items.length === 1 ? " assignment" : " assignments")));
             hd.append(tg);
             const add = btn("btn ghost sm", "+ New in this folder", () => startDraft(f.id)); hd.append(add);
             hd.append(btn("btn ghost sm", "Rename", () => { const n = prompt("Folder name", f.name); if (n && n.trim()) saveFolders(D.folders.map((x) => x.id === f.id ? Object.assign({}, x, { name: n.trim().slice(0, 60) }) : x)); }));
@@ -275,25 +322,30 @@ export async function mountAssign() {
         lab.append(sel); return lab;
     }
     function card(g, m, old, inFold) {
-        {
-            const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
-            const c = el("button", "asCard"); c.type = "button"; c.onclick = () => { if (m.status === "draft") { S.draft = JSON.parse(JSON.stringify(d || m)); S.view = "build"; } else { S.view = "results"; S.id = m.id; S.period = ""; } draw(); window.scrollTo(0, 0); };
-            const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
-            if (m.xc) top.append(chip("Extra credit", "s-xc"));
-            if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
-            if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
-            if (m.pick) top.append(chip("For " + m.pick + (m.pick === 1 ? " student" : " students"), "s-one"));
-            if (old) top.append(chip("From the " + (ORD[termOfAsg(m, TERMS)] || "last") + " nine weeks", "s-old"));
-            if (m.arch) top.append(chip("Archived", "s-arch"));
-            if (m.del) top.append(chip("Deleted " + new Date(m.del).toLocaleDateString([], { month: "short", day: "numeric" }), "s-del"));
-            { const fo = !inFold && m.fd && (D.folders || []).find((f) => f.id === m.fd); if (fo) top.append(chip("📁 " + fo.name, "s-fold")); }
-            if (m.code && m.status === "open") top.append(el("span", "asCode", m.code));
-            if (m.status !== "draft" && d) { const rg = ringFor(d); if (rg) top.append(rg); }
-            c.append(top, el("h3", null, m.title));
-            const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
-            if (d && d.res && d.res.n != null) { const r = el("p", "asSum"); r.textContent = d.res.started + " started · average " + C.pct(d.res.avg) + (d.res.done != null ? " · " + d.res.done + " finished" : ""); c.append(r); }
-            g.append(c);
-        }
+        const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
+        const c = el("button", "asCard"); c.type = "button"; c.onclick = () => openCard(m);
+        const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
+        if (m.xc) top.append(chip("Extra credit", "s-xc"));
+        if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
+        if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
+        if (m.pick) top.append(chip("For " + m.pick + (m.pick === 1 ? " student" : " students"), "s-one"));
+        if (old) top.append(chip("From the " + (ORD[termOfAsg(m, TERMS)] || "last") + " nine weeks", "s-old"));
+        if (m.arch) top.append(chip("Archived", "s-arch"));
+        if (m.del) top.append(chip("Deleted " + new Date(m.del).toLocaleDateString([], { month: "short", day: "numeric" }), "s-del"));
+        { const fo = !inFold && m.fd && (D.folders || []).find((f) => f.id === m.fd); if (fo) { const fc = chip("", "s-fold"); fc.append(ico("folder", 14), document.createTextNode(" " + fo.name)); top.append(fc); } }
+        if (m.status !== "draft" && d) { const rg = ringFor(d); if (rg) top.append(rg); }
+        c.append(top, el("h3", null, m.title));
+        const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
+        if (d && d.res && d.res.n != null) { const r = el("p", "asSum"); r.textContent = d.res.started + " started · average " + C.pct(d.res.avg) + (d.res.done != null ? " · " + d.res.done + " finished" : ""); c.append(r); }
+        /* Dec 11: an open assignment's code sits in a footer with Copy link and Show code big, so the code is one tap
+           away without opening it. The card itself stays one button; the footer is beside it, not inside it. */
+        if (!(m.code && m.status === "open" && !m.del && !m.arch)) { g.append(c); return; }
+        const w = el("div", "asCardW"); c.classList.add("asCardHasF");
+        const f = el("div", "asCardF");
+        f.append(el("span", "asCardCode", m.code));
+        const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(m.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
+        f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)));
+        w.append(c, f); g.append(w);
     }
 
     /** Dec 5 (spec 3.6, Magma's progress rings): one ring per assignment, a segment per student. Green 80% and up,
@@ -363,6 +415,13 @@ export async function mountAssign() {
     function build(out) {
         const d = S.draft, o = d.opts, test = C.isTest(d.type);
         const wrap = el("div", "asBuild");
+        /* Dec 11 (Eddie: organized, fewer clicks): a navy header like the results: back, the title, the kind, and
+           Save draft / Assign it with what it adds up to. The sticky footer is gone (no tray over the work). */
+        const head = el("section", "asHead asBHead"), hl = el("div", "asHeadT");
+        const back = btn("asBack", null, () => { S.draft = null; S.view = "list"; S.err = ""; draw(); window.scrollTo(0, 0); });
+        back.append(ico("back", 16), document.createTextNode("Assignments")); back.title = "Leave without saving";
+        let dueLine = null;
+        const whoLine = () => (d.periods.length ? d.periods.join(", ") + (d.periods.length === 1 ? " period" : " periods") : "No period picked") + " · " + (d.due ? "Due " + fmtWhen(d.due) : "No due date");
         // 1. kind
         const kinds = el("div", "asKinds"); kinds.setAttribute("role", "radiogroup"); kinds.setAttribute("aria-label", "Kind of assignment");
         // Dec 9 (Eddie): compact kind picker, one row of buttons, descriptions on hover only
@@ -382,12 +441,13 @@ export async function mountAssign() {
         }
         // 2. who
         const who = el("div", "asWho");
-        const title = el("label", "asField"); title.append(el("span", null, "Title")); const ti = el("input"); ti.value = d.title; ti.placeholder = d.skills[0] ? autoTitle(d) : "Like: Unit rates practice"; ti.maxLength = 80; ti.oninput = () => { d.title = ti.value; }; title.append(ti);
+        // Dec 11: the title is typed in the navy header (it was the first box under Who)
+        const ti = el("input", "asTitleIn"); ti.value = d.title; ti.placeholder = d.skills[0] ? autoTitle(d) : "Name it, like: Unit rates practice"; ti.maxLength = 80; ti.setAttribute("aria-label", "Title"); ti.oninput = () => { d.title = ti.value; };
         const cf = el("label", "asField"); cf.append(el("span", null, "Class")); const cs = el("select"); classes.forEach((c) => { const op = el("option", null, clsLabel(c)); op.value = c; op.selected = c === d.cls; cs.append(op); });
         cs.onchange = () => { d.cls = cs.value; remember("cls", d.cls); d.periods = PER.filter((p) => p[1] === d.cls).map((p) => p[0]); draw(); }; cs.disabled = d.type === "fix"; cf.append(cs);
         const pf = el("div", "asField"); pf.append(el("span", null, "Periods"));
         const pc = el("div", "asPers"); PER.filter((p) => p[1] === d.cls).forEach(([p]) => { const l = el("label", "asPer"), i = el("input"); i.type = "checkbox"; i.checked = d.periods.includes(p); i.onchange = () => { d.periods = i.checked ? d.periods.concat([p]) : d.periods.filter((x) => x !== p); draw(); }; l.append(i, document.createTextNode(p + ((D.rosters[p] || []).length ? " (" + D.rosters[p].length + ")" : " (no roster)"))); pc.append(l); });
-        pf.append(pc); who.append(title, cf, pf);
+        pf.append(pc); who.append(cf, pf);
         const pk = pickBox(d); if (pk) who.append(pk);
         // Dec 6 (Schoology audit item 4): the Gradebook column, picked here so the assignment lands in it on its own.
         // The columns are the Gradebook's own (gb/setup). "Pick for me" keeps the old guess (tests to Quizzes & Tests).
@@ -401,14 +461,25 @@ export async function mountAssign() {
             gf.append(sel); who.append(gf);
         }
         const fp = folderPick(d, () => {}); if (fp) who.append(fp);
-        const due = el("div", "asField"); due.append(el("span", null, "Due (optional)"));
+        const due = el("div", "asField"); due.append(el("span", null, "Optional. Tap a day, or pick a date and time."));
         // The page isn't redrawn while a date is picked or typed (that dropped the box); only the parts that depend on it change.
         let lateBox = null;
-        const dd = dateTime(d.due, "Due", (ms) => { const had = !!d.due; d.due = ms; li.disabled = !d.due; if (!d.due) { li.checked = false; o.lock = false; } if (had !== !!d.due) { const nb = lateDates(d); lateBox.replaceWith(nb); lateBox = nb; } }, () => { d.due = 0; d.late = []; draw(); });
+        const dd = dateTime(d.due, "Due", (ms) => { const had = !!d.due; d.due = ms; if (dueLine) dueLine.textContent = whoLine(); li.disabled = !d.due; if (!d.due) { li.checked = false; o.lock = false; } if (had !== !!d.due) { const nb = lateDates(d); lateBox.replaceWith(nb); lateBox = nb; } }, () => { d.due = 0; d.late = []; draw(); });
         const lock = el("label", "asChk"), li = el("input"); li.type = "checkbox"; li.checked = !!o.lock; li.disabled = !d.due; li.onchange = () => { o.lock = li.checked; }; lock.append(li, document.createTextNode((d.late || []).length ? "Stop taking answers after the last late date" : "Stop taking answers at the due time"));
-        lateBox = lateDates(d); due.append(dd, lateBox, lock);
+        lateBox = lateDates(d);
+        /* Dec 11 (Eddie: fewer clicks): one tap for the usual due days, at the last due time used here */
+        const quick = el("div", "asQuick"), at0 = d.due ? new Date(d.due) : null;
+        const tod = new Date(); tod.setHours(0, 0, 0, 0);
+        const dayAt = (off) => { const x = new Date(tod); x.setDate(x.getDate() + off); const t = /^\d{2}:\d{2}$/.test(remember("dueTime") || "") ? remember("dueTime") : (at0 ? ("0" + at0.getHours()).slice(-2) + ":" + ("0" + at0.getMinutes()).slice(-2) : "15:20"); const [h, m] = t.split(":").map(Number); x.setHours(h, m, 0, 0); return x.getTime(); };
+        const wd = tod.getDay(), toFri = (5 - wd + 7) % 7, toMon = ((1 - wd + 7) % 7) || 7;
+        [["Today", 0], ["Tomorrow", 1], [toFri === 0 ? "This Friday" : "Friday", toFri], ["Next Monday", toMon]].filter(([, off], j, a) => a.findIndex((x) => x[1] === off) === j).forEach(([label, off]) => {
+            const v = dayAt(off), on = !!at0 && new Date(d.due).toDateString() === new Date(v).toDateString();
+            const b = btn("asQChip", label, () => { d.due = dayAt(off); draw(); }); b.setAttribute("aria-pressed", String(on)); quick.append(b);
+        });
+        due.append(quick, dd, lateBox, lock);
         const grpNote = d.grp ? (() => { const n = Object.values(d.grp.who || {}).reduce((a, x) => a + x.length, 0), src = (D.index || []).find((x) => x.id === d.grp.from);
             return el("p", "asNote asGrpNote", "Follow-up for the " + C.followLabel(d.grp.band) + " group" + (src ? " from " + src.title : "") + ": only these " + n + (n === 1 ? " student sees" : " students see") + " it. Nothing goes out until you tap Assign it."); })() : null;
+        hl.append(back, ti, kinds); head.append(hl); wrap.append(head);
         // 3. skills (Dec 9, Phase 2: the bank sits beside the tabs, like DeltaMath's Create Test page)
         let qBody, bank = null;
         if (C.isPaper(d)) qBody = paperBuilder(d);
@@ -463,33 +534,33 @@ export async function mountAssign() {
            Create Test page: Overview (kind, who, settings), Questions, Due dates. The bank stays on the right. */
         const qWord = test || d.type === "fix" ? "Questions" : "Skills";
         const nQ = C.isPaper(d) ? d.paper.qs.length : d.skills.length;
-        if (S.btabFor !== d || !["over", "qs", "due"].includes(S.btab)) { S.btabFor = d; S.btab = d.id || d.skills.length ? "qs" : "over"; }
+        if (S.btabFor !== d || !["over", "qs", "due"].includes(S.btab)) { S.btabFor = d; S.btab = "qs"; }   // Dec 11 (Eddie): open on Skills, the job you came for
         const TABS = [["over", "Overview", !d.periods.length || (C.isPick(d) && !C.pickCount(d)) ? "!" : ""], ["qs", qWord, d.type === "fix" && !C.isPaper(d) ? "" : String(nQ)], ["due", "Due dates", d.due ? fmtWhen(d.due).split(",").slice(0, 2).join(",") : ""]];
         const tabs = el("div", "tabs asBTabs"); tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", "Assignment builder");
         TABS.forEach(([k, n, badge]) => { const b = btn(null, null, () => { S.btab = k; draw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.btab === k)); b.setAttribute("aria-pressed", String(S.btab === k)); b.append(document.createTextNode(n)); if (badge) b.append(el("span", "asBBadge" + (badge === "!" ? " bad" : ""), badge)); tabs.append(b); });
         const panel = el("div", "asBPanel"); panel.setAttribute("role", "tabpanel");
         if (S.btab === "over") {
-            panel.append(sec("1", "What kind", kinds), sec("2", "Who", who)); if (grpNote) panel.append(grpNote);
-            panel.append(sec("3", "Settings", st));
+            panel.append(sec("", "Who gets it", who)); if (grpNote) panel.append(grpNote);
+            panel.append(sec("", "Settings", st));
         } else if (S.btab === "qs") {
             if (grpNote) panel.append(grpNote);
             panel.append(sec("", C.isPaper(d) ? "The paper test's questions" : "", qBody));
         } else {
-            panel.append(sec("", "", due));
+            panel.append(sec("", "Due date", due));
         }
         const grid = el("div", "asBGrid tab-" + S.btab + (bank ? "" : " solo")), left = el("div", "asBLeft"); left.append(tabs, panel); grid.append(left);
         if (bank) { const right = el("aside", "asBRight"); right.setAttribute("aria-label", "Standards bank"); right.append(el("h2", "asBRightH", test ? "Add questions" : "Add skills"), bank); grid.append(right); }
         wrap.append(grid);
         // footer
         const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points" + (C.paperBonus(d) ? " + " + C.paperBonus(d) + " bonus" : "") + " · " + new Set(d.paper.qs.filter((q) => !q.bx).map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.bx && !q.std) ? " · pick a standard for every question" : "") + (d.paper.qs.length && !C.paperTotal(d) ? " · make at least one a regular question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (C.isTest(d.type) ? (d.skills.length === 1 ? " question" : " questions") : d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
-        const foot = el("div", "asFoot"); foot.append(est);
+        const foot = el("div", "asBGo"), sum = el("div", "asBSum"); dueLine = el("small", null, whoLine()); sum.append(est, dueLine); foot.append(sum);
         const fb = el("div", "asFootBtns");
-        fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
+        fb.append(btn("btn ghost asOnNavy", "Save draft", () => saveDraft(false)));
         const extMiss = E.isExt(d) ? E.extProblemsMissing(d) : [];
         if (extMiss.length) est.textContent += " · question" + (extMiss.length > 1 ? "s " : " ") + extMiss.join(", ") + " need" + (extMiss.length > 1 ? "" : "s") + " a bank problem to print (switch it from fresh numbers)";
         const go = btn("btn go", d.status === "open" ? "Save changes" : E.isExt(d) ? "Save it" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length || (C.isTest(d.type) && !C.testTotal(d.skills))) || !d.periods.length || (C.isPick(d) && !C.pickCount(d)) || extMiss.length > 0; fb.append(go);
-        foot.append(fb); wrap.append(foot);
-        if (S.err) wrap.append(el("p", "asErr", S.err));
+        foot.append(fb); head.append(foot);
+        if (S.err) wrap.insertBefore(el("p", "asErr", S.err), grid);
         out.append(wrap);
     }
     /** Dec 5 (spec 1.2): late dates. Each one gives part credit to work finished after the due time and by that date.
@@ -550,7 +621,16 @@ export async function mountAssign() {
         });
     }
     const sec = (n, h, body) => { const s = el("section", "asSec"); if (h) { const hh = el("h2"); if (n) hh.append(el("span", "asNum", n)); hh.append(document.createTextNode(h)); s.append(hh); } s.append(body); return s; };
-    function num(label, v, min, max, fn) { const l = el("label", "asField asNumF"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
+    // Dec 11: a number setting is one row with − and + (one tap each), and the box can still be typed in
+    function num(label, v, min, max, fn) {
+        const l = el("div", "asField asNumF"), id = "asN" + Math.random().toString(36).slice(2, 8), lab = el("label", null, label); lab.htmlFor = id; l.append(lab);
+        const i = el("input"); i.id = id; i.type = "number"; i.min = min; i.max = max; i.value = v; i.inputMode = "numeric";
+        const put = (x) => { x = Math.max(min, Math.min(max, Math.round(+x || min))); i.value = x; dn.disabled = x <= min; up.disabled = x >= max; fn(x); soon(); };
+        i.onchange = () => put(i.value);
+        const dn = btn("asStepB", "−", () => put(+i.value - 1)), up = btn("asStepB", "+", () => put(+i.value + 1));
+        dn.setAttribute("aria-label", "Less: " + label); up.setAttribute("aria-label", "More: " + label); dn.disabled = +v <= min; up.disabled = +v >= max;
+        const st = el("span", "asStep"); st.append(dn, i, up); l.append(st); return l;
+    }
     /* Dec 10 (Eddie: "select specific students to assign something to ... for online test or printed"): who gets it,
        everyone in the periods or only the students picked by name. Students not picked never see their name on the
        join page, so they can't open it; a paper test prints only for the picked students. */
@@ -558,7 +638,7 @@ export async function mountAssign() {
         if (d.type === "fix" && !C.isPaper(d) && C.isPick(d)) return el("p", "asNote", "For the " + C.pickCount(d) + " students picked on the test, the same as the test.");   // Dec 11
         if (d.only || d.grp || (d.type === "fix" && !C.isPaper(d))) return null;
         const on = C.isPick(d), box = el("div", "asPickF");
-        const mode = pick("Who gets it", [{ v: "all", label: "Everyone in the periods" }, { v: "pick", label: "Only the students I pick" }], on ? "pick" : "all", (v) => { if (v === "pick") d.pick = d.pick && typeof d.pick === "object" ? d.pick : {}; else delete d.pick; draw(); });
+        const mode = pick("Students", [{ v: "all", label: "Everyone in the periods" }, { v: "pick", label: "Only the students I pick" }], on ? "pick" : "all", (v) => { if (v === "pick") d.pick = d.pick && typeof d.pick === "object" ? d.pick : {}; else delete d.pick; draw(); });
         box.append(mode);
         if (!on) return box;
         if (!d.periods.length) { box.append(el("p", "asNote", "Tick a period above, then pick its students.")); return box; }
@@ -620,11 +700,15 @@ export async function mountAssign() {
         const pick = el("div", "asPick");
         const tabs = el("div", "tabs"); [["bank", "Standards bank"], ["sets", "My question sets"]].forEach(([k, n]) => { const b = btn(null, n, () => { S.src = k; draw(); }); b.setAttribute("aria-pressed", String(S.src === k)); tabs.append(b); });
         pick.append(tabs);
+        const q0 = S.q.trim();
         if (S.src === "bank") {
             const sr = el("input", "asSearch"); sr.type = "search"; sr.placeholder = "Search standards: 8.5, slope, unit rate…"; sr.value = S.q; sr.setAttribute("aria-label", "Search standards");
             sr.oninput = () => { S.q = sr.value; clearTimeout(sr._t); sr._t = setTimeout(() => { const pos = sr.selectionStart; draw(); const n = document.querySelector(".asSearch"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }, 200); };
             const lv = el("div", "asLv"); lv.append(el("span", null, "Levels"));
             [1, 2, 3].forEach((n) => { const l = el("label", "asChk sm"), i = el("input"); i.type = "checkbox"; i.checked = S.lv.includes(n); i.onchange = () => { S.lv = i.checked ? S.lv.concat([n]) : S.lv.filter((x) => x !== n); if (!S.lv.length) S.lv = [n]; draw(); }; l.append(i, document.createTextNode(LEVELS[n])); lv.append(l); });
+            // Dec 11: one tap adds a standard from this week's plan
+            const wkC = (((D.wk || {})[d.cls] || {}).standards || []).filter((c) => typeof c === "string"), adders = {};
+            const wkBox = wkC.length ? el("div", "asWeek") : null;
             pick.append(sr, lv);
             const ul = el("div", "asStdList");
             if (!D.bank) ul.append(el("p", "asNote", "Loading the bank…"));
@@ -635,6 +719,7 @@ export async function mountAssign() {
                     const gen = templatesFor(s.code, S.lv).map((t) => t.id);   // Dec 4: fresh numbers (tests too since Phase 2; the bank stays their default)
                     if (!pool.length && !gen.length) return;
                     const have = d.skills.some((x) => x.src === "bank:" + s.code);
+                    adders[s.code] = { have, s, add: () => addSkill(d, Object.assign({ src: "bank:" + s.code, name: s.code + " " + short(s.text.split(/[,;.:]/)[0], 70), std: s.code, pool: pool.map(C.cleanItem) }, gen.length ? { gen, mix: pool.length ? (C.isTest(d.type) ? "bank" : "mix") : "fresh" } : {})) };
                     const row = el("div", "asStd" + (have ? " in" : "")); row.style.setProperty("--sc", stdHue(s.code));
                     const t = el("div", "asStdT"); const txt = el("span", "asClamp" + (S.openStd === s.code ? " open" : ""), s.text); txt.title = S.openStd === s.code ? "Tap to fold" : "Tap to read it all"; txt.onclick = () => { S.openStd = S.openStd === s.code ? "" : s.code; draw(); };
                     t.append(el("b", null, s.code + (s.critical ? " ★" : "")), txt, el("small", null, pool.length + " problems · " + [1, 2, 3].map((n) => "L" + n + " " + pool.filter((x) => x.lvl === n).length).join(" · ")));   // Dec 9: shorter (Eddie: less wording)
@@ -650,6 +735,11 @@ export async function mountAssign() {
                     row.append(t, b); ul.append(row);
                 });
                 if (!ul.childNodes.length) ul.append(el("p", "asNote", "No standard matches. Try a code like 8.5 or a word like slope."));
+            }
+            if (wkBox && !q0) {
+                wkBox.append(el("span", null, "On this week's plan"));
+                wkC.forEach((c) => { const a = adders[c]; if (!a) return; const b = btn("asQChip" + (a.have ? " on" : ""), null, () => { if (!a.have) a.add(); }); b.append(a.have ? ico("check", 16) : ico("plus", 16), document.createTextNode(c)); b.title = c + " " + a.s.text; b.setAttribute("aria-pressed", String(a.have)); wkBox.append(b); });
+                if (wkBox.childNodes.length > 1) pick.insertBefore(wkBox, sr);
             }
             pick.append(ul);
         } else {
@@ -668,25 +758,29 @@ export async function mountAssign() {
         // Dec 9 (Eddie picked "compact question list", after a look at DeltaMath's test builder): on a quiz or test each
         // question is one line; only the open one shows its controls. Drag a line (or ↑ ↓) to reorder.
         if (testQ && d.skills.length && !d.skills.some((x) => x.k === S.openQ)) S.openQ = d.skills[d.skills.length - 1].k;
-        const qList = el("div", testQ ? "asQList" : "asSkList");
+        // Dec 11 (Eddie: fewer clicks, full names): practice skills use the same one-line rows; tap a row for its settings
+        const qList = el("div", "asQList");
         d.skills.forEach((sk, k) => {
-            const r = el("div", "asSk" + (testQ ? " asQ" + (S.openQ === sk.k ? " open" : "") : "") + (S.justAdded && S.justAdded === sk.k ? " asJust" : ""));
+            const r = el("div", "asSk asQ" + (S.openQ === sk.k ? " open" : "") + (S.justAdded && S.justAdded === sk.k ? " asJust" : ""));
             r.dataset.k = sk.k; if (sk.std) r.style.setProperty("--sc", stdHue(sk.std));
             const repeat = testQ && sk.src && sk.mix !== "fresh" && !(sk.pin >= 0) && Like.mayRepeat(d.skills, sk.src);
-            if (testQ) {
+            {
                 const head = el("div", "asQHead"), grip = el("span", "asGrip", "⠿"); grip.setAttribute("aria-hidden", "true"); grip.title = "Drag to move";
                 const open = btn("asQOpen", null, () => { S.openQ = S.openQ === sk.k ? "" : sk.k; draw(); });
                 open.setAttribute("aria-expanded", String(S.openQ === sk.k));
                 const fresh = (sk.gen || []).length && sk.pin < 0 && (sk.mix === "fresh" || !sk.pool.length);
                 const lvs = sk.pin >= 0 || fresh ? "" : [1, 2, 3].filter((n) => sk.pool.some((x) => x.lvl === n)).map((n) => "L" + n).join(" ");
                 const txt = el("span", "asQTxt"), tags = el("span", "asQTags");
-                tags.append(C.isTest(d.type) && C.isBonus(sk) ? el("span", "asQTag asQBonus", "+" + (sk.w || 1) + " bonus") : el("span", "asQTag", (sk.w || 1) + " pts"), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : fresh ? "✦ Fresh numbers" : "Bank · " + sk.pool.length + (lvs ? " · " + lvs : "")));
+                if (!testQ) tags.append(el("span", "asQTag", "Need " + (sk.need || d.opts.need) + ((sk.w || 1) !== 1 ? " · weight " + sk.w : "")), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : (sk.gen || []).length && sk.mix === "fresh" ? "Fresh numbers" : sk.pool.length + " problems" + ((sk.gen || []).length && sk.mix !== "bank" && sk.pin < 0 ? " + fresh numbers" : "")));
+                else tags.append(C.isTest(d.type) && C.isBonus(sk) ? el("span", "asQTag asQBonus", "+" + (sk.w || 1) + " bonus") : el("span", "asQTag", (sk.w || 1) + " pts"), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : fresh ? "✦ Fresh numbers" : "Bank · " + sk.pool.length + (lvs ? " · " + lvs : "")));
                 if (repeat) tags.append(el("span", "asQTag warn", "may repeat"));
                 txt.append(el("span", "asQName", skillName(d, sk)), tags);
-                open.append(el("b", "asQNum", "Q" + (k + 1)), txt);
-                const cp = btn("btn ghost sm asQIcon asLikeB", "⧉", () => likeThis(d, k)); cp.title = "+ Like this: one more question like this one"; cp.setAttribute("aria-label", "Add another question like question " + (k + 1));
-                const rm = btn("btn ghost sm asQIcon asRm", "✕", () => { d.skills.splice(k, 1); draw(); }); rm.title = "Remove"; rm.setAttribute("aria-label", "Remove question " + (k + 1));
-                head.append(grip, open, cp, rm); r.append(head);
+                open.append(el("b", "asQNum", (testQ ? "Q" : "") + (k + 1)), txt);
+                const ib = (name, cls, label, fn) => { const b = btn("btn ghost sm asQIcon " + cls, null, fn); b.append(ico(name)); b.title = label; b.setAttribute("aria-label", label + (testQ ? ": question " : ": skill ") + (k + 1)); return b; };
+                const pv = ib("eye", "asQPv", "Preview", () => preview(sk, k));
+                const cp = testQ ? ib("copy", "asLikeB", "One more question like this", () => likeThis(d, k)) : null;
+                const rm = ib("trash", "asRm", "Remove", () => { d.skills.splice(k, 1); draw(); });
+                head.append(grip, open, pv); if (cp) head.append(cp); head.append(rm); r.append(head);
                 // drag to reorder (mouse and Promethean pen; touch screens use ↑ ↓ inside the open question)
                 head.draggable = true;
                 head.ondragstart = (e) => { S.dragQ = k; r.classList.add("asDrag"); try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(k)); } catch (x) { /* ok */ } };
@@ -728,11 +822,9 @@ export async function mountAssign() {
                 bc.onchange = () => { if (bc.checked) sk.bx = 1; else delete sk.bx; draw(); }; bl.append(bc, el("span", null, "Bonus")); bl.title = "A right answer adds these points; a wrong or blank one costs nothing. The score stops at 100%."; ctl.append(bl);
             }
             else ctl.append(mini("Weight", sk.w || 1, 1, 5, (v) => { sk.w = v; }));
-            ctl.append(btn("btn ghost sm", "Preview", () => preview(sk, k)));
             if (k > 0) { const up = btn("btn ghost sm", "↑", () => { d.skills.splice(k - 1, 0, d.skills.splice(k, 1)[0]); draw(); }); up.setAttribute("aria-label", "Move up"); ctl.append(up); }
-            if (testQ && k < d.skills.length - 1) { const dn = btn("btn ghost sm", "↓", () => { d.skills.splice(k + 1, 0, d.skills.splice(k, 1)[0]); draw(); }); dn.setAttribute("aria-label", "Move down"); ctl.append(dn); }
+            if (k < d.skills.length - 1) { const dn = btn("btn ghost sm", "↓", () => { d.skills.splice(k + 1, 0, d.skills.splice(k, 1)[0]); draw(); }); dn.setAttribute("aria-label", "Move down"); ctl.append(dn); }
             if (testQ) { const lb = btn("btn ghost sm asLikeB", "+ Like this", () => likeThis(d, k)); lb.title = "One more question like this: same standard, points and settings, a different problem"; lb.setAttribute("aria-label", "Add another question like " + sk.name); ctl.append(lb); }
-            else ctl.append(btn("btn ghost sm asRm", "Remove", () => { d.skills.splice(k, 1); draw(); }));
             const lvBox = testQ ? levelPick(d, sk) : null;
             r.append(nm, meta); if (lvBox) r.append(lvBox); r.append(ctl);
             if (repeat) r.append(el("small", "asWarn", "Not enough " + (sk.std || "") + " bank problems to give each question its own: a student could see one twice. Try Fresh numbers on one."));
@@ -776,7 +868,8 @@ export async function mountAssign() {
         const row = document.querySelector(".asSk.asJust"); if (row) { row.scrollIntoView({ block: "nearest", behavior: "smooth" }); setTimeout(() => { if (S.justAdded === nu.k) { S.justAdded = ""; row.classList.remove("asJust"); } }, 2200); }
     }
     function mini(label, v, min, max, fn) { const l = el("label", "asMini"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = v; i.onchange = () => { const x = Math.max(min, Math.min(max, Math.round(+i.value || min))); i.value = x; fn(x); soon(); }; l.append(i); return l; }
-    function addSkill(d, sk) { const k = "s" + uidOf(); d.skills.push(Object.assign({ k, w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); S.openQ = k; S.btab = "qs"; draw(); }
+    // Dec 11: a practice skill lands folded (tap it for its settings); a test question opens as before
+    function addSkill(d, sk) { const k = "s" + uidOf(); d.skills.push(Object.assign({ k, w: C.isTest(d.type) ? C.TEST_NEW.pts : 1, pin: -1 }, sk)); S.openQ = C.isTest(d.type) ? k : ""; S.btab = "qs"; draw(); }
     function addSet(d, id) {
         once("games/s_" + id, (set) => {
             if (!set) { S.err = "Couldn't open that question set."; draw(); return; }
@@ -868,96 +961,127 @@ export async function mountAssign() {
     /* ---------- results ---------- */
     function results(out) {
         const d = def(S.id); if (!d) { out.append(skel()); return; }
-        if (S.seen !== S.id) { S.seen = S.id; S.open = ""; S.err = ""; S.note = ""; }
+        if (S.seen !== S.id) { S.seen = S.id; S.open = ""; S.err = ""; S.note = ""; S.more = ""; }
         watchEntries(d);
         const rows = scored(d), pers = d.periods || [];
         if (!S.period || !pers.includes(S.period)) S.period = pers[0];
-        const top = el("div", "asResTop");
-        const back = btn("btn ghost", "← All assignments", () => { if (S.room) { S.room = false; S.anon = !!S.anonWas; document.body.classList.remove("asRoom"); } S.view = "list"; S.id = ""; draw(); });
-        const ht = el("div", "asResT"); const hc = el("div", "asChips"); hc.append(chip(C.TYPES[d.type].label, "t-" + d.type), chip(d.status === "open" ? "Open" : "Closed", "s-" + d.status)); ht.append(hc, el("h2", null, d.title));
-        const facts = el("p", "asFacts"); facts.textContent = [clsLabel(d.cls), d.due ? "Due " + fmtWhen(d.due) + (d.opts.lock ? " (stops taking answers then)" : "") : "No due date", d.skills.length + (C.isTest(d.type) ? " questions" : " skills")].join(" · "); ht.append(facts);
-        top.append(back, ht);
+        /* Dec 11 (Eddie: more organized, fewer clicks): one navy header (back, title, the code and its buttons), then one
+           row with the period, the next step and Edit; everything else is in More. The Students top steps aside here
+           (body.asDrill), so the heatmap is on the first screen. */
+        const top = el("section", "asHead");
+        const ht = el("div", "asHeadT");
+        const back = btn("asBack", null, () => { S.more = ""; S.seen = ""; if (S.room) { S.room = false; S.anon = !!S.anonWas; document.body.classList.remove("asRoom"); } S.view = "list"; S.id = ""; draw(); window.scrollTo(0, 0); });
+        back.append(ico("back", 16), document.createTextNode("Assignments"));
+        const hc = el("div", "asChips"); hc.append(chip(C.TYPES[d.type].label, "t-" + d.type), chip(d.del ? "Deleted" : d.arch ? "Archived" : d.status === "open" ? "Open" : "Closed", "s-" + (d.del ? "del" : d.arch ? "arch" : d.status)));
+        const test = C.isTest(d.type), rel = d.rel || "none", sv = test ? C.shownOf(d) : "none";
+        if (test && !E.isExt(d)) {
+            if (sv !== "none") { const sol = (C.SOLUTIONS.find((x) => x.v === (d.opts.sol || "yes")) || C.SOLUTIONS[0]).label.toLowerCase(); hc.append(chip("Results " + C.SHOWN.find((x) => x.v === sv).label.toLowerCase() + " · solutions " + sol, "s-open")); }
+            else if (rel !== "none") hc.append(chip(rel === "answers" ? "Scores and answers released" : "Scores released", "s-open"));
+        }
+        { const fo = d.fd && (D.folders || []).find((f) => f.id === d.fd); if (fo) { const fc = chip("", "s-fold"); fc.append(ico("folder", 14), document.createTextNode(" " + fo.name)); hc.append(fc); } }
+        ht.append(back, hc, el("h2", null, d.title));
+        const facts = el("p", "asFacts"); facts.textContent = [clsLabel(d.cls), d.due ? "Due " + fmtWhen(d.due) + (d.opts.lock ? " (stops taking answers then)" : "") : "No due date", d.skills.length + (test ? (d.skills.length === 1 ? " question" : " questions") : (d.skills.length === 1 ? " skill" : " skills"))].join(" · "); ht.append(facts);
+        top.append(ht);
         if (d.code) {
             const join = el("div", "asJoin");
-            join.append(el("small", null, "Students go to"), el("b", "asUrl", location.host + "/do"), el("small", null, "and type"), el("b", "asBigCode", d.code));
+            const jt = el("div", "asJoinT"); jt.append(el("small", null, "Students go to " + location.host + "/do"), el("b", "asBigCode", d.code));
             const jb = el("div", "asJoinBtns");
-            jb.append(btn("btn ghost sm", "Copy link", (e) => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(d.code)).then(() => { e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy link"; }, 1500); }, () => {}); }));
-            jb.append(btn("btn ghost sm", "Show code big", () => bigCode(d)));
-            if (E.canPaperSome(d)) jb.append(paperUi().someBtn(d));   // Dec 10: paper copies for some students
+            const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(d.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
+            jb.append(cp);
             // Google's free "Share to Classroom" link: Classroom opens with the link ready to post (the teacher picks the class).
-            jb.append(btn("btn ghost sm", "Share to Google Classroom", () => { window.open("https://classroom.google.com/share?url=" + encodeURIComponent(joinUrl(d.code)) + "&title=" + encodeURIComponent(d.title || "Assignment") + "&body=" + encodeURIComponent("Open the link, or go to " + location.host + "/do and type code " + d.code + "."), "_blank", "noopener,width=640,height=720"); }));
-            join.append(jb); top.append(join);
+            jb.append(icoBtn("share", "Share to Google Classroom", () => { window.open("https://classroom.google.com/share?url=" + encodeURIComponent(joinUrl(d.code)) + "&title=" + encodeURIComponent(d.title || "Assignment") + "&body=" + encodeURIComponent("Open the link, or go to " + location.host + "/do and type code " + d.code + "."), "_blank", "noopener,width=640,height=720"); }));
+            jb.append(icoBtn("big", "Show code big", () => bigCode(d)));
+            if (E.canPaperSome(d)) { const pb = paperUi().someBtn(d), lab = pb.title || "Paper copies"; pb.className = "asIco"; pb.replaceChildren(ico("print")); pb.setAttribute("aria-label", "Paper copies"); pb.title = "Paper copies: " + lab.charAt(0).toLowerCase() + lab.slice(1); pb.setAttribute("aria-pressed", String(!!(S.pp && S.pp.id === d.id && S.pp.open))); jb.append(pb); }   // Dec 10: paper copies for some students
+            join.append(jt, jb); top.append(join);
         } else if (E.isExt(d)) top.append(E.isPaper(d) ? paperUi().box(d) : extBox(d));
         out.append(top);
-        { const hb = heldBox(d); if (hb) out.append(hb); }   // Dec 11 (#1): a name picked on two Chromebooks
-        if (E.isPaper(d) || (d.code && E.canPaperSome(d))) { const pp = paperUi().printPanel(d); if (pp) out.append(pp); }
-        // actions
-        const act = el("div", "asActs");
-        // Dec 5 (spec 3.6: Magma's Teacher / Classroom view): a screen safe to project. No names, no settings, no answers
-        // typed by students; only Launch, Heatmap and Stats. The page remembers nothing about it.
-        const rb = btn("btn " + (S.room ? "go" : "ghost") + " asRoomBtn", S.room ? "Back to teacher view" : "Classroom view", () => {
+        // the row: period, the next step, Run live, Edit, More
+        const L0 = C.liveClean(d.live), live = d.code && d.status === "open" && !d.del && !d.arch, liveOn = live && !!L0;
+        const act = el("div", "asActs asResActs");
+        if (pers.length > 1) { const pt = el("div", "tabs asPerSeg"); pt.setAttribute("aria-label", "Period"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); act.append(pt); }
+        act.append(el("span", "asGrow"));
+        const rb = btn("btn " + (S.room ? "go" : "ghost") + " asRoomBtn", null, () => {
             S.room = !S.room; if (S.room) { S.anonWas = S.anon; S.anon = true; S.open = ""; if (!["launch", "heat", "stats"].includes(S.rv)) S.rv = "heat"; } else S.anon = !!S.anonWas;
             document.body.classList.toggle("asRoom", S.room); draw(); window.scrollTo(0, 0); });
-        rb.title = "A screen to project: student names hidden, no settings or student answers"; act.append(rb);
-        if (d.del) act.append(btn("btn go", "Restore", () => undelete(d)));
-        else if (d.arch) act.append(btn("btn go", "Restore", () => archive(d, false)));
-        else if (d.status === "open") act.append(btn("btn ghost", "Close it", () => setStatus(d, "closed")));
-        else act.append(btn("btn ghost", "Reopen", () => {
-            // Dec 10 audit: corrections made with the button carry the test's answers (anyone with their code can read them)
-            const f = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null;
-            if (f && f.type === "fix" && !C.fixAhead(f) && f.status === "open" && !f.del && !confirm("This test's corrections are open, and they include the answers to every question. A student taking the test now could open the corrections and see them. Reopen it anyway? (Closing the corrections first is safer.)")) return;
-            setStatus(d, "open"); }), btn("btn ghost", "Archive", () => archive(d, true)));
-        { const fp = folderPick(d, () => saveDef(d)); if (fp) act.append(fp); }
-        if (canAgain(d)) { const ag = btn("btn ghost", "Assign again", () => assignAgain(d)); ag.title = "A new draft with these questions and settings, no dates. This one doesn't change."; act.append(ag); }
-        act.append(btn("btn ghost", "Edit", () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); }));
-        if (C.isTest(d.type)) {
-            const rel = d.rel || "none", sv = C.shownOf(d);
-            if (E.isExt(d)) { /* Dec 10: results came from the other app; nothing is sent to students' devices */ }
-            else if (sv !== "none") {
-                // Dec 5: Results shown on a timer (spec 1.5). This page sends them; Hide puts it back to the Release buttons.
-                const sol = (C.SOLUTIONS.find((x) => x.v === (d.opts.sol || "yes")) || C.SOLUTIONS[0]).label.toLowerCase();
-                act.append(chip("Results: " + C.SHOWN.find((x) => x.v === sv).label.toLowerCase() + " · solutions: " + sol, "s-open"));
-                act.append(btn("btn ghost", "Hide results", () => { d.opts.shown = "none"; D.relSig.delete(d.id); release(d, "none"); }));
-            } else if (rel === "none") { act.append(btn("btn go", "Release scores", () => release(d, "score")), btn("btn ghost", "Release scores and answers", () => release(d, "answers"))); }
-            else { act.append(chip(rel === "answers" ? "Scores and answers released" : "Scores released", "s-open")); if (rel === "score") act.append(btn("btn ghost", "Release answers too", () => release(d, "answers"))); act.append(btn("btn ghost", "Hide results", () => release(d, "none"))); }
-            if (d.fixId) act.append(btn("btn ghost", "Open the corrections", () => { S.id = d.fixId; S.period = ""; draw(); }));
-            else { fixDraftOf(d); act.append(btn("btn ghost", "Start test corrections", () => makeFix(d, rows))); }
+        rb.append(ico("room"), document.createTextNode(S.room ? "Back to teacher view" : "Classroom view")); rb.title = "A screen to project: student names hidden, no settings or student answers";
+        const menu = [];   // [icon, label, fn, note, cls]
+        const goBtn = (label, fn, icon) => { const b = btn("btn go asNext", null, fn); if (icon) b.append(ico(icon)); b.append(document.createTextNode(label)); act.append(b); };
+        if (S.room) act.append(rb);
+        else {
+            // the one amber next step (Dec 11): Restore, then for a test Release scores, then its corrections
+            if (d.del) goBtn("Restore", () => undelete(d));
+            else if (d.arch) goBtn("Restore", () => archive(d, false));
+            const fixStep = test ? (d.fixId ? ["Open the corrections", () => { S.id = d.fixId; S.period = ""; draw(); }] : ["Start test corrections", () => makeFix(d, rows)]) : null;
+            if (test && !d.fixId) fixDraftOf(d);
+            let nextFix = false;
+            if (test && !d.del && !d.arch) {
+                if (E.isExt(d)) { /* Dec 10: results came from the other app; nothing is sent to students' devices */ nextFix = true; }
+                else if (sv !== "none") { menu.push(["eyeOff", "Hide results", () => { d.opts.shown = "none"; D.relSig.delete(d.id); release(d, "none"); }]); nextFix = true; }
+                else if (rel === "none") { goBtn("Release scores", () => release(d, "score"), "send"); menu.push(["eye", "Release scores and answers", () => release(d, "answers")]); }
+                else { if (rel === "score") menu.push(["eye", "Release answers too", () => release(d, "answers")]); menu.push(["eyeOff", "Hide results", () => release(d, "none")]); nextFix = true; }
+            }
+            if (fixStep) { if (nextFix && !d.del && !d.arch) goBtn(fixStep[0], fixStep[1], "fix"); else menu.unshift(["fix", fixStep[0], fixStep[1], d.fixId ? "" : "Only the questions each student missed"]); }
+            if (d.type === "fix" && d.fixOf) menu.push(["back", "Back to the test", () => { S.id = d.fixOf; S.period = ""; draw(); }]);
+            if (live && !liveOn) { const lb = btn("btn ghost", null, () => liveStart(d)); lb.append(ico("live"), document.createTextNode("Run live")); lb.title = "Run this with " + S.period + " period: start, pause, freeze screens and pace them"; act.append(lb); }
+            const eb = btn("btn ghost", null, () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); window.scrollTo(0, 0); }); eb.append(ico("edit"), document.createTextNode("Edit")); act.append(eb);
+            menu.push(["room", "Classroom view", rb.onclick, "Safe to project: no names"]);
+            if (canAgain(d)) menu.push(["again", "Assign again", () => assignAgain(d), "A new draft with these questions, no dates"]);
+            if (!d.del && !d.arch) {
+                if (d.status === "open") menu.push(["lock", "Close it", () => setStatus(d, "closed")]);
+                else {
+                    menu.push(["unlock", "Reopen", () => {
+                        // Dec 10 audit: corrections made with the button carry the test's answers (anyone with their code can read them)
+                        const f = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null;
+                        if (f && f.type === "fix" && !C.fixAhead(f) && f.status === "open" && !f.del && !confirm("This test's corrections are open, and they include the answers to every question. A student taking the test now could open the corrections and see them. Reopen it anyway? (Closing the corrections first is safer.)")) return;
+                        setStatus(d, "open"); }]);
+                    menu.push(["archive", "Archive", () => archive(d, true)]);
+                }
+            }
+            menu.push(null, ["trash", d.del ? "Delete forever" : "Delete", () => { S.ask = S.ask === d.id ? "" : d.id; draw(); }, "", "danger"]);
+            act.append(moreMenu(menu, folderPick(d, () => saveDef(d))));
         }
-        if (d.type === "fix" && d.fixOf) act.append(btn("btn ghost", "Back to the test", () => { S.id = d.fixOf; S.period = ""; draw(); }));
-        act.append(btn("btn ghost asDanger", d.del ? "Delete forever" : "Delete", () => { S.ask = S.ask === d.id ? "" : d.id; draw(); }));
         out.append(act);
+        { const hb = heldBox(d); if (hb) out.append(hb); }   // Dec 11 (#1): a name picked on two Chromebooks
+        if (E.isPaper(d) || (d.code && E.canPaperSome(d))) { const pp = paperUi().printPanel(d); if (pp) out.append(pp); }
         if (S.ask === d.id) out.append(askDelete(d, rows));
-        if (d.code && d.status === "open") out.append(liveBar(d, pers));
-        const sy = el("p", "asNote asSync"); const sv = D.synced.get(d.id); sy.textContent = sv ? "Sent to Student Progress " + ago(sv) + ". It sends again while this page is open." : E.isExt(d) ? "Results go to Student Progress and Class Data when you bring them in below." : "Results go to Student Progress and Class Data as students work."; out.append(sy);
+        if (liveOn && !S.room) out.append(liveBar(d, pers));   // Dec 11: the live controls show once Run live is on
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
-        // period tabs
-        if (pers.length > 1) { const pt = el("div", "tabs asPerTabs"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); out.append(pt); }
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
         if (E.isExt(d)) out.append(E.isPaper(d) ? paperUi().panel(d, S.period) : extPanel(d, S.period));
         else if (E.hasPaperSome(d)) { const pn = paperUi().panel(d, S.period); if (pn) out.append(pn); }
-        // tiles
-        const tiles = el("div", "pgTiles small");
-        const tile = (b, s, sm) => { const t = el("div", "pgTile"); t.append(el("b", null, b), el("span", null, s)); if (sm) t.append(el("small", null, sm)); return t; };
+        // the numbers, in one row (Dec 11)
+        const tiles = el("div", "asKpis");
+        const tile = (b, s, sm) => { const t = el("div", "asKpi"); t.append(el("b", null, b), el("span", null, s)); if (sm) t.append(el("small", null, sm)); return t; };
         const avg = (f) => (started.length ? started.reduce((s, r) => s + f(r), 0) / started.length : null);
         // Dec 6 (glitch audit #4): "1 of 21 started, 21 not yet" when the one was a typed name. Count the class list, then typed names.
         const onList = mine.filter((r) => r.ni >= 0 && r.started).length, typedN = started.length - onList;
-        tiles.append(tile(nN ? onList + " of " + nN : String(started.length), (E.isExt(d) ? "results in, " : "started in ") + S.period + " period", (nN ? (nN - onList) + " not yet" : "") + (nN && typedN ? " · +" + typedN + (typedN === 1 ? " typed name" : " typed names") : "")));
+        tiles.append(tile(nN ? onList + " of " + nN : String(started.length), E.isExt(d) ? "results in" : "started", (nN ? (nN - onList) + " not yet" : "") + (nN && typedN ? " · +" + typedN + (typedN === 1 ? " typed name" : " typed names") : "")));
         tiles.append(tile(C.pct(avg((r) => (r.withFix != null ? r.withFix : r.grade))), "average grade", "points earned"));
         tiles.append(tile(C.pct(avg((r) => r.complete)), "average complete", C.isTest(d.type) ? "how much was answered" : "how far toward the target"));
         if (C.isTest(d.type)) tiles.append(tile(String(mine.filter((r) => r.done).length), "turned in"));
-        else tiles.append(tile(String(started.reduce((s, r) => s + r.tries, 0)), "tries", started.reduce((s, r) => s + r.viewed, 0) + " solutions viewed"));
+        else tiles.append(tile(String(started.reduce((s, r) => s + r.tries, 0)), "tries", (() => { const v = started.reduce((s, r) => s + r.viewed, 0); return v + (v === 1 ? " solution viewed" : " solutions viewed"); })()));
         out.append(tiles);
-        if (d.type !== "fix" && !d.grp && started.length) out.append(followPanel(d, rows));
-        // per-skill strip
-        out.append(skillStrip(d, started));
         if (d.type === "fix" && !C.isPaper(d)) { const wp = whyPanel(d, mine); if (wp) out.append(wp); }
-        // Dec 5: Heatmap (Magma's colors) or the students table
+        // Dec 5: Heatmap (Magma's colors) or the students table. Dec 11: Follow-ups is a tab with a count; the skill
+        // cards sit at the top of Stats, so the heatmap is on the first screen.
+        const fuOk = d.type !== "fix" && !d.grp && started.length > 0;
         if (E.isExt(d) && S.rv === "launch") S.rv = "heat";   // Dec 10: an outside-app test has no code to launch
-        const vt = el("div", "tabs asResTabs"); [["launch", "Launch"], ["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"]].filter(([v]) => (!S.room || ["launch", "heat", "stats"].includes(v)) && !(v === "launch" && E.isExt(d))).forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); vt.append(b); });
+        if (S.rv === "fu" && (!fuOk || S.room)) S.rv = "heat";
+        let fuN = 0;
+        if (fuOk) { const fus = d.fus || {}; fuN = C.followGroups(d, rows).filter((b) => b.who.length && !(fus[b.v] && (D.index || []).some((x) => x.id === fus[b.v]))).length; }
+        const vt = el("div", "asResTabs"), vs = el("div", "tabs asTabScroll"); vs.setAttribute("aria-label", "Results view");
+        [["heat", "Heatmap"], ["stats", "Stats"], ["list", "Students"], ["log", "Problem log"], ["fu", "Follow-ups"], ["launch", "Launch"]]
+            .filter(([v]) => (!S.room || ["launch", "heat", "stats"].includes(v)) && !(v === "launch" && E.isExt(d)) && !(v === "fu" && !fuOk))
+            .forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); if (v === "fu" && fuN) b.append(el("span", "asBadge", String(fuN))); vs.append(b); });
+        vt.append(vs);
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
         out.append(vt);
-        out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine) : S.rv === "stats" ? statsView(d, mine, { [S.period]: names }) : S.rv === "launch" ? launchView(d) : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
+        out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine)
+            : S.rv === "stats" ? (() => { const b = el("div"); b.append(skillStrip(d, started), statsView(d, mine, { [S.period]: names })); return b; })()
+            : S.rv === "fu" ? followPanel(d, rows) : S.rv === "launch" ? launchView(d)
+            : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
+        if (!S.room) { const sy = el("p", "asNote asSync"); const syv = D.synced.get(d.id); sy.textContent = syv ? "Sent to Student Progress " + ago(syv) + ". It sends again while this page is open." : E.isExt(d) ? "Results go to Student Progress and Class Data when you bring them in below." : "Results go to Student Progress and Class Data as students work."; out.append(sy); }
     }
     // Dec 10: a paper test printed here and scanned back in (js/paperPanel.js)
     var paperM = null;   // var: draw() can run before this line
@@ -1143,8 +1267,8 @@ export async function mountAssign() {
         const txt = test
             ? { heat: "A column's percent is the share of students who answered that question and got it right. Stats groups questions by standard.",
                 stats: "Each percent here is the share of answers right on that standard, across all its questions. The heatmap shows one question at a time." }
-            : { heat: "A column's percent counts only students who tried that skill: how many of them reached the target. The skill cards above count every student who started, and Stats counts every answer, so the three percents can differ.",
-                stats: "Each percent here is right answers out of every answer checked on that standard, misses included. The skill cards count students who reached the target, and the heatmap counts only students who tried the skill, so the three percents can differ.",
+            : { heat: "A column's percent counts only students who tried that skill: how many of them reached the target. The skill cards on Stats count every student who started, and Stats counts every answer, so the three percents can differ.",
+                stats: "Each percent here is right answers out of every answer checked on that standard, misses included. The skill cards above count students who reached the target, and the heatmap counts only students who tried the skill, so the three percents can differ.",
                 list: (() => { const need = +((d.opts || {}).need) || 4, of = (d.skills || []).reduce((a, sk) => a + (+sk.need || need), 0) || need;
                     return "Grade is right answers out of the targets for every skill added up (" + of + " here), so 2 right is " + Math.round(200 / of) + "% even when every answer so far was right. Stats counts right out of answers checked, so it can be higher."; })() };
         if (test && here === "list") return el("span");
@@ -1263,6 +1387,28 @@ export async function mountAssign() {
     }
     /** Dec 5 (spec 3.6: Magma's START / PAUSE / END, Freeze student screens, Pace students). For one period at a time
         (S.period). Each tap saves the assignment once; students' pages follow on the listener they already have. */
+    // Dec 11: Run live starts the live bar for this period (same as its own first button)
+    function liveStart(d) { d.live = C.liveNext(d.live, S.period, { st: "wait", fz: false, pace: 0 }); draw(); saveDef(d); }
+    /** Dec 11: the More menu on an assignment's results. items: [icon, label, fn, note, cls] or null for a line. */
+    function moreMenu(items, extra) {
+        const wrap = el("div", "asMoreW"), b = btn("btn ghost asMoreBtn", null, null), m = el("div", "asMenu");
+        b.append(ico("more"), document.createTextNode("More")); b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+        m.setAttribute("role", "menu"); m.hidden = true;
+        // S.more keeps it open when the page redraws (a student's answer arriving redraws the results)
+        const close = () => { S.more = ""; m.hidden = true; b.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); };
+        const gone = () => { if (wrap.isConnected) return false; document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); return true; };   // an old copy after a redraw
+        const away = (e) => { if (!gone() && !wrap.contains(e.target)) close(); };
+        const esc = (e) => { if (!gone() && e.key === "Escape") { close(); b.focus(); } };
+        const open = (focus) => { S.more = S.id; m.hidden = false; b.setAttribute("aria-expanded", "true"); document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", esc, true); if (focus) { const f = m.querySelector("button"); if (f) f.focus(); } };
+        b.onclick = () => { if (!m.hidden) return close(); open(true); };
+        items.forEach((it) => {
+            if (!it) { m.append(el("hr")); return; }
+            const [icon, label, fn, note, cls] = it, mi = btn("asMenuI" + (cls ? " " + cls : ""), null, () => { close(); fn(); });
+            mi.setAttribute("role", "menuitem"); mi.append(ico(icon)); const tx = el("span"); tx.append(el("b", null, label)); if (note) tx.append(el("small", null, note)); mi.append(tx); m.append(mi);
+        });
+        if (extra) { const f = el("div", "asMenuF"); f.append(extra); m.append(f); }
+        wrap.append(b, m); if (S.more && S.more === S.id) open(false); return wrap;
+    }
     function liveBar(d, pers) {
         const box = el("div", "asLive"), L = C.liveClean(d.live), mine = C.liveFor({ live: L }, S.period), n = d.skills.length;   // Dec 10: an ended period shows as ended
         // Dec 6 (glitch audit #7): the buttons used to wait for three saves before they changed, so a tap looked ignored.
