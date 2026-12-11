@@ -355,21 +355,35 @@ export async function mountAssign() {
     const saveCardOpen = () => { const a = [...CARD_OPEN].slice(-60); remember("cardOpen", JSON.stringify(a)); };
     function card(g, m, old, inFold) {
         const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
-        const c = el("button", "asCard"); c.type = "button"; c.onclick = () => openCard(m);
+        /* Dec 11 (Eddie picked mockup B): every card is the same shape. A coloured edge and a small label for the kind
+           and status, the title (smaller, at most 2 lines), and along the bottom a progress strip where the ring was,
+           with any tags (For 4 students, Extra credit, a folder...) beside it. No "9/23 started" text: hover shows the counts. */
+        const c = el("button", "asCard asB t-" + m.type); c.type = "button"; c.onclick = () => openCard(m);
         dragFold(c, m);
-        const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
-        if (m.xc) top.append(chip("Extra credit", "s-xc"));
-        if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
-        if (m.grp) top.append(chip("Follow-up · " + C.followLabel(m.grp.band), "s-one"));
-        if (m.pick) top.append(chip("For " + m.pick + (m.pick === 1 ? " student" : " students"), "s-one"));
-        if (old) top.append(chip("From the " + (ORD[termOfAsg(m, TERMS)] || "last") + " nine weeks", "s-old"));
-        if (m.arch) top.append(chip("Archived", "s-arch"));
-        if (m.del) top.append(chip("Deleted " + new Date(m.del).toLocaleDateString([], { month: "short", day: "numeric" }), "s-del"));
-        { const fo = !inFold && m.fd && (D.folders || []).find((f) => f.id === m.fd); if (fo) { const fc = chip("", "s-fold"); fc.append(ico("folder", 14), document.createTextNode(" " + fo.name)); top.append(fc); } }
-        if (m.status !== "draft" && d) { const rg = ringFor(d); if (rg) top.append(rg); }
+        const st = m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed";
+        const top = el("div", "asCardLab"), sw = el("span", "asLabS s-" + m.status);
+        sw.append(el("i", "asLabDot"), document.createTextNode(st));
+        top.append(el("span", "asLabK", C.TYPES[m.type].label), sw);
+        const tags = [];
+        if (m.xc) tags.push("Extra credit");
+        if (m.only) tags.push("For " + m.only.nm);
+        if (m.grp) tags.push("Follow-up · " + C.followLabel(m.grp.band));
+        if (m.pick) tags.push("For " + m.pick + (m.pick === 1 ? " student" : " students"));
+        if (old) tags.push("From the " + (ORD[termOfAsg(m, TERMS)] || "last") + " nine weeks");
+        if (m.arch) tags.push("Archived");
+        if (m.del) tags.push("Deleted " + new Date(m.del).toLocaleDateString([], { month: "short", day: "numeric" }));
+        const fo = !inFold && m.fd && (D.folders || []).find((f) => f.id === m.fd);
         c.append(top, el("h3", null, m.title));
+        const bot = el("div", "asCardBot");
+        bot.append(barFor(m.status !== "draft" && d ? d : null, m.status === "draft"));
+        if (tags.length || fo) {
+            const tg = el("span", "asCardTags", tags.join(" · ")); tg.title = tags.concat(fo ? ["in the " + fo.name + " folder"] : []).join(" · ");
+            if (fo) { if (tags.length) tg.append(document.createTextNode(" · ")); tg.append(ico("folder", 14), document.createTextNode(" " + fo.name)); }
+            bot.append(tg);
+        }
         const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
         if (d && d.res && d.res.n != null) { const r = el("p", "asSum"); r.textContent = d.res.started + " started · average " + C.pct(d.res.avg) + (d.res.done != null ? " · " + d.res.done + " finished" : ""); c.append(r); }
+        c.append(bot);
         /* Dec 11: an open assignment's code sits in a footer with Copy link and Show code big, so the code is one tap
            away without opening it. The card itself stays one button; the footer is beside it, not inside it.
            Dec 11 (Eddie: "minimized originally, then I can expand them"): a card shows only its chips, ring and title;
@@ -470,10 +484,10 @@ export async function mountAssign() {
         await saveDef(d);
     }
 
-    /** Dec 5 (spec 3.6, Magma's progress rings): one ring per assignment, a segment per student. Green 80% and up,
+    /** Dec 5 (spec 3.6, Magma's progress rings): one ring per assignment, a segment per student (Dec 11: drawn as a strip, barFor). Green 80% and up,
         orange 50–79%, red under 50% (the follow-up bands), grey not started. Live rows when this page has them,
         else the summary saved with the assignment. */
-    function ringFor(d) {
+    function ringCounts(d) {
         let rows = null;
         if (D.entries.has(d.id)) rows = scored(d).map((r) => ({ ni: r.ni, s: r.started, g: r.withFix != null ? r.withFix : C.isPaper(d) ? (r.before != null ? r.before : r.grade) : r.grade }));
         else if (d.res && d.res.rows) rows = d.res.rows.map((r) => ({ ni: r.ni, s: !!r.s, g: r.fx != null ? r.fx : C.isPaper(d) && r.b != null ? r.b : r.g }));
@@ -481,15 +495,20 @@ export async function mountAssign() {
         const n = { top: 0, mid: 0, low: 0, none: 0 }; rows.forEach((r) => { if (r.s) n[C.followBand(+r.g || 0).v]++; });
         const started = n.top + n.mid + n.low, onList = Object.values(namesFor(d.periods || [], d)).reduce((a, l) => a + (l || []).filter(Boolean).length, 0);
         n.none = Math.max(0, onList - rows.filter((r) => r.s && r.ni >= 0).length); const total = started + n.none; if (!total) return null;
-        const R = 15.9155, NS = "http://www.w3.org/2000/svg";
-        const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 42 42"); svg.setAttribute("class", "asRing"); svg.setAttribute("aria-hidden", "true");
-        let off = 25;   // start at 12 o'clock (the circle's length is 100)
-        [["top", "#2E9A69"], ["mid", "#F2B33D"], ["low", "#C9434B"], ["none", "#D5DCE8"]].forEach(([b, col]) => { const len = n[b] / total * 100; if (!len) return;
-            const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", "21"); c.setAttribute("cy", "21"); c.setAttribute("r", String(R)); c.setAttribute("fill", "none"); c.setAttribute("stroke", col); c.setAttribute("stroke-width", "6");
-            c.setAttribute("stroke-dasharray", len + " " + (100 - len)); c.setAttribute("stroke-dashoffset", String(off)); svg.append(c); off -= len; });
-        const box = el("span", "asRingBox"); box.title = n.top + " at 80% and up, " + n.mid + " at 50–79%, " + n.low + " under 50%, " + n.none + " not started";
-        box.title += " (all periods)";
-        box.append(svg, el("span", "asRingN", started + "/" + total + " started" + ((d.periods || []).length > 1 ? ", all periods" : ""))); return box;
+        return n;
+    }
+    /** Dec 11: the progress strip along the bottom of a card. Green 80%+, amber 50–79%, red under 50%, grey not
+        started; each part as wide as its share of students. Always drawn (empty for a draft or no results yet), so
+        every card ends the same way. The counts are in its hover text, not on the card. */
+    function barFor(d, draft) {
+        const n = d ? ringCounts(d) : null, bar = el("span", "asPBar");
+        const total = n ? n.top + n.mid + n.low + n.none : 0;
+        if (!total) { bar.title = draft ? "Draft: not sent to students yet" : "No results yet"; bar.classList.add("asPBarNone"); return bar; }
+        [["top", "#2E9A69"], ["mid", "#F2B33D"], ["low", "#C9434B"]].forEach(([b, col]) => { if (!n[b]) return; const sg = el("span"); sg.style.flex = String(n[b]); sg.style.background = col; bar.append(sg); });
+        if (n.none) { const sg = el("span", "asPBarRest"); sg.style.flex = String(n.none); bar.append(sg); }
+        bar.title = (n.top + n.mid + n.low) + " of " + total + " started" + ((d.periods || []).length > 1 ? " (all periods)" : "") + ": " + n.top + " at 80% and up, " + n.mid + " at 50–79%, " + n.low + " under 50%, " + n.none + " not started";
+        bar.setAttribute("role", "img"); bar.setAttribute("aria-label", bar.title);
+        return bar;
     }
     /** Dec 5 (spec 3.6, Magma's Student Last Action): each student in a period, their last problem solved and their
         last action, from the assignments this page has loaded (open ones, plus the period's last 30 days on opening this). */
