@@ -64,6 +64,14 @@ t("only the bonus missed: nothing to correct", () => {
     const rows = [score(0, { 0: A("5"), 1: A("24"), 2: A("1") })];
     assert.equal(C.missedByStudent(def, rows)["5th|#0"], undefined);
 });
+t("online: missed Q2 but bonus and Q1 right with a 15-point Q1 → 100%: no corrections (Eddie: skip at 100%)", () => {
+    // Q1 15 pts, Q2 5 pts (total 20), bonus 5: Q1 right + bonus right = 15 + 5 = 20 of 20 = 100%, Q2 missed
+    const sk2 = [Object.assign({}, skills[0], { w: 15 }), Object.assign({}, skills[1], { w: 5 }), skills[2]], d2 = Object.assign({}, def, { skills: sk2 });
+    const rows = [score(1, { 0: A("5"), 1: A("23"), 2: A("−7") }, d2)];
+    assert.equal(rows[0].grade, 1); assert.equal(C.missedByStudent(d2, rows)["5th|#1"], undefined);
+    const rows2 = [score(1, { 0: A("5"), 1: A("23"), 2: A("1") }, d2)];   // bonus missed: 15/20 = 75%, Q2 is corrected
+    assert.equal(rows2[0].grade, 0.75); assert.deepEqual(C.missedByStudent(d2, rows2)["5th|#1"].q, [1]);
+});
 t("corrections win back on top of the bonus, still at most 100%", () => {
     // 75% with the bonus, missed Q2 (10 of 20), all fixed, half back: 0.75 + 10/20 × 0.5 = 1.0
     assert.equal(C.winBack({ g: 0.75, of: 20, l: [10] }, [{ grade: 1 }], 0.5), 1);
@@ -126,10 +134,11 @@ t("paper: points earned works too: 6 + 8 + 3 = 17 → 85%", () => {
     const r = C.paperCheck(Object.assign({}, pdef, { paper: Object.assign({}, pdef.paper, { le: "earned" }) }), 17, [6, 8, 3]);
     assert.equal(r.ok, true); assert.equal(r.T, 0.85); assert.deepEqual(r.lost, [4, 2, 0]);
 });
-t("paper: 21 of 20 is 100%; Q1's lost points still go to corrections (as online), and they can't raise it past 100%", () => {
+t("paper: 21 of 20 is 100%, so nothing to correct (Eddie: skip corrections at 100%)", () => {
     const ans = { t: { y: "21", at: 1 }, q0: { y: "4", at: 1 }, q1: { y: "0", at: 1 }, q2: { y: "0", at: 1 } };
     const r = C.scoreRows(pdef, C.joinEntries([{ id: "u", data: { per: "2nd", ni: 0, ans, lg: [] } }], { "2nd": ["Ava R."] }))[0];
-    assert.equal(r.before, 1); assert.deepEqual(r.parts.map((p) => p.k), [0]); assert.equal(r.after, 1);
+    assert.equal(r.before, 1); assert.equal(r.parts.length, 0); assert.equal(r.after, 1);
+    const e14 = C.paperCheck(pdef, 14, [4, 2, 5]); assert.deepEqual(C.paperPlanFor(pdef, e14).map((p) => p.k), [0, 1], "under 100%: corrected as before");
     const pub = C.publicDoc(pdef, { "2nd": ["Ava R."] }, "uid");
     assert.deepEqual(pub.paper.qs.map((q) => [q.k, q.bx || 0]), [[0, 0], [1, 0], [-1, 1]]);
 });

@@ -685,11 +685,13 @@ export function paperPlan(def, lost) {
     const need = fixNeed(def), add = fixAdd(def);
     return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([k, n]) => ({ k, n, need: Math.min(30, need + add * (n - 1)) }));
 }
+/** Dec 11 (Eddie): what a paper-test student practices; nothing when their test is already 100% (a bonus can do that). */
+export const paperPlanFor = (def, e) => (e && e.ok && e.T < 1 ? paperPlan(def, e.lost) : []);
 /** Score one student's paper-test corrections. */
 export function paperScore(def, r, check) {
     const e = paperEntry(def, r);
     if (!e.ok) return { grade: 0, complete: 0, parts: [], fixed: 0, before: null, after: null, paper: e };
-    const o = Object.assign({}, DEFAULTS, def.opts || {}, { cap: 0 }), credit = creditOf(def), plan = paperPlan(def, e.lost);
+    const o = Object.assign({}, DEFAULTS, def.opts || {}, { cap: 0 }), credit = creditOf(def), plan = paperPlanFor(def, e);
     const parts = plan.map((p) => Object.assign(skillState(Object.assign({}, def.skills[p.k], { need: p.need }), p.k, r.lg, o, (i, y) => check(p.k, i, y), credit), { k: p.k, n: p.n }));
     const G = parts.length ? parts.reduce((s, x) => s + x.grade, 0) / parts.length : 1;
     const comp = parts.length ? parts.reduce((s, x) => s + x.comp, 0) / parts.length : 1;
@@ -705,6 +707,8 @@ export function missedByStudent(def, scored) {
         // full on a right answer: it can be corrected. Otherwise a wrong or blank answer is missed (a right answer that
         // lost points for being late is not: there is nothing to fix).
         // Dec 11: a missed bonus question has nothing to win back, so it isn't in corrections
+        // Dec 11 (Eddie: "skip corrections for students at 100%"): a bonus that brings the test to 100% leaves nothing to win back
+        if (r.grade >= 1) return;
         const miss = r.parts.map((x, k) => (!x.bx && (x.ov ? x.pts < x.w : !x.ok) ? k : -1)).filter((k) => k >= 0); if (!miss.length) return;
         // A blank question gets the problem that student was shown (their own seed), so it is the same one.
         const shown = shownFor(def, r);
