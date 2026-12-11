@@ -29,6 +29,7 @@ import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (f
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
+import * as CY from "./carry.js?v=1";   // Dec 11: a student's corrections follow her to any Chromebook
 import * as E from "./extTest.js?v=4";   // Dec 10: a test given in another app (Magma Math and the like)
 import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
@@ -37,7 +38,7 @@ import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name pic
 import { ico } from "./asgIcons.js?v=2";
 import * as AC from "./accom.js?v=1";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
-import { mountPanel } from "./asgPanel.js?v=2";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
+import { mountPanel } from "./asgPanel.js?v=3";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
 const $ = (id) => document.getElementById(id);
@@ -1235,15 +1236,18 @@ export async function mountAssign() {
             : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
         // Dec 11: a quiz or test student opened on the Heatmap, Stats or Students tab shows in the panel (js/asgPanel.js),
         // with the students in the same order as the Students tab for ← and →
-        if (C.isTest(d.type) && !S.room) { const pr = sortRows(started.slice().sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
-            panelUi().sync(d, pr, { avg: avg((r) => (r.withFix != null ? r.withFix : r.grade)) }); }
+        // Dec 11 (panel Phase 2): practice and corrections open in the panel too; the board (room view) keeps the row
+        if (!S.room) { const pr = sortRows(started.slice().sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
+            panelUi().sync(d, pr, { avg: started.length ? avg((r) => (r.withFix != null ? r.withFix : r.grade)) : null }); }
         else if (panelM) panelM.sync(d, [], {});
         if (!S.room) { const sy = el("p", "asNote asSync"); const syv = D.synced.get(d.id); sy.textContent = syv ? "Sent to Student Progress " + ago(syv) + ". It sends again while this page is open." : E.isExt(d) ? "Results go to Student Progress and Class Data when you bring them in below." : "Results go to Student Progress and Class Data as students work."; out.append(sy); }
     }
     // Dec 11: one student's test in a panel (js/asgPanel.js). var: draw() can run before this line
     var panelM = null;
     function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
-        workBtn: (d, r, j, i, p) => { if (d.code) workOf(d, r); return workBtn(d, r, W.keyOf(j, i), "Q" + (j + 1), p.ok, p.y ? 1 : 0); },
+        skillName, workNote, paperBox: (d, r) => (C.isPaper(d) ? paperEntryBox(d, r) : null),
+        sbRow: (d, r, k) => { if (C.isPaper(d) || !d.code) return null; const b = el("div", "spSb"); sbRows(d, r, b, C.keyCheck(d), k); return b.childNodes.length ? b : null; },
+        workThumb, workLoading: (d, r) => !!d.code && D.work.get(d.id + "|" + r.key) === null,
         stdText: (d, code) => { const x = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((y) => y.code === code); return x ? x.text : ""; } })); }
     // Dec 10: a paper test printed here and scanned back in (js/paperPanel.js)
     var paperM = null;   // var: draw() can run before this line
@@ -1389,7 +1393,7 @@ export async function mountAssign() {
                 td.title = (S.anon ? "" : row.nm + ", ") + H.cols[k].label + ": " + word[x.c] + (x.n ? " (" + x.n + (x.c === "o" ? (x.n === 1 ? " miss)" : " misses)") : x.n === 1 ? " try)" : " tries)") : "") + (x.pts != null ? " (" + x.pts + " of " + x.w + " points, set by you)" : ""); tr.append(td); });
             if (r && r.started) { tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } }; }
             tb.append(tr);
-            if (r && S.open === r.key && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + H.cols.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
+            if (r && S.open === r.key && S.room && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + H.cols.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         t.append(tb); wrap.append(t);
         const key = el("p", "asHeatKey"); [["g", C.isTest(d.type) || d.type === "fix" ? "Right the first time" : "Reached the target, no misses"], ["o", C.isTest(d.type) || d.type === "fix" ? "Right after misses (number = misses)" : "Reached the target after misses (number = misses)"], ["r", C.isTest(d.type) || d.type === "fix" ? "Not right yet (number = tries)" : "Working on it, target not reached yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
@@ -1415,7 +1419,7 @@ export async function mountAssign() {
                 tr.append(td); });
             if (r && r.started) { tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; }
             tb.append(tr);
-            if (r && S.open === r.key && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + B.stds.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
+            if (r && S.open === r.key && S.room && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + B.stds.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         t.append(tb); wrap.append(t); box.append(wrap);
         const key = el("p", "asHeatKey"); [["top", "80% and up"], ["mid", "50–79%"], ["low", "under 50%"]].forEach(([b, w]) => { const k = el("span"); const sw = el("i", "asStatSw"); sw.dataset.band = b; k.append(sw, document.createTextNode(w)); key.append(k); });
@@ -1715,7 +1719,7 @@ export async function mountAssign() {
                 tr.append(td); });
             tr.append(el("td", null, String(r.tries) + (r.viewed ? " · " + r.viewed + " viewed" : "")), el("td", null, ago(r.at)));
             tb.append(tr);
-            if (S.open === r.key && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 5 + (d.type === "fix" ? 1 : d.skills.length); td.append(history(d, r)); dr.append(td); tb.append(dr); }
+            if (S.open === r.key && S.room && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 5 + (d.type === "fix" ? 1 : d.skills.length); td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         // roster students with no entry
         names.forEach((nm, ni) => { if (!nm || mine.some((r) => r.ni === ni && r.started)) return; const tr = el("tr", "asRow none"); tr.append(el("td", "asNm", nm), el("td", null, "Not started")); for (let j = 0; j < 3 + (d.type === "fix" ? 1 : d.skills.length); j++) tr.append(el("td")); tb.append(tr); });
@@ -1766,12 +1770,12 @@ export async function mountAssign() {
     /* Dec 10 (#15 Phase 2): "Send back, show more work". One tap returns a corrections question to the student with a
        note; they redo it (one more right on a new problem) and their points stay. Saved in each of the student's
        devices' feedback docs (asg/{code}/f/{guest}, where notes already go), so no rules change. */
-    function sbRows(d, r, box, check) {
+    function sbRows(d, r, box, check, only) {
         const id = d.id + "|" + r.key; if (!D.sb.has(id)) { box.append(el("p", "asNote", "Loading send-backs…")); return; }
         const sb = D.sb.get(id), ks = [...new Set(r.lg.filter((x) => x && +x.o !== 3).map((x) => +x.k))].filter((k) => d.skills[k]).sort((a, b) => a - b);
         if (!ks.length) return;
         const first = S.anon ? "the student" : String(r.nm || "").split(" ")[0];
-        ks.forEach((k) => {
+        ks.forEach((k) => { if (only != null && k !== only) return;
             const st = C.sentBack(sb, k, r.lg, (i, y) => check(k, i, y)), row = el("div", "asAtt asSb" + (st ? (st.done ? " redone" : " waiting") : ""));
             row.append(el("b", null, skillName(d, d.skills[k])));
             const when = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -1822,6 +1826,21 @@ export async function mountAssign() {
             g.append(ul); box.append(g);
         });
         return box;
+    }
+    /** Dec 11 (panel Phase 2): the student's work as a picture (the final pad, cropped to the ink); a tap plays it back.
+        Pictures are kept per piece of work so a redraw doesn't paint them again. */
+    const thumbs = new Map();
+    function workThumb(d, r, key, title, ok, tries) {
+        if (!d.code) return null;
+        const w = workOf(d, r), e = w && w[key]; if (!e || !e.o || !e.o.length) return null;
+        const tag = d.id + "|" + r.key + "|" + key + "|" + (e.at || 0) + "|" + e.o.length;
+        let url = thumbs.get(tag);
+        if (url === undefined) { let cv = null; try { cv = workCanvas(W.decode(e.o)); } catch (er) { cv = null; } url = cv ? cv.toDataURL("image/png") : ""; thumbs.set(tag, url); if (thumbs.size > 300) thumbs.delete(thumbs.keys().next().value); }
+        const b = btn("spWork", null, (ev) => { ev.stopPropagation(); replay(d, r, key, e, title, ok, tries); });
+        b.title = "Play back " + (S.anon ? "the student" : String(r.nm).split(" ")[0]) + "’s work"; b.setAttribute("aria-label", b.title);
+        if (url) { const im = el("img"); im.src = url; im.alt = ""; b.append(im); } else b.append(el("span", "spWorkE", "Only erased marks"));
+        const cap = el("span", "spWorkC"); cap.append(ico("live", 15), document.createTextNode(" Watch work")); b.append(cap);
+        return b;
     }
     function workBtn(d, r, key, title, ok, tries) {
         const w = workOf(d, r), e = w && w[key]; if (!e || !e.o || !e.o.length) return null;
@@ -2152,6 +2171,35 @@ export async function mountAssign() {
         if (grew) f.fix.pv = pv;
         return grew;
     }
+    /* Dec 11 (Eddie: "What if she uses a different Chromebook? Can she click the link again and select her name and
+       complete the test corrections"): each Chromebook she picks her name on keeps its own entry and board work, and her
+       page can read only its own. For open corrections of an Anchor Board test, this page copies what her OTHER
+       Chromebooks have done (tries, saved "What went wrong?" answers, board work not checked yet) into each one's notes
+       doc (asg/{code}/f/{guest}.cy, js/carry.js), so she carries on where she left off. Only students with two or more
+       Chromebooks get one; it is sent again only when it changes. Her page never saves it into its own entry, so
+       nothing counts twice in her results. */
+    const cySent = new Map(), cyW = new Map(), cyWData = new Map(), cyT = new Map();
+    const carrySoon = (id) => { clearTimeout(cyT.get(id)); cyT.set(id, setTimeout(() => { cyT.delete(id); carrySend(D.defs.get(id)); }, 2500)); };
+    function carryWatch(d, dev) {
+        const p = "asg/" + d.code + "/w/" + dev; if (cyW.has(p)) return;
+        cyW.set(p, rooms.watch(p, (s) => { if (s.pending) return; cyWData.set(p, s.exists ? s.data : null); carrySoon(d.id); }, () => { cyWData.set(p, null); }));
+    }
+    async function carrySend(d) {
+        if (demo || !d || d.type !== "fix" || C.isPaper(d) || d.status !== "open" || !d.code || d.del || !D.entries.has(d.id)) return;
+        const ent = (D.entries.get(d.id) || []).filter((e) => e && !E.isExtId(e.id));
+        const rows = C.joinEntries(ent, namesFor(d.periods || [], d)), writes = [];
+        rows.forEach((r) => {
+            const ids = r.ids.filter((id) => !E.isExtId(id)); if (ids.length < 2) return;
+            const mine = ent.filter((e) => ids.includes(e.id));
+            ids.forEach((dev) => {
+                carryWatch(d, dev);
+                const cy = Object.assign({ key: r.key }, CY.carryFor(mine, dev, (x) => cyWData.get("asg/" + d.code + "/w/" + x) || null));
+                const sig = JSON.stringify(cy), at = d.code + "/" + dev; if (cySent.get(at) === sig) return; cySent.set(at, sig);
+                writes.push({ path: "asg/" + d.code + "/f/" + dev, data: { cy: Object.assign(cy, { at: Date.now() }) }, merge: true });
+            });
+        });
+        if (writes.length) try { await rooms.many(writes); } catch (e) { writes.forEach((w) => cySent.delete(d.code + "/" + w.path.split("/").pop())); }
+    }
     /* Dec 11 (Eddie: a test for 4 students in 2nd period; its corrections showed the whole class): corrections are for the
        same students as their test. sameWho copies the test's picked students (pick) or make-up student (only). */
     const sameWho = (t) => Object.assign({}, C.isPick(t) ? { pick: JSON.parse(JSON.stringify(t.pick)) } : {}, t && t.only ? { only: JSON.parse(JSON.stringify(t.only)) } : {});
@@ -2292,6 +2340,7 @@ export async function mountAssign() {
         { const bf = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null; if (bf && C.usesPriv(bf) && !C.isPaper(bf) && D.entries.has(bf.id)) privSend(bf).then((g) => g && saveDef(bf)); }
         if (C.usesPriv(d)) privSend(d).then((grew) => (grew ? saveDef(d) : privMove(d)));   // Dec 10 (#10): a student's own test grade / paper fix. Audit #4: and publish without their list once it reached them
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
+        if (d.type === "fix") carrySend(d);   // Dec 11: her corrections on any Chromebook she opens them on
         const rows = scored(d), sig = sigOf(rows);
         if (D.synced.get(id + "|sig") === sig) return;
         try {

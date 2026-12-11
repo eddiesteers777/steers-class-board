@@ -44,6 +44,13 @@ async function sameStudent(tuid) {
     }
 }
 const txt = async (p, s) => ((await p.textContent(s).catch(() => "")) || "").replace(/\s+/g, " ").trim();
+// Dec 11 (panel Phase 2): a student's results open in the panel (js/asgPanel.js); this reads every question or skill in it
+async function panelAll(p) {
+    await p.waitForSelector(".spDlg[open]", { timeout: 10000 }).catch(() => {});
+    const n = await p.$$eval(".spDlg[open] .spRi", (x) => x.length).catch(() => 0), out = [];
+    for (let i = 0; i < Math.max(1, n); i++) { if (n) { await p.click(".spDlg[open] .spRi >> nth=" + i); await p.waitForTimeout(250); } out.push(await p.$eval(".spDlg[open]", (d) => ({ t: d.querySelector(".spDetail, .spBody").textContent, tries: d.querySelectorAll(".spDetail .spTry, .spBody .spTry").length, qs: [...d.querySelectorAll(".spDetail .spQText, .spBody .spQText")].map((x) => x.textContent), fig: !!d.querySelector(".spDetail svg.fig, .spDetail svg.fig-graph, .spBody svg.fig"), count: !!d.querySelector(".spDetail button.btn:not(.spWork)") && [...d.querySelectorAll(".spDetail button")].some((b) => b.textContent.trim() === "Count it") }))); }
+    return out;
+}
 // teacher
 const t = await ctx(null, "teacher");
 const email = "fix" + Date.now() + "@example.com";
@@ -202,9 +209,10 @@ await t.screenshot({ path: OUT + "/teacher-flag.png", fullPage: true });
   const wp2 = await txt(t, ".asWhyP"); ok("#15 the tally and Ben's sentence", /I mixed up a sign · 1/.test(wp2) && /Ben S\.: I mixed up a sign\. Next time I will check each sign before I combine/.test(wp2), wp2.slice(0, 220));
   await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(800);
   await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch((e) => say("Ben row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
-  const h = await txt(t, ".asHist"); ok("#15 Ben's attempts show the work note and flag", /⚑ work: 1 line · \d+ marks · let through on one line/.test(h) && /work: 2 lines/.test(h), (h.match(/work:[^\n]{0,60}/g) || []).join(" | "));
+  const h = (await panelAll(t)).map((x) => x.t).join(" ").replace(/\s+/g, " "); ok("#15 Ben's attempts show the work note and flag", /⚑ work: 1 line · \d+ marks · let through on one line/.test(h) && /work: 2 lines/.test(h), (h.match(/work:[^\n]{0,60}/g) || []).join(" | "));
   ok("#15 Ben's reason is on his attempts", /I mixed up a sign/.test(h) && /Next time I will check each sign/.test(h));
-  await t.screenshot({ path: OUT + "/teacher-why.png", fullPage: true });
+  await t.screenshot({ path: OUT + "/teacher-why.png" });
+  await t.keyboard.press("Escape"); await t.waitForTimeout(300);
 }
 
 // ---- Batch 3 #12: the corrections say the number the question had on Ben's test ----
@@ -393,6 +401,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
     await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch((e) => say("Ben row: " + e.message.split("\n")[0])); await t.waitForTimeout(800);
     const pe = await txt(t, ".asPaperEntry");
     ok("bonus paper: the teacher sees Ben's 17 of 20 (+5 bonus possible) (85%) and a Q3 bonus box", /Test score 17 of 20 \(\+5 bonus possible\) \(85%\)/.test(pe) && /Q3 bonus lost/.test(pe), pe.slice(0, 200));
+    await t.keyboard.press("Escape"); await t.waitForTimeout(400);   // Dec 11: Ben's results are in the panel; close it first
     await t.click("button:has-text('Edit')"); await t.waitForTimeout(1500);
     const rows = t.locator(".asPaperQ"), bx = await rows.evaluateAll((l) => l.map((r) => !!(r.querySelector(".asBonus input") || {}).checked));
     ok("bonus paper: the builder's Bonus box is ticked on Q3 only", JSON.stringify(bx) === JSON.stringify([false, false, true]), JSON.stringify(bx));

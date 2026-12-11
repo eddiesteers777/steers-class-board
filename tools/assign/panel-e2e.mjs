@@ -6,6 +6,7 @@
 // phone gets one column. Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/panel-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
 import { goDo } from "./goDo.mjs";
+import * as W from "../../js/padWork.js";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
@@ -91,7 +92,13 @@ await student("Ava R.", { 0: true, 1: true, 2: true });
 await student("Ben S.", { 0: false, 1: true, 2: true });
 await student("Cal T.", { 0: true, 1: true, 2: null });
 
-await until(async () => { const L = await list("asg/" + acode + "/p"); return L.length >= 3 ? L : null; });
+const P = await until(async () => { const L = await list("asg/" + acode + "/p"); return L.length >= 3 ? L : null; });
+// Phase 2: Ben's work on Q1 (two lines written on his pad), as his Chromebook saves it
+const benDev = P.find((x) => x.data.nm === "Ben S.").id, qk = "0_" + def.skills[0].pin;
+{ const ops = [{ t: 0, s: { c: "#14213D", w: 4, p: [[100, 120], [180, 130], [260, 118], [340, 128]] } }, { t: 900, s: { c: "#14213D", w: 4, p: [[100, 220], [200, 228], [300, 216]] } }, { t: 1500, a: 1 }];
+  const r = await fetch(EMU + "/asg/" + acode + "/w/" + benDev, { method: "PATCH", headers: H, body: JSON.stringify({ fields: { per: { stringValue: "5th" }, ni: { integerValue: "1" }, at: { integerValue: String(Date.now()) },
+      w: { mapValue: { fields: { [qk]: { mapValue: { fields: { at: { integerValue: String(Date.now()) }, o: { arrayValue: { values: W.encode(ops).o.map((x) => ({ stringValue: x })) } } } } } } } } } }) });
+  check(r.ok, "Ben's work saved in the emulator (" + r.status + ")"); }
 await t.waitForTimeout(3500);
 await t.click(".asResTabs button:has-text('Heatmap')").catch(() => {}); await t.waitForTimeout(800);
 const D = ".spDlg[open]";
@@ -111,6 +118,23 @@ const chs = await t.$$eval(D + " .spDetail .spCh", (c) => c.map((x) => ({ t: x.q
 const kRow = chs.find((x) => /key/.test(x.c)), pRow = chs.find((x) => /pick/.test(x.c));
 check(chs.length === its[0].ch.length, "every choice shown (" + chs.length + ")");
 check(kRow && kRow.tag === "Answer" && pRow && pRow.tag === "Ben picked" && kRow !== pRow, "Ben's pick and the answer marked — " + JSON.stringify(chs));
+// Phase 2: the period on Q1 (Ava and Cal right, Ben wrong)
+{ const cnt = await t.$$eval(D + " .spDetail .spCh", (c) => c.map((x) => ({ c: x.className, n: (x.querySelector(".spCnt") || {}).textContent })));
+  check(cnt.find((x) => /key/.test(x.c)).n === "2" && cnt.find((x) => /pick/.test(x.c)).n === "1" && cnt.filter((x) => !/key|pick/.test(x.c)).every((x) => x.n === "0"), "choice counts: 2 picked the answer, 1 picked Ben's — " + JSON.stringify(cnt));
+  const cl = await txt(t, D + " .spDetail .spClass");
+  check(/5th period on Q1/.test(cl) && /3 had this problem/.test(cl) && /2 right/.test(cl) && /1 wrong/.test(cl), "the period on Q1: 2 right, 1 wrong — " + cl);
+  const tip = await t.getAttribute(D + " .spDetail .spCh.key .spCnt", "title");
+  check(/2 students picked/.test(tip) && /Ava R\./.test(tip) && /Cal T\./.test(tip) && !/Ben/.test(tip), "who picked the answer (on hover): " + tip); }
+// Phase 2: the work preview, and its replay on top of the panel
+await t.waitForSelector(D + " .spDetail .spWork img", { timeout: 8000 }).catch(() => {});
+check(!!(await t.$(D + " .spDetail .spWork img")), "Ben's work shows as a picture on Q1");
+await t.click(D + " .spDetail .spWork"); await t.waitForSelector("#prev[open] .asRpCv", { timeout: 5000 }).catch(() => {});
+check(!!(await t.$("#prev[open] .asRpCv")), "tapping it plays his work back");
+await t.screenshot({ path: OUT + "/panel-replay.png" });
+await t.keyboard.press("ArrowRight"); await t.waitForTimeout(300);
+check(/Ben S\./.test(await txt(t, D + " .spWho h2")), "→ in the replay doesn't move the panel to another student");
+await t.keyboard.press("Escape"); await t.waitForTimeout(400);
+check(!(await t.$("#prev[open]")) && !!(await t.$(D)), "Esc closes the replay, the panel stays open");
 const rail = await t.$$eval(D + " .spRi", (r) => r.map((x) => x.textContent));
 check(rail.length === 3 && /10 \/ 10/.test(rail[1]) && /\+5/.test(rail[2]), "the list: 3 questions with points — " + JSON.stringify(rail));
 // filters

@@ -14,6 +14,14 @@ const EMU = "http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(def
 fs.mkdirSync(OUT, { recursive: true });
 const fails = [], logs = [];
 const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails.push(msg); };
+
+// Dec 11 (panel Phase 2): a student's results open in the panel (js/asgPanel.js); this reads every question or skill in it
+async function panelAll(p) {
+    await p.waitForSelector(".spDlg[open]", { timeout: 10000 }).catch(() => {});
+    const n = await p.$$eval(".spDlg[open] .spRi", (x) => x.length).catch(() => 0), out = [];
+    for (let i = 0; i < Math.max(1, n); i++) { if (n) { await p.click(".spDlg[open] .spRi >> nth=" + i); await p.waitForTimeout(250); } out.push(await p.$eval(".spDlg[open]", (d) => ({ t: d.querySelector(".spDetail, .spBody").textContent, tries: d.querySelectorAll(".spDetail .spTry, .spBody .spTry").length, qs: [...d.querySelectorAll(".spDetail .spQText, .spBody .spQText")].map((x) => x.textContent), fig: !!d.querySelector(".spDetail svg.fig, .spDetail svg.fig-graph, .spBody svg.fig"), count: !!d.querySelector(".spDetail button.btn:not(.spWork)") && [...d.querySelectorAll(".spDetail button")].some((b) => b.textContent.trim() === "Count it") }))); }
+    return out;
+}
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
 async function ctx(vp) {
     const c = await browser.newContext({ viewport: vp || { width: 1366, height: 900 } });
@@ -121,10 +129,11 @@ check(/50%/.test(resText), "results: Ben 50% (missed the fresh question)");
 // Dec 10: results open on the Heatmap now; Ben's attempts are under the Students tab (tap his row)
 await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(500);
 await t.click("tr:has(td.asNm:has-text('Ben S.'))").catch(() => {}); await t.waitForTimeout(800);
-const benRows = await t.$$eval(".asAtt", (n) => n.map((x) => ({ t: x.textContent, count: !!x.querySelector("button") })));
-check(benRows[kf] && flat(benRows[kf].t).includes(flat(itB.q).slice(0, 25)) && /Key:/.test(benRows[kf].t), "the teacher sees Ben's own fresh problem with its key");
+const benRows = await panelAll(t);
+check(benRows[kf] && flat(benRows[kf].t).includes(flat(itB.q).slice(0, 25)) && /Answer/.test(benRows[kf].t), "the teacher sees Ben's own fresh problem with its answer (the panel)");
 check(benRows[kf] && !benRows[kf].count, "no Count it on a fresh problem");
-await t.screenshot({ path: OUT + "/test-3-results.png", fullPage: true });
+await t.screenshot({ path: OUT + "/test-3-results.png" });
+await t.keyboard.press("Escape"); await t.waitForTimeout(400);
 // --- corrections ---
 await t.click("button:has-text('Start test corrections')"); await t.waitForSelector(".asFootBtns button:has-text('Assign it')", { timeout: 10000 });
 await t.click(".asFootBtns button:has-text('Assign it')"); await t.waitForTimeout(2500);
@@ -176,19 +185,19 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   await t.click(".asCard:has-text('" + fixDef.title + "')"); await t.waitForTimeout(2500);
   await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);
   const g0 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
-  await t.click("tr:has(td.asNm:has-text('Ben S.'))"); await t.waitForSelector(".asHist button:has-text('Send back')", { timeout: 10000 });
-  await t.click(".asHist button:has-text('Send back')"); await t.fill(".asSbForm input", "Show the step where you combine the numbers");
+  await t.click("tr:has(td.asNm:has-text('Ben S.'))"); await t.waitForSelector(".spDlg[open] button:has-text('Send back')", { timeout: 10000 });
+  await t.click(".spDlg[open] button:has-text('Send back')"); await t.fill(".asSbForm input", "Show the step where you combine the numbers");
   await t.click(".asSbForm button[type=submit]"); await t.waitForTimeout(1500);
   const norm = (x) => String(x || "").replace(/\s+/g, " ");
-  const hist1 = norm(await t.textContent(".asHist"));
+  const hist1 = norm(await t.textContent(".spDlg[open] .spSb"));
   check(/↩ Sent back .*Show the step where you combine the numbers · waiting for Ben/.test(hist1), "teacher row says sent back, waiting");
   const F = await fetch(EMU + "/asg/" + fix.code + "/f", { headers: H }).then((r) => r.json()), fd = (F.documents || []).map((d) => unv({ mapValue: { fields: d.fields } }));
   check(fd.length > 0 && fd.every((x) => x.sb && Object.values(x.sb)[0].t === "Show the step where you combine the numbers"), "the send-back is in Ben's feedback doc");
   // Dec 10 audit: Take back, then Send back again, must reach Ben (a merge kept the old "taken back" mark, so it stayed hidden)
-  await t.click(".asHist button:has-text('Take back')"); await t.waitForTimeout(1500);
+  await t.click(".spDlg[open] button:has-text('Take back')"); await t.waitForTimeout(1500);
   await benFix.click("button:has-text('Skills')").catch(() => {}); await benFix.waitForTimeout(1500);
   check(!(await benFix.$(".dskill.sback")), "audit: taken back, Ben's list no longer shows it");
-  await t.click(".asHist button:has-text('Send back')"); await t.fill(".asSbForm input", "Show the step where you combine the numbers");
+  await t.click(".spDlg[open] button:has-text('Send back')"); await t.fill(".asSbForm input", "Show the step where you combine the numbers");
   await t.click(".asSbForm button[type=submit]"); await t.waitForTimeout(1500);
   { const F2 = await fetch(EMU + "/asg/" + fix.code + "/f", { headers: H }).then((r) => r.json()), fd2 = (F2.documents || []).map((d) => unv({ mapValue: { fields: d.fields } }));
     check(fd2.length > 0 && fd2.every((x) => x.sb && !Object.values(x.sb)[0].off), "audit: sent back again after Take back: no 'off' left in Ben's doc"); }
@@ -206,7 +215,7 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   check(/Redone/.test(await benFix.textContent(".dfb")), "Ben redoes it: Redone (" + norm(await benFix.textContent(".dfb")).slice(0, 60) + ")");
   await benFix.screenshot({ path: OUT + "/test-5-redone.png" });
   await t.waitForTimeout(7000);
-  const hist2 = norm(await t.textContent(".asHist").catch(() => ""));
+  const hist2 = norm(await t.textContent(".spDlg[open] .spSb").catch(() => ""));
   check(/✓ Redone/.test(hist2), "teacher row says redone");
   const g1 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
   check(parseFloat(g1) >= parseFloat(g0), "Ben's corrections grade didn't drop (" + g0 + " -> " + g1 + ")");
@@ -231,8 +240,8 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   await benFix.click(".prow button:has-text('Skill done')"); await benFix.waitForTimeout(800);
   await t.waitForTimeout(6000);
   const g0 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
-  await t.click(".asHist button:has-text('Send back again')"); await t.click(".asSbForm button[type=submit]"); await t.waitForTimeout(1500);
-  check(/↩ Sent back .*waiting for Ben/.test(norm(await t.textContent(".asHist"))), "sent back again after he finished it (default note)");
+  await t.click(".spDlg[open] button:has-text('Send back again')"); await t.click(".asSbForm button[type=submit]"); await t.waitForTimeout(1500);
+  check(/↩ Sent back .*waiting for Ben/.test(norm(await t.textContent(".spDlg[open] .spSb"))), "sent back again after he finished it (default note)");
   await benFix.waitForTimeout(1500);
   await benFix.click(".dskill.sback"); await benFix.waitForSelector(".dsbnote", { timeout: 10000 });
   check(!!(await benFix.$(".dq[data-i]")) && !/You've mastered this one/.test(await benFix.textContent("main")), "a finished question that was sent back opens a new problem");
@@ -243,12 +252,12 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   check(!/Skill done/.test(fb) && (await benFix.locator(".prow button:has-text('Next problem')").count()) === 1, "a wrong redo try: no 'Skill done', a new problem instead (" + fb.slice(0, 80) + ")");
   await t.waitForTimeout(6000);
   const g1 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
-  check(g1 === g0 && /waiting/.test(norm(await t.textContent(".asHist"))), "wrong redo tries don't lower his grade (" + g0 + " -> " + g1 + "), still waiting");
+  check(g1 === g0 && /waiting/.test(norm(await t.textContent(".spDlg[open] .spSb"))), "wrong redo tries don't lower his grade (" + g0 + " -> " + g1 + "), still waiting");
   await benFix.click(".prow button:has-text('Next problem')"); await answer(true);
   check(/Redone/.test(await benFix.textContent(".dfb")) && (await benFix.locator(".prow button:has-text('Back to skills')").count()) === 1, "the redo clears it: Redone, Back to skills");
   await t.waitForTimeout(6000);
   const g2 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();
-  check(g2 === g0 && /✓ Redone/.test(norm(await t.textContent(".asHist"))), "teacher sees it redone, grade " + g2);
+  check(g2 === g0 && /✓ Redone/.test(norm(await t.textContent(".spDlg[open] .spSb"))), "teacher sees it redone, grade " + g2);
   await benFix.click(".prow button:has-text('Back to skills')"); await benFix.waitForTimeout(600);
   check(!(await benFix.$(".dskill.sback")) && !/sent a question back/.test(await benFix.textContent("body")), "Ben's list is back to normal");
 }
