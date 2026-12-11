@@ -17,6 +17,14 @@ const EMU = "http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(def
 fs.mkdirSync(OUT, { recursive: true });
 const fails = [], logs = [];
 const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails.push(msg); };
+
+// Dec 11 (panel Phase 2): a student's results open in the panel (js/asgPanel.js); this reads every question or skill in it
+async function panelAll(p) {
+    await p.waitForSelector(".spDlg[open]", { timeout: 10000 }).catch(() => {});
+    const n = await p.$$eval(".spDlg[open] .spRi", (x) => x.length).catch(() => 0), out = [];
+    for (let i = 0; i < Math.max(1, n); i++) { if (n) { await p.click(".spDlg[open] .spRi >> nth=" + i); await p.waitForTimeout(250); } out.push(await p.$eval(".spDlg[open]", (d) => ({ t: d.querySelector(".spDetail, .spBody").textContent, tries: d.querySelectorAll(".spDetail .spTry, .spBody .spTry").length, qs: [...d.querySelectorAll(".spDetail .spQText, .spBody .spQText")].map((x) => x.textContent), fig: !!d.querySelector(".spDetail svg.fig, .spDetail svg.fig-graph, .spBody svg.fig"), count: !!d.querySelector(".spDetail button.btn:not(.spWork)") && [...d.querySelectorAll(".spDetail button")].some((b) => b.textContent.trim() === "Count it") }))); }
+    return out;
+}
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
 async function ctx(vp) {
     const c = await browser.newContext({ viewport: vp || { width: 1366, height: 900 } });
@@ -118,8 +126,9 @@ await t.waitForTimeout(3500);
 const resText = (await t.textContent("#out")).replace(/\s+/g, " ");
 check(/Ava R\./.test(resText) && /100%/.test(resText) && /50%/.test(resText), "results: Ava 100%, Ben 50% (missed the graph)");
 await t.click("text=Ben S.").catch(() => {}); await t.waitForTimeout(800);
-check(!!(await t.$(".asAtt:nth-of-type(1) svg.fig, .asAtt svg.fig-graph")) && !/\[\[/.test(await t.textContent("#out")), "the teacher sees Ben's own graph drawn in his results");
-await t.screenshot({ path: OUT + "/pics-4-results.png", fullPage: true });
+{ const pa = await panelAll(t); check(pa.some((x) => x.fig) && !pa.some((x) => /\[\[/.test(x.t)) && !/\[\[/.test(await t.textContent("#out")), "the teacher sees Ben's own graph drawn in his results (the panel)"); }
+await t.screenshot({ path: OUT + "/pics-4-results.png" });
+await t.keyboard.press("Escape"); await t.waitForTimeout(400);
 // --- corrections: the exact graph Ben missed ---
 await t.click("button:has-text('Start test corrections')"); await t.waitForSelector(".asFoot button:has-text('Assign it')", { timeout: 10000 });
 await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(2500);

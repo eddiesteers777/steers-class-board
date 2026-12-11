@@ -13,6 +13,14 @@ const EMU = "http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(def
 fs.mkdirSync(OUT, { recursive: true });
 const fails = [], logs = [];
 const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails.push(msg); };
+
+// Dec 11 (panel Phase 2): a student's results open in the panel (js/asgPanel.js); this reads every question or skill in it
+async function panelAll(p) {
+    await p.waitForSelector(".spDlg[open]", { timeout: 10000 }).catch(() => {});
+    const n = await p.$$eval(".spDlg[open] .spRi", (x) => x.length).catch(() => 0), out = [];
+    for (let i = 0; i < Math.max(1, n); i++) { if (n) { await p.click(".spDlg[open] .spRi >> nth=" + i); await p.waitForTimeout(250); } out.push(await p.$eval(".spDlg[open]", (d) => ({ t: d.querySelector(".spDetail, .spBody").textContent, tries: d.querySelectorAll(".spDetail .spTry, .spBody .spTry").length, qs: [...d.querySelectorAll(".spDetail .spQText, .spBody .spQText")].map((x) => x.textContent), fig: !!d.querySelector(".spDetail svg.fig, .spDetail svg.fig-graph, .spBody svg.fig"), count: !!d.querySelector(".spDetail button.btn:not(.spWork)") && [...d.querySelectorAll(".spDetail button")].some((b) => b.textContent.trim() === "Count it") }))); }
+    return out;
+}
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
 async function ctx(vp) {
     const c = await browser.newContext({ viewport: vp || { width: 1366, height: 900 } });
@@ -107,10 +115,10 @@ check(/Ava R\./.test(resText) && /100%/.test(resText), "results: Ava at 100%");
 await t.screenshot({ path: OUT + "/fresh-4-results.png", fullPage: true });
 await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);   // Dec 10 audit: the student table is its own tab now
 await t.click("tr:has(td.asNm:has-text('Ava R.'))").catch(() => {});
-await t.waitForSelector(".asAttQ", { timeout: 10000 }).catch(() => {});
-const att = await t.$$eval(".asAttQ", (n) => n.map((x) => x.textContent));
-check(att.length === 5 && att[0].length > 3, "the teacher sees Ava's 5 attempts with the problems she saw (" + att.length + ")");
-check(!(await t.$(".asAtt button:has-text('Count it')")), "no Count it on a fresh problem (multiple choice, one right answer)");
+const pa = await panelAll(t), nTries = pa.reduce((a, x) => a + x.tries, 0), qs = pa.flatMap((x) => x.qs);
+check(nTries === 5 && qs.length >= 4 && qs.every((q) => q.length > 3), "the teacher sees Ava's 5 attempts with the problems she saw (" + nTries + " tries, " + qs.length + " problems)");
+check(!pa.some((x) => x.count), "no Count it on a fresh problem (multiple choice, one right answer)");
+await t.screenshot({ path: OUT + "/fresh-5-panel.png" });
 check(logs.length === 0, "no page errors" + (logs.length ? ": " + logs.join(" | ") : ""));
 await browser.close();
 if (fails.length) { console.log(fails.length + " FAILED"); process.exit(1); }
