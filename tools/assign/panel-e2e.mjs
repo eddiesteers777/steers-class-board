@@ -140,6 +140,9 @@ check(/Blank/.test(await txt(t, D + " .spDetail")) && /left this blank/.test(awa
 check(/Nothing to correct|100%/.test(await txt(t, D + " .spFoot")), "Cal: nothing to correct — " + (await txt(t, D + " .spFoot")));
 await t.keyboard.press("ArrowLeft"); await t.keyboard.press("ArrowLeft"); await t.waitForTimeout(400);
 check(/Ava R\./.test(await name()), "← ← goes to Ava");
+await t.evaluate(() => document.activeElement && document.activeElement.blur()); await t.keyboard.press("ArrowRight"); await t.waitForTimeout(300);
+check(/Ben S\./.test(await name()), "→ still works when nothing in the panel has focus (a redraw dropped it)");
+await t.keyboard.press("ArrowLeft"); await t.waitForTimeout(300);
 check(await t.isDisabled(D + " .spHead .spNav >> nth=0"), "no student before Ava");
 await t.screenshot({ path: OUT + "/panel-ava.png" });
 await t.keyboard.press("ArrowRight"); await t.waitForTimeout(300);
