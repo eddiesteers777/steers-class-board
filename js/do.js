@@ -122,8 +122,14 @@ async function signIn() {
     return (await signInAnonymously(auth)).user.uid;
 }
 const mineRef = () => doc(db, "asg", ST.code, "p", ST.uid);
-async function open(code) {
+/* Dec 11 (Eddie: some students got into the test without typing its code): a quiz or test starts only after the
+   student types its code on this device. A link, the QR code on "Show code big", a shared or saved link, or the code
+   this Chromebook remembers from before opens the "type the code" card instead. Coming back to a test this device
+   already started (its own entry) goes straight back in. typed: the code was typed here (or on the game page). */
+let typedCode = "";
+async function open(code, typed) {
     ST.err = ""; ST.busy = true; draw();
+    if (typed) typedCode = code;
     try { ST.uid = await signIn(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
     [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubR = unsubF = unsubX = null; ST.fxr = undefined; WK.clear(); wSize.clear(); padKey = "";
@@ -132,14 +138,14 @@ async function open(code) {
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
     ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.repick = false;
     // Coming back: their own entry first, so they land on their work, not the name list.
-    try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = true; } } catch (e) { /* not there yet */ }
+    try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = startedHere(ST.me); } } catch (e) { /* not there yet */ }
     // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
     if (ST.me) try { const w = await getDoc(doc(db, "asg", code, "w", ST.uid)); if (w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); } }); } catch (e) { /* none yet */ }
     unsubA = onSnapshot(doc(db, "asg", code), (s) => {
         ST.busy = false;
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
-        if (ST.step === "code") ST.step = ST.me ? "home" : "name";
+        if (ST.step === "code") ST.step = ST.me ? "home" : mustType() ? "type" : "name";
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
         if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
@@ -149,9 +155,15 @@ async function open(code) {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
         const d = s.data(), had = !!ST.me;
         ST.me = Object.assign({ lg: [], ans: {} }, d);
-        if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code") ST.step = "home"; ST.passOk = true; draw(); }
+        if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code" || ST.step === "type") ST.step = "home"; ST.passOk = startedHere(ST.me); draw(); }
+        else if (!ST.passOk && startedHere(ST.me)) { ST.passOk = true; draw(); }   // the saved copy came in after a stale one
     }, () => {});
 }
+/** A quiz or test that takes answers, opened without its code typed on this device. */
+function mustType() { return !!ST.A && C.isTest(ST.A.type) && ST.A.status === "open" && typedCode !== ST.code; }
+/** Dec 11: the passcode counts as given only once the student has answered (or turned in). Picking a name saves the
+    entry before the passcode, so a reload used to skip the passcode. */
+function startedHere(m) { return !!m && (!!m.done || Object.keys(m.ans || {}).length > 0 || (m.lg || []).length > 0); }
 function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = null; }
 
 /** Write this student's entry (small: who they are plus their attempts).
@@ -234,6 +246,7 @@ function drawInto(m) {
     const who = $("who");
     if (ST.me && ST.A) { who.hidden = false; who.textContent = ST.me.nm || ""; } else who.hidden = true;
     if (ST.step === "code" || !ST.A) return m.append(codeCard());
+    if (ST.step === "type") return m.append(typeCard());
     if (ST.step === "name") return m.append(nameCard());
     if (ST.A.opts && ST.A.opts.pass && !ST.passOk && !(ST.me && ST.me.done)) return m.append(passCard());
     const L = liveNow();
@@ -248,13 +261,28 @@ function errLine() { return el("p", "pnote err", ST.err || ""); }
 function codeCard() {
     const c = card(); c.append(el("h1", null, "Your assignment"), el("p", "plead", "Type the code your teacher gave you."));
     const f = el("form", "pform"), i = el("input", "pcode"); i.inputMode = "numeric"; i.maxLength = 6; i.autocomplete = "off"; i.placeholder = "123456"; i.setAttribute("aria-label", "Assignment code");
-    i.value = ST.code || ""; i.oninput = () => { i.value = i.value.replace(/\D/g, "").slice(0, 6); };
+    // A code this Chromebook remembers fills the box; only a code the student typed or changed counts as typed (Dec 11).
+    let edited = false;
+    i.value = ST.code || ""; i.oninput = () => { edited = true; i.value = i.value.replace(/\D/g, "").slice(0, 6); };
     const go = btn("pbtn go", ST.busy ? "Opening…" : "Open"); go.type = "submit"; go.disabled = ST.busy;
-    f.onsubmit = (e) => { e.preventDefault(); if (!C.validCode(i.value)) { ST.err = "The code is 6 digits."; draw(); return; } open(i.value); };
+    f.onsubmit = (e) => { e.preventDefault(); if (!C.validCode(i.value)) { ST.err = "The code is 6 digits."; draw(); return; } open(i.value, edited); };
     f.append(i, go); c.append(f, errLine());
     c.append(el("p", "pnote", "Playing a game instead? Go to the game page."));
     const a = el("a", "dlink", "Join a game"); a.href = "play.html"; c.lastChild.append(" ", a);
     setTimeout(() => i.focus(), 0); return c;
+}
+
+/** Dec 11: a quiz or test opened from a link, a QR code or a saved code. The student types the code from the board. */
+function typeCard() {
+    const c = card(); c.append(el("p", "dkind", C.TYPES[ST.A.type].label), el("h1", null, ST.A.title), el("p", "plead", "Type the code from the board to start."));
+    const f = el("form", "pform"), i = el("input", "pcode"); i.inputMode = "numeric"; i.maxLength = 6; i.autocomplete = "off"; i.placeholder = "123456"; i.setAttribute("aria-label", "Assignment code");
+    i.oninput = () => { i.value = i.value.replace(/\D/g, "").slice(0, 6); };
+    const go = btn("pbtn go", "Start"); go.type = "submit";
+    f.onsubmit = (e) => { e.preventDefault(); const v = i.value;
+        if (!C.validCode(v)) { ST.err = "The code is 6 digits."; draw(); return; }
+        if (v !== ST.code) { open(v, true); return; }   // another code: open that one
+        typedCode = v; ST.err = ""; ST.step = "name"; draw(); };
+    f.append(i, go); c.append(f, errLine()); setTimeout(() => i.focus(), 0); return c;
 }
 
 function nameCard() {
@@ -723,5 +751,7 @@ function fixStart(c) {
 
 /* ---------- start ---------- */
 const qs = new URLSearchParams(location.search), qcode = qs.get("c") || qs.get("code") || "";
-if (C.validCode(qcode)) open(qcode);
+// The game page (play.html) hands over a code the student typed there, once, in this tab only (Dec 11).
+let handed = ""; try { handed = sessionStorage.getItem("anchorboard-do-typed") || ""; sessionStorage.removeItem("anchorboard-do-typed"); } catch (e) { /* ok */ }
+if (C.validCode(qcode)) open(qcode, handed === qcode);
 else { const last = local.get("code"); if (C.validCode(last)) { ST.code = last; } draw(); }
