@@ -168,6 +168,10 @@
 /* Dec 5: heatmap (Magma's colors), late dates, points box, grade table averages */
 .asResTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .asAnon{margin-left:auto;font-size:.85rem;padding:0 10px;white-space:nowrap}
+.asSortBy{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:.85rem;white-space:nowrap;padding:0 4px}   /* Dec 11: sort the students */
+.asSortBy span{font-weight:700;color:var(--c-mute,#5b6478)}
+.asSortBy select{font:inherit;padding:5px 8px;border:1.5px solid var(--c-line);border-radius:10px;background:var(--c-surface,#fff);color:inherit;max-width:190px}
+.asSortBy + .asAnon{margin-left:6px}
 .asHeat th.asHeatLead,.asHeat th.asHeatH{text-align:center;vertical-align:bottom}
 .asHeat th b{display:block;font-family:var(--display);font-size:1rem;color:var(--c-ink)}
 .asHeat th span{display:block;font-weight:600;max-width:8em;overflow:hidden;text-overflow:ellipsis}
@@ -779,7 +783,7 @@ html[data-mode="dark"] .asKpi b,html[data-mode="dark"] .asKpi span{color:#E8EEF8
   .asKpi:nth-child(n+3){border-top:1px solid var(--k-line,#D5DCE9)}
   .asResTabs{flex-wrap:wrap;gap:6px}
   .asResTabs .tabs.asTabScroll{flex:1 1 100%}
-  .asResTabs .asAnon{flex:none}
+  .asResTabs .asAnon,.asResTabs .asSortBy{flex:none}
 }
 /* Dec 11: question and skill rows show the whole name (it was cut off with …); two lines at most on a phone */
 .asQName{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;overflow-wrap:anywhere}
