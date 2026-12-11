@@ -97,14 +97,15 @@ async function take(s, def, rights, turn) {
 }
 // Dec 10 (#15): pen helpers. A line of handwriting-like glyphs (short strokes about 30 px tall), a scribble, nothing else.
 async function pen(s, pts) { await s.mouse.move(pts[0][0], pts[0][1]); await s.mouse.down(); for (const [x, y] of pts.slice(1)) await s.mouse.move(x, y, { steps: 3 }); await s.mouse.up(); }
+// Dec 11: pens draw from the middle of the board; the problem card floats over its top-left (whiteboard first)
 async function writeLine(s, row, n) {
   const cv = await s.$("canvas"), b = await cv.boundingBox(), y = b.y + 40 + row * 70;
-  for (let g = 0; g < n; g++) { const x = b.x + 40 + g * 40; if (g % 2) await pen(s, [[x, y], [x + 12, y + 15], [x + 24, y + 30]]); else await pen(s, [[x + 12, y], [x + 12, y + 15], [x + 12, y + 30]]); }
+  for (let g = 0; g < n; g++) { const x = b.x + b.width / 2 + g * 40; if (g % 2) await pen(s, [[x, y], [x + 12, y + 15], [x + 24, y + 30]]); else await pen(s, [[x + 12, y], [x + 12, y + 15], [x + 12, y + 30]]); }
   await s.waitForTimeout(250);
 }
 async function scribble(s) {
   const cv = await s.$("canvas"), b = await cv.boundingBox(), pts = [];
-  for (let z = 0; z < 40; z++) pts.push([b.x + 300 + (z % 2) * 90, b.y + 60 + (z % 3) * 12]);
+  for (let z = 0; z < 40; z++) pts.push([b.x + b.width / 2 + (z % 2) * 90, b.y + 60 + (z % 3) * 12]);
   await pen(s, pts); await s.waitForTimeout(250);
 }
 const idOf = async (code, ni, done) => { const L = await fetch(EMU + "/asg/" + code + "/p", { headers: H }).then((r) => r.json()); const d = (L.documents || []).find((d) => { const v = unv({ mapValue: { fields: d.fields } }); return v.ni === ni && (done == null || !!v.done === done); }); return d ? d.name.split("/").pop() : ""; };
@@ -246,7 +247,7 @@ const cal = await student("Cal T.", T2.testE.code); await cal.waitForSelector(".
   } else if ((await cal.$$(".pachoice")).length) await cal.click(".pachoice >> nth=" + it.ch.indexOf(want)); else await cal.fill(".dform input", "999999");
   await cal.click(".dturn .pbtn"); await cal.waitForTimeout(800);
   const e = await txt(cal, "body"); ok("#11 Turn in asks for work first", /Show your thinking on the pad first/.test(e) && !/Turning it in|Turned in/.test(e), e.slice(0, 160));
-  const cv = await cal.$("canvas"); const bx = await cv.boundingBox(); await cal.mouse.move(bx.x + 60, bx.y + 60); await cal.mouse.down(); for (let z = 1; z <= 12; z++) await cal.mouse.move(bx.x + 60 + z * 15, bx.y + 60 + (z % 3) * 12); await cal.mouse.up(); await cal.waitForTimeout(300);
+  const cv = await cal.$("canvas"); const bx = await cv.boundingBox(); await cal.mouse.move(bx.x + bx.width / 2, bx.y + 60); await cal.mouse.down(); for (let z = 1; z <= 12; z++) await cal.mouse.move(bx.x + bx.width / 2 + z * 15, bx.y + 60 + (z % 3) * 12); await cal.mouse.up(); await cal.waitForTimeout(300);
   await cal.click(".dform button[type=submit]"); await cal.waitForTimeout(600);
 }
 // turn in while offline: pending, then slow, then goes through when back online
