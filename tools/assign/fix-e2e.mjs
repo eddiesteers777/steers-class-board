@@ -6,6 +6,7 @@
 // PLAYWRIGHT (path to the playwright package).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/fix-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
+import { goDo } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -75,7 +76,7 @@ return { testE, fixE, def };
 }
 const BUILT = new Set();
 // students
-async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await s.goto(BASE + "/do.html?emu&c=" + code); await s.waitForSelector(".pname", { timeout: 30000 }).catch(async (e) => { console.log("DBG body: " + (await s.textContent("body")).replace(/\s+/g, " ").slice(0, 400) + " | " + logs.slice(-5).join(" | ")); throw e; }); await s.click(".pname:has-text('" + name + "')"); await s.waitForTimeout(1200); await sameStudent(uid); return s; }
+async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await goDo(s, BASE, code); await s.waitForSelector(".pname", { timeout: 30000 }).catch(async (e) => { console.log("DBG body: " + (await s.textContent("body")).replace(/\s+/g, " ").slice(0, 400) + " | " + logs.slice(-5).join(" | ")); throw e; }); await s.click(".pname:has-text('" + name + "')"); await s.waitForTimeout(1200); await sameStudent(uid); return s; }
 async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
 async function answer(s, it, right) {
   const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);
@@ -231,7 +232,7 @@ await t.screenshot({ path: OUT + "/teacher-flag.png", fullPage: true });
   ok("#4 Ben's corrections list is empty after full credit by hand", fr && Array.isArray(fr.q) && fr.q.length === 0, "doc q=" + JSON.stringify(fr && fr.q) + ", who=" + JSON.stringify(((fd.fix || {}).who || {})["5th|#1"] || null));
   await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(800);
   const g3 = await txt(t, "tr:has(td.asNm:has-text('Ben S.')) td.asG"); ok("#4 Ben shows 100% on the teacher table", /^100%/.test(g3), "grade cell: " + g3);
-  await ben.goto(BASE + "/do.html?emu&c=" + T1.testE.code).catch(() => {}); await ben.waitForTimeout(4000);
+  await goDo(ben, BASE, T1.testE.code).catch(() => {}); await ben.waitForTimeout(4000);
   ok("#4 Ben's page says nothing to correct", /Nothing to correct/.test(await txt(ben, "body")), (await txt(ben, "body")).slice(0, 200));
 }
 // ---- Test 2: Results shown "none" ----
@@ -272,7 +273,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   await back.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
   await back.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
   const cb = await back.newPage(); cb.on("pageerror", (e) => logs.push("clock pageerror: " + e.message)); cb.on("dialog", (d) => d.accept());
-  await cb.goto(BASE + "/do.html?emu&c=" + T1.testE.code); await cb.waitForSelector(".pname", { timeout: 30000 }); await cb.click(".pname:has-text('Cal T.')");
+  await goDo(cb, BASE, T1.testE.code); await cb.waitForSelector(".pname", { timeout: 30000 }); await cb.click(".pname:has-text('Cal T.')");
   await cb.waitForSelector(".dq[data-k]", { timeout: 20000 });
   const k = +(await cb.getAttribute(".dq", "data-k")), i = +(await cb.getAttribute(".dq", "data-i"));
   await answer(cb, C.itemAt(T1.def.skills[k], i), true); await cb.waitForTimeout(2500);

@@ -3,6 +3,7 @@
 // and the firebase@12.1.0 npm package (FIREBASE_SDK=path/to/node_modules/firebase/). Run: node tools/acap/ready-e2e.mjs <shots dir>
 const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = pw.default || pw;
 import fs from "node:fs";
+import { goDo } from "../assign/goDo.mjs";
 import assert from "node:assert/strict";
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
 // Early access: the test teacher must be on the approved list (written past the rules, emulator only).
@@ -65,7 +66,7 @@ await t.screenshot({ path: OUT + "/4-cam-xc-used.png" });
 
 // ---------- student: only Ben's name shows, no "My name isn't here" ----------
 const S = await ctx(390, 844); const s = await S.newPage(); watch(s, "student");
-await s.goto(BASE + "/do.html?emu&c=" + code);
+await goDo(s, BASE, code);
 await s.waitForSelector(".pname", { timeout: 30000 });
 const names = await s.$$eval(".pname", (b) => b.map((x) => x.textContent));
 console.log("student sees", names);
@@ -90,7 +91,7 @@ const dmsg = await t.textContent(".rdBuild .rdMsg"); console.log(dmsg); const dc
 assert.match(dmsg, /for 2nd period/);
 await t.screenshot({ path: OUT + "/7-checks.png" });
 const s2 = await S.newPage(); watch(s2, "student2");
-await s2.goto(BASE + "/do.html?emu&c=" + dcode); await s2.waitForSelector(".pname", { timeout: 30000 });
+await goDo(s2, BASE, dcode); await s2.waitForSelector(".pname", { timeout: 30000 });
 assert.deepEqual(await s2.$$eval(".pname", (b) => b.map((x) => x.textContent)), ["Ava R.", "Ben S.", "Cam T."]);
 
 // ---------- foundational track: place Cam, approve, then a Friday check leaves Cam out and makes Cam's practice ----------
@@ -115,9 +116,9 @@ assert.match(fmsg, /Cam T\. Add integers \(code \d{6}\)/);
 const wcode = fmsg.match(/Code (\d{6}) for/)[1], fcode = fmsg.match(/Add integers \(code (\d{6})\)/)[1];
 await t.screenshot({ path: OUT + "/9-foundational-group.png", fullPage: true });
 const s3 = await S.newPage(); watch(s3, "student3");
-await s3.goto(BASE + "/do.html?emu&c=" + wcode); await s3.waitForSelector(".pname", { timeout: 30000 });
+await goDo(s3, BASE, wcode); await s3.waitForSelector(".pname", { timeout: 30000 });
 assert.deepEqual(await s3.$$eval(".pname", (b) => b.map((x) => x.textContent)), ["Ava R.", "Ben S."], "Cam is not on the Friday check");
-await s3.goto(BASE + "/do.html?emu&c=" + fcode); await s3.waitForSelector(".pname", { timeout: 30000 });
+await goDo(s3, BASE, fcode); await s3.waitForSelector(".pname", { timeout: 30000 });
 assert.deepEqual(await s3.$$eval(".pname", (b) => b.map((x) => x.textContent)), ["Cam T."]);
 await s3.click(".pname"); await s3.waitForTimeout(1500); await s3.screenshot({ path: OUT + "/10-cam-foundational.png" });
 
