@@ -874,3 +874,8 @@ html[data-mode="dark"] :is(.asTermSel){background:color-mix(in srgb,#fff 6%,var(
 }
 .asNewW{white-space:pre}
 @media (max-width:600px){.asTools .asNewW{display:none}}
+/* Dec 11: on a phone the results tabs sit in a 3-wide grid, so no tab is cut mid-word (Eddie's Dec 5 rule) */
+@media (max-width:600px){
+  .asResTabs .tabs.asTabScroll{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}
+  .asResTabs .tabs.asTabScroll button{justify-content:center;padding:8px 6px;min-height:40px}
+}
