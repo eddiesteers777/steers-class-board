@@ -78,7 +78,8 @@ export async function mountAssign() {
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
     const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && o.contains(a) && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
-    let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } held = false; draw(); }, 60); };
+    let dragOn = null, dragHeld = false;   // Dec 11: a card being dragged to a folder; redraws wait until it's dropped
+    let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } if (dragOn) { dragHeld = true; return; } held = false; draw(); }, 60); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
     // Dec 11: the standards on this week's Plan the Week, offered first in the builder (each teacher's own plan)
@@ -286,7 +287,7 @@ export async function mountAssign() {
         const { secs, loose } = sections(L, D.folders, S.term);
         S.shut = S.shut || new Set();
         secs.forEach(({ f, items }) => {
-            const box = el("section", "asFold" + (S.shut.has(f.id) ? " shut" : ""));
+            const box = el("section", "asFold" + (S.shut.has(f.id) ? " shut" : "")); box.dataset.foldDrop = f.id; box.dataset.foldTerm = String(f.term);
             const hd = el("div", "asFoldHd");
             const tg = btn("asFoldName", null, () => { if (S.shut.has(f.id)) S.shut.delete(f.id); else S.shut.add(f.id); draw(); });
             tg.setAttribute("aria-expanded", String(!S.shut.has(f.id))); const fi = el("span", "asFoldIco"); fi.append(ico("folder", 20)); tg.append(fi, el("b", null, f.name), el("small", null, items.length + (items.length === 1 ? " assignment" : " assignments")));
@@ -301,12 +302,12 @@ export async function mountAssign() {
             if (!S.shut.has(f.id)) {
                 const grid = el("div", "asList");
                 if (items.length) items.forEach(({ m, old }) => card(grid, m, old, true));
-                else grid.append(el("p", "asNone", "Empty. Open an assignment and pick this folder, or make a new one here."));
+                else grid.append(el("p", "asNone", "Empty. Drag an assignment here, or tap + New in this folder."));
                 box.append(grid);
             }
             g.append(box);
         });
-        const rest = el("section", "asFold loose"); rest.append(el("h3", "asFoldLoose", "Not in a folder"));
+        const rest = el("section", "asFold loose"); rest.dataset.foldDrop = ""; rest.append(el("h3", "asFoldLoose", "Not in a folder"));
         const grid = el("div", "asList");
         if (loose.length) loose.forEach(({ m, old }) => card(grid, m, old, true)); else grid.append(el("p", "asNone", "Everything here is in a folder."));
         rest.append(grid); g.append(rest);
@@ -324,6 +325,7 @@ export async function mountAssign() {
     function card(g, m, old, inFold) {
         const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
         const c = el("button", "asCard"); c.type = "button"; c.onclick = () => openCard(m);
+        dragFold(c, m);
         const top = el("div", "asCardTop"); top.append(chip(C.TYPES[m.type].label, "t-" + m.type), chip(m.status === "open" ? "Open" : m.status === "draft" ? "Draft" : "Closed", "s-" + m.status));
         if (m.xc) top.append(chip("Extra credit", "s-xc"));
         if (m.only) top.append(chip("For " + m.only.nm, "s-one"));
@@ -346,6 +348,87 @@ export async function mountAssign() {
         const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(m.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
         f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)));
         w.append(c, f); g.append(w);
+    }
+
+    /* Dec 11 (Eddie: "drag an assignment into a folder from All"): pick a card up and drop it on a folder.
+       Mouse: press and move. Touch (Promethean, phone): press and hold a moment, then move, so a swipe still scrolls.
+       In the folder view each folder (open or folded) and Not in a folder are the drop spots. When the card's folders
+       aren't on screen (All assignments, a filter, a search, a card from an earlier nine weeks, or folders scrolled
+       away, as on a phone), a strip of that nine weeks' folders shows at the top only while dragging. Only folders of the card's own nine weeks take it,
+       since a folder lives in one nine weeks. Saved like the folder picker in More, with Undo. */
+    function dragFold(c, m) {
+        if (!m || m.del || m.arch || !TERMS.length) return;
+        const term = termOfAsg(m, TERMS);
+        if (!foldersIn(D.folders, term).length) return;
+        c.classList.add("asDrag");
+        let p = null;
+        const clear = () => { if (!p) return; clearTimeout(p.timer); c.classList.remove("asHold"); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onCancel); p = null; };
+        const onMove = (e) => {
+            if (!p || e.pointerId !== p.id) return;
+            if (dragOn) { dragOn.move(e); return; }
+            const far = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+            if (!p.held) { if (far > 10) clear(); return; }   // touch moved before the hold: it's a scroll
+            if (far < 6) return;
+            dragOn = startDrag(c, m, term, e);
+        };
+        const onUp = (e) => { if (!p || e.pointerId !== p.id) return; const d = dragOn; clear(); if (d) d.drop(e); };
+        const onCancel = (e) => { if (!p || e.pointerId !== p.id) return; const d = dragOn; clear(); if (d) d.stop(); };
+        c.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0 || dragOn || p) return;
+            const touch = e.pointerType !== "mouse";
+            p = { id: e.pointerId, x: e.clientX, y: e.clientY, held: !touch, timer: 0 };
+            if (touch) p.timer = setTimeout(() => { if (!p) return; p.held = true; c.classList.add("asHold"); if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {} }, 380);
+            window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onCancel);
+        });
+        // once held, a finger move drags the card instead of scrolling the page, and the long press opens no menu
+        c.addEventListener("touchmove", (e) => { if ((p && p.held) || dragOn) e.preventDefault(); }, { passive: false });
+        c.addEventListener("contextmenu", (e) => { if ((p && p.held) || dragOn) e.preventDefault(); });
+    }
+    function startDrag(c, m, term, e) {
+        const fs = foldersIn(D.folders, term), ok = new Set(fs.map((f) => f.id));
+        const spots = [];   // { node, fd } where fd "" is Not in a folder
+        $("out").querySelectorAll("[data-fold-drop]").forEach((n) => { const fd = n.dataset.foldDrop; if (fd === "" ? !!m.fd && termOfAsg(m, TERMS) === S.term : ok.has(fd) && n.dataset.foldTerm === String(term)) spots.push({ node: n, fd }); });
+        let tray = null;
+        const seen = (n) => { const r = (n.querySelector(".asFoldHd") || n).getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; };
+        if (fs.some((f) => !spots.some((s) => s.fd === f.id && seen(s.node)))) {   // any of its folders off screen
+            tray = el("div", "asDropTray"); tray.setAttribute("role", "status");
+            tray.append(el("span", "asDropLab", "Drop in a folder"));
+            fs.forEach((f) => { const ch = el("div", "asDropChip" + (m.fd === f.id ? " here" : "")); ch.append(ico("folder", 16), el("span", null, f.name)); tray.append(ch); spots.push({ node: ch, fd: f.id }); });
+            if (m.fd && ok.has(m.fd)) { const ch = el("div", "asDropChip out"); ch.append(el("span", null, "Not in a folder")); tray.append(ch); spots.push({ node: ch, fd: "" }); }
+            document.body.append(tray);
+        }
+        const ghost = el("div", "asDragGhost"); ghost.append(ico("folder", 16), el("span", null, m.title || "Untitled"));
+        document.body.append(ghost); document.body.classList.add("asDragging"); c.classList.add("asLifted"); c.classList.remove("asHold");
+        let at = null, lastY = e.clientY, raf = 0;
+        const place = (x, y) => { const gx = Math.max(8, Math.min(x + 14, window.innerWidth - ghost.offsetWidth - 8)); ghost.style.transform = "translate(" + Math.round(gx) + "px," + Math.round(y + 14) + "px)"; };
+        const hit = (x, y) => { const n = document.elementFromPoint(x, y); return spots.find((s) => n && (s.node === n || s.node.contains(n))) || null; };
+        const mark = (s) => { if (at === s) return; if (at) at.node.classList.remove("asDropOn"); at = s; if (at) at.node.classList.add("asDropOn"); ghost.classList.toggle("on", !!at); };
+        const edge = () => { const y = lastY, h = window.innerHeight, band = 70, top = tray ? tray.getBoundingClientRect().bottom + 8 : 0;   // near the top or bottom edge the page scrolls; not while over the strip
+            const v = y < top ? 0 : y < top + band ? -(top + band - y) : y > h - band ? (y - (h - band)) : 0; if (v) window.scrollBy(0, Math.round(v / 3)); raf = requestAnimationFrame(edge); };
+        const key = (k) => { if (k.key === "Escape") stop(); };
+        const stop = () => {
+            cancelAnimationFrame(raf); window.removeEventListener("keydown", key);
+            ghost.remove(); if (tray) tray.remove(); if (at) at.node.classList.remove("asDropOn");
+            document.body.classList.remove("asDragging"); c.classList.remove("asLifted"); dragOn = null; if (dragHeld) { dragHeld = false; soon(); }
+            // the release after a drag is not a tap on the card
+            const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; window.addEventListener("click", eat, true); setTimeout(() => window.removeEventListener("click", eat, true), 0);
+        };
+        window.addEventListener("keydown", key); place(e.clientX, e.clientY); raf = requestAnimationFrame(edge);
+        return {
+            move(ev) { lastY = ev.clientY; place(ev.clientX, ev.clientY); mark(hit(ev.clientX, ev.clientY)); },
+            drop(ev) { const s = hit(ev.clientX, ev.clientY) || at; stop(); if (s) moveToFolder(m, s.fd); },
+            stop
+        };
+    }
+    async function moveToFolder(m, fd) {
+        const d = D.defs.get(m.id); if (!d) { S.err = "That assignment is still loading. Try again in a second."; draw(); return; }
+        const was = d.fd || "";
+        if (was === (fd || "")) return;
+        const set = (v) => { if (v) d.fd = v; else delete d.fd; };
+        const name = (id) => { const f = (D.folders || []).find((x) => x.id === id); return f ? f.name : ""; };
+        set(fd);
+        S.flash = { text: fd ? "Moved \u201c" + d.title + "\u201d to " + name(fd) + "." : "Took \u201c" + d.title + "\u201d out of " + name(was) + ".", undo: () => { S.flash = null; set(was); saveDef(d); }, until: Date.now() + 15000 };
+        await saveDef(d);
     }
 
     /** Dec 5 (spec 3.6, Magma's progress rings): one ring per assignment, a segment per student. Green 80% and up,
