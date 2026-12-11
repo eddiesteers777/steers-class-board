@@ -36,10 +36,17 @@ console.log("catchup names test: passed");
     const ros2 = { "2nd": ["Ava R.", "Ben S."] };
     const { namesFor: nf } = await import("../../js/asgSync.js");
     const SN = await import("../../js/sameName.js");
-    assert.deepEqual(SN.split(q, list, nf(ros2, q), {}).ok.map((e) => e.id), ["g3"], "two Chromebooks on Ava wait");
-    assert.deepEqual(SN.split(q, list, nf(ros2, q), { d: { g1: { k: "2nd|ava r.", v: 1 } } }).ok.map((e) => e.id), ["g1", "g3"], "the tapped one counts");
-    let n = await catchUp(io2(undefined), ix, ros2, async () => list);
-    assert.equal(n, 0, "no answer about the decisions: nothing sent");
+    // Dec 11 (Eddie): the feature is off (SN.ON false): every Chromebook counts and nothing waits on the decisions.
+    if (SN.ON) {
+        assert.deepEqual(SN.split(q, list, nf(ros2, q), {}).ok.map((e) => e.id), ["g3"], "two Chromebooks on Ava wait");
+        assert.deepEqual(SN.split(q, list, nf(ros2, q), { d: { g1: { k: "2nd|ava r.", v: 1 } } }).ok.map((e) => e.id), ["g1", "g3"], "the tapped one counts");
+        assert.equal(await catchUp(io2(undefined), ix, ros2, async () => list), 0, "no answer about the decisions: nothing sent");
+    } else {
+        assert.equal(SN.split(q, list, nf(ros2, q), {}).ok.length, 3, "off: every Chromebook counts");
+        assert.equal(await catchUp(io2(undefined), ix, ros2, async () => list), 1, "off: sent without reading the decisions");
+        q.res = null;
+    }
+    let n;
     n = await catchUp(io2(null), ix, ros2, async () => list);
     assert.equal(n, 1, "decisions known (none yet): sent, without the two waiting");
 }

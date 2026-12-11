@@ -10,7 +10,7 @@
    The Remote reads only what the teacher can already read: the assignment index, each open quiz, test and
    corrections' name list (its public doc), its student entries and its decisions.
 ========================================== */
-import * as SN from "./sameName.js?v=1";
+import * as SN from "./sameName.js?v=2";
 
 let api = null, box = null, body = null, count = null, on = false;
 let index = [];

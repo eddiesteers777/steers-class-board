@@ -22,7 +22,11 @@
 export const decPath = (id) => "codes/a_" + id;
 
 /** Quizzes, tests and test corrections (Eddie, Dec 11: not practice). */
-export const gated = (def) => !!def && (def.type === "quiz" || def.type === "test" || def.type === "fix");
+// Dec 11 (Eddie: "lets just get rid of this feature"): OFF. One Chromebook opening the test inside Schoology and then in
+// its own tab counts as two (the browser keeps the two sign-ins apart), so real students were held. Nothing waits now;
+// two devices with one name count as one student again, as before Dec 11 (the "2 devices" note on the Students table).
+export const ON = false;
+export const gated = (def) => ON && !!def && (def.type === "quiz" || def.type === "test" || def.type === "fix");
 /** A name's key: period and short name. */
 export const keyFor = (per, name) => String(per || "") + "|" + String(name || "").trim().toLowerCase();
 /** A short tag for one Chromebook (its guest id), shown to the student and the teacher. */

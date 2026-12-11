@@ -28,6 +28,11 @@ const cA = G.cellsFor(itA, "1st", roster, ctx);
 near(cA.get(0).f, 0.85, "corrections after"); near(cA.get(0).before, 0.7, "before"); assert.equal(cA.get(0).c, 1);
 assert.equal(cA.get(1).by, "hand"); assert.equal(cA.get(1).edited, true); near(cA.get(1).f, 0.9, "typed override");
 assert.equal(cA.has(2), false, "not started = no score"); assert.equal(cA.get(3).x, "m");
+// Dec 11 (bonus Phase 2): a test's bonus points ride along to the Gradebook cell; a typed score drops them
+{ const ab = new Map([["b1", { id: "b1", res: { rows: [{ per: "1st", ni: 0, nm: "Ava R.", s: 1, g: 1, c: 1, fx: null, bx: 5 }, { per: "1st", ni: 1, nm: "Ben S.", s: 1, g: 0.5, c: 1, fx: null, bx: 5 }, { per: "1st", ni: 2, nm: "Cora D.", s: 1, g: 1, c: 1, fx: null }] } }]]);
+  const itB = G.makeItem({ title: "Bonus quiz", date: "2026-12-11", cat: "qt", periods: ["1st"], src: { k: "asg", id: "b1" } }, "b1");
+  const cB = G.cellsFor(itB, "1st", roster, { asg: ab, imports: new Map(), hand: new Map([["b1", { sc: { "1st|Ben S.": { p: 70 } } }]]) });
+  assert.equal(cB.get(0).bx, 5); near(cB.get(0).f, 1, "capped grade"); assert.equal(cB.get(1).bx, 0, "typed over: no bonus note"); near(cB.get(1).f, 0.7, "typed"); assert.equal(cB.get(2).bx, 0); }
 const cD = G.cellsFor(itD, "1st", roster, ctx);
 near(cD.get(0).f, 0.75, "full name matched to roster, mean"); near(cD.get(1).f, 0.6, "blank column ignored"); assert.equal(cD.size, 2, "unmatched name dropped");
 const cH = G.cellsFor(itH, "1st", roster, ctx);

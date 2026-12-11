@@ -96,4 +96,50 @@ t("no bonus questions: exactly as before", () => {
     assert.equal(s.grade, 0.5); assert.equal(s.points, 10); assert.equal(s.bonus, 0); assert.equal(s.of, 20);
     assert.equal(s.parts.some((p) => "bx" in p), false);
 });
+
+// ---------- Phase 2 (Dec 11): a bonus question on a paper test's corrections ----------
+// Q1 10 pts (7.6), Q2 10 pts (7.7), Q3 a 5-point bonus. Total 20, bonus 5. Points lost by default.
+const pdef = { id: "pb", type: "fix", code: "343434", opts: Object.assign({}, C.PAPER_NEW),
+    skills: [{ k: "p7.6", name: "7.6", std: "7.6", pool: [item("1 + 1", "2"), item("2 + 2", "4")] }, { k: "p7.7", name: "7.7", std: "7.7", pool: [item("3 + 3", "6"), item("4 + 4", "8")] }],
+    paper: { le: "lost", qs: [{ pts: 10, std: "7.6" }, { pts: 10, std: "7.7" }, { pts: 5, bx: 1 }] } };
+t("paper: total is the regular points, bonus apart", () => {
+    assert.equal(C.paperTotal(pdef), 20); assert.equal(C.paperBonus(pdef), 5);
+});
+t("paper: lost 4 on Q1, all bonus earned: 20 − 4 + 5 = 21, grade stops at 100%", () => {
+    const r = C.paperCheck(pdef, 21, [4, 0, 0]);
+    assert.equal(r.ok, true); assert.equal(r.T, 1); assert.deepEqual(r.lost, [4, 0, 0]);
+});
+t("paper: lost 4 and 2, bonus missed (lost 5): 20 − 6 + 0 = 14 → 70%; the bonus is not corrected", () => {
+    const r = C.paperCheck(pdef, 14, [4, 2, 5]);
+    assert.equal(r.ok, true); assert.equal(r.T, 0.7); assert.deepEqual(r.lost, [4, 2, 0]);
+    assert.deepEqual(C.paperPlan(pdef, r.lost).map((p) => p.k), [0, 1], "7.6 and 7.7 only");
+});
+t("paper: part of the bonus (lost 2 of 5): 20 − 6 + 3 = 17 → 85%", () => {
+    const r = C.paperCheck(pdef, 17, [4, 2, 2]); assert.equal(r.ok, true); assert.equal(r.T, 0.85);
+});
+t("paper: score past total + bonus (26 > 25) is turned back; numbers that don't add up too", () => {
+    assert.equal(C.paperCheck(pdef, 26, [0, 0, 0]).err, "score");
+    const r = C.paperCheck(pdef, 21, [4, 0, 5]); assert.equal(r.err, "total"); assert.equal(r.left, 16);   // 20 − 4 + 0
+    assert.equal(C.paperCheck(pdef, 14, [4, 2, 6]).err, "q", "more than the bonus question's 5 points");
+});
+t("paper: points earned works too: 6 + 8 + 3 = 17 → 85%", () => {
+    const r = C.paperCheck(Object.assign({}, pdef, { paper: Object.assign({}, pdef.paper, { le: "earned" }) }), 17, [6, 8, 3]);
+    assert.equal(r.ok, true); assert.equal(r.T, 0.85); assert.deepEqual(r.lost, [4, 2, 0]);
+});
+t("paper: 21 of 20 is 100%; Q1's lost points still go to corrections (as online), and they can't raise it past 100%", () => {
+    const ans = { t: { y: "21", at: 1 }, q0: { y: "4", at: 1 }, q1: { y: "0", at: 1 }, q2: { y: "0", at: 1 } };
+    const r = C.scoreRows(pdef, C.joinEntries([{ id: "u", data: { per: "2nd", ni: 0, ans, lg: [] } }], { "2nd": ["Ava R."] }))[0];
+    assert.equal(r.before, 1); assert.deepEqual(r.parts.map((p) => p.k), [0]); assert.equal(r.after, 1);
+    const pub = C.publicDoc(pdef, { "2nd": ["Ava R."] }, "uid");
+    assert.deepEqual(pub.paper.qs.map((q) => [q.k, q.bx || 0]), [[0, 0], [1, 0], [-1, 1]]);
+});
+// ---------- Phase 2: where the bonus shows ----------
+t("heatmap marks the bonus column and the student's bonus points; grade table cell carries bx", () => {
+    const rows = C.scoreRows(def, C.joinEntries([{ id: "u0", data: { per: "5th", ni: 0, done: true, ans: { 0: A("5"), 1: A("23"), 2: A("−7") } } }], names, { test: true }));
+    const H = C.heatmap(def, rows, names);
+    assert.deepEqual(H.cols.map((c) => c.bx || 0), [0, 0, 1]);
+    const ava = H.rows.find((x) => x.ni === 0); assert.equal(ava.g, 0.75); assert.equal(ava.bx, 5);   // (10 + 5) / 20
+    assert.equal(H.rows.find((x) => x.ni === 1).bx, 0, "not started: no bonus");
+    const T = C.gradeTable([{ def, rows }], names["5th"]); assert.equal(T.rows[0].cells[0].bx, 5); assert.equal(T.rows[0].cells[0].g, 0.75);
+});
 console.log(n + " passed");

@@ -11,15 +11,15 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=42";
+import * as C from "./assignCore.js?v=43";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=22";
-import { sendToProgress, sigOf } from "./asgSync.js?v=27";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=23";
+import { sendToProgress, sigOf } from "./asgSync.js?v=28";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { cleanSetup, guessCat } from "./gradeCore.js?v=7";
+import { cleanSetup, guessCat } from "./gradeCore.js?v=8";
 import * as V from "./vaultCore.js?v=79";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=60";
@@ -29,11 +29,11 @@ import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (f
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
-import * as E from "./extTest.js?v=3";   // Dec 10: a test given in another app (Magma Math and the like)
-import { mountPaper } from "./paperPanel.js?v=4";   // Dec 10: a paper test printed here and scanned back in
+import * as E from "./extTest.js?v=4";   // Dec 10: a test given in another app (Magma Math and the like)
+import { mountPaper } from "./paperPanel.js?v=5";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
-import * as SN from "./sameName.js?v=1";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
+import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -482,7 +482,7 @@ export async function mountAssign() {
         if (bank) { const right = el("aside", "asBRight"); right.setAttribute("aria-label", "Standards bank"); right.append(el("h2", "asBRightH", test ? "Add questions" : "Add skills"), bank); grid.append(right); }
         wrap.append(grid);
         // footer
-        const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points · " + new Set(d.paper.qs.map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.std) ? " · pick a standard for every question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (C.isTest(d.type) ? (d.skills.length === 1 ? " question" : " questions") : d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
+        const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points" + (C.paperBonus(d) ? " + " + C.paperBonus(d) + " bonus" : "") + " · " + new Set(d.paper.qs.filter((q) => !q.bx).map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.bx && !q.std) ? " · pick a standard for every question" : "") + (d.paper.qs.length && !C.paperTotal(d) ? " · make at least one a regular question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (C.isTest(d.type) ? (d.skills.length === 1 ? " question" : " questions") : d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
         const foot = el("div", "asFoot"); foot.append(est);
         const fb = el("div", "asFootBtns");
         fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
@@ -513,7 +513,7 @@ export async function mountAssign() {
     }
     /** Dec 5: the paper test's questions: points and a standard each. Each standard becomes a skill with the bank's
         problems and fresh numbers (made on save). */
-    const paperReady = (d) => d.paper.qs.length > 0 && d.paper.qs.every((q) => q.std && +q.pts > 0) && !!D.bank;
+    const paperReady = (d) => d.paper.qs.length > 0 && d.paper.qs.every((q) => (q.bx || q.std) && +q.pts > 0) && C.paperTotal(d) > 0 && !!D.bank;   // Dec 11: a bonus question needs no standard (it is never corrected)
     function paperBuilder(d) {
         const box = el("div", "asPaper"), P = d.paper, STD = (STANDARDS[d.cls] || { standards: [] }).standards;
         const top = el("div", "asPaperTop");
@@ -524,20 +524,25 @@ export async function mountAssign() {
         const list = el("div", "asPaperQs");
         P.qs.forEach((q, j) => {
             const row = el("div", "asPaperQ"); row.append(el("b", null, "Q" + (j + 1)), mini("Points", q.pts, 1, 100, (v) => { q.pts = v; }));
+            // Dec 11 (bonus Phase 2): a bonus question on the paper test adds what the student earned and is never corrected
+            const bl = el("label", "asMini asBonus"), bc = el("input"); bc.type = "checkbox"; bc.checked = !!q.bx;
+            bc.onchange = () => { if (bc.checked) q.bx = 1; else delete q.bx; draw(); soon(); }; bl.append(bc, el("span", null, "Bonus")); bl.title = "Points earned on it add to the score; points missed cost nothing. The test grade stops at 100%. It isn't corrected."; row.append(bl);
+            if (q.bx) { row.append(el("small", "asPaperBxNote", "Not corrected")); list.append(row); return; }   // Dec 11: no standard to pick
             const l = el("label", "asMini"); l.append(el("span", null, "Standard")); const sel = el("select"); const o0 = el("option", null, "Pick one"); o0.value = ""; sel.append(o0);
             STD.forEach((x) => { const op = el("option", null, x.code); op.title = x.text; op.value = x.code; op.selected = x.code === q.std; sel.append(op); });
             sel.onchange = () => { q.std = sel.value; if (sel.value) P.qs.forEach((y, jj) => { if (jj > j && !y.std) y.std = sel.value; }); draw(); }; l.append(sel); row.append(l);
             list.append(row);
         });
         box.append(list);
-        const total = C.paperTotal(d), stds = [...new Set(P.qs.map((q) => q.std).filter(Boolean))];
-        box.append(el("p", "asNote", total + " points in all · " + stds.length + (stds.length === 1 ? " standard" : " standards") + (stds.length ? " (" + stds.join(", ") + ")" : "") + ". Students practice only the standards they lost points on: Correction Required right for one missed question, plus Add for each more question on that standard. Problems come from the bank and fresh numbers."));
+        const total = C.paperTotal(d), bxT = C.paperBonus(d), stds = [...new Set(P.qs.filter((q) => !q.bx).map((q) => q.std).filter(Boolean))];
+        if (P.qs.length && !total) box.append(el("p", "asWarn", "Every question is a bonus question. Make at least one a regular question."));
+        box.append(el("p", "asNote", total + " points in all" + (bxT ? " + " + bxT + " bonus (not corrected)" : "") + " · " + stds.length + (stds.length === 1 ? " standard" : " standards") + (stds.length ? " (" + stds.join(", ") + ")" : "") + ". Students practice only the standards they lost points on: Correction Required right for one missed question, plus Add for each more question on that standard. Problems come from the bank and fresh numbers."));
         if (!D.bank) box.append(el("p", "asNote", "Loading the standards bank…"));
         return box;
     }
     /** One skill per standard on the paper test, with the bank's problems for this class and its fresh-number types. */
     function paperSkills(d) {
-        const stds = [...new Set(d.paper.qs.map((q) => q.std).filter(Boolean))], STD = (STANDARDS[d.cls] || { standards: [] }).standards;
+        const stds = [...new Set(d.paper.qs.filter((q) => !q.bx).map((q) => q.std).filter(Boolean))], STD = (STANDARDS[d.cls] || { standards: [] }).standards;
         d.skills = stds.map((code) => {
             const have = (d.skills || []).find((sk) => sk.std === code); if (have) return have;
             const s0 = STD.find((x) => x.code === code) || { text: "" };
@@ -979,8 +984,9 @@ export async function mountAssign() {
         h.append(el("p", "asPrSub", clsLabel(d.cls) + " · " + sheet.length + " questions"));
         pg.append(h);
         const ol = el("ol", "asPrQs");
-        sheet.forEach((x) => {
-            const li = el("li", "asPrQ");
+        sheet.forEach((x, k) => {
+            const li = el("li", "asPrQ"), bq = C.isTest(d.type) && C.isBonus(d.skills[k]);
+            if (bq) li.append(el("b", "asPrBx", "Bonus · +" + x.w + (x.w === 1 ? " point " : " points ")));   // Dec 11
             if (key) { li.append(mathEl("span", "asPrA", String(x.a))); const ci = x.ch.findIndex((c) => String(c) === String(x.a)); if (ci >= 0) li.append(el("span", "asPrL", " (" + "ABCDEFGH"[ci] + ")")); if (x.std) li.append(el("small", "asPrStd", "  " + x.std)); }
             else { li.append(mathEl("div", "asPrText", x.q)); if (x.ch.length) { const cl = el("ol", "asPrCh"); cl.type = "A"; x.ch.forEach((c) => cl.append(mathEl("li", null, String(c)))); li.append(cl); } }
             ol.append(li);
@@ -1061,7 +1067,7 @@ export async function mountAssign() {
     function extGrid(d, X, names, opts = {}) {
         const nQ = d.skills.length, frag = document.createDocumentFragment();
         const wrap = el("div", "asExtWrap"), t = el("table", "asExtGrid"), hr = el("tr");
-        hr.append(el("th", "asExtName", "Student")); for (let k = 0; k < nQ; k++) { const th = el("th", null, String(k + 1)); th.title = skillName(d, d.skills[k]); hr.append(th); } hr.append(el("th", null, "%"));
+        hr.append(el("th", "asExtName", "Student")); for (let k = 0; k < nQ; k++) { const bq = C.isTest(d.type) && C.isBonus(d.skills[k]), th = el("th", null, String(k + 1)); if (bq) th.append(el("small", "asBxNote", " bonus")); th.title = skillName(d, d.skills[k]) + (bq ? " · bonus: adds " + (d.skills[k].w || 1) + " points when right, costs nothing when missed" : ""); hr.append(th); } hr.append(el("th", null, "%"));
         const thead = el("thead"); thead.append(hr); t.append(thead);
         const tb = el("tbody"), wts = d.skills.map((sk) => +sk.w || 1), tot = (C.isTest(d.type) ? C.testTotal(d.skills) : wts.reduce((a, b) => a + b, 0)) || 1, SYM = { 1: "✓", 0: "✗" }, LBL = { 1: "right", 0: "missed" };
         names.forEach((n, i) => {
@@ -1085,12 +1091,12 @@ export async function mountAssign() {
         const H = C.heatmap(d, mine, names), wrap = el("div", "asTblWrap asHeatWrap"), t = el("table", "asTbl asHeat");
         const hr = el("tr"), lead = el("th", "asHeatLead"); lead.append(el("b", null, C.pct(H.avg)), el("small", null, "class average")); hr.append(lead);
         H.cols.forEach((c) => { const th = el("th", "asHeatH" + (c.ace ? " ace" : "")); th.title = d.skills[c.k].name + (c.ace ? " · everyone who tried it got it: a discussion opportunity" : "");
-            th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label : skillName(d, d.skills[c.k])), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
+            th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label + (c.bx ? " bonus" : "") : skillName(d, d.skills[c.k])), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: C.isTest(d.type) || d.type === "fix" ? "not right yet" : "working on it, target not reached yet", e: "not tried", x: "not missed on the test" };   // Dec 6 (glitch audit #4): red on practice means the target isn't reached yet, not that nothing is right
         H.rows.forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
-            const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started"));
+            const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started")); if (row.bx) td0.append(el("small", "asBxNote", " +" + row.bx + " bonus"));   // Dec 11: where the points came from
             if (r && r.cutN > 0) { const w = el("small", "asWarn", " ⚑ " + r.cutN + " not counted"); w.title = r.cutN + (r.cutN === 1 ? " answer was" : " answers were") + " changed after this student turned in the test (on any device). Those don't count; the score is what they turned in. Details on the Students tab."; td0.append(w); }   // Dec 10 (test audit #1)
             tr.append(td0);
             row.cells.forEach((x, k) => { const td = el("td", "asHc"); td.dataset.c = x.c; td.textContent = x.pts != null ? x.pts + "/" + x.w : x.n ? String(x.n) : x.c === "g" ? "✓" : "";
@@ -1378,7 +1384,7 @@ export async function mountAssign() {
     }
     function studentTable(d, mine, names) {
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl");
-        const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) : sk.std && d.skills.filter((y) => y.std === sk.std).length === 1 ? sk.std : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
+        const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) + (C.isBonus(sk) ? " bonus" : "") : sk.std && d.skills.filter((y) => y.std === sk.std).length === 1 ? sk.std : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody");
         const order = mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm));
@@ -1386,7 +1392,8 @@ export async function mountAssign() {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
             if (r.cutN > 0) { const w = el("small", "asWarn", " · " + r.cutN + (r.cutN === 1 ? " change" : " changes") + " after turn-in not counted"); w.title = "Answers saved after this student turned in the test (on any device) don't count. Their score is what they turned in."; nm.append(w); }
-            tr.append(nm, el("td", "asG", r.withFix != null ? C.pct(r.grade) + " → " + C.pct(r.withFix) : C.pct(r.grade)), el("td", null, C.pct(r.complete)));
+            const gtd = el("td", "asG", r.withFix != null ? C.pct(r.grade) + " → " + C.pct(r.withFix) : C.pct(r.grade)); if (C.isTest(d.type) && r.bonus) gtd.append(el("small", "asBxNote", " +" + r.bonus + " bonus"));   // Dec 11
+            tr.append(nm, gtd, el("td", null, C.pct(r.complete)));
             if (d.type === "fix") tr.append(el("td", null, r.before != null ? C.pct(r.before) + " → " + C.pct(r.after) : "–"));
             else d.skills.forEach((sk, k) => { const x = r.parts[k]; const td = el("td", "asCell");
                 if (C.isTest(d.type)) { td.textContent = x && (x.y || x.ov) ? x.pts + "/" + x.w : "–"; td.dataset.v = x && (x.y || x.ov) ? (x.pts >= x.w ? "ok" : x.pts > 0 ? "mid" : "no") : ""; }
@@ -1556,13 +1563,13 @@ export async function mountAssign() {
     }
     /** Dec 5: what a student typed from their paper test, and the teacher's fix of it (it must add up too). */
     function paperEntryBox(d, r) {
-        const e = r.paper || C.paperEntry(d, r), qs = d.paper.qs, total = C.paperTotal(d), earned = d.paper.le === "earned";
+        const e = r.paper || C.paperEntry(d, r), qs = d.paper.qs, total = C.paperTotal(d), bxT = C.paperBonus(d), earned = d.paper.le === "earned";
         const box = el("div", "asPaperEntry");
-        box.append(el("b", null, e.ok ? "Test score " + e.score + " of " + total + " (" + C.pct(e.T) + ")" + (e.by === "teacher" ? ", fixed by you" : ", typed by the student") : e.err === "none" ? "No test numbers typed yet" : "The numbers typed don't add up yet"));
+        box.append(el("b", null, e.ok ? "Test score " + e.score + " of " + total + (bxT ? " (+" + bxT + " bonus possible)" : "") + " (" + C.pct(e.T) + ")" + (e.by === "teacher" ? ", fixed by you" : ", typed by the student") : e.err === "none" ? "No test numbers typed yet" : "The numbers typed don't add up yet"));
         const f = el("form", "asPaperFix"), vals = e.q || [], ins = [];
         const add = (label, v, max) => { const l = el("label", "asMini"); l.append(el("span", null, label)); const i = el("input"); i.type = "number"; i.min = 0; i.max = max; i.step = "any"; i.value = v == null ? "" : v; l.append(i); f.append(l); return i; };
-        const ti = add("Score", e.t != null ? e.t : "", total);
-        qs.forEach((q, j) => ins.push(add("Q" + (j + 1) + (earned ? " earned" : " lost"), vals[j], q.pts)));
+        const ti = add("Score", e.t != null ? e.t : "", total + bxT);
+        qs.forEach((q, j) => ins.push(add("Q" + (j + 1) + (q.bx ? " bonus" : "") + (earned ? " earned" : " lost"), vals[j], q.pts)));
         const msg = el("small", "asWarn");
         const sv = btn("btn ghost sm", "Save my fix", async () => {
             const chk2 = C.paperCheck(d, ti.value, ins.map((i) => i.value)); if (!chk2.ok) { msg.textContent = chk2.err === "total" ? "Those don't add up to the score." : "Check the numbers."; return; }
@@ -1990,7 +1997,7 @@ export async function mountAssign() {
         // Dec 5 (spec 1.3): the class average for each assignment, and each student's Avg
         const ar = el("tr", "asAvgRow"); ar.append(el("th", null, "Class average"), el("th", null, C.pct(T.avg))); T.cols.forEach((c) => ar.append(el("th", null, C.pct(c.avg))));
         const th = el("thead"); th.append(hr, ar); t.append(th); const tb = el("tbody");
-        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s), el("td", "asG", C.pct(r.avg))); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done")); const fb = C.followBand(c.g); td.dataset.v = fb.v === "top" ? "ok" : fb.v === "mid" ? "mid" : "no"; td.title = fb.label + " (" + fb.range + ")"; } tr.append(td); }); tb.append(tr); });
+        T.rows.forEach((r) => { const tr = el("tr"); tr.append(el("td", "asNm", r.s), el("td", "asG", C.pct(r.avg))); r.cells.forEach((c) => { const td = el("td", "asCell"); if (!c) { td.textContent = "–"; } else { td.append(el("b", null, c.before != null ? C.pct(c.before) + " → " + C.pct(c.g) : C.pct(c.g)), el("small", null, C.pct(c.c) + " done" + (c.bx ? " · +" + c.bx + " bonus" : ""))); const fb = C.followBand(c.g); td.dataset.v = fb.v === "top" ? "ok" : fb.v === "mid" ? "mid" : "no"; td.title = fb.label + " (" + fb.range + ")"; } tr.append(td); }); tb.append(tr); });
         t.append(tb); wrap.append(t); out.append(wrap);
         // Dec 5 (formatting audit): the same three bands as follow-up groups and test readiness, so 50% doesn't look like 6%
         const key = el("p", "asHeatKey"); C.FOLLOW.forEach((f) => { const k = el("span"), sw = el("i", "asCellSw"); sw.dataset.v = f.v === "top" ? "ok" : f.v === "mid" ? "mid" : "no"; k.append(sw, document.createTextNode(f.label + " · " + f.range)); key.append(k); }); out.append(key);

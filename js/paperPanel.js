@@ -103,7 +103,7 @@ export function mountPaper(ctx) {
     async function doPrint(d) {
         const P0 = S.pp; P0.busy = true; P0.msg = ""; draw();
         try {
-            const M = await import("./paperPrint.js?v=2"), E = await import("./extTest.js?v=3");
+            const M = await import("./paperPrint.js?v=3"), E = await import("./extTest.js?v=4");
             const some = someMode(d), sheet = E.extSheet(d), names = {};
             P0.pers.forEach((p) => { const w = ctx.who ? ctx.who(d, p) : null; names[p] = ctx.rosterNames(p).filter((_, i) => (some ? (P0.who[p] || []).includes(i) : true) && (!w || w.has(i))); });
             const pers = some ? P0.pers.filter((p) => names[p].length || P0.blanks) : P0.pers;

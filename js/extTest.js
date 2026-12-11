@@ -54,7 +54,7 @@ export const extProblemsMissing = (def) => extPicks(def).map((i, k) => (i < 0 ? 
 export function extSheet(def) {
     const picks = (def.ext && Array.isArray(def.ext.i) && def.ext.i.length === (def.skills || []).length) ? def.ext.i : extPicks(def);
     return (def.skills || []).map((sk, k) => { const it = (sk.pool || [])[picks[k]] || null;
-        return { n: k + 1, q: it ? it.q : "", ch: it && it.ch && it.ch.length >= 2 ? it.ch.slice() : [], a: it ? it.a : "", w: +sk.w || 1, std: sk.std || "" }; });
+        return { n: k + 1, q: it ? it.q : "", ch: it && it.ch && it.ch.length >= 2 ? it.ch.slice() : [], a: it ? it.a : "", w: +sk.w || 1, std: sk.std || "", ...((def.type === "quiz" || def.type === "test") && sk.bx ? { bx: 1 } : {}) }; });   // Dec 11: bx = a bonus question
 }
 
 /* ---------- reading the other app's report ---------- */

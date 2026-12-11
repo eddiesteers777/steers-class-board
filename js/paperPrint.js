@@ -88,6 +88,7 @@ export function buildRun(def, sheet, mathEl, opts) {
         pg.q.forEach((q) => {
             const x = sheet[q.k], box = pos(el("div", "ppQ"), 0, q.top, PP.w, q.h);
             const num = pos(el("b", "ppNum", String(q.k + 1)), 0, 0.06); box.append(num);
+            if (x.bx) box.append(pos(el("small", "ppBonus", "Bonus\n+" + x.w + (x.w === 1 ? " pt" : " pts")), 0, 0.34, 0.42));   // Dec 11: a bonus question, under its number
             const b = body(x, mathEl, textW); pos(b, 0.42, 0.06); box.append(b);
             const xs = P.bubbleXs(PP.w, q.n);
             if (q.t === "tm") { const lab = pos(el("small", "ppTeach", "Teacher marks"), xs[0] - 0.45, P.BUB_DY + P.BUB_R + 0.04, 1.2); box.append(lab); }
