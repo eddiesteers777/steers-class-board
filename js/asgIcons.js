@@ -25,6 +25,7 @@ const I = {
     archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
     fix: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
     send: '<path d="M4 12l16-8-6 16-3-6z"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
 };
 export function ico(name, size = 18) {
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");

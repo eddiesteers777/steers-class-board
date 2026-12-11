@@ -13,7 +13,7 @@
 ========================================== */
 import * as C from "./assignCore.js?v=44";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
-import { withFigures } from "./figures.js?v=4";
+import { withFigures, stripFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=24";
 import { sendToProgress, sigOf } from "./asgSync.js?v=29";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
@@ -34,8 +34,9 @@ import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test prin
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
-import { ico } from "./asgIcons.js?v=1";
-import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";   // Dec 11: sort the students on the results
+import { ico } from "./asgIcons.js?v=2";
+import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
+import { mountPanel } from "./asgPanel.js?v=1";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
 const $ = (id) => document.getElementById(id);
@@ -80,7 +81,7 @@ export async function mountAssign() {
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
     /* Dec 11 (Eddie: "the Type box goes away before I pick"): an open dropdown counts as typing too, so a background redraw waits for it. */
-    const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && o.contains(a) && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
+    const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && (o.contains(a) || (panelM && panelM.has(a))) && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
     let dragOn = null, dragHeld = false;   // Dec 11: a card being dragged to a folder; redraws wait until it's dropped
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } if (dragOn) { dragHeld = true; return; } held = false; draw(); }, 60); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
@@ -188,6 +189,7 @@ export async function mountAssign() {
         const lists = same ? [...out.querySelectorAll(".asStdList")].map((e) => e.scrollTop) : [], wy = window.scrollY;
         if (same) out.style.minHeight = out.offsetHeight + "px";   // the page keeps its height while it is rebuilt
         lastScreen = scr;
+        if (panelM && !(S.view === "results" && S.id)) panelM.sync({ type: "" }, [], {});   // Dec 11: off the results, the student panel closes
         try { draw0(); } finally {
             if (same) {
                 out.querySelectorAll(".asStdList").forEach((e, i) => { if (lists[i]) e.scrollTop = lists[i]; });
@@ -341,6 +343,9 @@ export async function mountAssign() {
         sel.onchange = () => { if (sel.value) d.fd = sel.value; else delete d.fd; onPick(); };
         lab.append(sel); return lab;
     }
+    // Dec 11: cards whose details are showing (the rest show chips, ring and title only); this device, the last 60
+    const CARD_OPEN = new Set((() => { try { return JSON.parse(remember("cardOpen") || "[]"); } catch (e) { return []; } })());
+    const saveCardOpen = () => { const a = [...CARD_OPEN].slice(-60); remember("cardOpen", JSON.stringify(a)); };
     function card(g, m, old, inFold) {
         const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
         const c = el("button", "asCard"); c.type = "button"; c.onclick = () => openCard(m);
@@ -359,14 +364,22 @@ export async function mountAssign() {
         const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
         if (d && d.res && d.res.n != null) { const r = el("p", "asSum"); r.textContent = d.res.started + " started · average " + C.pct(d.res.avg) + (d.res.done != null ? " · " + d.res.done + " finished" : ""); c.append(r); }
         /* Dec 11: an open assignment's code sits in a footer with Copy link and Show code big, so the code is one tap
-           away without opening it. The card itself stays one button; the footer is beside it, not inside it. */
-        if (!(m.code && m.status === "open" && !m.del && !m.arch)) { g.append(c); return; }
-        const w = el("div", "asCardW"); c.classList.add("asCardHasF");
-        const f = el("div", "asCardF");
-        f.append(el("span", "asCardCode", m.code));
-        const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(m.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
-        f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)));
-        w.append(c, f); g.append(w);
+           away without opening it. The card itself stays one button; the footer is beside it, not inside it.
+           Dec 11 (Eddie: "minimized originally, then I can expand them"): a card shows only its chips, ring and title;
+           the arrow beside it shows the details (class, periods, due, results) and the code. Remembered on this device. */
+        const isOpen = CARD_OPEN.has(m.id), w = el("div", "asCardW" + (isOpen ? "" : " asMin"));
+        w.append(c);
+        if (m.code && m.status === "open" && !m.del && !m.arch) {
+            c.classList.add("asCardHasF");
+            const f = el("div", "asCardF");
+            f.append(el("span", "asCardCode", m.code));
+            const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(m.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
+            f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)));
+            w.append(f);
+        }
+        const tg = btn("asCardTg", null, () => { const on = !CARD_OPEN.has(m.id); if (on) CARD_OPEN.add(m.id); else CARD_OPEN.delete(m.id); saveCardOpen(); w.classList.toggle("asMin", !on); label(on); });
+        const label = (on) => { tg.title = on ? "Hide details" : "Show details"; tg.setAttribute("aria-label", (on ? "Hide details: " : "Show details: ") + m.title); tg.setAttribute("aria-expanded", String(on)); };
+        tg.append(ico("down", 18)); label(isOpen); w.append(tg); g.append(w);
     }
 
     /* Dec 11 (Eddie: "drag an assignment into a folder from All"): pick a card up and drop it on a folder.
@@ -1194,8 +1207,18 @@ export async function mountAssign() {
             : S.rv === "stats" ? (() => { const b = el("div"); b.append(skillStrip(d, started), statsView(d, mine, { [S.period]: names })); return b; })()
             : S.rv === "fu" ? followPanel(d, rows) : S.rv === "launch" ? launchView(d)
             : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
+        // Dec 11: a quiz or test student opened on the Heatmap, Stats or Students tab shows in the panel (js/asgPanel.js),
+        // with the students in the same order as the Students tab for ← and →
+        if (C.isTest(d.type) && !S.room) { const pr = sortRows(started.slice().sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
+            panelUi().sync(d, pr, { avg: avg((r) => (r.withFix != null ? r.withFix : r.grade)) }); }
+        else if (panelM) panelM.sync(d, [], {});
         if (!S.room) { const sy = el("p", "asNote asSync"); const syv = D.synced.get(d.id); sy.textContent = syv ? "Sent to Student Progress " + ago(syv) + ". It sends again while this page is open." : E.isExt(d) ? "Results go to Student Progress and Class Data when you bring them in below." : "Results go to Student Progress and Class Data as students work."; out.append(sy); }
     }
+    // Dec 11: one student's test in a panel (js/asgPanel.js). var: draw() can run before this line
+    var panelM = null;
+    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
+        workBtn: (d, r, j, i, p) => { if (d.code) workOf(d, r); return workBtn(d, r, W.keyOf(j, i), "Q" + (j + 1), p.ok, p.y ? 1 : 0); },
+        stdText: (d, code) => { const x = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((y) => y.code === code); return x ? x.text : ""; } })); }
     // Dec 10: a paper test printed here and scanned back in (js/paperPanel.js)
     var paperM = null;   // var: draw() can run before this line
     function paperUi() { return paperM || (paperM = mountPaper({ S, D, el, btn, draw, saveDef, mathEl, extPrint, extGrid, fmtWhen, remember, matchRoster,
@@ -1340,7 +1363,7 @@ export async function mountAssign() {
                 td.title = (S.anon ? "" : row.nm + ", ") + H.cols[k].label + ": " + word[x.c] + (x.n ? " (" + x.n + (x.c === "o" ? (x.n === 1 ? " miss)" : " misses)") : x.n === 1 ? " try)" : " tries)") : "") + (x.pts != null ? " (" + x.pts + " of " + x.w + " points, set by you)" : ""); tr.append(td); });
             if (r && r.started) { tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } }; }
             tb.append(tr);
-            if (r && S.open === r.key) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + H.cols.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
+            if (r && S.open === r.key && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + H.cols.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         t.append(tb); wrap.append(t);
         const key = el("p", "asHeatKey"); [["g", C.isTest(d.type) || d.type === "fix" ? "Right the first time" : "Reached the target, no misses"], ["o", C.isTest(d.type) || d.type === "fix" ? "Right after misses (number = misses)" : "Reached the target after misses (number = misses)"], ["r", C.isTest(d.type) || d.type === "fix" ? "Not right yet (number = tries)" : "Working on it, target not reached yet (number = tries)"], ["e", "Not tried"]].forEach(([c, w]) => { const k = el("span"); const sw = el("i"); sw.dataset.c = c; k.append(sw, document.createTextNode(w)); key.append(k); });
@@ -1366,7 +1389,7 @@ export async function mountAssign() {
                 tr.append(td); });
             if (r && r.started) { tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; }
             tb.append(tr);
-            if (r && S.open === r.key) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + B.stds.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
+            if (r && S.open === r.key && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 1 + B.stds.length; td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         t.append(tb); wrap.append(t); box.append(wrap);
         const key = el("p", "asHeatKey"); [["top", "80% and up"], ["mid", "50–79%"], ["low", "under 50%"]].forEach(([b, w]) => { const k = el("span"); const sw = el("i", "asStatSw"); sw.dataset.band = b; k.append(sw, document.createTextNode(w)); key.append(k); });
@@ -1660,7 +1683,7 @@ export async function mountAssign() {
                 tr.append(td); });
             tr.append(el("td", null, String(r.tries) + (r.viewed ? " · " + r.viewed + " viewed" : "")), el("td", null, ago(r.at)));
             tb.append(tr);
-            if (S.open === r.key) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 5 + (d.type === "fix" ? 1 : d.skills.length); td.append(history(d, r)); dr.append(td); tb.append(dr); }
+            if (S.open === r.key && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 5 + (d.type === "fix" ? 1 : d.skills.length); td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         // roster students with no entry
         names.forEach((nm, ni) => { if (!nm || mine.some((r) => r.ni === ni && r.started)) return; const tr = el("tr", "asRow none"); tr.append(el("td", "asNm", nm), el("td", null, "Not started")); for (let j = 0; j < 3 + (d.type === "fix" ? 1 : d.skills.length); j++) tr.append(el("td")); tb.append(tr); });
