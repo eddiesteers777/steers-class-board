@@ -1846,8 +1846,10 @@ export async function mountAssign() {
         peerNav.append(btn("btn ghost sm", "‹ Back", () => goPeer(-1)), pl, btn("btn ghost sm", "Next ›", () => goPeer(1)));
         showPeers(); setTimeout(showPeers, 1500);
         head.append(el("b", null, (S.anon ? "Student" : r.nm) + " · " + title), el("span", null, ok ? (tries > 1 ? "Right after " + (tries - 1) + (tries === 2 ? " miss" : " misses") : "Right the first time") : tries ? "Not right yet" : "Not answered"));
-        const H = Math.max(600, ...ops.filter((o) => o.s).flatMap((o) => o.s.p.map((p) => p[1] + 30)));
-        const cv = el("canvas", "asRpCv"); cv.width = 1000; cv.height = Math.min(H, 2400); const x = cv.getContext("2d");
+        // Dec 11: the student pad's paper can be wider than the screen (zoom out, move the page), so the replay is as wide
+        // as the work goes (1000 = one screen across, up to 2000)
+        let H = 600, Wd = 1000; ops.forEach((o) => { if (o.s) o.s.p.forEach((p) => { if (p[1] + 30 > H) H = p[1] + 30; if (p[0] + 30 > Wd) Wd = p[0] + 30; }); });
+        const cv = el("canvas", "asRpCv"); cv.width = Math.min(Math.ceil(Wd), 2000); cv.height = Math.min(Math.ceil(H), 2400); const x = cv.getContext("2d");
         const paintAt = (n) => {
             x.clearRect(0, 0, cv.width, cv.height); x.lineCap = x.lineJoin = "round";
             W.strokesAt(ops, n).forEach((s2) => { x.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; x.globalAlpha = s2.h ? 0.35 : 1; drawInk(x, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });   // Dec 8: smooth ink, as on the student's pad
