@@ -19,9 +19,12 @@
      { t: "set", v: [numbers], bad: [numbers] } every answer of an equation, any order, or "no solution" when v is empty;
                                                bad are extraneous answers, named when a student includes one
      { t: "pick", v: "A" | "B" | "same", what } which of two: "A", "function B", "A > B", "the same"
+     { t: "word", v: [names], near: [names] }  a shape's name: "rectangle", "a square", "it's a circle"; near are names
+                                               that are true but not the most exact (a square is a rectangle)
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=23";
+import * as M from "./manipCore.js?v=24";
+import { solInfo } from "./solidCore.js?v=1";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -166,6 +169,13 @@ export function checkGuess(ans, text) {
         const ok = v === ans.v;
         return { ok, read: true, msg: ok ? "" : ans.what === "start" ? "Not yet. Find y when x = 0 for each one, then compare." : "Not yet. For each one, how much does y change when x goes up 1? Then compare." };
     }
+    if (ans.t === "word") {
+        const t = " " + raw.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\b(it|its|is|a|an|the|shape|slice|cross|section|i|think)\b/g, " ").replace(/\s+/g, " ").trim() + " ";
+        const has = (w) => t.includes(" " + w + " ") || t.includes(" " + w + "s ");
+        if (ans.v.some(has)) return { ok: true, read: true, msg: "" };
+        if ((ans.near || []).some(has)) return { ok: false, read: true, msg: "True, but there's a more exact name. Check its sides and corners." };
+        return { ok: false, read: true, msg: "Not yet. Count the slice's sides and look at its corners, then try once more." };
+    }
     return { ok: false, read: false, msg: "" };
 }
 
@@ -233,6 +243,12 @@ export function guessFor(k, T) {
         const o = M.volOf(T), n = M.volN(T);
         const ans = T.ask === "v" ? { t: "val", v: [(Math.PI * o.n) / o.d, (3.14 * o.n) / o.d], round: true, eg: T.pi === "pi" ? M.piText(12) : "37.68" } : { t: "val", v: [T.ask === "h" ? o.h : o.r], eg: "4" };
         return Q(M.volQ(T), ans, M.volA(T), (V) => { if (V.s > n - 1) V.s = n - 1; }, (V) => { V.s = n; });
+    }
+    if (k === "sol") {
+        const i = solInfo(T);
+        if (i.kind === "none" || i.kind === "curved") return null;   // a curved shape with straight sides has no one word to guess
+        const noun = i.name.split(" ").pop(), v = [i.name, noun].concat(i.name === "ellipse" ? ["oval"] : []);   // "triangle" is enough for an isosceles one
+        return Q("What shape is the slice?", { t: "word", v, near: i.also.filter((w) => !v.includes(w)), eg: "pentagon" }, i.name.charAt(0).toUpperCase() + i.name.slice(1), (S) => { S.name = false; }, (S) => { S.name = true; });
     }
     if (k === "circ") {
         const o = M.circOf(T), n = M.circN(T), a = T.ask;

@@ -21,11 +21,11 @@
 import { SW, SH, MAX_SLIDES, MAX_DAILY, DAILY, INDEX, deckKey, newId, cleanDeck, cleanSlide, cleanEl, cleanIndex, newEl, mathBox, LAYOUTS, todaySlide, isOldToday, newToday, agendaSlide,
     fromPlan, liveContext, lessonDate, showList, revealSteps, countShown, sanitizeHtml, textOf, PALETTE, FONTS, SHAPES, GRADS, PATTERNS, LIVE, boxOf, shapePath, inkFor,
     PANEL_MINS, cleanPanels, panelWords, bankSlide, walkSlide, FRAME, GRIDS, gridCells, gridSlide, snapToGrid, THEMES, themeId, cleanTheme, BLOCKS, newBlock, freeSpot, gradCss, isAurora } from "./slides.js?v=10";
-import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=12";
+import { renderSlide, renderEl, fitSlide, thumb, imageLoader } from "./slideView.js?v=13";
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, swatchBg } from "./panelStyle.js?v=3";
 import { newItem, geom, MENU as MATH_MENU, parseStep, compileExpr, PLOT } from "./mathTools.js?v=1";
 import { STICKER_SETS, WORDS, WORD_COLORS, stickerFace } from "./stickers.js?v=1";
-import { gradOf, lookSeal, themeCols, photoPicker, photoBrowseTo, bgName, dailyPhoto, photoGroupKey, LOOK_PHOTOS, PHOTO_SECTIONS } from "./panels.js?v=60";
+import { gradOf, lookSeal, themeCols, photoPicker, photoBrowseTo, bgName, dailyPhoto, photoGroupKey, LOOK_PHOTOS, PHOTO_SECTIONS } from "./panels.js?v=61";
 import { MIXES, MAX_MIXES, makeWeek, putDay, recipeOf, cleanMix, cleanMixes, themeFits } from "./slideMix.js?v=2";
 
 const PAGE = Math.random().toString(36).slice(2, 10);

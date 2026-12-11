@@ -7,7 +7,7 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=90";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=91";
 import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
@@ -15,8 +15,8 @@ import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "
 import { cleanStickers } from "./stickers.js?v=1";
 import { findBody, findChip, findTitle } from "./findPanel.js?v=16";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
-import { mtBody } from "./manipPanels.js?v=23";
-import { isMt, mtChip } from "./manipCore.js?v=23";
+import { mtBody } from "./manipPanels.js?v=24";
+import { isMt, mtChip } from "./manipCore.js?v=24";
 export { MARKS, EFFECTS, FX_AMOUNTS };
 
 const LESSON = new Set(LESSON_PANELS.map((x) => x[0])), MATH = new Set(MATH_LIST.concat(CALC_LIST).map((x) => x[0]));
@@ -57,6 +57,7 @@ const IC = {
     sys: '<path d="M3 3v18h18"/><path d="M5 18L20 6"/><path d="M5 8l15 9"/><circle cx="12.6" cy="12.4" r="1.8" fill="currentColor"/>',
     scat: '<path d="M3 3v18h18"/><path d="M6 17L20 7" stroke-dasharray="2 2.4"/><circle cx="7.5" cy="14" r="1.4" fill="currentColor"/><circle cx="11" cy="14.5" r="1.4" fill="currentColor"/><circle cx="12.5" cy="10.5" r="1.4" fill="currentColor"/><circle cx="16" cy="11" r="1.4" fill="currentColor"/><circle cx="18" cy="7" r="1.4" fill="currentColor"/>',
     vol: '<ellipse cx="8" cy="6" rx="5" ry="1.8"/><path d="M3 6v12a5 1.8 0 0 0 10 0V6"/><path d="M17.5 6l-4 12.2a4 1.6 0 0 0 8 0z"/>',
+    sol: '<path d="M12 2.5l8 4.5v10l-8 4.5-8-4.5V7z"/><path d="M4 7l8 4.5L20 7M12 11.5V21.5"/><path d="M3 15.5l18-6" stroke-dasharray="2 2"/>',
     circ: '<circle cx="9" cy="9" r="6"/><path d="M3 9h12"/><path d="M3 20h18" stroke-width="2.4"/>',
     ratio: '<path d="M3 8h17M3 16h17M6 5v6M11 5v6M16 5v6M6 13v6M11 13v6M16 13v6"/>',
     story: '<path d="M3 3v18h18"/><path d="M6 17l4-6h4l5 6"/>',
@@ -99,6 +100,7 @@ export const PANEL_INFO = {
     scat: "Data on a graph: the trend, outliers, your own trend line and a prediction",
     tape: "Bar models for percent and ratio problems, solved one step at a time",
     vol: "Cylinders, cones and spheres: volume or a missing size, in π or 3.14",
+    sol: "Turn a cube, prism, pyramid, cylinder, cone or sphere, slice it, and name the cross section",
     circ: "Roll a circle out to see C = πd, cut it into wedges to see A = πr², and solve circle problems",
     ratio: "A rate as a table, a double number line and a graph: the unit rate, and proportional or not",
     story: "A walk as a story, a walker and a distance-time graph: up, flat or down, linear or not, and match a story to its graph",
