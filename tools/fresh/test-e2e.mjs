@@ -135,6 +135,9 @@ await benFix.waitForSelector(".dskill", { timeout: 20000 });
 check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the question he missed");
 // Dec 10 (#10): the public doc has which question to correct but no grades; Ben's grade is in his own doc
 {
+  // Dec 11: since the same-name check (a new assignment waits for its decisions to load), the move can take a few seconds
+  const until = async (f, ms) => { const a = Date.now(); while (Date.now() - a < ms) { if (await f()) return true; await new Promise((r) => setTimeout(r, 400)); } return false; };
+  const t0 = Date.now(); await until(async () => (((await get("asg/" + fix.code)).fix || {}).who || {})["5th|#1"] === 1, 20000); console.log("moved off the public doc after " + Math.round((Date.now() - t0) / 100) / 10 + " s more");
   const pubF = await get("asg/" + fix.code), whoB = (pubF.fix && pubF.fix.who) || {};
   check(Object.keys(whoB).length > 0 && Object.values(whoB).every((w) => w.g === undefined && w.of === undefined && w.l === undefined), "no grades on the corrections' public doc: " + JSON.stringify(whoB).slice(0, 120));
   // Dec 10 audit #4: Ben took the test on a Chromebook, so his own doc has his list and the public doc only a 1

@@ -111,6 +111,13 @@ export function answerBox(kind, options) {
         /** The answer as text ("3/4", "-1 1/2", "12", "3^3", "8 × 10^5", "6, 7"), or an error message to show. */
         read() {
             if (mode === "") return { t: text.value.trim() };
+            // Dec 11: nothing chosen or typed at all is a blank answer, not a half-filled one (Turn in lets a blank through)
+            const bl = (mode === "sol" || mode === "mc") ? !choice : mode === "pow" || mode === "sci" ? !base.value.trim() && !exp.value.trim()
+                : mode === "list" ? boxes.every((b) => !b.value.trim()) : !whole.value.trim() && !top.value.trim() && !bot.value.trim();
+            if (bl) { const e = this.readFull(); return e.err ? Object.assign(e, { blank: true }) : e; }
+            return this.readFull();
+        },
+        readFull() {
             if (mode === "sol" || mode === "mc") return choice ? { t: choice } : { err: "Tap one of the choices." };
             if (mode === "pow" || mode === "sci") {
                 const x = base.value.trim(), e = exp.value.trim();

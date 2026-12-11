@@ -22,7 +22,7 @@ import * as SN from "./sameName.js?v=1";   // Dec 11 (test audit #1): a name pic
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
-import { answerBox } from "./answerBox.js?v=10";
+import { answerBox } from "./answerBox.js?v=11";
 import { createStudentPad } from "./studentPad.js?v=5";
 import * as W from "./padWork.js?v=3";
 import { calcBox } from "./stuCalc.js?v=1";
@@ -589,6 +589,7 @@ function testCard() {
 /** Save what's in the box for question k (when it changed). */
 function keep(k, i, loud) {
     if (!box) return true; const r = box.read();
+    if (r.err && r.blank && loud === "turn") return true;   // Dec 11: a box left empty on Turn in is just a blank question (counted in "N blank" below), not a half-filled one
     if (r.err) { if (loud === true || loud === "turn") { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before; Turn in stops (Dec 10 audit: a half-filled fraction was dropped and turned in blank)
     const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = (ST.me.ans || {})[k];
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length && JSON.stringify(pad.work()) !== JSON.stringify(WK.get(wk + "|sent") || []);
