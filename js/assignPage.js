@@ -1028,6 +1028,9 @@ export async function mountAssign() {
             // corrections (which carry the key and the fresh-number templates) are open.
             if (clean.type === "fix" && clean.fixOf && clean.status === "open" && !C.fixAhead(clean)) { const t = D.defs.get(clean.fixOf); if (t && (t.fixId !== clean.id || t.status === "open")) { t.fixId = clean.id; const was = t.status; if (was === "open") t.status = "closed"; await saveDef(t); if (was === "open") syncNow(t.id); } }
             status(demo ? "Sample data" : "Live", "ok");
+            /* Dec 11 (Eddie: a question changed to Bonus on a given test still came up in corrections): saving changes to a
+               given test now re-runs its corrections, grades and results at once, not at the next student's answer. */
+            if (d.status !== "draft" && C.isTest(d.type)) syncSoon(d.id, true);
             S.draft = null; S.view = d.status === "draft" ? "list" : "results"; S.id = d.id; draw(); window.scrollTo(0, 0);
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
