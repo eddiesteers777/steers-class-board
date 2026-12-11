@@ -137,6 +137,8 @@ check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the questio
 {
   const pubF = await get("asg/" + fix.code), whoB = (pubF.fix && pubF.fix.who) || {};
   check(Object.keys(whoB).length > 0 && Object.values(whoB).every((w) => w.g === undefined && w.of === undefined && w.l === undefined), "no grades on the corrections' public doc: " + JSON.stringify(whoB).slice(0, 120));
+  // Dec 10 audit #4: Ben took the test on a Chromebook, so his own doc has his list and the public doc only a 1
+  check(whoB["5th|#1"] === 1, "audit #4: the public doc doesn't say which question Ben missed: " + JSON.stringify(whoB).slice(0, 120));
   let rB = null;
   for (let n = 0; n < 20 && !(rB && rB.g != null); n++) {
     await benFix.waitForTimeout(1000);

@@ -687,3 +687,20 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asCkCopy .asCkNote{flex-basis:100%}
 .asCkTxt{flex-basis:100%;font:inherit;font-size:.85rem;padding:8px 10px;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink)}
 .asCkCopy a.btn{text-decoration:none}
+/* Dec 11 (test audit #1): student codes */
+.asHeld{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin:10px 0;border-radius:14px;background:var(--k-warn-bg,#FFF6E0);border:1.5px solid var(--amber,#F2B33D)}
+.asHeld>b{color:var(--navy,#081B45)}
+.asHeld>small{color:var(--k-mute,#55627F)}
+.asHeldSum{flex-direction:row;flex-wrap:wrap;align-items:center}
+.asHeldRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.asHeldRow span{flex:1 1 220px;font-weight:600}
+.asCodes{display:flex;flex-direction:column;gap:12px;max-width:760px}
+.asCodesSw{display:flex;align-items:center;gap:6px;font-weight:600;flex-wrap:wrap}
+.asCodesSw input{width:22px;height:22px}
+.asCodesSw .asOn{color:var(--k-ok-ink,#11703A)}.asCodesSw .asOff{color:var(--k-mute,#55627F)}
+.asCodesPer summary{cursor:pointer;font-weight:700;padding:8px 0}
+.asCodesList{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.asCodesRow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;border:1px solid var(--c-line,#D5DCE9)}
+.asCodesRow span{flex:1}
+.asCodesC{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+.asCodes>.btn{align-self:flex-start}

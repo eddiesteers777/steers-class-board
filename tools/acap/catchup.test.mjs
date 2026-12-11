@@ -25,3 +25,23 @@ const grp = namesFor(ros, { periods: ["2nd"], grp: { who: { "2nd": [0, 2] } } })
 assert.deepEqual(grp["2nd"].map(Boolean), [true, false, true], "follow-up group names only");
 assert.equal(namesFor(ros, { periods: ["2nd"] })["2nd"].filter(Boolean).length, 3, "everyone otherwise");
 console.log("catchup names test: passed");
+
+// Dec 11: student codes. With codes on, a quiz/test only counts Chromebooks whose code matched; no server answer = skip.
+{
+    const seen = [];
+    const q = def("q1", { type: "quiz", periods: ["2nd"] });
+    const io2 = (codes) => ({ get: async (p) => (p === "asg/a_q1" ? q : p === "codes/all" ? codes : p === "codes/a_q1" ? null : null), save: async (p, x) => { if (p.startsWith("data/i_")) seen.push(x); } });
+    const list = [{ id: "g1", data: { per: "2nd", ni: 0, pin: "1111", at: now } }, { id: "g2", data: { per: "2nd", ni: 1, pin: "9999", at: now } }];
+    const ix = [{ id: "q1", code: "Cq1", status: "open", type: "quiz", opened: now }];
+    const ros2 = { "2nd": ["Ava R.", "Ben S."] };
+    const codes = { on: true, c: { "2nd|ava r.": "1111", "2nd|ben s.": "2222" } };
+    const { namesFor: nf } = await import("../../js/asgSync.js");
+    const SC = await import("../../js/stuCodes.js");
+    const ok = SC.split(q, list, nf(ros2, q), codes, {}).ok.map((e) => e.id);
+    assert.deepEqual(ok, ["g1"], "the wrong code is held");
+    let n = await catchUp(io2(undefined), ix, ros2, async () => list);
+    assert.equal(n, 0, "no answer about codes: nothing sent");
+    n = await catchUp(io2(codes), ix, ros2, async () => list);
+    assert.equal(n, 1, "codes known: sent");
+}
+console.log("catchup codes test: passed");

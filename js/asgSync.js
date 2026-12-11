@@ -6,10 +6,11 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=40";
-import { namesOnly } from "./acapAssign.js?v=19";
+import * as C from "./assignCore.js?v=41";
+import { namesOnly } from "./acapAssign.js?v=20";
 import { shortNames } from "./vaultCore.js?v=79";
 import * as E from "./extTest.js?v=3";
+import * as SC from "./stuCodes.js?v=1";
 
 const shortOf = (rosters, p) => shortNames(((rosters || {})[p] || []).filter(Boolean));
 /** The names an assignment is for: the same rules as the Assignments page (picked students, one "Work on next" student,
@@ -23,6 +24,15 @@ export const namesFor = (rosters, d) => (d && C.isPick(d) ? C.pickNames(d, Objec
 export function scoreDef(d, list, rosters) {
     const pk = E.paperKeys(d), dev = (list || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
     return C.scoreRows(d, C.joinEntries(dev.concat(E.extEntries(d)), namesFor(rosters, d), { test: C.isTest(d.type) }));
+}
+/** Student codes (Dec 11): on a quiz, test or corrections with codes on, only Chromebooks whose code matched (or that the
+ *  teacher said are that student) count, as on the Assignments page. null when that can't be told yet (left for later). */
+async function codesOk(io, d, list, rosters) {
+    if (!SC.gated(d)) return list || [];
+    const codes = await io.get(SC.PATH); if (codes === undefined) return null;   // no answer from the server: try again next time
+    if (!SC.isOn(codes || {}, d)) return list || [];
+    const dec = await io.get(SC.decPath(d.id)); if (dec === undefined) return null;
+    return SC.split(d, list || [], namesFor(rosters, d), codes, dec || {}).ok;
 }
 /** What changed in the attempts (the copy is skipped when this matches the last one sent). */
 export const sigOf = (rows) => JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, (r.lg || []).length, Object.keys(r.ans || {}).length, r.withFix]));
@@ -66,7 +76,8 @@ export async function catchUp(io, index, rosters, entriesOf, { days = 21, now = 
             // Corrections made ahead (Dec 9) give a test its fixId at assign time: copy it while nobody has started them.
             if (d.fixId) { if (!d.fixCode) continue; const fl = await entriesOf(d.fixCode); if (fl && fl.length) continue; }
             const list = await entriesOf(m.code); if ((!list || !list.length) && !E.extEntries(d).length) continue;
-            const rows = scoreDef(d, list, rosters);
+            const ok = await codesOk(io, d, list, rosters); if (!ok) continue;
+            const rows = scoreDef(d, ok, rosters);
             if (d.res && d.res.sig === sigOf(rows)) continue;
             await sendToProgress(io, d, rows, rosters); n++;
         } catch (e) { /* tried again next time the page opens */ }

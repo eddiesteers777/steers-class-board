@@ -266,12 +266,17 @@ export function publicDoc(def, names, owner) {
 }
 /** Button-made corrections keep on the public doc only what a student needs to start: which questions (q), which problem
     (i) and the number it had on their test (n). Dec 10 (#15): no test answers. Dec 10 (#10): no test grade or points
-    either (g, of, l): those go to each student's own doc (privDoc), so classmates can't read them. */
+    either (g, of, l): those go to each student's own doc (privDoc), so classmates can't read them.
+    Dec 10 (audit #4): once a student's own doc has reached one of their Chromebooks (fix.pv[key], set by the teacher's
+    page), the public doc keeps only a 1 for them: which questions they missed is in their own doc too, so classmates
+    can't see it. A student with no Chromebook reached yet (a result from paper or another app) keeps q/i/n here, so
+    they can start before the teacher's page has sent anything. */
 const PUB_WHO = ["q", "i", "n"];
 function noAnswers(fix) {
     if (!fix.who) return fix;
-    const who = {}; Object.entries(fix.who).forEach(([k, v]) => { if (v && typeof v === "object") { const c = {}; PUB_WHO.forEach((f) => { if (v[f] !== undefined) c[f] = v[f]; }); who[k] = c; } else who[k] = v; });
-    return Object.assign({}, fix, { who });
+    const pv = fix.pv || {}, who = {};
+    Object.entries(fix.who).forEach(([k, v]) => { if (v && typeof v === "object") { if (pv[k]) { who[k] = 1; return; } const c = {}; PUB_WHO.forEach((f) => { if (v[f] !== undefined) c[f] = v[f]; }); who[k] = c; } else who[k] = v; });
+    const out = Object.assign({}, fix, { who }); delete out.pv; return out;
 }
 /** Dec 10 (#10): one student's own doc (asg/{code}/r/{guest}) for corrections made with the button or for a paper test:
     their test grade (button-made), or the teacher's fix of the numbers they typed (paper; null = their own numbers).
@@ -279,10 +284,20 @@ function noAnswers(fix) {
 export function privDoc(def, key) {
     if (isPaper(def)) { const p = (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
     const m = ((def.fix || {}).who || {})[key];
-    return { g: m && m.g != null ? m.g : null, of: m && m.of != null ? m.of : null, l: m && Array.isArray(m.l) ? m.l.slice() : null };   // l: Dec 10 audit (same grade as the teacher's)
+    const arr = (f) => (m && Array.isArray(m[f]) ? m[f].slice() : null);
+    // l: Dec 10 audit (same grade as the teacher's). q, i, n: Dec 10 audit #4 (which questions they missed, kept off the public doc)
+    return { g: m && m.g != null ? m.g : null, of: m && m.of != null ? m.of : null, l: arr("l"), q: arr("q") || [], i: arr("i") || [], n: arr("n") || [] };
 }
 /** Does this assignment hand out privDoc? */
 export const usesPriv = (def) => !!(def && def.type === "fix" && !fixAhead(def));
+/** Dec 10 (audit #4): a student's list on button-made corrections: their own doc when it has one, else the public doc's
+    entry (from before, or not sent to them yet). null = not on the list; 1 = on it, own doc not here yet. */
+export function fixMine(A, res, key) {
+    if (res && Array.isArray(res.q) && res.q.length) return { q: res.q, i: Array.isArray(res.i) ? res.i : [], n: Array.isArray(res.n) ? res.n : [] };
+    const pub = ((A && A.fix) || {}).who ? A.fix.who[key] : null;
+    if (pub && typeof pub === "object" && Array.isArray(pub.q)) return pub;
+    return pub ? 1 : null;
+}
 /* ---------- Dec 10 (#15): "What went wrong?" before a corrections question ----------
    The student names what went wrong on the test and what they'll do next time, before their first try. It is kept in
    their entry's ans as "w<question>": { c: a WHY code, t: their sentence, at } (ans already holds a student's own
