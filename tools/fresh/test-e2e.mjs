@@ -163,7 +163,7 @@ check(iFix === iB && flat(await benFix.textContent(".dq .dqt")) === flat(itB.q),
 // corrections always ask for work on the pad: draw a few strokes first
 // Dec 10 (#15): real work = 4+ marks on 2+ lines, so write two short lines of strokes
 // Dec 11: work is drawn from the middle of the board; the problem card floats over its top-left
-{ const cv = await benFix.$("canvas"); if (cv) { const b = await cv.boundingBox();
+{ const cv = await (async () => (await benFix.$(".dpad")) || (await benFix.$("canvas")))(); if (cv) { const b = await cv.boundingBox();
   for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + b.width / 2 + g * 40, y = b.y + 40 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); }
   await benFix.waitForTimeout(300); } }
 await pick(benFix, itB, true); await benFix.waitForSelector(".dfb");
@@ -199,7 +199,7 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   check(/Show the step where you combine the numbers/.test(await benFix.textContent(".dsbnote")), "Ben sees the teacher's note on the question");
   await benFix.waitForSelector(".dq[data-i]");
   const k2 = ((fixDef.fix.who || {})["5th|#1"] || { q: [kf] }).q[0], i2 = +(await benFix.getAttribute(".dq", "data-i")), it2 = C.itemAt(fixDef.skills[k2], i2);
-  { const cv = await benFix.$("canvas"), b = await cv.boundingBox();
+  { const cv = await (async () => (await benFix.$(".dpad")) || (await benFix.$("canvas")))(), b = await cv.boundingBox();
     for (let row = 0; row < 2; row++) for (let g = 0; g < 3; g++) { const x = b.x + b.width / 2 + g * 40, y = b.y + 200 + row * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } }
   if (await benFix.$(".pachoice")) await pick(benFix, it2, true); else { await benFix.fill(".dform input", String(it2.a)); await benFix.click(".dform button[type=submit]"); }
   await benFix.waitForSelector(".dfb", { timeout: 10000 });
@@ -217,7 +217,7 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
   const fixDef = await get("teacher/" + uid + "/asg/a_" + fix.id), k2 = ((fixDef.fix.who || {})["5th|#1"] || { q: [kf] }).q[0];
   const norm = (x) => String(x || "").replace(/\s+/g, " ");
   let row = 0;
-  const work = async () => { const cv = await benFix.$("canvas"), b = await cv.boundingBox(); row = (row + 2) % 6;
+  const work = async () => { const cv = await (async () => (await benFix.$(".dpad")) || (await benFix.$("canvas")))(), b = await cv.boundingBox(); row = (row + 2) % 6;
     for (let r2 = 0; r2 < 2; r2++) for (let g = 0; g < 3; g++) { const x = b.x + b.width / 2 + g * 40, y = b.y + 40 + r2 * 70; await benFix.mouse.move(x + 12, y); await benFix.mouse.down(); await benFix.mouse.move(x + 12, y + 15, { steps: 3 }); await benFix.mouse.move(x + 12, y + 30, { steps: 3 }); await benFix.mouse.up(); } };
   const answer = async (right) => { await benFix.waitForSelector(".dq[data-i]"); const it = C.itemAt(fixDef.skills[k2], +(await benFix.getAttribute(".dq", "data-i")));
     await work(); if (await benFix.$(".pachoice")) await pick(benFix, it, right); else { await benFix.fill(".dform input", right ? String(it.a) : "999999"); await benFix.click(".dform button[type=submit]"); }

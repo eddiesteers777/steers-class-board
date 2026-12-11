@@ -23,7 +23,7 @@ import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=11";
-import { createStudentPad } from "./studentPad.js?v=5";
+import { createStudentPad } from "./studentPad.js?v=7";
 import * as W from "./padWork.js?v=3";
 import { calcBox } from "./stuCalc.js?v=1";
 
@@ -59,7 +59,7 @@ const ST = {
 let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, unsubX = null, box = null;
 /* Dec 5 (spec 3.5): a work pad under every problem. Each problem's work is saved to asg/{code}/w/{guest} so the teacher
    can replay it; the teacher's notes come back in asg/{code}/f/{guest}. */
-const pad = createStudentPad(), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
+const pad = createStudentPad({ grow: true }), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
 let padKey = "";
 const wSize = new Map();   // saved size per problem, to stay under Firestore's 1 MB a document
 function padFor(key) {
@@ -100,11 +100,13 @@ const ico = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false
 /** A button with an icon and a word (the word always shows; nothing hides behind a bare icon). */
 function iBtn(cls, icon, text, fn) { const b = btn(cls, null, fn); b.innerHTML = ico(icon); b.append(el("span", null, text)); return b; }
 const isFull = () => !!document.querySelector("#main .dfocus");
-/** The whiteboard-first frame: { c, bar, q, dock, board }. Fill bar, q (the problem, scrolls if long) and dock (the answer). */
+/** The whiteboard-first frame: { c, bar, q, dock, board }. Fill bar, q (the problem, scrolls if long) and dock (the answer).
+    Dec 11 (Eddie: "put the options across the bottom of the page below the whiteboard"): the answer and Save are a strip
+    under the board, so the floating card holds only the problem and hiding it never hides the answer. */
 function frame(extra) {
     const c = card("wide dfocus" + (extra ? " " + extra : "")), bar = el("div", "dfbar"), side = el("div", "dfside"), q = el("div", "dfq"), dock = el("div", "dfdock"), board = el("div", "dfboard");
     if (ST.foldQ) side.classList.add("folded");
-    side.append(q, dock); c.append(bar, side, board); return { c, bar, side, q, dock, board };
+    side.append(q); c.append(bar, side, board, dock); return { c, bar, side, q, dock, board };
 }
 /** The pad, as the board of the frame. prompt goes in the pad's corner tag. */
 function boardPad(f, prompt) { const p = padBox(prompt); p.classList.add("dfpad"); f.board.append(p); return p; }

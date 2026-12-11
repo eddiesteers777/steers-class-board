@@ -35,6 +35,7 @@ import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=1";
+import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";   // Dec 11: sort the students on the results
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
 const $ = (id) => document.getElementById(id);
@@ -1179,6 +1180,14 @@ export async function mountAssign() {
             .filter(([v]) => (!S.room || ["launch", "heat", "stats"].includes(v)) && !(v === "launch" && E.isExt(d)) && !(v === "fu" && !fuOk))
             .forEach(([v, label]) => { const b = btn(null, label, () => { S.rv = v; remember("rv", v); draw(); }); b.setAttribute("aria-pressed", String(S.rv === v)); if (v === "fu" && fuN) b.append(el("span", "asBadge", String(fuN))); vs.append(b); });
         vt.append(vs);
+        // Dec 11 (Eddie): sort the students: roster, first name, last name, or score (lowest or highest first). Remembered.
+        if (S.rs == null) S.rs = okSort(remember("rsort"));
+        if (!S.room && ["heat", "stats", "list"].includes(S.rv)) {   // on the board (room view) the roster order stays: no ranking by score in front of the class
+            if (S.rs == null) S.rs = okSort(remember("rsort"));
+            const l = el("label", "asSortBy"), sel = el("select"); l.append(el("span", null, "Sort"), sel); l.title = "Order of the students";
+            SORTS.forEach(([v, t]) => { const o2 = el("option", null, t); o2.value = v; o2.selected = S.rs === v; sel.append(o2); });
+            sel.onchange = () => { S.rs = okSort(sel.value); remember("rsort", S.rs); draw(); }; vt.append(l);
+        }
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
         out.append(vt);
         out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine)
@@ -1322,7 +1331,7 @@ export async function mountAssign() {
             th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label + (c.bx ? " bonus" : "") : skillName(d, d.skills[c.k])), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: C.isTest(d.type) || d.type === "fix" ? "not right yet" : "working on it, target not reached yet", e: "not tried", x: "not missed on the test" };   // Dec 6 (glitch audit #4): red on practice means the target isn't reached yet, not that nothing is right
-        H.rows.forEach((row, j) => {
+        sortRows(H.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => x.g).forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
             const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started")); if (row.bx) td0.append(el("small", "asBxNote", " +" + row.bx + " bonus"));   // Dec 11: where the points came from
             if (r && r.cutN > 0) { const w = el("small", "asWarn", " ⚑ " + r.cutN + " not counted"); w.title = r.cutN + (r.cutN === 1 ? " answer was" : " answers were") + " changed after this student turned in the test (on any device). Those don't count; the score is what they turned in. Details on the Students tab."; td0.append(w); }   // Dec 10 (test audit #1)
@@ -1348,7 +1357,7 @@ export async function mountAssign() {
         B.stds.forEach((s2) => { const th = el("th"), info = STD.find((x) => x.code === s2.std); th.title = info ? s2.std + ": " + info.text : s2.std;
             th.append(el("b", null, s2.std), el("small", null, s2.tried ? C.pct(s2.pct) + (test ? " right" : " of answers right") : "not tried yet")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
-        B.rows.forEach((row, j) => {
+        sortRows(B.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => (x.r && x.r.started ? (x.r.withFix != null ? x.r.withFix : x.r.grade) : null)).forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : ""));
             tr.append(el("td", "asNm", S.anon ? "Student " + (j + 1) : row.nm));
             row.cells.forEach((c) => { const td = el("td", "asStatC");
@@ -1637,7 +1646,7 @@ export async function mountAssign() {
         const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) + (C.isBonus(sk) ? " bonus" : "") : sk.std && d.skills.filter((y) => y.std === sk.std).length === 1 ? sk.std : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody");
-        const order = mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm));
+        const order = sortRows(mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.room ? "roster" : S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
         order.forEach((r) => {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
@@ -1847,8 +1856,10 @@ export async function mountAssign() {
         peerNav.append(btn("btn ghost sm", "‹ Back", () => goPeer(-1)), pl, btn("btn ghost sm", "Next ›", () => goPeer(1)));
         showPeers(); setTimeout(showPeers, 1500);
         head.append(el("b", null, (S.anon ? "Student" : r.nm) + " · " + title), el("span", null, ok ? (tries > 1 ? "Right after " + (tries - 1) + (tries === 2 ? " miss" : " misses") : "Right the first time") : tries ? "Not right yet" : "Not answered"));
-        const H = Math.max(600, ...ops.filter((o) => o.s).flatMap((o) => o.s.p.map((p) => p[1] + 30)));
-        const cv = el("canvas", "asRpCv"); cv.width = 1000; cv.height = Math.min(H, 2400); const x = cv.getContext("2d");
+        // Dec 11: the student pad's paper can be wider than the screen (zoom out, move the page), so the replay is as wide
+        // as the work goes (1000 = one screen across, up to 2000)
+        let H = 600, Wd = 1000; ops.forEach((o) => { if (o.s) o.s.p.forEach((p) => { if (p[1] + 30 > H) H = p[1] + 30; if (p[0] + 30 > Wd) Wd = p[0] + 30; }); });
+        const cv = el("canvas", "asRpCv"); cv.width = Math.min(Math.ceil(Wd), 2000); cv.height = Math.min(Math.ceil(H), 2400); const x = cv.getContext("2d");
         const paintAt = (n) => {
             x.clearRect(0, 0, cv.width, cv.height); x.lineCap = x.lineJoin = "round";
             W.strokesAt(ops, n).forEach((s2) => { x.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; x.globalAlpha = s2.h ? 0.35 : 1; drawInk(x, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });   // Dec 8: smooth ink, as on the student's pad
