@@ -15,7 +15,6 @@
 import * as C from "./assignCore.js?v=41";
 import { shortNames } from "./vaultCore.js?v=79";
 import { levelsFor } from "./readiness.js?v=1";
-import * as SC from "./stuCodes.js?v=1";
 
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const firstPart = (t) => { const s = String(t || "").split(/[,;.:]/)[0].trim(); if (s.length <= 60) return s; const cut = s.slice(0, 60); return cut.slice(0, cut.lastIndexOf(" ")).trim() + "…"; };
@@ -63,10 +62,7 @@ export async function approveWith(store, rooms, uid, def, index, names) {
     const clean = JSON.parse(JSON.stringify(def));
     await store.save("asg/a_" + clean.id, clean);
     await store.save("asg/index", { list: (index || []).filter((x) => x.id !== clean.id).concat([indexEntry(clean)]), at: Date.now() });
-    const pub = C.publicDoc(clean, names, uid);
-    // Dec 11 (test audit #1): a quiz asks for the student code when the teacher has codes on (js/stuCodes.js)
-    if (SC.gated(clean) && typeof rooms.get === "function") { try { if (SC.isOn(await rooms.get("teacher/" + uid + "/" + SC.PATH), clean)) pub.pin = 1; } catch (e) { /* off */ } }
-    await rooms.save("asg/" + clean.code, pub);
+    await rooms.save("asg/" + clean.code, C.publicDoc(clean, names, uid));
     return clean;
 }
 async function freeCode(rooms) {

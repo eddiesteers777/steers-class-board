@@ -7,10 +7,10 @@
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
 import * as C from "./assignCore.js?v=41";
-import { namesOnly } from "./acapAssign.js?v=20";
+import { namesOnly } from "./acapAssign.js?v=21";
 import { shortNames } from "./vaultCore.js?v=79";
 import * as E from "./extTest.js?v=3";
-import * as SC from "./stuCodes.js?v=1";
+import * as SN from "./sameName.js?v=1";
 
 const shortOf = (rosters, p) => shortNames(((rosters || {})[p] || []).filter(Boolean));
 /** The names an assignment is for: the same rules as the Assignments page (picked students, one "Work on next" student,
@@ -25,14 +25,12 @@ export function scoreDef(d, list, rosters) {
     const pk = E.paperKeys(d), dev = (list || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
     return C.scoreRows(d, C.joinEntries(dev.concat(E.extEntries(d)), namesFor(rosters, d), { test: C.isTest(d.type) }));
 }
-/** Student codes (Dec 11): on a quiz, test or corrections with codes on, only Chromebooks whose code matched (or that the
- *  teacher said are that student) count, as on the Assignments page. null when that can't be told yet (left for later). */
+/** Same name, two Chromebooks (Dec 11): on a quiz, test or corrections, a name picked on two Chromebooks counts only
+ *  the one the teacher tapped, as on the Assignments page. null when the teacher's decisions can't be read yet. */
 async function codesOk(io, d, list, rosters) {
-    if (!SC.gated(d)) return list || [];
-    const codes = await io.get(SC.PATH); if (codes === undefined) return null;   // no answer from the server: try again next time
-    if (!SC.isOn(codes || {}, d)) return list || [];
-    const dec = await io.get(SC.decPath(d.id)); if (dec === undefined) return null;
-    return SC.split(d, list || [], namesFor(rosters, d), codes, dec || {}).ok;
+    if (!SN.gated(d)) return list || [];
+    const dec = await io.get(SN.decPath(d.id)); if (dec === undefined) return null;   // no answer from the server: try again next time
+    return SN.split(d, list || [], namesFor(rosters, d), dec || {}).ok;
 }
 /** What changed in the attempts (the copy is skipped when this matches the last one sent). */
 export const sigOf = (rows) => JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, (r.lg || []).length, Object.keys(r.ans || {}).length, r.withFix]));

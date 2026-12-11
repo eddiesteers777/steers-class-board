@@ -26,22 +26,21 @@ assert.deepEqual(grp["2nd"].map(Boolean), [true, false, true], "follow-up group 
 assert.equal(namesFor(ros, { periods: ["2nd"] })["2nd"].filter(Boolean).length, 3, "everyone otherwise");
 console.log("catchup names test: passed");
 
-// Dec 11: student codes. With codes on, a quiz/test only counts Chromebooks whose code matched; no server answer = skip.
+// Dec 11: same name, two Chromebooks. On a quiz/test, a name picked twice counts only the one the teacher tapped;
+// no server answer about the decisions = skip for now.
 {
-    const seen = [];
     const q = def("q1", { type: "quiz", periods: ["2nd"] });
-    const io2 = (codes) => ({ get: async (p) => (p === "asg/a_q1" ? q : p === "codes/all" ? codes : p === "codes/a_q1" ? null : null), save: async (p, x) => { if (p.startsWith("data/i_")) seen.push(x); } });
-    const list = [{ id: "g1", data: { per: "2nd", ni: 0, pin: "1111", at: now } }, { id: "g2", data: { per: "2nd", ni: 1, pin: "9999", at: now } }];
+    const io2 = (dec) => ({ get: async (p) => (p === "asg/a_q1" ? q : p === "codes/a_q1" ? dec : null), save: async () => {} });
+    const list = [{ id: "g1", data: { per: "2nd", ni: 0, at: now } }, { id: "g2", data: { per: "2nd", ni: 0, at: now } }, { id: "g3", data: { per: "2nd", ni: 1, at: now } }];
     const ix = [{ id: "q1", code: "Cq1", status: "open", type: "quiz", opened: now }];
     const ros2 = { "2nd": ["Ava R.", "Ben S."] };
-    const codes = { on: true, c: { "2nd|ava r.": "1111", "2nd|ben s.": "2222" } };
     const { namesFor: nf } = await import("../../js/asgSync.js");
-    const SC = await import("../../js/stuCodes.js");
-    const ok = SC.split(q, list, nf(ros2, q), codes, {}).ok.map((e) => e.id);
-    assert.deepEqual(ok, ["g1"], "the wrong code is held");
+    const SN = await import("../../js/sameName.js");
+    assert.deepEqual(SN.split(q, list, nf(ros2, q), {}).ok.map((e) => e.id), ["g3"], "two Chromebooks on Ava wait");
+    assert.deepEqual(SN.split(q, list, nf(ros2, q), { d: { g1: { k: "2nd|ava r.", v: 1 } } }).ok.map((e) => e.id), ["g1", "g3"], "the tapped one counts");
     let n = await catchUp(io2(undefined), ix, ros2, async () => list);
-    assert.equal(n, 0, "no answer about codes: nothing sent");
-    n = await catchUp(io2(codes), ix, ros2, async () => list);
-    assert.equal(n, 1, "codes known: sent");
+    assert.equal(n, 0, "no answer about the decisions: nothing sent");
+    n = await catchUp(io2(null), ix, ros2, async () => list);
+    assert.equal(n, 1, "decisions known (none yet): sent, without the two waiting");
 }
-console.log("catchup codes test: passed");
+console.log("catchup same-name test: passed");

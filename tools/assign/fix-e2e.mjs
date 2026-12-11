@@ -25,6 +25,22 @@ async function ctx(vp, tag) {
 }
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
 const get = async (path) => { const j = await fetch(EMU + "/" + path, { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };
+// Dec 11 (audit #1, Option B): this suite opens the same student on a second Chromebook on purpose. A name on two
+// Chromebooks waits for the teacher, so here the teacher says "Both are <name>" for every such name (as Eddie would);
+// tools/assign/samename-e2e.mjs checks the buttons themselves.
+const SN = await import("../../js/sameName.js");
+const enc = (v) => typeof v === "number" ? { integerValue: String(v) } : typeof v === "string" ? { stringValue: v } : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } };
+async function sameStudent(tuid) {
+    const idx = ((await get("teacher/" + tuid + "/asg/index")) || {}).list || [];
+    for (const m of idx) { if (!m || !m.code || !SN.gated(m)) continue;
+        const pub = await get("asg/" + m.code); if (!pub) continue;
+        const j = await fetch(EMU + "/asg/" + m.code + "/p?pageSize=300", { headers: H }).then((r) => r.json());
+        const ents = (j.documents || []).map((d) => ({ id: d.name.split("/").pop(), data: unv({ mapValue: { fields: d.fields } }) }));
+        const dp = "teacher/" + tuid + "/codes/a_" + m.id, dec = (await get(dp)) || {}, d = Object.assign({}, dec.d);
+        SN.waitingNames({ type: m.type }, ents, pub.names || {}, dec).forEach((w) => Object.assign(d, SN.pickWrites(w, null)));
+        if (Object.keys(d).length > Object.keys(dec.d || {}).length) await fetch(EMU + "/" + dp + "?updateMask.fieldPaths=d", { method: "PATCH", headers: H, body: JSON.stringify({ fields: { d: enc(d) } }) });
+    }
+}
 const txt = async (p, s) => ((await p.textContent(s).catch(() => "")) || "").replace(/\s+/g, " ").trim();
 // teacher
 const t = await ctx(null, "teacher");
@@ -58,7 +74,7 @@ return { testE, fixE, def };
 }
 const BUILT = new Set();
 // students
-async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await s.goto(BASE + "/do.html?emu&c=" + code); await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')"); return s; }
+async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await s.goto(BASE + "/do.html?emu&c=" + code); await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')"); await s.waitForTimeout(1200); await sameStudent(uid); return s; }
 async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
 async function answer(s, it, right) {
   const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);

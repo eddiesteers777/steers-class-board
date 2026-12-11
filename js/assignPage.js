@@ -14,8 +14,8 @@
 import * as C from "./assignCore.js?v=41";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=20";
-import { sendToProgress, sigOf } from "./asgSync.js?v=25";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=21";
+import { sendToProgress, sigOf } from "./asgSync.js?v=26";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -33,7 +33,7 @@ import * as E from "./extTest.js?v=3";   // Dec 10: a test given in another app 
 import { mountPaper } from "./paperPanel.js?v=4";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
-import * as SC from "./stuCodes.js?v=1";   // Dec 11 (test audit #1): student codes on quizzes, tests and corrections
+import * as SN from "./sameName.js?v=1";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -102,67 +102,59 @@ export async function mountAssign() {
     function watchEntries(d) {
         if (!d || !d.code || unsubs.has(d.id)) return;
         unsubs.set(d.id, rooms.watchAll("asg/" + d.code + "/p", (list) => { D.raw.set(d.id, list); refilter(d.id); soon(); syncSoon(d.id); }, () => {}));
-        if (!demo && SC.gated(d) && !decUnsub.has(d.id)) decUnsub.set(d.id, rooms.watch(CP + SC.decPath(d.id), (s) => { if (s.pending) return; D.dec.set(d.id, (s.exists && s.data) || {}); refilter(d.id); soon(); syncSoon(d.id); }, () => {}));
+        if (!demo && SN.gated(d) && !decUnsub.has(d.id)) decUnsub.set(d.id, rooms.watch(CP + SN.decPath(d.id), (s) => { if (s.pending) return; D.dec.set(d.id, (s.exists && s.data) || {}); refilter(d.id); soon(); syncSoon(d.id); }, () => { if (!D.dec.has(d.id)) { D.dec.set(d.id, {}); refilter(d.id); soon(); syncSoon(d.id); } }));   // can't read the decisions: still check names, never stall
     }
-    /* ---------- Dec 11 (test audit #1): student codes ----------
-       With codes on, a Chromebook on a quiz, test or corrections counts only when its code matches or the teacher said
-       "It's <name>" (js/stuCodes.js). D.raw keeps every entry; D.entries only the ones that count, so every result,
-       note, send-back and corrections list (all sent to a row's ids) skips a held Chromebook, and its answers aren't
-       in any score. D.held lists the rest for the teacher. Until the codes (and the assignment's decisions) have
-       loaded, a quiz, test or corrections has no entries yet, so nothing is sent early. */
+    /* ---------- Dec 11 (test audit #1, Option B): same name, two Chromebooks ----------
+       On a quiz, test or corrections, a name picked on two Chromebooks counts on neither until the teacher taps
+       "This one is Ben" (js/sameName.js). D.raw keeps every entry; D.entries only the ones that count, so every
+       result, note, send-back and corrections list (all sent to a row's ids) skips a held Chromebook, and its answers
+       aren't in any score. D.held lists the rest. Until the assignment's decisions have loaded, a quiz, test or
+       corrections has no entries yet, so nothing is sent early. */
     const CP = "teacher/" + user.uid + "/", decUnsub = new Map(), ckSent = new Map();
-    D.raw = new Map(); D.dec = new Map(); D.held = new Map(); D.codes = demo ? {} : null;
-    if (!demo) rooms.watch(CP + SC.PATH, (s) => { if (s.pending) return; const was = D.codes; D.codes = (s.exists && s.data) || {};
-        [...D.raw.keys()].forEach(refilter); [...D.raw.keys()].forEach((id) => syncSoon(id)); soon();
-        if (!was || !!was.on !== !!D.codes.on) codesRepublish(); }, () => {});
+    D.raw = new Map(); D.dec = new Map(); D.held = new Map();
     function refilter(id) {
         const raw = D.raw.get(id); if (!raw) return;
         const d = D.defs.get(id);
         if (!d) { D.entries.delete(id); return; }
-        if (SC.gated(d) && (D.codes == null || (SC.isOn(D.codes, d) && !D.dec.has(id)))) { D.entries.delete(id); return; }
-        if (!SC.isOn(D.codes, d)) { D.entries.set(id, raw); D.held.delete(id); return; }
-        const names = namesFor(d.periods || [], d), sp = SC.split(d, raw, names, D.codes, D.dec.get(id));
+        if (demo || !SN.gated(d)) { D.entries.set(id, raw); D.held.delete(id); return; }
+        if (!D.dec.has(id)) { D.entries.delete(id); return; }
+        const names = namesFor(d.periods || [], d), sp = SN.split(d, raw, names, D.dec.get(id));
         D.entries.set(id, sp.ok); D.held.set(id, sp.held);
-        codeBook(d, raw, names);
+        tellAll(d, raw, names);
     }
-    /** Count new wrong codes, and tell each student's page how its code went (asg/{code}/f/{guest}.ck). */
-    function codeBook(d, raw, names) {
+    /** Tell each student's page when it starts or stops waiting (asg/{code}/f/{guest}.ck); only changes are written. */
+    function tellAll(d, raw, names) {
         if (!d.code) return;
-        const dec = D.dec.get(d.id) || {}, b = {}, writes = [];
-        raw.forEach((e) => { if (String(e.id).startsWith("ext-")) return;
-            if (SC.stateOf(e, names, D.codes, dec) === "bad") { const nt = SC.nextTry(e, names, dec); if (nt) { b[e.id] = nt; dec.b = Object.assign({}, dec.b, { [e.id]: nt }); } } });
-        if (Object.keys(b).length) { D.dec.set(d.id, dec); rooms.save(CP + SC.decPath(d.id), { b }, true).catch(() => {}); }
-        raw.forEach((e) => { if (String(e.id).startsWith("ext-")) return;
-            // the wrong-try count goes with it, so a second wrong code reaches the student's page as a change
-            const ck = SC.ckOf(SC.stateOf(e, names, D.codes, dec)), ckn = +((dec.b || {})[e.id] || {}).n || 0, sig = ck + "|" + ckn, sk = d.code + "|" + e.id; if (!ck || ckSent.get(sk) === sig) return;
-            ckSent.set(sk, sig); writes.push({ path: "asg/" + d.code + "/f/" + e.id, data: { ck, ckn }, merge: true }); });
-        if (writes.length) rooms.many(writes).catch(() => writes.forEach((w) => ckSent.delete(d.code + "|" + w.path.split("/").pop())));
-        if (Object.keys(b).length) refilter(d.id);
+        const dec = D.dec.get(d.id) || {}, ts = SN.tells(d, raw, names, dec).filter((t) => ckSent.get(d.code + "|" + t.id) !== t.ck);
+        if (!ts.length) return;
+        ts.forEach((t) => ckSent.set(d.code + "|" + t.id, t.ck));
+        const c = Object.fromEntries(ts.map((t) => [t.id, t.ck]));
+        rooms.many(ts.map((t) => ({ path: "asg/" + d.code + "/f/" + t.id, data: { ck: t.ck }, merge: true })).concat([{ path: CP + SN.decPath(d.id), data: { c }, merge: true }]))
+            .catch(() => ts.forEach((t) => ckSent.delete(d.code + "|" + t.id)));
     }
-    /** The teacher's call on a held Chromebook: v 1 = it's them (everything they did counts), 0 = not them. */
-    async function codeSay(d, h, v) {
-        const dec = D.dec.get(d.id) || {}; dec.d = Object.assign({}, dec.d, { [h.entry.id]: { k: h.key, v } }); D.dec.set(d.id, dec);
+    /** "This one is <name>": that Chromebook counts, the others on the name don't. */
+    async function pickOne(d, w, id) {
+        const nd = SN.pickWrites(w, id), dec = D.dec.get(d.id) || {}; dec.d = Object.assign({}, dec.d, nd); D.dec.set(d.id, dec);
         refilter(d.id); draw(); syncSoon(d.id, true);
-        try { await rooms.save(CP + SC.decPath(d.id), { d: { [h.entry.id]: { k: h.key, v } } }, true); } catch (e) { S.err = "Couldn't save that (" + ((e && e.code) || "connection") + ")."; draw(); }
+        try { await rooms.save(CP + SN.decPath(d.id), { d: nd }, true); } catch (e) { S.err = "Couldn't save that (" + ((e && e.code) || "connection") + ")."; draw(); }
     }
-    /** The public doc, with "ask for the student code" on when codes are on. */
-    function pubOf(d, names) { const p = C.publicDoc(d, names, user.uid); if (SC.isOn(D.codes, d)) p.pin = 1; return p; }
-    /** Codes turned on or off: every open quiz, test and corrections asks (or stops asking) at once. */
-    async function codesRepublish() {
-        const list = (D.index || []).filter((m) => m && m.code && m.status === "open" && !m.del && SC.gated(m));
-        for (const m of list) { try { const d = D.defs.get(m.id) || await rooms.get(CP + "asg/a_" + m.id); if (d && d.code && d.status === "open") await rooms.save("asg/" + d.code, pubOf(d, namesFor(d.periods, d))); } catch (e) { /* the next save publishes it */ } }
-    }
-    /** Held Chromebooks for the teacher, on one assignment. */
+    /** Names on two Chromebooks, for the teacher, on one assignment. */
+    function waitList(d) { const raw = D.raw.get(d.id); return raw && D.dec.has(d.id) && SN.gated(d) && !demo ? SN.waitingNames(d, raw, namesFor(d.periods || [], d), D.dec.get(d.id)) : []; }
     function heldBox(d) {
-        const hs = (D.held.get(d.id) || []).filter(SC.needsYou); if (!hs.length) return null;
-        const box = el("div", "asHeld"); box.setAttribute("role", "region"); box.setAttribute("aria-label", "Chromebooks waiting for you");
-        box.append(el("b", null, hs.length === 1 ? "1 Chromebook is waiting for you" : hs.length + " Chromebooks are waiting for you"),
-            el("small", null, "Nothing goes to these Chromebooks and their answers don't count until you say who it is."));
-        hs.forEach((h) => { const row = el("div", "asHeldRow"), who = h.nm || "a typed name";
-            row.append(el("span", null, "Picked " + who + " · " + SC.why(h)), btn("btn go sm", "It's " + who.split(" ")[0], () => codeSay(d, h, 1)), btn("btn ghost sm", "Not " + who.split(" ")[0], () => { if (confirm("Shut this Chromebook out of " + who + "'s work on this assignment? Its answers won't count for " + who + ".")) codeSay(d, h, 0); }));
-            box.append(row); });
+        const ws = waitList(d); if (!ws.length) return null;
+        const box = el("div", "asHeld"); box.setAttribute("role", "region"); box.setAttribute("aria-label", "Names picked on two Chromebooks");
+        box.append(el("b", null, ws.length === 1 ? "A name was picked on two Chromebooks" : ws.length + " names were picked on two Chromebooks"),
+            el("small", null, "Nothing goes to these Chromebooks and their answers don't count until you pick which one is the student. The tag is on the student's screen."));
+        ws.forEach((w) => { const g = el("div", "asHeldName"), first = w.nm.split(" ")[0];
+            g.append(el("b", null, (w.devs.length === 2 ? "Two" : w.devs.length) + " Chromebooks picked " + w.nm));
+            w.devs.forEach((x) => { const row = el("div", "asHeldRow");
+                row.append(el("span", null, "Chromebook " + x.tag + " · " + devLine(x)), btn("btn go sm", "This one is " + first, () => pickOne(d, w, x.entry.id)));
+                g.append(row); });
+            g.append(btn("btn ghost sm", (w.devs.length === 2 ? "Both are " : "All are ") + first + " (switched Chromebooks)", () => pickOne(d, w, null)));
+            box.append(g); });
         return box;
     }
+    const devLine = (x) => (x.picked ? "you picked this one · " : "") + x.n + " answered" + (x.done ? " · turned in" : "") + (x.at ? " · saved " + new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
     // A "Work on next" assignment (Student Progress) is for one student: only that name shows, positions kept.
     const shortOf = (p) => V.shortNames((D.rosters[p] || []).filter(Boolean));
     // Dec 10: an assignment for students picked in the builder shows only their names, as a follow-up does
@@ -182,7 +174,7 @@ export async function mountAssign() {
     $("newBtn").onclick = () => startDraft();
 
     function draw() {
-        [...$("views").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === (["table", "last", "codes"].includes(S.view) ? S.view : "list"))));
+        [...$("views").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === (["table", "last"].includes(S.view) ? S.view : "list"))));
         $("newBtn").hidden = S.view === "build";
         const out = $("out"); out.textContent = "";
         if (D.index == null) { out.append(skel()); return; }
@@ -191,46 +183,11 @@ export async function mountAssign() {
         if (S.view === "results" && S.id) return results(out);
         if (S.view === "table") return table(out);
         if (S.view === "last") return lastView(out);
-        if (S.view === "codes") return codesView(out);
         list(out);
     }
     const skel = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i")); return s; };
     function empty(h, p, label, fn) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); if (label) box.append(btn("btn go", label, fn)); return box; }
     const chip = (text, cls) => el("span", "asChip " + (cls || ""), text);
-
-    /* ---------- Dec 11 (test audit #1): Student codes ---------- */
-    function codesView(out) {
-        if (D.codes == null) { out.append(skel()); return; }
-        const pers = Object.keys(D.rosters || {}).filter((p) => (D.rosters[p] || []).some(Boolean)).sort(), names = Object.fromEntries(pers.map((p) => [p, shortOf(p)]));
-        const made = SC.fill(D.codes.c, names); if (made) { D.codes = Object.assign({}, D.codes, { c: made }); rooms.save(CP + SC.PATH, { c: made }, true).catch(() => {}); }
-        const c = D.codes.c || {}, box = el("div", "asCodes");
-        box.append(el("h2", null, "Student codes"), el("p", "asNote", "Each student has a 4-digit code. On quizzes, tests and test corrections, students type it after they pick their name, so a classmate who taps their name gets nothing: no results, notes or corrections, and their answers don't count. If a code doesn't match, you decide on the assignment or on the Remote (“It's Ben” or “Not Ben”). Practice never asks."));
-        const sw = el("label", "asCodesSw"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!D.codes.on;
-        cb.onchange = async () => {
-            if (cb.checked && !confirm("Turn on student codes? From now on every open quiz, test and test corrections asks for the code. Hand out the cards first.")) { cb.checked = false; return; }
-            if (!cb.checked && !confirm("Turn off student codes? Any Chromebook can pick any name again.")) { cb.checked = true; return; }
-            try { await rooms.save(CP + SC.PATH, { on: cb.checked }, true); } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; cb.checked = !cb.checked; draw(); }
-        };
-        sw.append(cb, el("span", null, " Ask for student codes on quizzes, tests and test corrections"), el("b", D.codes.on ? "asOn" : "asOff", D.codes.on ? " On" : " Off"));
-        box.append(sw, btn("btn go", "Print code cards", () => codeCards(pers, names, c)));
-        pers.forEach((p) => { const det = el("details", "asCodesPer"); det.append(el("summary", null, p + " period (" + names[p].filter(Boolean).length + ")"));
-            const tb = el("div", "asCodesList");
-            names[p].forEach((n) => { if (!n) return; const k = SC.keyFor(p, n), row = el("div", "asCodesRow");
-                row.append(el("span", null, n), el("b", "asCodesC", c[k] || "…"), btn("btn ghost sm", "New code", async () => {
-                    if (!confirm("Give " + n + " a new code? Their old card stops working; print a new one.")) return;
-                    const nc = SC.newCode(c); try { await rooms.save(CP + SC.PATH, { c: { [k]: nc } }, true); } catch (e) { S.err = "Couldn't save."; draw(); } }));
-                tb.append(row); });
-            det.append(tb); box.append(det); });
-        out.append(box);
-    }
-    /** A sheet of cards to print and cut: first name, last initial, period and code. */
-    function codeCards(pers, names, c) {
-        const w = window.open("", "_blank"); if (!w) { alert("Allow pop-ups for this site to print the cards."); return; }
-        const esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-        const cards = pers.flatMap((p) => names[p].filter(Boolean).map((n) => '<div class="c"><small>AnchorBoard student code</small><b>' + esc(n) + '</b><span>' + esc(p) + ' period</span><i>' + esc(c[SC.keyFor(p, n)] || "") + '</i><small>Type it after you pick your name on a quiz, test or corrections. Keep it to yourself.</small></div>')).join("");
-        w.document.write('<!doctype html><meta charset="utf-8"><title>Student code cards</title><style>body{font-family:system-ui,sans-serif;margin:12mm;color:#081B45}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.c{border:1px dashed #889;border-radius:3mm;padding:4mm;break-inside:avoid;display:flex;flex-direction:column;gap:1mm}.c b{font-size:15pt}.c i{font-style:normal;font-size:26pt;font-weight:800;letter-spacing:.15em;color:#081B45}.c small{font-size:7.5pt;color:#556}@media print{button{display:none}}</style><button onclick="print()">Print</button><div class="g">' + cards + "</div>");
-        w.document.close();
-    }
 
     /* ---------- the list ---------- */
     /* Dec 6 (Schoology audit item 3): the list by nine weeks (the Gradebook's rule: the day it opened), an Archived
@@ -241,9 +198,9 @@ export async function mountAssign() {
     function list(out) {
         if (S.flash && Date.now() < S.flash.until) { const f = S.flash; const n = el("p", "asNote asOk asFlash", f.text); if (f.undo) n.append(" ", btn("btn ghost sm", "Undo", f.undo)); n.setAttribute("role", "status"); out.append(n); }
         if (!D.index.length) { out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
-        { const wait = (D.index || []).map((m) => D.defs.get(m.id)).filter((d) => d && (D.held.get(d.id) || []).some(SC.needsYou));   // Dec 11 (#1)
-          if (wait.length) { const n = el("div", "asHeld asHeldSum"); n.append(el("b", null, "Chromebooks waiting for you"));
-            wait.forEach((d) => n.append(btn("btn ghost sm", d.title + " (" + D.held.get(d.id).filter(SC.needsYou).length + ")", () => { S.view = "results"; S.id = d.id; draw(); })));
+        { const wait = (D.index || []).map((m) => D.defs.get(m.id)).filter((d) => d && waitList(d).length);   // Dec 11 (#1)
+          if (wait.length) { const n = el("div", "asHeld asHeldSum"); n.append(el("b", null, "Names picked on two Chromebooks"));
+            wait.forEach((d) => n.append(btn("btn ghost sm", d.title + " (" + waitList(d).length + ")", () => { S.view = "results"; S.id = d.id; draw(); })));
             out.append(n); } }
         const cur = termNow(TERMS) || 1;
         if (S.term == null) S.term = remember("term") === "all" ? "all" : cur;
@@ -861,7 +818,7 @@ export async function mountAssign() {
             const clean = JSON.parse(JSON.stringify(d));
             await store.save("asg/a_" + d.id, clean); D.defs.set(d.id, clean);
             await saveIndex(clean);
-            if (d.status !== "draft" && d.code) await rooms.save("asg/" + d.code, pubOf(clean, namesFor(clean.periods, clean)));
+            if (d.status !== "draft" && d.code) await rooms.save("asg/" + d.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
             // Corrections, once assigned, are remembered on their test so the test's scores rise with them.
             // Dec 4 (Eddie: "Yes"): assigning corrections also closes the test, so nobody can still be taking it while the
             // corrections (which carry the key and the fresh-number templates) are open.
@@ -921,7 +878,7 @@ export async function mountAssign() {
             join.append(jb); top.append(join);
         } else if (E.isExt(d)) top.append(E.isPaper(d) ? paperUi().box(d) : extBox(d));
         out.append(top);
-        { const hb = heldBox(d); if (hb) out.append(hb); }   // Dec 11 (#1): Chromebooks whose code didn't match
+        { const hb = heldBox(d); if (hb) out.append(hb); }   // Dec 11 (#1): a name picked on two Chromebooks
         if (E.isPaper(d) || (d.code && E.canPaperSome(d))) { const pp = paperUi().printPanel(d); if (pp) out.append(pp); }
         // actions
         const act = el("div", "asActs");
@@ -1769,7 +1726,7 @@ export async function mountAssign() {
             // Dec 10 (#10): each student's own doc first. Audit #4: before the save, so the "reached them" marks (fix.pv) are saved too
             if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); if (d.fixOf && D.defs.get(d.fixOf)) await entriesReady(D.defs.get(d.fixOf)); await privSend(d); }
             await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d))); D.defs.set(d.id, d); await saveIndex(d);
-            if (d.code) await rooms.save("asg/" + d.code, pubOf(d, namesFor(d.periods, d)));
+            if (d.code) await rooms.save("asg/" + d.code, C.publicDoc(d, namesFor(d.periods, d), user.uid));
             S.err = ""; syncSoon(d.id, true);
         } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; }
         draw();
@@ -1816,7 +1773,7 @@ export async function mountAssign() {
         f.code = await freeCode();
         const clean = JSON.parse(JSON.stringify(f));
         await store.save("asg/a_" + f.id, clean); D.defs.set(f.id, clean); await saveIndex(clean);
-        await rooms.save("asg/" + f.code, pubOf(clean, namesFor(clean.periods, clean)));
+        await rooms.save("asg/" + f.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
         d.fixId = f.id; d.fixCode = f.code;
     }
     /** Corrections made ahead: give each student who turned in the test their own corrections (or "nothing to fix"). */
@@ -1984,7 +1941,7 @@ export async function mountAssign() {
     async function syncNow(id) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
         // Dec 10 audit: not before the students' entries have loaded (it saved an empty result list, so the gradebook column went blank); they sync this again when they arrive.
-        // Dec 11 (#1): first of all, so nothing is sent while a quiz, test or corrections waits for the student codes
+        // Dec 11 (#1): first of all, so nothing is sent before a quiz, test or corrections knows which Chromebooks count
         if (d.code && !D.entries.has(id)) { watchEntries(d); return; }
         autoRelease(d); if (C.shownOf(d) === "none") relSend(d); handOut(d); refreshFix(d);
         // Dec 10 audit #4: the test's Chromebooks get each student's list for corrections made with the button (their entries may load after the corrections')

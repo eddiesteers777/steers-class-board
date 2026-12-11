@@ -11,14 +11,15 @@
 .outbad{margin:6px 0 0;font-size:.8rem;color:var(--k-bad-ink,#B42318)}
 .fold .count:not(:empty).outcount{background:var(--k-bad-bg,#FDECEC);color:var(--k-bad-ink,#B42318)}
 #outCount:not(:empty){background:var(--k-bad-bg,#FDECEC);color:var(--k-bad-ink,#B42318)}
-/* Dec 11 (test audit #1): student codes to check (js/codesRemote.js) */
+/* Dec 11 (test audit #1): a name picked on two Chromebooks (js/codesRemote.js) */
 .codesbody{padding:6px 2px 2px;display:flex;flex-direction:column;gap:8px}
 .codesnote{margin:0;font-size:.8rem;color:var(--k-mute,#55627F)}
 .codesrow{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:12px;border:1.5px solid var(--k-bd,#D5DCE9);background:var(--c-surface,#fff)}
 .codesrow span{font-weight:700;color:var(--c-ink,#0E1B3A);font-size:.95rem;line-height:1.25}
 .codesrow small{font-size:.75rem;color:var(--k-mute,#55627F);line-height:1.3}
-.codesbtns{display:flex;gap:6px;margin-top:4px}
-.codesbtns button{flex:1;min-height:44px;padding:0 10px;border-radius:12px;border:1.5px solid var(--k-bd,#D5DCE9);background:transparent;color:var(--c-ink,#0E1B3A);font:700 .9rem/1 inherit;cursor:pointer}
-.codesbtns .codesyes{background:var(--amber,#F2B33D);border-color:var(--amber,#F2B33D);color:#081B45}
-.codesbtns button:disabled{opacity:.5}
+.codesdev{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.codesrow .codesdev span{flex:1 1 140px;font-weight:600;font-size:.85rem}
+.codesdev button{min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--amber,#F2B33D);background:var(--amber,#F2B33D);color:#081B45;font:700 .9rem/1 inherit;cursor:pointer}
+.codesdev button:disabled,.codesboth:disabled{opacity:.5}
+.codesboth{margin-top:6px;min-height:40px;padding:0 10px;border-radius:12px;border:1.5px solid var(--k-bd,#D5DCE9);background:transparent;color:var(--c-ink,#0E1B3A);font:600 .82rem/1.2 inherit;cursor:pointer}
 .fold .count:not(:empty).codescount{background:var(--k-bad-bg,#FDECEC);color:var(--k-bad-ink,#B42318)}
