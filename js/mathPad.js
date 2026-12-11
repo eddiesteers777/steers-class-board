@@ -17,7 +17,11 @@ document.addEventListener("keydown", (e) => { if (current) current.key(e); });
 
 export function createMathPad(host, ink, opts) {
     const o = opts || {};
-    const under = el("canvas", "mathlayer"); host.insertBefore(under, ink);
+    // Dec 11: the ink canvas may sit in a stage inside the host (a student pad that zooms and pans, js/studentPad.js grow).
+    // opts.unit() then gives the size that item positions and sizes are measured in, so a wider paper doesn't make the
+    // tools bigger; opts.at() says where a new tool lands (the middle of what the student sees).
+    const under = el("canvas", "mathlayer"); ink.parentNode.insertBefore(under, ink);
+    const UW = () => (o.unit ? o.unit()[0] : under.width), UH = () => (o.unit ? o.unit()[1] : under.height);
     let ctx = null, items = [], selId = "", on = false, drag = null, panel = null, menu = null, editing = false;
     const sel = () => items.find((x) => x.id === selId) || null;
     const change = () => { if (o.change) o.change(); };
@@ -30,15 +34,15 @@ export function createMathPad(host, ink, opts) {
     }
     function draw() {
         if (!ctx) return; ctx.clearRect(0, 0, under.width, under.height);
-        drawItems(ctx, items, under.width, under.height);
-        const s = sel(); if (s && on) drawSelection(ctx, s, under.width, under.height);
+        drawItems(ctx, items, UW(), UH());
+        const s = sel(); if (s && on) drawSelection(ctx, s, UW(), UH());
     }
 
     /* ---- Move mode on the ink canvas ---- */
     function down(e) {
         if (!on || e.button) return; e.preventDefault(); e.stopImmediatePropagation(); closeMenu();
         try { ink.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
-        const [x, y] = px(e), W = under.width, H = under.height, s = sel();
+        const [x, y] = px(e), W = UW(), H = UH(), s = sel();
         if (s) { const part = hitHandle(ctx, s, x, y, W, H); if (part) { drag = { part, id: s.id, moved: false }; return; } }
         const i = hitItem(ctx, items, x, y, W, H);
         if (i < 0) { select(""); return; }
@@ -48,7 +52,7 @@ export function createMathPad(host, ink, opts) {
     function move(e) {
         if (!on || !drag) return; e.preventDefault(); e.stopImmediatePropagation();
         const it = items.find((q) => q.id === drag.id); if (!it) { drag = null; return; }
-        const [x, y] = px(e), W = under.width, H = under.height;
+        const [x, y] = px(e), W = UW(), H = UH();
         if (!drag.moved) { change(); drag.moved = true; }
         if (drag.part === "move") { it.x = Math.round((x - drag.dx) / W * 10000) / 10000; it.y = Math.round((y - drag.dy) / H * 10000) / 10000; }
         else Object.assign(it, dragHandle(ctx, it, drag.part, x, y, W, H));
@@ -57,13 +61,13 @@ export function createMathPad(host, ink, opts) {
     function up(e) {
         if (!on || !drag) return; e.stopImmediatePropagation();
         const moved = drag.moved, it = items.find((q) => q.id === drag.id); drag = null;
-        if (it) { it.x = Math.min(1.05, Math.max(-0.05, it.x)); it.y = Math.min(1.05, Math.max(-0.05, it.y)); }
+        if (it) { it.x = Math.min(under.width / UW() + 0.05, Math.max(-0.05, it.x)); it.y = Math.min(under.height / UH() + 0.05, Math.max(-0.05, it.y)); }
         draw(); if (moved) { commit(); showPanel(); }
     }
     // capture phase, so the page's own pen listeners on the same canvas never see a Move-mode touch
     ink.addEventListener("pointerdown", down, true); ink.addEventListener("pointermove", move, true);
     ink.addEventListener("pointerup", up, true); ink.addEventListener("pointercancel", up, true);
-    ink.addEventListener("dblclick", (e) => { if (!on) return; const [x, y] = px(e), i = hitItem(ctx, items, x, y, under.width, under.height); if (i >= 0 && items[i].k === "text") { select(items[i].id); const t = panel && panel.querySelector("textarea"); if (t) t.focus(); } });
+    ink.addEventListener("dblclick", (e) => { if (!on) return; const [x, y] = px(e), i = hitItem(ctx, items, x, y, UW(), UH()); if (i >= 0 && items[i].k === "text") { select(items[i].id); const t = panel && panel.querySelector("textarea"); if (t) t.focus(); } });
     current = { key: (e) => {
         if (!on || !host.isConnected || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
         if ((e.key === "Delete" || e.key === "Backspace") && sel()) { e.preventDefault(); remove(); }
@@ -74,7 +78,7 @@ export function createMathPad(host, ink, opts) {
     function setOn(v) { on = !!v; host.classList.toggle("moving", on); if (!on) { selId = ""; drag = null; } draw(); showPanel(); }
 
     function add(key) {
-        const it = newItem(key, { x: 0.5, y: 0.5 }); if (!it) return;
+        const it = newItem(key, o.at ? o.at() : { x: 0.5, y: 0.5 }); if (!it) return;
         // stagger repeats (tiles mostly) so they do not land on top of each other
         const same = items.filter((q) => q.k === it.k).length; if (same) { it.x += ((same % 6) * 0.03); it.y += ((same % 6) * 0.04); }
         change(); items.push(it); commit(); setOn(true); select(it.id);

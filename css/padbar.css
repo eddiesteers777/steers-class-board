@@ -45,3 +45,32 @@
 .pqcard.folded>:not(.pqleft),.pqcard.folded .pqleft>:not(.pqtop){display:none}
 .pqcard.folded{width:auto!important}
 @media (max-width:699px){.lnfold{display:none}}
+
+/* Dec 11 (Eddie: more whiteboard space on assignments): a pad with more paper (js/studentPad.js grow, js/do.js).
+   The paper (grid, math tools, ink) sits on a stage that moves and zooms inside the board; the pen bar, the corner tag
+   and the math tool panels stay put. Thin bars on the bottom and right edges show where you are on the page while it
+   moves. */
+.ppaper.pgrow{overflow:hidden;background-image:none;isolation:isolate}
+.pgrow>.padstage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background-color:#FBFCFE;
+  background-image:linear-gradient(#DCE7F5 1px,transparent 1px),linear-gradient(90deg,#DCE7F5 1px,transparent 1px)}
+.padstage>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.pgrow.moving .padstage>canvas,.pgrow.pghand .padstage>canvas{cursor:grab}
+.pgrow.pgdrag .padstage>canvas{cursor:grabbing}
+.pgbar{position:absolute;z-index:2;pointer-events:none;border-radius:3px;background:rgba(16,53,138,.4);opacity:0;transition:opacity .4s}
+.pgbar.x{bottom:3px;height:5px;left:calc(8px + (100% - 16px) * var(--at,0));width:calc((100% - 16px) * var(--len,1))}
+.pgbar.y{right:3px;width:5px;top:calc(8px + (100% - 16px) * var(--at,0));height:calc((100% - 16px) * var(--len,1))}
+.pgrow.pgmoving .pgbar{opacity:1;transition:opacity .1s}
+.pgbar[hidden]{display:none}
+.padzoom{position:absolute;z-index:4;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border-radius:16px;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.82);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 10px 30px rgba(2,8,26,.3)}
+.padzoom button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;flex:none}
+.padzoom button:focus-visible{outline:2px solid #8CC8FF;outline-offset:2px}
+.padzoom .pbt{width:38px;height:38px}
+.padzoom .pbt.pbpct{width:44px;height:30px;border-radius:9px;font-weight:700;font-size:.74rem;font-variant-numeric:tabular-nums;color:#fff}
+.padzoom .pbt:disabled{opacity:.35;cursor:default;background:transparent}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.padzoom{background-color:rgba(12,28,66,.94)}}
+@media (max-width:520px){.padzoom{right:6px}.padzoom .pbt{width:34px;height:34px}.padzoom .pbt.pbpct{width:40px;height:28px}}
+@media (prefers-reduced-motion:reduce){.pgbar{transition:none}}
+.padzoom.pzoff{display:none}
