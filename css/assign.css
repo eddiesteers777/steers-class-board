@@ -703,3 +703,4 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asCodesRow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;border:1px solid var(--c-line,#D5DCE9)}
 .asCodesRow span{flex:1}
 .asCodesC{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+.asCodes>.btn{align-self:flex-start}
