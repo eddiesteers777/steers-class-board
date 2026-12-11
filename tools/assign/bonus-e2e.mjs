@@ -4,6 +4,7 @@
 // Checks the builder, the student's screen, the results each student gets, the teacher's table and the Gradebook's numbers.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/bonus-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
+import { goDo } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
@@ -80,7 +81,7 @@ await t.click(".asCard:has-text('" + def.title + "')").catch(() => {}); await t.
 // --- students ---
 async function student(name, plan) {   // plan: { 0: true|false, 1: true|false|null }  (null = leave blank)
     const s = await ctx({ width: 1280, height: 800 });
-    await s.goto(BASE + "/do.html?emu&c=" + acode);
+    await goDo(s, BASE, acode);
     await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
     if (!(await s.waitForSelector(".dq[data-k]", { timeout: 15000 }).catch(() => null))) { console.log("DBG " + name + ": " + (await txt(s, "body")).slice(0, 400)); await s.screenshot({ path: OUT + "/dbg-" + name + ".png" }); }
     for (let j = 0; j < 2; j++) {

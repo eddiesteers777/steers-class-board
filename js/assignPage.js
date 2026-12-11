@@ -2172,7 +2172,8 @@ export async function mountAssign() {
         const n = q.getModuleCount(), NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 " + (n + 4) + " " + (n + 4)); svg.setAttribute("class", "asQr"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code for assignment " + d.code);
         let p = ""; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += "M" + (c + 2) + " " + (r + 2) + "h1v1h-1z";
         const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%"); bg.setAttribute("fill", "#fff"); const path = document.createElementNS(NS, "path"); path.setAttribute("d", p); path.setAttribute("fill", "#081B45"); svg.append(bg, path);
-        dlg.append(el("p", "asBigT", d.title), el("p", "asBigU", location.host + "/do"), el("p", "asBigC", d.code), svg, btn("btn", "Close", () => { dlg.close(); dlg.classList.remove("big"); }));
+        // Dec 11: no QR code on a quiz or test. Students type its code, so a phone or a camera can't skip it.
+        dlg.append(el("p", "asBigT", d.title), el("p", "asBigU", location.host + "/do"), el("p", "asBigC", d.code), ...(C.isTest(d.type) ? [] : [svg]), btn("btn", "Close", () => { dlg.close(); dlg.classList.remove("big"); }));
         dlg.showModal();
     }
 
