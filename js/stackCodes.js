@@ -127,3 +127,56 @@ export function mergeScores(old, col) {
     });
     return { sc, done, missing, kept };
 }
+
+/* ---------- step 4: a stack with no codes, sorted by hand ----------
+   The teacher marks where each student's papers start and which paper each page is. Names follow the roster from the
+   last name picked (like Split and match names); the result is the same copies as a coded stack, so the same table,
+   filing and Gradebook send follow. */
+export const SAME = "+ previous", SKIP = "Not a paper";
+const slug = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+/** A stand-in print run for a hand-sorted stack: its papers are the titles the teacher typed. */
+export function handRun(per, date, titles, names) {
+    const seen = new Set(), pp = [];
+    (titles || []).map((t) => String(t || "").trim()).filter(Boolean).forEach((t, i) => { let id = slug(t) || "p" + i; while (seen.has(id)) id += "-" + i; seen.add(id); pp.push({ id, label: t, file: "" }); });
+    return { c: "hand:" + date, per: [per], nm: { [per]: (names || []).slice() }, pp, hand: true };
+}
+/** Where students start, every n pages (the starting guess). */
+export const everyN = (count, n) => { const s = []; for (let i = 0; i < count; i += Math.max(1, n | 0)) s.push(i); return s; };
+/**
+ * pages: how many pages; starts: page numbers where a new student begins (0 always does); names: { groupIndex: name };
+ * picks: { page: paper id | SAME | SKIP }; roster: names in order; run: handRun().
+ * Returns { groups: [{ start, pages: [..], name, guess, papers: [{ page, pick, guess }] }], copies }.
+ */
+export function handSort({ pages, starts, names = {}, picks = {}, roster = [], run }) {
+    const st = [...new Set([0].concat(starts || []).filter((i) => i >= 0 && i < pages))].sort((a, b) => a - b);
+    const groups = [];
+    let last = -1;
+    st.forEach((a, g) => {
+        const b = g + 1 < st.length ? st[g + 1] : pages, list = []; for (let i = a; i < b; i++) list.push(i);
+        let name = "", guess = false;
+        if (Object.prototype.hasOwnProperty.call(names, g)) { name = names[g]; const k = roster.indexOf(name); if (k >= 0) last = k; }
+        else if (last + 1 < roster.length) { last++; name = roster[last]; guess = true; }
+        const P = run.pp, n = list.length;
+        const papers = list.map((page, j) => {
+            if (Object.prototype.hasOwnProperty.call(picks, page)) return { page, pick: picks[page], guess: false };
+            if (n === P.length) return { page, pick: P[j].id, guess: true };
+            if (n === 2 * P.length) return { page, pick: j % 2 ? SAME : P[j >> 1].id, guess: true };   // front and back
+            if (P.length === 1) return { page, pick: j ? SAME : P[0].id, guess: true };
+            return { page, pick: "", guess: false };
+        });
+        groups.push({ start: a, pages: list, name, guess, papers });
+    });
+    const copies = [];
+    groups.forEach((g) => {
+        let open = null;
+        g.papers.forEach((p) => {
+            if (p.pick === SAME && open) { open.pages.push(p.page); return; }
+            const c = { pages: [p.page], per: run.per[0], run: run.c, pid: "", name: g.name, spare: false, look: "" };
+            if (p.pick === SKIP) c.skip = true;
+            else if (p.pick && p.pick !== SAME) c.pid = p.pick;
+            else c.look = "hand";
+            copies.push(c); open = c.skip ? null : c;
+        });
+    });
+    return { groups, copies };
+}
