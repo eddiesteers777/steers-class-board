@@ -7,9 +7,9 @@
 ========================================== */
 import { STANDARDS } from "../data/standards.js?v=60";
 import { loadStdBank, LEVELS } from "./stdBank.js?v=7";
-import * as C from "./assignCore.js?v=43";
+import * as C from "./assignCore.js?v=44";
 import { mathText } from "./vaultCore.js?v=79";
-import * as Tr from "./timelineTray.js?v=20";
+import * as Tr from "./timelineTray.js?v=21";
 import * as K from "./timelineLinks.js?v=2";
 import { isFoundational, stepOf } from "./foundBank.js?v=2";
 

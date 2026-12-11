@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=43";
+import * as C from "./assignCore.js?v=44";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
@@ -153,7 +153,7 @@ function mySkills() {
     const A = ST.A; if (!A) return [];
     if (A.type !== "fix") return A.skills.map((sk, k) => Object.assign({ k: k }, sk, { kid: k }));
     // Dec 5: corrections for a paper test: the standards they lost points on, each asking Correction Required (+ Add)
-    if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlan(A, e.lost).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
+    if (C.isPaper(A)) { const e = myPaper(); if (!e.ok) return []; return C.paperPlanFor(A, e).map((p) => Object.assign({}, A.skills[p.k], { kid: p.k, need: p.need, n: p.n, w: 1, pin: -1 })); }
     if (C.fixAhead(A)) { const mine = ST.res; if (!mine || !Array.isArray(mine.q)) return [];
         return mine.q.map((k, j) => Object.assign({}, (mine.sk || {})[k] || A.skills[k], { kid: k, qn: (mine.n || [])[j], ty: Array.isArray(mine.y) ? String(mine.y[j] || "") : null, need: C.fixNeed(A), pin: mine.i[j] })).filter((sk) => sk.pool); }
     const mine = C.fixMine(A, ST.res, myKey()); if (!mine || mine === 1) return [];   // Dec 10 audit #4: their own doc first
@@ -660,7 +660,7 @@ function fixStart(c) {
     if (!unsubX) unsubX = onSnapshot(doc(db, "asg", fx, "r", ST.uid), (s) => { ST.fxr = s.exists() ? s.data() : null; draw(); }, () => { ST.fxr = null; });
     const box = el("div", "dfixgo"), x = ST.fxr;
     if (x === undefined || x === null) box.append(el("b", null, "Test corrections"), el("span", null, "Getting your corrections ready. Keep this page open. If it takes more than a minute, tell your teacher."));
-    else if (!(x.q || []).length) box.append(el("b", null, "Nothing to correct"), el("span", null, "You got every question. Nice work."));
+    else if (!(x.q || []).length) box.append(el("b", null, "Nothing to correct"), el("span", null, "You have nothing to fix on this test. Nice work."));   // Dec 11: also a test a bonus brought to 100%
     else {
         const n = x.q.length; box.append(el("b", null, "Test corrections"), el("span", null, "Fix the " + (n === 1 ? "question" : n + " questions") + " you missed to raise your test score."));
         box.append(btn("pbtn go", "Start corrections", async (e) => {
