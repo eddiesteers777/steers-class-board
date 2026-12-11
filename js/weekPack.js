@@ -52,6 +52,70 @@ export async function printPapers(week, papers, title) {
     document.title = was; delete document.body.dataset.print; stage().textContent = "";
 }
 
+/* ---------- one named, coded copy per student (Dec 11, js/paperTag.js) ---------- */
+const span = (cls, text) => { const e = document.createElement("span"); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const IN = (v) => (+v).toFixed(3) + "in";
+/** The code band for one copy: two corner markers, the name, period and paper, and the strip. */
+export function tagBand(T, Pr, run, cp) {
+    const B = T.BAND, b = document.createElement("div"); b.className = "tagBand"; b.style.width = IN(B.w); b.style.height = IN(B.h);
+    B.ids.forEach((id, i) => { const m = Pr.markerSvg(id, B.m); m.style.position = "absolute"; m.style.top = "0"; m.style.left = IN(i ? B.w - B.m : 0); b.appendChild(m); });
+    const t = document.createElement("div"); t.className = "tagText"; t.style.left = IN(B.m + 0.12); t.style.width = IN(B.w - 2 * B.m - 0.24); t.style.height = IN(B.text);
+    if (cp.name) t.appendChild(span("tagName", cp.name)); else t.append(span("tagLbl", "Name"), span("tagLine"));
+    t.append(span("tagPer", cp.per + " period"), span("tagPaper", cp.paper.label), span("tagLbl", "Date"), span("tagLine short"));
+    b.appendChild(t);
+    const bits = T.bitsOf(run, cp), sq = 0.115;
+    T.bandCells().forEach((c, i) => { if (!bits[i]) return; const q = document.createElement("i"); q.className = "tagSq"; q.style.left = IN(c.x - sq / 2); q.style.top = IN(c.y - sq / 2); q.style.width = q.style.height = IN(sq); b.appendChild(q); });
+    return b;
+}
+/** Put the band where the sheet's "Name:" line was (or at the top of its first page). */
+function placeBand(sheet, band) {
+    const nm = sheet.querySelector(".sh-name");
+    if (nm) {
+        // A paper whose name line is on a later page (speed dating: the cards, then the recording sheet) is the teacher's
+        // class set first: a student's copy starts at that page, so the band is on the copy's first page.
+        let head = nm.parentElement === sheet ? nm.previousElementSibling : null;
+        while (head && !head.classList.contains("newpage")) head = head.previousElementSibling;
+        if (head && head.previousElementSibling) { while (head.previousElementSibling) head.previousElementSibling.remove(); head.classList.remove("newpage"); }
+        // the band has the name, period and date; any other blank on the line ("My card #:") stays, on its own line under it
+        const keep = document.createElement("p"); keep.className = "sh-name";
+        [...nm.children].forEach((b, i, all) => { if (b.tagName === "B" && !/^(name|date|period|class\/period):?$/i.test(b.textContent.trim())) { keep.append(b.cloneNode(true)); if (all[i + 1] && all[i + 1].tagName !== "B") keep.append(all[i + 1].cloneNode(true)); } });
+        nm.replaceWith(band); if (keep.children.length) band.after(keep); return;
+    }
+    const first = sheet.querySelector(".sh-page") || sheet; first.insertBefore(band, first.firstChild);
+}
+/**
+ * Print one copy of each paper for every student in the run (and blanks spares per period), each with its own band.
+ * papers: the paper objects (with build) in run.pp order. Resolves { pages, spill: [{ label, n, over }] } after the print window closes.
+ */
+export async function printTagged(week, papers, run, blanks, title) {
+    const [T, Pr, MS] = await Promise.all([import("./paperTag.js?v=1"), import("./paperPrint.js?v=4"), import("./moreSheets.js?v=71")]);
+    const byId = {}; papers.forEach((p) => { byId[p.id] = p; });
+    const s = stage(); s.textContent = "";
+    T.copiesOf(run, blanks).forEach((cp) => {
+        const p = byId[cp.paper.id]; if (!p) return;
+        const box = document.createElement("div"); box.className = "pk-paper pk-tagged"; box.dataset.id = p.id;
+        try { const sh = p.build(week); placeBand(sh, tagBand(T, Pr, run, cp)); box.appendChild(sh); }   // the band goes in before layout, so paged sheets fit around it
+        catch (e) { const n = document.createElement("p"); n.textContent = p.file + ": this part of the week could not be read (" + e.message + ")."; box.appendChild(n); }
+        s.appendChild(box);
+    });
+    await frame(); await frame(); await pause(60); await frame();
+    const spill = [], seen = new Set();
+    s.querySelectorAll(".pk-tagged").forEach((box) => {
+        const sh = box.querySelector(".sheet.paged"); if (!sh || seen.has(box.dataset.id)) return; seen.add(box.dataset.id);
+        MS.pageCheck(sh).forEach((x) => spill.push(Object.assign({ label: (byId[box.dataset.id] || {}).label || box.dataset.id }, x)));
+    });
+    const pages = s.querySelectorAll(".pk-tagged").length;
+    const was = document.title; document.title = title; document.body.dataset.print = "pack";
+    await new Promise((ok) => {
+        const done = () => { window.removeEventListener("afterprint", done); ok(); };
+        window.addEventListener("afterprint", done);
+        window.print();
+        setTimeout(done, 1500);
+    });
+    document.title = was; delete document.body.dataset.print; s.textContent = "";
+    return { pages, spill };
+}
+
 /* ---------- the class's papers as Word files (Nov 28, Download as Word phase 2) ---------- */
 /** Every paper as its own .docx (js/wordDoc.js). Nov 30 (Eddie): "download each individual document separately",
     and the week's email attaches the same files. onStep(n, total) after each paper.
