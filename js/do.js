@@ -108,6 +108,20 @@ function frame(extra) {
 }
 /** The pad, as the board of the frame. prompt goes in the pad's corner tag. */
 function boardPad(f, prompt) { const p = padBox(prompt); p.classList.add("dfpad"); f.board.append(p); return p; }
+/** Dec 11 (Eddie: on some screens the choices took the panel and the problem was hard to see): long choices stack one to a
+    row, short ones sit two to a row (css/do.css .dlong). */
+function fitChoices(box) {
+    const ch = box && box.el.querySelector(".pachoices.mc"); if (!ch) return;
+    if ([...ch.querySelectorAll(".pacht")].some((t) => t.textContent.trim().length > 20)) ch.classList.add("dlong");
+    // On a short screen the choices may scroll in their own list: a "More choices" pill shows while any are out of sight,
+    // so no student misses C or D.
+    const more = btn("dmore", null, () => ch.scrollBy({ top: Math.max(40, ch.clientHeight * .8), behavior: "smooth" }));
+    more.innerHTML = ico("open"); more.append(el("span", null, "More choices")); more.hidden = true; ch.after(more);
+    const look = () => { more.hidden = !(ch.scrollHeight - ch.scrollTop - ch.clientHeight > 6); };
+    ch.addEventListener("scroll", look, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(look).observe(ch);
+    requestAnimationFrame(look);
+}
 /** The problem card hides to one line (the same words as Live notes) so nothing covers the work. */
 function foldBtn(f) {
     const b = iBtn("dffold", ST.foldQ ? "open" : "fold", ST.foldQ ? "Show problem" : "Hide", () => { ST.foldQ = !ST.foldQ; draw(); });
@@ -505,6 +519,7 @@ function workCard() {
     if (o.stuck && !held) tools.append(iBtn("pbtn ghost dftool", "help", "Still stuck?", () => stuck(sk, i)));
     if (tools.childNodes.length) f.q.append(tools);
     box = answerBox(it.b || C.boxOf(it), it.ch && it.ch.length >= 2 ? it.ch : null);
+    fitChoices(box);
     const fm = el("form", "pform ans dform"); fm.append(box.el);
     const go = btn("pbtn go", "Check"); go.type = "submit"; fm.append(go);
     fm.onsubmit = (e) => { e.preventDefault(); check(sk, i, it); };
@@ -659,6 +674,7 @@ function testCard() {
     if (A.fx) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => goFix(A.fx))); f.q.append(p); }
     padFor(W.keyOf(k, items[k])); boardPad(f, workOn() ? "Show your thinking here (needed before you save)" : "Show your thinking here");
     box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
+    fitChoices(box);
     if (ans[k] && ans[k].y) box.fill(ans[k].y);
     const fm = el("form", "pform ans dform"); fm.append(box.el);
     const last = ST.q >= paceN - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; fm.append(go);
