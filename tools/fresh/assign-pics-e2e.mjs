@@ -52,6 +52,8 @@ t.on("dialog", (d) => d.accept());
 await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')").catch(() => {});
 await t.selectOption(".asWho select", "8th-acc");
 await t.click(".asKind:has-text('Test')");
+// Dec 11: new tests make their corrections ahead ("Corrections ready"); turn it off so this run covers the "Start test corrections" button, as test-e2e.mjs does
+{ const w = t.locator("label:has-text('Corrections ready') input"); if (await w.count() && await w.isChecked()) await w.uncheck(); }
 await t.waitForSelector(".asStd:has-text('Alg I.13') .asFresh", { timeout: 20000 });
 const note = await t.textContent(".asStd:has-text('Alg I.13') .asFresh");
 check(/with a graph or number line|\d+ with pictures/.test(note), "the builder counts the picture types: " + note.trim().slice(0, 90));
@@ -103,7 +105,11 @@ async function goTo(s, k) {
 }
 const words = (s) => String(s).replace(/\[\[[a-z]+ \{.*?\}\]\]/g, "").replace(/[{}\/\s]/g, "");
 const shownWords = (s) => s.$eval(".dq .dqt", (e) => { const c = e.cloneNode(true); c.querySelectorAll("svg").forEach((x) => x.remove()); return c.textContent; }).then((x) => x.replace(/[{}\/\s]/g, ""));
-async function pick(s, it, right) { const w = right ? it.a : it.ch.find((c) => c !== it.a); await s.click(".pachoice >> nth=" + it.ch.indexOf(w)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(300); }
+// Dec 11: tests ask for work on the pad before an answer saves ("Show your thinking on the pad first"): two lines of marks,
+// away from the question card, as in test-e2e.mjs
+async function work(s) { const cv = (await s.$(".dpad")) || (await s.$("canvas")), b = await cv.boundingBox();
+    for (let r2 = 0; r2 < 2; r2++) for (let g = 0; g < 3; g++) { const x = b.x + b.width / 2 + g * 40, y = b.y + 200 + r2 * 70; await s.mouse.move(x + 12, y); await s.mouse.down(); await s.mouse.move(x + 12, y + 15, { steps: 3 }); await s.mouse.move(x + 12, y + 30, { steps: 3 }); await s.mouse.up(); } }
+async function pick(s, it, right) { await work(s); const w = right ? it.a : it.ch.find((c) => c !== it.a); await s.click(".pachoice >> nth=" + it.ch.indexOf(w)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(300); }
 const ava = await student("Ava R.", code), ben = await student("Ben S.", code);
 await ava.waitForSelector(".dq[data-k]", { timeout: 20000 }); await ben.waitForSelector(".dq[data-k]", { timeout: 20000 });
 const its = {};
@@ -111,7 +117,9 @@ for (const [nm, s] of [["ava", ava], ["ben", ben]]) for (const [k, kind] of [[kG
     await goTo(s, k); const i = +(await s.getAttribute(".dq", "data-i")), it = C.itemAt(def.skills[k], i); its[nm + k] = { i, it };
     const svg = await s.$(".dq .dqt svg.fig-" + kind), box = svg && (await svg.boundingBox());
     const lastCh = await s.$$eval(".pachoice", (b) => Math.max(...b.map((e) => e.getBoundingClientRect().bottom + window.scrollY)));
-    check(!!svg && box.width >= (kind === "graph" ? 250 : 400) && lastCh <= 768, nm + " sees the " + kind + " drawn at a readable size (" + (box ? Math.round(box.width) + " px wide" : "none") + "), every choice on a 1366×768 screen without scrolling (last choice ends at " + Math.round(lastCh) + " px)");
+    // Dec 11: the question sits in a card beside the pad now (about 400 px), so a number line fills the card's width
+    const cardW = await s.$eval(".dq .dqt", (e) => { const cs = getComputedStyle(e); return e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); });
+    check(!!svg && box.width >= (kind === "graph" ? 250 : Math.max(300, 0.85 * cardW)) && lastCh <= 768, nm + " sees the " + kind + " drawn at a readable size (" + (box ? Math.round(box.width) + " px wide" : "none") + (kind === "nline" ? " of a " + Math.round(cardW) + " px card" : "") + "), every choice on a 1366×768 screen without scrolling (last choice ends at " + Math.round(lastCh) + " px)");
     check((await shownWords(s)) === words(it.q) && !/\[\[/.test(await s.textContent(".dq")), nm + ": the words are the problem the teacher's page built, no picture code showing");
     if (nm === "ava" && kind === "graph") await s.screenshot({ path: OUT + "/pics-2-student-graph.png" });
     if (nm === "ava" && kind === "nline") await s.screenshot({ path: OUT + "/pics-3-student-nline.png" });
@@ -138,7 +146,11 @@ const fix = (await get("teacher/" + uid + "/asg/index")).list.find((x) => x.code
 const benFix = await student("Ben S.", fix.code);
 await benFix.waitForSelector(".dskill", { timeout: 20000 });
 check((await benFix.$$(".dskill")).length === 1, "Ben gets back only the graph question");
-await benFix.click(".dnext"); await benFix.waitForSelector(".dq[data-i]");
+await benFix.click(".dnext");
+// Dec 10 (#15): corrections ask "What went wrong?" first
+await benFix.waitForSelector(".dwhy, .dq[data-i]", { timeout: 10000 });
+if (await benFix.$(".dwhy")) { await benFix.click(".dwhyo:has-text('I misread the question')"); await benFix.fill(".dwhyt input", "read the graph more carefully"); await benFix.click(".dwhyf button[type=submit]"); }
+await benFix.waitForSelector(".dq[data-i]");
 check(+(await benFix.getAttribute(".dq", "data-i")) === its["ben" + kG].i && !!(await benFix.$(".dq svg.fig-graph")), "corrections show Ben the exact graph he missed, drawn");
 await pick(benFix, its["ben" + kG].it, true); await benFix.waitForSelector(".dfb");
 check(/Right!/.test(await benFix.textContent(".dfb")), "Ben fixes it: Right!");
@@ -149,7 +161,9 @@ if (!(await t.$(".asWho select"))) { await t.goto(BASE + "/assign.html?emu&pack=
 await t.click(".asKind:has-text('Practice')").catch(() => {});
 await t.selectOption(".asWho select", "8th-acc");
 await t.waitForSelector(".asStd:has-text('Alg I.11') .asFresh", { timeout: 20000 });
-await t.click(".asStd:has-text('Alg I.11') button:has-text('Add')"); await t.waitForSelector(".asMix select");
+await t.click(".asStd:has-text('Alg I.11') button:has-text('Add')");
+{ const o = t.locator(".asSk >> nth=0 >> .asQOpen"); await o.waitFor({ timeout: 10000 }).catch(() => {}); if (await o.count() && (await o.getAttribute("aria-expanded")) !== "true") await o.click(); }   // question rows start folded
+await t.waitForSelector(".asMix select");
 await t.selectOption(".asMix select", "fresh");
 await t.click(".asFootBtns button:has-text('Assign it')"); await t.waitForTimeout(2500);
 const pr = (await get("teacher/" + uid + "/asg/index")).list.filter((x) => x.code && x.code !== code && x.code !== fix.code).pop();
