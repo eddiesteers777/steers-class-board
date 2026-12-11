@@ -352,3 +352,11 @@ body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
   border-radius:999px;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:.82rem;box-shadow:0 6px 18px rgba(8,27,69,.35);cursor:pointer}
 .dmore svg{width:16px;height:16px}
 .dmore[hidden]{display:none}
+
+/* Dec 11: opened inside another site with no storage: a full tab keeps the work (js/do.js) */
+.dframe{display:inline-flex;align-items:center;gap:6px;min-width:0;margin:0 10px 0 auto;padding:5px 12px;border-radius:999px;background:#F2B33D;color:#081B45;font:600 .85rem/1.2 "Instrument Sans",system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 12px rgba(8,27,69,.25)}
+.dframe svg{width:16px;height:16px;flex:none}
+.dframe span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dframe:hover,.dframe:focus-visible{background:#FFC95C;outline:2px solid #fff;outline-offset:2px}
+@media (max-width:560px){.dframe{order:5;flex-basis:100%;justify-content:center;margin:0}}
+

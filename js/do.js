@@ -23,7 +23,7 @@ import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=11";
-import { createStudentPad } from "./studentPad.js?v=7";
+import { createStudentPad } from "./studentPad.js?v=8";
 import * as W from "./padWork.js?v=3";
 import { calcBox } from "./stuCalc.js?v=1";
 
@@ -59,14 +59,18 @@ const ST = {
 let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, unsubX = null, box = null;
 /* Dec 5 (spec 3.5): a work pad under every problem. Each problem's work is saved to asg/{code}/w/{guest} so the teacher
    can replay it; the teacher's notes come back in asg/{code}/f/{guest}. */
-const pad = createStudentPad({ grow: true }), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
+const pad = createStudentPad({ grow: true, change: () => padChanged() }), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
 let padKey = "";
 const wSize = new Map();   // saved size per problem, to stay under Firestore's 1 MB a document
+const IT = new Map(), sentN = new Map();   // Dec 11: IT the math tools per problem; sentN how much of each problem's work is saved
 function padFor(key) {
     if (padKey === key) return;
-    if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); }
+    if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); IT.set(padKey, pad.items()); }
     padKey = key; const ops = WK.get(key);
     if (ops) pad.load(ops, W.strokesAt(ops)); else pad.clear();
+    const its = IT.get(key); if (its && its.length) pad.setItems(its);
+    // Dec 11: work kept on this Chromebook that never reached her teacher (she left first) goes now
+    if (pad.work().length > (sentN.get(key) || 0)) { clearTimeout(svT); svT = setTimeout(sendWork, 2500); }
 }
 function padBox(prompt) {
     const host = el("div", "wbpaper ppaper dpad"); host.append(el("p", "ptag", prompt || "Show your thinking")); pad.mount(host); return host;
@@ -76,8 +80,92 @@ function saveWork(key) {
     const ops = key === padKey ? pad.work() : WK.get(key) || []; if (!ops.length || !ST.me || !ST.code) return;
     WK.set(key, ops); const enc = W.encode(ops), n = W.size(enc);
     let total = n; wSize.forEach((v, k) => { if (k !== key) total += v; }); if (total > W.MAX_DOC) return; wSize.set(key, n);
-    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: { [key]: { o: enc.o, at: Date.now(), cut: enc.cut } } }, { merge: true }).catch(() => {});
+    sentN.set(key, ops.length);
+    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: { [key]: { o: enc.o, at: Date.now(), cut: enc.cut } } }, { merge: true }).catch(() => { if (sentN.get(key) === ops.length) sentN.delete(key); });
 }
+
+/* ---------- Dec 11 (Eddie: a student's corrections lost her progress each time she left and came back) ----------
+   Work on the open problem was saved only when she tapped Check (Save on a test): her steps on the board, the math tools,
+   the answer in the box, the "What went wrong?" words and the question she was on were gone once she left the page.
+   Now this Chromebook keeps all of that as she works (one entry per assignment and student, in this browser only), the
+   board's work also goes to her saved work a few seconds after she stops drawing and the moment she leaves the page, and
+   coming back puts it all back on the question she was on. Nothing is checked or turned in for her. */
+const DR_MAX = 1500000, DR_DAYS = 30;
+const drName = () => "dr-" + ST.code + "-" + ST.uid;
+let drCache = null, drFor = "", drT = 0, svT = 0, boxKey = "";
+function drGet() {
+    if (drFor !== drName()) { drFor = drName(); try { drCache = JSON.parse(local.get(drFor) || "null"); } catch (e) { drCache = null; }
+        if (!drCache || typeof drCache !== "object") drCache = {}; if (!drCache.p || typeof drCache.p !== "object") drCache.p = {}; }
+    return drCache;
+}
+function drWrite() {
+    if (!ST.code || !ST.uid) return; const d = drGet(); d.at = Date.now();
+    let s = JSON.stringify(d);
+    while (s.length > DR_MAX) { const ks = Object.keys(d.p).sort((a, b) => (d.p[a].at || 0) - (d.p[b].at || 0)); if (!ks.length) break; delete d.p[ks[0]]; s = JSON.stringify(d); }
+    local.set(drName(), s);
+}
+function drDrop() { try { localStorage.removeItem("anchorboard-do-" + drName()); } catch (e) { /* ok */ } drCache = { p: {} }; drFor = drName(); }
+/** Old drafts (a month untouched) are cleared so the Chromebook's storage stays small. */
+function drPrune() {
+    try { const old = Date.now() - DR_DAYS * 864e5;
+        for (let j = localStorage.length - 1; j >= 0; j--) { const k = localStorage.key(j); if (!k || k.indexOf("anchorboard-do-dr-") !== 0) continue;
+            let at = 0; try { at = +(JSON.parse(localStorage.getItem(k) || "{}").at) || 0; } catch (e) { at = 0; } if (at < old) localStorage.removeItem(k); } } catch (e) { /* storage blocked */ }
+}
+const hasBox = (b) => !!b && !!(b.choice || b.text || b.whole || b.top || b.bot || b.base || b.exp || (b.boxes || []).some(Boolean));
+/** The open problem's work, math tools and answer, and the "What went wrong?" words, into this Chromebook's draft. */
+function drKeep() {
+    clearTimeout(drT); drT = 0; if (!ST.me || !ST.code || !ST.uid) return; const d = drGet();
+    if (padKey && document.querySelector("#main .dfpad")) { const ops = pad.work(), its = pad.items(), e = d.p[padKey] || (d.p[padKey] = {});
+        if (ops.length) e.o = W.encode(ops).o; else delete e.o; if (its.length) e.it = its; else delete e.it; e.at = Date.now(); }
+    if (boxKey && box && box.el && box.el.isConnected) { const b = box.state(), e = d.p[boxKey] || (d.p[boxKey] = {}); if (hasBox(b)) e.b = b; else delete e.b; e.at = Date.now(); }
+    if (ST.why) d.why = { k: ST.why.k, c: ST.why.c || "", t: ST.why.t || "" };
+    drWrite();
+}
+/** After Check (or a saved test answer) the box starts fresh: drop that problem's answer from the draft. */
+function drClearBox(key) { drKeep(); const e = drGet().p[key]; if (e && e.b) { delete e.b; drWrite(); } }
+/** The draft answer for a problem: { b, at } or null. */
+function drBox(key) { const e = drGet().p[key]; return e && hasBox(e.b) ? e : null; }
+function drWhy(kid) { const w = drGet().why; return w && w.k === kid ? { k: kid, c: w.c || "", t: w.t || "" } : null; }
+/** Where she is: the question on a test, or the skill or question open on practice and corrections. */
+function drPos() {
+    if (ST.pend || !ST.me || !ST.A || ST.step !== "home" || !ST.code || !ST.uid) return;
+    const pos = C.isTest(ST.A.type) ? (ST.me.done ? null : { q: ST.q }) : ST.view === "work" && ST.k >= 0 && ST.curKid != null ? { kid: ST.curKid } : null;
+    const d = drGet(); if (JSON.stringify(pos) === JSON.stringify(d.pos || null)) return; d.pos = pos; drWrite();
+}
+/** Coming back: open the question she was on (once her list of questions is here). */
+function resume() {
+    const p = ST.pend; if (!p || !ST.me || !ST.A) return;
+    if (C.isTest(ST.A.type)) { ST.pend = null; if (!ST.me.done && p.q >= 0 && p.q < ST.A.skills.length) ST.q = p.q; return; }
+    if (ST.view !== "home" || p.kid == null) { ST.pend = null; return; }
+    const skills = mySkills(); if (!skills.length) return;   // corrections: her questions come a moment later
+    ST.pend = null; const j = skills.findIndex((sk) => sk.kid === p.kid);
+    if (j >= 0 && ST.A.status === "open" && C.livePaced(liveNow(), j) && !stateOf(skills[j]).mastered) { ST.view = "work"; ST.k = j; ST.fb = null; ST.ex = false; ST.shownAt = Date.now(); }
+}
+function padChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); clearTimeout(svT); svT = setTimeout(sendWork, 4000); }
+function boxChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); }
+/** The open problem's board work to her saved work, if there's more than what's saved. */
+function sendWork() {
+    clearTimeout(svT); svT = 0;
+    if (!padKey || !ST.me || !ST.A || ST.A.status !== "open" || (ST.me.done && C.isTest(ST.A.type))) return;
+    if (pad.work().length > (sentN.get(padKey) || 0)) saveWork(padKey);
+}
+function leaving() { if (drT || document.querySelector("#main .dfpad")) drKeep(); sendWork(); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leaving(); });
+window.addEventListener("pagehide", leaving);
+drPrune();
+/* Dec 11: opened inside another site (a Schoology course page) where this browser keeps no storage for it, the sign-in
+   can't stay, so every visit starts over and work is lost. Say so on the top bar, with a full tab one tap away. */
+(() => {
+    let framed = true; try { framed = window.self !== window.top; } catch (e) { framed = true; }
+    let kept = false; try { localStorage.setItem("anchorboard-do-t", "1"); kept = localStorage.getItem("anchorboard-do-t") === "1"; localStorage.removeItem("anchorboard-do-t"); } catch (e) { kept = false; }
+    if (!framed || kept) return;
+    const bar = document.querySelector(".pbar"), a = el("a", "dframe"); if (!bar) return;
+    a.href = location.href; a.target = "_blank"; a.rel = "noopener";
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>';
+    a.append(el("span", null, "Open in a full tab so your work saves"));
+    a.title = "Your work can't stay saved inside this page. Open it in a full tab."; a.addEventListener("click", () => { try { a.href = location.href; } catch (e) { /* ok */ } });
+    bar.insertBefore(a, document.getElementById("who"));
+})();
 const workOn = () => !!(ST.A && ST.A.opts && ST.A.opts.work);
 /* Dec 5: the assignment's calculator, if the teacher turned one on (Basic or Scientific). Kept open across problems. */
 const calcSt = { open: false, line: "", ans: 0, out: "" };
@@ -148,7 +236,7 @@ async function open(code, typed) {
     if (typed) typedCode = code;
     try { ST.uid = await signIn(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
-    [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubR = unsubF = unsubX = null; ST.fxr = undefined; WK.clear(); wSize.clear(); padKey = "";
+    [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubR = unsubF = unsubX = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
@@ -156,7 +244,10 @@ async function open(code, typed) {
     // Coming back: their own entry first, so they land on their work, not the name list.
     try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = startedHere(ST.me); } } catch (e) { /* not there yet */ }
     // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
-    if (ST.me) try { const w = await getDoc(doc(db, "asg", code, "w", ST.uid)); if (w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); } }); } catch (e) { /* none yet */ }
+    if (ST.me) try { const w = await getDoc(doc(db, "asg", code, "w", ST.uid)); if (w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); sentN.set(k, ops.length); } }); } catch (e) { /* none yet */ }
+    // Dec 11: and what this Chromebook kept since (work not sent yet, the math tools, the answer, where she was)
+    { const d = drGet(); Object.entries(d.p).forEach(([k, v]) => { if (!v) return; const ops = W.decode(v.o); if (ops.length > (WK.get(k) || []).length) WK.set(k, ops); if (Array.isArray(v.it) && v.it.length) IT.set(k, v.it); });
+        ST.pend = d.pos || null; ST.why = d.why ? { k: d.why.k, c: d.why.c || "", t: d.why.t || "" } : null; }
     unsubA = onSnapshot(doc(db, "asg", code), (s) => {
         ST.busy = false;
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
@@ -238,6 +329,7 @@ let lastView = "";
    what was in the box when the same problem is drawn again. After a checked answer (ST.clear) the box starts empty. */
 const qOf = () => { const q = document.querySelector("#main .dq"); return q ? (q.dataset.k || "") + "|" + (q.dataset.i || "") : ""; };
 function draw() {
+    if (drT) drKeep();   // Dec 11: what she just did, kept before the screen is rebuilt
     const kept = !ST.clear && box && box.el && box.el.isConnected ? { q: qOf(), s: box.state() } : null; ST.clear = false;
     const m = main(); m.textContent = "";
     // The card slides in when the screen changes, not every time an answer is checked or saved.
@@ -245,6 +337,7 @@ function draw() {
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
     document.body.classList.toggle("dfull", isFull());
     if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q) box.restore(kept.s);
+    drPos();
 }
 /** Dec 5: the teacher's live controls for this student's period, or null. */
 const liveNow = () => (ST.A && ST.me ? C.liveFor(ST.A, ST.me.per) : null);
@@ -269,6 +362,7 @@ function drawInto(m) {
     if (L && L.st === "wait") return m.append(liveCard("Wait for your teacher", "Your teacher will start in a moment. Keep this page open."));
     if (L && L.st === "end") return m.append(liveCard("Class is over", "Your teacher ended this session. Your answers are saved."));
     if (L && (L.st === "pause" || L.fz)) setTimeout(() => liveCover(L), 0);
+    if (ST.pend) resume();   // Dec 11: back on the question she was on
     m.append(C.isTest(ST.A.type) ? testCard() : C.isPaper(ST.A) && (ST.paperEdit || !myPaper().ok) ? paperCard() : ST.view === "work" && ST.k >= 0 ? workCard() : homeCard());
 }
 function card(cls) { return el("section", "pcard" + (cls ? " " + cls : "")); }
@@ -341,10 +435,10 @@ function pick(ni, nm) {
     const again = ST.repick && !!ST.me;
     if (ni >= 0) local.set("me", JSON.stringify({ per: ST.per || "", nm: String(nm).slice(0, 24) }));   // Dec 11: the one-tap start next time
     ST.me = { per: ST.per || Object.keys(ST.A.names || {})[0] || "class", ni, nm: String(nm).slice(0, 24), lg: [], ans: {}, done: false };
-    ST.err = ""; ST.step = "home"; ST.view = "home"; ST.k = -1; ST.passOk = !(ST.A.opts && ST.A.opts.pass) || again;
+    ST.err = ""; ST.step = "home"; ST.view = "home"; ST.k = -1; ST.pend = null; ST.passOk = !(ST.A.opts && ST.A.opts.pass) || again;
     // Dec 11 (#1): "Pick my own name" after the teacher said this Chromebook isn't the name it picked. It starts clean
     // under the new name (its questions and fresh numbers are that student's), and its saved work on the pad is cleared.
-    if (again) { ST.repick = false; ST.ck = ""; WK.clear(); wSize.clear(); padKey = "";
+    if (again) { ST.repick = false; ST.ck = ""; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; drDrop();
         setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: {} }).catch(() => {});
         save(null, true); draw(); return; }
     save(); draw();
@@ -469,12 +563,13 @@ function paperCard() {
     if (ST.paperEdit) c.append(btn("pbtn ghost", "Cancel", () => { ST.paperEdit = false; ST.paperDraft = null; ST.err = ""; draw(); }));
     return c;
 }
-function openSkill(j) { ST.view = "work"; ST.k = j; ST.fb = null; ST.ex = false; ST.err = ""; ST.shownAt = Date.now(); draw(); window.scrollTo(0, 0); }
-function home() { ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; draw(); }
+function openSkill(j) { ST.pend = null; ST.view = "work"; ST.k = j; ST.fb = null; ST.ex = false; ST.err = ""; ST.shownAt = Date.now(); draw(); window.scrollTo(0, 0); }
+function home() { sendWork(); ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; draw(); }
 
 /* ---------- practice: one problem at a time ---------- */
 function workCard() {
     const A = ST.A, o = optsOf(), sk = mySkills()[ST.k]; if (!sk || !C.livePaced(liveNow(), ST.k)) { ST.view = "home"; ST.k = -1; return homeCard(); }
+    ST.curKid = sk.kid;   // Dec 11: where she is, kept for when she comes back (the "What went wrong?" step too)
     const s = stateOf(sk), mood = ST.fb && ST.fb.kind === "right" ? " good" : ST.fb && ST.fb.kind !== "right" ? " miss" : "";
     // The skill's name and progress: on top of the plain card, or in the frame's glass bar.
     const top = (into) => {
@@ -522,6 +617,8 @@ function workCard() {
     if (tools.childNodes.length) f.q.append(tools);
     box = answerBox(it.b || C.boxOf(it), it.ch && it.ch.length >= 2 ? it.ch : null);
     fitChoices(box);
+    boxKey = W.keyOf(sk.kid, i); { const d = drBox(boxKey); if (d) box.restore(d.b); }   // Dec 11: the answer she had before she left
+    box.el.addEventListener("input", boxChanged); box.el.addEventListener("click", boxChanged);
     const fm = el("form", "pform ans dform"); fm.append(box.el);
     const go = btn("pbtn go", "Check"); go.type = "submit"; fm.append(go);
     fm.onsubmit = (e) => { e.preventDefault(); check(sk, i, it); };
@@ -544,7 +641,7 @@ function needWhy(sk) {
     return !(ST.me.lg || []).some((x) => x && +x.k === sk.kid);
 }
 function whyCard(sk) {
-    const b = el("div", "dwhy"), w = ST.why && ST.why.k === sk.kid ? ST.why : (ST.why = { k: sk.kid, c: "", t: "" });
+    const b = el("div", "dwhy"), w = ST.why && ST.why.k === sk.kid ? ST.why : (ST.why = drWhy(sk.kid) || { k: sk.kid, c: "", t: "" });   // Dec 11: the words she had before she left
     b.append(el("p", "dkind", "Before you start"), el("h2", null, "What went wrong?"));
     let it = null; try { it = sk.pin != null && sk.pin >= 0 ? C.itemAt(sk, sk.pin) : null; } catch (e) { it = null; }
     if (it && it.q) { const q = el("div", "dwhyq"); q.append(el("small", null, "The problem you missed"), mathEl("p", "dqt", it.q)); b.append(q); }
@@ -555,12 +652,12 @@ function whyCard(sk) {
     const f = el("form", "dwhyf"), fs = el("fieldset", "dwhyc"); fs.append(el("legend", null, "Pick the one that fits best."));
     C.WHY.forEach((x) => {
         const lab = el("label", "dwhyo" + (w.c === x.c ? " on" : "")), r = el("input"); r.type = "radio"; r.name = "why"; r.value = x.c; r.checked = w.c === x.c;
-        r.onchange = () => { w.c = x.c; fs.querySelectorAll(".dwhyo").forEach((l) => l.classList.toggle("on", l === lab)); };
+        r.onchange = () => { w.c = x.c; fs.querySelectorAll(".dwhyo").forEach((l) => l.classList.toggle("on", l === lab)); boxChanged(); };
         lab.append(r, el("span", null, x.t)); fs.append(lab);
     });
     const tl = el("label", "dwhyt"); tl.append(el("span", null, "Next time I will…"));
     const ti = el("input"); ti.type = "text"; ti.maxLength = C.WHY_MAX; ti.value = w.t; ti.placeholder = "e.g. check each sign before I combine terms"; ti.autocomplete = "off";
-    ti.oninput = () => { w.t = ti.value; }; tl.append(ti);
+    ti.oninput = () => { w.t = ti.value; boxChanged(); }; tl.append(ti);
     const go = btn("pbtn go", "Save and try it again"); go.type = "submit";
     f.append(fs, tl, go);
     f.onsubmit = (e) => {
@@ -569,7 +666,7 @@ function whyCard(sk) {
         if (!C.whyOk(w.c, w.t)) { ST.err = "Finish the sentence with at least " + C.WHY_MIN_WORDS + " words: what will you do differently?"; draw(); return; }
         const key = C.whyKey(sk.kid);
         ST.me.ans = Object.assign({}, ST.me.ans, { [key]: { c: w.c, t: String(w.t).trim().slice(0, C.WHY_MAX), at: Date.now() } });
-        ST.why = null; ST.err = ""; ST.shownAt = Date.now(); save(key); draw(); window.scrollTo(0, 0);
+        ST.why = null; { const d = drGet(); if (d.why) { delete d.why; drWrite(); } } ST.err = ""; ST.shownAt = Date.now(); save(key); draw(); window.scrollTo(0, 0);
     };
     b.append(f, errLine(), el("p", "pnote dsaved", ""));
     return b;
@@ -617,7 +714,7 @@ function check(sk, i, it) {
     } else if (workOn() && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
     ST.err = ""; const t = Math.round((Date.now() - ST.shownAt) / 1000), ok = C.isRight(it, y);
     const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0, wasBack = sbWaiting(sk);
-    pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i));
+    pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i)); drClearBox(W.keyOf(sk.kid, i));
     // wr / wm: lines and marks of work on the pad when they checked; wv: let through on one line (the safety valve)
     log(Object.assign({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) }, wk ? { wr: wk.rows, wm: wk.marks } : {}, wk && wk.valve ? { wv: 1 } : {}));
     ST.shownAt = Date.now();
@@ -631,7 +728,7 @@ function check(sk, i, it) {
 function stuck(sk, i) {
     if (!confirm("See how this one is solved? This problem won't count, and you'll get a new one.")) return;
     log({ k: sk.kid, i, y: "", o: 3, t: Math.min(900, Math.round((Date.now() - ST.shownAt) / 1000)) });
-    saveWork(W.keyOf(sk.kid, i));
+    saveWork(W.keyOf(sk.kid, i)); drClearBox(W.keyOf(sk.kid, i));
     ST.fb = { kind: "stuck", i }; ST.clear = true; save(); draw();
 }
 function burst() {
@@ -678,6 +775,8 @@ function testCard() {
     box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
     fitChoices(box);
     if (ans[k] && ans[k].y) box.fill(ans[k].y);
+    boxKey = W.keyOf(k, items[k]); { const d = drBox(boxKey); if (d && (d.at || 0) > ((ans[k] && ans[k].at) || 0)) box.restore(d.b); }   // Dec 11: typed but not saved before she left
+    box.el.addEventListener("input", boxChanged); box.el.addEventListener("click", boxChanged);
     const fm = el("form", "pform ans dform"); fm.append(box.el);
     const last = ST.q >= paceN - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; fm.append(go);
     fm.onsubmit = (e) => { e.preventDefault(); if (keep(k, items[k], true)) { if (!last) ST.q++; draw(); } };
@@ -691,11 +790,11 @@ function keep(k, i, loud) {
     if (r.err && r.blank && loud === "turn") return true;   // Dec 11: a box left empty on Turn in is just a blank question (counted in "N blank" below), not a half-filled one
     if (r.err) { if (loud === true || loud === "turn") { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before; Turn in stops (Dec 10 audit: a half-filled fraction was dropped and turned in blank)
     const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = (ST.me.ans || {})[k];
-    const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length && JSON.stringify(pad.work()) !== JSON.stringify(WK.get(wk + "|sent") || []);
-    if (dirtyWork) { WK.set(wk + "|sent", pad.work()); saveWork(wk); }
-    if ((cur && cur.y) === y || (!cur && !y)) return true;
+    const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length > (sentN.get(wk) || 0);   // Dec 11: sentN, as the auto-save
+    if (dirtyWork) saveWork(wk);
+    if ((cur && cur.y) === y || (!cur && !y)) { if (y) drClearBox(wk); return true; }
     if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
-    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(k); return true;
+    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(k); drClearBox(wk); return true;
 }
 function turnIn(k, i) {
     if (!keep(k, i, "turn")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too, and a half-filled box stops it
@@ -708,6 +807,7 @@ function turnIn(k, i) {
     save().then(() => {
         clearTimeout(slow); window.removeEventListener("beforeunload", holdPage);
         if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Not turned in yet. " + (/Wi-Fi/.test(ST.err) ? "Check the Wi-Fi, then tap Turn in again." : ST.err); }
+        else drDrop();   // Dec 11: turned in, so nothing to put back
         ST.turning = ""; draw();
     });
     draw();
