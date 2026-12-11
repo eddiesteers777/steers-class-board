@@ -307,7 +307,7 @@ body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
 .dfdock .pachoices.mc .pachoice{min-height:42px;padding:6px 10px;gap:9px;font-size:.98rem;font-weight:600;line-height:1.3}
 .dfdock .pachoices.mc .pachl{width:24px;height:24px;font-size:.78rem}
 @media (min-width:700px){
-  .dfocus .dfq{flex:0 0 auto;max-height:calc((100vh - 170px) * .58);max-height:calc((100dvh - 170px) * .58)}
+  .dfocus .dfq{flex:0 0 auto;max-height:calc((100vh - 170px) * .52);max-height:calc((100dvh - 170px) * .52)}
   .dfocus .dfdock{flex:0 1 auto;min-height:0}
   .dfocus .dfdock .dform,.dfocus .dfdock .pabox,.dfocus .dfdock .pafield.choices{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
   .dfocus .dfdock .dform>.pbtn{flex:none}
@@ -323,3 +323,9 @@ body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
   .dfocus .dfside{max-height:calc(100% - 24px)}
   .dfocus .dfside:not(.folded)~.dfboard .padbar{left:calc(50% + (var(--dfw) + 12px) / 2)}
 }
+/* "More choices" shows while choices are out of sight below (js/do.js fitChoices) */
+.dfdock .pafield.choices{position:relative}
+.dmore{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:2;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px 0 10px;
+  border-radius:999px;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:.82rem;box-shadow:0 6px 18px rgba(8,27,69,.35);cursor:pointer}
+.dmore svg{width:16px;height:16px}
+.dmore[hidden]{display:none}
