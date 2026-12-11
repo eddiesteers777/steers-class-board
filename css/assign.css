@@ -866,6 +866,17 @@ html[data-mode="dark"] .asKpi b,html[data-mode="dark"] .asKpi span{color:#E8EEF8
 .asCardW>.asCard{flex:1 1 auto}
 .asCard.asCardHasF{padding-bottom:70px}
 .asCardF{position:absolute;left:18px;right:18px;bottom:12px;display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--c-line)}
+/* Dec 11: cards start small (chips, ring, title); the arrow shows the details */
+.asCardTg{position:absolute;right:14px;bottom:12px;width:34px;height:34px;padding:0;border-radius:10px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-mute,#5b6478);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.asCardTg:hover{color:var(--c-ink);border-color:var(--c-ink)}
+.asCardTg:focus-visible{outline:3px solid var(--amber,#F2B33D);outline-offset:2px}
+.asCardTg svg{transition:transform .15s ease}
+.asCardW:not(.asMin)>.asCardTg svg{transform:rotate(180deg)}
+.asMin .asFacts,.asMin .asSum,.asMin>.asCardF{display:none}
+.asCardW.asMin>.asCard,.asCardW.asMin>.asCard.asCardHasF{padding-bottom:16px}
+.asCardW.asMin>.asCard h3{padding-right:40px}
+.asCardW:not(.asMin)>.asCard:not(.asCardHasF){padding-bottom:58px}
+.asCardW:not(.asMin)>.asCardF{right:60px}
 .asCardCode{margin-right:auto;font-family:var(--display);font-weight:800;font-size:1.2rem;letter-spacing:.12em;color:var(--c-ink)}
 .asCardF .asIco{width:40px;height:40px}
 .asFoldIco{display:inline-flex;align-self:center;color:var(--c-mute)}

@@ -33,7 +33,7 @@ import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test prin
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
-import { ico } from "./asgIcons.js?v=1";
+import { ico } from "./asgIcons.js?v=2";
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";   // Dec 11: sort the students on the results
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
@@ -340,6 +340,9 @@ export async function mountAssign() {
         sel.onchange = () => { if (sel.value) d.fd = sel.value; else delete d.fd; onPick(); };
         lab.append(sel); return lab;
     }
+    // Dec 11: cards whose details are showing (the rest show chips, ring and title only); this device, the last 60
+    const CARD_OPEN = new Set((() => { try { return JSON.parse(remember("cardOpen") || "[]"); } catch (e) { return []; } })());
+    const saveCardOpen = () => { const a = [...CARD_OPEN].slice(-60); remember("cardOpen", JSON.stringify(a)); };
     function card(g, m, old, inFold) {
         const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
         const c = el("button", "asCard"); c.type = "button"; c.onclick = () => openCard(m);
@@ -358,14 +361,22 @@ export async function mountAssign() {
         const facts = el("p", "asFacts"); facts.textContent = [clsLabel(m.cls), (m.periods || []).join(", ") + " period", m.n + (m.n === 1 ? " skill" : " skills"), m.due ? "Due " + fmtWhen(m.due) : ""].filter(Boolean).join(" · "); c.append(facts);
         if (d && d.res && d.res.n != null) { const r = el("p", "asSum"); r.textContent = d.res.started + " started · average " + C.pct(d.res.avg) + (d.res.done != null ? " · " + d.res.done + " finished" : ""); c.append(r); }
         /* Dec 11: an open assignment's code sits in a footer with Copy link and Show code big, so the code is one tap
-           away without opening it. The card itself stays one button; the footer is beside it, not inside it. */
-        if (!(m.code && m.status === "open" && !m.del && !m.arch)) { g.append(c); return; }
-        const w = el("div", "asCardW"); c.classList.add("asCardHasF");
-        const f = el("div", "asCardF");
-        f.append(el("span", "asCardCode", m.code));
-        const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(m.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
-        f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)));
-        w.append(c, f); g.append(w);
+           away without opening it. The card itself stays one button; the footer is beside it, not inside it.
+           Dec 11 (Eddie: "minimized originally, then I can expand them"): a card shows only its chips, ring and title;
+           the arrow beside it shows the details (class, periods, due, results) and the code. Remembered on this device. */
+        const isOpen = CARD_OPEN.has(m.id), w = el("div", "asCardW" + (isOpen ? "" : " asMin"));
+        w.append(c);
+        if (m.code && m.status === "open" && !m.del && !m.arch) {
+            c.classList.add("asCardHasF");
+            const f = el("div", "asCardF");
+            f.append(el("span", "asCardCode", m.code));
+            const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(m.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
+            f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)));
+            w.append(f);
+        }
+        const tg = btn("asCardTg", null, () => { const on = !CARD_OPEN.has(m.id); if (on) CARD_OPEN.add(m.id); else CARD_OPEN.delete(m.id); saveCardOpen(); w.classList.toggle("asMin", !on); label(on); });
+        const label = (on) => { tg.title = on ? "Hide details" : "Show details"; tg.setAttribute("aria-label", (on ? "Hide details: " : "Show details: ") + m.title); tg.setAttribute("aria-expanded", String(on)); };
+        tg.append(ico("down", 18)); label(isOpen); w.append(tg); g.append(w);
     }
 
     /* Dec 11 (Eddie: "drag an assignment into a folder from All"): pick a card up and drop it on a folder.
