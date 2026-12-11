@@ -46,7 +46,7 @@ export function mountPanel(api) {
         dlg = document.createElement("dialog"); dlg.className = "spDlg"; dlg.setAttribute("aria-label", "Student's test");
         dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
         dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });   // a tap outside the panel
-        dlg.addEventListener("keydown", onKey);
+        document.addEventListener("keydown", (e) => { if (dlg.open) onKey(e); });   // on the page, not the panel: a redraw can drop the focused button
         document.body.append(dlg); return dlg;
     };
     function close() { S.open = ""; S.spQ = null; if (dlg && dlg.open) dlg.close(); api.draw(); }
@@ -71,6 +71,7 @@ export function mountPanel(api) {
     function render() {
         const { d, rows, info } = ctx, r = rows.find((x) => x.key === S.open); if (!r) return close();
         const sv = {}; dlg.querySelectorAll("[data-keep]").forEach((n) => { sv[n.dataset.keep] = n.scrollTop; });
+        const fa = document.activeElement, hadFocus = dlg.open && (!fa || fa === document.body || dlg.contains(fa));
         const same = keep.key === S.open; keep = { key: S.open };
         const narrow = window.matchMedia("(max-width: 760px)").matches, keys = rows.map((x) => x.key), idx = keys.indexOf(r.key);
         const nameOf = (x, i) => (S.anon ? "Student " + (i + 1) : x.nm), nm = nameOf(r, idx), first = S.anon ? "The student" : String(r.nm).split(" ")[0];
@@ -156,6 +157,7 @@ export function mountPanel(api) {
 
         dlg.replaceChildren(panel);
         if (same) dlg.querySelectorAll("[data-keep]").forEach((n) => { if (sv[n.dataset.keep]) n.scrollTop = sv[n.dataset.keep]; });
+        if (hadFocus && !dlg.contains(document.activeElement)) { const c = dlg.querySelector(".spRi.on, .spClose"); if (c) c.focus({ preventScroll: true }); }   // new answers came in: keep the keys working
     }
 
     /** One question, big: what it asked, the choices (pick and answer marked) or the typed answer, and the tools. */

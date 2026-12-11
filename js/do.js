@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=44";
+import * as C from "./assignCore.js?v=45";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
@@ -26,6 +26,7 @@ import { answerBox } from "./answerBox.js?v=11";
 import { createStudentPad } from "./studentPad.js?v=7";
 import * as W from "./padWork.js?v=3";
 import { calcBox } from "./stuCalc.js?v=1";
+import * as AC from "./accom.js?v=1";   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
@@ -56,7 +57,7 @@ const ST = {
     fb: null,                   // feedback on the open problem: { kind: "right"|"again"|"out"|"stuck", hint, i }
     shownAt: 0, ex: false, q: 0, saved: "", passOk: false,
 };
-let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, unsubX = null, box = null;
+let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, unsubX = null, unsubAc = null, box = null;
 /* Dec 5 (spec 3.5): a work pad under every problem. Each problem's work is saved to asg/{code}/w/{guest} so the teacher
    can replay it; the teacher's notes come back in asg/{code}/f/{guest}. */
 const pad = createStudentPad({ grow: true }), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
@@ -81,7 +82,8 @@ function saveWork(key) {
 const workOn = () => !!(ST.A && ST.A.opts && ST.A.opts.work);
 /* Dec 5: the assignment's calculator, if the teacher turned one on (Basic or Scientific). Kept open across problems. */
 const calcSt = { open: false, line: "", ans: 0, out: "" };
-const calcEl = () => { const k = C.calcOf(ST.A && ST.A.opts); return k ? calcBox(k, calcSt) : null; };
+// Dec 11: a student with the Calculator accommodation gets the basic one on a quiz or test that has none
+const calcEl = () => { const k = C.calcOf(ST.A && ST.A.opts) || (accOn("calc") ? "basic" : ""); return k ? calcBox(k, calcSt) : null; };
 
 /* Dec 11 (Eddie: "I want the whiteboard to take up the majority of the screen on all tests, quizzes, corrections"):
    a problem screen is whiteboard first. The page fills the window with no scrolling: a slim glass bar on top (what this is,
@@ -95,6 +97,11 @@ const ICO = {
     bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 014.8 1c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17.3h.01"/>',
     fold: '<path d="M6 15l6-6 6 6"/>', open: '<path d="M6 9l6 6 6-6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0112 5c5.5 0 9 7 9 7a16 16 0 01-3.2 4.1M6.6 6.6A16 16 0 003 12s3.5 7 9 7a9.6 9.6 0 004.3-1"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/>',
+    eye: '<path d="M3 12s3.5-7 9-7 9 7 9 7-3.5 7-9 7-9-7-9-7z"/><circle cx="12" cy="12" r="3"/>',
+    cup: '<path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 010 5H17"/><path d="M8 3v3M12 3v3"/>',
+    bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/>',
 };
 const ico = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + (ICO[n] || "") + "</svg>";
 /** A button with an icon and a word (the word always shows; nothing hides behind a bare icon). */
@@ -148,13 +155,14 @@ async function open(code, typed) {
     if (typed) typedCode = code;
     try { ST.uid = await signIn(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
-    [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubR = unsubF = unsubX = null; ST.fxr = undefined; WK.clear(); wSize.clear(); padKey = "";
+    [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = null; ST.fxr = undefined; WK.clear(); wSize.clear(); padKey = "";
+    ST.acc = null; ST.accKey = ""; ST.meIn = false; clockReset();
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
     ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.repick = false;
     // Coming back: their own entry first, so they land on their work, not the name list.
-    try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = startedHere(ST.me); } } catch (e) { /* not there yet */ }
+    try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = startedHere(ST.me); ST.meIn = true; } } catch (e) { /* not there yet */ }
     // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
     if (ST.me) try { const w = await getDoc(doc(db, "asg", code, "w", ST.uid)); if (w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); } }); } catch (e) { /* none yet */ }
     unsubA = onSnapshot(doc(db, "asg", code), (s) => {
@@ -170,7 +178,7 @@ async function open(code, typed) {
     unsubMe = onSnapshot(mineRef(), (s) => {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
         const d = s.data(), had = !!ST.me;
-        ST.me = Object.assign({ lg: [], ans: {} }, d);
+        ST.me = Object.assign({ lg: [], ans: {} }, d); ST.meIn = true; watchAcc();
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code" || ST.step === "type") ST.step = "home"; ST.passOk = startedHere(ST.me); draw(); }
         else if (!ST.passOk && startedHere(ST.me)) { ST.passOk = true; draw(); }   // the saved copy came in after a stale one
     }, () => {});
@@ -180,7 +188,7 @@ function mustType() { return !!ST.A && C.isTest(ST.A.type) && ST.A.status === "o
 /** Dec 11: the passcode counts as given only once the student has answered (or turned in). Picking a name saves the
     entry before the passcode, so a reload used to skip the passcode. */
 function startedHere(m) { return !!m && (!!m.done || Object.keys(m.ans || {}).length > 0 || (m.lg || []).length > 0); }
-function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = null; }
+function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = unsubAc = null; ST.accKey = ""; }
 
 /** Write this student's entry (small: who they are plus their attempts).
     Dec 10 (test audit #8): an answer that changed goes up with the server's own time on it (st), so late credit doesn't
@@ -192,11 +200,17 @@ function save(k, full) {
     if (k != null) dirty.add(String(k));
     const data = { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), lg: (m.lg || []).slice(-C.MAX_LOG), done: !!m.done };
     if (m.sub) data.sub = m.sub;
+    if (m.tm) data.tm = m.tm;   // Dec 11: the clock's pauses and breaks
+    if (full) ["t0", "sv"].forEach((f) => { if (m[f] != null) data[f] = m[f]; });   // a whole new entry keeps when the clock started (firestore.rules)
     const send = full ? [] : [...dirty]; dirty.clear();
     if (full) data.ans = m.ans || {};
     else if (send.length) data.ans = Object.fromEntries(send.filter((q) => (m.ans || {})[q]).map((q) => [q, Object.assign({}, m.ans[q], { st: serverTimestamp() })]));
     ST.saved = "saving";
-    return setDoc(mineRef(), data, full ? {} : { merge: true }).then(() => { ST.saved = "saved"; drawSaved(); }, (e) => {
+    return setDoc(mineRef(), data, full ? {} : { merge: true }).then(() => { ST.saved = "saved"; drawSaved();
+        // Dec 11: the entry is on the server now (its own snapshot doesn't fire again for a write made here), so this
+        // Chromebook can read its accommodations and start the clock
+        if (!ST.meIn && ST.me === m) { ST.meIn = true; watchAcc(); if (ST.A && C.isTest(ST.A.type) && limMs()) startClock(); }
+    }, (e) => {
         send.forEach((q) => dirty.add(q));   // sent again with the next save
         ST.saved = "fail"; ST.err = /permission/.test((e && e.code) || "") ? (ST.A && ST.A.status !== "open" ? "This assignment is closed, so new answers can't be saved." : "Your answer couldn't be saved. Tell your teacher.") : "Not saved yet: check the Wi-Fi. Keep going; it will try again.";
         draw();
@@ -258,7 +272,7 @@ function liveCover(L) {
     cov.append(b); document.body.append(cov);
 }
 function drawInto(m) {
-    m.inert = false; m.removeAttribute("aria-hidden"); document.querySelectorAll(".dlive").forEach((x) => x.remove());
+    m.inert = false; m.removeAttribute("aria-hidden"); document.querySelectorAll(".dlive,.dtip,.dcmenu").forEach((x) => x.remove());
     const who = $("who");
     if (ST.me && ST.A) { who.hidden = false; who.textContent = ST.me.nm || ""; } else who.hidden = true;
     if (ST.step === "code" || !ST.A) return m.append(codeCard());
@@ -269,6 +283,8 @@ function drawInto(m) {
     if (L && L.st === "wait") return m.append(liveCard("Wait for your teacher", "Your teacher will start in a moment. Keep this page open."));
     if (L && L.st === "end") return m.append(liveCard("Class is over", "Your teacher ended this session. Your answers are saved."));
     if (L && (L.st === "pause" || L.fz)) setTimeout(() => liveCover(L), 0);
+    if (ST.me) watchAcc();   // Dec 11: this student's accommodations (once their entry is saved)
+    if (C.isTest(ST.A.type) && limMs() && tmOf().on && !ST.me.done && !ST.turning && ST.A.status === "open") return m.append(breakCard());   // Dec 11: on a break
     m.append(C.isTest(ST.A.type) ? testCard() : C.isPaper(ST.A) && (ST.paperEdit || !myPaper().ok) ? paperCard() : ST.view === "work" && ST.k >= 0 ? workCard() : homeCard());
 }
 function card(cls) { return el("section", "pcard" + (cls ? " " + cls : "")); }
@@ -340,7 +356,8 @@ function lastMe() { try { const r = JSON.parse(local.get("me") || "null"); retur
 function pick(ni, nm) {
     const again = ST.repick && !!ST.me;
     if (ni >= 0) local.set("me", JSON.stringify({ per: ST.per || "", nm: String(nm).slice(0, 24) }));   // Dec 11: the one-tap start next time
-    ST.me = { per: ST.per || Object.keys(ST.A.names || {})[0] || "class", ni, nm: String(nm).slice(0, 24), lg: [], ans: {}, done: false };
+    const clk = again ? { t0: ST.me.t0, sv: ST.me.sv, tm: ST.me.tm } : {};   // Dec 11: this Chromebook's clock keeps going
+    ST.me = Object.assign({ per: ST.per || Object.keys(ST.A.names || {})[0] || "class", ni, nm: String(nm).slice(0, 24), lg: [], ans: {}, done: false }, Object.fromEntries(Object.entries(clk).filter(([, v]) => v != null)));
     ST.err = ""; ST.step = "home"; ST.view = "home"; ST.k = -1; ST.passOk = !(ST.A.opts && ST.A.opts.pass) || again;
     // Dec 11 (#1): "Pick my own name" after the teacher said this Chromebook isn't the name it picked. It starts clean
     // under the new name (its questions and fresh numbers are that student's), and its saved work on the pad is cleared.
@@ -642,6 +659,175 @@ function burst() {
 }
 
 /* ---------- quizzes and tests ---------- */
+/* ---------- Dec 11 (Eddie): accommodations and the time limit ----------
+   Accommodations come from the teacher's page in this student's own doc (asg/{code}/a/{period}|{roster number}),
+   which only this Chromebook can read once its entry is saved (firestore.rules). Nothing about them is on the shared
+   assignment, so classmates never see who has what. */
+const accOn = (f) => !!(ST.acc && ST.acc[f] && ST.A && C.isTest(ST.A.type));
+let accTries = 0;
+function watchAcc() {
+    const A = ST.A, m = ST.me; if (!A || !m || !ST.meIn || !C.isTest(A.type) || !(m.ni >= 0) || !ST.code) return;
+    const key = m.per + "|" + m.ni; if (ST.accKey === key) return;
+    if (unsubAc) unsubAc(); ST.accKey = key; ST.acc = null;
+    unsubAc = onSnapshot(doc(db, "asg", ST.code, "a", key), (s) => {
+        const was = JSON.stringify(ST.acc); ST.acc = s.exists() ? s.data() : null; accTries = 0;
+        if (JSON.stringify(ST.acc) !== was) draw();
+    }, () => { unsubAc = null; ST.accKey = ""; if (++accTries <= 5) setTimeout(watchAcc, 3000 * accTries); });   // the entry may not have reached the server yet
+}
+
+/* The time limit: a quiet clock in the test's top bar (right side, beside Turn in). It starts the first time this
+   student sees a question (the server's time, kept in their entry as t0, so a reload or another tab doesn't restart
+   it), stops while the teacher has the class paused or on a break, turns amber at 5 minutes and red at 1 minute with a
+   small note under it, and the student can hide it. When time runs out the test is turned in with every saved answer,
+   or (the teacher's choice) they keep going and the teacher sees they went over. */
+const CK = { code: "", sent: "", svAt: 0, off: 0, warned: {}, lp: 0, menu: false, upAt: 0, tip: null, tipT: 0 };
+function clockReset() { CK.code = ""; CK.sent = ""; CK.off = 0; CK.warned = {}; CK.lp = 0; CK.menu = false; CK.upAt = 0; CK.tip = null; clearTimeout(CK.tipT); document.querySelectorAll(".dtip,.dcmenu").forEach((x) => x.remove()); }
+const tsMs = (v) => (v && typeof v.toMillis === "function" ? v.toMillis() : +v || 0);
+const nowS = () => Date.now() + CK.off;   // the server's time, as near as this Chromebook can tell
+const tmOf = () => Object.assign({ pz: 0, nb: 0, on: 0 }, (ST.me && ST.me.tm) || {});
+/** The whole time this student has, in ms (0 = no time limit). Extra time stretches it. */
+function limMs() {
+    const A = ST.A; if (!A || !C.isTest(A.type)) return 0;
+    const m = +(A.opts && A.opts.tl) || 0; if (!(m > 0)) return 0;
+    const xt = ST.acc && +ST.acc.xt > 1 ? Math.min(3, +ST.acc.xt) : 1;
+    return Math.round(m * 60000 * xt);
+}
+const goOn = () => !!(ST.A && ST.A.opts && ST.A.opts.te === "go");
+/** Time left in ms (negative once it's over), or null with no time limit. */
+function leftMs() {
+    const L = limMs(); if (!L) return null;
+    const t0 = tsMs(ST.me && ST.me.t0); if (!t0) return L;
+    const tm = tmOf(), n = nowS(); let used = n - t0 - (+tm.pz || 0);
+    if (tm.on) used -= Math.max(0, n - tm.on);
+    if (CK.lp) used -= Math.max(0, Date.now() - CK.lp);
+    return L - Math.max(0, used);
+}
+const clockPaused = () => !!(tmOf().on || CK.lp);
+/** Start this student's clock (once), and learn how far off this Chromebook's clock is. */
+function startClock() {
+    const m = ST.me; if (!m || m.done || !ST.meIn || CK.sent === ST.code + "|" + ST.uid) return;
+    CK.sent = ST.code + "|" + ST.uid;
+    const data = { per: m.per, ni: m.ni, sv: serverTimestamp() }; if (!tsMs(m.t0)) data.t0 = serverTimestamp();
+    const at = Date.now();
+    setDoc(mineRef(), data, { merge: true }).then(() => getDoc(mineRef())).then((s) => {
+        const d = s.exists() ? s.data() : {}, sv = tsMs(d.sv);
+        if (sv) CK.off = sv - at;
+        if (d.t0 && ST.me && !tsMs(ST.me.t0)) ST.me.t0 = d.t0;
+        clockTick();
+    }).catch(() => { CK.sent = ""; });
+}
+function setTm(patch) {
+    if (!ST.me) return; ST.me.tm = Object.assign(tmOf(), patch);
+    setDoc(mineRef(), { per: ST.me.per, ni: ST.me.ni, tm: ST.me.tm }, { merge: true }).catch(() => {});
+}
+const hideKey = () => "clockoff-" + ST.code;
+const clockHidden = () => local.get(hideKey()) === "1";
+const fmtLeft = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(x).padStart(2, "0"); };
+const R = 13, CIRC = 2 * Math.PI * R;
+/** The clock button for the test's top bar. */
+function clockEl() {
+    const b = btn("dclock", null, (e) => { e.stopPropagation(); clockTap(); });
+    b.innerHTML = '<svg class="dcring" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle class="tr" cx="16" cy="16" r="' + R + '"/><circle class="fg" cx="16" cy="16" r="' + R + '" stroke-dasharray="' + CIRC.toFixed(2) + '"/></svg>' + ico("clock").replace("<svg ", '<svg class="dcico" ') + '<span class="dct"><b></b><small></small></span>';
+    paintClock(b); return b;
+}
+function paintClock(b) {
+    b = b || document.querySelector("#main .dclock"); if (!b) return;
+    const L = limMs(), left = leftMs(); if (left == null) return;
+    const off = clockHidden(), over = left <= 0, paused = clockPaused();
+    b.classList.toggle("off", off); b.classList.toggle("warn", !over && left <= 300000 && L > 360000); b.classList.toggle("last", over || left <= 60000);
+    b.querySelector(".dct b").textContent = off ? "Show time" : over ? "Time's up" : fmtLeft(left);
+    b.querySelector(".dct small").textContent = off ? "" : paused ? "Paused" : over ? (goOn() ? "Finish up" : "") : "Left";
+    b.querySelector(".dcring .fg").setAttribute("stroke-dashoffset", (CIRC * (1 - Math.max(0, Math.min(1, left / L)))).toFixed(2));
+    const words = off ? "Show the time left" : over ? "Time's up" : "Time left: " + Math.max(1, Math.ceil(left / 60000)) + (Math.ceil(left / 60000) === 1 ? " minute" : " minutes");
+    if (b.getAttribute("aria-label") !== words) b.setAttribute("aria-label", words);
+    b.setAttribute("aria-expanded", String(!!CK.menu));
+}
+/** A small note under the clock for a few seconds (5 minutes, 1 minute, time's up). It shows even with the clock hidden. */
+function tip(text, kind, secs) { CK.tip = { text, kind, until: Date.now() + (secs || 8) * 1000 }; clearTimeout(CK.tipT); CK.tipT = setTimeout(() => { CK.tip = null; paintTip(); }, (secs || 8) * 1000); paintTip(); }
+/** Floating things sit on the page (not inside the bar, which clips them), under the clock. */
+function floatUnder(n) {
+    const b = document.querySelector("#main .dclock"), bar = document.querySelector("#main .dfbar"); if (!b || !bar) return false;
+    const r = b.getBoundingClientRect(), ph = innerWidth < 720;
+    n.style.top = Math.round((ph ? bar.getBoundingClientRect().bottom : r.bottom) + 10) + "px";
+    if (ph) { n.style.left = "50%"; n.style.right = "auto"; n.style.transform = "translateX(-50%)"; } else { n.style.right = Math.max(8, Math.round(innerWidth - r.right)) + "px"; n.style.left = "auto"; n.style.transform = "none"; }
+    document.body.append(n); return true;
+}
+function paintTip() {
+    document.querySelectorAll(".dtip").forEach((x) => x.remove());
+    const t = CK.tip; if (!t || t.until < Date.now() || CK.menu) return;
+    const n = el("div", "dtip" + (t.kind ? " " + t.kind : "")); n.setAttribute("role", "status"); n.innerHTML = ico("bell"); n.append(el("span", null, t.text));
+    floatUnder(n);
+}
+function breaksLeft() { return accOn("br") ? Math.max(0, AC.BREAKS - (+tmOf().nb || 0)) : 0; }
+function clockTap() {
+    if (!breaksLeft()) { local.set(hideKey(), clockHidden() ? "" : "1"); paintClock(); return; }   // nothing else to pick: hide or show
+    CK.menu = !CK.menu; paintMenu(); paintClock();
+}
+function paintMenu() {
+    document.querySelectorAll(".dcmenu").forEach((x) => x.remove());
+    if (!CK.menu) { paintTip(); return; }
+    document.querySelectorAll(".dtip").forEach((x) => x.remove());
+    const m = el("div", "dcmenu"); m.setAttribute("role", "menu");
+    const item = (icon, big, small, fn) => { const b = btn("dcmi", null, () => { CK.menu = false; paintMenu(); fn(); }); b.setAttribute("role", "menuitem"); b.innerHTML = ico(icon); const t = el("span"); t.append(el("b", null, big), el("small", null, small)); b.append(t); m.append(b); return b; };
+    const hid = clockHidden();
+    item(hid ? "eye" : "eyeoff", hid ? "Show the time" : "Hide the time", hid ? "See how much time is left" : "You still get a note at 5 and 1 minute", () => { local.set(hideKey(), hid ? "" : "1"); paintClock(); });
+    const n = breaksLeft();
+    if (n) item("cup", "Take a break", "Your clock stops. " + n + (n === 1 ? " break" : " breaks") + " left", takeBreak);
+    if (floatUnder(m)) { const first = m.querySelector("button"); if (first) first.focus(); }
+}
+document.addEventListener("click", (e) => { if (CK.menu && !e.target.closest(".dcmenu,.dclock")) { CK.menu = false; paintMenu(); paintClock(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && CK.menu) { CK.menu = false; paintMenu(); paintClock(); const b = document.querySelector("#main .dclock"); if (b) b.focus(); } });
+addEventListener("resize", () => { if (CK.menu) paintMenu(); else paintTip(); });
+function takeBreak() {
+    if (!breaksLeft() || tmOf().on) return;
+    const q = document.querySelector("#main .dq"); if (q && box) keep(+q.dataset.k, +q.dataset.i, false);   // what's in the box is saved first
+    setTm({ nb: (+tmOf().nb || 0) + 1, on: nowS() }); draw();
+}
+function endBreak() {
+    const tm = tmOf(); if (!tm.on) return;
+    setTm({ pz: (+tm.pz || 0) + Math.max(0, nowS() - tm.on), on: 0 }); draw();
+}
+/** On a break: the test is hidden and the clock is stopped. */
+function breakCard() {
+    const c = el("div", "dbrk"), b = el("div", "dbrkbox"); c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "On a break");
+    const i = el("div", "dbrkico"); i.innerHTML = ico("cup");
+    const left = leftMs(), n = breaksLeft();
+    b.append(i, el("h2", null, "On a break"), el("p", null, "Your clock is stopped and your answers are saved. Your test is hidden until you come back."));
+    if (left != null) b.append(el("p", "dbrkbig", fmtLeft(left)), el("p", "dbrksm", "left when you come back" + (n ? " · " + n + (n === 1 ? " break" : " breaks") + " left after this" : "")));
+    const go = btn("pbtn go", "Back to my test", endBreak); b.append(go); c.append(b);
+    setTimeout(() => go.focus(), 0); return c;
+}
+/** Time ran out: turn it in with every saved answer (what's in the box goes in too, unless it's half filled). */
+function timesUp() {
+    if (!ST.me || ST.me.done || ST.turning || Date.now() < CK.upAt) return;
+    CK.upAt = Date.now() + 15000; CK.menu = false; paintMenu();
+    const q = document.querySelector("#main .dq"); if (q && box) keep(+q.dataset.k, +q.dataset.i, false);
+    ST.me.tm = Object.assign(tmOf(), { up: 1, on: 0 });
+    ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
+    save().then(() => { if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Time's up, but it couldn't be turned in yet. Check the Wi-Fi."; } ST.turning = ""; draw(); });
+    draw();
+}
+/** Once a second: the clock, its notes, the teacher's pause, and time running out. */
+function clockTick() {
+    const A = ST.A, m = ST.me;
+    if (!A || !m || !C.isTest(A.type) || m.done || ST.turning || A.status !== "open" || !limMs()) { if (CK.lp) CK.lp = 0; return; }
+    // The teacher's pause, freeze, "wait" or "class is over" stops the clock (not counted twice with a break)
+    const L = liveNow(), held = !!(L && (L.st === "pause" || L.st === "wait" || L.st === "end" || L.fz));
+    if (held && !CK.lp && tsMs(m.t0) && !tmOf().on) CK.lp = Date.now();
+    else if (!held && CK.lp) { const add = Date.now() - CK.lp; CK.lp = 0; setTm({ pz: (+tmOf().pz || 0) + add }); }
+    paintClock();
+    if (!tsMs(m.t0) || clockPaused()) return;
+    const left = leftMs(), lim = limMs(), w = CK.warned;
+    if (left > 0) {
+        if (left <= 60000 && lim > 120000 && !w.one) { w.one = w.five = 1; tip("1 minute left", "last"); }
+        else if (left <= 300000 && lim > 360000 && !w.five) { w.five = 1; tip("5 minutes left", ""); }
+        return;
+    }
+    if (goOn()) { if (!w.up) { w.up = 1; tip("Time's up. Finish up and turn it in.", "last", 12); if (!tmOf().ov) setTm({ ov: 1 }); } return; }
+    timesUp();
+}
+setInterval(clockTick, 1000);
+
 function testCard() {
     const A = ST.A, n = A.skills.length, o = optsOf();
     const titled = (into) => { const ht = el("div", "dftitle"); ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); into.append(ht); return ht; };
@@ -652,18 +838,23 @@ function testCard() {
         return ST.turning ? sendingBody(c) : resultBody(c);
     }
     // Dec 4: a fresh-numbers question shows the problem the teacher's page built for this student (no answer in it)
+    watchAcc();
     const view = C.testView(A, ST.me.per, ST.me.ni >= 0 ? ST.me.ni : -1, seed()), items = view.map((v) => v.i), order = C.testOrder(n, seed(), o.shuffle);
     if (ST.q >= n) ST.q = 0;
     const L = liveNow(), paceN = L && L.pace ? Math.min(n, L.pace) : n;
     if (ST.q >= paceN) ST.q = Math.max(0, paceN - 1);
-    const k = order[ST.q], sk = A.skills[k], it = view[k].it, ans = ST.me.ans || {};
-    const f = frame("dtest"), c = f.c;
+    const k = order[ST.q], sk = A.skills[k], ans = ST.me.ans || {};
+    // Dec 11: 3 choices (accommodation): the wrong choices the teacher's page picked for this student are taken away
+    let it = view[k].it; const drop = accOn("c3") && ST.acc.drop ? ST.acc.drop[k] : null;
+    if (it && Array.isArray(drop) && drop.length && it.ch && it.ch.length > 2) { const ch = it.ch.filter((t) => !drop.includes(String(t))); if (ch.length >= 2) it = Object.assign({}, it, { ch }); }
+    const f = frame("dtest" + (accOn("bt") ? " dbig" : "") + (accOn("ra") ? " dra" : "")), c = f.c;
     titled(f.bar);
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
     // Dec 10 (test audit #11): moving to another question keeps the show-work rule (keep(..., "work"))
     order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); if (j === ST.q) b.setAttribute("aria-current", "step"); nav.append(b); });
     f.bar.append(nav);
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
+    if (limMs()) { f.bar.append(clockEl()); startClock(); setTimeout(() => { paintMenu(); if (!CK.menu) paintTip(); }, 0); }   // Dec 11: the time limit
     const tb = iBtn("pbtn ghost dfturn", "done", "Turn in", () => turnIn(k, items[k])); if (left) tb.append(el("small", null, left + " blank")); { const w = el("div", "dturn"); w.append(tb); f.bar.append(w); }
     { const pl = heldLine(); if (pl) f.q.append(pl); }   // Dec 11 (#1)
     // Dec 11: a bonus question says so in its heading
@@ -721,6 +912,8 @@ function sendingBody(c) {
 function resultBody(c) {
     const A = ST.A, r = ST.res;
     if (!ST.me.done && A.status !== "open") c.append(el("p", "plead", "This " + C.TYPES[A.type].word + " is closed."));
+    else if (ST.me.tm && ST.me.tm.up) { const n = ST.A.skills.length, got = Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;   // Dec 11: the clock turned it in
+        c.append(el("p", "dall", "Time's up."), el("p", "pnote", "Your test was turned in for you with every answer you saved: " + got + " of " + n + (n === 1 ? " question" : " questions") + " answered.")); }
     else c.append(el("p", "dall", "Turned in. Nice work."));
     if ((ST.me.done || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
     if (!r) { c.append(el("p", "pnote", "Your teacher will share your results.")); return c; }
