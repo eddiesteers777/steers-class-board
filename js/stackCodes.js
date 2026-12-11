@@ -145,9 +145,10 @@ export const everyN = (count, n) => { const s = []; for (let i = 0; i < count; i
 /**
  * pages: how many pages; starts: page numbers where a new student begins (0 always does); names: { groupIndex: name };
  * picks: { page: paper id | SAME | SKIP }; roster: names in order; run: handRun().
+ * guess: false (after a pasted sort list) leaves every page the list doesn't name unpicked.
  * Returns { groups: [{ start, pages: [..], name, guess, papers: [{ page, pick, guess }] }], copies }.
  */
-export function handSort({ pages, starts, names = {}, picks = {}, roster = [], run }) {
+export function handSort({ pages, starts, names = {}, picks = {}, roster = [], run, guess: auto = true }) {
     const st = [...new Set([0].concat(starts || []).filter((i) => i >= 0 && i < pages))].sort((a, b) => a - b);
     const groups = [];
     let last = -1;
@@ -159,6 +160,7 @@ export function handSort({ pages, starts, names = {}, picks = {}, roster = [], r
         const P = run.pp, n = list.length;
         const papers = list.map((page, j) => {
             if (Object.prototype.hasOwnProperty.call(picks, page)) return { page, pick: picks[page], guess: false };
+            if (!auto) return { page, pick: "", guess: false };   // after a pasted list: a page it doesn't name waits for a pick
             if (n === P.length) return { page, pick: P[j].id, guess: true };
             if (n === 2 * P.length) return { page, pick: j % 2 ? SAME : P[j >> 1].id, guess: true };   // front and back
             if (P.length === 1) return { page, pick: j ? SAME : P[0].id, guess: true };
@@ -179,4 +181,47 @@ export function handSort({ pages, starts, names = {}, picks = {}, roster = [], r
         });
     });
     return { groups, copies };
+}
+
+/**
+ * A sort list pasted in (written by Claude in Eddie's chat, or typed): one line per paper,
+ *   "1-2; Ava R.; Study guide"       pages; student; paper      (pages: 5, 5-6 or 5,6)
+ *   "55-56; skip"                      not a paper
+ * Lines in any order; "#" starts a comment. A student is matched to the roster exactly, else by a first name only one
+ * roster line has. A paper new to the list is added. Pages no line names stay unpicked.
+ * Returns { titles, starts, namesAt, picks, filled, errors: [{ n, text, why }] } for the hand sort.
+ */
+export function parseSortList(text, roster, titles, pages) {
+    const T = (titles || []).map((t) => String(t || "").trim()).filter(Boolean), errors = [], rows = [];
+    const first = (s) => String(s).trim().split(/\s+/)[0].toLowerCase();
+    const who = (s) => {
+        const t = String(s || "").trim(); if (!t) return null;
+        const ex = roster.find((r) => r.toLowerCase() === t.toLowerCase()); if (ex) return ex;
+        const same = roster.filter((r) => first(r) === first(t));
+        return same.length === 1 ? same[0] : same.length > 1 ? { many: same } : null;
+    };
+    String(text || "").split(/\r?\n/).forEach((line, k) => {
+        const raw = line.replace(/#.*$/, "").trim(); if (!raw) return;
+        const parts = raw.split(/\s*[;|\t]\s*/).map((x) => x.trim());
+        const pg = [];
+        String(parts[0] || "").split(/\s*,\s*/).forEach((x) => { const m = /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(x); if (m) { const a = +m[1], b = m[2] ? +m[2] : a; for (let i = Math.min(a, b); i <= Math.max(a, b); i++) pg.push(i - 1); } });
+        if (!pg.length || pg.some((i) => i < 0 || i >= pages)) { errors.push({ n: k + 1, text: line, why: "pages" }); return; }
+        if (/^(skip|not a paper)$/i.test(parts[1] || "")) { rows.push({ pg, skip: true }); return; }
+        const w = who(parts[1]), paper = String(parts[2] || "").trim();
+        if (!w || w.many) { errors.push({ n: k + 1, text: line, why: w && w.many ? "two on the roster: " + w.many.join(", ") : "no roster match" }); return; }
+        if (!paper) { errors.push({ n: k + 1, text: line, why: "no paper" }); return; }
+        let title = T.find((t) => t.toLowerCase() === paper.toLowerCase());
+        if (!title) { title = paper; T.push(paper); }
+        rows.push({ pg, name: w, title });
+    });
+    const run = handRun("", "", T, []), idOf = {}; run.pp.forEach((p) => { idOf[p.label.toLowerCase()] = p.id; });
+    rows.sort((a, b) => a.pg[0] - b.pg[0]);
+    const starts = [], namesAt = {}, picks = {}, used = new Set();
+    let lastName = null;
+    rows.forEach((r) => {
+        r.pg.forEach((p, j) => { if (used.has(p)) errors.push({ n: 0, text: "page " + (p + 1), why: "on two lines" }); used.add(p); picks[p] = r.skip ? SKIP : j ? SAME : idOf[r.title.toLowerCase()]; });
+        if (r.skip) return;
+        if (r.name !== lastName) { starts.push(r.pg[0]); namesAt[r.pg[0]] = r.name; lastName = r.name; }
+    });
+    return { titles: T, starts, namesAt, picks, filled: used.size, errors };
 }

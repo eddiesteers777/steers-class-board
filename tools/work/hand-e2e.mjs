@@ -85,5 +85,24 @@ console.log(JSON.stringify(got, null, 1));
 assert.deepEqual(got.sets.map((s) => s.t + ":" + s.n).sort(), ["Bellringer:6", "Homework packet:4", "Quiz:6", "Tuesday notes:6"]);
 assert.ok(got.sets.find((s) => s.t === "Homework packet").who === "Ava R.,Cy L.");
 assert.deepEqual(got.gb.sort(), ["Bellringer: 100 100 100 M", "Homework packet: 100 M 100 M", "Tuesday notes: 100 100 100 M"]);
+// the same stack again, sorted by a pasted list instead of taps: the same table
+await p.$eval("[data-v=in]", (b) => b.click()); await p.waitForTimeout(300);
+await p.fill("#iDate", "2026-12-12"); await p.setInputFiles("#stackFile", stack);
+await p.waitForFunction(() => /22 pages/.test(document.getElementById("dropSub").textContent));
+await p.waitForFunction(() => document.getElementById("codeBox").hidden, null, { timeout: 60000 });
+await p.$eval("#iHand", (b) => b.click()); await p.waitForSelector("#sortView:not([hidden])");
+await p.$eval("#hPasteBox", (d) => { d.open = true; });
+await p.fill("#hList", ["1-2; Ava; Bellringer", "3-4; Ava R.; Homework packet", "5-6; Ava R.; Tuesday notes", "7-8; Ava R.; Quiz", "9-10; Ben; Bellringer", "11-12; Ben T.; Tuesday notes", "13-14; Ben T.; Quiz",
+    "15-16; Cy L.; Homework packet", "17-18; Cy L.; Bellringer", "19-20; Cy L.; Quiz", "21; Cy L.; Tuesday notes"].join("\n"));
+await p.click("#hFill"); await p.waitForTimeout(300);
+const fillNote = await p.$eval("#hListNote", (e) => e.textContent); console.log("paste:", fillNote);
+assert.match(fillNote, /^Filled 21 of 22 pages\. 1 not on the list/);
+assert.equal(await p.$eval("#hFlags", (e) => e.textContent), "1 page to pick a paper for", "page 22 is not guessed after a paste");
+await pick(22, "Same paper, next page");
+assert.equal(await p.$eval("#hFlags", (e) => e.textContent), "");
+await p.click("#hGo"); await p.waitForSelector("#codeView:not([hidden])");
+const grid2 = await p.$$eval("#cGrids tr", (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
+assert.deepEqual(grid2[0].slice(1, -1), ["Bellringer", "Homework packet", "Tuesday notes", "Quiz"]);
+assert.deepEqual(grid2.slice(1).map((r) => r.slice(1, -1).join(",")), ["✓,✓,✓,✓", "✓,Missing,✓,✓", "✓,✓,✓,✓", "Missing,Missing,Missing,Missing"], "the pasted list gives the same table");
 assert.deepEqual(errs, [], "no page errors");
 await browser.close(); console.log("hand e2e passed");

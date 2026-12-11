@@ -648,7 +648,7 @@ function pageCanvas(url) {
 async function readCodes(st) {
     const box = $("codeBox"), say = (t) => { if (stack !== st) return; box.hidden = false; box.replaceChildren(el("span", null, t)); };
     let R, S;
-    try { [R, S] = await Promise.all([import("./paperRead.js?v=3"), import("./stackCodes.js?v=3")]); } catch (e) { return; }
+    try { [R, S] = await Promise.all([import("./paperRead.js?v=3"), import("./stackCodes.js?v=4")]); } catch (e) { return; }
     const reads = [];
     for (let i = 0; i < st.pages.length; i++) {
         if (stack !== st) return;   // a new file was dropped
@@ -669,17 +669,28 @@ async function readCodes(st) {
 let hand = null;   // { stack, per, titles: [..], starts: [first pages], namesAt: { first page: name }, picks: { page: paper } }
 $("iHand").onclick = async () => {
     if (!stack) return;
-    const S = await import("./stackCodes.js?v=3"), per = $("iPeriod").value, t = $("iTitle").value.trim();
+    const S = await import("./stackCodes.js?v=4"), per = $("iPeriod").value, t = $("iTitle").value.trim();
     if (!hand || hand.stack !== stack || hand.per !== per) hand = { stack, per, S, titles: t ? [t] : [""], starts: S.everyN(stack.pages.length, +$("iPer").value || 1), namesAt: {}, picks: {} };
     show("sort"); drawSort();
 };
 $("hBack").onclick = () => show("in");
+$("hFill").onclick = () => {
+    if (!hand) return;
+    const r = hand.S.parseSortList($("hList").value, roster(hand.per), hand.titles, hand.stack.pages.length), note = $("hListNote");
+    if (!r.filled) { note.textContent = "No lines read. Each line: pages; student; paper." + (r.errors.length ? " First problem: line " + r.errors[0].n + " (" + r.errors[0].why + ")." : ""); return; }
+    hand.titles = r.titles; hand.starts = r.starts; hand.namesAt = r.namesAt; hand.picks = r.picks; hand.listed = true;
+    $("hPapers").replaceChildren();   // the paper names may have changed
+    const left = hand.stack.pages.length - r.filled;
+    note.textContent = "Filled " + r.filled + " of " + hand.stack.pages.length + " pages." + (left ? " " + left + " not on the list: pick those below." : "") +
+        (r.errors.length ? " Not used: " + r.errors.slice(0, 6).map((e) => (e.n ? "line " + e.n : e.text) + " (" + e.why + ")").join("; ") + (r.errors.length > 6 ? "; and " + (r.errors.length - 6) + " more" : "") + "." : "");
+    drawSort();
+};
 $("hAdd").onclick = () => { if (hand && hand.titles.length < 12) { hand.titles.push(""); drawSort(); const ins = $("hPapers").querySelectorAll("input"); ins[ins.length - 1].focus(); } };
 function handNow() {
     const S = hand.S, run = S.handRun(hand.per, $("iDate").value || todayIso(), hand.titles, roster(hand.per));
     const starts = [...new Set([0].concat(hand.starts))].sort((a, b) => a - b), names = {};
     starts.forEach((a, gi) => { if (Object.prototype.hasOwnProperty.call(hand.namesAt, a)) names[gi] = hand.namesAt[a]; });
-    return Object.assign({ run }, S.handSort({ pages: hand.stack.pages.length, starts, names, picks: hand.picks, roster: roster(hand.per), run }));
+    return Object.assign({ run }, S.handSort({ pages: hand.stack.pages.length, starts, names, picks: hand.picks, roster: roster(hand.per), run, guess: !hand.listed }));
 }
 function drawSort() {
     if (!hand) return;
