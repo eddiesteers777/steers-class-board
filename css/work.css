@@ -282,3 +282,17 @@
 .wk-whoC{border:1.5px dashed var(--c-line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .wk-whoC small{color:var(--c-mute);font-size:.8rem}
 .wk-who summary{cursor:pointer;padding:2px 0;color:var(--c-ink)}.wk-who summary span{color:var(--c-mute);font-size:.9rem}.wk-who[open] summary{margin-bottom:10px}.wk-who .wk-whoL{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.wk-who .wk-whoC{padding:6px 10px}
+
+/* ---- a stack sorted by its scan codes (Dec 11, js/stackCodes.js) ---- */
+.wk-codes{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0;padding:12px 14px;border-radius:14px;background:var(--k-ok-bg,#EAF7F0);border:1.5px solid var(--k-ok-line,#9BD3B5);font-size:.92rem}
+.wk-codes .btn{min-height:44px}
+.wk-cgrid{margin:0 0 18px}
+.wk-cscroll{overflow-x:auto;max-width:100%;border:1px solid var(--c-line);border-radius:12px}
+.wk-ctable{border-collapse:collapse;width:100%;font-size:.88rem}
+.wk-ctable th,.wk-ctable td{padding:8px 10px;border-bottom:1px solid var(--c-line);text-align:left;white-space:nowrap}
+.wk-ctable tr:first-child th{font-size:.78rem;color:var(--c-mute);font-weight:700;white-space:normal;min-width:5.5em;vertical-align:bottom}
+.wk-ctable td.ok{color:var(--k-ok-ink,#11613A);font-weight:700}
+.wk-ctable td.two{color:var(--k-warn-ink,#7A5200);font-weight:700}
+.wk-ctable td.miss{color:var(--k-bad-ink,#8E1B21);font-weight:700;background:var(--k-bad-bg,#FBEBEB)}
+.wk-ctable td.n{color:var(--c-mute)}
+.wk-h3{font-family:var(--display);font-size:1rem;margin:14px 0 8px}

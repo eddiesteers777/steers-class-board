@@ -88,6 +88,7 @@ const per1 = {}; runsOfPages.forEach((x) => { (per1[x.p] = per1[x.p] || new Set(
 Object.entries(per1).forEach(([p, s]) => { console.log("  " + p + ": " + [...s].join("/") + " page(s) a copy"); assert.equal(s.size, 1, p + ": every copy the same length"); });
 assert.deepEqual(errs, [], "no page errors");
 // pictures of the first pages for a look
-fs.writeFileSync(path.join(OUT, "first.json"), JSON.stringify(res.filter((x) => x.ok).map((x) => x.paper + " / " + x.name)));
+// for tools/work/stack-e2e.mjs: the saved run and what each PDF page is
+fs.writeFileSync(path.join(OUT, "tagged.json"), JSON.stringify({ runs, per, names: NAMES, pages: res.map((x) => ({ ok: x.ok, paper: x.paper || "", name: x.name || "", spare: x.spare })) }));
 await browser.close();
 console.log("tag e2e passed");

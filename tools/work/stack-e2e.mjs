@@ -1,0 +1,75 @@
+// Bring in a stack printed with scan codes, the whole path: node tools/work/stack-e2e.mjs <shots>
+// Uses the PDF and run that tools/work/tag-e2e.mjs printed (run it first, same <shots>). The stack is rebuilt like a
+// real one: one student's study guide left out, the study guides moved ahead of the bellringers, and a stray page
+// (a later page of some paper) put on top. Work.html (?demo, nothing saved anywhere) must find the codes, show the
+// table with exactly that one Missing, ask about the stray page and the spare copies only, and file one assignment
+// per paper with every page under its student.
+const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = pw.default || pw;
+import fs from "node:fs"; import path from "node:path"; import assert from "node:assert/strict"; import { execFileSync } from "node:child_process";
+const OUT = process.argv[2] || "./shots";
+const T = JSON.parse(fs.readFileSync(path.join(OUT, "tagged.json"), "utf8")), runs = T.runs;
+// copies in the printed PDF: [{ paper, name, spare, pages: [i…] }]
+const copies = []; T.pages.forEach((p, i) => { if (p.ok) copies.push({ paper: p.paper, name: p.name, spare: p.spare, pages: [i] }); else copies[copies.length - 1].pages.push(i); });
+const papers = [...new Set(copies.map((c) => c.paper))], SG = "Study guide", GONE = { paper: SG, name: T.names[1] };
+const order = [];
+order.push(copies.find((c) => c.paper === "Guided notes, Monday").pages[1]);   // a stray later page on top
+const sg = copies.filter((c) => c.paper === SG && !(c.name === GONE.name && !c.spare));
+sg.forEach((c) => order.push(...c.pages));
+copies.filter((c) => c.paper !== SG).forEach((c) => order.push(...c.pages));
+const stackPdf = path.join(OUT, "stack.pdf");
+execFileSync("python3", ["-I", "-c", "import sys,pypdf\nr=pypdf.PdfReader(sys.argv[1]);w=pypdf.PdfWriter()\nfor i in sys.argv[3].split(','): w.add_page(r.pages[int(i)])\nw.write(sys.argv[2])", path.join(OUT, "tagged.pdf"), stackPdf, order.join(",")]);
+console.log("stack:", order.length, "pages");
+
+const browser = await chromium.launch(), errs = [];
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+page.on("pageerror", (e) => errs.push(e.message));
+await page.goto("http://127.0.0.1:5000/work.html?demo"); await page.waitForTimeout(2000);
+await page.evaluate(async ([runs, per, names]) => { const S = await import("/js/localStore.js?v=57"); await S.save("work/tags", { runs }); await S.save("rosters/all", { periods: { [per]: names } }); }, [runs, T.per, T.names]);
+await page.$eval("[data-v=in]", (b) => b.click()); await page.waitForTimeout(300);
+await page.fill("#iDate", "2026-12-04");
+const t0 = Date.now();
+await page.setInputFiles("#stackFile", stackPdf);
+await page.waitForSelector("#codeBox button", { timeout: 600000 });
+console.log("read in", Math.round((Date.now() - t0) / 1000), "s:", await page.$eval("#codeBox", (e) => e.textContent));
+await page.$eval("#codeBox button", (b) => b.click()); await page.waitForTimeout(300);
+const flags = await page.$$eval("#cFlags .pill", (p) => p.map((x) => x.textContent)); console.log("flags:", flags.join(" | "));
+const nPapers = papers.length, spares = copies.filter((c) => c.spare).length;   // one spare copy of each paper, all still in the stack
+assert.ok(flags.includes("1 missing"), "exactly one Missing");
+assert.ok(flags.includes((1 + spares) + " to pick"), "the stray page and the spares, nothing else");
+const grid = await page.$$eval("#cGrids tr", (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
+assert.equal(grid.length, 1 + T.names.length);
+assert.deepEqual(grid[0].slice(1, -1).sort(), papers.slice().sort(), "a column for each paper");
+const sgCol = grid[0].indexOf(SG);
+grid.slice(1).forEach((r) => { const want = r[0] === GONE.name; r.slice(1, -1).forEach((v, k) => assert.equal(v, want && k + 1 === sgCol ? "Missing" : "✓", r[0] + " / " + grid[0][k + 1])); });
+await page.screenshot({ path: path.join(OUT, "stack-grid.png"), fullPage: true });
+// pick: the stray page is one more page of nothing (skip it); the first spare is the left-out student's study guide
+const cards = await page.$$("#cPick .wk-mp"); assert.equal(cards.length, 1 + spares);
+await page.$eval("#cPick .wk-mp select", (s, v) => { s.value = v; s.dispatchEvent(new Event("change")); }, "Not a paper");
+const firstSpare = await page.$$("#cPick .wk-mp");
+await page.evaluate(([per, name]) => {
+    const card = [...document.querySelectorAll("#cPick .wk-mp")].find((c) => /Spare copy/.test(c.textContent) && c.querySelectorAll("select")[1] && c.querySelectorAll("select")[1].selectedOptions[0].textContent === "Study guide");
+    const s = card.querySelector("select"); s.value = per + "\u0001" + name; s.dispatchEvent(new Event("change"));
+}, [T.per, GONE.name]);
+await page.waitForTimeout(200);
+const flags2 = await page.$$eval("#cFlags .pill", (p) => p.map((x) => x.textContent)); console.log("after picks:", flags2.join(" | "));
+assert.ok(!flags2.some((f) => /missing/.test(f)), "the spare filled the Missing");
+assert.ok(flags2.includes((spares - 1) + " to pick"));
+console.log(await page.$eval("#cFile", (b) => b.textContent));
+await page.$eval("#cFile", (b) => b.click());
+await page.waitForFunction(() => /Filed \d+ assignment/.test(document.getElementById("status").textContent), null, { timeout: 120000 });
+console.log("status:", await page.$eval("#status", (e) => e.textContent));
+const idx = await page.evaluate(async () => { const S = await import("/js/localStore.js?v=57"); const get = (p) => new Promise((ok) => S.watch(p, (s) => ok(s.data))); const ix = await get("work/index"); const out = []; for (const m of ix.sets) out.push(await get("work/s_" + m.id)); return out; });
+const named = idx.filter((s) => s.title !== "Not sorted (scan codes)");
+assert.equal(named.length, nPapers, "one assignment per paper");
+let filedPages = 0;
+for (const set of named) {
+    const label = runs[0].pp.find((p) => set.title.length && p.label && (p.file || "").includes(set.title.split(" - ")[0]))?.label;
+    const who = {}; set.pages.forEach((p) => { who[p.s] = (who[p.s] || 0) + 1; }); filedPages += set.pages.length;
+    T.names.forEach((n) => assert.ok(who[n] > 0, set.title + ": " + n + " has pages"));
+    assert.equal(set.period, T.per); assert.equal(set.date, "2026-12-04");
+}
+const unsorted = named.reduce((a, s) => a + s.pages.filter((p) => !p.s).length, 0);
+console.log("filed:", named.length, "assignments,", filedPages, "pages,", unsorted, "to Not sorted (the unpicked spares)");
+assert.equal(filedPages, order.length - 1, "every page but the skipped one");
+assert.deepEqual(errs, [], "no page errors");
+await browser.close(); console.log("stack e2e passed");
