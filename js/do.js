@@ -18,7 +18,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browser
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=43";
-import * as SN from "./sameName.js?v=1";   // Dec 11 (test audit #1): a name picked on two Chromebooks
+import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
