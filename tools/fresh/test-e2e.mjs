@@ -35,9 +35,9 @@ const uid = await t.evaluate(async (email) => {
     return cr.user.uid;
 }, email);
 await t.goto(BASE + "/assign.html?emu&pack=calera");
-await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
+await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(1500);
 t.on("dialog", (d) => d.accept());
-await t.click("#newBtn");
+await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')");   // Dec 11: the list has its own New button; the builder opens on Skills
 await t.selectOption(".asWho select", "7th");
 await t.click(".asKind:has-text('Test')");
 // this run is about fresh numbers: turn off "show their work" so answers save without drawing (the show-work rule has its own check in tools/assign/fix-e2e.mjs)
@@ -55,7 +55,7 @@ await t.waitForSelector(row75 + " .asQTag");
 check(/^Bank/.test(await t.textContent(row74 + " .asQTag >> nth=1")) && /^Bank/.test(await t.textContent(row75 + " .asQTag >> nth=1")), "both questions start on Bank (the default for a test)");
 await openQ(row74);
 // the bank question: pin a multiple-choice problem so the run is repeatable (and a pinned bank question is checked too)
-await t.click(row74 + " button:has-text('Preview')");
+await t.click(row74 + " button.asQPv");
 for (let j = 0; j < 40 && !(await t.$("#prev .asPrevCh")); j++) await t.click("#prev button:has-text('Another one')");
 await t.click("#prev button:has-text('Use only this problem')");
 await openQ(row75);
@@ -65,14 +65,14 @@ await t.selectOption(row75 + " .asMix >> nth=1 >> select", "0");
 const meta = await t.textContent(row75 + " small");
 check(/Fresh numbers: .*each student.s own numbers/.test(meta), "7.5 switched to fresh numbers: " + meta.replace(/\s+/g, " ").slice(0, 110));
 // preview of a fresh test question: its one type, new numbers each time
-await t.click(row75 + " button:has-text('Preview')");
+await t.click(row75 + " button.asQPv");
 const pv = new Set(), pvType = new Set();
 for (let j = 0; j < 5; j++) { await t.waitForSelector("#prev .asPrevQ"); pv.add(await t.textContent("#prev .asPrevQ")); pvType.add((await t.textContent("#prev .asPrevH small")).split("·")[1]); await t.click("#prev button:has-text('Another one')"); }
 check(pv.size >= 4 && pvType.size === 1, "preview: the question's one problem type with new numbers (" + pv.size + " different)");
 check(!(await t.$("#prev button:has-text('Use only this problem')")), "no 'Use only this problem' on a fresh question");
 await t.click("#prev button:has-text('Close')");
 await t.screenshot({ path: OUT + "/test-1-builder.png", fullPage: true });
-await t.click(".asFoot button:has-text('Assign it')");
+await t.click(".asFootBtns button:has-text('Assign it')");
 await t.waitForTimeout(2500);
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
 const get = async (path) => { const j = await fetch(EMU + "/" + path, { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };
@@ -125,8 +125,8 @@ check(benRows[kf] && flat(benRows[kf].t).includes(flat(itB.q).slice(0, 25)) && /
 check(benRows[kf] && !benRows[kf].count, "no Count it on a fresh problem");
 await t.screenshot({ path: OUT + "/test-3-results.png", fullPage: true });
 // --- corrections ---
-await t.click("button:has-text('Start test corrections')"); await t.waitForSelector(".asFoot button:has-text('Assign it')", { timeout: 10000 });
-await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(2500);
+await t.click("button:has-text('Start test corrections')"); await t.waitForSelector(".asFootBtns button:has-text('Assign it')", { timeout: 10000 });
+await t.click(".asFootBtns button:has-text('Assign it')"); await t.waitForTimeout(2500);
 const idx2 = (await get("teacher/" + uid + "/asg/index")).list, fix = idx2.find((x) => x.code && x.code !== code);
 check(!!fix, "corrections assigned with code " + (fix && fix.code));
 check((await get("teacher/" + uid + "/asg/a_" + ent0.id)).status === "closed" && (await get("asg/" + code)).status === "closed", "assigning the corrections closed the test");
@@ -171,7 +171,7 @@ await benFix.screenshot({ path: OUT + "/test-4-corrections.png" });
 // ---- Dec 10 (#15 Phase 2): the teacher sends the question back; Ben redoes it; his points stay ----
 {
   const fixDef = await get("teacher/" + uid + "/asg/a_" + fix.id);
-  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(2500);
+  await t.goto(BASE + "/assign.html?emu&pack=calera"); await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(2500);
   await t.click(".asCard:has-text('" + fixDef.title + "')"); await t.waitForTimeout(2500);
   await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);
   const g0 = (await t.textContent("tr:has(td.asNm:has-text('Ben S.')) td.asG").catch(() => "")).trim();

@@ -40,10 +40,10 @@ const uid = await t.evaluate(async (email) => {
     return cr.user.uid;
 }, email);
 await t.goto(BASE + "/assign.html?emu&pack=calera");
-await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
+await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(1500);
 
 // --- the test: Q1 10 points, Q2 a 5-point bonus ---
-await t.click("#newBtn");
+await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')");   // Dec 11: the list has its own New button; the builder opens on Skills
 await t.selectOption(".asWho select", "7th");
 await t.click(".asKind:has-text('Test')");
 { const w = t.locator("label:has-text('show their work') input"); if (await w.count() && await w.isChecked()) await w.uncheck(); }
@@ -53,22 +53,22 @@ await t.click(".asBRight .asStd:has-text('7.4') button:has-text('Add')");
 const row = (j) => ".asSk >> nth=" + j;
 async function pinMC(j) {
     if ((await t.getAttribute(row(j) + " >> .asQOpen", "aria-expanded")) !== "true") await t.click(row(j) + " >> .asQOpen");
-    await t.click(row(j) + " >> button:has-text('Preview')");
+    await t.click(row(j) + " >> button.asQPv");
     for (let x = 0; x < 40 && !(await t.$("#prev .asPrevCh")); x++) await t.click("#prev button:has-text('Another one')");
     await t.click("#prev button:has-text('Use only this problem')"); await t.waitForTimeout(300);
 }
 await pinMC(0);
 const p0 = t.locator(row(0) + " >> .asMini:has-text('Points') input"); await p0.fill("10"); await p0.press("Tab"); await t.waitForTimeout(300);
-await t.click(row(0) + " >> button:has-text('+ Like this')"); await t.waitForTimeout(500);
+await t.click(row(0) + " >> button.asLikeB"); await t.waitForTimeout(500);
 await pinMC(1);
 const p1 = t.locator(row(1) + " >> .asMini:has-text('Points') input"); await p1.fill("5"); await p1.press("Tab"); await t.waitForTimeout(300);
-check(!(await t.isDisabled(".asFoot button:has-text('Assign it')")), "Assign it works with a regular question");
+check(!(await t.isDisabled(".asFootBtns button:has-text('Assign it')")), "Assign it works with a regular question");
 await t.check(row(1) + " >> .asBonus input"); await t.waitForTimeout(400);
 const bt = await txt(t, "#out");
 check(/Total points: 10 \+ 5 bonus/.test(bt), "the builder says Total points: 10 + 5 bonus");
 check(/\+5 bonus/.test(bt), "the bonus question is tagged +5 bonus");
 await t.screenshot({ path: OUT + "/bonus-1-builder.png", fullPage: true });
-await t.click(".asFoot button:has-text('Assign it')"); await t.waitForTimeout(2500);
+await t.click(".asFootBtns button:has-text('Assign it')"); await t.waitForTimeout(2500);
 const idx = (await get("teacher/" + uid + "/asg/index")).list, meta = idx[idx.length - 1], acode = meta.code;
 const def = await get("teacher/" + uid + "/asg/a_" + meta.id);
 check(def.skills.length === 2 && +def.skills[0].w === 10 && !def.skills[0].bx && +def.skills[1].w === 5 && def.skills[1].bx === 1, "saved: Q1 10 points, Q2 a 5-point bonus");
