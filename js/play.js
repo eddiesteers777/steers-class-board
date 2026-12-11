@@ -187,7 +187,7 @@ async function join(code) {
             if (ST.room) { ST.roomGone = true; draw(); return; }
             // Not a game: it may be an assignment code (do.html), so one join page works for both.
             stopAll(); getDoc(doc(db, "asg", code)).then((a) => a.exists(), () => false).then((isAsg) => {
-                if (isAsg) { location.replace("do.html?c=" + code); return; }
+                if (isAsg) { try { sessionStorage.setItem("anchorboard-do-typed", code); } catch (e) { /* ok */ } location.replace("do.html?c=" + code); return; }   // Dec 11: typed here, so a test doesn't ask again
                 ST.err = "No game has that code. Check the board."; ST.step = "code"; ST.code = ""; draw();
             });
             return;
