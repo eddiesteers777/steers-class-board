@@ -27,7 +27,7 @@
 ========================================== */
 import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
-import * as PC from "./pushCore.js?v=13";
+import * as PC from "./pushCore.js?v=14";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
 

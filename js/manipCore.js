@@ -20,6 +20,7 @@
                                     constant, linear or not; match a story to its graph (8.F.3, 8.F.5)
      cmp       Compare functions    two functions shown different ways (table, graph, equation, words); which has the
                                     greater rate of change and starting value, and where they meet (8.F.2, 8.F.4)
+     sol       3D solids            turn a cube, prism, pyramid, cylinder, cone or sphere and slice it; name the cross section (7.G.3); the model is js/solidCore.js
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
      circ      Circle lab           roll a circle out to see C = πd; cut it into wedges that make a near rectangle, A = πr² (7.G.4)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
@@ -31,8 +32,9 @@
    Original Anchor Board tools; the ideas (balance, spinner, counters…) are classroom staples.
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
+import { solDefault, cleanSol, solChip } from "./solidCore.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "circ", "ratio", "story", "cmp", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -1674,8 +1676,8 @@ function cleanCmp(o) {
     };
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, sol: solDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, sol: cleanSol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1698,6 +1700,7 @@ export function mtChip(k, T) {
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
+    if (k === "sol") return { v: solChip(s), tone: s.name ? "green" : "" };
     if (k === "circ") return { v: circChip(s), tone: s.s >= circN(s) ? "green" : "" };
     if (k === "cmp") return { v: cmpChip(s) };
     if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };

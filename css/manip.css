@@ -1021,3 +1021,27 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 @container (max-width:22em){.cf-cards{grid-template-columns:minmax(0,1fr)}}
 .cf-g .tk{font-size:12.5px}.cf-g .axl{font-size:14px}.cf-g .cf-ln{stroke-width:3.2}.cf-g .cf-dot{r:4}
 .cf-og .tk{font-size:10.5px}
+
+/* ================= 3D solids (js/solidPanel.js) ================= */
+.sl-q{font-size:.95em;line-height:1.3;text-align:left;padding:.2em 0 .1em}
+.sl-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:.8em;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,var(--mt-fill2),transparent 72%);border:.06em solid var(--mt-line)}
+.sl-cv{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
+.sl-cv:active{cursor:grabbing}
+.sl-tip{position:absolute;left:.7em;bottom:.55em;font-size:.56em;font-weight:650;opacity:.62;pointer-events:none;transition:opacity .4s}
+.sl-tip.off{opacity:0}
+.sl-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:1em;text-align:center;font-size:.7em;opacity:.8}
+.sl-flat{display:flex;align-items:center;gap:.6em;padding:.35em .6em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line)}
+.sl-fsvg{flex:0 0 auto;width:42%;max-width:12em}
+.sl-cut{fill:color-mix(in srgb,var(--mt-amber) 34%,transparent);stroke:var(--mt-amber);stroke-width:2.4;stroke-linejoin:round}
+.sl-none{font-size:12px;opacity:.7}
+.sl-name{flex:1;margin:0;font-size:.8em;font-weight:750;line-height:1.25;opacity:.8}
+.sl-name.ok{color:var(--mt-green);opacity:1}
+.sl-fact{margin:0;font-size:.64em;line-height:1.4;opacity:.85}
+.sl-shapes .mt-b,.sl-cuts .mt-b{font-size:.6em!important}
+.sl-slide{display:flex;flex-direction:column;gap:.2em}
+.sl-range{width:100%;accent-color:var(--mt-amber);height:1.6em;margin:0;touch-action:none}
+.sl-size,.sl-vol{margin:0;font-size:.64em;line-height:1.4;opacity:.85}
+.sl-vol{opacity:1}.sl-vol b{color:var(--mt-green)}
+.sl-vf{font-weight:700}
+@container (max-width:30em){.mt-sol{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.sl-tip{transition:none}}

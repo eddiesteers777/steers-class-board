@@ -11,14 +11,14 @@
                         sent each. The right one first, then the rest, most common first.
      Follow-ups         after a check-in: try again for only the students who didn't get it, or Show Steps for them.
 ========================================== */
-import { MT_KEYS, cleanMt } from "./manipCore.js?v=23";
+import { MT_KEYS, cleanMt } from "./manipCore.js?v=24";
 
 /** The tools a teacher can send, in the order the picker lists them. */
 export const SEND_TOOLS = [
     ["calc", "Basic calculator"], ["sci", "Scientific calculator"], ["graph", "Graphing calculator"],
     ["balance", "Equation balance"], ["counters", "Integer counters"], ["line", "Line explorer"], ["xform", "Transformations"],
     ["pyth", "Pythagorean squares"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"],
-    ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"], ["chance", "Chance lab"],
+    ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["sol", "3D solids"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"], ["chance", "Chance lab"],
 ];
 export const TOOL_NAMES = Object.fromEntries(SEND_TOOLS);
 export const isTool = (k) => typeof k === "string" && MT_KEYS.includes(k) && !!TOOL_NAMES[k];
@@ -42,6 +42,7 @@ export function toolStart(k, T) {
     if (k === "counters" && clean.m === "expr") clean.s = 0;   // each student steps the tiles themselves
     if (k === "tape") clean.s = 0;   // each student works the steps themselves
     if (k === "vol") clean.s = 0;
+    if (k === "sol") clean.name = false;   // each student names the slice before it is shown
     if (k === "circ") { clean.s = 0; clean.open = false; }   // each student rolls, rearranges and works the steps themselves
     if (k === "ratio") { clean.rv = false; clean.pk = ""; }   // each student finds the unit rate and makes the call themselves
     if (k === "story") { clean.pk = -1; if (clean.m !== "match") clean.hg = true; }   // each student picks the graph, or sketches it before Play draws it
