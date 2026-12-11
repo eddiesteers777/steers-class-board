@@ -29,7 +29,7 @@ import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
 import * as E from "./extTest.js?v=4";   // Dec 10: a test given in another app (Magma Math and the like)
-import { mountPaper } from "./paperPanel.js?v=5";   // Dec 10: a paper test printed here and scanned back in
+import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
@@ -227,7 +227,7 @@ export async function mountAssign() {
         bar.append(sq);
         const inTerm = typeof S.term === "number" && TERMS.length > 0;
         if (inTerm) { const fb = icoBtn("folder", "New folder", () => { S.newFold = !S.newFold; draw(); const i = $("out").querySelector(".asFoldNew input"); if (i) i.focus(); }); fb.classList.add("asToolIco"); fb.setAttribute("aria-pressed", String(!!S.newFold)); bar.append(fb); }
-        const nb = btn("btn go asNewBtn", null, () => startDraft()); nb.append(ico("plus"), document.createTextNode("New"), el("span", "asNewW", " assignment")); nb.setAttribute("aria-label", "New assignment"); bar.append(nb);
+        const nb = btn("btn go asNewBtn", null, () => startDraft()); { const t = el("span", null, "New"); t.append(el("span", "asNewW", " assignment")); nb.append(ico("plus"), t); } nb.setAttribute("aria-label", "New assignment"); bar.append(nb);
         out.append(bar);
         if (inTerm && S.newFold) {
             const f = el("form", "asFoldNew"), i = el("input"); i.placeholder = "Folder name, like: Unit 4 Slope"; i.maxLength = 60; i.setAttribute("aria-label", "Folder name");

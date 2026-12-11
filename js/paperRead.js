@@ -6,6 +6,7 @@
 ========================================== */
 import * as P from "./paperScan.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
+import * as T from "./paperTag.js?v=1";
 
 let det = null;
 const detector = () => det || (det = new AR.Detector({ dictionaryName: P.DICT, maxHammingDistance: 2 }));
@@ -173,3 +174,39 @@ export const WHY = {
     code: "The squares along the bottom couldn't be read. Scan it again, or check nothing is written on them.",
     other: "This page is from a different test, or from an older print of this one.",
 };
+
+/**
+ * Read a week paper's code band (js/paperTag.js) on one picture, against the saved runs (work/tags). Returns
+ *   { ok: true, run, per, paper, name, spare, img }   (img: the band, straightened, for the teacher to see)
+ * or { ok: false, why: "nomarks" (no band: one more page of the paper before, or not a coded paper) | "test" (a paper
+ * test's page) | "bent" | "code" (a band that will not read: shown, never guessed) | "unknown" (a code from no saved print) }.
+ */
+export function readTag(src, runs) {
+    const M = findMarks(src, false), [L, R] = T.BAND.ids;
+    if (M.byId[P.MARK_IDS[2]] && M.byId[P.MARK_IDS[3]]) return { ok: false, why: "test" };
+    if (!M.byId[L] || !M.byId[R]) return { ok: false, why: "nomarks" };
+    const cor = T.bandCorners(), pairs = [];
+    [L, R].forEach((id) => M.byId[id].forEach((d, i) => pairs.push({ s: cor[id][i], d })));
+    const H = P.homography(pairs);
+    if (!H || P.fitError(H, pairs) > 0.04) return { ok: false, why: "bent" };
+    const g = grey(src, 2600), sx = g.k, s = (x, y) => { const p = P.apply(H, x, y); return g.at(p.x * sx, p.y * sx); };
+    const img = crop(src, H, -0.05, -0.05, T.BAND.w + 0.05, T.BAND.h + 0.05, 140);
+    const cells = T.bandCells(), tries = [[0, 0], [0, -0.02], [0, 0.02], [-0.03, 0], [0.03, 0], [0, -0.04], [0, 0.04]];
+    let seen = null;
+    for (const [dx, dy] of tries) {
+        const below = []; for (let x = 0.2; x < T.BAND.w; x += 0.5) below.push(s(x, T.BAND.h + 0.05));   // the paper just under the band
+        below.sort((a, b) => a - b);
+        const paper = Math.max(60, below[Math.floor(below.length * 0.75)]);
+        const darks = cells.map((c) => {
+            let v = 0, n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { v += s(c.x + dx + i * P.SQ * 0.15, c.y + dy + j * P.SQ * 0.15); n++; }
+            return Math.max(0, Math.min(1, 1 - v / n / paper));
+        });
+        const bits = P.stripBits(darks);
+        if (!bits || P.stripMargin(darks) < 0.08) continue;
+        const got = T.readBand(bits, runs);
+        if (!got.err) return Object.assign({ ok: true, img }, got);
+        if (got.err === "unknown") seen = got;
+    }
+    return { ok: false, why: seen ? "unknown" : "code", img };
+}
+
