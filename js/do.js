@@ -17,7 +17,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=41";
+import * as C from "./assignCore.js?v=42";
 import * as SN from "./sameName.js?v=1";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
@@ -567,7 +567,8 @@ function testCard() {
     // Dec 10 (test audit #11): moving to another question keeps the show-work rule (keep(..., "work"))
     order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); nav.append(b); });
     c.append(nav);
-    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + ((+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); if (it) qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); c.append(qc);
+    // Dec 11: a bonus question says so in its heading
+    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + (sk.bx ? " · Bonus · +" + (+sk.w || 1) + (+sk.w === 1 ? " point" : " points") : (+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); if (it) qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); c.append(qc);
     if (!it) return c;
     { const cb = calcEl(); if (cb) c.append(cb); }
     padFor(W.keyOf(k, items[k])); c.append(padBox(workOn() ? "Show your thinking (needed before you save)" : "Show your thinking"));
@@ -623,13 +624,15 @@ function resultBody(c) {
     else c.append(el("p", "dall", "Turned in. Nice work."));
     if ((ST.me.done || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
     if (!r) { c.append(el("p", "pnote", "Your teacher will share your results.")); return c; }
-    const sc = el("div", "dscore"); sc.append(ring(r.of ? r.pts / r.of : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));
+    // Dec 11: bonus points add on top (the score stops at 100%)
+    const bx = +r.bx || 0, sc = el("div", "dscore"); sc.append(ring(r.of ? Math.min(1, (r.pts + bx) / r.of) : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));
+    if (bx) sc.lastChild.append(el("span", "dbonus", "+ " + bx + " bonus " + (bx === 1 ? "point" : "points")));
     if (r.fix != null) sc.lastChild.append(el("span", "dfixline", "With corrections: " + C.pct(r.fix)));
     c.append(sc);
     if (r.later) c.append(el("p", "pnote", "The answers come out after the due date."));   // Dec 5: so they don't reach a later period first
     if (Array.isArray(r.q) && r.q.length) {
         const ol = el("ol", "dres");
-        r.q.forEach((x, j) => { const li = el("li", x.ok ? "ok" : "no"); li.append(el("b", null, x.ok ? "✓" : "✗"), mathEl("span", "dresq", x.q || "Question " + (j + 1))); const p = el("small"); p.append("You: "); p.append(V.mathText(x.y || "(blank)")); if (!x.ok && x.a) { p.append(" · Answer: "); p.append(V.mathText(x.a)); } li.append(p); ol.append(li); });
+        r.q.forEach((x, j) => { const li = el("li", x.ok ? "ok" : "no"); li.append(el("b", null, x.ok ? "✓" : "✗"), mathEl("span", "dresq", x.q || "Question " + (j + 1))); const p = el("small"); if (x.bx) p.append(el("strong", "dresbx", "Bonus · ")); p.append("You: "); p.append(V.mathText(x.y || "(blank)")); if (!x.ok && x.a) { p.append(" · Answer: "); p.append(V.mathText(x.a)); } li.append(p); ol.append(li); });
         c.append(ol);
     }
     return c;

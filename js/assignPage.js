@@ -11,10 +11,10 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=41";
+import * as C from "./assignCore.js?v=42";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=21";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=22";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -487,7 +487,7 @@ export async function mountAssign() {
         fb.append(btn("btn ghost", "Cancel", () => { S.draft = null; S.view = "list"; draw(); }), btn("btn ghost", "Save draft", () => saveDraft(false)));
         const extMiss = E.isExt(d) ? E.extProblemsMissing(d) : [];
         if (extMiss.length) est.textContent += " · question" + (extMiss.length > 1 ? "s " : " ") + extMiss.join(", ") + " need" + (extMiss.length > 1 ? "" : "s") + " a bank problem to print (switch it from fresh numbers)";
-        const go = btn("btn go", d.status === "open" ? "Save changes" : E.isExt(d) ? "Save it" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length) || !d.periods.length || (C.isPick(d) && !C.pickCount(d)) || extMiss.length > 0; fb.append(go);
+        const go = btn("btn go", d.status === "open" ? "Save changes" : E.isExt(d) ? "Save it" : "Assign it", () => saveDraft(true)); go.disabled = (C.isPaper(d) ? !paperReady(d) : !d.skills.length || (C.isTest(d.type) && !C.testTotal(d.skills))) || !d.periods.length || (C.isPick(d) && !C.pickCount(d)) || extMiss.length > 0; fb.append(go);
         foot.append(fb); wrap.append(foot);
         if (S.err) wrap.append(el("p", "asErr", S.err));
         out.append(wrap);
@@ -674,7 +674,7 @@ export async function mountAssign() {
                 const fresh = (sk.gen || []).length && sk.pin < 0 && (sk.mix === "fresh" || !sk.pool.length);
                 const lvs = sk.pin >= 0 || fresh ? "" : [1, 2, 3].filter((n) => sk.pool.some((x) => x.lvl === n)).map((n) => "L" + n).join(" ");
                 const txt = el("span", "asQTxt"), tags = el("span", "asQTags");
-                tags.append(el("span", "asQTag", (sk.w || 1) + " pts"), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : fresh ? "✦ Fresh numbers" : "Bank · " + sk.pool.length + (lvs ? " · " + lvs : "")));
+                tags.append(C.isTest(d.type) && C.isBonus(sk) ? el("span", "asQTag asQBonus", "+" + (sk.w || 1) + " bonus") : el("span", "asQTag", (sk.w || 1) + " pts"), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : fresh ? "✦ Fresh numbers" : "Bank · " + sk.pool.length + (lvs ? " · " + lvs : "")));
                 if (repeat) tags.append(el("span", "asQTag warn", "may repeat"));
                 txt.append(el("span", "asQName", skillName(d, sk)), tags);
                 open.append(el("b", "asQNum", "Q" + (k + 1)), txt);
@@ -715,7 +715,12 @@ export async function mountAssign() {
                 sel.onchange = () => { sk.mix = sel.value; draw(); }; l.append(sel); ctl.append(l);
             }
             if (d.type === "practice") ctl.append(mini("Need", sk.need || d.opts.need, 1, 10, (v) => { sk.need = v; }));
-            if (C.isTest(d.type)) ctl.append(mini("Points", sk.w || 1, 1, 100, (v) => { sk.w = v; }));
+            if (C.isTest(d.type)) {
+                ctl.append(mini("Points", sk.w || 1, 1, 100, (v) => { sk.w = v; }));
+                // Dec 11 (Eddie): a bonus question adds its points when it's right and never counts against the total
+                const bl = el("label", "asMini asBonus"), bc = el("input"); bc.type = "checkbox"; bc.checked = C.isBonus(sk);
+                bc.onchange = () => { if (bc.checked) sk.bx = 1; else delete sk.bx; draw(); }; bl.append(bc, el("span", null, "Bonus")); bl.title = "A right answer adds these points; a wrong or blank one costs nothing. The score stops at 100%."; ctl.append(bl);
+            }
             else ctl.append(mini("Weight", sk.w || 1, 1, 5, (v) => { sk.w = v; }));
             ctl.append(btn("btn ghost sm", "Preview", () => preview(sk, k)));
             if (k > 0) { const up = btn("btn ghost sm", "↑", () => { d.skills.splice(k - 1, 0, d.skills.splice(k, 1)[0]); draw(); }); up.setAttribute("aria-label", "Move up"); ctl.append(up); }
@@ -728,7 +733,8 @@ export async function mountAssign() {
             qList.append(r);
         });
         inn.append(qList);
-        if (testQ && d.skills.length) { const tot = el("p", "asQTot"); tot.append(el("b", null, "Total points: " + d.skills.reduce((s2, x) => s2 + (+x.w || 1), 0)), document.createTextNode(" · About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " question" : " questions"))); inn.append(tot); }
+        if (testQ && d.skills.length && !C.testTotal(d.skills)) inn.append(el("p", "asWarn", "Every question is a bonus question. Make at least one a regular question."));
+        if (testQ && d.skills.length) { const tot = el("p", "asQTot"); const bxT = C.bonusTotal(d.skills); tot.append(el("b", null, "Total points: " + C.testTotal(d.skills) + (bxT ? " + " + bxT + " bonus" : "")), document.createTextNode(" · About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " question" : " questions"))); inn.append(tot); }
         return { pick, inn };
     }
     /** Dec 9: which levels a bank question draws from (L1 on-ramp, L2 on level, L3 stretch), like DeltaMath's problem
@@ -1056,13 +1062,13 @@ export async function mountAssign() {
         const wrap = el("div", "asExtWrap"), t = el("table", "asExtGrid"), hr = el("tr");
         hr.append(el("th", "asExtName", "Student")); for (let k = 0; k < nQ; k++) { const th = el("th", null, String(k + 1)); th.title = skillName(d, d.skills[k]); hr.append(th); } hr.append(el("th", null, "%"));
         const thead = el("thead"); thead.append(hr); t.append(thead);
-        const tb = el("tbody"), wts = d.skills.map((sk) => +sk.w || 1), tot = wts.reduce((a, b) => a + b, 0) || 1, SYM = { 1: "✓", 0: "✗" }, LBL = { 1: "right", 0: "missed" };
+        const tb = el("tbody"), wts = d.skills.map((sk) => +sk.w || 1), tot = (C.isTest(d.type) ? C.testTotal(d.skills) : wts.reduce((a, b) => a + b, 0)) || 1, SYM = { 1: "✓", 0: "✗" }, LBL = { 1: "right", 0: "missed" };
         names.forEach((n, i) => {
             if (opts.hide && opts.hide(i)) return;   // Dec 10: a student not picked for this assignment
             const row = X.grid[i], tr = el("tr"), nm = el("th", "asExtName", S.anon ? "Student " + (i + 1) : n); nm.scope = "row"; tr.append(nm);
             row.forEach((v, k) => { const fl = opts.flag ? opts.flag(i, k) : false, td = el("td"), b = btn("asExtC", fl ? "?" : v == null ? "–" : SYM[v], () => { row[k] = v == null ? 1 : v === 1 ? 0 : null; if (opts.tap) opts.tap(i, k, row[k]); draw(); });
                 b.dataset.v = fl ? "?" : v == null ? "" : String(v); b.setAttribute("aria-label", (S.anon ? "Student " + (i + 1) : n) + ", question " + (k + 1) + ": " + (fl ? "needs a look" : v == null ? "not taken" : LBL[v])); td.append(b); tr.append(td); });
-            const any = row.some((v) => v != null), pc = row.reduce((s2, v, k) => s2 + (v === 1 ? wts[k] : 0), 0) / tot;
+            const any = row.some((v) => v != null), pc = Math.min(1, row.reduce((s2, v, k) => s2 + (v === 1 ? wts[k] : 0), 0) / tot);   // Dec 11: bonus questions add on top, at most 100%
             tr.append(el("td", "asExtPct", any ? Math.round(pc * 100) + "%" : ""));
             if (!any) tr.classList.add("blank");
             tb.append(tr);
