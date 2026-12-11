@@ -111,6 +111,7 @@ service cloud.firestore {
     //                       writes it, only while the assignment is open (and before the due time when it locks),
     //                       only these fields, and never again once a quiz or test is turned in.
     //   asg/{code}/r/{who}  a quiz or test result the teacher released. Only the teacher writes it.
+    //   asg/{code}/a/{per|ni} one student's accommodations (Dec 11). Only the teacher writes it; only that student reads it.
     // The teacher who made the assignment can read everything in it and delete it.
     match /asg/{code} {
       function asg() { return get(/databases/$(database)/documents/asg/$(code)).data; }
@@ -130,7 +131,7 @@ service cloud.firestore {
         allow list, delete: if asgOwner();
         allow create, update: if signedIn() && request.auth.uid == who && asgOpen()
           && (resource == null || resource.data.get('done', false) != true)
-          && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub', 'pin'])
+          && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub', 'pin', 't0', 'sv', 'tm'])
           && request.resource.data.per is string && request.resource.data.per.size() <= 12
           && request.resource.data.ni is int && request.resource.data.ni >= -1 && request.resource.data.ni < 80
           && (!('nm' in request.resource.data) || (request.resource.data.nm is string && request.resource.data.nm.size() <= 24))
@@ -138,7 +139,26 @@ service cloud.firestore {
           && (!('ans' in request.resource.data) || (request.resource.data.ans is map && request.resource.data.ans.size() <= 60))
           && (!('done' in request.resource.data) || request.resource.data.done is bool)
           // Dec 11 (test audit #1): the student code they typed. Only the teacher's page checks it (js/stuCodes.js).
-          && (!('pin' in request.resource.data) || (request.resource.data.pin is string && request.resource.data.pin.size() <= 8));
+          && (!('pin' in request.resource.data) || (request.resource.data.pin is string && request.resource.data.pin.size() <= 8))
+          // Dec 11 (Eddie: a time limit on quizzes and tests): t0 is when this student's clock started, the server's own
+          // time, set once and never changed. sv is the server's time on a write (so the page knows how far off the
+          // Chromebook's clock is). tm: time paused (breaks, the teacher's pause), breaks taken, over time.
+          && (!('t0' in request.resource.data) || request.resource.data.t0 == request.time
+              || (resource != null && 't0' in resource.data && request.resource.data.t0 == resource.data.t0))
+          && (resource == null || !('t0' in resource.data) || ('t0' in request.resource.data && request.resource.data.t0 == resource.data.t0))
+          && (!('sv' in request.resource.data) || request.resource.data.sv == request.time
+              || (resource != null && 'sv' in resource.data && request.resource.data.sv == resource.data.sv))
+          && (!('tm' in request.resource.data) || (request.resource.data.tm is map && request.resource.data.tm.size() <= 6));
+      }
+      // Dec 11: one student's accommodations on this quiz or test (js/accom.js), at {period}|{roster number}. Only the
+      // teacher writes them; only the Chromebook whose own entry is that period and roster number can read them, so
+      // classmates never see who has what.
+      match /a/{key} {
+        allow get: if signedIn() && (asgOwner()
+          || (exists(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid))
+              && key == get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.per + '|'
+                 + string(get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.ni)));
+        allow list, write: if asgOwner();
       }
       match /r/{who} {
         allow get: if signedIn() && (request.auth.uid == who || asgOwner());

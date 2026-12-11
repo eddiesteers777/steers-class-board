@@ -352,3 +352,64 @@ body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
   border-radius:999px;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:.82rem;box-shadow:0 6px 18px rgba(8,27,69,.35);cursor:pointer}
 .dmore svg{width:16px;height:16px}
 .dmore[hidden]{display:none}
+
+/* ---------- Dec 11 (Eddie): a quiz or test's time limit (js/do.js clockEl) and accommodations ----------
+   A quiet clock in the glass bar beside Turn in: a ring that empties, the time, and "Left". Amber at 5 minutes, red at
+   1 minute. Tap it to hide it (or, with Breaks, for a small menu). Notes and the menu float under it on the page. */
+.dclock{position:relative;flex:none;display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:5px 14px 5px 7px;border-radius:999px;
+  background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.28);color:#fff;font:inherit;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:background .25s,border-color .25s}
+.dclock:hover{border-color:rgba(255,255,255,.5)}
+.dclock:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.dclock .dcring{width:32px;height:32px;flex:none;transform:rotate(-90deg)}
+.dclock .dcring circle{fill:none;stroke-width:3.4}
+.dclock .dcring .tr{stroke:rgba(255,255,255,.18)}
+.dclock .dcring .fg{stroke:#7FAEDD;stroke-linecap:round;transition:stroke-dashoffset .4s linear}
+.dclock .dcico{display:none;width:22px;height:22px;flex:none}
+.dclock .dct{display:flex;flex-direction:column;line-height:1.05;text-align:left}
+.dclock .dct b{font-size:1.12rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap}
+.dclock .dct small{font-size:.68rem;font-weight:700;color:rgba(226,236,255,.72);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.dclock .dct small:empty{display:none}
+.dclock.warn{border-color:rgba(242,179,61,.75);background:rgba(242,179,61,.14)}
+.dclock.warn .dcring .fg{stroke:var(--amber)}.dclock.warn .dct b{color:#FFD88A}
+.dclock.last{border-color:rgba(255,150,150,.75);background:rgba(239,68,68,.16)}
+.dclock.last .dcring .fg{stroke:#FF8A8A}.dclock.last .dct b{color:#FFC2C2}
+.dclock.off{padding:5px 14px 5px 10px;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.22)}
+.dclock.off .dcring{display:none}.dclock.off .dcico{display:block}
+.dclock.off .dct b{font-size:.95rem;font-weight:700;color:#fff}
+.dtip,.dcmenu{position:fixed;z-index:45;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));background-color:rgba(12,28,66,.9);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:0 14px 34px rgba(2,8,26,.38)}
+.dtip{display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:9px 14px;border-radius:14px;border:1px solid rgba(242,179,61,.6);font-weight:700;font-size:.92rem;animation:dtipIn .25s ease-out}
+.dtip svg{width:18px;height:18px;flex:none;color:var(--amber)}
+.dtip.last{border-color:rgba(255,138,138,.7)}.dtip.last svg{color:#FF8A8A}
+@keyframes dtipIn{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+.dcmenu{min-width:250px;max-width:calc(100vw - 24px);padding:8px;border-radius:16px;border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;gap:4px}
+.dcmenu .dcmi{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 12px;border-radius:12px;border:0;background:transparent;color:#fff;font:inherit;font-weight:700;font-size:.98rem;text-align:left;cursor:pointer}
+.dcmenu .dcmi:hover,.dcmenu .dcmi:focus-visible{background:rgba(255,255,255,.12);outline:none}
+.dcmenu .dcmi span{display:flex;flex-direction:column}
+.dcmenu svg{width:20px;height:20px;flex:none;color:#B9D3EE}
+.dcmenu small{font-weight:600;font-size:.78rem;color:rgba(226,236,255,.72)}
+/* On a break: the test is hidden behind this card and the clock is stopped */
+.dbrk{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgba(8,27,69,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.dbrkbox{width:min(460px,100%);text-align:center;padding:30px 28px;border-radius:24px;color:#fff;
+  background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));background-color:rgba(12,28,66,.6);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 24px 60px rgba(2,8,26,.4)}
+.dbrkico{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:rgba(127,174,221,.2);color:#B9D3EE}
+.dbrkico svg{width:32px;height:32px}
+.dbrkbox h2{margin:0 0 6px;font-size:1.6rem;color:#fff}
+.dbrkbox p{margin:0 0 6px;color:rgba(226,236,255,.85);font-size:1rem;line-height:1.5}
+.dbrkbox .dbrkbig{font-size:2.4rem;font-weight:800;font-variant-numeric:tabular-nums;margin:14px 0 0;color:#fff;line-height:1.1}
+.dbrkbox .dbrksm{font-size:.85rem;margin:2px 0 18px}
+.dbrkbox .pbtn{min-height:48px;padding:10px 26px}
+/* Bigger text (accommodation): the problem, its choices and the answer box */
+.dfocus.dbig .dqt{font-size:1.5rem!important;line-height:1.5!important}
+.dfocus.dbig .pachoices button,.dfocus.dbig .pachoices label,.dfocus.dbig .pabox input{font-size:1.25rem}
+/* Read aloud (accommodation): the speaker button is big and says what it does */
+.dfocus.dra .ra-say{width:auto;height:auto;min-height:44px;padding:6px 14px 6px 10px;border-radius:999px;gap:8px;display:inline-flex;align-items:center}
+.dfocus.dra .ra-say::after{content:"Read it to me";font-weight:700;font-size:.95rem;white-space:nowrap}
+@media (max-width:699px){
+  .dclock{order:2;min-height:40px;padding:3px 12px 3px 5px;gap:7px}
+  .dclock .dcring{width:28px;height:28px}
+  .dclock .dct small{display:none}
+  .dclock .dct b{font-size:1.02rem}
+  .dfocus.dbig .dqt{font-size:1.3rem!important}
+}
+@media (prefers-reduced-motion:reduce){.dclock,.dclock .dcring .fg{transition:none}.dtip{animation:none}}

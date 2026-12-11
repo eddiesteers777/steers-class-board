@@ -93,6 +93,9 @@ export const liveFor = (pub, per) => {
 export const livePaced = (l, j) => !l || !l.pace || j < l.pace;
 export const CALCS = [{ v: "", label: "No calculator" }, { v: "basic", label: "Basic calculator" }, { v: "sci", label: "Scientific calculator" }];
 export const calcOf = (o) => (o && (o.calc === "basic" || o.calc === "sci") ? o.calc : "");
+/** Dec 11: a quiz or test's time limit in minutes (0 = no limit). */
+export const TIME_LIMITS = [0, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90];
+export const timeLimit = (o) => { const m = Math.round(+(o && o.tl) || 0); return m > 0 && m <= 240 ? m : 0; };
 export const WORK_NEW = { work: true };                            // spec 3.4/3.5: Show work on for new assignments (Magma's default)
 export const PAPER_NEW = { fixNeed: 4, fixAdd: 2, back: 0.5 };     // spec 3.4: Correction Required 4, Add 2, Credit Back 50%
 export const MAX_LOG = 600;        // attempts kept per student entry (the rules allow no more)
@@ -254,7 +257,9 @@ export function publicDoc(def, names, owner) {
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
         due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp || isPick(def)),
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
-            pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "" },
+            pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "",
+            // Dec 11 (Eddie): a quiz or test's time limit in minutes (0 = none) and what happens when it runs out
+            tl: isTest(def.type) ? timeLimit(o) : 0, te: isTest(def.type) && timeLimit(o) && o.tlEnd === "go" ? "go" : "turn" },
         rel: isTest(def.type) ? (def.rel || "none") : "", live: liveClean(def.live),
         skills: (def.skills || []).map((sk) => skillPub(def, sk, keyed)),
         fix: def.type === "fix" ? (ahead ? { auto: 1, test: def.fix.test || "" } : noAnswers(def.fix || {})) : null,
