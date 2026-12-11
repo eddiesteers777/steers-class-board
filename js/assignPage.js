@@ -177,7 +177,7 @@ export async function mountAssign() {
         $("newBtn").hidden = S.view === "build";
         const out = $("out"); out.textContent = "";
         if (D.index == null) { out.append(skel()); return; }
-        privSweep();
+        privSweep(); whoSweep();
         if (S.view === "build") return build(out);
         if (S.view === "results" && S.id) return results(out);
         if (S.view === "table") return table(out);
@@ -555,6 +555,7 @@ export async function mountAssign() {
        everyone in the periods or only the students picked by name. Students not picked never see their name on the
        join page, so they can't open it; a paper test prints only for the picked students. */
     function pickBox(d) {
+        if (d.type === "fix" && !C.isPaper(d) && C.isPick(d)) return el("p", "asNote", "For the " + C.pickCount(d) + " students picked on the test, the same as the test.");   // Dec 11
         if (d.only || d.grp || (d.type === "fix" && !C.isPaper(d))) return null;
         const on = C.isPick(d), box = el("div", "asPickF");
         const mode = pick("Who gets it", [{ v: "all", label: "Everyone in the periods" }, { v: "pick", label: "Only the students I pick" }], on ? "pick" : "all", (v) => { if (v === "pick") d.pick = d.pick && typeof d.pick === "object" ? d.pick : {}; else delete d.pick; draw(); });
@@ -1781,7 +1782,7 @@ export async function mountAssign() {
        each student (only the questions they missed, with the key in their own asg/{code}/r/{guest}) once they turn it in. */
     async function makeFixAhead(d) {
         const f = { id: uidOf(), at: Date.now(), title: (d.title.trim() || autoTitle(d)) + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "open", opened: Date.now(), fix: { who: {}, test: d.id, auto: 1 }, fixOf: d.id };
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "open", opened: Date.now(), fix: { who: {}, test: d.id, auto: 1 }, fixOf: d.id, ...sameWho(d) };
         f.code = await freeCode();
         const clean = JSON.parse(JSON.stringify(f));
         await store.save("asg/a_" + f.id, clean); D.defs.set(f.id, clean); await saveIndex(clean);
@@ -1835,6 +1836,20 @@ export async function mountAssign() {
         if (grew) f.fix.pv = pv;
         return grew;
     }
+    /* Dec 11 (Eddie: a test for 4 students in 2nd period; its corrections showed the whole class): corrections are for the
+       same students as their test. sameWho copies the test's picked students (pick) or make-up student (only). */
+    const sameWho = (t) => Object.assign({}, C.isPick(t) ? { pick: JSON.parse(JSON.stringify(t.pick)) } : {}, t && t.only ? { only: JSON.parse(JSON.stringify(t.only)) } : {});
+    const whoFixed = new Set();
+    /** Corrections made before this fix: give them their test's students (once each), and publish the class list again. */
+    function whoSweep() {
+        (D.index || []).forEach((m) => { if (!m || m.type !== "fix" || m.del || whoFixed.has(m.id)) return;
+            const f = def(m.id); if (!f || f.del || !f.fixOf || C.isPaper(f)) return;
+            const t = def(f.fixOf); if (!t) return;
+            whoFixed.add(m.id);
+            const w = sameWho(t); if (!Object.keys(w).length || (w.pick && f.pick) || (w.only && f.only)) return;
+            Object.assign(f, w); saveDef(f);
+        });
+    }
     /** Every corrections assignment (open, closed or archived) not yet moved off the public doc: load it and watch its
         entries, so syncNow sends each student's own doc and then publishes the public doc without scores (privMove). */
     function privSweep() {
@@ -1876,7 +1891,7 @@ export async function mountAssign() {
             const cp = JSON.parse(JSON.stringify(old)); cp.fix = Object.assign({}, cp.fix, { who }); S.draft = cp; S.view = "build"; draw(); window.scrollTo(0, 0); } return; }
         if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Each missed question asks for 4 right, starting with the exact problem they missed, and half of what they fix (you can change both) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id, priv: 1 };   // priv: scores go to each student's own doc (#10)
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id, priv: 1, ...sameWho(d) };   // priv: scores go to each student's own doc (#10)
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
     }
     /* Dec 6 (Eddie's audit: a Test vanished and Delete showed no question). The browser's own confirm() box can be
