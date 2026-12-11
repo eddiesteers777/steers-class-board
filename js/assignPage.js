@@ -78,7 +78,8 @@ export async function mountAssign() {
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
-    const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && o.contains(a) && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
+    /* Dec 11 (Eddie: "the Type box goes away before I pick"): an open dropdown counts as typing too, so a background redraw waits for it. */
+    const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && o.contains(a) && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
     let dragOn = null, dragHeld = false;   // Dec 11: a card being dragged to a folder; redraws wait until it's dropped
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } if (dragOn) { dragHeld = true; return; } held = false; draw(); }, 60); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
@@ -178,7 +179,23 @@ export async function mountAssign() {
     [...$("views").children].forEach((b) => { b.onclick = () => { S.view = b.dataset.v; S.id = ""; draw(); }; });
     $("newBtn").onclick = () => startDraft();
 
+    /* Dec 11 (Eddie: "the side panel jumps to the top while I scroll"): a redraw rebuilds the page, so the standards list
+       and the page itself lost their place. Same screen: put both scroll spots back. */
+    let lastScreen = "";
     function draw() {
+        const out = $("out"), scr = S.view + "|" + (S.id || "") + "|" + (S.draft ? "d" : ""), same = scr === lastScreen;
+        const lists = same ? [...out.querySelectorAll(".asStdList")].map((e) => e.scrollTop) : [], wy = window.scrollY;
+        if (same) out.style.minHeight = out.offsetHeight + "px";   // the page keeps its height while it is rebuilt
+        lastScreen = scr;
+        try { draw0(); } finally {
+            if (same) {
+                out.querySelectorAll(".asStdList").forEach((e, i) => { if (lists[i]) e.scrollTop = lists[i]; });
+                if (Math.abs(window.scrollY - wy) > 1) window.scrollTo(0, wy);
+                out.style.minHeight = "";
+            }
+        }
+    }
+    function draw0() {
         [...$("views").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === (["table", "last"].includes(S.view) ? S.view : "list"))));
         $("newBtn").hidden = S.view !== "table" && S.view !== "last";   // Dec 11: the list has its own New assignment button
         // Dec 11: an assignment and the builder open as their own screen; the Students top and the views step aside
@@ -1012,6 +1029,9 @@ export async function mountAssign() {
             // corrections (which carry the key and the fresh-number templates) are open.
             if (clean.type === "fix" && clean.fixOf && clean.status === "open" && !C.fixAhead(clean)) { const t = D.defs.get(clean.fixOf); if (t && (t.fixId !== clean.id || t.status === "open")) { t.fixId = clean.id; const was = t.status; if (was === "open") t.status = "closed"; await saveDef(t); if (was === "open") syncNow(t.id); } }
             status(demo ? "Sample data" : "Live", "ok");
+            /* Dec 11 (Eddie: a question changed to Bonus on a given test still came up in corrections): saving changes to a
+               given test now re-runs its corrections, grades and results at once, not at the next student's answer. */
+            if (d.status !== "draft" && C.isTest(d.type)) syncSoon(d.id, true);
             S.draft = null; S.view = d.status === "draft" ? "list" : "results"; S.id = d.id; draw(); window.scrollTo(0, 0);
         } catch (e) { S.err = e && e.code === "too-big" ? "Too many fresh-numbers questions for this many students. Switch a few questions back to Bank and assign again." : "Couldn't save (" + ((e && e.code) || "connection") + "). Try again."; status("Not saved", "bad"); draw(); }
     }
