@@ -170,8 +170,8 @@
 /* ---------- Dec 11 (Eddie: "I want the whiteboard to take up the majority of the screen"): whiteboard first ----------
    js/do.js frame(): .dfocus holds a glass bar (.dfbar), the problem panel (.dfside = .dfq, the problem, and .dfdock, the
    answer) and the board (.dfboard, the work pad). The page fills the window and never scrolls; only a long problem
-   scrolls inside its panel. body[data-lay] says where the panel sits: side (a column at the left), float (a card over the
-   board, like Live notes), band (a strip on top, the answer along the bottom). A phone always stacks. */
+   scrolls inside its panel. The panel floats over the board's top-left like Live notes (Eddie's pick, Dec 11) and hides to
+   one line. A phone stacks instead. */
 body.dfull{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 body.dfull .pbar{flex:none;padding:6px 14px}
 body.dfull .pbrand{font-size:1rem}
@@ -244,47 +244,38 @@ body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
 .dfboard{display:flex;min-height:0;min-width:0}
 .dfocus .dpad.dfpad{flex:1;height:auto;min-height:0;margin:0;border:0;border-radius:18px;box-shadow:0 8px 32px rgba(8,27,69,.3)}
 
-/* side (the default): the problem in a column at the left */
-body[data-lay=side] .pcard.dfocus{grid-template-columns:clamp(300px,27vw,420px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"bar bar" "side board"}
-
-/* float: the board fills; the problem is a card over its top-left that folds to a tab */
-body[data-lay=float] .pcard.dfocus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"bar" "board"}
-body[data-lay=float] .dfside{grid-area:board;z-index:5;align-self:start;justify-self:start;margin:12px;width:min(400px,36%);max-height:calc(100% - 96px);
+/* the problem card floats over the board's top-left (like Live notes) and hides to one line */
+.pcard.dfocus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"bar" "board"}
+.pcard.dfocus{--dfw:min(clamp(380px,27vw,520px),44%)}
+.dfocus .dfside{grid-area:board;z-index:5;align-self:start;justify-self:start;margin:12px;width:var(--dfw);max-height:calc(100% - 96px);
   box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14);border:1px solid rgba(8,27,69,.08)}
 .dffold{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:.85rem}
 .dffold svg{width:18px;height:18px}
 .dfside.folded .dfq>:not(.dq),.dfside.folded .dq>:not(.dqhead),.dfside.folded .dfdock{display:none}
 .dfside.folded .dfq{padding:8px 10px 8px 16px}
-body[data-lay=float] .dfside.folded{width:auto;max-width:calc(100% - 24px)}
+.dfocus .dfside.folded{width:auto;max-width:calc(100% - 24px)}
 .dfside.folded .dqn,.dffold{white-space:nowrap}
+/* on a wide screen the open card may run the board's full height (a graph and its choices fit) and the pen bar centres in
+   the space beside it, so the two never overlap */
+@media (min-width:1100px){
+  .dfocus .dfside{max-height:calc(100% - 24px)}
+  .dfocus .dfside:not(.folded)~.dfboard .padbar{left:calc(50% + (var(--dfw) + 12px) / 2)}
+}
 
-/* band: the problem across the top, the board in the middle, the answer along the bottom */
-body[data-lay=band] .pcard.dfocus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"bar" "q" "board" "dock"}
-body[data-lay=band] .dfside{display:contents}
-body[data-lay=band] .dfq{grid-area:q;max-height:30vh;flex-direction:row;align-items:flex-start;gap:12px 20px;background:#fff;border-radius:18px;box-shadow:0 8px 32px rgba(8,27,69,.3);padding:12px 18px}
-body[data-lay=band] .dfq>.dq{flex:1 1 auto;min-width:0}
-body[data-lay=band] .dftools{flex:none;flex-direction:column;align-items:flex-end}
-body[data-lay=band] .dfdock{grid-area:dock;flex-direction:row;align-items:center;gap:8px 14px;border:0;border-radius:18px;box-shadow:0 8px 32px rgba(8,27,69,.3);background:#fff;padding:10px 14px}
-body[data-lay=band] .dfdock .dform{flex:1;flex-direction:row;align-items:flex-end}
-body[data-lay=band] .dfdock .dform>.pbtn{width:auto;min-width:180px}
-body[data-lay=band] .dfdock .prow{flex:1}
-body[data-lay=band] .dfdock .pabox{flex:1 1 220px}
-body[data-lay=band] .dfdock .patab{flex:0 1 150px}
-
-/* a phone stacks every layout: bar, problem, board, answer */
+/* a phone stacks: bar, problem, board, answer */
 @media (max-width:699px){
   body.dfull .pbar{padding:4px 10px}
   body.dfull .pmain{padding:0 6px 6px}
-  body[data-lay] .pcard.dfocus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"bar" "q" "board" "dock";gap:6px}
-  body[data-lay] .dfside{display:contents}
-  body[data-lay] .dfq{grid-area:q;max-height:24vh;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(8,27,69,.3);padding:10px 12px;gap:8px}
-  body[data-lay] .dftools{flex-direction:row;align-items:flex-start}
-  body[data-lay] .dfdock{grid-area:dock;flex-direction:column;border:0;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(8,27,69,.3);padding:8px 10px}
-  body[data-lay] .dfdock .dform{flex-direction:row;align-items:flex-end}
-  body[data-lay] .dfdock .dform>.pbtn{width:auto;min-width:0;padding:8px 16px}
-  body[data-lay] .dfdock .pabox{flex:1 1 0;min-width:0}
-  body[data-lay] .dfdock .patab{flex:1 1 0}
-  body[data-lay] .dfdock .dform:has(.pachoices.mc){flex-direction:column;align-items:stretch}
+  body.dfull .pcard.dfocus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"bar" "q" "board" "dock";gap:6px}
+  body.dfull .dfside{display:contents}
+  body.dfull .dfq{grid-area:q;max-height:24vh;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(8,27,69,.3);padding:10px 12px;gap:8px}
+  body.dfull .dftools{flex-direction:row;align-items:flex-start}
+  body.dfull .dfdock{grid-area:dock;flex-direction:column;border:0;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(8,27,69,.3);padding:8px 10px}
+  body.dfull .dfdock .dform{flex-direction:row;align-items:flex-end}
+  body.dfull .dfdock .dform>.pbtn{width:auto;min-width:0;padding:8px 16px}
+  body.dfull .dfdock .pabox{flex:1 1 0;min-width:0}
+  body.dfull .dfdock .patab{flex:1 1 0}
+  body.dfull .dfdock .dform:has(.pachoices.mc){flex-direction:column;align-items:stretch}
   .dfbar{flex-wrap:wrap;gap:6px 10px;padding:6px 8px 6px 12px;border-radius:14px}
   .dftitle{flex:1 1 0;max-width:none}
   .dftitle .ddue{display:none}

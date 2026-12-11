@@ -86,10 +86,8 @@ const calcEl = () => { const k = C.calcOf(ST.A && ST.A.opts); return k ? calcBox
 /* Dec 11 (Eddie: "I want the whiteboard to take up the majority of the screen on all tests, quizzes, corrections"):
    a problem screen is whiteboard first. The page fills the window with no scrolling: a slim glass bar on top (what this is,
    the question numbers, Turn in), the problem and the answer in one panel, and the work pad across the rest.
-   LAY is how the panel sits: "side" (a column at the left, the default), "float" (a card over the board's top-left, like
-   Live notes) or "band" (a strip across the top, the answer along the bottom). ?lay= picks one for the preview.
-   A phone always stacks: bar, problem, board, answer. */
-const LAY = (() => { const v = new URLSearchParams(location.search).get("lay"); return v === "float" || v === "band" ? v : "side"; })();
+   The panel floats over the board's top-left like the Live notes problem card (Eddie picked it Dec 11) and hides to one
+   line so nothing covers the work. A phone stacks instead: bar, problem, board, answer. */
 const ICO = {
     back: '<path d="M15 5l-7 7 7 7"/>',
     calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 18.5h.01M12 18.5h.01"/>',
@@ -110,10 +108,9 @@ function frame(extra) {
 }
 /** The pad, as the board of the frame. prompt goes in the pad's corner tag. */
 function boardPad(f, prompt) { const p = padBox(prompt); p.classList.add("dfpad"); f.board.append(p); return p; }
-/** Float layout: the problem card folds to a tab so nothing covers the work. */
+/** The problem card hides to one line (the same words as Live notes) so nothing covers the work. */
 function foldBtn(f) {
-    if (LAY !== "float") return null;
-    const b = iBtn("dffold", ST.foldQ ? "open" : "fold", ST.foldQ ? "Show the problem" : "Fold", () => { ST.foldQ = !ST.foldQ; draw(); });
+    const b = iBtn("dffold", ST.foldQ ? "open" : "fold", ST.foldQ ? "Show problem" : "Hide", () => { ST.foldQ = !ST.foldQ; draw(); });
     b.setAttribute("aria-expanded", String(!ST.foldQ)); return b;
 }
 
@@ -218,7 +215,7 @@ function draw() {
     // The card slides in when the screen changes, not every time an answer is checked or saved.
     const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
-    document.body.classList.toggle("dfull", isFull()); document.body.dataset.lay = LAY;
+    document.body.classList.toggle("dfull", isFull());
     if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q) box.restore(kept.s);
 }
 /** Dec 5: the teacher's live controls for this student's period, or null. */
@@ -612,7 +609,7 @@ function testCard() {
     order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); if (j === ST.q) b.setAttribute("aria-current", "step"); nav.append(b); });
     f.bar.append(nav);
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
-    const tb = iBtn("pbtn ghost dfturn", "done", "Turn in", () => turnIn(k, items[k])); if (left) tb.append(el("small", null, left + " blank")); f.bar.append(tb);
+    const tb = iBtn("pbtn ghost dfturn", "done", "Turn in", () => turnIn(k, items[k])); if (left) tb.append(el("small", null, left + " blank")); { const w = el("div", "dturn"); w.append(tb); f.bar.append(w); }
     { const pl = heldLine(); if (pl) f.q.append(pl); }   // Dec 11 (#1)
     // Dec 11: a bonus question says so in its heading
     const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + (sk.bx ? " · Bonus · +" + (+sk.w || 1) + (+sk.w === 1 ? " point" : " points") : (+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); { const fb = foldBtn(f); if (fb) qc.firstChild.append(fb); }
