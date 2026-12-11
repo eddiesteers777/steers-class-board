@@ -223,7 +223,7 @@ export const fixAhead = (def) => !!(def && def.type === "fix" && def.fix && def.
 function skillPub(def, sk, keyed) {
     const o = Object.assign({}, DEFAULTS, def.opts || {});
     const item = (x) => { const it = { q: x.q, ch: x.ch && x.ch.length >= 2 ? x.ch : [], b: boxOf(x) }; if (keyed) { it.a = x.a; it.al = x.al || []; it.st = stepsOf(x); } return it; };
-    return { k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item),
+    return { k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item), ...(isTest(def.type) && isBonus(sk) ? { bx: 1 } : {}),
         gen: keyed && ((def.type === "practice" && sk.mix !== "bank") || def.type === "fix") ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" };
 }
 /** A student's own corrections, for corrections made ahead: the questions they missed (their exact problem first),
@@ -491,15 +491,26 @@ export const testOrder = (n, seed, shuffle) => (shuffle ? shuffled(n, seed + "|o
     Dec 5: a late answer earns its late credit; ov is the teacher's points for a question ({ "<q>": pts }, spec 1.4
     manual override). A question never adds more than its Points to the grade (spec 1.5: the "20/10" row — an
     INFERENCE from DeltaMath's data table, not stated on screen). */
+/* Dec 11 (Eddie): bonus questions on a quiz or test (sk.bx). A right one adds its Points; it never adds to the total, so a
+   wrong or blank one costs nothing. The grade stops at 100% (Eddie: "b"). Not for practice, corrections or paper. */
+export const isBonus = (sk) => !!(sk && sk.bx);
+/** A quiz or test's total points: the regular questions only. */
+export const testTotal = (skills) => (skills || []).reduce((s, sk) => s + (isBonus(sk) ? 0 : +sk.w || 1), 0);
+/** Bonus points a quiz or test can add. */
+export const bonusTotal = (skills) => (skills || []).reduce((s, sk) => s + (isBonus(sk) ? +sk.w || 1 : 0), 0);
 export function testScore(skills, ans, check, credit, ov) {
-    let w = 0, got = 0, answered = 0; const parts = skills.map((sk, k) => {
+    let w = 0, got = 0, bonus = 0, answered = 0; const parts = skills.map((sk, k) => {
         const a = (ans || {})[k], wt = +sk.w || 1, y = a ? String(a.y || "") : "", ok = !!(a && y && check(k, +a.i, y));
         const set = ov && ov[k] != null && ov[k] !== "" && Number.isFinite(+ov[k]) ? Math.max(0, Math.min(wt, +ov[k])) : null;
         const pts = set != null ? set : ok ? wt * (credit ? credit(ansTime(a)) : 1) : 0;
-        w += wt; got += pts; if (y) answered++;
-        return { i: a ? +a.i : -1, y, ok, w: wt, pts: Math.round(pts * 100) / 100, ov: set != null };
+        const bx = isBonus(sk);
+        if (bx) bonus += pts; else { w += wt; got += pts; } if (y) answered++;
+        return Object.assign({ i: a ? +a.i : -1, y, ok, w: wt, pts: Math.round(pts * 100) / 100, ov: set != null }, bx ? { bx: 1 } : {});
     });
-    return { grade: w ? got / w : 0, points: Math.round(got * 100) / 100, of: w, complete: skills.length ? answered / skills.length : 0, parts };
+    // points: the regular questions; bonus: what bonus questions added; grade: both over the regular total, at most 100%
+    const reg = skills.filter((sk) => !isBonus(sk)).length;
+    return { grade: w ? Math.min(1, (got + bonus) / w) : 0, points: Math.round(got * 100) / 100, bonus: Math.round(bonus * 100) / 100, of: w,
+        complete: reg ? skills.filter((sk, k) => !isBonus(sk) && parts[k].y).length / reg : skills.length ? answered / skills.length : 0, parts };
 }
 /** Test corrections raise the test score by part of what was missed and then fixed: 70% with back 0.5 and every miss fixed is 85%. */
 export function withCorrections(testGrade, fixedPts, totalPts, back) {
@@ -689,7 +700,8 @@ export function missedByStudent(def, scored) {
         // Dec 10 (test audit #4): a score the teacher set by hand decides it. Full points: nothing to correct. Less than
         // full on a right answer: it can be corrected. Otherwise a wrong or blank answer is missed (a right answer that
         // lost points for being late is not: there is nothing to fix).
-        const miss = r.parts.map((x, k) => ((x.ov ? x.pts < x.w : !x.ok) ? k : -1)).filter((k) => k >= 0); if (!miss.length) return;
+        // Dec 11: a missed bonus question has nothing to win back, so it isn't in corrections
+        const miss = r.parts.map((x, k) => (!x.bx && (x.ov ? x.pts < x.w : !x.ok) ? k : -1)).filter((k) => k >= 0); if (!miss.length) return;
         // A blank question gets the problem that student was shown (their own seed), so it is the same one.
         const shown = shownFor(def, r);
         // l: the points lost on each missed question. Corrections win back part of those, not points lost for lateness (#8).
@@ -739,13 +751,14 @@ export function solHeld(def, now = Date.now()) {
 /** One student's released result: points, and (by Solutions shown) each question with the key. rel: "score" | "answers". */
 export function resultDoc(def, r, rel, now = Date.now()) {
     const res = { pts: r.points, of: r.of, at: now };
+    if (r.bonus) res.bx = r.bonus;   // Dec 11: bonus points (the student's page adds them, at most 100%)
     if (r.withFix != null) res.fix = Math.round(r.withFix * 1e4) / 1e4;   // Dec 10 audit: the same rounding as the teacher's page and the gradebook
     let sol = rel === "answers" ? "yes" : rel === "score" ? "none" : (def.opts || {}).sol || "yes";
     if (rel == null && solHeld(def, now)) { sol = "none"; if (((def.opts || {}).sol || "yes") !== "no") res.later = 1; }
     if (sol !== "none") {
         const shown = shownFor(def, r);
         res.q = r.parts.map((x, k) => { const it = itemAt(def.skills[k], shown[k]), give = sol === "yes" || (sol === "wrong" && !x.ok) || (sol === "right" && x.ok);
-            return { q: it ? it.q : "", y: x.y, ok: x.ok, a: it && give && sol !== "no" ? it.a : "" }; });
+            return Object.assign({ q: it ? it.q : "", y: x.y, ok: x.ok, a: it && give && sol !== "no" ? it.a : "" }, x.bx ? { bx: 1 } : {}); });
     }
     return res;
 }

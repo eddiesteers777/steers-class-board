@@ -695,3 +695,7 @@ html[data-mode="dark"] :is(.asSkName,.asMini input,.asMini select,.asMix select,
 .asHeldRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .asHeldRow span{flex:1 1 220px;font-weight:600}
 .asHeldName{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid var(--c-line,#D5DCE9)}
+/* Dec 11: bonus questions */
+.asMini.asBonus{gap:6px;cursor:pointer}
+.asMini.asBonus input{width:20px;min-height:20px;height:20px;padding:0;accent-color:#11703A}
+.asQTag.asQBonus{color:var(--k-ok-ink,#11703A);border-color:currentColor}
