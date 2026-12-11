@@ -26,7 +26,8 @@ import { answerBox } from "./answerBox.js?v=11";
 import { createStudentPad } from "./studentPad.js?v=8";
 import * as W from "./padWork.js?v=3";
 import { calcBox } from "./stuCalc.js?v=1";
-import * as AC from "./accom.js?v=1";   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
+import * as AC from "./accom.js?v=1";
+import * as CY from "./carry.js?v=1";   // Dec 11: what she did on her other Chromebooks   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
@@ -150,6 +151,18 @@ function sendWork() {
     if (!padKey || !ST.me || !ST.A || ST.A.status !== "open" || (ST.me.done && C.isTest(ST.A.type))) return;
     if (pad.work().length > (sentN.get(padKey) || 0)) saveWork(padKey);
 }
+/** Dec 11: board work she did on another Chromebook and hasn't checked yet, onto this one's problems. Work she drew here
+    is never replaced (CY.takeWork); the open problem's board is redrawn only if it is still blank here. */
+function carryWork() {
+    const list = ST.cy && Array.isArray(ST.cy.w) ? ST.cy.w : []; let redo = "";
+    list.forEach((x) => {
+        if (!x || typeof x.k !== "string" || !x.o) return; const ops = W.decode(x.o); if (!ops.length) return;
+        const open = x.k === padKey, have = open ? pad.work() : WK.get(x.k) || [];
+        if (!CY.takeWork(have, ops)) return;
+        WK.set(x.k, ops); if (open) redo = x.k;
+    });
+    if (redo && document.querySelector("#main .dfpad")) { padKey = ""; padFor(redo); }
+}
 function leaving() { if (drT || document.querySelector("#main .dfpad")) drKeep(); sendWork(); }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leaving(); });
 window.addEventListener("pagehide", leaving);
@@ -244,7 +257,7 @@ async function open(code, typed) {
     try { ST.uid = await signIn(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
     [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
-    ST.acc = null; ST.accKey = ""; ST.meIn = false; clockReset();
+    ST.acc = null; ST.accKey = ""; ST.meIn = false; ST.cy = ST.cyRaw = null; clockReset();
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
@@ -261,7 +274,7 @@ async function open(code, typed) {
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : mustType() ? "type" : "name";
-        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; draw(); }, () => {});
+        if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; ST.cyRaw = f.exists() ? f.data().cy || null : null; ST.cy = cyOf(ST.cyRaw); carryWork(); draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
         if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
@@ -270,6 +283,7 @@ async function open(code, typed) {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
         const d = s.data(), had = !!ST.me;
         ST.me = Object.assign({ lg: [], ans: {} }, d); ST.meIn = true; watchAcc();
+        if (!ST.cy && ST.cyRaw) { ST.cy = cyOf(ST.cyRaw); if (ST.cy) carryWork(); }
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code" || ST.step === "type") ST.step = "home"; ST.passOk = startedHere(ST.me); draw(); }
         else if (!ST.passOk && startedHere(ST.me)) { ST.passOk = true; draw(); }   // the saved copy came in after a stale one
     }, () => {});
@@ -330,7 +344,15 @@ const myPaper = () => { const pv = C.usesPriv(ST.A) && ST.res && ST.res.pov; ret
 const skTitle = (sk) => (ST.A.type === "fix" && !C.isPaper(ST.A) ? "Question " + (sk.qn || sk.kid + 1) : sk.name);   // Dec 10 (test audit #12): the number it had on this student's test
 const optsOf = () => Object.assign({}, C.DEFAULTS, ST.A.opts || {});
 const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
-const stateOf = (sk) => C.skillState(sk, sk.kid, ST.me.lg, optsOf(), localCheck(sk), C.creditOf(ST.A));
+/* Dec 11 (Eddie: her corrections on a second Chromebook): her tries and saved answers here, plus the ones her other
+   Chromebooks made (ST.cy, copied in by her teacher's Assignments page; see js/carry.js). Only what she does here is
+   saved to this Chromebook's entry. */
+let lgMemo = [null, null, null];
+const LG = () => { const m = ST.me; if (!m) return []; if (lgMemo[0] !== m.lg || lgMemo[1] !== ST.cy) lgMemo = [m.lg, ST.cy, CY.withCarry(m.lg, ST.cy)]; return lgMemo[2]; };
+const ANS = () => CY.ansCarry(ST.me.ans, ST.cy);
+/** The carried copy, only on corrections and only if it is for the name picked here (a re-picked name waits for a new one). */
+const cyOf = (cy) => (cy && typeof cy === "object" && realFix() && ST.me && cy.key === myKey() ? cy : null);
+const stateOf = (sk) => C.skillState(sk, sk.kid, LG(), optsOf(), localCheck(sk), C.creditOf(ST.A));
 /** Dots and words for a skill: the high score (with a penalty the current score can be lower). */
 const scoreWords = (s, o) => (C.penaltyOf(o) ? "Score " + fmtN(s.score) + " of " + s.need + (s.high > s.score ? " (best " + fmtN(s.high) + ")" : "") : s.right + " of " + s.need + " right");
 const fmtN = (v) => String(Math.round(v * 100) / 100);
@@ -455,7 +477,7 @@ function pick(ni, nm) {
     ST.err = ""; ST.step = "home"; ST.view = "home"; ST.k = -1; ST.pend = null; ST.passOk = !(ST.A.opts && ST.A.opts.pass) || again;
     // Dec 11 (#1): "Pick my own name" after the teacher said this Chromebook isn't the name it picked. It starts clean
     // under the new name (its questions and fresh numbers are that student's), and its saved work on the pad is cleared.
-    if (again) { ST.repick = false; ST.ck = ""; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; drDrop();
+    if (again) { ST.repick = false; ST.ck = ""; ST.cy = ST.cyRaw = null; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; drDrop();
         setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: {} }).catch(() => {});
         save(null, true); draw(); return; }
     save(); draw();
@@ -651,11 +673,11 @@ function workCard() {
    before the first try (a question already started before this came in isn't stopped). Saved in their entry's ans. */
 const realFix = () => !!(ST.A && ST.A.type === "fix" && !C.isPaper(ST.A));
 /** Dec 10 (#15 Phase 2): this question's send-back from the teacher, or null: { t, at, done } (done 0 = still to redo). */
-const sbOf = (sk) => (realFix() ? C.sentBack(ST.sb, sk.kid, ST.me.lg, localCheck(sk)) : null);
+const sbOf = (sk) => (realFix() ? C.sentBack(ST.sb, sk.kid, LG(), localCheck(sk)) : null);
 const sbWaiting = (sk) => { const b = sbOf(sk); return !!(b && !b.done); };
 function needWhy(sk) {
-    if (!realFix() || ST.A.status !== "open" || C.whyOf(ST.me.ans, sk.kid)) return false;
-    return !(ST.me.lg || []).some((x) => x && +x.k === sk.kid);
+    if (!realFix() || ST.A.status !== "open" || C.whyOf(ANS(), sk.kid)) return false;
+    return !LG().some((x) => x && +x.k === sk.kid);
 }
 function whyCard(sk) {
     const b = el("div", "dwhy"), w = ST.why && ST.why.k === sk.kid ? ST.why : (ST.why = drWhy(sk.kid) || { k: sk.kid, c: "", t: "" });   // Dec 11: the words she had before she left

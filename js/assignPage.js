@@ -28,6 +28,7 @@ import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (f
 import * as St from "./asgStats.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
+import * as CY from "./carry.js?v=1";   // Dec 11: a student's corrections follow her to any Chromebook
 import * as E from "./extTest.js?v=4";   // Dec 10: a test given in another app (Magma Math and the like)
 import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
@@ -2169,6 +2170,35 @@ export async function mountAssign() {
         if (grew) f.fix.pv = pv;
         return grew;
     }
+    /* Dec 11 (Eddie: "What if she uses a different Chromebook? Can she click the link again and select her name and
+       complete the test corrections"): each Chromebook she picks her name on keeps its own entry and board work, and her
+       page can read only its own. For open corrections of an Anchor Board test, this page copies what her OTHER
+       Chromebooks have done (tries, saved "What went wrong?" answers, board work not checked yet) into each one's notes
+       doc (asg/{code}/f/{guest}.cy, js/carry.js), so she carries on where she left off. Only students with two or more
+       Chromebooks get one; it is sent again only when it changes. Her page never saves it into its own entry, so
+       nothing counts twice in her results. */
+    const cySent = new Map(), cyW = new Map(), cyWData = new Map(), cyT = new Map();
+    const carrySoon = (id) => { clearTimeout(cyT.get(id)); cyT.set(id, setTimeout(() => { cyT.delete(id); carrySend(D.defs.get(id)); }, 2500)); };
+    function carryWatch(d, dev) {
+        const p = "asg/" + d.code + "/w/" + dev; if (cyW.has(p)) return;
+        cyW.set(p, rooms.watch(p, (s) => { if (s.pending) return; cyWData.set(p, s.exists ? s.data : null); carrySoon(d.id); }, () => { cyWData.set(p, null); }));
+    }
+    async function carrySend(d) {
+        if (demo || !d || d.type !== "fix" || C.isPaper(d) || d.status !== "open" || !d.code || d.del || !D.entries.has(d.id)) return;
+        const ent = (D.entries.get(d.id) || []).filter((e) => e && !E.isExtId(e.id));
+        const rows = C.joinEntries(ent, namesFor(d.periods || [], d)), writes = [];
+        rows.forEach((r) => {
+            const ids = r.ids.filter((id) => !E.isExtId(id)); if (ids.length < 2) return;
+            const mine = ent.filter((e) => ids.includes(e.id));
+            ids.forEach((dev) => {
+                carryWatch(d, dev);
+                const cy = Object.assign({ key: r.key }, CY.carryFor(mine, dev, (x) => cyWData.get("asg/" + d.code + "/w/" + x) || null));
+                const sig = JSON.stringify(cy), at = d.code + "/" + dev; if (cySent.get(at) === sig) return; cySent.set(at, sig);
+                writes.push({ path: "asg/" + d.code + "/f/" + dev, data: { cy: Object.assign(cy, { at: Date.now() }) }, merge: true });
+            });
+        });
+        if (writes.length) try { await rooms.many(writes); } catch (e) { writes.forEach((w) => cySent.delete(d.code + "/" + w.path.split("/").pop())); }
+    }
     /* Dec 11 (Eddie: a test for 4 students in 2nd period; its corrections showed the whole class): corrections are for the
        same students as their test. sameWho copies the test's picked students (pick) or make-up student (only). */
     const sameWho = (t) => Object.assign({}, C.isPick(t) ? { pick: JSON.parse(JSON.stringify(t.pick)) } : {}, t && t.only ? { only: JSON.parse(JSON.stringify(t.only)) } : {});
@@ -2309,6 +2339,7 @@ export async function mountAssign() {
         { const bf = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null; if (bf && C.usesPriv(bf) && !C.isPaper(bf) && D.entries.has(bf.id)) privSend(bf).then((g) => g && saveDef(bf)); }
         if (C.usesPriv(d)) privSend(d).then((grew) => (grew ? saveDef(d) : privMove(d)));   // Dec 10 (#10): a student's own test grade / paper fix. Audit #4: and publish without their list once it reached them
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
+        if (d.type === "fix") carrySend(d);   // Dec 11: her corrections on any Chromebook she opens them on
         const rows = scored(d), sig = JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]));
         if (D.synced.get(id + "|sig") === sig) return;
         try {
