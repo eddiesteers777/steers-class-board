@@ -1,7 +1,7 @@
 /* ==========================================
    Anchor Board — Board Builder (studio.html).
    One place to build the board and the lesson behind it, in four steps:
-     1 Look      Quick looks, colours, background, falling effect, logo, music
+     1 Look      Quick looks, colours, background, falling effect, logo (music: the Music button at the top, Dec 12)
      2 Panels    add panels, pick one on the board to size or move it, tidy them up, layouts
      3 Stickers  pictures, math symbols and word badges, dragged, sized and turned on the board
      4 Lesson    the day's lesson (target, agenda, bellringer), the screen, saved boards,
@@ -200,7 +200,8 @@ function refresh() {
 }
 
 /* ---------- 1 Look ---------- */
-const LOOK_TABS = [["quick", "Quick looks"], ["colors", "Colors"], ["bg", "Background"], ["photos", "Photos"], ["fx", "Falling"], ["logo", "Logo"], ["sound", "Music"]];
+// Dec 12 (Eddie: "All 7", one place per job): Music left this row. It lives in the Music button at the top of the page.
+const LOOK_TABS = [["quick", "Quick looks"], ["colors", "Colors"], ["bg", "Background"], ["photos", "Photos"], ["fx", "Falling"], ["logo", "Logo"]];
 function setLook(patch) { A.S.look = Object.assign({}, A.S.look, patch); pushNow(); }
 function drawLook() {
     const p = $("pane-look"), S = A.S; const f = document.createDocumentFragment();

@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/skin.css?v=4">
-    <link rel="stylesheet" href="css/topbar.css?v=3">
+    <link rel="stylesheet" href="css/topbar.css?v=4">
     <meta name="theme-color" content="#081B45">
     <style>
         .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -21,6 +21,27 @@
         .imp h2 { margin-top:0; }
         .imp select { font:inherit; min-height:44px; border:1px solid var(--k-bd,#D5DCE9); border-radius:12px; padding:8px 10px; background:var(--c-surface,#fff); }
         #csvIn:focus-visible + #csvBtn, #csvBtn:focus-visible { outline:3px solid #7FAEDD; outline-offset:2px; }
+        /* Dec 12 (Eddie: "make the roster page more dynamic and connect to everything ... how many periods, sections"):
+           periods and classes on top, the name boxes grouped by class under it */
+        .pc { display:grid; grid-template-columns:96px minmax(0,1fr) minmax(0,1.1fr) 44px; gap:8px; align-items:center; margin:0 0 8px; }
+        .pc select, .pc input { font:inherit; min-height:44px; border:1px solid var(--k-bd,#D5DCE9); border-radius:12px; padding:8px 10px; background:var(--c-surface,#fff); color:inherit; min-width:0; }
+        .pc .rm { width:44px; height:44px; border-radius:12px; border:1px solid var(--k-bd,#D5DCE9); background:var(--c-surface,#fff); color:inherit; cursor:pointer; display:grid; place-items:center; }
+        .pc .rm svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+        .pcHead { display:grid; grid-template-columns:96px minmax(0,1fr) minmax(0,1.1fr) 44px; gap:8px; font-size:.82rem; font-weight:700; color:var(--k-mute,#5B6B86); margin:0 0 4px; }
+        .pcRead { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 6px; padding:0; list-style:none; }
+        .pcRead li { display:inline-flex; gap:6px; align-items:center; min-height:40px; padding:0 14px; border-radius:999px; background:var(--s-tint,#E6EEFA); color:rgb(var(--s-rgb,8,27,69)); font-weight:600; }
+        .pcRead li b { font-weight:800; }
+        .rgrp { margin:18px 0 0; }
+        .rgrp h3 { margin:0 0 8px; display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+        .rgrp .cols { grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); }
+        .rgrp h3 small { font-weight:500; font-size:.9rem; color:var(--k-mute,#5B6B86); }
+        @media (max-width:640px) {
+            .pc { grid-template-columns:84px minmax(0,1fr) 44px; }
+            .pc .course { grid-column:1 / -1; margin-top:-2px; }
+            .pc .rm { grid-row:1; grid-column:3; }
+            .pc + .pc { margin-top:14px; }
+            .pcHead { display:none; }
+        }
     </style>
     </head>
 <body class="console page">
@@ -30,10 +51,17 @@
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
         <a class="btn" href="remote.html" style="text-decoration:none">Open Remote</a>
     </header>
-    <script src="js/topbar.js?v=3"></script>
+    <script src="js/topbar.js?v=4"></script>
     <main>
         <h1>Rosters</h1>
         <p class="sub">One name per line for each period. Names are saved only to your private account and are never part of the site's public code. The Name picker and Group maker use them. First name and last initial is all the board needs.</p>
+        <section class="imp" id="pcBox" aria-labelledby="pcH">
+            <h2 id="pcH">Periods and classes</h2>
+            <p class="sub" id="pcSub">Loading…</p>
+            <div id="pcRows"></div>
+            <div class="rowx" id="pcActs" hidden><button class="btn ghost" id="pcAdd" type="button">Add a period</button><button class="btn go" id="pcSave" type="button">Save periods and classes</button></div>
+            <p class="count2" id="pcMsg" role="status" aria-live="polite"></p>
+        </section>
         <section class="imp" aria-labelledby="impH">
             <h2 id="impH">Import a class list</h2>
             <p class="sub">A CSV from Google Classroom, PowerSchool, your gradebook or a sheet (File, Download, CSV). With a Period or Class column, each student goes to their period. Names are cut to first name and last initial before anything is saved.</p>
@@ -54,19 +82,85 @@
     </main>
     <script type="module">
         import * as store from "./js/boardStore.js?v=60";
-        import { PERIODS } from "./data/weeks.js?v=64";
+        import { PERIODS, PACK, SETUP, WEEKS } from "./data/weeks.js?v=64";
+        import { saveSetup, cleanSetup } from "./js/contentPack.js?v=5";
+        import { COURSES, NO_COURSE, guessCourse } from "./js/courseRules.js?v=1";
+        import { STANDARDS } from "./data/standards.js?v=60";
         import { parseCsv, rowsToRosters, shortNames } from "./js/rosterImport.js?v=1";
         import { saveChecked } from "./js/saveCheck.js?v=1";   // Dec 11: Save rosters no longer waits forever on a stalled connection
         const KEYS = PERIODS.map((p) => p[0]), $ = (id) => document.getElementById(id), boxes = {};
+        const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
         const status = (t) => { const s = $("status"); s.textContent = t; s.dataset.state = /^(Live|Saved|Filled)/.test(t) ? "ok" : (/Could not|No period|Not saved/.test(t) ? "bad" : "wait"); };
-        KEYS.forEach((k) => {
-            const col = document.createElement("div"); col.className = "col";
-            const lab = document.createElement("label"); lab.htmlFor = "r-" + k; lab.textContent = k + " period";
-            const ta = document.createElement("textarea"); ta.id = "r-" + k; ta.spellcheck = false;
-            const n = document.createElement("span"); n.className = "count2";
-            const count = () => { n.textContent = clean(ta.value).length + " students"; }; ta.addEventListener("input", count);
-            col.append(lab, ta, n); $("cols").appendChild(col); boxes[k] = { ta, count };
+        // Each class's name: from the built-in weeks (the Calera classes) or the teacher's own setup (a new teacher)
+        const NAMES = {}; (WEEKS || []).forEach((w) => Object.entries(w.classes || {}).forEach(([c, x]) => { if (!NAMES[c] && x && x.label) NAMES[c] = x.label; }));
+        const clsName = (c) => (STANDARDS[c] && STANDARDS[c].label) || NAMES[c] || c;   // the same names as the Assignments chips
+        /* Dec 12: the name boxes sit under their class (8th Grade: 1st, 2nd, 4th), the same groups the Assignments chips use */
+        const groups = []; PERIODS.forEach(([p, c]) => { let g = groups.find((x) => x.c === c); if (!g) groups.push(g = { c, ps: [] }); g.ps.push(p); });
+        groups.forEach((g) => {
+            const sec = el("section", "rgrp"), h = el("h3", null, clsName(g.c));
+            h.append(el("small", null, g.ps.join(", ") + (g.ps.length === 1 ? " period" : " periods")));
+            const cols = el("div", "cols"); sec.append(h, cols); $("cols").appendChild(sec);
+            g.ps.forEach((k) => {
+                const col = el("div", "col");
+                const lab = el("label", null, k + " period"); lab.htmlFor = "r-" + k;
+                const ta = el("textarea"); ta.id = "r-" + k; ta.spellcheck = false;
+                const n = el("span", "count2");
+                const count = () => { const c = clean(ta.value).length; n.textContent = c + (c === 1 ? " student" : " students"); }; ta.addEventListener("input", count);
+                col.append(lab, ta, n); cols.appendChild(col); boxes[k] = { ta, count };
+            });
         });
+        $("cols").classList.remove("cols");
+
+        /* Dec 12: periods and classes. A new teacher adds, removes and names them here (the same settings/setup that the
+           first-day setup saves); every page reads them from there: the board, Assignments chips, seating, grades. The
+           Calera account's periods come with its built-in weeks, so they show here and stay as they are. */
+        const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
+        const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        function pcRow(c) {
+            const r = el("div", "pc");
+            const sel = el("select"); sel.setAttribute("aria-label", "Period");
+            ORD.forEach((o) => { const op = el("option", null, o); op.value = o; sel.appendChild(op); }); sel.value = ORD.includes(c.p) ? c.p : "1st";
+            const inp = el("input"); inp.type = "text"; inp.maxLength = 40; inp.placeholder = "Class name, like 8th Grade or Math 7"; inp.value = c.label || ""; inp.setAttribute("aria-label", "Class name");
+            const crs = el("select", "course"); crs.setAttribute("aria-label", "Standards this class follows");
+            [NO_COURSE].concat(COURSES).forEach((x) => { const op = el("option", null, x.id ? x.label : "Standards: choose later"); op.value = x.id; crs.appendChild(op); });
+            crs.value = c.course || guessCourse(c.label) || "";
+            let touched = !!c.course; crs.onchange = () => { touched = true; };
+            inp.addEventListener("input", () => { if (!touched) crs.value = guessCourse(inp.value) || ""; });
+            const rm = el("button", "rm"); rm.type = "button"; rm.innerHTML = X; rm.setAttribute("aria-label", "Remove this period"); rm.title = "Remove this period";
+            rm.onclick = () => { if ($("pcRows").querySelectorAll(".pc").length > 1) r.remove(); else inp.value = ""; $("pcMsg").textContent = "Tap Save periods and classes to keep this."; };
+            r.append(sel, inp, crs, rm); $("pcRows").appendChild(r);
+            return inp;
+        }
+        const pcRows = () => [...$("pcRows").querySelectorAll(".pc")].map((r) => ({ p: r.querySelector("select").value, label: r.querySelector("input").value.trim(), course: r.querySelector("select.course").value }));
+        if (PACK === "calera") {
+            $("pcSub").textContent = "Your periods and classes come with your built-in weeks. Assignments, seating charts and the gradebook sort by them.";
+            const ul = el("ul", "pcRead");
+            PERIODS.forEach(([p, c]) => { const li = el("li"); li.append(el("b", null, p), document.createTextNode(clsName(c))); ul.append(li); });
+            $("pcRows").append(ul);
+        } else if (!SETUP) {
+            $("pcSub").textContent = "Couldn't load your periods and classes. Check the connection and reload the page.";
+        } else {
+            $("pcSub").textContent = "Add each period you teach and the class in it. Periods with the same class name share lessons. The board, Assignments, seating charts and the gradebook all sort by these.";
+            const head = el("div", "pcHead"); head.append(el("span", null, "Period"), el("span", null, "Class"), el("span", null, "Standards"), el("span"));
+            $("pcRows").append(head);
+            (SETUP.classes.length ? SETUP.classes : [{ p: "1st", label: "" }]).forEach((c) => pcRow(c));
+            $("pcActs").hidden = false;
+            $("pcAdd").onclick = () => { const used = pcRows().map((r) => r.p); pcRow({ p: ORD.find((o) => !used.includes(o)) || "1st", label: "" }).focus(); };
+            $("pcSave").onclick = async () => {
+                const msg = $("pcMsg"), r = pcRows(), named = r.filter((x) => x.label);
+                const dup = r.map((x) => x.p).find((p, i, a) => a.indexOf(p) !== i);
+                if (!named.length) { msg.textContent = "Add at least one class name."; return; }
+                if (dup) { msg.textContent = dup + " period is listed twice. Pick a different period for one of them."; return; }
+                const classes = named.slice().sort((a, b) => ORD.indexOf(a.p) - ORD.indexOf(b.p));
+                $("pcSave").disabled = true; msg.textContent = "Saving…";
+                try {
+                    await saveSetup(Object.assign({}, cleanSetup(SETUP), { classes }));
+                    const added = classes.map((c) => c.p).filter((p) => !KEYS.includes(p));
+                    msg.textContent = "Saved." + (added.length ? " Set bell times for " + added.join(", ") + " in Settings, Bell times." : "") + " Loading your periods…";
+                    setTimeout(() => location.reload(), added.length ? 2600 : 900);
+                } catch (e) { msg.textContent = "Could not save. Check the connection and try again."; $("pcSave").disabled = false; }
+            };
+        }
         function clean(text) { return text.split(/\n/).map((x) => x.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 60); }
         KEYS.forEach((k) => { const o = document.createElement("option"); o.value = k; o.textContent = k + " period"; $("csvTo").appendChild(o); });
         $("csvBtn").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("csvIn").click(); } });
@@ -95,10 +189,11 @@
         if (!user) location.replace("login.html");
         else {
             $("who").textContent = "For teachers";
-            let loaded = false;
+            let loaded = false, kept = {};
             store.watch("rosters/all", (snap) => {
                 if (snap.pending || loaded) return; loaded = true; status("Live");
                 const p = (snap.exists && snap.data && snap.data.periods) || {};
+                kept = Object.fromEntries(Object.entries(p).filter(([k]) => !KEYS.includes(k)));   // Dec 12: a removed period's names are kept, not wiped
                 KEYS.forEach((k) => { boxes[k].ta.value = (p[k] || []).join("\n"); boxes[k].count(); });
             }, (e) => status("Could not load rosters (" + ((e && e.code) || "error") + ")"));
             /* Dec 11 (Eddie: removed a name, tapped Save rosters, and "Saving…" never went away). The save waited for the
@@ -108,7 +203,7 @@
             const said = (t) => { $("saved").textContent = t; };
             const savedNote = (periods) => "Saved " + KEYS.map((k) => k + ": " + periods[k].length).join(", ");
             $("save").onclick = async () => {
-                const periods = {}; KEYS.forEach((k) => { periods[k] = clean(boxes[k].ta.value); });
+                const periods = Object.assign({}, kept); KEYS.forEach((k) => { periods[k] = clean(boxes[k].ta.value); });
                 const me = ++saveNo, btn = $("save");
                 btn.disabled = true; status("Saving…"); said("");
                 try {

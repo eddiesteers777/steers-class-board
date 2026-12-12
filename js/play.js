@@ -186,9 +186,16 @@ async function join(code) {
         if (!s.exists()) {
             if (ST.room) { ST.roomGone = true; draw(); return; }
             // Not a game: it may be an assignment code (do.html), so one join page works for both.
-            stopAll(); getDoc(doc(db, "asg", code)).then((a) => a.exists(), () => false).then((isAsg) => {
+            /* Dec 12 (Eddie: "All 7", one student address): /join takes every code. A game first, then an assignment,
+               then a Fact Blitz check (fact.html), then a scan space (scan.html). Each page's own address still works. */
+            const has = (col) => getDoc(doc(db, col, code)).then((a) => a.exists(), () => false);
+            stopAll(); has("asg").then(async (isAsg) => {
+                if (ST.code !== code) return;
                 if (isAsg) { try { sessionStorage.setItem("anchorboard-do-typed", code); } catch (e) { /* ok */ } location.replace("do.html?c=" + code); return; }   // Dec 11: typed here, so a test doesn't ask again
-                ST.err = "No game has that code. Check the board."; ST.step = "code"; ST.code = ""; draw();
+                if (await has("flu")) { location.replace("fact.html?c=" + code); return; }
+                if (await has("scan")) { location.replace("scan.html?c=" + code); return; }
+                if (ST.code !== code) return;
+                ST.err = "No game or assignment has that code. Check the board."; ST.step = "code"; ST.code = ""; draw();
             });
             return;
         }

@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="css/plan.css?v=67">
     <link rel="stylesheet" href="css/maker.css?v=8">
     <link rel="stylesheet" href="css/skin.css?v=4">
-    <link rel="stylesheet" href="css/topbar.css?v=3">
+    <link rel="stylesheet" href="css/topbar.css?v=4">
     <meta name="theme-color" content="#081B45">
     <script type="module" src="js/caleraOnly.js?v=1"></script>
 </head>
@@ -27,7 +27,7 @@
         <a class="btn ghost" href="games.html" style="text-decoration:none">Game Library</a>
         <a class="btn ghost" href="bank.html" style="text-decoration:none">Question Bank</a>
     </header>
-    <script src="js/topbar.js?v=3"></script>
+    <script src="js/topbar.js?v=4"></script>
     <main class="mk">
         <section class="mk-head" aria-label="Question set">
             <div class="mk-titlewrap">
@@ -103,5 +103,6 @@
     </dialog>
 
     <script type="module" src="js/maker.js?v=25"></script>
+    <script type="module">import { mountPlanNav } from "./js/planNav.js?v=5"; mountPlanNav("maker.html");</script>
 </body>
 </html>

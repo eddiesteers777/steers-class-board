@@ -1141,3 +1141,25 @@ html[data-mode="dark"] .asQsSeg button.on{background:#F2B33D;color:#1B1400}
   .asQsRow{grid-template-columns:44px minmax(0,1fr) 42px;gap:8px}.asQsRow>small{display:none}
 }
 @media print{.asQsSeg{display:none}}
+
+/* Dec 12 (Eddie: chips to show All, each period, each class): the class chips in the blue title card. Built from the
+   teacher's own periods and classes (Rosters). One row; on a phone it scrolls sideways. */
+.asCf{flex:1 0 100%;display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin:2px -2px -4px;-webkit-overflow-scrolling:touch}
+.asCf::-webkit-scrollbar{display:none}
+.asCfChip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;cursor:pointer;
+  font:inherit;font-weight:650;font-size:.95rem;color:#fff;white-space:nowrap;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.asCfChip small{font-size:.78rem;font-weight:700;min-width:22px;padding:1px 7px;border-radius:999px;text-align:center;background:rgba(255,255,255,.16);color:rgba(255,255,255,.92)}
+.asCfChip:hover{background:rgba(255,255,255,.18)}
+.asCfChip.zero{color:rgba(255,255,255,.62)}
+.asCfChip.zero small{background:rgba(255,255,255,.08);color:rgba(255,255,255,.6)}
+.asCfChip[aria-pressed="true"]{background:#fff;color:rgb(var(--s-rgb,8,27,69));border-color:#fff;box-shadow:0 6px 16px -8px rgba(0,0,0,.45)}
+.asCfChip[aria-pressed="true"] small{background:var(--s-tint,#E6EEFA);color:rgb(var(--s-rgb,8,27,69))}
+.asCfChip:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+.asCf.more-r{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
+.asCf.more-l{-webkit-mask:linear-gradient(90deg,transparent,#000 36px);mask:linear-gradient(90deg,transparent,#000 36px)}
+.asCf.more-l.more-r{-webkit-mask:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 48px),transparent);mask:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 48px),transparent)}
+.asCfSep{flex:none;width:1px;align-self:stretch;margin:6px 4px;background:rgba(255,255,255,.3)}
+.asCf:not(.sxh .asCf){margin:0 0 12px;padding:8px;border-radius:16px;background:var(--s-grad,linear-gradient(135deg,#173F86,#0B2559 55%,#081B45))}
+@media (max-width:700px){.asCfChip{min-height:38px;padding:0 12px;font-size:.9rem}}
+@media print{.asCf{display:none}}
