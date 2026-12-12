@@ -1159,9 +1159,9 @@ div.gpset{cursor:default}
 .vrpanel .vpmore>summary small{color:var(--gp-mute);font-size:.75rem;font-weight:500}
 .vrpanel .vpmore[open]{gap:7px}
 .vrpanel .vpmore[open]>summary{border-style:solid;background:var(--gp-s1)}
-.vrpanel .vrgoalrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:0;padding:9px 12px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
+.vrpanel .vrgoalrow{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:6px 10px;margin:0;padding:9px 12px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
 .vrpanel .vrgoalrow>span{font-size:.82rem;font-weight:700}
-.vrpanel .vrgoalrow select,.vrpanel .vrdjrow select{min-height:38px;border-radius:10px;border:1px solid var(--gp-ln2);background-color:rgba(0,0,0,.2);color:var(--gp-ink);padding:0 8px;font:inherit;font-size:.84rem;min-width:0}
+.vrpanel .vrgoalrow select,.vrpanel .vrdjrow select{width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;min-height:38px;border-radius:10px;border:1px solid var(--gp-ln2);background-color:rgba(0,0,0,.2);color:var(--gp-ink);padding:0 8px;font:inherit;font-size:.84rem;min-width:0}
 .vrpanel .vrgoalrow .vrsub{grid-column:1/-1;padding:0;color:var(--gp-mute);font-size:.74rem}
 /* the pinned action */
 .vrpanel .vrdock{position:sticky;bottom:-18px;z-index:4;margin:0 -14px -18px;padding:14px 14px 16px;background:linear-gradient(180deg,transparent,var(--c-surface,#0A1737) 32%)}

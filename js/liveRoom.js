@@ -1819,7 +1819,7 @@ function hero(p, state, label, o) {
     top.append(pill); if (o.right) top.append(el("span", "vrhcode", o.right));
     h.append(top);
     if (o.title) h.append(el("p", "vrhbig" + (o.small ? " sm" : ""), o.title));
-    if (o.sub) h.append(el("p", "vrhsub", o.sub));
+    if (o.sub) h.append(el("p", "vrhsub", String(o.sub).replace(/No sign-in/g, "No\u00a0sign\u2011in")));   // "No sign-in" never splits over two lines
     if (o.main) h.append(o.main);
     if (o.stats && o.stats.length) { const st = el("div", "vrhstats"); o.stats.forEach(([v, l]) => { const x = el("span"); x.append(el("b", null, String(v)), el("small", null, l)); st.append(x); }); h.append(st); }
     p.append(h); return h;
@@ -2375,7 +2375,7 @@ function fbRows(p, d) {
     order.forEach((r) => {
         const row = el("div", "vrfbr"), w = word[r.state] || ["no", r.state], xt = r.xt > 1 ? " · +" + FX.fmtSecs((+d.secs || 0) * (r.xt - 1)) : "";
         row.dataset.id = "fb" + r.key;
-        row.append(el("b", null, r.nm + (mineOnly ? "" : " · " + r.per)), el("span", "vrst " + w[0], w[1] + xt), el("span", "vrsc", r.sc ? String(r.sc.r) : r.bestP ? String(r.bestP.r) : r.live ? live(r) + "…" : "–"));
+        row.append(el("b", null, r.nm + (mineOnly ? "" : " · " + r.per)), el("span", "vrst " + w[0], w[1] + xt), el("span", "vrsc", r.sc ? String(r.sc.r) : r.bestP ? String(r.bestP.r) : r.live ? String(live(r)) : "–"));
         if (xt) row.title = r.nm + " has extra time (" + r.xt + "×)";
         box.append(row);
     });
@@ -2417,8 +2417,8 @@ function factPanel(p) {
         sec("Who"), chips([["one", A.S.period + " period"], ["all", "All my classes"]], fbDraft.all ? "all" : "one", (v) => { fbDraft.all = v === "all"; }, "Classes"));
     const xt = Object.keys((FK.D.setup && FK.D.setup.xt) || {}).length;
     p.append(el("p", "gpnote", (xt ? xt + (xt === 1 ? " student has" : " students have") + " extra time from the Fact Blitz page; it's used here too. " : "Extra time is set per student on the Fact Blitz page. ") + (fbDraft.mode === "check" ? "Goal: " + ((FK.D.setup && FK.D.setup.goal) || FX.DEFAULTS.goal) + " right a minute, 1 try." : "")));
+    p.append(page);   // above the pinned button, so the button never covers it
     const go = btn("btn go vrbig", busy === "fact" ? "Opening…" : "Open it and show on the board", fbOpen); go.disabled = !!busy; dock(p, go);
-    p.append(page);
 }
 /** The board: where to go, the code, a QR code and how many are in. No names. */
 function drawFactStage(st) {
