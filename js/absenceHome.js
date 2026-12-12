@@ -4,6 +4,9 @@
    the Gradebook, Class Data, Assignments, rosters, game profiles) and writes nothing. First names only (the initial
    only for two students in a period who share a first name). Shows nothing it cannot back up: a day with no lesson
    plan says so.
+   Dec 12 redesign (Eddie picked Option A, "I don't like the red and yellow bubbles"): the title bar opens and closes the
+   card (kept on this device), one button per period opens that period's students under the buttons, counts are plain
+   colored text with an icon (no filled pills), and students already caught up fold into one line.
 ========================================== */
 import * as AC from "./attendanceCore.js?v=1";
 import * as K from "./absenceCore.js?v=2";
@@ -13,7 +16,7 @@ import { placementOf } from "./foundational.js?v=2";
 import { nameOf } from "./foundBank.js?v=2";
 import { marksOf, STATUS_WORD, ROUTES } from "./catchupCore.js?v=2";
 
-const WARN_WORD = { days: "Out often", test: "Test", work: "Graded work", behind: "Foundational" };
+const WARN_WORD = { days: "Out often", test: "Missed test", work: "Graded work", behind: "Foundational" };
 
 export function mountAbsences(opts) {
     const { store, host, el, periods, today } = opts, D = { att: new Map(), trk: new Map(), gb: { items: [], cats: [] }, data: [], asg: [], rost: {}, prof: new Map(), found: new Map(), cu: new Map(), weeks: opts.weeks || [] };
@@ -37,58 +40,97 @@ export function mountAbsences(opts) {
     const marks = (per, nm) => { watchCu(per); return marksOf(D.cu.get(per) || null, nm); };
     const behind = (per, nm, codes) => { watchProf(per); const prof = D.prof.get(per), kid = prof && prof.kids ? prof.kids[kidKey(nm)] : null; return K.behindFromKid(kid, codes); };
     const dash = () => K.buildDashboard({ absences: AC.absences(days.map((k) => ({ day: k, doc: D.att.get(k) })).filter((x) => x.doc), [...D.trk.values()].filter(Boolean)), weeks: D.weeks, periods, gb: D.gb, data: D.data, asg: D.asg, behind, found, marks, today });
-
+    const KEY = "anchorboard-absences";   // { closed, per } on this device (Eddie, Dec 12: "make a way for me to close it")
+    let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { saved = {}; }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ closed: !!saved.closed, per: saved.per || null })); } catch (e) { /* private window: this visit only */ } };
+    const SVG = { cal: '<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M10 13.5l4 4M14 13.5l-4 4"/>', chev: '<path d="M6 9l6 6 6-6"/>', look: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>', out: '<path d="M14 3h5a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-5"/><path d="M10 17l5-5-5-5M15 12H4"/>' };
+    const icon = (cls, k) => { const s = el("span", cls); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<svg viewBox="0 0 24 24">' + SVG[k] + "</svg>"; return s; };
+    const count = (n, one, many) => n + " " + (n === 1 ? one : many);
+    const lookWords = (n) => n + (n === 1 ? " needs" : " need") + " a look";
+    const md = (k) => { const d = new Date(k + "T12:00:00"); return d.toLocaleDateString("en-US", { weekday: "short" }) + " " + (d.getMonth() + 1) + "/" + d.getDate(); };   // "Tue 11/17"
+    const clsName = (P) => P.cls ? (opts.classLabel ? opts.classLabel(P.cls) : P.cls) : "";
     function keepOpen(d, k) { if (openRows.has(k)) d.open = true; d.addEventListener("toggle", () => { if (d.open) openRows.add(k); else openRows.delete(k); }); }
+    // A count as plain colored text with its icon, no filled pill (Eddie, Dec 12).
+    function stat(kind, n, words) { const s = el("span", "ab-stat " + kind); s.appendChild(icon("ab-si", kind)); s.appendChild(el("b", null, String(n))); s.appendChild(el("span", null, words)); return s; }
+
+    // One student: name, a few plain words (out today, why they need a look), missed dates on the right; opens to what they missed.
+    function kidRow(P, S) {
+        const names = D.rost[P.per] || [];
+        const row = el("details", "ab-kid" + (S.warnings.length ? " warn" : "") + (S.allDone ? " done" : "")), top = el("summary", "ab-top");
+        const who = el("span", "ab-who"); who.appendChild(el("b", null, AC.displayName(S.nm, names.length ? names : P.students.map((x) => x.nm))));
+        const notes = el("span", "ab-notes");
+        if (S.today) notes.appendChild(el("span", "ab-note out", "Out today"));
+        if (S.allDone) notes.appendChild(el("span", "ab-note ok", "Caught up"));
+        S.warnings.forEach((w) => { const t = el("span", "ab-note look", WARN_WORD[w.k] || "Look"); t.title = w.text; notes.appendChild(t); });
+        if (notes.childNodes.length) who.appendChild(notes);
+        top.appendChild(who);
+        const ds = S.days.map((d) => md(d.day)), graded = S.days.reduce((c, d) => c + d.items.filter((i) => i.graded).length, 0);
+        top.appendChild(el("span", "ab-dates", ds.slice(0, 2).join(", ") + (ds.length > 2 ? " +" + (ds.length - 2) : "") + (graded ? " · " + graded + " graded" : "")));
+        top.appendChild(icon("ab-chev", "chev"));
+        row.appendChild(top);
+        const body = el("div", "ab-body");
+        if (S.warnings.length) body.appendChild(el("p", "ab-warn", S.warnings.map((w) => w.text).join(" · ")));
+        S.days.slice(0, 5).forEach((d) => {
+            const line = el("div", "ab-day" + (d.mark && d.mark.st === "done" ? " done" : "")), lp = el("p", "ab-line", d.line); line.appendChild(lp);
+            if (d.mark) lp.appendChild(el("span", "ab-note " + (d.mark.st === "done" ? "ok" : "out") + " ab-st", STATUS_WORD[d.mark.st] + (d.mark.via ? " (" + ROUTES[d.mark.via].name + ")" : "")));
+            if (d.items.length) { const it = el("p", "ab-items"); d.items.forEach((i) => { const s = el("span", "ab-item" + (i.graded ? " graded" : ""), i.t); s.appendChild(el("small", null, i.graded ? (i.catName ? "graded, " + i.catName : "graded") : "practice")); it.appendChild(s); }); line.appendChild(it); }
+            body.appendChild(line);
+        });
+        if (S.days.length > 5) body.appendChild(el("p", "ab-more", "and " + count(S.days.length - 5, "earlier day", "earlier days")));
+        { const a = el("a", "ab-go" + (S.allDone ? "" : " due"), S.allDone ? "Open catch-up" : "Assign catch-up work"); a.href = "catchup.html?p=" + encodeURIComponent(P.per) + "&k=" + encodeURIComponent(S.key); body.appendChild(a); }
+        row.appendChild(body); keepOpen(row, "k:" + P.per + "|" + S.key);
+        return row;
+    }
+
     function draw() {
-        host.textContent = "";
+        host.textContent = ""; host.classList.add("ab");
         if (seenDays.size < days.length) { host.hidden = false; host.setAttribute("aria-busy", "true"); host.appendChild(el("div", "abs-skel")); return; }   // the shape of the card until the records arrive
         host.removeAttribute("aria-busy");
         const R = dash();
         host.hidden = false;
-        const head = el("div", "abs-head"), h = el("h2", null, "Absences"), ico = el("span", "abs-ico"); ico.setAttribute("aria-hidden", "true"); ico.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M10 13.5l4 4M14 13.5l-4 4"/></svg>'; head.appendChild(ico); head.appendChild(h);
-        const bits = []; if (R.outToday) bits.push(R.outToday + " out today"); if (R.warned) bits.push(R.warned + (R.warned === 1 ? " needs" : " need") + " a look");
-        head.appendChild(el("span", "abs-sum", bits.join(" · "))); host.appendChild(head);
-        if (!R.periods.length) { host.appendChild(el("p", "abs-none", "Nobody marked out in the last two weeks. At the start of class, tap who is out on the Remote (Who’s out).")); const a = el("a", "abs-remote"); a.href = "remote.html"; a.innerHTML = '<svg class="abs-rico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10.5 13.5h3M10.5 17h3"/></svg><span>Open Remote</span><svg class="abs-rgo" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'; host.appendChild(a); return; }   // a real button (Eddie, Nov 24: "convert that open remote to an actual premium button")
-        // Collapsed by default (Eddie, Nov 24: "by default condensed ... just shows the student's name and then a brief
-        // description to the right of what they've missed, the specific date, and you can expand that card"). Each student
-        // is one row: name, a few tags, and the missed dates on the right. Tapping the row opens what they missed and what to assign.
-        const md = (k) => { const d = new Date(k + "T12:00:00"); return d.toLocaleDateString("en-US", { weekday: "short" }) + " " + (d.getMonth() + 1) + "/" + d.getDate(); };   // "Tue 11/17"
-        R.periods.forEach((P) => {
-            // Each period is its own collapsed row too (Eddie, Nov 24): "1st period · 8th Grade   3 absent · 1 needs a look".
-            const sec = el("details", "abs-per"), pk = "p:" + P.per, names = D.rost[P.per] || [], list = el("div", "abs-list"), ps = el("summary", "abs-phead");
-            ps.appendChild(el("h3", null, P.per + " period" + (P.cls ? " · " + (opts.classLabel ? opts.classLabel(P.cls) : P.cls) : "")));
-            const warnN = P.students.filter((x) => x.warnings.length).length, outN = P.students.filter((x) => x.today).length;
-            const pc = el("span", "abs-pcount", P.students.length + " absent"); if (outN) pc.appendChild(el("span", "abs-tag out", outN + " out today")); if (warnN) pc.appendChild(el("span", "abs-tag w-look", warnN + (warnN === 1 ? " needs" : " need") + " a look"));
-            ps.appendChild(pc); { const c = el("span", "abs-chev"); c.setAttribute("aria-hidden", "true"); ps.appendChild(c); }
-            sec.appendChild(ps); keepOpen(sec, pk);
-            P.students.forEach((S) => {
-                const row = el("details", "abs-kid" + (S.warnings.length ? " warn" : "") + (S.allDone ? " done" : "")), top = el("summary", "abs-top");
-                const who = el("span", "abs-who"); who.appendChild(el("b", null, AC.displayName(S.nm, names.length ? names : P.students.map((x) => x.nm))));
-                if (S.today) who.appendChild(el("span", "abs-tag out", "Out today"));
-                if (S.allDone) who.appendChild(el("span", "abs-tag ok", "All caught up"));
-                S.warnings.forEach((w) => { const t = el("span", "abs-tag w-" + w.k, WARN_WORD[w.k] || "Look"); t.title = w.text; who.appendChild(t); });
-                top.appendChild(who);
-                const ds = S.days.map((d) => md(d.day)), graded = S.days.reduce((c, d) => c + d.items.filter((i) => i.graded).length, 0);
-                const brief = "Missed " + ds.slice(0, 3).join(", ") + (ds.length > 3 ? " +" + (ds.length - 3) + " more" : "") + (graded ? " · " + graded + " graded" : "");
-                top.appendChild(el("span", "abs-brief", brief));
-                const chev = el("span", "abs-chev"); chev.setAttribute("aria-hidden", "true"); top.appendChild(chev);
-                row.appendChild(top);
-                const body = el("div", "abs-body");
-                if (S.warnings.length) body.appendChild(el("p", "abs-warn", S.warnings.map((w) => w.text).join(" · ")));
-                S.days.slice(0, 5).forEach((d) => {
-                    const line = el("div", "abs-day" + (d.mark && d.mark.st === "done" ? " done" : "")), lp = el("p", "abs-line", d.line); line.appendChild(lp);
-                    if (d.mark) lp.appendChild(el("span", "abs-tag " + (d.mark.st === "done" ? "ok" : "out") + " abs-st", STATUS_WORD[d.mark.st] + (d.mark.via ? " (" + ROUTES[d.mark.via].name + ")" : "")));
-                    if (d.items.length) { const chips = el("p", "abs-chips"); d.items.forEach((i) => chips.appendChild(el("span", "abs-chip " + (i.graded ? "graded" : "practice"), i.t + " · " + (i.graded ? (i.catName ? "graded, " + i.catName : "graded") : "practice")))); line.appendChild(chips); }
-                    body.appendChild(line);
-                });
-                if (S.days.length > 5) body.appendChild(el("p", "abs-more", "and " + (S.days.length - 5) + " earlier day" + (S.days.length - 5 === 1 ? "" : "s")));
-                { const a = el("a", "abs-go" + (S.allDone ? "" : " due"), S.allDone ? "Open catch-up" : "Assign catch-up work"); a.href = "catchup.html?p=" + encodeURIComponent(P.per) + "&k=" + encodeURIComponent(S.key); body.appendChild(a); }
-                row.appendChild(body); keepOpen(row, "k:" + P.per + "|" + S.key);
-                list.appendChild(row);
-            });
-            sec.appendChild(list);
-            host.appendChild(sec);
+        const total = R.periods.reduce((n, P) => n + P.students.length, 0), closed = !!saved.closed && R.periods.length > 0;
+        host.classList.toggle("closed", closed);
+        // The title bar is one button: it closes and opens the card. The counts stay in sight while it is closed.
+        const tg = el("button", "ab-toggle"); tg.type = "button";
+        tg.appendChild(icon("ab-ico", "cal"));
+        const tt = el("span", "ab-title"); tt.appendChild(el("h2", null, "Absences")); tt.appendChild(el("small", null, R.periods.length ? "Last 2 weeks · " + count(total, "student", "students") + " missed class" : "Last 2 weeks")); tg.appendChild(tt);
+        const stats = el("span", "ab-stats");
+        if (R.warned) stats.appendChild(stat("look", R.warned, R.warned === 1 ? "needs a look" : "need a look"));
+        if (R.outToday) stats.appendChild(stat("out", R.outToday, "out today"));
+        if (stats.childNodes.length) tg.appendChild(stats);
+        if (R.periods.length) {
+            const hs = el("span", "ab-hs"); hs.appendChild(el("span", "ab-hsw", closed ? "Show" : "Hide")); hs.appendChild(icon("ab-hsi", "chev")); tg.appendChild(hs);
+            tg.setAttribute("aria-expanded", String(!closed)); tg.setAttribute("aria-controls", "absBody");
+            tg.addEventListener("click", () => { saved.closed = !closed; save(); draw(); const f = host.querySelector(".ab-toggle"); if (f) f.focus(); });
+        } else tg.disabled = true;
+        host.appendChild(tg);
+        if (!R.periods.length) { const w = el("div", "ab-empty"); w.appendChild(el("p", "abs-none", "Nobody marked out in the last two weeks. At the start of class, tap who is out on the Remote (Who’s out).")); const a = el("a", "abs-remote"); a.href = "remote.html"; a.innerHTML = '<svg class="abs-rico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10.5 13.5h3M10.5 17h3"/></svg><span>Open Remote</span><svg class="abs-rgo" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'; w.appendChild(a); host.appendChild(w); return; }   // a real button (Eddie, Nov 24: "convert that open remote to an actual premium button")
+        if (closed) return;
+        const body = el("div", "ab-main"); body.id = "absBody";
+        // One button per period (Eddie, Dec 12: "expand it to see 1st, 2nd, 4th ..."). Tap one to open its students; tap it again to fold it.
+        const grid = el("div", "ab-pers"); grid.setAttribute("role", "group"); grid.setAttribute("aria-label", "Periods");
+        const pick = R.periods.some((P) => P.per === saved.per) ? saved.per : null;
+        R.periods.forEach((P, i) => {
+            const look = P.students.filter((x) => x.warnings.length).length, b = el("button", "ab-pbtn" + (P.per === pick ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(P.per === pick));
+            const t = el("span", "ab-pt"); t.appendChild(el("b", null, P.per)); if (P.cls) t.appendChild(el("small", null, clsName(P))); b.appendChild(t);
+            const c = el("span", "ab-pc"); c.appendChild(el("span", "ab-pn", P.students.length + " missed"));
+            if (look) { const l = el("span", "ab-plook"); l.appendChild(icon("ab-si", "look")); l.appendChild(el("span", null, lookWords(look))); c.appendChild(l); }
+            b.appendChild(c);
+            b.setAttribute("aria-label", P.per + " period" + (P.cls ? ", " + clsName(P) : "") + ", " + count(P.students.length, "student", "students") + " missed class" + (look ? ", " + lookWords(look) : ""));
+            b.addEventListener("click", () => { saved.per = P.per === pick ? null : P.per; save(); draw(); const f = host.querySelectorAll(".ab-pbtn")[i]; if (f) f.focus(); });
+            grid.appendChild(b);
         });
+        body.appendChild(grid);
+        const P = R.periods.find((x) => x.per === pick);
+        if (!P) body.appendChild(el("p", "ab-hint", "Pick a period to see who missed what."));
+        else {
+            const pane = el("div", "ab-pane"); pane.appendChild(el("h3", null, P.per + " period" + (P.cls ? " · " + clsName(P) : "")));
+            const list = el("div", "ab-list"), live = P.students.filter((s) => !s.allDone), done = P.students.filter((s) => s.allDone);
+            live.forEach((S) => list.appendChild(kidRow(P, S)));
+            if (done.length) { const f = el("details", "ab-done"); f.appendChild(el("summary", null, count(done.length, "student", "students") + " caught up")); done.forEach((S) => f.appendChild(kidRow(P, S))); keepOpen(f, "d:" + P.per); list.appendChild(f); }
+            pane.appendChild(list); body.appendChild(pane);
+        }
+        host.appendChild(body);
     }
     draw();
     return { setWeeks: (w) => { D.weeks = w; soon(); }, refresh: soon };
