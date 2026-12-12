@@ -11,6 +11,8 @@
      close    passing, but within CLOSE_PTS of that line (60–69% by default)
      missing  passing and not close, with work marked Missing
      up       up UP_PTS or more since the last logged check-in (good news worth sending)
+     well     at or above the top letter on the teacher's scale (90% by default), nothing missing and at least
+              WELL_MIN graded items (Eddie, Dec 12: a way to send families praise when a student is doing well)
      ok       everyone else
    The message is a draft. The app never sends anything to a family: the teacher copies it, or opens their own email
    with it, and sends it from their own account. No parent names, emails or phone numbers are kept (first names only).
@@ -25,11 +27,13 @@ export const CLOSE_PTS = 10;   // points above the passing line that still count
 export const UP_PTS = 8;       // points up since the last check-in that make good news
 export const WHAT_IF = 0.7;    // "even at 70%": the score assumed for missing work in the what-if line
 export const LOG_KEEP = 12;
+export const WELL_MIN = 3;     // graded items before a student can show as doing well
 export const GROUPS = [
     ["fail", "Failing"],
     ["close", "Close to failing"],
     ["missing", "Missing work"],
     ["up", "Improving"],
+    ["well", "Doing well"],
     ["ok", "On track"],
 ];
 export const TONES = [["concern", "Concern"], ["update", "Update"], ["good", "Good news"]];
@@ -45,6 +49,12 @@ export function passLine(setup) {
     return sc.length >= 2 ? sc[sc.length - 2][1] / 100 : 0.6;
 }
 
+/** The top letter's minimum on the teacher's scale, 0..1 (the A at 90% by default). */
+export function topLine(setup) {
+    const sc = setup.scale;
+    return sc.length >= 2 ? sc[0][1] / 100 : 0.9;
+}
+
 /** Which group a student is in. g = gradeOf(...) result; miss = how many counted items are missing; last = the newest logged check-in or null. */
 export function groupOf(g, miss, last, setup) {
     if (g.v == null) return miss ? "missing" : "ok";
@@ -54,11 +64,12 @@ export function groupOf(g, miss, last, setup) {
     if (p < line + CLOSE_PTS) return "close";
     if (miss) return "missing";
     if (last && last.v != null && Math.round((g.v - last.v) * 100) >= UP_PTS) return "up";
+    if (p >= topLine(setup) * 100 && (g.n || 0) >= WELL_MIN) return "well";
     return "ok";
 }
 
 /** The tone a group starts with. */
-export const toneFor = (grp) => (grp === "up" ? "good" : grp === "ok" ? "update" : "concern");
+export const toneFor = (grp) => (grp === "up" || grp === "well" ? "good" : grp === "ok" ? "update" : "concern");
 
 /**
  * One student's check-in facts for one period and term.
@@ -74,6 +85,11 @@ export function studentFacts(name, list, setup, log) {
     const low = counted.filter(({ item, cell }) => !item.xc && cell && cell.f != null && cell.x !== "ex" && cell.f < line)
         .map(({ item, cell }) => ({ title: item.title, date: item.date, f: cell.f, pts: item.pts, got: r2(cell.f * item.pts) }))
         .sort((a, b) => a.f - b.f || b.date.localeCompare(a.date));
+    // the best recent work, for good news
+    const top = topLine(setup);
+    const high = counted.filter(({ item, cell }) => cell && cell.f != null && cell.x !== "ex" && cell.f >= top)
+        .map(({ item, cell }) => ({ title: item.title, date: item.date, f: cell.f, pts: item.pts, got: r2(cell.f * item.pts) }))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.f - a.f).slice(0, 3);
     // what the grade would be with the missing work turned in at WHAT_IF
     let whatIf = null;
     if (missing.length && g.v != null) {
@@ -84,7 +100,7 @@ export function studentFacts(name, list, setup, log) {
     const last = logs.length ? logs[logs.length - 1] : null;
     const grp = groupOf(g, missing.length, last, setup);
     const since = last && last.v != null && g.v != null ? Math.round((g.v - last.v) * 100) : null;
-    return { name, g, v: g.v, letter: g.letter, missing, low, whatIf, last, since, grp, n: g.n };
+    return { name, g, v: g.v, letter: g.letter, missing, low, high, whatIf, last, since, grp, n: g.n };
 }
 
 /** Sort for the list: the group order, then lowest grade first (no grade last), then name. */
@@ -115,8 +131,13 @@ export function draft(f, o) {
         L.push(intro + "I wanted to share some good news about " + nm + " " + termIn + ".");
         L.push("");
         L.push(nm + "'s grade is " + gradeText + (f.since != null && f.since > 0 && f.last ? ", up " + f.since + " points since my last update on " + fmtDay(f.last.d || f.last.at) : "") + ".");
+        if (!f.missing.length && f.n) L.push(nm + " has turned in every assignment so far.");
+        if (full && f.high && f.high.length) {
+            L.push("");
+            L.push("Recent highlights:");
+            f.high.slice(0, 3).forEach((x) => L.push("• " + x.title + ": " + fmtNum(x.got) + " of " + fmtNum(x.pts) + " (" + G.pct(x.f) + ")"));
+        }
         if (full && say.missing && f.missing.length) { L.push(""); L.push("One thing still to finish: " + f.missing.map((m) => m.title).slice(0, 3).join(", ") + (f.missing.length > 3 ? " and " + (f.missing.length - 3) + " more" : "") + "."); }
-        if (o.next) { L.push(""); L.push(o.next.trim()); }
         L.push("");
         L.push("Thank you for your support at home. " + nm + "'s hard work is showing.");
     } else {

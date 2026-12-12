@@ -62,3 +62,20 @@ assert.equal(doc.log["1st|Ava R."].length, 1);
 doc = C.undoLog(doc, "1st|Ava R."); assert.equal(doc.log["1st|Ava R."], undefined);
 for (let i = 0; i < 20; i++) doc = C.addLog(doc, "k", { at: i + 1 }); assert.equal(doc.log.k.length, C.LOG_KEEP);
 console.log("checkins rules: all passed");
+
+// doing well (Dec 12): top letter, nothing missing, at least WELL_MIN graded items; good news draft with no tutoring line
+{
+    const its = ["w1", "w2", "w3"].map((t) => ({ item: it(t, 10), cell: cell(0.95) }));
+    const fw = C.studentFacts("Gia L.", its, setup, []);
+    assert.equal(fw.grp, "well");
+    assert.equal(C.toneFor("well"), "good");
+    const two = C.studentFacts("Hal M.", its.slice(0, 2), setup, []);
+    assert.equal(two.grp, "ok", "too few graded items to call it doing well");
+    const dw = C.draft(fw, { teacher: "Ms. Rivera", cls: "8th Grade", term: "2nd nine weeks", next: "Tutoring is Tuesday after school." });
+    assert.equal(dw.subject, "Good news about Gia in 8th Grade");
+    assert.ok(dw.body.includes("Gia has turned in every assignment so far."));
+    assert.ok(!dw.body.includes("Tutoring"), "no tutoring line in good news");
+    const order = [fw, C.studentFacts("Ike N.", [{ item: it("z", 10), cell: cell(0.75) }], setup, [])].sort(C.sortFacts).map((x) => x.grp);
+    assert.deepEqual(order, ["well", "ok"]);
+    console.log("checkins doing well: all passed");
+}

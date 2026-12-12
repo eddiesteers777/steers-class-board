@@ -29,6 +29,7 @@ const ICON = {
     close: '<path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
     missing: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9.5 13.5l5 5M14.5 13.5l-5 5"/>',
     up: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    well: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     ok: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9.5"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/>',
@@ -44,8 +45,7 @@ const GWORD = Object.fromEntries(C.GROUPS);
 const CLS_NAME = { "7th": "7th Grade", "8th": "8th Grade", "8th-acc": "8th Accelerated", demo: "Math" };
 
 export async function mountCheckins() {
-    const q = new URLSearchParams(location.search), demo = q.has("demo"), layout = q.get("layout") === "b" ? "b" : "a";
-    document.body.dataset.ciLayout = layout;
+    const q = new URLSearchParams(location.search), demo = q.has("demo");
     const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     let PER, WEEKS = [];
     if (demo) PER = [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
@@ -159,15 +159,18 @@ export async function mountCheckins() {
 
         const counts = Object.fromEntries(C.GROUPS.map(([k]) => [k, A.list.filter((f) => f.grp === k).length]));
         const need = A.list.filter((f) => f.grp !== "ok");
+        const worry = need.filter((f) => f.grp === "fail" || f.grp === "close" || f.grp === "missing").length, good = need.length - worry;
         if (!S.filter) S.filter = counts.fail ? "fail" : need.length ? "need" : "everyone";
         const shown = S.filter === "everyone" ? A.list : S.filter === "need" ? need : A.list.filter((f) => f.grp === S.filter);
 
         // the line at the top: what needs a family update, as filters
         const top = el("div", "ciTop");
         const sum = el("p", "ciSum");
-        sum.textContent = need.length ? need.length + (need.length === 1 ? " student needs" : " students need") + " a check-in" + (S.period === ALL ? " across your classes" : "") + "." : "Nobody is failing, close or missing work right now.";
+        const across = S.period === ALL ? " across your classes" : "";
+        sum.textContent = (worry ? worry + (worry === 1 ? " student needs" : " students need") + " a check-in" + across : "Nobody is failing, close or missing work" + across) +
+            (good ? (worry ? ", and " : ". ") + good + (good === 1 ? " has" : " have") + " good news to share." : ".");
         const chips = el("div", "ciChips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Show");
-        [["fail"], ["close"], ["missing"], ["up"]].forEach(([k]) => {
+        [["fail"], ["close"], ["missing"], ["up"], ["well"]].forEach(([k]) => {
             const b = btn("ciChip", null, () => { S.filter = k; S.pick = ""; draw(); }); b.dataset.g = k; b.setAttribute("aria-pressed", String(S.filter === k));
             b.innerHTML = svg(k) + "<b></b><span></span>"; b.children[1].textContent = counts[k]; b.children[2].textContent = GWORD[k];
             if (!counts[k]) b.classList.add("zero");
@@ -182,20 +185,18 @@ export async function mountCheckins() {
         if (!f && !narrow()) f = shown[0];
         if (f) S.pick = f.key;
 
-        if (layout === "b") { drawBoard(out, A, counts); }
-        else {
-            const split = el("div", "ciSplit");
-            const list = el("div", "ciList"); list.setAttribute("role", "list"); list.setAttribute("aria-label", "Students");
-            if (!shown.length) list.append(el("p", "ciNone", S.filter === "up" ? "Nobody has gone up " + C.UP_PTS + " points since a logged check-in yet." : "Nobody here right now."));
-            shown.forEach((x) => list.append(row(x)));
-            split.append(list);
-            const panel = el("section", "ciPanel"); panel.setAttribute("aria-label", "Message");
-            if (f) fillPanel(panel, f, shown); else panel.append(el("p", "ciNone", "Pick a student to write their update."));
-            split.append(panel);
-            out.append(split);
-            if (S.sheet && f && narrow()) { panel.classList.add("sheet"); document.body.classList.add("ciLock"); } else document.body.classList.remove("ciLock");
-            list.scrollTop = keepScroll;
-        }
+        const split = el("div", "ciSplit");
+        const list = el("div", "ciList"); list.setAttribute("role", "list"); list.setAttribute("aria-label", "Students");
+        if (!shown.length) list.append(el("p", "ciNone", S.filter === "up" ? "Nobody has gone up " + C.UP_PTS + " points since a logged check-in yet." : S.filter === "well" ? "Nobody is at the top of your grading scale with nothing missing yet." : "Nobody here right now."));
+        shown.forEach((x) => list.append(row(x)));
+        split.append(list);
+        const panel = el("section", "ciPanel"); panel.setAttribute("aria-label", "Message");
+        if (f) fillPanel(panel, f, shown); else panel.append(el("p", "ciNone", "Pick a student to write their update."));
+        split.append(panel);
+        out.append(split);
+        if (S.sheet && f && narrow()) { panel.classList.add("sheet"); document.body.classList.add("ciLock"); } else document.body.classList.remove("ciLock");
+        list.scrollTop = keepScroll;
+
         foot(out, st);
     }
     const narrow = () => window.matchMedia("(max-width: 899px)").matches;
@@ -260,14 +261,18 @@ export async function mountCheckins() {
         const nf = el("label", "ciNextLine"); nf.append(el("span", null, "Next step line for " + (LABEL[cls] || "this class")));
         const ni = el("input"); ni.type = "text"; ni.maxLength = 200; ni.value = nextOf(cls); ni.placeholder = "Example: Tutoring is Tuesday and Thursday mornings at 7:30.";
         ni.onchange = () => { const doc = Object.assign({}, D.ci, { next: Object.assign({}, D.ci.next || {}, { [cls]: ni.value.trim() }), at: Date.now() }); S.edited.delete(f.key); status("Saving…"); saveCi(doc).then(draw); };
-        nf.append(ni); panel.append(nf);
+        nf.append(ni); if (tone !== "good") panel.append(nf);   // good news has no next-step line
 
         // send it yourself
         const acts = el("div", "ciActs");
         const text = () => ta.value;
         const copy = iconBtn("btn go ciCopy", "copy", "Copy message", async () => {
-            try { await navigator.clipboard.writeText(text()); copy.lastChild.textContent = "Copied"; setTimeout(() => { copy.lastChild.textContent = "Copy message"; }, 1800); nudge(); }
-            catch (e) { ta.select(); status("Copy did not work here: the message is selected, press Ctrl+C", "bad"); }
+            const done = () => { copy.lastChild.textContent = "Copied"; setTimeout(() => { copy.lastChild.textContent = "Copy message"; }, 1800); nudge(); };
+            try { await navigator.clipboard.writeText(text()); done(); }
+            catch (e) {   // older Chromebook settings or a framed page: copy the selected text the old way
+                ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
+                if (ok) done(); else status("Copy did not work here: the message is selected, press Ctrl+C", "bad");
+            }
         });
         const mail = el("a", "btn ghost ciMail"); mail.innerHTML = svg("mail") + "<span>Email</span>"; mail.href = C.mailto({ subject: d.subject, body: text() });
         mail.onclick = () => { mail.href = C.mailto({ subject: d.subject, body: text() }); nudge(); };
@@ -279,51 +284,23 @@ export async function mountCheckins() {
         const logB = iconBtn("btn ghost ciLog", "sent", logged ? "Sent today" : "Mark as sent", () => {
             if (logged) return;
             const doc = C.addLog(D.ci, f.key, { at: Date.now(), d: G.isoDay(), term: S.term, v: f.v == null ? null : Math.round(f.v * 1000) / 1000, tone });
-            status("Saving…"); saveCi(doc).then(() => { draw(); showUndo(f); });
+            status("Saving…"); S.undo = f.key; saveCi(doc).then(draw);
         });
         if (logged) logB.setAttribute("aria-disabled", "true");
         acts.append(logB);
         panel.append(acts);
+        if (S.undo === f.key && logged) panel.append(undoLine(f));
         const note = el("p", "ciHint");
         note.textContent = ab.teacher ? "Mark as sent keeps the date and grade, so the next update can say what changed." : "Add your name and messaging app on Class Pages to sign the message and get an Open button.";
         if (!ab.teacher) { const a = el("a", null, " Open Class Pages"); a.href = "classinfo.html"; note.append(a); }
         panel.append(note);
         function nudge() { if (!logged) { logB.classList.add("pulse"); setTimeout(() => logB.classList.remove("pulse"), 2400); } }
     }
-    function showUndo(f) {
-        const p = document.querySelector(".ciActs"); if (!p) return;
+    // kept in S so a redraw (the save coming back) does not lose it
+    function undoLine(f) {
         const u = el("p", "ciUndo"); u.append(el("span", null, "Logged for " + f.name.split(" ")[0] + ". "));
-        u.append(btn("ciLink", "Undo", () => { status("Saving…"); saveCi(C.undoLog(D.ci, f.key)).then(draw); }));
-        p.after(u);
-    }
-
-    // Layout B (mockup only): a board of cards by group; a card opens the message in a dialog
-    function drawBoard(out, A, counts) {
-        const board = el("div", "ciBoard");
-        ["fail", "close", "missing", "up"].forEach((k) => {
-            const col = el("section", "ciCol"); col.dataset.g = k;
-            const h = el("h3"); h.innerHTML = svg(k) + "<span></span><b></b>"; h.children[1].textContent = GWORD[k]; h.children[2].textContent = counts[k];
-            col.append(h);
-            const xs = A.list.filter((f) => f.grp === k);
-            if (!xs.length) col.append(el("p", "ciNone", "Nobody"));
-            xs.forEach((f) => {
-                const c = btn("ciCard", null, () => { S.pick = f.key; S.tone = ""; openDlg(f, xs); });
-                c.append(el("b", null, f.name), el("span", "ciGr", f.v == null ? "–" : G.pct(f.v, 1) + " " + (f.letter || "")));
-                c.append(el("small", null, (S.period === ALL ? f.per + " · " : "") + (f.missing.length ? f.missing.length + " missing · " : "") + (f.last ? "Last update " + fmtDay(f.last.d || f.last.at) : "No update yet")));
-                col.append(c);
-            });
-            board.append(col);
-        });
-        out.append(board);
-        const ok = A.list.filter((f) => f.grp === "ok");
-        if (ok.length) out.append(el("p", "ciOkLine", ok.length + " on track. Pick Everyone to write to any family."));
-        if (S.dlgOpen) { const f = A.list.find((x) => x.key === S.pick); if (f) openDlg(f, A.list.filter((x) => x.grp === f.grp)); }
-    }
-    function openDlg(f, shown) {
-        let dlg = $("ciDlg"); if (!dlg) { dlg = el("dialog", "ciDlg pgKid"); dlg.id = "ciDlg"; document.body.append(dlg); dlg.addEventListener("close", () => { S.dlgOpen = false; }); }
-        dlg.replaceChildren(); const panel = el("section", "ciPanel"); fillPanel(panel, f, shown);
-        const x = btn("btn ghost ciX", "Close", () => dlg.close()); panel.querySelector(".ciPHead").append(x);
-        dlg.append(panel); S.dlgOpen = true; if (!dlg.open) dlg.showModal();
+        u.append(btn("ciLink", "Undo", () => { S.undo = ""; status("Saving…"); saveCi(C.undoLog(D.ci, f.key)).then(draw); }));
+        return u;
     }
 
     function foot(out, st) {
