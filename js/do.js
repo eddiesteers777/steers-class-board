@@ -245,6 +245,12 @@ async function signIn() {
     if (auth.currentUser) return auth.currentUser.uid;
     return (await signInAnonymously(auth)).user.uid;
 }
+/** Dec 12 (Eddie: the student page isn't loading fast): sign-in starts while the code box is showing, so it is
+    usually done by the time the code is typed (a new Chromebook's sign-in is two trips to the server). A failure here
+    says nothing; open() asks again and shows the message. */
+let signP = null;
+const signInSoon = () => (signP = signP || signIn().catch((e) => { signP = null; throw e; }));
+let openTok = 0;   // the latest open(): an answer that comes back for an earlier code is dropped
 const mineRef = () => doc(db, "asg", ST.code, "p", ST.uid);
 /* Dec 11 (Eddie: some students got into the test without typing its code): a quiz or test starts only after the
    student types its code on this device. A link, the QR code on "Show code big", a shared or saved link, or the code
@@ -254,7 +260,7 @@ let typedCode = "";
 async function open(code, typed) {
     ST.err = ""; ST.busy = true; draw();
     if (typed) typedCode = code;
-    try { ST.uid = await signIn(); }
+    try { ST.uid = await signInSoon(); }
     catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
     [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
     ST.acc = null; ST.accKey = ""; ST.meIn = false; ST.cy = ST.cyRaw = null; clockReset();
@@ -262,14 +268,23 @@ async function open(code, typed) {
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
     ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.repick = false;
-    // Coming back: their own entry first, so they land on their work, not the name list.
-    try { const s = await getDoc(mineRef()); if (s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = startedHere(ST.me); ST.meIn = true; } } catch (e) { /* not there yet */ }
-    // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
-    if (ST.me) try { const w = await getDoc(doc(db, "asg", code, "w", ST.uid)); if (w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); sentN.set(k, ops.length); } }); } catch (e) { /* none yet */ }
-    // Dec 11: and what this Chromebook kept since (work not sent yet, the math tools, the answer, where she was)
-    { const d = drGet(); Object.entries(d.p).forEach(([k, v]) => { if (!v) return; const ops = W.decode(v.o); if (ops.length > (WK.get(k) || []).length) WK.set(k, ops); if (Array.isArray(v.it) && v.it.length) IT.set(k, v.it); });
-        ST.pend = d.pos || null; ST.why = d.why ? { k: d.why.k, c: d.why.c || "", t: d.why.t || "" } : null; }
-    unsubA = onSnapshot(doc(db, "asg", code), (s) => {
+    // Dec 12 (speed): their entry, their saved work and the assignment are asked for at the same time. They were asked
+    // one after another, and each wait is a trip to the server (about 0.2 s on busy school wifi). The assignment is
+    // still drawn only once their entry is in, so someone coming back lands on their work, not the name list.
+    const tok = ++openTok, meP = getDoc(mineRef()).catch(() => null), wP = getDoc(doc(db, "asg", code, "w", ST.uid)).catch(() => null);
+    const ready = (async () => {
+        // Coming back: their own entry first, so they land on their work, not the name list.
+        const s = await meP; if (tok !== openTok) return;
+        if (s && s.exists()) { ST.me = Object.assign({ lg: [], ans: {} }, s.data()); ST.per = ST.me.per; ST.passOk = startedHere(ST.me); ST.meIn = true; }
+        // Their saved work too, so coming back to a problem keeps what they already wrote (a save replaces that problem's work).
+        const w = await wP; if (tok !== openTok) return;
+        if (ST.me && w && w.exists()) Object.entries(w.data().w || {}).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) { WK.set(k, ops); wSize.set(k, W.size(v)); sentN.set(k, ops.length); } });
+        // Dec 11: and what this Chromebook kept since (work not sent yet, the math tools, the answer, where she was)
+        { const d = drGet(); Object.entries(d.p).forEach(([k, v]) => { if (!v) return; const ops = W.decode(v.o); if (ops.length > (WK.get(k) || []).length) WK.set(k, ops); if (Array.isArray(v.it) && v.it.length) IT.set(k, v.it); });
+            ST.pend = d.pos || null; ST.why = d.why ? { k: d.why.k, c: d.why.c || "", t: d.why.t || "" } : null; }
+    })();
+    unsubA = onSnapshot(doc(db, "asg", code), async (s) => {
+        await ready; if (tok !== openTok) return;
         ST.busy = false;
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
@@ -278,7 +293,8 @@ async function open(code, typed) {
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
         if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
-    }, () => { ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
+    }, async () => { await ready; if (tok !== openTok) return; ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
+    await ready; if (tok !== openTok || !unsubA) return;   // a newer code, or this one was not found (stop() ran)
     unsubMe = onSnapshot(mineRef(), (s) => {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
         const d = s.data(), had = !!ST.me;
@@ -1087,4 +1103,4 @@ const qs = new URLSearchParams(location.search), qcode = qs.get("c") || qs.get("
 // The game page (play.html) hands over a code the student typed there, once, in this tab only (Dec 11).
 let handed = ""; try { handed = sessionStorage.getItem("anchorboard-do-typed") || ""; sessionStorage.removeItem("anchorboard-do-typed"); } catch (e) { /* ok */ }
 if (C.validCode(qcode)) open(qcode, handed === qcode);
-else { const last = local.get("code"); if (C.validCode(last)) { ST.code = last; } draw(); }
+else { const last = local.get("code"); if (C.validCode(last)) { ST.code = last; } draw(); signInSoon().catch(() => {}); }   // Dec 12: sign in while the code is typed
