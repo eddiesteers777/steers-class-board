@@ -2,6 +2,8 @@
    Anchor Board — Grades (grades.html). The teacher's gradebook: one period, one nine weeks at a time.
    Rules live in js/gradeCore.js. Scores come in from Assignments and Class Data, or are typed here.
    Reads: rosters/all, asg/index + asg/a_<id>, data/index + data/i_<id>.
+   Add scores also reads a gradebook file (PowerSchool Scoresheet, any Excel or CSV) in the browser only (js/gradeImport.js):
+   the file never leaves the page, and only scores under roster names are saved, as typed columns.
    Writes only its own documents: gb/setup, gb/items, gb/s_<id> (all private, under teacher/{uid}/).
    Nothing here is student-visible, and nothing goes on the board.
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
@@ -13,6 +15,8 @@ import { buildProgress, BAND_WORD } from "./progress.js?v=6";
 import { lineChart } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
+import * as GI from "./gradeImport.js?v=1";
+import { icon } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -301,6 +305,7 @@ export async function mountGrades() {
         const hand = el("section", "gbCard gbAddHand"); hand.append(el("div", null), btn("btn go", "New grade by hand", () => newHand()));
         hand.firstChild.append(el("b", null, "Paper quiz, homework check, anything else"), el("small", null, "A column you type scores into, for " + S.period + " period (add other periods inside)."));
         out.append(hand);
+        importCard(out, st);
         if (!cands.length) { out.append(el("p", "pgWarn", "Nothing new from Assignments or Class Data. When you assign something or import a set, it shows here.")); return; }
         const mine = cands.filter((c) => c.periods.includes(S.period)), other = cands.filter((c) => !c.periods.includes(S.period));
         // Dec 6 UX audit: two assignments with one title (one per period) read as a duplicate. Name the periods on the title.
@@ -323,6 +328,122 @@ export async function mountGrades() {
         };
         group("For " + S.period + " period", mine); group("Other periods", other);
         if (D.skip.length) out.append(note(D.skip.length + " skipped. ", "Show them again", () => { D.skip = []; saveItems(); draw(); }));
+    }
+
+    /* ---------- bring grades in from a gradebook file (PowerSchool or any other) ---------- */
+    // IMP = { file, sheets, sheet, read (GI.readGradeFile result), picks: { period: { fileIndex: rosterIndex } }, ch: [{ use, cat, pts, touched }] } | null
+    let IMP = null, impDone = "";
+    async function loadGradeFile(f) {
+        impDone = ""; IMP = { file: f.name, sheets: null, sheet: 0, read: null, picks: {}, ch: null, error: "" };
+        try {
+            if (/\.xls$/i.test(f.name)) IMP.error = "This is an old Excel file (.xls). Save it as .xlsx or CSV and load that.";
+            else if (/\.xlsx$/i.test(f.name)) {
+                const { readXlsx } = await import("./xlsxRead.js?v=57");
+                const sheets = (await readXlsx(f)).filter((x) => x.rows.length);
+                if (!sheets.length) IMP.error = "That file has no filled-in sheets.";
+                else { IMP.sheets = sheets; IMP.sheet = sheets.reduce((b, x, i) => (x.rows.length > sheets[b].rows.length ? i : b), 0); }
+            } else {
+                const { parseTable } = await import("./classData.js?v=59");
+                IMP.sheets = [{ name: f.name, rows: parseTable(await f.text()) }];
+            }
+        } catch (e) { IMP.error = "I could not read that file. Save it as CSV and try again."; }
+        if (IMP.sheets) readSheet();
+        draw();
+    }
+    function readSheet() {
+        IMP.read = GI.readGradeFile(IMP.sheets[IMP.sheet].rows); IMP.ch = null;
+        if (!IMP.read.ok) IMP.error = IMP.read.why; else IMP.error = "";
+    }
+    function importPlan(st, roster) {
+        const R = IMP.read, picks = IMP.picks[S.period] = IMP.picks[S.period] || {};
+        const m = GI.matchStudents(R.students, roster, picks), plan = GI.planImport(R, m.map, roster, S.period, D.items, D.hand);
+        if (!IMP.ch || IMP.ch.per !== S.period) {
+            const old = IMP.ch || [];
+            IMP.ch = plan.map((l, k) => ({ cat: (l.item && l.item.cat) || (old[k] && old[k].cat) || G.guessCat({ title: l.col.title }, st), pts: (l.item && l.item.pts) || (old[k] && old[k].pts) || l.col.pts }));
+            IMP.ch.per = S.period;
+        }
+        return { m, plan, picks };
+    }
+    // ticked unless the teacher changed it: new and changed grades yes; already the same, or a name already used by Assignments / Class Data, no
+    const useOf = (l, c) => l.status !== "same" && (c.use != null ? c.use : !l.linked);
+    function importCard(out, st) {
+        const card = el("section", "gbCard gbImp"), top = el("div", "gbImpTop"), ic = el("span", "gbImpIco"); ic.innerHTML = icon("upload");
+        const tt = el("div", "gbImpT"); top.append(ic, tt); card.append(top);
+        const pick = el("label", "btn " + (IMP ? "ghost" : "go") + " gbImpLoad"), inp = el("input"); inp.type = "file"; inp.hidden = true;
+        inp.accept = ".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        inp.onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadGradeFile(f); };
+        pick.append(document.createTextNode(IMP ? "Load another file" : "Load a file"), inp);
+        if (!IMP) {
+            tt.append(el("b", null, "From PowerSchool or another gradebook"), el("small", null, "An Excel or CSV file with one row per student. In PowerSchool: Reports, then Scoresheet Report, saved as Excel."));
+            top.append(pick); if (impDone) { const d = el("p", "gbImpOk gbImpDone", impDone + " "); d.append(btn("gbLink", "Open the gradebook", () => { impDone = ""; S.view = "table"; draw(); })); card.append(d); } out.append(card); return;
+        }
+        const R = IMP.read, ok = R && R.ok;
+        tt.append(el("b", null, "From PowerSchool or another gradebook"), el("small", null, IMP.file + (ok ? " · " + (R.layout === "ps-one" ? "one assignment" : R.cols.length + (R.cols.length === 1 ? " grade" : " grades")) + ", " + R.students.length + " students" : "")));
+        const acts = el("div", "gbRow"); acts.append(pick, btn("btn ghost", "Cancel", () => { IMP = null; draw(); })); top.append(acts);
+        if (IMP.sheets && IMP.sheets.length > 1) {
+            const f = el("label", "gbField gbImpSheet"); f.append(el("span", null, "Sheet"));
+            const sel = el("select"); IMP.sheets.forEach((x, i) => { const o = el("option", null, x.name + " (" + x.rows.length + " rows)"); o.value = i; sel.append(o); }); sel.value = IMP.sheet;
+            sel.onchange = () => { IMP.sheet = +sel.value; IMP.picks = {}; readSheet(); draw(); }; f.append(sel); card.append(f);
+        }
+        if (!ok) { card.append(el("p", "gbNote", IMP.error || "I could not read that file.")); out.append(card); return; }
+        const roster = rosterOf(S.period);
+        if (!roster.length) { card.append(el("p", "gbNote", "There is no roster for " + S.period + " period yet. Add it on the Rosters page, then load the file again.")); out.append(card); return; }
+        const { m, plan, picks } = importPlan(st, roster);
+
+        // step 1: names
+        const s1 = el("div", "gbImpStep"), h1 = el("h4"); h1.append(el("i", null, "1"), document.createTextNode("Names")); s1.append(h1);
+        const matched = m.map.filter((r) => r >= 0).length, left = Object.values(picks).filter((v) => +v === -1).length;
+        const okp = el("p", "gbImpOk"); okp.innerHTML = icon("checkCircle"); okp.append(document.createTextNode(matched + " of " + R.students.length + " names match your " + S.period + " period roster." + (left ? " " + left + " left out." : "")));
+        s1.append(okp);
+        m.misses.forEach((k) => {
+            const row = el("div", "gbImpFix"), ii = el("span", "gbImpI"); ii.innerHTML = icon("alertTriangle");
+            row.append(ii, el("span", "gbImpWho", "“" + R.students[k].name + "” isn't on your " + S.period + " period roster."));
+            const sel = el("select", "gbSel"); sel.setAttribute("aria-label", "Roster student for " + R.students[k].name);
+            const taken = new Set(m.map.filter((r) => r >= 0));   // a roster line another name already fills is not offered twice
+            [["", "Pick the student"], ...roster.map((r, i) => [String(i), r + (taken.has(i) ? " (already matched)" : "")]), ["-1", "Not in this class (leave out)"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; if (v !== "" && +v >= 0 && taken.has(+v)) o.disabled = true; sel.append(o); });
+            sel.onchange = () => { if (sel.value !== "") picks[k] = +sel.value; draw(); };
+            row.append(sel); s1.append(row);
+        });
+        if (m.misses.length) s1.append(el("p", "gbHint", "Scores for a name you haven't picked are not brought in."));
+        card.append(s1);
+
+        // step 2: grades
+        const s2 = el("div", "gbImpStep"), h2 = el("h4"); h2.append(el("i", null, "2"), document.createTextNode("Grades to bring in")); s2.append(h2);
+        plan.forEach((l, k) => {
+            const c = IMP.ch[k], row = el("div", "gbImpRow"), cb = el("input"); cb.type = "checkbox"; cb.checked = useOf(l, c); cb.disabled = l.status === "same";
+            cb.setAttribute("aria-label", "Bring in " + l.col.title); cb.onchange = () => { c.use = cb.checked; draw(); };
+            const info = el("div", "gbImpInfo"), t = G.termOf(l.col.date || G.isoDay(), TERMS);
+            const when = l.col.date ? fmtDay(l.col.date) + (t && t !== S.term ? " (" + ord(t) + " nine weeks)" : "") : "No date in the file, so today";
+            const meta = el("small"); meta.append(document.createTextNode(when + " · out of "));
+            const pts = el("input", "gbImpPts"); pts.type = "number"; pts.min = "0.5"; pts.step = "any"; pts.value = c.pts; pts.setAttribute("aria-label", "Points possible for " + l.col.title);
+            pts.onchange = () => { const v = +pts.value; if (v > 0) c.pts = v; else pts.value = c.pts; };
+            meta.append(pts); if (l.col.ptsFrom === "guess" && !l.item) meta.append(el("em", null, " best guess from the top score"));
+            info.append(el("b", null, l.col.title), meta);
+            const cat = el("select", "gbSel"); cat.setAttribute("aria-label", "Category for " + l.col.title);
+            st.cats.forEach((x) => { const o = el("option", null, x.name); o.value = x.id; cat.append(o); }); cat.value = c.cat; cat.onchange = () => { c.cat = cat.value; };
+            const word = l.status === "same" ? "Already the same" : l.status === "new" ? (l.linked ? "Also in " + (l.linked.src.k === "asg" ? "Assignments" : "Class Data") : "New")
+                : l.change ? (l.change + l.add) + (l.change + l.add === 1 ? " score changes" : " scores change") : l.add + (l.add === 1 ? " new score" : " new scores");
+            const tag = el("span", "gbImpTag " + (l.status === "new" && l.linked ? "link" : l.status), word);
+            if (l.linked) tag.title = "A column with this name already comes from " + (l.linked.src.k === "asg" ? "Assignments" : "Class Data") + ". Tick it only if it is a different grade.";
+            row.append(cb, info, cat, tag); s2.append(row);
+        });
+        card.append(s2);
+        const choices = plan.map((l, k) => Object.assign({}, IMP.ch[k], { use: useOf(l, IMP.ch[k]) })), n = choices.filter((c) => c.use).length, ft = el("div", "gbImpFoot");
+        ft.append(el("small", null, "Names and student numbers in the file are never saved. Scores go in under each roster name, and loading the file again updates these columns instead of making copies. A blank in the file never erases a score."));
+        const go = btn("btn go", n ? "Bring in " + n + (n === 1 ? " grade" : " grades") : "Nothing ticked", async () => {
+            go.disabled = true; const res = GI.applyImport(plan, choices, S.period, D.items, D.hand, G.makeItem, newId, G.isoDay());
+            status("Saving…", "wait");
+            try {
+                for (const [id, doc] of res.docs) { dirty.set(id, 0); D.hand.set(id, doc); await store.save("gb/s_" + id, { sc: doc.sc, at: Date.now() }); }
+                D.items = res.items; await saveItems(); D.items.forEach(watchItem);
+                res.docs.forEach((d, id) => dirty.delete(id));
+                const parts = [res.made ? res.made + (res.made === 1 ? " new grade" : " new grades") : "", res.updated ? res.updated + (res.updated === 1 ? " grade updated" : " grades updated") : ""].filter(Boolean);
+                impDone = (parts.join(" and ") || "Nothing changed") + " for " + S.period + " period from " + IMP.file + ".";
+                IMP = null; status(demo ? "Sample data" : "Saved", "ok"); draw();
+            } catch (e) { res.docs.forEach((d, id) => dirty.delete(id)); go.disabled = false; status("Not saved (" + ((e && e.code) || "error") + "). Try again.", "bad"); }
+        });
+        go.disabled = !n; ft.append(go); card.append(ft);
+        out.append(card);
     }
 
     /* ---------- setup ---------- */
