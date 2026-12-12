@@ -15,6 +15,7 @@ import * as C from "./assignCore.js?v=45";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=25";
+import { sendToProgress, sigOf } from "./asgSync.js?v=30";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -2404,27 +2405,10 @@ export async function mountAssign() {
         if (C.usesPriv(d)) privSend(d).then((grew) => (grew ? saveDef(d) : privMove(d)));   // Dec 10 (#10): a student's own test grade / paper fix. Audit #4: and publish without their list once it reached them
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
         if (d.type === "fix") carrySend(d);   // Dec 11: her corrections on any Chromebook she opens them on
-        const rows = scored(d), sig = JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]));
+        const rows = scored(d), sig = sigOf(rows);
         if (D.synced.get(id + "|sig") === sig) return;
         try {
-            const pers = (d.periods || []).filter((p) => rows.some((r) => r.per === p && r.started));
-            const ixD = await getDoc("data/index"), ixP = await getDoc("progress/index");
-            let imports = ((ixD && ixD.imports) || []), games = ((ixP && ixP.games) || []);
-            for (const p of pers) {
-                const { imp, det } = C.toProgress(d, p, rows, (D.rosters[p] || []).filter(Boolean));
-                if (imp && imp.rows.length) { await store.save("data/i_" + imp.id, imp); imports = imports.filter((x) => x && x.id !== imp.id).concat([{ id: imp.id, title: imp.title, std: "", skill: "", date: imp.date, source: "Assignment", period: p, n: imp.rows.length, items: imp.items.length }]); }
-                if (det.st.length) { await store.save("progress/g_" + det.id, det); games = games.filter((x) => x && x.id !== det.id).concat([{ id: det.id, date: det.date, period: p, title: det.title, n: det.st.length }]).slice(-2000); }
-            }
-            await store.save("data/index", { imports, at: Date.now() });
-            await store.save("progress/index", { games, at: Date.now() });
-            // A small summary on the assignment itself, for the list and the grade table.
-            const started = rows.filter((r) => r.started);
-            d.res = { n: rows.length, started: started.length, done: C.isTest(d.type) ? rows.filter((r) => r.done).length : started.filter((r) => r.grade >= 1).length,
-                avg: started.length ? started.reduce((s, r) => s + r.grade, 0) / started.length : null, at: Date.now(),
-                rows: rows.map((r) => ({ key: r.key, per: r.per, ni: r.ni, nm: r.nm, g: Math.round(r.grade * 1e4) / 1e4, c: Math.round(r.complete * 1e4) / 1e4, s: r.started ? 1 : 0, after: r.after != null ? Math.round(r.after * 1e4) / 1e4 : null, b: r.before != null ? Math.round(r.before * 1e4) / 1e4 : null, fx: r.withFix != null ? Math.round(r.withFix * 1e4) / 1e4 : null, ...(C.isTest(d.type) && r.bonus ? { bx: Math.round(r.bonus * 100) / 100 } : {}) })) };   // Dec 11: bx = bonus points (the Gradebook shows them)
-            // Dec 10 audit: onto the newest copy (a tap during the reads above, like Pause or a hand-set score, was saved over)
-            const cur = D.defs.get(id) || d; if (cur !== d) cur.res = d.res;
-            await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(cur)));
+            await sendToProgress({ save: (p, x) => store.save(p, x), get: getDoc, latest: (x) => D.defs.get(x.id) || x }, d, rows, D.rosters);
             D.synced.set(id, Date.now()); D.synced.set(id + "|sig", sig);
             // Corrections raise the test: re-send the test so its Class Data score and released results go up too.
             if (d.type === "fix" && d.fixOf && D.defs.get(d.fixOf)) { const t = D.defs.get(d.fixOf); watchEntries(t); setTimeout(() => { syncNow(t.id); relSend(t); autoRelease(t); }, 1500); }   // Dec 10 audit: relSend sends only what changed (release() re-saved the test and rewrote every result each time)

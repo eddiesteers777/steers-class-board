@@ -4,6 +4,8 @@ const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = 
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
+// Early access: the test teacher must be on the approved list (written past the rules, emulator only).
+await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/access/teacher@example.com", { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: { email: { stringValue: "teacher@example.com" }, from: { stringValue: "added" } } }) });
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
@@ -37,8 +39,8 @@ const uid = await t.evaluate(async () => {
     return u;
 });
 await t.goto(BASE + "/progress.html?emu&pack=calera");
-await t.waitForSelector("#periodTabs button[data-k='2nd']", { timeout: 30000 });
-await t.click("#periodTabs button[data-k='2nd']"); await t.click('#views button[data-v="ready"]');
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached", timeout: 30000 });
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached" }); await t.evaluate(() => { document.querySelector("#periodTabs button[data-k='2nd']").click(); document.querySelector('#views button[data-v="ready"]').click(); });   // the Students header hides these and drives them
 await t.waitForSelector(".rdCheck", { timeout: 20000 });
 await t.click(".rdCheck:has-text('Vault Raid spiral') button");
 await t.waitForSelector(".rdSpList li", { timeout: 20000 });
@@ -70,10 +72,15 @@ await t.evaluate(async ([u, qs]) => {
 }, [uid, qs.map((q) => { const x = Object.assign({}, q); delete x.c; return x; })]);
 await t.goto(BASE + "/remote.html?emu&pack=calera&screen=live&period=2nd&vset=fm");
 await t.waitForSelector("text=Open the room", { timeout: 30000 });
-for (const label of ["Students must show work before they can submit", "Step-by-step help after a miss"]) { const l = t.locator("label.gpchk", { hasText: label }); if (await l.count()) await l.locator("input").evaluate((n) => { if (n.checked) n.click(); }); }
+// Options are folded away now: open Vault Raid's, then switch these two off.
+const vrOpts = t.locator("details.gpopts", { hasText: "Sabotages" });   // Vault Raid's Options (Live notes has a show-work switch too)
+await vrOpts.locator("summary").click(); await sleep(300);
+for (const label of ["Students must show work before they can submit", "Step-by-step help after a miss"]) { const box = vrOpts.locator("label.gpchk", { hasText: label }).locator("input"); if (await box.isChecked()) await box.click(); await sleep(200); console.log("option", label, await box.isChecked()); }
+const opened = Date.now();
 await t.click("text=Open the room");
 await t.waitForSelector("text=Start the game", { timeout: 20000 });
-const code = (await getDoc(t, "teacher/" + uid + "/games/room")).code; console.log("room", code);
+let R0 = null; for (let k = 0; k < 20; k++) { R0 = await getDoc(t, "teacher/" + uid + "/games/room"); if (R0 && R0.status === "lobby" && (+R0.at || 0) >= opened - 5000) break; await sleep(500); }   // the saved room is written a moment later; never join an old one
+const code = R0.code; console.log("room", code);
 const S = await ctx(1280, 860); const s = await S.newPage(); watch(s, "student");
 await s.goto(BASE + "/play.html?emu&code=" + code);
 await s.waitForSelector(".pname", { timeout: 20000 }); await s.click(".pname >> text=Ava R.");

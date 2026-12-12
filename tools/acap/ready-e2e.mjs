@@ -6,6 +6,8 @@ import fs from "node:fs";
 import { goDo } from "../assign/goDo.mjs";
 import assert from "node:assert/strict";
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
+// Early access: the test teacher must be on the approved list (written past the rules, emulator only).
+await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/access/teacher@example.com", { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: { email: { stringValue: "teacher@example.com" }, from: { stringValue: "added" } } }) });
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
 async function ctx(w = 1280, h = 900) {
@@ -37,8 +39,8 @@ await t.evaluate(async () => {
     await F.setDoc(d("data/index"), { imports: [{ id: "x1", period: "2nd", title: "Exit ticket 8.5", date: "2026-11-16" }, { id: "x2", period: "2nd", title: "Exit ticket 8.20", date: "2026-11-18" }], at: Date.now() });
 });
 await t.goto(BASE + "/progress.html?emu&pack=calera");
-await t.waitForSelector("#periodTabs button[data-k='2nd']", { timeout: 30000 });
-await t.click("#periodTabs button[data-k='2nd']"); await t.click('#views button[data-v="ready"]');
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached", timeout: 30000 });
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached" }); await t.evaluate(() => { document.querySelector("#periodTabs button[data-k='2nd']").click(); document.querySelector('#views button[data-v="ready"]').click(); });   // the Students header hides these and drives them
 await t.waitForSelector(".rdGrid", { timeout: 20000 });
 await t.screenshot({ path: OUT + "/1-readiness.png", fullPage: true });
 const grid = await t.textContent(".rdGrid"); assert.match(grid, /Ben S\./);
@@ -48,15 +50,15 @@ await t.waitForSelector(".rdNext h3");
 assert.match(await t.textContent(".rdNext h3"), /^8\.5/);
 await t.screenshot({ path: OUT + "/2-ben-work-on-next.png" });
 await t.click("text=Approve practice");
-await t.waitForFunction(() => /Code \d{6}/.test(document.querySelector(".rdMsg").textContent), null, { timeout: 20000 });
-const code = (await t.textContent(".rdMsg")).match(/Code (\d{6})/)[1];
+await t.waitForFunction(() => /Code \d{6}/.test((document.querySelector(".rdNext .rdMsg") || {}).textContent || ""), null, { timeout: 20000 });
+const code = (await t.textContent(".rdNext .rdMsg")).match(/Code (\d{6})/)[1];
 console.log("assigned", code);
 await t.screenshot({ path: OUT + "/3-ben-approved.png" });
 await t.click("#kid .btn.ghost:has-text('Close')");
 // Cam: extra credit, then the extra credit button is used up for the week.
 await t.click(".rdGrid .pgName:has-text('Cam T.')"); await t.waitForSelector(".rdNext h3");
 await t.click("text=Approve as extra credit");
-await t.waitForFunction(() => /Code \d{6}/.test(document.querySelector(".rdMsg").textContent), null, { timeout: 20000 });
+await t.waitForFunction(() => /Code \d{6}/.test((document.querySelector(".rdNext .rdMsg") || {}).textContent || ""), null, { timeout: 20000 });
 await t.click("#kid .btn.ghost:has-text('Close')");
 await t.click(".rdGrid .pgName:has-text('Cam T.')"); await t.waitForSelector(".rdNext h3");
 assert.ok(await t.$("button:has-text('Extra credit used this week')"), "one extra credit a week");
@@ -74,8 +76,8 @@ await s.screenshot({ path: OUT + "/5-student-names.png" });
 
 // ---------- the checks: a Friday check on the standard marked Teaching, assigned to 2nd period ----------
 await t.goto(BASE + "/progress.html?emu&pack=calera");
-await t.waitForSelector("#periodTabs button[data-k='2nd']", { timeout: 30000 });
-await t.click("#periodTabs button[data-k='2nd']"); await t.click('#views button[data-v="ready"]');
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached", timeout: 30000 });
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached" }); await t.evaluate(() => { document.querySelector("#periodTabs button[data-k='2nd']").click(); document.querySelector('#views button[data-v="ready"]').click(); });   // the Students header hides these and drives them
 await t.waitForSelector(".rdCheck", { timeout: 20000 });
 await t.click(".rdCheck:nth-child(1) button");   // Monday diagnostic
 const diag = await t.$$eval(".rdSlots li", (l) => l.map((x) => x.querySelector(".rdRole").textContent + " " + x.querySelector("select").value));
@@ -94,8 +96,8 @@ assert.deepEqual(await s2.$$eval(".pname", (b) => b.map((x) => x.textContent)), 
 
 // ---------- foundational track: place Cam, approve, then a Friday check leaves Cam out and makes Cam's practice ----------
 await t.goto(BASE + "/progress.html?emu&pack=calera");
-await t.waitForSelector("#periodTabs button[data-k='2nd']", { timeout: 30000 });
-await t.click("#periodTabs button[data-k='2nd']"); await t.click('#views button[data-v="ready"]');
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached", timeout: 30000 });
+await t.waitForSelector("#periodTabs button[data-k='2nd']", { state: "attached" }); await t.evaluate(() => { document.querySelector("#periodTabs button[data-k='2nd']").click(); document.querySelector('#views button[data-v="ready"]').click(); });   // the Students header hides these and drives them
 await t.waitForSelector(".rdGrid", { timeout: 20000 });
 await t.click(".rdGrid .pgName:has-text('Cam T.')"); await t.waitForSelector(".rdFKid");
 await t.selectOption(".rdFKid select", "F:intAdd");
