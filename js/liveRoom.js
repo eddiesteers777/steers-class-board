@@ -1716,7 +1716,7 @@ export function drawLiveStage(st) {
         const who = el("div", "vrwho"), names = Object.values(H.players);
         who.append(el("p", "vrcount", names.length + (names.length === 1 ? " player is in" : " players are in")));
         if (H.opts.board) {
-            const chips = el("div", "vpchips"); names.forEach((p) => chips.append(el("span", "vrchip", V.avatar(p.av)[0] + " " + p.nm)));
+            const chips = el("div", "vrchips"); names.forEach((p) => chips.append(el("span", "vrchip", V.avatar(p.av)[0] + " " + p.nm)));
             if (!names.length) chips.append(el("p", "vrwait", "Names show here as students join."));
             who.append(chips); fitLobby(join, chips);
         }
@@ -1775,7 +1775,7 @@ export function drawLiveStage(st) {
     } else {
         const order = ranked(), box = el("div", "gdone");
         box.append(el("p", "gwinlab", "Game over"));
-        if (order.length) { const pod = el("div", "vppod"); order.slice(0, 3).forEach((p, i) => { const s = el("div", "vrstep s" + (i + 1)); const av = el("i", "vravatar" + (p.lk ? " bdpod" : ""), p.lk ? null : V.avatar(p.av)[0]), sk = V.skin(p.vs)[3]; if (p.lk) { av.innerHTML = Buddy.svg(p.lk, { size: 150 }); Buddy.animate(av, PODIUM_MOVES[i]); } av.style.setProperty("--skd", sk.door); av.style.setProperty("--skr", sk.ring); av.title = V.skin(p.vs)[1] + " vault";
+        if (order.length) { const pod = el("div", "vrpod"); order.slice(0, 3).forEach((p, i) => { const s = el("div", "vrstep s" + (i + 1)); const av = el("i", "vravatar" + (p.lk ? " bdpod" : ""), p.lk ? null : V.avatar(p.av)[0]), sk = V.skin(p.vs)[3]; if (p.lk) { av.innerHTML = Buddy.svg(p.lk, { size: 150 }); Buddy.animate(av, PODIUM_MOVES[i]); } av.style.setProperty("--skd", sk.door); av.style.setProperty("--skr", sk.ring); av.title = V.skin(p.vs)[1] + " vault";
             s.append(el("b", null, ["1st", "2nd", "3rd"][i]), av, el("span", null, nameOn(p, i)), el("small", null, p.c + " coins"), el("small", "vrsteppct", pctOf(p.r, p.n) + "% right")); pod.append(s); }); box.append(pod); }
         if (teamsOn() && order.length) { const ts = teamScores(), tl = el("div", "vrteamdone"); ts.forEach((t, i) => tl.append(el("span", "vrteam" + (i === 0 ? " win" : ""), (i === 0 ? "🏆 " : (i + 1) + ". ") + t.ic + " " + t.nm + " · " + t.c + " coins"))); box.append(tl); }
         if (order.length) { const all = order.reduce((a, p) => [a[0] + p.r, a[1] + p.n], [0, 0]); box.append(el("p", "vrclass", "Class: " + pctOf(all[0], all[1]) + "% right on " + all[1] + " answers")); }
