@@ -148,7 +148,7 @@ export async function mountProgress() {
         else if (!withData.length) out.appendChild(empty("No results for " + S.period + " period yet.", "Bring in a quiz, exit ticket or app report on Class Data, or play Vault Raid with “Save results to Class Data” on. Progress builds from there.", "Open Class Data", "data.html"));
         else ({ today, class: classView, students, ready: readiness, questions }[S.view] || today)(out, M);
     }
-    const skeleton = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; };
+    function skeleton() { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; }   // hoisted: a period or view tap during sign-in draws before this line runs
     function empty(h, p, label, href) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); const a = el("a", "btn go", label); a.href = href; box.appendChild(a); return box; }
     const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code); return s ? s.text : ""; };   // Dec 5: the full standard, not cut mid-phrase
     const chip = (text, cls) => el("span", "pgChip " + (cls || ""), text);
