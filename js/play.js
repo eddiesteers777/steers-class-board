@@ -200,6 +200,7 @@ async function join(code) {
             return;
         }
         if (s.data().kind === "notes") { stopAll(); location.replace("follow.html?code=" + code); return; }   // a Live notes code (js/follow.js)
+        if (s.data().kind === "tot") { stopAll(); location.replace("vote.html?code=" + code); return; }   // Dec 12: a This or That vote (js/votePage.js)
         const was = ST.room; ST.room = s.data(); store.set("code", code);
         const bn = +ST.room.bonus || 0;
         if (was && bn > Date.now() && bn !== ST.lastBonus) sfx("bonus");
