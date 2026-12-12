@@ -56,8 +56,9 @@
         import * as store from "./js/boardStore.js?v=60";
         import { PERIODS } from "./data/weeks.js?v=64";
         import { parseCsv, rowsToRosters, shortNames } from "./js/rosterImport.js?v=1";
+        import { saveChecked } from "./js/saveCheck.js?v=1";   // Dec 11: Save rosters no longer waits forever on a stalled connection
         const KEYS = PERIODS.map((p) => p[0]), $ = (id) => document.getElementById(id), boxes = {};
-        const status = (t) => { const s = $("status"); s.textContent = t; s.dataset.state = /^(Live|Saved|Filled)/.test(t) ? "ok" : (/Could not|No period/.test(t) ? "bad" : "wait"); };
+        const status = (t) => { const s = $("status"); s.textContent = t; s.dataset.state = /^(Live|Saved|Filled)/.test(t) ? "ok" : (/Could not|No period|Not saved/.test(t) ? "bad" : "wait"); };
         KEYS.forEach((k) => {
             const col = document.createElement("div"); col.className = "col";
             const lab = document.createElement("label"); lab.htmlFor = "r-" + k; lab.textContent = k + " period";
@@ -100,11 +101,28 @@
                 const p = (snap.exists && snap.data && snap.data.periods) || {};
                 KEYS.forEach((k) => { boxes[k].ta.value = (p[k] || []).join("\n"); boxes[k].count(); });
             }, (e) => status("Could not load rosters (" + ((e && e.code) || "error") + ")"));
+            /* Dec 11 (Eddie: removed a name, tapped Save rosters, and "Saving…" never went away). The save waited for the
+               server's answer with no end, so a stalled connection left it there for good, even when the names had
+               already reached the server. Now it checks for itself (js/saveCheck.js) and says what happened. */
+            let saveNo = 0;
+            const said = (t) => { $("saved").textContent = t; };
+            const savedNote = (periods) => "Saved " + KEYS.map((k) => k + ": " + periods[k].length).join(", ");
             $("save").onclick = async () => {
                 const periods = {}; KEYS.forEach((k) => { periods[k] = clean(boxes[k].ta.value); });
-                status("Saving…");
-                try { await store.save("rosters/all", { periods, at: Date.now() }); status("Saved"); $("saved").textContent = "Saved " + KEYS.map((k) => k + ": " + periods[k].length).join(", "); }
-                catch (e) { status("Could not save (" + ((e && e.code) || "connection") + ")"); }
+                const me = ++saveNo, btn = $("save");
+                btn.disabled = true; status("Saving…"); said("");
+                try {
+                    const r = await saveChecked("rosters/all", { periods, at: Date.now() }, { onSlow: () => { if (me === saveNo) said("Still saving. Checking the connection…"); } });
+                    if (me !== saveNo) return;
+                    if (r === "saved") { status("Saved"); said(savedNote(periods)); }
+                    else {
+                        status("Not saved yet");
+                        said("Anchor Board can't reach the server right now, so it can't confirm these names are saved. Leave this page open and it will finish when the connection is back, or tap Save rosters to try again.");
+                        r.done.then(() => { if (me === saveNo) { status("Saved"); said(savedNote(periods)); } },
+                            (e) => { if (me === saveNo) { status("Could not save (" + ((e && e.code) || "connection") + ")"); said(""); } });
+                    }
+                } catch (e) { if (me === saveNo) { status("Could not save (" + ((e && e.code) || "connection") + ")"); said(""); } }
+                finally { if (me === saveNo) btn.disabled = false; }
             };
         }
     </script>

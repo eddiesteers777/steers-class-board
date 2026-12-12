@@ -936,7 +936,7 @@ div.gpset{cursor:default}
 .vrport.bdport{width:1.9em;height:1.9em;border-radius:50%;overflow:hidden;display:grid;place-items:center}
 .vrport.bdport svg{width:100%;height:100%}
 /* ---------- Student Game: Fact Blitz (js/liveRoom.js, factPanel / drawFactStage) ---------- */
-.vrpanel .vrgamesw{display:flex;flex-direction:column;gap:6px}
+/* (Dec 12: the game switch is a .vrseg now) */
 .vrpanel .gpcol{display:flex;flex-direction:column;gap:8px}
 .vrpanel .gplink{text-align:center}
 .vrpanel .gprow.vrfbrow{grid-template-columns:minmax(0,1fr) auto;gap:8px;background:var(--c-surface,#fff)}
@@ -986,6 +986,9 @@ div.gpset{cursor:default}
 .vrpanel .vrexpq.on .vrexpbox{background:#F2B33D;border-color:#F2B33D;color:#081B45}
 .vrpanel .vrexpq.fresh small{color:var(--k-ok-ink,#1B6B3A);font-weight:700}
 .vrpanel .vrexpbank{display:flex;flex-direction:column;max-height:420px;overflow:auto;padding-right:2px}
+/* Dec 12 (Eddie: "as I scrolled down further the problems overlapped a lot"): in a height-capped flex column the
+   problems shrank below their text and ran into each other. Each keeps its full height; the list scrolls instead. */
+.vrpanel .vrexpbank>*{flex:none}
 
 /* Phase 6b (Dec 4): a graph or number line in a Vault Raid question (js/figures.js). Many Vault Raid screens are navy, so a
    picture always sits on its own white card in navy ink: an open dot then reads as open, and the label halo stays white. */
@@ -1079,3 +1082,246 @@ div.gpset{cursor:default}
 .vrrevans2 .vrqbody{margin:0;padding:8px;border-left:0;background:color-mix(in srgb,var(--c-surface,#fff) 70%,transparent);border-radius:10px}
 .vrqbody.vrredoans{margin:0 0 4px;padding:0;border-left:0}
 .vrredoans .lnname{cursor:default}
+
+/* ===== Dec 12: the Student Game panel redesign (Eddie picked the 7 mockups: "push it and build all 7 screens") =====
+   The Remote always wears the dark glass (DESIGN.md "Glass teaching screens"), so these are written for dark.
+   Header colour says the stage: blue setup, amber-dot waiting, green live, purple over, orange Fact Blitz.
+   Choices are chips and switches; the one big action is pinned to the bottom (.vrdock). */
+.vrpanel{--gp-s1:rgba(255,255,255,.045);--gp-s2:rgba(255,255,255,.085);--gp-ln:rgba(255,255,255,.11);--gp-ln2:rgba(255,255,255,.18);--gp-ink:#F3F6FC;--gp-mute:#A3B0CB;--gp-dim:#8391AF;--gp-amb:#F2B33D;--gp-grn:#3DDC84;--gp-red:#FF7A85;--gp-blu:#6EA8FF;
+  gap:10px;color:var(--gp-ink)}
+.vrpanel .gpnote{color:var(--gp-mute);font-size:.78rem;line-height:1.45;margin:0 2px}
+.vrpanel .gpnote.bad{color:#FFB1B8}
+.vrpanel .vrsec{display:flex;align-items:center;gap:8px;margin:6px 2px -3px;font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gp-dim)}
+.vrpanel .vrsec b{margin-left:auto;color:var(--gp-mute);letter-spacing:0;text-transform:none;font-weight:600;font-size:.75rem;text-align:right}
+/* the header card */
+.vrpanel .vrhero{border-radius:18px;padding:13px 15px;border:1px solid rgba(255,255,255,.14);color:#fff;background:linear-gradient(135deg,#2E62C2,#173F86 60%,#12306B);box-shadow:0 16px 30px -20px rgba(0,0,0,.9)}
+.vrpanel .vrhero::after{right:-40px;top:-50px;width:150px;height:150px;border-width:16px}
+.vrpanel .vrhero.s-live,.vrpanel .vrhero.s-bonus{background:linear-gradient(135deg,#1F7A55,#145A40 55%,#0F3F33)}
+.vrpanel .vrhero.s-paused{background:linear-gradient(135deg,#5C6680,#3C455E 60%,#2C3349)}
+.vrpanel .vrhero.s-done{background:linear-gradient(135deg,#5B3FA8,#3B2A7A 60%,#2A1F5C)}
+.vrpanel .vrhero.s-redo{background:linear-gradient(135deg,#1F6E8A,#14506A 60%,#0F3B50)}
+.vrpanel .vrhero.s-fact{background:linear-gradient(135deg,#C2701E,#8E4A12 60%,#6B360D)}
+.vrpanel .vrhero.s-factdone{background:linear-gradient(135deg,#7A5A3A,#59402A 60%,#40301F)}
+.vrpanel .vrhtop{gap:8px}
+.vrpanel .vrpill{background:rgba(0,0,0,.22);padding:4px 10px 4px 9px;font-size:.7rem;font-weight:700;letter-spacing:.08em}
+.vrpanel .vrpill i{width:7px;height:7px;background:#B9C3D9}
+.vrpanel .vrhero.s-live .vrpill i{background:var(--gp-grn)}
+.vrpanel .vrhero.s-fact .vrpill i{background:#FFD27A}
+.vrpanel .vrhcode{margin-left:auto;font-size:.74rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.9);white-space:nowrap}
+.vrpanel .vrhbig{margin:8px 0 2px;font-family:var(--display);font-size:1.6rem;font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.vrpanel .vrhbig.sm{font-size:1.2rem}
+.vrpanel .vrhsub{margin:0;font-size:.8rem;color:rgba(255,255,255,.78)}
+.vrpanel .vrhclk{display:flex;align-items:baseline;gap:10px;margin-top:6px;min-width:0}
+.vrpanel .vrhclk span{font-size:.8rem;color:rgba(255,255,255,.78);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vrhclock{display:block;margin:0;font-family:var(--display);font-size:2.75rem;font-weight:800;line-height:1;flex:none}
+.vrpanel .vrhclock.long{font-size:1.6rem}
+.vrpanel .vrhstats span{background:rgba(0,0,0,.18)}
+.vrpanel .vrhstats b{font-family:var(--display);font-weight:800}
+.vrpanel .vrhstats small{color:rgba(255,255,255,.74)}
+.vrpanel .vrhow{color:rgba(255,255,255,.86)}
+.vrpanel .vrhq{color:#fff}
+/* two or three side by side (the game switch, Speed check / Practice, names) */
+.vrpanel .vrseg{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid var(--gp-ln)}
+.vrpanel .vrsegb{flex:1;min-width:0;min-height:42px;padding:6px;border:0;border-radius:10px;background:transparent;color:var(--gp-mute);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer;line-height:1.15}
+.vrpanel .vrsegb:hover:not(.on){background:var(--gp-s1);color:var(--gp-ink)}
+.vrpanel .vrsegb.on{background:linear-gradient(180deg,#2B5BB8,#1B3F86);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 14px -8px #000}
+.vrpanel .vrseg.vrkind .vrsegb,.vrpanel .vrseg.vrnames .vrsegb{min-height:38px;font-size:.82rem}
+.vrpanel .vrsegb:focus-visible,.vrpanel .vpchip:focus-visible,.vrpanel .vrcb:focus-visible,.vrpanel .vract:focus-visible,.vrpanel .vrmi:focus-visible,.vrpanel .vrppn:focus-visible,.vrpanel .vrdots:focus-visible{outline:2px solid var(--gp-blu);outline-offset:2px}
+/* chips */
+.vrpanel .vpchips{display:flex;flex-wrap:wrap;gap:5px}
+.vrpanel .vpchip{min-height:36px;padding:6px 10px;border-radius:999px;background:var(--gp-s1);border:1px solid var(--gp-ln);color:var(--gp-mute);font:inherit;font-weight:700;font-size:.82rem;cursor:pointer;white-space:nowrap}
+.vrpanel .vpchip:hover:not(.on){border-color:var(--gp-ln2);color:var(--gp-ink)}
+.vrpanel .vpchip.on{background:rgba(242,179,61,.16);border-color:rgba(242,179,61,.6);color:#FFD889}
+/* a dropdown that looks like a card */
+.vrpanel .vrfld{position:relative;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln);cursor:pointer;min-height:54px}
+.vrpanel .vrfld:hover{border-color:var(--gp-ln2)}
+.vrpanel .vrfld:focus-within{outline:2px solid var(--gp-blu);outline-offset:2px}
+.vrpanel .vrfldv{flex:1;min-width:0}
+.vrpanel .vrfldv b{display:block;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vrfldv small{display:block;color:var(--gp-mute);font-size:.75rem;margin-top:1px}
+.vrpanel .vrchev{color:var(--gp-mute);flex:none}
+.vrpanel .vrfld select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;margin:0}
+/* switches: label and line on the left, the switch on the right */
+.vrpanel .gpchk.vrtg{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;padding:10px 12px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln);min-height:52px;cursor:pointer;font-size:.88rem}
+.vrpanel .vrtgx{flex:1;min-width:0}
+.vrpanel .vrtgx b{display:block;font-size:.88rem;font-weight:700}
+.vrpanel .vrtgx .vrsub{display:block;padding:0;margin-top:2px;color:var(--gp-mute);font-size:.74rem;line-height:1.4}
+.vrpanel input.vrsw{-webkit-appearance:none;appearance:none;flex:none;width:42px;height:25px;margin:0;border-radius:999px;cursor:pointer;background:radial-gradient(circle at 12.5px 50%,#C9D2E6 0 9px,transparent 9.5px),rgba(255,255,255,.16);transition:background-color .15s}
+.vrpanel input.vrsw:checked{background:radial-gradient(circle at calc(100% - 12.5px) 50%,#fff 0 9px,transparent 9.5px),var(--gp-grn)}
+.vrpanel input.vrsw:focus-visible{outline:2px solid var(--gp-blu);outline-offset:2px}
+/* More options, folded */
+.vrpanel .gpopts.vpmore{border:0;padding:0}
+.vrpanel .vpmore>summary{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:52px;padding:10px 12px;border-radius:13px;border:1px dashed var(--gp-ln2);color:var(--gp-ink);list-style:none}
+.vrpanel .vpmore>summary::-webkit-details-marker{display:none}
+.vrpanel .vpmore>summary b{font-size:.88rem}
+.vrpanel .vpmore>summary b::after{content:" ▾";color:var(--gp-mute)}
+.vrpanel .vpmore[open]>summary b::after{content:" ▴"}
+.vrpanel .vpmore>summary small{color:var(--gp-mute);font-size:.75rem;font-weight:500}
+.vrpanel .vpmore[open]{gap:7px}
+.vrpanel .vpmore[open]>summary{border-style:solid;background:var(--gp-s1)}
+.vrpanel .vrgoalrow{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:6px 10px;margin:0;padding:9px 12px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
+.vrpanel .vrgoalrow>span{font-size:.82rem;font-weight:700}
+.vrpanel .vrgoalrow select,.vrpanel .vrdjrow select{width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;min-height:38px;border-radius:10px;border:1px solid var(--gp-ln2);background-color:rgba(0,0,0,.2);color:var(--gp-ink);padding:0 8px;font:inherit;font-size:.84rem;min-width:0}
+.vrpanel .vrgoalrow .vrsub{grid-column:1/-1;padding:0;color:var(--gp-mute);font-size:.74rem}
+/* the pinned action */
+.vrpanel .vrdock{position:sticky;bottom:-18px;z-index:4;margin:0 -14px -18px;padding:14px 14px 16px;background:linear-gradient(180deg,transparent,var(--c-surface,#0A1737) 32%)}
+.vrpanel .btn.vrbig{width:100%;min-height:54px;border-radius:15px;border:0;font-size:1.05rem;font-weight:700;color:#1A1300;background:linear-gradient(180deg,#FFD27A,#F2B33D);box-shadow:0 10px 24px -12px rgba(242,179,61,.85),inset 0 1px 0 rgba(255,255,255,.5)}
+.vrpanel .btn.vrbig:hover:not(:disabled){filter:brightness(1.05)}
+.vrpanel .btn.vrbig small{font-weight:600;font-size:.82rem;opacity:.75}
+.vrpanel .btn.vrbig:disabled{background:var(--gp-s2);color:var(--gp-dim);box-shadow:none;opacity:1}
+.vrpanel .btn.vrbig.vrsoft{background:rgba(255,255,255,.1);color:var(--gp-ink);border:1px solid var(--gp-ln2);box-shadow:none}
+.vrpanel .btn.vrbig.vrsoft:hover:not(:disabled){background:rgba(255,255,255,.15);filter:none}
+/* waiting room: code and QR side by side, then everyone as a grid */
+.vrpanel .vrpcode.vrjoin2{text-align:left;display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(242,179,61,.08);border:1px solid rgba(242,179,61,.45);box-shadow:none}
+.vrpanel .vrjc{flex:1;min-width:0}
+.vrpanel .vrjc small{display:block;color:#FFD889;font-size:.75rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vrjc b{display:block;margin:2px 0;font-family:var(--display);font-size:2.1rem;font-weight:800;line-height:1.05;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.vrpanel .vrjc em{font-style:normal;font-size:.75rem;color:var(--gp-mute)}
+.vrpanel .vrjoin2 .vrpqr{flex:none;margin:0;width:96px;padding:6px;border-radius:10px;background:#fff}
+.vrpanel .vrjoin2 .vrpqr svg{display:block;width:100%;height:auto;border:0;border-radius:0}
+.vrpanel .vrppl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:6px}
+.vrpanel .gprow.vrpp{display:flex;align-items:center;gap:2px;padding:0;border-radius:12px;background:var(--gp-s1);border:1px solid var(--gp-ln);min-width:0;box-shadow:none}
+.vrpanel .gprow.vrpp.wait{opacity:.6;border-style:dashed}
+.vrpanel .gprow.vrpp.on{border-color:rgba(242,179,61,.6)}
+.vrpanel .vrppn{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 8px;border:0;border-radius:11px;background:transparent;color:inherit;font:inherit;font-weight:700;font-size:.84rem;text-align:left;cursor:pointer}
+.vrpanel .vrppn .vrav{width:26px;height:26px;font-size:.95rem;flex:none;background:var(--gp-s2)}
+.vrpanel .vrppnm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vrppn small{margin-left:auto;font-weight:600;color:var(--gp-dim);font-size:.7rem;white-space:nowrap}
+.vrpanel .vrpp .gpok.vrtmbtn{flex:none;min-height:30px;margin-right:5px;padding:2px 7px;border-radius:999px;border:0;background:rgba(110,168,255,.16);color:#BCD5FF;font-size:.8rem}
+.vrpanel .vrteams .vrteam{background:var(--gp-s2);color:var(--gp-ink)}
+/* a student's menu (waiting room and live rows) */
+.vrpanel .vrmenu{display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:12px;background:#132A5C;border:1px solid var(--gp-ln2);box-shadow:0 14px 30px -12px #000}
+.vrpanel .vrppl .vrmenu{grid-column:1/-1}
+.vrpanel .vrrows .vrmenu{margin:-2px 0 2px 40px}
+.vrpanel .vrmhead{margin:2px 8px 4px;font-size:.75rem;font-weight:700;color:var(--gp-mute)}
+.vrpanel .vrmi{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--gp-ink);font:inherit;font-size:.84rem;font-weight:600;text-align:left;cursor:pointer}
+.vrpanel .vrmi:hover,.vrpanel .vrmi.on{background:var(--gp-s2)}
+.vrpanel .vrmi.red{color:var(--gp-red)}
+/* live: Pause, Bonus round, End the game on one line */
+.vrpanel .vrctl2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.vrpanel .vrcb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;padding:8px 4px;border-radius:12px;background:var(--gp-s1);border:1px solid var(--gp-ln);color:var(--gp-ink);font:inherit;font-weight:700;font-size:.8rem;line-height:1.15;text-align:center;cursor:pointer}
+.vrpanel .vrcb:hover:not(:disabled){background:var(--gp-s2);border-color:var(--gp-ln2)}
+.vrpanel .vrci{font-style:normal;font-size:1rem;line-height:1}
+.vrpanel .vrcb.vrbonusbtn .vrci{color:var(--gp-amb)}
+.vrpanel .vrcb.vrpausebtn.on,.vrpanel .vrcb.vrbonusbtn.on{background:rgba(242,179,61,.16);border-color:rgba(242,179,61,.6);color:#FFD889}
+.vrpanel .vrcb.vrendbtn{color:var(--gp-red)}
+.vrpanel .vrcb.vrendbtn.armed{background:#8E1B21;border-color:#E5484D;color:#fff}
+.vrpanel .vrcb:disabled{cursor:default}
+/* tabs */
+.vrpanel .vrtabs{gap:2px;padding:3px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--gp-ln)}
+.vrpanel .vrtabs .btn{min-height:36px;padding:6px 4px;border-radius:9px;color:var(--gp-mute);font-size:.8rem;white-space:nowrap}
+.vrpanel .vrtabs .btn[aria-pressed="true"]{background:var(--gp-s2);color:#fff;box-shadow:inset 0 -2px 0 var(--gp-amb)}
+.vrpanel .vrtabs .btn:hover:not([aria-pressed="true"]){background:var(--gp-s1);color:var(--gp-ink)}
+/* the skin's amber hover for .btn.go (css/skin.css) would turn the picked tab solid amber under the mouse */
+.vrpanel .vrtabs .btn.go[aria-pressed="true"]:hover{background:var(--gp-s2);color:#fff;filter:none}
+.vrpanel .vrboardsw .vrtabs .btn.go[aria-pressed="true"]:hover{background:#2B5BB8}
+.vrpanel .vrbadge{display:inline-block;min-width:17px;margin-left:4px;padding:0 5px;border-radius:999px;background:var(--gp-red);color:#fff;font-style:normal;font-size:.68rem;line-height:17px}
+.vrpanel .vrboardsw{gap:5px;padding:8px 10px;border-radius:12px;background:rgba(110,168,255,.08);border:1px solid rgba(110,168,255,.3)}
+.vrpanel .vrboardsw>small{color:#BCD5FF;font-size:.66rem}
+.vrpanel .vrboardsw .vrtabs{background:rgba(0,0,0,.2)}
+.vrpanel .vrboardsw .vrtabs .btn{min-height:32px}
+.vrpanel .vrboardsw .vrtabs .btn[aria-pressed="true"]{background:#2B5BB8;color:#fff;box-shadow:none}
+.vrpanel .vrboardsw>small:last-child:not(:first-child),.vrpanel .vrboardsw .vrsub{color:var(--gp-mute)}
+/* Needs you */
+.vrpanel .vrneed{padding:8px;border-radius:14px;border:1px solid rgba(255,122,133,.45);background:rgba(255,122,133,.08)}
+.vrpanel .vrnh{margin:0 2px 4px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#FFB1B8}
+.vrpanel .vrnh::before{content:"● "}
+.vrpanel .vrnr{display:flex;align-items:center;gap:8px;margin-top:4px;padding:6px;border-radius:10px;background:rgba(0,0,0,.18)}
+.vrpanel .vrnr .vrav{width:28px;height:28px;font-size:1rem;flex:none}
+.vrpanel .vrnrx{flex:1;min-width:0}
+.vrpanel .vrnrx b{display:block;font-size:.86rem}
+.vrpanel .vrnrx small{display:block;color:var(--gp-mute);font-size:.74rem}
+.vrpanel .vrnrgo{flex:none;min-height:34px;padding:6px 10px;border:0;border-radius:9px;background:var(--gp-s2);color:var(--gp-ink);font:inherit;font-weight:700;font-size:.78rem;white-space:nowrap;cursor:pointer}
+.vrpanel .vrnrgo:hover{background:rgba(255,255,255,.14)}
+/* one row per student */
+.vrpanel .gprow.vrprow.vrpr{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln);box-shadow:none}
+.vrpanel .gprow.vrpr.on{border-color:var(--gp-ln2);background:var(--gp-s2)}
+.vrpanel .vrrk{flex:none;width:14px;text-align:center;font-weight:800;font-size:.8rem;color:var(--gp-dim)}
+.vrpanel .vrpr .vrav{width:28px;height:28px;font-size:1.05rem;flex:none;background:var(--gp-s2)}
+.vrpanel .vrpr .vrpl{flex:1;min-width:0}
+.vrpanel .vrpr .gpname{display:block;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vrpr .vrinfo{display:block;color:var(--gp-mute);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vrpr .vrla.vrlab{flex:none;max-width:74px;min-height:30px;padding:3px 8px;border:0;border-radius:8px;font:inherit;font-weight:700;font-size:.78rem;cursor:pointer}
+.vrpanel .vrla.vrlab.ok{background:rgba(61,220,132,.14);color:#7BEBAE}
+.vrpanel .vrla.vrlab.no{background:rgba(255,122,133,.14);color:#FFA3AB}
+.vrpanel .vrpr .gpok.vrshout{flex:none;width:32px;min-height:34px;padding:0;border-radius:10px;border:1px solid rgba(242,179,61,.5);background:transparent;color:var(--gp-amb);font-size:.95rem}
+.vrpanel .vrpr .gpok.vrshout:hover{background:rgba(242,179,61,.14)}
+.vrpanel .vrdots{flex:none;width:28px;min-height:34px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--gp-mute);font:inherit;font-weight:800;font-size:1rem;cursor:pointer}
+.vrpanel .vrdots:hover,.vrpanel .vrdots[aria-expanded="true"]{background:var(--gp-s2);color:var(--gp-ink)}
+/* Tools tab */
+.vrpanel .vrctl.vrevents{gap:7px}
+.vrpanel .vrevents .vrtilebtn{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start;column-gap:7px;row-gap:2px;min-height:0;padding:10px 11px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln);box-shadow:none;color:var(--gp-ink);text-align:left;transform:none}
+.vrpanel .vrevents .vrtilebtn:hover:not(:disabled){background:var(--gp-s2);border-color:var(--gp-ln2);box-shadow:none;transform:none}
+.vrpanel .vrevents .vrti{width:auto;height:auto;background:none;font-size:.95rem}
+.vrpanel .vrevents .vrtl{font-size:.86rem;color:inherit}
+.vrpanel .vrevents .vrts{grid-column:1/-1;font-size:.72rem;color:var(--gp-mute)}
+.vrpanel .vrevents .vrtilebtn.on{background:rgba(110,168,255,.18);border-color:var(--gp-blu);color:#fff}
+.vrpanel .vrevents .vrtilebtn.armed{background:rgba(255,122,133,.16);border-color:rgba(255,122,133,.75);color:#fff}
+.vrpanel .vrsong{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
+.vrpanel .vrsongart{flex:none;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#F2B33D,#C9434B);font-size:1.1rem}
+.vrpanel .vrsongx{flex:1;min-width:0}
+.vrpanel .vrsongx b{display:block;font-size:.9rem}
+.vrpanel .vrsongx small{display:block;color:var(--gp-mute);font-size:.74rem}
+.vrpanel .vrdjrow{margin:0;flex-wrap:nowrap}
+.vrpanel .vrtbar{height:8px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.vrpanel .vrtbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#F2B33D,#FFD27A);transition:width .6s ease}
+/* Game over */
+.vrpanel .vracts{display:grid;gap:7px}
+.vrpanel .vract{display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;border-radius:14px;background:var(--gp-s1);border:1px solid var(--gp-ln);color:var(--gp-ink);font:inherit;text-align:left;cursor:pointer}
+.vrpanel .vract:hover{background:var(--gp-s2);border-color:var(--gp-ln2)}
+.vrpanel .vrai{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--gp-s2);font-size:1rem;font-weight:800}
+.vrpanel .vratx{flex:1;min-width:0}
+.vrpanel .vratx b{display:block;font-size:.9rem}
+.vrpanel .vratx small{display:block;color:var(--gp-mute);font-size:.74rem}
+.vrpanel .vract.pri{background:rgba(242,179,61,.12);border-color:rgba(242,179,61,.55)}
+.vrpanel .vract.pri .vrai{background:var(--gp-amb);color:#1A1300}
+.vrpanel .vppod{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:6px;align-items:end}
+.vrpanel .vppodx{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:8px 4px;border-radius:13px 13px 8px 8px;background:var(--gp-s1);border:1px solid var(--gp-ln);text-align:center}
+.vrpanel .vppodx.empty{visibility:hidden}
+.vrpanel .vppodx.p1{padding-top:14px;border-color:rgba(242,179,61,.55);background:rgba(242,179,61,.08)}
+.vrpanel .vppodx .vrmedal{width:20px;height:20px;font-size:.68rem;color:#1A1300;margin-bottom:2px}
+.vrpanel .vppodx .vrmedal.m1{background:#F2B33D}.vrpanel .vppodx .vrmedal.m2{background:#C9D2E6}.vrpanel .vppodx .vrmedal.m3{background:#D08A55}
+.vrpanel .vppodav{font-size:1.3rem;line-height:1.2}
+.vrpanel .vppodx b{max-width:100%;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vppodx small{color:var(--gp-mute);font-size:.7rem}
+.vrpanel .vrmiss{margin:0;padding:10px 12px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
+.vrpanel .vrmiss.on{border-color:rgba(242,179,61,.6);background:rgba(242,179,61,.08)}
+.vrpanel .vrmisshead{align-items:center}
+.vrpanel .vrmisspct{font-family:var(--display);font-size:1.12rem;font-weight:800;color:#FFA3AB}
+.vrpanel .vrmisshead small{color:var(--gp-mute);font-size:.75rem;min-width:0}
+.vrpanel .vrmissgo{margin-left:auto;flex:none;min-height:32px;padding:0 4px;border:0;background:none;color:var(--gp-amb);font:inherit;font-weight:700;font-size:.78rem;cursor:pointer;white-space:nowrap}
+.vrpanel .vrmissgo:hover{text-decoration:underline}
+.vrpanel .vrmissq{margin:2px 0 4px;font-size:.88rem}
+.vrpanel .vrmiss .vrrevw{gap:5px}
+.vrpanel .vrkey{display:inline-flex;align-items:baseline;gap:4px;padding:2px 8px;border-radius:7px;background:rgba(61,220,132,.12);color:#7BEBAE;font-size:.78rem;font-weight:700}
+.vrpanel .vrkey small{opacity:.8;font-weight:600}
+.vrpanel .vrmiss .vrwrong{padding:2px 8px;border-radius:7px;border:0;background:rgba(255,122,133,.12);color:#FFB1B8;font-size:.78rem}
+.vrpanel .vrmiss .vrwrong small{color:#FFB1B8;opacity:.8}
+.vrpanel .gprow.vrevery{background:var(--gp-s1);border-color:var(--gp-ln);box-shadow:none}
+.vrpanel .vrsaved{display:flex;gap:6px}
+.vrpanel .vrsv{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px;border-radius:11px;background:var(--gp-s1);border:1px solid var(--gp-ln);color:var(--gp-ink);font:inherit;font-size:.8rem;font-weight:700;text-decoration:none;cursor:pointer;text-align:center}
+.vrpanel button.vrsv:hover{background:var(--gp-s2)}
+.vrpanel .vrsv.ok{color:#7BEBAE;border-color:rgba(61,220,132,.35)}
+/* Fact Blitz running */
+.vrpanel .vrfbst{display:flex;align-items:center;gap:14px;padding:12px;border-radius:16px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
+.vrpanel .vrring{position:relative;flex:none;width:112px;height:112px}
+.vrpanel .vrring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.vrpanel .vrring b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--display);font-size:1.45rem;font-weight:800;line-height:1}
+.vrpanel .vrring b small{font-family:inherit;font-size:.7rem;font-weight:600;color:var(--gp-mute);margin-top:3px}
+.vrpanel .vrleg{flex:1;min-width:0}
+.vrpanel .vrleg div{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:.84rem}
+.vrpanel .vrlk{flex:none;width:10px;height:10px;border-radius:3px}
+.vrpanel .vrlk.pl{background:var(--gp-grn)}.vrpanel .vrlk.dn{background:var(--gp-blu)}.vrpanel .vrlk.no{background:rgba(255,255,255,.18)}
+.vrpanel .vrleg b{margin-left:auto;padding-left:10px;font-family:var(--display);font-size:1rem;font-weight:800}
+.vrpanel .vrfbrows{display:flex;flex-direction:column;gap:6px}
+.vrpanel .vrfbr{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:12px;background:var(--gp-s1);border:1px solid var(--gp-ln);font-size:.84rem}
+.vrpanel .vrfbr b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .vrst{flex:none;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700;white-space:nowrap}
+.vrpanel .vrst.pl{background:rgba(61,220,132,.14);color:#7BEBAE}.vrpanel .vrst.dn{background:rgba(110,168,255,.16);color:#BCD5FF}
+.vrpanel .vrst.no{background:var(--gp-s2);color:var(--gp-dim)}.vrpanel .vrst.jn{background:rgba(242,179,61,.14);color:#FFD889}
+.vrpanel .vrsc{flex:none;min-width:28px;text-align:right;font-family:var(--display);font-size:.95rem;font-weight:800}
+/* footer */
+.vrpanel .vrfoot{border-top-color:var(--gp-ln2)}
+.vrpanel .vrfoot .btn{background:transparent;border-color:rgba(255,122,133,.4);color:#FFA3AB}
+.vrpanel .vrfoot .btn:hover:not(:disabled){background:rgba(255,122,133,.12)}
+@media (prefers-reduced-motion:reduce){.vrpanel .vrtbar i,.vrpanel input.vrsw{transition:none}}
