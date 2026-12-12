@@ -986,6 +986,9 @@ div.gpset{cursor:default}
 .vrpanel .vrexpq.on .vrexpbox{background:#F2B33D;border-color:#F2B33D;color:#081B45}
 .vrpanel .vrexpq.fresh small{color:var(--k-ok-ink,#1B6B3A);font-weight:700}
 .vrpanel .vrexpbank{display:flex;flex-direction:column;max-height:420px;overflow:auto;padding-right:2px}
+/* Dec 12 (Eddie: "as I scrolled down further the problems overlapped a lot"): in a height-capped flex column the
+   problems shrank below their text and ran into each other. Each keeps its full height; the list scrolls instead. */
+.vrpanel .vrexpbank>*{flex:none}
 
 /* Phase 6b (Dec 4): a graph or number line in a Vault Raid question (js/figures.js). Many Vault Raid screens are navy, so a
    picture always sits on its own white card in navy ink: an open dot then reads as open, and the label halo stays white. */
