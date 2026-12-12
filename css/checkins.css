@@ -1,0 +1,119 @@
+/* Check-ins (checkins.html, js/checkinsPage.js, Dec 12). Builds on css/progress.css (empty states, skeleton, dialog).
+   Colour by meaning, always with a word or number beside it, and as coloured text and icons (no red or amber bubbles):
+   red = failing, amber = close, the scheme's blue = missing work, green = improving or on track. */
+.ciTop{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 14px}
+.ciSum{margin:0;font-family:var(--display);font-weight:700;font-size:1.15rem;color:var(--c-ink);flex:1 1 260px}
+.ciChips{display:flex;flex-wrap:wrap;gap:8px}
+.ciChip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:13px;font:inherit;font-weight:600;cursor:pointer;
+  color:var(--c-mute,#55627F);background:var(--k-glass,rgba(255,255,255,.72));border:1px solid var(--k-line,#DCE2EC);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 2px rgba(var(--s-rgb,8,27,69),.06)}
+.ciChip b{font-family:var(--display);font-size:1.1rem;font-weight:800;font-variant-numeric:tabular-nums}
+.ciChip svg,.ciIc svg,.ciActs svg,.ciBack svg,.ciNext svg,.ciReset svg,.ciCol h3 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ciChip:hover{color:var(--c-ink)}
+.ciChip[aria-pressed="true"]{background:var(--s-tint,#E6EEFA);border-color:var(--s-tint2,#BFD0EE);color:var(--s-acc2,#10358A);box-shadow:inset 0 0 0 1px var(--s-tint2,#BFD0EE)}
+.ciChip.zero{opacity:.62}
+:is(.ciChip,.ciRow,.ciCol,.ciBig,.ciFacts li)[data-g="fail"]{--ci:var(--k-bad-ink,#B4232A)}
+:is(.ciChip,.ciRow,.ciCol,.ciBig,.ciFacts li)[data-g="close"]{--ci:var(--k-warn-ink,#8A5A00)}
+:is(.ciChip,.ciRow,.ciCol,.ciBig,.ciFacts li)[data-g="missing"]{--ci:var(--s-acc,#1F4FA8)}
+:is(.ciChip,.ciRow,.ciCol,.ciBig,.ciFacts li)[data-g="up"],:is(.ciRow,.ciBig)[data-g="ok"]{--ci:var(--k-ok-ink,#0F6B40)}
+.ciChip svg{color:var(--ci)}
+.ciChip[data-g] b{color:var(--ci,inherit)}
+
+/* the split: the list on the left, the message on the right */
+.ciSplit{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:16px;align-items:start}
+.ciList{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 150px);overflow:auto;padding:4px;margin:-4px;position:sticky;top:76px;scrollbar-width:thin}
+.ciRow{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"ic who gr" "ic last gr";gap:0 12px;align-items:center;text-align:left;width:100%;
+  padding:10px 14px;border-radius:14px;font:inherit;color:var(--c-ink);cursor:pointer;background:var(--c-surface,#fff);border:1px solid var(--k-line,#DCE2EC);transition:border-color .15s,box-shadow .15s}
+.ciRow:hover{border-color:var(--s-edge,#9DB0CF)}
+.ciRow[aria-current="true"]{border-color:var(--s-tint2,#BFD0EE);background:var(--s-tint,#E6EEFA);box-shadow:inset 3px 0 0 var(--s-acc,#1F4FA8)}
+.ciIc{grid-area:ic;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;color:var(--ci)}
+.ciIc svg{width:22px;height:22px}
+.ciWho{grid-area:who;min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ciWho b{font-size:1rem}
+.ciWhy{color:var(--ci);font-weight:700;font-size:.82rem}
+.ciLast{grid-area:last;color:var(--c-mute);font-size:.78rem}
+.ciGr{grid-area:gr;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.ciGr b{font-family:var(--display);font-weight:800;font-size:1.15rem;font-variant-numeric:tabular-nums;color:var(--ci,var(--c-ink))}
+.ciGr small{font-weight:700;color:var(--c-mute);font-size:.78rem}
+.ciNone{color:var(--c-mute);margin:8px 4px}
+
+/* the message panel: one glass card in the teacher's colours */
+.ciPanel{position:relative;border-radius:20px;padding:18px 20px 16px;background:var(--k-glass,rgba(255,255,255,.78));border:1px solid var(--k-line,#DCE2EC);
+  -webkit-backdrop-filter:var(--k-glass-blur,blur(18px));backdrop-filter:var(--k-glass-blur,blur(18px));box-shadow:var(--k-shadow,0 10px 28px -12px rgba(8,27,69,.22));min-width:0}
+.ciPanel::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;border-radius:20px 20px 0 0;background:var(--s-grad,linear-gradient(90deg,#173F86,#081B45))}
+.ciPHead{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.ciPWho{flex:1 1 200px;min-width:0}
+.ciPWho h2{margin:0;font-size:1.5rem;line-height:1.15}
+.ciPWho p{margin:2px 0 0;color:var(--c-mute);font-size:.88rem}
+.ciBig{display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+.ciBig b{font-family:var(--display);font-weight:800;font-size:2rem;color:var(--ci);font-variant-numeric:tabular-nums}
+.ciBig span{font-weight:700;color:var(--ci);font-size:.86rem}
+.ciBack{display:none}
+.ciNext,.ciX{min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.ciNext.icRight{flex-direction:row-reverse}
+.ciFacts{list-style:none;margin:12px 0 4px;padding:0;display:flex;flex-direction:column;gap:4px}
+.ciFacts li{position:relative;padding-left:16px;color:var(--c-ink);font-size:.92rem;line-height:1.45}
+.ciFacts li::before{content:"";position:absolute;left:2px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--ci,var(--c-mute))}
+.ciFacts li[data-g]{color:var(--ci)}
+.ciOpts{display:flex;flex-wrap:wrap;gap:8px 10px;margin:12px 0 10px}
+.ciSeg{display:inline-flex}
+.ciSeg button{min-height:40px;padding:0 14px}
+.ciMsgWrap{position:relative}
+.ciSubj{display:flex;gap:8px;align-items:baseline;margin:0 0 6px;font-size:.9rem;min-width:0}
+.ciSubj span{color:var(--c-mute);font-weight:600}
+.ciSubj b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ciMsg{display:block;width:100%;box-sizing:border-box;min-height:300px;resize:vertical;font:inherit;font-size:.95rem;line-height:1.55;color:var(--c-ink);
+  background:var(--c-surface,#fff);border:1px solid var(--k-line2,#D5DCE9);border-radius:14px;padding:14px 16px}
+.ciReset{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:10px;font:inherit;font-size:.84rem;font-weight:600;
+  color:var(--s-acc2,#10358A);background:var(--s-tint,#E6EEFA);border:1px solid var(--s-tint2,#BFD0EE);cursor:pointer}
+.ciReset[hidden]{display:none}
+.ciNextLine{display:flex;flex-direction:column;gap:4px;margin:12px 0 0}
+.ciNextLine span{font-weight:600;font-size:.86rem;color:var(--c-mute)}
+.ciNextLine input{font:inherit;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--k-line2,#D5DCE9);background:var(--c-surface,#fff);color:var(--c-ink)}
+.ciActs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.ciActs .btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;text-decoration:none;white-space:nowrap}
+.ciActs .ciLog{margin-left:auto}
+.ciActs .ciLog[aria-disabled="true"]{color:var(--k-ok-ink,#0F6B40);cursor:default}
+.ciLog.pulse{border-color:var(--s-acc,#1F4FA8);box-shadow:0 0 0 4px rgba(var(--s-rgb,8,27,69),.14)}
+.ciHint{margin:10px 0 0;color:var(--c-mute);font-size:.84rem;line-height:1.45}
+.ciHint a{font-weight:700;color:var(--s-acc2,#10358A)}
+.ciUndo{margin:8px 0 0;font-size:.88rem;color:var(--c-ink)}
+.ciLink{background:none;border:0;padding:0 2px;font:inherit;font-weight:700;color:var(--s-acc2,#10358A);text-decoration:underline;cursor:pointer;min-height:32px}
+.ciFoot{margin:18px 0 0;color:var(--c-mute);font-size:.82rem;line-height:1.5}
+
+/* Layout B (mockup): cards in four columns */
+.ciBoard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ciCol{border-radius:18px;padding:12px;background:var(--k-glass,rgba(255,255,255,.72));border:1px solid var(--k-line,#DCE2EC);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);display:flex;flex-direction:column;gap:8px;min-width:0}
+.ciCol h3{display:flex;align-items:center;gap:8px;margin:2px 4px 4px;font-size:1rem;color:var(--ci)}
+.ciCol h3 b{margin-left:auto;font-family:var(--display);font-size:1.2rem}
+.ciCard{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;font:inherit;padding:10px 12px;border-radius:13px;background:var(--c-surface,#fff);border:1px solid var(--k-line,#DCE2EC);cursor:pointer;color:var(--c-ink)}
+.ciCard:hover{border-color:var(--s-edge,#9DB0CF)}
+.ciCard .ciGr{display:block;font-family:var(--display);font-weight:800;color:var(--ci)}
+.ciCard small{grid-column:1/-1;color:var(--c-mute);font-size:.78rem}
+.ciOkLine{color:var(--c-mute);margin:12px 2px 0}
+.ciDlg{width:min(760px,calc(100vw - 24px));max-width:none;padding:0;border:0;background:transparent}
+.ciDlg .ciPanel{background:var(--c-surface,#fff)}
+
+html[data-mode="dark"] .ciRow,html[data-mode="dark"] .ciCard,html[data-mode="dark"] .ciMsg,html[data-mode="dark"] .ciNextLine input{background:rgba(255,255,255,.04)}
+html[data-mode="dark"] .ciRow[aria-current="true"],html[data-mode="dark"] .ciChip[aria-pressed="true"]{background:color-mix(in srgb,var(--s-sky) 20%,transparent);color:#fff}
+
+/* phone and narrow windows: the list fills the page; a student opens their message as a full-screen sheet */
+@media (max-width:899px){
+  .ciSplit{grid-template-columns:1fr}
+  .ciList{position:static;max-height:none;overflow:visible}
+  .ciSplit>.ciPanel:not(.sheet){display:none}
+  .ciPanel.sheet{position:fixed;inset:0;overflow-x:hidden;z-index:60;border-radius:0;overflow:auto;padding:14px 16px 24px;background:var(--c-bg,#F4F6FA);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .ciPanel.sheet::before{border-radius:0}
+  .ciPanel.sheet .ciBack{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 10px 0 4px;border:0;background:none;font:inherit;font-weight:700;color:var(--s-acc2,#10358A);cursor:pointer;flex-basis:100%}
+  body.ciLock{overflow:hidden}
+  .ciChips{width:100%}
+  .ciChip{flex:1 1 calc(50% - 8px);justify-content:flex-start;text-align:left;line-height:1.15}
+  .ciMsg{min-height:260px}
+  .ciActs .btn{flex:1 1 calc(50% - 8px);min-width:0;justify-content:center;white-space:normal;text-align:center}
+  .ciPHead .ciBig{margin-left:auto}
+  .ciSeg{flex-wrap:wrap}
+  .ciActs .ciCopy{flex-basis:100%}
+  .ciActs .ciLog{margin-left:0}
+  .ciBoard{grid-template-columns:1fr}
+}
+@media (min-width:1440px){.ciSplit{grid-template-columns:420px 1fr}}

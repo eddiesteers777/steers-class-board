@@ -5,7 +5,7 @@
    Before: seven pages (Progress, Profiles, Grades, Assignments, Fact Blitz, Class Data, Student Work), each with the
    Students tab row on top, then its own period row, then its own view row: three rows of tabs, 25 tab buttons.
    Now: one hero card in the teacher's colour scheme (title, the one period picker, Find a student) and one row of
-   five tabs: Today, Students, Mastery, Assignments, Grades (Dec 12; were Standards and Work). A tab with more than one part shows one small switch under it.
+   six tabs: Today, Students, Mastery, Assignments, Grades (Dec 12; were Standards and Work), Check-ins (Dec 12). A tab with more than one part shows one small switch under it.
 
    The seven pages stay their own files (old links and bookmarks keep working); this shell sits on top of each:
    - it hides the page's own title, intro, period row and view row, and drives them (clicking the hidden buttons),
@@ -34,7 +34,9 @@ const TABS = [
     // Dec 11 (Eddie: "do the same menu grouping for the Grades tab"): 5 parts in 3 groups; Setup stands alone (no menu)
     ["grades", "Grades", "book", [["grades.html", "table", "Gradebook", "Gradebook", "Every score for a period and nine weeks"], ["assign.html", "table", "Assignment table", "Gradebook", "Each assignment's scores, student by student"],
         ["grades.html", "add", "Add scores", "Add scores", "Type in scores for a quiz, paper or project"], ["data.html", "", "Class Data", "Add scores", "Bring in results from other sites"],
-        ["grades.html", "setup", "Setup", "Setup", ""]]]
+        ["grades.html", "setup", "Setup", "Setup", ""]]],
+    // Dec 12 (Eddie: "under students and be called check ins"): who is failing or missing work, with a family update drafted for each
+    ["checkins", "Check-ins", "msg", [["checkins.html", "", "Check-ins"]]]
 ];
 const ICON = {
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -42,6 +44,7 @@ const ICON = {
     layers: '<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
     clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 14l2 2 4-4"/>',
     book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 8l1.5 1.5L12 7M14 8h3M8 13l1.5 1.5L12 12M14 13h3"/>',
+    msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
     chev: '<path d="m6 9 6 6 6-6"/>'
 };
@@ -112,6 +115,8 @@ body.sx-on .pgBarRow{margin-top:0}
   body.sx-on .pgTiles{grid-template-columns:1fr 1fr;gap:10px}
   body.sx-on .pgTile{padding:12px 14px}
 }
+/* Dec 12: six tabs no longer fit one row on a phone, so they sit in two rows of three */
+@media (max-width:599px){.sxn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* Dec 11: grouped parts (Work): a pill per group, its arrow opens a menu of the group's parts */
 .sxgp{position:relative;display:inline-flex;align-items:stretch;border-radius:99px;border:1px solid var(--k-line2,#D5DCE9);background:var(--c-surface,#fff)}
 .sxs .sxgp>a{border:0;background:transparent;padding-right:4px;border-radius:99px 0 0 99px}

@@ -45,7 +45,7 @@ export async function mountGrades() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=1"); await seedDemo(store); }
+    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=2"); await seedDemo(store); }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading ----------
