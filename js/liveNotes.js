@@ -456,7 +456,7 @@ let acceptedP = null;
 async function attachAnswers(ci) {
     try {
         acceptedP = acceptedP || import("../data/stdbank/accepted.js?v=1").then((m) => m.default, () => ({}));
-        const [acc, items] = await Promise.all([acceptedP, import("./walkBank.js?v=15").then((m) => m.loadWalkItems())]);
+        const [acc, items] = await Promise.all([acceptedP, import("./walkBank.js?v=16").then((m) => m.loadWalkItems())]);
         const item = items.find((x) => x.id === ci.id); if (!item || !H || H.ci !== ci || ci.vote) return;   // a vote is judged by its choice
         if (String(item.a).trim() !== String(ci.a).trim() && !V.sameAnswer(item.a, ci.a)) return;
         ci.acc = (acc[item.id] || []).slice(0, 40);
@@ -495,10 +495,10 @@ function stepsFor(ci) {
     stpCache[n] = (async () => {
         let item = null, w = null;
         try {
-            const wb = await import("./walkBank.js?v=15");
+            const wb = await import("./walkBank.js?v=16");
             if (ci.id) { const items = await wb.loadWalkItems(); item = items.find((x) => x.id === ci.id) || null; }
             if (item) { w = wb.walkOf(item); if (w && w.ok && A.walkEdits) w = wb.withEdits(w, A.walkEdits(item.id)); }
-            if (!(w && w.ok) && ci.a) { const wk = await import("./walk.js?v=14"); w = wk.walkFor({ id: "ln" + n, q: ci.q, a: ci.a, std: item ? item.std : "" }); }
+            if (!(w && w.ok) && ci.a) { const wk = await import("./walk.js?v=15"); w = wk.walkFor({ id: "ln" + n, q: ci.q, a: ci.a, std: item ? item.std : "" }); }
         } catch (e) { w = null; }
         const out = { w: PC.slimWalk(w), h: PC.hintLines(item), done: true };
         stpCache[n] = out; panelSig = ""; if (open) drawNotesPanel(true);
@@ -1166,7 +1166,7 @@ let NX = null, nxAsk = false, NS = null, WB = null;
 function nextIx() {
     if (NX || nxAsk) return NX;
     nxAsk = true;
-    Promise.all([import("./walkBank.js?v=15"), import("./nextStep.js?v=1")]).then(async ([wb, ns]) => {
+    Promise.all([import("./walkBank.js?v=16"), import("./nextStep.js?v=1")]).then(async ([wb, ns]) => {
         const items = await wb.loadWalkItems();
         WB = wb; NS = ns; const m = new Map();
         items.forEach((it) => { let w = null; try { w = wb.walkOf(it); } catch (e) { w = null; } if (ns.nextStops(w).length) m.set(it.id, w); });
