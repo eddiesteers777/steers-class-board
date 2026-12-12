@@ -1,6 +1,7 @@
 /* The Home top bar on every teacher page, phones only (js/topbar.js; Eddie, Nov 26).
-   The same look as Home's bar, Pages card and Settings card (css/home.css). Computers and the classroom screen
-   (1000px and wider) keep each page's own header, so nothing here shows there. Loaded after css/skin.css. */
+   The same look as Home's bar, Pages card and Settings card (css/home.css). Loaded after css/skin.css.
+   Dec 12 (Eddie: "All 7"): computers and the classroom screen (1000px and wider) get the same Pages card, opened from a
+   Pages button first in the page's own header, with the gear and sign-out at the header's end (body.tb-wide). */
 .tb-bar,.tb-side,.tb-scrim,.tbs{display:none}
 .tb-bar{--ring-wm:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cpath d=%22M101.9 317.8 A170 170 0 0 1 101.9 174.2%22 fill=%22none%22 stroke=%22%237FAEDD%22 stroke-width=%2230%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M410.1 174.2 A170 170 0 0 1 410.1 317.8%22 fill=%22none%22 stroke=%22%237FAEDD%22 stroke-width=%2230%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M400.2 336.1 A170 170 0 0 1 111.8 336.1%22 fill=%22none%22 stroke=%22%237FAEDD%22 stroke-width=%2230%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M353.0 190.0 A112 112 0 0 1 358.3 291.6%22 fill=%22none%22 stroke=%22%237FAEDD%22 stroke-width=%2228%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M153.7 291.6 A112 112 0 0 1 159.0 190.0%22 fill=%22none%22 stroke=%22%237FAEDD%22 stroke-width=%2228%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M352.0 303.7 A112 112 0 0 1 160.0 303.7%22 fill=%22none%22 stroke=%22%237FAEDD%22 stroke-width=%2228%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M256 160 L256 344%22 stroke=%22%237FAEDD%22 stroke-width=%2228%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M204 200 L308 200%22 stroke=%22%237FAEDD%22 stroke-width=%2224%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%22256%22 cy=%22122%22 r=%2230%22 fill=%22none%22 stroke=%22%237FAEDD%22 stroke-width=%2222%22/%3E%3C/svg%3E")}
 
@@ -36,39 +37,39 @@
 html[data-mode="dark"] .tb-bar::before{background:linear-gradient(180deg,var(--s-sky,#7FAEDD),var(--s-light,#B9D3EE));opacity:.18}
 .tb-bar::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;pointer-events:none;
   background:linear-gradient(90deg,var(--s-hi,#173F86) 0 25%,var(--s-sky,#7FAEDD) 25% 50%,var(--s-light,#B9D3EE) 50% 75%,#F2B33D 75% 100%);opacity:.9}
-.tb-bar .hb-acts{display:flex;align-items:center;gap:8px;position:relative;flex:none;margin-left:auto}
-.tb-bar .hb-menu,.tb-bar .hb-ico{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0;margin:0;cursor:pointer;font:inherit;border-radius:13px;
+:is(.tb-bar,.tb-hacts) .hb-acts{display:flex;align-items:center;gap:8px;position:relative;flex:none;margin-left:auto}
+:is(.tb-bar,.tb-hacts) .hb-menu,:is(.tb-bar,.tb-hacts) .hb-ico{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0;margin:0;cursor:pointer;font:inherit;border-radius:13px;
   background:rgba(255,255,255,.82);border:1px solid var(--k-line2,#D5DCE8);box-shadow:0 1px 2px rgba(var(--s-rgb,8,27,69),.06),inset 0 1px 0 rgba(255,255,255,.9);color:var(--s-out,#0B2559);
   transition:background .18s,border-color .18s,box-shadow .18s,color .18s,transform .12s}
-.tb-bar .hb-menu:active,.tb-bar .hb-ico:active{transform:scale(.96)}
-.tb-bar .hb-menu:hover,.tb-bar .hb-ico:hover,.tb-bar .hb-ico.on{background:#fff;border-color:var(--s-edge,#9FB0CC);box-shadow:0 4px 12px -6px rgba(var(--s-rgb,8,27,69),.35)}
-.tb-bar .hb-menu:focus-visible,.tb-bar .hb-ico:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
-html[data-mode="dark"] .tb-bar .hb-menu,html[data-mode="dark"] .tb-bar .hb-ico{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);color:var(--c-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
-html[data-mode="dark"] .tb-bar .hb-menu:hover,html[data-mode="dark"] .tb-bar .hb-ico:hover,html[data-mode="dark"] .tb-bar .hb-ico.on{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24)}
-.tb-bar .hb-ico svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.tb-bar .hb-out{margin-left:6px}
-.tb-bar .hb-lines{position:relative;width:20px;height:16px;display:block}
-.tb-bar .hb-lines i{position:absolute;left:0;width:20px;height:2.2px;border-radius:2px;background:currentColor;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,top .28s cubic-bezier(.2,.8,.2,1)}
-.tb-bar .hb-lines i:nth-child(1){top:0}.tb-bar .hb-lines i:nth-child(2){top:6.9px}.tb-bar .hb-lines i:nth-child(3){top:13.8px}
-.tb-bar .hb-x .hb-lines i:nth-child(1){top:6.9px;transform:rotate(45deg)}
-.tb-bar .hb-x .hb-lines i:nth-child(2){opacity:0;transform:scaleX(.2)}
-.tb-bar .hb-x .hb-lines i:nth-child(3){top:6.9px;transform:rotate(-45deg)}
+:is(.tb-bar,.tb-hacts) .hb-menu:active,:is(.tb-bar,.tb-hacts) .hb-ico:active{transform:scale(.96)}
+:is(.tb-bar,.tb-hacts) .hb-menu:hover,:is(.tb-bar,.tb-hacts) .hb-ico:hover,:is(.tb-bar,.tb-hacts) .hb-ico.on{background:#fff;border-color:var(--s-edge,#9FB0CC);box-shadow:0 4px 12px -6px rgba(var(--s-rgb,8,27,69),.35)}
+:is(.tb-bar,.tb-hacts) .hb-menu:focus-visible,:is(.tb-bar,.tb-hacts) .hb-ico:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+html[data-mode="dark"] :is(.tb-bar,.tb-hacts) .hb-menu,html[data-mode="dark"] :is(.tb-bar,.tb-hacts) .hb-ico{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);color:var(--c-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+html[data-mode="dark"] :is(.tb-bar,.tb-hacts) .hb-menu:hover,html[data-mode="dark"] :is(.tb-bar,.tb-hacts) .hb-ico:hover,html[data-mode="dark"] :is(.tb-bar,.tb-hacts) .hb-ico.on{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24)}
+:is(.tb-bar,.tb-hacts) .hb-ico svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:is(.tb-bar,.tb-hacts) .hb-out{margin-left:6px}
+:is(.tb-bar,.tb-hacts) .hb-lines{position:relative;width:20px;height:16px;display:block}
+:is(.tb-bar,.tb-hacts) .hb-lines i{position:absolute;left:0;width:20px;height:2.2px;border-radius:2px;background:currentColor;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,top .28s cubic-bezier(.2,.8,.2,1)}
+:is(.tb-bar,.tb-hacts) .hb-lines i:nth-child(1){top:0}:is(.tb-bar,.tb-hacts) .hb-lines i:nth-child(2){top:6.9px}:is(.tb-bar,.tb-hacts) .hb-lines i:nth-child(3){top:13.8px}
+:is(.tb-bar,.tb-hacts) .hb-x .hb-lines i:nth-child(1){top:6.9px;transform:rotate(45deg)}
+:is(.tb-bar,.tb-hacts) .hb-x .hb-lines i:nth-child(2){opacity:0;transform:scaleX(.2)}
+:is(.tb-bar,.tb-hacts) .hb-x .hb-lines i:nth-child(3){top:6.9px;transform:rotate(-45deg)}
 /* the gear turns into an X while Settings is open */
 .tb-gear .tb-gx{display:none}
 .tb-gear.hb-x .tb-g{display:none}
 .tb-gear.hb-x .tb-gx{display:block;stroke-width:2.1;animation:tbX .32s cubic-bezier(.2,1.25,.35,1)}
 @keyframes tbX{from{transform:rotate(-90deg) scale(.5);opacity:0}}
 @media (hover:hover){
-  .tb-bar .hb-menu[data-tip]:hover::after,.tb-bar .hb-ico[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:.8rem;font-weight:600;line-height:1;padding:7px 10px;border-radius:9px;background:var(--navy,#081B45);color:#fff;box-shadow:0 8px 20px -8px rgba(8,27,69,.6);pointer-events:none;z-index:3}
-  .tb-bar .hb-out[data-tip]:hover::after{left:auto;right:0;transform:none}
-  .tb-bar .hb-ico.on::after{display:none}
+  :is(.tb-bar,.tb-hacts) .hb-menu[data-tip]:hover::after,:is(.tb-bar,.tb-hacts) .hb-ico[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:.8rem;font-weight:600;line-height:1;padding:7px 10px;border-radius:9px;background:var(--navy,#081B45);color:#fff;box-shadow:0 8px 20px -8px rgba(8,27,69,.6);pointer-events:none;z-index:3}
+  :is(.tb-bar,.tb-hacts) .hb-out[data-tip]:hover::after{left:auto;right:0;transform:none}
+  :is(.tb-bar,.tb-hacts) .hb-ico.on::after{display:none}
 }
 /* Sign out: the icon opens one Sign out button */
-.tb-bar .hb-pop{position:absolute;top:calc(100% + 10px);right:0;padding:10px;border-radius:16px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:var(--k-glass-blur);backdrop-filter:var(--k-glass-blur);border:1px solid var(--k-line2,#D5DCE8);box-shadow:0 18px 44px -18px rgba(var(--s-rgb,8,27,69),.55);z-index:4}
-.tb-bar .hb-pop[hidden]{display:none}
-html[data-mode="dark"] .tb-bar .hb-pop{background:rgba(20,26,40,.94);border-color:rgba(255,255,255,.12)}
-.tb-bar .hb-pop .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;white-space:nowrap}
-.tb-bar .hb-pop .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:is(.tb-bar,.tb-hacts) .hb-pop{position:absolute;top:calc(100% + 10px);right:0;padding:10px;border-radius:16px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:var(--k-glass-blur);backdrop-filter:var(--k-glass-blur);border:1px solid var(--k-line2,#D5DCE8);box-shadow:0 18px 44px -18px rgba(var(--s-rgb,8,27,69),.55);z-index:4}
+:is(.tb-bar,.tb-hacts) .hb-pop[hidden]{display:none}
+html[data-mode="dark"] :is(.tb-bar,.tb-hacts) .hb-pop{background:rgba(20,26,40,.94);border-color:rgba(255,255,255,.12)}
+:is(.tb-bar,.tb-hacts) .hb-pop .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;white-space:nowrap}
+:is(.tb-bar,.tb-hacts) .hb-pop .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- Pages: a floating glass card under the three lines ---------- */
 .tb-scrim{position:fixed;inset:0;z-index:19;background:rgba(var(--s-rgb,8,27,69),.18);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
@@ -153,7 +154,7 @@ html[data-mode="dark"] .tbs .sk-s[aria-pressed="true"]{background:transparent}
 @media (prefers-reduced-motion:reduce){
   body.tb-on .tb-side,body.tb-on .tbs{transform:none!important;transition:opacity .01s,visibility 0s}
   .tb-drawer .tb-side .hm-sl,.tb-drawer .tb-side .hm-sg,.tbs-open .tbs-acc,.tb-gear.hb-x .tb-gx{animation:none}
-  .tb-bar .hb-menu,.tb-bar .hb-ico,.tb-bar .hb-lines i,.tbs-body,.tbs-chev{transition:none}
+  :is(.tb-bar,.tb-hacts) .hb-menu,:is(.tb-bar,.tb-hacts) .hb-ico,:is(.tb-bar,.tb-hacts) .hb-lines i,.tbs-body,.tbs-chev{transition:none}
 }
 @media print{.tb-bar,.tb-side,.tb-scrim,.tbs{display:none!important}}
 
@@ -161,3 +162,49 @@ html[data-mode="dark"] .tbs .sk-s[aria-pressed="true"]{background:transparent}
 .tb-side .hm-slt{white-space:normal}
 .tb-side .hm-slt b{white-space:nowrap}
 .tb-side .hm-slt small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+
+/* ===== Dec 12: the same Pages card on computers and the classroom screen (js/topbar.js wide()) ===== */
+.tb-pl{display:none}
+@media (max-width:999px){ .tb-side .tb-wideonly{display:none} }
+@media (min-width:1000px){
+  body.tb-wide .tb-side{display:flex;width:620px;max-width:calc(100vw - 32px)}
+  body.tb-wide .tbs{display:flex}
+  body.tb-wide .tb-scrim:not([hidden]){display:block}
+  body.tb-wide header.cbar .tb-dup{display:none!important}
+  body.tb-wide.tb-drawer header.cbar,body.tb-wide.tb-drawer header.tk-top{z-index:21!important}
+  body.tb-wide.tbs-open header.cbar,body.tb-wide.tbs-open header.tk-top{z-index:23!important}
+  body.tb-wide .tk-top .tk-toprow{gap:12px}
+  .tb-hacts{display:flex;align-items:center;gap:8px;position:relative;flex:none;margin-left:auto}
+  /* two columns: Home across the top, then Teach | Plan, Students | Classes */
+  body.tb-wide .tb-side .hm-snav{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;align-content:start;padding:8px 12px 14px}
+  body.tb-wide .tb-side .tb-gh{grid-column:1/-1;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:4px}
+  body.tb-wide .tb-side .hm-sl{min-height:42px;padding:4px 10px}
+  body.tb-wide .tb-side .hm-sl svg{width:30px;height:30px;padding:6px}
+  body.tb-wide .tb-side .hm-sg{margin:10px 10px 2px}
+  /* the Pages button: three lines and the word, a glass button like the gear */
+  .tb-pbtn{position:relative;display:inline-flex!important;align-items:center;gap:10px;height:44px;flex:none;margin:0;padding:0 16px 0 13px;border-radius:13px;cursor:pointer;font:inherit;font-weight:650;font-size:.95rem;line-height:1;
+    background:rgba(255,255,255,.82);border:1px solid var(--k-line2,#D5DCE8);color:var(--s-out,#0B2559);box-shadow:0 1px 2px rgba(var(--s-rgb,8,27,69),.06),inset 0 1px 0 rgba(255,255,255,.9);
+    transition:background .18s,border-color .18s,box-shadow .18s,transform .12s}
+  .tb-pbtn:hover{background:#fff;border-color:var(--s-edge,#9FB0CC);box-shadow:0 4px 12px -6px rgba(var(--s-rgb,8,27,69),.35)}
+  .tb-pbtn:active{transform:scale(.97)}
+  .tb-pbtn:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+  .tb-pbtn .tb-pl{display:inline}
+  .tb-pbtn .hb-lines{position:relative;width:18px;height:14px;display:block}
+  .tb-pbtn .hb-lines i{position:absolute;left:0;width:18px;height:2.2px;border-radius:2px;background:currentColor;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,top .28s cubic-bezier(.2,.8,.2,1)}
+  .tb-pbtn .hb-lines i:nth-child(1){top:0}.tb-pbtn .hb-lines i:nth-child(2){top:5.9px}.tb-pbtn .hb-lines i:nth-child(3){top:11.8px}
+  .tb-pbtn.hb-x .hb-lines i:nth-child(1){top:5.9px;transform:rotate(45deg)}
+  .tb-pbtn.hb-x .hb-lines i:nth-child(2){opacity:0}
+  .tb-pbtn.hb-x .hb-lines i:nth-child(3){top:5.9px;transform:rotate(-45deg)}
+  html[data-mode="dark"] .tb-pbtn{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);color:var(--c-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  html[data-mode="dark"] .tb-pbtn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24)}
+}
+@media (min-width:1600px){
+  body.tb-wide .tb-side{width:700px}
+  body.tb-wide .tb-side .hm-sl{min-height:50px}
+  body.tb-wide .tb-side .hm-sl svg{width:36px;height:36px;padding:8px}
+  body.tb-wide .tb-side .hm-slt b{font-size:1.02rem}
+}
+@media print{.tb-pbtn,.tb-hacts{display:none!important}}
+/* Dec 12: the Remote and the Board Builder have no page title, so their name stays beside Pages where there is room */
+@media (min-width:1200px){body.tb-wo.tb-wide header.cbar:not(:has(#openBoard)) .cbrand{display:flex!important}}
+@media (min-width:1600px){body.tb-wo.tb-wide header.cbar:has(#openBoard) .cbrand{display:flex!important}}   /* the Builder's header holds more */

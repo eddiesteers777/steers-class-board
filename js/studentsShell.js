@@ -5,7 +5,7 @@
    Before: seven pages (Progress, Profiles, Grades, Assignments, Fact Blitz, Class Data, Student Work), each with the
    Students tab row on top, then its own period row, then its own view row: three rows of tabs, 25 tab buttons.
    Now: one hero card in the teacher's colour scheme (title, the one period picker, Find a student) and one row of
-   five tabs: Today, Students, Standards, Work, Grades. A tab with more than one part shows one small switch under it.
+   five tabs: Today, Students, Mastery, Assignments, Grades (Dec 12; were Standards and Work). A tab with more than one part shows one small switch under it.
 
    The seven pages stay their own files (old links and bookmarks keep working); this shell sits on top of each:
    - it hides the page's own title, intro, period row and view row, and drives them (clicking the hidden buttons),
@@ -19,17 +19,21 @@ import { scrollHint } from "./scrollHint.js?v=1";
 /* [tab key, label, icon, parts]; a part is [page, view (the page's own data-v, "" for none), label]. The first part is where the tab opens. */
 const TABS = [
     ["today", "Today", "sun", [["progress.html", "today", "Today"]]],
-    ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"]]],
-    ["standards", "Standards", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
-    /* Dec 11 (Eddie: "limit all those tabs and buttons", picked option A): Work's 8 parts sit in 3 groups. A part's
-       4th field is its group, the 5th a one-line note shown in that group's menu. */
-    ["work", "Work", "clip", [["assign.html", "list", "Assignments", "Assignments", "Every assignment, by folder"], ["assign.html", "last", "Last action", "Assignments", "Each student's last problem and when"],
-        ["fluency.html", "checks", "Fact Blitz", "Fact Blitz", "Timed fact checks the class plays at once"], ["fluency.html", "extra", "Accommodations", "Fact Blitz", "Extra time and other supports, per student"],
+    // Dec 12 (Eddie: "All 7"): Accommodations are about a student, so they sit with that student's other parts here.
+    ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"], ["fluency.html", "extra", "Accommodations"]]],
+    // Dec 12: "Mastery" says what the tab shows (how the class is doing on each standard); Standards is the Plan page.
+    ["standards", "Mastery", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
+    /* Dec 11 (Eddie: "limit all those tabs and buttons", picked option A): the parts sit in groups. A part's 4th field
+       is its group, the 5th a one-line note shown in that group's menu.
+       Dec 12: the tab is "Assignments", the same word as the Pages card; Fact Blitz checks are assignments the class
+       plays at once, so they sit with the others; Papers keep their own group. */
+    ["work", "Assignments", "clip", [["assign.html", "list", "All assignments", "Assignments", "Every assignment, by folder"], ["fluency.html", "checks", "Fact Blitz checks", "Assignments", "Timed fact checks the class plays at once"],
+        ["assign.html", "last", "Last action", "Assignments", "Each student's last problem and when"],
         ["work.html", "week", "Papers", "Papers", "Every scanned page, filed by week"], ["work.html", "in", "Bring in a stack", "Papers", "Drop a copier PDF; it splits by student"],
         ["work.html", "scan", "Collect scans", "Papers", "Students take pictures of their work"], ["work.html", "phone", "Scan with my phone", "Papers", "You scan each student's papers"]]],
     // Dec 11 (Eddie: "do the same menu grouping for the Grades tab"): 5 parts in 3 groups; Setup stands alone (no menu)
     ["grades", "Grades", "book", [["grades.html", "table", "Gradebook", "Gradebook", "Every score for a period and nine weeks"], ["assign.html", "table", "Assignment table", "Gradebook", "Each assignment's scores, student by student"],
-        ["grades.html", "add", "Add scores", "Add scores", "Type in scores for a quiz, paper or project"], ["data.html", "", "Class Data", "Add scores", "Bring in results from Wayground, Blooket, DeltaMath, Magma"],
+        ["grades.html", "add", "Add scores", "Add scores", "Type in scores for a quiz, paper or project"], ["data.html", "", "Class Data", "Add scores", "Bring in results from other sites"],
         ["grades.html", "setup", "Setup", "Setup", ""]]]
 ];
 const ICON = {

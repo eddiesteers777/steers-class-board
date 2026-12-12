@@ -68,9 +68,12 @@ export async function mountAssign() {
     const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
     const rooms = demo ? demoRooms() : store.rooms;
     if (demo) window.__asgDemoRooms = rooms;   // sample data only: lets a local test play a student
-    const PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;
+    const WK = demo ? null : await import("../data/weeks.js?v=64");
+    const PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : WK.PERIODS;
     const CLS = Object.fromEntries(PER), classes = [...new Set(PER.map((p) => p[1]))].filter((c) => STANDARDS[c]);
-    const clsLabel = (c) => (STANDARDS[c] && STANDARDS[c].label) || c;
+    // Dec 12: a new teacher's classes (c1, c2…) take the names from their own setup (Rosters), not their ids
+    const OWN = {}; ((WK && WK.WEEKS) || []).forEach((w) => Object.entries(w.classes || {}).forEach(([c, x]) => { if (!OWN[c] && x && x.label) OWN[c] = x.label; }));
+    const clsLabel = (c) => (STANDARDS[c] && STANDARDS[c].label) || OWN[c] || c;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 
     const user = await store.ready();
@@ -214,6 +217,7 @@ export async function mountAssign() {
         const out = $("out"); out.textContent = "";
         if (D.index == null) { out.append(skel()); return; }
         privSweep(); whoSweep();
+        if (S.view === "build" || (S.view === "results" && S.id) || S.view === "table" || S.view === "last") cfDrop();   // Dec 12: the class chips are for the list
         if (S.view === "build") return build(out);
         if (S.view === "results" && S.id) return results(out);
         if (S.view === "table") return table(out);
@@ -231,9 +235,101 @@ export async function mountAssign() {
        one, so nothing open hides. js/asgShelf.js holds the rules. */
     const TERMS = (SCHOOL_YEAR && SCHOOL_YEAR.nineWeeks) || [];
     const ORD = ["", "1st", "2nd", "3rd", "4th"];
+    /* Dec 12 (Eddie: "panels ... to view All, 1st, 2nd, 4th, 5th, 6th ... 8th regular, 7th regular, 8th accelerated",
+       "dynamic ... specific to what the user has for periods and sections in the rosters page"): class chips in the
+       blue title card. One chip per period and, when there is more than one class, one per class, all from the
+       teacher's own periods and classes (Rosters). The pick is kept on this device. */
+    const CF_ALL = ""; S.cf = remember("cf") || CF_ALL;
+    const cfOk = (v) => v === CF_ALL || (v.startsWith("p:") && PER.some((p) => p[0] === v.slice(2))) || (v.startsWith("c:") && PER.some((p) => p[1] === v.slice(2)));
+    if (!cfOk(S.cf)) S.cf = CF_ALL;
+    const cfHit = (m, v) => {
+        if (!v) return true;
+        const pers = (m && m.periods) || [];
+        if (v.startsWith("p:")) return pers.includes(v.slice(2));
+        const c = v.slice(2); return (m && m.cls) === c || pers.some((p) => CLS[p] === c);
+    };
+    const cfName = (v) => !v ? "" : v.startsWith("p:") ? v.slice(2) + " period" : clsLabel(v.slice(2));
+    /* Dec 12 (Eddie: "Make it a drop down rather than buttons and put it ... to the very right side inside the blue
+       bubble"): one "Showing" button at the right of the blue card, centred top to bottom. It opens a list: All,
+       each period with its class, then each class with its periods, each with how many assignments it holds.
+       The list hangs on the page itself, since the blue card clips what sticks out of it. */
+    const SVGNS = "http://www.w3.org/2000/svg";
+    const svgI = (d, cls) => { const s = document.createElementNS(SVGNS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); d.forEach((x) => { const pa = document.createElementNS(SVGNS, "path"); pa.setAttribute("d", x); s.append(pa); }); return s; };
+    const I_FILT = ["M4 6h16", "M7 12h10", "M10 18h4"], I_DOWN = ["M6 9l6 6 6-6"], I_TICK = ["M5 12.5l4.5 4.5L19 7.5"];
+    const cfShort = (v) => !v ? "All classes" : v.startsWith("p:") ? v.slice(2) + " period" : clsLabel(v.slice(2));
+    let cfMenu = null, cfBtn = null;
+    const cfClose = (back) => {
+        if (!cfMenu) return; cfMenu.remove(); cfMenu = null;
+        document.removeEventListener("pointerdown", cfOut, true); window.removeEventListener("resize", cfPlace); window.removeEventListener("scroll", cfScroll, true);
+        if (cfBtn) { cfBtn.setAttribute("aria-expanded", "false"); if (back) cfBtn.focus(); }
+    };
+    function cfOut(e) { if (cfMenu && !cfMenu.contains(e.target) && !(cfBtn && cfBtn.contains(e.target))) cfClose(false); }
+    function cfScroll(e) { if (cfMenu && !cfMenu.contains(e.target)) cfClose(false); }
+    function cfPlace() {
+        if (!cfMenu || !cfBtn) return;
+        const r = cfBtn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+        const w = Math.min(320, vw - 24); cfMenu.style.width = w + "px";
+        cfMenu.style.left = Math.max(12, Math.min(r.right - w, vw - w - 12)) + "px";
+        const below = vh - r.bottom - 16, above = r.top - 16;
+        if (below < 260 && above > below) { cfMenu.style.top = ""; cfMenu.style.bottom = (vh - r.top + 8) + "px"; cfMenu.style.maxHeight = above + "px"; }
+        else { cfMenu.style.bottom = ""; cfMenu.style.top = (r.bottom + 8) + "px"; cfMenu.style.maxHeight = Math.max(160, below) + "px"; }
+    }
+    function cfOpen(counts) {
+        if (cfMenu) { cfClose(true); return; }
+        const m = el("div", "asCfMenu"); m.setAttribute("role", "listbox"); m.setAttribute("aria-label", "Show assignments for"); m.id = "asCfMenu";
+        const opts = [];
+        const opt = (v, name, sub) => {
+            const o = btn("asCfOpt", null, () => { cfClose(true); if (S.cf !== v) { S.cf = v; remember("cf", v); draw(); } });
+            o.setAttribute("role", "option"); o.setAttribute("aria-selected", String(S.cf === v)); o.tabIndex = -1;
+            const n = counts.get(v) || 0; if (!n) o.classList.add("zero");
+            const t = el("span", "asCfOptT"); t.append(el("b", null, name)); if (sub) t.append(el("span", null, sub));
+            o.append(svgI(I_TICK, "asCfTick"), t, el("small", null, String(n)));
+            o.setAttribute("aria-label", name + (sub ? ", " + sub : "") + ", " + n + (n === 1 ? " assignment" : " assignments"));
+            m.append(o); opts.push(o);
+        };
+        opt(CF_ALL, "All classes", null);
+        if (PER.length) { m.append(el("p", "asCfHd", "Periods")); PER.forEach(([p, c]) => opt("p:" + p, p + " period", clsLabel(c))); }
+        const cs = [...new Set(PER.map((p) => p[1]))];
+        if (cs.length > 1) { m.append(el("p", "asCfHd", "Classes")); cs.forEach((c) => { const n = PER.filter((p) => p[1] === c).map((p) => p[0]); opt("c:" + c, clsLabel(c), n.join(", ") + (n.length === 1 ? " period" : " periods")); }); }
+        m.addEventListener("keydown", (e) => {
+            const i = opts.indexOf(document.activeElement);
+            const go = (j) => { e.preventDefault(); opts[(j + opts.length) % opts.length].focus(); };
+            if (e.key === "ArrowDown") go(i + 1); else if (e.key === "ArrowUp") go(i - 1);
+            else if (e.key === "Home") go(0); else if (e.key === "End") go(opts.length - 1);
+            else if (e.key === "Escape") { e.preventDefault(); cfClose(true); }
+            else if (e.key === "Tab") cfClose(false);
+        });
+        document.body.append(m); cfMenu = m; cfBtn.setAttribute("aria-expanded", "true"); cfPlace();
+        document.addEventListener("pointerdown", cfOut, true); window.addEventListener("resize", cfPlace); window.addEventListener("scroll", cfScroll, true);
+        const on = opts.find((o) => o.getAttribute("aria-selected") === "true") || opts[0];
+        on.focus({ preventScroll: true }); on.scrollIntoView({ block: "nearest" });
+    }
+    function cfChips(counts) {
+        const hero = document.querySelector(".sxh");
+        let row = document.querySelector(".asCf");
+        if (!row) {
+            row = el("div", "asCf");
+            const b = btn("asCfBtn", null, () => cfOpen(row._counts));
+            b.setAttribute("aria-haspopup", "listbox"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "asCfMenu");
+            b.addEventListener("keydown", (e) => { if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !cfMenu) { e.preventDefault(); cfOpen(row._counts); } });
+            row.append(b);
+        }
+        row._counts = counts; cfBtn = row.firstChild;
+        const b = cfBtn; b.textContent = "";
+        const t = el("span", "asCfBtnT"); t.append(el("span", "asCfK", "Showing"), el("b", null, cfShort(S.cf)));
+        const n = counts.get(S.cf) || 0;
+        b.append(svgI(I_FILT, "asCfIco"), t, el("small", null, String(n)), svgI(I_DOWN, "asCfDown"));
+        b.setAttribute("aria-label", "Showing " + cfShort(S.cf) + ", " + n + (n === 1 ? " assignment" : " assignments") + ". Change class");
+        b.classList.toggle("on", !!S.cf);
+        if (hero) { if (row.parentNode !== hero) hero.append(row); }
+        else if (!row.isConnected) $("out").prepend(row);
+        if (cfMenu) cfClose(false);
+        return row;
+    }
+    const cfDrop = () => { cfClose(false); const r = document.querySelector(".asCf"); if (r) r.remove(); };
     function list(out) {
         if (S.flash && Date.now() < S.flash.until) { const f = S.flash; const n = el("p", "asNote asOk asFlash", f.text); if (f.undo) n.append(" ", btn("btn ghost sm", "Undo", f.undo)); n.setAttribute("role", "status"); out.append(n); }
-        if (!D.index.length) { out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
+        if (!D.index.length) { cfDrop(); out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }
         const cur = termNow(TERMS) || 1;
         if (S.term == null) S.term = remember("term") === "all" ? "all" : cur;
         /* Dec 11 (Eddie: organized, fewer clicks): one toolbar row. The nine weeks (and All, Archived, Deleted) is a
@@ -270,10 +366,16 @@ export async function mountAssign() {
         const g = el("div", "asList asFoldWrap"); out.append(g);
         const fill = () => {
             g.textContent = ""; g.className = "asList";
-            const L = shelf(D.index, S.term, TERMS, S.lq, Date.now()).filter(({ m }) => !shelfView || !S.lf || m.status === S.lf);
+            const L0 = shelf(D.index, S.term, TERMS, S.lq, Date.now()).filter(({ m }) => !shelfView || !S.lf || m.status === S.lf);
+            // Dec 12: the class chips count what this view shows for each, then narrow it to the one picked
+            const counts = new Map(); const bump = (v) => counts.set(v, (counts.get(v) || 0) + 1);
+            L0.forEach(({ m }) => { bump(CF_ALL); PER.forEach(([p]) => { if (cfHit(m, "p:" + p)) bump("p:" + p); }); [...new Set(PER.map((p) => p[1]))].forEach((c) => { if (cfHit(m, "c:" + c)) bump("c:" + c); }); });
+            cfChips(counts);
+            const L = L0.filter(({ m }) => cfHit(m, S.cf));
             if (inTerm && !S.lq && !S.lf && foldersIn(D.folders, S.term).length) { folderView(g, L); return; }
             const what = { open: "open", draft: "draft", closed: "closed" }[S.lf || ""];
-            if (!L.length) { g.append(el("p", "asNone", S.lq ? "Nothing matches “" + S.lq + "” here." : S.term === "arch" ? "Nothing archived. Closed assignments get an Archive button." : S.term === "del" ? "Nothing in Deleted." : what ? "No " + what + " assignments here." : "No assignments in this nine weeks.")); return; }
+            const forWho = S.cf ? " for " + cfName(S.cf) : "";
+            if (!L.length) { g.append(el("p", "asNone", S.lq ? "Nothing matches “" + S.lq + "”" + forWho + " here." : S.term === "arch" ? "Nothing archived" + forWho + ". Closed assignments get an Archive button." : S.term === "del" ? "Nothing in Deleted" + forWho + "." : what ? "No " + what + " assignments" + forWho + " here." : "No assignments" + forWho + " in this nine weeks.")); return; }
             L.forEach(({ m, old }) => card(g, m, old));
         };
         sq.oninput = () => { S.lq = sq.value; fill(); };
@@ -284,7 +386,7 @@ export async function mountAssign() {
     function needsBox() {
         const rows = [], now = Date.now();
         (D.index || []).forEach((m) => {
-            if (!m || m.del || m.arch) return;
+            if (!m || m.del || m.arch || !cfHit(m, S.cf)) return;   // Dec 12: only the class picked in the chips
             const d = D.defs.get(m.id);
             if (m.status === "draft") { rows.push({ o: 2, at: m.at || 0, t: m.title || "Untitled draft", why: "Draft, not assigned yet", b: "Finish it", fn: () => openCard(m) }); return; }
             if (!d) return;
@@ -331,14 +433,14 @@ export async function mountAssign() {
             if (!S.shut.has(f.id)) {
                 const grid = el("div", "asList");
                 if (items.length) items.forEach(({ m, old }) => card(grid, m, old, true));
-                else grid.append(el("p", "asNone", "Empty. Drag an assignment here, or tap + New in this folder."));
+                else grid.append(el("p", "asNone", S.cf ? "None for " + cfName(S.cf) + " in this folder." : "Empty. Drag an assignment here, or tap + New in this folder."));
                 box.append(grid);
             }
             g.append(box);
         });
         const rest = el("section", "asFold loose"); rest.dataset.foldDrop = ""; rest.append(el("h3", "asFoldLoose", "Not in a folder"));
         const grid = el("div", "asList");
-        if (loose.length) loose.forEach(({ m, old }) => card(grid, m, old, true)); else grid.append(el("p", "asNone", "Everything here is in a folder."));
+        if (loose.length) loose.forEach(({ m, old }) => card(grid, m, old, true)); else grid.append(el("p", "asNone", S.cf ? "Nothing else for " + cfName(S.cf) + "." : "Everything here is in a folder."));
         rest.append(grid); g.append(rest);
     }
     /** The folder picker for one assignment (results page and builder): the folders of its nine weeks. */
@@ -1148,7 +1250,7 @@ export async function mountAssign() {
         top.append(ht);
         if (d.code) {
             const join = el("div", "asJoin");
-            const jt = el("div", "asJoinT"); jt.append(el("small", null, "Students go to " + location.host + "/do"), el("b", "asBigCode", d.code));
+            const jt = el("div", "asJoinT"); jt.append(el("small", null, "Students go to " + location.host + "/join"), el("b", "asBigCode", d.code));
             const jb = el("div", "asJoinBtns");
             const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(d.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
             jb.append(cp);
@@ -2372,7 +2474,7 @@ export async function mountAssign() {
         let p = ""; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += "M" + (c + 2) + " " + (r + 2) + "h1v1h-1z";
         const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%"); bg.setAttribute("fill", "#fff"); const path = document.createElementNS(NS, "path"); path.setAttribute("d", p); path.setAttribute("fill", "#081B45"); svg.append(bg, path);
         // Dec 11: no QR code on a quiz or test. Students type its code, so a phone or a camera can't skip it.
-        dlg.append(el("p", "asBigT", d.title), el("p", "asBigU", location.host + "/do"), el("p", "asBigC", d.code), ...(C.isTest(d.type) ? [] : [svg]), btn("btn", "Close", () => { dlg.close(); dlg.classList.remove("big"); }));
+        dlg.append(el("p", "asBigT", d.title), el("p", "asBigU", location.host + "/join"), el("p", "asBigC", d.code), ...(C.isTest(d.type) ? [] : [svg]), btn("btn", "Close", () => { dlg.close(); dlg.classList.remove("big"); }));
         dlg.showModal();
     }
 

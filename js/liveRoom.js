@@ -49,7 +49,7 @@ const PAGE = (() => { try { let id = sessionStorage.getItem("anchorboard-live-ho
 const LENGTHS = [[5, "5 minutes"], [8, "8 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"], [0, "Until I end it"]];
 const LEFT_OPEN = 24 * 3600 * 1000;   // a room untouched this long is closed the next time the Remote opens
 const HOST_STALE = 20000;    // another Remote that has not checked in for this long can be taken over
-const JOIN_PATH = "play";
+const JOIN_PATH = "join";   // Dec 12: one student address for every code (play.html sends each code on)
 
 let A = null;                // lent by the board app: { S, header, store, writer, now, redraw, mode, signedIn, rosters }
 let H = null, loaded = false, rev = 0, hosting = false, unsubH = null, unsubP = null, watchingCode = "";
@@ -2386,7 +2386,7 @@ function factPanel(p) {
     const on = FB && FK ? FK.def(FB.id) : null, x = on || FB, closed = !!(on && on.status !== "open");
     if (FB) hero(p, closed ? "factdone" : "fact", closed ? "Closed" : "On the board", { right: "Code " + FB.code, title: x.mode === "check" ? "Speed check" : "Practice", sub: fbLine(x) });
     else {
-        const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students go to " + location.host + "/fact on their Chromebooks, type the code and pick their name. No sign-in. Each run is timed and stops on its own. Answers check themselves as they type. A Speed check's score goes to the Gradebook (Add scores) and Student Progress, and every run goes on the student's profile."));
+        const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students go to " + location.host + "/join on their Chromebooks, type the code and pick their name. No sign-in. Each run is timed and stops on its own. Answers check themselves as they type. A Speed check's score goes to the Gradebook (Add scores) and Student Progress, and every run goes on the student's profile."));
         hero(p, "fact", "Not open yet", { title: "Fact Blitz", sub: "Timed math facts. A code and a name. No sign-in.", main: how });
     }
     if (!FK || !FK.D.index || !FK.D.rosters) { p.append(el("p", "gpnote", "Getting your Fact Blitz checks…")); return; }
@@ -2430,7 +2430,7 @@ function drawFactStage(st) {
         if (FK) { const c = fbCounts(d); box.append(el("p", "vrclass", c.done + " of " + c.of + " finished")); }
         body.append(box); st.append(body); return;
     }
-    how.append(el("p", "vrlab", "Go to"), el("p", "vrurl", location.host + "/fact"), el("p", "vrlab", "Code"), el("p", "vrcode", FB.code.slice(0, 3) + " " + FB.code.slice(3)));
+    how.append(el("p", "vrlab", "Go to"), el("p", "vrurl", location.host + "/join"), el("p", "vrlab", "Code"), el("p", "vrcode", FB.code.slice(0, 3) + " " + FB.code.slice(3)));
     const who = el("div", "vrwho"), head = el("div", "vrwhohead"), qr = el("div", "vrqr");
     qr.append(qrSvg(FB.code, location.origin + "/fact.html?c=" + FB.code), el("p", null, "Scan to join"));
     const c = d && FK ? fbCounts(d) : null;

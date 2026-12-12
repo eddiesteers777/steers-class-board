@@ -142,8 +142,11 @@ function loadApi() {
 /**
  * Mount the pill and the panel. A = {
  *   S, push(), quiet(), store() (null on a guest page), playsHere(), readOnly(), guest, slot() (top-bar element to sit before),
- *   unlock() (wake the board's sound), refresh() (redraw the Sound menu), genName() (the built-in music style's name)
+ *   unlock() (wake the board's sound), refresh() (redraw the Sound menu), genName() (the built-in music style's name),
+ *   styles() (the built-in music styles in groups, js/sound.js STYLE_GROUPS)
  * }
+ * Dec 12 (Eddie: "All 7", one place per job): the built-in styles moved here from the Remote's Sound menu, as a third
+ * tab (Built-in). Its big play button plays and pauses the built-in music.
  */
 export function mountYt(A) {
     let open = false; try { open = localStorage.getItem(OPEN_KEY) === "1"; } catch (e) { /* closed */ }
@@ -167,7 +170,7 @@ export function mountYt(A) {
     pPlay.onclick = () => { const so = A.S.sound; if (so.src === "yt" && so.yt) togglePlay(); else { so.music = !so.music; if (A.unlock) A.unlock(); A.push(); } };
 
     /* --- the panel --- */
-    const panel = el("section", "ytpanel"); panel.id = "ytPanel"; panel.setAttribute("aria-label", "YouTube music"); panel.hidden = true;
+    const panel = el("section", "ytpanel"); panel.id = "ytPanel"; panel.setAttribute("aria-label", "Music"); panel.hidden = true;
     const head = el("div", "yth");
     const hT = el("b", null, "Music"); const hSub = el("small", null, "YouTube");
     const hText = el("div", "ytht"); hText.append(hT, hSub);
@@ -206,12 +209,13 @@ export function mountYt(A) {
     const recentH = el("p", "ytsec", "Recent"); const recent = el("div", "ytlist ytrecent");
     const keyBox = el("div", "ytkey");
     const tabs = el("div", "yttabs"); tabs.setAttribute("role", "tablist");
-    const tSaved = el("button", "yttab"), tFind = el("button", "yttab", "Find");
-    [tSaved, tFind].forEach((b, i) => { b.type = "button"; b.setAttribute("role", "tab"); b.onclick = () => setTab(i ? "find" : "saved"); });
-    tabs.append(tSaved, tFind);
+    const tSaved = el("button", "yttab"), tFind = el("button", "yttab", "Find"), tBuilt = el("button", "yttab", "Built-in");
+    [[tSaved, "saved"], [tFind, "find"], [tBuilt, "built"]].forEach(([b, k]) => { b.type = "button"; b.setAttribute("role", "tab"); b.onclick = () => setTab(k); });
+    tabs.append(tSaved, tFind, tBuilt);
+    const builtBox = el("div", "ytbuilt"); let bGroup = "";
     const savedBox = el("div", "ytsaved"), editBox = el("form", "ytedit");
     editBox.onsubmit = (e) => { e.preventDefault(); commitEdit(); };
-    panel.append(head, now, tabs, editBox, savedBox, find, quick, msg, list, recentH, recent, keyBox);
+    panel.append(head, now, tabs, editBox, savedBox, builtBox, find, quick, msg, list, recentH, recent, keyBox);
 
     const host = el("div", "ythost"); host.id = "ytHost"; host.setAttribute("aria-hidden", "true");
     const frame = el("div"); frame.id = "ytFrame"; host.appendChild(frame);
@@ -252,6 +256,10 @@ export function mountYt(A) {
     }
     function togglePlay() {
         const so = A.S.sound;
+        if (tabNow() === "built" && !edit) {   // the Built-in tab: play and pause the built-in music
+            if (so.src === "yt") { so.src = "gen"; so.music = true; } else so.music = !so.music;
+            if (A.unlock) A.unlock(); A.push(); return;
+        }
         if (!so.yt) { fi.focus(); return; }
         if (so.src !== "yt") { so.src = "yt"; so.music = true; }
         else so.music = !so.music;
@@ -321,7 +329,8 @@ export function mountYt(A) {
     const foldName = (k) => ((lib.f.find((x) => x.k === k) || {}).n || "");
     const periods = () => (A.periods ? A.periods() : []);
     function setTab(t) { tab = t; edit = null; fedit = null; try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* this visit */ } draw(); if (t === "find") setTimeout(() => fi.focus(), 30); }
-    function curTab() { return tab === "find" || tab === "saved" ? tab : (lib.s.length ? "saved" : "find"); }
+    function curTab() { return tab === "find" || tab === "saved" || (tab === "built" && A.styles) ? tab : (lib.s.length ? "saved" : "find"); }
+    const tabNow = () => libOn() ? curTab() : (tab === "built" && A.styles ? "built" : "find");
     function playSaved(x) { pick({ id: x.id, list: x.list, t: x.n }); }
     /** Open the save form: for a saved video (x.k), a new video (x.id or x.list), or an empty one with a link box. */
     function openEdit(x) {
@@ -631,16 +640,30 @@ export function mountYt(A) {
         else if (here) n = wantsTap() ? "Tap anywhere on this screen once to let the video play with sound." : (state === 1 ? "Playing on this screen." : "Starting…");
         else n = so.at ? "Playing on another device." : "Playing on the board. If it stays quiet, tap the board once.";
         note.textContent = n; note.classList.toggle("bad", !!(y && y.e));
+        const built = tabNow() === "built" && !edit;
+        if (built) {   // the Built-in tab: the box shows the built-in style, and play plays it
+            const gp = so.src !== "yt" && so.music, nm = (A.genName && A.genName()) || "Built-in music";
+            thumb.hidden = true; vEmpty.hidden = false; vEmpty.lastChild.textContent = nm;
+            mT.textContent = nm; mC.textContent = "Built-in music, made right on the board. No video needed.";
+            bPlay.disabled = false; bPlay.innerHTML = svg(gp ? IC.pause : IC.play); bPlay.setAttribute("aria-label", gp ? "Pause" : "Play"); bPlay.title = gp ? "Pause" : "Play";
+            bPlay.classList.toggle("on", gp); bLoop.hidden = true; bSave.hidden = true;
+            note.textContent = !gp ? (so.src === "yt" && so.music ? "A YouTube video is on. Press play to switch to the built-in music." : "Paused.")
+                : here ? "Playing on this device." : so.at ? "Playing on another device." : "Playing on the board. If it stays quiet, tap the board once.";
+            note.classList.remove("bad");
+        } else vEmpty.lastChild.textContent = "Nothing picked yet";
+        hSub.textContent = built ? "Built-in" : "YouTube";
         // the real player shows in the video box on the device that plays, so the teacher sees what is on
-        const showFrame = here && !!player && !!y && !!loaded;
+        const showFrame = here && !!player && !!y && !!loaded && !built;
         host.classList.toggle("show", showFrame); vid.classList.toggle("live", showFrame); if (!showFrame) host.style.cssText = "";
         if (showFrame) requestAnimationFrame(posFrame);
         // tabs: Saved (the library) and Find (search, paste, recent, key)
-        const t = libOn() ? curTab() : "find";
-        tabs.hidden = !libOn() || !!edit;
+        const t = tabNow();
+        tabs.hidden = (!libOn() && !A.styles) || !!edit; tSaved.hidden = !libOn(); tBuilt.hidden = !A.styles;
         tSaved.textContent = "Saved" + (lib.s.length ? " " + lib.s.length : ""); tSaved.setAttribute("aria-selected", String(t === "saved")); tFind.setAttribute("aria-selected", String(t === "find"));
+        tBuilt.setAttribute("aria-selected", String(t === "built"));
         drawEdit();
         drawSaved(t === "saved" && !edit);
+        drawBuilt(t === "built" && !edit);
         const fshow = t === "find" && !edit;
         [find, quick, msg, list, recentH, recent, keyBox].forEach((x) => { x.classList.toggle("ytoff", !fshow); });
         // search
@@ -667,6 +690,22 @@ export function mountYt(A) {
         const rec = (so.ytr || []).filter((r) => !results.some((x) => same(x, r)));
         recentH.hidden = !rec.length; recent.innerHTML = ""; rec.slice(0, 6).forEach((r) => recent.appendChild(row(r, same(r, y))));
         drawKeyBox();
+    }
+    /* The Built-in tab: a kind of music, then its styles; a tap plays that style (it was the Remote's Sound menu) */
+    function drawBuilt(show) {
+        builtBox.hidden = !show; if (!show) return;
+        builtBox.textContent = "";
+        const so = A.S.sound, groups = A.styles() || [], mine = groups.find((g) => g[1].some((x) => x[0] === so.style));
+        if (!bGroup || !groups.some((g) => g[0] === bGroup)) bGroup = mine ? mine[0] : (groups[0] || [""])[0];
+        const chips = (label, items, isOn, pick) => {
+            builtBox.appendChild(el("p", "ytsec", label));
+            const row = el("div", "ytquick"); row.setAttribute("role", "group"); row.setAttribute("aria-label", label);
+            items.forEach(([k, name]) => { const b = el("button", "ytchip" + (isOn(k) ? " on" : ""), name); b.type = "button"; b.setAttribute("aria-pressed", String(isOn(k))); b.onclick = () => pick(k); row.appendChild(b); });
+            builtBox.appendChild(row);
+        };
+        chips("Kind of music", groups.map((g) => [g[0], g[0]]), (k) => k === bGroup, (k) => { bGroup = k; draw(); });
+        chips("Style", (groups.find((g) => g[0] === bGroup) || groups[0] || ["", []])[1], (k) => so.src !== "yt" && so.style === k,
+            (k) => { so.style = k; so.src = "gen"; so.music = true; if (A.unlock) A.unlock(); A.push(); });
     }
     /* The player sits over the panel's video box (it can't move into the panel: a moved iframe restarts). */
     function posFrame() {
