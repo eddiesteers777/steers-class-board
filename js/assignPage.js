@@ -248,32 +248,84 @@ export async function mountAssign() {
         const c = v.slice(2); return (m && m.cls) === c || pers.some((p) => CLS[p] === c);
     };
     const cfName = (v) => !v ? "" : v.startsWith("p:") ? v.slice(2) + " period" : clsLabel(v.slice(2));
+    /* Dec 12 (Eddie: "Make it a drop down rather than buttons and put it ... to the very right side inside the blue
+       bubble"): one "Showing" button at the right of the blue card, centred top to bottom. It opens a list: All,
+       each period with its class, then each class with its periods, each with how many assignments it holds.
+       The list hangs on the page itself, since the blue card clips what sticks out of it. */
+    const SVGNS = "http://www.w3.org/2000/svg";
+    const svgI = (d, cls) => { const s = document.createElementNS(SVGNS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); d.forEach((x) => { const pa = document.createElementNS(SVGNS, "path"); pa.setAttribute("d", x); s.append(pa); }); return s; };
+    const I_FILT = ["M4 6h16", "M7 12h10", "M10 18h4"], I_DOWN = ["M6 9l6 6 6-6"], I_TICK = ["M5 12.5l4.5 4.5L19 7.5"];
+    const cfShort = (v) => !v ? "All classes" : v.startsWith("p:") ? v.slice(2) + " period" : clsLabel(v.slice(2));
+    let cfMenu = null, cfBtn = null;
+    const cfClose = (back) => {
+        if (!cfMenu) return; cfMenu.remove(); cfMenu = null;
+        document.removeEventListener("pointerdown", cfOut, true); window.removeEventListener("resize", cfPlace); window.removeEventListener("scroll", cfScroll, true);
+        if (cfBtn) { cfBtn.setAttribute("aria-expanded", "false"); if (back) cfBtn.focus(); }
+    };
+    function cfOut(e) { if (cfMenu && !cfMenu.contains(e.target) && !(cfBtn && cfBtn.contains(e.target))) cfClose(false); }
+    function cfScroll(e) { if (cfMenu && !cfMenu.contains(e.target)) cfClose(false); }
+    function cfPlace() {
+        if (!cfMenu || !cfBtn) return;
+        const r = cfBtn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+        const w = Math.min(320, vw - 24); cfMenu.style.width = w + "px";
+        cfMenu.style.left = Math.max(12, Math.min(r.right - w, vw - w - 12)) + "px";
+        const below = vh - r.bottom - 16, above = r.top - 16;
+        if (below < 260 && above > below) { cfMenu.style.top = ""; cfMenu.style.bottom = (vh - r.top + 8) + "px"; cfMenu.style.maxHeight = above + "px"; }
+        else { cfMenu.style.bottom = ""; cfMenu.style.top = (r.bottom + 8) + "px"; cfMenu.style.maxHeight = Math.max(160, below) + "px"; }
+    }
+    function cfOpen(counts) {
+        if (cfMenu) { cfClose(true); return; }
+        const m = el("div", "asCfMenu"); m.setAttribute("role", "listbox"); m.setAttribute("aria-label", "Show assignments for"); m.id = "asCfMenu";
+        const opts = [];
+        const opt = (v, name, sub) => {
+            const o = btn("asCfOpt", null, () => { cfClose(true); if (S.cf !== v) { S.cf = v; remember("cf", v); draw(); } });
+            o.setAttribute("role", "option"); o.setAttribute("aria-selected", String(S.cf === v)); o.tabIndex = -1;
+            const n = counts.get(v) || 0; if (!n) o.classList.add("zero");
+            const t = el("span", "asCfOptT"); t.append(el("b", null, name)); if (sub) t.append(el("span", null, sub));
+            o.append(svgI(I_TICK, "asCfTick"), t, el("small", null, String(n)));
+            o.setAttribute("aria-label", name + (sub ? ", " + sub : "") + ", " + n + (n === 1 ? " assignment" : " assignments"));
+            m.append(o); opts.push(o);
+        };
+        opt(CF_ALL, "All classes", null);
+        if (PER.length) { m.append(el("p", "asCfHd", "Periods")); PER.forEach(([p, c]) => opt("p:" + p, p + " period", clsLabel(c))); }
+        const cs = [...new Set(PER.map((p) => p[1]))];
+        if (cs.length > 1) { m.append(el("p", "asCfHd", "Classes")); cs.forEach((c) => { const n = PER.filter((p) => p[1] === c).map((p) => p[0]); opt("c:" + c, clsLabel(c), n.join(", ") + (n.length === 1 ? " period" : " periods")); }); }
+        m.addEventListener("keydown", (e) => {
+            const i = opts.indexOf(document.activeElement);
+            const go = (j) => { e.preventDefault(); opts[(j + opts.length) % opts.length].focus(); };
+            if (e.key === "ArrowDown") go(i + 1); else if (e.key === "ArrowUp") go(i - 1);
+            else if (e.key === "Home") go(0); else if (e.key === "End") go(opts.length - 1);
+            else if (e.key === "Escape") { e.preventDefault(); cfClose(true); }
+            else if (e.key === "Tab") cfClose(false);
+        });
+        document.body.append(m); cfMenu = m; cfBtn.setAttribute("aria-expanded", "true"); cfPlace();
+        document.addEventListener("pointerdown", cfOut, true); window.addEventListener("resize", cfPlace); window.addEventListener("scroll", cfScroll, true);
+        const on = opts.find((o) => o.getAttribute("aria-selected") === "true") || opts[0];
+        on.focus({ preventScroll: true }); on.scrollIntoView({ block: "nearest" });
+    }
     function cfChips(counts) {
         const hero = document.querySelector(".sxh");
         let row = document.querySelector(".asCf");
         if (!row) {
-            row = el("div", "asCf"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "Show assignments for");
-            // on a phone the row scrolls sideways; a soft fade at a cut-off edge says there is more
-            const upd = () => { row.classList.toggle("more-r", row.scrollLeft + row.clientWidth < row.scrollWidth - 4); row.classList.toggle("more-l", row.scrollLeft > 4); };
-            row.addEventListener("scroll", upd, { passive: true }); if (window.ResizeObserver) new ResizeObserver(upd).observe(row); row._upd = upd;
+            row = el("div", "asCf");
+            const b = btn("asCfBtn", null, () => cfOpen(row._counts));
+            b.setAttribute("aria-haspopup", "listbox"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "asCfMenu");
+            b.addEventListener("keydown", (e) => { if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !cfMenu) { e.preventDefault(); cfOpen(row._counts); } });
+            row.append(b);
         }
-        row.textContent = "";
-        const chip1 = (v, label, title) => {
-            const b = btn("asCfChip", null, () => { S.cf = v; remember("cf", v); draw(); });
-            b.append(el("span", null, label)); const n = counts.get(v) || 0; b.append(el("small", null, String(n)));
-            b.setAttribute("aria-pressed", String(S.cf === v)); if (title) b.title = title; if (!n && S.cf !== v) b.classList.add("zero");
-            row.append(b); return b;
-        };
-        chip1(CF_ALL, "All", "Every class");
-        PER.forEach(([p, c]) => chip1("p:" + p, p, p + " period · " + clsLabel(c)));
-        const cs = [...new Set(PER.map((p) => p[1]))];
-        if (cs.length > 1) { row.append(el("span", "asCfSep")); cs.forEach((c) => { const n = PER.filter((p) => p[1] === c).map((p) => p[0]); chip1("c:" + c, clsLabel(c), clsLabel(c) + ": " + n.join(", ") + (n.length === 1 ? " period" : " periods")); }); }
+        row._counts = counts; cfBtn = row.firstChild;
+        const b = cfBtn; b.textContent = "";
+        const t = el("span", "asCfBtnT"); t.append(el("span", "asCfK", "Showing"), el("b", null, cfShort(S.cf)));
+        const n = counts.get(S.cf) || 0;
+        b.append(svgI(I_FILT, "asCfIco"), t, el("small", null, String(n)), svgI(I_DOWN, "asCfDown"));
+        b.setAttribute("aria-label", "Showing " + cfShort(S.cf) + ", " + n + (n === 1 ? " assignment" : " assignments") + ". Change class");
+        b.classList.toggle("on", !!S.cf);
         if (hero) { if (row.parentNode !== hero) hero.append(row); }
         else if (!row.isConnected) $("out").prepend(row);
-        requestAnimationFrame(() => { const on = row.querySelector('[aria-pressed="true"]'); if (on && row.scrollWidth > row.clientWidth + 4) { const x = on.offsetLeft - row.offsetLeft; if (x < row.scrollLeft || x + on.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, x - 24); } row._upd(); });
+        if (cfMenu) cfClose(false);
         return row;
     }
-    const cfDrop = () => { const r = document.querySelector(".asCf"); if (r) r.remove(); };
+    const cfDrop = () => { cfClose(false); const r = document.querySelector(".asCf"); if (r) r.remove(); };
     function list(out) {
         if (S.flash && Date.now() < S.flash.until) { const f = S.flash; const n = el("p", "asNote asOk asFlash", f.text); if (f.undo) n.append(" ", btn("btn ghost sm", "Undo", f.undo)); n.setAttribute("role", "status"); out.append(n); }
         if (!D.index.length) { cfDrop(); out.append(empty("No assignments yet", "Pick standards from the bank, choose practice or a test, and get a code students type in. Every attempt they make is saved, so you can see who is trying.", "New assignment", startDraft)); return; }

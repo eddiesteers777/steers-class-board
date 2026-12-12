@@ -1144,22 +1144,42 @@ html[data-mode="dark"] .asQsSeg button.on{background:#F2B33D;color:#1B1400}
 
 /* Dec 12 (Eddie: chips to show All, each period, each class): the class chips in the blue title card. Built from the
    teacher's own periods and classes (Rosters). One row; on a phone it scrolls sideways. */
-.asCf{flex:1 0 100%;display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin:2px -2px -4px;-webkit-overflow-scrolling:touch}
-.asCf::-webkit-scrollbar{display:none}
-.asCfChip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;cursor:pointer;
-  font:inherit;font-weight:650;font-size:.95rem;color:#fff;white-space:nowrap;
-  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
-.asCfChip small{font-size:.78rem;font-weight:700;min-width:22px;padding:1px 7px;border-radius:999px;text-align:center;background:rgba(255,255,255,.16);color:rgba(255,255,255,.92)}
-.asCfChip:hover{background:rgba(255,255,255,.18)}
-.asCfChip.zero{color:rgba(255,255,255,.62)}
-.asCfChip.zero small{background:rgba(255,255,255,.08);color:rgba(255,255,255,.6)}
-.asCfChip[aria-pressed="true"]{background:#fff;color:rgb(var(--s-rgb,8,27,69));border-color:#fff;box-shadow:0 6px 16px -8px rgba(0,0,0,.45)}
-.asCfChip[aria-pressed="true"] small{background:var(--s-tint,#E6EEFA);color:rgb(var(--s-rgb,8,27,69))}
-.asCfChip:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
-.asCf.more-r{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
-.asCf.more-l{-webkit-mask:linear-gradient(90deg,transparent,#000 36px);mask:linear-gradient(90deg,transparent,#000 36px)}
-.asCf.more-l.more-r{-webkit-mask:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 48px),transparent);mask:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 48px),transparent)}
-.asCfSep{flex:none;width:1px;align-self:stretch;margin:6px 4px;background:rgba(255,255,255,.3)}
-.asCf:not(.sxh .asCf){margin:0 0 12px;padding:8px;border-radius:16px;background:var(--s-grad,linear-gradient(135deg,#173F86,#0B2559 55%,#081B45))}
-@media (max-width:700px){.asCfChip{min-height:38px;padding:0 12px;font-size:.9rem}}
+/* Dec 12: "Showing" dropdown at the right of the blue card (it was a row of chips) */
+.asCf{flex:none;margin-left:auto;display:flex;align-items:center}
+.asCfBtn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px 6px 14px;border-radius:16px;cursor:pointer;font:inherit;text-align:left;
+  color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .15s,border-color .15s}
+.asCfBtn:hover{background:rgba(255,255,255,.2)}
+.asCfBtn[aria-expanded="true"]{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5)}
+.asCfBtn.on{background:#fff;color:rgb(var(--s-rgb,8,27,69));border-color:#fff;box-shadow:0 8px 20px -10px rgba(0,0,0,.5)}
+.asCfBtn:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+.asCfBtn svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.asCfBtn .asCfIco{opacity:.85}
+.asCfBtn .asCfDown{width:18px;height:18px;opacity:.85;transition:transform .15s}
+.asCfBtn[aria-expanded="true"] .asCfDown{transform:rotate(180deg)}
+.asCfBtnT{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.asCfBtnT .asCfK{font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#F2B33D}
+.asCfBtn.on .asCfK{color:rgba(var(--s-rgb,8,27,69),.62)}
+.asCfBtnT b{font-size:1rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.asCfBtn>small{font-size:.78rem;font-weight:700;min-width:24px;padding:2px 8px;border-radius:999px;text-align:center;background:rgba(255,255,255,.18)}
+.asCfBtn.on>small{background:var(--s-tint,#E6EEFA)}
+.asCfMenu{position:fixed;z-index:400;overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:18px;
+  background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(var(--s-rgb,8,27,69),.12);
+  box-shadow:0 24px 48px -18px rgba(8,27,69,.45),0 4px 12px -6px rgba(8,27,69,.2);color:rgb(var(--s-rgb,8,27,69));animation:asCfIn .14s ease-out}
+@keyframes asCfIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.asCfHd{margin:10px 10px 4px;font-size:.7rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:rgba(var(--s-rgb,8,27,69),.55)}
+.asCfOpt{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 10px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.asCfOpt:hover,.asCfOpt:focus-visible{background:rgba(var(--s-rgb,8,27,69),.06);outline:none}
+.asCfOpt:focus-visible{box-shadow:inset 0 0 0 2px rgba(var(--s-rgb,8,27,69),.4)}
+.asCfOpt[aria-selected="true"]{background:var(--s-tint,#E6EEFA)}
+.asCfTick{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
+.asCfOpt[aria-selected="true"] .asCfTick{visibility:visible}
+.asCfOptT{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.asCfOptT b{font-weight:700;font-size:.98rem}
+.asCfOptT span{font-size:.82rem;color:rgba(var(--s-rgb,8,27,69),.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asCfOpt small{flex:none;font-size:.78rem;font-weight:700;min-width:26px;padding:2px 8px;border-radius:999px;text-align:center;background:rgba(var(--s-rgb,8,27,69),.08)}
+.asCfOpt[aria-selected="true"] small{background:#fff}
+.asCfOpt.zero .asCfOptT b,.asCfOpt.zero small{opacity:.55}
+.asCf:not(.sxh .asCf){margin:0 0 12px;justify-content:flex-end}
+.asCf:not(.sxh .asCf) .asCfBtn{color:rgb(var(--s-rgb,8,27,69));background:#fff;border-color:rgba(var(--s-rgb,8,27,69),.15)}
+@media (max-width:700px){.asCfBtn{min-height:46px;padding:5px 10px;gap:8px}.asCfBtn .asCfIco{display:none}.asCfBtnT b{max-width:130px;font-size:.95rem}}
 @media print{.asCf{display:none}}
