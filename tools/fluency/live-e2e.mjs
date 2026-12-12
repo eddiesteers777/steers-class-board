@@ -20,17 +20,20 @@ const watch = (p, tag) => { p.on("console", (m) => { if (m.type() === "error") l
 const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails.push(msg); };
 
 const T = await ctx(1366, 900), t = await T.newPage(); watch(t, "remote");
+// Dec 12: only approved teachers can write (firestore.rules approved()), so the test account is approved first.
+const EMAIL = "teachlive" + Date.now() + "@example.com";
+await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/access?documentId=" + EMAIL, { method: "POST", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: { at: { integerValue: String(Date.now()) } } }) }).catch(() => {});
 await t.goto(BASE + "/__t.html?emu");
-const uid = await t.evaluate(async () => {
+const uid = await t.evaluate(async (EMAIL) => {
     const { auth, db } = await import("/js/firebase.js");
     const A = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
-    const c = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "teachlive" + Date.now(), email: "l" + Date.now() + "@example.com", email_verified: true, name: "Test Teacher" })));
+    const c = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "teachlive" + Date.now(), email: EMAIL, email_verified: true, name: "Test Teacher" })));
     const u = c.user.uid, d = (p) => F.doc(db, "teacher/" + u + "/" + p);
     await F.setDoc(d("games/room"), { v: 1, status: "none", at: Date.now() });
     await F.setDoc(d("rosters/all"), { periods: { "1st": ["Ava Rivera", "Ben Shaw", "Cara Lee"], "2nd": ["Dev Patel"] }, at: Date.now() });
     await F.setDoc(d("flu/setup"), { xt: { "1st|Ben S.": 1.5 }, goal: 25, at: Date.now() });
     return u;
-});
+}, EMAIL);
 const get = (p) => t.evaluate(async ([u, p]) => { const { db } = await import("/js/firebase.js"); const F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js"); const s = await F.getDoc(F.doc(db, "teacher/" + u + "/" + p)); return s.exists() ? s.data() : null; }, [uid, p]);
 
 await t.goto(BASE + "/remote.html?emu&screen=live&period=1st");
@@ -38,7 +41,7 @@ await t.waitForSelector("#livePanel .vrgamesw", { timeout: 30000 });
 await t.screenshot({ path: OUT + "/live-0-vault.png" });
 await t.click("#livePanel .vrgamesw >> text=Fact Blitz");
 await t.waitForSelector("text=Open it and show on the board", { timeout: 20000 });
-await t.locator("#livePanel label.vrfield", { hasText: "Time on the clock" }).locator("select").selectOption("60");
+await t.click("#livePanel [aria-label=\"Time on the clock\"] button[aria-label=\"1 minute\"]");
 await t.screenshot({ path: OUT + "/live-1-fact-setup.png" });
 check(/1 student has extra time/.test(await t.textContent("#livePanel")), "the panel says one student has extra time");
 await t.click("text=Open it and show on the board");

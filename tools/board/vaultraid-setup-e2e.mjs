@@ -71,7 +71,6 @@ const A1 = await ctx.newPage(); watch(A1, "A");
 await A1.goto(BASE + "/remote.html?emu&screen=live&period=1st&vset=vt1");
 await A1.waitForSelector("text=Open the room", { timeout: 30000 });
 const box = (t) => A1.locator("label.gpchk", { hasText: t }).locator("input");
-const lenSel = () => A1.locator("#livePanel select").filter({ has: A1.locator("option", { hasText: "Until I end it" }) });
 const redraw = () => A1.evaluate(async () => { const m = await import("/js/liveRoom.js?v=97"); m.drawLivePanel(true); });
 for (let i = 0; i < 3; i++) { await redraw(); await sleep(150); }   // the setup panel has been redrawn in place
 // open the extra options if they are tucked away
@@ -80,7 +79,7 @@ if (await det.count()) await det.first().evaluate((d) => { d.open = true; });
 await box("must show work").first().uncheck();
 await redraw(); await sleep(150);
 await box("Step-by-step help").first().uncheck();
-await lenSel().first().selectOption("15");
+await A1.click("#livePanel [aria-label='Game length'] button[aria-label='15 minutes']");   // Dec 12: Length is a row of chips now
 await redraw(); await sleep(150);
 const shown = { work: await box("must show work").first().isChecked(), steps: await box("Step-by-step help").first().isChecked() };
 await A1.click("text=Open the room");
@@ -92,6 +91,6 @@ if (bad.length) console.log(bad.join("\n"));
 assert.equal(shown.work, false); assert.equal(shown.steps, false);
 assert.equal(r.opts.work, false, "room opened with work on although the switch was off");
 assert.equal(r.opts.steps, false, "room opened with step help on although the switch was off");
-assert.equal(r.opts.mins, 15, "Length menu did not take");
+assert.equal(r.opts.mins, 15, "Length chip did not take");
 console.log("PASS setup switches and Length take effect after redraws");
 await browser.close(); process.exit(0);
