@@ -21,6 +21,7 @@ import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
+import { ico } from "./asgIcons.js?v=2";   // Dec 12: the same icons as the Assignments cards
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";   // Dec 6 (glitch audit #12): same period as the other Students tabs
 
 const $ = (id) => document.getElementById(id);
@@ -94,17 +95,43 @@ export async function mountFluency() {
         }
         const g = el("div", "asList");
         const seenT = new Map(); list.forEach((x) => seenT.set(x.title, (seenT.get(x.title) || 0) + 1));   // Dec 5 audit: same title twice -> say whose
-        list.forEach((x) => {
-            const c = el("button", "asCard"); c.type = "button"; c.onclick = () => { S.id = x.id; S.err = ""; draw(); window.scrollTo(0, 0); };
-            const top = el("div", "asCardTop"); top.append(el("span", "asChip " + (x.mode === "check" ? "t-quiz" : "t-practice"), x.mode === "check" ? "Speed check" : "Practice"), el("span", "asChip" + (x.status === "open" ? " s-open" : ""), x.status === "open" ? "Open" : "Closed"));
-            if (x.status === "open" && x.code) top.append(el("span", "asCode", x.code));
-            const d = D.defs.get(x.id), res = d && d.res;
-            c.append(top, el("h3", null, x.title + (seenT.get(x.title) > 1 && (x.periods || []).length ? " · " + x.periods.join(", ") : "")), el("p", "asFacts", F.setName(x.set) + " · up to " + (x.top || 12) + " · " + F.fmtSecs(x.secs) + " · " + (x.periods || []).join(", ")),
-                el("p", "asSum", res ? res.done + " of " + res.n + " " + (x.mode === "check" ? "checked" : "played") + (res.avgR != null ? " · " + one(res.avgR) + " right on average" : "") : fmtDay(new Date(x.at).toISOString().slice(0, 10))));
-            g.append(c);
-        });
+        list.forEach((x) => card(g, x, seenT));
         out.append(g);
         list.forEach((x) => def(x.id));
+    }
+
+    /* Dec 12 (Eddie: "make these cards appear the same as tests, quizzes, and assignments"): the same card as the
+       Assignments page (js/assignPage.js card, Eddie's Dec 11 mockup B). A coloured edge and a small label for the kind
+       and status, the title, a strip along the bottom, and the arrow that shows the details and the code (Copy link,
+       Show big). The strip is the share of the class that has played (no score bands: a check counts facts right, not a
+       percent). Cards start small; which ones are open is remembered on this device. */
+    const CARD_OPEN = new Set((() => { try { return JSON.parse(remember("cardOpen") || "[]"); } catch (e) { return []; } })());
+    const icoBtn = (name, label, fn) => { const b = btn("asIco", null, fn); b.append(ico(name)); b.title = label; b.setAttribute("aria-label", label); return b; };
+    function card(g, x, seenT) {
+        const check = x.mode === "check", d = D.defs.get(x.id), res = d && d.res, open = x.status === "open";
+        const c = el("button", "asCard asB " + (check ? "t-quiz" : "t-practice")); c.type = "button"; c.onclick = () => { S.id = x.id; S.err = ""; draw(); window.scrollTo(0, 0); };
+        const top = el("div", "asCardLab"), sw = el("span", "asLabS s-" + (open ? "open" : "closed"));
+        sw.append(el("i", "asLabDot"), document.createTextNode(open ? "Open" : "Closed"));
+        top.append(el("span", "asLabK", check ? "Speed check" : "Practice"), sw);
+        c.append(top, el("h3", null, x.title + (seenT.get(x.title) > 1 && (x.periods || []).length ? " · " + x.periods.join(", ") : "")));
+        c.append(el("p", "asFacts", F.setName(x.set) + " · up to " + (x.top || 12) + " · " + F.fmtSecs(x.secs) + " · " + (x.periods || []).join(", ")),
+            el("p", "asSum", res ? res.done + " of " + res.n + " " + (check ? "checked" : "played") + (res.avgR != null ? " · " + one(res.avgR) + " right on average" : "") : fmtDay(new Date(x.at).toISOString().slice(0, 10))));
+        const bot = el("div", "asCardBot"), bar = el("span", "asPBar");
+        if (res && res.n && res.done) { const sg = el("span"); sg.style.flex = String(res.done); sg.style.background = check ? "#E0A11F" : "#2F5FC4"; bar.append(sg);
+            if (res.n > res.done) { const r = el("span", "asPBarRest"); r.style.flex = String(res.n - res.done); bar.append(r); } }
+        else bar.classList.add("asPBarNone");
+        bar.title = res && res.n ? res.done + " of " + res.n + " " + (check ? "checked" : "played") : "No results yet"; bar.setAttribute("role", "img"); bar.setAttribute("aria-label", bar.title);
+        bot.append(bar); c.append(bot);
+        const isOpen = CARD_OPEN.has(x.id), w = el("div", "asCardW" + (isOpen ? "" : " asMin")); w.append(c);
+        if (open && x.code) {
+            c.classList.add("asCardHasF");
+            const f = el("div", "asCardF"); f.append(el("span", "asCardCode", x.code));
+            const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(x.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
+            f.append(cp, icoBtn("big", "Show code big", () => bigCode(D.defs.get(x.id) || x))); w.append(f);
+        }
+        const tg = btn("asCardTg", null, () => { const on = !CARD_OPEN.has(x.id); if (on) CARD_OPEN.add(x.id); else CARD_OPEN.delete(x.id); remember("cardOpen", JSON.stringify([...CARD_OPEN].slice(-60))); w.classList.toggle("asMin", !on); label(on); });
+        const label = (on) => { tg.title = on ? "Hide details" : "Show details"; tg.setAttribute("aria-label", (on ? "Hide details: " : "Show details: ") + x.title); tg.setAttribute("aria-expanded", String(on)); };
+        tg.append(ico("down", 18)); label(isOpen); w.append(tg); g.append(w);
     }
 
     /* ---------- a new check ---------- */
