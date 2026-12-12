@@ -1436,6 +1436,9 @@ let weeksSeen = "";
 export function tickLive() {
     // Nov 30: the private weeks (this week's file) can arrive after the set list was drawn; redraw it once they do.
     if (A && !H && SETS && isRemote() && onLive()) { const k = ((A.weeks && A.weeks()) || []).length + A.S.week; if (k !== weeksSeen) { weeksSeen = k; panelSig = ""; drawLivePanel(true); } }
+    // Dec 12: with no room (set up, or Fact Blitz on the board) nothing else redraws the panel each second, so a redraw skipped
+    // while the panel scrolled (the page settling after Open it) was never caught up and "Close the check" didn't show.
+    if (A && !H && isRemote() && onLive() && Date.now() - panelAt > 1000) drawLivePanel(true);
     if (!A || !H) return;
     // A banner that times out (a climb arrow, "takes the lead") changes the scene with no new answer: catch it up.
     if (onLive() && !stageT && H.status === "play" && sceneKey() !== stageK) A.redraw();
