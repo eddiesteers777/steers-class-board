@@ -79,3 +79,21 @@ body.console .cbar .ytpill.inbar .ytp-open{gap:3px;padding:0 6px 0 9px}
 body.console .cbar .ytpill.inbar .ytp-ic svg{width:19px;height:19px}
 /* phones: a bigger finger target for the board button */
 body.phone .cbar #liveStatusBtn{width:44px;height:44px;max-width:none;flex:none}
+/* Dec 12 (Eddie: "Get rid of the anchor board logo, the words "anchor board" and the word "for teachers""): the Remote's
+   bar has no brand; Pages (or the phone's three lines) and Menu still lead Home. The element stays for js/boardApp.js (#who).
+   The :not(#_) pair outranks css/topbar.css, which brings the brand back beside Pages at 1200 px and wider. */
+body.console:not(#_):not(#__) header.cbar>.cbrand{display:none!important}
+/* phones: with the brand gone, Menu sits beside the period picker on one row */
+body.phone.console:not(.board) .cbar::before{display:none}
+body.phone.console .cbar details.acct{order:7;align-self:center}
+body.phone.console .cbar .field{margin-top:0}
+body.phone.console .cbar .field select{height:48px}
+body.phone.console .cbar details.acct>summary{min-height:48px;display:flex;align-items:center}
+/* phones: a connection problem's words get their own line under the top bar's buttons (they used to squeeze the bar
+   into two cramped rows and cut the words off) */
+@media (max-width:999px){
+  body.console .tb-bar:has(.live[data-long="1"]){flex-wrap:wrap;row-gap:10px}
+  body.console .tb-bar .tb-live:has(.live[data-long="1"]){display:contents}
+  body.console .tb-bar:has(.live[data-long="1"]) #liveStatusBtn{order:4;margin-left:auto}
+  body.console .tb-bar .live[data-long="1"]{order:9;flex:1 1 100%;max-width:none;white-space:normal;overflow:visible;margin:0;border-radius:12px;padding:8px 12px;font-size:.86rem;line-height:1.3}
+}
