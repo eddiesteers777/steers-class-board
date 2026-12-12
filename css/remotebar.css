@@ -64,10 +64,12 @@ body.console:not(.phone):not(.board) .toolshelf{align-self:flex-start}
 /* Dec 12 (Eddie: "get rid of board connected and just have the icon", "make the connected just a green dot", and the music
    "just the music symbol, a dropdown and the play button"): the top bar shows icons, on every screen size.
    The words stay for screen readers, the board button keeps its hover tip, and a connection problem still shows its words. */
-/* the connection: the dot alone (green when live, amber while connecting); a message to read (data-long) keeps its words */
-body.console .cbar .live:not([data-long="1"]){font-size:0;gap:0;padding:0;width:24px;height:24px;justify-content:center;background:transparent!important}
-body.console .cbar .live:not([data-long="1"])::before{width:12px;height:12px}
-body.console .cbar .live[data-state="ok"]:not([data-long="1"])::before{background:#1E9E5A;box-shadow:0 0 0 4px rgba(30,158,90,.2),0 0 10px rgba(30,158,90,.55)}
+/* the connection: the dot alone, always (Eddie, later Dec 12: "only show red when it is off rather than offline and all
+   those words"): green live, amber connecting or catching up, red off. The words stay for screen readers. */
+body.console .cbar .live.live{order:initial;flex:none;margin:0;font-size:0;gap:0;padding:0;width:24px;height:24px;justify-content:center;background:transparent!important;border-radius:50%}
+body.console .cbar .live.live::before{width:12px;height:12px}
+body.console .cbar .live.live[data-state="ok"]::before{background:#1E9E5A;box-shadow:0 0 0 4px rgba(30,158,90,.2),0 0 10px rgba(30,158,90,.55)}
+body.console .cbar .live.live[data-state="bad"]::before{background:#E5484D;box-shadow:0 0 0 4px rgba(229,72,77,.22),0 0 10px rgba(229,72,77,.6)}
 /* the board button: the screen badge alone (its light: green has your change, amber catching up, screen crossed out = no board) */
 body.console .cbar #liveStatusBtn{position:relative;gap:0;padding:0;width:40px;height:40px;border-radius:13px;justify-content:center;flex:none}
 body.console .cbar #liveStatusBtn #lsBtnText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -89,11 +91,19 @@ body.phone.console .cbar details.acct{order:7;align-self:center}
 body.phone.console .cbar .field{margin-top:0}
 body.phone.console .cbar .field select{height:48px}
 body.phone.console .cbar details.acct>summary{min-height:48px;display:flex;align-items:center}
-/* phones: a connection problem's words get their own line under the top bar's buttons (they used to squeeze the bar
-   into two cramped rows and cut the words off) */
-@media (max-width:999px){
-  body.console .tb-bar:has(.live[data-long="1"]){flex-wrap:wrap;row-gap:10px}
-  body.console .tb-bar .tb-live:has(.live[data-long="1"]){display:contents}
-  body.console .tb-bar:has(.live[data-long="1"]) #liveStatusBtn{order:4;margin-left:auto}
-  body.console .tb-bar .live[data-long="1"]{order:9;flex:1 1 100%;max-width:none;white-space:normal;overflow:visible;margin:0;border-radius:12px;padding:8px 12px;font-size:.86rem;line-height:1.3}
+/* Dec 12 (Eddie: "the music tab the far right next to settings and the period selector right above Mon and then the green
+   dot and board in the center"), computers and the classroom screen (1000px and wider; phones keep their own rows):
+   Pages | the period picker over Mon (js/railSize.js measures --daysx) | the dot and the board button in the middle |
+   Board view, music, then Settings and Sign out at the right. */
+@media (min-width:1000px){
+  body.console:not(.phone):not(.board) header.cbar .tb-pbtn{margin-right:auto}
+  body.console:not(.phone):not(.board) header.cbar .tb-hacts{margin-left:0;order:9}
+  body.console:not(.phone):not(.board) header.cbar .recpill{order:4}
+  body.console:not(.phone):not(.board) header.cbar #boardBtn{order:5}
+  body.console:not(.phone):not(.board) header.cbar .ytpill.inbar{order:6}
+  body.console:not(.phone):not(.board) header.cbar>details.acct{order:7}
+  body.console:not(.phone):not(.board) header.cbar>#periodSel,body.console:not(.phone):not(.board) header.cbar>.field:not(#weekField){position:absolute;top:50%;transform:translateY(-50%);
+    left:max(var(--daysx,300px),150px);width:auto;max-width:calc(50% - 56px - max(var(--daysx,300px),150px));min-width:0}
+  body.console:not(.phone):not(.board) header.cbar>.live{position:absolute;top:50%;left:calc(50% - 36px);transform:translateY(-50%)}
+  body.console:not(.phone):not(.board) header.cbar>#liveStatusBtn{position:absolute;top:50%;left:calc(50% - 4px);transform:translateY(-50%)}
 }
