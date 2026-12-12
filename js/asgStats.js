@@ -26,6 +26,30 @@ export function byStandard(H, count) {
             return tried ? { pct: good / tried, good, tried } : null; }) }));
     return { stds: stds.map((s) => ({ std: s.std, ks: s.js.map((j) => H.cols[j].k), pct: s.tried ? s.good / s.tried : null, tried: s.tried })), rows };
 }
+/** Dec 12 (Eddie picked option B for the top of Stats): one entry per heatmap column (question or skill), counted the
+    way byStandard counts a cell (teacher points as part credit), so a standard's total from these is the same percent
+    as its column in the Stats table. [{ j, k, std, bx, good, tried, pct }] */
+export function byQuestion(H) {
+    return (H && H.cols || []).map((c, j) => { let good = 0, tried = 0;
+        (H.rows || []).forEach((row) => { const x = row.cells && row.cells[j]; if (!x) return;
+            if (x.pts != null) { tried++; good += x.w ? x.pts / x.w : 0; return; }
+            if (SKIP.has(x.c)) return; tried++; if (GOOD.has(x.c)) good++; });
+        return { j, k: c.k, std: c.std || "", bx: !!c.bx, good, tried, pct: tried ? good / tried : null }; });
+}
+/** Questions grouped under their standard, in the order the standards first appear (no standard: "Other", as in
+    byStandard), with the overall totals and the lowest question that has answers (the first one on a tie; null when
+    nothing has answers). { groups: [{ std, qs, good, tried, pct }], good, tried, pct, low } */
+export function questionGroups(qs) {
+    const groups = []; let good = 0, tried = 0, low = null;
+    (qs || []).forEach((q) => { const code = q.std || "Other"; let g = groups.find((x) => x.std === code);
+        if (!g) groups.push((g = { std: code, qs: [], good: 0, tried: 0 }));
+        g.qs.push(q); g.good += q.good; g.tried += q.tried; good += q.good; tried += q.tried;
+        if (q.tried && (!low || q.good / q.tried < low.good / low.tried)) low = q; });
+    groups.forEach((g) => { g.pct = g.tried ? g.good / g.tried : null; });
+    return { groups, good, tried, pct: tried ? good / tried : null, low };
+}
+/** "Lowest first": lowest percent up, ties in question order, questions with no answers last. */
+export const lowestFirst = (qs) => (qs || []).slice().sort((a, b) => (a.pct == null) - (b.pct == null) || (a.pct == null ? 0 : a.pct - b.pct) || a.j - b.j);
 /** The same three bands as follow-ups and ACAP readiness, for colouring a bar. */
 export const band = (p) => (p == null ? "" : p >= 0.8 ? "top" : p >= 0.5 ? "mid" : "low");
 

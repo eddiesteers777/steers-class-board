@@ -25,7 +25,7 @@ import { STANDARDS } from "../data/standards.js?v=60";
 import qrcode from "./vendor/qrcode.js?v=1";
 import * as W from "./padWork.js?v=3";
 import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (free)
-import * as St from "./asgStats.js?v=1";
+import * as St from "./asgStats.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
 import * as CY from "./carry.js?v=1";   // Dec 11: a student's corrections follow her to any Chromebook
@@ -1249,7 +1249,7 @@ export async function mountAssign() {
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
         out.append(vt);
         out.append(S.rv === "heat" ? heatGrid(d, mine, { [S.period]: names }) : S.rv === "log" ? problemLog(d, mine)
-            : S.rv === "stats" ? (() => { const b = el("div"); b.append(skillStrip(d, started), statsView(d, mine, { [S.period]: names })); return b; })()
+            : S.rv === "stats" ? (() => { const b = el("div"); b.append(skillStrip(d, started, mine, { [S.period]: names }), statsView(d, mine, { [S.period]: names })); return b; })()
             : S.rv === "fu" ? followPanel(d, rows) : S.rv === "launch" ? launchView(d)
             : (() => { const b = el("div"); b.append(studentTable(d, mine, names), pctNote(d, "list")); return b; })());
         // Dec 11: a quiz or test student opened on the Heatmap, Stats or Students tab shows in the panel (js/asgPanel.js),
@@ -1444,15 +1444,15 @@ export async function mountAssign() {
         key.append(el("span", null, test ? "% right of the questions each student answered, by standard." : "% of each student's checked answers that were right, by standard."));
         box.append(key, pctNote(d, "stats")); return box;
     }
-    /** Dec 5 (Eddie's live look): the skill cards, the heatmap and Stats each give a percent for the same standard, and
+    /** Dec 5 (Eddie's live look): the skill list (cards until Dec 12), the heatmap and Stats each give a percent for the same standard, and
         they count different things, so each view says what its percent counts and how it differs from the other two. */
     function pctNote(d, here) {
         const p = el("p", "asNote asPctNote"), test = C.isTest(d.type) || d.type === "fix";
         const txt = test
             ? { heat: "A column's percent is the share of students who answered that question and got it right. Stats groups questions by standard.",
                 stats: "Each percent here is the share of answers right on that standard, across all its questions. The heatmap shows one question at a time." }
-            : { heat: "A column's percent counts only students who tried that skill: how many of them reached the target. The skill cards on Stats count every student who started, and Stats counts every answer, so the three percents can differ.",
-                stats: "Each percent here is right answers out of every answer checked on that standard, misses included. The skill cards above count students who reached the target, and the heatmap counts only students who tried the skill, so the three percents can differ.",
+            : { heat: "A column's percent counts only students who tried that skill: how many of them reached the target. The skill list on Stats counts every student who started, and the Stats table counts every answer, so the three percents can differ.",
+                stats: "Each percent here is right answers out of every answer checked on that standard, misses included. The skill list above counts students who reached the target, and the heatmap counts only students who tried the skill, so the three percents can differ.",
                 list: (() => { const need = +((d.opts || {}).need) || 4, of = (d.skills || []).reduce((a, sk) => a + (+sk.need || need), 0) || need;
                     return "Grade is right answers out of the targets for every skill added up (" + of + " here), so 2 right is " + Math.round(200 / of) + "% even when every answer so far was right. Stats counts right out of answers checked, so it can be higher."; })() };
         if (test && here === "list") return el("span");
@@ -1701,15 +1701,60 @@ export async function mountAssign() {
         } catch (e) { S.err = "Couldn't make the follow-ups (" + ((e && e.code) || "connection") + ")."; }
         draw();
     }
-    function skillStrip(d, started) {
-        const box = el("div", "asStrip"); if (d.type === "fix") return box;
-        d.skills.forEach((sk, k) => {
-            const xs = started.map((r) => r.parts[k]).filter(Boolean), c = el("div", "asStripC");
-            const v = C.isTest(d.type) ? (xs.filter((x) => x.y).length ? xs.filter((x) => x.ok).length / xs.filter((x) => x.y).length : null) : (xs.length ? xs.filter((x) => x.mastered).length / xs.length : null);
-            const n = C.isTest(d.type) ? xs.filter((x) => x.y).length : xs.length, good = C.isTest(d.type) ? xs.filter((x) => x.ok).length : xs.filter((x) => x.mastered).length;
-            c.append(el("b", null, C.pct(v)), el("span", null, skillName(d, sk)), el("small", null, C.isTest(d.type) ? good + " of " + n + " answers right" : good + " of " + n + " students mastered it"));
-            c.dataset.band = v == null ? "" : v < 0.6 ? "low" : v < 0.8 ? "mid" : "ok"; box.append(c);
-        });
+    /** Dec 12 (Eddie picked option B for the top of Stats; it was a card per question): a summary line (right overall,
+        the lowest question, the 80% / 50% key) and one list, a bar per question (tests) or skill (practice), grouped
+        under its standard; "Lowest first" lists them from the lowest percent up. Tests count answers the way the table
+        below does (teacher points as part credit), so a standard's percent here matches its column there. Practice
+        counts students who reached the target out of every student who started, as the skill cards did. */
+    function skillStrip(d, started, mine, names) {
+        const box = el("div", "asQs"); if (d.type === "fix") return box;
+        const test = C.isTest(d.type), STD = (STANDARDS[d.cls] || { standards: [] }).standards;
+        const qs = test ? St.byQuestion(C.heatmap(d, mine, names))
+            : d.skills.map((sk, k) => { const xs = started.map((r) => r.parts[k]).filter(Boolean), good = xs.filter((x) => x.mastered).length;
+                return { j: k, k, std: sk.std || "", good, tried: xs.length, pct: xs.length ? good / xs.length : null }; });
+        const G = St.questionGroups(qs), num = (v) => String(Math.round(v * 10) / 10), many = qs.length > 1;
+        const label = (q) => (test ? "Q" : "Skill ") + (q.j + 1);
+        // the standard's words, up to its first comma when that is a phrase on its own ("Determine whether a relation is a
+        // function, defining …"); the whole standard is in the tooltip
+        const stdText = (g) => { const info = STD.find((x) => x.code === g.std); if (info) return info.text;
+            const n = skillName(d, d.skills[g.qs[0].j]); return n.startsWith(g.std + " ") ? n.slice(g.std.length).replace(/^\s*\(\d+\)/, "").trim() : n; };
+        const shortText = (t) => { const cut = t.split(/[,;]\s/)[0].replace(/\.$/, ""); return cut.length >= 24 ? cut : t; };
+        const bandOf = (e, p) => { e.dataset.band = St.band(p); return e; };
+        // summary
+        const sum = el("div", "asQsSum");
+        if (!G.tried) sum.append(el("span", "asQsNone", test ? "No answers yet. Each question's percent shows here once students answer." : "No one has started yet. Each skill's percent shows here once students start."));
+        else {
+            const lbl = el("span", "asQsLbl"); lbl.append(el("b", null, test ? "right overall" : "reached the target"), el("small", null, num(G.good) + " of " + G.tried + (test ? " answers" : " · every student, every skill")));
+            sum.append(bandOf(el("b", "asQsBig", C.pct(G.pct)), G.pct), lbl);
+            if (G.low && many) { const lo = bandOf(el("span", "asQsLow"), G.low.pct);
+                lo.append(document.createTextNode("Lowest: " + label(G.low) + " · " + C.pct(G.low.pct) + " "), el("i", null, (G.low.std ? G.low.std + " · " : "") + num(G.low.good) + " of " + G.low.tried));
+                sum.append(lo); }
+        }
+        const key = el("span", "asQsKey"); [["top", "80% and up"], ["mid", "50–79%"], ["low", "under 50%"]].forEach(([b, w]) => { const k = el("span"), sw = el("i", "asStatSw"); sw.dataset.band = b; k.append(sw, document.createTextNode(w)); key.append(k); });
+        sum.append(el("span", "asQsSp"), key); box.append(sum);
+        // the list
+        const card = el("div", "asQsCard"), ctl = el("div", "asQsCtl");
+        ctl.append(el("b", null, test ? "Each question" : "Each skill"), el("span", "asQsSp"));
+        if (S.qsort == null) S.qsort = remember("qsort") === "low" ? "low" : "order";
+        if (many) { const seg = el("div", "asQsSeg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Order of the list");
+            [["order", "In order"], ["low", "Lowest first"]].forEach(([v, w]) => { const b = btn(S.qsort === v ? "on" : "", w, () => { if (S.qsort === v) return; S.qsort = v; remember("qsort", v); draw(); });
+                b.setAttribute("aria-pressed", String(S.qsort === v)); seg.append(b); });
+            ctl.append(seg); }
+        card.append(ctl);
+        const row = (q, withStd) => { const sk = d.skills[q.j], r = el("div", "asQsRow" + (many && q === G.low ? " low" : ""));
+            r.title = skillName(d, sk) || label(q);
+            const qn = el("span", "asQsQn", label(q)); if (test && C.isBonus(sk)) qn.append(el("small", null, "bonus")); if (withStd && q.std) qn.append(el("small", "asQsStd", q.std));
+            const bar = el("div", "asQsBar"), fill = bandOf(el("i"), q.pct); fill.style.width = q.pct == null ? "0" : Math.max(2, Math.round(q.pct * 100)) + "%"; bar.append(fill);
+            r.append(qn, bar, bandOf(el("span", "asQsPct", C.pct(q.pct)), q.pct),
+                el("small", null, q.tried ? num(q.good) + " of " + q.tried + (test ? " right" : " mastered") : test ? "no answers yet" : "not started"));
+            return r; };
+        if (S.qsort === "low" && many) { const fl = el("div", "asQsGrp flat"); St.lowestFirst(qs).forEach((q) => fl.append(row(q, true))); card.append(fl); }
+        else G.groups.forEach((g) => { const gr = el("div", "asQsGrp"), gh = el("div", "asQsGh"), other = !g.qs[0].std;
+            const t = other ? (test ? "Questions with no standard" : "Skills with no standard") : stdText(g), nm = el("span", "asQsNm", other ? t : shortText(t));
+            if (!other) { gh.append(el("span", "asQsCode", g.std)); gh.title = g.std + ": " + t; }
+            gh.append(nm, bandOf(el("span", "asQsPct", C.pct(g.pct)), g.pct), el("small", null, g.tried ? num(g.good) + " of " + g.tried : test ? "no answers yet" : "not started"));
+            gr.append(gh); g.qs.forEach((q) => gr.append(row(q, false))); card.append(gr); });
+        box.append(card);
         return box;
     }
     /** Dec 11: "Clock turned it in" or "Over time" for a student on a timed quiz or test (their entries' tm). */
