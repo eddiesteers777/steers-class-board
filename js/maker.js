@@ -22,6 +22,7 @@ import { byGrade } from "./courseOrder.js?v=1";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures } from "./figures.js?v=4";
 import { freshStdsFor, freshQuestions, freshHasPics, freshHasText, LEVEL_OPTS as FR_LEVELS } from "./freshGames.js?v=5";
+import { icon } from "./icons.js";
 const STD_PRE = PACK === "calera" ? "AL " : "";   // Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is.
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -370,6 +371,11 @@ function addQs(list) {
 /* ---------- fresh numbers (Phase 4a) ---------- */
 const FR_CLASSES = ["7th", "8th", "8th-acc"].filter((c) => freshStdsFor(c).length);
 let frPick = null;
+// Dec 13 (Eddie: a quick review of everything taught this year): "Tick what I've taught" ticks every standard the teacher has
+// marked Taught, Teaching or Reteach on the Standards page or Timeline (standards/progress), for the class picked.
+let PROG = {};
+const MARKED = ["taught", "teaching", "reteach"];
+const markedFor = (c) => { const m = (PROG && PROG[c]) || {}; return Object.keys(m).filter((k) => m[k] && MARKED.includes(m[k].s)); };
 function openFresh() {
     const want = set.per.length ? (PERIODS.find((p) => p[0] === set.per[0]) || [])[1] : "";
     opts($("frCls"), FR_CLASSES.map((c) => [c, CLS[c] || c]), "Pick a class");
@@ -390,6 +396,11 @@ function drawFresh() {
     const n = frPick.length * +($("frN").value || 4);
     $("frCount").textContent = frPick.length ? n + " questions" : "";
     $("frNote").textContent = stds.length ? (frPick.length ? "" : "Tick the standards you want. ") + stds.length + " standards have fresh numbers for this class." : "";
+    const marked = c ? markedFor(c) : [], can = stds.filter((x) => marked.includes(x)), none = marked.filter((x) => !stds.includes(x));
+    $("frTaught").disabled = !can.length || can.every((x) => frPick.includes(x));
+    $("frClear").disabled = !frPick.length;
+    $("frTaughtNote").textContent = !marked.length ? "Mark standards Taught on the Standards page or Timeline and this ticks them for you."
+        : can.length + (can.length === 1 ? " standard" : " standards") + " marked taught or teaching." + (none.length ? " No fresh numbers yet for " + none.map((x) => STD_PRE + x).join(", ") + "." : "");
     $("frGo").disabled = !frPick.length;
     const pics = frPick.filter((x) => freshHasPics(x)); $("frPicsRow").hidden = !stds.some((x) => freshHasPics(x));
     $("frPicsNote").textContent = pics.length ? "(" + pics.map((x) => STD_PRE + x).join(", ") + ")" : "(none of the standards picked)";
@@ -492,6 +503,9 @@ $("frCls").onchange = () => { frPick = null; drawFresh(); };
 $("frN").onchange = drawFresh;
 $("frPics").onchange = drawFresh;   // Phase 7B: the picture-only note follows the box
 $("frGo").onclick = addFresh;
+$("frTaught").innerHTML = icon("checkCircle") + " Tick what I've taught";
+$("frTaught").onclick = () => { const c = $("frCls").value, m = markedFor(c); frPick = freshStdsFor(c).filter((x) => m.includes(x)); drawFresh(); };
+$("frClear").onclick = () => { frPick = []; drawFresh(); };
 $("bkAdd").onclick = () => { addQs([...picked.values()].map(fromBank)); $("bankDlg").close(); };
 $("paste").onclick = () => { $("pasteNote").textContent = ""; $("pasteDlg").showModal(); $("pasteText").focus(); };
 $("pasteGo").onclick = () => {
@@ -521,5 +535,6 @@ else {
         SETS = ((snap.exists && snap.data && snap.data.sets) || []).filter((s) => s && s.id).slice(0, 200); fillOpen();
         if (first) { first = false; if (want && SETS.some((m) => m.id === want)) openSet(want); }
     }, () => { SETS = []; fillOpen(); });
+    store.watch("standards/progress", (snap) => { if (snap.pending) return; PROG = (snap.exists && snap.data) || {}; if ($("freshDlg").open) drawFresh(); }, () => { PROG = {}; });
     watchPrivateWeeks(store, PUBLISHED, (list) => { WEEKS = list; if ($("bankDlg").open) { BANK = bankItems(); drawBank(); } });
 }
