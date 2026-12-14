@@ -119,7 +119,7 @@ async function answer(pg, right, tag) {
   const t = await pg.textContent(".pq");
   const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas");
   const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 300, bb.y + 180, { steps: 10 }); await pg.mouse.move(bb.x + 120, bb.y + 260, { steps: 10 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 500 + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 300, bb.y + 180, { steps: 10 }); await pg.mouse.move(bb.x + 500 + 120, bb.y + 260, { steps: 10 }); await pg.mouse.up();
   const inp = pg.locator(".pafield input:visible").first();
   await inp.fill(right ? solve(t) : "1");
   await pg.click("form.ans button.pbtn.go");
@@ -181,7 +181,7 @@ await A1.click("#livePanel button:has-text('Start the exit ticket')"); await sle
 for (let i = 0; i < 3; i++) { const pg = kids[i]; if (!(await pg.$(".pq"))) { noQ.push("exit kid" + i); console.log("exit: kid" + i + " sees", await pg.evaluate(() => document.querySelector("h1")?.textContent)); const b = pg.locator("button:has-text('OK'), button:has-text('Back to questions'), button:has-text('Next question')"); if (await b.count()) await b.first().click(); await sleep(800); } }
 for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) { const pg = kids[i]; if (!(await pg.$(".pq"))) { console.log("exit q" + k + " kid" + i + " no question:", await pg.evaluate(() => document.querySelector("h1, .plead")?.textContent)); continue; }
   const t = await pg.textContent(".pq"); const inp = pg.locator(".pafield input:visible").first();
-  { const box = await pg.$("#padhost canvas:last-of-type"); const bb = await box.boundingBox(); await pg.mouse.move(bb.x + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 300, bb.y + 200, { steps: 10 }); await pg.mouse.up(); }
+  { const box = await pg.$("#padhost canvas:last-of-type"); const bb = await box.boundingBox(); await pg.mouse.move(bb.x + 500 + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 300, bb.y + 200, { steps: 10 }); await pg.mouse.up(); }
   if (await inp.count()) await inp.fill(solve(t)); else await pg.locator(".pachoice").first().click();
   await pg.click("form.ans button.pbtn.go"); await sleep(1800);
   const er = await pg.evaluate(() => document.getElementById("pnote")?.textContent || ""); if (er) console.log("exit kid" + i + " q" + k + " note:", er); }
