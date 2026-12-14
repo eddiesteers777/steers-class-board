@@ -122,7 +122,7 @@ async function right(pg) {
   await pg.waitForSelector(".pq", { timeout: 15000 });
   const t = await pg.textContent(".pq"); const m = /What is (\d+) \+ (\d+)/.exec(t);
   const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 300, bb.y + 180, { steps: 10 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 500 + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 300, bb.y + 180, { steps: 10 }); await pg.mouse.up();
   await pg.locator(".pafield input:visible").first().fill(String(+m[1] + +m[2])); await pg.click("form.ans button.pbtn.go"); await sleep(2500);
   const nx = pg.locator("button:has-text('Next question')"); if (await nx.count()) { await nx.first().click(); await sleep(800); }
 }
