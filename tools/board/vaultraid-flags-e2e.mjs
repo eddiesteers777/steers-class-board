@@ -2,7 +2,7 @@
 // and answers right after a few seconds; Ben scribbles and taps the 1st choice at once. Ben's page sends his pad numbers
 // and seconds on screen (rules allow a.w and a.sv), the Remote shows one "⚑ Check" chip (Ben) and one row under "Check
 // these students" in the report, and the board shows none. Harness copied from vaultraid-followup-e2e.mjs.
-// Run (emulators + a static server on :5000): node tools/board/vaultraid-flags-e2e.mjs <shots dir>
+// Run (emulators + a static server on :5000): node tools/board/vaultraid-flags-e2e.mjs <shots dir> (draws right of the problem card: PR #307 layout)
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const pw = await import(process.env.PLAYWRIGHT || "playwright"), { chromium } = pw.default || pw;
@@ -89,30 +89,32 @@ const me = async (i) => { G = await room(); return Object.entries(G.players).fin
 async function pad(pg) { const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); return box.boundingBox(); }
 async function realWork(pg) {   // three lines of short marks, like digits and an equals sign
   const bb = await pad(pg);
-  for (const row of [80, 150, 220]) for (let k = 0; k < 4; k++) { const x = bb.x + 60 + k * 40, y = bb.y + row; await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 14, y + 22, { steps: 5 }); await pg.mouse.up(); }
+  for (const row of [80, 150, 220]) for (let k = 0; k < 4; k++) { const x = bb.x + 540 + k * 40, y = bb.y + row; await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 14, y + 22, { steps: 5 }); await pg.mouse.up(); }
 }
 async function scribble(pg) {   // one tight back-and-forth coil
-  const bb = await pad(pg), x = bb.x + 200, y = bb.y + 150; await pg.mouse.move(x, y); await pg.mouse.down();
+  const bb = await pad(pg), x = bb.x + 600, y = bb.y + 150;   // right of the problem card (PR #307 layout)
+  await pg.mouse.move(x, y); await pg.mouse.down();
   for (let k = 0; k < 14; k++) await pg.mouse.move(x + (k % 2 ? 40 : 0), y + (k % 3) * 6, { steps: 2 });
   await pg.mouse.up();
 }
 async function answer(i, honest) {
   const pg = kids[i];
-  await pg.waitForSelector(".pachoice", { timeout: 40000 });
+  await pg.waitForSelector(".pvdock .pachoice", { timeout: 40000 });
   const qt = await pg.textContent(".pqleft").catch(() => ""); const n = +(/Q(\d+)/.exec(qt || "") || [0, 0])[1];
   const before = await me(i);
-  if (honest) { await realWork(pg); await sleep(6000); await pg.locator(".pachoice", { has: pg.locator(".pacht", { hasText: new RegExp("^" + 2 * n + "$") }) }).first().click(); }
-  else { await scribble(pg); await pg.locator(".pachoice").first().click(); }
-  await pg.click("form.ans button.pbtn.go");
+  if (honest) { await realWork(pg); await sleep(6000); await pg.locator(".pvdock .pachoice", { has: pg.locator(".pacht", { hasText: new RegExp("^" + 2 * n + "$") }) }).first().click(); }
+  else { await scribble(pg); await pg.locator(".pvdock .pachoice").first().click(); }
+  await pg.click(".pvdock form.ans button.pbtn.go");
   for (let k = 0; k < 60; k++) { await sleep(500); const m = await me(i); if (m.n > before.n) break;
-    if (k % 6 === 5) { const go = pg.locator("form.ans button.pbtn.go:visible"); if (await go.count()) { await scribble(pg); await go.first().click().catch(() => {}); } } }   // a slow-down wait: send again
+    if (k % 6 === 5) { const go = pg.locator(".pvdock form.ans button.pbtn.go:visible"); if (await go.count()) { await scribble(pg); await go.first().click().catch(() => {}); } } }   // a slow-down wait: send again
   await sleep(600);
   for (let k = 0; k < 8; k++) {
     const m = await me(i); if (m.qn > before.qn && (await pg.$(".pachoice"))) break;
-    const skip = pg.locator("button:has-text('Skip it'):visible"); if (await skip.count()) { await skip.first().click(); await sleep(1200); continue; }
+    const skip = pg.locator("button:has-text('Skip it'):visible, button:has-text('Next question'):visible"); if (await skip.count()) { await skip.first().click(); await sleep(1200); continue; }
     const nx = pg.locator("button.pbtn.go:visible"); if (await nx.count() && !(await pg.$(".pachoice"))) await nx.first().click().catch(() => {});
     await sleep(900);
   }
+
   return n;
 }
 const seen = [];

@@ -65,7 +65,7 @@ const joinUrl = (code) => location.origin + "/do.html?c=" + code;
 export async function mountAssign() {
     const demo = new URLSearchParams(location.search).has("demo");
     { const cw = new URLSearchParams(location.search).get("claudework"); if (cw) remember("claudework", cw === "on" ? "on" : ""); }   // #15 Phase 3: ?claudework=on once shows "Ask Claude"
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=61");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
     const rooms = demo ? demoRooms() : store.rooms;
     if (demo) window.__asgDemoRooms = rooms;   // sample data only: lets a local test play a student
     const WK = demo ? null : await import("../data/weeks.js?v=64");
