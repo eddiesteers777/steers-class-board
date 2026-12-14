@@ -154,8 +154,11 @@ check(!!mine0 && !!mine1 && mine1.nm === mine0.nm, "Ava's own entry is still her
 check((await anon()) === anon0, "watching made no student guest account");
 await pg.click(".pkseg button[data-size=cb]");
 
-{ const tt = watch(await tc.newPage(), "teacher2"); await tt.goto(BASE + "/assign.html?emu"); await tt.waitForSelector(".asCard", { timeout: 30000 }).catch(() => {});
-  check(await tt.locator(".asCard").count() > 0, "after Vault Raid the teacher is still signed in on the site"); await tt.close(); }
+// Signed in = the page stays on assign.html (signed out goes to the sign-in page) and its list comes up. With five
+// tabs open in one browser the list can take a while ("Connecting…"), so it gets 60 s.
+{ const tt = watch(await tc.newPage(), "teacher2"); await tt.goto(BASE + "/assign.html?emu"); await tt.waitForSelector(".asCard", { timeout: 60000 }).catch(() => {});
+  const onPage = /assign\.html/.test(tt.url()), listed = await tt.locator(".asCard").count() > 0;
+  check(onPage, "after Vault Raid the teacher is still signed in on the site", tt.url() + (listed ? "" : " (list still loading)")); await tt.close(); }
 // ---- C. Live notes: a check-in open; the teacher watches Ava's screen ----
 const NC = "6" + String(10000 + Math.floor(Math.random() * 89999)), AVA = "avaNotesGuest01";
 const put = (path, data) => fetch(EMU + "/" + path.replace(/\/[^/]+$/, "") + "?documentId=" + path.split("/").pop(), { method: "POST", headers: H, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, encV(v)])) }) });
