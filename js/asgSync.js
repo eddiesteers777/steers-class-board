@@ -11,6 +11,7 @@ import { namesOnly } from "./acapAssign.js?v=25";
 import { shortNames } from "./vaultCore.js?v=79";
 import * as E from "./extTest.js?v=4";
 import * as SN from "./sameName.js?v=2";
+import * as SK from "./sentKeep.js?v=1";
 
 const shortOf = (rosters, p) => shortNames(((rosters || {})[p] || []).filter(Boolean));
 /** The names an assignment is for: the same rules as the Assignments page (picked students, one "Work on next" student,
@@ -35,18 +36,25 @@ async function codesOk(io, d, list, rosters) {
 /** What changed in the attempts (the copy is skipped when this matches the last one sent). */
 export const sigOf = (rows) => JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, (r.lg || []).length, Object.keys(r.ans || {}).length, r.withFix]));
 
-/** Copy one assignment's scored rows to Class Data + effort records, and its summary onto the assignment. Returns d. */
+/** Copy one assignment's scored rows to Class Data + effort records, and its summary onto the assignment. Returns d.
+ *  Dec 14 (the free database's daily save limit): each copy is saved only when it changed. io.sent (a Map) holds what
+ *  was already saved, as the Assignments page keeps it between visits; without it, each copy is saved once. */
 export async function sendToProgress(io, d, rows, rosters) {
+    const dsent = io.sent instanceof Map ? io.sent : new Map();
+    const resWas = d.res ? SK.docHash(d.res) : "";
     const pers = (d.periods || []).filter((p) => rows.some((r) => r.per === p && r.started));
     const ixD = await io.get("data/index"), ixP = await io.get("progress/index");
     let imports = ((ixD && ixD.imports) || []), games = ((ixP && ixP.games) || []);
+    const ix0 = imports, gx0 = games;
+    // each period's copy is saved only when it changed (or its line is missing from the list)
+    const keep = async (k, doc, list, id2) => { const h = SK.docHash(doc); if (dsent.get(k) === h && list.some((x) => x && x.id === id2)) return; await io.save(k, doc); dsent.set(k, h); };
     for (const p of pers) {
         const { imp, det } = C.toProgress(d, p, rows, ((rosters || {})[p] || []).filter(Boolean));
-        if (imp && imp.rows.length) { await io.save("data/i_" + imp.id, imp); imports = imports.filter((x) => x && x.id !== imp.id).concat([{ id: imp.id, title: imp.title, std: "", skill: "", date: imp.date, source: "Assignment", period: p, n: imp.rows.length, items: imp.items.length }]); }
-        if (det.st.length) { await io.save("progress/g_" + det.id, det); games = games.filter((x) => x && x.id !== det.id).concat([{ id: det.id, date: det.date, period: p, title: det.title, n: det.st.length }]).slice(-2000); }
+        if (imp && imp.rows.length) { await keep("data/i_" + imp.id, imp, imports, imp.id); imports = imports.filter((x) => x && x.id !== imp.id).concat([{ id: imp.id, title: imp.title, std: "", skill: "", date: imp.date, source: "Assignment", period: p, n: imp.rows.length, items: imp.items.length }]); }
+        if (det.st.length) { await keep("progress/g_" + det.id, det, games, det.id); games = games.filter((x) => x && x.id !== det.id).concat([{ id: det.id, date: det.date, period: p, title: det.title, n: det.st.length }]).slice(-2000); }
     }
-    await io.save("data/index", { imports, at: Date.now() });
-    await io.save("progress/index", { games, at: Date.now() });
+    if (!SK.sameList(imports, ix0)) await io.save("data/index", { imports, at: Date.now() });
+    if (!SK.sameList(games, gx0)) await io.save("progress/index", { games, at: Date.now() });
     // A small summary on the assignment itself, for the list and the grade table.
     const started = rows.filter((r) => r.started);
     d.res = { n: rows.length, started: started.length, done: C.isTest(d.type) ? rows.filter((r) => r.done).length : started.filter((r) => r.grade >= 1).length,
@@ -54,9 +62,10 @@ export async function sendToProgress(io, d, rows, rosters) {
         rows: rows.map((r) => ({ key: r.key, per: r.per, ni: r.ni, nm: r.nm, g: Math.round(r.grade * 1e4) / 1e4, c: Math.round(r.complete * 1e4) / 1e4, s: r.started ? 1 : 0, after: r.after != null ? Math.round(r.after * 1e4) / 1e4 : null, b: r.before != null ? Math.round(r.before * 1e4) / 1e4 : null, fx: r.withFix != null ? Math.round(r.withFix * 1e4) / 1e4 : null, ...(C.isTest(d.type) && r.bonus ? { bx: Math.round(r.bonus * 100) / 100 } : {}) })) };   // Dec 11: bx = bonus points (the Gradebook shows them)
     // Onto the newest copy (Dec 10 audit: a tap during the reads above, like Pause or a hand-set score, was saved over).
     // io.latest(d) gives the page's live copy; without it, read the assignment again.
-    const cur = (io.latest ? io.latest(d) : await io.get("asg/a_" + d.id)) || d; if (cur !== d) cur.res = d.res;
+    const cur = (io.latest ? io.latest(d) : await io.get("asg/a_" + d.id)) || d, curWas = cur !== d ? (cur.res ? SK.docHash(cur.res) : "") : resWas;
+    if (cur !== d) cur.res = d.res;
     if (cur.removed) return d;
-    await io.save("asg/a_" + d.id, JSON.parse(JSON.stringify(cur)));
+    { const h = SK.docHash(d.res); if (h !== curWas || dsent.get("res") !== h) { await io.save("asg/a_" + d.id, JSON.parse(JSON.stringify(cur))); dsent.set("res", h); } }   // only when the summary changed
     return d;
 }
 

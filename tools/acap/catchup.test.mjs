@@ -51,3 +51,16 @@ console.log("catchup names test: passed");
     assert.equal(n, 1, "decisions known (none yet): sent, without the two waiting");
 }
 console.log("catchup same-name test: passed");
+
+// Dec 14 (daily save limit): with the page's record of what was sent, a second copy with nothing new saves nothing.
+{
+    const { sendToProgress } = await import("../../js/asgSync.js");
+    const d = def("s1"), saves = [], sent = new Map();
+    const io = { get: async () => null, save: async (p) => { saves.push(p); }, latest: (x) => x, sent };
+    await sendToProgress(io, d, [], {});
+    const first = saves.length;
+    await sendToProgress(io, d, [], {});
+    assert.ok(first >= 1, "the first copy saves the summary");
+    assert.equal(saves.length, first, "the same copy again saves nothing");
+}
+console.log("catchup save-once test: passed");
