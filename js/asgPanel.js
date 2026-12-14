@@ -10,6 +10,7 @@
    Footer: which questions go to corrections. Keys: ← → student, ↑ ↓ question, Esc closes.
    On a narrow screen (a phone) the list steps aside and the questions stack in one column.
    Nothing here changes how anything is scored: Points, Count it and Work are the page's own functions.
+   Dec 14: a "Check this student" box under the name when js/guessFlags.js flags random clicking (api.flagOf).
 ========================================== */
 
 /** A question's state for one student: ok (full points), mid (some points: part credit or late), no, blank. */
@@ -107,6 +108,11 @@ export function mountPanel(api) {
         M.flags.forEach(([t, warn, tip]) => { const fl = el("span", "spFlag" + (warn ? " warn" : ""), t); if (tip) fl.title = tip; flags.append(fl); });
         if (r.ni < 0) flags.append(el("span", "spFlag", "Not on the roster"));
         if (flags.childNodes.length) wt.append(flags);
+        // Dec 14 ("Check this kid", js/guessFlags.js): several signs of random clicking or scribbling at once, with the reasons.
+        // Never with names hidden (S.anon) or in Classroom view (S.room): those can be on the board.
+        { const gf = !S.anon && !S.room && api.flagOf ? api.flagOf(d, r) : null;
+          if (gf) { const b = el("div", "spCheck"), ul = el("ul"); gf.reasons.forEach((t) => ul.append(el("li", null, t)));
+              b.append(el("b", null, "⚑ Check this student"), ul, el("small", null, "Several signs of random clicking or scribbling showed up together. Look at their work before deciding. A flag changes no score.")); wt.append(b); } }
         who.append(av, wt);
         const sc = el("div", "spScore"), st = el("div", "spScT");
         M.score.forEach((t, n) => st.append(el(n ? "small" : "strong", null, t)));

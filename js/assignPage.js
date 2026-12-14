@@ -37,7 +37,8 @@ import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name pic
 import { ico } from "./asgIcons.js?v=2";
 import * as AC from "./accom.js?v=1";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
-import { mountPanel } from "./asgPanel.js?v=4";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
+import * as GF from "./guessFlags.js?v=1";   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
+import { mountPanel } from "./asgPanel.js?v=5";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
 const $ = (id) => document.getElementById(id);
@@ -1364,7 +1365,7 @@ export async function mountAssign() {
     }
     // Dec 11: one student's test in a panel (js/asgPanel.js). var: draw() can run before this line
     var panelM = null;
-    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
+    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, flagOf: rowFlag, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
         skillName, workNote, paperBox: (d, r) => (C.isPaper(d) ? paperEntryBox(d, r) : null),
         sbRow: (d, r, k) => { if (C.isPaper(d) || !d.code) return null; const b = el("div", "spSb"); sbRows(d, r, b, C.keyCheck(d), k); return b.childNodes.length ? b : null; },
         workThumb, workLoading: (d, r) => !!d.code && D.work.get(d.id + "|" + r.key) === null,
@@ -1864,6 +1865,12 @@ export async function mountAssign() {
         const raw = D.raw.get(d.id) || [], ids = new Set(r.ids || []), tms = raw.filter((e) => ids.has(e.id) && e.data && e.data.tm).map((e) => e.data.tm);
         return tms.some((t) => t.up) ? "Clock turned it in" : tms.some((t) => t.ov) ? "Over time" : "";
     }
+    /** Dec 14 (Eddie: flag students who scribble and click random answers): several signs at once, or null (js/guessFlags.js).
+        From what the page already has: no extra reads. Scores never change. */
+    function rowFlag(d, r) {
+        if (!d || !r) return null;
+        try { return GF.flagFor(C.isTest(d.type) ? GF.fromTest(r.ans, r.parts) : GF.fromLog(r.lg)); } catch (e) { return null; }
+    }
     function studentTable(d, mine, names) {
         const wrap = el("div", "asTblWrap"), t = el("table", "asTbl");
         const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) + (C.isBonus(sk) ? " bonus" : "") : sk.std && d.skills.filter((y) => y.std === sk.std).length === 1 ? sk.std : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
@@ -1874,6 +1881,7 @@ export async function mountAssign() {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
             if (C.isTest(d.type) && !S.room) { const tm = tmTag(d, r); if (tm) nm.append(el("small", "asWarn", " · " + tm)); }   // Dec 11: the time limit
+            if (!S.room && !S.anon) { const gf = rowFlag(d, r); if (gf) { const c = el("small", "asFlag", "⚑ Check"); c.title = gf.reasons.join(" ") + " A flag only means look closer. It changes no score."; nm.append(c); } }   // Dec 14
             if (r.cutN > 0) { const w = el("small", "asWarn", " · " + r.cutN + (r.cutN === 1 ? " change" : " changes") + " after turn-in not counted"); w.title = "Answers saved after this student turned in the test (on any device) don't count. Their score is what they turned in."; nm.append(w); }
             const gtd = el("td", "asG", r.withFix != null ? C.pct(r.grade) + " → " + C.pct(r.withFix) : C.pct(r.grade)); if (C.isTest(d.type) && r.bonus) gtd.append(el("small", "asBxNote", " +" + r.bonus + " bonus"));   // Dec 11
             tr.append(nm, gtd, el("td", null, C.pct(r.complete)));
