@@ -23,7 +23,7 @@ import { lanesFor, timelineNext, unitOf } from "./timelineCore.js?v=3";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=61");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
