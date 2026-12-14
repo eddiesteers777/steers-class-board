@@ -162,6 +162,8 @@ function sceneKey() {
 const onLive = () => A && A.S.screen === "live";
 const isRemote = () => A.mode() === "remote";
 const running = () => H && (H.status === "lobby" || H.status === "play");
+/** Dec 14: a game still going (waiting room, playing, or after Game over an exit ticket or a send-back students are on). */
+const checkInNeeded = () => !!(running() || (H && H.exit && !H.exit.done) || (H && H.redo && !H.redo.done));
 const joinUrl = () => location.host + "/" + JOIN_PATH;
 /** A QR code that opens the student page with this game's code already typed in. */
 function qrSvg(code, url) {
@@ -1574,7 +1576,10 @@ export function tickLive() {
     const crk = document.getElementById("liveCrack"); if (crk && Date.now() > +crk.dataset.until) crk.remove();
     if (hosting && H.status === "play" && H.ends && !H.paused && !(H.exit && !H.exit.done) && !(H.redo && !H.redo.done) && Date.now() >= H.ends) endGame();
     if (hosting && H.status === "play") stuckSteps();
-    if (hosting && Date.now() - lastSave > 8000) saveSoon(true);   // check in, so another screen knows this one is running the game   // check in, so another Remote knows this one is running the game
+    // Check in, so another screen knows this one is running the game. Dec 14 (Eddie: the free database's 20,000 saves a day
+    // ran out by noon): only while there is a game to run (waiting room, playing, an exit ticket or a send-back going).
+    // After Game over it saved the whole game every 8 seconds until Close the room, about 450 saves an hour for nothing.
+    if (hosting && Date.now() - lastSave > 8000 && checkInNeeded()) saveSoon(true);
     if (endArm && Date.now() - endArm > 4000) { endArm = 0; panelSig = ""; }
     if (resetArm && Date.now() - resetArm > 4000) { resetArm = 0; panelSig = ""; }
     const ll = H.lock ? Math.max(0, +H.lock - Date.now()) : 0, lb = document.getElementById("liveLockBtn"), ls = document.getElementById("liveLock");
