@@ -31,9 +31,11 @@ import { createStudentPad } from "./studentPad.js?v=4";
 import * as PC from "./pushCore.js?v=15";
 import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine } from "./readAloud.js?v=2";
+import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+PK.mark();
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
-const app = initializeApp(firebaseConfig, "play");
+const app = initializeApp(...PK.appArgs(firebaseConfig));
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
 const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
@@ -43,15 +45,15 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing w
         if (sessionStorage.getItem("focal-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+setPersistence(auth, browserLocalPersistence).catch(() => {});   // Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; };
 const store = {
-    get: (k) => { try { return localStorage.getItem("focal-follow-" + k) || ""; } catch (e) { return ""; } },
-    set: (k, v) => { try { localStorage.setItem("focal-follow-" + k, v); } catch (e) { /* ok */ } },
+    get: (k) => { try { return PK.ls.getItem("focal-follow-" + k) || ""; } catch (e) { return ""; } },
+    set: (k, v) => { try { PK.ls.setItem("focal-follow-" + k, v); } catch (e) { /* ok */ } },
 };
 
 const ST = {
@@ -80,6 +82,7 @@ function logNote(n, o) {
 
 /* ---------- connecting ---------- */
 async function signIn() {
+    if (PK.on) { await PK.teacher(auth); return PK.watch; }   // Student view: signed in as the teacher, looking at this student's screen
     if (auth.currentUser) return auth.currentUser.uid;
     await new Promise((r) => { const u = onAuthStateChanged(auth, () => { u(); r(); }); });
     if (auth.currentUser) return auth.currentUser.uid;
@@ -90,13 +93,13 @@ async function join(code) {
     try { ST.uid = await signIn(); }
     catch (e) {
         ST.busy = false;
-        ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Live notes aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
+        ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Live notes aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
         draw(); return;
     }
     stopAll();
     ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.gone = false; ST.waiting = false;
     store.set("code", code); logLoad();
-    try { history.replaceState(null, "", "follow.html?code=" + code); } catch (e) { /* ok */ }
+    try { history.replaceState(null, "", "follow.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); } catch (e) { /* ok */ }
     unsubRoom = onSnapshot(doc(db, "rooms", code), (s) => {
         ST.busy = false;
         if (!s.exists()) {
@@ -105,7 +108,7 @@ async function join(code) {
             ST.room = null; ST.waiting = !ST.gone; draw(true); return;
         }
         const r = s.data();
-        if (r.kind !== "notes") { location.replace("play.html?code=" + code); return; }
+        if (r.kind !== "notes") { location.replace("play.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }
         if (ST.gone) { ST.gone = false; ST.me = null; ST.hadMe = false; LOG = []; logSave(); }   // a new session on the same class link
         ST.room = r; ST.waiting = false; draw();
     }, () => { ST.busy = false; ST.err = "Couldn't open that code. Check it and try again."; ST.code = ""; stopAll(); draw(true); });
@@ -126,6 +129,7 @@ async function join(code) {
 }
 function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
+    if (PK.on) return Promise.resolve(false);   // Student view writes nothing
     return setDoc(doc(db, "rooms", ST.code, "p", ST.uid), Object.assign({ at: Date.now() }, data), { merge: true }).then(() => true).catch((e) => {
         ST.busy = false; ST.sentQ = 0; ST.joining = false;
         ST.err = (e && e.code) === "permission-denied" ? "Live notes aren't taking work right now." : "That didn't send. Check the Wi-Fi and try again.";
