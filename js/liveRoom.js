@@ -35,6 +35,7 @@ import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 import { answerGroups } from "./pushCore.js?v=15";
+import * as GF from "./guessFlags.js?v=1";   // Dec 14: "Check this kid" flags (teacher screens only)
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -453,7 +454,7 @@ function handle(id, d, sends) {
                 else p.st = 0;
                 const stepIn = !ok && steps.length > 0, retry = !ok && !stepIn && H.opts.retry !== false;
                 p.la = { qi, q: p.qn, y: typed, ok };
-                tally(p, qi, typed, ok); keepWork(id, qi, d.img);
+                tally(p, qi, typed, ok, a); keepWork(id, qi, d.img);
                 if (stepIn) {
                     // Step-by-step help: a real first try unlocks step 1. A quick guess unlocks nothing yet.
                     const fast = Date.now() - (+p.qt || 0) < V.STEP_TRY_MS;
@@ -1216,7 +1217,7 @@ function startBonus() { if (!H || H.status !== "play" || bonusOn()) return; H.bo
 
 /* ---------- the after-game report: kept in the teacher's private game doc only ---------- */
 /** Count one answer: how many tried each question, how many got it, which wrong answers came up, and each student's own list. */
-function tally(p, qi, typed, ok) {
+function tally(p, qi, typed, ok, a) {
     if (!Array.isArray(H.qst) || H.qst.length !== H.qs.length) H.qst = H.qs.map(() => ({ n: 0, ok: 0, w: [] }));
     const st = H.qst[qi]; if (!st) return;
     st.n++;
@@ -1227,7 +1228,13 @@ function tally(p, qi, typed, ok) {
         if (w) w.n++; else if (st.w.length < 12) st.w.push({ y, n: 1 });
     }
     const t = Math.max(0, Math.min(900, Math.round((Date.now() - (+p.qt || Date.now())) / 1000)));   // seconds on this question before the first try
-    p.lg = (p.lg || []).concat([{ i: qi, ok: ok ? 1 : 0, y: String(typed || "").trim().slice(0, 40), t }]).slice(-80);   // Dec 10: right answers keep what was typed too, for the Answers tab
+    // Dec 14 ("Check this kid" flags, js/guessFlags.js): what the student's page sent with the answer: w, their pad as
+    // "marks.scribbles.strokes", and sv, seconds the question was on their screen. tr, kept when sv is missing (an older
+    // page): seconds from when they could answer (after a slow-down wait). None of these changes a score.
+    const now = Date.now(), from = Math.max(+p.qt || now, Math.min(+p.cd || 0, now)), tr = Math.max(0, Math.min(900, Math.round((now - from) / 1000)));
+    const w = a && a.w, sv = a && Number.isFinite(+a.sv) && a.sv !== "" && a.sv != null ? Math.max(0, Math.min(900, Math.round(+a.sv))) : null;
+    const wk = Object.assign(typeof w === "string" && GF.inkRead(w) ? { w } : {}, sv != null ? { sv } : {});
+    p.lg = (p.lg || []).concat([Object.assign({ i: qi, ok: ok ? 1 : 0, y: String(typed || "").trim().slice(0, 40), t, tr }, wk)]).slice(-80);   // Dec 10: right answers keep what was typed too, for the Answers tab
 }
 /** Undo the miss when the teacher counts a wrong answer as right. */
 function untally(qi, typed) {
@@ -2131,6 +2138,20 @@ function nextSteps(p) {
     if (acts.childNodes.length) p.append(acts);
 }
 /** After the game: the top 3, the most-missed questions with the wrong answers we saw, and everyone's percent right. */
+/* ---------- Dec 14: "Check this kid" (js/guessFlags.js) ----------
+   Eddie: flag students who are scribbling and clicking random answers. Only when several strong signs agree, with the
+   reasons. Teacher's panel only: never on the board, never a score change. */
+const flagOf = (x) => GF.flagFor(GF.fromVault(x.lg, H.qs, H.opts.work !== false));
+function flagChip(x, f) {
+    const c = el("small", "vrflag", "⚑ Check"); c.title = "Check " + x.nm + ": " + f.reasons.join(" ") + " A flag only means look closer. It changes nothing.";
+    c.setAttribute("aria-label", "Check " + x.nm + ". " + f.reasons.join(" ")); return c;
+}
+function flagSection(p, order) {
+    const hits = order.map((x) => ({ x, f: flagOf(x) })).filter((h) => h.f); if (!hits.length) return;
+    p.append(sec("Check these students", hits.length + (hits.length === 1 ? " student" : " students")));
+    hits.forEach(({ x, f }) => { const r = el("div", "vrflagrow"); r.append(el("b", null, x.nm)); const ul = el("ul"); f.reasons.forEach((t) => ul.append(el("li", null, t))); r.append(ul); p.append(r); });
+    p.append(el("p", "gpnote", "Several signs of random clicking or scribbling showed up together. A flag only means take a closer look before deciding (during a game, ⋯ → See their work). It never changes coins or scores."));
+}
 function reportPanel(p) {
     const order = ranked(), list = missedList();
     if (!order.length) { p.append(el("p", "gpnote", "No one played.")); return; }
@@ -2156,12 +2177,14 @@ function reportPanel(p) {
         if (used.length) r.append(el("small", "vrsub vrstepnote", used.length + (used.length === 1 ? " student" : " students") + " used steps · " + used.filter((z) => z.fx).length + " then got it"));
         p.append(r);
     });
+    flagSection(p, order);
     p.append(sec("Every student"));
     const t = el("div", "gprows");
     order.forEach((x, i) => {
         const r = el("div", "gprow vrprow vrevery"), left = el("div", "vrpl");
         const miss = [...new Set((x.lg || []).filter((y) => !y.ok).map((y) => y.i))].length;
         left.append(el("span", "gpname", (i + 1) + ". " + x.nm), el("small", "vrinfo", x.r + " of " + x.n + " right" + (miss ? " · missed " + miss + (miss === 1 ? " question" : " questions") : "")));
+        { const f = flagOf(x); if (f) left.append(flagChip(x, f)); }
         const cats = byCategory(x).filter((c) => c.of); if (cats.length > 1) left.append(el("small", "vrsub", cats.map((c) => c.c + " " + c.ok + "/" + c.of).join(" · ")));
         const sx = (x.lg || []).filter((y) => !y.ok && y.sp); if (sx.length) left.append(el("small", "vrsub vrstepnote", "Used steps on " + sx.length + " · fixed " + sx.filter((y) => y.fx).length + " with them"));
         r.append(left, el("b", "vrpct " + (x.n ? (x.r / x.n >= 0.8 ? "hi" : x.r / x.n >= 0.6 ? "mid" : "lo") : ""), x.n ? pctOf(x.r, x.n) + "%" : "–")); t.append(r);
@@ -2292,7 +2315,7 @@ function playerRows(p, live, final) {
         const left = el("div", "vrpl"), bits = [x.c + " coins", final ? x.r + " of " + x.n + " right" : x.r + "/" + x.n];
         if (x.cr) bits.push("🔓" + x.cr); if (teamsOn()) bits.unshift(teamOf(x)[0]);
         const info = el("small", "vrinfo", bits.join(" · ")); info.title = x.c + " coins · " + x.r + " of " + x.n + " right" + (x.cr ? " · cracked " + x.cr : "");
-        left.append(el("span", "gpname", x.nm), info); r.append(left);
+        left.append(el("span", "gpname", x.nm), info); { const f = flagOf(x); if (f) left.append(flagChip(x, f)); } r.append(left);
         if (final) r.append(el("b", "vrpct " + (x.n ? (x.r / x.n >= 0.8 ? "hi" : x.r / x.n >= 0.6 ? "mid" : "lo") : ""), x.n ? pctOf(x.r, x.n) + "%" : "–"));
         if (live) {
             if (x.la) { const la = btn("vrla vrlab " + (x.la.ok ? "ok" : "no"), (x.la.ok ? "✓ " : "✗ ") + (x.la.y || "(blank)"), () => openAnswers(x.la.qi, x.id)); la.title = "See the class's answers to this question"; la.setAttribute("aria-label", x.nm + "'s last answer, " + (x.la.y || "blank") + (x.la.ok ? ", right" : ", missed") + ". See the class's answers to this question"); r.append(la); }

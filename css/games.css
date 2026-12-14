@@ -1336,3 +1336,11 @@ div.gpset{cursor:default}
 .vrpanel .vrfulen .vrlab{margin-right:4px}
 .vrpanel .vrfug.none summary b{color:#E5484D}
 .vrpanel .vrfug.miss summary b{color:#C77D00}
+/* Dec 14: "Check this kid" flags (js/guessFlags.js), the Remote's panel only */
+.vrflag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#FFF4DA;color:#7A4B00;border:1px solid #F2B33D;font-size:.72rem;font-weight:700;line-height:1.5;vertical-align:middle;cursor:help}
+.vrpanel .vrpr .vrflag{margin:2px 0 0}
+.vrpl .vrflag{flex:0 0 auto;align-self:flex-start;width:max-content;margin-left:0}
+.vrevery .vrflag{margin-left:26px}
+.vrflagrow{padding:8px 10px;margin:6px 0;border-radius:10px;background:#FFF8E6;border:1px solid #F5D58A;color:#3A2A00}
+.vrflagrow b{display:block;font-size:.9rem}
+.vrflagrow ul{margin:4px 0 0;padding-left:18px;font-size:.8rem;line-height:1.45}

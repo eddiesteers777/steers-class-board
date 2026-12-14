@@ -93,8 +93,12 @@ service cloud.firestore {
           && (!('nm' in request.resource.data) || (request.resource.data.nm is string && request.resource.data.nm.size() <= 24))
           && (!('code' in request.resource.data) || (request.resource.data.code is string && request.resource.data.code.size() <= 3))
           && (!('img' in request.resource.data) || (request.resource.data.img is string && request.resource.data.img.size() <= 400000))
-          && (!('a' in request.resource.data) || (request.resource.data.a is map && request.resource.data.a.keys().hasOnly(['n', 'q', 't'])
-                && request.resource.data.a.t is string && request.resource.data.a.t.size() <= 80))
+          && (!('a' in request.resource.data) || (request.resource.data.a is map && request.resource.data.a.keys().hasOnly(['n', 'q', 't', 'w', 'sv'])
+                && request.resource.data.a.t is string && request.resource.data.a.t.size() <= 80
+                // Dec 14, for the teacher's Check flags: w, the pad as three numbers ("marks.scribbles.strokes"), and sv, seconds
+                // the question was on the student's screen
+                && (!('w' in request.resource.data.a) || (request.resource.data.a.w is string && request.resource.data.a.w.size() <= 11))
+                && (!('sv' in request.resource.data.a) || (request.resource.data.a.sv is int && request.resource.data.a.sv >= 0 && request.resource.data.a.sv <= 900))))
           && (!('k' in request.resource.data) || (request.resource.data.k is map && request.resource.data.k.keys().hasOnly(['n', 'to', 'g'])))
           && (!('sb' in request.resource.data) || (request.resource.data.sb is map && request.resource.data.sb.keys().hasOnly(['n', 'to', 'k'])
                 && request.resource.data.sb.k is string && request.resource.data.sb.k.size() <= 8));
