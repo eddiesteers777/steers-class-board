@@ -195,7 +195,7 @@
             document.querySelectorAll('a[href="' + from + '"]').forEach((a) => { a.href = to; const s = a.querySelector(".hm-slt small"); if (s) s.textContent = small; });
         });
         if (PACK !== "calera") document.querySelectorAll(["plan", "review", "bank", "planner", "builder", "timeline"].map((p) => 'a[href="' + p + '.html"]').join(",")).forEach((a) => { a.hidden = true; a.style.display = "none"; });
-        import * as store from "./js/boardStore.js?v=60";
+        import * as store from "./js/boardStore.js?v=61";
         import { LIBRARY } from "./data/library.js?v=57";
         import { SCHOOL_YEAR, SCHOOL_DAYS, today as todayFn, addDays, mondayOf, eventsOn, isSchoolDay as schoolDay, dayNumber, nineWeeksOf, daysLeftInNineWeeks, short, CAL_SOURCE, TERM_NAME } from "./js/schoolCal.js?v=59";
         const DAYKEYS = ["mon", "tue", "wed", "thu", "fri"], $ = (id) => document.getElementById(id);

@@ -164,7 +164,7 @@ export async function reachable(path, ms = 8000) {
 /** Replace the whole document. */
 export function save(path, data) {
     if (screenMe) return Promise.resolve();   // a linked screen only shows the board
-    return setDoc(ref(path), data);
+    return watched(setDoc(ref(path), data));
 }
 
 /**
@@ -186,9 +186,47 @@ export async function clockSkew() {
 }
 
 /** Drop and reopen Firestore's connection: wakes a connection that has stalled without an error. */
-export async function kick() {
-    try { await disableNetwork(db); } catch { /* already off */ }
-    try { await enableNetwork(db); } catch { /* tried */ }
+let kicking = null, kickedAt = 0;
+export function kick() {
+    if (kicking) return kicking;   // one at a time: a second call shares the one under way
+    kickedAt = Date.now();
+    kicking = (async () => {
+        try { await disableNetwork(db); } catch { /* already off */ }
+        try { await enableNetwork(db); } catch { /* tried */ }
+    })().finally(() => { kicking = null; });
+    return kicking;
+}
+
+/* Dec 14 (Eddie: "the assignment page, or really any page, is slow to respond to clicks and I have to refresh").
+   Every page here waits for the server to confirm a save before it redraws (the snapshot with a pending write is
+   skipped). When the connection dies with no error (a Chromebook lid closed, a wifi blip), Firestore keeps waiting
+   on the dead connection: on the emulator a save then took 45 s to confirm, and every click in that time looked
+   ignored. A refresh opens a new connection, which is why that fixed it. Only the board and Remote woke a dead
+   connection (js/boardApp.js); now every page that uses this file does:
+     - a save not confirmed after 3 s reopens the connection (again at 12 s and 40 s if still waiting).
+       Measured on the emulator: 45 s down to about 4 s. A healthy save on slow wifi takes well under 1 s.
+     - back online: reopen at once.
+     - back to the tab after a minute or more away: one small server read (board/state); no answer in 4 s reopens.
+   No reads or writes otherwise, so the free daily limit is not touched. Reopening never loses a save: Firestore
+   keeps it and sends it on the new connection. */
+const WAKE_AT = [3000, 12000, 40000];
+function wake() { if (Date.now() - kickedAt < 2500) return; kick(); }
+function watched(p) {
+    const ts = WAKE_AT.map((ms) => setTimeout(wake, ms));
+    const stop = () => ts.forEach(clearTimeout);
+    p.then(stop, stop);
+    return p;
+}
+if (typeof window !== "undefined") {
+    window.addEventListener("online", wake);
+    let hiddenAt = 0;
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+        const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+        if (away < 60000 || !uid || screenMe || !gateOpen || noAccess || !navigator.onLine) return;
+        // after the board's own check (it reopens at once on its pages), so the two never both run
+        setTimeout(async () => { if (Date.now() - kickedAt < 5000) return; if (!(await reachable("board/state", 4000))) wake(); }, 1500);
+    });
 }
 
 /* ---------- student game rooms ----------
@@ -211,13 +249,13 @@ export const rooms = {
         }, error, !String(path).startsWith("teacher/"));
     },
     get: async (path) => { const s = await getDoc(abs(path)); return s.exists() ? s.data() : null; },
-    save: (path, data, merge) => setDoc(abs(path), data, merge ? { merge: true } : undefined),
+    save: (path, data, merge) => watched(setDoc(abs(path), data, merge ? { merge: true } : undefined)),
     /** Several writes at once (up to 450): [{ path, data, merge }] or [{ path, del: true }]. */
     async many(list) {
         for (let i = 0; i < list.length; i += 450) {
             const b = writeBatch(db);
             list.slice(i, i + 450).forEach((w) => { if (w.del) b.delete(abs(w.path)); else b.set(abs(w.path), w.data, w.merge ? { merge: true } : {}); });
-            await b.commit();
+            await watched(b.commit());
         }
     },
     /** Delete every document in a collection (the teacher's own room only). */
@@ -226,7 +264,7 @@ export const rooms = {
         await rooms.many(ids.map((p) => ({ path: p, del: true })));
         return ids.length;
     },
-    del: (path) => deleteDoc(abs(path)),
+    del: (path) => watched(deleteDoc(abs(path))),
     /** Read one document, change it and write it back in one go (Firestore retries if another screen wrote it meanwhile).
         fn(data or null) returns the new data (written whole) or null to leave it as it is. Resolves what fn returned. */
     async tx(path, fn) {
