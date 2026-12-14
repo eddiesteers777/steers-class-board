@@ -16,7 +16,7 @@ import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import { classUrl } from "./publish.js?v=66";
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=61");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=62");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

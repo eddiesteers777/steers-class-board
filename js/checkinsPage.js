@@ -46,7 +46,7 @@ const CLS_NAME = { "7th": "7th Grade", "8th": "8th Grade", "8th-acc": "8th Accel
 
 export async function mountCheckins() {
     const q = new URLSearchParams(location.search), demo = q.has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=61");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
     let PER, WEEKS = [];
     if (demo) PER = [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
     else { const m = await import("../data/weeks.js?v=64"); PER = m.PERIODS; WEEKS = m.WEEKS || []; }

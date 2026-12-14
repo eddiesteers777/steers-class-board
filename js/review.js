@@ -29,7 +29,7 @@ const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 // Dec 1 (Eddie: "Tabs plus clean-up"): this page is two steps of This Week. Check (review.html) checks and approves the week;
 // Print (review.html?step=print) is the one place to print it. The Plan row's week picker (js/planNav.js) picks the week for both.
 const PRINT = qs.get("step") === "print";
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=61");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=62");
 const $ = (id) => document.getElementById(id);
 document.body.classList.add(PRINT ? "rvs-print" : "rvs-check");
 if (PRINT) { document.title = "Print the Week | Anchor Board"; $("pgTitle").textContent = "Print the Week"; $("pgLead").textContent = "Every paper for the week, class by class, with how many copies. Print it here, send it to Word, or save it to Drive."; }

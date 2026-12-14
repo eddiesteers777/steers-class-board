@@ -67,7 +67,7 @@ function demoStore() {
     };
 }
 async function realStore() {
-    const s = await import("./boardStore.js?v=61");
+    const s = await import("./boardStore.js?v=62");
     const full = (p) => "teacher/" + s.rooms.uid() + "/" + p;
     return {
         ready: s.ready,
