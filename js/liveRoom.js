@@ -35,6 +35,7 @@ import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 import { answerGroups } from "./pushCore.js?v=15";
+import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -2292,19 +2293,20 @@ function playerRows(p, live, final) {
         if (live) {
             if (x.la) { const la = btn("vrla vrlab " + (x.la.ok ? "ok" : "no"), (x.la.ok ? "✓ " : "✗ ") + (x.la.y || "(blank)"), () => openAnswers(x.la.qi, x.id)); la.title = "See the class's answers to this question"; la.setAttribute("aria-label", x.nm + "'s last answer, " + (x.la.y || "blank") + (x.la.ok ? ", right" : ", missed") + ". See the class's answers to this question"); r.append(la); }
             const so = btn("gpok vrshout", "★", () => shoutOut(x.id)); so.title = "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"; so.setAttribute("aria-label", "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"); r.append(so);
-            const mo = btn("vrdots", "⋯", () => { pmenu = on ? "" : x.id; pmSt = H.status; panelSig = ""; drawLivePanel(true); }); mo.setAttribute("aria-expanded", String(on)); mo.setAttribute("aria-label", "More for " + x.nm + ": DJ Ticket, work, call on, remove"); r.append(mo);
+            const mo = btn("vrdots", "⋯", () => { pmenu = on ? "" : x.id; pmSt = H.status; panelSig = ""; drawLivePanel(true); }); mo.setAttribute("aria-expanded", String(on)); mo.setAttribute("aria-label", "More for " + x.nm + ": DJ Ticket, student view, work, call on, remove"); r.append(mo);
         }
         box.append(r);
         if (!on) return;
         const m = el("div", "vrmenu"), shown = H.show && H.show.id === x.id; m.dataset.id = "pm" + x.id;
         if (H.opts.dj !== false) m.append(btn("vrmi", "🎧  Give a DJ Ticket" + (x.dj ? " (has " + x.dj + ")" : ""), () => { pmenu = ""; giveDj(x.id); }));
-        m.append(btn("vrmi", "🔍  See their work", () => { peek = x.id; tab = "work"; pmenu = ""; panelSig = ""; drawLivePanel(true); }),
+        m.append(btn("vrmi", "👀  Student view: watch their screen", () => { pmenu = ""; panelSig = ""; drawLivePanel(true); openPeek("g", H.code, x.id, ranked()); }),
+            btn("vrmi", "🔍  See their work", () => { peek = x.id; tab = "work"; pmenu = ""; panelSig = ""; drawLivePanel(true); }),
             btn("vrmi" + (shown ? " on" : ""), shown ? "📺  Take their work off the board" : "📺  Call on (their work on the board)", () => { pmenu = ""; showWork(shown ? "" : x.id, true); }),
             btn("vrmi red", "Remove and free the name", () => { pmenu = ""; removePlayer(x.id); }));
         box.append(m);
     });
     p.append(box);
-    if (live) p.append(el("p", "gpnote", "Tap a student's answer to see the class's answers to that question and count a close one right. ★ is a shout-out: " + V.SHOUT_COINS + " coins for great effort, shown on the board. ⋯ has a DJ Ticket, their work, Call on and Remove (frees the name for another device)."));
+    if (live) p.append(el("p", "gpnote", "Tap a student's answer to see the class's answers to that question and count a close one right. ★ is a shout-out: " + V.SHOUT_COINS + " coins for great effort, shown on the board. ⋯ has a DJ Ticket, Student view (watch their screen, read only), their work, Call on and Remove (frees the name for another device)."));
 }
 /** Live: the Tools tab. Game events, the music, the Class Treasure and the rules, out of the way of the class list. */
 function toolsPanel(p) {

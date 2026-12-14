@@ -15,7 +15,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, serverTimestamp, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import * as FS from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import * as PK from "./peek.js?v=1";   // Dec 14: Student view (a practice run that saves nothing), see js/peek.js
+const { initializeFirestore, connectFirestoreEmulator } = FS;
+// Student view: the assignment itself is really read; everything else this page reads or writes stays in memory.
+const { doc, getDoc, onSnapshot, setDoc, serverTimestamp } = PK.on ? PK.fsShim(FS, (path) => /^asg\/[0-9]{6}$/.test(path)) : FS;
+PK.mark();
 import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=45";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
@@ -30,7 +35,7 @@ import * as AC from "./accom.js?v=1";
 import * as CY from "./carry.js?v=1";   // Dec 11: what she did on her other Chromebooks   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
-const app = initializeApp(firebaseConfig, "play");
+const app = initializeApp(...PK.appArgs(firebaseConfig));
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
 const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
@@ -39,7 +44,7 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing w
         if (sessionStorage.getItem("anchorboard-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+setPersistence(auth, browserLocalPersistence).catch(() => {});   // Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -47,7 +52,7 @@ const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "bu
 /** "Problem 3" with the read-aloud speaker beside it. */
 const qHead = (label, it) => { const h = el("div", "dqhead"), say = it ? RA.speakBtn(() => ({ q: it.q, choices: it.ch && it.ch.length >= 2 ? it.ch : null })) : null; h.append(el("p", "dqn", label)); if (say) h.append(say); return h; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6a: a graph or number line in the question is drawn
-const local = { get: (k) => { try { return localStorage.getItem("anchorboard-do-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem("anchorboard-do-" + k, v); } catch (e) { /* ok */ } } };
+const local = { get: (k) => { try { return PK.ls.getItem("anchorboard-do-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { PK.ls.setItem("anchorboard-do-" + k, v); } catch (e) { /* ok */ } } };
 const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ST = {
@@ -106,12 +111,12 @@ function drWrite() {
     while (s.length > DR_MAX) { const ks = Object.keys(d.p).sort((a, b) => (d.p[a].at || 0) - (d.p[b].at || 0)); if (!ks.length) break; delete d.p[ks[0]]; s = JSON.stringify(d); }
     local.set(drName(), s);
 }
-function drDrop() { try { localStorage.removeItem("anchorboard-do-" + drName()); } catch (e) { /* ok */ } drCache = { p: {} }; drFor = drName(); }
+function drDrop() { try { PK.ls.removeItem("anchorboard-do-" + drName()); } catch (e) { /* ok */ } drCache = { p: {} }; drFor = drName(); }
 /** Old drafts (a month untouched) are cleared so the Chromebook's storage stays small. */
 function drPrune() {
     try { const old = Date.now() - DR_DAYS * 864e5;
-        for (let j = localStorage.length - 1; j >= 0; j--) { const k = localStorage.key(j); if (!k || k.indexOf("anchorboard-do-dr-") !== 0) continue;
-            let at = 0; try { at = +(JSON.parse(localStorage.getItem(k) || "{}").at) || 0; } catch (e) { at = 0; } if (at < old) localStorage.removeItem(k); } } catch (e) { /* storage blocked */ }
+        for (let j = PK.ls.length - 1; j >= 0; j--) { const k = PK.ls.key(j); if (!k || k.indexOf("anchorboard-do-dr-") !== 0) continue;
+            let at = 0; try { at = +(JSON.parse(PK.ls.getItem(k) || "{}").at) || 0; } catch (e) { at = 0; } if (at < old) PK.ls.removeItem(k); } } catch (e) { /* storage blocked */ }
 }
 const hasBox = (b) => !!b && !!(b.choice || b.text || b.whole || b.top || b.bot || b.base || b.exp || (b.boxes || []).some(Boolean));
 /** The open problem's work, math tools and answer, and the "What went wrong?" words, into this Chromebook's draft. */
@@ -171,7 +176,7 @@ drPrune();
    can't stay, so every visit starts over and work is lost. Say so on the top bar, with a full tab one tap away. */
 (() => {
     let framed = true; try { framed = window.self !== window.top; } catch (e) { framed = true; }
-    let kept = false; try { localStorage.setItem("anchorboard-do-t", "1"); kept = localStorage.getItem("anchorboard-do-t") === "1"; localStorage.removeItem("anchorboard-do-t"); } catch (e) { kept = false; }
+    let kept = false; try { PK.ls.setItem("anchorboard-do-t", "1"); kept = PK.ls.getItem("anchorboard-do-t") === "1"; PK.ls.removeItem("anchorboard-do-t"); } catch (e) { kept = false; }
     if (!framed || kept) return;
     const bar = document.querySelector(".pbar"), a = el("a", "dframe"); if (!bar) return;
     a.href = location.href; a.target = "_blank"; a.rel = "noopener";
@@ -240,6 +245,7 @@ function foldBtn(f) {
 
 /* ---------- connecting ---------- */
 async function signIn() {
+    if (PK.on) return PK.teacher(auth);   // Student view: the teacher, never a new student guest
     if (auth.currentUser) return auth.currentUser.uid;
     await new Promise((r) => { const u = onAuthStateChanged(auth, () => { u(); r(); }); });
     if (auth.currentUser) return auth.currentUser.uid;
@@ -261,7 +267,7 @@ async function open(code, typed) {
     ST.err = ""; ST.busy = true; draw();
     if (typed) typedCode = code;
     try { ST.uid = await signInSoon(); }
-    catch (e) { ST.busy = false; ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
+    catch (e) { ST.busy = false; ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
     [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
     ST.acc = null; ST.accKey = ""; ST.meIn = false; ST.cy = ST.cyRaw = null; clockReset();
     ST.code = code; ST.A = null; ST.me = null; ST.res = null;
