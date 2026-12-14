@@ -24,7 +24,7 @@
         <span class="live" id="status" role="status">Connecting…</span>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=5"></script>
+    <script src="js/topbar.js?v=6"></script>
     <main>
         <h1>Week Builder</h1>
         <p class="sub">Pick a class, fix or add bellringer problems, then print the bellringer sheet, its key, the guided notes, the study guide and speed dating straight from this page. Your changes save only to your private account.</p>
@@ -105,7 +105,7 @@
         import { DAYS, dayDate, bellringerSheet, bellringerKey, notesSheet, studyGuideSheet, studyGuideKey, speedDatingSheet, speedDatingKey, homeworkSheet, homeworkKey } from "./js/weekSheets.js?v=69";
         // ?demo runs on this device only, like the guest teacher page: nothing is saved to any account.
         const demo = new URLSearchParams(location.search).has("demo");
-        const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=61");
+        const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=62");
         const $ = (id) => document.getElementById(id);
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
