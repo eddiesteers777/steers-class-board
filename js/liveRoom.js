@@ -358,6 +358,11 @@ function teamScores() {
 }
 function moveTeam(id) { const p = P(id); if (!p || !teamsOn() || H.status !== "lobby") return; p.tm = ((+p.tm || 0) + 1) % Math.max(1, Math.min(TEAMS.length, (H.tn || 1) + (Object.keys(H.players).length > 4 * (H.tn || 1) ? 1 : 0))); H.tn = Math.max(H.tn || 1, p.tm + 1); H.tmHand = 1; flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true); }
 function remixTeams() { if (!teamsOn() || H.status !== "lobby") return; H.tmHand = 0; mixTeams(); flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true); }
+/** A player's game record at the start: no coins, no answers, first question. (Also a follow-up round's fresh start.) */
+function blankPlayer() {
+    return { c: 0, r: 0, n: 0, st: 0, best: 0, h: 0, code: "", qn: 0, ord: medOn() ? [] : shuffledOrder(), g: {}, sh: 0, la: null, fb: null, hk: null, hit: null, cr: 0, sa: 0, sk: 0, sc: 0, sn: 0, at: Date.now(),
+        av: 0, pu: "", dbl: 0, blk: 0, ins: 0, box: 0, vs: 0, top: 0, qt: Date.now(), sm: 0, sp: 0, su: 0 };
+}
 function shuffledOrder() { const o = H.qs.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
 function feed(txt, kind, vs) { H.feed = (H.feed || []).concat([Object.assign({ t: Date.now(), txt, k: kind || "" }, vs ? { vs } : {})]).slice(-12); }
 
@@ -384,8 +389,7 @@ function handle(id, d, sends) {
             }
         }
         const kid = pk && PF ? PF[pk] : null, kAv = kid && Number.isInteger(kid.av) && kid.av < PC.avatarsOpen(kid.xp) ? kid.av : -1;
-        p = H.players[id] = { nm, ni, pk, c: 0, r: 0, n: 0, st: 0, best: 0, h: 0, code: "", qn: 0, ord: medOn() ? [] : shuffledOrder(), g: {}, sh: 0, la: null, fb: null, hk: null, hit: null, cr: 0, sa: 0, sk: 0, sc: 0, sn: 0, at: Date.now(),
-            av: kAv >= 0 ? kAv : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0))), pu: "", dbl: 0, blk: 0, ins: 0, box: 0, vs: 0, top: 0, qt: Date.now(), sm: 0, sp: 0, su: 0 };
+        p = H.players[id] = Object.assign({ nm, ni, pk }, blankPlayer(), { av: kAv >= 0 ? kAv : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0))) });
         if (ni >= 0) H.taken = (H.taken || []).concat([ni]);
         if (kid && Number.isInteger(kid.vs) && kid.vs < skOpen(p)) p.vs = kid.vs;   // the vault skin they picked last game
         p.lk = kid && Buddy.validLook(kid.lk) && kid.lk ? Buddy.cleanLook(kid.lk, lkMe(p)) : Buddy.seedLook(nm);   // their character's outfit
@@ -722,6 +726,16 @@ function setPause(on) {
     flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
 }
 
+/* ---------- more time (Eddie, Dec 14: "a way to add time to an active game") ---------- */
+const ADD_MINS = [1, 3, 5];
+function addTime(mins) {
+    if (!H || H.status !== "play" || !H.ends) return;
+    claim();
+    H.ends = +H.ends + mins * 60000; endArm = 0;
+    feed("+" + mins + (mins === 1 ? " minute" : " minutes") + " on the clock!", "start");
+    flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
+}
+
 /* ---------- step-by-step help after a miss ----------
    How it's built to work for 12-year-olds (and not get gamed):
    - A real try comes first. A wrong answer in the first few seconds of a question is a guess: it counts as a
@@ -811,6 +825,7 @@ function exitPick() {
 }
 function startExit(picked) {
     if (!H || H.status !== "done") return;
+    fuPick = null;
     claim();
     const list = (picked && picked.length ? picked : exitPick()).filter((x) => (typeof x === "string" ? bankQ(x) : H.qs[x])).slice(0, EXIT_MAX);
     const qis = list.map((x) => (typeof x === "string" ? -1 : x));   // -1: a fresh question from the standards bank (not in the game)
@@ -870,6 +885,106 @@ function exitPicker(p) {
     go.disabled = !pick.length;
     p.append(go, btn("btn ghost", "Cancel", () => set(null)));
 }
+/* ---------- follow-up game (Eddie, Dec 14): a new round in the same room, built from this game's weak spots ----------
+   Same code and the same kids: nobody joins again, and their name, character, team and vault code carry over. Coins,
+   hacks and answers start over. The questions: the ones nobody got right, the ones missed most, and the ones with the
+   fewest tries (nobody tried them, or far fewer than the rest). The teacher can take any off or add any back. */
+const FU_MIN = 3, FU_MAX = 20, FU_MISS = 0.75;
+const FU_KINDS = [["none", "Nobody got right"], ["miss", "Missed most"], ["few", "Fewest tries"]];
+let fuPick = null, fuMins = 0;
+/** Each question's kind for the follow-up ("" when the class did fine on it), in the order to take them. */
+function fuKinds() {
+    const st = (qi) => (H.qst || [])[qi] || { n: 0, ok: 0 }, inSet = H.qset || H.qs.length;
+    const qis = H.qs.map((_, qi) => qi).filter((qi) => qi < inSet || st(qi).n);   // Bronze / Silver / Gold extras only if someone got one
+    const tried = qis.map((qi) => st(qi).n).filter((n) => n), avg = tried.length ? tried.reduce((a, b) => a + b, 0) / tried.length : 0;
+    const out = { none: [], miss: [], few: [], rest: [] };
+    qis.forEach((qi) => {
+        const t = st(qi);
+        if (t.n && !t.ok) out.none.push(qi);
+        else if (t.n && t.ok / t.n < FU_MISS) out.miss.push(qi);
+        else if (!t.n || t.n <= avg / 2) out.few.push(qi);
+        else out.rest.push(qi);
+    });
+    const rate = (qi) => { const t = st(qi); return t.n ? t.ok / t.n : 1; };
+    out.none.sort((a, b) => st(b).n - st(a).n || a - b);
+    out.miss.sort((a, b) => rate(a) - rate(b) || st(b).n - st(a).n || a - b);
+    out.few.sort((a, b) => st(a).n - st(b).n || rate(a) - rate(b) || a - b);
+    out.rest.sort((a, b) => rate(a) - rate(b) || st(a).n - st(b).n || a - b);
+    return out;
+}
+const fuKindOf = (k, qi) => (k.none.includes(qi) ? "none" : k.miss.includes(qi) ? "miss" : k.few.includes(qi) ? "few" : "");
+/** The automatic pick: every question nobody got right, then the most missed, then the fewest tries, up to FU_MAX.
+    Fewer than FU_MIN: filled with the ones the class did worst on. */
+function fuAuto() {
+    const k = fuKinds(), list = k.none.concat(k.miss, k.few).slice(0, FU_MAX);
+    k.rest.forEach((qi) => { if (list.length < FU_MIN) list.push(qi); });
+    return list;
+}
+function fuPicker(p) {
+    const k = fuKinds(), pick = fuPick, st = (qi) => (H.qst || [])[qi] || { n: 0, ok: 0 };
+    const set = (list) => { fuPick = list; panelSig = ""; drawLivePanel(true); };
+    p.append(hd("Follow-up game"));
+    p.append(el("p", "gpnote", "Same room and the same kids. Nobody joins again. Coins and hacks start over, and only these questions come up."));
+    const chips = el("div", "gpbtns vrexpbar vrfuchips");
+    FU_KINDS.forEach(([kk, label]) => {
+        const all = k[kk], on = all.length && all.every((qi) => pick.includes(qi));
+        const b = btn("vpchip vrfuchip" + (on ? " on" : ""), label + " · " + all.length, () => set(on ? pick.filter((qi) => !all.includes(qi)) : pick.concat(all.filter((qi) => !pick.includes(qi))).slice(0, FU_MAX)));
+        b.disabled = !all.length; b.setAttribute("aria-pressed", String(!!on)); b.title = on ? "Take these off" : "Add all of these"; chips.append(b);
+    });
+    p.append(chips);
+    const top = el("div", "gpbtns vrexpbar");
+    top.append(btn("btn ghost", "Pick for me", () => set(fuAuto())), btn("btn ghost", "Clear", () => set([])));
+    p.append(top);
+    const groups = FU_KINDS.map(([kk, label]) => [kk, label, k[kk]]).concat([["rest", "The class did well on these", k.rest]]);
+    groups.forEach(([kk, label, list]) => {
+        if (!list.length) return;
+        const chosen = list.filter((qi) => pick.includes(qi)).length;
+        const g = el("details", "vrexpg vrfug " + kk); g.dataset.id = "fu:" + kk; if (kk !== "rest" || chosen) g.open = true;
+        const sm = el("summary"); sm.append(el("b", null, label), el("small", null, list.length + (list.length === 1 ? " question" : " questions") + (chosen ? " · " + chosen + " picked" : "")));
+        g.append(sm);
+        list.forEach((qi) => {
+            const t = st(qi), on = pick.includes(qi), full = !on && pick.length >= FU_MAX;
+            const b = btn("vrexpq" + (on ? " on" : "") + (!t.n ? " new" : ""), null, () => set(on ? pick.filter((x) => x !== qi) : pick.concat([qi])));
+            b.dataset.id = "fq" + qi; b.disabled = full; b.setAttribute("aria-pressed", String(on));
+            b.append(el("i", "vrexpbox", on ? "✓" : ""), mathEl("span", "vrexpt", H.qs[qi].q), el("small", null, (t.n ? t.ok + " of " + t.n + " right" : "Nobody tried it") + (H.qs[qi].c ? " · " + H.qs[qi].c : "")));
+            g.append(b);
+        });
+        p.append(g);
+    });
+    // Length: the clock for the follow-up round
+    const lens = el("div", "gpbtns vrexpbar vrfulen"); lens.append(el("small", "vrlab", "Clock"));
+    const lenList = [3, 5, 8, 10]; if (fuMins && !lenList.includes(fuMins)) lenList.push(fuMins);
+    lenList.sort((a, b) => a - b).map((m) => [m, m + " min"]).concat([[0, "No clock"]]).forEach(([m, label]) => { const b = btn("vpchip" + (fuMins === m ? " on" : ""), label, () => { fuMins = m; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(fuMins === m)); lens.append(b); });
+    p.append(lens);
+    if (!H.saved && H.opts.save) p.append(el("p", "gpnote", "This game isn't saved to Class Data yet. It saves first, then the follow-up starts."));
+    else if (!H.saved) p.append(el("p", "gpnote", "This game's report goes away when the follow-up starts (Class Data saving is off)."));
+    const n = pick.length, go = btn("btn go vrbig", busy === "follow" ? "Starting…" : n >= FU_MIN ? "Start the follow-up (" + n + " questions)" : "Pick at least " + FU_MIN + " questions", () => startFollowUp(pick, fuMins));
+    go.disabled = n < FU_MIN || !!busy;
+    p.append(go, btn("btn ghost", "Cancel", () => set(null)));
+}
+async function startFollowUp(list, mins) {
+    if (!H || H.status !== "done" || busy) return;
+    const pick = [...new Set(list)].filter((qi) => H.qs[qi]).slice(0, FU_MAX); if (pick.length < FU_MIN) return;
+    claim(); busy = "follow"; panelSig = ""; drawLivePanel(true);
+    try {
+        if (!H.saved && H.opts.save) await saveResults();
+        busy = "follow";
+        if (H.saved) await saveProgress();   // send-backs and exit tickets after the game go on its effort record first
+        const qs = pick.map((qi) => Object.assign({}, H.qs[qi]));
+        if (H.opts.med) await medPools(qs);   // Bronze / Silver / Gold: fill the levels from the bank, as Open the room does
+        const keep = ["nm", "ni", "pk", "av", "lk", "vs", "top", "tm", "code", "sc", "sa", "sk", "sn", "plk", "gr", "bsp", "bkr", "at"];
+        const base = String(H.title || "Review").replace(/^Follow-up( \d+)?: /, ""), round = (+H.fu || 0) + 1;
+        Object.assign(H, { status: "lobby", title: "Follow-up" + (round > 1 ? " " + round : "") + ": " + base, fu: round, qs, qset: pick.length, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })),
+            opts: Object.assign({}, H.opts, { mins }), paused: 0, exit: null, redo: null, redos: [], rdl: [], review: null, rvl: null, show: null, ends: 0, t0: 0, bonus: 0, lock: 0,
+            tr: 0, goalHit: 0, dj: null, feed: [], heat: { on: false, names: !!(H.heat && H.heat.names) }, rid: "", saved: false, pfSaved: false, pfBusy: false });
+        Object.keys(H.players).forEach((id) => { const o = H.players[id], np = blankPlayer(); keep.forEach((x) => { if (o[x] !== undefined) np[x] = o[x]; }); H.players[id] = np; });
+        WK.clear(); exPick = null; fuPick = null; dtab = "report"; tab = "players"; peek = ""; endArm = 0;
+        feed("Follow-up round: " + qs.length + " questions", "start");
+        flush(everyone()); saveSoon(true);
+    } catch (e) { note = "Could not start the follow-up (" + ((e && e.code) || (e && e.message) || "connection") + ")."; }
+    busy = ""; panelSig = ""; rev++; A.redraw(); drawLivePanel(true);
+}
+
 /* Phase 2 (Dec 1): fresh questions from the standards bank (data/stdbank), for a standard the game didn't cover or
    questions the class hasn't seen. Picked as "b:<bank id>". The bank's text is turned into a game question the way the
    Question Maker does it (js/maker.js fromBank). */
@@ -1932,6 +2047,12 @@ function buildPanel(p) {
         const bon = ctlBtn("vrbonusbtn" + (bonusOn() ? " on" : ""), "⚡", bonusOn() ? "Bonus · " + Math.ceil((H.bonus - Date.now()) / 1000) + " s" : "Bonus round", startBonus); bon.id = "liveBonusBtn"; bon.disabled = bonusOn(); bon.title = "2× coins for 60 seconds";
         const end = ctlBtn("vrendbtn" + (endArm ? " armed" : ""), "■", endArm ? "Tap again to end" : "End the game", () => { if (endArm) endGame(); else { endArm = Date.now(); panelSig = ""; drawLivePanel(true); } }); end.title = endArm ? "Ends the game for everyone" : "Tap twice to end the game";
         ctl.append(pz, bon, end); p.append(ctl);
+        // Dec 14 (Eddie): more time on a running clock. Students' clocks and the board follow at once.
+        if (H.ends && !(H.exit && !H.exit.done) && !(H.redo && !H.redo.done)) {
+            const tr = el("div", "vrctl2 vraddt");
+            ADD_MINS.forEach((m) => { const b = ctlBtn("vraddbtn", "+" + m, m === 1 ? "1 more min" : m + " more min", () => addTime(m)); b.title = "Add " + m + (m === 1 ? " minute" : " minutes") + " to the clock"; b.setAttribute("aria-label", "Add " + m + (m === 1 ? " minute" : " minutes")); tr.append(b); });
+            p.append(tr);
+        }
         const need = needsYou();
         const tabs = el("div", "vrtabs vrtabs5");
         [["players", "Players"], ["answers", "Answers"], ["work", "Work"], ["heat", "Heat"], ["tools", "Tools"]].forEach(([k, label]) => {
@@ -1955,6 +2076,7 @@ function buildPanel(p) {
         const ls = liveStats();
         hero(p, "done", "Game over", { title: H.title || "Vault Raid", small: true, stats: [[ls.pct, "class right"], [ls.ans, "answers"], [ls.n, "players"]] });
         if (exPick) { exitPicker(p); return; }
+        if (fuPick) { fuPicker(p); return; }
         nextSteps(p);
         const tabs = el("div", "vrtabs"); [["report", "Report"], ["answers", "Answers"], ["players", "Standings"]].forEach(([k, label]) => { const b = btn("btn " + (dtab === k ? "go" : "ghost"), label, () => { dtab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(dtab === k)); tabs.append(b); });
         p.append(tabs);
@@ -1999,7 +2121,8 @@ function nextSteps(p) {
     }
     const list = missedList(), acts = el("div", "vracts");
     if (list.length) acts.append(actBtn("pri vrgoover", "↺", "Go over the missed questions · " + list.length, "On the board, then send them back for coins", () => review(list[0].qi)));
-    if (Object.keys(H.players).length) acts.append(actBtn("vrexitbtn", "✎", H.exit && H.exit.done ? "Another exit ticket" : "Exit ticket", "Pick 1 to " + EXIT_MAX + " questions by standard, no coins", () => { exPick = exitPick(); panelSig = ""; drawLivePanel(true); }));
+    if (Object.keys(H.players).length) acts.append(actBtn("vrexitbtn", "✎", H.exit && H.exit.done ? "Another exit ticket" : "Exit ticket", "Pick 1 to " + EXIT_MAX + " questions by standard, no coins", () => { exPick = exitPick(); fuPick = null; panelSig = ""; drawLivePanel(true); }));
+    if (Object.keys(H.players).length && H.qs.length >= FU_MIN) acts.append(actBtn("vrfubtn", "⟳", H.fu ? "Another follow-up game" : "Follow-up game", "Same kids, same code: nobody got right, missed most, fewest tries", () => { fuPick = fuAuto(); fuMins = H.opts.mins ? Math.min(10, +H.opts.mins) : 0; panelSig = ""; drawLivePanel(true); }));
     if (acts.childNodes.length) p.append(acts);
 }
 /** After the game: the top 3, the most-missed questions with the wrong answers we saw, and everyone's percent right. */
