@@ -30,6 +30,7 @@ RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kep
 import { answerBox } from "./answerBox.js?v=11";
 import { createStudentPad } from "./studentPad.js?v=8";
 import * as W from "./padWork.js?v=3";
+import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
 import { calcBox } from "./stuCalc.js?v=1";
 import * as AC from "./accom.js?v=1";
 import * as CY from "./carry.js?v=1";   // Dec 11: what she did on her other Chromebooks   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
@@ -763,6 +764,18 @@ function exampleBox(sk) {
     return b;
 }
 function log(entry) { ST.me.lg = (ST.me.lg || []).concat([Object.assign({ at: Date.now() }, entry)]).slice(-C.MAX_LOG); }
+/** Dec 14 ("Check this kid" flags, js/guessFlags.js, teacher's page only): the question's length in words, which choice was
+    picked out of how many shown, what was on the pad ("marks.scribbles.strokes") and whether work was required. Nothing
+    here changes a score or what the student sees. */
+function signsOf(it, y, padIsThis) {
+    const out = {}; if (!it) return out;
+    out.wd = Math.min(999, GF.wordsIn(it.q));
+    const ch = it.ch && it.ch.length >= 2 ? it.ch : null, pc = ch ? GF.choiceAt(y, ch) : -1;
+    if (pc >= 0) { out.pc = pc; out.nc = ch.length; }
+    if (padIsThis) { try { const k = pad.ink(), w = GF.inkCode(W.inkStats(k.strokes, k.texts)); if (w) out.w = w; } catch (e) { /* no pad numbers */ } }
+    if (workOn()) out.nw = 1;
+    return out;
+}
 function check(sk, i, it) {
     if (!box) return; const r = box.read(); if (r.err) { ST.err = r.err; draw(); return; }
     const y = String(r.t || "").trim(); if (!y) { ST.err = "Type an answer first."; draw(); return; }
@@ -777,7 +790,7 @@ function check(sk, i, it) {
     const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0, wasBack = sbWaiting(sk);
     pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i)); drClearBox(W.keyOf(sk.kid, i));
     // wr / wm: lines and marks of work on the pad when they checked; wv: let through on one line (the safety valve)
-    log(Object.assign({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) }, wk ? { wr: wk.rows, wm: wk.marks } : {}, wk && wk.valve ? { wv: 1 } : {}));
+    log(Object.assign({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) }, wk ? { wr: wk.rows, wm: wk.marks } : {}, wk && wk.valve ? { wv: 1 } : {}, signsOf(it, y, true)));
     ST.shownAt = Date.now();
     const after = stateOf(sk);
     ST.clear = true;   // a checked answer doesn't come back in the box
@@ -988,6 +1001,9 @@ function testCard() {
     // Dec 11: 3 choices (accommodation): the wrong choices the teacher's page picked for this student are taken away
     let it = view[k].it; const drop = accOn("c3") && ST.acc.drop ? ST.acc.drop[k] : null;
     if (it && Array.isArray(drop) && drop.length && it.ch && it.ch.length > 2) { const ch = it.ch.filter((t) => !drop.includes(String(t))); if (ch.length >= 2) it = Object.assign({}, it, { ch }); }
+    // Dec 14 ("Check this kid" flags): how long each question has been on screen, and the question as shown (choices taken
+    // away by an accommodation stay away), for keep() below
+    { const now = Date.now(); ST.qSec = ST.qSec || {}; if (!ST.vis || ST.vis.k !== k) { if (ST.vis) ST.qSec[ST.vis.k] = (ST.qSec[ST.vis.k] || 0) + (now - ST.vis.at); ST.vis = { k, at: now }; } ST.shownIt = { k, it }; }
     const f = frame("dtest" + (accOn("bt") ? " dbig" : "") + (accOn("ra") ? " dra" : "")), c = f.c;
     titled(f.bar);
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
@@ -1029,7 +1045,13 @@ function keep(k, i, loud) {
     if (dirtyWork) saveWork(wk);
     if ((cur && cur.y) === y || (!cur && !y)) { if (y) drClearBox(wk); return true; }
     if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
-    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: { i, y, at: Date.now() } }); ST.err = ""; save(k); drClearBox(wk); return true;
+    // Dec 14 ("Check this kid" flags, teacher's page only): s, seconds this question was on screen before its first answer;
+    // qc, answers changed again within a few seconds; plus signsOf (words, choice picked, pad numbers)
+    const now = Date.now(), onMs = ((ST.qSec || {})[k] || 0) + (ST.vis && ST.vis.k === k ? now - ST.vis.at : 0);
+    const s = cur && cur.s != null ? cur.s : Math.min(900, Math.round(onMs / 1000));
+    const qc = (+(cur && cur.qc) || 0) + (cur && cur.y && cur.y !== y && now - (+cur.at || 0) < GF.RULES.flipMs ? 1 : 0);
+    const sh = ST.shownIt && ST.shownIt.k === k ? ST.shownIt.it : null;
+    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: Object.assign({ i, y, at: now, s }, qc ? { qc } : {}, signsOf(sh, y, padKey === wk)) }); ST.err = ""; save(k); drClearBox(wk); return true;
 }
 function turnIn(k, i) {
     if (!keep(k, i, "turn")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too, and a half-filled box stops it
