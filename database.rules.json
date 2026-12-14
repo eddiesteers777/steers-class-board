@@ -45,6 +45,8 @@
               "n": { ".validate": "newData.isNumber()" },
               "q": { ".validate": "newData.isNumber()" },
               "t": { ".validate": "newData.isString() && newData.val().length <= 80" },
+              "w": { ".validate": "newData.isString() && newData.val().length <= 11" },
+              "sv": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 900" },
               "$x": { ".validate": false }
             },
             "k": {

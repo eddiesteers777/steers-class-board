@@ -22,6 +22,8 @@ import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
+import { inkStats } from "./padWork.js?v=3";
+import { inkCode } from "./guessFlags.js?v=1";   // Dec 14: what was on the pad, as three numbers, for the teacher's "Check this kid" flags
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
@@ -247,6 +249,10 @@ function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRo
 function send(data) {
     if (data && data.a) { ST.sentN = +data.a.n; ST.nkMsg = null; }
     return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {
+        // Dec 14: the pad numbers (a.w) and seconds on screen (a.sv) are new. Should the room's rules not take them yet, send the answer without them.
+        if (data && data.a && (data.a.w != null || data.a.sv != null)) { if ((e && e.code) === "permission-denied" || /PERMISSION/i.test(String(e && e.message))) ST.noInk = true; const a = Object.assign({}, data.a); delete a.w; delete a.sv; return send(Object.assign({}, data, { a })); }
+        throw e;
+    }).catch((e) => {
         ST.busy = false; ST.sentQ = -1; ST.sentK = 0;
         ST.err = (e && e.code) === "permission-denied" ? "The game isn't taking answers right now." : "That didn't send. Check the Wi-Fi and try again.";
         draw();
@@ -407,6 +413,10 @@ const pad = (() => {
         dirty: () => dirty, sent() { dirty = false; sentAt = Date.now(); }, sentAt: () => sentAt, has: () => strokes.length > 0,
         /** Real work on the pad: pen strokes (not eraser) adding up to more than a quick tap, or math typed in a text box. */
         shown() { return this.len() >= 60; },
+        /** Dec 14: the pad as three numbers (real marks, scribbles, strokes) for the teacher's "Check this kid" flags (js/guessFlags.js). */
+        inkCode() {
+            try { return inkCode(inkStats(strokes.filter((s) => !s.e && !s.h && !s.ring && Array.isArray(s.p)).map((s) => s.p), (mp ? mp.items() : items).filter((it) => it.k === "text").map((it) => String(it.txt || "")))); } catch (e) { return ""; }
+        },
         /** How much work is on the pad: pen length in pad units, plus 40 for each character typed in a text box. */
         len() {
             let len = 0;
@@ -1111,6 +1121,7 @@ function questionView(card) {
     if (!q && m.mdp && m.mdp.length && !ex && !m.redo) return medalView(card, m);
     if (!q) { card.classList.add("wide"); card.append(el("p", "plead", "Getting your question…")); return; }
     ST.sentM = 0;   // the question came: the next medal pick starts fresh
+    if (!ST.qShown || ST.qShown.n !== q.n) ST.qShown = { n: q.n, at: Date.now() };   // Dec 14: when this question first showed here (a.sv, for the teacher's Check flags)
     // The question and answer sit in a slim card on top; the work pad takes the rest of the screen.
     card.classList.add("qview"); document.body.classList.add("qmode");
     const need = !!(ST.room && ST.room.work);
@@ -1154,7 +1165,8 @@ function questionView(card) {
         if (sf && need && pad.len() - (+ST.stepInk || 0) < 40) { ST.err = (sf.sp || []).length ? "Use the step: add new work on your pad, then submit." : "Change something in your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (ST.sentQ === q.n || go.disabled) return;
         ST.sentQ = q.n; ST.err = ""; go.disabled = true; go.textContent = "Checking…";
-        const img = pad.image(); pad.sent(); send({ a: { n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, img, iq: q.n, it: Date.now() });
+        const img = pad.image(), w = ST.noInk ? "" : pad.inkCode(), sv = ST.qShown && ST.qShown.n === q.n ? Math.max(0, Math.min(900, Math.round((Date.now() - ST.qShown.at) / 1000))) : 900;   // not known: counted as slow, never as rushed
+        pad.sent(); send(Object.assign({ a: Object.assign({ n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, w ? { w, sv } : {}) }, { img, iq: q.n, it: Date.now() }));
         setTimeout(() => { if (ST.sentQ === q.n && ST.view === "q") { ST.sentQ = -1; ST.err = "Your teacher's screen didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
     f.append(box.el, go); right.append(f);

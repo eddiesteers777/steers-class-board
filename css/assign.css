@@ -1185,3 +1185,9 @@ html[data-mode="dark"] .asQsSeg button.on{background:#F2B33D;color:#1B1400}
 .asCf:not(.sxh .asCf) .asCfBtn{color:rgb(var(--s-rgb,8,27,69));background:#fff;border-color:rgba(var(--s-rgb,8,27,69),.15)}
 @media (max-width:700px){.asCfBtn{min-height:46px;padding:5px 10px;gap:8px}.asCfBtn .asCfIco{display:none}.asCfBtnT b{max-width:130px;font-size:.95rem}}
 @media print{.asCf{display:none}}
+/* Dec 14: "Check this kid" flags (js/guessFlags.js), never in Classroom view */
+.asFlag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#FFF4DA;color:#7A4B00;border:1px solid #F2B33D;font-size:.72rem;font-weight:700;line-height:1.5;cursor:help}
+.spCheck{margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(242,179,61,.16);border:1px solid rgba(242,179,61,.5);color:#ffe7b3;max-width:560px}
+.spCheck b{display:block;font-size:.85rem;color:#ffd88a}
+.spCheck ul{margin:4px 0;padding-left:18px;font-size:.8rem;line-height:1.45;color:#f3f6fd}
+.spCheck small{display:block;font-size:.72rem;color:#c9d3ea}
