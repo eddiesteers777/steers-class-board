@@ -128,6 +128,16 @@ check(kRow && kRow.tag === "Answer" && pRow && pRow.tag === "Ben picked" && kRow
 // Phase 2: the work preview, and its replay on top of the panel
 await t.waitForSelector(D + " .spDetail .spWork img", { timeout: 8000 }).catch(() => {});
 check(!!(await t.$(D + " .spDetail .spWork img")), "Ben's work shows as a picture on Q1");
+// Dec 14 (Eddie: the panel "blinks constantly"): answers coming in from the class redraw the panel; its open animation
+// must not play again and Ben's work picture must stay the same element (a new one painted blank for a moment)
+{ await t.waitForTimeout(400);
+  await t.evaluate(() => { window.__an = 0; document.querySelector(".spDlg").addEventListener("animationstart", () => window.__an++, true); });
+  const im = await t.evaluateHandle(() => document.querySelector(".spDlg .spWork img")), cal = P.find((x) => x.data.nm === "Cal T.").id;
+  for (let j = 0; j < 5; j++) { await fetch(EMU + "/asg/" + acode + "/p/" + cal + "?updateMask.fieldPaths=hb", { method: "PATCH", headers: H, body: JSON.stringify({ fields: { hb: { integerValue: String(Date.now()) } } }) }); await t.waitForTimeout(700); }
+  await t.click(D + " .spRi >> nth=1"); await t.waitForTimeout(300); await t.click(D + " .spRi >> nth=0"); await t.waitForTimeout(300);
+  const an = await t.evaluate(() => window.__an);
+  check(an === 0, "no blink: 5 class updates and 2 question taps replay no animation (" + an + ")");
+  check(await t.evaluate((e) => e.isConnected, im), "Ben's work picture is the same element after the redraws"); }
 await t.click(D + " .spDetail .spWork"); await t.waitForSelector("#prev[open] .asRpCv", { timeout: 5000 }).catch(() => {});
 check(!!(await t.$("#prev[open] .asRpCv")), "tapping it plays his work back");
 await t.screenshot({ path: OUT + "/panel-replay.png" });

@@ -49,7 +49,7 @@ const MARK = { ok: "✓", mid: "½", no: "✗", blank: "–" };
 /** api: the results page's own pieces (S, C, V, el, btn, ico, mathEl, pointsBox, countIt, workThumb, workLoading, draw, fmtWhen, stdText, sameAnswer, ...). */
 export function mountPanel(api) {
     const { S, C, el, btn, ico, mathEl } = api;
-    let dlg = null, ctx = null, keep = {};
+    let dlg = null, ctx = null, keep = {}, inT = 0;   // inT: the open animation plays once (Dec 14), not on each redraw
     const ensure = () => {
         if (dlg) return dlg;
         dlg = document.createElement("dialog"); dlg.className = "spDlg"; dlg.setAttribute("aria-label", "Student's test");
@@ -74,7 +74,7 @@ export function mountPanel(api) {
         const r = S.open && d.type ? rows.find((x) => x.key === S.open) : null;
         if (!r) { ctx = null; if (dlg && dlg.open) dlg.close(); return; }
         ctx = { d, rows, info: info || {} }; ensure(); render();
-        if (!dlg.open) { dlg.showModal(); const c = dlg.querySelector(".spRi.on, .spClose"); if (c) c.focus({ preventScroll: true }); }
+        if (!dlg.open) { dlg.classList.add("spIn"); clearTimeout(inT); inT = setTimeout(() => dlg.classList.remove("spIn"), 250); dlg.showModal(); const c = dlg.querySelector(".spRi.on, .spClose"); if (c) c.focus({ preventScroll: true }); }
     }
     const has = (a) => !!(dlg && dlg.open && a && dlg.contains(a));
 
