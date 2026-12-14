@@ -126,7 +126,7 @@ export async function mountAssign() {
        in 8 seconds, the page sends what it would have sent before. */
     const KM = { rel: D.relSig, man: D.manSig, fix: D.fixSig, priv: D.privSig, cy: D.cySig, doc: D.docSig };
     const sentMap = (kind, id) => { const M = KM[kind]; let m = M.get(id); if (!m) { m = new Map(); M.set(id, m); } return m; };
-    const sentLoad = new Map(), sentDone = new Set(), sentDrop = new Map(), sentT = new Map();
+    const sentLoad = new Map(), sentDone = new Set(), sentDrop = new Map(), sentT = new Map(), sentT0 = Date.now();
     function sentReady(id) {
         if (demo || !id) return Promise.resolve();
         if (!sentLoad.has(id)) sentLoad.set(id, new Promise((res) => {
@@ -142,8 +142,9 @@ export async function mountAssign() {
         }));
         return sentLoad.get(id);
     }
-    /** Keep the fingerprints: once in 30 seconds at most (so it adds little), and when the page goes to the background. */
-    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), 30000)); }
+    /** Keep the fingerprints: in the page's first 2 minutes, 2 seconds after a send (what opening the page sent is kept
+        before a quick refresh); after that once in 30 seconds at most (so it adds little); and when the page goes to the background. */
+    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), Date.now() - sentT0 < 120000 ? 2000 : 30000)); }
     function sentFlush(id) {
         clearTimeout(sentT.get(id)); sentT.delete(id);
         sentReady(id).then(() => {

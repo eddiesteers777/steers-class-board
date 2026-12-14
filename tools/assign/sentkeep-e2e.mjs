@@ -122,12 +122,12 @@ check(moved.length === 0, "a reload saves nothing again: " + watchList.length + 
 
 // Ben's points set on another device: after a reload only Ben's result is sent
 check(await patchDef(["ov"], { ov: { mapValue: { fields: { "5th|#1": { mapValue: { fields: { "0": { integerValue: "5" } } } } } } } }), "5 points for Ben's Q1 saved from another device");
-const b0 = await Promise.all(NAMES.map((n) => ut(rPath(n))));
+const b0 = await Promise.all(NAMES.map((n) => ut(rPath(n)))), benWas = await get(rPath("Ben S."));
 await reload();
 const b1 = await until(async () => { const u = await Promise.all(NAMES.map((n) => ut(rPath(n)))); return u[1] !== b0[1] ? u : null; }, 20000);
 check(!!b1 && b1[0] === b0[0] && b1[2] === b0[2], "only Ben's result was sent again (Ava's and Cal's stay the same)");
 const benR = await get(rPath("Ben S."));
-check(benR && /20|100/.test(JSON.stringify(benR)), "Ben's result has his new score — " + JSON.stringify(benR).slice(0, 160));
+check(benWas && benR && benWas.pts === 10 && benR.pts === 15 && benR.bx === 5 && benR.of === 20, "Ben's result has his new score: 10 → 15 points, + 5 bonus = 20 of 20 — " + JSON.stringify({ was: benWas && benWas.pts, now: benR && benR.pts, bx: benR && benR.bx, of: benR && benR.of }));
 
 // Hide results takes them back; showing them again sends all 3 again, even right after a reload
 await t.click(".asCard:has-text('" + def.title + "')").catch(() => {}); await t.waitForTimeout(1500);
