@@ -37,7 +37,7 @@ import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name pic
 import { ico } from "./asgIcons.js?v=2";
 import * as AC from "./accom.js?v=1";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
-import { mountPanel } from "./asgPanel.js?v=3";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
+import { mountPanel } from "./asgPanel.js?v=4";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
 const $ = (id) => document.getElementById(id);
@@ -1994,7 +1994,7 @@ export async function mountAssign() {
     }
     /** Dec 11 (panel Phase 2): the student's work as a picture (the final pad, cropped to the ink); a tap plays it back.
         Pictures are kept per piece of work so a redraw doesn't paint them again. */
-    const thumbs = new Map();
+    const thumbs = new Map(), thumbImg = new Map();
     function workThumb(d, r, key, title, ok, tries) {
         if (!d.code) return null;
         const w = workOf(d, r), e = w && w[key]; if (!e || !e.o || !e.o.length) return null;
@@ -2003,7 +2003,8 @@ export async function mountAssign() {
         if (url === undefined) { let cv = null; try { cv = workCanvas(W.decode(e.o)); } catch (er) { cv = null; } url = cv ? cv.toDataURL("image/png") : ""; thumbs.set(tag, url); if (thumbs.size > 300) thumbs.delete(thumbs.keys().next().value); }
         const b = btn("spWork", null, (ev) => { ev.stopPropagation(); replay(d, r, key, e, title, ok, tries); });
         b.title = "Play back " + (S.anon ? "the student" : String(r.nm).split(" ")[0]) + "’s work"; b.setAttribute("aria-label", b.title);
-        if (url) { const im = el("img"); im.src = url; im.alt = ""; b.append(im); } else b.append(el("span", "spWorkE", "Only erased marks"));
+        // Dec 14: the same picture element each redraw. A new one painted blank for a moment (the panel blinked as answers came in).
+        if (url) { let im = thumbImg.get(tag); if (!im) { im = el("img"); im.src = url; im.alt = ""; thumbImg.set(tag, im); if (thumbImg.size > 300) thumbImg.delete(thumbImg.keys().next().value); } b.append(im); } else b.append(el("span", "spWorkE", "Only erased marks"));
         const cap = el("span", "spWorkC"); cap.append(ico("live", 15), document.createTextNode(" Watch work")); b.append(cap);
         return b;
     }
