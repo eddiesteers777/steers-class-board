@@ -1325,3 +1325,14 @@ div.gpset{cursor:default}
 .vrpanel .vrfoot .btn{background:transparent;border-color:rgba(255,122,133,.4);color:#FFA3AB}
 .vrpanel .vrfoot .btn:hover:not(:disabled){background:rgba(255,122,133,.12)}
 @media (prefers-reduced-motion:reduce){.vrpanel .vrtbar i,.vrpanel input.vrsw{transition:none}}
+/* Dec 14: more time on a running clock, and the follow-up game picker */
+.vrpanel .vraddt{margin-top:6px}
+.vrpanel .vrcb.vraddbtn{min-height:48px}
+.vrpanel .vrcb.vraddbtn .vrci{color:var(--gp-amb);font-style:normal;font-weight:800;font-size:1.05rem}
+.vrpanel .vrfubtn .vrai{background:rgba(242,179,61,.18);color:var(--gp-amb)}
+.vrpanel .vrfuchips{margin:2px 0 4px}
+.vrpanel .vrfuchip:disabled{opacity:.45;cursor:default}
+.vrpanel .vrfulen{align-items:center;margin-top:8px}
+.vrpanel .vrfulen .vrlab{margin-right:4px}
+.vrpanel .vrfug.none summary b{color:#E5484D}
+.vrpanel .vrfug.miss summary b{color:#C77D00}
