@@ -12,7 +12,7 @@ import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
 import { MY_CLASSES } from "./myStandards.js?v=2";
 import { toLoginIfSignedOut } from "./signedOut.js?v=1";
 import { SCHOOL_YEAR, addDays, today, weekday, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
-import { timelineNext, lanesFor } from "./timelineCore.js?v=3";
+import { timelineNext, lanesFor, unitOf } from "./timelineCore.js?v=3";
 import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=59";
 import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
 import { openBankPicker, bankFor } from "./bankPick.js?v=6";
@@ -85,20 +85,36 @@ function suggest(cls) {
     const unit = (n.current && n.current.unit) || (n.next[0] && n.next[0].unit);
     return { codes, unit: unit ? n.unitWord + " " + unit.id + ": " + unit.name : "", options: [...new Set([...n.teaching, ...n.next.slice(0, 8).map((x) => x.code)])] };
 }
+/* Dec 14: the topic follows the standards picked. A new week used to take its topic from the Timeline's next unit, and picking
+   other standards never changed it (Week 8: 8.16 and 8.17 under "Topic 7: Transformations"). unitLabel is the course's own unit
+   that holds most of the picked standards; a topic the teacher typed is never replaced. */
+const unitName = (cls, u) => ((STANDARDS[cls] && STANDARDS[cls].unitWord) || "Unit") + " " + u.id + ": " + u.name;
+function unitLabel(cls, codes) {
+    const C = STANDARDS[cls]; if (!C || !C.units || !codes || !codes.length) return "";
+    // most picked standards wins; on a tie, the unit of the standard listed first
+    const first = (u) => { const i = codes.findIndex((x) => u.standards.some((y) => y.code === x)); return i < 0 ? 1e9 : i; };
+    let best = null, most = 0;
+    C.units.forEach((u) => { const n = codes.filter((x) => u.standards.some((y) => y.code === x)).length; if (n > most || (n && n === most && first(u) < first(best))) { best = u; most = n; } });
+    if (!best) best = unitOf(cls, codes[0]);
+    return best ? unitName(cls, best) : "";
+}
+// A topic the page filled in (empty, or one of the course's unit names) may follow the standards; anything else is the teacher's own words.
+const autoTopic = (cls, t) => { const v = String(t || "").trim(); return !v || ((STANDARDS[cls] && STANDARDS[cls].units) || []).some((u) => unitName(cls, u) === v); };
+function setStandards(c, cls, codes) { c.standards = codes; if (autoTopic(cls, c.topic)) { const u = unitLabel(cls, codes); if (u) c.topic = u; } }
 function pattern(day, assess, off) {
     if (off) return "No school";
     if (assess.kind !== "none" && DK[day] === assess.day) return assess.kind === "test" ? "Test" : "Quiz";
     return ["Guided notes", "Speed dating", "Practice + study guide", "Practice", "Review"][day];
 }
 function freshPlan(m) {
-    const { n, q } = weekNumber(m), id = weekIdFor(n, q), focus = (planner.weeks && planner.weeks[m]) || {};
+    const { n, q } = weekNumber(m), id = weekIdFor(n, q), wk = (planner.weeks && planner.weeks[m]) || {}, focus = wk.c || wk;   // the year planner keeps each week's focus per class under c
     const days = DAYS.map((name, i) => { const d = addDays(m, i), ev = eventsOn(d).filter((e) => e.kind !== "note"); return { date: d, school: isSchoolDay(d), event: ev.map((e) => e.text).join(" · "), type: "" }; });
     const classes = {};
     CLASSES.forEach(([cls]) => {
-        const s = suggest(cls), assess = { kind: "quiz", day: "Thu", teacherWrites: false };
+        const s = suggest(cls), assess = { kind: "quiz", day: "Thu", teacherWrites: false }, codes = s.codes.slice(0, 3);
         if (!days[3].school) assess.day = DK[days.map((d) => d.school).lastIndexOf(true)] || "Thu";
         classes[cls] = {
-            topic: focus[cls] || s.unit, standards: s.codes.slice(0, 3), assess,
+            topic: focus[cls] || unitLabel(cls, codes) || s.unit, standards: codes, assess,
             activity: { day: "Tue", type: "Speed dating" },
             plans: days.map((d, i) => pattern(i, assess, !d.school)), homework: HOMEWORK[cls] || "", notes: ""
         };
@@ -416,10 +432,18 @@ function drawClass(cls, label, periods) {
     const c = plan.classes[cls], card = el("section", "pw-class wp-c"), s = suggest(cls);
     const head = el("div", "wp-ch"); head.appendChild(el("h2", null, label)); head.appendChild(el("small", null, periods.join(", ") + (periods.length === 1 ? " period" : " periods"))); card.appendChild(head);
     const tp = input(c.topic, (v) => { c.topic = v; }, "Topic this week"); tp.classList.add("wp-topic"); tp.setAttribute("aria-label", label + " topic this week");
-    if (s.unit && s.unit !== c.topic) tp.title = "Next up on your Standards Timeline: " + s.unit;
+    const fit = unitLabel(cls, c.standards);
+    if (fit && fit !== c.topic) tp.title = "Your standards are in " + fit;
+    else if (!c.standards.length && s.unit && s.unit !== c.topic) tp.title = "Next up on your Standards Timeline: " + s.unit;
     card.appendChild(tp);
+    // Dec 14: when the topic doesn't match the standards picked, say which unit they are in, one tap to use it.
+    if (fit && c.topic && fit !== c.topic) {
+        const nt = el("p", "wp-tlnote"); nt.append("Your standards are in " + fit + ". ");
+        const use = btn("wp-tluse", "Use it", () => { c.topic = fit; touch(); drawClasses(); }, "Use " + fit + " as the topic"); nt.append(use);
+        card.appendChild(nt);
+    }
     // Dec 6 audit: the topic (from your plan) and the Timeline's next unit can differ when the Timeline isn't marked as you go. Say so.
-    if (s.unit && c.topic && s.unit !== c.topic) {
+    else if (!c.standards.length && s.unit && c.topic && s.unit !== c.topic) {
         const nt = el("p", "wp-tlnote"); nt.append("Standards Timeline says next: " + s.unit + ". ");
         const use = btn("wp-tluse", "Use it", () => { c.topic = s.unit; touch(); drawClasses(); }, "Use " + s.unit + " as the topic"); nt.append(use);
         const why = el("small", null, " They differ when the Timeline isn't marked as you teach."); nt.append(why); card.appendChild(nt);
@@ -429,7 +453,7 @@ function drawClass(cls, label, periods) {
     const sw = el("div", "wp-sec"); sw.appendChild(el("span", "wp-lab", "Standards"));
     const chips = el("div", "wp-chips");
     [...new Set([...s.options.slice(0, 5), ...c.standards])].forEach((code) => {
-        const st = stdOf(cls, code), b = chip(code, c.standards.includes(code), () => { c.standards = c.standards.includes(code) ? c.standards.filter((x) => x !== code) : [...c.standards, code]; touch(); drawClasses(); }, "", st && st.critical ? "star" : "");
+        const st = stdOf(cls, code), b = chip(code, c.standards.includes(code), () => { setStandards(c, cls, c.standards.includes(code) ? c.standards.filter((x) => x !== code) : [...c.standards, code]); touch(); drawClasses(); }, "", st && st.critical ? "star" : "");
         b.dataset.code = code; if (st) b.title = st.text; chips.appendChild(b);
     });
     chips.appendChild(chip("All standards", false, () => stdSheet(cls, label), "more", "plus"));
@@ -499,7 +523,7 @@ function stdSheet(cls, label) {
         (STANDARDS[cls] || { standards: [] }).standards.forEach((x) => {
             const li = el("li"), t = el("div"); t.appendChild(el("b", null, x.code + (x.critical ? " " : ""))); if (x.critical) t.firstChild.innerHTML += IC("star"); t.appendChild(el("span", null, x.text));
             const a = el("div", "wp-chips");
-            a.appendChild(chip("This week", c.standards.includes(x.code), () => { c.standards = c.standards.includes(x.code) ? c.standards.filter((y) => y !== x.code) : [...c.standards, x.code]; touch(); drawClasses(); }, "sm"));
+            a.appendChild(chip("This week", c.standards.includes(x.code), () => { setStandards(c, cls, c.standards.includes(x.code) ? c.standards.filter((y) => y !== x.code) : [...c.standards, x.code]); touch(); drawClasses(); }, "sm"));
             a.appendChild(chip("Review", (c.spiral || []).includes(x.code), () => { const sp = c.spiral || []; c.spiral = sp.includes(x.code) ? sp.filter((y) => y !== x.code) : [...sp, x.code]; touch(); drawClasses(); }, "sm"));
             li.append(t, a); ul.appendChild(li);
         });
@@ -651,7 +675,7 @@ function drawEvidence(cls, box) {
         const t = el("div", "pw-evt"); t.append(el("span", "pw-evk" + (r.kind === "Reteach" ? " re" : ""), r.kind), el("b", null, r.code + " "), document.createTextNode(st ? (st.text.length > 90 ? st.text.slice(0, 88) + "…" : st.text) : ""));
         t.appendChild(el("small", null, r.why)); li.appendChild(t);
         const acts = el("div", "pw-eva"), inWeek = c.standards.includes(r.code), inRev = (c.spiral || []).includes(r.code);
-        const b1 = el("button", "btn ghost", inWeek ? "In this week" : "Teach this week"); b1.type = "button"; b1.disabled = inWeek; b1.onclick = () => { c.standards = [...c.standards, r.code]; touch(); drawClasses(); };
+        const b1 = el("button", "btn ghost", inWeek ? "In this week" : "Teach this week"); b1.type = "button"; b1.disabled = inWeek; b1.onclick = () => { setStandards(c, cls, [...c.standards, r.code]); touch(); drawClasses(); };
         const b2 = el("button", "btn ghost", inRev ? "In review" : "Bellringer review"); b2.type = "button"; b2.disabled = inRev; b2.onclick = () => { c.spiral = [...(c.spiral || []), r.code]; touch(); drawClasses(); };
         acts.append(b1, b2); li.appendChild(acts); ul.appendChild(li);
     });
