@@ -10,7 +10,9 @@ const OUT = process.argv[2] || "./shots";
 const T = JSON.parse(fs.readFileSync(path.join(OUT, "tagged.json"), "utf8")), runs = T.runs;
 // copies in the printed PDF: [{ paper, name, spare, pages: [i…] }]
 const copies = []; T.pages.forEach((p, i) => { if (p.ok) copies.push({ paper: p.paper, name: p.name, spare: p.spare, pages: [i] }); else copies[copies.length - 1].pages.push(i); });
-const papers = [...new Set(copies.map((c) => c.paper))], SG = "Study guide", GONE = { paper: SG, name: T.names[1] };
+// Dec 14: a run with a modified group (MOD=1 in tag-e2e): a modified copy counts in its regular paper's column
+const SW = runs[0].sw || {}, MODLBL = new Set(runs[0].pp.filter((p) => SW[p.id]).map((p) => p.label)), MD = ((runs[0].md || {})[T.per]) || [];
+const papers = [...new Set(copies.map((c) => c.paper))].filter((l) => !MODLBL.has(l)), SG = "Study guide", GONE = { paper: SG, name: T.names.find((n, i) => i >= 1 && !MD.includes(n)) };
 const order = [];
 order.push(copies.find((c) => c.paper === "Guided notes, Monday").pages[1]);   // a stray later page on top
 const sg = copies.filter((c) => c.paper === SG && !(c.name === GONE.name && !c.spare));

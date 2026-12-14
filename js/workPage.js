@@ -648,7 +648,7 @@ function pageCanvas(url) {
 async function readCodes(st) {
     const box = $("codeBox"), say = (t) => { if (stack !== st) return; box.hidden = false; box.replaceChildren(el("span", null, t)); };
     let R, S;
-    try { [R, S] = await Promise.all([import("./paperRead.js?v=3"), import("./stackCodes.js?v=4")]); } catch (e) { return; }
+    try { [R, S] = await Promise.all([import("./paperRead.js?v=4"), import("./stackCodes.js?v=5")]); } catch (e) { return; }
     const reads = [];
     for (let i = 0; i < st.pages.length; i++) {
         if (stack !== st) return;   // a new file was dropped
@@ -669,7 +669,7 @@ async function readCodes(st) {
 let hand = null;   // { stack, per, titles: [..], starts: [first pages], namesAt: { first page: name }, picks: { page: paper } }
 $("iHand").onclick = async () => {
     if (!stack) return;
-    const S = await import("./stackCodes.js?v=4"), per = $("iPeriod").value, t = $("iTitle").value.trim();
+    const S = await import("./stackCodes.js?v=5"), per = $("iPeriod").value, t = $("iTitle").value.trim();
     if (!hand || hand.stack !== stack || hand.per !== per) hand = { stack, per, S, titles: t ? [t] : [""], starts: S.everyN(stack.pages.length, +$("iPer").value || 1), namesAt: {}, picks: {} };
     show("sort"); drawSort();
 };
@@ -792,7 +792,7 @@ function drawCodes() {
     const people = []; runs.forEach((r) => r.per.forEach((p) => (r.nm[p] || []).forEach((n) => { if (!people.some((x) => x[0] === p && x[1] === n)) people.push([p, n]); })));
     Object.keys(rosters).forEach((p) => roster(p).forEach((n) => { if (runs.some((r) => r.per.includes(p)) && !people.some((x) => x[0] === p && x[1] === n)) people.push([p, n]); }));
     const multi = new Set(people.map((x) => x[0])).size > 1;
-    const papers = []; runs.forEach((r) => r.pp.forEach((p) => papers.push([r.c + "|" + p.id, p.label])));
+    const papers = []; runs.forEach((r) => r.pp.forEach((p) => { if (!(r.sw && r.sw[p.id])) papers.push([r.c + "|" + p.id, p.label]); }));
     cps.forEach((c, i) => {
         if (!(c.look && (!c.name || !c.pid || c.picked))) return;
         const card = el("div", "wk-mp " + (c.skip || (c.name && c.pid) ? "ok" : "ask"));

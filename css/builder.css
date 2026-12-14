@@ -295,3 +295,12 @@ body.builder label.field select{max-width:100%;min-width:0}
 .pk-tagrow label.field{display:grid;gap:3px;font-size:13px}
 .pk-tagpapers{list-style:none;margin:4px 0 6px;padding:0;display:grid;gap:4px;font-size:14px}
 .pk-tagpapers label{display:flex;gap:6px;align-items:center;min-height:32px}
+/* Dec 14: named copies sit beside Print class set; their choices fold away under the buttons */
+.pk-class .pk-tag summary{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-size:13px;min-height:32px;color:var(--c-mute);list-style:none}
+.pk-class .pk-tag summary::-webkit-details-marker{display:none}
+.pk-class .pk-tag summary .pk-tagsum{min-width:0}
+.pk-class .pk-tag summary .pk-tagchange{flex:none;font-weight:700;color:var(--s-acc,var(--c-ink));text-decoration:underline;text-underline-offset:2px}
+.pk-class .pk-tag[open] summary .pk-tagchange{font-size:0}
+.pk-class .pk-tag[open] summary .pk-tagchange::after{content:"Done";font-size:13px}
+.pk-tagmod{margin-top:4px}
+.pk-tagcap{color:var(--c-bad,#b3261e)}

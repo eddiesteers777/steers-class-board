@@ -17,7 +17,7 @@ export function group(reads) {
     const out = [];
     (reads || []).forEach((r, i) => {
         r = r || { ok: false, why: "nomarks" };
-        if (r.ok) { out.push({ pages: [i], per: r.per, pid: r.paper.id, run: r.run.c, name: r.spare ? "" : r.name, spare: !!r.spare, look: r.spare ? "spare" : "" }); return; }
+        if (r.ok) { out.push({ pages: [i], per: r.per, pid: (r.run.sw && r.run.sw[r.paper.id]) || r.paper.id, alt: !!(r.run.sw && r.run.sw[r.paper.id]), run: r.run.c, name: r.spare ? "" : r.name, spare: !!r.spare, look: r.spare ? "spare" : "" }); return; }
         if (r.why === "nomarks" && out.length) { out[out.length - 1].pages.push(i); return; }
         out.push({ pages: [i], per: "", pid: "", run: null, name: "", spare: false, look: r.why === "nomarks" ? "lead" : r.why || "code" });
     });
@@ -50,6 +50,7 @@ export function grid(copies, runs) {
     return pers.map((per) => {
         const mine = R.filter((r) => r.per.includes(per)), papers = [], notIn = [];
         mine.forEach((r) => r.pp.forEach((p) => {
+            if (r.sw && r.sw[p.id]) return;   // a modified version counts as its regular paper (Dec 14)
             const got = copies.some((c) => c.run === r.c && c.pid === p.id && c.per === per);
             if (got) papers.push({ run: r.c, id: p.id, label: p.label, title: titleOf(p) }); else notIn.push(p.label);
         }));
