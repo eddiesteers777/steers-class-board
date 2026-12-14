@@ -885,7 +885,7 @@ function stats() {
     chip("Name", m.nm); s.lastChild.lastChild.prepend(buddyEl(myLook(m), { face: true, size: 22 })); const fog = fogged(m); ST.fogOn = fog;
     if (m.pf) chip("Level", String(m.pf.lv), "lvl");
     if (m.tm) { chip("Team", m.tm.ic + " " + m.tm.nm + (m.status !== "lobby" ? " · " + m.tm.c : ""), "team"); const c = s.lastChild; c.title = m.tm.mates.length ? "With " + m.tm.mates.join(", ") : "Just you so far"; }
-    chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h)); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : "");
+    chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h), "hk"); s.lastChild.lastChild.prepend(keyIcon()); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : "");
     const t = el("span", "pstat"); t.append(el("small", null, "Time"), el("b", null, "")); t.id = "ptime"; s.append(t); tickTime();
     if (!(ST.room && ST.room.snd === false)) {
         const on = store.get("mute") !== "1", b = btn("pstat pmute" + (on ? "" : " off"), null, () => { store.set("mute", on ? "1" : ""); stats(); if (!on) sfx("tap"); });
@@ -893,6 +893,14 @@ function stats() {
     }
 }
 const fogged = (m) => !!(m && m.status === "play" && +m.fog > Date.now());
+/* Dec 14 (Eddie picked mockup A): the game bar on top of the question screen, like a test's glass bar. A key on Hacks and a
+   streak row: five pips that fill with right answers in a row (the streak bonus grows with them, V.coinsFor). */
+function keyIcon() { const k = el("span", "pkey-ic"); k.setAttribute("aria-hidden", "true"); k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>'; return k; }
+function streakChip(s, m) {
+    const st = +m.st || 0, c = el("span", "pstat pstk" + (st >= 3 ? " hot" : "")), pips = el("span", "ppips");
+    for (let i = 0; i < 5; i++) pips.append(el("i", i < Math.min(st, 5) ? "on" : ""));
+    c.append(el("small", null, st > 5 ? "Streak ×" + st : "Streak"), pips); c.title = st + " right in a row"; c.setAttribute("aria-label", "Streak: " + st + " right in a row"); s.append(c);
+}
 function tickTime() {
     const t = $("ptime"); if (!t) return; const e = ST.me && ST.me.ends;
     t.hidden = !(ST.me && ST.me.status === "play" && e);
@@ -925,12 +933,12 @@ function draw(force) {
     if (k === sig && !force) return;
     // Keep the pad (and anything typed) while the same question stays on screen.
     const cq = curQ(m), sameQ = !force && ST.step === "play" && ST.view === "q" && cq && document.getElementById("padhost") && +$("padhost").dataset.q === cq.n && !ST.roomGone;
-    sig = k; stats();
+    sig = k; document.body.classList.toggle("vrgame", !!(m && m.nm && m.status === "play" && ST.step === "play" && !ST.roomGone)); stats();
     if (m && m.hit && m.hit.blocked && m.hit.at > ST.seenBlock) { ST.seenBlock = m.hit.at; toast("Your Shield blocked " + m.hit.by + "'s crack! Your coins are safe.", "good"); sfx("box"); }
     if (sameQ) { const rw = ST.room && ST.room.rw; if (rw && cq.n === 100000 + (+rw.k || 0)) { pad.setBg(rw); teacherTag($("padhost"), !!(ST.room && ST.room.work !== false)); }
         const n = $("pnote"); if (n) n.textContent = ST.err; const fx = $("pfx"); if (fx) fx.replaceWith(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" })); refreshTools(); return; }
     document.body.classList.remove("qmode");
-    const main = $("main"), y = window.scrollY; main.textContent = "";
+    const main = $("main"), y = window.scrollY; main.textContent = ""; const ht = $("phtools"); if (ht) ht.textContent = "";
     const card = el("section", "pcard"); main.append(card);
     // Only a new screen slides in. Redrawing the same screen (a typed digit, a pick) stays still and keeps its scroll spot.
     const screen = [ST.step, ST.view, m && m.status, m && m.need, ST.roomGone].join("|");
@@ -1112,13 +1120,13 @@ function questionView(card) {
     if (!q) { card.classList.add("wide"); card.append(el("p", "plead", "Getting your question…")); return; }
     ST.sentM = 0;   // the question came: the next medal pick starts fresh
     // The question and answer sit in a slim card on top; the work pad takes the rest of the screen.
-    card.classList.add("qview"); document.body.classList.add("qmode");
+    card.classList.add("qview", "vrq"); document.body.classList.add("qmode");
     const need = !!(ST.room && ST.room.work);
     const qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
     top.append(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" }));
     if (q.md && !ex && !m.redo) top.append(el("span", "pchip pmed m" + q.md, MEDAL[q.md][0] + " " + MEDAL[q.md][1]));
     if (q.c) top.append(el("span", "pchip", q.c + (ex ? " · " + (ex.i + 1) + " of " + ex.of : "")));
-    top.append(qTools(m));
+    { const ht = $("phtools"); if (ht) { ht.textContent = ""; ht.append(qTools(m)); } else top.append(qTools(m)); }   // Dec 14: Hack, Sabotage and DJ sit in the game bar
     { const say = RA.speakBtn(() => ({ q: q.t, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }   // read the problem out loud
     const qp = mathEl("p", "pq", q.t);
     left.append(top, qp, RA.esLine(q.t, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
@@ -1127,13 +1135,9 @@ function questionView(card) {
     if (sf) left.append(stepStrip(sf));
     const right = el("div", "pqright");
     const f = el("form", "pform ans"), box = answerBox(q.f || "", q.ch); ST.box = box;
-    if (box.wide) {
-        qc.classList.add("wch");
-        // A graph or table at the end of the problem goes beside the choices, so the card stays short on a wide screen.
-        const figs = qp.querySelectorAll(":scope > .fig"), fig = figs.length === 1 ? figs[0] : null; let after = fig && fig.nextSibling;
-        while (after && after.nodeType === 3 && !after.textContent.trim()) after = after.nextSibling;
-        if (fig && !after) { const row = el("div", "pqfig"); row.append(fig, box.wide); left.append(row); } else left.append(box.wide);
-    }   // choices read better full width under the question (Dec 10: multiple choice too)
+    /* Dec 14 (Eddie picked mockup A): the test layout. The problem floats over the pad's top left, the pad fills the screen,
+       and the answer (choices or the answer box) and Submit run in a strip under the pad, like the assignment page. */
+    if (box.wide) { const fc = el("div", "pvch"); fc.append(box.wide); f.append(fc); f.classList.add("wch"); }
     const go = el("button", "pbtn go", "Submit"); go.type = "submit";
     // Two misses in a row: a short wait before the next answer, to look over the work.
     const cool = () => Math.ceil(((+m.cd || 0) - Date.now()) / 1000);
@@ -1157,14 +1161,21 @@ function questionView(card) {
         const img = pad.image(); pad.sent(); send({ a: { n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, img, iq: q.n, it: Date.now() });
         setTimeout(() => { if (ST.sentQ === q.n && ST.view === "q") { ST.sentQ = -1; ST.err = "Your teacher's screen didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
-    f.append(box.el, go); right.append(f);
+    f.append(box.el, go); right.append(f); right.className = "pvdock";
     if (sf) { const sb = left.querySelector(".pstepbar"); if (sb) sb.append(btn("pbtn ghost small pskip", "Skip it", () => { if (ST.sentQ === q.n) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" }, img: pad.image(), iq: q.n, it: Date.now() }); })); }
     if (!ST.err && ST.nkMsg && Date.now() - ST.nkMsg.at < 15000) ST.err = ST.nkMsg.why;
     note(right);
-    qc.append(left, right); card.append(qc); fitQ();
+    // The card folds to one line so the whole pad is free (it starts folded when the teacher's work is on the pad).
+    const rw0 = ST.room && ST.room.rw, work0 = !!(rw0 && q.n === 100000 + (+rw0.k || 0));
+    if (ST.foldQ !== q.n && ST.openQ !== q.n && work0) ST.foldQ = q.n;
+    const fold = btn("pvfold", null, () => { const on = !qc.classList.contains("folded"); qc.classList.toggle("folded", on); ST.foldQ = on ? q.n : -1; ST.openQ = on ? -1 : q.n; fold.lastChild.textContent = on ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!on)); fitQ(); });
+    fold.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg><span></span>';
+    const folded = ST.foldQ === q.n; fold.lastChild.textContent = folded ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!folded)); fold.title = "Hide or show the problem";
+    top.append(fold); if (folded) qc.classList.add("folded");
+    qc.append(left);
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(q.n);
     host.append(el("p", "ptag", need ? "Show your work here (needed to submit)" : "Show your work here"));
-    card.append(host); pad.mount(host);
+    const stage = el("div", "pvstage"); stage.append(host, qc); card.append(stage, right); pad.mount(host); fitQ();
     if (sf && (sf.sp || []).length) host.append(stepPop(sf, q.n));   // over the top right of the pad (the tool rail is on the left)
     const rw = ST.room && ST.room.rw, withWork = !!(rw && q.n === 100000 + (+rw.k || 0)); pad.setBg(withWork ? rw : null);
     if (withWork) teacherTag(host, need);
@@ -1184,12 +1195,19 @@ function fitQ() {
         if (c < n && c > 1) c = Math.ceil(n / Math.ceil(n / c));   // even rows: 4 as 2 + 2, 5 as 3 + 2, never 3 + 1
         ch.style.setProperty("--c", String(c));
     };
-    const room = card.clientHeight, gap = 8;
+    { const dc = card.querySelector(".pvch .pachoices"); if (dc) {   // the strip's choices: all in one row when they fit, else even rows
+        const n = dc.children.length, w = dc.clientWidth, minW = COLW[dc.dataset.len] || COLW.l;
+        let c = Math.max(1, Math.min(n, Math.floor((w + 8) / (minW + 8)))); if (c < n && c > 1) c = Math.ceil(n / Math.ceil(n / c));
+        dc.style.setProperty("--c", String(c)); } }
+    // Dec 14: the problem floats over the pad (a phone stacks it above the pad), so it fits the pad's area, not the card's.
+    const stg = card.querySelector(".pvstage"), float = !!stg && window.innerWidth >= 700;
+    const room = (stg || card).clientHeight, gap = 8;
     if (room < 50) return;
+    if (qc.classList.contains("folded")) { qc.style.maxHeight = ""; zoomTo(qc, 1); return; }
     // The pad keeps a good strip (190 to 240 px) when it can, and never less than 150 px. Words shrink to 88% for the good
     // strip, and to 76% (about 12 px on a phone) before the pad gives up more room. Only a question too long even then scrolls.
-    const padGood = room < 480 ? 150 : room < 700 ? 190 : 240, capGood = Math.max(120, room - padGood - gap), capMost = Math.max(120, room - 150 - gap);
-    const aim = Math.min(capGood, Math.round(room * 0.58));
+    const padGood = float ? 24 : room < 480 ? 150 : room < 700 ? 190 : 240, capGood = Math.max(120, room - padGood - gap), capMost = float ? capGood : Math.max(120, room - 150 - gap);
+    const aim = Math.min(capGood, Math.round(room * (float ? 0.7 : 0.58)));
     const fits = (h) => qc.scrollHeight <= Math.min(h, qc.clientHeight) + 1;
     const zoom = (z) => { fitQ.z = Math.round(z * 100) / 100; qc.style.setProperty("--qz", String(fitQ.z)); cols(); };
     qc.style.maxHeight = capGood + "px"; zoom(1);
@@ -1203,6 +1221,7 @@ function fitQ() {
     qc.dataset.w = card.clientWidth + "x" + card.clientHeight; if (left) qc.dataset.h = String(left.scrollHeight);
 }
 fitQ.z = 1;
+function zoomTo(qc, z) { fitQ.z = z; qc.style.setProperty("--qz", String(z)); }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitQ());
 /** Under the question in step help: what just happened, and what a right answer is worth now. The steps themselves pop up on the right. */
 function stepStrip(f) {
@@ -1279,7 +1298,7 @@ function fbView(card) {
     if (f.step && !f.ok) { ST.view = "q"; return questionView(card); }   // step help stays on the question
     card.classList.add(f.ok ? "good" : "miss");
     if (f.ok) {
-        if (fresh) card.classList.add("pop");
+        card.classList.add("pheist", "pwinmoment"); if (fresh) card.classList.add("pop");
         const pick = (list) => list[(f.q || 0) % list.length];
         card.append(el("h1", null, f.fixed ? "Your teacher counted it!" : f.second ? "You fixed it!" : f.redo ? "You got it this time!" : pick(RIGHT_WORDS)));
         const win = el("div", "pwin"), amt = el("b", "pplus", fresh ? "+0" : "+" + f.plus); win.append(buddyEl(myLook(m), { size: 92, move: fresh ? "cheer" : "", live: true }, "pfbbuddy"), coinPic(), amt); card.append(win);
@@ -1325,9 +1344,18 @@ function fbView(card) {
         card.append(el("p", "pnote", f.skip ? "Check how the answer works, then keep going." : MISS_WORDS[(f.q || 0) % MISS_WORDS.length]));
         once(key, () => { sfx("miss"); });
     }
+    // Dec 14 (Eddie picked it): after a right answer the vaults are right here to pick, like the hack screen.
+    const pickNow = f.ok && m.h > 0 && !m.redo && !m.exit && m.status === "play" && (m.targets || []).length > 0;
+    if (pickNow) {
+        const off = hackOff(m), h = el("div", "pvpick"); h.append(el("h2", null, off ? (off === "Lockdown" ? "Lockdown! No hacking right now." : "Your hacks are jammed for a few seconds.") : "Pick a vault to hack"), el("small", null, m.h + (m.h === 1 ? " hack" : " hacks") + " · each guess uses one"));
+        // a big class: the 8 richest open vaults here, the rest one tap away
+        const open = (m.targets || []).filter((t) => !t.sh).sort((x, y) => (+y.c || 0) - (+x.c || 0)), few = open.length > 8 ? open.slice(0, 8) : open;
+        card.append(h, targetList({ ...m, targets: few.length ? few : m.targets }, off));
+        if (few.length < (m.targets || []).length) card.append(btn("pbtn ghost small pvall", "All vaults (" + m.targets.length + ")", () => { ST.view = "targets"; draw(true); }));
+    }
     const row = el("div", "prow");
     row.append(btn("pbtn go", f.redo ? "OK" : "Next question", () => { ST.view = "q"; draw(true); }));
-    if (m.h > 0 && !m.redo && !m.exit && m.status === "play") row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
+    if (!pickNow && m.h > 0 && !m.redo && !m.exit && m.status === "play") row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
     if (!f.redo) row.append(btn("pbtn ghost", "Vault skins", () => { ST.back = "q"; ST.view = "skins"; draw(true); }));
     card.append(row);
 }
@@ -1347,23 +1375,29 @@ function skinsView(card) {
     card.append(skinsGrid(m, true), btn("pbtn go", "Back to questions", () => { ST.view = ST.back || "q"; draw(true); }));
 }
 function targetsView(card) {
-    const m = ST.me; card.classList.add("wide");
+    const m = ST.me; card.classList.add("wide", "pheist");
     card.append(el("h1", null, "Pick a vault to hack"), el("p", "plead", "You have " + m.h + (m.h === 1 ? " hack" : " hacks") + ". Each guess uses one. Crack a code to take a share of the coins."));
     const off = hackOff(m); if (off) card.append(el("p", "pnote err", off === "Lockdown" ? "Lockdown! No hacking until it ends. Answer questions." : "Your hacks are jammed for a few seconds. Answer questions."));
+    card.append(targetList(m, off), btn("pbtn ghost", "Back to questions", () => { ST.view = "q"; draw(true); }));
+}
+/** Every vault they can hack, as cards: the player's character, their coins, and how it's going. Dec 14: also right on the
+    "Right!" screen, so a right answer goes straight to picking a vault. */
+function targetList(m, off) {
     const list = el("div", "ptargets");
     (m.targets || []).forEach((t) => {
         const b = btn("ptarget", null, () => { ST.target = t.id; ST.guess = ""; ST.view = "guess"; draw(true); });
         const nm = el("b"); nm.append(vaultPic("mini", t.vs), buddyEl(t.lk || Buddy.seedLook(t.nm), { face: true, size: 26 }), document.createTextNode(" " + t.nm));
         b.append(nm, el("span", null, t.c + " coins"), el("small", null, t.sh ? "Firewall up" : t.g.length ? t.g.length + (t.g.length === 1 ? " guess so far" : " guesses so far") : "Not tried yet"));
+        if (t.sh) b.classList.add("shield");
         b.disabled = !!t.sh || m.h < 1 || !!off; list.append(b);
     });
     if (!(m.targets || []).length) list.append(el("p", "plead", "No one else is playing yet."));
-    card.append(list, btn("pbtn ghost", "Back to questions", () => { ST.view = "q"; draw(true); }));
+    return list;
 }
 function guessView(card) {
     const m = ST.me, t = (m.targets || []).find((x) => x.id === ST.target);
     if (!t) { ST.view = "targets"; return targetsView(card); }
-    card.classList.add("wide");
+    card.classList.add("wide", "pheist");
     const hk = m.hk && m.hk.to === t.id ? m.hk : null, cracked = m.hk && m.hk.steal != null && m.hk.m === "222" && m.hk.tn === t.nm && !t.g.length;
     card.append(el("h1", null, cracked ? "You cracked " + t.nm + "'s vault!" : "Hack " + t.nm + "'s vault"));
     if (cracked) { card.classList.add("good", "center"); if (celebrated !== "crack" + m.hk.n) card.classList.add("pop"); card.append(vaultPic("open", t.vs), el("p", "pbig", "Cracked! +" + m.hk.steal + " coins"), m.hk.grace ? el("p", "plead", t.nm + "'s grace lock kept their coins, so you found " + m.hk.steal + " new ones.") : el("span")); once("crack" + m.hk.n, () => { confetti(150, 0.5, 0.35, ["#F2B33D", "#F6C866", "#FFE3A3", "#7FAEDD", "#FFFFFF"]); sfx("crack"); }); card.append( el("p", "plead", t.nm + " has to set a new code.")); card.append(btn("pbtn go", "Back to questions", () => { ST.view = "q"; ST.target = ""; draw(true); })); return; }

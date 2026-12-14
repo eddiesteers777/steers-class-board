@@ -89,7 +89,7 @@ async function answer(i, right) {
   const qt = await pg.textContent(".pq, .pqtext, .pqleft").catch(() => "");
   const n = +(/Q(\d+)/.exec(qt || "") || [0, 0])[1];
   const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 320, bb.y + 190, { steps: 12 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 500 + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 320, bb.y + 190, { steps: 12 }); await pg.mouse.up();
   const before = await me(i);
   await pg.locator(".pachoice", { has: pg.locator(".pacht", { hasText: new RegExp("^" + (right ? 2 * n : 2 * n + 1) + "$") }) }).first().click();
   await pg.click("form.ans button.pbtn.go");
