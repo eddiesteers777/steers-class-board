@@ -8,7 +8,7 @@
         save's stamp. If it does, the save is in.
    Otherwise the result is "unsure", with the save still going (done) so the page can say so and finish later. */
 import { auth, firestoreRestBase } from "./firebase.js";
-import * as store from "./boardStore.js?v=60";
+import * as store from "./boardStore.js?v=61";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** true once p resolves, false after ms; a refused save still throws. */
