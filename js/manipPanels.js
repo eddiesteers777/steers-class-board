@@ -11,11 +11,11 @@
    between redraws of the board's panels, so a redraw never drops a drag, a half-typed equation or a spin in flight.
    A drag only moves things on this screen; the shared state is written once, when the finger lifts.
 ========================================== */
-import * as M from "./manipCore.js?v=24";
+import * as M from "./manipCore.js?v=25";
 import { makeCalc } from "./calcPanel.js?v=1";
 import { makeGraph } from "./graphPanel.js?v=1";
 import { makeAngle } from "./anglePanel.js?v=1";
-import { makeFn } from "./fnPanel.js?v=6";
+import { makeFn } from "./fnPanel.js?v=7";
 import { makeArea } from "./areaPanel.js?v=2";
 import { makeNl } from "./nlPanel.js?v=3";
 import { makeSys } from "./sysPanel.js?v=4";
@@ -27,13 +27,14 @@ import { makeCirc } from "./circPanel.js?v=1";
 import { makeRatio } from "./ratioPanel.js?v=1";
 import { makeStory } from "./storyPanel.js?v=2";
 import { makeCmp } from "./cmpPanel.js?v=1";
-import { guessFor, checkGuess } from "./guessCore.js?v=11";
+import { makeTot } from "./totPanel.js?v=1";
+import { guessFor, checkGuess } from "./guessCore.js?v=12";
 
 let api = null;
 const panels = new Map();
 const NS = "http://www.w3.org/2000/svg";
 
-export const MT_TITLES = { balance: "Equation balance", chance: "Chance lab", line: "Line explorer", xform: "Transformations", pyth: "Pythagorean squares", counters: "Integer counters", angle: "Angle explorer", fn: "Function machine", area: "Expression area model", nl: "Rational number line", sys: "Systems graph", scat: "Scatter plot", tape: "Tape diagram", vol: "Volume shapes", sol: "3D solids", circ: "Circle lab", ratio: "Ratio lab", story: "Story graph", cmp: "Compare functions", calc: "Basic calculator", sci: "Scientific calculator", graph: "Graphing calculator" };
+export const MT_TITLES = { balance: "Equation balance", chance: "Chance lab", line: "Line explorer", xform: "Transformations", pyth: "Pythagorean squares", counters: "Integer counters", angle: "Angle explorer", fn: "Function machine", area: "Expression area model", nl: "Rational number line", sys: "Systems graph", scat: "Scatter plot", tape: "Tape diagram", vol: "Volume shapes", sol: "3D solids", circ: "Circle lab", ratio: "Ratio lab", story: "Story graph", cmp: "Compare functions", tot: "This or That", calc: "Basic calculator", sci: "Scientific calculator", graph: "Graphing calculator" };
 export function mtBody(a, k) {
     api = a;
     let p = panels.get(k); if (!p) { p = MAKE[k](k); panels.set(k, p); }
@@ -698,6 +699,6 @@ function makeCounters(k) {
     return p;
 }
 
-const CTX = () => ({ shell, h, btn, st, save, s, txt, svgPt, drag, clear, grid, stepper, M });
-const MAKE = { balance: makeBalance, chance: makeChance, line: makeLine, xform: makeXform, pyth: makePyth, counters: makeCounters, angle: (k) => makeAngle(k, CTX()), fn: (k) => makeFn(k, CTX()), area: (k) => makeArea(k, CTX()), nl: (k) => makeNl(k, CTX()), sys: (k) => makeSys(k, CTX()), scat: (k) => makeScat(k, CTX()), tape: (k) => makeTape(k, CTX()), vol: (k) => makeVol(k, CTX()), sol: (k) => makeSol(k, CTX()), circ: (k) => makeCirc(k, CTX()), ratio: (k) => makeRatio(k, CTX()), story: (k) => makeStory(k, CTX()), cmp: (k) => makeCmp(k, CTX()),
+const CTX = () => ({ shell, h, btn, st, save, s, txt, svgPt, drag, clear, grid, stepper, M, api: () => api });
+const MAKE = { balance: makeBalance, chance: makeChance, line: makeLine, xform: makeXform, pyth: makePyth, counters: makeCounters, angle: (k) => makeAngle(k, CTX()), fn: (k) => makeFn(k, CTX()), area: (k) => makeArea(k, CTX()), nl: (k) => makeNl(k, CTX()), sys: (k) => makeSys(k, CTX()), scat: (k) => makeScat(k, CTX()), tape: (k) => makeTape(k, CTX()), vol: (k) => makeVol(k, CTX()), sol: (k) => makeSol(k, CTX()), circ: (k) => makeCirc(k, CTX()), ratio: (k) => makeRatio(k, CTX()), story: (k) => makeStory(k, CTX()), cmp: (k) => makeCmp(k, CTX()), tot: (k) => makeTot(k, CTX()),
     calc: (k) => makeCalc(k, CTX(), false), sci: (k) => makeCalc(k, CTX(), true), graph: (k) => makeGraph(k, CTX()) };

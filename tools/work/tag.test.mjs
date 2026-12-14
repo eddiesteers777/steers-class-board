@@ -57,4 +57,21 @@ assert.ok(B.w <= 7.1, "fits the narrowest week paper (0.7 in margins)");
 let list = []; for (let i = 0; i < 50; i++) list = T.keepTags(list, { c: i, h: i });
 assert.equal(list.length, T.KEEP); assert.equal(list[0].c, 49);
 assert.equal(T.keepTags(list, { c: 30, h: 30, at: 9 }).filter((r) => r.c === 30).length, 1);
+{   // Dec 14: the modified group gets the modified notes / quiz with their name, everyone else the regular one
+    const alts = [{ id: "modnotes0", label: "Modified guided notes, Monday", file: "1 Monday - Guided Notes (Modified)", of: "notes0" }];
+    const plain = T.makeRun({ wk: "2026-12-07", cid: "8th", papers, pers: ["1st", "2nd"], names, alts, mod: {} });
+    assert.equal(plain.pp.length, 3); assert.equal(plain.sw, undefined);   // nobody marked: no modified copies, same run as before
+    assert.equal(plain.h, run.h);
+    const mr = T.makeRun({ wk: "2026-12-07", cid: "8th", papers, pers: ["1st", "2nd"], names, alts, mod: { "1st": ["Ben T.", "Nobody X."] }, runs: [run] });
+    assert.deepEqual(mr.pp.map((p) => p.id), ["sheet", "notes0", "modnotes0", "sg"]);
+    assert.deepEqual(mr.sw, { modnotes0: "notes0" }); assert.deepEqual(mr.md, { "1st": ["Ben T."] });
+    assert.notEqual(mr.c, run.c);
+    const cs = T.copiesOf(mr, 1), of = (pid) => cs.filter((c) => c.paper.id === pid).map((c) => c.name);
+    assert.deepEqual(of("notes0"), ["Ava R.", "Cy L.", "", "Dee M.", "Eli P.", ""]);
+    assert.deepEqual(of("modnotes0"), ["Ben T."]);
+    assert.deepEqual(of("sheet"), ["Ava R.", "Ben T.", "Cy L.", "", "Dee M.", "Eli P.", ""]);
+    assert.equal(cs.length, T.copiesOf(run, 1).length);   // one copy each, the modified one in place of the regular
+    for (const cp of cs) { const got = T.readBand(T.bitsOf(mr, cp), [run, mr]); assert.equal(got.paper.id, cp.paper.id); assert.equal(got.name, cp.name); }
+    assert.equal(T.baseId(mr, "modnotes0"), "notes0"); assert.equal(T.baseId(mr, "sg"), "sg"); assert.equal(T.baseId(run, "notes0"), "notes0");
+}
 console.log("tag tests passed");

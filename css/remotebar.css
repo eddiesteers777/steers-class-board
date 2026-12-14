@@ -18,15 +18,12 @@ body.console:not(.phone) .cbar .cbrand span{min-width:0;overflow:hidden}
 body.console:not(.phone) .cbar .cbrand b,body.console:not(.phone) .cbar .cbrand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.console:not(.phone) .cbar .field{flex:0 1 auto;min-width:118px}
 body.console:not(.phone) .cbar .field select{min-width:0;width:100%;max-width:320px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-body.console:not(.phone) .cbar .ytpill.inbar{flex:0 1 auto;min-width:96px;max-width:230px}
+body.console:not(.phone) .cbar .ytpill.inbar{flex:none;min-width:0;max-width:none}   /* Dec 12: icons only, see the end of this file */
 body.console:not(.phone) .cbar .btn,body.console:not(.phone) .cbar .acct>summary{white-space:nowrap}
 body.console:not(.phone) .cbar #musicBtn{display:none}
 /* narrower screens: drop the words that can go, keep every control */
 @media (max-width:1280px){
   body.console:not(.phone) .cbar .cbrand small{display:none}
-  body.console:not(.phone) .cbar .live{font-size:0;gap:0;padding:6px}          /* just the coloured dot; the words return on hover */
-  body.console:not(.phone) .cbar .live:hover{font-size:.82rem;gap:7px;padding:5px 12px}
-  body.console:not(.phone) .cbar .live[data-state="bad"]{font-size:.82rem;gap:7px;padding:5px 12px}   /* a problem always shows its words */
 }
 @media (max-width:1100px){
   body.console:not(.phone) .cbar .cbrand b{display:none}
@@ -63,3 +60,50 @@ body.console:not(.phone):not(.board) .toolshelf{align-self:flex-start}
 /* Dec 6 design check: at 1366 (a Chromebook) the brand read "Anchor Boa…" and the music pill "Mu…". Tighter gaps give
    them the few pixels they need; the pickers keep their full text. */
 @media (min-width:861px) and (max-width:1500px){body.console:not(.phone) .cbar{gap:8px;padding:8px 12px}}
+
+/* Dec 12 (Eddie: "get rid of board connected and just have the icon", "make the connected just a green dot", and the music
+   "just the music symbol, a dropdown and the play button"): the top bar shows icons, on every screen size.
+   The words stay for screen readers, the board button keeps its hover tip, and a connection problem still shows its words. */
+/* the connection: the dot alone, always (Eddie, later Dec 12: "only show red when it is off rather than offline and all
+   those words"): green live, amber connecting or catching up, red off. The words stay for screen readers. */
+body.console .cbar .live.live{order:initial;flex:none;margin:0;font-size:0;gap:0;padding:0;width:24px;height:24px;justify-content:center;background:transparent!important;border-radius:50%}
+body.console .cbar .live.live::before{width:12px;height:12px}
+body.console .cbar .live.live[data-state="ok"]::before{background:#1E9E5A;box-shadow:0 0 0 4px rgba(30,158,90,.2),0 0 10px rgba(30,158,90,.55)}
+body.console .cbar .live.live[data-state="bad"]::before{background:#E5484D;box-shadow:0 0 0 4px rgba(229,72,77,.22),0 0 10px rgba(229,72,77,.6)}
+/* the board button: the screen badge alone (its light: green has your change, amber catching up, screen crossed out = no board) */
+body.console .cbar #liveStatusBtn{position:relative;gap:0;padding:0;width:40px;height:40px;border-radius:13px;justify-content:center;flex:none}
+body.console .cbar #liveStatusBtn #lsBtnText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body.console .cbar #liveStatusBtn .lsscr{width:32px;height:32px;border-radius:10px}
+body.console .cbar #liveStatusBtn .lsscr svg{width:18px;height:18px}
+/* the music: the note, the dropdown arrow and play (the song's name is in the panel and read out by screen readers) */
+body.console .cbar .ytpill.inbar .ytp-t{display:none}
+body.console .cbar .ytpill.inbar .ytp-open{gap:3px;padding:0 6px 0 9px}
+body.console .cbar .ytpill.inbar .ytp-ic svg{width:19px;height:19px}
+/* phones: a bigger finger target for the board button */
+body.phone .cbar #liveStatusBtn{width:44px;height:44px;max-width:none;flex:none}
+/* Dec 12 (Eddie: "Get rid of the anchor board logo, the words "anchor board" and the word "for teachers""): the Remote's
+   bar has no brand; Pages (or the phone's three lines) and Menu still lead Home. The element stays for js/boardApp.js (#who).
+   The :not(#_) pair outranks css/topbar.css, which brings the brand back beside Pages at 1200 px and wider. */
+body.console:not(#_):not(#__) header.cbar>.cbrand{display:none!important}
+/* phones: with the brand gone, Menu sits beside the period picker on one row */
+body.phone.console:not(.board) .cbar::before{display:none}
+body.phone.console .cbar details.acct{order:7;align-self:center}
+body.phone.console .cbar .field{margin-top:0}
+body.phone.console .cbar .field select{height:48px}
+body.phone.console .cbar details.acct>summary{min-height:48px;display:flex;align-items:center}
+/* Dec 12 (Eddie: "the music tab the far right next to settings and the period selector right above Mon and then the green
+   dot and board in the center"), computers and the classroom screen (1000px and wider; phones keep their own rows):
+   Pages | the period picker over Mon (js/railSize.js measures --daysx) | the dot and the board button in the middle |
+   Board view, music, then Settings and Sign out at the right. */
+@media (min-width:1000px){
+  body.console:not(.phone):not(.board) header.cbar .tb-pbtn{margin-right:auto}
+  body.console:not(.phone):not(.board) header.cbar .tb-hacts{margin-left:0;order:9}
+  body.console:not(.phone):not(.board) header.cbar .recpill{order:4}
+  body.console:not(.phone):not(.board) header.cbar #boardBtn{order:5}
+  body.console:not(.phone):not(.board) header.cbar .ytpill.inbar{order:6}
+  body.console:not(.phone):not(.board) header.cbar>details.acct{order:7}
+  body.console:not(.phone):not(.board) header.cbar>#periodSel,body.console:not(.phone):not(.board) header.cbar>.field:not(#weekField){position:absolute;top:50%;transform:translateY(-50%);
+    left:max(var(--daysx,300px),150px);width:auto;max-width:calc(50% - 56px - max(var(--daysx,300px),150px));min-width:0}
+  body.console:not(.phone):not(.board) header.cbar>.live{position:absolute;top:50%;left:calc(50% - 36px);transform:translateY(-50%)}
+  body.console:not(.phone):not(.board) header.cbar>#liveStatusBtn{position:absolute;top:50%;left:calc(50% - 4px);transform:translateY(-50%)}
+}

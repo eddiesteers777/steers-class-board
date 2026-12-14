@@ -33,8 +33,9 @@
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 import { solDefault, cleanSol, solChip } from "./solidCore.js?v=1";
+import { totDefault, cleanTot, totChip } from "./totCore.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "tot", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -1676,8 +1677,8 @@ function cleanCmp(o) {
     };
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, sol: solDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, sol: cleanSol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, sol: solDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, tot: totDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, sol: cleanSol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, tot: cleanTot, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1703,6 +1704,7 @@ export function mtChip(k, T) {
     if (k === "sol") return { v: solChip(s), tone: s.name ? "green" : "" };
     if (k === "circ") return { v: circChip(s), tone: s.s >= circN(s) ? "green" : "" };
     if (k === "cmp") return { v: cmpChip(s) };
+    if (k === "tot") return totChip(s);
     if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };

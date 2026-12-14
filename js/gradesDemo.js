@@ -12,6 +12,7 @@ export async function seedDemo(store) {
     const per = { "1st": NAMES, "2nd": NAMES.slice(0, 10), "5th": NAMES.slice(3), "6th": NAMES.slice(2, 12) };
     await store.save("rosters/all", { periods: per });
     const lvl = NAMES.map((_, i) => 0.55 + rnd() * 0.4 - (i === 6 ? 0.25 : 0));
+    lvl[7] = 0.99; lvl[13] = 0.98;   // two students at the top, so Check-ins shows Doing well
     const at = (d) => new Date(d + "T15:00:00").getTime();
 
     // Assignments: a test with corrections, and a practice set (still waiting to be added).
@@ -52,9 +53,14 @@ export async function seedDemo(store) {
     const sc = { hw: {}, quiz: {} };
     Object.entries(per).forEach(([p, names]) => names.forEach((nm, ni) => {
         const L = lvl[NAMES.indexOf(nm)];
-        if (ni === 4) sc.hw[p + "|" + nm] = { p: null, x: "m" }; else if (ni === 11) sc.hw[p + "|" + nm] = { p: null, x: "ex" }; else sc.hw[p + "|" + nm] = { p: Math.round(Math.min(10, 5 + L * 6)) };
-        if (ni !== 8) sc.quiz[p + "|" + nm] = { p: Math.round(20 * r2(L + (rnd() - 0.5) * 0.2)) };   // one blank: not entered yet
+        if (ni === 4 || ni === 0) sc.hw[p + "|" + nm] = { p: null, x: "m" }; else if (ni === 11) sc.hw[p + "|" + nm] = { p: null, x: "ex" }; else sc.hw[p + "|" + nm] = { p: Math.round(Math.min(10, 5 + L * 6)) };
+        if (ni === 0 && p === "1st") sc.quiz[p + "|" + nm] = { p: null, x: "m" }; else if (ni !== 8) sc.quiz[p + "|" + nm] = { p: Math.round(20 * r2(L + (rnd() - 0.5) * 0.2)) };   // one blank: not entered yet
     }));
     await store.save("gb/s_dh1", { sc: sc.hw, at: Date.now() }); await store.save("gb/s_dh2", { sc: sc.quiz, at: Date.now() });
     await store.save("gb/items", { list: items, skip: [], at: Date.now() });
+
+    // Check-ins (checkins.html?demo): a made-up teacher name and messaging app, and two updates logged as sent earlier.
+    await store.save("settings/about", { classes: Object.fromEntries(["7th", "8th", "8th-acc"].map((c) => [c, { teacher: "Ms. Rivera", message: "School messages", messageUrl: "https://example.com/messages" }])) });
+    const back = (d, v) => ({ at: at(d), d, term: 2, v, tone: "concern" });
+    await store.save("gb/ci", { log: { "1st|Logan G.": [back("2026-11-13", 0.52)], "1st|Rowan K.": [back("2026-11-13", 0.66)] }, next: { "8th": "Tutoring is Tuesday and Thursday mornings at 7:30 in my room." }, at: Date.now() });
 }

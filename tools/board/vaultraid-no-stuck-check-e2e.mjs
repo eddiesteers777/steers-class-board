@@ -94,7 +94,7 @@ async function answer(i, pick, tag) {
   await pg.waitForSelector(".pachoice", { timeout: 20000 });
   await sleep(1500);
   const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 100, bb.y + 100 + 20 * tag.length % 60); await pg.mouse.down(); await pg.mouse.move(bb.x + 320, bb.y + 190, { steps: 12 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 500 + 100, bb.y + 100 + 20 * tag.length % 60); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 320, bb.y + 190, { steps: 12 }); await pg.mouse.up();
   const before = await me(i);
   await pg.locator(".pachoice").nth(pick).click();
   await pg.click("form.ans button.pbtn.go");
@@ -115,7 +115,7 @@ const pg = kids[1];
 await pg.waitForSelector(".pachoice", { timeout: 20000 }); await sleep(800);
 const btxt = await pg.textContent("form.ans button.pbtn.go"); console.log("button on the next question (clock ahead):", btxt);
 { const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 120, bb.y + 90); await pg.mouse.down(); await pg.mouse.move(bb.x + 300, bb.y + 200, { steps: 12 }); await pg.mouse.up(); }
+  await pg.mouse.move(bb.x + 500 + 120, bb.y + 90); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 300, bb.y + 200, { steps: 12 }); await pg.mouse.up(); }
 await pg.locator(".pachoice").nth(3).click();
 const T0 = Date.now(); await pg.click("form.ans button.pbtn.go");
 await pg.waitForFunction(() => !/Checking/.test(document.querySelector("form.ans")?.innerText || ""), null, { timeout: 30000 });

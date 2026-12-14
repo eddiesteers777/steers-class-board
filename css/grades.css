@@ -151,3 +151,33 @@
 .gbWhoL span{padding:6px 12px;border-radius:999px;background:var(--k-sub,#F3F6FB);font-weight:600;font-size:.9rem}
 html[data-mode="dark"] .gbWhoL span{background:rgba(255,255,255,.07)}
 .pgEmpty .gbRow{margin-top:14px}
+/* Dec 12: bring grades in from a gradebook file (PowerSchool or any other), Add scores */
+.gbImpTop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gbImpIco{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--k-sub,#F4F6FA);color:var(--s-acc2,#10358A);flex:none}
+.gbImpIco svg{width:20px;height:20px}
+.gbImpT{flex:1;min-width:200px}
+.gbImpT b{display:block;font-size:1rem}.gbImpT small{color:var(--c-mute);font-size:.82rem;line-height:1.4;display:block;overflow-wrap:anywhere}
+.gbImpLoad{cursor:pointer}
+.gbImpSheet{margin-top:12px;max-width:360px}
+.gbImpStep{margin-top:14px;padding-top:12px;border-top:1px solid var(--c-line)}
+.gbImpStep h4{margin:0 0 6px;font-family:var(--display);font-size:1.02rem;display:flex;align-items:center;gap:8px}
+.gbImpStep h4 i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--s-acc2,#10358A);color:#fff;font-size:.8rem}
+.gbImpOk{color:var(--k-ok-ink,#0F6B40);font-weight:700;display:flex;gap:6px;align-items:center;margin:2px 0 8px;line-height:1.4}
+.gbImpOk svg{width:18px;height:18px;flex:none}
+.gbImpDone{margin:12px 0 0}
+.gbImpFix{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--k-warn-bg,#FFF6DF);color:var(--k-warn-ink,#5A4200);border-radius:12px;padding:8px 12px;margin:6px 0}
+.gbImpI svg{width:18px;height:18px;display:block}
+.gbImpWho{flex:1;min-width:180px}
+.gbImpRow{display:grid;grid-template-columns:28px minmax(0,1fr) 180px 140px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--k-bd,#EEF1F6)}
+.gbImpRow:last-child{border-bottom:0}
+.gbImpRow input[type=checkbox]{width:20px;height:20px;accent-color:var(--s-acc2,#10358A)}
+.gbImpInfo b{display:block;font-size:.95rem;overflow-wrap:anywhere}.gbImpInfo small{color:var(--c-mute);font-size:.82rem}
+.gbImpInfo em{font-style:normal;color:var(--k-warn-ink,#5A4200)}
+.gbImpPts{width:64px;font:inherit;font-size:.85rem;border:1.5px solid var(--c-line);border-radius:8px;padding:3px 6px;margin-left:2px;min-height:32px;background:var(--c-surface,#fff);color:var(--c-ink)}
+.gbImpTag{font-size:.78rem;font-weight:700;border-radius:999px;padding:4px 10px;text-align:center;line-height:1.3}
+.gbImpTag.new{background:var(--k-ok-bg,#EAF7F0);color:var(--k-ok-ink,#0F6B40)}
+.gbImpTag.upd{background:var(--k-warn-bg,#FFF6DF);color:var(--k-warn-ink,#5A4200)}
+.gbImpTag.same,.gbImpTag.link{background:var(--k-sub,#F4F6FA);color:var(--c-mute)}
+.gbImpFoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.gbImpFoot small{color:var(--c-mute);flex:1;min-width:200px;line-height:1.4}
+@media (max-width:600px){.gbImpRow{grid-template-columns:28px minmax(0,1fr)}.gbImpRow .gbSel,.gbImpRow .gbImpTag{grid-column:2}.gbImpFoot .btn{width:100%}.gbImpTop .gbRow{width:100%}}

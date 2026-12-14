@@ -1,0 +1,150 @@
+/* Vault Raid student screen in the test layout (Eddie picked mockup A + C's hack screen, Dec 14 2026).
+   Loaded after css/play.css on play.html only (do.html shares play.css, so nothing here can touch tests).
+   - body.vrgame (a game is running): the header becomes a glass game bar: character, coins, hacks, streak, place, clock,
+     and Sabotage / DJ / Hack a vault on the right (#phtools).
+   - .pcard.vrq (the question): the pad fills the screen, the problem floats over its top left (folds to one line),
+     and the answer + Submit run in a white strip under the pad, like the assignment page (css/do.css .dfdock).
+   - .pcard.pheist (a right answer, Pick a vault, a guess): a dark glass panel, the game moment. */
+
+/* ---------- the game bar ---------- */
+body.vrgame .pbar{margin:8px 10px 0;padding:6px 10px 6px 8px;border-radius:18px;flex-wrap:nowrap;gap:10px;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));background-color:rgba(12,28,66,.5);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 10px 30px rgba(2,8,26,.22)}
+body.vrgame .pbrand b{display:none}
+body.vrgame .pbrand img{width:30px;height:30px}
+body.vrgame .pstats{flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:4px 18px;align-items:center;overflow:hidden}
+body.vrgame .pstat{background:transparent;border:0;border-radius:10px;padding:2px 4px;min-width:0;flex:none}
+body.vrgame .pstat small{font-size:.66rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:rgba(226,236,255,.72)}
+body.vrgame .pstat b{font-family:var(--display);font-size:1.2rem;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px;line-height:1.15}
+body.vrgame .pstat.coin b{color:#FFD88A}
+body.vrgame .pstat.coin b::before{content:"";width:16px;height:16px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#FFE6A6,#F2B33D 55%,#C98F1F);box-shadow:inset 0 -1px 0 rgba(0,0,0,.2)}
+body.vrgame .pstat.lvl b{color:#FFD88A}
+body.vrgame .pstat b .bdbox{width:30px;height:30px;margin-right:2px;vertical-align:middle;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.35)}
+.pkey-ic{display:inline-flex;width:18px;height:18px;color:#FFD271}.pkey-ic svg{width:18px;height:18px}
+.pstat.hk b .pkey-ic{margin-right:-2px}
+body.vrgame #ptime{padding:3px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.28)}
+body.vrgame #ptime small{display:none}
+body.vrgame .pmute{cursor:pointer}
+.pstk .ppips{display:flex;gap:3px;padding:5px 0 3px}
+.pstk .ppips i{width:16px;height:7px;border-radius:4px;background:rgba(255,255,255,.2);transition:background .3s}
+.pstk .ppips i.on{background:var(--amber)}
+.pstk.hot .ppips i.on{background:linear-gradient(90deg,#F2B33D,#F28C28)}
+body:not(.vrgame) .pstk{display:none}
+.phtools{display:none}
+body.vrgame .phtools{display:flex;flex:none;gap:8px;align-items:center}
+body.vrgame .phtools:empty{display:none}
+body.vrgame .phtools .pqtools{margin:0;flex-wrap:nowrap}
+body.vrgame .phtools .pbtn{min-height:44px;padding:6px 16px;font-size:.95rem;font-weight:800;border-radius:14px;white-space:nowrap;margin:0}
+body.vrgame .phtools .pbtn.hack{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.35);color:#fff}
+body.vrgame .phtools .pbtn.hack:not(.sab):not(.dj){background:linear-gradient(180deg,#FFD271,#F2B33D);border-color:#F2B33D;color:#2A1C00;box-shadow:0 0 0 4px rgba(242,179,61,.22),0 8px 20px rgba(242,179,61,.3)}
+body.vrgame .phtools .pbtn.hack:disabled{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.7);box-shadow:none}
+body.vrgame .phtools .pbtn.sab{background:rgba(107,70,193,.55);border-color:rgba(196,170,255,.6)}
+body.vrgame .phtools .pbtn.dj{background:rgba(13,116,144,.5);border-color:rgba(140,220,240,.55)}
+body.vrgame .pmain{padding-top:10px}
+
+/* ---------- the question: pad first, problem floating, answer strip ---------- */
+.pcard.vrq{display:flex;flex-direction:column;gap:10px}
+.pvstage{position:relative;flex:1;min-height:0;display:flex}
+.pvstage>.ppaper{flex:1;min-height:0;border-radius:18px;box-shadow:0 8px 32px rgba(8,27,69,.3)}
+.pcard.vrq .pqcard.fit{position:absolute;z-index:3;top:12px;left:12px;width:min(clamp(360px,32vw,520px),46%);max-height:calc(100% - 24px);
+  display:block;padding:14px 16px;border-radius:18px;box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14);border:1px solid rgba(8,27,69,.08)}
+.pcard.vrq .pqleft{gap:6px}
+.pcard.vrq .pqtop{flex-wrap:wrap;gap:8px}
+.pvfold{margin-left:auto;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 12px 0 8px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:.85rem;cursor:pointer}
+.pvfold svg{width:18px;height:18px;transition:transform .2s}
+.pqcard.folded .pvfold svg{transform:rotate(180deg)}
+.pqcard.folded{width:auto!important}
+.pqcard.folded .pqleft>:not(.pqtop){display:none}
+/* the pen rail: a glass bar along the bottom of the pad (it was a column on the left), clear of the problem card */
+.pvstage .ppaper .wbrail{top:auto;bottom:10px;left:50%;transform:translateX(-50%);flex-direction:row;padding:.25em .4em;border-radius:.9em;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.86);border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 14px 40px rgba(2,8,26,.35)}
+.pvstage .ppaper .wbrail .rsep{width:.06em;height:1.2em;margin:0 .12em}
+.pvstage .ppaper .wbrail .rsw{grid-template-columns:repeat(4,1fr);padding:0 .1em}
+@media (min-width:1040px){
+  .pvstage .ppaper .wbrail{left:calc(50% + (min(clamp(360px,32vw,520px),46%) + 12px) / 2)}
+  .pvstage:has(.pqcard.folded) .ppaper .wbrail{left:50%}
+}
+.pvstage .pmathtray,.pvstage .mtray{bottom:4.2em}
+/* the answer strip */
+.pvdock{flex:none;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:18px;background:rgba(255,255,255,.97);box-shadow:0 8px 32px rgba(8,27,69,.3)}
+.pvdock .pform.ans{display:flex;flex-wrap:nowrap;align-items:center;gap:12px}
+.pvdock .pform.ans>.pbtn.go{flex:none;min-width:170px;min-height:52px;align-self:center}
+.pvdock .pvch{flex:1 1 auto;min-width:0}
+.pvdock .pform.wch>.pabox{flex:0 0 auto}
+.pvdock .pform.wch>.pabox:not(:has(*:not([hidden]))){display:none}
+.pvdock .pachoices.mc,.pvdock .pachoices{display:grid;grid-template-columns:repeat(var(--c,4),minmax(0,1fr));gap:8px;margin:0}
+.pvdock .pachoices.mc .pachoice{min-height:50px;font-size:1.05rem}
+.pvdock .pnote{margin:0;text-align:left}
+.pvdock .pnote:empty{display:none}
+.pvdock .pamany{margin:0}
+
+/* ---------- the game moment: Right!, Pick a vault, a guess ---------- */
+.pcard.pheist{max-width:880px;color:#F4F8FF;text-align:center;
+  background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));background-color:rgba(12,28,66,.62);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.22);border-top:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 24px 60px rgba(2,8,26,.4)}
+.pcard.pheist.good{border-top:6px solid var(--green)}
+.pcard.pheist h1{color:#fff}
+.pcard.pheist h2{font-family:var(--display);color:#fff;font-size:1.35rem;margin:0}
+.pcard.pheist .plead,.pcard.pheist .pnote{color:rgba(226,236,255,.85)}
+.pcard.pheist .pnote.err{color:#FFB4B4}
+.pcard.pheist .pplus{color:#FFD88A}
+.pcard.pheist .pgain{background:rgba(255,255,255,.1);color:#E6EEFB;border:0}
+.pcard.pheist .pgain.hot{background:rgba(242,179,61,.2);color:#FFD88A}
+.pcard.pheist .pgain.bad{background:rgba(239,68,68,.2);color:#FFC2C2}
+.pcard.pheist .pstreak .pic path{fill:rgba(255,255,255,.2)}
+.pcard.pheist .pstreak .pic.lit path{fill:#F28C28}
+.pcard.pheist .pbtn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.35);color:#fff}
+.pcard.pheist .pbtn.hack{background:linear-gradient(180deg,#FFD271,#F2B33D);border-color:#F2B33D;color:#2A1C00}
+.pvpick{display:flex;align-items:baseline;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin-top:6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16);text-align:left}
+.pvpick small{color:#FFD88A;font-weight:700}
+.pcard.pheist .ptargets{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.pcard.pheist .ptarget{align-items:center;text-align:center;gap:4px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.22);color:#fff;border-radius:16px;padding:12px 10px}
+.pcard.pheist .ptarget b{display:flex;flex-direction:column;align-items:center;gap:4px}
+.pcard.pheist .ptarget b .pic{display:none}
+.pcard.pheist .ptarget b .bdbox{width:52px;height:52px}
+.pcard.pheist .ptarget b .bdbox svg{width:52px;height:52px}
+.pcard.pheist .ptarget span{color:#FFD88A}
+.pcard.pheist .ptarget small{color:rgba(226,236,255,.75)}
+.pcard.pheist .ptarget:hover:not(:disabled){border-color:var(--amber);background:rgba(242,179,61,.16);box-shadow:0 0 0 3px rgba(242,179,61,.3)}
+.pcard.pheist .ptarget.shield small{color:#B9D3EE}
+.pcard.pheist .plegend{color:rgba(226,236,255,.85);justify-content:center}
+.pcard.pheist .pslot{background:#081B45;border-color:rgba(255,255,255,.3);color:var(--amber)}
+.pcard.pheist .pslot.full{border-style:solid;border-color:var(--amber);background:#081B45}
+.pcard.pheist .pkey{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
+.pcard.pheist .pkey:hover{border-color:var(--amber)}
+.pcard.pheist .pspyhint{color:#fff}
+.pcard.pwinmoment .pwin{gap:16px}
+@media (prefers-reduced-motion:reduce){.pstk .ppips i,.pvfold svg{transition:none}}
+
+/* ---------- phone: bar, problem, pad, answer stacked (like a test on a phone) ---------- */
+@media (max-width:699px){
+  body.vrgame .pbar,body.vrgame.qmode .pbar,body.vrgame.qmode:has(.pqcard.fit) .pbar{margin:6px 6px 0;padding:5px 6px 5px 8px;border-radius:14px;flex-wrap:wrap;gap:6px 8px}
+  body.vrgame .pbrand{display:none}
+  body.vrgame .pstats,body.vrgame.qmode:has(.pqcard.fit) .pstats{flex:1 1 0;min-width:0;gap:2px 12px;flex-wrap:wrap}
+  body.vrgame .pstat b,body.vrgame.qmode .pstat b{font-size:1rem}
+  body.vrgame .pstat small,body.vrgame.qmode:has(.pqcard.fit) .pstat small{font-size:.6rem}
+  body.vrgame .pstat,body.vrgame.qmode .pstat,body.vrgame.qmode:has(.pqcard.fit) .pstat{padding:0 2px}
+  body.vrgame .pstat:first-child,body.vrgame.qmode .pstat:first-child{display:flex}
+  body.vrgame .pstat:first-child small,body.vrgame .pstat:first-child b>:not(.bdbox){display:none}
+  body.vrgame .pstat:first-child b{font-size:0}
+  body.vrgame .pstat.lvl,body.vrgame .pstk,body.vrgame .pmute{display:none}
+  body.vrgame #ptime{align-self:center;padding:2px 8px}
+  body.vrgame .phtools{flex:1 1 100%;order:3}
+  body.vrgame .phtools .pqtools{width:100%;gap:6px}
+  body.vrgame .phtools .pbtn{min-height:38px;padding:4px 10px;font-size:.85rem;flex:1 1 auto}
+  body.vrgame .pmain{padding:6px 6px 6px}
+  .pcard.vrq{gap:6px}
+  .pvstage{flex-direction:column;gap:6px}
+  .pcard.vrq .pqcard.fit{position:static;width:auto;max-height:none;flex:none;padding:10px 12px;border-radius:14px;order:-1}
+  .pvstage>.ppaper{border-radius:14px;min-height:150px}
+  .pvstage .ppaper .wbrail{bottom:6px}
+  .pvfold{display:none}
+  .pvdock{padding:8px;border-radius:14px}
+  .pvdock .pform.ans{flex-direction:column;align-items:stretch;gap:6px}
+  .pvdock .pform.ans>.pbtn.go{width:100%;min-height:48px}
+  .pvdock .pachoices.mc .pachoice{min-height:44px;font-size:1rem}
+  .pcard.pheist{padding:16px}
+  .pcard.pheist .ptargets{grid-template-columns:1fr 1fr}
+}

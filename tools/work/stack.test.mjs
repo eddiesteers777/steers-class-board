@@ -1,6 +1,7 @@
 // Sorting a scanned stack by its scan codes (js/stackCodes.js): node tools/work/stack.test.mjs. Made-up names only.
 import * as S from "../../js/stackCodes.js";
 import assert from "node:assert/strict";
+import * as T from "../../js/paperTag.js";
 
 const run = { c: 77, per: ["1st"], nm: { "1st": ["Ava R.", "Ben T.", "Cy L."] },
     pp: [{ id: "notes0", label: "Guided notes, Monday", file: "1 Monday - Guided Notes - Product and Quotient Rules (8th Grade)" }, { id: "sg", label: "Study guide", file: "0 Weekly - Study Guide (8th Grade)" }, { id: "sd", label: "Speed dating", file: "0 Weekly - Speed Dating Cards and Recording Sheet (8th Grade)" }] };
@@ -140,4 +141,17 @@ console.log("stack tests passed");
     assert.deepEqual(g[0].rows.map((x) => x.name + ":" + x.cells.map((c) => c.n).join("")), ["Ava R.:110", "Ben T.:110", "Cy L.:000", "Cy M.:000", "Dee M.:001"]);
     assert.equal(S.toPick(h.copies).length, 3 + 2, "pages 9-11 and Dee's pages 13-14");
     console.log("sort list tests passed");
+}
+
+{   // Dec 14: a modified copy counts as its regular paper: one column, no "Missing" for the other version
+    const papers = [{ id: "notes0", label: "Guided notes, Monday", file: "a" }], alts = [{ id: "modnotes0", label: "Modified guided notes, Monday", file: "b", of: "notes0" }];
+    const run = T.makeRun({ wk: "w", cid: "8th", papers, pers: ["1st"], names: { "1st": ["Ava R.", "Ben T."] }, alts, mod: { "1st": ["Ben T."] } });
+    const reads = T.copiesOf(run, 0).map((cp) => Object.assign({ ok: true }, T.readBand(T.bitsOf(run, cp), [run])));
+    const cps = S.group(reads);
+    assert.deepEqual(cps.map((c) => [c.pid, c.name, c.alt]), [["notes0", "Ava R.", false], ["notes0", "Ben T.", true]]);
+    const g = S.grid(cps, [run]);
+    assert.equal(g[0].papers.length, 1); assert.equal(g[0].missing, 0); assert.deepEqual(g[0].notIn, []);
+    const col = S.gradePlan(g)[0]; assert.deepEqual(col.rows, { "Ava R.": 100, "Ben T.": 100 });
+    assert.equal(S.filePlan(cps, [run]).length, 1);
+    console.log("modified copy tests passed");
 }

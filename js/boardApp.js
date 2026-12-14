@@ -12,10 +12,10 @@ import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
 import { trail } from "./signInTrail.js";
-import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=91";
+import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=92";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=61";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=62";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=65";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=5";
@@ -24,21 +24,21 @@ import { newItem, geom } from "./mathTools.js?v=1";
 import { wbIcon } from "./wbIcons.js?v=4";
 import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=47";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=48";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=123";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=47";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=125";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=48";
 import { findItem, preloadFind } from "./findPanel.js?v=16";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
-import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=30";
+import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=31";
 import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=10";
-import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=13";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=14";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 
@@ -250,7 +250,9 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
         d.today = id === "regular" ? null : { date, id }; if (d.days) delete d.days[date];
         try { await store.save("settings/bells", d); return true; } catch (e) { return false; }
     } };
-const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },
+const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS,
+    // This or That (js/totPanel.js): the Remote, signed in, hosts its Chromebook room and reads Card check; a linked screen only shows it
+    store: () => store, tv: () => tvView, host: () => mode === "remote" && !studio && !tvView && signedIn && !!(store && store.rooms), cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },
     // panels (js/panels.js)
     day: () => D(), lesson: () => L(), rich, bells: () => BELLS, guest: () => mode === "sub", panelOk: (k) => panelOk(k), screenOk: (id) => screenOk(id),
     defaultPos: (k) => { const d = DEFAULT_POS[k] || [10, 30]; return { x: d[0], y: d[1], s: 1 }; }, bellSeconds: () => { const l = L(); return (l && l.bellSeconds) || 300; },
@@ -1666,7 +1668,7 @@ function blanked(text, reveal) {
 }
 
 /* ---------- floating tools (shown over every screen) ---------- */
-const DEFAULT_POS = { calc: [62, 8], sci: [38, 6], graph: [4, 4], balance: [6, 6], chance: [10, 6], line: [8, 6], xform: [6, 4], pyth: [12, 6], counters: [14, 10], angle: [10, 5], fn: [10, 5], area: [10, 5], nl: [10, 5], sys: [10, 5], scat: [10, 5], tape: [10, 5], vol: [10, 5], sol: [10, 5], circ: [10, 5], ratio: [10, 5], story: [10, 5], cmp: [10, 5], find: [44, 4], find2: [4, 30], find3: [36, 30], find4: [68, 30], slide: [2, 2], cam: [56, 34], pick: [34, 30], groups: [10, 24],  traffic: [2, 23], work: [10, 55], text: [48, 23], stopwatch: [72, 60], dice: [46, 60], clock: [20, 66], score: [28, 40], goal: [60, 30], ptimer: [66, 18], target: [24, 8], agenda: [4, 18], period: [66, 6] };
+const DEFAULT_POS = { calc: [62, 8], sci: [38, 6], graph: [4, 4], balance: [6, 6], chance: [10, 6], line: [8, 6], xform: [6, 4], pyth: [12, 6], counters: [14, 10], angle: [10, 5], fn: [10, 5], area: [10, 5], nl: [10, 5], sys: [10, 5], scat: [10, 5], tape: [10, 5], vol: [10, 5], sol: [10, 5], circ: [10, 5], ratio: [10, 5], story: [10, 5], cmp: [10, 5], tot: [6, 4], find: [44, 4], find2: [4, 30], find3: [36, 30], find4: [68, 30], slide: [2, 2], cam: [56, 34], pick: [34, 30], groups: [10, 24],  traffic: [2, 23], work: [10, 55], text: [48, 23], stopwatch: [72, 60], dice: [46, 60], clock: [20, 66], score: [28, 40], goal: [60, 30], ptimer: [66, 18], target: [24, 8], agenda: [4, 18], period: [66, 6] };
 let topZ = 1;
 let layerSig = "", dragging = false;
 /** Where a new Find panel goes: beside the Find panel it was opened from (right, left, then below), clear of the other
@@ -2193,7 +2195,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=64"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=65"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -2213,7 +2215,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=64").then((m) => {
+    import("./spotlight.js?v=65").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -2634,7 +2636,7 @@ export async function startApp(opts) {
     setFloatDefault((k, T) => { const p = toolApi.defaultPos(k); let n = 0; while (n < 8 && Object.keys(T.pos).some((o) => o !== k && Math.abs(T.pos[o].x - p.x) < 4 && Math.abs(T.pos[o].y - p.y) < 4)) { p.x = Math.min(80, p.x + 5); p.y = Math.min(70, p.y + 6); n++; } return p; });
     if (opts && Array.isArray(opts.weeks) && opts.weeks.length) WEEKS = opts.weeks;
     if (opts && Array.isArray(opts.periods) && opts.periods.length) PERIODS = opts.periods;
-    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=60");   // loads while the page sets up and draws
+    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=62");   // loads while the page sets up and draws
     const guest = mode === "sub";
     mountGames({ S, header, store: () => store, writer, now, beep: () => snd.cue("done"), unlockSound, rosters: () => ROSTERS, redraw: () => { sig = ""; render(); }, mode: () => mode, signedIn: () => signedIn });
     // Dec 1: no forced rebuild here. The game screen's own signature (liveSig) says when it changed, so a busy game

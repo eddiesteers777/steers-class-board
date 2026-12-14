@@ -1008,7 +1008,9 @@ body.asDragging .asFold[data-fold-drop]{border-style:dashed}
 .spBody .spQ{border:1.5px solid var(--c-line,#e3e7ef);border-radius:18px;padding:14px;scroll-margin-top:8px}
 .spNarrow .spQB{grid-template-columns:1fr}
 .spNarrow .spFoot{padding:10px 14px}
-@media (prefers-reduced-motion:no-preference){.spPanel{animation:spIn .16s ease-out}@keyframes spIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}}
+/* Dec 14 (Eddie: the student panel "blinks constantly"): the panel is rebuilt whenever new answers come in, and this ran
+   again on every rebuild. It plays only when the panel opens now (.spIn, js/asgPanel.js). */
+@media (prefers-reduced-motion:no-preference){.spDlg.spIn .spPanel{animation:spIn .16s ease-out}@keyframes spIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}}
 /* Dec 11 (panel Phase 2): the period on this question */
 .spCh.bar{position:relative;overflow:hidden}
 .spCh.bar::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:var(--w,0%);background:rgba(8,27,69,.28);border-radius:0 3px 0 0;transition:width .3s}

@@ -79,6 +79,11 @@ function mount() {
         if (shelf && !shelf.hidden) { const r = shelf.getBoundingClientRect(); if (r.width) right = Math.max(right, r.right); }
         fb.style.setProperty("--fbl", Math.max(8, Math.round(s.left - d.left)) + "px");
         fb.style.setProperty("--fbr", Math.max(8, Math.round(d.right - right)) + "px");
+        // Dec 12 (Eddie: "the period selector right above Mon"): where the days start, measured from the top bar's left edge
+        const bar = document.querySelector("header.cbar");
+        const days = document.getElementById("days"), dr = days && days.getBoundingClientRect();
+        const x = dr && dr.width ? dr.left : Math.max(d.left + 8, s.left);
+        if (bar) root.style.setProperty("--daysx", Math.round(x - bar.getBoundingClientRect().left) + "px");
     }
     const ro = window.ResizeObserver ? new ResizeObserver(align) : null;
     if (ro) { ro.observe(deck); if (stage) ro.observe(stage); }

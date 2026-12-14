@@ -6,7 +6,7 @@
 ========================================== */
 import * as P from "./paperScan.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
-import * as T from "./paperTag.js?v=1";
+import * as T from "./paperTag.js?v=2";
 
 let det = null;
 const detector = () => det || (det = new AR.Detector({ dictionaryName: P.DICT, maxHammingDistance: 2 }));

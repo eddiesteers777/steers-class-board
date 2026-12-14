@@ -114,7 +114,7 @@ async function play(i, medal, right) {
   assert.ok(chip.includes(medal), "the question shows its medal: " + chip);
   assert.equal(q.lv || 2, { Bronze: 1, Silver: 2, Gold: 3 }[medal], medal + " serves a level " + ({ Bronze: 1, Silver: 2, Gold: 3 }[medal]) + " question");
   const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 300, bb.y + 180, { steps: 10 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 500 + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 300, bb.y + 180, { steps: 10 }); await pg.mouse.up();
   const inp = pg.locator(".pafield input:visible").first();
   if (await inp.count()) await inp.fill(right ? q.a : "123456");
   else { const k = q.ch.indexOf(q.a), pick = right ? k : (k + 1) % q.ch.length; await pg.locator(".pachoice").nth(pick).click(); }   // choices show in the key's order

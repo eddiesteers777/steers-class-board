@@ -29,6 +29,7 @@
         games: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         plan: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
         library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+        msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
         grades: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12M15 9v12"/>',
         students: '<path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/>',
         seats: '<rect x="3" y="3" width="18" height="3" rx="1"/><rect x="4" y="10" width="6" height="4" rx="1"/><rect x="14" y="10" width="6" height="4" rx="1"/><rect x="4" y="17" width="6" height="4" rx="1"/><rect x="14" y="17" width="6" height="4" rx="1"/>',
@@ -67,7 +68,8 @@
             ["bank.html", "Materials", I.mat, ["bank.html", "maker.html", "worksheets.html", "library.html", "walk.html"]]]],
         ["Students", [["progress.html", "Students", I.students, ["profiles.html"]],
             ["assign.html", "Assignments", I.clip, ["work.html", "catchup.html", "fluency.html"]],
-            ["grades.html", "Grades", I.grades, ["data.html"]]]],
+            ["grades.html", "Grades", I.grades, ["data.html"]],
+            ["checkins.html", "Check-ins", I.msg, []]]],
         ["Classes", [["rosters.html", "Rosters", I.rosters, []],
             ["seats.html", "Seating Charts", I.seats, []],
             ["classinfo.html", "Class Pages", I.page, []],
@@ -203,7 +205,7 @@
     addEventListener("resize", function () { if (stOpen) place(); });
 
     // Colors: the same dots and Light / Night / Match device as Home, saved to the account the same way.
-    var SK = window.AnchorScheme, skTimer = 0, store = function () { return import("./boardStore.js?v=60"); };
+    var SK = window.AnchorScheme, skTimer = 0, store = function () { return import("./boardStore.js?v=62"); };
     var MODE_ICON = { light: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
         dark: '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>', auto: '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>' };
     function skPaint() {

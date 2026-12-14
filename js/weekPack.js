@@ -61,7 +61,8 @@ export function tagBand(T, Pr, run, cp) {
     B.ids.forEach((id, i) => { const m = Pr.markerSvg(id, B.m); m.style.position = "absolute"; m.style.top = "0"; m.style.left = IN(i ? B.w - B.m : 0); b.appendChild(m); });
     const t = document.createElement("div"); t.className = "tagText"; t.style.left = IN(B.m + 0.12); t.style.width = IN(B.w - 2 * B.m - 0.24); t.style.height = IN(B.text);
     if (cp.name) t.appendChild(span("tagName", cp.name)); else t.append(span("tagLbl", "Name"), span("tagLine"));
-    t.append(span("tagPer", cp.per + " period"), span("tagPaper", cp.paper.label), span("tagLbl", "Date"), span("tagLine short"));
+    const base = run.sw && run.sw[cp.paper.id] ? (run.pp.find((p) => p.id === run.sw[cp.paper.id]) || cp.paper) : cp.paper;   // Dec 14: a modified copy's band shows the regular paper's name
+    t.append(span("tagPer", cp.per + " period"), span("tagPaper", base.label), span("tagLbl", "Date"), span("tagLine short"));
     b.appendChild(t);
     const bits = T.bitsOf(run, cp), sq = 0.115;
     T.bandCells().forEach((c, i) => { if (!bits[i]) return; const q = document.createElement("i"); q.className = "tagSq"; q.style.left = IN(c.x - sq / 2); q.style.top = IN(c.y - sq / 2); q.style.width = q.style.height = IN(sq); b.appendChild(q); });
@@ -88,7 +89,7 @@ function placeBand(sheet, band) {
  * papers: the paper objects (with build) in run.pp order. Resolves { pages, spill: [{ label, n, over }] } after the print window closes.
  */
 export async function printTagged(week, papers, run, blanks, title) {
-    const [T, Pr, MS] = await Promise.all([import("./paperTag.js?v=1"), import("./paperPrint.js?v=4"), import("./moreSheets.js?v=71")]);
+    const [T, Pr, MS] = await Promise.all([import("./paperTag.js?v=2"), import("./paperPrint.js?v=4"), import("./moreSheets.js?v=71")]);
     const byId = {}; papers.forEach((p) => { byId[p.id] = p; });
     const s = stage(); s.textContent = "";
     T.copiesOf(run, blanks).forEach((cp) => {

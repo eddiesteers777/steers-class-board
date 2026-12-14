@@ -40,20 +40,43 @@ export const namesOf = (roster) => (roster || []).map((n) => String(n || "").tri
 /**
  * A print run. papers: [{ id, label, file }] in print order; pers: [periods]; names: { per: [names] };
  * runs: the saved runs (a new code never clashes with an older run's, unless it is the same print again).
+ * Dec 14 (Eddie: named copies for the modified group too): alts: [{ id, label, file, of }], a modified version of the
+ * paper with id `of`; mod: { per: [names] }, the students in the modified group. A student in mod[per] gets the alt in
+ * place of its regular paper. The run keeps sw: { altId: regularId } and md: { per: [names] }; old runs have neither.
  */
-export function makeRun({ wk, cid, papers, pers, names, runs = [], at = Date.now() }) {
-    const pp = (papers || []).slice(0, MAX_PAPERS).map((p) => ({ id: String(p.id), label: String(p.label || p.id), file: String(p.file || "") }));
-    const per = (pers || []).slice(0, MAX_PERIODS).map(String), nm = {};
+export function makeRun({ wk, cid, papers, pers, names, runs = [], at = Date.now(), alts = [], mod = {} }) {
+    const per = (pers || []).slice(0, MAX_PERIODS).map(String), nm = {}, md = {};
     per.forEach((p) => { nm[p] = namesOf((names || {})[p]); });
-    const sig = "tag|" + wk + "|" + cid + "|" + pp.map((p) => p.id + "~" + p.file).join(",") + "|" + per.map((p) => p + "=" + nm[p].join("/")).join(",");
+    per.forEach((p) => { const m = new Set(namesOf((mod || {})[p])); const on = nm[p].filter((n) => m.has(n)); if (on.length) md[p] = on; });
+    const anyMod = Object.keys(md).length > 0, pp = [], sw = {};
+    (papers || []).forEach((p) => {
+        pp.push({ id: String(p.id), label: String(p.label || p.id), file: String(p.file || "") });
+        const a = anyMod && (alts || []).find((x) => x && String(x.of) === String(p.id));
+        if (a) { pp.push({ id: String(a.id), label: String(a.label || a.id), file: String(a.file || "") }); sw[String(a.id)] = String(p.id); }
+    });
+    pp.splice(MAX_PAPERS);
+    Object.keys(sw).forEach((k) => { if (!pp.some((p) => p.id === k)) delete sw[k]; });
+    const sig = "tag|" + wk + "|" + cid + "|" + pp.map((p) => p.id + "~" + p.file).join(",") + "|" + per.map((p) => p + "=" + nm[p].join("/")).join(",")
+        + (Object.keys(sw).length ? "|mod=" + per.map((p) => p + ":" + (md[p] || []).join("/")).join(",") : "");
     const h = P.runCode("sig", sig) * 4096 + P.runCode("sig2", sig);
     const same = (runs || []).find((r) => r && r.h === h);
     if (same) return Object.assign({}, same, { at });   // the same papers for the same students: the same code, so either print reads
     const taken = new Set((runs || []).filter(Boolean).map((r) => r.c));
     let c = P.runCode("tag:" + wk, sig), salt = 0;
     while (taken.has(c) && salt < 200) c = P.runCode("tag:" + wk, sig + "#" + ++salt);
-    return { c, h, at, wk: String(wk), cid: String(cid), per, nm, pp };
+    const run = { c, h, at, wk: String(wk), cid: String(cid), per, nm, pp };
+    if (Object.keys(sw).length) { run.sw = sw; run.md = md; }
+    return run;
 }
+/** Does this student get this paper of the run? (A modified-group student gets the modified version instead.) */
+export function gets(run, per, name, pid) {
+    const sw = run.sw || {}, inMd = !!name && ((run.md || {})[per] || []).includes(name);
+    if (sw[pid]) return inMd;                                        // the modified version: modified group only
+    if (Object.keys(sw).some((k) => sw[k] === pid)) return !inMd;   // a paper with a modified version: everyone else
+    return true;
+}
+/** The paper id a copy counts as: a modified version counts as its regular paper (one column, one assignment). */
+export const baseId = (run, pid) => ((run && run.sw) || {})[pid] || pid;
 /** The saved list with this run first (an older copy of the same run replaced), the newest KEEP. */
 export const keepTags = (list, run) => [run].concat((list || []).filter((r) => r && r.c !== run.c)).slice(0, KEEP);
 
@@ -64,8 +87,8 @@ export const keepTags = (list, run) => [run].concat((list || []).filter((r) => r
 export function copiesOf(run, blanks = 0) {
     const out = [], spare = Math.max(0, Math.min(10, +blanks || 0));
     run.pp.forEach((p, pg) => run.per.forEach((per, pi) => {
-        run.nm[per].forEach((name, ni) => out.push({ pg, pi, ni, name, per, paper: p }));
-        for (let b = 0; b < spare; b++) out.push({ pg, pi, ni: P.BLANK, name: "", per, paper: p });
+        run.nm[per].forEach((name, ni) => { if (gets(run, per, name, p.id)) out.push({ pg, pi, ni, name, per, paper: p }); });
+        if (!(run.sw || {})[p.id]) for (let b = 0; b < spare; b++) out.push({ pg, pi, ni: P.BLANK, name: "", per, paper: p });   // spares: regular papers only
     }));
     return out;
 }

@@ -35,7 +35,7 @@ const one = (x) => (Math.round((+x || 0) * 10) / 10).toString();
 
 export async function mountFluency() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
     const rooms = demo ? demoRooms() : store.rooms;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     // Sign-in and the class list (data/weeks.js) load side by side, not one after the other (Nov 22: the page was slow to open).

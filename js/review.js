@@ -17,7 +17,9 @@ import { figuresIn, isFunction, stripFigures } from "./figures.js?v=4";
 import { bankFor, openBankPicker } from "./bankPick.js?v=6";
 import { STANDARDS } from "../data/standards.js?v=60";
 import { allPapers } from "./weekPapers.js?v=9";
-import { printPapers, printTagged, saveToDrive, wordFiles } from "./weekPack.js?v=12";
+import * as CU from "./catchupCore.js?v=3";
+import { perKey } from "./profileCore.js?v=2";
+import { printPapers, printTagged, saveToDrive, wordFiles } from "./weekPack.js?v=13";
 import * as Drive from "./drive.js?v=2";
 import * as Gmail from "./gmail.js?v=1";
 import { buildWeekSlides, plannedDecks, redoWeekSlides } from "./weekSlides.js?v=12";
@@ -27,7 +29,7 @@ const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 // Dec 1 (Eddie: "Tabs plus clean-up"): this page is two steps of This Week. Check (review.html) checks and approves the week;
 // Print (review.html?step=print) is the one place to print it. The Plan row's week picker (js/planNav.js) picks the week for both.
 const PRINT = qs.get("step") === "print";
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=60");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=62");
 const $ = (id) => document.getElementById(id);
 document.body.classList.add(PRINT ? "rvs-print" : "rvs-check");
 if (PRINT) { document.title = "Print the Week | Anchor Board"; $("pgTitle").textContent = "Print the Week"; $("pgLead").textContent = "Every paper for the week, class by class, with how many copies. Print it here, send it to Word, or save it to Drive."; }
@@ -317,18 +319,48 @@ async function makeSlides() {
 /* Paper for this week: every student paper and key, in Drive order. Print a class's set in one go, or save it all to Drive as Google Docs. */
 const TEACHER_ONLY = new Set(["subplan"]);   // not a key, but the teacher's copy only
 let SUB_BANK = null, subBankAsked = false;
-let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {}, TAGS = [];
+let paperBusy = false, paperNote = "", paperLinks = {}, ROSTERS = {}, TAGS = [], MODS = {};
+const TAGMAX = 16;   // js/paperTag.js MAX_PAPERS
 const TAGSEL = {};   // per class: { per, off: {paper id: true}, blanks }
 /* Dec 11 (Eddie: "barcodes for each kid"): one copy of each paper per student, the name printed at the top in a code band
-   (js/paperTag.js), so a scanned stack can be sorted by student and paper. The run is saved first (work/tags). */
-function drawTagged(card, g, set) {
+   (js/paperTag.js), so a scanned stack can be sorted by student and paper. The run is saved first (work/tags).
+   Dec 14 (Eddie: "does print class set put their names on it?"): the Print named copies button sits beside Print class set,
+   the choices (period, spares, papers) fold away under it, and a student marked in the modified group (Catch-up)
+   gets the modified notes, quiz, study guide and homework with their name, in place of the regular one. */
+const ALT_OF = (id) => (/^notes\d$/.test(id) ? "mod" + id : { quiz: "mod", sg: "modsg", hw: "modhw" }[id] || "");
+function tagParts(g, set, alts) {
     const pers = (PERIODS || []).filter((p) => p[1] === g.cid).map((p) => p[0]).filter((p) => (ROSTERS[p] || []).some(Boolean));
-    if (!set.length || !pers.length) return;
+    if (!set.length || !pers.length) return null;
     const st = TAGSEL[g.cid] = TAGSEL[g.cid] || { per: pers[0], off: {}, blanks: 0, open: false };
     if (st.per !== "all" && !pers.includes(st.per)) st.per = pers[0];
+    const use = set.filter((p) => !st.off[p.id]), which = st.per === "all" ? pers : [st.per];
+    const altFor = alts.map((a) => { const r = set.find((p) => ALT_OF(p.id) === a.id); return r ? Object.assign({}, a, { of: r.id }) : null; }).filter(Boolean);
+    const mod = {}; which.forEach((p) => { mod[p] = (ROSTERS[p] || []).filter((n) => n && CU.inMod(MODS[p], n)); });
+    const nMod = which.reduce((a, p) => a + mod[p].length, 0), swaps = altFor.filter((a) => use.some((p) => p.id === a.of));
+    const papers = use.length + (nMod ? swaps.length : 0), cap = papers > TAGMAX;
+    const kids = which.reduce((a, p) => a + (ROSTERS[p] || []).filter(Boolean).length + st.blanks, 0);
+    const copies = use.length * kids;   // a modified copy takes the place of a regular one, so the count stays the same
+    const btn = el("button", "btn go", "Print named copies"); btn.type = "button"; btn.disabled = paperBusy || !use.length || !kids || cap;
+    btn.title = "One copy per student, with their name and a scan code at the top";
+    btn.onclick = async () => {
+        if (paperBusy) return; paperBusy = true; drawPaper();
+        try {
+            const T = await import("./paperTag.js?v=2");
+            const names = {}; which.forEach((p) => { names[p] = ROSTERS[p] || []; });
+            const run = T.makeRun({ wk: id, cid: g.cid, papers: use, pers: which, names, runs: TAGS, alts: altFor, mod });
+            TAGS = T.keepTags(TAGS, run);
+            await store.save("work/tags", { runs: TAGS });   // saved before printing: a copy that prints must always read back
+            const byId = {}; use.concat(altFor).forEach((p) => { byId[p.id] = p; });
+            const res = await printTagged(week, run.pp.map((p) => byId[p.id]).filter(Boolean), run, st.blanks, (week.label || id) + " - Named copies (" + (LABEL[g.cid] || g.label) + ", " + which.join(", ") + ")");
+            if (res.spill.length) status("Printed. Check these papers, part of a page may be cut off: " + res.spill.map((x) => x.label + " page " + x.n).join(", "), "bad");
+            else status(res.pages + " named copies sent to the print window (code " + run.c + ").", "ok");
+        } catch (e) { status("Could not get the named copies ready (" + ((e && e.message) || "error") + ")", "bad"); }
+        finally { paperBusy = false; drawPaper(); }
+    };
     const det = el("details", "pk-tag"); det.open = !!st.open; det.ontoggle = () => { st.open = det.open; };
-    det.appendChild(el("summary", null, "Print named copies with scan codes"));
-    det.appendChild(el("p", "rv-extras", "Every student gets their own copy of each paper, with their name printed at the top beside a scan code. Papers come out one stack at a time, in roster order. Answer keys are not included; speed dating prints the recording sheet only (the cards print with the class set)."));
+    const sum = el("summary"); sum.append(el("span", "pk-tagsum", "Named copies: " + (st.per === "all" ? "all periods" : st.per + " period") + " · " + use.length + (use.length === 1 ? " paper" : " papers") + " · " + copies + " copies"), el("span", "pk-tagchange", "Change"));
+    det.appendChild(sum);
+    det.appendChild(el("p", "rv-extras", "One copy per student, in roster order, with their name and a scan code at the top. Keys and the sub plan are not included; speed dating prints just the recording sheet. To print at school, pick Save as PDF in the print window, then print that file once."));
     const row = el("div", "pk-tagrow");
     const lab = (t, inp) => { const l = el("label", "field"); l.appendChild(el("span", null, t)); l.appendChild(inp); return l; };
     const ps = el("select"); pers.forEach((p) => { const o = el("option", null, p + " period (" + (ROSTERS[p] || []).filter(Boolean).length + ")"); o.value = p; ps.appendChild(o); });
@@ -344,25 +376,14 @@ function drawTagged(card, g, set) {
         l.append(c, document.createTextNode(" " + p.label)); li.appendChild(l); ul.appendChild(li);
     });
     det.appendChild(ul);
-    const use = set.filter((p) => !st.off[p.id]).slice(0, 16), which = st.per === "all" ? pers : [st.per];
-    const kids = which.reduce((a, p) => a + (ROSTERS[p] || []).filter(Boolean).length + st.blanks, 0);
-    det.appendChild(el("p", "pk-copies", use.length && kids ? use.length + (use.length === 1 ? " paper" : " papers") + " × " + kids + " copies each = " + use.length * kids + " copies to print (a paper longer than a page prints all its pages)." : "Pick at least one paper."));
-    const b = el("button", "btn go", "Print named copies"); b.type = "button"; b.disabled = paperBusy || !use.length || !kids;
-    b.onclick = async () => {
-        if (paperBusy) return; paperBusy = true; drawPaper();
-        try {
-            const T = await import("./paperTag.js?v=1");
-            const names = {}; which.forEach((p) => { names[p] = ROSTERS[p] || []; });
-            const run = T.makeRun({ wk: id, cid: g.cid, papers: use, pers: which, names, runs: TAGS });
-            TAGS = T.keepTags(TAGS, run);
-            await store.save("work/tags", { runs: TAGS });   // saved before printing: a copy that prints must always read back
-            const res = await printTagged(week, use, run, st.blanks, (week.label || id) + " - Named copies (" + (LABEL[g.cid] || g.label) + ", " + which.join(", ") + ")");
-            if (res.spill.length) status("Printed. Check these papers, part of a page may be cut off: " + res.spill.map((x) => x.label + " page " + x.n).join(", "), "bad");
-            else status(res.pages + " named copies sent to the print window (code " + run.c + ").", "ok");
-        } catch (e) { status("Could not get the named copies ready (" + ((e && e.message) || "error") + ")", "bad"); }
-        finally { paperBusy = false; drawPaper(); }
-    };
-    det.appendChild(b); card.appendChild(det);
+    if (altFor.length) {
+        const names = which.flatMap((p) => mod[p]);
+        det.appendChild(el("p", "pk-copies pk-tagmod", nMod
+            ? "Modified group: " + names.join(", ") + (nMod === 1 ? " gets" : " get") + " the modified version of " + swaps.length + (swaps.length === 1 ? " paper" : " papers") + ", with their name on it."
+            : "No one in " + (st.per === "all" ? "these periods" : st.per + " period") + " is marked for the modified group, so everyone gets the regular papers. Mark students on the Catch-up page."));
+    }
+    if (cap) det.appendChild(el("p", "pk-copies pk-tagcap", "That is " + papers + " papers; one print can hold " + TAGMAX + ". Untick a few."));
+    return { btn, det };
 }
 function drawPaper() {
     const box = $("paper"); if (!box) return; box.textContent = "";
@@ -407,6 +428,8 @@ function drawPaper() {
             acts.appendChild(b);
         };
         one("Print class set", set, "Class set", "btn go");
+        const tag = tagParts(g, set, alts);
+        if (tag) acts.appendChild(tag.btn);
         if (alts.length) one("Print modified group", alts, "Modified group", "btn");
         one(mine.length > keys.length ? "Print keys and sub plan" : "Print keys", mine, "Teacher copies", "btn");
         {   // Download as Word: Nov 30 (Eddie: "download each individual document separately"), one .docx per paper and key, not a .zip
@@ -431,9 +454,8 @@ function drawPaper() {
             };
             b.dataset.cid = g.cid; acts.appendChild(b);
         }
-        drawTagged(card, g, set);
         if (paperLinks[g.cid]) { const a = el("a", "btn ghost", "Open in Drive"); a.href = "https://drive.google.com/drive/folders/" + encodeURIComponent(paperLinks[g.cid]); a.target = "_blank"; a.rel = "noopener"; a.style.textDecoration = "none"; acts.appendChild(a); }
-        card.appendChild(acts); list.appendChild(card);
+        card.appendChild(acts); if (tag) card.appendChild(tag.det); list.appendChild(card);
     });
     box.appendChild(list);
     { const row = el("div", "rv-acts rv-builder"), pr = el("a", "btn ghost", "Change one paper in the Week Builder"); pr.href = "builder.html?week=" + id + (demo ? "&demo" : ""); pr.style.textDecoration = "none"; row.appendChild(pr); box.appendChild(row); }   // Dec 1: moved here from Check
@@ -786,6 +808,7 @@ else {
     status(demo ? "This device only" : "Live", "ok"); uid = user.uid || "";
     if (store.rooms && uid && store.rooms.watchAll) store.rooms.watchAll("teacher/" + uid + "/bank", (docs) => { bank = docs.flatMap((d) => (d.data && d.data.items) || []); if (week && !dirty) drawChecks(); }, () => {});
     store.watch("rosters/all", (s) => { if (s.pending) return; const p = (s.exists && s.data && s.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k]; }); if (week && !paperBusy) drawPaper(); }, () => {});
+    [...new Set((PERIODS || []).map((p) => p[0]))].forEach((per) => store.watch("modgroup/" + perKey(per), (s) => { if (s.pending) return; MODS[per] = (s.exists && s.data) || {}; if (week && !paperBusy) drawPaper(); }, () => {}));   // Dec 14: who gets modified named copies
     store.watch("work/tags", (s) => { if (s.pending) return; TAGS = (s.exists && s.data && Array.isArray(s.data.runs)) ? s.data.runs : []; }, () => {});
     store.watch("settings/closeout", (s) => { if (s.pending) return; coSet = (s.exists && s.data) || {}; if (week) drawClose(); }, () => {});
     store.watch("settings/email", (s) => { if (s.pending) return; const d = (s.exists && s.data) || {}; if (d.to && !mailSet.to) { mailSet.to = String(d.to); if (week && !paperBusy) drawPaper(); } }, () => {});
