@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/progress.css?v=16">
+    <link rel="stylesheet" href="css/progress.css?v=17">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=4">
     <meta name="theme-color" content="#081B45">
@@ -37,6 +37,7 @@
             <button type="button" data-v="class" role="tab">Class</button>
             <button type="button" data-v="students" role="tab">By student</button>
             <button type="button" data-v="ready" role="tab">Readiness</button>
+            <button type="button" data-v="paths" role="tab">Paths</button>
             <button type="button" data-v="questions" role="tab">Questions</button>
         </nav>
 
@@ -64,7 +65,7 @@
     <script type="module">
         import { mountStudentsShell } from "./js/studentsShell.js?v=19";
         mountStudentsShell("progress.html");
-        import { mountProgress } from "./js/progressPage.js?v=48";
+        import { mountProgress } from "./js/progressPage.js?v=49";
         mountProgress();
     </script>
 </body>

@@ -277,3 +277,34 @@ html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}
 /* Dec 9: Card checks on a student's sheet (kept apart, like the tally) */
 .pgKCards{min-width:0;width:100%}.pgKCards td,.pgKCards th{white-space:normal}
 .pgKCards td.pos{color:#1E6B47;font-weight:700}.pgKCards td.neg{color:#B3261E;font-weight:700}
+/* Dec 14 preview: Paths tab (js/progressPage.js paths, js/pathCore.js) */
+.ptHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ptHead h2{margin:0}
+.ptFilter{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.ptF{min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--c-line);background:var(--c-surface);font:inherit;font-weight:600;color:var(--c-ink);cursor:pointer}
+.ptF[aria-pressed="true"]{background:var(--s-acc,#2F6FDB);border-color:var(--s-acc,#2F6FDB);color:#fff}
+.ptGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.ptCard{background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:18px;padding:14px 16px;box-shadow:0 8px 32px rgba(8,27,69,.06);display:flex;flex-direction:column;gap:8px;min-width:0}
+.ptCard.paused{opacity:.62}
+.ptTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ptTop .pgName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptCats{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:6px}
+.ptCat{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ptCat small{font-size:.72rem;font-weight:700;color:var(--c-mute);letter-spacing:.03em}
+.ptCat .rdBar{height:8px}
+.ptCount{margin:0;font-size:.86rem;color:var(--c-mute)}
+.ptSteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ptStep{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:start;padding:8px 10px;border-radius:12px;background:var(--c-bg)}
+.ptStep:first-child{outline:2px solid var(--s-acc,#2F6FDB);outline-offset:-2px}
+.ptIc{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--c-surface);color:var(--c-ink)}
+.ptIc svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.k-back .ptIc,.k-floor .ptIc{color:#B4232A}.k-recheck .ptIc{color:#1F9D61}.k-first .ptIc{color:#2F6FDB}
+.ptBody{min-width:0;display:flex;flex-direction:column;gap:3px}
+.ptLine{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ptLine b{font-size:.9rem}
+.ptCode{font-weight:700;color:var(--c-ink)}
+.ptWhy{color:var(--c-mute);font-size:.8rem;line-height:1.4}
+.ptActs{display:flex;flex-direction:column;gap:4px}
+.ptMini{min-height:36px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--c-line);background:var(--c-surface);font:inherit;font-size:.8rem;font-weight:600;color:var(--c-ink);cursor:pointer;white-space:nowrap}
+.ptMini:hover,.ptF:hover{background:var(--c-bg)}
+.ptLink{align-self:flex-start;background:none;border:0;padding:6px 0;min-height:36px;font:inherit;font-size:.85rem;font-weight:600;color:var(--s-acc,#2F6FDB);text-decoration:underline;cursor:pointer}
+@media (max-width:640px){.ptGrid{grid-template-columns:1fr}.ptStep{grid-template-columns:28px 1fr}.ptActs{grid-column:2;flex-direction:row}.ptIc{width:28px;height:28px}}
