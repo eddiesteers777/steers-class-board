@@ -119,7 +119,7 @@ t("snap to whole numbers or halves, in range", () => {
 });
 t("saved state from another screen is cleaned", () => {
     const c = P.cleanPlane({ m: "zap", a: [3.3, 2], b: [1, 99], sn: 5, ln: 1, lm: [4, 0], lb: [6, 4], rf: "yes", t: [2.5, -1], hit: -4, tries: 1e9 });
-    assert.deepEqual(c, { m: "pt", a: [3, 4], b: null, sn: 1, ln: true, lm: [2, 1], lb: [3, 2], rf: true, t: [2.5, -1], hit: 0, tries: 0 });
+    assert.deepEqual(c, { m: "pt", a: [3, 4], b: null, sn: 1, ln: true, lm: [2, 1], lb: [3, 2], rf: true, t: [2.5, -1], hit: 0, tries: 0, sh: null });
     assert.deepEqual(P.cleanPlane(null), P.planeDefault());
     assert.equal(P.cleanPlane({ a: null }).a, null);
 });
@@ -131,6 +131,70 @@ t("what the panel says", () => {
     s.m = "two"; s.a = [-2, 1]; s.b = [2, 4];
     assert.deepEqual(P.planeRows(s).rows, [["Distance", "√(4² + 3²) = √25 = 5"], ["Slope", "rise 3 / run 4 = 3/4"], ["Midpoint", "((−2 + 2) ÷ 2, (1 + 4) ÷ 2) = (0, 2.5)"]]);
     assert.equal(P.planeChip(s), "(−2, 1) to (2, 4)");
+});
+/* ---------- Phase 1: the words and the picture are one thing ---------- */
+const join = (parts) => parts.map((q) => q[0]).join("");
+t("Phase 1: the coloured parts say exactly what the plain text says", () => {
+    let checked = 0;
+    const vals = [-10, -7.5, -3, -0.5, 0, 0.5, 2, 4.5, 10];
+    for (const x of vals) for (const y of vals) {
+        const s = P.planeDefault(); s.a = [x, y]; s.rf = true; s.ln = true;
+        const r = P.planeRows(s);
+        r.rows.forEach((row, i) => { if (r.rich[i]) { assert.equal(join(r.rich[i].parts), row[1]); checked++; } });
+        assert.equal(r.rich.length, r.rows.length); assert.equal(r.rich[4], null);   // the line row is not a drawn fact
+        for (const b of [[1, -2], [x, 6], [-4, y], [x, y]]) {
+            const t2 = P.planeDefault(); t2.m = "two"; t2.a = [x, y]; t2.b = b;
+            const r2 = P.planeRows(t2);
+            r2.rows.forEach((row, i) => { assert.equal(join(r2.rich[i].parts), row[1]); checked++; });
+        }
+    }
+    assert.ok(checked > 1000);
+    // the colours: sideways numbers are "x" (blue), up-down numbers are "y" (pink)
+    assert.deepEqual(P.fromOriginParts([-5, -3]), [["√("], ["(−5)²", "x"], [" + "], ["(−3)²", "y"], [") = √34 ≈ 5.83"]]);
+    assert.deepEqual(P.betweenParts([-2, -6], [2, 4]), [["√("], ["4²", "x"], [" + "], ["10²", "y"], [") = √116 = 2√29 ≈ 10.77"]]);   // 2√29 = 10.770…
+    assert.deepEqual(P.slopeParts([3, 4], [-1, 1]), [["rise −3", "y"], [" / "], ["run −4", "x"], [" = 3/4"]]);
+    assert.deepEqual(P.slopeParts([1, 1], [1, 5]), [["undefined (a vertical line)"]]);
+});
+t("Phase 1: the slope staircase, in lowest-terms steps that land on B", () => {
+    assert.deepEqual(P.stepsOf([-2, -6], [2, 4]), { run: 2, rise: 5, n: 2 });      // 10/4 = 5/2, two steps
+    assert.deepEqual(P.stepsOf([3, 4], [-1, 1]), { run: -4, rise: -3, n: 1 });     // 3/4, one step left and down
+    assert.deepEqual(P.stepsOf([1, 1], [-1, 7]), { run: -1, rise: 3, n: 2 });      // −3: left 1, up 3, twice
+    assert.deepEqual(P.stepsOf([0, 0], [10, 10]), { run: 1, rise: 1, n: 10 });
+    assert.deepEqual(P.stepsOf([0, 0], [1.5, 2]), { run: 1.5, rise: 2, n: 1 });    // 4/3 would overshoot a 1.5 run
+    assert.deepEqual(P.stepsOf([0, 0], [-3, 1.5]), { run: -3, rise: 1.5, n: 1 });  // −1/2 as run −2 would be 1.5 steps
+    assert.equal(P.stepsOf([2, 3], [7, 3]), null); assert.equal(P.stepsOf([2, 3], [2, -1]), null);
+    const vals = [-9, -4.5, -1, 0, 0.5, 3, 6.5, 10];
+    for (const a0 of vals) for (const a1 of vals) for (const b0 of vals) for (const b1 of vals) {
+        const st = P.stepsOf([a0, a1], [b0, b1]); if (!st) continue;
+        assert.ok(Math.abs(a0 + st.n * st.run - b0) < 1e-9 && Math.abs(a1 + st.n * st.rise - b1) < 1e-9, "lands on B");
+        assert.ok(Math.abs(st.rise / st.run - (b1 - a1) / (b0 - a0)) < 1e-9, "same slope");
+    }
+});
+t("Phase 1: the line under a drawn fact", () => {
+    const s = P.planeDefault();
+    assert.equal(join(P.showExtra(s, "o")), "Squares: 9 + 16 = 25");
+    s.a = [1.5, 2]; assert.equal(join(P.showExtra(s, "o")), "Squares: 2.25 + 4 = 6.25");
+    s.a = [-5, 3]; assert.equal(join(P.showExtra(s, "where")), "x is negative, so left, y is positive, so up");
+    assert.deepEqual(P.showExtra(s, "where")[0], ["x is negative, so left", "x"]);
+    s.a = [0, -4]; assert.equal(join(P.showExtra(s, "where")), "x is 0, y is negative, so down");
+    assert.equal(join(P.showExtra(s, "fx")), "Same x, opposite y: (x, y) → (x, −y)");
+    s.m = "two"; s.a = [-2, -6]; s.b = [2, 4];
+    assert.equal(join(P.showExtra(s, "dist")), "Squares: 16 + 100 = 116");
+    assert.equal(join(P.showExtra(s, "slope")), "Each step: run 2, rise 5; 2 steps from A to B");
+    s.a = [3, 4]; s.b = [-1, 1]; assert.equal(join(P.showExtra(s, "slope")), "Each step: run −4, rise −3; 1 step from A to B");
+});
+t("Phase 1: tapping a fact, and what takes it off", () => {
+    const s = P.planeDefault();
+    assert.equal(P.planeShow(s, "o"), true); assert.equal(s.sh, "o");
+    assert.equal(P.planeRows(s).rich[1].on, true); assert.ok(P.planeRows(s).rich[1].extra); assert.equal(P.planeRows(s).rich[0].extra, null);
+    assert.equal(P.planeShow(s, "o"), true); assert.equal(s.sh, null);           // tap again: off
+    assert.equal(P.planeShow(s, "slope"), false); assert.equal(s.sh, null);      // not a fact in Explore
+    P.planeShow(s, "where"); P.planeTap(s, -2, 5); assert.equal(s.sh, "where");  // it follows the point to its new spot
+    P.planeMode(s, "two"); assert.equal(s.sh, null);                              // a new mode starts clean
+    P.planeTap(s, 1, 1); P.planeShow(s, "slope"); assert.equal(s.sh, "slope");  // A kept from Explore, B just tapped
+    P.planeTap(s, 4, 4); assert.equal(s.sh, null);                                // a third tap starts a new pair
+    assert.equal(P.cleanPlane({ m: "pt", sh: "slope" }).sh, null); assert.equal(P.cleanPlane({ m: "two", sh: "slope" }).sh, "slope");
+    assert.equal(P.cleanPlane({ m: "find", sh: "o" }).sh, null); assert.equal(P.cleanPlane({ m: "pt", sh: "<b>" }).sh, null);
 });
 t("registered with the other math tools", () => {
     assert.ok(M.MT_KEYS.includes("plane"));

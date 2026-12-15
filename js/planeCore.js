@@ -13,7 +13,12 @@
    halves, and all the arithmetic is done in fractions [num, den], so a root is shown simplified (√50 = 5√2) and only
    the decimal next to it is rounded. The state is S.tools.mt.plane:
      { m: "pt"|"two"|"find", a: [x, y] | null, b: [x, y] | null, sn: 1|2, ln: bool, lm: [n, d], lb: [n, d],
-       rf: bool, t: [x, y] | null, hit: n, tries: n }
+       rf: bool, t: [x, y] | null, hit: n, tries: n, sh: null | a fact drawn on the grid (PL_SHOW) }
+
+   Dec 15, Phase 1 (Eddie: "start building phase 1"): the words and the picture are one thing. Sideways is blue ("x")
+   and up-down is pink ("y"), in the drawing and in the numbers (planeRows(...).rich gives each fact in coloured parts).
+   A fact can be tapped to draw it on the grid (sh): the squares on the sides, the slope staircase, the midpoint, a
+   flip, or where the point is. The fact stays drawn on the board until it is tapped again or the mode changes.
 ========================================== */
 
 export const PL_R = 10;          // the grid runs −10..10 both ways
@@ -189,7 +194,9 @@ export function judge(t, a) {
 }
 
 /* ---------- state ---------- */
-export function planeDefault() { return { m: "pt", a: [3, 4], b: null, sn: 1, ln: false, lm: [2, 1], lb: [-1, 1], rf: false, t: null, hit: 0, tries: 0 }; }
+export function planeDefault() { return { m: "pt", a: [3, 4], b: null, sn: 1, ln: false, lm: [2, 1], lb: [-1, 1], rf: false, t: null, hit: 0, tries: 0, sh: null }; }
+/** The facts that can be drawn on the grid, in each mode. */
+export const PL_SHOW = { pt: ["where", "o", "fx", "fy"], two: ["dist", "slope", "mid"], find: [] };
 /** Snap a tapped spot to the grid: whole numbers, or halves when sn is 2. */
 export function snap(v, sn) { const s = sn === 2 ? 2 : 1; return (Math.round(clamp(+v || 0, -PL_R, PL_R) * s) / s) || 0; }
 const okPt = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(+v) && Math.abs(+v) <= PL_R && Number.isInteger(+v * 2));
@@ -208,25 +215,81 @@ export function cleanPlane(o) {
         rf: !!o.rf,
         t: okPt(o.t) ? o.t.map(Number) : null,
         hit: n(o.hit, 9999), tries: n(o.tries, 9999),
+        sh: (PL_SHOW[o.m] || []).includes(o.sh) ? o.sh : null,
     };
+}
+/** Tap a fact: draw it on the grid, or tap it again to take it off. */
+export function planeShow(P, key) {
+    if (!(PL_SHOW[P.m] || []).includes(key)) return false;
+    P.sh = P.sh === key ? null : key;
+    return true;
 }
 /** A tap at (x, y), already snapped: what it does in each mode. */
 export function planeTap(P, x, y) {
     const q = [x, y];
     if (P.m === "pt") { P.a = q; P.b = null; return true; }
-    if (P.m === "two") { if (!P.a || P.b) { P.a = q; P.b = null; } else P.b = q; return true; }
+    if (P.m === "two") { if (!P.a || P.b) { P.a = q; P.b = null; P.sh = null; } else P.b = q; return true; }
     if (!P.t) return false;
     P.a = q; P.tries++; if (q[0] === P.t[0] && q[1] === P.t[1]) P.hit++;
     return true;
 }
 export function planeMode(P, m, rnd = Math.random) {
     if (P.m === m) return false;
-    P.m = m; P.b = null;
+    P.m = m; P.b = null; P.sh = null;
     if (m === "find") { P.t = findTarget(P.sn, rnd); P.a = null; }
     else if (!P.a) P.a = [3, 4];
     return true;
 }
 export function planeNext(P, rnd = Math.random) { P.t = findTarget(P.sn, rnd, P.t); P.a = null; }
+
+/* ---------- the words in colour (Phase 1) ----------
+   A fact as parts: [text] or [text, "x"] (sideways, blue) or [text, "y"] (up-down, pink). Joined, the parts are
+   exactly the plain text the rows give. */
+const PX_ = (t) => [t, "x"], PY_ = (t) => [t, "y"];
+const sqDec = (v) => frDec(mul(fq(v), fq(v)));   // 1.5 → "2.25", exactly
+export function fromOriginParts(p) {
+    if (!p[0] && !p[1]) return [["0"]];
+    return [["√("], PX_(sq(p[0])), [" + "], PY_(sq(p[1])), [") = " + dist([0, 0], p).line]];
+}
+export function betweenParts(a, b) {
+    const d = dist(a, b);
+    if (!d.dx && !d.dy) return [["0 (the same point)"]];
+    return [["√("], PX_(num(Math.abs(d.dx)) + "²"), [" + "], PY_(num(Math.abs(d.dy)) + "²"), [") = " + d.line]];
+}
+export function slopeParts(a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    if (!dx || !dy) return [[slopeLine(a, b)]];
+    return [PY_("rise " + num(dy)), [" / "], PX_("run " + num(dx)), [" = " + frText(slopeOf(a, b))]];
+}
+/** The slope staircase from a to b: each step is the slope in lowest terms (run, rise), n steps. A step that would
+    overshoot (a half-step point) is one step of the whole run and rise. Null for a flat or vertical line. */
+export function stepsOf(a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    if (!dx || !dy) return null;
+    const m = slopeOf(a, b), run = Math.sign(dx) * m[1], rise = Math.sign(dx) * m[0], n = dx / run;
+    return Number.isInteger(n) && n >= 1 ? { run, rise, n } : { run: dx, rise: dy, n: 1 };
+}
+/** The line under a fact that is drawn on the grid: what the drawing shows, in words. */
+export function showExtra(P, key) {
+    const a = P.a, b = P.b;
+    if (key === "where") {
+        const [x, y] = a;
+        return [PX_(x ? "x is " + (x > 0 ? "positive, so right" : "negative, so left") : "x is 0"), [", "], PY_(y ? "y is " + (y > 0 ? "positive, so up" : "negative, so down") : "y is 0")];
+    }
+    if (key === "o") return a[0] && a[1] ? [["Squares: "], PX_(sqDec(a[0])), [" + "], PY_(sqDec(a[1])), [" = " + frDec(dist([0, 0], a).d2)]] : [["On an axis, the distance is just the other number."]];
+    if (key === "fx") return [["Same x, opposite y: (x, y) → (x, −y)"]];
+    if (key === "fy") return [["Opposite x, same y: (x, y) → (−x, y)"]];
+    if (key === "dist") {
+        const d = dist(a, b);
+        return d.dx && d.dy ? [["Squares: "], PX_(sqDec(d.dx)), [" + "], PY_(sqDec(d.dy)), [" = " + frDec(d.d2)]] : [["A flat or straight-up segment: the distance is the one difference."]];
+    }
+    if (key === "slope") {
+        const st = stepsOf(a, b);
+        return st ? [["Each step: "], PX_("run " + num(st.run)), [", "], PY_("rise " + num(st.rise)), ["; " + st.n + (st.n === 1 ? " step" : " steps") + " from A to B"]] : [["No staircase: the line is flat or straight up."]];
+    }
+    if (key === "mid") return [["Halfway along: the average of the x's and the average of the y's"]];
+    return null;
+}
 
 /* ---------- what the panel says ---------- */
 /** The big line and the rows under it: { big, rows: [[label, text]], tone }. */
@@ -242,13 +305,19 @@ export function planeRows(P) {
     if (P.m === "two") {
         if (!P.b) return { big: "A " + ptText(P.a), rows: [["", "Tap a second point, B."]], tone: "" };
         const rows = [["Distance", between(P.a, P.b)], ["Slope", slopeLine(P.a, P.b)], ["Midpoint", midLine(P.a, P.b)]];
-        return { big: "A " + ptText(P.a) + " to B " + ptText(P.b), rows, tone: "" };
+        const rich = [rich1(P, "dist", betweenParts(P.a, P.b)), rich1(P, "slope", slopeParts(P.a, P.b)), rich1(P, "mid", [[rows[2][1]]])];
+        return { big: "A " + ptText(P.a) + " to B " + ptText(P.b), rows, rich, tone: "" };
     }
-    const rows = [["Where", where(P.a)], ["From (0, 0)", fromOrigin(P.a)]];
-    if (P.rf) { rows.push(["Flip over x-axis", ptText(reflectX(P.a))]); rows.push(["Flip over y-axis", ptText(reflectY(P.a))]); }
-    if (P.ln) rows.push([lineText(P.lm, P.lb), lineSide(P.a, P.lm, P.lb).text]);
-    return { big: ptText(P.a), rows, tone: "" };
+    const rows = [["Where", where(P.a)], ["From (0, 0)", fromOrigin(P.a)]], rich = [rich1(P, "where", [[rows[0][1]]]), rich1(P, "o", fromOriginParts(P.a))];
+    if (P.rf) {
+        rows.push(["Flip over x-axis", ptText(reflectX(P.a))]); rows.push(["Flip over y-axis", ptText(reflectY(P.a))]);
+        rich.push(rich1(P, "fx", [[rows[2][1]]]), rich1(P, "fy", [[rows[3][1]]]));
+    }
+    if (P.ln) { rows.push([lineText(P.lm, P.lb), lineSide(P.a, P.lm, P.lb).text]); rich.push(null); }
+    return { big: ptText(P.a), rows, rich, tone: "" };
 }
+/** One fact that can be tapped: its key, its coloured parts, and (when it is drawn) the line under it. */
+function rich1(P, key, parts) { return { key, parts, on: P.sh === key, extra: P.sh === key ? showExtra(P, key) : null }; }
 /** What the panel's chip says when it is minimized. */
 export function planeChip(P) {
     if (P.m === "find") return P.t ? "Find " + ptText(P.t) : "Find it";
