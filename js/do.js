@@ -610,7 +610,12 @@ function homeCard() {
     if (A.status !== "open") ht.append(el("p", "ddue late", "Closed. You can look, but new answers won't save."));
     head.append(ht);
     { const pl = heldLine(); if (pl) ht.append(pl); }   // Dec 11 (#1)
-    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections open when your teacher shares your test results. Turn in the test first.")); return c; }
+    // Dec 15 (Eddie: "why do students sometime see this even if they havent completed test corrections"): this doc is
+    // written by the teacher's Assignments page to each Chromebook the student uses. A second Chromebook (or a new
+    // sign-in on the same one) gets it only once that page is open, so "Turn in the test first" was wrong for them.
+    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections aren't on this Chromebook yet."),
+        el("p", "plead", "Already turned in the test? Keep this page open. Your corrections show up here once your teacher opens Assignments."),
+        el("p", "plead", "Still taking the test? Turn it in first.")); return c; }
     // Dec 10 audit #4: on the list, but this Chromebook hasn't got their own list of questions yet (the teacher's page sends it)
     if (!skills.length && A.type === "fix" && !C.isPaper(A) && !C.fixAhead(A) && C.fixMine(A, ST.res, myKey()) === 1) { c.append(head, el("p", "plead", "Your teacher is getting your corrections ready. Wait a moment, or ask your teacher to open Assignments.")); return c; }
     if (!skills.length) { c.append(head, el("p", "plead", A.type === "fix" ? "You have nothing to correct on this test. Nice work." : "This assignment has no problems yet.")); return c; }
