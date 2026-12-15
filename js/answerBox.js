@@ -80,7 +80,7 @@ export function answerBox(kind, options) {
         if (k === "") b.append(el("b", null, "123"));
         else if (SPECIAL[k]) b.append(el("b", null, SPECIAL[k][1]));
         else { const f = el("span", "frac"); f.append(el("span", null, "a"), el("span", null, "b")); if (k === "mixed") b.append(el("b", null, "1")); b.append(f); }
-        b.append(el("small", null, n.replace(" number", ""))); tabs.append(b);
+        b.append(el("small", null, n.replace(" number", "").replace(" notation", ""))); tabs.append(b);   // Dec 15: short words so the tab never runs into its border; the full name stays in title and aria-label
     });
     if (sk === "mc") tabs.hidden = true;   // only one way to answer
     wrap.append(tabs, field); show();
