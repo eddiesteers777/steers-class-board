@@ -90,3 +90,31 @@ assert.equal(G.candidates([{ id: "d1", title: "Gone", type: "practice", periods:
 // typed scores
 assert.equal(G.parseScore("8", 10), 8); assert.equal(G.parseScore("85%", 10), 8.5); assert.equal(G.parseScore("4/5", 10), 8); assert.equal(G.parseScore("", 10), null); assert.equal(G.parseScore("abc", 10), null);
 console.log("grades core: all checks passed");
+
+// ---------- Dec 15: scale to the top score ----------
+{
+    const asg2 = new Map([["s1", { id: "s1", res: { rows: [
+        { per: "1st", ni: 0, nm: "Ava R.", s: 1, g: 0.8, c: 1, fx: null },
+        { per: "1st", ni: 1, nm: "Ben S.", s: 1, g: 0.6, c: 1, fx: 0.7 },
+        { per: "1st", ni: 2, nm: "Cora D.", s: 1, g: 0.4, c: 1, fx: 0.9 },
+        { per: "2nd", ni: 0, nm: "Ava R.", s: 1, g: 0.5, c: 1 } ] } }]]);
+    const c2 = { asg: asg2, imports: new Map(), hand: new Map([["s1", { sc: { "1st|Dev P.": { x: "m" } } }]]) };
+    const it = G.makeItem({ title: "Unit 5 Test", date: "2026-12-10", cat: "qt", periods: ["1st", "2nd"], src: { k: "asg", id: "s1" } }, "s1");
+    const t = G.topScore(it, "1st", roster, c2);
+    near(t.top, 0.8, "top uses first try (Cora's 90% after corrections does not count)"); assert.equal(t.i, 0);
+    assert.equal(G.scaleOf(it, "1st"), null, "off by default");
+    it.scl = { "1st": { top: t.top, at: 1 } };
+    const s = G.cellsFor(it, "1st", roster, c2);
+    near(s.get(0).f, 1, "top becomes 100%"); near(s.get(0).raw, 0.8, "raw kept");
+    near(s.get(1).f, 0.875, "0.7 after corrections / 0.8"); near(s.get(1).raw, 0.7);
+    near(s.get(2).f, 1, "capped at 100%");
+    assert.equal(s.get(3).f, null, "missing stays missing"); assert.equal(s.get(3).raw, undefined);
+    const g = G.gradeOf([{ item: it, cell: s.get(3) }], setup); near(g.v, 0, "missing still 0");
+    near(G.cellsFor(it, "2nd", roster, c2).get(0).f, 0.5, "other period untouched");
+    assert.equal(G.topScore(it, "1st", roster, c2).top, 0.8, "topScore reads raw even while scaled");
+    assert.equal(G.scaleOf(Object.assign({}, it, { xc: true }), "1st"), null, "extra credit never scaled");
+    assert.equal(G.scaleOf(Object.assign({}, it, { scl: { "1st": { top: 1 } } }), "1st"), null, "top 100% = nothing to do");
+    assert.equal(G.scaleBy(0.8), 1.25);
+    delete it.scl; near(G.cellsFor(it, "1st", roster, c2).get(1).f, 0.7, "undo gives raw back");
+}
+console.log("scaling checks passed");

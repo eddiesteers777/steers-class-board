@@ -19,7 +19,8 @@
      gb/items     { list: [item], skip: [source keys the teacher chose not to grade], at }
      gb/s_<id>    { sc: { "<period>|<roster name>": { p: points | null, x: "" | "m" | "ex", n: note } }, at }
    item = { id, title, date "YYYY-MM-DD", cat, pts, periods: [], src: { k: "hand" } | { k: "asg", id } | { k: "data", ids: { period: importId } },
-            std, off (true = shown but not counted), xc (true = extra credit: points earned add, points possible don't), at }
+            std, off (true = shown but not counted), xc (true = extra credit: points earned add, points possible don't),
+            scl: { "<period>": { top: 0..1, at } } (scaled to the top score in that period, see scaleOf), at }
 ========================================== */
 import { matchRoster } from "./progress.js?v=6";
 
@@ -119,8 +120,32 @@ export function cellsFor(item, per, roster, ctx) {
     });
     // A score that arrived wins over "missing": the work came in.
     out.forEach((cell) => { if (cell.x === "m" && cell.f != null) cell.x = ""; });
+    // Dec 15: scaled to the top score. The raw score stays in cell.raw; cell.f is what counts.
+    const scl = scaleOf(item, per);
+    if (scl) out.forEach((cell) => { if (cell.f == null) return; cell.raw = cell.f; cell.f = Math.min(1, cell.f / scl.top); cell.sc = scl.top; });
     return out;
 }
+
+/* ---------- scaling to the top score (Eddie, Dec 15 2026) ----------
+   "Make the highest grade for that class the 100%, then push everyone else up by the same ratio."
+   Per column, per period. The top is the highest FIRST-TRY score in that period (before test corrections, after a
+   score typed here), saved when the teacher turns scaling on, so a late paper can't pull everyone down on its own.
+   Every counted score (after corrections) is multiplied by 1 / top and capped at 100%. Missing stays 0, excused stays out.
+   Extra credit is never scaled. Turning it off gives back the raw scores exactly: nothing raw is ever changed. */
+export function scaleOf(item, per) {
+    if (!item || item.xc) return null;
+    const s = item.scl && item.scl[per];
+    return s && +s.top > 0 && +s.top < 1 ? { top: +s.top, at: s.at || 0 } : null;
+}
+/** The highest first-try score in a period right now: { top: 0..1, i: roster index } or null when nobody has a score. */
+export function topScore(item, per, roster, ctx) {
+    const raw = cellsFor(Object.assign({}, item, { scl: null }), per, roster, ctx);
+    let best = null;
+    raw.forEach((c, i) => { if (c.f == null || c.x === "ex") return; const v = c.before != null ? c.before : c.f; if (!best || v > best.top) best = { top: v, i }; });
+    return best;
+}
+/** The multiplier for a top score, rounded for showing (0.8 -> 1.25). */
+export const scaleBy = (top) => Math.round((1 / top) * 100) / 100;
 
 /** What one cell adds to a grade: { earned, possible } in points, or null when it does not count. */
 export function counts(cell, item, setup) {
