@@ -181,3 +181,9 @@ html[data-mode="dark"] .gbWhoL span{background:rgba(255,255,255,.07)}
 .gbImpFoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
 .gbImpFoot small{color:var(--c-mute);flex:1;min-width:200px;line-height:1.4}
 @media (max-width:600px){.gbImpRow{grid-template-columns:28px minmax(0,1fr)}.gbImpRow .gbSel,.gbImpRow .gbImpTag{grid-column:2}.gbImpFoot .btn{width:100%}.gbImpTop .gbRow{width:100%}}
+
+/* Dec 15: scale to the top score */
+.gbCol small.gbScl{color:var(--k-ok-ink,#0F6B40);font-weight:700}
+.gbScale{display:block}
+.gbScale p{margin:4px 0 8px;line-height:1.45}
+.gbScale .btn{min-height:44px}

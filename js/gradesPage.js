@@ -9,7 +9,7 @@
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=8";
+import * as G from "./gradeCore.js?v=9";
 import { shortNames } from "./vaultCore.js?v=79";
 import { buildProgress, BAND_WORD } from "./progress.js?v=6";
 import { lineChart } from "./charts.js?v=1";
@@ -166,6 +166,7 @@ export async function mountGrades() {
             const th = el("th"), b = btn("gbCol" + (c.item.off ? " off" : ""), null, () => openItem(c.item.id));
             const cat = catOf(st, c.item.cat);
             b.append(el("b", "gbColT", c.item.title), el("small", null, cat.name + " · " + fmtDay(c.item.date)), el("small", null, (c.item.off ? "Not counted" : c.item.xc ? "Extra credit, up to +" + c.item.pts : "Out of " + c.item.pts) + " · avg " + G.pct(c.avg)));
+            const sc = G.scaleOf(c.item, S.period); if (sc) b.append(el("small", "gbScl", "Scaled: " + G.pct(sc.top) + " = 100%"));
             b.title = c.item.title + " (" + srcWord(c.item) + ")"; th.append(b); hr.append(th);
         });
         const thead = el("thead"); thead.append(hr); t.append(thead);
@@ -191,11 +192,12 @@ export async function mountGrades() {
         else if (c.x === "ex") { b.append(el("b", null, "EX"), el("small", null, "excused")); label.push("excused"); }
         else if (c.f == null) { b.append(el("b", "gbMiss", "M"), el("small", null, "missing")); label.push("missing"); }
         else {
-            b.append(el("b", null, c.before != null ? G.pct(c.before) + " → " + G.pct(c.f) : G.pct(c.f)));
-            const sm = c.edited ? "typed in" : c.c != null ? G.pct(c.c) + " done" : item.src.k === "hand" ? round2(c.f * item.pts) + "/" + item.pts : "";
+            const scaled = c.raw != null;   // Dec 15: the big number is the scaled score; the raw one stays in the small line
+            b.append(el("b", null, scaled ? G.pct(c.f) : c.before != null ? G.pct(c.before) + " → " + G.pct(c.f) : G.pct(c.f)));
+            const sm = scaled ? "was " + (c.before != null ? G.pct(c.before) + " → " : "") + G.pct(c.raw) : c.edited ? "typed in" : c.c != null ? G.pct(c.c) + " done" : item.src.k === "hand" ? round2(c.f * item.pts) + "/" + item.pts : "";
             const bx = !c.edited && c.bx > 0 ? c.bx : 0;   // Dec 11: bonus points in this grade, so a 100% shows where it came from
             if (sm || bx) b.append(el("small", null, (bx ? "+" + bx + " bonus" + (sm ? " · " : "") : "") + sm));
-            label.push(G.pct(c.f) + (bx ? " with " + bx + " bonus points" : "") + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
+            label.push(G.pct(c.f) + (scaled ? " scaled, raw score " + G.pct(c.raw) : "") + (bx ? " with " + bx + " bonus points" : "") + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
         }
         if (c && c.n) b.title = c.n;
         b.setAttribute("aria-label", item.title + ": " + label.join(", "));
@@ -210,6 +212,7 @@ export async function mountGrades() {
             G.weighted(st) ? "Weighted: each category is points earned over points possible, then the categories are averaged with your weights (" + st.cats.map((c) => c.name + " " + c.w + "%").join(", ") + "). A category with nothing graded yet shares its weight out to the others." : "Total points: every counted score's points added up, over every counted score's possible points. Set category weights on Setup to switch to a weighted average.",
             "Grade and complete stay apart. Grade is points earned. Complete is how much the student tried (Assignments only). Misses, tries and time never lower a grade.",
             "Test corrections show as before → after (70% → 85%). The after score is the one that counts.",
+            "Scaled columns: the top first-try score in that period becomes 100%, and every score (after corrections) is multiplied by the same number, never above 100%. The raw score shows under it. Turn it off on the column to go back.",
             "Blank means not turned in or not entered yet, and is left out. Missing " + (st.missing === "zero" ? "counts as 0 until a score arrives; the score then replaces it." : "is shown but left out of the grade.") + " Excused is always left out.",
             "A score typed here for a column from Assignments or Class Data replaces that one student's score there, and the cell says \"typed in\".",
             "Students are your roster lines (first name and last initial). This page is yours only; nothing here goes on the board or to students.",
@@ -224,6 +227,33 @@ export async function mountGrades() {
         const it = G.makeItem({ title: "New grade", date: G.isoDay(), cat: st.cats.some((c) => c.id === "hw") ? "hw" : st.cats[0].id, pts: 10, periods: [S.period], src: { k: "hand" } }, id);
         if (G.termOf(it.date, TERMS) !== S.term) { const t = TERMS.find((x) => x.n === S.term); if (t) it.date = t.end < it.date ? t.end : t.start; }
         D.items.push(it); D.hand.set(id, { sc: {} }); watchItem(it); saveItems(); openItem(id); setTimeout(() => { const f = $("gbTitle"); if (f) { f.focus(); f.select(); } }, 30);
+    }
+    /* Dec 15: scale this column to the top score, one period at a time (rules in G.scaleOf / G.topScore). */
+    function scaleCard(it, roster) {
+        const box = el("section", "gbCard gbScale"), per = S.period, on = G.scaleOf(it, per), now = G.topScore(it, per, roster, ctx());
+        box.append(el("h3", null, "Scale to the top score · " + per + " period"));
+        const set = (top) => { it.scl = Object.assign({}, it.scl || {}); if (top) it.scl[per] = { top: Math.round(top * 10000) / 10000, at: Date.now() }; else delete it.scl[per]; if (!Object.keys(it.scl).length) delete it.scl; saveItems(); draw(); };
+        const row = el("div", "gbRow");
+        if (it.xc) { box.append(el("p", "gbHint", "Extra credit is never scaled.")); return box; }
+        if (on) {
+            box.append(el("p", null, "On. " + G.pct(on.top) + " counts as 100%, so every score is multiplied by " + G.scaleBy(on.top) + " (never above 100%). Raw scores are kept and shown under each one."));
+            if (now && Math.abs(now.top - on.top) > 0.00005 && now.top < 1)
+                box.append(el("p", "gbNote", "The top first-try score in " + per + " period is now " + G.pct(now.top) + " (" + roster[now.i] + "). Scaling still uses " + G.pct(on.top) + " until you update it."));
+            if (now && now.top >= 1) box.append(el("p", "gbNote", roster[now.i] + " now has 100%, so scaling does nothing new. Undo it if you like."));
+            if (now && now.top < 1 && Math.abs(now.top - on.top) > 0.00005) row.append(btn("btn go", "Update to " + G.pct(now.top), () => set(now.top)));
+            row.append(btn("btn ghost", "Undo scaling", () => set(null)));
+        } else if (!now) {
+            box.append(el("p", "gbHint", "No scores in " + per + " period yet."));
+        } else if (now.top >= 1) {
+            box.append(el("p", "gbHint", "The top first-try score in " + per + " period is already 100% (" + roster[now.i] + "), so there is nothing to scale."));
+        } else if (now.top <= 0) {
+            box.append(el("p", "gbHint", "Every score in " + per + " period is 0, so there is nothing to scale."));
+        } else {
+            box.append(el("p", null, "The top first-try score in " + per + " period is " + G.pct(now.top) + " (" + roster[now.i] + "). Scaling makes that 100% and multiplies every score by " + G.scaleBy(now.top) + ", never above 100%."),
+                el("p", "gbHint", "Only this period changes. Raw scores stay saved, and Undo puts them back. Test corrections count first, then the scale. Missing stays 0."));
+            row.append(btn("btn go", "Scale " + per + " period", () => set(now.top)));
+        }
+        box.append(row); return box;
     }
     function itemView(out, st, it, roster) {
         const back = btn("btn ghost gbBack", "← Grade table", () => { S.view = "table"; draw(); }); out.append(back);
@@ -253,6 +283,7 @@ export async function mountGrades() {
             D.items = D.items.filter((x) => x.id !== it.id); saveItems(); if (it.src.k === "hand") store.save("gb/s_" + it.id, { sc: {}, removed: true, at: Date.now() }); S.view = "table"; draw();
         }));
         card.append(opts); out.append(card);
+        if ((it.periods || []).includes(S.period)) out.append(scaleCard(it, roster));
 
         // ---------- scores ----------
         const list = el("section", "gbCard gbScores"), lh = el("div", "gbListHead");
@@ -260,7 +291,7 @@ export async function mountGrades() {
         list.append(lh);
         if (!(it.periods || []).includes(S.period)) { list.append(el("p", "pgWarn", "This column is not given to " + S.period + " period." + (it.src.k === "hand" ? " Tick " + S.period + " under Periods above to add it." : ""))); out.append(list); return; }
         const cells = G.cellsFor(it, S.period, roster, ctx());
-        const linked = G.cellsFor(Object.assign({}, it, { id: "\u0000" }), S.period, roster, ctx());   // what the source says, before anything typed here
+        const linked = G.cellsFor(Object.assign({}, it, { id: "\u0000", scl: null }), S.period, roster, ctx());   // what the source says, before anything typed here
         const hand = D.hand.get(it.id) || { sc: {} }; if (!hand.sc) hand.sc = {}; D.hand.set(it.id, hand);
         const inputs = [];
         roster.forEach((s, i) => {

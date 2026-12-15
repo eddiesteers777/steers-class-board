@@ -6,7 +6,7 @@
 // PLAYWRIGHT (path to the playwright package).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/fix-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
-import { goDo } from "./goDo.mjs";
+import { goDo, pickQ } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -84,7 +84,7 @@ return { testE, fixE, def };
 const BUILT = new Set();
 // students
 async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await goDo(s, BASE, code); await s.waitForSelector(".pname", { timeout: 30000 }).catch(async (e) => { console.log("DBG body: " + (await s.textContent("body")).replace(/\s+/g, " ").slice(0, 400) + " | " + logs.slice(-5).join(" | ")); throw e; }); await s.click(".pname:has-text('" + name + "')"); await s.waitForTimeout(1200); await sameStudent(uid); return s; }
-async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
+async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await pickQ(s, j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
 async function answer(s, it, right) {
   const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);
   // a mixed-number or fraction key like "−1{1/4}" goes in the whole / top / bottom boxes (Dec 10: the plain fill typed it as text)

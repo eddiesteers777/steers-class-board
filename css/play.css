@@ -161,10 +161,10 @@ body.qmode .pmain{flex:1;min-height:0;padding:0 10px 10px}
 /* ---------- answer box: number, fraction, mixed number ---------- */
 .pabox{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px}
 .patabs{display:flex;gap:6px}
-.patab{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:4px 8px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--mute);font-weight:700}
-.patab b{font-size:.95rem;color:var(--navy)}
+.patab{flex:1 1 auto;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:4px 8px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--mute);font-weight:700}
+.patab b{flex:none;font-size:.95rem;color:var(--navy)}
 .patab .frac{font-size:.8rem;font-weight:800;color:var(--navy)}
-.patab small{font-size:.78rem;white-space:nowrap}
+.patab small{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.78rem;white-space:nowrap}
 .patab.on{border-color:var(--blue);background:#EEF3FA;color:var(--blue)}
 .pafield{display:flex;align-items:center;gap:8px;min-height:52px}
 .pafield .ptext{flex:1}

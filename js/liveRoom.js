@@ -36,7 +36,8 @@ import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 import { answerGroups } from "./pushCore.js?v=15";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
-import * as GF from "./guessFlags.js?v=1";   // Dec 14: "Check this kid" flags (teacher screens only)
+import * as GF from "./guessFlags.js?v=1";
+import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only, like the flags)   // Dec 14: "Check this kid" flags (teacher screens only)
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -126,10 +127,10 @@ async function keepMade(id) {
 }
 const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
 const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
-const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, teams: false, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
+const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, teams: false, fs: true, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
 /* Dec 7 (simulation): the setup switches (Bronze / Silver / Gold, Teams, how students join, and the rest) went back to their
    defaults after a room closed or the page reloaded. They are kept on this device now; the set stays per period (keepSet). */
-const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "teams"];
+const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "teams", "fs"];
 let choiceSaved = "";
 try { const k = JSON.parse(localStorage.getItem(CHOICE_KEY) || "null"); if (k && typeof k === "object") CHOICE_KEEP.forEach((f) => { if (f in k && (typeof k[f] === typeof choice[f] || (f === "goal" && /^(string|number)$/.test(typeof k[f])))) choice[f] = k[f]; }); } catch (e) { /* none saved yet */ }
 function keepChoice() {
@@ -404,6 +405,8 @@ function handle(id, d, sends) {
     if (d.av != null && Number.isInteger(+d.av) && +d.av >= 0 && +d.av < avOpen(p) && +d.av !== p.av) { p.av = +d.av; sends.add("room"); }
     if (typeof d.lk === "string" && Buddy.validLook(d.lk) && d.lk) { const lk = Buddy.cleanLook(d.lk, lkMe(p)); if (lk !== p.lk) { p.lk = lk; sends.add("room"); } }
     if (d.pu != null && H.status === "lobby" && (d.pu === "" || V.starter(d.pu))) p.pu = d.pu;
+    // Dec 15: times this student left full screen (js/fullGate.js). Teacher's panel only.
+    if (typeof d.fs === "string" && d.fs !== p.fs && FSC.parse(d.fs)) { p.fs = d.fs; panelSig = ""; }
     // A vault skin, any time, once the student has held enough coins to unlock it.
     if (d.vs != null && Number.isInteger(+d.vs) && +d.vs >= 0 && +d.vs < skOpen(p) && +d.vs !== (p.vs || 0)) p.vs = +d.vs;
     // A new vault code.
@@ -1310,7 +1313,7 @@ function flush(sends) {
 const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"); return s; };
 function roomDoc() {
     return { owner: A.store().rooms.uid(), status: H.status, title: H.title, per: H.per || "", mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        live: !!H.opts.live, work: H.opts.work !== false, ends: H.ends || 0, bonus: +H.bonus || 0, lock: +H.lock || 0, sab: H.opts.sab !== false, paused: +H.paused || 0, snd: H.opts.snd !== false, call: H.status === "play" && H.show ? H.show.id : "",
+        live: !!H.opts.live, work: H.opts.work !== false, ends: H.ends || 0, bonus: +H.bonus || 0, lock: +H.lock || 0, sab: H.opts.sab !== false, fs: H.opts.fs !== false, paused: +H.paused || 0, snd: H.opts.snd !== false, call: H.status === "play" && H.show ? H.show.id : "",
         rw: H.status === "play" && H.redo && !H.redo.done && redoWork && redoWork.k === H.redo.k ? { k: redoWork.k, img: redoWork.img, w: redoWork.w, h: redoWork.h, fw: redoWork.fw } : null, at: Date.now() };
 }
 
@@ -1335,7 +1338,7 @@ async function openRoom() {
         if (!code) throw new Error("Could not find a free game code. Try again.");
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         H = { v: 1, code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, qset: inSet, mode: choice.names, names, taken: [],
-            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: !!choice.med, teams: !!choice.teams }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
+            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: !!choice.med, teams: !!choice.teams, fs: choice.fs !== false }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now(), be };
         await RM().save("rooms/" + code, roomDoc());
         if (H.opts.prof !== false) { try { PF = await loadKids(A.store().rooms, H.per); } catch (e) { PF = {}; } pfFor = code; }
@@ -2147,6 +2150,10 @@ function flagChip(x, f) {
     const c = el("small", "vrflag", "⚑ Check"); c.title = "Check " + x.nm + ": " + f.reasons.join(" ") + " A flag only means look closer. It changes nothing.";
     c.setAttribute("aria-label", "Check " + x.nm + ". " + f.reasons.join(" ")); return c;
 }
+function fsChip(x) {
+    const f = FSC.parse(x.fs); if (!f) return null;
+    const c = el("small", "vrflag vrfs", FSC.chip(f)); c.title = x.nm + ": " + FSC.tip(f); c.setAttribute("aria-label", x.nm + ". " + FSC.line(f)); return c;
+}
 function flagSection(p, order) {
     const hits = order.map((x) => ({ x, f: flagOf(x) })).filter((h) => h.f); if (!hits.length) return;
     p.append(sec("Check these students", hits.length + (hits.length === 1 ? " student" : " students")));
@@ -2185,15 +2192,15 @@ function reportPanel(p) {
         const r = el("div", "gprow vrprow vrevery"), left = el("div", "vrpl");
         const miss = [...new Set((x.lg || []).filter((y) => !y.ok).map((y) => y.i))].length;
         left.append(el("span", "gpname", (i + 1) + ". " + x.nm), el("small", "vrinfo", x.r + " of " + x.n + " right" + (miss ? " · missed " + miss + (miss === 1 ? " question" : " questions") : "")));
-        { const f = flagOf(x); if (f) left.append(flagChip(x, f)); }
+        { const f = flagOf(x); if (f) left.append(flagChip(x, f)); const fc = fsChip(x); if (fc) left.append(fc); }
         const cats = byCategory(x).filter((c) => c.of); if (cats.length > 1) left.append(el("small", "vrsub", cats.map((c) => c.c + " " + c.ok + "/" + c.of).join(" · ")));
         const sx = (x.lg || []).filter((y) => !y.ok && y.sp); if (sx.length) left.append(el("small", "vrsub vrstepnote", "Used steps on " + sx.length + " · fixed " + sx.filter((y) => y.fx).length + " with them"));
         r.append(left, el("b", "vrpct " + (x.n ? (x.r / x.n >= 0.8 ? "hi" : x.r / x.n >= 0.6 ? "mid" : "lo") : ""), x.n ? pctOf(x.r, x.n) + "%" : "–")); t.append(r);
     });
     p.append(t);
 }
-/** The 13 options folded under More options, and the line that says what's on. */
-const MORE_OPTS = [["board", "names on the board"], ["work", "show work"], ["slow", "slow guessing"], ["snd", "sounds"], ["comeback", "catch-up boost"], ["retry", "second chance"], ["steps", "steps"], ["dj", "DJ Tickets"], ["goal", "Class Treasure"], ["sab", "sabotages"], ["live", "live work"], ["prof", "profiles"], ["save", "Class Data"]];
+/** The 14 options folded under More options, and the line that says what's on. */
+const MORE_OPTS = [["board", "names on the board"], ["work", "show work"], ["slow", "slow guessing"], ["snd", "sounds"], ["comeback", "catch-up boost"], ["retry", "second chance"], ["steps", "steps"], ["dj", "DJ Tickets"], ["goal", "Class Treasure"], ["sab", "sabotages"], ["live", "live work"], ["prof", "profiles"], ["fs", "full screen"], ["save", "Class Data"]];
 function moreLine() {
     const isOn = ([k]) => (k === "goal" ? String(choice.goal) !== "0" : !!choice[k]), on = MORE_OPTS.filter(isOn).map((x) => x[1]), off = MORE_OPTS.filter((x) => !isOn(x)).map((x) => x[1]);
     const and = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
@@ -2241,6 +2248,8 @@ function setupPanel(p) {
     if (choice.names === "roster") more.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
     more.append(sec("During the game"),
         check("Show names on the board", choice.board, (v) => { choice.board = v; }),
+        // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
+        check("Students stay in full screen", choice.fs !== false, (v) => { choice.fs = v; }, "On: a student's Chromebook asks for full screen before they play, and covers the game if they leave it until they tap back in. You see who left and for how long in Players. A web page can't lock full screen, so holding Esc still gets out."),
         check("Students must show work before they can submit", choice.work, (v) => { choice.work = v; }, "On: the answer button waits until there is real work on their pad."),
         check("Slow down guessing", choice.slow, (v) => { choice.slow = v; }, "On: after 2 misses in a row, a student waits " + COOL_S + " seconds before the next answer."),
         check("Sound effects on student devices", choice.snd, (v) => { choice.snd = v; }, "On: short sounds for right answers, cracks and mystery boxes. Each student can still mute their own."),
@@ -2316,7 +2325,7 @@ function playerRows(p, live, final) {
         const left = el("div", "vrpl"), bits = [x.c + " coins", final ? x.r + " of " + x.n + " right" : x.r + "/" + x.n];
         if (x.cr) bits.push("🔓" + x.cr); if (teamsOn()) bits.unshift(teamOf(x)[0]);
         const info = el("small", "vrinfo", bits.join(" · ")); info.title = x.c + " coins · " + x.r + " of " + x.n + " right" + (x.cr ? " · cracked " + x.cr : "");
-        left.append(el("span", "gpname", x.nm), info); { const f = flagOf(x); if (f) left.append(flagChip(x, f)); } r.append(left);
+        left.append(el("span", "gpname", x.nm), info); { const f = flagOf(x); if (f) left.append(flagChip(x, f)); const fc = fsChip(x); if (fc) left.append(fc); } r.append(left);
         if (final) r.append(el("b", "vrpct " + (x.n ? (x.r / x.n >= 0.8 ? "hi" : x.r / x.n >= 0.6 ? "mid" : "lo") : ""), x.n ? pctOf(x.r, x.n) + "%" : "–"));
         if (live) {
             if (x.la) { const la = btn("vrla vrlab " + (x.la.ok ? "ok" : "no"), (x.la.ok ? "✓ " : "✗ ") + (x.la.y || "(blank)"), () => openAnswers(x.la.qi, x.id)); la.title = "See the class's answers to this question"; la.setAttribute("aria-label", x.nm + "'s last answer, " + (x.la.y || "blank") + (x.la.ok ? ", right" : ", missed") + ". See the class's answers to this question"); r.append(la); }
@@ -2458,7 +2467,7 @@ function fbWatch() {
 }
 function fkEnsure() {
     if (FK || fkLoading) return; fkLoading = true;
-    Promise.all([import("./fluencyKeep.js?v=3"), import("./factCore.js?v=1")]).then(([m, f]) => {
+    Promise.all([import("./fluencyKeep.js?v=4"), import("./factCore.js?v=1")]).then(([m, f]) => {
         FX = f; fkLoading = false;
         FK = m.createKeeper({ store: A.store(), rooms: A.store().rooms, periods: () => null, onChange: fbChanged, onErr: (msg) => { note = msg; fbChanged(); } });
         fbChanged();

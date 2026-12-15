@@ -22,6 +22,7 @@ import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
+import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
 PK.mark();
 import { inkStats } from "./padWork.js?v=3";
@@ -530,7 +531,7 @@ function answerBox(kind, options) {
         if (k === "") b.append(el("b", null, "123"));
         else if (SPECIAL[k]) b.append(el("b", null, SPECIAL[k][1]));
         else { const f = el("span", "frac"); f.append(el("span", null, "a"), el("span", null, "b")); if (k === "mixed") b.append(el("b", null, "1")); b.append(f); }
-        b.append(el("small", null, n.replace(" number", ""))); tabs.append(b);
+        b.append(el("small", null, n.replace(" number", "").replace(" notation", ""))); tabs.append(b);   // Dec 15: short words so the tab never runs into its border; the full name stays in title and aria-label
     });
     if (sk === "mc" || many) tabs.hidden = true;   // only one way to answer
     wrap.append(tabs, field); show();
@@ -944,7 +945,15 @@ function callBanner() {
     if (on && !c) { c = el("div", "pcall"); c.id = "pcall"; c.setAttribute("role", "status"); c.append(el("b", null, "You're on the board!"), el("span", null, "Work it out on your pad. The class sees it live.")); document.body.append(c); sfx("start"); }
     else if (!on && c) c.remove();
 }
+/** Dec 15: full screen once a game is open, unless the teacher turned it off for this game (fs false); off at Game over. */
+function gate() {
+    const R = ST.room, m = ST.me;
+    const want = !PK.on && !!R && !!ST.code && !ST.roomGone && R.fs !== false && (R.status === "lobby" || R.status === "play") && !(m && m.status === "done");
+    if (!want) { FG.off(); return; }
+    FG.arm({ key: "vr-" + ST.code, ls: PK.ls, save: (v) => (ST.me && v ? writeMine({ fs: v }).catch(() => {}) : null) });
+}
 function draw(force) {
+    gate();
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";
