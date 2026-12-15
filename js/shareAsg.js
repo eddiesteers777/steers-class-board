@@ -12,7 +12,8 @@
 ========================================== */
 import { isTest, isBonus, itemAt, FRESH, TYPES, testFreshOn } from "./assignCore.js?v=47";
 
-export { TOKEN_LEN, newToken, okToken, shareUrl, tokenFrom } from "./shareToken.js?v=1";
+import { pubList } from "./pubAsg.js?v=3";
+export { TOKEN_LEN, newToken, okToken, shareUrl, tokenFrom, classUrl, tvFrom, classEntry } from "./shareToken.js?v=2";
 const clip = (s, n) => String(s == null ? "" : s).slice(0, n);
 
 /** Can this assignment be shared? Test corrections have no questions of their own (they are a test's misses). */
@@ -65,3 +66,18 @@ export function shareDoc(def, owner, key) {
 }
 /** What changed, for skipping a write when the copy is already up to date (at is left out). */
 export const shareKey = (doc) => JSON.stringify(Object.assign({}, doc, { at: 0 }));
+
+/* ---------- Dec 15: a class's teacher view (Eddie: "share them the student dashboard, with an option for the view
+   of a teacher"). One link per class: class.html?t=<uid>&c=<class>#tv=<token>. The page is the public Class Page; the
+   token's doc adds the questions of each open assignment shown there. Never an answer key, never student names.
+     share/{token}  { owner, kind: "share", scope: "class", t: owner, c: class, list: [{ t, due, ty, type, qs }] }
+   The open assignments are the same ones the Class Page lists (js/pubAsg.js pubList), matched by title and due. */
+/** index: the teacher's assignment list (asg/index); defs: id -> the full assignment (null when it couldn't be read). */
+export function classDoc(owner, cls, index, defs) {
+    const want = new Set(pubList(index).filter((x) => x.cls === cls).map((x) => x.t + "|" + (x.due || 0)));
+    const list = (index || []).filter((m) => m && m.cls === cls && want.has(String(m.title).slice(0, 80) + "|" + (+m.due || 0)))
+        .map((m) => { const d = defs.get ? defs.get(m.id) : defs[m.id]; if (!d || !canShare(d)) return null; const s = shareDoc(d, owner, false);
+            return { t: String(m.title).slice(0, 80), due: +m.due || 0, ty: s.tl, type: s.type, qs: s.qs }; })
+        .filter(Boolean).sort((a, b) => (a.due || 9e15) - (b.due || 9e15) || a.t.localeCompare(b.t));
+    return { owner, kind: "share", v: 1, scope: "class", t: owner, c: clip(cls, 40), key: false, list, at: Date.now() };
+}

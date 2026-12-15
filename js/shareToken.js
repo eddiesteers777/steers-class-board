@@ -19,3 +19,9 @@ export function tokenFrom(hash, search) {
     const m = /[?&]t=([A-Za-z0-9]+)/.exec(String(search || "")); return m && okToken(m[1]) ? m[1] : "";
 }
 
+/** Dec 15: a class's teacher view link (the Class Page plus each open assignment's questions). */
+export const classUrl = (origin, owner, cls, token) => origin.replace(/\/$/, "") + "/class.html?t=" + encodeURIComponent(owner) + "&c=" + encodeURIComponent(cls) + "#tv=" + token;
+/** The token from a Class Page address ("#tv=…"), or "". */
+export function tvFrom(hash) { const m = /(?:^#|&)tv=([A-Za-z0-9]+)/.exec(String(hash || "")); return m && okToken(m[1]) ? m[1] : ""; }
+/** The shared questions for one feed item on the Class Page (title + due), or null. */
+export const classEntry = (doc, title, due) => ((doc && doc.list) || []).find((x) => x.t === title && (+x.due || 0) === (+due || 0)) || null;

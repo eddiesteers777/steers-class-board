@@ -285,3 +285,8 @@ body.paper-open{overflow:hidden}
 .cd-hints{margin:0;padding:10px 14px 10px 34px;background:#FFF8E6;border:1px solid #F2D79A;border-radius:12px;line-height:1.5;display:grid;gap:4px}
 @media (max-width:600px){.cd-steps>li{padding-left:46px}.cd-steps>li::before{left:10px}.cd-prog i{width:70px}}
 @media (max-width:600px){.cd-bundle{padding:12px 10px}.cd-steps>li{padding:12px 12px 12px 44px}.cd-steps>li::before{left:9px;width:26px;height:26px}.cd-classes{width:100%}.cd-class{flex:1;justify-content:center;padding:0 8px}}
+/* Dec 15: teacher view (class.html?…#tv=<token>): a banner, and each assignment's questions under "See the questions" */
+.cp-tvbar{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 14px;padding:12px 16px;border-radius:14px;background:#F2B33D;color:#081B45;font-size:15px;line-height:1.4}
+.cp-tvbar b{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:17px}
+.cd-tvq .shqs{margin-top:10px}
+.cd-tvq .shq{box-shadow:none;border:1.5px solid #DCE5F2}

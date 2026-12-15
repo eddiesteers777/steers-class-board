@@ -9,7 +9,8 @@ import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=69";
 import { vidOf, videoBlock } from "./catchupVideo.js?v=2";
-import { mountDash } from "./classDash.js?v=3";   // Dec 15: the student dashboard (catch-up, feed, practice with step hints)
+import { mountDash } from "./classDash.js?v=4";
+import { tvFrom } from "./shareToken.js?v=2";   // Dec 15: a class's teacher view link (#tv=<token>)   // Dec 15: the student dashboard (catch-up, feed, practice with step hints)
 
 const qs = new URLSearchParams(location.search), T = qs.get("t") || "", C = qs.get("c") || "";
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,8 @@ function unpackLists(x) {
     if (x && typeof x === "object") { const k = Object.keys(x); if (k.length === 1 && k[0] === "_a" && Array.isArray(x._a)) return x._a.map(unpackLists); const o = {}; k.forEach((n) => { o[n] = unpackLists(x[n]); }); return o; }
     return x;
 }
+let tv = null;   // Dec 15: the teacher view's doc (share/{token}): each open assignment's questions, read only
+const TV = tvFrom(location.hash);
 let index = null, week = null, cls = null, cvDoc = null, about = null, asgList = null;   // asgList: pub/{uid}/asg/list, open assignments (Dec 6)
    // about: pub/{uid}/about/{cls}, the syllabus (Dec 1)   // cvDoc: the catch-up videos Mr. Steers checked (pub/{uid}/cv/{weekId})
 
@@ -53,7 +56,7 @@ function openPaper(kind, wk, ck) {   // Dec 15: wk/ck open a paper from an earli
     if (mine) history.replaceState(null, "", setQ({ p: kind }));
 }
 function closePaper() { $("paper").hidden = true; $("paper").textContent = ""; document.body.classList.remove("paper-open"); history.replaceState(null, "", setQ({ p: null })); }
-function setQ(o) { const q = new URLSearchParams(location.search); Object.entries(o).forEach(([k, v]) => (v == null ? q.delete(k) : q.set(k, v))); return "?" + q.toString(); }
+function setQ(o) { const q = new URLSearchParams(location.search); Object.entries(o).forEach(([k, v]) => (v == null ? q.delete(k) : q.set(k, v))); return "?" + q.toString() + (tv ? "#tv=" + TV : ""); }   // Dec 15: the teacher view stays on
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("paper").hidden) closePaper(); });
 
 /* ---------- the page ---------- */
@@ -284,10 +287,16 @@ function draw() {
     }
     if (!$("cp-share")) { const b = el("button", "cp-btn cp-sharebtn", "Share"); b.id = "cp-share"; b.type = "button"; b.onclick = share; document.querySelector(".cbar").appendChild(b); }
 
+    if (tv) {   // Dec 15: teacher view banner
+        const b = el("section", "cp-tvbar"); b.setAttribute("aria-label", "Teacher view");
+        b.appendChild(el("b", null, "Teacher view"));
+        b.appendChild(el("span", null, "This is the class page students see. Each assignment below also shows its questions (no answers). Shared by " + ((about && about.teacher) || "the teacher") + "."));
+        m.appendChild(b);
+    }
     const tabs = classTabs(); if (tabs) m.appendChild(tabs);
     m.appendChild(todayCard(t));
     const due = dueTiles(t); if (due) m.appendChild(due);
-    dash = mountDash({ el, rich, T, C, week, cls, index, asgList, about, loadWeek, openPaper, glance: openGlance,
+    dash = mountDash({ el, rich, T, C, week, cls, index, asgList, about, loadWeek, openPaper, glance: openGlance, tv,
         video: (i) => { const v = vidOf(cvDoc, C, i); return v ? videoBlock(el, v, "Catch-up video: " + DAYS[i]) : null; } });
     if (dash.target) m.appendChild(dash.target);
     m.appendChild(dash.catchup);
@@ -335,7 +344,10 @@ async function start() {
         if (!pick) { pick = index.weeks[0]; for (const w of index.weeks) if (w.monday && dayIso(w, -2) <= t) pick = w; }   // from the Saturday before, a week is "this week"
         const ws = await getDoc(doc(db, "pub/" + T + "/weeks/" + pick.id));
         week = ws.exists() ? unpackLists(ws.data()) : null; cls = week && week.classes && week.classes[C];
-        const [cv, ab, al] = await Promise.all([getDoc(doc(db, "pub/" + T + "/cv/" + pick.id)).catch(() => null), getDoc(doc(db, "pub/" + T + "/about/" + C)).catch(() => null), getDoc(doc(db, "pub/" + T + "/asg/list")).catch(() => null)]);
+        const [cv, ab, al, tvs] = await Promise.all([getDoc(doc(db, "pub/" + T + "/cv/" + pick.id)).catch(() => null), getDoc(doc(db, "pub/" + T + "/about/" + C)).catch(() => null), getDoc(doc(db, "pub/" + T + "/asg/list")).catch(() => null),
+            TV ? getDoc(doc(db, "share/" + TV)).catch(() => null) : null]);
+        // Dec 15: a teacher view link only counts for its own teacher and class; turned off, the page is the plain student page
+        const tvd = tvs && tvs.exists() ? tvs.data() : null; tv = tvd && tvd.kind === "share" && tvd.scope === "class" && tvd.t === T && tvd.c === C ? tvd : null;
         cvDoc = cv && cv.exists() ? cv.data() : null;   // no videos is fine
         about = ab && ab.exists() ? ab.data() : null; if (about && about.off) about = null;   // no syllabus is fine too
         asgList = al && al.exists() ? (al.data().list || []) : null;   // no assignments is fine
