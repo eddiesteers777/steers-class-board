@@ -11,6 +11,7 @@
    Saved on this device only (localStorage "anchorboard-class:<teacher>:<class>"): Done marks, missed days, papers picked up.
    Nothing about a student goes to the database (storing student data waits on district approval).
 ========================================== */
+import { classEntry } from "./shareToken.js?v=2";
 import * as K from "./classDashCore.js?v=2";
 
 const KEY = (T, C) => "anchorboard-class:" + T + ":" + C;
@@ -232,9 +233,17 @@ export function mountDash(ctx) {
         md.setAttribute("aria-pressed", done ? "true" : "false"); acts.appendChild(md);
         const w = weeks.get(it.week) || {};
         if (it.asg) { const a = el("a", "cp-btn sm", "Open"); a.href = "do.html"; a.title = "Type the join code from class"; acts.appendChild(a); }
+        const tq = it.asg && ctx.tv ? classEntry(ctx.tv, it.title, it.due) : null;   // Dec 15: teacher view, the questions
         it.papers.forEach((p) => acts.appendChild(btn(p.kind === "bell" ? "Bellringer sheet" : p.kind === "hw" ? "Open the packet" : p.kind === "sd" ? "Speed dating" : p.kind === "sg" ? "Study guide" : "Guided notes", "sm", () => ctx.openPaper(p.kind, w.week, w.cls))));
         if (!it.asg && it.i >= 0 && w.cls && ((w.cls.fam || {}).stds || []).length) acts.appendChild(btn("Practice with hints", "sm", () => openPractice(w.cls, it.i, w.week)));
         c.appendChild(acts);
+        if (tq) {
+            const d = el("details", "cd-belld cd-tvq"), n = (tq.qs || []).length, test = tq.type === "test" || tq.type === "quiz";
+            d.appendChild(el("summary", null, "See the questions (" + n + (test ? (n === 1 ? " question" : " questions") : (n === 1 ? " skill" : " skills")) + ")"));
+            d.addEventListener("toggle", () => { if (!d.open || d.dataset.drawn) return; d.dataset.drawn = "1";
+                import("./shareView.js?v=1").then((V) => { d.appendChild(el("p", "cd-mute", V.howItWorks(tq.type))); d.appendChild(V.questionList({ type: tq.type, key: false, qs: tq.qs })); }); });
+            c.appendChild(d);
+        }
         if (it.bell && w.cls) {
             const d = el("details", "cd-belld"); d.appendChild(el("summary", null, "See the bellringer (" + it.bell + ")"));
             const ol = el("ol", "cd-bell"); (w.cls.days[it.i].problems || []).forEach((p) => { const li = el("li"); li.appendChild(rich(p.q)); ol.appendChild(li); }); d.appendChild(ol);

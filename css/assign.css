@@ -1202,3 +1202,7 @@ html[data-mode="dark"] .asQsSeg button.on{background:#F2B33D;color:#1B1400}
 .asShareKey input{width:18px;height:18px;accent-color:var(--c-amber,#F2B33D)}
 .asShareOff{color:var(--k-bad-ink,#8E1B21)}
 .asShare .btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.asTvRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:8px 0;border-top:1px solid var(--c-line)}
+.asTvRow:first-of-type{border-top:0}
+.asTvCls{min-width:9em}
+.asTvRow .asShareUrl{flex:1 1 240px}

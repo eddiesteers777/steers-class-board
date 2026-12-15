@@ -35,8 +35,8 @@ import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=2";
-import { openPeek } from "./peekOpen.js?v=1";
-import * as SH from "./shareAsg.js?v=1";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in   // Dec 14: Student view (a practice run of the student page that saves nothing)
+import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
+import * as SH from "./shareAsg.js?v=2";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
 import * as GF from "./guessFlags.js?v=1";
@@ -105,6 +105,7 @@ export async function mountAssign() {
     if (demo) await seedDemo(store, rooms);
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
     let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
+    store.watch("asg/tview", (s) => { if (s.pending) return; D.tview = (s.exists && s.data) || { c: {} }; if (S.tvOpen) soon(); syncTV(); }, () => { D.tview = { c: {} }; });   // Dec 15: teacher view links
     store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); status(demo ? "Sample data" : "Live", "ok"); soon(); clearTimeout(pubT); pubT = setTimeout(syncPub, 1500); accSync(); }, (e) => status("Could not load (" + ((e && e.code) || "error") + ")", "bad"));
     /* Dec 11 (Eddie): accommodations (Students > Work > Accommodations) go to each open quiz or test, privately, for
        each student who has one (js/accom.js). Sent again when the list, a test, or who is in a class changes. */
@@ -394,8 +395,10 @@ export async function mountAssign() {
         bar.append(sq);
         const inTerm = typeof S.term === "number" && TERMS.length > 0;
         if (inTerm) { const fb = icoBtn("folder", "New folder", () => { S.newFold = !S.newFold; draw(); const i = $("out").querySelector(".asFoldNew input"); if (i) i.focus(); }); fb.classList.add("asToolIco"); fb.setAttribute("aria-pressed", String(!!S.newFold)); bar.append(fb); }
+        { const tb = icoBtn("share", "Teacher view links: your Class Page for another teacher, with the questions", () => { S.tvOpen = !S.tvOpen; S.tvMsg = ""; draw(); }); tb.classList.add("asToolIco"); tb.setAttribute("aria-pressed", String(!!S.tvOpen)); bar.append(tb); }   // Dec 15
         const nb = btn("btn go asNewBtn", null, () => startDraft()); { const t = el("span", null, "New"); t.append(el("span", "asNewW", " assignment")); nb.append(ico("plus"), t); } nb.setAttribute("aria-label", "New assignment"); bar.append(nb);
         out.append(bar);
+        if (S.tvOpen) out.append(tvBox());
         if (inTerm && S.newFold) {
             const f = el("form", "asFoldNew"), i = el("input"); i.placeholder = "Folder name, like: Unit 4 Slope"; i.maxLength = 60; i.setAttribute("aria-label", "Folder name");
             f.append(i, btn("btn go sm", "Save", null), btn("btn ghost sm", "Cancel", () => { S.newFold = false; draw(); }));
@@ -1259,6 +1262,61 @@ export async function mountAssign() {
             if (key === pubWas) return;
             await rooms.save("pub/" + user.uid + "/asg/list", { list, at: Date.now() }); pubWas = key;
         } catch (e) { /* the class page keeps its last list; the next change tries again */ }
+        finally { syncTV(); }
+    }
+    /* Dec 15 (Eddie: "share them the student dashboard, with an option for the view of a teacher"): one teacher view
+       link per class. Its doc (share/{token}, js/shareAsg.js classDoc) holds the questions of that class's open
+       assignments, no answers, no names, and follows every change to the list or an assignment. Which classes have a
+       link is kept privately at asg/tview { c: { <class>: { t, at } } }. */
+    const tviewWas = new Map(), tvRead = new Map();
+    async function syncTV() {
+        if (D.index == null || !D.tview) return;
+        const on = Object.entries((D.tview && D.tview.c) || {}).filter(([, v]) => v && SH.okToken(v.t));
+        for (const [cls, v] of on) {
+            try {
+                const ids = (D.index || []).filter((m) => m && m.cls === cls && m.status === "open").map((m) => m.id), defs = new Map();
+                // D.defs holds what this page opened or saved (fresh); the rest is read once per visit (tvRead), to spare the daily read limit
+                for (const id of ids) { let d = D.defs.get(id) || tvRead.get(id); if (!d && !demo) { d = await rooms.get("teacher/" + user.uid + "/asg/a_" + id).catch(() => null); if (d) tvRead.set(id, d); } if (d) defs.set(id, d); }
+                const doc = SH.classDoc(user.uid, cls, D.index, defs), k = SH.shareKey(doc);
+                if (tviewWas.get(v.t) === k) continue;
+                await rooms.save("share/" + v.t, doc); tviewWas.set(v.t, k);
+            } catch (e) { /* the link keeps its last copy; the next change tries again */ }
+        }
+    }
+    async function tvSet(cls, on) {
+        const c = Object.assign({}, (D.tview && D.tview.c) || {}), was = c[cls];
+        S.tvMsg = "";
+        try {
+            if (on) { c[cls] = { t: (was && SH.okToken(was.t)) ? was.t : SH.newToken(), at: Date.now() }; }
+            else { if (was && SH.okToken(was.t)) { await rooms.del("share/" + was.t); tviewWas.delete(was.t); } delete c[cls]; }
+            D.tview = { c, at: Date.now() }; await store.save("asg/tview", D.tview);
+            if (on) await syncTV();
+            if (!on) S.tvMsg = clsLabel(cls) + ": link turned off.";
+        } catch (e) { S.tvMsg = "Couldn't change it (" + ((e && e.code) || "connection") + "). Try again."; }
+        draw();
+    }
+    function tvBox() {
+        const box = el("section", "asShare asTv"), head = el("div", "asShareHead");
+        const ht = el("div"); ht.append(el("h3", null, "Teacher view links")); ht.append(el("small", null, "One link per class: your Class Page as students see it, plus the questions of every open assignment. No login, no answers, no student names. New assignments show up on their own."));
+        head.append(ht, btn("btn ghost sm", "Close", () => { S.tvOpen = false; S.tvMsg = ""; draw(); }));
+        box.append(head);
+        if (!D.tview) { box.append(el("p", "asNote", "Loading…")); return box; }
+        classes.forEach((cls) => {
+            const v = ((D.tview.c || {})[cls]) || null, row = el("div", "asTvRow");
+            row.append(el("b", "asTvCls", clsLabel(cls)));
+            if (v && SH.okToken(v.t)) {
+                const url = SH.classUrl(location.origin, user.uid, cls, v.t), inp = el("input", "asShareUrl"); inp.readOnly = true; inp.value = url; inp.setAttribute("aria-label", clsLabel(cls) + " teacher view link"); inp.onfocus = () => inp.select();
+                const cp = btn("btn go sm", "Copy link", () => { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy link"; }, 1500); }, () => { inp.focus(); inp.select(); }); });
+                const op = el("a", "btn ghost sm", "Open it"); op.href = url; op.target = "_blank"; op.rel = "noopener";
+                const off = btn("btn ghost sm asShareOff", "Turn off", () => { off.disabled = true; tvSet(cls, false); });
+                row.append(inp, cp, op, off);
+            } else {
+                const mk = btn("btn ghost sm", null, () => { mk.disabled = true; tvSet(cls, true); }); mk.append(ico("share"), document.createTextNode("Make the link")); row.append(mk);
+            }
+            box.append(row);
+        });
+        if (S.tvMsg) box.append(el("p", "asNote asShareMsg", S.tvMsg));
+        return box;
     }
     async function freeCode() {
         for (let t = 0; t < 8; t++) {
