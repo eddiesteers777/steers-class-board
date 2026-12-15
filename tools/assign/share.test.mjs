@@ -48,4 +48,23 @@ assert.ok(!SH.canShare({ type: "fix", skills: [{}] })); assert.ok(SH.canShare(pr
 const k0 = SH.shareKey(d0); assert.equal(SH.shareKey(Object.assign({}, d0, { at: 5 })), k0); assert.notEqual(SH.shareKey(d1), k0);
 // small enough for one document
 assert.ok(JSON.stringify(SH.shareDoc(Object.assign({}, prac, { skills: Array.from({ length: 40 }, (_, i) => ({ k: "s" + i, std: "7.10", name: "S" + i, pool })) }), "O", true)).length < 200000);
+// Dec 15: a class's teacher view: the class's open assignments the Class Page lists, matched by title + due, no key
+const idx = [
+    { id: "a1", title: "One-step equations", type: "practice", cls: "7th", status: "open", due: 5 },
+    { id: "t1", title: "Unit test", type: "test", cls: "7th", status: "open", due: 9 },
+    { id: "d1", title: "Draft", type: "practice", cls: "7th", status: "draft" },
+    { id: "c1", title: "Closed", type: "practice", cls: "7th", status: "closed" },
+    { id: "g1", title: "Follow-up", type: "practice", cls: "7th", status: "open", grp: { band: "x" } },
+    { id: "e1", title: "Magma test", type: "test", cls: "7th", status: "open", ext: 1 },
+    { id: "o1", title: "Eighth", type: "practice", cls: "8th", status: "open" }];
+const defs = new Map([["a1", Object.assign({}, prac, { key: 1, share: { t, key: true } })], ["t1", test], ["d1", prac], ["c1", prac], ["g1", prac], ["e1", test], ["o1", prac]]);
+const cd = SH.classDoc("OWNER", "7th", idx, defs), cs = JSON.stringify(cd);
+assert.equal(cd.kind, "share"); assert.equal(cd.scope, "class"); assert.equal(cd.c, "7th"); assert.equal(cd.t, "OWNER"); assert.equal(cd.key, false);
+assert.deepEqual(cd.list.map((x) => x.t), ["One-step equations", "Unit test"]);
+assert.ok(!cs.includes('"a":'), "a class link never has answers, even when that assignment's own link has the key on");
+for (const bad of ["Ava", "Ben", "Cam", "123456", "Eighth", "Draft", "Closed", "Follow-up", "Magma"]) assert.ok(!cs.includes(bad), "class doc has " + bad);
+assert.equal(SH.classEntry(cd, "Unit test", 9).qs.length, 3); assert.equal(SH.classEntry(cd, "Unit test", 8), null);
+assert.equal(SH.classDoc("OWNER", "7th", idx, new Map()).list.length, 0);   // nothing readable, nothing shown
+assert.equal(SH.tvFrom("#tv=" + t), t); assert.equal(SH.tvFrom("#tv=short"), ""); assert.equal(SH.tvFrom("#" + t), "");
+assert.equal(SH.classUrl("https://x.app/", "U1", "8th-acc", t), "https://x.app/class.html?t=U1&c=8th-acc#tv=" + t);
 console.log("share.test: all passed");

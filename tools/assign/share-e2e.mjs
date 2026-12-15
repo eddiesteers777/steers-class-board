@@ -35,7 +35,7 @@ await t.goto(BASE + "/__t.html?emu&pack=calera");
 const R = String(1000 + Math.floor(Math.random() * 9000)), K = "74" + R, names = { "1st": ["Avaleigh A.", "Benjamin B.", "Camden C."] }, now = Date.now();
 const pool = [3, 5, 8, 11, 6, 9].map((n, i) => ({ id: "sh-" + i, std: "7.10", q: "Solve: x + " + n + " = " + (n + 7) + ". Then find 3/4 of x.", a: "7", ch: ["7", String(n + 7), "8", "6"], lvl: 1 }));
 const skills = [{ k: "s1", std: "7.10", name: "One-step equations", pool, w: 1, need: 3 }, { k: "s2", std: "7.10", name: "More equations", pool: pool.slice(2), w: 1, need: 2 }];
-const def = { id: "sh" + R, code: K, cls: "Math 7", periods: ["1st"], skills, due: 0, status: "open", opened: now, at: now, opts: Object.assign({}, C.DEFAULTS, { need: 3 }), title: "One-step equations practice", type: "practice" };
+const def = { id: "sh" + R, code: K, cls: "7th", periods: ["1st"], skills, due: 0, status: "open", opened: now, at: now, opts: Object.assign({}, C.DEFAULTS, { need: 3 }), title: "One-step equations practice", type: "practice" };
 const pub = C.publicDoc(def, names, "OWNER");
 const uid = await t.evaluate(async ({ email, def, pub, code, names }) => {
     const { auth, db } = await import("/js/firebase.js");
@@ -115,6 +115,25 @@ check(await t.locator(".asShare button:has-text('Make the link')").count() === 1
 await o.goto(BASE + "/share.html?emu#short"); await o.waitForSelector(".shgone", { timeout: 20000 });
 check((await o.locator(".shgone").innerText()).includes("isn't complete"), "a broken link says so");
 
+// Dec 15: the teacher view link for a whole class (Assignments toolbar), no answers, turned off any time
+await t.goto(BASE + "/assign.html?emu");
+await t.waitForSelector(".asCard", { timeout: 30000 });
+await t.click(".asTools button[aria-label^='Teacher view links']");
+await t.waitForSelector(".asTv .asTvRow", { timeout: 10000 });
+const row7 = t.locator(".asTvRow:has-text('7th')").first();
+check(await row7.count() === 1, "a 7th row in Teacher view links");
+await row7.locator("button:has-text('Make the link')").click();
+await t.waitForSelector(".asTvRow .asShareUrl", { timeout: 15000 });
+const turl = await t.locator(".asTvRow .asShareUrl").first().inputValue();
+check(/\/class\.html\?t=[\w-]+&c=7th#tv=[A-Za-z0-9]{24}$/.test(turl), "a class teacher view link", turl);
+const tt = turl.split("#tv=")[1]; await sleep(1500);
+const tdoc = await fetch(EMU + "/share/" + tt, { headers: H }).then((r) => r.json()), ts = JSON.stringify(tdoc);
+check(ts.includes("One-step equations practice") && ts.includes("\"class\""), "the class doc lists the open practice", ts.slice(0, 120));
+for (const bad of ["Avaleigh", "Benjamin", K]) check(!ts.includes(bad), "the class doc has no " + bad);
+check(!ts.includes("\"a\""), "the class doc has no answers");
+await shot(t, "11-teacher-view-links", { clip: await t.locator(".asTv").boundingBox().then((b) => ({ x: Math.max(0, b.x - 10), y: Math.max(0, b.y - 10), width: b.width + 20, height: b.height + 20 })) });
+await t.locator(".asTvRow:has-text('7th') button:has-text('Turn off')").click(); await sleep(1500);
+check((await fetch(EMU + "/share/" + tt, { headers: H })).status === 404, "Turn off deletes the class doc");
 check(!logs.length, "no page errors", logs.join(" | "));
 await browser.close();
 console.log(fails.length ? fails.length + " FAILED" : "share e2e: all passed");
