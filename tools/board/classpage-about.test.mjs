@@ -51,12 +51,12 @@ assert.equal(await p.$eval("a.cp-abopen", (a) => a.href), "https://scs-schools.r
 const fam = await p.$eval(".cp-fam", (s) => s.innerText).catch(() => "");
 assert.ok(/For families/i.test(fam) && /Words to know/i.test(fam) && /Ask tonight/i.test(fam), "the For families card shows, with its words"); assert.ok(await p.$(".cp-stds"), "Standards this week shows"); checks++;
 const dts = await p.$$eval(".cp-fam dt", (x) => x.map((y) => y.textContent)); assert.ok(dts.length >= 2 && dts.every((t) => t && !/undefined|object/i.test(t)), "each word reads: " + dts.join(", ")); checks++;
-// day labels are Title Case
-const labels = await p.$$eval(".cp-dbtn span", (s) => s.map((x) => x.textContent));
-assert.ok(labels.every((l) => !/^[a-z]/.test(l)), "day labels start with a capital: " + labels.join(", ")); checks++;
+// day titles in the feed (Dec 15: the feed replaced the day strip) start with a capital
+const labels = await p.$$eval(".cd-item h3", (s) => s.map((x) => x.textContent));
+assert.ok(labels.length && labels.every((l) => !/^[a-z]/.test(l)), "day titles start with a capital: " + labels.join(", ")); checks++;
 // the About section sits after the papers and before Other weeks
-const order = await p.$$eval("main > section", (s) => s.map((x) => x.id || x.className));
-assert.ok(order.indexOf("about") > order.findIndex((c) => /cp-week/.test(c)), "About comes after This week"); checks++;
+const order = await p.$$eval("main > section, main > .cd-grid > section", (s) => s.map((x) => x.id || x.className));
+assert.ok(order.indexOf("about") > order.findIndex((c) => /cd-feed/.test(c)), "About comes after This week"); checks++;
 await p.screenshot({ path: OUT + "/classpage-about-desk.png", fullPage: true });
 // Week at a glance
 await p.click("text=Print the week"); await p.waitForSelector(".cp-glance");
@@ -70,7 +70,7 @@ await p.click(".cp-paperbar >> text=Close");
 
 /* ---------- 7th Grade: About turned off, page as before ---------- */
 p = await page({ viewport: { width: 1280, height: 900 } });
-await p.goto("http://127.0.0.1:5000/class.html?t=" + T + "&c=7th&w=" + W5.id); await p.waitForSelector(".cp-week");
+await p.goto("http://127.0.0.1:5000/class.html?t=" + T + "&c=7th&w=" + W5.id); await p.waitForSelector(".cd-feed");
 assert.equal(await p.$("#about"), null); assert.equal(await p.$("#cp-mail"), null); checks++;
 
 /* ---------- phone ---------- */
