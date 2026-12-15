@@ -6,7 +6,7 @@
        the papers to pick up (a checklist and a note for the teacher), the guided notes and video, make-up practice
      · The feed: This week / Past weeks, All / To do / Done, each day's work, the homework packet, open assignments
        (an assignment opens do.html, where the student types the join code given in class; no code is ever public)
-     · Practice with step hints: fresh-number problems (js/fresh.js) for the week's standards, new numbers every time,
+     · Practice with step hints: fresh-number problems (js/freshAll.js, text and pictures) for the day's or week's standards, new numbers every time,
        so the week's quiz and test problems never show up here. Hints are the template's own steps, one at a time.
    Saved on this device only (localStorage "anchorboard-class:<teacher>:<class>"): Done marks, missed days, papers picked up.
    Nothing about a student goes to the database (storing student data waits on district approval).
@@ -38,10 +38,12 @@ export function mountDash(ctx) {
     /* ---------- practice with step hints ---------- */
     const P = { fresh: null, stds: [], std: "", p: null, hint: 0, wrong: new Set(), right: false, solved: 0, box: el("section", "cp-card cd-prac") };
     P.box.id = "practice"; P.box.setAttribute("aria-label", "Practice with step hints");
-    const freshReady = import("./fresh.js?v=5").then((m) => { P.fresh = m; }, () => {});
+    // Dec 15: text and picture templates (js/freshAll.js), so standards taught with graphs, tables and mapping diagrams
+    // (8.13, 8.15, 8.17 and more) get practice too; rich() draws the [[graph …]] pictures (js/figures.js)
+    const freshReady = import("./freshAll.js?v=4").then((m) => { P.fresh = m; P.has = (c) => m.templatesFor(c).length > 0; }, () => {});
     // Dec 15 (Eddie: "Practice matched to each day"): a day's practice uses the standards picked for that day, else the week's
     function setStds(cls, day, iso) {
-        const r = P.fresh ? K.practiceStds(cls, P.fresh.hasFresh, day) : { list: [], day: false };
+        const r = P.fresh ? K.practiceStds(cls, P.has, day) : { list: [], day: false };
         P.stds = r.list; P.for = r.day && iso ? (iso === today ? "Today's lesson" : K.dayWords(iso) + " lesson") : "This week";
         if (!P.stds.some((s) => s.c === P.std)) { P.std = (P.stds[0] || {}).c || ""; P.p = null; }
     }

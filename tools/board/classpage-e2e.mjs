@@ -78,6 +78,10 @@ try {
         await check(name + ": practice gives a problem with choices and step hints", async () => {
             await pg.waitForSelector(".cd-choice");
             assert.equal(await pg.locator(".cd-choice").count(), 4);
+            await pg.click(".cp-hero button:text-is(\"Practice\")");   // today (Wednesday) has no picked standard: the week's, 8.11 and 8.25
+            await pg.waitForFunction(() => /This week/.test(document.querySelector(".cd-prac .cp-eyebrow").textContent));
+            await pg.click(".cd-prac .cd-seg >> text=8.25");   // a picture standard (js/freshAll.js): 8.25 has only picture templates
+            await pg.waitForSelector(".cd-q svg"); assert.equal(await pg.locator(".cd-choice").count(), 4);
             await pg.click(".cd-prac >> text=Show step 1 hint");
             assert.equal(await pg.locator(".cd-hints li").count(), 1);
         });
