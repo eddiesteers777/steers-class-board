@@ -36,7 +36,7 @@
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 import { solDefault, cleanSol, solChip } from "./solidCore.js?v=1";
 import { totDefault, cleanTot, totChip } from "./totCore.js?v=1";
-import { planeDefault, cleanPlane, planeChip } from "./planeCore.js?v=2";
+import { planeDefault, cleanPlane, planeChip } from "./planeCore.js?v=3";
 
 export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "tot", "plane", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
