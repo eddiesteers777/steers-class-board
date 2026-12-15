@@ -9,7 +9,7 @@
 // folder), PLAYWRIGHT (path to the playwright package). VP=1366x768 sets the screen; pictures go to <dir>.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/leave-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
-import { goDo } from "./goDo.mjs";
+import { goDo, pickQ } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -119,7 +119,7 @@ async function back(c, p, code, tag) {   // she leaves (closes the tab) and open
 {
     const c = await newCtx(); let p = await join(c, K3, "Cal T.", "cal");
     await p.waitForSelector(".dq[data-k]", { timeout: 15000 });
-    if ((await p.$$(".dnq")).length > 1) { await p.click(".dnq >> nth=1"); await p.waitForTimeout(800); }
+    if ((await p.$$(".dnq")).length > 1) { await pickQ(p, 1); await p.waitForTimeout(800); }
     const q0 = await p.getAttribute(".dq", "data-k");
     await writeWork(p); await p.fill(".dform input", "3"); const ink0 = await inked(p); await p.waitForTimeout(900);
     p = await back(c, p, K3, "cal-2");

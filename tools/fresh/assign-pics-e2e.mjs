@@ -7,7 +7,7 @@
 // Needs: firebase emulators (firestore 8080, auth 9099), the repo at 127.0.0.1:5000, FIREBASE_SDK (firebase@12.1.0).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/fresh/assign-pics-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo } from "../assign/goDo.mjs";
+import { goDo, pickQ } from "../assign/goDo.mjs";
 import * as C from "../../js/assignCore.js";
 import * as P from "../../js/freshPics.js";
 const require = createRequire(import.meta.url);
@@ -100,7 +100,7 @@ async function student(name, c) {
 }
 async function goTo(s, k) {
     const n = (await s.$$(".dnq")).length;
-    for (let j = 0; j < n; j++) { await s.click(".dnq >> nth=" + j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; }
+    for (let j = 0; j < n; j++) { await pickQ(s, j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; }
     throw new Error("question " + k + " not found");
 }
 const words = (s) => String(s).replace(/\[\[[a-z]+ \{.*?\}\]\]/g, "").replace(/[{}\/\s]/g, "");

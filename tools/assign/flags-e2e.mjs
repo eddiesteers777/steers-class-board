@@ -7,7 +7,7 @@
 // panel, and nothing in Classroom view. Run (emulators + the repo served at 127.0.0.1:5000):
 //   FIREBASE_SDK=<firebase@12.1.0 dir>/ PLAYWRIGHT=<playwright> node tools/assign/flags-e2e.mjs <dir>
 import fs from "node:fs"; import { createRequire } from "node:module";
-import { goDo } from "./goDo.mjs";
+import { goDo, pickQ } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const GF = await import("../../js/guessFlags.js");
@@ -75,7 +75,7 @@ async function takeQuiz(name, how) {
     await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
     await s.waitForSelector(".dq[data-k]", { timeout: 20000 }).catch(async () => { await s.screenshot({ path: OUT + "/dbg-" + name + ".png" }); say(name + " stuck: " + (await txt(s, "main")).slice(0, 300)); });
     for (let j = 0; j < qSkills.length; j++) {
-        await s.click(".dnq >> nth=" + j, { timeout: 8000 }).catch(async (e) => { await s.screenshot({ path: OUT + "/dbg-nav-" + name + ".png" }); throw e; }); await s.waitForTimeout(300);
+        await pickQ(s, j, { timeout: 8000 }).catch(async (e) => { await s.screenshot({ path: OUT + "/dbg-nav-" + name + ".png" }); throw e; }); await s.waitForTimeout(300);
         const k = +(await s.getAttribute(".dq[data-k]", "data-k")), it = qSkills[k].pool[0];
         let pick; const T0 = Date.now(), lap = (m) => process.env.LAPS && say(name + " " + m + " " + (Date.now() - T0) + " ms");
         if (how === "honest") { await realWork(s); await sleep(5500); pick = it.a; }

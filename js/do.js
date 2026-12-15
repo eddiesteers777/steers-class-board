@@ -223,6 +223,35 @@ const ico = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false
 /** A button with an icon and a word (the word always shows; nothing hides behind a bare icon). */
 function iBtn(cls, icon, text, fn) { const b = btn(cls, null, fn); b.innerHTML = ico(icon); b.append(el("span", null, text)); return b; }
 const isFull = () => !!document.querySelector("#main .dfocus");
+/** Dec 15 (Eddie's pick C): the test's question picker. nav holds every number button (their own click rules: pacing,
+    show-work). Back and next press the neighbour's button; the middle opens the grid. */
+function qPicker(nav, n, paceN) {
+    const w = el("div", "dqpick"), at = ST.q, go = (j) => { const b = nav.children[j]; if (b) b.click(); };
+    const prev = iBtn("dqstep", "back", "", () => go(at - 1)), next = iBtn("dqstep dqnext", "back", "", () => go(at + 1));
+    prev.setAttribute("aria-label", "Previous question"); next.setAttribute("aria-label", "Next question");
+    prev.disabled = at <= 0; next.disabled = at >= n - 1 || at + 1 >= paceN;
+    const mid = btn("dqnow", null, () => { ST.qOpen = !ST.qOpen; paintQ(); });
+    { const t = el("span"); t.append(el("i", "dqword", "Question "), (at + 1) + " of " + n); mid.append(t); mid.setAttribute("aria-label", "Question " + (at + 1) + " of " + n + ", see all questions"); } mid.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>');
+    mid.setAttribute("aria-haspopup", "true");
+    const pop = el("div", "dqgrid"), left = [...nav.children].filter((b) => !b.classList.contains("has")).length;
+    pop.append(el("p", "dqlegend", left ? left + " left · blue = answered" : "All answered · tap one to check it"), nav);
+    w.append(prev, mid, next, pop);
+    const paintQ = () => { pop.hidden = !ST.qOpen; mid.setAttribute("aria-expanded", String(!!ST.qOpen)); w.classList.toggle("open", !!ST.qOpen); if (ST.qOpen) { const on = nav.querySelector(".dnq.on") || nav.firstChild; if (on) on.focus({ preventScroll: true }); } };
+    paintQ(); return w;
+}
+// Dec 15: the question grid closes on Escape or a tap anywhere else
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ST.qOpen) { ST.qOpen = false; const w = document.querySelector("#main .dqpick"); if (w) { w.classList.remove("open"); w.querySelector(".dqgrid").hidden = true; w.querySelector(".dqnow").setAttribute("aria-expanded", "false"); w.querySelector(".dqnow").focus(); } } });
+document.addEventListener("pointerdown", (e) => { if (!ST.qOpen || e.target.closest(".dqpick")) return; ST.qOpen = false; const w = document.querySelector("#main .dqpick"); if (w) { w.classList.remove("open"); w.querySelector(".dqgrid").hidden = true; w.querySelector(".dqnow").setAttribute("aria-expanded", "false"); } }, true);
+/* Dec 15: on a test the page's top bar (name, Aa, "Open in a full tab") sits inside the test's bar, so the board gets that
+   row. The same nodes move (their buttons keep working); they go back to the page bar on every other screen. */
+const hdrKids = new Set();
+function placeHdr() {
+    const pbar = document.querySelector(".pbar"); if (!pbar) return;
+    [...pbar.children].forEach((x) => { if (!x.classList.contains("pbrand")) hdrKids.add(x); });
+    const slot = document.querySelector("#main .dfhdr");
+    hdrKids.forEach((x) => (slot || pbar).append(x));
+    document.body.classList.toggle("dslim", !!slot);
+}
 /** The whiteboard-first frame: { c, bar, q, dock, board }. Fill bar, q (the problem, scrolls if long) and dock (the answer).
     Dec 11 (Eddie: "put the options across the bottom of the page below the whiteboard"): the answer and Save are a strip
     under the board, so the floating card holds only the problem and hiding it never hides the answer. */
@@ -399,11 +428,12 @@ const qOf = () => { const q = document.querySelector("#main .dq"); return q ? (q
 function draw() {
     if (drT) drKeep();   // Dec 11: what she just did, kept before the screen is rebuilt
     const kept = !ST.clear && box && box.el && box.el.isConnected ? { q: qOf(), s: box.state() } : null; ST.clear = false;
+    { const pb = document.querySelector(".pbar"); if (pb) hdrKids.forEach((x) => pb.append(x)); }   // Dec 15: name and Aa back home before the test bar is rebuilt
     const m = main(); m.textContent = "";
     // The card slides in when the screen changes, not every time an answer is checked or saved.
     const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
-    document.body.classList.toggle("dfull", isFull());
+    document.body.classList.toggle("dfull", isFull()); placeHdr();
     if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q) box.restore(kept.s);
     drPos();
 }
@@ -1017,10 +1047,10 @@ function testCard() {
     titled(f.bar);
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
     // Dec 10 (test audit #11): moving to another question keeps the show-work rule (keep(..., "work"))
-    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); if (j === ST.q) b.setAttribute("aria-current", "step"); nav.append(b); });
-    f.bar.append(nav);
-    // Dec 15: keep the current question's number in view (the row starts scrolled to 1 after every redraw)
-    requestAnimationFrame(() => { const on = nav.querySelector(".dnq.on"); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2; });
+    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { ST.qOpen = false; if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); if (j === ST.q) b.setAttribute("aria-current", "step"); nav.append(b); });
+    // Dec 15 (Eddie picked C, "more space to work problems out"): one slim bar. "Question 8 of 26" with back and next; tap it
+    // for every number in a grid (blue = answered, amber = this one). The page's own top bar (name, Aa) moves into this bar.
+    f.bar.append(qPicker(nav, n, paceN), el("div", "dfhdr"));
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
     if (limMs()) { f.bar.append(clockEl()); startClock(); setTimeout(() => { paintMenu(); if (!CK.menu) paintTip(); }, 0); }   // Dec 11: the time limit
     const tb = iBtn("pbtn ghost dfturn", "done", "Turn in", () => turnIn(k, items[k])); if (left) tb.append(el("small", null, left + " blank")); { const w = el("div", "dturn"); w.append(tb); f.bar.append(w); }

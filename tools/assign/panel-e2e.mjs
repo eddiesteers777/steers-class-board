@@ -5,7 +5,7 @@
 // show at once; ← → move between students in the Students tab's order; Esc closes; the Students tab opens it too; a
 // phone gets one column. Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/panel-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo } from "./goDo.mjs";
+import { goDo, pickQ } from "./goDo.mjs";
 import * as W from "../../js/padWork.js";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
@@ -79,7 +79,7 @@ async function student(name, plan) {
     await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
     await s.waitForSelector(".dq[data-k]", { timeout: 15000 });
     for (let j = 0; j < 3; j++) {
-        await s.click(".dnq >> nth=" + j); await s.waitForTimeout(300);
+        await pickQ(s, j); await s.waitForTimeout(300);
         const k = +(await s.getAttribute(".dq[data-k]", "data-k")), it = its[k];
         if (plan[k] == null) continue;
         const want = plan[k] ? it.a : it.ch.find((c) => c !== it.a);

@@ -1,6 +1,6 @@
 // Dec 15 (Eddie: a kid on a 26-question test could not get back to questions 1-3, and the Sci. notation tab label ran
-// into its border). A 26-question scientific-notation test on a Chromebook and a phone: question 1 reachable with the
-// number row scrolled left, the current number kept in view, clicking 1 goes back, and the answer tabs fit.
+// into its border). A 26-question scientific-notation test on a Chromebook and a phone. Dec 15 (Eddie picked C): the slim bar's
+// "Question N of 26" picker (back/next, the grid of every number, Escape/tap-away), and the answer tabs fit.
 // Needs: firebase emulators (firestore 8080, auth 9099, database 9000), the repo served at 127.0.0.1:5000,
 // FIREBASE_SDK (firebase@12.1.0 folder), PLAYWRIGHT (path to the playwright package).
 // Run: firebase emulators:exec --only firestore,auth,database --project steers-class-board "node tools/assign/qrow-e2e.mjs <dir>"
@@ -40,21 +40,31 @@ async function student(vp, tag, dsf) {
     await a.fill("input.pcode", code); await a.press("input.pcode", "Enter"); await a.waitForTimeout(2500);
     if (await a.$("input.pcode")) { await a.fill("input.pcode", code); await a.press("input.pcode", "Enter"); await a.waitForTimeout(2500); }
     await a.screenshot({ path: OUT + "/" + tag + "-names.png" });
-    await a.click(".pname:has-text('" + (tag === "phone" ? "Ben S." : "Ava R.") + "')"); await a.waitForSelector(".dnq", { timeout: 20000 }); await a.waitForTimeout(1500);
+    await a.click(".pname:has-text('" + (tag === "phone" ? "Ben S." : "Ava R.") + "')"); await a.waitForSelector(".dqnow", { timeout: 20000 }); await a.waitForTimeout(1500);
     return a;
 }
+const real = async (a, sel) => { await a.click(sel); await a.waitForTimeout(1400); };
+const at = (a) => a.evaluate(() => { const b = document.querySelector(".dqnow"); return b ? b.textContent.trim() : ""; });
 for (const [vp, tag] of [[{ width: 1366, height: 768 }, "chromebook"], [{ width: 390, height: 844 }, "phone"]]) {
     const a = await student(vp, tag, 2);
-    const reach = await a.evaluate(() => { const n = document.querySelector(".dfbar .dnav"), r = n.getBoundingClientRect(); n.scrollLeft = 0; const f = n.firstChild.getBoundingClientRect(); return { first: f.left >= r.left - 1, sw: n.scrollWidth, cw: n.clientWidth }; });
-    check(reach.first, tag + ": question 1 reachable with the row scrolled left (" + JSON.stringify(reach) + ")");
+    // Dec 15 (Eddie's pick C): one slim bar, "Question 1 of 26", the page's own top bar folded into it
+    check(/Question 1 of 26/.test(await at(a)), tag + ": the bar says Question 1 of 26");
+    check(await a.evaluate(() => getComputedStyle(document.querySelector(".pbar")).display === "none" && !!document.querySelector(".dfbar .dfhdr .ra-aa")), tag + ": no separate page bar; Aa sits in the test bar");
+    check(await a.evaluate(() => document.querySelector(".dqstep").disabled), tag + ": back is off on question 1");
+    await real(a, ".dqnext"); check(/Question 2 of 26/.test(await at(a)), tag + ": next goes to question 2");
+    await real(a, ".dqnow"); check(await a.evaluate(() => !document.querySelector(".dqgrid").hidden), tag + ": tapping it opens the grid");
+    const fits = await a.evaluate(() => [...document.querySelectorAll(".dqgrid .dnq")].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
+    check(fits, tag + ": all 26 numbers on screen in the grid");
+    await a.screenshot({ path: OUT + "/" + tag + "-grid.png" });
+    await real(a, ".dqgrid .dnq >> text='26'"); check(/Question 26 of 26/.test(await at(a)) && await a.evaluate(() => document.querySelector(".dqgrid").hidden), tag + ": picking 26 goes there and closes the grid");
+    check(await a.evaluate(() => document.querySelector(".dqnext").disabled), tag + ": next is off on the last question");
+    await real(a, ".dqnow"); await real(a, ".dqgrid .dnq >> text='1'"); check(/Question 1 of 26/.test(await at(a)), tag + ": back to question 1 from the grid (real click)");
+    await real(a, ".dqnow"); await a.keyboard.press("Escape"); await a.waitForTimeout(300); check(await a.evaluate(() => document.querySelector(".dqgrid").hidden), tag + ": Escape closes the grid");
+    await real(a, ".dqnow"); await a.mouse.click(vp.width * 0.3, vp.height * 0.5); await a.waitForTimeout(300); check(await a.evaluate(() => document.querySelector(".dqgrid").hidden), tag + ": a tap elsewhere closes the grid");
+    const tabs = await a.evaluate(() => [...document.querySelectorAll(".patab")].map((t) => ({ t: t.getAttribute("aria-label"), spill: t.scrollWidth > t.clientWidth + 1, sw: t.scrollWidth, cw: t.clientWidth })));
+    check(tabs.length === 4 && tabs.every((x) => !x.spill), tag + ": answer tabs fit " + JSON.stringify(tabs.map((x) => x.t + " " + x.sw + "/" + x.cw)));
+    const h = await a.evaluate(() => Math.round(document.querySelector(".dfboard").getBoundingClientRect().height));
+    console.log("  " + tag + " work area " + h + "px tall");
     await a.screenshot({ path: OUT + "/" + tag + "-q1.png" });
-    await a.click(".dnq >> text='20'", { force: true }).catch(() => {}); await a.evaluate(() => [...document.querySelectorAll(".dnq")].find((b) => b.textContent === "20").click()); await a.waitForTimeout(1500);
-    const on = await a.evaluate(() => { const n = document.querySelector(".dfbar .dnav"), r = n.getBoundingClientRect(), o = n.querySelector(".dnq.on").getBoundingClientRect(); return { txt: n.querySelector(".dnq.on").textContent, vis: o.left >= r.left - 1 && o.right <= r.right + 1 }; });
-    check(on.txt === "20" && on.vis, tag + ": on question 20, its number is in view");
-    await a.evaluate(() => [...document.querySelectorAll(".dnq")].find((b) => b.textContent === "1").click()); await a.waitForTimeout(1500);
-    check(await a.evaluate(() => document.querySelector(".dnq.on").textContent) === "1", tag + ": clicking 1 goes back to question 1");
-    const tabs = await a.evaluate(() => [...document.querySelectorAll(".patab")].map((t) => ({ t: t.textContent, spill: t.scrollWidth > t.clientWidth + 1 })));
-    check(tabs.length && tabs.every((x) => !x.spill), tag + ": answer tabs fit " + JSON.stringify(tabs.map((x) => x.t)));
-    await a.screenshot({ path: OUT + "/" + tag + "-back-to-1.png" });
 }
 console.log(logs.join("\n") || "no page errors"); await browser.close(); process.exit(fails.length ? 1 : 0);

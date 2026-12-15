@@ -5,7 +5,7 @@
 // with nothing to correct. Then Q3 is unticked again and both come back.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/bonus-edit-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo } from "./goDo.mjs";
+import { goDo, pickQ } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
@@ -79,7 +79,7 @@ async function student(name, plan) {
     await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
     await s.waitForSelector(".dq[data-k]", { timeout: 15000 });
     for (let j = 0; j < 3; j++) {
-        await s.click(".dnq >> nth=" + j); await s.waitForTimeout(300);
+        await pickQ(s, j); await s.waitForTimeout(300);
         const k = +(await s.getAttribute(".dq[data-k]", "data-k")), it = its[k];
         const want = plan[k] ? it.a : it.ch.find((c) => c !== it.a);
         await s.click(".pachoice >> nth=" + it.ch.indexOf(want)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(500);
