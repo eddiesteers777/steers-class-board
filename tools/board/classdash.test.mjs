@@ -50,7 +50,22 @@ ok(() => {   // the note for the teacher: no student name, what was picked up an
     assert.match(K.catchupNote("", [{ words: "Mon", papers: [] }, { words: "Tue", papers: [] }]), /^Hi,\n\nI was absent on Mon and Tue\./);
 });
 ok(() => {   // practice: only the week's standards that have fresh numbers
-    assert.deepEqual(K.practiceStds({ fam: { stds: [{ c: "8.16", i: "I can…" }, { c: "8.17" }, { c: "8.11", t: "x" }] } }, hasFresh).map((s) => s.c), ["8.16", "8.11"]);
-    assert.deepEqual(K.practiceStds({}, hasFresh), []);
+    assert.deepEqual(K.practiceStds({ fam: { stds: [{ c: "8.16", i: "I can…" }, { c: "8.17" }, { c: "8.11", t: "x" }] } }, hasFresh).list.map((s) => s.c), ["8.16", "8.11"]);
+    assert.deepEqual(K.practiceStds({}, hasFresh).list, []);
+});
+ok(() => {   // Dec 15: each day's picked standards go on the posted day (publish), codes only, older single std too
+    const sc = { days: [{}, {}, {}, {}, { stds: ["old"] }] };
+    K.dayStdsInto(sc, { day: [{ stds: ["8.13", "8.15"], std: "8.13", bell: [{ a: "secret" }] }, { std: "8.14" }, {}, null] });
+    assert.deepEqual(sc.days.map((d) => d.stds || null), [["8.13", "8.15"], ["8.14"], null, null, null]);
+    assert.ok(!JSON.stringify(sc).includes("secret"), "nothing but codes");
+    assert.deepEqual(K.dayStdsInto({ days: [{}] }, undefined).days, [{}]);
+});
+ok(() => {   // practice for a day: that day's codes with fresh numbers, else the week's
+    const cls = { fam: { stds: [{ c: "8.13", i: "I can tell a function" }, { c: "8.14", i: "I can evaluate" }, { c: "8.16", i: "I can model" }] },
+        days: [{ stds: ["8.14"] }, { stds: ["8.17"] }, {}] };
+    const has = (c) => c !== "8.17" && c !== "8.13";
+    assert.deepEqual(K.practiceStds(cls, has, 0), { list: [{ c: "8.14", i: "I can evaluate" }], day: true });
+    assert.deepEqual(K.practiceStds(cls, has, 1).list.map((s) => s.c), ["8.14", "8.16"]); assert.equal(K.practiceStds(cls, has, 1).day, false);
+    assert.equal(K.practiceStds(cls, has, 2).day, false); assert.equal(K.practiceStds(cls, has, -1).list.length, 2);
 });
 console.log("classdash: " + n + " checks passed");

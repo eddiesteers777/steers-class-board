@@ -111,9 +111,29 @@ export function catchupNote(teacher, days) {
     return lines.join("\n");
 }
 
-/** Standards for practice: the week's codes that have fresh-number templates. has = (code) => boolean. */
-export function practiceStds(cls, has) {
-    return (((cls && cls.fam && cls.fam.stds) || [])).filter((s) => s && s.c && has(s.c)).map((s) => ({ c: s.c, i: s.i || s.t || "" }));
+/** Standards for practice. With a day (0-4) whose posted day carries stds (Plan the Week picks, js/publish.js
+    dayStdsInto), that day's codes that have fresh-number templates; otherwise, or when none of them has templates, the
+    week's. Returns { list: [{ c, i }], day: true when the list is the day's }. has = (code) => boolean. */
+export function practiceStds(cls, has, day) {
+    const week = ((cls && cls.fam && cls.fam.stds) || []).filter((s) => s && s.c);
+    const ican = (c) => { const w = week.find((s) => s.c === c); return w ? w.i || w.t || "" : ""; };
+    const d = day >= 0 ? ((cls && cls.days) || [])[day] : null;
+    const mine = ((d && d.stds) || []).filter((c) => has(c)).map((c) => ({ c, i: ican(c) }));
+    if (mine.length) return { list: mine, day: true };
+    return { list: week.filter((s) => has(s.c)).map((s) => ({ c: s.c, i: s.i || s.t || "" })), day: false };
+}
+
+/** Dec 15: the standards the teacher picked for each day on Plan the Week (plan.classes[cls].day[i].stds, or an older
+    plan's single std) go on the student day as stds, so the Class Page's catch-up and practice match the day's lesson.
+    Codes only; days with no pick get none and the page falls back to the week's standards. */
+export function dayStdsInto(sc, pc) {
+    const pd = (pc && pc.day) || [];
+    ((sc && sc.days) || []).forEach((d, i) => {
+        const x = pd[i], got = x ? (Array.isArray(x.stds) && x.stds.length ? x.stds : x.std ? [x.std] : []) : [];
+        const list = got.map(String).filter((c) => /^[\w. ]{1,20}$/.test(c)).slice(0, 4);
+        if (list.length) d.stds = list; else delete d.stds;
+    });
+    return sc;
 }
 
 /** The answer choices with their letters. */
