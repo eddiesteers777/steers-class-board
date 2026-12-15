@@ -116,7 +116,7 @@ export function toolEls(calc, calcSt, want, st) {
         box.paint = () => {
             const open = st.open === key; box.className = "dtk dtk-" + key + (open ? " open" : ""); box.replaceChildren();
             const tg = el("button", "dtkTg"); tg.type = "button"; tg.innerHTML = ICO[key]; tg.append(el("span", null, open ? "Hide " + label.toLowerCase() : label));
-            tg.setAttribute("aria-expanded", String(open));
+            tg.setAttribute("aria-expanded", String(open)); tg.title = open ? "Hide " + label.toLowerCase() : label;   // Dec 15 (Eddie): icon only, the name shows on hover
             tg.onclick = () => { if (open) { st.open = ""; box.paint(); return; } closeOthers(key); st.open = key; box.paint(); const p2 = box.querySelector(".dtkPanel"); if (p2) p2.focus({ preventScroll: true }); };
             box.append(tg);
             if (!open) return;

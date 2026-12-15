@@ -465,3 +465,10 @@ body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
   .ttRow{grid-template-columns:1fr;gap:2px}
 }
 @media (prefers-reduced-motion:reduce){.dtkPanel{animation:none}}
+
+/* Dec 15 (Eddie: "make them icons and take away the words"): the tool row is icon buttons; the name stays for screen readers and shows on hover */
+.dfocus .dftools > .dcalc:not(.open) > .dcalcTg{width:44px;height:44px;min-height:44px;padding:0;gap:0;font-size:0;justify-content:center;background-position:center;background-size:22px}
+.dftools .dtkTg{position:relative;width:44px;height:44px;min-height:44px;padding:0;gap:0;justify-content:center}
+.dftools .dtkTg svg{width:22px;height:22px}
+.dftools .dtkTg span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dftools .dtk.open .dtkTg{background:#10358A;border-color:#10358A;color:#fff}
