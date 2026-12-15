@@ -29,6 +29,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./pushCore.js?v=15";
 import qrcode from "./vendor/qrcode.js?v=1";
+import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -1643,6 +1644,8 @@ function rosterRows(p) {
     const list = roster(); if (!list.length) { p.append(el("p", "gpnote", "No students have joined yet.")); return; }
     const box = el("div", "lnnames"); list.forEach((x) => { const s = btn("lnname", x.nm, () => { if (confirmFree === x.id) { confirmFree = ""; removePlayer(x.id); } else { confirmFree = x.id; panelSig = ""; drawNotesPanel(true); } }); if (confirmFree === x.id) { s.textContent = "Tap to free " + x.nm; s.classList.add("arm"); } box.append(s); });
     p.append(el("p", "gpnote", "Joined (tap a name twice to free it for another device):"), box);
+    // Dec 14: Student view. Opens the first name; the frame has a list to switch to anyone else.
+    { const sv = btn("btn ghost", "👀 Student view: watch a screen", () => openPeek("n", H.code, list[0].id, list)); sv.title = "See exactly what a student sees, live. Read only: nothing is saved."; p.append(sv); }
     if (H.mode === "roster") { const missing = H.names.filter((nm, i) => !(H.taken || []).includes(i)); if (missing.length) p.append(el("p", "gpnote", "Not in yet: " + missing.join(", "))); }
 }
 let confirmFree = "";

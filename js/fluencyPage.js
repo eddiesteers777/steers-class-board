@@ -15,7 +15,7 @@
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
 import * as F from "./factCore.js?v=1";
-import * as AC from "./accom.js?v=1";
+import * as AC from "./accom.js?v=2";
 import { createKeeper } from "./fluencyKeep.js?v=3";
 import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
@@ -359,15 +359,16 @@ export async function mountFluency() {
     const AIC = { clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', c3: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
         ra: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>', bt: '<path d="M4 18L9 6l5 12M5.8 14h6.4"/><path d="M15 18l3-7 3 7M15.9 16h4.2"/>',
         br: '<path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 010 5H17"/><path d="M8 3v3M12 3v3"/>', calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>',
+        mult: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.5h17M9.5 3.5v17"/><path d="M13 13l4 4M17 13l-4 4"/>',
         ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
     const aico = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (AIC[n] || "") + "</svg>";
-    const AHELP = { c3: "Multiple choice shows 3 choices (one wrong choice taken away, never the right one)", ra: "A big Read it to me button on each question", bt: "Larger problem and answer text", br: "Up to " + AC.BREAKS + " breaks that stop their clock and hide the test", calc: "A basic calculator, even on a test without one" };
+    const AHELP = { c3: "Multiple choice shows 3 choices (one wrong choice taken away, never the right one)", ra: "A big Read it to me button on each question", bt: "Larger problem and answer text", br: "Up to " + AC.BREAKS + " breaks that stop their clock and hide the test", calc: "A basic calculator, even on a test without one", mult: "A 12 by 12 multiplication chart they can open on any quiz or test" };
     D.acc = null; let accIn = false;
     store.watch("flu/acc", (s) => { if (s.pending) return; accIn = true; D.acc = (s.exists && s.data) || { s: {} }; D.acc.s = D.acc.s || {}; soon(); }, () => { accIn = true; D.acc = { s: {} }; soon(); });
     // Send open quizzes and tests their accommodations (on this page's changes; the Assignments page also does it)
     let syncT = 0;
     const accSync = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
-        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=45"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
+        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=46"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
             await AC.syncAll({ C, store, rooms, index: idx }); } catch (e) { /* the next change, or the Assignments page, sends it */ }
     }, 800); };
     function drawExtra(out) {

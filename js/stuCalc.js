@@ -24,7 +24,7 @@ export function work(line, ans = 0) {
 
 export function calcBox(kind, st) {
     const box = el("div", "dcalc" + (st.open ? " open" : ""));
-    const tg = el("button", "dcalcTg", st.open ? "Hide calculator" : "Calculator"); tg.type = "button"; tg.setAttribute("aria-expanded", String(!!st.open));
+    const tg = el("button", "dcalcTg", st.open ? "Hide calculator" : "Calculator"); tg.type = "button"; tg.setAttribute("aria-expanded", String(!!st.open)); tg.title = st.open ? "Hide calculator" : "Calculator";
     tg.onclick = () => { st.open = !st.open; box.replaceWith(calcBox(kind, st)); };
     box.append(tg);
     if (!st.open) return box;

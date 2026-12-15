@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student view | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <link rel="stylesheet" href="css/peek.css?v=1">
+    <meta name="theme-color" content="#081B45">
+</head>
+<body>
+    <header class="pkbar">
+        <span class="pkbrand"><img src="brand/logo.svg" alt=""><span><b>Student view</b><small id="pkWhat">Loading…</small></span></span>
+        <div class="pkctl">
+            <label class="pkwho" id="pkWhoBox" hidden><span>Watching</span><select id="pkWho" aria-label="Whose screen to watch"></select></label>
+            <div class="pkseg" role="group" aria-label="Screen size">
+                <button type="button" data-size="cb" aria-pressed="true">Chromebook</button>
+                <button type="button" data-size="ph" aria-pressed="false">Phone</button>
+            </div>
+            <button type="button" class="pkbtn" id="pkReload" title="Start again">Start over</button>
+            <a class="pkbtn ghost" id="pkFull" target="_blank" rel="noopener">Full size</a>
+        </div>
+    </header>
+    <main class="pkstage" id="pkStage">
+        <div class="pkdev" id="pkDev"><iframe id="pkFrame" title="What students see"></iframe></div>
+    </main>
+    <p class="pknote" id="pkNote"></p>
+    <script type="module" src="js/peekPage.js?v=1"></script>
+</body>
+</html>

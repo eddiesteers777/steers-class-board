@@ -22,12 +22,14 @@ import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
+import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+PK.mark();
 import { inkStats } from "./padWork.js?v=3";
 import { inkCode } from "./guessFlags.js?v=1";   // Dec 14: what was on the pad, as three numbers, for the teacher's "Check this kid" flags
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
-const app = initializeApp(firebaseConfig, "play");
+const app = initializeApp(...PK.appArgs(firebaseConfig));
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (seen 2026-11-07 and in the
 // first live test, 2026-11-17: the first question took about 30 seconds). Those devices use plain requests.
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
@@ -38,7 +40,7 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing w
         if (sessionStorage.getItem("anchorboard-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+setPersistence(auth, browserLocalPersistence).catch(() => {});   // Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
 
 /* Dec 1: a game can live in the Realtime Database (js/roomsRt.js), which counts no reads on the free plan; the Remote
    picks it when the site has one. A code is looked up there first, then in Firestore as before. Same shapes either way:
@@ -69,6 +71,7 @@ function listenTo(kind, code, uid, next, err) {
 }
 /** Add these fields to my own entry (merged). */
 async function writeMine(data) {
+    if (PK.on) return;   // Student view writes nothing
     if (ST.be === "rt") { const d = await rtdb(); return RD.update(RD.ref(d, "rooms/" + ST.code + "/p/" + ST.uid), data); }
     return setDoc(doc(db, "rooms", ST.code, "p", ST.uid), data, { merge: true });
 }
@@ -77,7 +80,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6b: a graph or number line in a question is drawn
-const store = { get: (k) => { try { return localStorage.getItem("anchorboard-play-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem("anchorboard-play-" + k, v); } catch (e) { /* ok */ } } };
+const store = { get: (k) => { try { return PK.ls.getItem("anchorboard-play-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { PK.ls.setItem("anchorboard-play-" + k, v); } catch (e) { /* ok */ } } };
 /* ---------- who plays on this Chromebook ----------
    After a student joins as a roster name, this browser remembers it (and their character), so next game it says
    "Playing as Ava R." and one tap joins. Only this browser keeps it; nothing is sent anywhere. "Not you?" picks again. */
@@ -166,6 +169,7 @@ function pickSkin(i) {
 
 /* ---------- connecting ---------- */
 async function signIn() {
+    if (PK.on) { await PK.teacher(auth); return PK.watch; }   // Student view: signed in as the teacher, looking at this student's screen
     if (auth.currentUser) return auth.currentUser.uid;
     await new Promise((r) => { const u = onAuthStateChanged(auth, () => { u(); r(); }); });
     if (auth.currentUser) return auth.currentUser.uid;
@@ -176,7 +180,7 @@ async function join(code) {
     try { ST.uid = await signIn(); }
     catch (e) {
         ST.busy = false;
-        ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student games aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
+        ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student games aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
         draw(); return;
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
@@ -201,7 +205,7 @@ async function join(code) {
             });
             return;
         }
-        if (s.data().kind === "notes") { stopAll(); location.replace("follow.html?code=" + code); return; }   // a Live notes code (js/follow.js)
+        if (s.data().kind === "notes") { stopAll(); location.replace("follow.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }   // a Live notes code (js/follow.js)
         if (s.data().kind === "tot") { stopAll(); location.replace("vote.html?code=" + code); return; }   // Dec 12: a This or That vote (js/votePage.js)
         const was = ST.room; ST.room = s.data(); store.set("code", code);
         const bn = +ST.room.bonus || 0;
@@ -226,6 +230,11 @@ async function join(code) {
         ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d);
         if (ST.skinsSeen == null) ST.skinsSeen = V.skinsOpen(d.top);
         if (d.hit && d.hit.at > ST.seenHit && d.need) { ST.view = "hit"; }
+        /* Student view (watching): the answer result is a screen the student's own page opens when its answer comes back.
+           The watcher sent nothing, so a new result opens it here too, for a few seconds (the student taps on from it). */
+        if (PK.watch) { const fk = d.fb ? JSON.stringify([d.fb.q, d.fb.t, d.fb.ok, d.fb.retry]) : "";
+            if (ST.wFb != null && fk && fk !== ST.wFb && ST.view === "q" && !d.fb.exit && !(d.fb.step && !d.fb.ok)) { ST.sentQ = d.fb.q; clearTimeout(ST.wFbT); ST.wFbT = setTimeout(() => { if (ST.view === "fb") { ST.view = "q"; draw(true); } }, 6000); }
+            ST.wFb = fk; }
         if (ST.view === "q" && ST.sentQ >= 0 && d.fb && d.fb.q === ST.sentQ) {
             if (d.fb.exit) { ST.sentQ = -1; pad.clear(); }   // exit ticket: straight on to the next question, no right or wrong
             else if (d.fb.step && !d.fb.ok) ST.sentQ = -1;   // step help: they stay on the question (the step pops up on the right)

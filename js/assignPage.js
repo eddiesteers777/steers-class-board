@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=45";
+import * as C from "./assignCore.js?v=46";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=25";
-import { sendToProgress } from "./asgSync.js?v=31";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=26";
+import { sendToProgress } from "./asgSync.js?v=32";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -36,7 +36,8 @@ import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=2";
-import * as AC from "./accom.js?v=1";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
+import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
+import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
 import { mountPanel } from "./asgPanel.js?v=5";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
@@ -537,7 +538,7 @@ export async function mountAssign() {
             const f = el("div", "asCardF");
             f.append(el("span", "asCardCode", m.code));
             const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(m.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
-            f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)));
+            f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)), icoBtn("eye", "Student view: see it as a student does (nothing is saved)", () => openPeek("a", m.code)));
             w.append(f);
         }
         const tg = btn("asCardTg", null, () => { const on = !CARD_OPEN.has(m.id); if (on) CARD_OPEN.add(m.id); else CARD_OPEN.delete(m.id); saveCardOpen(); w.classList.toggle("asMin", !on); label(on); });
@@ -819,6 +820,8 @@ export async function mountAssign() {
         { const notes = [...st.querySelectorAll(":scope > .asNote")]; if (notes.length) { const det = el("details", "asMore"), sm = el("summary", null, "How this works"); det.append(sm); notes.forEach((n) => det.append(n)); st.append(det); } }
         // Dec 5 (spec section 4, item 9): a calculator for this assignment only
         if (!C.isPaper(d) && !E.isExt(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
+        // Dec 15 (Eddie): a formula sheet and a multiplication chart students can open, like the calculator
+        if (!C.isPaper(d) && !E.isExt(d)) { const tr = el("div", "tlRow"); tr.append(pick("Formula sheet for students", C.REFS, C.refOf(o), (v) => { o.ref = v; }), pick("Multiplication chart", [{ v: "", label: "Students who need it" }, { v: "1", label: "Everyone" }], o.mult ? "1" : "", (v) => { o.mult = v === "1"; })); st.append(tr); }
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
         if (!E.isExt(d)) st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
         /* Dec 9 (Eddie, "next" after the compact question list): the builder in three tabs, as on DeltaMath's
@@ -1296,6 +1299,7 @@ export async function mountAssign() {
             // Google's free "Share to Classroom" link: Classroom opens with the link ready to post (the teacher picks the class).
             jb.append(icoBtn("share", "Share to Google Classroom", () => { window.open("https://classroom.google.com/share?url=" + encodeURIComponent(joinUrl(d.code)) + "&title=" + encodeURIComponent(d.title || "Assignment") + "&body=" + encodeURIComponent("Open the link, or go to " + location.host + "/do and type code " + d.code + "."), "_blank", "noopener,width=640,height=720"); }));
             jb.append(icoBtn("big", "Show code big", () => bigCode(d)));
+            jb.append(icoBtn("eye", "Student view: see it as a student does (nothing is saved)", () => openPeek("a", d.code)));   // Dec 14
             if (E.canPaperSome(d)) { const pb = paperUi().someBtn(d), lab = pb.title || "Paper copies"; pb.className = "asIco"; pb.replaceChildren(ico("print")); pb.setAttribute("aria-label", "Paper copies"); pb.title = "Paper copies: " + lab.charAt(0).toLowerCase() + lab.slice(1); pb.setAttribute("aria-pressed", String(!!(S.pp && S.pp.id === d.id && S.pp.open))); jb.append(pb); }   // Dec 10: paper copies for some students
             join.append(jt, jb); top.append(join);
         } else if (E.isExt(d)) top.append(E.isPaper(d) ? paperUi().box(d) : extBox(d));

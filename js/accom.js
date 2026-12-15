@@ -14,7 +14,7 @@
 ========================================== */
 
 /** The accommodations, in the order the page shows them. Extra time is first and has its own picker. */
-export const FLAGS = [["c3", "3 choices"], ["ra", "Read aloud"], ["bt", "Bigger text"], ["br", "Breaks"], ["calc", "Calculator"]];
+export const FLAGS = [["c3", "3 choices"], ["ra", "Read aloud"], ["bt", "Bigger text"], ["br", "Breaks"], ["calc", "Calculator"], ["mult", "Multiplication chart"]];
 export const BREAKS = 2;   // breaks a student with Breaks can take on one quiz or test
 export const keyOf = (per, nm) => per + "|" + nm;
 

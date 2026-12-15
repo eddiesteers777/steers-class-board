@@ -420,3 +420,55 @@ body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
 .dframe:hover,.dframe:focus-visible{background:#FFC95C;outline:2px solid #fff;outline-offset:2px}
 @media (max-width:560px){.dframe{order:5;flex-basis:100%;justify-content:center;margin:0}}
 
+
+/* Dec 15: multiplication chart and formula sheet (js/testTools.js), beside the calculator; they open where it opens */
+.dtk{display:flex;flex-direction:column}
+.dtkTg{font:inherit;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px 6px 12px;font-size:.92rem;font-weight:700;color:var(--blue,#10358A);border-radius:14px;border:2px solid var(--line,#C9D3E4);background:#fff;cursor:pointer;white-space:nowrap}
+.dtkTg svg{width:20px;height:20px;flex:none}
+.dtk.open .dtkTg{background:var(--k-sub,#EEF3FB);border-color:var(--blue,#10358A)}
+.dtkTg:focus-visible,.dtkX:focus-visible,.ttGrid button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+.dtkPanel{margin-top:8px;width:min(400px,100%);max-height:60vh;display:flex;flex-direction:column;border-radius:18px;background:#fff;border:1px solid rgba(8,27,69,.1);box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14);overflow:hidden;animation:dtkIn .16s ease-out}
+.dtkPanel:focus:not(:focus-visible){outline:none}
+@keyframes dtkIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.dtkHead{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;background:radial-gradient(120% 140% at 100% 0%,#24489a 0%,#13306e 40%,#081B45 100%);color:#fff}
+.dtkHead b{flex:1;font-size:1rem;font-weight:800;letter-spacing:-.005em}
+.dtkX{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.dtkX svg{width:18px;height:18px}
+.dtkBody{overflow:auto;padding:12px 14px 14px;overscroll-behavior:contain}
+/* the chart */
+.ttSay{margin:0 0 8px;font-weight:800;font-size:1.05rem;color:var(--navy,#081B45);text-align:center;min-height:1.4em}
+.ttGrid{border-collapse:separate;border-spacing:2px;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+.ttGrid th{font-size:.78rem;font-weight:800;color:#fff;background:#13306e;border-radius:6px;height:26px;text-align:center;padding:0}
+.ttGrid th.on{background:#F2B33D;color:#2B1D00}
+.ttGrid td{padding:0}
+.ttGrid td button{all:unset;box-sizing:border-box;display:block;width:100%;height:26px;line-height:26px;text-align:center;border-radius:6px;font-size:.8rem;font-weight:600;color:#14213D;background:#F1F4F9;cursor:pointer}
+.ttGrid td.ln button{background:#FFF1D2}
+.ttGrid td.hit button{background:#F2B33D;color:#2B1D00;font-weight:800;box-shadow:0 0 0 2px #E0A12C inset}
+/* the formula sheet */
+.ttSheet{display:flex;flex-direction:column;gap:12px}
+.ttSec h4{margin:0 0 6px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--k-mute,#55627F)}
+.ttRow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;align-items:center;padding:7px 10px;border-radius:10px;background:#F6F8FC;margin-bottom:4px}
+.ttN{font-size:.86rem;font-weight:600;color:var(--k-mute,#55627F)}
+.ttF{font-size:1.02rem;font-weight:700;color:#14213D;white-space:pre-wrap;line-height:1.5}
+.ttF sup,.ttF sub{font-size:.68em}
+.ttFr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;font-size:.86em;line-height:1.15}
+.ttFr>span:first-child{border-bottom:1.5px solid currentColor;padding:0 2px}
+.ttConvG{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ttConvG>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:#F6F8FC;font-size:.84rem;color:#14213D}
+.ttConvG b{font-size:.8rem;color:var(--k-mute,#55627F);margin-bottom:2px}
+@media (min-width:700px){
+  .dfocus .dtk.open .dtkPanel{position:absolute;z-index:21;top:92px;right:16px;width:400px;max-height:calc(100% - 200px);margin:0}
+}
+@media (max-width:699px){
+  .dtkTg{min-height:40px;font-size:.85rem}
+  .dfocus .dtk.open .dtkPanel{position:absolute;z-index:21;left:0;right:0;bottom:0;width:auto;max-height:72%;margin:0;border-radius:18px 18px 14px 14px;box-shadow:0 -12px 40px rgba(8,27,69,.32)}
+  .ttRow{grid-template-columns:1fr;gap:2px}
+}
+@media (prefers-reduced-motion:reduce){.dtkPanel{animation:none}}
+
+/* Dec 15 (Eddie: "make them icons and take away the words"): the tool row is icon buttons; the name stays for screen readers and shows on hover */
+.dfocus .dftools > .dcalc:not(.open) > .dcalcTg{width:44px;height:44px;min-height:44px;padding:0;gap:0;font-size:0;justify-content:center;background-position:center;background-size:22px}
+.dftools .dtkTg{position:relative;width:44px;height:44px;min-height:44px;padding:0;gap:0;justify-content:center}
+.dftools .dtkTg svg{width:22px;height:22px}
+.dftools .dtkTg span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dftools .dtk.open .dtkTg{background:#10358A;border-color:#10358A;color:#fff}
