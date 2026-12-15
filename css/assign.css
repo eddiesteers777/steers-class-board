@@ -1191,3 +1191,18 @@ html[data-mode="dark"] .asQsSeg button.on{background:#F2B33D;color:#1B1400}
 .spCheck b{display:block;font-size:.85rem;color:#ffd88a}
 .spCheck ul{margin:4px 0;padding-left:18px;font-size:.8rem;line-height:1.45;color:#f3f6fd}
 .spCheck small{display:block;font-size:.72rem;color:#c9d3ea}
+/* Dec 15: Share with a teacher (a view-only link, js/shareAsg.js) */
+.asShare{background:var(--c-surface,#fff);border:1.5px solid var(--c-line);border-radius:16px;padding:14px 16px;margin:0 0 14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.asShareHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}
+.asShareHead h3{margin:0 0 2px;font-size:1.05rem}
+.asShareHead small{color:var(--c-mute)}
+.asShareRow{display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center}
+.asShareUrl{flex:1 1 260px;min-width:0;font:inherit;font-size:.92rem;padding:9px 12px;border:1.5px solid var(--c-line);border-radius:10px;background:var(--k-sub,#F6F9FD);color:inherit}
+.asShareKey{display:inline-flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;min-height:36px}
+.asShareKey input{width:18px;height:18px;accent-color:var(--c-amber,#F2B33D)}
+.asShareOff{color:var(--k-bad-ink,#8E1B21)}
+.asShare .btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.asTvRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:8px 0;border-top:1px solid var(--c-line)}
+.asTvRow:first-of-type{border-top:0}
+.asTvCls{min-width:9em}
+.asTvRow .asShareUrl{flex:1 1 240px}

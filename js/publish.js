@@ -10,6 +10,7 @@
 ========================================== */
 import { myName, CALERA_NAME } from "./teacherName.js?v=1";
 import { weekCodes, familyOf } from "./classFamily.js?v=2";
+import { dayStdsInto } from "./classDashCore.js?v=2";   // Dec 15: each day's picked standards on the student week
 let ME = CALERA_NAME;   // signs the parent message; the Calera account is Mr. Steers, a new teacher their setup name
 myName().then((n) => { ME = n; }).catch(() => {});
 const DROP = new Set(["a", "ans", "answer", "answers", "work", "wrong", "key", "checked", "orig", "edited", "speedDating", "exitAnswers", "teacher", "teacherNotes",
@@ -61,7 +62,8 @@ export function studentClass(c, extra) {
 /** 2: the student week carries hw (homework packet) and sd (speed dating cards and recording sheet).
     3: each class carries fam, the "For families" card and "Standards this week" (Nov 30).
     4: fam.words as { t, d } objects (Dec 1): with [term, definition] pairs Firestore refused the whole week, so no week had its family card. */
-export const PUB_V = 4;   // 4 (Dec 1): fam.words are { t, d } objects and inner lists are wrapped (packLists); weeks below 4 post again when Week Review opens them
+export const PUB_V = 5;   // 5 (Dec 15): each day carries stds, the standards picked for it on Plan the Week (dayStdsInto)
+const PUB_V_OLD_NOTE = 4;   // 4 (Dec 1): fam.words are { t, d } objects and inner lists are wrapped (packLists); weeks below 4 post again when Week Review opens them
 
 /** Firestore refuses a list inside a list (Dec 1: the study guide's example boxes, [[line, ...]], and the family card's words
     kept weeks from posting). Each inner list is wrapped as { _a: [...] } here; js/classPage.js unwraps it (unpackLists). */
@@ -85,6 +87,7 @@ export async function publishWeek(store, uid, week, plan) {
         const pc = plan && plan.classes && plan.classes[k];
         let fam; try { fam = familyOf(weekCodes(c, pc), api, stds); } catch (e) { fam = undefined; }
         classes[k] = studentClass(c, { topic: (pc && pc.topic) || "", homework: (pc && pc.homework) || "", fam });
+        dayStdsInto(classes[k], pc);
     });
     const doc = { id: week.id, label: week.label || week.id, dates: week.dates || "", monday: week.monday || "", at: Date.now(), pv: PUB_V, classes };
     await store.rooms.save("pub/" + uid + "/weeks/" + week.id, packLists(JSON.parse(JSON.stringify(doc))));

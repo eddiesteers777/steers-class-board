@@ -26,7 +26,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=47";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=2";
+import * as RA from "./readAloud.js?v=3";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=12";
 import { createStudentPad } from "./studentPad.js?v=8";
@@ -1038,7 +1038,7 @@ function testCard() {
     const titled = (into) => { const ht = el("div", "dftitle"); ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); into.append(ht); return ht; };
     // Turning in, turned in or closed: the plain card (nothing to work on, so no board)
     if (ST.turning || ST.me.done || A.status !== "open") {
-        const c = card("wide"), head = el("div", "dhead"); titled(head); c.append(head);
+        const c = card("wide dfin"), head = el("div", "dhead"); titled(head); c.append(head);
         { const pl = heldLine(); if (pl) c.append(pl); }   // Dec 11 (#1)
         return ST.turning ? sendingBody(c) : resultBody(c);
     }
@@ -1133,7 +1133,13 @@ function resultBody(c) {
     if (!ST.me.done && A.status !== "open") c.append(el("p", "plead", "This " + C.TYPES[A.type].word + " is closed."));
     else if (ST.me.tm && ST.me.tm.up) { const n = ST.A.skills.length, got = Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;   // Dec 11: the clock turned it in
         c.append(el("p", "dall", "Time's up."), el("p", "pnote", "Your test was turned in for you with every answer you saved: " + got + " of " + n + (n === 1 ? " question" : " questions") + " answered.")); }
-    else c.append(el("p", "dall", "Turned in. Nice work."));
+    else {   // Dec 15 (Eddie: the finish screen was hard to read): a clear "done" moment with how many they answered
+        const n = A.skills.length, got = Object.values(ST.me.ans || {}).filter((a) => a && a.y).length, d = el("div", "ddone");
+        d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+        const t = el("div"); t.append(el("p", "dall", "Turned in. Nice work."));
+        if (C.isTest(A.type) && n) t.append(el("p", "ddonen", got + " of " + n + (n === 1 ? " question" : " questions") + " answered"));
+        d.append(t); c.append(d);
+    }
     if ((ST.me.done || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
     if (!r) { c.append(el("p", "pnote", "Your teacher will share your results.")); return c; }
     // Dec 11: bonus points add on top (the score stops at 100%)

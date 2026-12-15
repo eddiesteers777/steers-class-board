@@ -8,7 +8,7 @@
    - esLine(text, draw): with Language set to Español, the problem in Spanish under the English one
      (js/spanish.js translates on this device; it loads only once Español is picked).
 ========================================== */
-import { speakQuestion } from "./speakMath.js?v=1";
+import { speakQuestion } from "./speakMath.js?v=2";
 
 const KEY = "anchorboard-reading";
 const FONTS = [["", "Standard"], ["easy", "Easy-read"], ["dys", "OpenDyslexic"]];

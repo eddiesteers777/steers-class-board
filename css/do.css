@@ -536,3 +536,18 @@ body.dslim .dfocus .dfdock .dform>.pbtn{min-height:42px}
   .dqgrid{position:fixed;top:62px;left:50%}
 }
 @media (prefers-reduced-motion:reduce){.dqnow svg{transition:none}}
+
+/* ---------- Dec 15 (Eddie: "when a student finishes they see this", the test name was invisible) ----------
+   The title block (.dftitle) is white for the glass test bar; on the plain white finish card it was white on white.
+   The finish card is centred, bigger, with a green check and how many questions were answered. */
+.dhead .dftitle{max-width:none}
+.dhead .dftitle .dkind{color:var(--mute)}
+.dhead .dftitle h1{color:var(--navy);white-space:normal;font-size:1.5rem}
+.dhead .dftitle .ddue{color:var(--mute);white-space:normal}
+.pcard.dfin{max-width:640px;margin:min(10vh,80px) auto 0;padding:28px 30px 30px;gap:16px}
+.ddone{display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:16px;background:#EAF7EF;border:1.5px solid #B8E3C8}
+.ddone svg{flex:none;width:48px;height:48px;padding:10px;border-radius:50%;background:var(--green);color:#fff}
+.ddone .dall{margin:0;font-size:1.3rem}
+.ddone .ddonen{margin:2px 0 0;font-weight:700;color:var(--navy)}
+.pcard.dfin>.pnote{font-size:1rem}
+.dhead .dftitle .ddue.late{color:var(--red)}

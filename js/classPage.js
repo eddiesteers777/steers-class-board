@@ -9,8 +9,8 @@ import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=69";
 import { vidOf, videoBlock } from "./catchupVideo.js?v=2";
-import { titleCase } from "./classAbout.js?v=3";
-import { forClass, dueWords } from "./pubAsg.js?v=1";
+import { mountDash } from "./classDash.js?v=4";
+import { tvFrom } from "./shareToken.js?v=2";   // Dec 15: a class's teacher view link (#tv=<token>)   // Dec 15: the student dashboard (catch-up, feed, practice with step hints)
 
 const qs = new URLSearchParams(location.search), T = qs.get("t") || "", C = qs.get("c") || "";
 const $ = (id) => document.getElementById(id);
@@ -26,21 +26,24 @@ function unpackLists(x) {
     if (x && typeof x === "object") { const k = Object.keys(x); if (k.length === 1 && k[0] === "_a" && Array.isArray(x._a)) return x._a.map(unpackLists); const o = {}; k.forEach((n) => { o[n] = unpackLists(x[n]); }); return o; }
     return x;
 }
+let tv = null;   // Dec 15: the teacher view's doc (share/{token}): each open assignment's questions, read only
+const TV = tvFrom(location.hash);
 let index = null, week = null, cls = null, cvDoc = null, about = null, asgList = null;   // asgList: pub/{uid}/asg/list, open assignments (Dec 6)
    // about: pub/{uid}/about/{cls}, the syllabus (Dec 1)   // cvDoc: the catch-up videos Mr. Steers checked (pub/{uid}/cv/{weekId})
 
 function fail(msg) { $("skel").hidden = true; const m = $("main"); m.textContent = ""; const b = el("section", "cp-empty"); b.appendChild(el("h1", null, "This page is not ready")); b.appendChild(el("p", null, msg)); m.appendChild(b); }
 
 /* ---------- papers ---------- */
-function openPaper(kind) {
-    const w = { id: week.id, label: week.label, dates: week.dates, monday: week.monday, classes: { [C]: Object.assign({}, cls, { homework: cls.hw, speedDating: cls.sd }) } };
+function openPaper(kind, wk, ck) {   // Dec 15: wk/ck open a paper from an earlier week (catch-up, past weeks)
+    const W = wk || week, K = ck || cls, mine = W === week;
+    const w = { id: W.id, label: W.label, dates: W.dates, monday: W.monday, classes: { [C]: Object.assign({}, K, { homework: K.hw, speedDating: K.sd }) } };
     let sheet = null, title = "";
     try {
         if (kind === "bell") { sheet = bellringerSheet(w, C); title = "Bellringer sheet"; }
         else if (kind === "sg") { sheet = studyGuideSheet(w, C); title = "Study guide"; }
-        else if (kind === "hw" && cls.hw) { sheet = homeworkSheet(w, C); title = homeworkTitle(w, C); }
-        else if (kind === "sd" && cls.sd) { sheet = speedDatingSheet(w, C); title = "Speed dating"; }
-        else if (/^notes[0-4]$/.test(kind)) { const i = +kind.slice(5); sheet = notesSheet(w, C, i, false); title = DAYS[i] + " guided notes"; }
+        else if (kind === "hw" && K.hw) { sheet = homeworkSheet(w, C); title = homeworkTitle(w, C); }
+        else if (kind === "sd" && K.sd) { sheet = speedDatingSheet(w, C); title = "Speed dating"; }
+        else if (/^notes[0-4]$/.test(kind)) { const i = +kind.slice(5); sheet = notesSheet(w, C, i, false); title = DAYS[i] + " guided notes" + (mine ? "" : ", " + W.label); }
     } catch (e) { sheet = null; }
     if (!sheet) return;
     const box = $("paper"); box.textContent = "";
@@ -50,10 +53,10 @@ function openPaper(kind) {
     const x = el("button", "cp-btn", "Close"); x.type = "button"; x.onclick = closePaper; bar.appendChild(x);
     box.appendChild(bar); const pg = el("div", "cp-sheet"); pg.appendChild(sheet); box.appendChild(pg);
     box.hidden = false; document.body.classList.add("paper-open"); box.focus();
-    history.replaceState(null, "", setQ({ p: kind }));
+    if (mine) history.replaceState(null, "", setQ({ p: kind }));
 }
 function closePaper() { $("paper").hidden = true; $("paper").textContent = ""; document.body.classList.remove("paper-open"); history.replaceState(null, "", setQ({ p: null })); }
-function setQ(o) { const q = new URLSearchParams(location.search); Object.entries(o).forEach(([k, v]) => (v == null ? q.delete(k) : q.set(k, v))); return "?" + q.toString(); }
+function setQ(o) { const q = new URLSearchParams(location.search); Object.entries(o).forEach(([k, v]) => (v == null ? q.delete(k) : q.set(k, v))); return "?" + q.toString() + (tv ? "#tv=" + TV : ""); }   // Dec 15: the teacher view stays on
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("paper").hidden) closePaper(); });
 
 /* ---------- the page ---------- */
@@ -73,10 +76,8 @@ function videoCard(v) {
 /* Nov 30 (Eddie: "make the class page better for the perspective of a parent, admin, student"; he picked C):
    Today on top for students, a Mon-Fri strip whose day opens its plan, papers and catch-up video (missed a day),
    "For families" in plain words, the papers, "Standards this week" for admins, other weeks. Same 3 reads as before. */
-const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const offDay = (d) => /no school/i.test((d && d.agendaLine) || "");
 const isTest = (d) => /\b(quiz|test)\b/i.test((d && d.agendaLine) || "");
-let pick = -1;   // the day open under the strip
 
 function when(i, t) {   // "Today", "Tomorrow", else "Thursday"
     const di = dayIso(week, i); if (!di) return DAYS[i];
@@ -97,14 +98,15 @@ function todayCard(t) {
         const row = el("div", "cp-acts");
         if (d.notes) row.appendChild(btn("Guided notes", "go", () => openPaper("notes" + ti)));
         if (/study guide/i.test(d.agendaLine || "") && cls.studyGuide) row.appendChild(btn("Study guide", d.notes ? "" : "go", () => openPaper("sg")));
-        if ((d.problems || []).length) row.appendChild(btn("Bellringer", row.children.length ? "" : "go", () => { pick = ti; drawDay(); $("cp-dayview").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+        if ((d.problems || []).length) row.appendChild(btn("Bellringer", row.children.length ? "" : "go", () => { const b = $("cd-today-bell"); if (b) { b.open = true; b.scrollIntoView({ behavior: "smooth", block: "center" }); } else openPaper("bell"); }));
+        if (((cls.fam || {}).stds || []).length) row.appendChild(btn("Practice", row.children.length ? "" : "go", () => dash && dash.openPractice()));
         if (row.children.length) hero.appendChild(row);
     } else {
         hero.appendChild(el("p", "cp-kicker", week.label + " · " + week.dates));
         hero.appendChild(el("h1", null, cls.topic ? cls.topic.replace(/^(Topic|Unit)\s+\w+:\s*/i, "") : cls.label));
         if (d && offDay(d)) hero.appendChild(el("p", "cp-lt", "No school today."));
     }
-    if (cls.weekLT) { const lt = el("p", "cp-lt soft"); lt.appendChild(el("b", null, "This week: ")); lt.appendChild(rich(cls.weekLT)); hero.appendChild(lt); }
+    // Dec 15: the week's target sits in the strip under the hero (js/classDash.js), with what to bring
     return hero;
 }
 
@@ -125,61 +127,19 @@ function dueTiles(t) {
     return row.children.length ? row : null;
 }
 
-// Open assignments (Dec 6): title, type, due date. No code: students get it in class.
-function asgCard() {
-    const g = forClass(asgList, C);
-    if (!g.today.length && !g.soon.length && !g.past.length) return null;
-    const s = el("section", "cp-sec cp-asg"); s.appendChild(el("h2", null, "Assignments"));
-    const group = (name, list, cl) => {
-        if (!list.length) return;
-        s.appendChild(el("h3", "cp-asgh" + (cl ? " " + cl : ""), name));
-        const ul = el("ul", "cp-asgl");
-        list.forEach((x) => {
-            const li = el("li", "cp-asgi" + (cl ? " " + cl : ""));
-            const top = el("div", "cp-asgt"); top.appendChild(el("b", null, x.t)); top.appendChild(el("small", null, x.ty)); li.appendChild(top);
-            li.appendChild(el("span", null, dueWords(x.due) + ((x.pers || []).length ? " · " + x.pers.join(", ") + " period" : "")));
-            ul.appendChild(li);
-        });
-        s.appendChild(ul);
-    };
-    group("Due today", g.today, "hot"); group("Coming up", g.soon, ""); group("Past due", g.past, "late");
-    s.appendChild(el("p", "cp-asgn", "Your teacher gives you the join code in class."));
-    return s;
+/* Dec 15: the Assignments card, the Mon-Fri strip and its day view moved into the student dashboard (js/classDash.js):
+   the feed lists each day's work and the open assignments, and "Were you out?" replaces "Missed a day? Do these in order". */
+let dash = null;
+async function loadWeek(id) {   // an earlier week for catch-up and past weeks (one read each, only when a student asks)
+    const s = await getDoc(doc(db, "pub/" + T + "/weeks/" + id));
+    const w = s.exists() ? unpackLists(s.data()) : null;
+    return w && w.classes && w.classes[C] ? { week: w, cls: w.classes[C] } : null;
 }
-
-function weekStrip(t) {
-    const s = el("section", "cp-sec cp-week");
-    const hd = el("div", "cp-weekh"); hd.appendChild(el("h2", null, "This week")); hd.appendChild(btn("Print the week", "cp-glancebtn", openGlance)); s.appendChild(hd);
-    const strip = el("div", "cp-strip"); strip.setAttribute("role", "tablist"); strip.setAttribute("aria-label", "Days");
-    cls.days.forEach((d, i) => {
-        const di = dayIso(week, i), b = el("button", "cp-dbtn" + (di === t ? " today" : "") + (isTest(d) ? " test" : "") + (offDay(d) ? " off" : "") + (di && di < t ? " past" : ""));
-        b.type = "button"; b.setAttribute("role", "tab"); b.dataset.i = i;
-        b.appendChild(el("b", null, SHORT[i])); b.appendChild(el("span", null, offDay(d) ? "No school" : titleCase(d.short || "")));
-        b.onclick = () => { pick = i; drawDay(); };
-        strip.appendChild(b);
-    });
-    s.appendChild(strip);
-    const v = el("div", "cp-dayview"); v.id = "cp-dayview"; v.setAttribute("role", "tabpanel"); s.appendChild(v);
-    return s;
-}
-function drawDay() {
-    const v = $("cp-dayview"); if (!v) return; v.textContent = "";
-    document.querySelectorAll(".cp-dbtn").forEach((b) => { const on = +b.dataset.i === pick; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
-    const d = cls.days[pick]; if (!d) return;
-    const h = el("div", "cp-dayh"); h.appendChild(el("b", null, DAYS[pick])); h.appendChild(el("span", null, md(week, pick))); v.appendChild(h);
-    const line = el("p", "cp-line"); line.appendChild(rich(d.agendaLine || "")); v.appendChild(line);
-    if (offDay(d)) return;
-    if (d.lt) { const lt = el("p", "cp-daylt"); lt.appendChild(rich("I can " + d.lt.replace(/^I can\s*/i, ""))); v.appendChild(lt); }
-    const vid = vidOf(cvDoc, C, pick), steps = [];
-    if (vid) steps.push(["Watch the catch-up video", () => videoBlock(el, vid, "Catch-up video: " + DAYS[pick])]);
-    if (d.notes) steps.push([(d.notes.title || "Guided notes") + ": print or open the notes", () => btn("Open guided notes", "go", () => openPaper("notes" + pick))]);
-    if ((d.problems || []).length) steps.push(["Try the bellringer (" + d.problems.length + ")", () => bellList(d)]);
-    if (!steps.length) return;
-    const di = dayIso(week, pick), past = di && di < iso(new Date());
-    if (past) v.appendChild(el("p", "cp-miss", "Missed " + DAYS[pick] + "? Do these in order."));
-    const ol = el("ol", "cp-steps");
-    steps.forEach(([txt, make]) => { const li = el("li"); li.appendChild(el("b", null, txt)); li.appendChild(make()); ol.appendChild(li); });
-    v.appendChild(ol);
+function classTabs() {   // the other classes' pages, like the mockup's grade switch
+    const list = Object.entries((index && index.classes) || {}); if (list.length < 2) return null;
+    const nav = el("nav", "cd-classes"); nav.setAttribute("aria-label", "Classes");
+    list.forEach(([k, v]) => { const a = el("a", "cd-class" + (k === C ? " on" : ""), (v && v.label) || k); a.href = "?t=" + encodeURIComponent(T) + "&c=" + encodeURIComponent(k); if (k === C) a.setAttribute("aria-current", "page"); nav.appendChild(a); });
+    return nav;
 }
 
 function familyCard() {
@@ -327,10 +287,20 @@ function draw() {
     }
     if (!$("cp-share")) { const b = el("button", "cp-btn cp-sharebtn", "Share"); b.id = "cp-share"; b.type = "button"; b.onclick = share; document.querySelector(".cbar").appendChild(b); }
 
+    if (tv) {   // Dec 15: teacher view banner
+        const b = el("section", "cp-tvbar"); b.setAttribute("aria-label", "Teacher view");
+        b.appendChild(el("b", null, "Teacher view"));
+        b.appendChild(el("span", null, "This is the class page students see. Each assignment below also shows its questions (no answers). Shared by " + ((about && about.teacher) || "the teacher") + "."));
+        m.appendChild(b);
+    }
+    const tabs = classTabs(); if (tabs) m.appendChild(tabs);
     m.appendChild(todayCard(t));
     const due = dueTiles(t); if (due) m.appendChild(due);
-    const asg = asgCard(); if (asg) m.appendChild(asg);
-    m.appendChild(weekStrip(t));
+    dash = mountDash({ el, rich, T, C, week, cls, index, asgList, about, loadWeek, openPaper, glance: openGlance, tv,
+        video: (i) => { const v = vidOf(cvDoc, C, i); return v ? videoBlock(el, v, "Catch-up video: " + DAYS[i]) : null; } });
+    if (dash.target) m.appendChild(dash.target);
+    m.appendChild(dash.catchup);
+    m.appendChild(dash.grid);
     const fam = familyCard(); if (fam) m.appendChild(fam);
 
     // Papers to print
@@ -359,9 +329,6 @@ function draw() {
         const row = el("div", "cp-weeks"); others.forEach((w) => { const a = el("a", "cp-chip", w.label + " · " + w.dates); a.href = setQ({ w: w.id, p: null }); row.appendChild(a); }); s.appendChild(row); m.appendChild(s);
     }
     // The open day: today in the week, else Monday (the first school day).
-    pick = cls.days.findIndex((d, i) => dayIso(week, i) === t);
-    if (pick < 0) pick = Math.max(0, cls.days.findIndex((d) => !offDay(d)));
-    drawDay();
     $("skel").hidden = true;
     const p = qs.get("p"); if (p) openPaper(p);
 }
@@ -377,7 +344,10 @@ async function start() {
         if (!pick) { pick = index.weeks[0]; for (const w of index.weeks) if (w.monday && dayIso(w, -2) <= t) pick = w; }   // from the Saturday before, a week is "this week"
         const ws = await getDoc(doc(db, "pub/" + T + "/weeks/" + pick.id));
         week = ws.exists() ? unpackLists(ws.data()) : null; cls = week && week.classes && week.classes[C];
-        const [cv, ab, al] = await Promise.all([getDoc(doc(db, "pub/" + T + "/cv/" + pick.id)).catch(() => null), getDoc(doc(db, "pub/" + T + "/about/" + C)).catch(() => null), getDoc(doc(db, "pub/" + T + "/asg/list")).catch(() => null)]);
+        const [cv, ab, al, tvs] = await Promise.all([getDoc(doc(db, "pub/" + T + "/cv/" + pick.id)).catch(() => null), getDoc(doc(db, "pub/" + T + "/about/" + C)).catch(() => null), getDoc(doc(db, "pub/" + T + "/asg/list")).catch(() => null),
+            TV ? getDoc(doc(db, "share/" + TV)).catch(() => null) : null]);
+        // Dec 15: a teacher view link only counts for its own teacher and class; turned off, the page is the plain student page
+        const tvd = tvs && tvs.exists() ? tvs.data() : null; tv = tvd && tvd.kind === "share" && tvd.scope === "class" && tvd.t === T && tvd.c === C ? tvd : null;
         cvDoc = cv && cv.exists() ? cv.data() : null;   // no videos is fine
         about = ab && ab.exists() ? ab.data() : null; if (about && about.off) about = null;   // no syllabus is fine too
         asgList = al && al.exists() ? (al.data().list || []) : null;   // no assignments is fine

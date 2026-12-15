@@ -1,0 +1,54 @@
+/* Shared assignment (share.html, Dec 15): another teacher's view-only copy. Navy and amber like the rest of Anchor Board;
+   the questions sit on white cards so they read like the student page and print clean. */
+:root { --navy: #081B45; --navy2: #0B2559; --amber: #F2B33D; --sky: #B9D3EE; --ink: #13254A; --sub: #5A6B8C; --line: #DCE5F2; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { min-height: 100vh; display: flex; flex-direction: column; font-family: "Instrument Sans", system-ui, sans-serif; color: #fff;
+    background: radial-gradient(circle at 20% 0%, #173F86 0%, var(--navy2) 45%, var(--navy) 100%) fixed; }
+.shbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; max-width: 880px; width: 100%; margin: 0 auto; }
+.shbrand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.shbrand img { width: 36px; height: 36px; flex: none; }
+.shbrand > span { display: flex; flex-direction: column; min-width: 0; }
+.shbrand b { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 20px; font-weight: 750; letter-spacing: -.01em; }
+.shbrand small { color: var(--sky); font-size: 13px; }
+.shbtn { font: 600 15px/1 "Instrument Sans", system-ui, sans-serif; color: var(--navy); background: var(--amber); border: 0; border-radius: 999px; padding: 11px 18px; min-height: 40px; cursor: pointer; }
+.shbtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.shmain { flex: 1; width: 100%; max-width: 880px; margin: 0 auto; padding: 4px 18px 24px; }
+.shwait, .shgone { color: var(--sky); font-size: 17px; text-align: center; padding: 48px 12px; }
+.shgone b { display: block; color: #fff; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 24px; margin-bottom: 8px; }
+.shhead h1 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: clamp(26px, 5vw, 36px); line-height: 1.1; margin: 6px 0 10px; letter-spacing: -.015em; }
+.shchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.shchips li { font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; }
+.shchips li.key { background: var(--amber); color: var(--navy); }
+.shnote { color: var(--sky); font-size: 15px; margin: 4px 0 18px; line-height: 1.45; }
+.shqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.shq { background: #fff; color: var(--ink); border-radius: 18px; padding: 18px 20px; box-shadow: 0 8px 24px rgba(3,12,35,.25); break-inside: avoid; }
+.shqtop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin-bottom: 8px; }
+.shqn { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 750; font-size: 19px; color: var(--navy); }
+.shstd { font-size: 13px; font-weight: 700; color: var(--navy); background: #EAF0FA; border-radius: 999px; padding: 4px 10px; }
+.shmeta { font-size: 14px; color: var(--sub); }
+.shbx { font-size: 13px; font-weight: 700; color: var(--navy); background: var(--amber); border-radius: 999px; padding: 4px 10px; }
+.shitems { list-style: none; margin: 0; padding: 0; }
+.shitem { padding: 12px 0; border-top: 1px solid var(--line); }
+.shitem:first-child { border-top: 0; padding-top: 4px; }
+.shtext { font-size: 18px; line-height: 1.5; }
+.shtext .fig { color: var(--navy); --fig-bg: #F6F9FD; max-width: min(100%, 26em); }
+.shch { margin: 10px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.shch li { display: flex; align-items: center; gap: 10px; font-size: 17px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 46px; }
+.shch li i { font-style: normal; font-weight: 700; font-size: 14px; color: var(--navy); background: #EAF0FA; border-radius: 999px; width: 26px; height: 26px; display: inline-grid; place-items: center; flex: none; }
+.shch li.ok { border-color: #1F9D61; background: #EAF7F0; }
+.shch li.ok i { background: #1F9D61; color: #fff; }
+.shans { margin: 10px 0 0; font-size: 16px; font-weight: 600; color: #146C43; }
+.shfresh { font-size: 14px; color: var(--sub); margin: 8px 0 0; font-style: italic; }
+.shfoot { text-align: center; font-size: 13px; color: var(--sky); padding: 10px 18px 22px; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .85em; line-height: 1.1; margin: 0 .1em; }
+.frac > span:first-child { border-bottom: .08em solid currentColor; padding: 0 .15em; }
+.gsup { font-size: .62em; vertical-align: super; line-height: 0; }
+@media (max-width: 520px) { .shq { padding: 14px 14px; border-radius: 14px; } .shtext { font-size: 17px; } .shbrand small { display: none; } }
+@media print {
+    body { background: #fff; color: #000; }
+    .shbar .shbtn, .shfoot { display: none; }
+    .shbrand small, .shnote, .shchips li { color: #000; }
+    .shchips li { background: none; border: 1px solid #999; }
+    .shq { box-shadow: none; border: 1px solid #bbb; }
+}

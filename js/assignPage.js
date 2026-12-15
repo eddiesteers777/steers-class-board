@@ -37,6 +37,7 @@ import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=2";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
+import * as SH from "./shareAsg.js?v=2";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
 import * as GF from "./guessFlags.js?v=1";
@@ -105,6 +106,7 @@ export async function mountAssign() {
     if (demo) await seedDemo(store, rooms);
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
     let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
+    store.watch("asg/tview", (s) => { if (s.pending) return; D.tview = (s.exists && s.data) || { c: {} }; if (S.tvOpen) soon(); syncTV(); }, () => { D.tview = { c: {} }; });   // Dec 15: teacher view links
     store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); status(demo ? "Sample data" : "Live", "ok"); soon(); clearTimeout(pubT); pubT = setTimeout(syncPub, 1500); accSync(); }, (e) => status("Could not load (" + ((e && e.code) || "error") + ")", "bad"));
     /* Dec 11 (Eddie): accommodations (Students > Work > Accommodations) go to each open quiz or test, privately, for
        each student who has one (js/accom.js). Sent again when the list, a test, or who is in a class changes. */
@@ -394,8 +396,10 @@ export async function mountAssign() {
         bar.append(sq);
         const inTerm = typeof S.term === "number" && TERMS.length > 0;
         if (inTerm) { const fb = icoBtn("folder", "New folder", () => { S.newFold = !S.newFold; draw(); const i = $("out").querySelector(".asFoldNew input"); if (i) i.focus(); }); fb.classList.add("asToolIco"); fb.setAttribute("aria-pressed", String(!!S.newFold)); bar.append(fb); }
+        { const tb = icoBtn("share", "Teacher view links: your Class Page for another teacher, with the questions", () => { S.tvOpen = !S.tvOpen; S.tvMsg = ""; draw(); }); tb.classList.add("asToolIco"); tb.setAttribute("aria-pressed", String(!!S.tvOpen)); bar.append(tb); }   // Dec 15
         const nb = btn("btn go asNewBtn", null, () => startDraft()); { const t = el("span", null, "New"); t.append(el("span", "asNewW", " assignment")); nb.append(ico("plus"), t); } nb.setAttribute("aria-label", "New assignment"); bar.append(nb);
         out.append(bar);
+        if (S.tvOpen) out.append(tvBox());
         if (inTerm && S.newFold) {
             const f = el("form", "asFoldNew"), i = el("input"); i.placeholder = "Folder name, like: Unit 4 Slope"; i.maxLength = 60; i.setAttribute("aria-label", "Folder name");
             f.append(i, btn("btn go sm", "Save", null), btn("btn ghost sm", "Cancel", () => { S.newFold = false; draw(); }));
@@ -1231,6 +1235,7 @@ export async function mountAssign() {
             await store.save("asg/a_" + d.id, clean); D.defs.set(d.id, clean);
             await saveIndex(clean);
             if (d.status !== "draft" && d.code) await rooms.save("asg/" + d.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
+            await shareSync(clean);   // Dec 15: an edit shows on the shared link too
             // Corrections, once assigned, are remembered on their test so the test's scores rise with them.
             // Dec 4 (Eddie: "Yes"): assigning corrections also closes the test, so nobody can still be taking it while the
             // corrections (which carry the key and the fresh-number templates) are open.
@@ -1258,6 +1263,61 @@ export async function mountAssign() {
             if (key === pubWas) return;
             await rooms.save("pub/" + user.uid + "/asg/list", { list, at: Date.now() }); pubWas = key;
         } catch (e) { /* the class page keeps its last list; the next change tries again */ }
+        finally { syncTV(); }
+    }
+    /* Dec 15 (Eddie: "share them the student dashboard, with an option for the view of a teacher"): one teacher view
+       link per class. Its doc (share/{token}, js/shareAsg.js classDoc) holds the questions of that class's open
+       assignments, no answers, no names, and follows every change to the list or an assignment. Which classes have a
+       link is kept privately at asg/tview { c: { <class>: { t, at } } }. */
+    const tviewWas = new Map(), tvRead = new Map();
+    async function syncTV() {
+        if (D.index == null || !D.tview) return;
+        const on = Object.entries((D.tview && D.tview.c) || {}).filter(([, v]) => v && SH.okToken(v.t));
+        for (const [cls, v] of on) {
+            try {
+                const ids = (D.index || []).filter((m) => m && m.cls === cls && m.status === "open").map((m) => m.id), defs = new Map();
+                // D.defs holds what this page opened or saved (fresh); the rest is read once per visit (tvRead), to spare the daily read limit
+                for (const id of ids) { let d = D.defs.get(id) || tvRead.get(id); if (!d && !demo) { d = await rooms.get("teacher/" + user.uid + "/asg/a_" + id).catch(() => null); if (d) tvRead.set(id, d); } if (d) defs.set(id, d); }
+                const doc = SH.classDoc(user.uid, cls, D.index, defs), k = SH.shareKey(doc);
+                if (tviewWas.get(v.t) === k) continue;
+                await rooms.save("share/" + v.t, doc); tviewWas.set(v.t, k);
+            } catch (e) { /* the link keeps its last copy; the next change tries again */ }
+        }
+    }
+    async function tvSet(cls, on) {
+        const c = Object.assign({}, (D.tview && D.tview.c) || {}), was = c[cls];
+        S.tvMsg = "";
+        try {
+            if (on) { c[cls] = { t: (was && SH.okToken(was.t)) ? was.t : SH.newToken(), at: Date.now() }; }
+            else { if (was && SH.okToken(was.t)) { await rooms.del("share/" + was.t); tviewWas.delete(was.t); } delete c[cls]; }
+            D.tview = { c, at: Date.now() }; await store.save("asg/tview", D.tview);
+            if (on) await syncTV();
+            if (!on) S.tvMsg = clsLabel(cls) + ": link turned off.";
+        } catch (e) { S.tvMsg = "Couldn't change it (" + ((e && e.code) || "connection") + "). Try again."; }
+        draw();
+    }
+    function tvBox() {
+        const box = el("section", "asShare asTv"), head = el("div", "asShareHead");
+        const ht = el("div"); ht.append(el("h3", null, "Teacher view links")); ht.append(el("small", null, "One link per class: your Class Page as students see it, plus the questions of every open assignment. No login, no answers, no student names. New assignments show up on their own."));
+        head.append(ht, btn("btn ghost sm", "Close", () => { S.tvOpen = false; S.tvMsg = ""; draw(); }));
+        box.append(head);
+        if (!D.tview) { box.append(el("p", "asNote", "Loading…")); return box; }
+        classes.forEach((cls) => {
+            const v = ((D.tview.c || {})[cls]) || null, row = el("div", "asTvRow");
+            row.append(el("b", "asTvCls", clsLabel(cls)));
+            if (v && SH.okToken(v.t)) {
+                const url = SH.classUrl(location.origin, user.uid, cls, v.t), inp = el("input", "asShareUrl"); inp.readOnly = true; inp.value = url; inp.setAttribute("aria-label", clsLabel(cls) + " teacher view link"); inp.onfocus = () => inp.select();
+                const cp = btn("btn go sm", "Copy link", () => { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy link"; }, 1500); }, () => { inp.focus(); inp.select(); }); });
+                const op = el("a", "btn ghost sm", "Open it"); op.href = url; op.target = "_blank"; op.rel = "noopener";
+                const off = btn("btn ghost sm asShareOff", "Turn off", () => { off.disabled = true; tvSet(cls, false); });
+                row.append(inp, cp, op, off);
+            } else {
+                const mk = btn("btn ghost sm", null, () => { mk.disabled = true; tvSet(cls, true); }); mk.append(ico("share"), document.createTextNode("Make the link")); row.append(mk);
+            }
+            box.append(row);
+        });
+        if (S.tvMsg) box.append(el("p", "asNote asShareMsg", S.tvMsg));
+        return box;
     }
     async function freeCode() {
         for (let t = 0; t < 8; t++) {
@@ -1338,6 +1398,7 @@ export async function mountAssign() {
             const eb = btn("btn ghost", null, () => { S.draft = JSON.parse(JSON.stringify(d)); S.view = "build"; draw(); window.scrollTo(0, 0); }); eb.append(ico("edit"), document.createTextNode("Edit")); act.append(eb);
             menu.push(["room", "Classroom view", rb.onclick, "Safe to project: no names"]);
             if (canAgain(d)) menu.push(["again", "Assign again", () => assignAgain(d), "A new draft with these questions, no dates"]);
+            if (SH.canShare(d) && !d.del) menu.push(["share", d.share ? "Share with a teacher (link on)" : "Share with a teacher", () => { S.shr = d.id; draw(); }, "View only, no login, no student names"]);   // Dec 15
             if (!d.del && !d.arch) {
                 if (d.status === "open") menu.push(["lock", "Close it", () => setStatus(d, "closed")]);
                 else {
@@ -1353,6 +1414,7 @@ export async function mountAssign() {
             act.append(moreMenu(menu, folderPick(d, () => saveDef(d))));
         }
         out.append(act);
+        if (S.shr === d.id && !S.room) out.append(shareBox(d));   // Dec 15: Share with a teacher
         { const hb = heldBox(d); if (hb) out.append(hb); }   // Dec 11 (#1): a name picked on two Chromebooks
         if (E.isPaper(d) || (d.code && E.canPaperSome(d))) { const pp = paperUi().printPanel(d); if (pp) out.append(pp); }
         if (S.ask === d.id) out.append(askDelete(d, rows));
@@ -1723,6 +1785,56 @@ export async function mountAssign() {
     // Dec 11: Run live starts the live bar for this period (same as its own first button)
     function liveStart(d) { d.live = C.liveNext(d.live, S.period, { st: "wait", fz: false, pace: 0 }); draw(); saveDef(d); }
     /** Dec 11: the More menu on an assignment's results. items: [icon, label, fn, note, cls] or null for a line. */
+    /* ---------- Dec 15: Share with a teacher (js/shareAsg.js) ----------
+       Eddie: another teacher wants to see his assignments, and her school login won't work here. A view-only copy of
+       the questions at share/{token}, opened with no sign-in at share.html#{token}. No names, codes, results or grades;
+       the key only when he turns it on. The copy follows his edits (shareSync on every save) and Turn off deletes it. */
+    const SHARED = new Map();   // token -> what was last written, so a save with no change to the questions writes nothing
+    async function shareSync(d) {
+        if (!d || !d.share || !SH.okToken(d.share.t)) return;
+        if (!SH.canShare(d) || d.del) return;
+        const doc = SH.shareDoc(d, user.uid, !!d.share.key), k = SH.shareKey(doc);
+        if (SHARED.get(d.share.t) === k) return;
+        await rooms.save("share/" + d.share.t, doc); SHARED.set(d.share.t, k);
+    }
+    async function shareOn(d, key) {
+        const was = d.share ? Object.assign({}, d.share) : null;
+        d.share = { t: (was && SH.okToken(was.t)) ? was.t : SH.newToken(), key: !!key, at: (was && was.at) || Date.now() };
+        S.shrMsg = ""; await saveDef(d);
+        if (S.err) { if (was) d.share = was; else delete d.share; S.shrMsg = "Couldn't make the link. Try again."; draw(); }
+    }
+    async function shareOff(d, quiet) {
+        const t = d.share && d.share.t;
+        try { if (SH.okToken(t)) await rooms.del("share/" + t); } catch (e) { if (!quiet) { S.shrMsg = "Couldn't turn it off (" + ((e && e.code) || "connection") + "). Try again."; draw(); return; } }
+        if (t) SHARED.delete(t);
+        delete d.share;
+        if (!quiet) { S.shrMsg = "Link turned off. Anyone who opens it now sees that it's off."; await saveDef(d); }
+    }
+    function shareBox(d) {
+        const box = el("section", "asShare"), head = el("div", "asShareHead");
+        const ht = el("div"); ht.append(el("h3", null, "Share with a teacher")); ht.append(el("small", null, "A view-only link. No login. Never shows student names, codes, scores or work."));
+        head.append(ht, btn("btn ghost sm", "Close", () => { S.shr = ""; S.shrMsg = ""; draw(); }));
+        box.append(head);
+        const sh = d.share && SH.okToken(d.share.t) ? d.share : null;
+        const keyRow = el("label", "asShareKey"), kc = el("input"); kc.type = "checkbox"; kc.checked = !!(sh && sh.key);
+        keyRow.append(kc, el("span", null, "Include the answer key"));
+        if (!sh) {
+            box.append(el("p", "asNote", "She sees the title, the standards and each question with its choices, the way students see them." + (C.isTest(d.type) ? " Tests show the problem every student gets on each question." : " Practice shows a few sample problems from each skill.")));
+            box.append(keyRow);
+            const mk = btn("btn go", null, () => { mk.disabled = true; shareOn(d, kc.checked); }); mk.append(ico("share"), document.createTextNode("Make the link")); box.append(mk);
+        } else {
+            const url = SH.shareUrl(location.origin, sh.t), row = el("div", "asShareRow"), inp = el("input", "asShareUrl"); inp.readOnly = true; inp.value = url; inp.setAttribute("aria-label", "The share link"); inp.onfocus = () => inp.select();
+            const cp = btn("btn go", "Copy link", () => { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy link"; }, 1500); }, () => { inp.focus(); inp.select(); }); });
+            const op = el("a", "btn ghost", "Open it"); op.href = url; op.target = "_blank"; op.rel = "noopener";
+            row.append(inp, cp, op); box.append(row);
+            kc.onchange = () => shareOn(d, kc.checked);
+            box.append(keyRow);
+            box.append(el("p", "asNote", (sh.key ? "The answers show on this link. " : "No answers on this link. ") + "Your changes to the questions show on the link too. Turning it off stops the link at once; a new link is a new address."));
+            const off = btn("btn ghost asShareOff", "Turn off the link", () => { off.disabled = true; shareOff(d, false); }); box.append(off);
+        }
+        if (S.shrMsg) box.append(el("p", "asNote asShareMsg", S.shrMsg));
+        return box;
+    }
     function moreMenu(items, extra) {
         const wrap = el("div", "asMoreW"), b = btn("btn ghost asMoreBtn", null, null), m = el("div", "asMenu");
         b.append(ico("more"), document.createTextNode("More")); b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
@@ -2296,6 +2408,7 @@ export async function mountAssign() {
             if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); if (d.fixOf && D.defs.get(d.fixOf)) await entriesReady(D.defs.get(d.fixOf)); await privSend(d); }
             await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d))); D.defs.set(d.id, d); await saveIndex(d);
             if (d.code) await rooms.save("asg/" + d.code, C.publicDoc(d, namesFor(d.periods, d), user.uid));
+            await shareSync(d);
             S.err = ""; syncSoon(d.id, true);
         } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; }
         draw();
@@ -2506,6 +2619,7 @@ export async function mountAssign() {
     async function softDelete(d) {
         status("Moving to Deleted…");
         d.delWas = d.status; d.del = Date.now(); if (d.status === "open") d.status = "closed";
+        if (d.share) await shareOff(d, true);   // Dec 15: a deleted assignment's shared link stops working
         await saveDef(d);
         if (S.err) { delete d.del; d.status = d.delWas; delete d.delWas; status("Not moved", "bad"); draw(); return; }
         if (unsubs.has(d.id)) { unsubs.get(d.id)(); unsubs.delete(d.id); }
@@ -2519,6 +2633,7 @@ export async function mountAssign() {
     }
     async function remove(d) {
         try {
+            if (d.share) await shareOff(d, true);   // Dec 15
             if (d.code) { try { await rooms.clear("asg/" + d.code + "/p"); await rooms.clear("asg/" + d.code + "/r"); await rooms.clear("asg/" + d.code + "/w"); await rooms.clear("asg/" + d.code + "/f"); await rooms.clear("asg/" + d.code + "/a").catch(() => {}); await rooms.del("asg/" + d.code); } catch (e) { /* already gone */ } }
             if (unsubs.has(d.id)) { unsubs.get(d.id)(); unsubs.delete(d.id); }
             D.index = (D.index || []).filter((x) => x.id !== d.id); await store.save("asg/index", { list: D.index, at: Date.now() }); syncPub();
