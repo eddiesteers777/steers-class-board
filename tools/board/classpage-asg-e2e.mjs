@@ -28,28 +28,33 @@ async function open(cls, docs, vp = { width: 390, height: 844 }) {
     await pg.route(/fonts\.(googleapis|gstatic)|i\.ytimg/, (r) => r.abort());
     pg.on("pageerror", (e) => errs.push(e.message));
     await pg.goto(BASE + "/class.html?t=T&c=" + cls);
-    await pg.waitForSelector(".cp-strip");
+    await pg.waitForSelector(".cd-feed");
     return { pg, errs };
 }
 try {
+    // Dec 15: assignments are cards in the dashboard feed (.cd-feed), with a status; Open goes to do.html, which asks for the code
+    const asgText = (pg) => pg.$$eval(".cd-item", (c) => c.map((x) => x.innerText).filter((t) => /Practice|Quiz|Test/.test(t) && /period/.test(t)).join("\n---\n"));
     let { pg, errs } = await open("8th", { ...DOCS, "pub/T/asg/list": { list: LIST, at: now } });
-    const txt = await pg.locator(".cp-asg").innerText();
-    assert.match(txt, /DUE TODAY[\s\S]*Slope practice[\s\S]*COMING UP[\s\S]*Unit 4 test[\s\S]*PAST DUE[\s\S]*Old practice/i);
-    assert.ok(!/Ratios/.test(txt), "7th work shows on 8th page");
-    assert.match(txt, /join code in class/);
-    assert.ok(!/\d{6}/.test(txt), "a code-like number shows");
+    const txt = await asgText(pg);
+    assert.match(txt, /PAST DUE\s+Old practice/i); assert.match(txt, /DUE TODAY\s+Slope practice/i); assert.match(txt, /COMING UP\s+Unit 4 test/i);
+    const feed = await pg.locator(".cd-feed").innerText();
+    assert.ok(!/Ratios/.test(feed), "7th work shows on 8th page");
+    assert.match(feed, /join code in class/);
+    assert.ok(!/\d{6}/.test(feed), "a code-like number shows");
+    assert.equal(await pg.locator(".cd-item:has-text('Slope practice') a.cp-btn").getAttribute("href"), "do.html");
     assert.deepEqual(errs, []);
     if (OUT) await pg.screenshot({ path: path.join(OUT, "class-asg-phone.png"), fullPage: true });
     await pg.close();
     ({ pg, errs } = await open("7th", { ...DOCS, "pub/T/asg/list": { list: LIST, at: now } }, { width: 1280, height: 900 }));
-    assert.match(await pg.locator(".cp-asg").innerText(), /Ratios quiz/);
-    if (OUT) await pg.locator(".cp-asg").screenshot({ path: path.join(OUT, "class-asg-desktop.png") });
+    assert.match(await asgText(pg), /Ratios quiz/);
+    if (OUT) await pg.locator(".cd-feed").screenshot({ path: path.join(OUT, "class-asg-desktop.png") });
     await pg.close();
     ({ pg, errs } = await open("8th-acc", { ...DOCS, "pub/T/asg/list": { list: LIST, at: now } }));
-    assert.equal(await pg.locator(".cp-asg").count(), 0, "empty class shows a box");
+    assert.equal(await asgText(pg), "", "another class's work shows");
+    assert.ok(!/join code in class/.test(await pg.locator(".cd-feed").innerText()), "no assignments, no join code line");
     await pg.close();
     ({ pg, errs } = await open("8th", DOCS));   // no list doc yet (before the teacher opens assign.html)
-    assert.equal(await pg.locator(".cp-asg").count(), 0); assert.deepEqual(errs, []);
+    assert.equal(await asgText(pg), ""); assert.deepEqual(errs, []);
     console.log("classpage-asg-e2e: all checks passed");
 } finally { await b.close(); srv.close(); }
 process.exit(0);
