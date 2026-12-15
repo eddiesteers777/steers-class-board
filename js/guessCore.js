@@ -23,7 +23,7 @@
                                                that are true but not the most exact (a square is a rectangle)
 ========================================== */
 import { buildList, calcValue } from "./graphCalc.js?v=1";
-import * as M from "./manipCore.js?v=25";
+import * as M from "./manipCore.js?v=26";
 import { solInfo } from "./solidCore.js?v=1";
 
 const XS = [-3, -1.5, 0, 1, 2.5, 4];
