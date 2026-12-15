@@ -22,7 +22,7 @@ const { initializeFirestore, connectFirestoreEmulator } = FS;
 const { doc, getDoc, onSnapshot, setDoc, serverTimestamp } = PK.on ? PK.fsShim(FS, (path) => /^asg\/[0-9]{6}$/.test(path)) : FS;
 PK.mark();
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=45";
+import * as C from "./assignCore.js?v=46";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
@@ -32,7 +32,8 @@ import { createStudentPad } from "./studentPad.js?v=8";
 import * as W from "./padWork.js?v=3";
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
 import { calcBox } from "./stuCalc.js?v=1";
-import * as AC from "./accom.js?v=1";
+import * as TT from "./testTools.js?v=1";   // Dec 15: multiplication chart and formula sheet
+import * as AC from "./accom.js?v=2";
 import * as CY from "./carry.js?v=1";   // Dec 11: what she did on her other Chromebooks   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -191,6 +192,14 @@ const workOn = () => !!(ST.A && ST.A.opts && ST.A.opts.work);
 const calcSt = { open: false, line: "", ans: 0, out: "" };
 // Dec 11: a student with the Calculator accommodation gets the basic one on a quiz or test that has none
 const calcEl = () => { const k = C.calcOf(ST.A && ST.A.opts) || (accOn("calc") ? "basic" : ""); return k ? calcBox(k, calcSt) : null; };
+/* Dec 15 (Eddie): a multiplication chart (the teacher's Everyone, or the accommodation) and a formula sheet (the teacher's
+   pick for this assignment) beside the calculator. One open at a time; the open one stays open across questions. */
+const ttSt = { open: "", hi: null, code: "" };
+const toolsInto = (row) => {
+    const o = (ST.A && ST.A.opts) || {}, code = ST.code || "";
+    if (ttSt.code !== code) { ttSt.code = code; ttSt.open = ""; ttSt.hi = null; }
+    TT.toolEls(calcEl(), calcSt, { mult: !!o.mult || accOn("mult"), ref: C.refOf(o) }, ttSt).forEach((e) => row.append(e));
+};
 
 /* Dec 11 (Eddie: "I want the whiteboard to take up the majority of the screen on all tests, quizzes, corrections"):
    a problem screen is whiteboard first. The page fills the window with no scrolling: a slim glass bar on top (what this is,
@@ -672,7 +681,7 @@ function workCard() {
     }
     if (ST.fb && ST.fb.kind === "again") f.q.append(feedback(ST.fb, it));
     const tools = el("div", "dftools");
-    { const cb = calcEl(); if (cb) tools.append(cb); }
+    toolsInto(tools);
     const held = solsHeld();
     if (o.example && !held) tools.append(iBtn("pbtn ghost dftool", "bulb", ST.ex ? "Hide the example" : "See an example", () => { ST.ex = !ST.ex; draw(); }));
     if (o.stuck && !held) tools.append(iBtn("pbtn ghost dftool", "help", "Still stuck?", () => stuck(sk, i)));
@@ -1018,7 +1027,7 @@ function testCard() {
     const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + (sk.bx ? " · Bonus · +" + (+sk.w || 1) + (+sk.w === 1 ? " point" : " points") : (+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); { const fb = foldBtn(f); if (fb) qc.firstChild.append(fb); }
     if (it) qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); f.q.append(qc);
     if (!it) return c;
-    { const cb = calcEl(); if (cb) { const tools = el("div", "dftools"); tools.append(cb); f.q.append(tools); } }
+    { const tools = el("div", "dftools"); toolsInto(tools); if (tools.childNodes.length) f.q.append(tools); }
     if (paceN < n) f.q.append(el("p", "pnote dheld", "Your teacher is pacing the class: questions 1 to " + paceN + " for now."));
     // Dec 10 (test audit #7): turned it in on another Chromebook? Their corrections open here too (same name).
     if (A.fx) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => goFix(A.fx))); f.q.append(p); }
