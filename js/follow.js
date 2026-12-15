@@ -30,7 +30,7 @@ import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=4";
 import * as PC from "./pushCore.js?v=15";
 import { toolDuo } from "./followDuo.js?v=1";
-import { mountReading, esLine } from "./readAloud.js?v=2";
+import { mountReading, esLine } from "./readAloud.js?v=3";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
 PK.mark();

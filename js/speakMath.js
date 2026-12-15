@@ -4,6 +4,9 @@
    Works on the same notation the question cards draw (js/vaultCore.js mathText):
    {a/b} and 3/4 fractions, ^2 / ^{...} / ^(...) exponents, <= >= !=, sqrt(, 4 x 10^-3,
    and [[graph{...}]] pictures (said as "look at the picture").
+   Dec 15: § money (the board's dollar sign) said as dollars and cents, mixed numbers "2 and 1 over 2",
+   → "goes to", 0.777… "and so on", ___ "blank", ≅ / ~ congruent / similar, m∠A "the measure of angle A",
+   x/4 with letters "x over 4", ratios 3:4 "3 to 4" (clock times like 7:00 AM stay).
 ========================================== */
 import { parseFigure } from "./figures.js?v=4";
 
@@ -13,7 +16,8 @@ const WORDS = [
     [/≈/g, " is about "], [/±/g, " plus or minus "], [/</g, " is less than "], [/>/g, " is greater than "],
     [/(^|[^=])=(?!=)/g, "$1 equals "],
     [/[×·*]/g, " times "], [/÷/g, " divided by "], [/\+/g, " plus "],
-    [/π/g, " pi "], [/°/g, " degrees "], [/%/g, " percent "], [/∛\s*/g, " the cube root of "], [/(√|sqrt)\s*/gi, " the square root of "],
+    [/π/g, " pi "], [/(\w)_(?=\w)/g, "$1 "], [/°/g, " degrees "], [/%/g, " percent "], [/∛\s*/g, " the cube root of "], [/(√|sqrt)\s*/gi, " the square root of "],
+    [/≅/g, " is congruent to "], [/(\w)\s*[~∼]\s*(?=[\w△∠])/g, "$1 is similar to "], [/→|->/g, " goes to "],
     [/∠\s*/g, " angle "], [/△\s*/g, " triangle "], [/∥/g, " is parallel to "], [/⊥/g, " is perpendicular to "],
 ];
 
@@ -25,8 +29,28 @@ function power(e) {
     return " to the power of " + say(t) + " ";
 }
 
+/** §15.50 -> "15 dollars and 50 cents", §0.75 -> "75 cents", §1 -> "1 dollar". */
+function money(m, whole, cents) {
+    const w = whole.replace(/,/g, "");
+    if (cents != null && cents.length !== 2) return " " + whole + "." + cents + " dollars ";
+    const c = cents ? +cents : 0, d = +w;
+    const cw = c ? c + (c === 1 ? " cent" : " cents") : "";
+    if (d === 0 && c) return " " + cw + " ";
+    return " " + whole + (d === 1 ? " dollar" : " dollars") + (cw ? " and " + cw : "") + " ";
+}
+
 function say(text) {
     let s = String(text == null ? "" : text);
+    // money: § is the board's dollar sign (js/vaultCore.js mathText); $ too
+    s = s.replace(/[§$]\s*(\d[\d,]*)(?:\.(\d+))?/g, money).replace(/§/g, "$");
+    // blanks, "and so on", the measure of an angle
+    s = s.replace(/_{2,}/g, " blank ").replace(/∞/g, "infinity");
+    s = s.replace(/(\d)\s*(?:…|\.{3})/g, "$1 and so on ").replace(/…|\.{3}/g, ", ");
+    s = s.replace(/\bm\s*∠\s*/g, " the measure of angle ");
+    // ratios 3:4 and a:b (not clock times like 7:00 AM)
+    s = s.replace(/(^|[^\w:])(\d+(?:\.\d+)?|[A-Za-z]):(\d+(?:\.\d+)?|[A-Za-z])(?![\w:])(?!\s*[AaPp]\.?[Mm]\b)/g, "$1$2 to $3");
+    // mixed numbers: 2{1/2} and 2 1/2 -> 2 and 1/2
+    s = s.replace(/(\d)\s*(?=\{\d+\/\d+\})/g, "$1 and ").replace(/(^|[^\w.\/])(\d+)\s+(?=\d+\s*\/\s*\d+(?![\d\/.]))/g, "$1$2 and ");
     s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]+/g, (m) => "^{" + [...m].map((c) => SUP[c]).join("") + "}");
     // 4 x 10^-3: scientific notation
     s = s.replace(/(\d)\s*[xX×]\s*10\s*\^/g, "$1 times 10^");
@@ -35,6 +59,8 @@ function say(text) {
     // stacked fractions {a/b}, then plain 3/4
     for (let k = 0; k < 3; k++) s = s.replace(/\{([^{}/]+)\/([^{}/]+)\}/g, (m, a, b) => " " + say(a) + " over " + say(b) + " ");
     s = s.replace(/(^|[^\w/.])(\d+)\s*\/\s*(\d+)(?![\d/.])/g, "$1$2 over $3 ");
+    // a slash with a letter: x/4, 1/x, (x+1)/2 (not words like and/or)
+    s = s.replace(/(\b[A-Za-z]\b|\d|\))\s*\/\s*(?=\(|\d|\b[A-Za-z]\b)/g, "$1 over ");
     s = s.replace(/\|([^|]+)\|/g, " the absolute value of $1 ");
     // minus or negative: "5 - 3" and "x-3" are minus; "-4" at the start or after a sign is negative
     s = s.replace(/−/g, "-");
