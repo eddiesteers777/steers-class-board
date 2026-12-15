@@ -21,8 +21,9 @@ const TABS = [
     ["today", "Today", "sun", [["progress.html", "today", "Today"]]],
     // Dec 12 (Eddie: "All 7"): Accommodations are about a student, so they sit with that student's other parts here.
     ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"], ["fluency.html", "extra", "Accommodations"]]],
+    // Dec 14 preview: Practice paths (each student's next steps) sits beside Test readiness, which it is built from.
     // Dec 12: "Mastery" says what the tab shows (how the class is doing on each standard); Standards is the Plan page.
-    ["standards", "Mastery", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
+    ["standards", "Mastery", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["progress.html", "paths", "Practice paths"], ["profiles.html", "topics", "Topics"]]],
     /* Dec 11 (Eddie: "limit all those tabs and buttons", picked option A): the parts sit in groups. A part's 4th field
        is its group, the 5th a one-line note shown in that group's menu.
        Dec 12: the tab is "Assignments", the same word as the Pages card; Fact Blitz checks are assignments the class
