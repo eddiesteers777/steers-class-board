@@ -21,8 +21,9 @@ const { initializeFirestore, connectFirestoreEmulator } = FS;
 // Student view: the assignment itself is really read; everything else this page reads or writes stays in memory.
 const { doc, getDoc, onSnapshot, setDoc, serverTimestamp } = PK.on ? PK.fsShim(FS, (path) => /^asg\/[0-9]{6}$/.test(path)) : FS;
 PK.mark();
+import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=46";
+import * as C from "./assignCore.js?v=47";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
@@ -425,7 +426,18 @@ let lastView = "";
    teacher touched live controls or sent a note, or a Check was blocked ("Show your thinking first"). draw() now puts back
    what was in the box when the same problem is drawn again. After a checked answer (ST.clear) the box starts empty. */
 const qOf = () => { const q = document.querySelector("#main .dq"); return q ? (q.dataset.k || "") + "|" + (q.dataset.i || "") : ""; };
+/** Dec 15: full screen once the assignment is open, unless the teacher turned it off for this one (opts.fs false) or the
+    work is turned in. Leaves and seconds away go up with the student's own entry (fs). */
+function gate() {
+    const want = !PK.on && !!ST.A && !!ST.code && !(ST.A.opts && ST.A.opts.fs === false) && !(ST.me && ST.me.done);
+    if (!want) { FG.off(); return; }
+    FG.arm({ key: "asg-" + ST.code, ls: PK.ls, save: (v) => {
+        const m = ST.me; if (!m || m.done || !v || !ST.meIn) return null;
+        m.fs = v; return setDoc(mineRef(), { per: m.per, ni: m.ni, fs: v }, { merge: true });
+    } });
+}
 function draw() {
+    gate();
     if (drT) drKeep();   // Dec 11: what she just did, kept before the screen is rebuilt
     const kept = !ST.clear && box && box.el && box.el.isConnected ? { q: qOf(), s: box.state() } : null; ST.clear = false;
     { const pb = document.querySelector(".pbar"); if (pb) hdrKids.forEach((x) => pb.append(x)); }   // Dec 15: name and Aa back home before the test bar is rebuilt

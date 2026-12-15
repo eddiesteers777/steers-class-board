@@ -11,10 +11,10 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=46";
+import * as C from "./assignCore.js?v=47";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=26";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=27";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -38,8 +38,9 @@ import { ico } from "./asgIcons.js?v=2";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
-import * as GF from "./guessFlags.js?v=1";   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
-import { mountPanel } from "./asgPanel.js?v=5";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
+import * as GF from "./guessFlags.js?v=1";
+import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher only, like the flags)   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
+import { mountPanel } from "./asgPanel.js?v=6";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import * as SK from "./sentKeep.js?v=1";   // Dec 14: what this page already sent, kept between visits (the daily save limit)
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 
@@ -821,6 +822,8 @@ export async function mountAssign() {
         if (!C.isPaper(d) && !E.isExt(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
         // Dec 15 (Eddie): a formula sheet and a multiplication chart students can open, like the calculator
         if (!C.isPaper(d) && !E.isExt(d)) { const tr = el("div", "tlRow"); tr.append(pick("Formula sheet for students", C.REFS, C.refOf(o), (v) => { o.ref = v; }), pick("Multiplication chart", [{ v: "", label: "Students who need it" }, { v: "1", label: "Everyone" }], o.mult ? "1" : "", (v) => { o.mult = v === "1"; })); st.append(tr); }
+        // Dec 15 (Eddie): full screen on every assignment unless turned off here (js/fullGate.js)
+        if (!C.isPaper(d) && !E.isExt(d)) st.append(chk("Students stay in full screen (a Chromebook covers the work if they leave until they tap back in; you see who left)", o.fs !== false, (v) => { o.fs = v; }));
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
         if (!E.isExt(d)) st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
         /* Dec 9 (Eddie, "next" after the compact question list): the builder in three tabs, as on DeltaMath's
@@ -1407,7 +1410,7 @@ export async function mountAssign() {
     }
     // Dec 11: one student's test in a panel (js/asgPanel.js). var: draw() can run before this line
     var panelM = null;
-    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, flagOf: rowFlag, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
+    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, flagOf: rowFlag, fsOf: (r) => FSC.add(r.fsl), fsLine: FSC.line, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
         skillName, workNote, paperBox: (d, r) => (C.isPaper(d) ? paperEntryBox(d, r) : null),
         sbRow: (d, r, k) => { if (C.isPaper(d) || !d.code) return null; const b = el("div", "spSb"); sbRows(d, r, b, C.keyCheck(d), k); return b.childNodes.length ? b : null; },
         workThumb, workLoading: (d, r) => !!d.code && D.work.get(d.id + "|" + r.key) === null,
@@ -1923,7 +1926,8 @@ export async function mountAssign() {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
             if (C.isTest(d.type) && !S.room) { const tm = tmTag(d, r); if (tm) nm.append(el("small", "asWarn", " · " + tm)); }   // Dec 11: the time limit
-            if (!S.room && !S.anon) { const gf = rowFlag(d, r); if (gf) { const c = el("small", "asFlag", "⚑ Check"); c.title = gf.reasons.join(" ") + " A flag only means look closer. It changes no score."; nm.append(c); } }   // Dec 14
+            if (!S.room && !S.anon) { const gf = rowFlag(d, r); if (gf) { const c = el("small", "asFlag", "⚑ Check"); c.title = gf.reasons.join(" ") + " A flag only means look closer. It changes no score."; nm.append(c); }
+                const fx = FSC.add(r.fsl); if (fx) { const c = el("small", "asFlag asFs", FSC.chip(fx)); c.title = FSC.tip(fx); nm.append(c); } }   // Dec 14; Dec 15 full screen
             if (r.cutN > 0) { const w = el("small", "asWarn", " · " + r.cutN + (r.cutN === 1 ? " change" : " changes") + " after turn-in not counted"); w.title = "Answers saved after this student turned in the test (on any device) don't count. Their score is what they turned in."; nm.append(w); }
             const gtd = el("td", "asG", r.withFix != null ? C.pct(r.grade) + " → " + C.pct(r.withFix) : C.pct(r.grade)); if (C.isTest(d.type) && r.bonus) gtd.append(el("small", "asBxNote", " +" + r.bonus + " bonus"));   // Dec 11
             tr.append(nm, gtd, el("td", null, C.pct(r.complete)));

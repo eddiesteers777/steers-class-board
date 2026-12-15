@@ -112,7 +112,10 @@ export function mountPanel(api) {
         // Never with names hidden (S.anon) or in Classroom view (S.room): those can be on the board.
         { const gf = !S.anon && !S.room && api.flagOf ? api.flagOf(d, r) : null;
           if (gf) { const b = el("div", "spCheck"), ul = el("ul"); gf.reasons.forEach((t) => ul.append(el("li", null, t)));
-              b.append(el("b", null, "⚑ Check this student"), ul, el("small", null, "Several signs of random clicking or scribbling showed up together. Look at their work before deciding. A flag changes no score.")); wt.append(b); } }
+              b.append(el("b", null, "⚑ Check this student"), ul, el("small", null, "Several signs of random clicking or scribbling showed up together. Look at their work before deciding. A flag changes no score.")); wt.append(b); }
+          // Dec 15: times this student left full screen (js/fullGate.js), same rules as the flag
+          const fx = !S.anon && !S.room && api.fsOf ? api.fsOf(r) : null;
+          if (fx) { const b = el("div", "spCheck spFs"); b.append(el("b", null, "⛶ " + api.fsLine(fx)), el("small", null, "A web page can't lock full screen. This shows who stepped out of it. It changes no score.")); wt.append(b); } }
         who.append(av, wt);
         const sc = el("div", "spScore"), st = el("div", "spScT");
         M.score.forEach((t, n) => st.append(el(n ? "small" : "strong", null, t)));

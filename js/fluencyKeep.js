@@ -166,8 +166,8 @@ export function createKeeper(opts) {
     async function openCheck(dr) {
         const id = uidOf(), code = await newCode(), now = Date.now(), title = (dr.title || autoTitle(dr)).trim().slice(0, 80);
         const names = {}; dr.periods.forEach((p) => { names[p] = rosterOf(p); });
-        const d = { id, code, title, mode: dr.mode, set: dr.set, top: dr.top, secs: dr.secs, goal: dr.goal, tries: dr.tries, counts: dr.counts, periods: dr.periods.slice(), names, status: "open", at: now, opened: now, more: {} };
-        await rooms.save("flu/" + code, { owner: rooms.uid(), kind: "flu", title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, tries: d.tries, counts: d.counts, names, status: "open", at: now });
+        const d = { id, code, title, mode: dr.mode, set: dr.set, top: dr.top, secs: dr.secs, goal: dr.goal, tries: dr.tries, counts: dr.counts, fs: dr.fs !== false, periods: dr.periods.slice(), names, status: "open", at: now, opened: now, more: {} };
+        await rooms.save("flu/" + code, { owner: rooms.uid(), kind: "flu", title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, tries: d.tries, counts: d.counts, fs: d.fs !== false, names, status: "open", at: now });
         await store.save("flu/a_" + id, d);
         D.index = [{ id, title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, code, status: "open", periods: d.periods, at: now }].concat(D.index || []);
         await store.save("flu/index", { list: D.index, at: now });

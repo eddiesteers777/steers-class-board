@@ -31,6 +31,7 @@ import { createStudentPad } from "./studentPad.js?v=4";
 import * as PC from "./pushCore.js?v=15";
 import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine } from "./readAloud.js?v=2";
+import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
 PK.mark();
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
@@ -182,7 +183,14 @@ function phase() {
     if (m.fb && m.fb.q !== ST.seenFb) return "fb";
     return "follow";
 }
+/** Dec 15: full screen while the notes are open, unless the teacher turned it off (room fs false). The count goes up with
+    the student's own entry (fs) on its own small save, so a refused save never shows them an error. */
+function gate() {
+    if (PK.on || !ST.room || !ST.code || ST.room.fs === false) { FG.off(); return; }
+    FG.arm({ key: "ln-" + ST.code + "-" + new Date().toDateString().replace(/ /g, ""), ls: PK.ls, save: (v) => (ST.me && v ? setDoc(doc(db, "rooms", ST.code, "p", ST.uid), { fs: v }, { merge: true }).catch(() => {}) : null) });
+}
 function draw(force) {
+    gate();
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
     /* Only what this screen shows. Classmates joining (taken) and the teacher's Next (now) used to rebuild every page: a blink, a jump to the top, and a fresh tool. */
     const nameSt = ph === "name" || ph === "joining";
