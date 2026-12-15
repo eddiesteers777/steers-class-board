@@ -16,13 +16,14 @@
 ========================================== */
 import * as F from "./factCore.js?v=1";
 import * as AC from "./accom.js?v=2";
-import { createKeeper } from "./fluencyKeep.js?v=3";
+import { createKeeper } from "./fluencyKeep.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { ico } from "./asgIcons.js?v=2";   // Dec 12: the same icons as the Assignments cards
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";   // Dec 6 (glitch audit #12): same period as the other Students tabs
+import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (js/fullGate.js)
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -165,6 +166,8 @@ export async function mountFluency() {
             grid.append(field("Tries", sel([[1, "1 try"], [2, "2 tries"], [3, "3 tries"]], dr.tries, (v) => { dr.tries = +v; draw(); })));
             if (dr.tries > 1) grid.append(field("Which try counts", sel([["first", "The first try"], ["best", "The best try"]], dr.counts, (v) => { dr.counts = v; })));
         }
+        // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
+        grid.append(field("Full screen", sel([["on", "Students stay in full screen"], ["off", "Off"]], dr.fs === false ? "off" : "on", (v) => { dr.fs = v !== "off"; })));
         s2.append(grid, el("p", "asNote", "Students with extra time (the Extra time tab) get their own longer clock, sent only to their Chromebook. The run still stops on its own when their time is up."));
         w.append(s2);
         // who
@@ -238,6 +241,9 @@ export async function mountFluency() {
         mine.forEach((r) => {
             const tr = el("tr", "asRow" + (r.state === "none" ? " none" : ""));
             const nmC = el("td", "asNm"); nmC.append(el("b", null, r.nm)); tr.append(nmC);
+            // Dec 15: times out of full screen. Each run carries its Chromebook's count so far: the most per Chromebook, added up.
+            { const per = new Map(); r.runs.forEach((x) => { if (x.fs) per.set(x.who, (per.get(x.who) || []).concat([x.fs])); });
+              const fx = FSC.add([...per.values()].map((l) => FSC.most(l))); if (fx) { const c = el("small", "asFlag asFs", FSC.chip(fx)); c.title = FSC.tip(fx); nmC.append(c); } }
             const word = { playing: "Playing…", done: "Done", left: "Left early", practiced: check ? "Practice only" : "Played", joined: "Joined", none: "Not started" }[r.state];
             const st = el("td", "fbSt", word); st.dataset.s = r.state; tr.append(st);
             const timeCell = el("td", null, F.fmtSecs(Math.round(d.secs * r.xt)) + (r.xt > 1 ? " (" + r.xt + "×)" : ""));
@@ -368,7 +374,7 @@ export async function mountFluency() {
     // Send open quizzes and tests their accommodations (on this page's changes; the Assignments page also does it)
     let syncT = 0;
     const accSync = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
-        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=46"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
+        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=47"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
             await AC.syncAll({ C, store, rooms, index: idx }); } catch (e) { /* the next change, or the Assignments page, sends it */ }
     }, 800); };
     function drawExtra(out) {

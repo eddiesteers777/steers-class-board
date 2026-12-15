@@ -31,6 +31,7 @@ import * as PC from "./pushCore.js?v=15";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
+import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -49,7 +50,8 @@ let note = "", busy = "", open = false, peek = "", panelSig = "", panelAt = 0, s
 let padWatch = null, padFor = "", PAD = null, PADS = {}, endArm = 0;   // padWatch: the board's listeners on the pads it shows (PADS, by student)
 const draft = { q: "", a: "", own: false, src: "", tool: "", al: [], id: "" };   // the check-in about to be sent (Remote only)
 let gOpen = null, cmp = [], stpCache = {}, lnsDone = (() => { try { return +sessionStorage.getItem("focal-notes-lns") || 0; } catch (e) { return 0; } })();
-const choice = { names: "roster", tell: "close", work: true };
+const choice = { names: "roster", tell: "close", work: true, fs: true };
+try { if (localStorage.getItem("anchorboard-notes-fs") === "0") choice.fs = false; } catch (e) { /* private window */ }   // Dec 15: remembered on this device
 
 export function mountNotes(api) { A = api; }
 /** Redraw the Remote panel and the board's check-in layer in place (the whiteboard itself is not rebuilt, so ink is never interrupted). */
@@ -280,6 +282,8 @@ function handle(id, d, sends) {
         if (ni >= 0) H.taken = (H.taken || []).concat([ni]);
         sends.add("room");
     }
+    // Dec 15: times this student left full screen (js/fullGate.js). The Remote's panel only.
+    if (typeof d.fs === "string" && d.fs !== p.fs && FSC.parse(d.fs)) { p.fs = d.fs; panelSig = ""; }
     if (H.lad && H.lad.open && !H.lad.res[id]) { ladJoin(id); sends.add("room"); }
     const ci = H.ci;
     // An answer to the open check-in. A newer answer replaces an older one while it is open.
@@ -362,7 +366,7 @@ function roomDoc() {
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
+        fs: H.fs !== false, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
 }
 
 /* ---------- teacher moves ---------- */
@@ -388,7 +392,7 @@ async function openRoom() {
         CODES = Object.assign({}, CODES, { [per]: code });
         const d = A.day(), l = A.lesson();
         H = { v: 1, code, status: "open", per, title: (d && d.notes && d.notes.title) || (d && d.title) || (l && l.cls) || "Today's notes", mode: choice.names, names, taken: [],
-            tell: choice.tell, work: choice.work, players: {}, ci: null, past: [], now: null, show: null, board: "", host: PAGE, hb: Date.now(), at: Date.now() };
+            tell: choice.tell, work: choice.work, fs: choice.fs !== false, players: {}, ci: null, past: [], now: null, show: null, board: "", host: PAGE, hb: Date.now(), at: Date.now() };
         nowSig = ""; const c = boardCard(); H.now = nowOf(c); nowSig = nowSigOf(c);
         await A.store().rooms.save("rooms/" + code, roomDoc());
         hosting = true; loaded = true; await A.store().save("games/notes", clean(Object.assign({}, H, { codes: CODES }))); takeHost();
@@ -1468,6 +1472,10 @@ function setupPanel(p) {
     const nm = el("select"); [["roster", "Tap their name from my class list"], ["typed", "Type their name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; nm.append(o); }); nm.value = choice.names; nm.onchange = () => { choice.names = nm.value; panelSig = ""; };
     p.append(row("Students", nm));
     if (choice.names === "roster") p.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
+    // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
+    { const l = el("label", "gpchk"), i = el("input"); i.type = "checkbox"; i.checked = choice.fs !== false;
+      i.onchange = () => { choice.fs = i.checked; try { localStorage.setItem("anchorboard-notes-fs", i.checked ? "1" : "0"); } catch (e) { /* ok */ } };
+      l.append(i, el("span", null, "Students stay in full screen (a Chromebook covers the notes until they tap back in; holding Esc still gets out)")); p.append(l); }
     const go = btn("btn go", busy === "open" ? "Starting…" : "Start live notes for " + A.S.period + " period", openRoom); go.disabled = !!busy; p.append(go);
     if (CODES[A.S.period]) p.append(el("p", "gpnote", A.S.period + " period's class link: " + classLink(CODES[A.S.period])));
 }
@@ -1644,6 +1652,9 @@ function rosterRows(p) {
     const list = roster(); if (!list.length) { p.append(el("p", "gpnote", "No students have joined yet.")); return; }
     const box = el("div", "lnnames"); list.forEach((x) => { const s = btn("lnname", x.nm, () => { if (confirmFree === x.id) { confirmFree = ""; removePlayer(x.id); } else { confirmFree = x.id; panelSig = ""; drawNotesPanel(true); } }); if (confirmFree === x.id) { s.textContent = "Tap to free " + x.nm; s.classList.add("arm"); } box.append(s); });
     p.append(el("p", "gpnote", "Joined (tap a name twice to free it for another device):"), box);
+    // Dec 15: who left full screen, most first (js/fullGate.js). Changes nothing for the student.
+    { const out = list.map((x) => ({ x, f: FSC.parse(x.fs) })).filter((o) => o.f).sort((a, b) => b.f.n - a.f.n || b.f.s - a.f.s);
+      if (out.length) { const w = el("p", "gpnote lnwarn", "Left full screen: " + out.map((o) => o.x.nm + " " + o.f.n + "× (" + FSC.secs(o.f.s) + ")").join(", ")); w.title = "A web page can't lock full screen. This shows who stepped out of it. It changes nothing."; p.append(w); } }
     // Dec 14: Student view. Opens the first name; the frame has a list to switch to anyone else.
     { const sv = btn("btn ghost", "👀 Student view: watch a screen", () => openPeek("n", H.code, list[0].id, list)); sv.title = "See exactly what a student sees, live. Read only: nothing is saved."; p.append(sv); }
     if (H.mode === "roster") { const missing = H.names.filter((nm, i) => !(H.taken || []).includes(i)); if (missing.length) p.append(el("p", "gpnote", "Not in yet: " + missing.join(", "))); }

@@ -41,6 +41,7 @@
             "vs": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 16" },
             "pu": { ".validate": "newData.isString() && newData.val().length <= 12" },
             "lk": { ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^([a-z][0-9a-z])*$/)" },
+            "fs": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,3}[.][0-9]{1,5}$/)" },
             "a": {
               "n": { ".validate": "newData.isNumber()" },
               "q": { ".validate": "newData.isNumber()" },

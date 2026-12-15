@@ -85,7 +85,9 @@ service cloud.firestore {
         // checking the room again on every answer cost one read per answer for nothing.
         allow create, update: if signedIn() && request.auth.uid == who
           && (resource != null || room().status in ['lobby', 'play'])
-          && request.resource.data.keys().hasOnly(['at', 'ni', 'nm', 'code', 'cn', 'a', 'k', 'sb', 'img', 'iq', 'it', 'av', 'pu', 'vs', 'lk'])
+          && request.resource.data.keys().hasOnly(['at', 'ni', 'nm', 'code', 'cn', 'a', 'k', 'sb', 'img', 'iq', 'it', 'av', 'pu', 'vs', 'lk', 'fs'])
+          // Dec 15 (full screen, js/fullGate.js): fs, times the student left full screen and seconds away, as "3.95"
+          && (!('fs' in request.resource.data) || (request.resource.data.fs is string && request.resource.data.fs.matches('^[0-9]{1,3}[.][0-9]{1,5}$')))
           && (!('av' in request.resource.data) || (request.resource.data.av is int && request.resource.data.av >= 0 && request.resource.data.av < 32))
           && (!('vs' in request.resource.data) || (request.resource.data.vs is int && request.resource.data.vs >= 0 && request.resource.data.vs < 16))
           && (!('lk' in request.resource.data) || (request.resource.data.lk is string && request.resource.data.lk.size() <= 40 && request.resource.data.lk.matches('^([a-z][0-9a-z])*$')))
@@ -135,7 +137,9 @@ service cloud.firestore {
         allow list, delete: if asgOwner();
         allow create, update: if signedIn() && request.auth.uid == who && asgOpen()
           && (resource == null || resource.data.get('done', false) != true)
-          && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub', 'pin', 't0', 'sv', 'tm'])
+          && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub', 'pin', 't0', 'sv', 'tm', 'fs'])
+          // Dec 15 (full screen, js/fullGate.js): fs, times the student left full screen and seconds away, as "3.95"
+          && (!('fs' in request.resource.data) || (request.resource.data.fs is string && request.resource.data.fs.matches('^[0-9]{1,3}[.][0-9]{1,5}$')))
           && request.resource.data.per is string && request.resource.data.per.size() <= 12
           && request.resource.data.ni is int && request.resource.data.ni >= -1 && request.resource.data.ni < 80
           && (!('nm' in request.resource.data) || (request.resource.data.nm is string && request.resource.data.nm.size() <= 24))

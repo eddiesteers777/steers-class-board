@@ -259,7 +259,7 @@ export function publicDoc(def, names, owner) {
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
         due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp || isPick(def)),
-        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), ref: refOf(o), mult: !!o.mult, penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
+        opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), ref: refOf(o), mult: !!o.mult, fs: o.fs !== false && !isPaper(def), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "",
             // Dec 11 (Eddie): a quiz or test's time limit in minutes (0 = none) and what happens when it runs out
             tl: isTest(def.type) ? timeLimit(o) : 0, te: isTest(def.type) && timeLimit(o) && o.tlEnd === "go" ? "go" : "turn" },
@@ -567,6 +567,7 @@ export function joinEntries(entries, names, opts) {
             if (a && T && (+a.at || 0) > T) { r.cutN++; return; }   // the turning-in device saves its last answer before sub is set
             const cur = r.ans[q]; if (a && (!cur || (+a.at || 0) >= (+cur.at || 0))) r.ans[q] = a; });
         r.done = r.done || !!d.done; r.at = Math.max(r.at, +d.at || 0); r.sub = Math.max(r.sub, +d.sub || 0);
+        if (typeof d.fs === "string" && d.fs) (r.fsl || (r.fsl = [])).push(d.fs);   // Dec 15: times out of full screen, per device (js/fsCount.js)
     });
     const rows = [...by.values()];
     rows.forEach((r) => { if (r.ids.length > 1) r.lg.sort((a, b) => (+a.at || 0) - (+b.at || 0)); r.devices = r.ids.length; });
