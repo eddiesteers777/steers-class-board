@@ -11,7 +11,7 @@
                         sent each. The right one first, then the rest, most common first.
      Follow-ups         after a check-in: try again for only the students who didn't get it, or Show Steps for them.
 ========================================== */
-import { MT_KEYS, cleanMt } from "./manipCore.js?v=28";
+import { MT_KEYS, cleanMt } from "./manipCore.js?v=29";
 
 /** The tools a teacher can send, in the order the picker lists them. */
 export const SEND_TOOLS = [

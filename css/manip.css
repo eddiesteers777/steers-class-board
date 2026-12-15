@@ -1313,3 +1313,47 @@ body.tot-cards .cdbxlayer{display:none!important}
 .pl-pop{transform-box:fill-box;transform-origin:center;animation:plPop .35s cubic-bezier(.3,1.6,.6,1) both}
 @keyframes plPop{from{opacity:0;transform:scale(.2)}}
 @media (prefers-reduced-motion:reduce){.pl-pop{animation:none}}
+
+/* ---------- Number line zoom (js/nlzPanel.js, Dec 15) ----------
+   Pins amber (picked) or dim; landmarks teal with their names in rows; distances blue (sideways, as on Plane explorer). */
+.mt-nlz{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);--nz-l:#5EE6CF;--pl-x:#6FC3FF}
+@container (max-width:30em){.mt-nlz{grid-template-columns:minmax(0,1fr)}}
+.card.psty.plight.tool-nlz .mt-nlz{--nz-l:#0B7F72;--pl-x:#1D63B8}
+.mt-nlz>.mt-side{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.nz-svg{cursor:crosshair;touch-action:manipulation;background:rgba(8,27,69,.55);border-radius:.4em}
+.card.psty.plight.tool-nlz .nz-svg{background:rgba(255,255,255,.7)}
+.nz-svg:focus{outline:none}
+.nz-svg:focus-visible{outline:.14em solid #8CC8FF;outline-offset:.1em;border-radius:.3em}
+.nz-axis{stroke:currentColor;stroke-width:2.2;opacity:.85}
+.nz-arrow{fill:currentColor;opacity:.85}
+.nz-tk{stroke:currentColor;stroke-width:1;opacity:.42}
+.nz-tk.half{stroke-width:1.3;opacity:.62}
+.nz-tk.big{stroke-width:1.8;opacity:.9}
+.nz-tl{font-size:12px;font-weight:700;fill:currentColor;opacity:.92}
+.nz-scale,.nz-off{font-size:10.5px;font-weight:700;fill:currentColor;opacity:.72}
+.nz-lab{font-size:12px;font-weight:800;paint-order:stroke;stroke:var(--s-bg,#0E1A2E);stroke-width:3px;stroke-linejoin:round}
+.card.psty.plight.tool-nlz .nz-lab{stroke:#fff}
+.nz-lab.main{fill:var(--mt-amber)}.nz-lab.pin{fill:currentColor;opacity:.78}.nz-lab.goal{fill:var(--mt-green)}
+.nz-lab.land{fill:var(--nz-l)}.nz-lab.op,.nz-lab.d{fill:var(--pl-x)}
+.nz-dot.main,.nz-dot.goal{stroke:#0B1A3A;stroke-width:1.6}.nz-dot.main{fill:var(--mt-amber)}.nz-dot.goal{fill:var(--mt-green)}
+.card.psty.plight.tool-nlz .nz-dot.main,.card.psty.plight.tool-nlz .nz-dot.goal{stroke:#fff}
+.nz-dot.pin{fill:currentColor;opacity:.55}
+.nz-dot.op{fill:none;stroke:var(--pl-x);stroke-width:2;stroke-dasharray:3 2}
+.nz-land{cursor:pointer}
+.nz-mark{fill:var(--nz-l)}
+.nz-lead{stroke:var(--nz-l);stroke-width:1;stroke-dasharray:2 2;opacity:.6}
+.nz-hit{fill:transparent}.nz-hitl{stroke:transparent;stroke-width:9}
+.nz-land.on .nz-mark{stroke:currentColor;stroke-width:1.2}
+.nz-land.on .nz-lab{font-size:13.5px}
+.nz-land.on .nz-lead{opacity:1;stroke-dasharray:none;stroke-width:1.5}
+.nz-land:hover .nz-lab{text-decoration:underline}
+.nz-band.l{fill:var(--nz-l);opacity:.16}.nz-band.l2{fill:var(--nz-l);opacity:.5}.nz-band.a{fill:var(--mt-amber);opacity:.18}
+.nz-part{stroke:var(--mt-amber);stroke-width:1.6}
+.nz-seg{stroke:var(--mt-amber);stroke-width:5;stroke-linecap:round;opacity:.85}
+.nz-br{fill:none;stroke-width:1.8}.nz-br.d{stroke:var(--pl-x)}.nz-br.d.on{stroke-width:3}.nz-br.op{stroke-dasharray:4 3}
+.nz-br.miss{stroke:var(--mt-red);stroke-dasharray:4 3}
+.nz-band,.nz-part,.nz-seg,.nz-br,.nz-tk,.nz-tl,.nz-axis,.nz-arrow,.nz-scale,.nz-off,.nz-lab,.nz-dot.op{pointer-events:none}
+.nz-ka{color:var(--mt-amber)}.nz-kd{color:var(--pl-x)}
+.nz-big{font-size:1.4em}
+.nz-why{display:block;font-weight:600;font-size:.88em;opacity:.78;margin-top:.1em}
+.nz-view>button{min-width:2.4em}

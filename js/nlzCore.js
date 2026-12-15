@@ -391,11 +391,11 @@ function landRows(V, L) {
     const nm = numName(L), m = view(V).m, ap = approx(L);
     let big = nm + " " + ap.text;
     if (L.kind === "root") {
-        const r = Math.sqrt(L.n), lo = Math.floor(r);
+        const r = Math.sqrt(L.n);
         if (perfect(L.n)) {
             big = nm + " = " + qText(L.s * r * NZ_Q);
             add("Rational?", "Yes: " + L.n + " is a perfect square, " + r + "² = " + L.n + ", so √" + L.n + " = " + r + " exactly.");
-        } else add("Rational?", "No: " + L.n + " is not a perfect square (" + lo + "² = " + lo * lo + ", " + (lo + 1) + "² = " + (lo + 1) ** 2 + "), so " + (L.s < 0 ? "√" + L.n + " and its opposite " + nm + " are" : nm + " is") + " irrational. Its decimal never ends or repeats.");
+        } else add("Rational?", "No: " + L.n + " is not a perfect square, so " + (L.s < 0 ? "√" + L.n + " and its opposite " + nm + " are" : nm + " is") + " irrational. Its decimal never ends or repeats.");
     } else if (L.kind === "pi") {
         add("Rational?", "No: π is irrational. Its decimal 3.14159265… never ends or repeats.");
         add("Circles", "π is the distance around any circle divided by the distance across it.");

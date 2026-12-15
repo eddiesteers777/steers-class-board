@@ -11,11 +11,11 @@
    between redraws of the board's panels, so a redraw never drops a drag, a half-typed equation or a spin in flight.
    A drag only moves things on this screen; the shared state is written once, when the finger lifts.
 ========================================== */
-import * as M from "./manipCore.js?v=28";
+import * as M from "./manipCore.js?v=29";
 import { makeCalc } from "./calcPanel.js?v=1";
 import { makeGraph } from "./graphPanel.js?v=1";
 import { makeAngle } from "./anglePanel.js?v=1";
-import { makeFn } from "./fnPanel.js?v=10";
+import { makeFn } from "./fnPanel.js?v=11";
 import { makeArea } from "./areaPanel.js?v=2";
 import { makeNl } from "./nlPanel.js?v=3";
 import { makeSys } from "./sysPanel.js?v=4";
@@ -28,15 +28,17 @@ import { makeRatio } from "./ratioPanel.js?v=1";
 import { makeStory } from "./storyPanel.js?v=2";
 import { makeCmp } from "./cmpPanel.js?v=1";
 import { makeTot } from "./totPanel.js?v=1";
-import { makePlane } from "./planePanel.js?v=4";
+import { makePlane } from "./planePanel.js?v=5";
 import * as PL from "./planeCore.js?v=3";
-import { guessFor, checkGuess } from "./guessCore.js?v=15";
+import { makeNlz } from "./nlzPanel.js?v=1";
+import * as NZ from "./nlzCore.js?v=1";
+import { guessFor, checkGuess } from "./guessCore.js?v=16";
 
 let api = null;
 const panels = new Map();
 const NS = "http://www.w3.org/2000/svg";
 
-export const MT_TITLES = { balance: "Equation balance", chance: "Chance lab", line: "Line explorer", xform: "Transformations", pyth: "Pythagorean squares", counters: "Integer counters", angle: "Angle explorer", fn: "Function machine", area: "Expression area model", nl: "Rational number line", sys: "Systems graph", scat: "Scatter plot", tape: "Tape diagram", vol: "Volume shapes", sol: "3D solids", circ: "Circle lab", ratio: "Ratio lab", story: "Story graph", cmp: "Compare functions", tot: "This or That", calc: "Basic calculator", sci: "Scientific calculator", graph: "Graphing calculator" , plane: "Plane explorer" };
+export const MT_TITLES = { balance: "Equation balance", chance: "Chance lab", line: "Line explorer", xform: "Transformations", pyth: "Pythagorean squares", counters: "Integer counters", angle: "Angle explorer", fn: "Function machine", area: "Expression area model", nl: "Rational number line", sys: "Systems graph", scat: "Scatter plot", tape: "Tape diagram", vol: "Volume shapes", sol: "3D solids", circ: "Circle lab", ratio: "Ratio lab", story: "Story graph", cmp: "Compare functions", tot: "This or That", calc: "Basic calculator", sci: "Scientific calculator", graph: "Graphing calculator" , plane: "Plane explorer", nlz: "Number line zoom" };
 export function mtBody(a, k) {
     api = a;
     let p = panels.get(k); if (!p) { p = MAKE[k](k); panels.set(k, p); }
@@ -702,5 +704,5 @@ function makeCounters(k) {
 }
 
 const CTX = () => ({ shell, h, btn, st, save, s, txt, svgPt, drag, clear, grid, stepper, M, api: () => api });
-const MAKE = { balance: makeBalance, chance: makeChance, line: makeLine, xform: makeXform, pyth: makePyth, counters: makeCounters, angle: (k) => makeAngle(k, CTX()), fn: (k) => makeFn(k, CTX()), area: (k) => makeArea(k, CTX()), nl: (k) => makeNl(k, CTX()), sys: (k) => makeSys(k, CTX()), scat: (k) => makeScat(k, CTX()), tape: (k) => makeTape(k, CTX()), vol: (k) => makeVol(k, CTX()), sol: (k) => makeSol(k, CTX()), circ: (k) => makeCirc(k, CTX()), ratio: (k) => makeRatio(k, CTX()), story: (k) => makeStory(k, CTX()), cmp: (k) => makeCmp(k, CTX()), tot: (k) => makeTot(k, CTX()), plane: (k) => makePlane(k, CTX(), PL),
+const MAKE = { balance: makeBalance, chance: makeChance, line: makeLine, xform: makeXform, pyth: makePyth, counters: makeCounters, angle: (k) => makeAngle(k, CTX()), fn: (k) => makeFn(k, CTX()), area: (k) => makeArea(k, CTX()), nl: (k) => makeNl(k, CTX()), sys: (k) => makeSys(k, CTX()), scat: (k) => makeScat(k, CTX()), tape: (k) => makeTape(k, CTX()), vol: (k) => makeVol(k, CTX()), sol: (k) => makeSol(k, CTX()), circ: (k) => makeCirc(k, CTX()), ratio: (k) => makeRatio(k, CTX()), story: (k) => makeStory(k, CTX()), cmp: (k) => makeCmp(k, CTX()), tot: (k) => makeTot(k, CTX()), plane: (k) => makePlane(k, CTX(), PL), nlz: (k) => makeNlz(k, CTX(), NZ),
     calc: (k) => makeCalc(k, CTX(), false), sci: (k) => makeCalc(k, CTX(), true), graph: (k) => makeGraph(k, CTX()) };

@@ -179,13 +179,13 @@ t("two pins: which is greater, and the distance as |B − A| (7.4d)", () => {
 t("a landmark: rational or not, and the squeeze down to the small ticks", () => {
     const V = fresh({ lm: "r30" });
     assert.equal(P.nlzRows(V).big, "√30 ≈ 5.4772");
-    assert.deepEqual(rows(V), ["Rational? | No: 30 is not a perfect square (5² = 25, 6² = 36), so √30 is irrational. Its decimal never ends or repeats.",
+    assert.deepEqual(rows(V), ["Rational? | No: 30 is not a perfect square, so √30 is irrational. Its decimal never ends or repeats.",
         "Whole numbers | 5 < √30 < 6, because 5² = 25 < 30 < 36 = 6²", "Tenths | 5.4 < √30 < 5.5, because 5.4² = 29.16 < 30 < 30.25 = 5.5²", "Zoom in ×10 to squeeze it between hundredths."]);
     P.nzZoom(V, 1); P.nzZoom(V, 1); P.nzZoom(V, 1);   // ten-thousandths in view: every line, no more zooming
     assert.deepEqual(rows(V).slice(1).map((r) => r.split(" | ")[0]), ["Whole numbers", "Tenths", "Hundredths", "Thousandths", "Ten-thousandths"]);
     assert.equal(P.nlzRows(V).rows.length, 6);
     assert.deepEqual(rows(fresh({ lm: "r16" })), ["Rational? | Yes: 16 is a perfect square, 4² = 16, so √16 = 4 exactly."]); assert.equal(P.nlzRows(fresh({ lm: "r16" })).big, "√16 = 4");
-    assert.equal(rows(fresh({ lm: "-r5" }))[0], "Rational? | No: 5 is not a perfect square (2² = 4, 3² = 9), so √5 and its opposite −√5 are irrational. Its decimal never ends or repeats.");
+    assert.equal(rows(fresh({ lm: "-r5" }))[0], "Rational? | No: 5 is not a perfect square, so √5 and its opposite −√5 are irrational. Its decimal never ends or repeats.");
     assert.equal(rows(fresh({ lm: "-r5" }))[1], "Whole numbers | −3 < −√5 < −2, because 2² = 4 < 5 < 9 = 3²");
     assert.deepEqual(rows(fresh({ lm: "pi", z: 2, k: 26 })), ["Rational? | No: π is irrational. Its decimal 3.14159265… never ends or repeats.", "Circles | π is the distance around any circle divided by the distance across it.",
         "Whole numbers | 3 < π < 4", "Tenths | 3.1 < π < 3.2", "Hundredths | 3.14 < π < 3.15", "Zoom in ×10 to squeeze it between thousandths."]);
