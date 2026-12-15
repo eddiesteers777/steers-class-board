@@ -18,6 +18,7 @@ for (const [k, c] of Object.entries(wk.classes)) {
     c.topic = k === "8th" ? "Unit 4: Triangles and Equations" : ""; c.homework = k === "8th" ? "Packet, Mon to Wed" : "";
     c.fam = familyOf(weekCodes(c, { standards: PLAN[k] }), api, STANDARDS);
 }
+wk.classes["8th"].days[0].stds = ["8.11"];   // Dec 15: Monday's picked standard, as js/publish.js posts it
 const DOCS = { "pub/T": { weeks: [{ id: "week4", label: "Week 4", dates: "Nov 9–13", monday: "2026-11-09" }, { id: "week5", label: wk.label, dates: wk.dates, monday: wk.monday }] },
     "pub/T/weeks/week5": wk, "pub/T/cv/week5": { v: {} } };
 
@@ -61,6 +62,9 @@ try {
             await pg.check(".cd-check input >> nth=0");
             const saved = await pg.evaluate(() => JSON.parse(localStorage.getItem("anchorboard-class:T:8th")));
             assert.deepEqual(saved.out, ["week5:0"]); assert.ok(Object.keys(saved.got).length === 1, "picked-up paper kept on the device");
+            await pg.click(".cd-bundle >> text=Practice with step hints");
+            await pg.waitForFunction(() => /Mon, Nov 16 lesson/.test(document.querySelector(".cd-prac .cp-eyebrow").textContent));
+            await pg.waitForSelector(".cd-prac .cd-choice");
             await pg.click("text=Mark this day caught up");
             assert.match(await pg.textContent(".cd-missed"), /✓ Mon, Nov 16/);
         });
@@ -74,6 +78,10 @@ try {
         await check(name + ": practice gives a problem with choices and step hints", async () => {
             await pg.waitForSelector(".cd-choice");
             assert.equal(await pg.locator(".cd-choice").count(), 4);
+            await pg.click(".cp-hero button:text-is(\"Practice\")");   // today (Wednesday) has no picked standard: the week's, 8.11 and 8.25
+            await pg.waitForFunction(() => /This week/.test(document.querySelector(".cd-prac .cp-eyebrow").textContent));
+            await pg.click(".cd-prac .cd-seg >> text=8.25");   // a picture standard (js/freshAll.js): 8.25 has only picture templates
+            await pg.waitForSelector(".cd-q svg"); assert.equal(await pg.locator(".cd-choice").count(), 4);
             await pg.click(".cd-prac >> text=Show step 1 hint");
             assert.equal(await pg.locator(".cd-hints li").count(), 1);
         });

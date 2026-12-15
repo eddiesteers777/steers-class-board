@@ -6,12 +6,12 @@
        the papers to pick up (a checklist and a note for the teacher), the guided notes and video, make-up practice
      · The feed: This week / Past weeks, All / To do / Done, each day's work, the homework packet, open assignments
        (an assignment opens do.html, where the student types the join code given in class; no code is ever public)
-     · Practice with step hints: fresh-number problems (js/fresh.js) for the week's standards, new numbers every time,
+     · Practice with step hints: fresh-number problems (js/freshAll.js, text and pictures) for the day's or week's standards, new numbers every time,
        so the week's quiz and test problems never show up here. Hints are the template's own steps, one at a time.
    Saved on this device only (localStorage "anchorboard-class:<teacher>:<class>"): Done marks, missed days, papers picked up.
    Nothing about a student goes to the database (storing student data waits on district approval).
 ========================================== */
-import * as K from "./classDashCore.js?v=1";
+import * as K from "./classDashCore.js?v=2";
 
 const KEY = (T, C) => "anchorboard-class:" + T + ":" + C;
 function load(T, C) { try { const o = JSON.parse(localStorage.getItem(KEY(T, C)) || "{}"); return { done: o.done || {}, out: o.out || [], got: o.got || {}, caught: o.caught || {} }; } catch (e) { return { done: {}, out: [], got: {}, caught: {} }; } }
@@ -38,8 +38,15 @@ export function mountDash(ctx) {
     /* ---------- practice with step hints ---------- */
     const P = { fresh: null, stds: [], std: "", p: null, hint: 0, wrong: new Set(), right: false, solved: 0, box: el("section", "cp-card cd-prac") };
     P.box.id = "practice"; P.box.setAttribute("aria-label", "Practice with step hints");
-    const freshReady = import("./fresh.js?v=5").then((m) => { P.fresh = m; }, () => {});
-    function setStds(cls) { P.stds = P.fresh ? K.practiceStds(cls, P.fresh.hasFresh) : []; if (!P.stds.some((s) => s.c === P.std)) { P.std = (P.stds[0] || {}).c || ""; P.p = null; } }
+    // Dec 15: text and picture templates (js/freshAll.js), so standards taught with graphs, tables and mapping diagrams
+    // (8.13, 8.15, 8.17 and more) get practice too; rich() draws the [[graph …]] pictures (js/figures.js)
+    const freshReady = import("./freshAll.js?v=4").then((m) => { P.fresh = m; P.has = (c) => m.templatesFor(c).length > 0; }, () => {});
+    // Dec 15 (Eddie: "Practice matched to each day"): a day's practice uses the standards picked for that day, else the week's
+    function setStds(cls, day, iso) {
+        const r = P.fresh ? K.practiceStds(cls, P.has, day) : { list: [], day: false };
+        P.stds = r.list; P.for = r.day && iso ? (iso === today ? "Today's lesson" : K.dayWords(iso) + " lesson") : "This week";
+        if (!P.stds.some((s) => s.c === P.std)) { P.std = (P.stds[0] || {}).c || ""; P.p = null; }
+    }
     function newProblem() {
         P.p = null; P.hint = 0; P.wrong = new Set(); P.right = false;
         if (!P.fresh || !P.std) return;
@@ -48,7 +55,7 @@ export function mountDash(ctx) {
     }
     function drawPractice() {
         const b = P.box; b.textContent = "";
-        const h = el("div", "cd-prach"); h.appendChild(el("p", "cp-eyebrow", "Practice")); h.appendChild(el("h2", null, "Try it with step hints"));
+        const h = el("div", "cd-prach"); h.appendChild(el("p", "cp-eyebrow", "Practice" + (P.for ? " · " + P.for : ""))); h.appendChild(el("h2", null, "Try it with step hints"));
         if (P.solved) h.appendChild(chip(P.solved + " solved", "ok"));
         b.appendChild(h);
         if (!P.fresh) { b.appendChild(el("p", "cd-mute", "Loading practice…")); return; }
@@ -80,11 +87,13 @@ export function mountDash(ctx) {
         acts.appendChild(btn(P.right ? "Next problem" : "New problem", P.right ? "go" : "", () => { newProblem(); drawPractice(); }));
         b.appendChild(acts);
     }
-    function openPractice(cls) {
-        freshReady.then(() => { setStds(cls || ctx.cls); if (!P.p) newProblem(); drawPractice(); });
+    const todayI = ctx.cls.days.findIndex((d, i) => K.dayIso(ctx.week, i) === today);
+    function openPractice(cls, day, week) {   // no arguments: today's lesson (or the week's)
+        const c = cls || ctx.cls, i = cls ? day : todayI, w = week || ctx.week;
+        freshReady.then(() => { setStds(c, i, i >= 0 ? K.dayIso(w, i) : ""); if (!P.p) newProblem(); drawPractice(); });
         P.box.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    freshReady.then(() => { setStds(ctx.cls); drawPractice(); });
+    freshReady.then(() => { setStds(ctx.cls, todayI, todayI >= 0 ? today : ""); drawPractice(); });
     drawPractice();
 
     /* ---------- this week's target and what to bring ---------- */
@@ -180,7 +189,7 @@ export function mountDash(ctx) {
         step("Practice", (li) => {
             const probs = x.d.problems || [];
             if (probs.length) { li.appendChild(el("p", null, "Bellringer (" + probs.length + ")")); const ol = el("ol", "cd-bell"); probs.forEach((p) => { const q = el("li"); q.appendChild(rich(p.q)); ol.appendChild(q); }); li.appendChild(ol); }
-            li.appendChild(btn("Practice with step hints", "", () => openPractice(x.cls)));
+            li.appendChild(btn("Practice with step hints", "", () => openPractice(x.cls, x.i, x.week)));
         });
         b.appendChild(steps);
         const f = el("div", "cd-acts");
@@ -224,7 +233,7 @@ export function mountDash(ctx) {
         const w = weeks.get(it.week) || {};
         if (it.asg) { const a = el("a", "cp-btn sm", "Open"); a.href = "do.html"; a.title = "Type the join code from class"; acts.appendChild(a); }
         it.papers.forEach((p) => acts.appendChild(btn(p.kind === "bell" ? "Bellringer sheet" : p.kind === "hw" ? "Open the packet" : p.kind === "sd" ? "Speed dating" : p.kind === "sg" ? "Study guide" : "Guided notes", "sm", () => ctx.openPaper(p.kind, w.week, w.cls))));
-        if (!it.asg && it.i >= 0 && w.cls && ((w.cls.fam || {}).stds || []).length) acts.appendChild(btn("Practice with hints", "sm", () => openPractice(w.cls)));
+        if (!it.asg && it.i >= 0 && w.cls && ((w.cls.fam || {}).stds || []).length) acts.appendChild(btn("Practice with hints", "sm", () => openPractice(w.cls, it.i, w.week)));
         c.appendChild(acts);
         if (it.bell && w.cls) {
             const d = el("details", "cd-belld"); d.appendChild(el("summary", null, "See the bellringer (" + it.bell + ")"));

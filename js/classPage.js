@@ -9,7 +9,7 @@ import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { bellringerSheet, notesSheet, studyGuideSheet, homeworkSheet, homeworkTitle, speedDatingSheet, rich } from "./weekSheets.js?v=69";
 import { vidOf, videoBlock } from "./catchupVideo.js?v=2";
-import { mountDash } from "./classDash.js?v=1";   // Dec 15: the student dashboard (catch-up, feed, practice with step hints)
+import { mountDash } from "./classDash.js?v=3";   // Dec 15: the student dashboard (catch-up, feed, practice with step hints)
 
 const qs = new URLSearchParams(location.search), T = qs.get("t") || "", C = qs.get("c") || "";
 const $ = (id) => document.getElementById(id);

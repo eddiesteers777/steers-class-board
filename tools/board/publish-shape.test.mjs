@@ -12,7 +12,7 @@ await p.goto("http://127.0.0.1:5000/review.html?demo"); await p.waitForTimeout(8
 const res = await p.evaluate(async (fx) => {
     const A = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js"), F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
     const db = F.getFirestore(A.initializeApp({ projectId: "demo-offline-check", apiKey: "x" }, "check"));
-    const { publishWeek, PUB_V, unpackLists } = await import("/js/publish.js?v=66"), W5 = (await import("/data/week5.js")).default;
+    const { publishWeek, PUB_V, unpackLists } = await import("/js/publish.js?v=67"), W5 = (await import("/data/week5.js")).default;
     const saved = {}, out = [];
     const store = { rooms: { get: async (p) => saved[p] || null, save: async (p, d) => { F.setDoc(F.doc(db, "check/" + p.replace(/\//g, "_")), d).catch(() => {}); saved[p] = d; } } };   // setDoc refuses bad data at once
     for (const [week, plan] of [[W5, { classes: { "8th": { standards: ["8.25", "8.11"], topic: "Topic 2" }, "7th": { standards: ["7.4", "7.5"] }, "8th-acc": { standards: ["8.11", "Alg I.11"] } } }], [fx, { classes: { "8th": { standards: ["8.3", "8.5"] } } }]]) {
