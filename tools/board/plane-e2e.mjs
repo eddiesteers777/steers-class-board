@@ -41,6 +41,16 @@ const press = async (p, label) => { await p.click(".mt-plane .mt-b:has-text('" +
     await p.screenshot({ path: OUT + "/plane-two-1366.png" });
     await press(p, "Halves"); await press(p, "Explore"); await tap(p, 1.5, 2);
     ok((await big(p)) === "(1.5, 2)" && (await facts(p)).includes("√(1.5² + 2²) = √6.25 = 2.5"), "halves snap: " + (await facts(p)));
+    await p.evaluate(() => { window.__slideKeys = 0; document.addEventListener("keydown", (e) => { if (/Arrow| /.test(e.key)) window.__slideKeys++; }); });   // where the board listens for its slide keys
+    await p.focus(".mt-plane .pl-svg"); await p.keyboard.press("ArrowRight"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(150);
+    ok((await p.$$(".mt-plane .pl-cur")).length === 1 && (await big(p)) === "(1.5, 2)", "arrow keys move a ring, nothing placed yet: " + (await p.$$(".mt-plane .pl-cur")).length + " " + (await big(p)) + " " + (await p.evaluate(() => document.activeElement.tagName)));
+    await p.keyboard.press("Enter"); await p.waitForTimeout(150);
+    ok((await p.evaluate(() => window.__slideKeys)) === 0, "keys on the grid never reach the board's slide keys");
+    ok((await big(p)) === "(2, 1)", "Enter places the ring's point (half steps): " + (await big(p)));
+    { const b = await (await p.$(".mt-plane .pl-svg")).boundingBox(), k = b.width / 330, at = (x, y) => p.mouse.click(b.x + (x + 11) * 15 * k, b.y + (11 - y) * 15 * k);
+      await at(1, 1); await at(4, -2); ok((await big(p)) === "(4, −2)", "quick taps show at once"); await at(-7, 3);
+      ok((await big(p)) === "(−7, 3)", "the last quick tap shows at once"); await p.waitForTimeout(1000);
+      ok((await big(p)) === "(−7, 3)" && (await p.$$(".mt-plane .pl-cur")).length === 0, "after the one save it stays put, and a mouse tap shows no keyboard ring"); }
     await press(p, "Whole"); await press(p, "Find it");
     const goal = (await big(p)).match(/Find \((−?[\d.]+), (−?[\d.]+)\)/); ok(!!goal, "Find it names a point: " + (await big(p)));
     const gx = +goal[1].replace("−", "-"), gy = +goal[2].replace("−", "-");

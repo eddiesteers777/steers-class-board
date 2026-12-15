@@ -1,9 +1,11 @@
 /* Plane explorer (Math tools, "plane"): the panel. The model is js/planeCore.js; the state is S.tools.mt.plane.
    Dec 15 (Eddie, from MapTap's Explore globe): tap anywhere on the grid and the side says exactly what is there.
-   A tap snaps to the grid and is saved at once (one small change to the shared board state), so the board and the
-   Remote show the same point. Nothing about a student is saved: Find it keeps only a class count on the board. */
+   A tap snaps to the grid and shows at once; it is saved (one small change to the shared board state) once the taps
+   stop for 0.7 s, so quick taps in Find it cost one save, and the board and the Remote then show the same point.
+   Keyboard: Tab to the grid, arrow keys move a ring, Enter or Space taps there.
+   Nothing about a student is saved: Find it keeps only a class count on the board. */
 
-const R = 10, PX = 330;
+const R = 10, PX = 330, QUIET = 700;
 
 /** ctx: { shell, h, btn, st, save, s, txt, svgPt, clear, grid, M } from js/manipPanels.js */
 export function makePlane(k, ctx, P) {
@@ -12,34 +14,63 @@ export function makePlane(k, ctx, P) {
     const p = ctx.shell(k);
 
     /* ---- the grid ---- */
-    const svg = s("svg", { viewBox: "0 0 " + PX + " " + PX, class: "mt-svg pl-svg", role: "img", "aria-label": "Coordinate plane from −10 to 10. Tap a point." });
+    const svg = s("svg", { viewBox: "0 0 " + PX + " " + PX, class: "mt-svg pl-svg", role: "application", tabindex: "0", "aria-label": "Coordinate plane from −10 to 10. Tap a point, or use the arrow keys and Enter." });
     const G = ctx.grid(svg, R, PX, 2);
     const clip = s("clipPath", { id: "mtPlClip" }, s("defs", null, svg));
     s("rect", { x: G.X(-R), y: G.Y(R), width: G.X(R) - G.X(-R), height: G.Y(-R) - G.Y(R) }, clip);
     const lay = s("g", { "clip-path": "url(#mtPlClip)" }, svg);
     const marks = s("g", null, svg);
-    svg.addEventListener("click", (e) => {
-        const q = ctx.svgPt(svg, e), V = st(), x = P.snap(G.ux(q.x), V.sn), y = P.snap(G.uy(q.y), V.sn);
-        if (Math.abs(G.ux(q.x)) > R + 0.5 || Math.abs(G.uy(q.y)) > R + 0.5) return;   // a tap on the margin labels
+    /* a tap shows at once and is saved once the taps stop; a button saves at once (and takes any tap waiting with it) */
+    let saveT = 0, cur = null;
+    const flush = () => { if (saveT) { clearTimeout(saveT); saveT = 0; save(); } };
+    const saveNow = () => { clearTimeout(saveT); saveT = 0; save(); };
+    function tapAt(x, y) {
+        const V = st();
         if (!P.planeTap(V, x, y)) { p.say("Tap Next point to get a point to find.", "amber"); return; }
-        p.say(""); save();
+        p.say(""); cur = [x, y]; draw(V);
+        clearTimeout(saveT); saveT = setTimeout(() => { saveT = 0; save(); }, QUIET);
+    }
+    svg.addEventListener("click", (e) => {
+        const q = ctx.svgPt(svg, e), V = st(), ux = G.ux(q.x), uy = G.uy(q.y);
+        if (Math.abs(ux) > R + 0.5 || Math.abs(uy) > R + 0.5) return;   // a tap on the margin labels
+        tapAt(P.snap(ux, V.sn), P.snap(uy, V.sn));
     });
+    function onKey(e) {
+        const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key], V = st();
+        if (!d && e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault(); e.stopPropagation();   // the board's own arrow / Space keys change slides: not while on the grid
+        if (!cur) cur = V.a && V.m !== "find" ? V.a.slice() : [0, 0];
+        if (d) { const step = V.sn === 2 ? 0.5 : 1; cur = [P.snap(cur[0] + d[0] * step, V.sn), P.snap(cur[1] + d[1] * step, V.sn)]; draw(V); return; }
+        tapAt(cur[0], cur[1]);
+    }
+    svg.addEventListener("keydown", onKey);
+    // The board re-attaches a panel when its header chip changes, and the browser drops focus when that happens.
+    // While someone is on the keys, put focus back on the grid; a mouse tap or a move to another control ends that.
+    let kbd = false;
+    const refocus = () => setTimeout(() => { if (kbd && svg.isConnected && (!document.activeElement || document.activeElement === document.body)) { svg.focus({ preventScroll: true }); draw(st()); } }, 0);
+    svg.addEventListener("keydown", () => { kbd = true; }, true);
+    svg.addEventListener("pointerdown", () => { kbd = false; });
+    document.addEventListener("focusin", (e) => { if (e.target !== svg) kbd = false; });
+    document.addEventListener("keydown", (e) => {   // a key that lands on the page in the moment focus was dropped (capture: before the board's slide keys)
+        if (e.target !== svg && kbd && svg.isConnected && (!document.activeElement || document.activeElement === document.body)) { svg.focus({ preventScroll: true }); onKey(e); }
+    }, true);
+    svg.addEventListener("blur", () => { draw(st()); refocus(); });
 
     /* ---- the side ---- */
     const big = h("div", "mt-eq pl-big");
     const facts = h("dl", "pl-facts");
     const modes = h("div", "mt-row"), modeB = {};
     [["pt", "Explore"], ["two", "Two points"], ["find", "Find it"]].forEach(([m, lab]) => {
-        modeB[m] = btn(lab, "mt-chip", () => { if (P.planeMode(st(), m)) { p.say(""); save(); } }, { pt: "Tap a point to see what is there", two: "Tap two points: distance, slope and midpoint", find: "The board names a point; tap it" }[m]);
+        modeB[m] = btn(lab, "mt-chip", () => { flush(); if (P.planeMode(st(), m)) { p.say(""); saveNow(); } }, { pt: "Tap a point to see what is there", two: "Tap two points: distance, slope and midpoint", find: "The board names a point; tap it" }[m]);
         modes.appendChild(modeB[m]);
     });
     const findRow = h("div", "mt-row pl-find");
-    const bNext = btn("Next point", "mt-go", () => { P.planeNext(st()); p.say(""); save(); }, "A new point to find");
+    const bNext = btn("Next point", "mt-go", () => { flush(); P.planeNext(st()); p.say(""); saveNow(); }, "A new point to find");
     const count = h("span", "pl-count");
     findRow.append(bNext, count);
     const lays = h("div", "mt-row");
-    const tLine = btn("Line", "mt-chip", () => { const V = st(); V.ln = !V.ln; save(); }, "Show a line and check points against it");
-    const tRef = btn("Reflections", "mt-chip", () => { const V = st(); V.rf = !V.rf; save(); }, "Show the point flipped over each axis");
+    const tLine = btn("Line", "mt-chip", () => { const V = st(); V.ln = !V.ln; saveNow(); }, "Show a line and check points against it");
+    const tRef = btn("Reflections", "mt-chip", () => { const V = st(); V.rf = !V.rf; saveNow(); }, "Show the point flipped over each axis");
     const snapW = h("span", "mt-step pl-snap"); snapW.appendChild(h("span", "mt-sl", "Snap"));
     const sn1 = btn("Whole", "mt-chip", () => setSnap(1), "Taps snap to whole numbers"), sn2 = btn("Halves", "mt-chip", () => setSnap(2), "Taps snap to halves");
     snapW.append(sn1, sn2);
@@ -50,12 +81,12 @@ export function makePlane(k, ctx, P) {
     lf.onsubmit = (e) => {
         e.preventDefault(); const r = P.parseLine(lin.value);
         if (r.err) { p.say(r.err, "amber"); return; }
-        const V = st(); V.lm = r.m; V.lb = r.b; V.ln = true; lin.value = ""; lin.blur(); p.say("Line set: " + P.lineText(r.m, r.b)); save();
+        const V = st(); V.lm = r.m; V.lb = r.b; V.ln = true; lin.value = ""; lin.blur(); p.say("Line set: " + P.lineText(r.m, r.b)); saveNow();
     };
     const tools = h("div", "mt-row");
-    tools.append(btn("Start over", "", () => { Object.assign(st(), P.planeDefault()); p.say(""); save(); }, "Back to the first point"));
+    tools.append(btn("Start over", "", () => { Object.assign(st(), P.planeDefault()); cur = null; p.say(""); saveNow(); }, "Back to the first point"));
     p.main.append(svg); p.side.append(big, facts, modes, findRow, lays, lf, tools, p.note);
-    function setSnap(n) { const V = st(); if (V.sn === n) return; V.sn = n; if (V.m === "find") P.planeNext(V); save(); }
+    function setSnap(n) { flush(); const V = st(); if (V.sn === n) return; V.sn = n; if (V.m === "find") P.planeNext(V); saveNow(); }
 
     /* ---- drawing ---- */
     const X = (v) => G.X(v), Y = (v) => G.Y(v);
@@ -97,6 +128,8 @@ export function makePlane(k, ctx, P) {
             if (!hit) { s("line", { x1: X(a[0]), y1: Y(a[1]), x2: X(V.t[0]), y2: Y(V.t[1]), class: "pl-miss" }, lay); dot(V.t[0], V.t[1], "goal", P.ptText(V.t)); }
             dot(a[0], a[1], hit ? "goal" : "main", hit ? P.ptText(a) : "");
         }
+        /* the keyboard ring */
+        if (cur && document.activeElement === svg && svg.matches(":focus-visible")) s("circle", { cx: X(cur[0]), cy: Y(cur[1]), r: 11, class: "pl-cur" }, marks);
         /* the side */
         const r = P.planeRows(V);
         big.textContent = r.big; big.classList.toggle("done", r.tone === "green"); big.dataset.tone = r.tone;
@@ -112,6 +145,6 @@ export function makePlane(k, ctx, P) {
         if (V.ln) lin.placeholder = P.lineText(V.lm, V.lb);
         svg.setAttribute("aria-label", "Coordinate plane from −10 to 10. " + r.big + ". Tap a point.");
     }
-    p.sync = () => draw(st());
+    p.sync = () => { draw(st()); refocus(); };
     return p;
 }

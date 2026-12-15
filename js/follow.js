@@ -528,7 +528,7 @@ function mathKeys(inp) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=29"); manip = import("./manipPanels.js?v=26").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=30"); manip = import("./manipPanels.js?v=27").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
 /** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */

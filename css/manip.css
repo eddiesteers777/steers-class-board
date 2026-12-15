@@ -1220,3 +1220,12 @@ body.tot-cards .cdbxlayer{display:none!important}
 .pl-line{stroke:var(--mt-green);stroke-width:2.4}
 .card.psty.plight.tool-plane .pl-lab{stroke:#fff}
 .card.psty.plight.tool-plane .pl-dot.main,.card.psty.plight.tool-plane .pl-dot.goal{stroke:#fff}
+.pl-svg:focus{outline:none}
+.pl-svg:focus-visible{outline:.14em solid #8CC8FF;outline-offset:.1em;border-radius:.3em}
+.pl-cur{fill:none;stroke:#8CC8FF;stroke-width:2.5}
+/* Board-size reading (Dec 15): bigger axis numbers, and a backing behind the grid so board text under a see-through panel doesn't show through the plot */
+.mt-plane .pl-svg{background:rgba(8,27,69,.55);border-radius:.4em}
+.mt-plane .mt-grid .tk{font-size:10.5px;font-weight:700;opacity:.85}
+.mt-plane .mt-grid .axl{font-size:12px;opacity:.9}
+.mt-plane .pl-lab{font-size:13px}
+.card.psty.plight.tool-plane .pl-svg{background:rgba(255,255,255,.7)}

@@ -15,7 +15,7 @@ import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "
 import { cleanStickers } from "./stickers.js?v=1";
 import { findBody, findChip, findTitle } from "./findPanel.js?v=16";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
-import { mtBody } from "./manipPanels.js?v=26";
+import { mtBody } from "./manipPanels.js?v=27";
 import { isMt, mtChip } from "./manipCore.js?v=26";
 export { MARKS, EFFECTS, FX_AMOUNTS };
 

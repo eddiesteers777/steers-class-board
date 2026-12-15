@@ -28,7 +28,7 @@ import { makeRatio } from "./ratioPanel.js?v=1";
 import { makeStory } from "./storyPanel.js?v=2";
 import { makeCmp } from "./cmpPanel.js?v=1";
 import { makeTot } from "./totPanel.js?v=1";
-import { makePlane } from "./planePanel.js?v=1";
+import { makePlane } from "./planePanel.js?v=2";
 import * as PL from "./planeCore.js?v=1";
 import { guessFor, checkGuess } from "./guessCore.js?v=13";
 
