@@ -27,7 +27,7 @@ import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name pic
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=2";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
-import { answerBox } from "./answerBox.js?v=11";
+import { answerBox } from "./answerBox.js?v=12";
 import { createStudentPad } from "./studentPad.js?v=8";
 import * as W from "./padWork.js?v=3";
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
@@ -1019,6 +1019,8 @@ function testCard() {
     // Dec 10 (test audit #11): moving to another question keeps the show-work rule (keep(..., "work"))
     order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); if (j === ST.q) b.setAttribute("aria-current", "step"); nav.append(b); });
     f.bar.append(nav);
+    // Dec 15: keep the current question's number in view (the row starts scrolled to 1 after every redraw)
+    requestAnimationFrame(() => { const on = nav.querySelector(".dnq.on"); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2; });
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
     if (limMs()) { f.bar.append(clockEl()); startClock(); setTimeout(() => { paintMenu(); if (!CK.menu) paintTip(); }, 0); }   // Dec 11: the time limit
     const tb = iBtn("pbtn ghost dfturn", "done", "Turn in", () => turnIn(k, items[k])); if (left) tb.append(el("small", null, left + " blank")); { const w = el("div", "dturn"); w.append(tb); f.bar.append(w); }
