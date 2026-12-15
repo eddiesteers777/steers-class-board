@@ -7,7 +7,7 @@
    papers printed from Week Builder. Magma, Thrillshare and Schoology are ticked by Eddie, or by Claude through
    the Focal connector ({ done: { "8th.magma": { at, by: "Claude" } } }, merged).
 ========================================== */
-import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=2";
+import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=3";
 /* The Calera account keeps its own apps (Magma, Thrillshare, Schoology) by name. Any other teacher sees the same
    steps in general words, for their own classes, with no modified-group line. The saved keys are the same. */
 export const CLASSES = IS_CALERA ? [["8th", "8th Grade"], ["7th", "7th Grade"], ["8th-acc", "8th Accelerated"]] : MY_CLASSES.map((c) => [c.id, c.label]);

@@ -7,16 +7,16 @@
 ========================================== */
 import { ABOUT_CLASSES, defaultAbout, blankAbout, cleanAbout, outcomesFor } from "./classAbout.js?v=3";
 import { PACK, SETUP } from "../data/weeks.js?v=64";
-import { MY_CLASSES } from "./myStandards.js?v=2";
-import { refreshAbout, nineWeeksStart } from "./aboutPublish.js?v=2";
-import { lanesFor, timelineNext } from "./timelineCore.js?v=4";
-import { STANDARDS } from "../data/standards.js?v=61";
+import { MY_CLASSES } from "./myStandards.js?v=3";
+import { refreshAbout, nineWeeksStart } from "./aboutPublish.js?v=3";
+import { lanesFor, timelineNext } from "./timelineCore.js?v=5";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { icanOf } from "./stdContent.js?v=2";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { classUrl } from "./publish.js?v=67";
+import { classUrl } from "./publish.js?v=68";
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=62");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=63");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

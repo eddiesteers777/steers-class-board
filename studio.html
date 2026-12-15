@@ -12,11 +12,11 @@
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
-    <link rel="modulepreload" href="js/boardStore.js?v=62">
+    <link rel="modulepreload" href="js/boardStore.js?v=63">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
-    <script>/* Slides tab: fetch the editor code now, not after the board syncs (keep v= in step with EDITOR in js/studio.js) */ if (/^#slides/.test(location.hash)) { var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "js/slideEditor.js?v=74"; document.head.appendChild(l); }</script>
+    <script>/* Slides tab: fetch the editor code now, not after the board syncs (keep v= in step with EDITOR in js/studio.js) */ if (/^#slides/.test(location.hash)) { var l = document.createElement("link"); l.rel = "modulepreload"; l.href = "js/slideEditor.js?v=75"; document.head.appendChild(l); }</script>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap" media="print" onload="this.media='all'">
     <script src="js/scheme.js?v=4"></script>
     <link rel="stylesheet" href="css/board.css?v=64">
@@ -62,7 +62,7 @@
         <details class="menu acct"><summary>Menu</summary><div class="pop"><a href="index.html">Home</a><a href="board.html" target="_blank" rel="noopener">Open the board</a><a href="remote.html">Remote</a><a href="lesson.html">Quick lesson</a><a href="seats.html">Seating charts</a><a href="games.html">Game Library</a><button id="signOut" type="button">Sign out</button></div></details>
     </header>
     <!-- Dec 12: the Pages card on wide screens (≥1000px); on phones this page keeps its own Menu -->
-    <script src="js/topbar.js?v=6" data-wide-only></script>
+    <script src="js/topbar.js?v=7" data-wide-only></script>
     <div class="cbody sbody">
         <aside class="srail" aria-label="Board Builder">
             <nav class="ssteps" id="steps" role="tablist" aria-label="Build steps"></nav>
@@ -108,8 +108,8 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=301";
-        import { studio } from "./js/studio.js?v=86";
+        import { startApp } from "./js/boardApp.js?v=302";
+        import { studio } from "./js/studio.js?v=87";
         const q = new URLSearchParams(location.search);
         if (q.has("demo")) {
             // ?demo: the made-up sample week on this device only, nothing saved (for trying it and for tests).

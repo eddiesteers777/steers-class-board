@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
-    <link rel="modulepreload" href="js/boardStore.js?v=62">
+    <link rel="modulepreload" href="js/boardStore.js?v=63">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap" media="print" onload="this.media='all'">
@@ -61,7 +61,7 @@
         <details class="menu acct"><summary>Menu</summary><div class="pop"><a href="index.html">Home</a><a href="studio.html">Board Builder</a><a href="link.html">Show on another screen</a><a href="rosters.html">Rosters</a><a href="seats.html">Seating charts</a><button id="signOut" type="button">Sign out</button></div></details>
     </header>
     <!-- Dec 12: the Pages card on wide screens (≥1000px); on phones this page keeps its own Menu -->
-    <script src="js/topbar.js?v=6" data-wide-only></script>
+    <script src="js/topbar.js?v=7" data-wide-only></script>
     <div class="cbody">
         <nav class="rail" aria-label="Board controls">
             <p class="railh">Screens</p>
@@ -99,9 +99,9 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=301";
+        import { startApp } from "./js/boardApp.js?v=302";
         startApp({ mode: "remote" });
-        import("./js/boardStore.js?v=62").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
+        import("./js/boardStore.js?v=63").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());
     </script>
     <script type="module" src="js/railSize.js?v=2"></script>

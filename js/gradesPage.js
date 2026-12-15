@@ -13,7 +13,7 @@ import * as G from "./gradeCore.js?v=9";
 import { shortNames } from "./vaultCore.js?v=79";
 import { buildProgress, BAND_WORD } from "./progress.js?v=6";
 import { lineChart } from "./charts.js?v=1";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import * as GI from "./gradeImport.js?v=1";
 import { icon } from "./icons.js";
@@ -30,7 +30,7 @@ const TERMS = SCHOOL_YEAR.nineWeeks;
 
 export async function mountGrades() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
     const PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER);
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
