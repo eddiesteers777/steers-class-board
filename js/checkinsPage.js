@@ -11,7 +11,7 @@ import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import * as G from "./gradeCore.js?v=9";
 import * as C from "./checkinCore.js?v=1";
 import { buildProgress } from "./progress.js?v=6";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR, TERM_NAME } from "./schoolCal.js?v=59";
 
 const $ = (id) => document.getElementById(id);
@@ -46,7 +46,7 @@ const CLS_NAME = { "7th": "7th Grade", "8th": "8th Grade", "8th-acc": "8th Accel
 
 export async function mountCheckins() {
     const q = new URLSearchParams(location.search), demo = q.has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
     let PER, WEEKS = [];
     if (demo) PER = [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
     else { const m = await import("../data/weeks.js?v=64"); PER = m.PERIODS; WEEKS = m.WEEKS || []; }

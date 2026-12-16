@@ -24,7 +24,7 @@
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
         <a class="btn ghost" href="library.html" style="text-decoration:none">Library</a>
     </header>
-    <script src="js/topbar.js?v=6"></script>
+    <script src="js/topbar.js?v=7"></script>
     <main>
         <h1>Class Data</h1>
         <p class="sub">Bring in results from Wayground, Blooket, DeltaMath, Magma Math, a quiz, or an exit ticket, and see what each class knows and who needs help. Everything here saves only to your private account. It is never part of the site's public code, and students and guests cannot open it.</p>
@@ -89,11 +89,11 @@
         mountStudentsShell("data.html");
         import { parseTable, toScore, looksNumeric, rosterIndex, summarise, byStandard } from "./js/classData.js?v=59";
         import { matchRoster } from "./js/progress.js?v=6";
-        import { STANDARDS } from "./data/standards.js?v=60";
+        import { STANDARDS } from "./data/standards.js?v=68";
         import { readXlsx, guessHeaderRow } from "./js/xlsxRead.js?v=57";
         import { mountGameResults } from "./js/gameResults.js?v=58";
         const demo = new URLSearchParams(location.search).has("demo");   // ?demo: this device only, nothing saved
-        const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=62");
+        const store = await import(demo ? "./js/localStore.js?v=57" : "./js/boardStore.js?v=63");
         const PERIODS = [["1st", "8th Grade"], ["2nd", "8th Grade"], ["4th", "8th Grade"], ["5th", "7th Grade"], ["6th", "8th Accelerated"]];
         const $ = (id) => document.getElementById(id);
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

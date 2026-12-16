@@ -3,6 +3,18 @@
     ".read": false,
     ".write": false,
     "hosts": { ".read": false, ".write": false },
+    "relay": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || root.child('hosts').child(auth.uid).val() === true)",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || root.child('hosts').child(auth.uid).val() === true)",
+        "board": {
+          ".validate": "newData.hasChildren(['j', 'by', 'at']) && newData.child('j').isString() && newData.child('j').val().length <= 300000 && newData.child('by').isString() && newData.child('by').val().length <= 64 && newData.child('at').isNumber()",
+          "j": { ".validate": true }, "by": { ".validate": true }, "at": { ".validate": true },
+          "$x": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
     "probe": {
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || root.child('hosts').child(auth.uid).val() === true)",

@@ -11,9 +11,9 @@
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=6";
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import * as R from "./readiness.js?v=1";
-import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=2";
+import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=3";
 import * as AA from "./acapAssign.js?v=27";
 import * as K from "./checks.js?v=19";
 import * as FB from "./foundBank.js?v=2";
@@ -42,7 +42,7 @@ const remember = (k, v) => { try { if (v === undefined) return localStorage.getI
 
 export async function mountProgress() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
     // This teacher's periods and the class each one is (Mr. Steers' five, or a new teacher's own from Setup).
     const PER = demo ? DEMO_PERIODS : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER), PERIODS = PER.map(([p, c]) => [p, (STANDARDS[c] && STANDARDS[c].label) || c]);
@@ -104,7 +104,7 @@ export async function mountProgress() {
             un = rooms.watchAll("asg/" + code + "/p", (list) => { last = list; clearTimeout(t); t = setTimeout(end, list.length ? 1200 : 4000); }, end); setTimeout(end, 6000); });
         catchUp({ save: (p, x) => store.save(p, x), get }, D.asg, D.rosters, entriesOf).then((n) => { if (n) status("Live · " + n + (n === 1 ? " assignment's" : " assignments'") + " new results added", "ok"); }).catch(() => {});
     };
-    const bank = () => (D.bank ? Promise.resolve(D.bank) : import("./stdBank.js?v=8").then((m) => m.loadStdBank()).then((b) => (D.bank = b)));
+    const bank = () => (D.bank ? Promise.resolve(D.bank) : import("./stdBank.js?v=9").then((m) => m.loadStdBank()).then((b) => (D.bank = b)));
     // The class tally for the last 45 days (one document per day).
     for (let i = 0; i < 45; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); once("tally/" + k, (t) => { if (t && t.periods) { D.tally.set(k, t); soon(); } }); }
     // Card check answers saved to Class Tracker (Dec 9), one document per day at cards/{day}, last 45 days.

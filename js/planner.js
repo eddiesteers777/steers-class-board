@@ -9,11 +9,11 @@ import { WEEKS as PUBLISHED } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks } from "./weeksLive.js?v=59";
 import { weekOfMonday } from "./planWeeks.js?v=1";
 import { LIBRARY } from "../data/library.js?v=57";
-import { timelineUnit, lanesFor } from "./timelineCore.js?v=3";
+import { timelineUnit, lanesFor } from "./timelineCore.js?v=5";
 import { SCHOOL_YEAR, iso, parse, addDays, today, weekday, mondayOf, eventsOn, isSchoolDay, dayNumber, nineWeeksOf, daysLeftInNineWeeks, schoolDaysBetween, SCHOOL_DAYS, short } from "./schoolCal.js?v=59";
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
