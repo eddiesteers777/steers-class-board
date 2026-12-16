@@ -60,7 +60,7 @@ export function pathCount(path) {
     return n === 0 ? "Your first step is ready." : n === 1 ? "1 step done. Keep it going." : n + " steps done. Keep it going.";
 }
 
-/** The "My path" view. opts.open(step) opens the step's practice. */
+/** The "My path" view. opts.open(step) opens the step's practice (step.c, its join code). opts.sample: the made-up page, every Now step has a button. */
 export function pathView(path, opts = {}) {
     const wrap = el("section", "hp");
     const top = el("div", "hp-top"), ic = el("span", "hp-topic"); ic.append(icon("path"));
@@ -88,8 +88,9 @@ export function pathView(path, opts = {}) {
         card.append(head, el("h3", null, w.title), el("p", "hp-why", w.why));
         if (now) {
             if (s.st === "go") { const row = el("div", "hp-prog"), bar = el("span", "hp-bar"), fill = el("i"); fill.style.width = Math.round((s.pct || 0) * 100) + "%"; bar.append(fill); row.append(el("span", null, Math.round((s.pct || 0) * 100) + "% done"), bar); card.append(row); }
-            const go = el("button", "pbtn go hp-go", s.st === "go" ? "Keep going" : "Start"); go.type = "button";
-            go.onclick = () => opts.open && opts.open(s); card.append(go);
+            if (s.st === "done") { const l = el("p", "hp-lock hp-next"); l.append(icon("check"), el("span", null, "Nice work. Your next step is on its way.")); card.append(l); }
+            else if (s.c || opts.sample) { const go = el("button", "pbtn go hp-go", s.st === "go" ? "Keep going" : "Start"); go.type = "button"; go.onclick = () => opts.open && opts.open(s); card.append(go); }
+            else { const l = el("p", "hp-lock hp-next"); l.append(icon("lock"), el("span", null, "Getting this step ready for you. Check back soon.")); card.append(l); }
         } else {
             const l = el("p", "hp-lock"); l.append(icon("lock"), el("span", null, "Opens when you finish step " + i + "."));
             card.append(l);

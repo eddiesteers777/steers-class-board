@@ -106,7 +106,8 @@ export function forStudent(path, paused = false) {
     const st = (path && path.steps) || [];
     return { paused: false, steps: st.map((s, i) => {
         const o = { k: s.kind, code: s.kind === "floor" ? "" : s.code, name: s.name || "", lv: (s.levels || []).slice() };
-        if ((s.kind === "back" || s.kind === "floor") && st[i + 1]) o.for = st[i + 1].code;
+        const up = (s.kind === "back" || s.kind === "floor") && st.slice(i + 1).find((x) => x.kind !== "floor" && !String(x.code).startsWith("F:"));
+        if (up) o.for = up.code;
         return o;
     }) };
 }

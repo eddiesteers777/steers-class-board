@@ -214,13 +214,17 @@ function homeCard() {
     wrap.append(hero);
 
     const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
-    [["work", "My work"], ["path", "My path"], ["stats", "My stats"]].forEach(([k, label]) => {
+    // My path shows only while the teacher sends steps (the server sends path: null otherwise)
+    const vtabs = [["work", "My work"]].concat(S.path ? [["path", "My path"]] : [], [["stats", "My stats"]]);
+    if (S.view === "path" && !S.path) S.view = "work";
+    if (vtabs.length === 3) views.classList.add("three");
+    vtabs.forEach(([k, label]) => {
         const b = btn("hb-view", label, () => { if (S.view !== k) { S.view = k; draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
         b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
     });
     wrap.append(views);
     if (S.view === "stats") { wrap.append(Me.meView(S.me, S.nm)); return finishHome(wrap); }
-    if (S.view === "path") { wrap.append(Hp.pathView(S.path, { open: openStep })); return finishHome(wrap); }
+    if (S.view === "path") { wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO })); return finishHome(wrap); }
 
     const todo = S.items.filter((x) => x.st !== "done"), done = S.items.filter((x) => x.st === "done");
     const tabs = el("div", "hb-tabs"); tabs.setAttribute("role", "tablist");
@@ -328,7 +332,7 @@ async function signOut() {
     draw();
 }
 async function start() {
-    if (DEMO) { const { demoHub } = await import("./hubDemo.js?v=1"); Object.assign(S, demoHub(), { step: "home", at: Date.now() }); draw(); return; }
+    if (DEMO) { const { demoHub } = await import("./hubDemo.js?v=1"); Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (new URLSearchParams(location.search).has("off")) S.path = null; draw(); return; }   // ?demo&off: a teacher who isn't sending steps
     if (!H.okLink(link)) { S.step = "bad"; draw(); return; }
     S.step = "load"; draw();
     if (saved.get()) { Hs.applyStyle(myStyle.get()); await loadWork(); return; }

@@ -406,7 +406,7 @@ body.hb-card-glass .hb-item .pbtn.ghost,body.hb-card-night .hb-item .pbtn.ghost{
 body.hb-card-glass .hb-codecard .pbtn.ghost,body.hb-card-night .hb-codecard .pbtn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}
 
 /* Dec 16 preview: "My path" (js/hubPath.js). The step to do now is amber; later steps wait, dimmer, with a lock line. */
-.hb-views{grid-template-columns:repeat(3,1fr)}
+.hb-views.three{grid-template-columns:repeat(3,1fr)}
 .hp{display:flex;flex-direction:column;gap:14px}
 .hp-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--on);padding:4px 2px}
 .hp-topic{width:48px;height:48px;border-radius:14px;background:var(--amber);color:var(--amber-ink);display:grid;place-items:center;flex:none}
@@ -438,6 +438,7 @@ body.hb-card-glass .hb-codecard .pbtn.ghost,body.hb-card-night .hb-codecard .pbt
 .hp-go{align-self:flex-start;min-height:48px;min-width:150px;margin-top:4px}
 .hp-lock{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:.92rem;font-weight:600}
 .hp-lock svg{width:16px;height:16px;flex:none}
+.hp-next{margin-top:6px;padding:10px 12px;border-radius:12px;background:rgba(14,165,233,.08);color:var(--ink,#0f2743)}
 .hp-done{background:rgba(255,255,255,.1);border:1px solid rgba(185,211,238,.3);border-radius:18px;padding:14px 16px;color:var(--on)}
 .hp-done h3{font-family:var(--display);font-size:1.05rem;color:#fff;margin-bottom:6px}
 .hp-done ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
