@@ -27,6 +27,7 @@
                                       path: their own steps (core.js cleanPath) or null when the teacher isn't sending them
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
        look  {s, lk}               -> { ok: true, lk }   their character (core.js cleanLookFor: unearned pieces reset)
+       arcade {s, runs, id}        -> { ok: true, xp, me }   the Arcade rounds kept since the last save (core.js arcadeApply)
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
@@ -198,6 +199,25 @@ export function makeHub(store, opts = {}) {
             });
             cache.delete(path);
             return { ok: true, lk };
+        },
+        /* Dec 16 (the Arcade): the rounds the page kept since the last save, all in one transaction on the period's
+           profiles document (kids[their key].xp and .ar only). core.js arcadeApply caps the XP per day. */
+        async arcade(d) {
+            const { x } = await sessionOf(d.s);
+            const runs = K.cleanRuns(d.runs);
+            if (!runs.length) no("invalid-argument", "Nothing to save.");
+            const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
+            if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
+            const out = await store.tx(path, (cur) => {
+                const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
+                const kid = was && typeof was === "object" ? was : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
+                const r = K.arcadeApply(kid, runs, day, d.id);
+                if (r.again) return { data: null, out: { xp: 0, kid } };
+                kids[key] = r.kid;
+                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid } };
+            });
+            cache.delete(path);
+            return { ok: true, xp: out.xp, me: K.slimKid(out.kid) };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));

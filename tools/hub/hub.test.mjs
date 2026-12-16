@@ -290,4 +290,62 @@ await fails(hub({ op: "look", s: sOut, lk: "s1" }), "unauthenticated");
 await fails(hub({ op: "look", lk: "s1" }), "unauthenticated");
 ok("a look needs a real sign-in and a look string; it only touches that student's own period");
 
+// ---- Arcade: XP only, 60 a day, one write per batch, nothing else changes ----
+const avaPre = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
+const run = (g, n, r, st, hi) => ({ g, n, r, st, hi });
+const a1 = await hub({ op: "arcade", s: sA, id: "batch01", runs: [run("golf", 9, 7, 5, 6)] });
+assert.equal(a1.ok, true); assert.equal(a1.xp, 35);
+let avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.xp, avaPre.xp + 35);
+assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, lb: "batch01", g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
+assert.deepEqual(Object.assign({}, avaA, { xp: avaPre.xp, ar: undefined }), Object.assign({}, avaPre, { ar: undefined }));
+assert.deepEqual(a1.me.ar, avaA.ar);
+assert.equal(a1.me.xp, avaA.xp);
+ok("Ava plays a round of Slope Golf: 7 right is 35 XP; only her XP and Arcade record change");
+
+const again1 = await hub({ op: "arcade", s: sA, id: "batch01", runs: [run("golf", 9, 7, 5, 6)] });
+assert.equal(again1.xp, 0); assert.equal(store.docs.get(profPath).kids["ava-r"].xp, avaPre.xp + 35);
+ok("the same batch sent twice (a retry after a dropped connection) counts once");
+
+const a2 = await hub({ op: "arcade", s: sA, id: "batch02", runs: [run("bridge", 9, 9, 9, 9), run("golf", 9, 2, 1, 3)] });
+assert.equal(a2.xp, 25);
+avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.xp, avaPre.xp + 60); assert.equal(avaA.ar.dx, 60);
+assert.deepEqual(avaA.ar.g.golf, { b: 5, hi: 6, n: 2, r: 9 });
+assert.deepEqual(avaA.ar.g.bridge, { b: 9, hi: 9, n: 1, r: 9 });
+const a3 = await hub({ op: "arcade", s: sA, id: "batch03", runs: [run("bridge", 9, 9, 9, 9)] });
+assert.equal(a3.xp, 0); avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.xp, avaPre.xp + 60); assert.equal(avaA.ar.g.bridge.n, 2);
+ok("Arcade XP stops at 60 a day; rounds and bests still count after that");
+
+clock += 864e5;
+const a4 = await hub({ op: "arcade", s: sA, id: "batch04", runs: [run("golf", 3, 3, 3, 3)] });
+assert.equal(a4.xp, 15); avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.ar.d, K.dayUTC(clock)); assert.equal(avaA.ar.dx, 15);
+ok("a new day starts a new 60");
+
+const cheat = await hub({ op: "arcade", s: sA, id: "batch05", runs: [run("golf", 9, 50, 40, 99), run("golf", 400, 400, 400, 400), run("pinball", 9, 9, 9, 9)] });
+assert.equal(cheat.xp, 45); avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.ar.dx, 60); assert.ok(avaA.ar.g.golf.b <= K.ARCADE.perRun && avaA.ar.g.golf.hi <= K.ARCADE.perRun);
+assert.equal(avaA.ar.g.pinball, undefined);
+clock -= 864e5;
+for (const bad of [[], [run("pinball", 9, 9, 9, 9)], "x", null, [run("golf", 0, 0, 0, 0)]]) await fails(hub({ op: "arcade", s: sA, id: "batch06", runs: bad }), "invalid-argument");
+await fails(hub({ op: "arcade", s: sOut, id: "batch07", runs: [run("golf", 9, 9, 9, 9)] }), "unauthenticated");
+await fails(hub({ op: "arcade", id: "batch08", runs: [run("golf", 9, 9, 9, 9)] }), "unauthenticated");
+assert.equal(store.docs.get("teacher/" + UID + "/profiles/5th"), undefined);
+ok("made-up rounds are trimmed to a real round and still stop at 60 a day; the Arcade needs a real sign-in and only touches that student's own period");
+
+import * as A from "../../js/arcadeCore.js";
+assert.equal(A.XP_RIGHT, K.ARCADE.xpRight); assert.equal(A.DAY_CAP, K.ARCADE.dayCap); assert.ok(A.ROUND <= K.ARCADE.perRun);
+const rr = A.rng(11);
+for (let i = 0; i < 300; i++) {
+    const h = A.golfHole(i % A.ROUND, rr), ans = A.golfAnswer(h);
+    assert.ok(A.golfIn(h, ans.rise, ans.run), JSON.stringify(h));
+    assert.ok(A.golfIn(h, ans.rise * 2, ans.run * 2) || ans.run * 2 > 11);
+    assert.ok(!A.golfIn(h, ans.rise + 1, ans.run));
+    const e = A.bridgeEq(i % A.ROUND, rr), x = e.x;
+    assert.ok(A.bridgeTry(e, x).ok, JSON.stringify(e)); assert.ok(!A.bridgeTry(e, x + 1).ok);
+}
+ok("every Slope Golf hole and Balance Bridge equation the Arcade makes has the answer it says");
+
 console.log("1.." + n);

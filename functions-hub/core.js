@@ -156,7 +156,7 @@ export function slimKid(k) {
     const out = { xp: num(k.xp), bank: num(k.bank), sp: num(k.sp), g: num(k.g, 1e5), ld: str(k.ld, 10), fx: num(k.fx), tr: num(k.tr),
         b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20)),
         best: { c: num(k.best && k.best.c), acc: num(k.best && k.best.acc, 1), st: num(k.best && k.best.st, 1e4) },
-        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {} };
+        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar) };
     Object.entries(k.t && typeof k.t === "object" ? k.t : {}).slice(0, 80).forEach(([key, t]) => {
         if (!t || typeof t !== "object") return;
         out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
@@ -258,4 +258,47 @@ export function cleanPath(raw, items) {
     const it = c ? (items || []).find((x) => x.code === c) : null;
     if (steps[0] && it) { steps[0].c = c; steps[0].st = it.st; if (typeof it.pct === "number") steps[0].pct = it.pct; }
     return { paused: false, steps, done };
+}
+
+/* ---------- the Arcade (Dec 16 2026; Eddie: "an arcade dashboard that are the math games" without "a tone of saves")
+   Solo games on the student's own Chromebook (js/arcadeCore.js, js/hubArcade.js). The page keeps each round's result
+   in the browser and sends them all in one call when the student leaves the Arcade (op arcade), so a student costs about
+   one to three saves a day. A round is { g, n, r, st, hi }: game, holes answered, right on the first try, best in a row,
+   holes finished. Right answers earn XP (never coins, so Vault Raid's shop is unchanged), at most ARCADE.dayCap a day
+   (the UTC day), so XP from a faked result stays small. Each batch carries an id; the same id twice is saved once. XP only opens character pieces; the Arcade never touches topic
+   locks (kid.t), so levels, badges, readiness and practice paths still come only from class. Stored on the student's
+   record as ar: { d: day, dx: XP that day, g: { <game>: { b: best in a row, hi: most holes, n: rounds, r: rights } } }. */
+export const ARCADE = { games: ["golf", "bridge"], xpRight: 5, dayCap: 60, perRun: 12, runsMax: 20 };
+export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
+const int = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
+export const okBatch = (s) => typeof s === "string" && /^[a-z0-9]{6,24}$/.test(s);
+export function cleanAr(a) {
+    const out = { d: "", dx: 0, g: {} };
+    if (!a || typeof a !== "object") return out;
+    out.d = typeof a.d === "string" && /^\d{4}-\d\d-\d\d$/.test(a.d) ? a.d : ""; out.dx = int(a.dx, ARCADE.dayCap);
+    if (okBatch(a.lb)) out.lb = a.lb;
+    ARCADE.games.forEach((g) => { const x = a.g && a.g[g]; if (x && typeof x === "object") out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) }; });
+    return out;
+}
+/** The rounds a page sent, made safe: known games only, rights never more than holes, at most runsMax rounds. */
+export function cleanRuns(runs) {
+    return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g)).map((x) => {
+        const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
+        return { g: x.g, n, r, st, hi };
+    }).filter((x) => x.n > 0);
+}
+/** Add the rounds to a student's record. Returns { kid, xp: added now, ar }. Never takes anything away. */
+export function arcadeApply(kidIn, runs, day, id) {
+    const kid = Object.assign({}, kidIn), ar = cleanAr(kid.ar);
+    if (okBatch(id) && kidIn && kidIn.ar && kidIn.ar.lb === id) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
+    if (ar.d !== day) { ar.d = day; ar.dx = 0; }
+    if (okBatch(id)) ar.lb = id;
+    let right = 0;
+    runs.forEach((x) => {
+        const g = ar.g[x.g] || (ar.g[x.g] = { b: 0, hi: 0, n: 0, r: 0 });
+        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r; right += x.r;
+    });
+    const xp = Math.max(0, Math.min(right * ARCADE.xpRight, ARCADE.dayCap - ar.dx));
+    ar.dx += xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
+    return { kid, xp, ar };
 }
