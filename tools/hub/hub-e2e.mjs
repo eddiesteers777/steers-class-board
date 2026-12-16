@@ -51,7 +51,7 @@ await ctx.route("https://us-central1-steers-class-board.cloudfunctions.net/hub",
 });
 const page = await ctx.newPage();
 const errs = []; page.on("pageerror", (e) => errs.push(e.message));
-const shot = async (name, el) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await (el ? page.locator(el) : page).screenshot({ path: path.join(SHOTS, name + ".png") }); };
+const shot = async (name, el) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await (el ? page.locator(el) : page).screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: !el && /stats/.test(name) }); };
 const keys = async (s) => { for (const d of s) await page.locator(".hb-key", { hasText: new RegExp("^" + d + "$") }).click(); };
 
 // the teacher's link for 1st period
@@ -100,6 +100,28 @@ assert.match(await page.locator(".hb-item").textContent(), /Score 50%/);
 await shot("4-done");
 ok("Done: the turned-in test with its released score");
 
+// My stats: her own Vault Raid / Fact Blitz record and her character
+assert.equal(await page.locator(".hb-hero .me-stage svg.bd").getAttribute("data-lk"), "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1");
+assert.deepEqual(await page.locator(".hb-pill").allTextContents(), ["Level 1", "340 XP", "150 coins"]);
+await page.locator(".hb-view", { hasText: "My stats" }).click();
+await page.waitForSelector(".me-tiles");
+const tiles = await page.locator(".me-tile b").allTextContents();
+assert.deepEqual(tiles, ["1", "340", "150", "9"]);
+assert.match(await page.locator(".me-next").textContent(), /Next lock/);
+assert.match(await page.locator(".me-blitz").textContent(), /Multiplication · 4 runs/);
+assert.equal(await page.locator(".me-chip").count(), 2);
+assert.equal(await page.locator(".me-locklist li.open").count(), 1);
+assert.equal(await page.locator(".me-badge.on").count(), 2);
+assert.ok(!/Cara|999/.test(await page.locator(".me").textContent()));
+await page.waitForTimeout(900);
+await shot("3b-my-stats");
+await page.locator(".me-chip", { hasText: "Division" }).click();
+assert.match(await page.locator(".me-setname").textContent(), /Division · 1 run/);
+await page.locator(".me-chip", { hasText: "Multiplication" }).click();
+ok("My stats: level, XP, coins, games, next lock, Fact Blitz per set, locks, badges, her character; nobody else's");
+await page.locator(".hb-view", { hasText: "My work" }).click();
+await page.waitForSelector(".hb-tabs");
+
 await page.locator(".hb-tab", { hasText: "To do" }).click();
 await page.route(BASE + "/do.html*", (r) => r.fulfill({ contentType: "text/html", body: "<p>do page</p>" }));
 await page.locator(".hb-item", { hasText: "Quiz: Functions" }).locator(".hb-open").click();
@@ -133,11 +155,19 @@ await page.waitForSelector("text=Make your code");
 await page.keyboard.type("1357"); await page.waitForSelector("text=Type your code again"); await page.keyboard.type("1357");
 await page.waitForSelector(".hb-home");
 assert.ok((await page.locator(".hb-item h2").allTextContents()).includes("Work on next"));
+assert.equal(await page.locator(".hb-pill").count(), 0);
+assert.equal(await page.locator(".hb-hero .me-stage svg.bd").count(), 1);
+await page.locator(".hb-view", { hasText: "My stats" }).click();
+await page.waitForSelector("text=Your stats start in class");
+await page.locator(".hb-view", { hasText: "My work" }).click();
 ok("the keyboard works too; Ben sees the assignment made just for him");
 
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(150);
 await shot("7-phone");
+await page.locator(".hb-view", { hasText: "My stats" }).click();
+await page.waitForTimeout(300);
+await shot("8-phone-stats-empty");
 assert.deepEqual(errs, []);
 ok("no page errors");
 

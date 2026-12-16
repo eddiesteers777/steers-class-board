@@ -37,4 +37,14 @@ export const seed = {
     "asg/222222/r/guestA": { pts: 1, of: 2, bx: 0, at: T },
     "asg/222222/p/guestB": { per: "1st", nm: "Ben L.", ni: 1, ans: { 0: { y: "1" } } },
     "access/other@school.org": { email: "other@school.org" },
+    // game stats (only the Remote writes these): Ava has played, Ben has not
+    ["teacher/" + UID + "/profiles/1st"]: { v: 1, per: "1st", kids: {
+        "ava-r": { nm: "Ava R.", xp: 340, bank: 180, sp: 30, g: 9, ld: "2026-12-14", fx: 12, tr: 4, b: ["lock1", "comeback"], best: { c: 410, acc: 0.92, st: 7 }, av: 3,
+            lk: "s2h3c4e1m1t1u2b2v0f0w3a1k1g0x1",
+            t: { "8.16": { l: "8.16 Slope from two points", a: 22, r: 15, h: "1101111011", d: 4, m: "2026-12-10", w: { "2026-12-07": [9, 12] } },
+                "8.17": { l: "8.17 Slope-intercept form", a: 9, r: 4, h: "101101011", d: 1, w: {} },
+                "8.13": { l: "8.13 Functions", a: 3, r: 1, h: "100", d: 1 } },
+            fl: { mul: { b: 31.5, n: 4, h: [{ i: "x1", d: "2026-11-30", p: 18, a: 0.9, c: 1, s: 120 }, { i: "x2", d: "2026-12-03", p: 24.5, a: 0.94, c: 0, s: 120 }, { i: "x3", d: "2026-12-08", p: 27, a: 0.95, c: 1, s: 120 }, { i: "x4", d: "2026-12-14", p: 31.5, a: 0.97, c: 1, s: 120 }] },
+                div: { b: 14, n: 1, h: [{ i: "y1", d: "2026-12-01", p: 14, a: 0.8, c: 1, s: 120 }] } } },
+        "cara-d": { nm: "Cara D.", xp: 999, bank: 999, g: 20, t: {} } } },
 };
