@@ -33,8 +33,8 @@ import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=4";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=12";
-import { createStudentPad } from "./studentPad.js?v=8";
-import * as W from "./padWork.js?v=3";
+import { createStudentPad } from "./studentPad.js?v=9";
+import * as W from "./padWork.js?v=4";
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
 import { calcBox } from "./stuCalc.js?v=2";
 import * as TT from "./testTools.js?v=1";   // Dec 15: multiplication chart and formula sheet
@@ -82,6 +82,7 @@ function padFor(key) {
     if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); IT.set(padKey, pad.items());
         if (ops.length > (sentN.get(padKey) || 0) && ST.A && ST.A.status === "open" && !(ST.me && ST.me.done && C.isTest(ST.A.type))) saveWork(padKey); }   // Dec 15: the question she leaves takes its unsaved work with it (no more saves every pause)
     padKey = key; const ops = WK.get(key);
+    pad.setPaper((ST.A && ST.A.opts && ST.A.opts.pap) || "grid", true);   // Dec 16: the teacher's starting paper (the student can pick another)
     if (ops) pad.load(ops, W.strokesAt(ops)); else pad.clear();
     const its = IT.get(key); if (its && its.length) pad.setItems(its);
     // Dec 11: work kept on this Chromebook that never reached her teacher (she left first) goes now

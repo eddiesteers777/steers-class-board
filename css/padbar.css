@@ -74,3 +74,24 @@
 @media (max-width:520px){.padzoom{right:6px}.padzoom .pbt{width:34px;height:34px}.padzoom .pbt.pbpct{width:40px;height:28px}}
 @media (prefers-reduced-motion:reduce){.pgbar{transition:none}}
 .padzoom.pzoff{display:none}
+
+/* Dec 16 (Eddie: "the entire background could become a graph"): the paper layer (js/padPaper.js) under the math tools
+   and the ink, and the Paper menu from the pen bar. On any paper but the grid the CSS grid steps aside. */
+.paperlayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none!important}
+.ppaper.ppk,.pgrow.ppk>.padstage{background-image:none}
+.padpaper{position:absolute;z-index:6;padding:10px 10px 8px;border-radius:18px;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));background-color:rgba(12,28,66,.9);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 18px 44px rgba(2,8,26,.38);animation:padpaperIn .2s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes padpaperIn{from{opacity:0;transform:scale(.96)}}
+.padpaper .ppttl{display:block;margin:0 4px 8px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(226,236,255,.8)}
+.pplist{display:grid;grid-template-columns:repeat(3,auto);gap:6px}
+.ppopt{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 6px 5px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ppopt canvas{display:block;border-radius:7px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.ppopt:hover{background:rgba(255,255,255,.12)}
+.ppopt[aria-checked="true"]{background:linear-gradient(180deg,rgba(140,200,255,.5),rgba(86,150,230,.32))}
+.ppopt[aria-checked="true"] canvas{box-shadow:0 0 0 2px #F2B33D}
+.ppopt:focus-visible{outline:2px solid #8CC8FF;outline-offset:2px}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.padpaper{background-color:rgba(12,28,66,.97)}}
+@media (max-width:520px){.ppopt canvas{width:64px!important;height:44px!important}}
+@media (prefers-reduced-motion:reduce){.padpaper{animation:none}}

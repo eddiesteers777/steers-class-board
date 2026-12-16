@@ -23,7 +23,8 @@ import * as V from "./vaultCore.js?v=79";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=9";
 import { STANDARDS } from "../data/standards.js?v=68";
 import qrcode from "./vendor/qrcode.js?v=1";
-import * as W from "./padWork.js?v=3";
+import * as W from "./padWork.js?v=4";
+import { drawPaper, PAPER_LABELS } from "./padPaper.js?v=1";
 import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (free)
 import * as St from "./asgStats.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
@@ -44,6 +45,10 @@ import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (
 import { mountPanel } from "./asgPanel.js?v=6";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import * as SK from "./sentKeep.js?v=1";   // Dec 14: what this page already sent, kept between visits (the daily save limit)
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
+/** Dec 16 (Eddie picked "Yes, plus a teacher default"): the paper students' work pads start on (opts.pap; the grid
+    when not set). Students can still change it. Added here so the shared assignCore.js stays as it is. */
+const padPaperOf = (o) => (o && W.PAPERS.includes(o.pap) ? o.pap : "grid");
+const pubDoc = (def, names, uid) => { const p = C.publicDoc(def, names, uid), k = padPaperOf(def && def.opts); if (p && p.opts && k !== "grid") p.opts.pap = k; return p; };
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -826,6 +831,8 @@ export async function mountAssign() {
         if (!C.isPaper(d) && !E.isExt(d)) st.append(pick("Calculator for students", C.CALCS, C.calcOf(o), (v) => { o.calc = v; }));
         // Dec 15 (Eddie): a formula sheet and a multiplication chart students can open, like the calculator
         if (!C.isPaper(d) && !E.isExt(d)) { const tr = el("div", "tlRow"); tr.append(pick("Formula sheet for students", C.REFS, C.refOf(o), (v) => { o.ref = v; }), pick("Multiplication chart", [{ v: "", label: "Students who need it" }, { v: "1", label: "Everyone" }], o.mult ? "1" : "", (v) => { o.mult = v === "1"; })); st.append(tr); }
+        // Dec 16 (Eddie): the paper students' work pads start on (they can still pick another from the pen bar)
+        if (!C.isPaper(d) && !E.isExt(d)) st.append(pick("Work pad paper (students can change it)", W.PAPERS.map((k) => ({ v: k, label: k === "grid" ? "Grid (as always)" : k === "graph" ? "Graph, four quadrants" : PAPER_LABELS[k] })), padPaperOf(o), (v) => { if (v === "grid") delete o.pap; else o.pap = v; }));
         // Dec 15 (Eddie): full screen on every assignment unless turned off here (js/fullGate.js)
         if (!C.isPaper(d) && !E.isExt(d)) st.append(chk("Students stay in full screen (a Chromebook covers the work if they leave until they tap back in; you see who left)", o.fs !== false, (v) => { o.fs = v; }));
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
@@ -1233,7 +1240,7 @@ export async function mountAssign() {
             const clean = JSON.parse(JSON.stringify(d));
             await store.save("asg/a_" + d.id, clean); D.defs.set(d.id, clean);
             await saveIndex(clean);
-            if (d.status !== "draft" && d.code) await rooms.save("asg/" + d.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
+            if (d.status !== "draft" && d.code) await rooms.save("asg/" + d.code, pubDoc(clean, namesFor(clean.periods, clean), user.uid));
             await shareSync(clean);   // Dec 15: an edit shows on the shared link too
             // Corrections, once assigned, are remembered on their test so the test's scores rise with them.
             // Dec 4 (Eddie: "Yes"): assigning corrections also closes the test, so nobody can still be taking it while the
@@ -2265,11 +2272,17 @@ export async function mountAssign() {
         // Dec 11: the student pad's paper can be wider than the screen (zoom out, move the page), so the replay is as wide
         // as the work goes (1000 = one screen across, up to 2000)
         let H = 600, Wd = 1000; ops.forEach((o) => { if (o.s) o.s.p.forEach((p) => { if (p[1] + 30 > H) H = p[1] + 30; if (p[0] + 30 > Wd) Wd = p[0] + 30; }); });
+        // Dec 16: work on a picked paper (graph, dots, lined…) shows that paper under the ink, as on the student's pad
+        const papered = ops.some((o) => o.g && o.g !== "grid");
+        if (papered) { if (Wd < 1000) Wd = 1000; if (H < 560) H = 560; }
         const cv = el("canvas", "asRpCv"); cv.width = Math.min(Math.ceil(Wd), 2000); cv.height = Math.min(Math.ceil(H), 2400); const x = cv.getContext("2d");
+        const ink = papered ? document.createElement("canvas") : cv; if (papered) { ink.width = cv.width; ink.height = cv.height; }
+        const ix = ink.getContext("2d");
         const paintAt = (n) => {
-            x.clearRect(0, 0, cv.width, cv.height); x.lineCap = x.lineJoin = "round";
-            W.strokesAt(ops, n).forEach((s2) => { x.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; x.globalAlpha = s2.h ? 0.35 : 1; drawInk(x, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });   // Dec 8: smooth ink, as on the student's pad
-            x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+            ix.clearRect(0, 0, ink.width, ink.height); ix.lineCap = ix.lineJoin = "round";
+            W.strokesAt(ops, n).forEach((s2) => { ix.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; ix.globalAlpha = s2.h ? 0.35 : 1; drawInk(ix, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });   // Dec 8: smooth ink, as on the student's pad
+            ix.globalCompositeOperation = "source-over"; ix.globalAlpha = 1;
+            if (papered) { x.fillStyle = "#FBFCFE"; x.fillRect(0, 0, cv.width, cv.height); const g = W.paperAt(ops, n); if (g !== "grid") drawPaper(x, g, cv.width, cv.height, true); x.drawImage(ink, 0, 0); }
         };
         let pos = 0, playing = false, speed = 1, last = 0, raf = 0;
         const bar = el("input"); bar.type = "range"; bar.min = 0; bar.max = String(Math.max(1, end)); bar.value = "0"; bar.setAttribute("aria-label", "Replay position");
@@ -2324,7 +2337,9 @@ export async function mountAssign() {
         const ink = document.createElement("canvas"); ink.width = w; ink.height = h; const g = ink.getContext("2d"); g.lineCap = g.lineJoin = "round"; g.translate(-x0, -y0);
         ss.forEach((s2) => { g.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; g.globalAlpha = s2.h ? 0.35 : 1; drawInk(g, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });
         const k = Math.min(1, 1000 / w), out = document.createElement("canvas"); out.width = Math.round(w * k); out.height = Math.round(h * k);
-        const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height); o.drawImage(ink, 0, 0, out.width, out.height);
+        const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height);
+        const pk = W.paperAt(ops); if (pk !== "grid") { o.save(); o.scale(k, k); o.translate(-x0, -y0); drawPaper(o, pk, 2000, 2400, true); o.restore(); }   // Dec 16: the paper the student picked
+        o.drawImage(ink, 0, 0, out.width, out.height);
         return out;
     }
     const workJpeg = (ops) => { const c = workCanvas(ops); return c ? c.toDataURL("image/jpeg", 0.8) : null; };
@@ -2406,7 +2421,7 @@ export async function mountAssign() {
             // Dec 10 (#10): each student's own doc first. Audit #4: before the save, so the "reached them" marks (fix.pv) are saved too
             if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); if (d.fixOf && D.defs.get(d.fixOf)) await entriesReady(D.defs.get(d.fixOf)); await privSend(d); }
             await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(d))); D.defs.set(d.id, d); await saveIndex(d);
-            if (d.code) await rooms.save("asg/" + d.code, C.publicDoc(d, namesFor(d.periods, d), user.uid));
+            if (d.code) await rooms.save("asg/" + d.code, pubDoc(d, namesFor(d.periods, d), user.uid));
             await shareSync(d);
             S.err = ""; syncSoon(d.id, true);
         } catch (e) { S.err = "Couldn't save (" + ((e && e.code) || "connection") + ")."; }
@@ -2456,7 +2471,7 @@ export async function mountAssign() {
         f.code = await freeCode();
         const clean = JSON.parse(JSON.stringify(f));
         await store.save("asg/a_" + f.id, clean); D.defs.set(f.id, clean); await saveIndex(clean);
-        await rooms.save("asg/" + f.code, C.publicDoc(clean, namesFor(clean.periods, clean), user.uid));
+        await rooms.save("asg/" + f.code, pubDoc(clean, namesFor(clean.periods, clean), user.uid));
         d.fixId = f.id; d.fixCode = f.code;
     }
     /** Corrections made ahead: give each student who turned in the test their own corrections (or "nothing to fix"). */
