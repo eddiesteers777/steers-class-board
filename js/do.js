@@ -273,7 +273,27 @@ function placeHdr() {
 function frame(extra) {
     const c = card("wide dfocus" + (extra ? " " + extra : "")), bar = el("div", "dfbar"), side = el("div", "dfside"), q = el("div", "dfq"), dock = el("div", "dfdock"), board = el("div", "dfboard");
     if (ST.foldQ) side.classList.add("folded");
-    side.append(q); c.append(bar, side, board, dock); return { c, bar, side, q, dock, board };
+    side.append(q); c.append(bar, side, board, dock); c.classList.add("dnb"); noteDrag(c, side); return { c, bar, side, q, dock, board };
+}
+/* Dec 16 (Eddie picked "Open Notebook"): on a Chromebook the problem card is a sticky note over the paper
+   (css/notebook.css). Drag it by its top line to see the paper under it; it stays where it was put until the page closes. */
+const wideNow = () => !window.matchMedia || matchMedia("(min-width:700px)").matches;
+function noteDrag(c, side) {
+    const put = () => { if (ST.noteAt && wideNow()) { side.style.left = ST.noteAt.x + "px"; side.style.top = ST.noteAt.y + "px"; } else { side.style.left = side.style.top = ""; } };
+    put();
+    side.addEventListener("pointerdown", (e) => {
+        if (!wideNow() || e.button || !e.target.closest(".dqhead") || e.target.closest("button,a,input,select,textarea")) return;
+        const r0 = side.getBoundingClientRect(), cr = c.getBoundingClientRect(), dx = e.clientX - r0.left, dy = e.clientY - r0.top;
+        let moved = false; try { side.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+        const move = (ev) => {
+            const x = Math.round(Math.max(4, Math.min(cr.width - r0.width - 4, ev.clientX - cr.left - dx))), y = Math.round(Math.max(60, Math.min(cr.height - 60, ev.clientY - cr.top - dy)));
+            if (!moved && Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) < 4) return;
+            moved = true; side.classList.add("dnbdrag"); ST.noteAt = { x, y }; put();
+        };
+        const up = () => { side.classList.remove("dnbdrag"); side.removeEventListener("pointermove", move); side.removeEventListener("pointerup", up); side.removeEventListener("pointercancel", up); };
+        side.addEventListener("pointermove", move); side.addEventListener("pointerup", up); side.addEventListener("pointercancel", up);
+        e.preventDefault();
+    });
 }
 /** The pad, as the board of the frame. prompt goes in the pad's corner tag. */
 function boardPad(f, prompt) { const p = padBox(prompt); p.classList.add("dfpad"); f.board.append(p); return p; }
@@ -460,7 +480,7 @@ function draw() {
     // The card slides in when the screen changes, not every time an answer is checked or saved.
     const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
-    document.body.classList.toggle("dfull", isFull()); placeHdr();
+    document.body.classList.toggle("dfull", isFull()); document.body.classList.toggle("dnbody", !!document.querySelector("#main .dnb")); placeHdr();
     if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q) box.restore(kept.s);
     drPos();
 }
