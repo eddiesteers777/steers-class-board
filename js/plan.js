@@ -7,23 +7,23 @@
    (dates, classes, topics, standards with their exact wording, quiz or test, roster COUNTS only, last week).
    ?demo keeps everything on this device. ?week=week6 opens a given week.
 ========================================== */
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
-import { MY_CLASSES } from "./myStandards.js?v=2";
+import { MY_CLASSES } from "./myStandards.js?v=3";
 import { toLoginIfSignedOut } from "./signedOut.js?v=1";
 import { SCHOOL_YEAR, addDays, today, weekday, mondayOf, isSchoolDay, eventsOn, nineWeeksOf, daysLeftInNineWeeks, short, parse } from "./schoolCal.js?v=59";
-import { timelineNext, lanesFor, unitOf } from "./timelineCore.js?v=3";
+import { timelineNext, lanesFor, unitOf } from "./timelineCore.js?v=5";
 import { watchPrivateWeeks, weekIdFor } from "./weeksLive.js?v=59";
 import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from "./planEvidence.js?v=4";
-import { openBankPicker, bankFor } from "./bankPick.js?v=6";
+import { openBankPicker, bankFor } from "./bankPick.js?v=7";
 import { rich } from "./weekSheets.js?v=69";
-import { loadStdBank } from "./stdBank.js?v=7";
+import { loadStdBank } from "./stdBank.js?v=9";
 import { bellWeek } from "./acapFormats.js?v=4";
 import { icon } from "./icons.js";
 const bellMsg = {};   // the last "Fill every day" result, per class
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=62");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=63");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

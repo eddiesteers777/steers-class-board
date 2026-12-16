@@ -15,7 +15,7 @@ import { trail } from "./signInTrail.js";
 import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=97";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=68";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=69";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=65";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=5";
@@ -24,12 +24,12 @@ import { newItem, geom } from "./mathTools.js?v=1";
 import { wbIcon } from "./wbIcons.js?v=4";
 import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=54";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=55";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=134";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=55";
-import { findItem, preloadFind } from "./findPanel.js?v=16";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=56";
+import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=3";
@@ -38,7 +38,7 @@ import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?
 import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=10";
-import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=20";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=21";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 
@@ -143,6 +143,9 @@ let saveFailedAt = 0;
 // Board and Remote open in the same browser hear each other's changes at once through this channel,
 // without waiting for the server. Firestore still saves every change for reloads and other devices.
 let wantWeek = "", lateWeek = "", autoWeekUntil = 0;   // a ?week= the Remote was opened with, or the saved board week, that has not loaded yet
+let relay = null;   // the backup link (js/boardRelay.js), used while the free daily save limit is used up
+const limitOn = () => !!(store && store.saveLimitHit && store.saveLimitHit());
+const LIMIT_STATUS = "Save limit used up for today. The board follows over the backup link.";
 let tabs = null, heard = { by: "", at: 0 };   // a failed save stays on screen a few seconds, even when the connection itself is fine
 let mode = "remote", signedIn = false, sig = "", writeState = null;
 /* The Board Builder (studio.html) runs the Remote with a builder rail: stickers can be moved there, panels snap to a
@@ -158,6 +161,7 @@ function writer(path) {
         d.by = PAGE; d.at = Date.now();
         if (path === "board/state") { seen(d); quickSave(d); }   // this tab shows its own change at once
         if (path === "board/state" && tabs) { try { tabs.postMessage(d); } catch (e) { /* the server copy still gets there */ } }
+        if (path === "board/state" && relay && limitOn()) relay.send(d);   // Dec 15: the daily save limit is used up, so the backup link carries it
         next = d; if (busy) return; busy = true;
         (async function () {
             while (next) { const x = next; next = null; try { await store.save(path, x); } catch (e) { saveFailedAt = Date.now(); setStatus("Could not save (" + ((e && e.code) || "connection") + "). The board did not change."); } }
@@ -169,7 +173,8 @@ function writer(path) {
 }
 function seen(d) { if (!d || !d.by || !d.at) return; shown = { by: d.by, at: +d.at || 0 }; if (presence) presence.saw(shown.by, shown.at); }
 function setStatus(t) {
-    const st = (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
+    if (t === "Connected" && limitOn()) t = LIMIT_STATUS;
+    const st = t === LIMIT_STATUS ? "wait" : (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
     // data-long: a message to read (not just "Connected" or the first "Connecting…"); a phone gives it its own row
     const s = $("status"); if (s) { s.textContent = t; s.dataset.state = st; s.dataset.long = st === "ok" || t.startsWith("Connecting") || t.startsWith("Syncing") ? "" : "1"; }
     // The board view hides the header, so a lost connection shows as a small pill in the corner instead.
@@ -1227,7 +1232,7 @@ function emptyNote() {
    Only walkthroughs the teacher has checked (walk.html, or "Looks right" here on the Remote) are ever shown on the board. */
 let walkMods = null, WALKITEMS = null, WALKOK = {}, WALKED = {}, walkIn = false, stepPlayer = null, stepFor = "", stepReady = false;
 function stepsLoad() {
-    if (!walkMods) walkMods = Promise.all([import("./walkBank.js?v=15"), import("./stepPlayer.js?v=6"), import("./walk.js?v=14")]).then(async ([wb, sp, wk]) => { WALKITEMS = await wb.loadWalkItems(); return { wb, sp, wk }; });
+    if (!walkMods) walkMods = Promise.all([import("./walkBank.js?v=16"), import("./stepPlayer.js?v=6"), import("./walk.js?v=14")]).then(async ([wb, sp, wk]) => { WALKITEMS = await wb.loadWalkItems(); return { wb, sp, wk }; });
     return walkMods;
 }
 /* Show Steps on a slide (Board Builder > Slides > Show Steps): the same player, inside the slide, one step per Next.
@@ -2216,7 +2221,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=71"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=72"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -2236,7 +2241,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=71").then((m) => {
+    import("./spotlight.js?v=72").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -2657,7 +2662,7 @@ export async function startApp(opts) {
     setFloatDefault((k, T) => { const p = toolApi.defaultPos(k); let n = 0; while (n < 8 && Object.keys(T.pos).some((o) => o !== k && Math.abs(T.pos[o].x - p.x) < 4 && Math.abs(T.pos[o].y - p.y) < 4)) { p.x = Math.min(80, p.x + 5); p.y = Math.min(70, p.y + 6); n++; } return p; });
     if (opts && Array.isArray(opts.weeks) && opts.weeks.length) WEEKS = opts.weeks;
     if (opts && Array.isArray(opts.periods) && opts.periods.length) PERIODS = opts.periods;
-    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=62");   // loads while the page sets up and draws
+    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=63");   // loads while the page sets up and draws
     const guest = mode === "sub";
     mountGames({ S, header, store: () => store, writer, now, beep: () => snd.cue("done"), unlockSound, rosters: () => ROSTERS, redraw: () => { sig = ""; render(); }, mode: () => mode, signedIn: () => signedIn });
     // Dec 1: no forced rebuild here. The game screen's own signature (liveSig) says when it changed, so a busy game
@@ -2855,6 +2860,22 @@ export async function startApp(opts) {
         } catch (e) { tabs = null; }
     }
     writeState = writer("board/state");
+    // Dec 15 (Eddie: "why remote is not working"): the free daily save limit ran out, and the board stopped following.
+    // Every board and Remote listens on the backup link; changes go over it only while the limit is used up.
+    if (!guest && !tvView && !studio && !(opts && opts.store)) {
+        const fromRelay = (d, tries = 0) => {
+            if (!d || d.by === PAGE) return;
+            if (!synced) { if (tries < 40) setTimeout(() => fromRelay(d, tries + 1), 500); return; }   // wait for the first board state
+            const at = +d.at || 0; if (at <= shown.at || at <= heard.at) return;   // an old copy (yesterday's, or one already shown)
+            heard = { by: d.by, at }; applyState(d); render(); seen(d); quickSave(d);
+        };
+        import("./boardRelay.js?v=1").then((m) => m.startRelay(user.uid, PAGE, fromRelay)).then((r) => { relay = r; if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
+        window.addEventListener("anchor:savelimit", (ev) => {
+            const on = !!(ev.detail && ev.detail.on);
+            if (on && relay && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S)));   // send where the board is now
+            const s = $("status"); if (s && (on ? s.textContent === "Connected" : s.textContent === LIMIT_STATUS)) setStatus("Connected");
+        });
+    }
     // Dec 2 (Eddie): the Remote showed plain slides while the board showed the whiteboard, because the Remote was still on
     // the version from before that morning's update. Every board, Remote and linked screen now reloads itself onto the live
     // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
@@ -2882,8 +2903,8 @@ export async function startApp(opts) {
     if (!studio) import("./cardsBoard.js?v=1").then((m) => m.mountCardsBoard(store, $("stage"))).catch(() => {});
     store.watch("rosters/all", (snap) => { const p = (snap.exists && snap.data && snap.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k].map((n) => String(n).slice(0, 60)); }); renderLayer(); }, () => {});
     if (!guest) {
-        store.watch("walk/ok", (snap) => { if (snap.pending) return; import("./walkBank.js?v=15").then((wb) => { WALKOK = wb.cleanOk(snap.exists ? snap.data : null); walkIn = true; if (synced && ["steps", "deck", "canvas"].includes(S.screen)) render(); if (synced && FIND_KEYS.some((k) => S.tools.on[k])) { layerSig = ""; renderLayer(); } }); }, () => { walkIn = true; });
-        store.watch("walk/edits", (snap) => { if (snap.pending) return; import("./walkBank.js?v=15").then((wb) => { WALKED = wb.cleanEdits(snap.exists ? snap.data : null); if (synced && ["steps", "deck", "canvas"].includes(S.screen)) { sig = ""; render(); } }); }, () => {});
+        store.watch("walk/ok", (snap) => { if (snap.pending) return; import("./walkBank.js?v=16").then((wb) => { WALKOK = wb.cleanOk(snap.exists ? snap.data : null); walkIn = true; if (synced && ["steps", "deck", "canvas"].includes(S.screen)) render(); if (synced && FIND_KEYS.some((k) => S.tools.on[k])) { layerSig = ""; renderLayer(); } }); }, () => { walkIn = true; });
+        store.watch("walk/edits", (snap) => { if (snap.pending) return; import("./walkBank.js?v=16").then((wb) => { WALKED = wb.cleanEdits(snap.exists ? snap.data : null); if (synced && ["steps", "deck", "canvas"].includes(S.screen)) { sig = ""; render(); } }); }, () => {});
     } else walkIn = true;
     if (!guest) store.watch("seats/chart", (snap) => { if (snap.pending) return; SEATS = cleanChart(snap.exists ? snap.data : null); seatsIn = true; if (synced && S.screen === "seats") render(); }, () => { seatsIn = true; });
     else seatsIn = true;

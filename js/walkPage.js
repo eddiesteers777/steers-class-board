@@ -5,14 +5,14 @@
    words (teacher/{uid}/walk/edits), or send it to the board's Show Steps screen through the Remote.
    The math lines are never typed in by hand: they come from js/walk.js, which checks every line before showing it.
 ========================================== */
-import { STANDARDS } from "../data/standards.js?v=60";
-import { inClass, LEVELS } from "./stdBank.js?v=7";
-import { loadWalkItems, walkOf, withEdits, cleanOk, cleanEdits } from "./walkBank.js?v=15";
+import { STANDARDS } from "../data/standards.js?v=68";
+import { inClass, LEVELS } from "./stdBank.js?v=9";
+import { loadWalkItems, walkOf, withEdits, cleanOk, cleanEdits } from "./walkBank.js?v=16";
 import { createStepPlayer, drawDT } from "./stepPlayer.js?v=6";
 import { keyDT } from "./walk.js?v=14";
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=62");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=63");
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

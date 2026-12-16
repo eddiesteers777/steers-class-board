@@ -30,7 +30,7 @@ export async function refreshAbout(store, uid, inputs) {
     try {
         if (!store || !store.rooms || !uid) return 0;
         const [{ IS_CALERA }, T, { STANDARDS }, api, cal] = await Promise.all([
-            import("./myStandards.js?v=2"), import("./timelineCore.js?v=4"), import("../data/standards.js?v=61"), import("./stdContent.js?v=2"), import("./schoolCal.js?v=59"),
+            import("./myStandards.js?v=3"), import("./timelineCore.js?v=5"), import("../data/standards.js?v=68"), import("./stdContent.js?v=2"), import("./schoolCal.js?v=59"),
         ]);
         const inp = inputs || (await aboutInputs(store, uid));
         const savedCls = (inp.saved && inp.saved.classes) || {};
