@@ -44,8 +44,10 @@ const ERRORS = {
 const ID_RE = /^[A-Za-z0-9_-]{11}$/, LIST_RE = /^[A-Za-z0-9_-]{10,64}$/;
 /** A YouTube link, a video ID or a playlist link -> { id, list }, or null. */
 export function parseYt(text) {
-    const s = String(text || "").trim();
+    let s = String(text || "").trim();
     if (!s) return null;
+    // Dec 16: a paste can carry words around the link ("Check this out https://youtu.be/…"); use the link itself
+    if (/\s/.test(s)) { const w = s.split(/\s+/).find((x) => /youtu\.?be|youtube(-nocookie)?\.com/i.test(x)); if (!w) return null; s = w.replace(/^[<("']+|[>)"',.!?]+$/g, ""); }
     if (ID_RE.test(s)) return { id: s, list: "" };
     let u;
     try { u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s); } catch (e) { return null; }
@@ -202,6 +204,13 @@ export function mountYt(A) {
     find.append(fi, fb);
     find.onsubmit = (e) => { e.preventDefault(); go(fi.value); };
     fi.addEventListener("focus", () => { if (fi.value) fi.select(); });   // a paste replaces the last search words
+    // Dec 16 (Eddie: a pasted link "doesn't pop up anything"): a pasted YouTube link plays at once, with no Enter or
+    // search button needed. Typing never starts a video by itself (a typed word can look like a video ID).
+    fi.addEventListener("input", (e) => {
+        if (e.inputType && !/^insertFrom(Paste|Drop)|^insertReplacementText$/.test(e.inputType)) return;
+        const v = fi.value; if (!/youtu\.?be|youtube(-nocookie)?\.com/i.test(v)) return;
+        if (parseYt(v)) go(v);
+    });
     const quick = el("div", "ytquick"); quick.setAttribute("role", "group"); quick.setAttribute("aria-label", "Quick searches");
     QUICK.forEach(([label, q]) => { const b = el("button", "ytchip", label); b.type = "button"; b.onclick = () => { fi.value = label + " instrumental"; search(q); }; quick.appendChild(b); });
     const msg = el("p", "ytmsg"); msg.setAttribute("role", "status");
