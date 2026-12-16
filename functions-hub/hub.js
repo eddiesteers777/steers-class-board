@@ -1,0 +1,206 @@
+/* ==========================================
+   Anchor Board — Student hub, what each call does. index.js hands it the database; the tests hand it a pretend one
+   (tools/hub/hub-server.test.mjs), so every path here is tested without Firebase.
+
+   Server-only documents (firestore.rules ends in "allow read, write: if false", so no page can read or write these):
+     hubLinks/{link}         one period's link: { uid, per, cls, at }
+     hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }
+   Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
+   panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
+     hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
+                             setAt, lastAt, resetAt }. Nothing else about the student.
+     hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
+                             the session itself; only its hash is stored, so this collection can't be used to sign in.
+   Read only: teacher/{uid}/rosters/all (names), teacher/{uid}/asg/index (the list), asg/{code} (the assignment's
+   public doc), asg/{code}/p (each student's entry, found by period and name), asg/{code}/r/{entry} (a released score).
+========================================== */
+import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
+import * as K from "./core.js";
+
+export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
+const no = (code, msg) => { throw new HubError(code, msg); };
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+const SESSION_DAYS = 30, MAX_ASG = 40;
+const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+export const hashCode = (code, salt) => scryptSync(code, salt, 32, SCRYPT).toString("hex");
+function codeMatches(code, k) {
+    if (!k || typeof k.h !== "string" || typeof k.s !== "string") return false;
+    const a = Buffer.from(hashCode(code, k.s), "hex"), b = Buffer.from(k.h, "hex");
+    return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * store: { get(path), set(path, data), merge(path, data), del(path), query(collection, [[field, value]...]),
+ *          tx(path, fn(current) => ({ data, out })) }   data null = leave the document as it is
+ * opts:  { now(), approved(token) }
+ */
+export function makeHub(store, opts = {}) {
+    const now = opts.now || Date.now;
+    const cache = new Map();
+    async function cached(path, ms) {
+        const c = cache.get(path), t = now();
+        if (c && t - c.at < ms) return c.data;
+        const data = await store.get(path); cache.set(path, { at: t, data });
+        if (cache.size > 500) cache.clear();
+        return data;
+    }
+
+    async function linkOf(k) {
+        if (!K.okLink(k)) no("invalid-argument", "This link isn't right. Open the link from your class page again.");
+        const l = await store.get("hubLinks/" + k);
+        if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) no("not-found", "This link was turned off. Ask your teacher for the new one.");
+        return l;
+    }
+    async function namesOf(uid, per) {
+        const r = await cached("teacher/" + uid + "/rosters/all", 60e3);
+        return K.rosterNames(r && r.periods, per);
+    }
+    async function onRoster(l, nm) {
+        if (!K.okName(nm)) no("invalid-argument", "Pick your name.");
+        const names = await namesOf(l.uid, l.per);
+        if (!names.includes(nm)) no("not-found", "That name isn't on the class list now. Pick your name again.");
+    }
+    const kidPath = (uid, per, nm) => "hubKids/" + K.kidDocId(uid, per, nm);
+
+    async function newSession(l, nm, gen) {
+        const s = randomBytes(24).toString("base64url"), t = now();
+        await store.set("hubSess/" + sha(s), { uid: l.uid, per: l.per, cls: l.cls || "", nm, kid: K.kidDocId(l.uid, l.per, nm), gen: gen || 0, exp: t + SESSION_DAYS * 864e5, at: t });
+        return s;
+    }
+    async function sessionOf(s) {
+        if (!K.okSess(s)) no("unauthenticated", "Sign in again.");
+        const id = "hubSess/" + sha(s), x = await store.get(id);
+        if (!x || !(+x.exp > now())) { if (x) await store.del(id); no("unauthenticated", "Sign in again."); }
+        const k = await store.get("hubKids/" + x.kid);
+        if (!k || !k.h || (k.gen || 0) !== (x.gen || 0)) { await store.del(id); no("unauthenticated", "Your teacher reset your code. Sign in again."); }
+        return { id, x, k };
+    }
+
+    /** Every open assignment this student is on, with how far they got. */
+    async function workOf(uid, per, nm) {
+        const ix = await cached("teacher/" + uid + "/asg/index", 15e3);
+        const list = K.openFor(ix && ix.list, per).slice(-MAX_ASG);
+        const rows = await Promise.all(list.map(async (m) => {
+            const code = String(m.code), pub = await cached("asg/" + code, 20e3);
+            if (!pub || pub.status !== "open" || !K.onList(pub, per, nm)) return null;
+            const best = K.bestEntry(await store.query("asg/" + code + "/p", [["per", per], ["nm", nm]]));
+            const t = pub.type || m.type;
+            const res = best && best.data.done === true && (t === "quiz" || t === "test") ? await store.get("asg/" + code + "/r/" + best.id) : null;
+            return K.itemFor(m, pub, best, res);
+        }));
+        return K.sortItems(rows.filter(Boolean));
+    }
+
+    async function teacherOf(auth) {
+        const tok = auth && auth.token;
+        if (!auth || !tok || (tok.firebase && tok.firebase.sign_in_provider === "anonymous")) no("permission-denied", "Teacher sign-in needed.");
+        if (!opts.approved || !(await opts.approved(tok))) no("permission-denied", "This account isn't on the Anchor Board early access list yet.");
+        if (!K.okUid(auth.uid)) no("permission-denied", "Teacher sign-in needed.");
+        return auth.uid;
+    }
+    async function saveLinks(uid, links) {
+        await store.set("hubTeach/" + uid, { links, at: now() });
+        await store.set("teacher/" + uid + "/settings/hubLinks", { links, at: now() });
+    }
+    async function makeLink(uid, per, cls) {
+        const k = randomBytes(18).toString("base64url");
+        await store.set("hubLinks/" + k, { uid, per, cls: K.okCls(cls) ? cls : "", at: now() });
+        return k;
+    }
+
+    const OPS = {
+        /* ---------- the student's page ---------- */
+        async names(d) {
+            const l = await linkOf(d.k);
+            return { per: l.per, cls: l.cls || "", uid: l.uid, names: await namesOf(l.uid, l.per) };
+        },
+        async who(d) {
+            const l = await linkOf(d.k); await onRoster(l, d.nm);
+            const k = await store.get(kidPath(l.uid, l.per, d.nm)), t = now();
+            if (k && k.h && K.lockedNow(k, t)) return { state: "locked", msg: K.lockWords(k.lock, t) };
+            return { state: k && k.h ? "code" : "new" };
+        },
+        async enter(d) {
+            const l = await linkOf(d.k); await onRoster(l, d.nm);
+            if (!K.okCode(d.code)) no("invalid-argument", "Your code is 4 numbers.");
+            const t = now(), path = kidPath(l.uid, l.per, d.nm);
+            const out = await store.tx(path, (k) => {
+                const base = Object.assign({ uid: l.uid, per: l.per, nm: d.nm, gen: 0 }, k || {});
+                if (!k || !k.h) {   // first time: make the code
+                    if (d.again == null) return { data: null, out: { need: "new" } };
+                    if (K.weakCode(d.code)) return { data: null, out: { bad: "weak" } };
+                    if (d.again !== d.code) return { data: null, out: { bad: "match" } };
+                    const s = randomBytes(16).toString("hex");
+                    return { data: Object.assign(base, { h: hashCode(d.code, s), s, fails: 0, failAt: 0, lock: 0, setAt: t, lastAt: t }), out: { ok: 1, gen: base.gen, made: 1 } };
+                }
+                if (K.lockedNow(k, t)) return { data: null, out: { locked: K.lockWords(k.lock, t) } };
+                if (codeMatches(d.code, k)) return { data: Object.assign(base, { fails: 0, failAt: 0, lock: 0, lastAt: t }), out: { ok: 1, gen: base.gen } };
+                const fails = K.failsNow(k, t) + 1, lock = K.lockAfter(fails, t);
+                return { data: Object.assign(base, { fails, failAt: t, lock }), out: lock ? { locked: K.lockWords(lock, t) } : { bad: "wrong", left: K.LOCK_AT - (fails % K.LOCK_AT) } };
+            });
+            if (!out.ok) return out;
+            return { s: await newSession(l, d.nm, out.gen), nm: d.nm, per: l.per, cls: l.cls || "", uid: l.uid, made: !!out.made };
+        },
+        async work(d) {
+            const { x, k } = await sessionOf(d.s), t = now();
+            if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items: await workOf(x.uid, x.per, x.nm) };
+        },
+        async out(d) {
+            if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
+            return { ok: 1 };
+        },
+
+        /* ---------- the teacher's Student codes page ---------- */
+        async tLinks(d, auth) {
+            const uid = await teacherOf(auth);
+            const pers = (Array.isArray(d.pers) ? d.pers : []).filter((p) => Array.isArray(p) && K.okPer(p[0])).slice(0, 12);
+            const me = (await store.get("hubTeach/" + uid)) || {}, links = Object.assign({}, me.links || {});
+            let grew = false;
+            for (const [per, cls] of pers) {
+                const k = links[per], l = K.okLink(k) ? await store.get("hubLinks/" + k) : null;
+                if (l && l.uid === uid && l.per === per) { if (K.okCls(cls) && l.cls !== cls) await store.merge("hubLinks/" + k, { cls }); continue; }
+                links[per] = await makeLink(uid, per, cls); grew = true;
+            }
+            if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
+            return { links };
+        },
+        async tNew(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
+            const me = (await store.get("hubTeach/" + uid)) || {}, links = Object.assign({}, me.links || {}), old = links[d.per];
+            if (K.okLink(old)) { const l = await store.get("hubLinks/" + old); if (l && l.uid === uid) await store.del("hubLinks/" + old); }
+            links[d.per] = await makeLink(uid, d.per, d.cls);
+            await saveLinks(uid, links);
+            return { links };
+        },
+        async tKids(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
+            const names = await namesOf(uid, d.per), t = now(), by = new Map();
+            (await store.query("hubKids", [["uid", uid], ["per", d.per]])).forEach((r) => by.set(r.data.nm, r.data));
+            return { per: d.per, kids: names.map((nm) => { const k = by.get(nm) || null;
+                return { nm, set: !!(k && k.h), setAt: (k && k.setAt) || 0, lastAt: (k && k.lastAt) || 0, resetAt: (k && k.resetAt) || 0,
+                    fails: k ? K.failsNow(k, t) : 0, lock: k && K.lockedNow(k, t) ? k.lock : 0 }; }) };
+        },
+        async tReset(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
+            if (!(await namesOf(uid, d.per)).includes(d.nm)) no("not-found", "That name isn't on the roster.");
+            const t = now();
+            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t }, out: 1 }));
+            return { ok: 1 };
+        },
+        async tWork(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
+            return { nm: d.nm, per: d.per, items: await workOf(uid, d.per, d.nm) };
+        },
+    };
+
+    return async function handle(data, auth) {
+        const d = data && typeof data === "object" ? data : {}, op = OPS[d.op];
+        if (typeof d.op !== "string" || !Object.prototype.hasOwnProperty.call(OPS, d.op)) no("invalid-argument", "Unknown request.");
+        return op(d, auth || null);
+    };
+}

@@ -1,0 +1,152 @@
+/* ==========================================
+   Anchor Board — Student hub, the rules (no database, no Firebase: tests run these with plain node).
+
+   One link per period (hub.html#<link token>, posted on Schoology). A student taps their name and types their own
+   4-digit code; the first time, they make the code (typed twice). The code is checked here on the server, kept only
+   as a salted scrypt hash, and nobody can read it (not the teacher either). 5 wrong tries locks that name for 15
+   minutes, 10 for an hour, 15 until the teacher resets it. The teacher's Student codes page resets a code.
+
+   Names here must match the rest of the site exactly:
+   - shortNames is js/vaultCore.js shortNames (the "Ava R." names on every assignment),
+   - kidKey / perKey are js/profileCore.js kidKey / perKey,
+   - practiceDone follows js/assignCore.js skillState (no answer key here: it trusts each try's right/wrong mark,
+     which is what the student's own page showed them).
+   tools/hub/hub.test.mjs checks each copy against the site's own file.
+========================================== */
+
+/* ---------- names and keys ---------- */
+export function shortNames(list) {
+    const parts = (list || []).map((full) => {
+        const s = String(full || "").replace(/\s+/g, " ").trim();
+        if (s.includes(",")) { const [l, f] = s.split(",").map((x) => x.trim()); return [(f || "").split(" ")[0] || l, l]; }
+        const p = s.split(" "); return [p[0], p.length > 1 ? p[p.length - 1] : ""];
+    });
+    const make = (f, l, n) => (l && l !== f ? f + " " + l.slice(0, n).replace(/^./, (c) => c.toUpperCase()) + "." : f);
+    const len = parts.map(() => 1);
+    for (let round = 0; round < 6; round++) {
+        const names = parts.map(([f, l], i) => make(f, l, len[i]).toLowerCase()), seen = new Map();
+        names.forEach((n, i) => { if (!seen.has(n)) seen.set(n, []); seen.get(n).push(i); });
+        let clash = false;
+        seen.forEach((ix) => { if (ix.length > 1) ix.forEach((i) => { if (len[i] < (parts[i][1] || "").length) { len[i]++; clash = true; } }); });
+        if (!clash) break;
+    }
+    const out = parts.map(([f, l], i) => make(f, l, len[i]).slice(0, 24)), count = new Map();
+    return out.map((n) => { const k = n.toLowerCase(), c = (count.get(k) || 0) + 1; count.set(k, c); return c > 1 ? n + " " + c : n; });
+}
+export const normName = (s) => String(s || "").toLowerCase().replace(/[.]/g, "").replace(/\s+/g, " ").trim();
+export const kidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+export const perKey = (per) => String(per || "").trim().replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 20) || "class";
+/** The server-only document for one student's code. */
+export const kidDocId = (uid, per, nm) => uid + "_" + perKey(per) + "_" + kidKey(nm);
+/** A period's roster as the short names students tap (blanks dropped, the same order as the roster). */
+export const rosterNames = (rosters, per) => shortNames(((rosters || {})[per] || []).filter((x) => typeof x === "string" && x.trim()));
+
+/* ---------- checks on what the page sends ---------- */
+export const okUid = (s) => typeof s === "string" && /^[A-Za-z0-9]{10,64}$/.test(s);
+export const okLink = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{20,48}$/.test(s);
+export const okSess = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{30,60}$/.test(s);
+export const okPer = (s) => typeof s === "string" && s.length > 0 && s.length <= 12 && /^[\w .-]+$/.test(s);
+export const okCls = (s) => typeof s === "string" && s.length > 0 && s.length <= 20 && /^[\w .-]+$/.test(s);
+export const okName = (s) => typeof s === "string" && s.length > 0 && s.length <= 30;
+export const okCode = (s) => typeof s === "string" && /^\d{4}$/.test(s);
+
+/** Codes too easy to guess: one digit four times (0000) or a straight run (1234, 4321, 0123, 9876). */
+export function weakCode(s) {
+    if (!okCode(s)) return true;
+    const d = s.split("").map(Number);
+    if (d.every((x) => x === d[0])) return true;
+    const up = d.every((x, i) => i === 0 || x === d[i - 1] + 1), down = d.every((x, i) => i === 0 || x === d[i - 1] - 1);
+    return up || down;
+}
+
+/* ---------- wrong tries ---------- */
+export const LOCK_AT = 5;
+export const LOCKS = [[15, 0], [10, 60 * 60e3], [5, 15 * 60e3]];   // [fails reached, lock time]; 0 = until the teacher resets
+/** After `fails` wrong tries in a row: when the name unlocks (ms since 1970), -1 for "until the teacher resets", 0 for not locked. */
+export function lockAfter(fails, now) {
+    if (fails < LOCK_AT || fails % LOCK_AT !== 0 && fails < LOCKS[0][0]) return 0;
+    for (const [n, ms] of LOCKS) if (fails >= n) return ms ? now + ms : -1;
+    return 0;
+}
+/** Wrong tries more than a day apart start over (a typo once a week never locks anyone), unless the name is already
+    locked until the teacher resets it. */
+export const FAIL_FORGET = 24 * 3600e3;
+export const failsNow = (k, now) => (!k ? 0 : k.lock === -1 ? +k.fails || 0 : (+k.failAt || 0) && now - k.failAt > FAIL_FORGET ? 0 : +k.fails || 0);
+/** Is this name locked right now? */
+export const lockedNow = (k, now) => !!k && (k.lock === -1 || (+k.lock || 0) > now);
+/** What the student is told: "Try again in 12 minutes" or "Ask your teacher to reset your code". */
+export function lockWords(lock, now) {
+    if (lock === -1) return "Too many wrong tries. Ask your teacher to reset your code.";
+    const m = Math.max(1, Math.ceil((lock - now) / 60e3));
+    return "Too many wrong tries. Try again in " + (m >= 60 ? Math.round(m / 60) + (Math.round(m / 60) === 1 ? " hour" : " hours") : m + (m === 1 ? " minute" : " minutes")) + ".";
+}
+
+/* ---------- one student's work ---------- */
+export const TYPE_WORD = { practice: "Practice", quiz: "Quiz", test: "Test", fix: "Test corrections" };
+const isTest = (t) => t === "quiz" || t === "test";
+const PENALTIES = [0, 0.25, 0.5, 0.75, 1, 2, 3, 4, 5];
+
+/** The assignments the index lists for this period that a student could open (open, with a code, on the site). */
+export function openFor(index, per) {
+    return (index || []).filter((m) => m && m.status === "open" && /^[1-9]\d{5}$/.test(String(m.code || "")) && !m.ext && !m.del && !m.arch
+        && Array.isArray(m.periods) && m.periods.map(String).includes(per));
+}
+/** Is this student on the assignment's own list for the period (one-student and group assignments list only some)? */
+export const onList = (pub, per, nm) => !!pub && Array.isArray((pub.names || {})[per]) && pub.names[per].includes(nm);
+
+/** How much of a practice is complete (0 to 1), the same rule as the teacher's Complete column (assignCore skillState):
+    each skill counts up to its Required, a capped skill counts in full. */
+export function practiceDone(pub, lg) {
+    const o = Object.assign({ need: 4, tries: 2, cap: 0, penalty: 0 }, (pub && pub.opts) || {}), pen = PENALTIES.includes(+o.penalty) ? +o.penalty : 0;
+    const skills = (pub && pub.skills) || []; let w = 0, c = 0;
+    skills.forEach((sk, k) => {
+        const need = (sk && sk.need) || o.need || 4, runs = [];
+        (lg || []).filter((x) => x && +x.k === k).forEach((x) => {
+            let r = runs[runs.length - 1];
+            if (!r || r.ended || r.i !== +x.i) { r = { i: +x.i, tries: 0, ok: false, viewed: false, ended: false }; runs.push(r); }
+            if (+x.o === 3) { r.viewed = true; r.ended = true; return; }
+            r.tries++;
+            const item = +x.i >= 0 && +x.i < 1e6 ? ((sk && sk.pool) || [])[+x.i] : null;
+            const tries = item && item.ch && item.ch.length >= 2 ? 1 : Math.max(1, +o.tries || 2);
+            if (+x.o === 1) { r.ok = true; r.ended = true; } else if (r.tries >= tries) r.ended = true;
+        });
+        let score = 0, high = 0;
+        runs.forEach((r) => { if (!r.ended) return; if (r.ok) score += 1; else if (!r.viewed) score = Math.max(0, score - pen); if (score > high) high = score; });
+        const cur = runs.length && !runs[runs.length - 1].ended, mastered = high >= need, capped = !mastered && o.cap > 0 && runs.length >= o.cap && !cur;
+        const wt = +(sk && sk.w) || 1; w += wt; c += wt * (capped ? 1 : Math.min(high, need) / need);
+    });
+    return w ? c / w : 0;
+}
+/** Of a student's entries on one assignment (one per Chromebook), the one that counts: turned in, then most work. */
+export function bestEntry(entries) {
+    const work = (e) => (Array.isArray(e.lg) ? e.lg.length : 0) + Object.keys(e.ans || {}).length;
+    return (entries || []).slice().sort((a, b) => (b.data.done === true) - (a.data.done === true) || work(b.data) - work(a.data) || (+b.data.at || 0) - (+a.data.at || 0))[0] || null;
+}
+/** A released quiz or test result (asg/{code}/r/{entry}) as a fraction, or null. */
+export function resultPct(r) {
+    if (!r || typeof r !== "object") return null;
+    if (typeof r.fix === "number" && isFinite(r.fix)) return Math.max(0, Math.min(1, r.fix));
+    if (!(+r.of > 0) || !isFinite(+r.pts)) return null;
+    return Math.max(0, Math.min(1, (+r.pts + (+r.bx || 0)) / +r.of));
+}
+/** One line on the student's list. st: "new" (not started), "go" (started), "done" (turned in or mastered). */
+export function itemFor(m, pub, entry, res) {
+    const type = pub.type || m.type || "practice", d = entry ? entry.data : null;
+    const out = { code: String(m.code), t: String(pub.title || m.title || "Assignment").slice(0, 80), ty: TYPE_WORD[type] || "Assignment", type, due: +(pub.due0 || pub.due) || 0, st: "new", lock: !!pub.lock && +pub.due > 0 ? +pub.due : 0 };
+    if (!d) return out;
+    if (type === "practice") {
+        const p = practiceDone(pub, d.lg); out.pct = Math.round(p * 100) / 100;
+        out.st = p >= 1 ? "done" : (d.lg || []).length ? "go" : "new";
+        return out;
+    }
+    const n = Object.keys(d.ans || {}).filter((k) => /^\d+$/.test(k)).length;
+    if (d.done === true) { out.st = "done"; if (+d.sub) out.sub = +d.sub; const g = isTest(type) ? resultPct(res) : null; if (g != null) out.g = Math.round(g * 1000) / 1000; return out; }
+    if (n || (d.lg || []).length) { out.st = "go"; if (isTest(type)) { out.n = n; out.of = ((pub.skills || []).filter((s) => !(s && s.bx)).length) || 0; } }
+    return out;
+}
+/** The list in the order the page shows it: to do (due soonest first, no date last), then done (latest first). */
+export function sortItems(items) {
+    const todo = items.filter((x) => x.st !== "done").sort((a, b) => (a.due || 9e15) - (b.due || 9e15) || a.t.localeCompare(b.t));
+    const done = items.filter((x) => x.st === "done").sort((a, b) => (b.sub || b.due || 0) - (a.sub || a.due || 0) || a.t.localeCompare(b.t));
+    return todo.concat(done);
+}
