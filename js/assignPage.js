@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=47";
+import * as C from "./assignCore.js?v=48";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=27";
@@ -108,6 +108,8 @@ export async function mountAssign() {
     const saveFolders = (list) => { D.folders = list; draw(); return store.save("asg/folders", { list, at: Date.now() }).catch(() => { S.err = "Couldn't save the folder. Try again."; draw(); }); };
 
     if (demo) await seedDemo(store, rooms);
+    // Dec 16 (student data safety): once, take the names off codes that were closed before names left closed codes (js/namesSweep.js)
+    if (!demo) setTimeout(() => { import("./namesSweep.js?v=1").then((m) => m.sweepOnce(rooms)).catch(() => {}); }, 4000);
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
     let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
     store.watch("asg/tview", (s) => { if (s.pending) return; D.tview = (s.exists && s.data) || { c: {} }; if (S.tvOpen) soon(); syncTV(); }, () => { D.tview = { c: {} }; });   // Dec 15: teacher view links

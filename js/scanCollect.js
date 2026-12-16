@@ -173,7 +173,8 @@ export function mountScans(ctx) {
         draw();
     }
     async function setStatus(x, st) {
-        try { await rooms.save("scan/" + x.code, { status: st }, true); x.status = st; await saveList(); }
+        // Dec 16 (student data safety): the name list is on the public doc only while the scan is open
+        try { await rooms.save("scan/" + x.code, { status: st, names: { [x.per]: st === "open" ? ctx.roster(x.per) : [] } }, true); x.status = st; await saveList(); }
         catch (e) { S.err = "Couldn't change it (" + errOf(e) + ")."; }
         draw();
     }
@@ -207,7 +208,7 @@ export function mountScans(ctx) {
         S.busy = "file"; S.err = ""; draw();
         const say = (t) => { S.fileNote = t; const n = document.getElementById("scNote"); if (n) n.textContent = t; };
         try {
-            if (x.status === "open") { await rooms.save("scan/" + x.code, { status: "closed" }, true); x.status = "closed"; await saveList(); }
+            if (x.status === "open") { await rooms.save("scan/" + x.code, { status: "closed", names: { [x.per]: [] } }, true); x.status = "closed"; await saveList(); }
             const ents = [...(await currentEntries(x.code)).entries()].filter(([, e]) => e.n > 0);
             const set = await ctx.fileInto({ title: x.title, period: x.per, date: x.date, kind: x.kind || "graded" });
             let k = 0;

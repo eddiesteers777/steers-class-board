@@ -230,7 +230,10 @@ function logo() {
     return w;
 }
 function drawPer() {
-    const c = card("wide"); c.append(el("h1", null, ST.F.title || "Fact Blitz"), el("p", "plead", "Tap your class period."));
+    const c = card("wide"); c.append(el("h1", null, ST.F.title || "Fact Blitz"));
+    // Dec 16: a closed check no longer carries its name list (student data safety), so say it is closed instead of an empty list
+    if (ST.F.status !== "open" && !periods().length) { c.append(el("p", "plead", "Your teacher closed this one. Ask your teacher if you still need to do it.")); errLine(c); return; }
+    c.append(el("p", "plead", "Tap your class period."));
     const g = el("div", "pnames"); periods().forEach((p) => g.append(btn("pname", p + " period", () => { ST.per = p; ST.step = "name"; draw(); }))); c.append(g); errLine(c);
 }
 function drawName() {
