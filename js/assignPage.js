@@ -153,7 +153,7 @@ export async function mountAssign() {
     }
     /** Keep the fingerprints: in the page's first 2 minutes, 2 seconds after a send (what opening the page sent is kept
         before a quick refresh); after that once in 30 seconds at most (so it adds little); and when the page goes to the background. */
-    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), Date.now() - sentT0 < 120000 ? 2000 : 30000)); }
+    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), Date.now() - sentT0 < 120000 ? 2000 : 180000)); }   // Dec 16: 30 s → 3 min after the first 2 minutes (a save each time); leaving the page still keeps them
     function sentFlush(id) {
         clearTimeout(sentT.get(id)); sentT.delete(id);
         sentReady(id).then(() => {
@@ -2679,7 +2679,11 @@ export async function mountAssign() {
        copy again after each 5-second lull, about 12 saves a minute for a whole test. Those copies now go at most once a
        minute while answers come in (the last change always goes). Results, corrections and notes to students still go
        right away, and a tap here (close, Count it, a hand-set score) still sends at once. */
-    const COPY_GAP = 60000, copyAt = new Map(), copyT = new Map();
+    /* Dec 16 (Eddie: 6,800 saves by 8:41 AM on exam day 2): once a minute was still about 3 to 5 saves a minute for each
+       open quiz or test with students working, all class long. Nothing in class reads these copies live (this page draws
+       results from the students' entries), so they now go at most once every 5 minutes; close, Count it, a hand-set
+       score and leaving the page still send at once. */
+    const COPY_GAP = 300000, copyAt = new Map(), copyT = new Map();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") [...copyT.keys()].forEach((id) => { clearTimeout(copyT.get(id)); copyT.delete(id); syncNow(id, true); }); });
     /** Dec 5: Results shown on a timer. Writes each student's result once it is due (and again if it changes, like a
         "Count it" or a correction), and sets a timer for a release after the due time. Only while this page is open. */
