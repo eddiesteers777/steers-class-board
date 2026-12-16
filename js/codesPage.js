@@ -19,6 +19,7 @@ const ICON = {
     open: '<path d="M14 3h7v7M21 3l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>',
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
     lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    unlock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/>',
     ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     next: '<path d="m9 6 6 6-6 6"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -135,7 +136,7 @@ export async function mountCodes(opts = {}) {
             ul.append(li);
         });
         c.append(ul);
-        c.append(el("p", "cdHelp", "Reset clears a code and any lock, and signs that student out on every Chromebook. Next time they make a new code. Nobody can see a code, you included."));
+        c.append(el("p", "cdHelp", "Unlock lets a locked student try their same code again right away. Reset clears the code and signs that student out on every Chromebook, and next time they make a new code. Nobody can see a code, you included."));
         return c;
     }
     function resetBtn(k) {
@@ -146,7 +147,17 @@ export async function mountCodes(opts = {}) {
             w.append(btn("btn danger sm", "Reset " + k.nm, () => doReset(k.nm)), btn("btn ghost sm", "Cancel", () => { S.sure = ""; draw(); drawKid(); }));
             return w;
         }
-        return iconBtn("btn ghost sm cdReset", "reset", S.busy === key ? "Resetting…" : "Reset code", () => { S.sure = key; draw(); drawKid(); });
+        const reset = iconBtn("btn ghost sm cdReset", "reset", S.busy === key ? "Resetting…" : "Reset code", () => { S.sure = key; draw(); drawKid(); });
+        if (!k.lock || !k.set) return reset;
+        const w = el("span", "cdActs");
+        w.append(iconBtn("btn go sm cdUnlock", "unlock", S.busy === key + "|u" ? "Unlocking…" : "Unlock", () => doUnlock(k.nm)), reset);
+        return w;
+    }
+    async function doUnlock(nm) {
+        const key = S.period + "|" + nm; S.sure = ""; S.busy = key + "|u"; draw(); drawKid();
+        try { await call({ op: "tUnlock", per: S.period, nm }); await loadKids(); }
+        catch (e) { S.err = why(e); }
+        S.busy = ""; draw(); drawKid();
     }
     async function doReset(nm) {
         const key = S.period + "|" + nm; S.sure = ""; S.busy = key; draw(); drawKid();
@@ -189,4 +200,6 @@ export async function mountCodes(opts = {}) {
 
     draw();
     loadLinks(); loadKids();
+    // During class a student can lock themselves out while this page is open: look again every 20 seconds.
+    setInterval(() => { if (!document.hidden && !S.busy && !S.sure && !S.err) loadKids(); }, 20e3);
 }

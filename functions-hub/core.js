@@ -3,8 +3,10 @@
 
    One link per period (hub.html#<link token>, posted on Schoology). A student taps their name and types their own
    4-digit code; the first time, they make the code (typed twice). The code is checked here on the server, kept only
-   as a salted scrypt hash, and nobody can read it (not the teacher either). 5 wrong tries locks that name for 15
-   minutes, 10 for an hour, 15 until the teacher resets it. The teacher's Student codes page resets a code.
+   as a salted scrypt hash, and nobody can read it (not the teacher either). 5 wrong tries locks that name for 1
+   minute, 10 for 5 minutes, 15 for 15 minutes, 20 until the teacher resets it (a classmate guessing gets at most 20
+   tries in a day; a kid who mistypes waits a minute, not a period). The teacher's Student codes page unlocks a name
+   (keeps the code) or resets a code.
 
    Names here must match the rest of the site exactly:
    - shortNames is js/vaultCore.js shortNames (the "Ava R." names on every assignment),
@@ -61,7 +63,7 @@ export function weakCode(s) {
 
 /* ---------- wrong tries ---------- */
 export const LOCK_AT = 5;
-export const LOCKS = [[15, 0], [10, 60 * 60e3], [5, 15 * 60e3]];   // [fails reached, lock time]; 0 = until the teacher resets
+export const LOCKS = [[20, 0], [15, 15 * 60e3], [10, 5 * 60e3], [5, 60e3]];   // [fails reached, lock time]; 0 = until the teacher resets
 /** After `fails` wrong tries in a row: when the name unlocks (ms since 1970), -1 for "until the teacher resets", 0 for not locked. */
 export function lockAfter(fails, now) {
     if (fails < LOCK_AT || fails % LOCK_AT !== 0 && fails < LOCKS[0][0]) return 0;

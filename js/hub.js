@@ -51,7 +51,7 @@ const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || 
     set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: sign in each visit */ } },
     drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
 
-const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null };
+const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. */
 async function call(data) {
@@ -104,7 +104,7 @@ async function pickName(nm) {
     if (S.busy) return; S.busy = true; S.nm = nm; S.msg = ""; S.typed = ""; S.first = ""; S.lockMsg = "";
     try {
         const r = await call({ op: "who", k: link, nm });
-        S.mode = r.state === "new" ? "new" : r.state === "locked" ? "locked" : "code"; S.lockMsg = r.msg || "";
+        S.mode = r.state === "new" ? "new" : r.state === "locked" ? "locked" : "code"; S.lockMsg = r.msg || ""; S.until = +r.until || 0;
         S.step = "code";
     } catch (e) { S.msg = e.message; if (e.code === "not-found") await loadNames(); }
     S.busy = false; draw();
@@ -117,7 +117,11 @@ function codeCard() {
     c.append(back);
     if (S.mode === "locked") {
         const ic = el("div", "hb-lockic"); ic.append(svg("lock"));
-        c.append(ic, el("h1", null, S.nm), el("p", "plead hb-lockmsg", S.lockMsg));
+        const forever = S.until === -1;
+        c.append(ic, el("h1", null, S.nm), el("p", "plead hb-lockmsg", forever || !S.until ? S.lockMsg : lockLeft()));
+        c.append(el("p", "hb-help hb-lockhelp", forever ? "Your teacher can reset it on their Codes page." : "Your teacher can unlock it right away on their Codes page."));
+        c.append(btn("pbtn ghost hb-lockagain", "Check again", () => pickName(S.nm)));
+        lockTick();
         return c;
     }
     const making = S.mode === "new", again = making && S.first;
@@ -135,6 +139,21 @@ function codeCard() {
     if (!making) c.append(el("p", "hb-help", "Forgot it? Ask your teacher to reset it."));
     S.shake = false;
     return c;
+}
+/** "Too many wrong tries. Try again in 0:47." counting down; when it reaches 0 the page asks again by itself. */
+function lockLeft() {
+    const sec = Math.max(0, Math.ceil((S.until - Date.now()) / 1000));
+    return "Too many wrong tries. Try again in " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") + ".";
+}
+let lockTimer = 0;
+function lockTick() {
+    clearInterval(lockTimer);
+    if (!(S.until > 0)) return;
+    lockTimer = setInterval(() => {
+        if (S.step !== "code" || S.mode !== "locked") { clearInterval(lockTimer); return; }
+        const m = document.querySelector(".hb-lockmsg"); if (m) m.textContent = lockLeft();
+        if (Date.now() >= S.until) { clearInterval(lockTimer); pickName(S.nm); }
+    }, 1000);
 }
 const key = (d) => { const b = btn("hb-key", d, () => typeKey(d)); b.disabled = S.busy; return b; };
 function typeKey(k) {
@@ -158,7 +177,7 @@ async function sendCode() {
         S.busy = false;
         if (r.s) { saved.set({ s: r.s, nm: r.nm, at: Date.now() }); S.uid = r.uid; S.cls = r.cls; S.per = r.per; S.typed = ""; S.first = ""; S.made = !!r.made; await loadWork(); return; }
         if (r.need === "new") { S.mode = "new"; S.first = ""; S.typed = ""; S.msg = "Make your code first."; }
-        else if (r.locked) { S.mode = "locked"; S.lockMsg = r.locked; }
+        else if (r.locked) { S.mode = "locked"; S.lockMsg = r.locked; S.until = +r.until || 0; }
         else if (r.bad === "weak") { S.first = ""; S.typed = ""; S.msg = "That one is too easy to guess. Pick another."; S.shake = true; }
         else if (r.bad === "match") { S.first = ""; S.typed = ""; S.msg = "Those didn't match. Make your code again."; S.shake = true; }
         else if (r.bad === "wrong") { S.typed = ""; S.msg = "That code isn't right. " + r.left + (r.left === 1 ? " try" : " tries") + " left before a short lock."; S.shake = true; }

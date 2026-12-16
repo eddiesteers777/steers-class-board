@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import { makeHub } from "../../functions-hub/hub.js";
 import { fakeStore, UID, seed, T } from "./fixture.mjs";
+import * as K from "../../functions-hub/core.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const SHOTS = process.argv[2] || "";
@@ -208,9 +209,15 @@ for (let i = 0; i < 4; i++) { await keys("1111"); await page.waitForSelector("te
 assert.match(await page.locator(".hb-msg").textContent(), /1 try left/);
 await keys("1111");
 await page.waitForSelector(".hb-lockmsg");
-assert.match(await page.locator(".hb-lockmsg").textContent(), /15 minutes/);
+assert.match(await page.locator(".hb-lockmsg").textContent(), /Try again in (1:00|0:[0-5]\d)\./);
+assert.match(await page.locator(".hb-lockhelp").textContent(), /unlock it right away/);
+const t1 = await page.locator(".hb-lockmsg").textContent(); await page.waitForTimeout(2100);
+assert.notEqual(await page.locator(".hb-lockmsg").textContent(), t1);
 await shot("6-locked", ".hb-codecard");
-ok("Not you? signs out; wrong codes count down, and the 5th locks the name for 15 minutes");
+await store.tx("hubKids/" + K.kidDocId(UID, "1st", "Ava R."), (k) => ({ data: Object.assign({}, k, { fails: 0, failAt: 0, lock: 0 }) }));   // the teacher taps Unlock
+await page.locator(".hb-lockagain").click();
+await page.waitForSelector("text=Type your 4-number code");
+ok("Not you? signs out; wrong codes count down, the 5th locks the name for a 1 minute countdown, and Check again lets her in once the teacher unlocks it");
 
 await page.locator(".hb-back").click();
 await page.locator(".pname", { hasText: "Ben L." }).click();

@@ -400,3 +400,7 @@ body.hb-card-night .me-next{background:#0E1D45}
 :is(body.hb-card-glass,body.hb-card-night) .me-unlocks li svg,:is(body.hb-card-glass,body.hb-card-night) .me-best svg{color:#C9B5FF}
 body.hb-card-glass .hb-item .pbtn.ghost,body.hb-card-night .hb-item .pbtn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}
 @media (prefers-reduced-motion:reduce){.hs-panel,body.hs-open .hb-main{transition:none}}
+/* locked: help line and Check again (Dec 16) */
+.hb-lockhelp{margin-top:6px}
+.hb-lockagain{display:block;margin:14px auto 0}
+body.hb-card-glass .hb-codecard .pbtn.ghost,body.hb-card-night .hb-codecard .pbtn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}

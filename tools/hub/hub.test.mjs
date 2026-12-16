@@ -39,8 +39,9 @@ ok("practice progress is the same as js/assignCore.js practiceScore");
 ["1357", "2580", "0412", "9021", "1123"].forEach((c) => assert.equal(K.weakCode(c), false, c));
 ok("weak codes are refused, others are fine");
 const T = 1_800_000_000_000;
-assert.equal(K.lockAfter(4, T), 0); assert.equal(K.lockAfter(5, T), T + 15 * 60e3); assert.equal(K.lockAfter(6, T), 0);
-assert.equal(K.lockAfter(10, T), T + 3600e3); assert.equal(K.lockAfter(14, T), 0); assert.equal(K.lockAfter(15, T), -1); assert.equal(K.lockAfter(16, T), -1);
+assert.equal(K.lockAfter(4, T), 0); assert.equal(K.lockAfter(5, T), T + 60e3); assert.equal(K.lockAfter(6, T), 0);
+assert.equal(K.lockAfter(10, T), T + 5 * 60e3); assert.equal(K.lockAfter(14, T), 0); assert.equal(K.lockAfter(15, T), T + 15 * 60e3);
+assert.equal(K.lockAfter(19, T), 0); assert.equal(K.lockAfter(20, T), -1); assert.equal(K.lockAfter(21, T), -1);
 assert.equal(K.failsNow({ fails: 3, failAt: T - 25 * 3600e3 }, T), 0); assert.equal(K.failsNow({ fails: 3, failAt: T - 3600e3 }, T), 3);
 assert.equal(K.failsNow({ fails: 15, failAt: T - 90 * 864e5, lock: -1 }, T), 15);
 assert.match(K.lockWords(T + 15 * 60e3, T), /15 minutes/); assert.match(K.lockWords(T + 3600e3, T), /1 hour/); assert.match(K.lockWords(-1, T), /reset/);
@@ -104,17 +105,18 @@ ok("Ben sees his one-student assignment, a test in progress (1 of 2) and no scor
 /* ---------- wrong tries and lockout ---------- */
 for (let i = 1; i <= 4; i++) assert.deepEqual(await hub({ op: "enter", k: link, nm: "Ava R.", code: "1111" }), { bad: "wrong", left: 5 - i });
 const lk = await hub({ op: "enter", k: link, nm: "Ava R.", code: "1111" });
-assert.match(lk.locked, /15 minutes/);
+assert.match(lk.locked, /1 minute\./); assert.equal(lk.until, clock + 60e3);
 assert.match((await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580" })).locked, /Try again/);
-assert.equal((await hub({ op: "who", k: link, nm: "Ava R." })).state, "locked");
-clock += 16 * 60e3;
+const wl = await hub({ op: "who", k: link, nm: "Ava R." });
+assert.equal(wl.state, "locked"); assert.equal(wl.until, clock + 60e3);
+clock += 61e3;
 const again = await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580" });
 assert.ok(again.s && !again.made);
 assert.equal(store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ava R.")).fails, 0);
-ok("5 wrong tries lock her name for 15 minutes (even the right code waits); the right code after that clears it");
-for (let i = 0; i <= 15; i++) { await hub({ op: "enter", k: link, nm: "Cara D.", code: i ? "1111" : "9021", again: i ? undefined : "9021" }); if (i % 5 === 0) clock += 2 * 3600e3; }
+ok("5 wrong tries lock her name for 1 minute (even the right code waits); the right code after that clears it");
+for (let i = 0; i <= 20; i++) { await hub({ op: "enter", k: link, nm: "Cara D.", code: i ? "1111" : "9021", again: i ? undefined : "9021" }); if (i % 5 === 0) clock += 2 * 3600e3; }
 assert.match((await hub({ op: "enter", k: link, nm: "Cara D.", code: "9021" })).locked, /Ask your teacher/);
-ok("15 wrong tries in a day lock the name until the teacher resets it");
+ok("20 wrong tries in a day lock the name until the teacher resets it");
 
 /* ---------- the teacher's page ---------- */
 const TK = await hub({ op: "tKids", per: "1st" }, teacher);
@@ -124,6 +126,15 @@ assert.ok(!JSON.stringify(TK).match(/"h"|"s":/));
 ok("the teacher sees who has a code, when they last came and who is locked, never the code");
 const TW = await hub({ op: "tWork", per: "1st", nm: "Ava R." }, teacher);
 assert.deepEqual(TW.items.map((x) => x.code), ["111111", "222222"]);
+for (let i = 1; i <= 5; i++) await hub({ op: "enter", k: link, nm: "Ben L.", code: "1111" });
+assert.equal((await hub({ op: "who", k: link, nm: "Ben L." })).state, "locked");
+await hub({ op: "tUnlock", per: "1st", nm: "Ben L." }, teacher);
+assert.deepEqual(await hub({ op: "who", k: link, nm: "Ben L." }), { state: "code" });
+assert.equal(store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ben L.")).fails, 0);
+assert.ok((await hub({ op: "enter", k: link, nm: "Ben L.", code: "1357" })).s);
+await fails(hub({ op: "tUnlock", per: "1st", nm: "Nobody" }, teacher), "not-found");
+await fails(hub({ op: "tUnlock", per: "1st", nm: "Ben L." }, null), "permission-denied");
+ok("Unlock lets Ben try again right away and keeps his code");
 await hub({ op: "tReset", per: "1st", nm: "Cara D." }, teacher);
 assert.deepEqual(await hub({ op: "who", k: link, nm: "Cara D." }), { state: "new" });
 assert.ok((await hub({ op: "enter", k: link, nm: "Cara D.", code: "8642", again: "8642" })).s);
