@@ -91,6 +91,14 @@ await shot("9-profile", "#kid");
 await page.locator("#kid .cdX").click();
 ok("tapping a student opens their profile: code, last visit and their open work");
 
+await shot("10-locked-row", ".cdKids");
+await rows.nth(1).locator(".cdUnlock").click();
+await page.waitForFunction(() => /Code made/.test(document.querySelectorAll(".cdRow")[1].textContent));
+assert.equal(await rows.nth(1).locator(".cdUnlock").count(), 0);
+assert.deepEqual(await hub({ op: "who", k: link, nm: "Ben L." }), { state: "code" });
+assert.ok((await hub({ op: "enter", k: link, nm: "Ben L.", code: "1357" })).s);
+ok("Unlock (one tap) lets Ben back in with his same code");
+
 await rows.nth(1).locator(".cdReset").click();
 await page.locator(".cdRow .btn.danger", { hasText: "Reset Ben L." }).click();
 await page.waitForFunction(() => /No code yet/.test(document.querySelectorAll(".cdRow")[1].textContent));

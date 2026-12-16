@@ -19,13 +19,14 @@
    Requests ({ op, ... }):
      Student's page (no sign-in; a session from enter):
        names {k}                   -> { per, cls, uid, names }
-       who   {k, nm}               -> { state: "new" | "code" | "locked", msg? }
-       enter {k, nm, code, again?} -> { s, nm, per, cls, uid, made } or { need } / { bad, left? } / { locked }
+       who   {k, nm}               -> { state: "new" | "code" | "locked", msg?, until? }   until: when the lock ends (ms), -1 = until the teacher
+       enter {k, nm, code, again?} -> { s, nm, per, cls, uid, made } or { need } / { bad, left? } / { locked, until }
        work  {s}                   -> { nm, per, cls, uid, items, me, style }   style: their saved look or null
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
-       tLinks {pers}, tNew {per, cls}, tKids {per}, tReset {per, nm}, tWork {per, nm}
+       tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}
+       tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
@@ -135,7 +136,7 @@ export function makeHub(store, opts = {}) {
         async who(d) {
             const l = await linkOf(d.k); await onRoster(l, d.nm);
             const k = await store.get(kidPath(l.uid, l.per, d.nm)), t = now();
-            if (k && k.h && K.lockedNow(k, t)) return { state: "locked", msg: K.lockWords(k.lock, t) };
+            if (k && k.h && K.lockedNow(k, t)) return { state: "locked", msg: K.lockWords(k.lock, t), until: k.lock };
             return { state: k && k.h ? "code" : "new" };
         },
         async enter(d) {
@@ -151,10 +152,10 @@ export function makeHub(store, opts = {}) {
                     const s = randomBytes(16).toString("hex");
                     return { data: Object.assign(base, { h: hashCode(d.code, s), s, fails: 0, failAt: 0, lock: 0, setAt: t, lastAt: t }), out: { ok: 1, gen: base.gen, made: 1 } };
                 }
-                if (K.lockedNow(k, t)) return { data: null, out: { locked: K.lockWords(k.lock, t) } };
+                if (K.lockedNow(k, t)) return { data: null, out: { locked: K.lockWords(k.lock, t), until: k.lock } };
                 if (codeMatches(d.code, k)) return { data: Object.assign(base, { fails: 0, failAt: 0, lock: 0, lastAt: t }), out: { ok: 1, gen: base.gen } };
                 const fails = K.failsNow(k, t) + 1, lock = K.lockAfter(fails, t);
-                return { data: Object.assign(base, { fails, failAt: t, lock }), out: lock ? { locked: K.lockWords(lock, t) } : { bad: "wrong", left: K.LOCK_AT - (fails % K.LOCK_AT) } };
+                return { data: Object.assign(base, { fails, failAt: t, lock }), out: lock ? { locked: K.lockWords(lock, t), until: lock } : { bad: "wrong", left: K.LOCK_AT - (fails % K.LOCK_AT) } };
             });
             if (!out.ok) return out;
             return { s: await newSession(l, d.nm, out.gen), nm: d.nm, per: l.per, cls: l.cls || "", uid: l.uid, made: !!out.made };
@@ -208,6 +209,13 @@ export function makeHub(store, opts = {}) {
             return { per: d.per, kids: names.map((nm) => { const k = by.get(nm) || null;
                 return { nm, set: !!(k && k.h), setAt: (k && k.setAt) || 0, lastAt: (k && k.lastAt) || 0, resetAt: (k && k.resetAt) || 0,
                     fails: k ? K.failsNow(k, t) : 0, lock: k && K.lockedNow(k, t) ? k.lock : 0 }; }) };
+        },
+        async tUnlock(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
+            if (!(await namesOf(uid, d.per)).includes(d.nm)) no("not-found", "That name isn't on the roster.");
+            await store.tx(kidPath(uid, d.per, d.nm), (k) => (k && k.h ? { data: Object.assign({}, k, { fails: 0, failAt: 0, lock: 0, unlockAt: now() }) } : { data: null }));
+            return { ok: 1 };
         },
         async tReset(d, auth) {
             const uid = await teacherOf(auth);

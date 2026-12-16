@@ -7,8 +7,8 @@
 .cdUrl{background:var(--c-bg);border:1.5px dashed var(--c-line);border-radius:12px;padding:10px 14px;overflow:hidden}
 .cdUrl code{font-size:.95rem;font-weight:600;color:var(--c-ink);word-break:break-all}
 .cdBtns{display:flex;gap:10px;flex-wrap:wrap}
-.cdBtns .btn,.cdReset,.cdKidBtns .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
-.cdBtns svg,.cdReset svg,.cdSt svg,.cdX svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cdBtns .btn,.cdReset,.cdUnlock,.cdKidBtns .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.cdBtns svg,.cdReset svg,.cdUnlock svg,.cdSt svg,.cdX svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .cdBtns a[aria-disabled="true"]{opacity:.45;pointer-events:none}
 .cdLinkNew{all:unset;cursor:pointer;align-self:flex-start;color:var(--c-mute);font-size:.88rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .cdLinkNew:hover{color:var(--c-ink)}
@@ -69,3 +69,8 @@
 }
 html[data-mode="dark"] .cdRow.locked,html[data-mode="dark"] .cdSure,html[data-mode="dark"] .cdErr{background:rgba(180,35,42,.14);color:#FFD9D5}
 .cdKid .cdHelp{margin:14px 20px 20px}
+/* Unlock beside Reset code on a locked student (Dec 16) */
+.cdActs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cdRow.locked{flex-wrap:wrap}
+.cdRow.locked .cdActs{flex:1 0 100%;justify-content:flex-end}
+@media (max-width:520px){.cdRow{flex-wrap:wrap}.cdWho{flex:1 0 100%}.cdRow>.cdReset{margin-left:auto}.cdList{grid-template-columns:1fr}}
