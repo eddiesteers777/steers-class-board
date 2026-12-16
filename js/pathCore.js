@@ -97,3 +97,16 @@ export function boardSummary(paths) {
     const list = [...paths.values()].filter(Boolean);
     return { students: list.length, withSteps: list.filter((p) => p.steps.length).length, stuck: list.filter((p) => p.stuck.length).length, due: list.filter((p) => p.due.length).length, empty: list.filter((p) => !p.steps.length).length };
 }
+
+/** What a student is shown of their own path (Dec 16 preview, the Student hub): the steps in order, with no states,
+    scores or teacher notes. A step back or a foundation step names the standard it helps (the step right after it,
+    which the picker always places there). Paused paths show no steps. */
+export function forStudent(path, paused = false) {
+    if (paused) return { paused: true, steps: [] };
+    const st = (path && path.steps) || [];
+    return { paused: false, steps: st.map((s, i) => {
+        const o = { k: s.kind, code: s.kind === "floor" ? "" : s.code, name: s.name || "", lv: (s.levels || []).slice() };
+        if ((s.kind === "back" || s.kind === "floor") && st[i + 1]) o.for = st[i + 1].code;
+        return o;
+    }) };
+}
