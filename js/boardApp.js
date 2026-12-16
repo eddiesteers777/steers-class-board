@@ -15,7 +15,7 @@ import { trail } from "./signInTrail.js";
 import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=98";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=70";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=71";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=65";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=5";
@@ -24,7 +24,7 @@ import { newItem, geom } from "./mathTools.js?v=1";
 import { wbIcon } from "./wbIcons.js?v=4";
 import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=56";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=57";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=134";
@@ -38,7 +38,7 @@ import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?
 import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=10";
-import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=22";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=23";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 
@@ -2223,7 +2223,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=73"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=74"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -2243,7 +2243,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=73").then((m) => {
+    import("./spotlight.js?v=74").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
