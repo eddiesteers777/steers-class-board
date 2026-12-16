@@ -27,7 +27,7 @@ import { shortNames, mathText } from "./vaultCore.js?v=79";
 import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
-import { cleanItem as C_clean } from "./assignCore.js?v=49";
+import { cleanItem as C_clean } from "./assignCore.js?v=50";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
 import * as CC from "./cardCore.js?v=3";

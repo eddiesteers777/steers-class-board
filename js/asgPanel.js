@@ -351,7 +351,7 @@ export function mountPanel(api) {
         try {
             const onPaper = (r.ids || []).length > 0 && r.ids.every((id) => String(id).startsWith("ext-"));
             const o = Object.assign({}, C.DEFAULTS, d.opts || {}); if (onPaper || !o.shuffle) return null;
-            const ord = C.testOrder(d.skills.length, C.seedOf(d.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), o.shuffle);
+            const ord = C.testOrder(d.skills.length, C.seedOf(d.code, r.per, C.seedNi(r) >= 0 ? "#" + C.seedNi(r) : String(r.nm || "").toLowerCase()), o.shuffle);
             return d.skills.map((_, k) => ord.indexOf(k));
         } catch (e) { return null; }
     }

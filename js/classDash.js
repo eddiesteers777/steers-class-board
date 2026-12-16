@@ -217,8 +217,12 @@ export function mountDash(ctx) {
         const lo = K.dayIso(ctx.week, 0);
         return past.concat(asgs.filter((a) => a.when === "past" && a.iso < lo)).sort((a, b) => String(b.iso).localeCompare(String(a.iso)));
     }
+    /* Dec 16 (Eddie: kids in 5th "show test corrections complete but it doesn't show up on my end"): a Done mark is the
+       kid's own note on this Chromebook, so an assignment or test never takes one. Its real progress is on Assignments. */
+    const doneOf = (it) => !it.asg && !!S.done[it.id];
+    const doneMap = (list) => Object.fromEntries(list.filter(doneOf).map((x) => [x.id, 1]));
     function card(it) {
-        const done = !!S.done[it.id];
+        const done = doneOf(it);
         const c = el("article", "cd-item" + (done ? " done" : "") + (it.when === "today" ? " is-today" : ""));
         const top = el("div", "cd-itop");
         if (it.iso) top.appendChild(chip((it.asg && it.due ? "Due " : "") + K.dayWords(it.iso)));
@@ -229,8 +233,8 @@ export function mountDash(ctx) {
         const h = el("h3"); h.appendChild(rich(it.title)); c.appendChild(h);
         if (it.sub) { const p = el("p", "cd-mute"); p.appendChild(rich(it.sub)); c.appendChild(p); }
         const acts = el("div", "cd-acts");
-        const md = btn(done ? "✓ Done" : "Mark done", "sm" + (done ? " on" : ""), () => { if (done) delete S.done[it.id]; else S.done[it.id] = 1; store(); drawFeed(); });
-        md.setAttribute("aria-pressed", done ? "true" : "false"); acts.appendChild(md);
+        if (!it.asg) { const md = btn(done ? "✓ Done" : "Mark done", "sm" + (done ? " on" : ""), () => { if (done) delete S.done[it.id]; else S.done[it.id] = 1; store(); drawFeed(); });
+            md.setAttribute("aria-pressed", done ? "true" : "false"); acts.appendChild(md); }
         const w = weeks.get(it.week) || {};
         if (it.asg) { const a = el("a", "cp-btn sm", "Open"); a.href = "do.html"; a.title = "Type the join code from class"; acts.appendChild(a); }
         const tq = it.asg && ctx.tv ? classEntry(ctx.tv, it.title, it.due) : null;   // Dec 15: teacher view, the questions
@@ -264,14 +268,15 @@ export function mountDash(ctx) {
         h.appendChild(tabs);
         if (ctx.glance && tab === "week") h.appendChild(btn("Print the week", "sm cd-print", ctx.glance));
         feed.appendChild(h);
-        const all = itemsNow(), nDone = all.filter((x) => S.done[x.id]).length;
+        const all = itemsNow(), nDone = all.filter(doneOf).length;
         const bar = el("div", "cd-filt");
         const seg = el("div", "cd-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Show");
         [["all", "All"], ["todo", "To do"], ["done", "Done"]].forEach(([k, t]) => { const b = btn(t, filt === k ? "on" : "", () => { filt = k; drawFeed(); }); b.setAttribute("aria-pressed", filt === k ? "true" : "false"); seg.appendChild(b); });
         bar.appendChild(seg);
-        if (all.length) { const pr = el("div", "cd-prog"); pr.appendChild(el("span", null, nDone + " of " + all.length + " done")); const m = el("i"); const f = el("u"); f.style.width = Math.round(100 * nDone / all.length) + "%"; m.appendChild(f); pr.appendChild(m); bar.appendChild(pr); }
+        const mine = all.filter((x) => !x.asg);   // assignments keep their real progress on Assignments, not here
+        if (mine.length) { const pr = el("div", "cd-prog"); pr.appendChild(el("span", null, nDone + " of " + mine.length + " done")); const m = el("i"); const f = el("u"); f.style.width = Math.round(100 * nDone / mine.length) + "%"; m.appendChild(f); pr.appendChild(m); bar.appendChild(pr); }
         feed.appendChild(bar);
-        const list = K.filterItems(all, S.done, filt);
+        const list = K.filterItems(all, doneMap(all), filt);
         if (tab === "past" && before.length && !before.every((w) => weeks.has(w.id))) feed.appendChild(el("p", "cd-mute", "Loading earlier weeks…"));
         else if (!list.length) feed.appendChild(el("p", "cd-empty", filt === "done" ? "Nothing marked done yet." : filt === "todo" ? "All caught up. Nice." : "Nothing posted here yet."));
         list.forEach((it) => feed.appendChild(card(it)));

@@ -42,6 +42,10 @@ try {
     assert.match(feed, /join code in class/);
     assert.ok(!/\d{6}/.test(feed), "a code-like number shows");
     assert.equal(await pg.locator(".cd-item:has-text('Slope practice') a.cp-btn").getAttribute("href"), "do.html");
+    // Dec 16: an assignment or test never takes a Done mark of the kid's own (its progress is on Assignments)
+    assert.equal(await pg.locator(".cd-item:has-text('Slope practice') button:has-text('Mark done')").count(), 0, "Mark done on an assignment card");
+    assert.equal(await pg.locator(".cd-item:has-text('Unit 4 test') button:has-text('Mark done')").count(), 0, "Mark done on a test card");
+    assert.ok(await pg.locator(".cd-item button:has-text('Mark done')").count() > 0, "Mark done gone from paper items too");
     assert.deepEqual(errs, []);
     if (OUT) await pg.screenshot({ path: path.join(OUT, "class-asg-phone.png"), fullPage: true });
     await pg.close();
