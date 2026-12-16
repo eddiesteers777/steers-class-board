@@ -29,7 +29,7 @@ const store = fakeStore(docs), hub = makeHub(store, { approved: async () => true
 const calls = [];
 
 // a tiny static server for the site
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".json": "application/json" };
 const server = http.createServer((req, res) => {
     const u = decodeURIComponent(new URL(req.url, "http://x").pathname), f = path.join(ROOT, u === "/" ? "index.html" : u);
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
@@ -51,7 +51,7 @@ await ctx.route("https://us-central1-steers-class-board.cloudfunctions.net/hub",
 });
 const page = await ctx.newPage();
 const errs = []; page.on("pageerror", (e) => errs.push(e.message));
-const shot = async (name, el) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await (el ? page.locator(el) : page).screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: !el && /stats/.test(name) }); };
+const shot = async (name, el) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await (el ? page.locator(el) : page).screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: !el && /stats|look/.test(name) }); };
 const keys = async (s) => { for (const d of s) await page.locator(".hb-key", { hasText: new RegExp("^" + d + "$") }).click(); };
 
 // the teacher's link for 1st period
@@ -122,6 +122,68 @@ ok("My stats: level, XP, coins, games, next lock, Fact Blitz per set, locks, bad
 await page.locator(".hb-view", { hasText: "My work" }).click();
 await page.waitForSelector(".hb-tabs");
 
+// Make it yours: the Board Builder's looks, backgrounds, effects and stickers on her own page, saved with her code
+await page.locator(".hb-mine").click();
+await page.waitForSelector(".hs-panel .hs-tile");
+await page.waitForTimeout(300);
+await shot("9a-studio-looks");
+await page.locator(".hs-tile", { hasText: "Northern lights" }).first().click();
+assert.equal(await page.evaluate(() => document.body.dataset.bg), "ph-sky-aurora");
+assert.ok(await page.locator("#stageFx").count());
+await page.locator(".hs-tab", { hasText: "Colors" }).click();
+await page.locator(".hs-sw", { hasText: "Purple" }).click();
+await page.locator(".hs-tab", { hasText: "Background" }).click();
+await page.locator(".hs-chip", { hasText: "Night sky & space" }).click();
+await page.locator(".hs-tile", { hasText: "Starry peaks" }).click();
+assert.equal(await page.evaluate(() => document.body.dataset.bg), "ph-sky-peaks");
+await shot("9b-studio-photos");
+await page.locator(".hs-tab", { hasText: "Stickers" }).click();
+await page.locator(".hs-chip", { hasText: "Cheer" }).click();
+await page.locator(".hs-stkpick", { hasText: "🚀" }).click();
+await page.locator(".hs-chip", { hasText: "Math" }).click();
+await page.locator(".hs-stkpick", { hasText: /^π$/ }).click();
+await page.locator(".hs-chip", { hasText: "Words" }).click();
+await page.locator(".hs-stkpick", { hasText: "Level up" }).click();
+assert.equal(await page.locator(".hs-layer .hs-stk").count(), 3);
+// drag the words to a new spot
+const st = page.locator(".hs-layer .hs-stk").nth(2), bx = await st.boundingBox();
+await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down();
+await page.mouse.move(bx.x + bx.width / 2 - 160, bx.y + bx.height / 2 + 30, { steps: 6 }); await page.mouse.up();
+const bx2 = await page.locator(".hs-layer .hs-stk").nth(2).boundingBox();
+assert.ok(bx2.x < bx.x - 100, "the sticker moved");
+await page.locator(".hs-act[title=Bigger]").click();
+await shot("9c-studio-stickers");
+await page.locator(".hs-tab", { hasText: "Cards" }).click();
+await page.locator(".hs-cardpick", { hasText: "Glass" }).click();
+assert.ok(await page.evaluate(() => document.body.classList.contains("hb-card-glass")));
+const nCalls = calls.length;
+await page.locator(".hs-save").click();
+await page.waitForSelector(".hs-wrap", { state: "detached" });
+assert.equal(calls[nCalls], "style");
+await page.waitForTimeout(400);
+await shot("9d-my-look");
+await page.locator(".hb-view", { hasText: "My stats" }).click();
+await page.waitForTimeout(500);
+await shot("9e-my-look-stats");
+await page.locator(".hb-view", { hasText: "My work" }).click();
+ok("Make it yours: quick look, colors, a board photo, stickers dragged and sized, glass cards; Save keeps it");
+
+// it follows her: a fresh Chromebook (no saved copy) gets it from the server
+await page.evaluate((k) => localStorage.removeItem("anchorboard-hub-style:" + k), link);
+await page.reload(); await page.waitForSelector(".hb-home");
+assert.equal(await page.evaluate(() => document.body.dataset.bg), "ph-sky-peaks");
+assert.equal(await page.locator(".hs-layer .hs-stk").count(), 3);
+assert.ok(await page.evaluate(() => document.body.classList.contains("hb-card-glass")));
+// Cancel puts it back
+await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tile");
+await page.locator(".hs-tab", { hasText: "Background" }).click();
+await page.locator(".hs-tile", { hasText: "Graph paper" }).click();
+assert.equal(await page.evaluate(() => document.body.dataset.bg), "grid");
+await page.locator(".hs-ghost", { hasText: "Cancel" }).click();
+await page.waitForSelector(".hs-wrap", { state: "detached" });
+assert.equal(await page.evaluate(() => document.body.dataset.bg), "ph-sky-peaks");
+ok("her look comes back from the server on a new Chromebook; Cancel undoes a try-on");
+
 await page.locator(".hb-tab", { hasText: "To do" }).click();
 await page.route(BASE + "/do.html*", (r) => r.fulfill({ contentType: "text/html", body: "<p>do page</p>" }));
 await page.locator(".hb-item", { hasText: "Quiz: Functions" }).locator(".hb-open").click();
@@ -138,6 +200,7 @@ ok("coming back: straight to her work, no code (this Chromebook stays signed in)
 await page.locator(".hb-notme").click();
 await page.waitForSelector(".hb-names .pname");
 assert.equal(await page.evaluate((k) => localStorage.getItem("anchorboard-hub:" + k), link), null);
+assert.equal(await page.evaluate(() => document.body.dataset.bg || ""), "");
 await page.locator(".pname", { hasText: "Ava R." }).click();
 await page.waitForSelector("text=Type your 4-number code");
 await shot("5-type-code", ".hb-codecard");
@@ -168,6 +231,13 @@ await shot("7-phone");
 await page.locator(".hb-view", { hasText: "My stats" }).click();
 await page.waitForTimeout(300);
 await shot("8-phone-stats-empty");
+await page.locator(".hb-view", { hasText: "My work" }).click();
+await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tile");
+await page.locator(".hs-tile", { hasText: "Under the sea" }).click();
+await page.waitForTimeout(400);
+await shot("10-phone-studio");
+await page.locator(".hs-ghost", { hasText: "Cancel" }).click();
+await page.waitForSelector(".hs-wrap", { state: "detached" });
 assert.deepEqual(errs, []);
 ok("no page errors");
 

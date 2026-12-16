@@ -173,3 +173,35 @@ export function sortItems(items) {
     const done = items.filter((x) => x.st === "done").sort((a, b) => (b.sub || b.due || 0) - (a.sub || a.due || 0) || a.t.localeCompare(b.t));
     return todo.concat(done);
 }
+
+/* ---------- how a student's hub page looks (saved on their hubKids doc as st) ----------
+   Only ids, a few fixed words and numbers: never the teacher's own pictures ("my-..."), never free text that could
+   carry a link or a tag. Emoji / math stickers are a few plain characters; word stickers come only from KID_WORDS. */
+export const KID_WORDS = ["Let's go!", "Math is my thing", "Keep going", "I've got this", "Level up", "Mistakes help me learn", "Never give up", "Work hard, be kind", "One step at a time", "Proud of my work", "Future engineer", "Game on"];
+export const STYLE_MAX_BYTES = 2500, STYLE_MAX_STICKERS = 12;
+const STYLE_CARDS = ["white", "glass", "night"], STYLE_ACCENTS = ["amber", "sky", "green", "pink", "purple", "coral"];
+const styleId = (v) => (typeof v === "string" && /^[a-z0-9-]{1,32}$/.test(v) ? v : "");
+const styleNum = (v, lo, hi, def, dp) => { const n = typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def, f = 10 ** dp; return Math.round(n * f) / f || 0; };
+const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o) && (Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null);
+function stickerText(v) {
+    if (typeof v !== "string") return "";
+    const n = Array.from(v).length;
+    if (n < 1 || n > 24 || /[<>&"'`\\\u0000-\u001f\u007f]/.test(v) || /\p{Cs}/u.test(v)) return "";
+    return v;
+}
+/** A saved look, cleaned: { v:1, pre, th, bg, fx, fxn, card, acc, stk:[{t,v,x,y,s,r}] }, or null if it isn't an object. */
+export function cleanStyle(o) {
+    if (!plain(o)) return null;
+    const bg = styleId(o.bg), fxn = [1, 2, 3].includes(o.fxn) ? o.fxn : 2;
+    const out = { v: 1, pre: styleId(o.pre), th: styleId(o.th) || "navy", bg: bg.startsWith("my-") ? "" : bg, fx: styleId(o.fx) || "none", fxn,
+        card: STYLE_CARDS.includes(o.card) ? o.card : "white", acc: STYLE_ACCENTS.includes(o.acc) ? o.acc : "amber", stk: [] };
+    for (const k of Array.isArray(o.stk) ? o.stk : []) {
+        if (out.stk.length >= STYLE_MAX_STICKERS) break;
+        if (!plain(k) || !["e", "m", "w"].includes(k.t)) continue;
+        const v = k.t === "w" ? (KID_WORDS.includes(k.v) ? k.v : "") : stickerText(k.v);
+        if (!v) continue;
+        out.stk.push({ t: k.t, v, x: styleNum(k.x, 0, 100, 50, 1), y: styleNum(k.y, 0, 100, 50, 1), s: styleNum(k.s, 0.5, 2.5, 1, 1), r: styleNum(k.r, -45, 45, 0, 0) });
+    }
+    while (out.stk.length && new TextEncoder().encode(JSON.stringify(out)).length >= STYLE_MAX_BYTES) out.stk.pop();
+    return out;
+}
