@@ -2,13 +2,15 @@
    Fonts: SIL Open Font License 1.1 (fonts/OFL-*.txt). A browser fetches a font file only when the font is in use. */
 @font-face{font-family:"Atkinson Hyperlegible Next";src:url("../fonts/atkinson-hyperlegible-next-latin-400-normal.woff2") format("woff2");font-weight:400 500;font-style:normal;font-display:swap}
 @font-face{font-family:"Atkinson Hyperlegible Next";src:url("../fonts/atkinson-hyperlegible-next-latin-700-normal.woff2") format("woff2");font-weight:600 800;font-style:normal;font-display:swap}
-@font-face{font-family:"OpenDyslexic";src:url("../fonts/opendyslexic-latin-400-normal.woff2") format("woff2");font-weight:400 500;font-style:normal;font-display:swap}
-@font-face{font-family:"OpenDyslexic";src:url("../fonts/opendyslexic-latin-700-normal.woff2") format("woff2");font-weight:600 800;font-style:normal;font-display:swap}
+/* Dec 16 (Eddie: "way too big"): OpenDyslexic draws about 1.7x as wide as Instrument Sans with a 1.5x taller line, at the same font-size.
+   size-adjust shrinks it to the same capital height as the default font, and the ascent/descent overrides trim its extra-tall line box. */
+@font-face{font-family:"OpenDyslexic";src:url("../fonts/opendyslexic-latin-400-normal.woff2") format("woff2");font-weight:400 500;font-style:normal;size-adjust:82%;ascent-override:105%;descent-override:40%;line-gap-override:0%;font-display:swap}
+@font-face{font-family:"OpenDyslexic";src:url("../fonts/opendyslexic-latin-700-normal.woff2") format("woff2");font-weight:600 800;font-style:normal;size-adjust:82%;ascent-override:105%;descent-override:40%;line-gap-override:0%;font-display:swap}
 html.ff-easy{--ui:"Atkinson Hyperlegible Next","Instrument Sans",system-ui,sans-serif;--display:"Atkinson Hyperlegible Next","Instrument Sans",sans-serif}
 html.ff-dys{--ui:"OpenDyslexic","Instrument Sans",system-ui,sans-serif;--display:"OpenDyslexic","Instrument Sans",sans-serif}
 html.ff-easy body,html.ff-easy button,html.ff-easy input,html.ff-easy textarea,html.ff-easy select,
 html.ff-dys body,html.ff-dys button,html.ff-dys input,html.ff-dys textarea,html.ff-dys select{font-family:var(--ui)}
-html.ff-dys{letter-spacing:.01em}html.ff-dys .pq,html.ff-dys .dqt{line-height:1.6}
+html.ff-dys .pq,html.ff-dys .dqt{line-height:1.6}
 
 /* the speaker on a problem */
 .ra-say{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;border:2px solid var(--line,#D5DCE9);background:#fff;color:var(--blue,#10358A);cursor:pointer;padding:0}
@@ -33,7 +35,7 @@ html.ff-dys{letter-spacing:.01em}html.ff-dys .pq,html.ff-dys .dqt{line-height:1.
 .ra-opt{flex:1 1 0;min-width:0;min-height:44px;padding:6px 10px;border-radius:12px;border:2px solid var(--line,#D5DCE9);background:#fff;color:var(--ink,#0E1B3A);font-weight:700;font-size:.95rem;cursor:pointer;white-space:nowrap}
 .ra-opt.on{border-color:var(--blue,#10358A);background:#E7EFFB;color:var(--navy,#081B45)}
 .ra-col{flex-direction:column}.ra-col .ra-opt{flex:none;text-align:left;padding:6px 14px}
-.ra-f-easy{font-family:"Atkinson Hyperlegible Next",var(--ui)}.ra-f-dys{font-family:"OpenDyslexic",var(--ui);font-size:.9rem}
+.ra-f-easy{font-family:"Atkinson Hyperlegible Next",var(--ui)}.ra-f-dys{font-family:"OpenDyslexic",var(--ui)}
 .ra-tip{font-size:.85rem;color:var(--mute,#55627F)}
 @media (max-width:560px){.ra-aa{height:36px;padding:0 10px}.ra-opt{padding:6px 6px;font-size:.88rem}}
 html.ff-easy .pbrand,html.ff-dys .pbrand{font-family:"Bricolage Grotesque","Instrument Sans",sans-serif}   /* the logo name keeps its own look */
