@@ -207,3 +207,26 @@ export function cleanStyle(o) {
     while (out.stk.length && new TextEncoder().encode(JSON.stringify(out)).length >= STYLE_MAX_BYTES) out.stk.pop();
     return out;
 }
+
+/* ---------- My path (Dec 16 preview) ----------
+   teacher/{uid}/hubPaths/{period}.kids[their short name], written by the teacher's Student Progress page only while
+   "Send steps to students" is on (js/pathSend.js forHub). Read only here, cleaned again so nothing else gets through:
+   kinds, standard codes, names, levels, the standard a warm-up leads to, and the step's join code (c). No states,
+   scores or notes. The step on the hub gets how far they are from their own My work line (st, pct). */
+const PATH_KINDS = ["practice", "back", "floor", "recheck", "first"];
+const pathStep = (s) => {
+    if (!s || typeof s !== "object" || !PATH_KINDS.includes(s.k)) return null;
+    const o = { k: s.k, code: String(s.code || "").slice(0, 24), name: String(s.name || "").slice(0, 160), lv: (Array.isArray(s.lv) ? s.lv : []).filter((l) => [1, 2, 3].includes(l)).slice(0, 3) };
+    if (s.for) o.for = String(s.for).slice(0, 24);
+    return o;
+};
+export function cleanPath(raw, items) {
+    if (!raw || typeof raw !== "object") return null;
+    if (raw.paused === true) return { paused: true, steps: [], done: [] };
+    const steps = (Array.isArray(raw.steps) ? raw.steps : []).slice(0, 3).map(pathStep).filter(Boolean);
+    const done = (Array.isArray(raw.done) ? raw.done : []).slice(0, 4).map(pathStep).filter(Boolean).map((s) => { delete s.lv; delete s.for; return s; });
+    const c = raw.steps && raw.steps[0] && /^[1-9]\d{5}$/.test(String(raw.steps[0].c || "")) ? String(raw.steps[0].c) : "";
+    const it = c ? (items || []).find((x) => x.code === c) : null;
+    if (steps[0] && it) { steps[0].c = c; steps[0].st = it.st; if (typeof it.pct === "number") steps[0].pct = it.pct; }
+    return { paused: false, steps, done };
+}

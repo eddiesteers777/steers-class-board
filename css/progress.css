@@ -308,3 +308,11 @@ html[data-mode="dark"] .pgRowTrend .pgSpark{background:rgba(255,255,255,.06)}
 .ptMini:hover,.ptF:hover{background:var(--c-bg)}
 .ptLink{align-self:flex-start;background:none;border:0;padding:6px 0;min-height:36px;font:inherit;font-size:.85rem;font-weight:600;color:var(--s-acc,#2F6FDB);text-decoration:underline;cursor:pointer}
 @media (max-width:640px){.ptGrid{grid-template-columns:1fr}.ptStep{grid-template-columns:28px 1fr}.ptActs{grid-column:2;flex-direction:row}.ptIc{width:28px;height:28px}}
+/* Dec 16 preview: Send steps to students (js/progressPage.js paths, js/pathSend.js) */
+.ptSend{margin-left:auto;min-height:44px;padding:6px 16px;border-radius:999px;border:1.5px solid var(--s-acc,#2F6FDB);background:var(--s-acc,#2F6FDB);color:#fff;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.ptSend.on{background:var(--c-surface);color:var(--c-ink);border-color:var(--c-line)}
+.ptSend:disabled{opacity:.6;cursor:default}
+.ptConfirm{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0;padding:12px 14px;border-radius:14px;border:1.5px solid var(--s-acc,#2F6FDB);background:var(--c-surface)}
+.ptConfirm p{flex:1 1 100%;margin:0;font-size:.92rem;line-height:1.45}
+.ptConfirm .ptSend{margin-left:0}
+@media (max-width:560px){.ptSend{margin-left:0;width:100%}}
