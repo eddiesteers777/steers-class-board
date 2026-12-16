@@ -12,10 +12,10 @@ import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
 import { trail } from "./signInTrail.js";
-import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=96";
+import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=97";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=67";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=68";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
 import * as snd from "./sound.js?v=65";
 import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=5";
@@ -24,21 +24,21 @@ import { newItem, geom } from "./mathTools.js?v=1";
 import { wbIcon } from "./wbIcons.js?v=4";
 import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
 import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=53";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=54";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=133";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=54";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=134";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=55";
 import { findItem, preloadFind } from "./findPanel.js?v=16";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
-import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=35";
+import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=36";
 import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
 import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=10";
-import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=19";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=20";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 
@@ -267,6 +267,9 @@ const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS,
         canSteps: (id) => mode !== "sub" && (!!WALKOK[id] || mode === "remote" || !!studio),
         showSteps: (id) => { S.walk = { id, step: 0 }; S.screen = "steps"; S.show = false; push(); },
         open: (k, from) => { if (!FIND_KEYS.includes(k)) return; const p = findSpot(from); panelOn(S.tools, k); if (p) S.tools.pos[k] = p; push(); } },   // "New panel": the next Find panel, beside the one it came from
+    // the math panels (js/manipPanels.js, Dec 16, Plane explorer Phase 3): one turns into another in its own spot ("Zoom
+    // into the x-axis", "Line explorer ↗", "Back to the plane"). One save each, which carries any change the panel made.
+    mt: { swap: (from, to) => mtSwap(from, to) },
     slideInto: (host, sl) => { host.textContent = ""; const r = renderSlide(sl, { step: revealSteps(sl), fresh: 0, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (host.clientWidth || 640) / 1600 }); r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); } };
 function toolSig() { const t = Object.assign({}, S.tools); delete t.text; t.goal = Object.assign({}, t.goal); delete t.goal.text; const f = S.timers.free; return JSON.stringify([t, S.period, Object.keys(ROSTERS).map((k) => k + ROSTERS[k].length), f.running, f.dur, f.t0, f.elapsed, !!f.iv, S.week, S.cls, S.day, !!BELLS, S.tools.on.agenda ? [S.screen, S.screen === "notes" ? S.note : 0] : 0]); }
 const panelOk = (k) => !(mode === "sub" && (k === "pick" || k === "groups" || (k === "cam" && !studio)));   // a sub never gets the camera (the Board Builder demo does)
@@ -1686,6 +1689,24 @@ function findSpot(from) {
     return { x: Math.round(hit[0] * 10) / 10, y: Math.round(hit[1] * 10) / 10, s: posOf(from).s || 1 };
 }
 function posOf(k) { const p = S.tools.pos[k]; if (p) return p; const d = DEFAULT_POS[k] || [10, 30]; return { x: d[0], y: d[1], s: 1 }; }
+/* A math panel turning into another (Dec 16, Plane explorer Phase 3): "to" takes "from"'s place: its spot (or its place
+   on the shelf), its place in the stacking order, Center stage on this device, shown on every screen, locked; and
+   "from"'s style when "to" has none of its own. "from"'s own state stays, so turning back finds it as it was. */
+const MATH_KEYS = new Set(MATH_LIST.map((x) => x[0]));
+function mtSwap(from, to) {
+    const T = S.tools; if (!MATH_KEYS.has(from) || !MATH_KEYS.has(to) || from === to || !T.on[from] || !panelOk(to)) return;
+    const pos = T.pos[from], at = T.order.indexOf(from), zo = zoAll(), stage = centered[from];
+    const pin = !!(T.pin || {})[from], lock = !!(T.lock || {})[from], sty = (T.sty || {})[from];
+    panelOff(T, from); delete centered[from]; if (T.pin) delete T.pin[from]; if (T.lock) delete T.lock[from];
+    delete T.pos[to]; panelOn(T, to, { dock: true });   // placed by hand: where "from" was
+    if (pos) T.pos[to] = Object.assign({}, pos);
+    if (stage) centered[to] = stage; else delete centered[to];
+    if (at >= 0) { T.order = T.order.filter((x) => x !== to); T.order.splice(Math.min(at, T.order.length), 0, to); }
+    T.zo = zo.filter((x) => x !== to).map((x) => (x === from ? to : x));
+    if (pin) (T.pin = T.pin || {})[to] = true; if (lock) (T.lock = T.lock || {})[to] = true;
+    if (sty && !(T.sty || {})[to]) (T.sty = T.sty || {})[to] = JSON.parse(JSON.stringify(sty));
+    push();
+}
 /* The Remote's rail: every panel as a switch. */
 function renderDock() {
     const dock = $("dock"); if (!dock) return; const T = S.tools;
@@ -2195,7 +2216,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=70"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=71"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -2215,7 +2236,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=70").then((m) => {
+    import("./spotlight.js?v=71").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });

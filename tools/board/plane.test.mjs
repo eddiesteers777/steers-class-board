@@ -380,4 +380,58 @@ t("registered with the other math tools", () => {
     assert.equal(M.mtChip("plane", T).v, "A (3, 4)");
     assert.deepEqual(M.cleanMt({ plane: { m: "two", a: [1, 1], b: [2, 2] } }).plane.pins, [{ id: "A", x: 1, y: 1 }, { id: "B", x: 2, y: 2 }]);
 });
+/* ---------- Phase 3: hand-offs (Dec 16) ---------- */
+t("the hand-off limits are the other panels' own", () => {
+    assert.equal(P.HAND_LINE_R, M.LINE_R); assert.equal(P.HAND_PY_MAX, M.PY_MAX);
+});
+t("zoom into the x-axis: what one or two picked pins carry", () => {
+    const one = P.planeCarry(S([["A", 2, 5], ["B", -4, 1]], ["A"]));   // 2² + 5² = 4 + 25 = 29
+    assert.deepEqual(one, { pins: [{ id: "A", x: 2 }], sel: ["A"], root: { n: 29, t: "", w: "(0, 0) to A (2, 5): √(2² + 5²) = √29" }, same: [] });
+    assert.equal(P.planeCarry(S([["A", 0, 0]], ["A"])).root, null);   // the origin is 0 from itself
+    assert.equal(P.planeCarry(S([["A", 4, 3]], ["A"])).root.n, 25);   // √25 = 5 comes along too
+    const two = P.planeCarry(S([["A", 0, 0], ["B", 3, 5]], ["A", "B"]));   // 3² + 5² = 9 + 25 = 34
+    assert.deepEqual(two, { pins: [{ id: "A", x: 0 }, { id: "B", x: 3 }], sel: ["A", "B"], root: { n: 34, t: "AB", w: "A (0, 0) to B (3, 5): √(3² + 5²) = √34" }, same: [] });
+    assert.deepEqual(P.planeCarry(S([["A", 0, 0], ["B", 3, 5]], ["B", "A"])).root.t, "BA");   // in the order they were picked
+    const half = P.planeCarry(S([["A", 0.5, 0], ["B", 2, 1.5]], ["A", "B"], { sn: 2 }));   // 1.5² + 1.5² = 4.5: not a whole number
+    assert.deepEqual(half.pins, [{ id: "A", x: 0.5 }, { id: "B", x: 2 }]); assert.equal(half.root, null);
+    const up = P.planeCarry(S([["A", 3, 4], ["B", 3, -1]], ["A", "B"]));   // one x: one spot on the line
+    assert.deepEqual(up.pins, [{ id: "A", x: 3 }]); assert.deepEqual(up.same, [["B", "A"]]); assert.deepEqual(up.sel, ["A"]); assert.equal(up.root.n, 25);
+});
+t("zoom into the x-axis: three picked pins, or none", () => {
+    const tri = S([["A", 0, 0], ["B", 4, 0], ["C", 0, 3]], ["A", "B", "C"]);   // sides AB = 4, BC = 5, CA = 3
+    let c = P.planeCarry(tri);
+    assert.deepEqual(c.pins, [{ id: "A", x: 0 }, { id: "B", x: 4 }]); assert.deepEqual(c.same, [["C", "A"]]); assert.deepEqual(c.sel, []); assert.equal(c.root, null);
+    tri.sh = "s1"; c = P.planeCarry(tri);   // the side BC is drawn: 4² + 3² = 25
+    assert.deepEqual(c.root, { n: 25, t: "BC", w: "Side BC: √(4² + 3²) = √25 = 5" });
+    const many = P.planeDefault(); P.planeClear(many); for (let i = 0; i < 12; i++) P.planeTap(many, i - 6, 2); P.planeUnpick(many);
+    c = P.planeCarry(many);
+    assert.equal(c.pins.length, 8); assert.deepEqual(c.pins.map((q) => q.id).join(""), "ABCDEFGH"); assert.deepEqual(c.sel, []); assert.equal(c.root, null);
+});
+t("open in Line explorer: two whole-number pins inside −9..9", () => {
+    assert.deepEqual(P.planeLineHand(S([["A", -2, 1], ["B", 4, 4]], ["A", "B"])), { a: [-2, 1], b: [4, 4], ids: ["A", "B"] });
+    assert.deepEqual(P.planeLineHand(S([["A", -2, 1], ["B", 4, 4]], ["B", "A"])), { a: [4, 4], b: [-2, 1], ids: ["B", "A"] });
+    assert.match(P.planeLineHand(S([["A", 10, 1], ["B", 4, 4]], ["A", "B"])).why, /−9 to 9/);
+    assert.match(P.planeLineHand(S([["A", 0.5, 1], ["B", 4, 4]], ["A", "B"], { sn: 2 })).why, /whole numbers/);
+    assert.equal(P.planeLineHand(S([["A", 1, 1]], ["A"])), null);
+    assert.equal(P.planeLineHand(S([["A", 1, 1], ["B", 2, 2], ["C", 0, 5]], ["A", "B", "C"])), null);
+});
+t("open in Pythagorean squares: the legs", () => {
+    assert.deepEqual(P.planePythHand(S([["A", 0, 0], ["B", 3, 5]], ["A", "B"])), { a: 3, b: 5 });
+    assert.deepEqual(P.planePythHand(S([["A", 2, 6], ["B", -1, 2]], ["A", "B"])), { a: 3, b: 4 });   // |−1 − 2| = 3, |2 − 6| = 4
+    assert.match(P.planePythHand(S([["A", 0, 0], ["B", 3, 0]], ["A", "B"])).why, /flat or straight-up/);
+    assert.equal(P.planePythHand(S([["A", 0, 0], ["B", 9, 1]], ["A", "B"])).why, "Pythagorean squares builds legs up to 8; these legs are 9 and 1.");
+    assert.equal(P.planePythHand(S([["A", 0, 0], ["B", 1.5, 2]], ["A", "B"], { sn: 2 })).why, "Pythagorean squares builds whole-number legs; these legs are 1.5 and 2.");
+    assert.deepEqual(P.planePythHand(S([["A", 0, 0], ["B", 4, 0], ["C", 0, 3]], ["A", "B", "C"])), { a: 3, b: 4 });   // 9 + 16 = 25
+    assert.deepEqual(P.planePythHand(S([["A", 0, 0], ["B", 3, 4], ["C", -4, 3]], ["A", "B", "C"])), { a: 5, b: 5 });   // 25 + 25 = 50: slanted legs of 5
+    assert.equal(P.planePythHand(S([["A", 0, 0], ["B", 1, 2], ["C", -2, 1]], ["A", "B", "C"])).why, "Pythagorean squares builds whole-number legs; these legs are √5 and √5.");   // 5 + 5 = 10
+    assert.equal(P.planePythHand(S([["A", 0, 0], ["B", 4, 0], ["C", 1, 3]], ["A", "B", "C"])), null);   // 10 + 16 = 26, not 18: no right angle
+    assert.equal(P.planePythHand(S([["A", 1, 1]], ["A"])), null);
+});
+t("hz: kept when it is there, never added", () => {
+    assert.equal("hz" in P.planeDefault(), false); assert.equal("hz" in P.cleanPlane({}), false);
+    assert.equal(P.cleanPlane({ hz: 1765900000123 }).hz, 1765900000123);
+    [-5, 0, "x", 1e15, null].forEach((v) => assert.equal("hz" in P.cleanPlane({ hz: v }), false, String(v)));
+    const once = P.cleanPlane({ pins: [{ id: "A", x: 1, y: 1 }], sel: ["A"], hz: 1765900000123.4 });
+    assert.equal(once.hz, 1765900000123); assert.deepEqual(P.cleanPlane(JSON.parse(JSON.stringify(once))), once);
+});
 console.log("plane explorer: " + n + " checks passed");

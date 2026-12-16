@@ -265,4 +265,61 @@ t("registered as a Math tools panel", () => {
     const T = {}; assert.deepEqual(M.mtOf(T, "nlz"), P.nlzDefault()); assert.equal(M.mtChip("nlz", T).v, "Number line zoom");
     assert.deepEqual(M.cleanMt({ nlz: { pins: [{ id: "A", v: 37500 }], sel: ["A"], junk: 1 } }).nlz.pins, [{ id: "A", v: 37500 }]);
 });
+/* ---------- Phase 3: from the plane (Dec 16) ---------- */
+const AB34 = { pins: [{ id: "A", x: 0 }, { id: "B", x: 3 }], sel: ["A", "B"], root: { n: 34, t: "AB", w: "A (0, 0) to B (3, 5): √(3² + 5²) = √34" }, same: [] };
+t("from the plane: the pins, the picks and the distance, squeezed at once", () => {
+    const V = P.nlzDefault(); V.hit = 2; V.tries = 5;
+    P.nzFromPlane(V, AB34, 1765900000000);
+    assert.deepEqual(V.pins, [{ id: "A", v: 0 }, { id: "B", v: 30000 }]); assert.deepEqual(V.sel, ["A", "B"]); assert.equal(V.last, 30000);
+    assert.deepEqual(V.cx, { n: 34, t: "AB", w: AB34.root.w }); assert.equal(V.lm, "c34"); assert.equal(V.pl, true); assert.equal(V.hz, 1765900000000);
+    assert.equal(V.z, 1); assert.equal(V.k, -2);   // 0, 3 and √34 ≈ 5.83 fit in one view: −2 to 8, around their middle
+    assert.equal(V.hit, 2); assert.equal(V.tries, 5); assert.equal(V.set, "8");   // the count and the landmarks stay
+    assert.equal(P.landLabel(V, P.nzLand(V)), "AB = √34");
+    const R = P.nlzRows(V);
+    assert.equal(R.big, "√34 ≈ 5.831");   // √34 = 5.83095…
+    assert.deepEqual(rows(V), ["From the plane | A (0, 0) to B (3, 5): √(3² + 5²) = √34",
+        "Rational? | No: 34 is not a perfect square, so √34 is irrational. Its decimal never ends or repeats.",
+        "Whole numbers | 5 < √34 < 6, because 5² = 25 < 34 < 36 = 6²",
+        "Tenths | 5.8 < √34 < 5.9, because 5.8² = 33.64 < 34 < 34.81 = 5.9²",
+        "Zoom in ×10 to squeeze it between hundredths."]);
+    P.nzZoom(V, 1);   // around √34: 5.83 to the hundredths, 5.83² = 33.9889 < 34 < 34.1056 = 5.84²
+    assert.equal(rows(V)[4], "Hundredths | 5.83 < √34 < 5.84, because 5.83² = 33.9889 < 34 < 34.1056 = 5.84²");
+    assert.equal(P.nlzChip(V), "√34 ≈ 5.831");
+    P.nzTapLand(V, "c34");   // put it away: the two pins' facts, the distance between their x's is the run
+    assert.equal(P.nlzRows(V).big, "A = 0 to B = 3"); assert.ok(rows(V).includes("Distance | 3"));
+    assert.equal(P.nearestLand(V, 60000).text, "√34 (≈ 5.831), about 0.169 away");   // 6 − 5.83095… = 0.16905…
+});
+t("from the plane: the set's own root, perfect squares, no set, no root", () => {
+    const V = P.nlzDefault(); P.nzFromPlane(V, { pins: [{ id: "A", x: 0 }, { id: "B", x: 5 }], sel: ["A", "B"], root: { n: 30, t: "AB", w: "w" } }, 5);
+    assert.equal(V.lm, "r30"); assert.equal(P.landsOf(V).length, P.nzLands("8").length);   // the 8th set has √30: no second √30
+    assert.equal(P.landLabel(V, P.nzLand(V)), "AB = √30"); assert.equal(rows(V)[0], "From the plane | w");
+    P.nzSetLand(V, "7"); assert.equal(V.lm, null); assert.equal(P.landsOf(V).at(-1).id, "c30"); assert.equal(P.landLabel(V, P.landsOf(V).at(-1)), "AB = √30");
+    P.nzSetLand(V, "off"); assert.deepEqual(P.landsOf(V).map((L) => L.id), ["c30"]);   // the distance stays with the landmarks off
+    const sq = P.nlzDefault(); P.nzFromPlane(sq, { pins: [{ id: "A", x: 0 }, { id: "B", x: 3 }], sel: ["A", "B"], root: { n: 25, t: "AB", w: "A (0, 0) to B (3, 4): √(3² + 4²) = √25 = 5" } }, 5);
+    assert.equal(P.nlzRows(sq).big, "√25 = 5"); assert.equal(rows(sq)[1], "Rational? | Yes: 25 is a perfect square, 5² = 25, so √25 = 5 exactly."); assert.equal(rows(sq).length, 2);
+    const none = P.nlzDefault(); P.nzFromPlane(none, { pins: [{ id: "A", x: 0.5 }, { id: "B", x: 2 }], sel: ["A", "B"], root: null }, 5);
+    assert.equal(none.lm, null); assert.equal("cx" in none, false); assert.equal(P.nlzRows(none).big, "A = 0.5 to B = 2"); assert.equal(none.k, -4);   // 0.5 to 2: middle 1.25 → −3.75 → −4
+    const empty = P.nlzDefault(); empty.m = "find"; empty.t = "r30"; P.nzFromPlane(empty, null, 9);
+    assert.equal(empty.m, "map"); assert.equal(empty.t, null); assert.deepEqual(empty.pins, []); assert.equal(empty.k, -5); assert.equal(empty.pl, true);
+});
+t("from the plane: letters to L, 8 pins, spread-out views", () => {
+    const V = P.nlzDefault(); P.nzFromPlane(V, { pins: "IJKLABCDEF".split("").map((id, i) => ({ id, x: i - 4 })), sel: ["L", "J"] }, 5);
+    assert.equal(V.pins.length, 8); assert.equal(V.pins.map((q) => q.id).join(""), "IJKLABCD"); assert.deepEqual(V.sel, ["L", "J"]);
+    assert.equal(V.k, -7);   // the picks L at −1 and J at −3: middle −2, so the view runs −7 to 3
+    const far = P.nlzDefault(); P.nzFromPlane(far, { pins: [{ id: "A", x: -9 }, { id: "B", x: 9 }], sel: ["A", "B"] }, 5);
+    assert.equal(far.k, 4);   // −9 to 9 is wider than a view: around the last pick, B at 9
+    assert.equal(P.nzTap(V, 50000), "full");   // still 8 pins at most
+    const c = P.cleanNlz(JSON.parse(JSON.stringify(V))); assert.deepEqual(c.pins, V.pins);
+});
+t("from the plane: what is saved, made safe", () => {
+    const V = P.nlzDefault(); P.nzFromPlane(V, AB34, 1765900000000);
+    const once = P.cleanNlz(JSON.parse(JSON.stringify(V))); assert.deepEqual(once, V);
+    assert.equal("cx" in P.nlzDefault(), false); assert.equal("pl" in P.cleanNlz({}), false); assert.equal("hz" in P.cleanNlz({}), false);
+    assert.equal(P.cleanNlz({ lm: "c34" }).lm, null);   // a carried landmark needs its cx
+    assert.equal(P.cleanNlz({ cx: { n: 34 }, lm: "c34" }).lm, "c34");
+    const bad = P.cleanNlz({ cx: { n: 34, t: "ZZ", w: "x".repeat(400) }, pl: "yes", hz: -1 });
+    assert.deepEqual(bad.cx, { n: 34, t: "", w: "x".repeat(160) }); assert.equal("pl" in bad, false); assert.equal("hz" in bad, false);
+    [0, 10001, 2.5, "34", null].forEach((n) => assert.equal("cx" in P.cleanNlz({ cx: { n } }), false, String(n)));
+    P.nzClear(V); assert.equal("cx" in V, false); assert.equal(V.lm, null); assert.equal(V.pl, true);   // Clear takes the distance too; Back to the plane stays
+});
 console.log("number line zoom: " + n + " checks passed");

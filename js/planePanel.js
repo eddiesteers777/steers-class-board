@@ -11,9 +11,13 @@
    draws it still, so nothing replays.
    Phase 2 (Dec 15): one map. Every tap drops a lettered pin that stays; tap pins to pick one, two or three. The box at
    the top says where the last tap was and which pin is nearest. Picked pins can be flipped, turned or slid: the images
-   (lilac, A′) glide out from the pins, with the rule and a table, and can be kept as new pins. */
+   (lilac, A′) glide out from the pins, with the rule and a table, and can be kept as new pins.
+   Phase 3 (Dec 16): Zoom into the x-axis drops the pins onto the axis and the plane turns into Number line zoom in the
+   same spot (its "Back to the plane" turns it back, and the pins rise from the axis to where they were, on every screen).
+   Two picked pins, or a right triangle, turn the plane into Line explorer or Pythagorean squares the same way, with the
+   same numbers, and their "Back to the plane" turns it back. None of these show on a student's own copy. */
 
-const R = 10, PX = 330, QUIET = 700, GLIDE = 380, NEAR = 0.3;
+const R = 10, PX = 330, QUIET = 700, GLIDE = 380, NEAR = 0.3, SQUASH = 450, HAND_MS = 8000;
 const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const same = (u, v) => !!u && !!v && u[0] === v[0] && u[1] === v[1];
 const xy = (q) => [q.x, q.y];
@@ -26,7 +30,7 @@ export function makePlane(k, ctx, P) {
 
     /* ---- the grid ---- */
     const svg = s("svg", { viewBox: "0 0 " + PX + " " + PX, class: "mt-svg pl-svg", role: "application", tabindex: "0", "aria-label": "Coordinate plane from −10 to 10. Tap to drop a pin, or use the arrow keys and Enter." });
-    const G = ctx.grid(svg, R, PX, 2);
+    const G = ctx.grid(svg, R, PX, 2), gridG = svg.querySelector(".mt-grid");
     const clip = s("clipPath", { id: "mtPlClip" }, s("defs", null, svg));
     s("rect", { x: G.X(-R), y: G.Y(R), width: G.X(R) - G.X(-R), height: G.Y(-R) - G.Y(R) }, clip);
     const lay = s("g", { "clip-path": "url(#mtPlClip)" }, svg);
@@ -103,6 +107,8 @@ export function makePlane(k, ctx, P) {
         modeB[m] = btn(lab, "mt-chip", () => { flush(); if (P.planeMode(st(), m)) { p.say(""); saveNow(); } }, { map: "Explore: tap the grid to drop pins, tap pins to pick them", find: "Find it: the board names a point; tap it" }[m]);
         modes.appendChild(modeB[m]);
     });
+    const bZoom = btn("Zoom into the x-axis", "mt-chip pl-zx", () => zoomX(), "Turn the plane into Number line zoom: the pins drop onto the x-axis");
+    modes.appendChild(bZoom);   // beside Explore and Find it, so the map's controls keep their rows
     const findRow = h("div", "mt-row pl-find");
     const bNext = btn("Next point", "mt-go", () => { flush(); P.planeNext(st()); p.say(""); saveNow(); }, "A new point to find");
     const count = h("span", "pl-count");
@@ -134,7 +140,20 @@ export function makePlane(k, ctx, P) {
     const bReset = btn("Reset count", "", () => { flush(); const V = st(); V.hit = 0; V.tries = 0; saveNow(); }, "Start the class count again");
     tools.append(bUnpick, bRemove, bClear, bReset);
     p.main.append(svg, modes, findRow, lays, lf, tools);   // the map's own controls sit under it
-    p.side.append(whereBox, big, facts, movesBox, p.note);   // the side: what is picked, and what can be done with it
+    /* hand-offs: the picked pins in another panel, beside this one */
+    const handRow = h("div", "mt-row pl-hand");
+    const bLineX = btn("Line explorer ↗", "", () => {
+        const r = P.planeLineHand(st()); if (!r) return;
+        if (r.why) { p.say(r.why, "amber"); return; }
+        clearTimeout(saveT); saveT = 0; p.say(""); ctx.hand.line(r.a, r.b);   // the plane turns into Line explorer, A and B on the same spots
+    }, "Open the two picked pins in Line explorer (Back to the plane returns)");
+    const bPyth = btn("Pythagorean squares ↗", "", () => {
+        const r = P.planePythHand(st()); if (!r) return;
+        if (r.why) { p.say(r.why, "amber"); return; }
+        clearTimeout(saveT); saveT = 0; p.say(""); ctx.hand.pyth(r.a, r.b);   // the plane turns into Pythagorean squares with these legs
+    }, "Open these legs in Pythagorean squares (Back to the plane returns)");
+    handRow.append(bLineX, bPyth);
+    p.side.append(whereBox, big, facts, handRow, movesBox, p.note);   // the side: what is picked, and what can be done with it
     facts.addEventListener("click", (e) => {
         const t = e.target.closest(".pl-fb") || (e.target.closest("dt.pl-dtb") && e.target.closest("dt").nextElementSibling.querySelector(".pl-fb"));
         if (!t) return;
@@ -258,7 +277,7 @@ export function makePlane(k, ctx, P) {
     }
     /** Paint the grid. pos.img: where the images are drawn (part-way through a glide while moving). pop: new pins. */
     function paint(V, pos, anim, moving, pop) {
-        clear(lay); clear(marks);
+        clear(lay); clear(marks); gridG.style.opacity = "";   // a drop or a rise cut short by a change leaves no faded grid
         p.root.classList.remove("pl-gx", "pl-gy");   // the legs under the pointer are new: they light again when it moves
         if (V.m === "map") {
             if (V.ln) {   // the line layer
@@ -320,13 +339,48 @@ export function makePlane(k, ctx, P) {
         /* the keyboard ring */
         if (cur && document.activeElement === svg && svg.matches(":focus-visible")) s("circle", { cx: X(cur[0]), cy: Y(cur[1]), r: 11, class: "pl-cur" }, marks);
     }
+    /* Phase 3: the pins part-way to the x-axis (f = 1 where they are, 0 on the axis), the grid fading with them. The pins
+       that go to the number line keep their letters; the rest fade out. */
+    function flatten(V, f, keep) {
+        clear(lay); clear(marks);
+        gridG.style.opacity = String(0.15 + 0.85 * f);
+        s("line", { x1: X(-R), y1: Y(0), x2: X(R), y2: Y(0), class: "pl-axhi" }, lay);
+        for (const pin of V.pins) { const on = keep.has(pin.id), c = dot(pin.x, pin.y * f, on ? "main" : "pin", on ? pin.id : "", on ? 6.5 : 5); c.dataset.pin = pin.id; if (!on) c.style.opacity = String(f); }
+    }
+    /** Zoom into the x-axis: the pins drop onto the axis (on this screen), then the plane turns into the number line. */
+    let handing = false;
+    function zoomX() {
+        const V = st(); if (handing || V.m !== "map" || !ctx.hand.ok()) return;
+        clearTimeout(saveT); saveT = 0;   // the hand-off's one save carries a tap still waiting
+        const C = P.planeCarry(V), keep = new Set(C.pins.map((q) => q.id).concat(C.same.map((x) => x[0])));
+        const go = () => { handing = false; p.busy = false; gridG.style.opacity = ""; ctx.hand.zoomX(C); };
+        if (calm()) { go(); return; }
+        handing = true; p.busy = true; cancelAnimationFrame(raf);
+        const t0 = performance.now();
+        const step = (t) => { const k = Math.min(1, (t - t0) / SQUASH), e = 1 - (1 - k) ** 3; flatten(V, 1 - e, keep); if (k < 1 && svg.isConnected) raf = requestAnimationFrame(step); else go(); };
+        raf = requestAnimationFrame(step);
+    }
     /* New pins pop in. Images glide out from the picked pins when a move is chosen (or the picks change under it), and
        from where they were when the slide changes. Anything else is drawn at once. */
-    let shown = null, shownKey = "", shownIds = null, raf = 0, lastVis = "";
+    let shown = null, shownKey = "", shownIds = null, raf = 0, lastVis = "", seenHz = 0;
     function draw(V) {
         side(V);
         const vis = JSON.stringify([V.m, V.pins, V.sel, V.sh, V.t, V.a, V.ln, V.lm, V.lb, V.mv, V.sl]), fresh = vis !== lastVis, first = !lastVis;
         lastVis = vis;
+        /* Back from the number line (hz new on this screen, and recent): the pins rise from the x-axis to where they were */
+        const back = !!V.hz && V.hz !== seenHz && Math.abs(Date.now() - V.hz) < HAND_MS && V.m === "map" && !calm();
+        if (V.hz) seenHz = V.hz;
+        if (back) {
+            cancelAnimationFrame(raf); shownIds = V.pins.map((pin) => pin.id); shownKey = ""; shown = null;
+            const keep = new Set(shownIds), t0 = performance.now();
+            const step = (t) => {
+                const k = Math.min(1, (t - t0) / SQUASH), e = 1 - (1 - k) ** 3;
+                if (k >= 1 || !svg.isConnected) { gridG.style.opacity = ""; const W = st(); lastVis = ""; draw(W); return; }
+                flatten(V, e, keep); raf = requestAnimationFrame(step);
+            };
+            flatten(V, 0, keep); raf = requestAnimationFrame(step);
+            return;
+        }
         const mv = P.planeMoves(V), to = mv ? mv.rows.map((r) => r.to) : null, key = mv ? V.mv + "|" + V.sel.join("") : "";
         const ids = V.pins.map((pin) => pin.id);
         let pop = fresh && shownIds ? new Set(ids.filter((id) => !shownIds.includes(id))) : null;
@@ -364,6 +418,11 @@ export function makePlane(k, ctx, P) {
         facts.hidden = !r.rows.length;
         /* moves */
         movesBox.hidden = !map || !ps.length;
+        const can = ctx.hand.ok();
+        bLineX.hidden = !can || !map || ps.length !== 2;
+        bPyth.hidden = !can || !map || !P.planePythHand(V);
+        handRow.hidden = bLineX.hidden && bPyth.hidden;
+        bZoom.hidden = !can || !map;
         Object.entries(mvB).forEach(([m, b]) => b.setAttribute("aria-pressed", String(m === V.mv)));
         slRow.hidden = V.mv !== "slide"; slX.refresh(); slY.refresh();
         bKeep.hidden = !mv;

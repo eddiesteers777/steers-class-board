@@ -1357,3 +1357,12 @@ body.tot-cards .cdbxlayer{display:none!important}
 .nz-big{font-size:1.4em}
 .nz-why{display:block;font-weight:600;font-size:.88em;opacity:.78;margin-top:.1em}
 .nz-view>button{min-width:2.4em}
+/* ---- Phase 3 (Dec 16): Plane explorer and Number line zoom hand off to each other and to the panels around them ---- */
+.pl-hand{gap:.3em;margin:.1em 0 .25em}
+.pl-hand .mt-b{flex:1 1 auto;font-size:.82em}
+.pl-zx{white-space:nowrap}
+.nz-back{white-space:nowrap}
+.mt-back{align-self:flex-start;justify-self:start;margin-top:.4em;white-space:nowrap}
+/* the distance carried from the plane: amber, like the plane's slanted side */
+.nz-land.cx .nz-lab.land{fill:var(--mt-amber)}.nz-land.cx .nz-mark{fill:var(--mt-amber)}.nz-land.cx .nz-lead{stroke:var(--mt-amber)}
+.nz-band.c{fill:var(--mt-amber);opacity:.16}.nz-band.c2{fill:var(--mt-amber);opacity:.45}

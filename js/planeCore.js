@@ -258,8 +258,12 @@ export function cleanPlane(o) {
         sh: keys.includes(o.sh) ? o.sh : null,
         mv: PL_MV.includes(o.mv) ? o.mv : null,
         sl: okSl ? pt(o.sl) : d.sl.slice(),
+        ...(okHz(o.hz) ? { hz: Math.round(o.hz) } : {}),
     };
 }
+/** hz (Phase 3): when Number line zoom last turned back into this panel (ms), so the pins rise from the x-axis once on
+    every screen. Kept only when it is there, so a state from before Phase 3 cleans exactly as it did. */
+const okHz = (v) => Number.isFinite(+v) && +v > 0 && +v < 1e14;
 /** Tap a fact: draw it on the grid, or tap it again to take it off. */
 export function planeShow(P, key) {
     if (!showKeys(P).includes(key)) return false;
@@ -365,6 +369,70 @@ export function lineThrough(a, b) {
     if (a[0] === b[0]) return { text: "x = " + num(a[0]), m: null, b: null };
     const m = slopeOf(a, b), c = sub(fq(a[1]), mul(m, fq(a[0])));
     return { text: lineText(m, c), m, b: c };
+}
+
+/* ---------- hand-offs (Phase 3) ----------
+   Dec 16 (Eddie: "push it. next", the Dec 15 plan's Phase 3): Plane explorer joins the panels around it.
+     Zoom into the x-axis   the plane turns into Number line zoom in the same spot: the picked pins (every pin when none
+                            is picked) drop onto the x-axis at their x, and the distance the side shows comes along as a
+                            landmark when it is the square root of a whole number (√34 from A (0, 0) to B (3, 5)).
+     Line explorer          two picked pins on whole-number spots inside −9..9 open as Line explorer's A and B.
+     Pythagorean squares    two picked pins (their legs) or a right triangle (its two shorter sides) open as the legs a
+                            and b, when both are whole numbers from 1 to 8.
+   The limits are those panels' own (js/manipCore.js LINE_R and PY_MAX; tools/board/plane.test.mjs checks they match). */
+export const HAND_LINE_R = 9, HAND_PY_MAX = 8, HAND_NZ_MAX = 8;
+/** What zooming into the x-axis carries: { pins: [{ id, x }], sel: [ids], root: { n, t, w } | null, same: [[id, id]] }.
+    pins: one per x (a pin whose x is already taken is listed in same with the pin it shares the spot with), 8 at most.
+    sel: the picks, when one or two are picked. root: the distance under the root sign n (a whole number), its short
+    name t ("AB", or "" from (0, 0)) and the work w as the side writes it. */
+export function planeCarry(P) {
+    const ps = picked(P), list = ps.length ? ps : P.pins, pins = [], same = [];
+    for (const q of list) {
+        const on = pins.find((u) => u.x === q.x);
+        if (on) { same.push([q.id, on.id]); continue; }
+        if (pins.length < HAND_NZ_MAX) pins.push({ id: q.id, x: q.x });
+    }
+    const sel = ps.length <= 2 ? ps.map((q) => q.id).filter((id) => pins.some((u) => u.id === id)) : [];
+    const whole = (d) => d.d2[1] === 1 && d.d2[0] > 0, cut = (w) => w.replace(/ ≈ [\d.]+$/, "");   // the line's side gives the decimal itself
+    let root = null;
+    if (ps.length === 1) {
+        const a = xy(ps[0]), d = dist([0, 0], a);
+        if (whole(d)) root = { n: d.d2[0], t: "", w: "(0, 0) to " + ps[0].id + " " + ptText(a) + ": " + cut(fromOrigin(a)) };
+    } else if (ps.length === 2) {
+        const [a, b] = ps.map(xy), d = dist(a, b);
+        if (whole(d)) root = { n: d.d2[0], t: ps[0].id + ps[1].id, w: ps[0].id + " " + ptText(a) + " to " + ps[1].id + " " + ptText(b) + ": " + cut(between(a, b)) };
+    } else if (ps.length === 3) {
+        const T = triangle(ps), i = ["s0", "s1", "s2"].indexOf(P.sh);   // a side of the triangle, when its fact is drawn
+        if (!T.line && i >= 0) { const sd = T.sides[i]; if (whole(sd.d)) root = { n: sd.d.d2[0], t: sd.name, w: "Side " + sd.name + ": " + cut(between(sd.u, sd.v)) }; }
+    }
+    return { pins, sel, root, same };
+}
+const fitWhole = (vals, lim) => vals.every((v) => Number.isInteger(v) && Math.abs(v) <= lim);
+/** Two picked pins as Line explorer's A and B: { a, b } or { why } (null unless two pins are picked). */
+export function planeLineHand(P) {
+    const ps = picked(P); if (ps.length !== 2) return null;
+    const [a, b] = ps.map(xy);
+    if (!fitWhole([...a, ...b], Infinity)) return { why: "Line explorer uses whole numbers: pick two pins on whole-number spots." };
+    if (!fitWhole([...a, ...b], HAND_LINE_R)) return { why: "Line explorer's grid runs from −9 to 9: pick two pins inside it." };
+    return { a, b, ids: ps.map((q) => q.id) };
+}
+/** The legs for Pythagorean squares: { a, b } or { why }. Two picked pins: the sideways and up-down legs. Three: a right
+    triangle's two shorter sides. Null when there is no right triangle to send (one pin, or three that make none). */
+export function planePythHand(P) {
+    const ps = picked(P);
+    let a, b;
+    if (ps.length === 2) {
+        const d = dist(xy(ps[0]), xy(ps[1]));
+        if (!d.dx || !d.dy) return { why: "A flat or straight-up segment has no right triangle to build." };
+        a = Math.abs(d.dx); b = Math.abs(d.dy);
+    } else if (ps.length === 3) {
+        const T = triangle(ps); if (T.line || !T.right) return null;
+        [a, b] = [T.s[0].d.root, T.s[1].d.root].map((r) => (r.whole ? r.dec : NaN));
+        if (!Number.isInteger(a) || !Number.isInteger(b)) return { why: "Pythagorean squares builds whole-number legs; these legs are " + T.s[0].d.root.text + " and " + T.s[1].d.root.text + "." };
+    } else return null;
+    if (!fitWhole([a, b], Infinity)) return { why: "Pythagorean squares builds whole-number legs; these legs are " + num(a) + " and " + num(b) + "." };
+    if (a > HAND_PY_MAX || b > HAND_PY_MAX) return { why: "Pythagorean squares builds legs up to " + HAND_PY_MAX + "; these legs are " + num(a) + " and " + num(b) + "." };
+    return { a, b };
 }
 
 /* ---------- the words in colour (Phase 1) ----------

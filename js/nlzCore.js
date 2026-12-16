@@ -15,13 +15,18 @@
    State: { m: "map"|"find", set: "7"|"8"|"off" (the landmarks), z: zoom 0..4 (the labelled step is 10, 1, 0.1, 0.01
    or 0.001), k: the view runs from k steps to k + 10 steps, pins: [{ id: "A".."H", v }] (8 at most, one per spot),
    sel: [ids] (picked, 2 at most, in order), last: the last tap or null, lm: the landmark tapped or null, sh: the fact
-   drawn on the line or null, t: the number to find or null, a: the guess or null, got: found this one, hit, tries }. */
+   drawn on the line or null, t: the number to find or null, a: the guess or null, got: found this one, hit, tries }.
+   Dec 16, Phase 3 of the plan (Eddie: "push it. next"): Plane explorer's "Zoom into the x-axis" turns the plane into this
+   line in the same spot (nzFromPlane). Three more fields, each kept only when it is there: cx: { n, t, w } the distance
+   the plane's side showed, √n, carried as a landmark whatever the set (t: its short name, "AB"; w: the work as the plane
+   wrote it); pl: true, so "Back to the plane" shows; hz: when the hand-off happened (ms), so the line glides in once on
+   every screen. Pins carry the plane's letters, A to L (8 pins at most, as before). */
 
 export const NZ_Q = 10000;                         // values are whole numbers of ten-thousandths
 export const NZ_LIM = 100 * NZ_Q;                  // the line runs from −100 to 100
 export const NZ_U = [100000, 10000, 1000, 100, 10];   // the labelled step at each zoom: 10, 1, 0.1, 0.01, 0.001
-export const NZ_LET = "ABCDEFGH".split("");
-export const NZ_MAX = NZ_LET.length;
+export const NZ_LET = "ABCDEFGHIJKL".split("");   // the plane's letters, so A on the plane is A on the line
+export const NZ_MAX = 8;
 const PI8 = 314159265;                             // π × 10⁸ = 314159265.36…, so x/10⁴ < π exactly when x × 10⁴ ≤ PI8
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -100,6 +105,18 @@ const ALL = new Map();
 [...NZ_SETS["8"], ...NZ_SETS["7"], ...NZ_FIND["8"], ...NZ_FIND["7"]].forEach((L) => ALL.set(L.id, L));
 export const nzNum = (id) => ALL.get(id) || null;
 export const nzLands = (set) => NZ_SETS[set] || [];
+/** The distance carried from the plane as a landmark (cx), or the set's own √n when the set already has it. */
+const sameRoot = (L, n) => L.kind === "root" && L.s === 1 && L.n === n;
+export function carried(V) {
+    if (!V.cx) return null;
+    return nzLands(V.set).find((L) => sameRoot(L, V.cx.n)) || { id: "c" + V.cx.n, kind: "root", n: V.cx.n, s: 1, cx: true };
+}
+/** Every landmark on the line now: the set's, and the one from the plane. */
+export function landsOf(V) { const c = carried(V), list = nzLands(V.set); return c && c.cx ? list.concat([c]) : list; }
+/** Is L the distance that came from the plane? */
+export const isCarried = (V, L) => !!V.cx && !!L && sameRoot(L, V.cx.n);
+/** Its name on the line: "AB = √34" for the distance from the plane, else its own name ("√30", "5/8"). */
+export const landLabel = (V, L) => (isCarried(V, L) && V.cx.t ? V.cx.t + " = " : "") + numPlain(L);
 const findList = (set) => NZ_FIND[set === "7" ? "7" : "8"];
 const perfect = (n) => Number.isInteger(Math.sqrt(n));
 
@@ -188,7 +205,7 @@ export function nlzDefault() {
 /** The pins picked, in the order they were picked. */
 export const nzPicked = (V) => (V.m === "map" ? V.sel.map((id) => V.pins.find((q) => q.id === id)).filter(Boolean) : []);
 /** The landmark tapped (only while it is on the line). */
-export const nzLand = (V) => (V.m === "map" && V.lm ? nzLands(V.set).find((L) => L.id === V.lm) || null : null);
+export const nzLand = (V) => (V.m === "map" && V.lm ? landsOf(V).find((L) => L.id === V.lm) || null : null);
 /** The facts that can be drawn on the line now. */
 export function showKeys(V) {
     if (nzLand(V)) return [];
@@ -216,7 +233,11 @@ export function cleanNlz(o) {
     }
     if (Array.isArray(o.sel)) { const ids = []; o.sel.forEach((id) => { if (V.pins.some((q) => q.id === id) && !ids.includes(id)) ids.push(id); }); V.sel = ids.slice(-2); }
     if (okV(o.last)) V.last = o.last;
-    if (V.m === "map" && V.set !== "off" && nzLands(V.set).some((L) => L.id === o.lm)) V.lm = o.lm;
+    if (o.cx && typeof o.cx === "object" && isInt(o.cx.n) && o.cx.n >= 1 && o.cx.n <= 10000)
+        V.cx = { n: o.cx.n, t: typeof o.cx.t === "string" && /^[A-L]{2}$/.test(o.cx.t) ? o.cx.t : "", w: typeof o.cx.w === "string" ? o.cx.w.slice(0, 160) : "" };
+    if (o.pl === true) V.pl = true;
+    if (Number.isFinite(+o.hz) && +o.hz > 0 && +o.hz < 1e14) V.hz = Math.round(+o.hz);
+    if (V.m === "map" && landsOf(V).some((L) => L.id === o.lm)) V.lm = o.lm;
     if (V.m === "find") {
         if (findList(V.set).some((L) => L.id === o.t)) V.t = o.t;
         if (V.t && okV(o.a)) { V.a = o.a; V.got = !!o.got; }
@@ -246,7 +267,7 @@ export function nzTap(V, v) {
 }
 /** Tap a landmark (again to put it away). */
 export function nzTapLand(V, id) {
-    if (V.m !== "map" || !nzLands(V.set).some((L) => L.id === id)) return false;
+    if (V.m !== "map" || !landsOf(V).some((L) => L.id === id)) return false;
     V.lm = V.lm === id ? null : id; V.sh = null; return true;
 }
 /** Draw a fact on the line, or take it off. */
@@ -294,7 +315,35 @@ export function nzNext(V, rnd = Math.random) {
 }
 export function nzUnpick(V) { V.sel = []; V.sh = null; V.lm = null; }
 export function nzRemove(V) { V.pins = V.pins.filter((q) => !V.sel.includes(q.id)); V.sel = []; V.sh = null; }
-export function nzClear(V) { V.pins = []; V.sel = []; V.last = null; V.sh = null; V.lm = null; }
+export function nzClear(V) { V.pins = []; V.sel = []; V.last = null; V.sh = null; V.lm = null; delete V.cx; }   // the distance from the plane goes too
+
+/* ---------- from the plane (Phase 3) ---------- */
+/** Turn the line into what the plane carried (js/planeCore.js planeCarry): its pins at their x, its picks, and its
+    distance as a landmark, tapped, so the side squeezes it at once. The view is whole numbers (zoom 1), placed to show
+    the picked pins and the distance when they fit in its 10 units, else around the distance (or the last pick).
+    The landmark set, the Find it count and everything else stay. */
+export function nzFromPlane(V, C, now) {
+    V.m = "map"; V.t = null; V.a = null; V.got = false; V.sh = null; V.lm = null; V.pins = []; V.sel = []; V.last = null; delete V.cx;
+    for (const q of (C && Array.isArray(C.pins) ? C.pins : [])) {
+        const v = Math.round(+q.x * NZ_Q);
+        if (V.pins.length < NZ_MAX && NZ_LET.includes(q.id) && okV(v) && !V.pins.some((u) => u.id === q.id || u.v === v)) V.pins.push({ id: q.id, v });
+    }
+    V.sel = (C && Array.isArray(C.sel) ? C.sel : []).filter((id, i, all) => all.indexOf(id) === i && V.pins.some((u) => u.id === id)).slice(-2);
+    const pv = (id) => V.pins.find((u) => u.id === id).v;
+    if (V.sel.length) V.last = pv(V.sel[V.sel.length - 1]);
+    const r = C && C.root;
+    if (r && isInt(r.n) && r.n >= 1 && r.n <= 10000) V.cx = { n: r.n, t: typeof r.t === "string" && /^[A-L]{2}$/.test(r.t) ? r.t : "", w: String(r.w || "").slice(0, 160) };
+    const L = carried(V); if (L) V.lm = L.id;
+    const lv = L ? numVal(L) : null, want = (V.sel.length ? V.sel.map(pv) : V.pins.map((u) => u.v)).map((v) => v / NZ_Q).concat(L ? [lv] : []);
+    V.z = 1;
+    let k = -5;
+    if (want.length) {
+        const lo = Math.min(...want), hi = Math.max(...want), kLo = Math.ceil(hi) - 10, kHi = Math.floor(lo);
+        k = kLo <= kHi ? clamp(Math.round((lo + hi) / 2 - 5), kLo, kHi) : Math.round(L ? lv : V.last !== null ? V.last / NZ_Q : (lo + hi) / 2) - 5;
+    }
+    const [k0, k1] = kRange(1); V.k = clamp(k, k0, k1);
+    V.pl = true; V.hz = Math.round(+now) || 1;
+}
 
 /* ---------- Find it ---------- */
 /** Within one small tick of the number: |a − t| ≤ m, checked exactly. */
@@ -338,7 +387,7 @@ export function partsLine(v) {
 }
 /** The nearest landmark to v: { L, text } or null. */
 export function nearestLand(V, v) {
-    const list = nzLands(V.set); if (!list.length) return null;
+    const list = landsOf(V); if (!list.length) return null;
     const L = list.map((x) => [x, Math.abs(numVal(x) - v / NZ_Q)]).sort((a, b) => a[1] - b[1])[0][0];
     const at = cmpNum(L, v) === 0;
     return { L, text: at ? numName(L) + ": this is it" : numName(L) + " (" + approx(L).text + "), " + offText(L, v) + " away" };
@@ -390,6 +439,7 @@ function landRows(V, L) {
     const rows = [], rc = [], add = (lab, v) => { rows.push([lab, v]); rc.push(null); };
     const nm = numName(L), m = view(V).m, ap = approx(L);
     let big = nm + " " + ap.text;
+    if (isCarried(V, L) && V.cx.w) add("From the plane", V.cx.w);   // where this number came from
     if (L.kind === "root") {
         const r = Math.sqrt(L.n);
         if (perfect(L.n)) {

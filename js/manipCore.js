@@ -39,8 +39,8 @@
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 import { solDefault, cleanSol, solChip } from "./solidCore.js?v=1";
 import { totDefault, cleanTot, totChip } from "./totCore.js?v=1";
-import { planeDefault, cleanPlane, planeChip } from "./planeCore.js?v=3";
-import { nlzDefault, cleanNlz, nlzChip } from "./nlzCore.js?v=1";
+import { planeDefault, cleanPlane, planeChip } from "./planeCore.js?v=4";
+import { nlzDefault, cleanNlz, nlzChip } from "./nlzCore.js?v=2";
 
 export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "tot", "plane", "nlz", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
@@ -298,6 +298,7 @@ function cleanLine(o) {
     const pt = (p, q) => (Array.isArray(p) ? [cint(p[0], -LINE_R, LINE_R, q[0]), cint(p[1], -LINE_R, LINE_R, q[1])] : q);
     const L = { a: pt(o.a, d.a), b: pt(o.b, d.b), tri: o.tri !== false, eq: o.eq !== false, tb: o.tb !== false };
     if (L.a[0] === L.b[0] && L.a[1] === L.b[1]) { L.a = d.a; L.b = d.b; }
+    if (o.pl === true) L.pl = true;   // standing in for Plane explorer: "Back to the plane" shows (Dec 16)
     return L;
 }
 
@@ -355,7 +356,7 @@ export function pyOf(P) {
     let out = 1, inn = s; for (let k = Math.floor(Math.sqrt(s)); k > 1; k--) if (s % (k * k) === 0) { out = k; inn = s / (k * k); break; }
     return { a2: P.a * P.a, b2: P.b * P.b, c2: s, c: Math.sqrt(s), whole, cText: whole ? String(r) : "√" + s, simple: !whole && out > 1 ? out + "√" + inn : "" };
 }
-function cleanPy(o) { const d = pyDefault(); if (!o || typeof o !== "object") return d; return { a: cint(o.a, 1, PY_MAX, 3), b: cint(o.b, 1, PY_MAX, 4), c: o.c !== false }; }
+function cleanPy(o) { const d = pyDefault(); if (!o || typeof o !== "object") return d; return Object.assign({ a: cint(o.a, 1, PY_MAX, 3), b: cint(o.b, 1, PY_MAX, 4), c: o.c !== false }, o.pl === true ? { pl: true } : {}); }   // pl: standing in for Plane explorer (Dec 16)
 
 /* ---------- Integer counters ---------- */
 export const CT_MAX = 20;
