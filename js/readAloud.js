@@ -5,6 +5,8 @@
      Dec 16: the most natural voice on the device (js/voicePick.js), a calmer pace, sentence by sentence.
      Online voices (Chrome's Google voices, Edge's Natural voices) get the problem's words from the browser maker,
      never a name; with no internet it switches to the best voice on the device.
+     Dec 16: Google's HD voices (functions-voice/, Chirp 3 HD) once a page calls hdVoice(app). Only the problem's
+     words are sent, never a name. If the HD voice can't be reached or is resting for the month, the device voice reads.
    - mountReading(): one "Aa" button in the page's top bar with the reading choices:
      font (Standard, Easy-read = Atkinson Hyperlegible Next, OpenDyslexic), language and read-aloud speed.
      Saved on this device only. The font files (fonts/, SIL Open Font License) load only once picked.
@@ -24,6 +26,29 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
 const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: still works for this visit */ } };
 let PREF = load();
 
+/* ---------- Google's HD voices (functions-voice/core.js keeps the same keys) ---------- */
+const HD = [["hd:achird", "Friendly man"], ["hd:umbriel", "Easy-going man"], ["hd:sulafat", "Warm woman"], ["hd:vindemiatrix", "Gentle woman"]];
+const HD_DEFAULT = "hd:achird";   // Dec 17: Friendly man, picked on the Hear the HD voices page
+let HDFN = null, HDDOWN = 0, AU = null;
+const KEPT = new Map();   // audio already fetched this visit
+/** A student page hands over its Firebase app (signed in) so the speaker button can use the HD voice. */
+export function hdVoice(app) {
+    if (!app || HDFN) return;
+    let fn = null;
+    HDFN = async (d) => {
+        if (!fn) { const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js"); fn = httpsCallable(getFunctions(app, "us-central1"), "speak", { timeout: 20000 }); }
+        return (await fn(d)).data;
+    };
+}
+const hdPick = () => {
+    const v = PREF.v ? String(PREF.v) : HD_DEFAULT;
+    return HDFN && v.startsWith("hd:") && Date.now() - HDDOWN > 300000 ? v.slice(3) : "";
+};
+// A moment of silence, played on the tap itself, so iPhones let the voice play when it arrives a second later.
+const SILENT = (() => { const b = new Uint8Array(46), w = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); }), n = (o, v, k) => { for (let i = 0; i < k; i++) b[o + i] = (v >> (8 * i)) & 255; };
+    w(0, "RIFF"); n(4, 38, 4); w(8, "WAVEfmt "); n(16, 16, 4); n(20, 1, 2); n(22, 1, 2); n(24, 8000, 4); n(28, 16000, 4); n(32, 2, 2); n(34, 16, 2); w(36, "data"); n(40, 2, 4);
+    return "data:audio/wav;base64," + btoa(String.fromCharCode(...b)); })();
+
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const svg = (paths) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = paths; return s; };
 const ICON_SPEAK = '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
@@ -41,6 +66,7 @@ function applyFont() {
 }
 
 /* ---------- speaking ---------- */
+const hdBusy = () => !!(AU && !AU.paused && !AU.ended);
 export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
 let NOW = null, NOW_T = "", TURN = 0;   // the button that is reading right now, and what it reads
 const voices = () => speechSynthesis.getVoices();
@@ -53,11 +79,36 @@ function mark(b, on) {
 let CUT = 0;      // when speech was last cut off: iPhones drop words spoken straight after a cancel
 let HOLD = [];    // the lines being read: iPhones stop a line partway if nothing keeps hold of it
 const busy = () => speechSynthesis.speaking || speechSynthesis.pending;
-export function stop() { TURN++; if (canSpeak() && busy()) { speechSynthesis.cancel(); CUT = Date.now(); } const b = NOW; NOW = null; mark(b, false); }
+export function stop() {
+    TURN++;
+    if (AU) { try { AU.pause(); } catch (e) { /* nothing playing */ } }
+    if (canSpeak() && busy()) { speechSynthesis.cancel(); CUT = Date.now(); }
+    const b = NOW; NOW = null; mark(b, false);
+}
+
+/** Read words with the HD voice; anything that goes wrong hands the words to the device voice. */
+function hdSay(text, v, done) {
+    const turn = ++TURN, r = +PREF.r || 1, k = v + "|" + r + "|" + text;
+    if (!AU) AU = new Audio();
+    AU.onended = null; AU.onerror = null;
+    try { AU.src = SILENT; const pr = AU.play(); if (pr) pr.catch(() => {}); } catch (e) { /* blocked: the real play below says so */ }
+    const back = () => { if (turn !== TURN) return; HDDOWN = Date.now(); if (canSpeak()) deviceSay(text, done); else done(); };
+    const got = KEPT.get(k);
+    (got ? Promise.resolve(got) : HDFN({ t: text, v, r }).then((d) => { const u = "data:audio/mpeg;base64," + d.a; KEPT.set(k, u); return u; }))
+        .then((u) => {
+            if (turn !== TURN) return;
+            AU.onended = () => { if (turn === TURN) done(); };
+            AU.onerror = back;
+            AU.src = u;
+            const pr = AU.play(); if (pr) pr.catch(back);
+        })
+        .catch(back);
+}
+function say(text, done) { const v = hdPick(); if (v) hdSay(text, v, done); else if (canSpeak()) deviceSay(text, done); else done(); }
 
 /** Read words out loud a sentence at a time (an online voice can stop partway through a long one).
     If an online voice fails (no internet), the rest is read with the best voice on the device. */
-function say(text, done) {
+function deviceSay(text, done) {
     const turn = ++TURN, parts = chunks(text);
     const go = (from, v) => {
         if (turn !== TURN) return;
@@ -83,12 +134,12 @@ function say(text, done) {
 
 /** A speaker button. get() returns { q, choices } or a plain string. Null where the browser has no voice. */
 export function speakBtn(get) {
-    if (!canSpeak()) return null;
+    if (!canSpeak() && !HDFN) return null;
     css();
     const words = () => { const g = typeof get === "function" ? get() : get; return typeof g === "string" ? speakQuestion(g) : speakQuestion(g && g.q, g && g.choices); };
     const b = el("button", "ra-say"); b.type = "button"; b.setAttribute("aria-label", "Read the problem out loud"); mark(b, false);
     // The page drew the same problem again while it is being read: this button takes over as the Stop button.
-    if (NOW && !NOW.isConnected && speechSynthesis.speaking && words() === NOW_T) { NOW = b; mark(b, true); }
+    if (NOW && !NOW.isConnected && (hdBusy() || (canSpeak() && speechSynthesis.speaking)) && words() === NOW_T) { NOW = b; mark(b, true); }
     b.onclick = () => {
         if (NOW === b) { stop(); return; }
         stop();
@@ -121,11 +172,17 @@ export function mountReading({ speak = true, bar = document.querySelector(".pbar
     const pop = el("div", "ra-pop"); pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Reading options");
     const draw = () => {
         pop.replaceChildren(el("b", "ra-h", "Reading"), row("Font", FONTS, "f", PREF.f || ""), row("Language", LANGS, "l", PREF.l || ""));
-        if (speak && canSpeak()) {
-            const vs = rankVoices(voices()).filter((v) => !/^en[-_]?in/i.test(v.lang)).slice(0, 3), cur = voice();
-            const seen = {}, opts = vs.map((v) => { const l = voiceLabel(v); seen[l] = (seen[l] || 0) + 1; return [v.name, seen[l] > 1 ? l + " " + seen[l] : l]; });
-            if (vs.length > 1) pop.append(row("Voice", opts, "v", cur ? cur.name : "", (v) => { stop(); say(SAMPLE, () => null); }));
-            pop.append(row("Read-aloud speed", SPEEDS, "r", +PREF.r || 1, () => { stop(); say(SAMPLE, () => null); }), el("p", "ra-tip", "Tap the speaker on a problem to hear it."));
+        if (speak && (canSpeak() || HDFN)) {
+            const hear = () => { stop(); say(SAMPLE, () => null); };
+            if (HDFN) {   // Google's HD voices, plus the device's own as a choice
+                const opts = canSpeak() ? [...HD, ["dev", "This device"]] : HD, cur = PREF.v ? String(PREF.v) : HD_DEFAULT;
+                pop.append(row("Voice", opts, "v", opts.some(([v]) => v === cur) ? cur : "dev", hear));
+            } else {
+                const vs = rankVoices(voices()).filter((v) => !/^en[-_]?in/i.test(v.lang)).slice(0, 3), cur = voice();
+                const seen = {}, opts = vs.map((v) => { const l = voiceLabel(v); seen[l] = (seen[l] || 0) + 1; return [v.name, seen[l] > 1 ? l + " " + seen[l] : l]; });
+                if (vs.length > 1) pop.append(row("Voice", opts, "v", cur ? cur.name : "", hear));
+            }
+            pop.append(row("Read-aloud speed", SPEEDS, "r", +PREF.r || 1, hear), el("p", "ra-tip", "Tap the speaker on a problem to hear it."));
         }
     };
     const close = () => { pop.hidden = true; b.setAttribute("aria-expanded", "false"); };
