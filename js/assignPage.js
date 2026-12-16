@@ -11,7 +11,7 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=48";
+import * as C from "./assignCore.js?v=49";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=27";
@@ -42,7 +42,7 @@ import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, 
 import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
 import * as GF from "./guessFlags.js?v=1";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher only, like the flags)   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
-import { mountPanel } from "./asgPanel.js?v=6";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
+import { mountPanel } from "./asgPanel.js?v=7";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import * as SK from "./sentKeep.js?v=1";   // Dec 14: what this page already sent, kept between visits (the daily save limit)
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 /** Dec 16 (Eddie picked "Yes, plus a teacher default"): the paper students' work pads start on (opts.pap; the grid
@@ -443,6 +443,11 @@ export async function mountAssign() {
             if (!d) return;
             const w = waitList(d).length;
             if (w) rows.push({ o: 0, at: m.at || 0, t: d.title, why: w === 1 ? "A name was picked on two Chromebooks" : w + " names were picked on two Chromebooks", b: "Pick", fn: () => openCard(m) });
+            // Dec 16: past due, still open, and someone saved answers without turning in: their corrections and results wait
+            if (C.isTest(d.type) && !E.isExt(d) && d.status === "open" && d.due && +d.due < now && D.entries.has(d.id)) {
+                const st = scored(d).filter((r) => C.stuckOpen(d, r));
+                if (st.length) rows.push({ o: 0, at: m.at || 0, t: d.title, why: (st.length === 1 ? (!S.anon && st[0].nm || "1 student") + " saved answers but didn't turn in" : st.length + " students saved answers but didn't turn in") + ": their corrections wait", b: "See who", fn: () => { openCard(m); S.rv = "list"; draw(); } });
+            }
             if (C.isTest(d.type) && !E.isExt(d) && C.shownOf(d) === "none" && (d.rel || "none") === "none" && (d.status === "closed" || (d.due && +d.due < now))) {
                 const n = D.entries.has(d.id) ? scored(d).filter((r) => r.done).length : d.res && d.res.done || 0;
                 if (n) rows.push({ o: 1, at: m.at || 0, t: d.title, why: n + " turned in, scores not out yet", b: "Release scores", fn: () => release(d, "score"), go: true });
@@ -1481,7 +1486,7 @@ export async function mountAssign() {
     }
     // Dec 11: one student's test in a panel (js/asgPanel.js). var: draw() can run before this line
     var panelM = null;
-    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, flagOf: rowFlag, fsOf: (r) => FSC.add(r.fsl), fsLine: FSC.line, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
+    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, flagOf: rowFlag, fsOf: (r) => FSC.add(r.fsl), fsLine: FSC.line, pointsBox, countIt, countIn, strip: stripFigures, sameAnswer: V.sameAnswer,
         skillName, workNote, paperBox: (d, r) => (C.isPaper(d) ? paperEntryBox(d, r) : null),
         sbRow: (d, r, k) => { if (C.isPaper(d) || !d.code) return null; const b = el("div", "spSb"); sbRows(d, r, b, C.keyCheck(d), k); return b.childNodes.length ? b : null; },
         workThumb, workLoading: (d, r) => !!d.code && D.work.get(d.id + "|" + r.key) === null,
@@ -2402,6 +2407,15 @@ export async function mountAssign() {
         const go = el("a", "btn ghost sm", "Open Claude ↗"); go.href = "https://claude.ai/new"; go.target = "_blank"; go.rel = "noopener";
         row.append(pic, qb, go, say);
         return row;
+    }
+    /* Dec 16 (Eddie: a student "hasn't finished the test so it wont let her do the corrections"): she saved answers but
+       never tapped Turn in, and the test is still open for absent students. Count just her as turned in (def.tin, the
+       teacher's copy only; never on the public doc), so her results and corrections go out now. */
+    async function countIn(d, r) {
+        if (!d || !r || !r.key) return;
+        if (!confirm("Count " + (r.nm || "this student") + "'s saved answers as turned in? Their results and corrections go out now. The test stays open for everyone else.")) return;
+        d.tin = Object.assign({}, d.tin, { [r.key]: Date.now() });
+        await saveDef(d); syncSoon(d.id, true); draw();
     }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;

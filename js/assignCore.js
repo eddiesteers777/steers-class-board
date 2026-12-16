@@ -750,8 +750,14 @@ export const shownOf = (def) => { const v = ((def && def.opts) || {}).shown; ret
 export const answered = (r) => Object.values((r && r.ans) || {}).some((a) => a && typeof a === "object" && String(a.y == null ? "" : a.y).trim() !== "");
 export function finished(def, r, now = Date.now()) {
     if (!r) return false; if (r.done) return true;
+    // Dec 16 (Eddie: a student "hasn't finished the test so it wont let her do the corrections"): she answered every
+    // question days ago but never tapped Turn in, and the test was still open. The teacher can count one student as
+    // turned in (def.tin, teacher's copy only) without closing the test for everyone.
+    if (answered(r) && def && def.tin && r.key && def.tin[r.key]) return true;
     return answered(r) && !!def && def.status !== "open" && def.status !== "draft";
 }
+/** Dec 16: answers saved, never turned in, test still open (corrections and results wait for them). */
+export const stuckOpen = (def, r) => !!r && !r.done && answered(r) && !finished(def, r);
 export function releaseDue(def, r, now = Date.now()) {
     const v = shownOf(def); if (v === "none") return false;
     if (v === "done") return finished(def, r, now);
