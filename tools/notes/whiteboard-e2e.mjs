@@ -91,7 +91,7 @@ await kids[1].click("#goBtn"); await sleep(300);
 const k1 = await kids[1].textContent("#pnote"); console.log("empty send:", k1); assert.ok(/Draw or write/.test(k1));
 // kid 0 draws and sends, no text
 { const pg = kids[0]; const cv = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await cv.boundingBox();
-  await pg.mouse.move(bb.x + 60, bb.y + 60); await pg.mouse.down(); await pg.mouse.move(bb.x + 260, bb.y + 160, { steps: 10 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 600, bb.y + 300); await pg.mouse.down(); await pg.mouse.move(bb.x + 800, bb.y + 400, { steps: 10 }); await pg.mouse.up();
   await pg.screenshot({ path: OUT + "/kid-whiteboard.png" });
   await pg.click("#goBtn"); }
 await kids[0].waitForSelector(".lncheck", { timeout: 20000 });

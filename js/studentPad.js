@@ -13,10 +13,17 @@
    Dec 11 (a student's corrections lost her work when she left and came back): createStudentPad({ change }) calls change()
    after every line, undo, clear and math tool change, so the page can keep the work as it goes. items() and setItems()
    give and put back the math tools (number lines, graphs, typed math), which the work log doesn't hold.
+   Dec 16 (Eddie: "make a way where the entire background could become a graph? It could become other useful things as
+   well"): a Paper button on the pen bar turns the whole paper into grid, graph (four quadrants), quadrant I, dots, lined
+   or blank (js/padPaper.js draws it on its own layer under the math tools, so the eraser never rubs it out). The choice
+   goes in the work log ({ g }, js/padWork.js) so the teacher's replay shows the same paper, and it stays for the next
+   problem until the student picks another.
 ========================================== */
 import { createMathPad } from "./mathPad.js?v=3";
 import { wbIcon } from "./wbIcons.js?v=1";
 import { drawInk } from "./inkSmooth.js?v=1";
+import { PAPERS } from "./padWork.js?v=4";
+import { drawPaper, paperThumb, PAPER_LABELS } from "./padPaper.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -25,6 +32,7 @@ const ZI = {
     hand: '<path d="M8 13V6.5a1.5 1.5 0 013 0V12"/><path d="M11 11.5V4.5a1.5 1.5 0 013 0v7"/><path d="M14 11.5V6a1.5 1.5 0 013 0v7"/><path d="M17 9.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1.2a6 6 0 01-4.6-2.2L4.6 14.4a1.6 1.6 0 012.3-2.2L8 13.3"/>',
     zin: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8M7.5 10.5h6M10.5 7.5v6"/>',
     zout: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8M7.5 10.5h6"/>',
+    paper: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 13h17M10 3.5v17"/><path d="M13.5 9.5l2.5-2.5 2 2" stroke-width="1.7"/>',
 };
 const zIcon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + ZI[n] + "</svg>";
 
@@ -38,9 +46,28 @@ export function createStudentPad(opts) {
     let W = GROW ? 2000 : 1000; const PENS = { ink: ["#14213D", "Navy"], blue: ["#1552D6", "Blue"], red: ["#C62828", "Red"], green: ["#1B7F3B", "Green"] }, SIZES = [3, 6, 11];
     let H = 600, strokes = [], items = [], hist = [], host = null, canvas = null, ctx = null, mp = null, cur = null, ro = null;
     let tool = "pen", pen = "ink", size = 1, dirty = false, sentAt = 0, log = [], t0 = 0;
+    /* Dec 16: the paper. pref is the student's last pick (it carries to the next problem); paperK is this problem's. */
+    let paperK = "grid", pref = "grid", pcv = null, pctx = null, pSig = "", pop = null;
+    /** Add to the work log; the first entry on a paper other than the grid says which paper it is. */
+    const logp = (op) => { if (!log.length && paperK !== "grid" && !op.g) log.push({ g: paperK, t: 0 }); log.push(op); };
+    function paintPaper() {
+        if (!pcv || !host) return; const sig = paperK + "|" + W + "x" + H; host.classList.toggle("ppk", paperK !== "grid"); if (sig === pSig) return; pSig = sig;
+        if (pcv.width !== W) pcv.width = W; if (pcv.height !== H) pcv.height = H; pctx.clearRect(0, 0, W, H);
+        if (paperK !== "grid") drawPaper(pctx, paperK, W, H, GROW);   // the grid stays the CSS one it always was
+    }
+    /** quiet: the page's starting paper (the teacher's pick); it gives way once the student picks their own, and never
+        changes a problem that already has work on it. */
+    let picked = false;
+    function setPaper(k, quiet) {
+        if (!PAPERS.includes(k)) k = "grid";
+        if (quiet) { if (picked) return; pref = k; if (log.length) return; } else { picked = true; pref = k; }
+        if (k === paperK) { paintPaper(); return; }
+        paperK = k; if (!quiet && log.length) { log.push({ g: k, t: tick() }); dirty = true; changed(); }
+        paintPaper(); retool();
+    }
     const tick = () => { if (!t0) t0 = Date.now(); return Date.now() - t0; };
     function paint() {
-        if (!ctx) return; ctx.clearRect(0, 0, W, H); ctx.lineCap = ctx.lineJoin = "round";
+        if (!ctx) return; paintPaper(); ctx.clearRect(0, 0, W, H); ctx.lineCap = ctx.lineJoin = "round";
         strokes.forEach((s) => {
             ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.globalAlpha = s.h ? 0.35 : 1;
             drawInk(ctx, { pts: s.p, w: s.w, kind: s.e ? "eraser" : s.h ? "hi" : "pen", done: s !== cur, color: s.c, key: s, sig: W + "x" + H + "|" + s.p.length });   // Dec 8: smooth ink (js/inkSmooth.js)
@@ -140,7 +167,7 @@ export function createStudentPad(opts) {
     const at = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * W / r.width), Math.round((e.clientY - r.top) * H / r.height)]; };
     const snap = () => { hist.push(JSON.stringify({ strokes, items: mp ? mp.items() : items })); if (hist.length > 60) hist.shift(); };
     const saved = () => { if (mp) items = mp.items(); dirty = true; changed(); };
-    function undo() { const last = hist.pop(); if (!last) return; log.push({ u: 1, t: tick() }); const d = JSON.parse(last); strokes = d.strokes || []; items = d.items || []; if (mp) mp.setItems(items); dirty = true; paint(); changed(); }
+    function undo() { const last = hist.pop(); if (!last) return; logp({ u: 1, t: tick() }); const d = JSON.parse(last); strokes = d.strokes || []; items = d.items || []; if (mp) mp.setItems(items); dirty = true; paint(); changed(); }
     /** The paper's shape follows the screen: the width is always 1000, the height follows.
         Grow: the paper is 2000 wide and three screens tall (at most 2400, never less than the work on it); it only grows. */
     function fit() {
@@ -176,13 +203,14 @@ export function createStudentPad(opts) {
         ["Thin", "Medium", "Thick"].forEach((l, i) => { const x = el("button", "pbsize"); x.type = "button"; x.dataset.s = String(i); x.append(el("i")); x.title = l + " line"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(size === i)); x.onclick = () => { size = i; retool(); }; sizes.append(x); });
         t.append(sizes);
         sep();
-        b("math", "Add a math tool", null, () => { if (mp) mp.openMenu(); }, "amber");
+        const pb = b("paper", "Paper: " + PAPER_LABELS[paperK], pop ? true : null, () => paperMenu(), "pbpaper"); pb.innerHTML = zIcon("paper"); pb.setAttribute("aria-haspopup", "true");
+        b("math", "Add a math tool", null, () => { closePaper(); if (mp) mp.openMenu(); }, "amber");
         b("undo", "Undo", null, undo);
         const armed = Date.now() - clearArm < 3000;
         b("trash", armed ? "Tap again to clear the pad" : "Clear the pad", null, () => {
             if (!strokes.length && !(mp && mp.items().length)) return;
             if (Date.now() - clearArm >= 3000) { clearArm = Date.now(); retool(); setTimeout(retool, 3100); return; }
-            clearArm = 0; snap(); log.push({ x: 1, t: tick() }); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); retool(); changed();
+            clearArm = 0; snap(); logp({ x: 1, t: tick() }); strokes = []; items = []; if (mp) mp.clear(); dirty = true; paint(); retool(); changed();
         }, armed ? "armed" : "");
         return t;
     }
@@ -204,6 +232,32 @@ export function createStudentPad(opts) {
         zb("pbzout", "zout", "Zoom out to see more of the page", () => zoomMid(z / 1.25));
         return t;
     }
+    /** Dec 16: the Paper menu, a small glass card beside the button (to the right of a side bar, above a bottom bar). */
+    function closePaper() { if (!pop) return; pop.remove(); pop = null; document.removeEventListener("pointerdown", awayPaper, true); document.removeEventListener("keydown", keyPaper, true); retool(); }
+    function awayPaper(e) { if (pop && !pop.contains(e.target) && !(e.target.closest && e.target.closest(".pbpaper"))) closePaper(); }
+    function keyPaper(e) { if (e.key === "Escape") { e.stopPropagation(); closePaper(); const pb = host && host.querySelector(".pbpaper"); if (pb) pb.focus(); } }
+    function paperMenu() {
+        if (pop) { closePaper(); return; } if (!host) return; if (mp) mp.closeMenu();
+        pop = el("div", "padpaper"); pop.setAttribute("role", "menu"); pop.setAttribute("aria-label", "Paper");
+        pop.append(el("b", "ppttl", "Paper"));
+        const list = el("div", "pplist");
+        PAPERS.forEach((k) => {
+            const x = el("button", "ppopt"); x.type = "button"; x.setAttribute("role", "menuitemradio"); x.setAttribute("aria-checked", String(k === paperK)); x.dataset.k = k;
+            x.append(paperThumb(k), el("span", null, PAPER_LABELS[k])); x.onclick = () => { setPaper(k); closePaper(); };
+            list.append(x);
+        });
+        pop.append(list); host.append(pop);
+        const btnEl = host.querySelector(".pbpaper"), hr = host.getBoundingClientRect(), br = btnEl ? btnEl.getBoundingClientRect() : null, pr = pop.getBoundingClientRect();
+        const bar = host.querySelector("#padrail"), side = bar && bar.getBoundingClientRect().height > bar.getBoundingClientRect().width;
+        let lx, ty;
+        if (br && side) { lx = br.right - hr.left + 12; ty = br.top - hr.top + br.height / 2 - pr.height / 2; }
+        else if (br) { lx = br.left - hr.left + br.width / 2 - pr.width / 2; ty = br.top - hr.top - pr.height - 12; }
+        else { lx = (hr.width - pr.width) / 2; ty = (hr.height - pr.height) / 2; }
+        pop.style.left = Math.round(clamp(lx, 8, Math.max(8, hr.width - pr.width - 8))) + "px";
+        pop.style.top = Math.round(clamp(ty, 8, Math.max(8, hr.height - pr.height - 8))) + "px";
+        document.addEventListener("pointerdown", awayPaper, true); document.addEventListener("keydown", keyPaper, true);
+        retool(); const on = pop.querySelector('[aria-checked="true"]'); if (on) on.focus();
+    }
     function retool() { const old = host && host.querySelector("#padrail"); if (old) old.replaceWith(rail()); if (host) host.classList.toggle("pghand", GROW && tool === "hand" && !(mp && mp.on)); label(); }
     function mount(h) {
         host = h; canvas = el("canvas", "padcv"); canvas.width = W; canvas.height = H; canvas.setAttribute("aria-label", "Work pad. Draw your work here."); ctx = canvas.getContext("2d");
@@ -222,10 +276,12 @@ export function createStudentPad(opts) {
             strokes.push(cur); paint();
         };
         canvas.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const p = at(e), l = cur.p[cur.p.length - 1]; if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) > 2) { cur.p.push(p); paint(); } };
-        canvas.onpointerup = canvas.onpointercancel = () => { if (cur) { log.push({ s: JSON.parse(JSON.stringify(cur)), t: tick() }); cur = null; dirty = true; paint(); changed(); } };
+        canvas.onpointerup = canvas.onpointercancel = () => { if (cur) { logp({ s: JSON.parse(JSON.stringify(cur)), t: tick() }); cur = null; dirty = true; paint(); changed(); } };
         mp = createMathPad(host, canvas, GROW ? { change: snap, commit: saved, onMode: () => retool(), unit: () => [1000, 1000],
             at: () => { const r = host.getBoundingClientRect(), k = kk || r.width / 1000 || 1; return { x: Math.round((ox + r.width / 2) / k) / 1000, y: Math.round((oy + r.height / 2) / k) / 1000 }; } }
             : { change: snap, commit: saved, onMode: () => retool() });
+        pcv = el("canvas", "paperlayer"); pcv.setAttribute("aria-hidden", "true"); pctx = pcv.getContext("2d"); pSig = "";
+        canvas.parentNode.insertBefore(pcv, canvas.parentNode.querySelector(".mathlayer") || canvas); pop = null; paintPaper();
         mp.setItems(items); host.append(rail()); if (GROW) { host.append(zoomBox()); host.classList.toggle("pghand", tool === "hand"); label(); placeZoom(); }
         if (ro) ro.disconnect();
         if (window.ResizeObserver) { ro = new ResizeObserver(() => fit()); ro.observe(host); }
@@ -236,6 +292,7 @@ export function createStudentPad(opts) {
         if (!strokes.length && !(mp ? mp.items() : items).length) return "";
         const c = document.createElement("canvas"); c.width = 640; c.height = Math.round(640 * H / W); const x = c.getContext("2d");
         x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+        if (pcv && paperK !== "grid") x.drawImage(pcv, 0, 0, c.width, c.height);
         if (mp && mp.el.width) x.drawImage(mp.el, 0, 0, c.width, c.height);
         x.drawImage(canvas, 0, 0, c.width, c.height);
         let url = c.toDataURL("image/png"); if (url.length > 380000) url = c.toDataURL("image/jpeg", 0.7);
@@ -243,10 +300,12 @@ export function createStudentPad(opts) {
     }
     return {
         mount, image,
-        clear() { strokes = []; items = []; hist = []; dirty = false; log = []; t0 = 0; if (mp) mp.clear(); paint(); home(); },
+        clear() { closePaper(); strokes = []; items = []; hist = []; dirty = false; log = []; t0 = 0; paperK = pref; if (mp) mp.clear(); paint(); home(); retool(); },
+        /** Dec 16: the paper on the pad now, and setting it (quiet: a page's default, not the student's own pick). */
+        paper: () => paperK, setPaper: (k, quiet) => setPaper(k, !!quiet),
         work: () => log.slice(), mark(n) { if (log.length) log.push({ a: n, t: tick() }); },
         /** Put back saved work (the log and the lines it leaves), e.g. coming back to a test question. */
-        load(ops, lines) { log = (ops || []).slice(); strokes = (lines || []).map((x) => JSON.parse(JSON.stringify(x))); hist = []; items = []; if (mp) mp.clear(); t0 = log.length ? Date.now() - log[log.length - 1].t : 0; dirty = false; if (GROW && canvas && lowest() > H) { H = lowest(); canvas.height = H; if (mp) mp.resize(); } paint(); home(); },
+        load(ops, lines) { closePaper(); log = (ops || []).slice(); paperK = "grid"; log.forEach((o) => { if (o && o.g && PAPERS.includes(o.g)) paperK = o.g; }); if (!log.length) paperK = pref; retool(); strokes = (lines || []).map((x) => JSON.parse(JSON.stringify(x))); hist = []; items = []; if (mp) mp.clear(); t0 = log.length ? Date.now() - log[log.length - 1].t : 0; dirty = false; if (GROW && canvas && lowest() > H) { H = lowest(); canvas.height = H; if (mp) mp.resize(); } paint(); home(); },
         /** Dec 11: the math tools on the pad now, and putting them back (coming back to a problem). */
         items: () => JSON.parse(JSON.stringify(mp ? mp.items() : items)),
         setItems(list) { items = Array.isArray(list) ? JSON.parse(JSON.stringify(list)) : []; if (mp) { mp.setItems(items); items = mp.items(); } },

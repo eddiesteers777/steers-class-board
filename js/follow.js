@@ -27,7 +27,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browser
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
-import { createStudentPad } from "./studentPad.js?v=4";
+import { createStudentPad } from "./studentPad.js?v=9";
 import * as PC from "./pushCore.js?v=20";
 import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine } from "./readAloud.js?v=4";
