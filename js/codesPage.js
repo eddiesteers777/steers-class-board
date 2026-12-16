@@ -3,6 +3,7 @@
    Each period's student hub link (to post on Schoology, or show as a QR), who has made their code, when they last
    signed in, who is locked out, and Reset code. Tap a student for their profile: code, last visit and every open
    assignment with how far they got.
+   Dec 16: an Arcade switch for each period (Eddie: "Yes" to turning the Arcade off for one class period). On by default.
    Everything goes through the hub server (functions-hub/, callable "hub"): codes are never readable, not here either.
    Writes nothing to Firestore itself.
 ========================================== */
@@ -23,6 +24,7 @@ const ICON = {
     ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     next: '<path d="m9 6 6 6-6 6"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    pad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
 };
 const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + "</svg>";
 const iconBtn = (cls, ic, text, fn) => { const b = btn(cls, null, fn); b.innerHTML = svg(ic) + "<span></span>"; b.lastChild.textContent = text; return b; };
@@ -44,7 +46,7 @@ export async function mountCodes(opts = {}) {
     const store = await import("./boardStore.js?v=63");
     const PER = opts.periods || (await import("../data/weeks.js?v=64")).PERIODS;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
-    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "" };
+    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "" };
 
     PER.forEach(([k]) => { const b = btn(null, k + " period", () => { S.period = k; S.sure = ""; remember("period", k); saveSharedPeriod(k); loadKids(); draw(); syncTabs(); }); b.dataset.k = k; $("periodTabs").append(b); });
     const syncTabs = () => [...$("periodTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.period)));
@@ -67,7 +69,7 @@ export async function mountCodes(opts = {}) {
     };
 
     async function loadLinks() {
-        try { S.links = (await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) })).links || {}; S.err = ""; status("Live", "ok"); }
+        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.err = ""; status("Live", "ok"); }
         catch (e) { S.err = why(e); status("Not connected", "bad"); }
         draw();
     }
@@ -87,7 +89,7 @@ export async function mountCodes(opts = {}) {
     function draw() {
         const out = $("out"); out.replaceChildren();
         if (S.err) { const b = el("div", "cdErr"); b.setAttribute("role", "alert"); b.append(el("b", null, "Student codes aren't working yet"), el("span", null, S.err)); b.append(btn("btn ghost", "Try again", () => { S.err = ""; loadLinks(); loadKids(); draw(); })); out.append(b); }
-        out.append(linkCard(), kidsCard());
+        out.append(linkCard(), arcCard(), kidsCard());
     }
     function linkCard() {
         const c = el("section", "cdLink"), url = linkOf(S.period), cls = (PER.find((x) => x[0] === S.period) || [])[1];
@@ -117,6 +119,27 @@ export async function mountCodes(opts = {}) {
         const x = btn("cdX", null, () => d.close()); x.innerHTML = svg("x"); x.setAttribute("aria-label", "Close");
         d.append(x, el("p", "cdKick", S.period + " period"), el("h2", null, "Scan to see your work"), qrSvg(url, "QR code for the student link"), el("p", "cdSub", url.replace(/^https?:\/\//, "").replace(/#.*/, "") + " · tap your name, type your code"));
         d.showModal();
+    }
+    /* ---------- the Arcade switch for this period ---------- */
+    function arcCard() {
+        const c = el("section", "cdArc"), ready = !!S.arcOff, on = !ready || !S.arcOff[S.period], busy = S.busy === "arc";
+        const ic = el("span", "cdArcIc"); ic.innerHTML = svg("pad");
+        const t = el("div", "cdArcT");
+        t.append(el("h2", null, "Arcade"), el("p", "cdSub", "Math games on the Student hub. A right answer on the first try earns XP toward character pieces, never grades, coins or levels."));
+        const st = el("p", "cdArcSt" + (on ? " on" : ""), !ready ? (S.err ? "Not available" : "Loading…") : busy ? "Saving…" : on ? "On for " + S.period + " period" : "Off for " + S.period + " period. Students stop seeing it the next time their page loads.");
+        st.setAttribute("aria-live", "polite");
+        t.append(st);
+        const sw = btn("cdSw", null, () => setArc(!on)); sw.append(el("i"));
+        sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", "Arcade for " + S.period + " period");
+        sw.disabled = !ready || busy;
+        c.append(ic, t, sw);
+        return c;
+    }
+    async function setArc(on) {
+        S.busy = "arc"; draw();
+        try { S.arcOff = (await call({ op: "tArcade", per: S.period, on })).arcOff || {}; }
+        catch (e) { S.err = why(e); }
+        S.busy = ""; draw();
     }
     function kidsCard() {
         const c = el("section", "cdKids"), list = S.kids.get(S.period);

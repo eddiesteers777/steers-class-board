@@ -66,7 +66,7 @@ const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || 
     drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
 
 const DEMO = new URLSearchParams(location.search).has("demo");
-const S = { arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false };
+const S = { arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. keepalive: the page is closing. */
 async function call(data, keepalive) {
@@ -204,6 +204,7 @@ function msgLine() { const p = el("p", "pnote err hb-msg", S.msg || ""); p.setAt
 
 /* ---------- home: my work ---------- */
 function homeCard() {
+    if (S.view === "arcade" && !S.arc) { S.view = "work"; if (S.arcade) S.arcade.leave(); }   // the teacher turned the Arcade off for this period
     if (S.view === "arcade" && arcade().inGame()) { const g = el("div", "hb-home ar-home"); g.append(arcade().view()); return g; }   // a game fills the page
     const wrap = el("div", "hb-home");
     const hero = el("section", "hb-hero"), words = el("div", "hb-herot");
@@ -227,9 +228,10 @@ function homeCard() {
 
     const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
     // My path shows only while the teacher sends steps (the server sends path: null otherwise)
-    const vtabs = [["work", "My work"], ["arcade", "Arcade"]].concat(S.path ? [["path", "My path"]] : [], [["stats", "My stats"]]);
+    // the Arcade shows unless the teacher turned it off for this period (Students > Codes; the server sends arc: false)
+    const vtabs = [["work", "My work"]].concat(S.arc ? [["arcade", "Arcade"]] : [], S.path ? [["path", "My path"]] : [], [["stats", "My stats"]]);
     if (S.view === "path" && !S.path) S.view = "work";
-    views.classList.add(vtabs.length === 4 ? "four" : "three");
+    if (vtabs.length > 2) views.classList.add(vtabs.length === 4 ? "four" : "three");
     vtabs.forEach(([k, label]) => {
         const b = btn("hb-view", label, () => { if (S.view !== k) { const was = S.view; S.view = k; if (was === "arcade") arcade().leave(); draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
         b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
@@ -391,7 +393,7 @@ async function loadWork(shown) {
     if (shown) { const b = document.querySelector(".hb-sync"); if (b) b.classList.add("spin"); }
     try {
         const r = await call({ op: "work", s: sv.s });
-        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, at: Date.now(), err: "" });
+        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "" });
         setStyle(r.style);
         setTimeout(() => celebrate("While you were away"), 400);
         if (S.arcade && !S.arcade.inGame() && S.view !== "arcade") S.arcade.retry();   // rounds kept from a page that closed before they were sent
@@ -415,6 +417,7 @@ async function start() {
     if (DEMO) {
         const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=3");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
+        if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
         if (q.get("view")) S.view = q.get("view");
         // ?demo&away: shows the "While you were away" card, as if the student last looked before their latest lock
         try { localStorage.setItem(seenKey(), JSON.stringify(q.has("away") ? Cel.snap(demoBefore()) : Cel.snap(S.me))); } catch (e) { /* ok */ }

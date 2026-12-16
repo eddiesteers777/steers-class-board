@@ -335,6 +335,26 @@ await fails(hub({ op: "arcade", id: "batch08", runs: [run("golf", 9, 9, 9, 9)] }
 assert.equal(store.docs.get("teacher/" + UID + "/profiles/5th"), undefined);
 ok("made-up rounds are trimmed to a real round and still stop at 60 a day; the Arcade needs a real sign-in and only touches that student's own period");
 
+// ---- Dec 16: a teacher can turn the Arcade off for one period ----
+assert.equal((await hub({ op: "work", s: sA })).arc, true);
+assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).arcOff, {});
+await fails(hub({ op: "tArcade", per: "1st", on: false }, null), "permission-denied");
+await fails(hub({ op: "tArcade", per: "1st", on: false }, { uid: "guest123456", token: { firebase: { sign_in_provider: "anonymous" } } }), "permission-denied");
+for (const bad of [{ per: "", on: false }, { per: "1st" }, { per: "1st", on: "no" }]) await fails(hub(Object.assign({ op: "tArcade" }, bad), teacher), "invalid-argument");
+const linksBefore = JSON.parse(JSON.stringify(store.docs.get("hubTeach/" + UID).links));
+assert.deepEqual((await hub({ op: "tArcade", per: "1st", on: false }, teacher)).arcOff, { "1st": true });
+assert.deepEqual(store.docs.get("hubTeach/" + UID).links, linksBefore);
+assert.equal((await hub({ op: "work", s: sA })).arc, false);
+const xpOff = store.docs.get(profPath).kids["ava-r"].xp, offR = await hub({ op: "arcade", s: sA, id: "batch09", runs: [run("golf", 9, 9, 9, 9)] });
+assert.equal(offR.xp, 0); assert.equal(offR.off, true); assert.equal(store.docs.get(profPath).kids["ava-r"].xp, xpOff);
+const Larc = await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher);
+assert.deepEqual(Larc.arcOff, { "1st": true }); assert.deepEqual(Larc.links, linksBefore);
+await hub({ op: "tNew", per: "5th", cls: "7th" }, teacher);
+assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, { "1st": true });
+assert.deepEqual((await hub({ op: "tArcade", per: "1st", on: true }, teacher)).arcOff, {});
+assert.equal((await hub({ op: "work", s: sA })).arc, true);
+ok("the Arcade is on unless the teacher turns it off for a period; off hides it and its rounds earn nothing; links are kept");
+
 import * as A from "../../js/arcadeCore.js";
 assert.equal(A.XP_RIGHT, K.ARCADE.xpRight); assert.equal(A.DAY_CAP, K.ARCADE.dayCap); assert.ok(A.ROUND <= K.ARCADE.perRun);
 const rr = A.rng(11);

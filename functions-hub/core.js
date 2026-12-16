@@ -268,6 +268,10 @@ export function cleanPath(raw, items) {
    (the UTC day), so XP from a faked result stays small. Each batch carries an id; the same id twice is saved once. XP only opens character pieces; the Arcade never touches topic
    locks (kid.t), so levels, badges, readiness and practice paths still come only from class. Stored on the student's
    record as ar: { d: day, dx: XP that day, g: { <game>: { b: best in a row, hi: most holes, n: rounds, r: rights } } }. */
+/** Dec 16 (Eddie: "Yes" to a switch so a teacher can turn the Arcade off for one period): hubTeach/{uid}.arcOff holds
+    { <period>: true } for each period with the Arcade off. On unless the teacher turned it off. */
+export const arcOn = (teach, per) => !(teach && teach.arcOff && typeof teach.arcOff === "object" && teach.arcOff[per] === true);
+export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
 export const ARCADE = { games: ["golf", "bridge"], xpRight: 5, dayCap: 60, perRun: 12, runsMax: 20 };
 export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
 const int = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };

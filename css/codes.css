@@ -24,6 +24,19 @@
 .cdErr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:#FFF4F2;border:1.5px solid #F3C2BC;border-radius:14px;padding:12px 16px;margin-bottom:14px;color:#7A1B14}
 .cdErr b{flex-basis:100%}
 .cdErr span{flex:1;min-width:200px}
+.cdArc{margin-top:18px;display:flex;align-items:center;gap:18px;background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:20px;padding:18px 24px}
+.cdArcIc{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--c-bg);color:var(--s-acc2,#10358A)}
+.cdArcIc svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cdArcT{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cdArc h2{margin:0;font-family:var(--display,"Bricolage Grotesque",sans-serif);font-size:1.25rem;color:var(--c-ink)}
+.cdArcSt{margin:2px 0 0;font-weight:700;color:var(--c-mute)}
+.cdArcSt.on{color:var(--green,#1F7A45)}
+.cdSw{flex:none;position:relative;width:56px;height:32px;border-radius:999px;border:none;background:#C9D1DE;padding:0;cursor:pointer;transition:background .18s}
+.cdSw i{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--c-surface,#fff);box-shadow:0 1px 3px rgba(4,12,34,.3);transition:transform .18s}
+.cdSw[aria-checked="true"]{background:var(--green,#1F9D55)}
+.cdSw[aria-checked="true"] i{transform:translateX(24px)}
+.cdSw:disabled{opacity:.5;cursor:default}
+.cdSw:focus-visible{outline:3px solid #7FAEDD;outline-offset:3px}
 .cdKids{margin-top:18px;background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:20px;padding:20px 24px}
 .cdKidsH{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .cdCount{color:var(--c-mute);font-weight:600}
@@ -65,6 +78,9 @@
   .cdLink{flex-direction:column-reverse;align-items:stretch;padding:18px}
   .cdQr{align-self:center}
   .cdKids{padding:16px}
+  .cdArc{padding:16px;gap:12px;align-items:flex-start}
+  .cdArcIc{width:42px;height:42px}
+  .cdSw{margin-top:4px}
   .cdList{grid-template-columns:1fr}
 }
 html[data-mode="dark"] .cdRow.locked,html[data-mode="dark"] .cdSure,html[data-mode="dark"] .cdErr{background:rgba(180,35,42,.14);color:#FFD9D5}

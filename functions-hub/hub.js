@@ -4,7 +4,8 @@
 
    Server-only documents (firestore.rules ends in "allow read, write: if false", so no page can read or write these):
      hubLinks/{link}         one period's link: { uid, per, cls, at }
-     hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }
+     hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }, and arcOff: { <period>: true } for
+                             each period with the Arcade turned off (Dec 16)
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
@@ -117,6 +118,8 @@ export function makeHub(store, opts = {}) {
     }
     /** The period's My path document (teacher/{uid}/hubPaths/{period}), or null while sending is off. */
     const pathDocOf = (uid, per) => cached("teacher/" + uid + "/hubPaths/" + K.perKey(per), 30e3);
+    /** The teacher's hub settings (hubTeach/{uid}): links, and which periods have the Arcade off. */
+    const teachDocOf = (uid) => cached("hubTeach/" + uid, 20e3);
     async function teacherOf(auth) {
         const tok = auth && auth.token;
         if (!auth || !tok || (tok.firebase && tok.firebase.sign_in_provider === "anonymous")) no("permission-denied", "Teacher sign-in needed.");
@@ -125,7 +128,8 @@ export function makeHub(store, opts = {}) {
         return auth.uid;
     }
     async function saveLinks(uid, links) {
-        await store.set("hubTeach/" + uid, { links, at: now() });
+        await store.merge("hubTeach/" + uid, { links, at: now() });   // merge: keeps arcOff
+        cache.delete("hubTeach/" + uid);
         await store.set("teacher/" + uid + "/settings/hubLinks", { links, at: now() });
     }
     async function makeLink(uid, per, cls) {
@@ -170,8 +174,8 @@ export function makeHub(store, opts = {}) {
         async work(d) {
             const { x, k } = await sessionOf(d.s), t = now();
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
-            const [items, me, pd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null)]);
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items) };
+            const [items, me, pd, tc] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null)]);
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per) };
         },
         async style(d) {
             const { x } = await sessionOf(d.s);
@@ -206,6 +210,7 @@ export function makeHub(store, opts = {}) {
             const { x } = await sessionOf(d.s);
             const runs = K.cleanRuns(d.runs);
             if (!runs.length) no("invalid-argument", "Nothing to save.");
+            if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { ok: true, xp: 0, off: true };   // the teacher turned the Arcade off for this period: the rounds count for nothing
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
             if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
             const out = await store.tx(path, (cur) => {
@@ -236,7 +241,7 @@ export function makeHub(store, opts = {}) {
                 links[per] = await makeLink(uid, per, cls); grew = true;
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
-            return { links };
+            return { links, arcOff: K.arcOffOf(grew ? await store.get("hubTeach/" + uid) : me) };
         },
         async tNew(d, auth) {
             const uid = await teacherOf(auth);
@@ -246,6 +251,19 @@ export function makeHub(store, opts = {}) {
             links[d.per] = await makeLink(uid, d.per, d.cls);
             await saveLinks(uid, links);
             return { links };
+        },
+        /* Dec 16: the Arcade on or off for one period (Students > Codes). Students in that period no longer see the
+           Arcade tab once their page next loads, and rounds sent after that earn nothing. */
+        async tArcade(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per) || typeof d.on !== "boolean") no("invalid-argument", "Pick a period.");
+            const arcOff = await store.tx("hubTeach/" + uid, (cur) => {
+                const off = K.arcOffOf(cur);
+                if (d.on) delete off[d.per]; else off[d.per] = true;
+                return { data: Object.assign({}, cur || {}, { arcOff: off, arcAt: now() }), out: off };
+            });
+            cache.delete("hubTeach/" + uid);
+            return { arcOff };
         },
         async tKids(d, auth) {
             const uid = await teacherOf(auth);
