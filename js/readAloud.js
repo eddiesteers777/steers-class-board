@@ -50,27 +50,35 @@ function mark(b, on) {
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     b.replaceChildren(svg(on ? ICON_STOP : ICON_SPEAK)); b.title = on ? "Stop reading" : "Read it to me";
 }
-export function stop() { TURN++; if (canSpeak()) speechSynthesis.cancel(); const b = NOW; NOW = null; mark(b, false); }
+let CUT = 0;      // when speech was last cut off: iPhones drop words spoken straight after a cancel
+let HOLD = [];    // the lines being read: iPhones stop a line partway if nothing keeps hold of it
+const busy = () => speechSynthesis.speaking || speechSynthesis.pending;
+export function stop() { TURN++; if (canSpeak() && busy()) { speechSynthesis.cancel(); CUT = Date.now(); } const b = NOW; NOW = null; mark(b, false); }
 
 /** Read words out loud a sentence at a time (an online voice can stop partway through a long one).
     If an online voice fails (no internet), the rest is read with the best voice on the device. */
 function say(text, done) {
     const turn = ++TURN, parts = chunks(text);
     const go = (from, v) => {
+        if (turn !== TURN) return;
+        HOLD = [];
+        try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch (e) { /* not supported */ }
         parts.slice(from).forEach((p, k) => {
-            const u = new SpeechSynthesisUtterance(p), i = from + k;
+            const u = new SpeechSynthesisUtterance(p), i = from + k; HOLD.push(u);
             if (v) u.voice = v; u.lang = (v && v.lang) || "en-US"; u.rate = PACE[+PREF.r || 1] || 0.92; u.pitch = 1;
             u.onend = () => { if (turn === TURN && i === parts.length - 1) done(); };
             u.onerror = (e) => {
                 if (turn !== TURN) return;
                 const err = e && e.error, back = offlineVoice(voices());
-                if (v && !v.localService && back && /network|synthesis|unavailable|voice/i.test(err || "")) { speechSynthesis.cancel(); go(i, back); }
+                if (v && !v.localService && back && /network|synthesis|unavailable|voice/i.test(err || "")) { speechSynthesis.cancel(); setTimeout(() => go(i, back), 120); }
                 else if (err !== "interrupted" && err !== "canceled") done();
             };
             speechSynthesis.speak(u);
         });
     };
-    go(0, voice());
+    // Right after a cancel, wait a moment (the tap that cut it off already let the page speak).
+    const wait = 120 - (Date.now() - CUT);
+    if (wait > 0) setTimeout(() => go(0, voice()), wait); else go(0, voice());
 }
 
 /** A speaker button. get() returns { q, choices } or a plain string. Null where the browser has no voice. */
