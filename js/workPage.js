@@ -14,7 +14,7 @@ import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import * as W from "./workCore.js?v=1";
-import { mountScans } from "./scanCollect.js?v=3";
+import { mountScans } from "./scanCollect.js?v=4";
 import { mountPhoneScan } from "./teacherScan.js?v=4";
 
 mountStudentsShell("work.html");
