@@ -20,7 +20,7 @@ import { mountPhoneScan } from "./teacherScan.js?v=4";
 mountStudentsShell("work.html");
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");   // ?demo: this device only, nothing saved
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
 const PERIODS = [["1st", "8th Grade", "8th"], ["2nd", "8th Grade", "8th"], ["4th", "8th Grade", "8th"], ["5th", "7th Grade", "7th"], ["6th", "8th Accelerated", "8th-acc"]];
 const KEY = W.KEY, FREE = 1024 * 1048576, NW = SCHOOL_YEAR.nineWeeks, ORD = ["", "1st", "2nd", "3rd", "4th"];
 const $ = (id) => document.getElementById(id);

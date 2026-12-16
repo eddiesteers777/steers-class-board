@@ -7,17 +7,17 @@
    along; Cards is the four lanes, for changing the order and marking status. ?view=cards opens the cards.
    ?demo keeps everything on this device only. ?cls=7th opens a class.
 ========================================== */
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, today, short, daysLeftInNineWeeks, nineWeeksOf } from "./schoolCal.js?v=59";
-import * as T from "./timelineCore.js?v=3";
+import * as T from "./timelineCore.js?v=5";
 import { drawMap } from "./timelineMap.js?v=2";
-import { mount as mountPick, bankNow } from "./timelinePick.js?v=23";
-import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=24";
-import * as K from "./timelineLinks.js?v=2";
+import { mount as mountPick, bankNow } from "./timelinePick.js?v=24";
+import { counts as bankCounts, has as inTray } from "./timelineTray.js?v=25";
+import * as K from "./timelineLinks.js?v=3";
 
 const demo = new URLSearchParams(location.search).has("demo");
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=62");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };

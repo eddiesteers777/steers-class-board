@@ -164,7 +164,65 @@ export async function reachable(path, ms = 8000) {
 /** Replace the whole document. */
 export function save(path, data) {
     if (screenMe) return Promise.resolve();   // a linked screen only shows the board
-    return setDoc(ref(path), data);
+    return setDoc(ref(path), data).then((r) => { clearSaveLimit(); return r; });
+}
+
+/* ---------- the free daily limit (Dec 15, 2026: "the Remote is not working") ----------
+   On the free plan Firestore allows so many saves (and reads) a day. Once they are used up, the server answers
+   resource-exhausted, but the Firestore SDK never rejects a save for it: it keeps the change on this device and
+   retries quietly, and only logs "Quota exceeded" to the console. Reads still work, so the Remote said "Connected"
+   while none of its changes reached the board. Here that log line is caught and the page says what is happening and
+   when the limit resets (midnight Pacific). The note goes away when a save is confirmed again. */
+let limitHit = 0;
+export const saveLimitHit = () => !!limitHit;
+const LIMIT_RE = /resource-exhausted|quota exceeded/i;
+/** When the free limit resets, in this device's time ("2:00 AM"): the next midnight in California. */
+export function limitResetsAt(now = Date.now()) {
+    try {
+        const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" });
+        const hour0 = Math.floor(now / 3600000) * 3600000;
+        for (let h = 1; h <= 25; h++) {
+            const t = new Date(hour0 + h * 3600000);
+            if (+f.format(t) === 0) return t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        }
+    } catch { /* old browser */ }
+    return "";
+}
+export function limitText() {
+    const at = limitResetsAt();
+    return "Today's free database limit is used up, so saves wait on this device until it resets" + (at ? " at " + at : " overnight") + ". The board still follows the Remote over a backup link.";
+}
+function noteSaveLimit() {
+    if (limitHit || screenMe) return;
+    limitHit = Date.now();
+    try { window.dispatchEvent(new CustomEvent("anchor:savelimit", { detail: { on: true } })); } catch { /* old browser */ }
+    if (typeof document === "undefined" || document.getElementById("saveLimitNote")) return;
+    const put = () => {
+        if (!limitHit || document.getElementById("saveLimitNote")) return;
+        const n = document.createElement("div");
+        n.id = "saveLimitNote"; n.setAttribute("role", "alert");
+        n.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000;max-width:min(600px,calc(100vw - 32px));padding:14px 18px;border-radius:14px;background:#081B45;color:#fff;font:600 15px/1.4 'Instrument Sans',system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid #F2B33D;display:flex;gap:12px;align-items:center";
+        const t = document.createElement("span"); t.style.flex = "1 1 auto"; t.textContent = limitText();
+        const b = document.createElement("button"); b.type = "button"; b.textContent = "OK"; b.setAttribute("aria-label", "Hide this note");
+        b.style.cssText = "border:0;border-radius:999px;padding:8px 14px;background:#F2B33D;color:#081B45;font:700 14px 'Instrument Sans',system-ui,sans-serif;cursor:pointer;flex:none";
+        b.onclick = () => n.remove();
+        n.append(t, b); document.body.appendChild(n);
+    };
+    if (document.body) put(); else addEventListener("DOMContentLoaded", put);
+}
+function clearSaveLimit() {
+    if (!limitHit) return;
+    limitHit = 0;
+    try { const n = document.getElementById("saveLimitNote"); if (n) n.remove(); } catch { /* fine */ }
+    try { window.dispatchEvent(new CustomEvent("anchor:savelimit", { detail: { on: false } })); } catch { /* old browser */ }
+}
+if (typeof console !== "undefined" && !console.__anchorLimit) {
+    const orig = console.error;
+    console.error = function (...a) {
+        try { if (a.some((x) => LIMIT_RE.test(String((x && x.message) || x)))) noteSaveLimit(); } catch { /* never break logging */ }
+        return orig.apply(this, a);
+    };
+    console.__anchorLimit = true;
 }
 
 /**

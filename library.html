@@ -22,7 +22,7 @@
         <a class="cbrand" href="index.html"><img src="brand/logo.svg" alt=""><span><b>Anchor Board</b><small id="who">For teachers</small></span></a>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=6"></script>
+    <script src="js/topbar.js?v=7"></script>
     <main>
         <h1>Library</h1>
         <p class="sub">Every week on the site, by class. Open any day on the board, jump to its guided notes, or print its sheets.</p>
@@ -112,7 +112,7 @@
         $("find").oninput = draw;
 
         const guest = new URLSearchParams(location.search).has("demo");   // ?demo: look without signing in (the week data is not private)
-        const store = guest ? null : await import("./js/boardStore.js?v=62");
+        const store = guest ? null : await import("./js/boardStore.js?v=63");
         const user = guest ? { name: "" } : await store.ready();
         if (!user) location.replace("login.html");
         else {

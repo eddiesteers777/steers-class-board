@@ -10,12 +10,12 @@ import { WEEKS as PUBLISHED, PERIODS, PACK } from "../data/weeks.js?v=64";
 import { SCHOOL_YEAR, addDays, today, mondayOf, isSchoolDay, nineWeeksOf, parse } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import { weekById } from "./planWeeks.js?v=1";
-import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=67";
-import { closeoutItems, drawCloseout } from "./closeout.js?v=4";
+import { publishWeek, unpublishWeek, classUrl, parentMessage, parentMessageHtml, PUB_V } from "./publish.js?v=68";
+import { closeoutItems, drawCloseout } from "./closeout.js?v=5";
 import { repeats, saveBankWeek, extract } from "./bank.js?v=2";
 import { figuresIn, isFunction, stripFigures } from "./figures.js?v=4";
-import { bankFor, openBankPicker } from "./bankPick.js?v=6";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { bankFor, openBankPicker } from "./bankPick.js?v=7";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { allPapers } from "./weekPapers.js?v=9";
 import * as CU from "./catchupCore.js?v=3";
 import { perKey } from "./profileCore.js?v=2";
@@ -29,7 +29,7 @@ const qs = new URLSearchParams(location.search), demo = qs.has("demo");
 // Dec 1 (Eddie: "Tabs plus clean-up"): this page is two steps of This Week. Check (review.html) checks and approves the week;
 // Print (review.html?step=print) is the one place to print it. The Plan row's week picker (js/planNav.js) picks the week for both.
 const PRINT = qs.get("step") === "print";
-const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=62");
+const store = await import(demo ? "./localStore.js?v=58" : "./boardStore.js?v=63");
 const $ = (id) => document.getElementById(id);
 document.body.classList.add(PRINT ? "rvs-print" : "rvs-check");
 if (PRINT) { document.title = "Print the Week | Anchor Board"; $("pgTitle").textContent = "Print the Week"; $("pgLead").textContent = "Every paper for the week, class by class, with how many copies. Print it here, send it to Word, or save it to Drive."; }
@@ -284,7 +284,7 @@ async function replan() {
     if (rpBusy || !week || !plan) return; rpBusy = true; rpNote = "Building from your plan…"; drawActions();
     const school = (plan.days || []).map((d) => !!(d && d.school)), taught = rpTaught.slice(), keep = Object.assign({}, rpKeep);
     try {
-        const S = await import("./siteWeek.js?v=11");
+        const S = await import("./siteWeek.js?v=12");
         const r = await S.buildWeekFromPlan(Object.assign({ id }, plan), { avoid: keptIds(week, taught, keep) });
         const before = week; week = mergeWeek(week, r.week, taught, keep);
         rpNote = "Saving…"; drawActions();
@@ -394,7 +394,7 @@ function drawPaper() {
         const a = el("a", "btn go big", old ? "Open the Week Builder" : "Go to Check"); a.href = (old ? "builder.html" : "review.html") + "?week=" + id + (demo ? "&demo" : ""); a.style.textDecoration = "none"; s.appendChild(a); box.appendChild(s); return;
     }
     if (!SUB_BANK && !subBankAsked && Object.values(week.classes || {}).some((c) => c && c.sub)) {   // Dec 1: a sub day gets a self-checking worksheet from the bank (js/subStyle.js)
-        subBankAsked = true; import("./stdBank.js?v=7").then(async (m) => { SUB_BANK = { items: await m.loadStdBank(), inClass: m.inClass }; if (week && !paperBusy) drawPaper(); }).catch(() => {});
+        subBankAsked = true; import("./stdBank.js?v=9").then(async (m) => { SUB_BANK = { items: await m.loadStdBank(), inClass: m.inClass }; if (week && !paperBusy) drawPaper(); }).catch(() => {});
     }
     const groups = allPapers(week, { guestUrl: new URL("sub.html", location.href).href, bank: SUB_BANK && SUB_BANK.items, inClass: SUB_BANK && SUB_BANK.inClass });
     if (!PRINT) box.appendChild(el("h2", "rv-h2", "Paper for this week"));
@@ -737,7 +737,7 @@ function emptyState() {
 async function buildOnSite(btn) {
     if (!plan) return; if (btn) { btn.disabled = true; btn.textContent = "Building…"; }
     try {
-        const S = await import("./siteWeek.js?v=11"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
+        const S = await import("./siteWeek.js?v=12"), r = await S.buildWeekFromPlan(Object.assign({ id }, plan));
         week = r.week; await saveWeek(); draw();
         status("Built from your plan and the question bank" + (r.notes.length ? ". " + r.notes.join(" ") : ". Look it over, then approve."), r.notes.length ? "bad" : "ok");
     } catch (e) { status("Could not build the week (" + ((e && e.message) || "error") + ")", "bad"); if (btn) { btn.disabled = false; btn.textContent = "Build this week on the site"; } }

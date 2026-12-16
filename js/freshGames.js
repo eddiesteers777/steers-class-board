@@ -8,7 +8,7 @@
    always with its four choices. o.pics = false leaves them out.
 ========================================== */
 import { templatesFor, build, isPic } from "./freshAll.js?v=4";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 
 /** Writing to what a student types: {2/3} -> 2/3, 4{2/3} -> 4 2/3, § -> $ (as js/maker.js fromBank does). */
 export const typed = (s) => String(s == null ? "" : s).replace(/(\d)\{([^{}/]+)\/([^{}/]+)\}/g, "$1 $2/$3").replace(/\{([^{}/]+)\/([^{}/]+)\}/g, "$1/$2").replace(/§/g, "$").trim();
