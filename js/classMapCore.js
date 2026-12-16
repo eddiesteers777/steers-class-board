@@ -138,6 +138,44 @@ export function lineWindow(vals, tv, m) {
     if (hi - lo < 10 * m) { const c = Math.round((lo + hi) / 2 / m) * m; lo = c - 5 * m; hi = c + 5 * m; }
     return { lo: lo + 0, hi: hi + 0 };
 }
+/** The most small ticks the dot plot shows when it can, so neighbouring stacks stay apart on the board. */
+export const MAXT = 40;
+/** The dot plot's window with the taps it leaves out. Every tap and the number fit when that is at most MAXT small ticks;
+    otherwise the busiest stretch of MAXT ticks that keeps the number at least 5 ticks from either end (with two more
+    ticks of room at each end), the taps left out counted at each end, unless that would leave out more than a quarter of the taps (then every tap, closer
+    together). spots: [{ v, n }] → { lo, hi, left, right }. */
+export function lineView(spots, tv, m) {
+    const w = lineWindow(spots.map((s) => s.v), tv, m), all = { lo: w.lo, hi: w.hi, left: 0, right: 0 };
+    if (!(m > 0) || tv === null || tv === undefined || (w.hi - w.lo) / m <= MAXT) return all;
+    const total = spots.reduce((t, s) => t + s.n, 0), c = Math.round(tv / m);
+    let best = null;
+    for (let k = c - (MAXT - 5); k <= c - 5; k++) {
+        const lo = k * m, hi = (k + MAXT) * m, inn = spots.reduce((t, s) => t + (s.v >= lo && s.v <= hi ? s.n : 0), 0), off = Math.abs((lo + hi) / 2 - tv);
+        if (!best || inn > best.inn || (inn === best.inn && off < best.off)) best = { lo, hi, inn, off };
+    }
+    if ((total - best.inn) * 4 > total) return all;
+    // two ticks of room at each end, so a stack is never drawn on top of the count past that end
+    const lo = best.lo - 2 * m, hi = best.hi + 2 * m, out = (f) => spots.reduce((t, s) => t + (f(s.v) ? s.n : 0), 0);
+    return { lo: lo + 0, hi: hi + 0, left: out((v) => v < lo), right: out((v) => v > hi) };
+}
+/** Labels that don't cover each other or the dots. items: for each label, the places it could go, best first, as boxes
+    { x, y, w, h } (left, top, width, height); fixed: boxes already taken (dots, the ring, the answer's label); bounds:
+    the box every label must stay inside. Each label takes the first place that overlaps nothing taken and stays inside,
+    or else the place that overlaps least, and that place is then taken. → the chosen place's index for each label. */
+export function fitLabels(items, fixed, bounds) {
+    const taken = fixed.slice();
+    const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const inside = (a) => !bounds || (a.x >= bounds.x - 1e-9 && a.y >= bounds.y - 1e-9 && a.x + a.w <= bounds.x + bounds.w + 1e-9 && a.y + a.h <= bounds.y + bounds.h + 1e-9);
+    return items.map((places) => {
+        let pick = -1, best = Infinity;
+        for (let i = 0; i < places.length && best > 0; i++) {
+            const cost = taken.reduce((t, o) => t + over(places[i], o), 0) + (inside(places[i]) ? 0 : 1e6);
+            if (cost < best) { best = cost; pick = i; }
+        }
+        if (pick >= 0) taken.push(places[pick]);
+        return pick;
+    });
+}
 /** The label step for the window: the labelled step (ten small ticks), or a wider one so there are at most 12 labels. */
 export function labelStep(lo, hi, m) {
     const U = 10 * m;

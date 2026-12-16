@@ -148,7 +148,22 @@ await R.bringToFront();
 await R.locator("#notesPanel label.gpchk:has-text('Show which answer is right') input").check(); await sleep(2500);
 await B.bringToFront(); await sleep(1500);
 ok(await B.locator(".lncmap .lncm-ring").count() === 1, "the green ring around " + pt(T));
+// no label covers another (real text sizes from the page), and no wrong dot sits inside the green ring
+const OVERLAPS = () => {
+    const svg = document.querySelector(".lncmap svg"), bad = [];
+    if (!svg) return ["no class map"];
+    const skip = ["lncm-tk", "lncm-tl", "lncm-axl", "lncm-scale"], ts = [...svg.querySelectorAll("text")].filter((t) => !skip.some((c) => t.classList.contains(c))), bb = ts.map((t) => t.getBBox());
+    for (let i = 0; i < bb.length; i++) for (let j = i + 1; j < bb.length; j++) {
+        const a = bb[i], b = bb[j], ov = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+        if (ov > 0.05 * Math.min(a.width * a.height, b.width * b.height)) bad.push(ts[i].textContent + " / " + ts[j].textContent);
+    }
+    const ring = svg.querySelector(".lncm-ring");
+    if (ring) { const cx = +ring.getAttribute("cx"), cy = +ring.getAttribute("cy"), r = +ring.getAttribute("r");
+        svg.querySelectorAll(".lncm-spot.wrong circle").forEach((c) => { if (Math.hypot(+c.getAttribute("cx") - cx, +c.getAttribute("cy") - cy) < r) bad.push("a wrong dot inside the ring"); }); }
+    return bad;
+};
 const tags = await B.$$eval(".lncmap .lncm-tag", (l) => l.map((e) => e.textContent));
+const over1 = await B.evaluate(OVERLAPS); ok(!over1.length, "the plane's labels don't cover each other and the ring holds only right dots" + (over1.length ? ": " + over1.join("; ") : ""));
 console.log("slips on the board:", tags.join(" | "));
 ok(T[0] === T[1] || tags.includes(T[1] === -T[0] ? "x and y swapped, or both signs flipped" : "x and y swapped"), "x and y swapped is named");
 ok(both ? tags.includes("both signs flipped") : true, "both signs flipped is named");
@@ -209,6 +224,7 @@ const sg = val < 0 ? "−" : "";
 const want = rootN && Math.sqrt(+rootN[2]) % 1 ? [lo, hi].filter((v) => Math.abs(v - val) > 0.1 + 1e-9).map((v) => sg + "√" + v * v) : [];
 const wantNot = rootN ? [lo, hi].filter((v) => Math.abs(v - val) <= 0.1).map((v) => sg + "√" + v * v) : [];
 ok(want.every((x) => tags2.includes(x)) && wantNot.every((x) => !tags2.includes(x)), "named on their stacks: " + (want.join(", ") || "none") + (wantNot.length ? "; right, so not named: " + wantNot.join(", ") : ""));
+const over2 = await B.evaluate(OVERLAPS); ok(!over2.length, "the dot plot's labels don't cover each other" + (over2.length ? ": " + over2.join("; ") : ""));
 await B.screenshot({ path: OUT + "/8-board-dot-plot-shown.png" });
 console.log(logs.length ? "LOGS:\n" + logs.join("\n") : "no page errors");
 ok(!logs.some((l) => /PAGEERROR/.test(l)), "no page errors");

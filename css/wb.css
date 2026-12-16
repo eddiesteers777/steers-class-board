@@ -233,6 +233,8 @@ body.board.idle .spotcount,body.spotmode .spotcount{opacity:0}
 .line .lncm-tgt{font-size:18px;stroke-width:5px}
 .lncm-zone{fill:var(--cm-ok);opacity:.16}
 .lncm-zl{stroke:var(--cm-ok);stroke-width:1.6}
+.lncm-lead{stroke:var(--cm-dot);stroke-width:1;opacity:.45}
+.lncm-edge{fill:#d6def3}
 .lncm-pop{transform-box:fill-box;transform-origin:center;animation:lncmpop .35s ease-out both}
 @keyframes lncmpop{from{opacity:0;transform:scale(.2)}}
 @media (max-width:760px){.lncmgrid{grid-template-columns:minmax(0,1fr)}}

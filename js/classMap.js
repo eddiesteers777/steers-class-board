@@ -77,41 +77,63 @@ function planeSvg(M, gk, when) {
     // halves on the map: everything a little tighter, so spots half a unit apart stay apart
     const f = M.spots.some((s) => !Number.isInteger(s.p[0]) || !Number.isInteger(s.p[1])) ? 0.55 : 1;
     const dots = sv("g", null, svg), words = sv("g", null, svg);
+    // a cluster stays within 0.42 of its point (a big one packs smaller dots), so clusters one apart never touch
+    const R = 0.42 * f, dr0 = 0.17 * (f < 1 ? 0.8 : 1);
+    const geo = (n) => { const dr = Math.min(dr0, R * Math.sqrt(0.8 / n)), c = n > 1 ? Math.min(0.2 * f, (R - dr) / Math.sqrt(n - 0.5)) : 0; return { dr, c, reach: (n > 1 ? c * Math.sqrt(n - 0.5) : 0) + dr }; };
+    const spots = M.spots.slice().sort((a, b) => b.n - a.n).map((s) => ({ s, cx: s.p[0], cy: -s.p[1], ...geo(s.n), cls: gk ? (s.ok === true ? " right" : s.ok === false ? " wrong" : "") : "" }));
     // big clusters first, so a small one beside it is drawn on top
-    M.spots.slice().sort((a, b) => b.n - a.n).forEach((s) => {
-        const cls = gk ? (s.ok === true ? " right" : s.ok === false ? " wrong" : "") : "", cg = sv("g", { class: "lncm-spot" + cls }, dots), golden = 2.39996;
-        for (let i = 0; i < s.n; i++) {
-            const r = s.n === 1 ? 0 : 0.2 * f * Math.sqrt(i + 0.5), a = i * golden;
-            pop(sv("circle", { cx: s.p[0] + r * Math.cos(a), cy: -s.p[1] + r * Math.sin(a), r: 0.17 * (f < 1 ? 0.8 : 1), class: "lncm-d" }, cg), when(s.key, i));
-        }
-        const reach = (0.45 + 0.2 * Math.sqrt(s.n)) * f;
-        if (s.n > 1) say(words, s.p[0], -s.p[1] - reach, String(s.n), "lncm-cnt" + cls);
-        if (gk && s.ok !== true && s.why) {
-            // the slip beside its cluster: away from the middle, unless that runs off the grid
-            const away = s.p[0] >= 0 ? 1 : -1, dir = Math.abs(s.p[0]) > 4 ? -away : away, out = (0.5 + 0.2 * Math.sqrt(s.n)) * f;
-            say(words, s.p[0] + dir * out, -s.p[1] + 0.22, s.why, "lncm-tag", dir > 0 ? "start" : "end");
-        }
+    spots.forEach((k) => {
+        const cg = sv("g", { class: "lncm-spot" + k.cls }, dots), golden = 2.39996;
+        for (let i = 0; i < k.s.n; i++) { const r = k.c * Math.sqrt(i + 0.5), a = i * golden; pop(sv("circle", { cx: k.cx + r * Math.cos(a), cy: k.cy + r * Math.sin(a), r: k.dr, class: "lncm-d" }, cg), when(k.s.key, i)); }
     });
+    // what labels must not cover (grid units): every cluster, and the ring
+    const fixed = spots.map((k) => ({ x: k.cx - k.reach, y: k.cy - k.reach, w: 2 * k.reach, h: 2 * k.reach }));
+    const tw = (t, fs) => String(t).length * fs * 0.52 + 0.1, items = [];
+    const at = (x, by, w, h, a, asc) => ({ x: a === "start" ? x : a === "end" ? x - w : x - w / 2, y: by - asc, w, h, bx: x, by, a });
+    let ringR = 0, tk = null;
     if (gk && M.t) {
-        sv("circle", { cx: M.t[0], cy: -M.t[1], r: 1.15 * f, class: "lncm-ring" }, words);
-        const below = M.t[1] > -8.5;
-        say(words, M.t[0], -M.t[1] + (below ? 1.95 * f : -1.5 * f), ptText(M.t) + " ✓", "lncm-tgt");
+        // the green ring: as wide as 1.15 when there is room, never so wide it takes in someone else's dots
+        const tx = M.t[0], ty = -M.t[1]; tk = spots.find((k) => k.cx === tx && k.cy === ty) || null;
+        const gap = Math.min(Infinity, ...spots.filter((k) => k !== tk).map((k) => Math.hypot(k.cx - tx, k.cy - ty) - k.reach));
+        ringR = Math.max((tk ? tk.reach : dr0) + 0.1 * f, Math.min(1.15 * f, gap - 0.12 * f));
+        sv("circle", { cx: tx, cy: ty, r: ringR, class: "lncm-ring" }, words);
+        fixed.push({ x: tx - ringR, y: ty - ringR, w: 2 * ringR, h: 2 * ringR });
+        const lab = ptText(M.t) + " ✓", w = tw(lab, 0.74), h = 0.78;
+        items.push({ t: lab, cls: "lncm-tgt", places: [at(tx, ty + ringR + 0.66, w, h, "middle", 0.6), at(tx, ty - ringR - 0.22, w, h, "middle", 0.6), at(tx + ringR + 0.15, ty + 0.26, w, h, "start", 0.6), at(tx - ringR - 0.15, ty + 0.26, w, h, "end", 0.6)] });
     }
+    // each count just above its cluster (above the ring on the right answer), or beside it, or below
+    spots.forEach((k) => {
+        if (k.s.n < 2) return;
+        const top = k === tk ? ringR : k.reach, w = tw(k.s.n, 0.7), h = 0.72, d = top * 0.75;
+        items.push({ t: String(k.s.n), cls: "lncm-cnt" + k.cls, places: [at(k.cx, k.cy - top - 0.2, w, h, "middle", 0.56), at(k.cx + d, k.cy - d - 0.05, w, h, "start", 0.56), at(k.cx - d, k.cy - d - 0.05, w, h, "end", 0.56), at(k.cx, k.cy + top + 0.62, w, h, "middle", 0.56), at(k.cx + top + 0.15, k.cy + 0.25, w, h, "start", 0.56), at(k.cx - top - 0.15, k.cy + 0.25, w, h, "end", 0.56)] });
+    });
+    // each slip beside its cluster: away from the middle if it fits, else the other side, else above, else below
+    spots.forEach((k) => {
+        if (!gk || k.s.ok === true || !k.s.why) return;
+        const w = tw(k.s.why, 0.62), h = 0.66, out = k.reach + 0.22, away = k.cx >= 0 ? 1 : -1, base = k.cy + 0.22;
+        const side = (d) => at(k.cx + d * out, base, w, h, d > 0 ? "start" : "end", 0.5);
+        items.push({ t: k.s.why, cls: "lncm-tag", places: [side(away), side(-away), at(k.cx, k.cy - k.reach - (k.s.n > 1 ? 1 : 0.3), w, h, "middle", 0.5), at(k.cx, k.cy + k.reach + 0.72, w, h, "middle", 0.5)] });
+    });
+    const pick = CM.fitLabels(items.map((it) => it.places), fixed, { x: -11.2, y: -11.2, w: 22.4, h: 22.4 });
+    items.forEach((it, i) => { const b = it.places[pick[i]]; say(words, b.bx, b.by, it.t, it.cls, b.a); });
     return svg;
 }
 
 /* ---------- the number line: each tap lands on a small tick, so the taps stack into a dot plot ---------- */
 const W = 640, HT = 300, X0 = 34, X1 = 606, LY = 236;
 function lineSvg(M, gk, when) {
-    const m = M.m > 0 ? M.m : 1000, w = CM.lineWindow(M.spots.map((s) => s.v), M.tv, m);
+    const m = M.m > 0 ? M.m : 1000, w = CM.lineView(M.spots, M.tv, m), past = w.left + w.right;
     const nm = M.L ? NZ.numPlain(M.L) : "";
-    const svg = sv("svg", { viewBox: "0 0 " + W + " " + HT, class: "lncmsvg", role: "img", "aria-label": "Number line from " + NZ.qText(w.lo) + " to " + NZ.qText(w.hi) + " with " + M.total + " taps from the class stacked" + (gk && nm ? ". Within one small tick of " + nm + " is shaded green." : "") });
+    const svg = sv("svg", { viewBox: "0 0 " + W + " " + HT, class: "lncmsvg", role: "img", "aria-label": "Number line from " + NZ.qText(w.lo) + " to " + NZ.qText(w.hi) + " with " + M.total + " taps from the class stacked" + (past ? " (" + past + " past the ends)" : "") + (gk && nm ? ". Within one small tick of " + nm + " is shaded green." : "") });
     const X = (v) => X0 + (v - w.lo) / (w.hi - w.lo) * (X1 - X0), tick = (X1 - X0) * m / (w.hi - w.lo);
+    const fixed = [];   // what labels must not cover, in svg pixels
     if (gk && M.tv !== null) {   // within one small tick of the number: right
         sv("rect", { x: X(M.tv - m), y: 34, width: Math.max(2, X(M.tv + m) - X(M.tv - m)), height: LY - 34, class: "lncm-zone" }, svg);
         sv("line", { x1: X(M.tv), y1: 34, x2: X(M.tv), y2: LY + 8, class: "lncm-zl" }, svg);
-        const ap = NZ.approx(M.L), lab = nm + (M.L.kind === "frac" && M.L.show === "dec" ? "" : " " + ap.text);
-        say(svg, Math.min(X1 - 40, Math.max(X0 + 40, X(M.tv))), 24, lab + " ✓", "lncm-tgt");
+        const ap = NZ.approx(M.L), lab = nm + (M.L.kind === "frac" && M.L.show === "dec" ? "" : " " + ap.text) + " ✓";
+        const lw = lab.length * 18 * 0.56, lx = Math.min(X1 - lw / 2, Math.max(X0 + lw / 2, X(M.tv)));
+        say(svg, lx, 24, lab, "lncm-tgt");
+        fixed.push({ x: lx - lw / 2, y: 8, w: lw, h: 22 });
     }
     sv("line", { x1: X0 - 16, y1: LY, x2: X1 + 16, y2: LY, class: "lncm-ax" }, svg);
     sv("path", { d: "M" + (X0 - 22) + " " + LY + " l9 -5.5 v11 z", class: "lncm-arrow" }, svg);
@@ -124,14 +146,34 @@ function lineSvg(M, gk, when) {
         sv("line", { x1: X(v), y1: LY - h, x2: X(v), y2: LY + h, class: big ? "lncm-ax" : "lncm-tick" }, svg);
         if (v % step === 0) say(svg, X(v), LY + 30, NZ.qText(v), "lncm-tl");
     }
-    const maxN = Math.max(1, ...M.spots.map((s) => s.n)), y0 = LY - 15, room = y0 - 58;
+    // taps past either end of the window: counted at that end
+    if (w.left) { say(svg, X0 - 24, LY - 14, "← " + w.left, "lncm-cnt sm lncm-edge", "start"); fixed.push({ x: X0 - 26, y: LY - 30, w: 40, h: 20 }); }
+    if (w.right) { say(svg, X1 + 24, LY - 14, w.right + " →", "lncm-cnt sm lncm-edge", "end"); fixed.push({ x: X1 - 14, y: LY - 30, w: 40, h: 20 }); }
+    const shown = M.spots.filter((s) => s.v >= w.lo && s.v <= w.hi);
+    const maxN = Math.max(1, ...shown.map((s) => s.n)), y0 = LY - 15, room = y0 - 58;
     const sp = Math.min(Math.max(tick, 6), room / maxN, 20), r = Math.max(2.4, Math.min(sp, Math.max(tick, 6)) * 0.42);
-    M.spots.forEach((s) => {
+    const items = [];
+    shown.forEach((s) => {
         const cls = gk ? (s.ok === true ? " right" : s.ok === false ? " wrong" : "") : "", cg = sv("g", { class: "lncm-spot" + cls }, svg), x = X(s.v);
         for (let i = 0; i < s.n; i++) pop(sv("circle", { cx: x, cy: y0 - i * sp, r, class: "lncm-d" }, cg), when(s.key, i));
-        const top = y0 - (s.n - 1) * sp - r - 6;
-        if (s.n > 1) say(cg, x, top, String(s.n), "lncm-cnt sm" + cls);
-        if (gk && s.ok !== true && s.why) say(cg, x, top - (s.n > 1 ? 16 : 0), s.why.short, "lncm-tag sm");
+        const top = y0 - (s.n - 1) * sp - r;
+        fixed.push({ x: x - r, y: top, w: 2 * r, h: y0 + r - top });
+        const lines = [];   // top to bottom: the slip, then the count
+        if (gk && s.ok !== true && s.why) lines.push([s.why.short, "lncm-tag sm", 14]);
+        if (s.n > 1) lines.push([String(s.n), "lncm-cnt sm" + cls, 15]);
+        if (lines.length) items.push({ s, x, top, lines, cg });
+    });
+    // each stack's words just above it, or higher up (with a thin line down to it) if that would cover something
+    const places = items.map((it) => {
+        const bw = Math.max(...it.lines.map(([t, , z]) => t.length * z * 0.56 + 6)), bh = it.lines.length * 18, out = [];
+        for (let k = 0; k < 12; k++) { const bottom = it.top - 3 - k * 14; out.push({ x: it.x - bw / 2, y: bottom - bh, w: bw, h: bh, bottom }); }
+        return out;
+    });
+    const pick = CM.fitLabels(places, fixed, { x: 0, y: 30, w: W, h: LY - 30 });
+    items.forEach((it, i) => {
+        const b = places[i][pick[i]];
+        if (b.bottom < it.top - 10) sv("line", { x1: it.x, y1: b.bottom + 1, x2: it.x, y2: it.top - 3, class: "lncm-lead" }, it.cg);
+        it.lines.forEach(([t, cls], j) => say(it.cg, it.x, b.bottom - (it.lines.length - 1 - j) * 18 - 2, t, cls));
     });
     say(svg, W / 2, HT - 6, "small tick = " + NZ.qText(m), "lncm-scale");
     return svg;

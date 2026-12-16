@@ -162,4 +162,25 @@ t("The dot plot's window fits every tap and the number, on the small ticks", () 
     assert.equal(CM.labelStep(48000, 62000, 1000), 10000);
     assert.equal(CM.labelStep(-110000, 110000, 1000), 20000);   // 22 labels every 1 is too many; every 2 is 11
 });
+t("The dot plot keeps its stacks apart: the busiest 40 small ticks, the rest counted at each end", () => {
+    const sp = (pairs) => pairs.map(([v, n]) => ({ v, n }));
+    // a class near √30 with one tap at 9.1: 3.0 to 7.0 holds 24 of 25, plus two ticks of room; 1 past the right end
+    assert.deepEqual(CM.lineView(sp([[55000, 8], [54000, 5], [50000, 4], [60000, 3], [56000, 2], [53000, 1], [30000, 1], [91000, 1]]), 54772, 1000), { lo: 28000, hi: 72000, left: 0, right: 1 });
+    // spread out: 2 to 6 holds 20 of 25 (the three 1s and the two 9s are counted at the ends)
+    assert.deepEqual(CM.lineView(sp([[10000, 3], [20000, 3], [90000, 2], [55000, 5], [54000, 4], [56000, 3], [53000, 2], [60000, 2], [50000, 1]]), 54772, 1000), { lo: 18000, hi: 62000, left: 3, right: 2 });
+    // a third of the class would be left out (more than a quarter): every tap, closer together
+    assert.deepEqual(CM.lineView(sp([[10000, 5], [55000, 5], [90000, 5]]), 54772, 1000), { lo: 3000, hi: 97000, left: 0, right: 0 });
+    // 40 ticks or fewer: the plain window
+    assert.deepEqual(CM.lineView(sp([[50000, 2], [55000, 3], [60000, 1]]), 54772, 1000), { lo: 48000, hi: 62000, left: 0, right: 0 });
+    // zoomed in (small tick 0.01) works the same near √19 = 4.3589: 4.05 to 4.45 holds 13 of 14, plus room; 5 is past the end
+    assert.deepEqual(CM.lineView(sp([[43600, 6], [43500, 3], [40500, 4], [50000, 1]]), 43589, 100), { lo: 40300, hi: 44700, left: 0, right: 1 });
+});
+t("Labels never cover each other: each takes its first free place inside the box", () => {
+    const b = (x, y, w, h) => ({ x, y, w, h });
+    assert.deepEqual(CM.fitLabels([[b(0, 0, 2, 1)], [b(1, 0, 2, 1), b(0, 2, 2, 1)]], [], null), [0, 1]);       // the second moves down
+    assert.deepEqual(CM.fitLabels([[b(9, 0, 3, 1), b(-3, 0, 3, 1)]], [], b(-5, -5, 15, 10)), [1]);              // the first runs off the edge
+    assert.deepEqual(CM.fitLabels([[b(0, 0, 2, 2)]], [b(1, 1, 2, 2)], null), [0]);                                 // nowhere free: the least covered
+    assert.deepEqual(CM.fitLabels([[b(0, 0, 2, 2), b(0, 0, 1, 1), b(5, 5, 1, 1)]], [b(0, 0, 3, 3)], null), [2]);   // the dots are taken
+    assert.deepEqual(CM.fitLabels([], [b(0, 0, 1, 1)], null), []);
+});
 console.log("classmap.test: " + n + " passed");
