@@ -1,7 +1,10 @@
 /* ==========================================
    Anchor Board — read-aloud and easy-read fonts for student pages (Vault Raid, Assignments, Live notes).
    - speakBtn(get): a speaker button that reads a problem out loud with the browser's own voice
-     (speechSynthesis; no account, nothing sent anywhere). Math is said in words (js/speakMath.js).
+     (speechSynthesis; no account). Math is said in words (js/speakMath.js).
+     Dec 16: the most natural voice on the device (js/voicePick.js), a calmer pace, sentence by sentence.
+     Online voices (Chrome's Google voices, Edge's Natural voices) get the problem's words from the browser maker,
+     never a name; with no internet it switches to the best voice on the device.
    - mountReading(): one "Aa" button in the page's top bar with the reading choices:
      font (Standard, Easy-read = Atkinson Hyperlegible Next, OpenDyslexic), language and read-aloud speed.
      Saved on this device only. The font files (fonts/, SIL Open Font License) load only once picked.
@@ -9,10 +12,13 @@
      (js/spanish.js translates on this device; it loads only once Español is picked).
 ========================================== */
 import { speakQuestion } from "./speakMath.js?v=2";
+import { rankVoices, bestVoice, offlineVoice, voiceLabel, chunks } from "./voicePick.js?v=1";
 
 const KEY = "anchorboard-reading";
 const FONTS = [["", "Standard"], ["easy", "Easy-read"], ["dys", "OpenDyslexic"]];
 const SPEEDS = [[0.8, "Slower"], [1, "Normal"]];
+const PACE = { 0.8: 0.78, 1: 0.92 };   // what the browser is told: a calm "Normal", a gentle "Slower"
+const SAMPLE = "Hi! I can read your problems out loud. What is 3 over 4 plus 1 over 8?";
 const LANGS = [["", "English"], ["es", "Español"]];
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
 const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: still works for this visit */ } };
@@ -37,16 +43,35 @@ function applyFont() {
 /* ---------- speaking ---------- */
 export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
 let NOW = null, NOW_T = "", TURN = 0;   // the button that is reading right now, and what it reads
-function voice() {
-    const vs = speechSynthesis.getVoices().filter((v) => /^en[-_]?US/i.test(v.lang) || /^en/i.test(v.lang));
-    return vs.find((v) => /^en[-_]?US/i.test(v.lang) && v.localService) || vs.find((v) => /^en[-_]?US/i.test(v.lang)) || vs[0] || null;
-}
+const voices = () => speechSynthesis.getVoices();
+const voice = () => bestVoice(voices(), PREF.v);
 function mark(b, on) {
     if (!b) return;
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     b.replaceChildren(svg(on ? ICON_STOP : ICON_SPEAK)); b.title = on ? "Stop reading" : "Read it to me";
 }
 export function stop() { TURN++; if (canSpeak()) speechSynthesis.cancel(); const b = NOW; NOW = null; mark(b, false); }
+
+/** Read words out loud a sentence at a time (an online voice can stop partway through a long one).
+    If an online voice fails (no internet), the rest is read with the best voice on the device. */
+function say(text, done) {
+    const turn = ++TURN, parts = chunks(text);
+    const go = (from, v) => {
+        parts.slice(from).forEach((p, k) => {
+            const u = new SpeechSynthesisUtterance(p), i = from + k;
+            if (v) u.voice = v; u.lang = (v && v.lang) || "en-US"; u.rate = PACE[+PREF.r || 1] || 0.92; u.pitch = 1;
+            u.onend = () => { if (turn === TURN && i === parts.length - 1) done(); };
+            u.onerror = (e) => {
+                if (turn !== TURN) return;
+                const err = e && e.error, back = offlineVoice(voices());
+                if (v && !v.localService && back && /network|synthesis|unavailable|voice/i.test(err || "")) { speechSynthesis.cancel(); go(i, back); }
+                else if (err !== "interrupted" && err !== "canceled") done();
+            };
+            speechSynthesis.speak(u);
+        });
+    };
+    go(0, voice());
+}
 
 /** A speaker button. get() returns { q, choices } or a plain string. Null where the browser has no voice. */
 export function speakBtn(get) {
@@ -61,22 +86,19 @@ export function speakBtn(get) {
         stop();
         const text = words();
         if (!text) return;
-        const u = new SpeechSynthesisUtterance(text), v = voice();
-        if (v) u.voice = v; u.lang = (v && v.lang) || "en-US"; u.rate = +PREF.r || 1;
-        const turn = ++TURN;
-        u.onend = u.onerror = () => { if (turn === TURN && NOW) { const n = NOW; NOW = null; mark(n, false); } };
-        NOW = b; NOW_T = text; mark(b, true); speechSynthesis.speak(u);
+        NOW = b; NOW_T = text; mark(b, true);
+        say(text, () => { if (NOW === b) { NOW = null; mark(b, false); } });
     };
     return b;
 }
 
 /* ---------- the Aa menu ---------- */
-function row(label, opts, key, cur) {
-    const g = el("div", "ra-row"), name = el("span", "ra-lbl", label), seg = el("div", "ra-seg" + (key === "f" ? " ra-col" : "")); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", label);
+function row(label, opts, key, cur, then) {
+    const g = el("div", "ra-row"), name = el("span", "ra-lbl", label), seg = el("div", "ra-seg" + (key === "f" || key === "v" ? " ra-col" : "")); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", label);
     opts.forEach(([v, t]) => {
         const b = el("button", "ra-opt" + (key === "f" && v ? " ra-f-" + v : ""), t); b.type = "button"; b.setAttribute("role", "radio");
         const on = String(cur) === String(v); b.setAttribute("aria-checked", String(on)); b.classList.toggle("on", on);
-        b.onclick = () => { PREF = { ...PREF, [key]: v }; if (!v && (key === "f" || key === "l")) delete PREF[key]; save(PREF); applyFont(); if (key === "l") esRedraw(true); [...seg.children].forEach((x) => { const o = x === b; x.classList.toggle("on", o); x.setAttribute("aria-checked", String(o)); }); };
+        b.onclick = () => { PREF = { ...PREF, [key]: v }; if (!v && (key === "f" || key === "l")) delete PREF[key]; save(PREF); applyFont(); if (key === "l") esRedraw(true); [...seg.children].forEach((x) => { const o = x === b; x.classList.toggle("on", o); x.setAttribute("aria-checked", String(o)); }); if (then) then(v); };
         seg.append(b);
     });
     g.append(name, seg); return g;
@@ -91,7 +113,12 @@ export function mountReading({ speak = true, bar = document.querySelector(".pbar
     const pop = el("div", "ra-pop"); pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Reading options");
     const draw = () => {
         pop.replaceChildren(el("b", "ra-h", "Reading"), row("Font", FONTS, "f", PREF.f || ""), row("Language", LANGS, "l", PREF.l || ""));
-        if (speak && canSpeak()) pop.append(row("Read-aloud speed", SPEEDS, "r", +PREF.r || 1), el("p", "ra-tip", "Tap the speaker on a problem to hear it."));
+        if (speak && canSpeak()) {
+            const vs = rankVoices(voices()).filter((v) => !/^en[-_]?in/i.test(v.lang)).slice(0, 3), cur = voice();
+            const seen = {}, opts = vs.map((v) => { const l = voiceLabel(v); seen[l] = (seen[l] || 0) + 1; return [v.name, seen[l] > 1 ? l + " " + seen[l] : l]; });
+            if (vs.length > 1) pop.append(row("Voice", opts, "v", cur ? cur.name : "", (v) => { stop(); say(SAMPLE, () => null); }));
+            pop.append(row("Read-aloud speed", SPEEDS, "r", +PREF.r || 1, () => { stop(); say(SAMPLE, () => null); }), el("p", "ra-tip", "Tap the speaker on a problem to hear it."));
+        }
     };
     const close = () => { pop.hidden = true; b.setAttribute("aria-expanded", "false"); };
     b.onclick = (e) => { e.stopPropagation(); if (pop.hidden) { draw(); pop.hidden = false; b.setAttribute("aria-expanded", "true"); } else close(); };
@@ -143,3 +170,4 @@ function esRedraw(picked) {
 
 if (typeof document !== "undefined") { if (PREF.f) css(); applyFont(); }
 if (typeof window !== "undefined") window.addEventListener("pagehide", () => { if (canSpeak()) speechSynthesis.cancel(); });
+if (canSpeak()) { voices(); try { speechSynthesis.addEventListener("voiceschanged", voices); } catch (e) { /* older browsers */ } }   // Chrome lists its voices a moment after load
