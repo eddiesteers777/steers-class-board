@@ -10,7 +10,7 @@
    numbers from the same runs, and a run is added to a profile only once (factCore.addRun checks its id).
    Rules live in js/factCore.js; the paths are described in js/fluencyPage.js and firestore.rules.
 ========================================== */
-import * as F from "./factCore.js?v=2";
+import * as F from "./factCore.js?v=3";
 import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
 /** Dec 16 (student data safety): a check's public doc (flu/{code}) keeps its name list only while it is open. */

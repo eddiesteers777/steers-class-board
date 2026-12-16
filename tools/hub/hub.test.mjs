@@ -446,4 +446,20 @@ assert.equal(avaF.fl.sq.b, 40); assert.equal(avaF.fl.sq.n, 2); assert.equal(b4.x
 await fails(hub({ op: "arcade", s: sA, id: "batchfb5", runs: [], blitz: [] }), "invalid-argument");
 ok("Fact Blitz in the Arcade: every set's facts check the same on the server, runs are scored from their log, saved into the same Fact Blitz record (old scores kept), counted once, forged runs dropped, XP inside the 60 a day");
 
+// Dec 16 second batch: one-step equations, plug in a number, exponent rules, powers of ten
+for (const [f, ans, shown] of [["3q-21", -7, "3x = −21, x"], ["-1q4", -4, "−x = 4, x"], ["5u12", 7, "x + 5 = 12, x"], ["-2u-9", -7, "x − 2 = −9, x"],
+    ["4v-3", -12, "x ÷ 4 = −3, x"], ["3g-4_5", 11, "3x − 4 when x = 5"], ["-1g0_-2", 2, "−x when x = −2"], ["5h-3", 2, "x⁵ · x⁻³ = xⁿ, n"],
+    ["7k2", 5, "x⁷ ÷ x² = xⁿ, n"], ["-2w3", -6, "(x⁻²)³ = xⁿ, n"], ["5t-3", -3, "0.005 = 5 × 10ⁿ, n"], ["32t4", 4, "32,000 = 3.2 × 10ⁿ, n"], ["7t-1", -1, "0.7 = 7 × 10ⁿ, n"]]) {
+    assert.equal(F.answerOf(f), ans, f); assert.equal(K.factAnswer(f), ans, f); assert.equal(F.showFact(f), shown, f);
+}
+assert.equal(F.showFact("3f4"), "3/4 as a %");
+for (const [f, set] of [["3q7", "eq1"], ["1q4", "eq1"], ["3q-60", "eq1"], ["0u4", "eq1"], ["1v4", "eq1"], ["3g4", "fx"], ["7g1_2", "fx"], ["3g1_9", "fx"],
+    ["0h3", "exr"], ["9w2", "exr"], ["10t2", "p10"], ["5t0", "p10"], ["5t9", "p10"], ["3q-21_2", "eq1"], ["5h-3", "eq1"], ["2x3", "eq1"]]) assert.ok(!K.factInSet(f, set), f + " " + set);
+clock += 864e5;
+const exFacts = F.factsOf("exr", 12).filter((f) => F.answerOf(f) < 0).slice(0, 12);   // negative answers, typed with a minus sign
+const b6 = await hub({ op: "arcade", s: sA, id: "batchfb6", runs: [], blitz: [{ set: "exr", id: "runfb0007", lg: fbLog(exFacts, 1500) }, { set: "fx", id: "runfb0008", lg: fbLog(F.factsOf("fx", 12).slice(0, 8), 2000) }] });
+avaF = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaF.fl.exr.b, 12); assert.equal(avaF.fl.fx.b, 8); assert.equal(b6.xp, 20);
+ok("Fact Blitz second batch: equations, plug in, exponent rules and powers of ten answer and read the same on both sides, stray facts are refused, runs with negative answers save");
+
 console.log("1.." + n);

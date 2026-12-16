@@ -299,7 +299,7 @@ export function boardRows(kids, names, wk, per) {
 }
 /** Fact Blitz boards (Dec 16, Eddie: show the Fact Blitz scores "we already have"): each set's best right per minute,
     the same number the student's own Fact Blitz card shows (fl[set].b, which only goes up). Rows are { nm, pm, per? }. */
-export const BLITZ_SETS = ["mul", "div", "ias", "imd", "int", "mix", "sq", "sqr", "cu", "cur", "pct"];
+export const BLITZ_SETS = ["mul", "div", "ias", "imd", "int", "mix", "sq", "sqr", "cu", "cur", "pct", "eq1", "fx", "exr", "p10"];
 export function blitzRows(kids, names, set, per) {
     const on = new Set(names || []), out = [];
     Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
@@ -346,11 +346,13 @@ export function cleanRuns(runs) {
    These rules are js/factCore.js's (answerOf, factsOf, scoreRun) for the facts a set can hold; tools/hub/hub.test.mjs
    checks that both agree on every fact of every set. */
 export const BLITZ = { secs: 60, logMax: 200, runsMax: 6, xpRight: 1, hist: 24 };
-const FACT_RE = /^(-?\d{1,4})([xdpmerf])(-?\d{1,4})$/;
+const FACT_RE = /^(-?\d{1,4})([xdpmerfquvghkwt])(-?\d{1,4})(?:_(-?\d{1,3}))?$/;
+const okCoef = (a) => (a >= 1 && a <= 9) || (a >= 11 && a <= 99 && a % 10 !== 0);
 const gcdOf = (a, b) => (b ? gcdOf(b, a % b) : Math.abs(a));
 export function factAnswer(f) {
     const m = FACT_RE.exec(String(f || "")); if (!m) return null;
-    const a = +m[1], op = m[2], b = +m[3];
+    const a = +m[1], op = m[2], b = +m[3], c = m[4] == null ? null : +m[4];
+    if (c != null && op !== "g") return null;
     if (op === "x") return a * b;
     if (op === "p") return a + b;
     if (op === "m") return a - b;
@@ -358,12 +360,20 @@ export function factAnswer(f) {
     if (op === "e") return (b === 2 || b === 3) && a >= 0 ? a ** b : null;
     if (op === "r") { if (!(b === 2 || b === 3) || a < 0) return null; const x = Math.round(a ** (1 / b)); return x ** b === a ? x : null; }
     if (op === "f") return b > 0 && a > 0 && a < b && (a * 100) % b === 0 ? (a * 100) / b : null;
+    if (op === "q") return a !== 0 && b % a === 0 ? b / a : null;
+    if (op === "u") return a !== 0 ? b - a : null;
+    if (op === "v") return a > 1 ? b * a : null;
+    if (op === "g") return c == null || a === 0 ? null : a * c + b;
+    if (op === "h") return a && b ? a + b : null;
+    if (op === "k") return a && b ? a - b : null;
+    if (op === "w") return a && b ? a * b : null;
+    if (op === "t") return okCoef(a) && b !== 0 ? b : null;
     return null;
 }
 /** Whether a fact belongs to a set (so a run can't be padded with easier facts). Facts go up to 12. */
 export function factInSet(f, set) {
     const m = FACT_RE.exec(String(f || "")); if (!m || factAnswer(f) == null) return false;
-    const a = +m[1], op = m[2], b = +m[3], A = Math.abs(a), B = Math.abs(b), small = (n) => n >= 2 && n <= 12;
+    const a = +m[1], op = m[2], b = +m[3], c = m[4] == null ? null : +m[4], A = Math.abs(a), B = Math.abs(b), small = (n) => n >= 2 && n <= 12;
     const mul = op === "x" && a > 0 && b > 0 && small(a) && small(b);
     const div = op === "d" && a > 0 && b > 0 && small(b) && small(a / b);
     const ias = (op === "p" || op === "m") && a && b && A <= 12 && B <= 12 && (a < 0 || b < 0);
@@ -379,6 +389,12 @@ export function factInSet(f, set) {
     if (set === "cu") return op === "e" && b === 3 && a >= 1 && a <= 10;
     if (set === "cur") return op === "r" && b === 3 && factAnswer(f) >= 1 && factAnswer(f) <= 10;
     if (set === "pct") return op === "f" && [2, 4, 5, 10, 20, 25].includes(b) && gcdOf(a, b) === 1;
+    const x = factAnswer(f), within = (n, lo, hi) => n >= lo && n <= hi;
+    if (set === "eq1") return (op === "q" && within(A, 2, 10) && within(Math.abs(x), 1, 10)) || (op === "u" && within(A, 1, 12) && within(x, -10, 10))
+        || (op === "v" && within(a, 2, 10) && b !== 0 && within(B, 1, 10));
+    if (set === "fx") return op === "g" && within(A, 1, 6) && within(b, -9, 9) && within(c, -5, 5);
+    if (set === "exr") return ((op === "h" || op === "k") && within(a, -5, 9) && within(b, -5, 9)) || (op === "w" && within(a, -4, 5) && within(b, -4, 5));
+    if (set === "p10") return op === "t" && within(b, -5, 7) && (a < 10 || b !== 0);
     return false;
 }
 /** The runs as sent: known set, a run id, a log of facts from that set. */

@@ -265,6 +265,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .fbz-count{display:grid;place-items:center;min-height:260px;font-family:var(--display);font-size:6rem;color:var(--amber)}
 .fbz-q{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:16px;min-height:230px;font-family:var(--display);font-size:4.2rem;font-weight:800;color:#fff;line-height:1}
 .fbz-q.pct{font-size:3.2rem}
+.fbz-q.xlong{font-size:2.4rem;gap:12px}
 .fbz-eq{color:var(--light)}
 .fbz-a{min-width:1.6em;padding:6px 18px;border-radius:18px;background:rgba(255,255,255,.08);border:2px solid rgba(242,179,61,.6);text-align:center}
 .fbz-q.miss .fbz-a{border-color:rgba(127,174,221,.9);color:var(--sky,#7FAEDD)}
@@ -272,7 +273,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .fbz-side .ar-key{min-height:58px;font-size:1.5rem}
 .fbz-buddy{display:flex;justify-content:center}
 .fbz-buddy svg{height:120px;width:auto}
-@media (min-width:1700px){.fbz-q{font-size:5.6rem;min-height:320px}.fbz-q.pct{font-size:4.2rem}.fbz-side .ar-key{min-height:70px}.fbz-set{min-height:72px}}
+@media (min-width:1700px){.fbz-q{font-size:5.6rem;min-height:320px}.fbz-q.pct{font-size:4.2rem}.fbz-q.xlong{font-size:3.3rem}.fbz-side .ar-key{min-height:70px}.fbz-set{min-height:72px}}
 @media (max-height:800px) and (min-width:900px){.fbz-q{min-height:240px;font-size:4rem}.fbz-side .ar-key{min-height:56px}.fbz-buddy svg{height:100px}}
-@media (max-width:760px){.fbz-q{min-height:120px;font-size:3rem;gap:10px}.fbz-q.pct{font-size:2.3rem}.fbz-count{min-height:160px;font-size:4.5rem}.fbz-buddy{display:none}.fbz-sets{grid-template-columns:1fr 1fr}.fbz-set{grid-template-columns:1fr;grid-template-rows:auto;row-gap:2px}.fbz-sym{grid-row:auto;width:36px;height:36px;font-size:1rem}.fbz-clock b,.fbz-streak b{font-size:1.25rem}}
+@media (max-width:760px){.fbz-q{min-height:120px;font-size:3rem;gap:10px}.fbz-q.pct{font-size:2.1rem}.fbz-q.xlong{font-size:1.5rem;gap:8px}.fbz-count{min-height:160px;font-size:4.5rem}.fbz-buddy{display:none}.fbz-sets{grid-template-columns:1fr 1fr}.fbz-set{grid-template-columns:1fr;grid-template-rows:auto;row-gap:2px}.fbz-sym{grid-row:auto;width:36px;height:36px;font-size:1rem}.fbz-clock b,.fbz-streak b{font-size:1.25rem}}
 @media (prefers-reduced-motion:reduce){.fbz-set{transition:none}.ar-ball.rolled,.ar-beam,.ar-walker,.ar-cab,.ar-bar i,.ar-lbsk .ar-lbrow{animation:none;transition:none}}

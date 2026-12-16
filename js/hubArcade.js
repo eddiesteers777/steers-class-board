@@ -27,8 +27,8 @@
 import * as A from "./arcadeCore.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
-import { meFacts } from "./hubMe.js?v=3";
-import { makeBlitz, shortName } from "./hubBlitz.js?v=1";   // Dec 16: Fact Blitz as an Arcade game
+import { meFacts } from "./hubMe.js?v=4";
+import { makeBlitz, shortName } from "./hubBlitz.js?v=2";   // Dec 16: Fact Blitz as an Arcade game
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -149,7 +149,7 @@ export function makeArcade(ctx) {
 
     /* ---------- the leaderboards ---------- */
     const B = { data: null, at: 0, busy: false, err: "", game: "ar", scope: "mine" };
-    const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents" };
+    const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents", eq1: "Equations", fx: "Plug in", exr: "Exponents", p10: "Powers of ten" };
     async function loadBoard() {
         if (B.busy || (B.data && Date.now() - B.at < 60e3) || (B.err && Date.now() - B.at < 60e3)) return;
         B.busy = true; B.err = "";

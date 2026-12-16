@@ -3,6 +3,8 @@
    merged ... store those inside of the Student Hub ... so that they don't bog down the assignment page. And kids can do
    it ... whenever they're on the board". Plus new quick-recall sets: perfect squares, square roots, perfect cubes, cube
    roots, fractions as percents (js/factCore.js SETS).
+   Second batch (Dec 16, picked from a list drawn from the 7th and 8th grade standards): one-step equations, plug in a
+   number, exponent rules, powers of ten. The answer is always one whole number, so a run still takes seconds a fact.
 
    A one-minute run on the student's own Chromebook, the same facts and answer check as the Fact Blitz page
    (js/factCore.js deck, answerLen, isRight, logItem). The answer checks itself once it is long enough. Nothing is saved
@@ -15,7 +17,7 @@
    makeBlitz(ctx) -> { view(), active(), stop() }
    ctx: { me(), lk(), redraw(), add(run), xpLeft(), pending() -> [{ set, pm }] }
 ========================================== */
-import * as F from "./factCore.js?v=2";
+import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 
@@ -38,10 +40,12 @@ export const GROUPS = [
     ["Multiply and divide", ["mul", "div"]],
     ["Integers", ["ias", "imd", "int"]],
     ["Squares, cubes and roots", ["sq", "sqr", "cu", "cur"]],
+    ["Exponents and powers of ten", ["exr", "p10"]],
+    ["Equations", ["eq1", "fx"]],
     ["Percents", ["pct"]],
     ["Everything", ["mix"]],
 ];
-const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all four", mix: "Mixed", sq: "Perfect squares", sqr: "Square roots", cu: "Perfect cubes", cur: "Cube roots", pct: "Fractions as percents" };
+const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all four", mix: "Mixed", sq: "Perfect squares", sqr: "Square roots", cu: "Perfect cubes", cur: "Cube roots", pct: "Fractions as percents", eq1: "One-step equations", fx: "Plug in a number", exr: "Exponent rules", p10: "Powers of ten" };
 export const shortName = (k) => SHORT[k] || F.setName(k);
 
 export function makeBlitz(ctx) {
@@ -155,7 +159,8 @@ export function makeBlitz(ctx) {
         q.append(el("span", "fbz-f", F.showFact(f)));
         const ans = el("span", "fbz-a", B.flash ? minus(B.flash.a) : B.typed === "" ? "?" : minus(B.typed));
         q.append(el("span", "fbz-eq", "="), ans);
-        if (/f/.test(f)) q.classList.add("pct");
+        const len = F.showFact(f).length;   // longer questions (percents, equations, powers of ten) get a smaller size
+        if (len > 16) q.classList.add("xlong"); else if (len > 6) q.classList.add("pct");
         card.append(q, el("p", "fbz-hint", B.flash ? "The answer is " + minus(B.flash.a) + ". Next one!" : "Type it. It checks itself."));
         const side = el("div", "ar-side fbz-side"), pad = el("div", "ar-keys");
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "del"].forEach((k) => {
