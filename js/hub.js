@@ -12,6 +12,9 @@
    "My stats" (Eddie, Dec 15 2026): the same sign-in also brings back their own Vault Raid / Fact Blitz record (level, XP,
    coins, topic locks, badges, bests, Fact Blitz runs) and their character, drawn by js/hubMe.js. Only their own.
 
+   "My path" (Dec 16 2026 preview, js/hubPath.js): the student's own practice path, the step to do now and the next two;
+   each step starts on its own when the one before is done. ?demo shows made-up work and a made-up path with no server.
+
    No Firebase on this page: it talks to one server function (functions-hub/, "hub") with plain fetch. The server
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
@@ -19,6 +22,7 @@ import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=1";
 import * as Me from "./hubMe.js?v=1";
 import * as Hs from "./hubStyle.js?v=1";
+import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -51,7 +55,8 @@ const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || 
     set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: sign in each visit */ } },
     drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
 
-const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null };
+const DEMO = new URLSearchParams(location.search).has("demo");
+const S = { path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. */
 async function call(data) {
@@ -209,12 +214,17 @@ function homeCard() {
     wrap.append(hero);
 
     const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
-    [["work", "My work"], ["stats", "My stats"]].forEach(([k, label]) => {
+    // My path shows only while the teacher sends steps (the server sends path: null otherwise)
+    const vtabs = [["work", "My work"]].concat(S.path ? [["path", "My path"]] : [], [["stats", "My stats"]]);
+    if (S.view === "path" && !S.path) S.view = "work";
+    if (vtabs.length === 3) views.classList.add("three");
+    vtabs.forEach(([k, label]) => {
         const b = btn("hb-view", label, () => { if (S.view !== k) { S.view = k; draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
         b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
     });
     wrap.append(views);
     if (S.view === "stats") { wrap.append(Me.meView(S.me, S.nm)); return finishHome(wrap); }
+    if (S.view === "path") { wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO })); return finishHome(wrap); }
 
     const todo = S.items.filter((x) => x.st !== "done"), done = S.items.filter((x) => x.st === "done");
     const tabs = el("div", "hb-tabs"); tabs.setAttribute("role", "tablist");
@@ -281,7 +291,13 @@ function itemCard(it) {
     c.append(go);
     return c;
 }
+/** A path step opens its practice like any assignment (once the step's practice is made, it carries its code). */
+function openStep(st) {
+    if (st && st.c) return openIt({ code: st.c });
+    if (DEMO) { const b = document.querySelector(".hp-go"); if (b) { b.textContent = "Sample only"; b.disabled = true; } }
+}
 function openIt(it) {
+    if (DEMO) return;   // sample page: nothing to open
     // do.html's one-tap start (Dec 11): it remembers the last name picked on this Chromebook
     try { localStorage.setItem("anchorboard-do-me", JSON.stringify({ per: S.per, nm: S.nm.slice(0, 24) })); } catch (e) { /* ok: they pick their name there */ }
     location.href = "do.html?c=" + encodeURIComponent(it.code);
@@ -293,11 +309,12 @@ async function loadNames() {
     S.names = r.names || []; S.per = r.per; S.cls = r.cls; S.uid = r.uid;
 }
 async function loadWork(shown) {
+    if (DEMO) { draw(); return; }   // made-up page: nothing to fetch
     const sv = saved.get(); if (!sv) { S.step = "names"; draw(); return; }
     if (shown) { const b = document.querySelector(".hb-sync"); if (b) b.classList.add("spin"); }
     try {
         const r = await call({ op: "work", s: sv.s });
-        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, at: Date.now(), err: "" });
+        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, at: Date.now(), err: "" });
         setStyle(r.style);
     } catch (e) {
         if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
@@ -306,6 +323,7 @@ async function loadWork(shown) {
     draw();
 }
 async function signOut() {
+    if (DEMO) return;
     const sv = saved.get(); saved.drop();
     if (S.studio) S.studio.close(false, true);
     Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null }); setStyle(null); draw();
@@ -314,6 +332,7 @@ async function signOut() {
     draw();
 }
 async function start() {
+    if (DEMO) { const { demoHub } = await import("./hubDemo.js?v=1"); Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (new URLSearchParams(location.search).has("off")) S.path = null; draw(); return; }   // ?demo&off: a teacher who isn't sending steps
     if (!H.okLink(link)) { S.step = "bad"; draw(); return; }
     S.step = "load"; draw();
     if (saved.get()) { Hs.applyStyle(myStyle.get()); await loadWork(); return; }
@@ -327,7 +346,7 @@ document.addEventListener("keydown", (e) => {
     else if (e.key === "Backspace") { e.preventDefault(); typeKey("del"); }
 });
 // coming back from an assignment: the list catches up (at most every 30 seconds)
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.step === "home" && Date.now() - S.at > 30e3) loadWork(); });
-window.addEventListener("pageshow", (e) => { if (e.persisted && S.step === "home") loadWork(); });
+document.addEventListener("visibilitychange", () => { if (!DEMO && document.visibilityState === "visible" && S.step === "home" && Date.now() - S.at > 30e3) loadWork(); });
+window.addEventListener("pageshow", (e) => { if (!DEMO && e.persisted && S.step === "home") loadWork(); });
 window.addEventListener("hashchange", () => location.reload());
 start();

@@ -102,6 +102,21 @@ assert.equal(Wb.me, null);
 assert.equal(Wb.items[0].n, 1); assert.equal(Wb.items[0].of, 2); assert.equal(Wb.items[0].g, undefined);
 ok("Ben sees his one-student assignment, a test in progress (1 of 2) and no score until it is turned in and released");
 
+/* ---------- My path (Dec 16 preview): only while the teacher sends steps, only their own, cleaned ---------- */
+assert.equal(W.path, null); assert.equal(Wb.path, null);
+await store.set("teacher/" + UID + "/hubPaths/" + perKey("1st"), { at: 1, kids: {
+    "Ben L.": { paused: false, steps: [{ k: "back", code: "8.3", name: "Exponents", lv: [1, 2, 9], for: "8.5", c: "333333", state: "notyet", latest: 0.2, why: "Missed the last two" }, { k: "practice", code: "8.5", name: "Scientific notation", lv: [1, 2], state: "developing" }, { k: "bogus", code: "x" }], done: [{ k: "floor", code: "", name: "Multiplication facts", lv: [1], st: "done" }] },
+    "Ava R.": { paused: true, steps: [{ k: "practice", code: "8.1", name: "Real numbers" }] },
+    "Cara D.": { paused: false, steps: [{ k: "first", code: "8.9", name: "Slope", lv: [2], c: "999999" }], done: [] } } });
+clock += 31e3;
+const Pb = (await hub({ op: "work", s: (await hub({ op: "enter", k: link, nm: "Ben L.", code: "1357" })).s })).path;
+assert.deepEqual(Pb.steps.map((x) => x.k), ["back", "practice"]);
+assert.deepEqual(Pb.steps[0], { k: "back", code: "8.3", name: "Exponents", lv: [1, 2], for: "8.5", c: "333333", st: "new" });
+assert.deepEqual(Pb.done, [{ k: "floor", code: "", name: "Multiplication facts" }]);
+assert.ok(!/notyet|developing|latest|Missed/.test(JSON.stringify(Pb)));
+assert.deepEqual((await hub({ op: "work", s: first.s })).path, { paused: true, steps: [], done: [] });
+ok("My path: their own steps only, no states or scores, the step on the hub carries its code and progress, paused shows nothing");
+
 /* ---------- wrong tries and lockout ---------- */
 for (let i = 1; i <= 4; i++) assert.deepEqual(await hub({ op: "enter", k: link, nm: "Ava R.", code: "1111" }), { bad: "wrong", left: 5 - i });
 const lk = await hub({ op: "enter", k: link, nm: "Ava R.", code: "1111" });
