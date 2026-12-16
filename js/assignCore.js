@@ -252,13 +252,19 @@ export const fixReady = (test, r, now = Date.now()) => releaseDue(test, r, now) 
 export const fixHold = (test, now = Date.now()) => (solHeld(test, now) ? (+test.due > now ? +test.due : 1)
     : shownOf(test) === "none" && test.rel === "score" ? 1 : 0);   // Dec 10 audit: "Release scores" (not answers) holds them too, until "Release answers too"
 export const fixHeld = (res, now = Date.now()) => !!(res && res.h && (res.h === 1 || +res.h > now));
+/** Dec 16 (Eddie, student data safety): a code's public doc keeps its name list only while it is open. Anyone with the
+    6-digit code can read that doc, and nobody needs to pick a name once it is closed. Same periods, empty lists, so
+    pages that only need which periods it is for (Student view) still work. Reopening puts the names back. */
+export function hideNames(names) { const out = {}; Object.keys(names || {}).forEach((p) => { out[p] = []; }); return out; }
+/** The name list a code's public doc should carry for this status. */
+export const namesWhile = (status, names) => (status === "open" ? (names || {}) : hideNames(names));
 export function publicDoc(def, names, owner) {
     const o = Object.assign({}, DEFAULTS, def.opts || {}), keyed = !isTest(def.type) && !fixAhead(def), ahead = fixAhead(def);
     return {
         owner, kind: "asg", v: 1, title: clip(def.title, 80), type: def.type, status: def.status === "open" ? "open" : "closed",
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
-        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp || isPick(def)),
+        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names: namesWhile(def.status === "open" ? "open" : "closed", names), one: !!(def.only || def.grp || isPick(def)),
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), ref: refOf(o), mult: !!o.mult, fs: o.fs !== false && !isPaper(def), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "",
             // Dec 11 (Eddie): a quiz or test's time limit in minutes (0 = none) and what happens when it runs out

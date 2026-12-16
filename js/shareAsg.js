@@ -10,7 +10,7 @@
    The teacher's own copy of the assignment keeps { t: token, key: bool, at } as def.share, so the link can be copied
    again, its key turned on or off, or the link turned off (the share doc is deleted and the link stops working).
 ========================================== */
-import { isTest, isBonus, itemAt, FRESH, TYPES, testFreshOn } from "./assignCore.js?v=47";
+import { isTest, isBonus, itemAt, FRESH, TYPES, testFreshOn } from "./assignCore.js?v=48";
 
 import { pubList } from "./pubAsg.js?v=3";
 export { TOKEN_LEN, newToken, okToken, shareUrl, tokenFrom, classUrl, tvFrom, classEntry } from "./shareToken.js?v=2";

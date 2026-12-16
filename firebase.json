@@ -22,6 +22,7 @@
         "tools/**",
         "functions/**",
         "functions-hub/**",
+        "functions-voice/**",
         "connector/**"
       ],
       "redirects": [
@@ -126,6 +127,11 @@
     {
       "source": "functions-hub",
       "codebase": "hub",
+      "runtime": "nodejs22"
+    },
+    {
+      "source": "functions-voice",
+      "codebase": "voice",
       "runtime": "nodejs22"
     }
   ],

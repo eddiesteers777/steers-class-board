@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=47";
+import * as C from "./assignCore.js?v=48";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=27";
-import { sendToProgress } from "./asgSync.js?v=33";
+import { sendToProgress } from "./asgSync.js?v=34";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -109,6 +109,8 @@ export async function mountAssign() {
     const saveFolders = (list) => { D.folders = list; draw(); return store.save("asg/folders", { list, at: Date.now() }).catch(() => { S.err = "Couldn't save the folder. Try again."; draw(); }); };
 
     if (demo) await seedDemo(store, rooms);
+    // Dec 16 (student data safety): once, take the names off codes that were closed before names left closed codes (js/namesSweep.js)
+    if (!demo) setTimeout(() => { import("./namesSweep.js?v=1").then((m) => m.sweepOnce(rooms)).catch(() => {}); }, 4000);
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
     let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
     store.watch("asg/tview", (s) => { if (s.pending) return; D.tview = (s.exists && s.data) || { c: {} }; if (S.tvOpen) soon(); syncTV(); }, () => { D.tview = { c: {} }; });   // Dec 15: teacher view links
@@ -154,7 +156,7 @@ export async function mountAssign() {
     }
     /** Keep the fingerprints: in the page's first 2 minutes, 2 seconds after a send (what opening the page sent is kept
         before a quick refresh); after that once in 30 seconds at most (so it adds little); and when the page goes to the background. */
-    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), Date.now() - sentT0 < 120000 ? 2000 : 30000)); }
+    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), Date.now() - sentT0 < 120000 ? 2000 : 180000)); }   // Dec 16: 30 s → 3 min after the first 2 minutes (a save each time); leaving the page still keeps them
     function sentFlush(id) {
         clearTimeout(sentT.get(id)); sentT.delete(id);
         sentReady(id).then(() => {
@@ -2680,7 +2682,11 @@ export async function mountAssign() {
        copy again after each 5-second lull, about 12 saves a minute for a whole test. Those copies now go at most once a
        minute while answers come in (the last change always goes). Results, corrections and notes to students still go
        right away, and a tap here (close, Count it, a hand-set score) still sends at once. */
-    const COPY_GAP = 60000, copyAt = new Map(), copyT = new Map();
+    /* Dec 16 (Eddie: 6,800 saves by 8:41 AM on exam day 2): once a minute was still about 3 to 5 saves a minute for each
+       open quiz or test with students working, all class long. Nothing in class reads these copies live (this page draws
+       results from the students' entries), so they now go at most once every 5 minutes; close, Count it, a hand-set
+       score and leaving the page still send at once. */
+    const COPY_GAP = 300000, copyAt = new Map(), copyT = new Map();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") [...copyT.keys()].forEach((id) => { clearTimeout(copyT.get(id)); copyT.delete(id); syncNow(id, true); }); });
     /** Dec 5: Results shown on a timer. Writes each student's result once it is due (and again if it changes, like a
         "Count it" or a correction), and sets a timer for a release after the due time. Only while this page is open. */

@@ -16,7 +16,7 @@
 ========================================== */
 import * as F from "./factCore.js?v=1";
 import * as AC from "./accom.js?v=2";
-import { createKeeper } from "./fluencyKeep.js?v=4";
+import { createKeeper } from "./fluencyKeep.js?v=5";
 import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
 import { lineChart, sparkline } from "./charts.js?v=1";
@@ -374,7 +374,7 @@ export async function mountFluency() {
     // Send open quizzes and tests their accommodations (on this page's changes; the Assignments page also does it)
     let syncT = 0;
     const accSync = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
-        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=47"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
+        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=48"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
             await AC.syncAll({ C, store, rooms, index: idx }); } catch (e) { /* the next change, or the Assignments page, sends it */ }
     }, 800); };
     function drawExtra(out) {

@@ -27,7 +27,7 @@ PK.mark();
 if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=47";
+import * as C from "./assignCore.js?v=48";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=4";
@@ -80,7 +80,7 @@ const IT = new Map(), sentN = new Map();   // Dec 11: IT the math tools per prob
 function padFor(key) {
     if (padKey === key) return;
     if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); IT.set(padKey, pad.items());
-        if (ops.length > (sentN.get(padKey) || 0) && ST.A && ST.A.status === "open" && !(ST.me && ST.me.done && C.isTest(ST.A.type))) saveWork(padKey); }   // Dec 15: the question she leaves takes its unsaved work with it (no more saves every pause)
+        if (ops.length > (sentN.get(padKey) || 0) && ST.A && ST.A.status === "open" && !(ST.me && ST.me.done && C.isTest(ST.A.type))) { if (batchWork()) queueWork(padKey); else saveWork(padKey); } }   // Dec 15: the question she leaves takes its unsaved work with it (no more saves every pause)
     padKey = key; const ops = WK.get(key);
     pad.setPaper((ST.A && ST.A.opts && ST.A.opts.pap) || "grid", true);   // Dec 16: the teacher's starting paper (the student can pick another)
     if (ops) pad.load(ops, W.strokesAt(ops)); else pad.clear();
@@ -91,13 +91,38 @@ function padFor(key) {
 function padBox(prompt) {
     const host = el("div", "wbpaper ppaper dpad"); host.append(el("p", "ptag", prompt || "Show your thinking")); pad.mount(host); return host;
 }
-/** Save one problem's work (merge, so other problems' work stays). Quiet on failure: the answer is what counts. */
-function saveWork(key) {
-    const ops = key === padKey ? pad.work() : WK.get(key) || []; if (!ops.length || !ST.me || !ST.code) return;
-    WK.set(key, ops); const enc = W.encode(ops), n = W.size(enc);
-    let total = n; wSize.forEach((v, k) => { if (k !== key) total += v; }); if (total > W.MAX_DOC) return; wSize.set(key, n);
-    sentN.set(key, ops.length);
-    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: { [key]: { o: enc.o, at: Date.now(), cut: enc.cut } } }, { merge: true }).catch(() => { if (sentN.get(key) === ops.length) sentN.delete(key); });
+/** Save problems' work (merge, so other problems' work stays). keys: one key or a list; a list goes up in ONE save
+    (it is all one document). Quiet on failure: the answer is what counts. */
+function saveWork(keys) {
+    if (!ST.me || !ST.code) return;
+    const w = {}, went = [], at = Date.now();
+    [].concat(keys).forEach((key) => {
+        if (!key || w[key]) return;
+        const ops = key === padKey ? pad.work() : WK.get(key) || []; if (!ops.length) return;
+        WK.set(key, ops); const enc = W.encode(ops), n = W.size(enc);
+        let total = n; wSize.forEach((v, k) => { if (k !== key) total += v; }); if (total > W.MAX_DOC) return; wSize.set(key, n);
+        sentN.set(key, ops.length); went.push([key, ops.length]);
+        w[key] = { o: enc.o, at, cut: enc.cut };
+    });
+    if (!went.length) return;
+    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at, w }, { merge: true }).catch(() => { went.forEach(([key, n]) => { if (sentN.get(key) === n) sentN.delete(key); }); });
+}
+/* Dec 16 (Eddie: 6,800 saves by 8:41 AM on exam day 2): on a quiz or test her board work went up once per question
+   (with the answer, or when she moved on), so a 26-question exam cost about 26 work saves per student on top of her 26
+   answer saves. Her work is one document, so it now waits and goes up together: at most once every 3 minutes, and at
+   once when she turns it in, time runs out, the page goes to the background or closes, or she opens another
+   assignment. Answers still save right away (they are the grade). This Chromebook keeps every stroke as she draws
+   (drKeep), so a reload loses nothing. Practice and corrections are unchanged. */
+const TEST_GAP = 180000, wDue = new Set();
+let wT = 0;
+const batchWork = () => !!(ST.A && C.isTest(ST.A.type) && !PK.on);
+function queueWork(key) { if (!key) return; wDue.add(key); if (!wT) wT = setTimeout(flushWork, TEST_GAP); }
+/** Every problem waiting (and the open one, if it has more than was saved) in one save. */
+function flushWork() {
+    clearTimeout(wT); wT = 0;
+    if (padKey && pad.work().length > (sentN.get(padKey) || 0)) wDue.add(padKey);
+    const keys = [...wDue].filter((k) => ((k === padKey ? pad.work() : WK.get(k) || []).length > (sentN.get(k) || 0))); wDue.clear();
+    if (keys.length) saveWork(keys);
 }
 
 /* ---------- Dec 11 (Eddie: a student's corrections lost her progress each time she left and came back) ----------
@@ -165,14 +190,15 @@ function resume() {
 const WORK_GAP = 60000;
 function padChanged() {
     clearTimeout(drT); drT = setTimeout(drKeep, 400);
-    if (ST.A && ST.A.type === "fix") { clearTimeout(svT); svT = setTimeout(sendWork, 4000); } else if (!svT) svT = setTimeout(sendWork, WORK_GAP);
+    if (ST.A && ST.A.type === "fix") { clearTimeout(svT); svT = setTimeout(sendWork, 4000); } else if (!svT) svT = setTimeout(sendWork, batchWork() ? TEST_GAP : WORK_GAP);
 }
 function boxChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); }
 /** The open problem's board work to her saved work, if there's more than what's saved. */
 function sendWork() {
     clearTimeout(svT); svT = 0;
-    if (!padKey || !ST.me || !ST.A || ST.A.status !== "open" || (ST.me.done && C.isTest(ST.A.type))) return;
-    if (pad.work().length > (sentN.get(padKey) || 0)) saveWork(padKey);
+    if (!ST.me || !ST.A || ST.A.status !== "open" || (ST.me.done && C.isTest(ST.A.type))) { wDue.clear(); clearTimeout(wT); wT = 0; return; }
+    if (batchWork()) { flushWork(); return; }   // Dec 16: a quiz or test sends everything waiting, in one save
+    if (padKey && pad.work().length > (sentN.get(padKey) || 0)) saveWork(padKey);
 }
 /** Dec 11: board work she did on another Chromebook and hasn't checked yet, onto this one's problems. Work she drew here
     is never replaced (CY.takeWork); the open problem's board is redrawn only if it is still blank here. */
@@ -339,6 +365,7 @@ const mineRef = () => doc(db, "asg", ST.code, "p", ST.uid);
    already started (its own entry) goes straight back in. typed: the code was typed here (or on the game page). */
 let typedCode = "";
 async function open(code, typed) {
+    if (ST.code && ST.code !== code) sendWork();   // Dec 16: work waiting on the last assignment goes before this page moves on
     ST.err = ""; ST.busy = true; draw();
     if (typed) typedCode = code;
     try { ST.uid = await signInSoon(); }
@@ -1065,6 +1092,7 @@ function timesUp() {
     CK.upAt = Date.now() + 15000; CK.menu = false; paintMenu();
     const q = document.querySelector("#main .dq"); if (q && box) keep(+q.dataset.k, +q.dataset.i, false);
     ST.me.tm = Object.assign(tmOf(), { up: 1, on: 0 });
+    sendWork();   // Dec 16: her board work still waiting goes up first (nothing is sent once it is turned in)
     ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
     save().then(() => { if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Time's up, but it couldn't be turned in yet. Check the Wi-Fi."; } ST.turning = ""; draw(); });
     draw();
@@ -1152,7 +1180,7 @@ function keep(k, i, loud) {
     if (r.err) { if (loud === true || loud === "turn") { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before; Turn in stops (Dec 10 audit: a half-filled fraction was dropped and turned in blank)
     const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = ANS()[k];   // Dec 16: an answer carried from her other Chromebook, unchanged, isn't saved again
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length > (sentN.get(wk) || 0);   // Dec 11: sentN, as the auto-save
-    if (dirtyWork) saveWork(wk);
+    if (dirtyWork) { if (batchWork()) queueWork(wk); else saveWork(wk); }   // Dec 16: on a quiz or test it waits for the next batch
     if ((cur && cur.y) === y || (!cur && !y)) { if (y) drClearBox(wk); return true; }
     if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
     // Dec 14 ("Check this kid" flags, teacher's page only): s, seconds this question was on screen before its first answer;
@@ -1168,6 +1196,7 @@ function turnIn(k, i) {
     const n = ST.A.skills.length, left = n - Object.values(ANS()).filter((a) => a && a.y).length;
     if (!confirm(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank. Turn it in anyway? You can't change it after." : "Turn it in? You can't change it after.")) return;
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
+    sendWork();   // Dec 16: her board work still waiting goes up first (nothing is sent once it is turned in)
     ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
     window.addEventListener("beforeunload", holdPage);
     const slow = setTimeout(() => { if (ST.turning) { ST.turning = "slow"; draw(); } }, 8000);

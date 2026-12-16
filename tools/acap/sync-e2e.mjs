@@ -75,8 +75,10 @@ for (let k = 0; k < 20; k++) { await t.waitForTimeout(1000); ix = await getDoc(t
 const imp = ix.imports.find((x) => x.source === "Assignment"); assert.ok(imp, "Ben's practice reached Class Data");
 const doc = await getDoc(t, "teacher/" + uid + "/data/i_" + imp.id); console.log(doc.title, doc.istd, JSON.stringify(doc.rows));
 assert.deepEqual(doc.rows.map((r) => r.s), ["Ben S."]); assert.equal(doc.istd[1], "8.5");
+// The summary on the assignment is saved last (after Class Data and the effort record): wait for it.
+let a = null; for (let k = 0; k < 10; k++) { a = await getDoc(t, "teacher/" + uid + "/asg/a_" + (await getDoc(t, "teacher/" + uid + "/asg/index")).list[0].id); if (a && a.res && a.res.sig) break; await t.waitForTimeout(500); }
+assert.ok(a.res && a.res.started === 1 && a.res.sig);
 const pix = await getDoc(t, "teacher/" + uid + "/progress/index"); assert.ok(pix.games.length >= 1, "effort record too");
-const a = await getDoc(t, "teacher/" + uid + "/asg/a_" + (await getDoc(t, "teacher/" + uid + "/asg/index")).list[0].id); assert.ok(a.res && a.res.started === 1 && a.res.sig);
 console.log("status:", await t.textContent("#status"));
 // Opening again copies nothing new (same attempts).
 const at0 = a.res.at; await t.reload(); await t.waitForTimeout(5000);
