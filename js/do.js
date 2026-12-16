@@ -75,7 +75,8 @@ const wSize = new Map();   // saved size per problem, to stay under Firestore's 
 const IT = new Map(), sentN = new Map();   // Dec 11: IT the math tools per problem; sentN how much of each problem's work is saved
 function padFor(key) {
     if (padKey === key) return;
-    if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); IT.set(padKey, pad.items()); }
+    if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); IT.set(padKey, pad.items());
+        if (ops.length > (sentN.get(padKey) || 0) && ST.A && ST.A.status === "open" && !(ST.me && ST.me.done && C.isTest(ST.A.type))) saveWork(padKey); }   // Dec 15: the question she leaves takes its unsaved work with it (no more saves every pause)
     padKey = key; const ops = WK.get(key);
     if (ops) pad.load(ops, W.strokesAt(ops)); else pad.clear();
     const its = IT.get(key); if (its && its.length) pad.setItems(its);
@@ -151,7 +152,16 @@ function resume() {
     ST.pend = null; const j = skills.findIndex((sk) => sk.kid === p.kid);
     if (j >= 0 && ST.A.status === "open" && C.livePaced(liveNow(), j) && !stateOf(skills[j]).mastered) { ST.view = "work"; ST.k = j; ST.fb = null; ST.ex = false; ST.shownAt = Date.now(); }
 }
-function padChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); clearTimeout(svT); svT = setTimeout(sendWork, 4000); }
+/* Dec 15 (Eddie: the free database's 20,000 saves a day ran out on exam day): her board work went up 4 seconds after
+   every pause in drawing, about 3 saves a question on top of the answer. Now it goes up with the answer (Save / Check),
+   when she moves to another question, when she leaves the page, and otherwise at most once a minute while she draws.
+   This Chromebook still keeps every stroke as she draws (drKeep), so nothing is lost on a reload. Corrections keep the
+   quick save (few students, and her work has to follow her to another Chromebook: js/carry.js). */
+const WORK_GAP = 60000;
+function padChanged() {
+    clearTimeout(drT); drT = setTimeout(drKeep, 400);
+    if (ST.A && ST.A.type === "fix") { clearTimeout(svT); svT = setTimeout(sendWork, 4000); } else if (!svT) svT = setTimeout(sendWork, WORK_GAP);
+}
 function boxChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); }
 /** The open problem's board work to her saved work, if there's more than what's saved. */
 function sendWork() {

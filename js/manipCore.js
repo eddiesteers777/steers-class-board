@@ -23,8 +23,11 @@
      sol       3D solids            turn a cube, prism, pyramid, cylinder, cone or sphere and slice it; name the cross section (7.G.3); the model is js/solidCore.js
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
      circ      Circle lab           roll a circle out to see C = πd; cut it into wedges that make a near rectangle, A = πr² (7.G.4)
-     plane     Plane explorer       tap any point: where it is, its exact distance from (0, 0), reflections; two points (distance,
-                                    slope, midpoint); Find it; a typed line y = mx + b (8.27, 8.9, 8.23; js/planeCore.js)
+     plane     Plane explorer       a map of lettered pins: one pin (where, from (0, 0), flips), two (distance, slope, midpoint,
+                                    the line), three (a triangle, right or not); flips, turns and slides; Find it; a typed line
+                                    y = mx + b (8.27, 8.26, 8.23, 8.22, 8.9; js/planeCore.js)
+     nlz       Number line zoom     pins on a number line zoomed ×10 at a time: decimal, fraction, distance as |B − A|; landmarks
+                                    squeezed between closer ticks (√30, π, 5/8, 1/3) (7.4, 8.1, 8.2, 8.4; js/nlzCore.js)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
      calc      Basic calculator     + − × ÷ and percent, with the order of operations
      sci       Scientific calculator powers, roots, trig, logs, Ans and fraction answers
@@ -37,8 +40,9 @@ import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
 import { solDefault, cleanSol, solChip } from "./solidCore.js?v=1";
 import { totDefault, cleanTot, totChip } from "./totCore.js?v=1";
 import { planeDefault, cleanPlane, planeChip } from "./planeCore.js?v=3";
+import { nlzDefault, cleanNlz, nlzChip } from "./nlzCore.js?v=1";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "tot", "plane", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "tot", "plane", "nlz", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -1680,8 +1684,8 @@ function cleanCmp(o) {
     };
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, sol: solDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, tot: totDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault , plane: planeDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, sol: cleanSol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, tot: cleanTot, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc , plane: cleanPlane };
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, sol: solDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, tot: totDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault , plane: planeDefault, nlz: nlzDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, sol: cleanSol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, tot: cleanTot, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc , plane: cleanPlane, nlz: cleanNlz };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1709,6 +1713,7 @@ export function mtChip(k, T) {
     if (k === "cmp") return { v: cmpChip(s) };
     if (k === "tot") return totChip(s);
     if (k === "plane") return { v: planeChip(s) };
+    if (k === "nlz") return { v: nlzChip(s) };
     if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };

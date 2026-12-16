@@ -37,7 +37,7 @@ await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(def
 const R = await device(), B = await device();
 const uid = R.uid;
 await fetch(RT + "/hosts/" + uid + ".json" + NS, { method: "PUT", headers: { Authorization: "Bearer owner" }, body: "true" });
-await B.p.goto(BASE + "/board.html?emu"); await R.p.goto(BASE + "/remote.html?emu");
+await B.p.goto(BASE + "/board.html?emu"); await R.p.goto(BASE + "/remote.html?emu&week=week5&class=8th&day=tue");
 await R.p.waitForFunction(() => (document.getElementById("status") || {}).textContent === "Connected", null, { timeout: 30000 });
 await sleep(3000);
 const relayNow = async () => (await (await fetch(RT + "/relay/" + uid + "/board.json" + NS, { headers: { Authorization: "Bearer owner" } })).json());
