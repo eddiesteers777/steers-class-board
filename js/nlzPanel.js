@@ -11,7 +11,11 @@
    Phase 3 of the plan (Dec 16): Plane explorer's "Zoom into the x-axis" turns the plane into this line in the same spot.
    The line glides in from the plane's −10 to 10 (on every screen, once), with the plane's pins at their x and the distance
    it showed as an amber landmark ("AB = √34"), already squeezed. "Back to the plane" glides back out and turns it into
-   the plane again. */
+   the plane again.
+   Phase 4 (Dec 16, the class map): a point check-in opens a blank copy on each Chromebook (state bl, js/classMapCore.js):
+   the board's own window, no landmarks, no zoom. A tap places one amber point on the nearest small tick with no label
+   and no number anywhere; a tap elsewhere moves it. Each tap tells the student page where it is (api.use), and the
+   page's Send my point sends it. Everything else on the panel is hidden there. */
 
 const W = 360, H = 172, X0 = 20, X1 = 340, LY = 116, QUIET = 700, GLIDE = 420, NEAR = 8, HAND_MS = 8000;
 const ROWS = [13, 27, 41, 55];            // the landmarks' names, in up to four rows above the line
@@ -41,6 +45,7 @@ export function makeNlz(k, ctx, P) {
     const fromX = (x, w = win) => w.A + (x - X0) / (X1 - X0) * (w.B - w.A);
     function tapAt(v) {
         const V = st(), r = P.nzTap(V, v);
+        if (V.bl) { cur = v; const a = ctx.api(); if (a && a.use) a.use(P.qText(V.a)); p.say(""); draw(V); later(); return; }   // the blank copy: the student page sends it
         if (!r) { p.say("Tap Next number to get a number to find.", "amber"); return; }
         p.say(r === "full" ? "The line holds 8 pins. Remove a pin to drop a new one." : "", r === "full" ? "amber" : "");
         cur = v; draw(V); later();
@@ -120,7 +125,8 @@ export function makeNlz(k, ctx, P) {
     const big = h("div", "mt-eq pl-big nz-big");
     const facts = h("dl", "pl-facts nz-facts");
     p.main.append(svg, viewRow, modes, findRow, tools);
-    p.side.append(big, facts, p.note);
+    const blindBox = h("p", "pl-blind"); blindBox.setAttribute("aria-live", "polite");   // Phase 4: the blank copy's one line
+    p.side.append(blindBox, big, facts, p.note);
     facts.addEventListener("click", (e) => {
         const t = e.target.closest(".pl-fb") || (e.target.closest("dt.pl-dtb") && e.target.closest("dt").nextElementSibling.querySelector(".pl-fb"));
         if (!t) return;
@@ -215,6 +221,7 @@ export function makeNlz(k, ctx, P) {
             if (left.length) txt(marks, 4, H - 8, "◀ " + left.join(", "), "nz-off");
             if (right.length) txt(marks, W - 4, H - 8, right.join(", ") + " ▶", "nz-off", { "text-anchor": "end" });
         }
+        if (V.m === "find" && V.bl && V.a !== null && inView(V.a)) { const c = s("circle", { cx: toX(V.a), cy: LY, r: 8, class: "nz-dot main pl-mine" }, marks); if (pop) c.classList.add("pl-pop"); }   // the blank copy: no label
         if (V.m === "find" && V.t && V.a !== null) {
             const T = P.nzNum(V.t), hit = P.findHit(V), tv = P.numVal(T) * P.NZ_Q;
             if (!hit) { bracket(V.a, tv, "", "miss"); if (inView(tv)) { s("circle", { cx: toX(tv), cy: LY, r: 6, class: "nz-dot goal" }, marks); txt(marks, toX(tv), PIN_ROWS[1], P.numPlain(T), "nz-lab goal", { "text-anchor": "middle" }); } }
@@ -278,6 +285,17 @@ export function makeNlz(k, ctx, P) {
     const built = {};
     const changed = (key, val) => { const j = JSON.stringify(val); if (built[key] === j) return false; built[key] = j; return true; };
     function side(V) {
+        const bl = V.m === "find" && !!V.bl;
+        p.root.classList.toggle("pl-bl", bl);
+        blindBox.hidden = !bl;
+        if (bl) {   // the blank copy: one line, and nothing else (no number for the tap, no landmarks, no zoom)
+            const w = P.view(V);
+            blindBox.textContent = V.a !== null ? "Your point is placed. Tap another spot to move it, then tap Send my point." : "Tap the line to place your point.";
+            [big, facts, viewRow, modes, findRow, tools].forEach((e) => { e.hidden = true; });
+            svg.setAttribute("aria-label", "Number line from " + P.qText(w.A) + " to " + P.qText(w.B) + ", small ticks every " + P.qText(w.m) + ". " + (V.a !== null ? "Your point is placed. " : "") + "Tap to place your point, or use the arrow keys and Enter.");
+            return;
+        }
+        [big, viewRow, modes, tools].forEach((e) => { e.hidden = false; });
         const r = P.nlzRows(V), map = V.m === "map", ps = P.nzPicked(V), w = P.view(V), [k0, k1] = P.kRange(V.z);
         if (changed("big", r.big)) { clear(big); bar(big, r.big); }
         big.dataset.tone = r.tone; big.classList.toggle("done", r.tone === "green");

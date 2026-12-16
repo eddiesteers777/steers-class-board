@@ -195,6 +195,48 @@ body.board.idle .spotcount,body.spotmode .spotcount{opacity:0}
 @keyframes lnfade{from{opacity:0;transform:translateY(.4em)}to{opacity:1;transform:none}}
 @keyframes lngrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.lngroupsb,.lncompare,.lngbrow,.lngbbar i{animation:none}}
+/* The class map (Dec 16, Plane explorer Phase 4, js/classMap.js): every tap of a point check-in on one plane or one number
+   line, with no names; the side lists the most common spots. Green, pink and the slips only after "Show which is right". */
+.lngroupsb.lncmap{pointer-events:none;top:2.5%;transform:translateX(-50%);animation-name:lncmrise;width:min(64em,95%);max-height:94%;padding:1em 1.1em;--cm-deep:#050f2b;--cm-dot:#cfe0ff;--cm-ok:#4FE0B0;--cm-no:#FF7A9C}
+.lncmgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1em;align-items:start;min-height:0}
+.lncmstage{background:var(--cm-deep);border-radius:.8em;overflow:hidden;align-self:center}
+.lncmsvg{display:block;width:100%;height:auto;max-height:min(30em,60vh)}
+@keyframes lncmrise{from{opacity:0;transform:translate(-50%,1em)}to{opacity:1;transform:translate(-50%,0)}}
+.lncmside{display:flex;flex-direction:column;gap:.6em;min-width:0}
+.lncmq{margin:0;font-family:"Bricolage Grotesque","Instrument Sans",sans-serif;font-size:1.7em;font-weight:800;color:#F2B33D;line-height:1.1}
+.lncmap .lngbrow{grid-template-columns:minmax(4em,1fr) minmax(3em,40%) 2em}
+.lncmap .lngby{font-size:1.1em}
+.lncmap .lngbrow b{font-size:1.1em}
+.lncmwhy{grid-column:1/-1;font-size:.85em;font-weight:600;color:#FFC2D2;margin-top:-.2em}
+.lncmwhy.ok{color:var(--cm-ok)}
+.lncmap .lngbrow.wrong{opacity:.9}
+.lncmap .lngbrow.wrong .lngbbar i{background:var(--cm-no)}
+.lncm-gl{stroke:#1b3168;stroke-width:.04}
+.lncm-ax{stroke:#8297c9;stroke-width:.07}
+.line .lncm-ax{stroke-width:2}
+.lncm-tick{stroke:#5A72AE;stroke-width:1.2}
+.lncm-arrow{fill:#8297c9}
+.lncm-tk{fill:#a9bbe2;font:600 .62px "Instrument Sans",system-ui,sans-serif}
+.lncm-axl{fill:#d6def3;font:italic 700 .8px "Instrument Sans",system-ui,sans-serif}
+.lncm-tl{fill:#d6def3;font:700 17px "Instrument Sans",system-ui,sans-serif}
+.lncm-scale{fill:#a9bbe2;font:600 13px "Instrument Sans",system-ui,sans-serif}
+.lncm-d{fill:var(--cm-dot);stroke:var(--cm-deep);stroke-width:.05}
+.line .lncm-d{stroke-width:1.4}
+.lncm-spot.right .lncm-d{fill:var(--cm-ok)}
+.lncm-spot.wrong .lncm-d{fill:var(--cm-no)}
+.lncm-cnt{font:800 .7px "Instrument Sans",system-ui,sans-serif;fill:#fff;paint-order:stroke;stroke:var(--cm-deep);stroke-width:.22px;stroke-linejoin:round}
+.lncm-tag{font:700 .62px "Instrument Sans",system-ui,sans-serif;fill:var(--cm-no);paint-order:stroke;stroke:var(--cm-deep);stroke-width:.22px;stroke-linejoin:round}
+.lncm-cnt.sm{font-size:15px;stroke-width:4px}
+.lncm-tag.sm{font-size:14px;stroke-width:4px}
+.lncm-ring{fill:none;stroke:var(--cm-ok);stroke-width:.14}
+.lncm-tgt{font:800 .74px "Instrument Sans",system-ui,sans-serif;fill:var(--cm-ok);paint-order:stroke;stroke:var(--cm-deep);stroke-width:.24px;stroke-linejoin:round}
+.line .lncm-tgt{font-size:18px;stroke-width:5px}
+.lncm-zone{fill:var(--cm-ok);opacity:.16}
+.lncm-zl{stroke:var(--cm-ok);stroke-width:1.6}
+.lncm-pop{transform-box:fill-box;transform-origin:center;animation:lncmpop .35s ease-out both}
+@keyframes lncmpop{from{opacity:0;transform:scale(.2)}}
+@media (max-width:760px){.lncmgrid{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.lncm-pop{animation:none}}
 /* Live notes over any other screen (a check-in sent from a panel): above the panels, the ring in the lower left */
 .lnlayer.stage{z-index:5;font-size:.8em}
 .lnlayer.stage .lnci{right:auto;top:auto;left:1em;bottom:1em;width:min(14em,30%)}

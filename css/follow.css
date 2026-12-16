@@ -217,3 +217,19 @@ body.tmode .lntoolhost.big{flex:1;min-height:0}
 .lnladfb.ok{border-color:#1F9D55;background:#E8F7EE;color:#14663A}
 .lnladfb.again{border-color:var(--amber);background:#FFF8E6}
 .lnladfb.miss{border-color:#D64545;background:#FDECEC}
+
+/* ---------- A point check-in (Dec 16, the class map): the question and Send my point on one line, the tool below ---------- */
+.lnpthead{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.lnptq{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+.lnptask{margin:0;font-family:var(--display);font-size:clamp(1.5rem,3vw,2.1rem);font-weight:800;color:var(--amber);line-height:1.1}
+.lnptgo{min-width:12em;min-height:52px;font-size:1.1rem}
+.lnptgo:disabled{opacity:.6;cursor:default}
+.lnpointv .pnote{color:#FFD9A0}
+@media (max-width:560px){.lnptgo{width:100%}}
+/* The whole grid on screen with no scrolling (a Chromebook is about 657px tall inside the browser): the plane is as big as
+   the height left under the question allows, and the tool's own title goes (the question above says what it is). */
+.lnpointv .lntoolhost.big{min-height:0}
+.lnpointv .lntoolcard>h3{display:none}
+.lnpointv .lntoolcard .in{overflow:visible}
+.lnpointv .mt-svg.pl-svg{width:min(100%,calc(100dvh - 180px));min-width:240px;height:auto;margin:0 auto}
+.lnpointv .mt-svg.nz-svg{max-height:calc(100dvh - 200px)}

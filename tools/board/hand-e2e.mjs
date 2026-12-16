@@ -156,7 +156,7 @@ const until = async (p, sel, ms = 3000) => { const t = Date.now(); while (Date.n
     await p.goto(ORIGIN + "/tools/");
     await p.evaluate(async () => {
         const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/css/manip.css?v=34"; document.head.append(l);
-        const m = await import("/js/manipPanels.js?v=31"), C = await import("/js/manipCore.js?v=30");
+        const m = await import("/js/manipPanels.js?v=32"), C = await import("/js/manipCore.js?v=31");
         const start = { plane: { pins: [{ id: "A", x: 0, y: 0 }, { id: "B", x: 3, y: 5 }], sel: ["A", "B"] }, line: { a: [0, 0], b: [3, 5], pl: true }, nlz: { pl: true } };
         for (const k of ["plane", "line", "nlz"]) {
             const box = document.createElement("section"); box.className = "card tool panel tool-mt tool-" + k; document.body.append(box);

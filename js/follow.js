@@ -28,7 +28,7 @@ import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator 
 import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=9";
-import * as PC from "./pushCore.js?v=20";
+import * as PC from "./pushCore.js?v=21";
 import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine } from "./readAloud.js?v=4";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
@@ -200,6 +200,8 @@ function draw(force) {
     const sameCi = !force && ph === "ci" && $("padhost") && +$("padhost").dataset.q === ci.n && ($("padhost").dataset.tool || "") === (ci.tool || "");
     sig = k; bar();
     if (sameCi) { const n = $("pnote"); if (n) n.textContent = ST.err; const h = $("helpBtn"); if (h) setHelp(h); const g = $("goBtn"); if (g) { g.disabled = ST.sentQ === ci.n; g.textContent = ST.sentQ === ci.n ? "Sending…" : goLabel(ci); } return; }
+    // a point check-in still on screen: keep the student's point where it is, and only update the button and the note
+    if (!force && ph === "ci" && ci.cm && $("pthost") && +$("pthost").dataset.q === ci.n) { const n = $("pnote"); if (n) n.textContent = ST.err; const g = $("goBtn"); if (g) ptBtn(g, ci); return; }
     document.body.classList.remove("qmode", "tmode");
     // A new send for this student: say so once (a banner, and the card slides in).
     let fresh = false;
@@ -226,7 +228,7 @@ function paint(card, ph, r, m, ci) {
     if (ph === "wait") { card.classList.add("lnwait"); card.append(el("div", "lnpulse"), el("h1", null, "Waiting for your teacher"), el("p", "plead", "Keep this page open. You'll join as soon as live notes start."), el("p", "pnote", "Code " + ST.code), btn("pbtn ghost", "Use a different code", () => { stopAll(); ST.code = ""; ST.waiting = false; store.set("code", ""); draw(true); })); return; }
     if (ph === "load") { card.append(el("h1", null, "Connecting…"), el("p", "plead", "Hang on a second.")); note(card); return; }
     if (ph === "name" || ph === "joining") return nameStep(card, ph === "joining");
-    if (ph === "ci") return ci.ch ? voteView(card, ci) : checkView(card, ci);
+    if (ph === "ci") return ci.ch ? voteView(card, ci) : ci.cm && PC.isTool(ci.tool) ? pointView(card, ci) : checkView(card, ci);
     if (ph === "lad") return ladView(card, r.lad, m.ld);
     if (ph === "tool") return toolView(card, ci);
     if (ph === "steps") return stepsView(card, r.stp);
@@ -528,7 +530,7 @@ function mathKeys(inp) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=34"); manip = import("./manipPanels.js?v=31").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=35"); manip = import("./manipPanels.js?v=32").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
 /** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */
@@ -545,6 +547,37 @@ function mountTool(host, k, ts, key, use) {
         const start = PC.readStart(k, ts); if (start) api.S.tools.mt[k] = start;
         inn.textContent = ""; inn.append(m.mtBody(api, k));
     }, () => { inn.textContent = ""; inn.append(el("p", "lntoolwait", "The " + PC.TOOL_NAMES[k].toLowerCase() + " didn't load. Check the Wi-Fi.")); });
+}
+/* ---------- a point check-in (Dec 16, Plane explorer Phase 4, the class map) ----------
+   Plane explorer or Number line zoom sent in Find it: a blank copy of the grid or the line, and Send my point. The tool
+   never shows where the point is (no coordinates, no number), so the student can't nudge it until a label reads right;
+   each tap tells this page where it is (use), and Send my point sends it as an ordinary check-in answer: one save.
+   Where it was shows once the check-in closes ("You wrote (−5, 2)"). */
+function pointView(card, ci) {
+    if (ST.ptFor !== ci.n) { ST.ptFor = ci.n; ST.point = ""; }
+    card.classList.add("wide", "lnexplorev", "lnpointv"); document.body.classList.add("tmode");
+    const top = el("div", "lnexhead lnpthead"), ask = el("div", "lnptq");
+    ask.append(el("span", "pchip lnchip", "Check-in " + ci.n), mathEl("p", "lnptask", ci.q));
+    const go = el("button", "pbtn go lnptgo"); go.type = "button"; go.id = "goBtn"; ptBtn(go, ci);
+    go.onclick = () => sendPoint(ci);
+    top.append(ask, go); card.append(top);
+    const tb = el("div", "lntoolhost big"); tb.id = "pthost"; tb.dataset.q = String(ci.n);
+    mountTool(tb, ci.tool, ci.ts, "p" + ci.n + ci.tool, (t) => {
+        ST.point = String(t || "").trim().slice(0, 80); ST.err = "";
+        const n = $("pnote"); if (n) n.textContent = ""; const g = $("goBtn"); if (g) ptBtn(g, ci);
+    });
+    card.append(tb); note(card);
+}
+function ptBtn(go, ci) {
+    const busy = ST.sentQ === ci.n;
+    go.disabled = busy || !ST.point;
+    go.textContent = busy ? "Sending…" : ST.point ? "Send my point" : ci.tool === "nlz" ? "Tap the line first" : "Tap the grid first";
+}
+function sendPoint(ci) {
+    if (!ST.point || ST.sentQ === ci.n) return;
+    ST.sentQ = ci.n; ST.err = ""; const g = $("goBtn"); if (g) ptBtn(g, ci);
+    send({ a: { n: Date.now(), q: ci.n, t: ST.point } });
+    setTimeout(() => { if (ST.sentQ === ci.n) { ST.sentQ = 0; ST.err = "Your teacher's Remote didn't answer. Tap Send my point again, or tell your teacher."; draw(true); } }, 10000);
 }
 /** A tool sent on its own: explore it. Nothing to submit; the teacher doesn't see what is done in it. */
 function toolView(card, ci) {
@@ -596,13 +629,14 @@ function sentView(card, ci) {
     if (fb && fb.ok === true) { burst(card); card.append(el("div", "lncheck big", "✓"), el("h1", null, "Right!"), el("p", "plead", "You got it. Nice work.")); }
     else if (fb && fb.ok === false) { card.append(el("h1", null, "Not quite yet")); compare(card, fb.y || (m.got && m.got.y) || "", fb.a); card.append(el("p", "plead", "Look back at your work and find the step to fix.")); }
     else {
-        card.append(el("div", "lncheck", "✓"), el("h1", null, "Sent!"), el("p", "plead", "Your teacher has your work."));
-        if (m.got && m.got.y) { const y = el("p", "lnyou"); y.append(el("small", null, "Your answer"), mathEl("b", null, m.got.y)); card.append(y); }
+        card.append(el("div", "lncheck", "✓"), el("h1", null, "Sent!"), el("p", "plead", ci.cm ? "Your teacher has your point. Watch the board." : "Your teacher has your work."));
+        // a point check-in keeps where the point is to itself until it closes (the class map shows first tries)
+        if (m.got && m.got.y && !ci.cm) { const y = el("p", "lnyou"); y.append(el("small", null, "Your answer"), mathEl("b", null, m.got.y)); card.append(y); }
     }
     if (ST.sentImg && ST.sentImg.n === ci.n) { const im = el("img", "lnsentimg"); im.src = ST.sentImg.src; im.alt = "The work you sent"; card.append(im); }
     if (!fb) { const w = el("p", "lnwaitdots"); w.append(document.createTextNode("Waiting for your teacher"), el("span", "dots", "...")); card.append(w); }
     const row = el("div", "prow");
-    row.append(btn("pbtn ghost", ci.wb ? "Keep drawing" : "Change my answer", () => { ST.editing = ci.n; draw(true); }));
+    row.append(btn("pbtn ghost", ci.wb ? "Keep drawing" : ci.cm ? "Move my point" : "Change my answer", () => { ST.editing = ci.n; draw(true); }));
     card.append(row);
     if (!fb) card.append(el("p", "pnote", "Your result shows here when the check-in closes."));
     note(card);
