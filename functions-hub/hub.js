@@ -12,7 +12,8 @@
                              null), stAt. Nothing else about the student.
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
-   Read only: teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed),
+   Read only: teacher/{uid}/hubPaths/{period} (My path: kids[their short name] only, cleaned by core.js cleanPath),
+   teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed),
    teacher/{uid}/rosters/all (names), teacher/{uid}/asg/index (the list), asg/{code} (the assignment's
    public doc), asg/{code}/p (each student's entry, found by period and name), asg/{code}/r/{entry} (a released score).
 
@@ -21,7 +22,8 @@
        names {k}                   -> { per, cls, uid, names }
        who   {k, nm}               -> { state: "new" | "code" | "locked", msg?, until? }   until: when the lock ends (ms), -1 = until the teacher
        enter {k, nm, code, again?} -> { s, nm, per, cls, uid, made } or { need } / { bad, left? } / { locked, until }
-       work  {s}                   -> { nm, per, cls, uid, items, me, style }   style: their saved look or null
+       work  {s}                   -> { nm, per, cls, uid, items, me, style, path }   style: their saved look or null;
+                                      path: their own steps (core.js cleanPath) or null when the teacher isn't sending them
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
@@ -110,6 +112,8 @@ export function makeHub(store, opts = {}) {
         const p = await cached("teacher/" + uid + "/profiles/" + K.perKey(per), 30e3);
         return K.slimKid(p && p.kids && p.kids[K.kidKey(nm)]);
     }
+    /** The period's My path document (teacher/{uid}/hubPaths/{period}), or null while sending is off. */
+    const pathDocOf = (uid, per) => cached("teacher/" + uid + "/hubPaths/" + K.perKey(per), 30e3);
     async function teacherOf(auth) {
         const tok = auth && auth.token;
         if (!auth || !tok || (tok.firebase && tok.firebase.sign_in_provider === "anonymous")) no("permission-denied", "Teacher sign-in needed.");
@@ -163,8 +167,8 @@ export function makeHub(store, opts = {}) {
         async work(d) {
             const { x, k } = await sessionOf(d.s), t = now();
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
-            const [items, me] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null)]);
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st) };
+            const [items, me, pd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null)]);
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items) };
         },
         async style(d) {
             const { x } = await sessionOf(d.s);
