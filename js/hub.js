@@ -20,8 +20,10 @@
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=1";
-import * as Me from "./hubMe.js?v=1";
-import * as Hs from "./hubStyle.js?v=1";
+import * as Me from "./hubMe.js?v=2";
+import * as Hs from "./hubStyle.js?v=2";
+import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
+import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -38,6 +40,7 @@ const ICON = {
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13z"/><path d="M7.5 14.5c-2 0-3.5 1.6-3.5 3.6 0 1.3-.7 2.2-2 2.4 1 .9 2.4 1.5 4 1.5 2.6 0 4.6-2 4.6-4.6z"/>',
     sync: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    shirt: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>',
 };
 const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 
@@ -56,7 +59,7 @@ const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || 
     drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
 
 const DEMO = new URLSearchParams(location.search).has("demo");
-const S = { path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null };
+const S = { path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. */
 async function call(data) {
@@ -205,12 +208,12 @@ function homeCard() {
     if (S.made) words.append(el("p", "hb-made", "Your code is set. Use it every time you sign in."));
     const sync = btn("hb-sync", null, () => loadWork(true)); sync.append(svg("sync"), el("span", null, "Refresh")); sync.title = "Check for new work and stats";
     const tools = el("div", "hb-herobtns");
-    const mine = btn("hb-mine", null, openStudio); mine.append(svg("brush"), el("span", null, "Make it yours")); mine.title = "Colors, backgrounds, effects and stickers";
+    const mine = btn("hb-mine", null, () => openStudio()); mine.append(svg("brush"), el("span", null, "Make it yours")); mine.title = "Your character, colors, backgrounds, effects and stickers";
     tools.append(sync, mine); words.append(tools);
     const layer = el("div", "hs-layer" + (S.pv && S.pv.opts.edit ? " editing" : ""));
     const look = S.pv ? S.pv.style : Hs.cleanLocal(S.style);
     Hs.drawStickers(layer, look.stk, S.pv ? S.pv.opts : {});
-    hero.append(layer, words, heroChar());
+    hero.append(layer, words, heroBtn());
     wrap.append(hero);
 
     const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
@@ -243,28 +246,57 @@ function homeCard() {
 
     return finishHome(wrap);
 }
-/* ---------- Make it yours (js/hubStyle.js) ---------- */
-function openStudio() {
+/* ---------- Make it yours (js/hubStyle.js), with their character first (js/hubLook.js) ---------- */
+const savedLk = () => Hl.lookOf(S.nm, S.me && S.me.lk);
+function openStudio(tab) {
     if (S.studio) return;
     S.studio = Hs.openStudio({
-        style: S.style,
+        style: S.style, tab,
+        char: { lk: savedLk(), me: Hl.earnedOf(S.me) },
         preview(style, opts) { S.pv = { style, opts }; if (S.step === "home") draw(); },
-        async save(style) {
+        previewLook(lk, o) { S.pvLk = lk; S.pvBack = !!(o && o.back); showHeroLook(); },
+        async save(style, lk) {
+            const out = { style: S.style, lk: null };
+            if (DEMO) {   // made-up page: nothing leaves this Chromebook
+                S.style = style; if (lk) { S.me = Object.assign({}, S.me || {}, { lk }); out.lk = lk; } out.style = S.style; return out;
+            }
             const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
-            const r = await call({ op: "style", s: sv.s, style });
-            if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };   // someone else signed in meanwhile
-            S.style = r.style || null; myStyle.set(S.style); return S.style;
+            if (lk) {
+                const r = await call({ op: "look", s: sv.s, lk });
+                if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };
+                S.me = Object.assign({}, S.me || {}, { lk: r.lk }); out.lk = r.lk;
+            }
+            if (!Hs.same(style, S.style)) {
+                const r = await call({ op: "style", s: sv.s, style });
+                if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };   // someone else signed in meanwhile
+                S.style = r.style || null; myStyle.set(S.style);
+            }
+            out.style = S.style; return out;
         },
-        onClose() { S.studio = null; S.pv = null; Hs.applyStyle(S.style); if (S.step === "home") draw(); },
+        onClose() { S.studio = null; S.pv = null; S.pvLk = ""; S.pvBack = false; Hs.applyStyle(S.style); if (S.step === "home") draw(); },
     });
 }
 function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studio) Hs.applyStyle(S.style); }
 
-/** The character, made once per sign-in (and again only when their look changes), so it keeps moving between taps. */
+/** The character, made once per sign-in, so it keeps moving between taps; a new look is put on it in place. */
 function heroChar() {
-    const lk = (S.me && S.me.lk) || "";
-    if (!S.heroEl || S.heroLk !== lk + "|" + S.nm) { S.heroEl = Me.hero(S.nm, lk); S.heroLk = lk + "|" + S.nm; }
+    if (!S.heroEl || S.heroLk !== S.nm) { S.heroEl = Me.hero(S.nm, savedLk()); S.heroLk = S.nm; S.heroShown = savedLk(); S.heroBack = false; }
+    showHeroLook();
     return S.heroEl;
+}
+function showHeroLook() {
+    const h = S.heroEl; if (!h) return;
+    const lk = S.pvLk || savedLk(), back = !!(S.studio && S.pvBack);
+    if (S.heroShown !== lk) { S.heroShown = lk; restyle(h, lk); }
+    if (S.heroBack !== back) { S.heroBack = back; turnTo(h, back ? Hl.BACK_YAW : undefined); }
+}
+/** Tap the character to change it: opens Make it yours on the Character tab. */
+function heroBtn() {
+    const b = btn("hb-charbtn", null, () => { if (S.studio) return; openStudio("char"); });
+    b.setAttribute("aria-label", "Change my character"); b.title = "Change my character";
+    const tag = el("span", "hb-dress"); tag.append(svg("shirt"));
+    b.append(heroChar(), tag);
+    return b;
 }
 function finishHome(wrap) {
     if (S.uid && S.cls) {
@@ -326,13 +358,13 @@ async function signOut() {
     if (DEMO) return;
     const sv = saved.get(); saved.drop();
     if (S.studio) S.studio.close(false, true);
-    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null }); setStyle(null); draw();
+    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null, pvLk: "", pvBack: false }); setStyle(null); draw();
     if (sv) call({ op: "out", s: sv.s }).catch(() => {});
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
     draw();
 }
 async function start() {
-    if (DEMO) { const { demoHub } = await import("./hubDemo.js?v=1"); Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (new URLSearchParams(location.search).has("off")) S.path = null; draw(); return; }   // ?demo&off: a teacher who isn't sending steps
+    if (DEMO) { const { demoHub } = await import("./hubDemo.js?v=2"); Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (new URLSearchParams(location.search).has("off")) S.path = null; draw(); return; }   // ?demo&off: a teacher who isn't sending steps
     if (!H.okLink(link)) { S.step = "bad"; draw(); return; }
     S.step = "load"; draw();
     if (saved.get()) { Hs.applyStyle(myStyle.get()); await loadWork(); return; }

@@ -246,4 +246,48 @@ const cDoc = store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Cara D."));
 assert.equal(cDoc.st.th, "forest"); assert.ok(!cDoc.h);
 ok("a teacher reset clears the code but keeps the kid's look");
 
+/* ---------- their character (Dec 16): the look op ---------- */
+import * as Buddy from "../../js/buddy.js";
+assert.deepEqual(K.LOOK_PARTS.map(([k, n, need]) => [k, n, Array.from({ length: n }, (_, i) => need[i] || null)]),
+    Buddy.PARTS.map(([k, , list]) => [k, list.length, list.map((x) => x[1] || null)]));
+ok("the server's list of pieces and what each takes is the same as js/buddy.js");
+let seedN = 7; const rnd = () => { seedN = (seedN * 16807) % 2147483647; return seedN / 2147483647; };
+for (let i = 0; i < 400; i++) {
+    const str = Buddy.PARTS.map(([k, , list]) => k + Math.floor(rnd() * (list.length + 2)).toString(36)).join("").slice(0, Math.floor(rnd() * 3) ? 30 : 12);
+    const me = { xp: Math.floor(rnd() * 700), lv: Math.floor(rnd() * 4), b: ["lock5", "steady", "eq", "lock1"].filter(() => rnd() < 0.3) };
+    assert.equal(K.cleanLookFor(str, me), Buddy.cleanLook(str, me), str + " " + JSON.stringify(me));
+}
+assert.deepEqual(K.lookMe({ xp: 340, b: ["lock1"], t: { a: { m: "x" }, b: {}, c: { m: "" } } }), { xp: 340, lv: 1, b: ["lock1"] });
+ok("the server takes unearned pieces off a look the same way the Remote does");
+
+const profPath = "teacher/" + UID + "/profiles/1st";
+const avaBefore = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
+const want = "s2h3c9e1m1t5ua b2v0f0w3a6k1g4x4".replace(" ", "");
+const r1 = await hub({ op: "look", s: sA, lk: want });
+assert.equal(r1.ok, true);
+assert.equal(r1.lk, "s2h3c9e1m1t5u0b2v0f0w3a0k1g0x0");   // Gold top (level 3), Crown, Star shades and Anchor wings aren't hers yet
+const avaAfter = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaAfter.lk, r1.lk);
+assert.deepEqual(Object.assign({}, avaAfter, { lk: avaBefore.lk }), avaBefore);
+assert.equal(store.docs.get(profPath).kids["cara-d"].xp, 999);
+assert.equal((await hub({ op: "work", s: sA })).me.lk, r1.lk);
+ok("Ava saves her character: only the pieces she earned, only her .lk changes, and her page shows it right away");
+
+const sBen = (await hub({ op: "enter", k: L1st, nm: "Ben L.", code: "1357" })).s;
+const rB = await hub({ op: "look", s: sBen, lk: "s5h9c9a5" });
+assert.equal(rB.lk, "s5h9c0e0m0t0u0b0v0f0w0a0k0g0x0");
+const benRec = store.docs.get(profPath).kids["ben-l"];
+assert.equal(benRec.nm, "Ben L."); assert.equal(benRec.xp, 0); assert.equal(benRec.lk, rB.lk);
+assert.equal((await hub({ op: "work", s: sBen })).me.lk, rB.lk);
+assert.equal(store.docs.get(profPath).kids["ava-r"].lk, r1.lk);
+ok("Ben has no game record yet: he gets a blank one with just his look, and Ava's stays hers");
+
+await hub({ op: "look", s: sBen, lk: "s1h1c1e1m1t1u1b1v1f1w1a1k1g1x1" });
+assert.equal(store.docs.get(profPath).kids["ben-l"].lk, "s1h1c1e1m1t1u1b1v1f1w1a1k1g1x1");
+assert.equal(store.docs.get("teacher/" + UID + "/profiles/5th"), undefined);
+for (const bad of ["", "S1", "s1h", "x".repeat(41), 5, null, "s1 h1"]) await fails(hub({ op: "look", s: sBen, lk: bad }), "invalid-argument");
+await fails(hub({ op: "look", s: sOut, lk: "s1" }), "unauthenticated");
+await fails(hub({ op: "look", lk: "s1" }), "unauthenticated");
+ok("a look needs a real sign-in and a look string; it only touches that student's own period");
+
 console.log("1.." + n);

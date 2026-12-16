@@ -64,3 +64,16 @@ console.log("catchup same-name test: passed");
     assert.equal(saves.length, first, "the same copy again saves nothing");
 }
 console.log("catchup save-once test: passed");
+
+// Dec 16 (as the Assignments page, C.renumber): a name came off the roster above a student, so the spot (ni) they
+// picked now holds the next name. The copy follows the name they picked, not the spot.
+{
+    const saved = {};
+    const dR = def("r1", { type: "practice" });
+    const ioR = { get: async (p) => (p === "asg/a_r1" ? dR : null), save: async (p, x) => { saved[p] = x; } };
+    const ent = [{ id: "dev1", data: { per: "2nd", ni: 1, nm: "Ben S.", ans: { 0: { v: "2", ok: true, at: now } }, at: now } }];
+    await catchUp(ioR, [{ id: "r1", code: "Cr1", status: "open", type: "practice", opened: now }], { "2nd": ["Ben S.", "Cam T."] }, async () => ent);
+    const rows = Object.entries(saved).filter(([p]) => p.startsWith("data/i_")).flatMap(([, x]) => x.rows || []);
+    assert.deepEqual(rows.map((r) => r.s), ["Ben S."], "the copy is under the name the student picked");
+    console.log("catchup renumber test: passed");
+}

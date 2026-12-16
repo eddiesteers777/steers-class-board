@@ -495,9 +495,9 @@ export function testView(pub, per, ni, seed) {
 }
 /** The problem index each question showed one student (their answer's, or their seed's pick for a blank). */
 export function shownFor(def, r) {
-    const seedPick = testItems(def.skills, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm).toLowerCase()), { code: def.code, per: r.per, ni: r.ni });
+    const si = seedNi(r), seedPick = testItems(def.skills, seedOf(def.code, r.per, si >= 0 ? "#" + si : String(r.nm).toLowerCase()), { code: def.code, per: r.per, ni: si });
     // a fresh question is always the one built for this student (never the index their device sent)
-    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return testFreshOn(sk) && r.ni >= 0 ? seedPick[k] : a && +a.i >= 0 ? +a.i : seedPick[k]; });
+    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return testFreshOn(sk) && si >= 0 ? seedPick[k] : a && +a.i >= 0 ? +a.i : seedPick[k]; });
 }
 /** The order the questions show in (shuffled per student when the teacher asks). */
 export const testOrder = (n, seed, shuffle) => (shuffle ? shuffled(n, seed + "|order") : Array.from({ length: n }, (_, i) => i));
@@ -546,6 +546,39 @@ export function newTestGrade(testGrade, fixGrade, back) {
  * entries: [{ id, data: { per, ni, nm, lg, ans, done, at } }]; names: { period: ["Ava R.", …] }.
  * Two devices that picked the same name are merged (their attempts in time order) and flagged.
  */
+/** Dec 16 (Eddie: 5th period corrections showed Jaycob's work as Kenli's): a student's entry keeps the spot (ni) on the
+    name list they picked from. When a name comes off the roster above them, every spot after it moves up one, so the
+    teacher's page read each entry as the student one place up. An entry whose own name (nm) isn't at its spot any more
+    is moved to the spot that name has now; sni keeps the spot it was picked at (their problems and order were built
+    from it). A name not on the list now keeps its spot, as before. */
+export function renumber(entries, names) {
+    return (entries || []).map((e) => {
+        const d = e && e.data; if (!d || !d.per || !Number.isInteger(+d.ni) || +d.ni < 0) return e;
+        const nm = typeof d.nm === "string" ? d.nm.trim() : "", list = (names || {})[d.per] || [];
+        if (!nm || String(list[+d.ni] || "").trim() === nm) return e;
+        let j = list.findIndex((x) => String(x || "").trim() === nm);
+        if (j < 0) j = list.findIndex((x) => String(x || "").trim().toLowerCase() === nm.toLowerCase());
+        if (j < 0) return e;
+        return Object.assign({}, e, { data: Object.assign({}, d, { ni: j, sni: +d.ni }) });
+    });
+}
+/** The spot a row's problems and question order were built from (the spot they picked, before renumber moved it). */
+export const seedNi = (r) => (r && Number.isInteger(r.sni) && r.sni >= 0 ? r.sni : r ? r.ni : -1);
+/** Dec 16: corrections lists made before renumber are keyed by the spot each student picked. moves: { oldKey: newKey }
+    from the test's entries; a spot that two entries would send to different places is left where it is. */
+export function whoMoves(entries) {
+    const mv = {}, bad = new Set();
+    (entries || []).forEach((e) => { const d = e && e.data; if (!d || !d.per || !Number.isInteger(d.sni) || !(d.ni >= 0)) return;
+        const from = d.per + "|#" + d.sni, to = d.per + "|#" + d.ni; if (mv[from] && mv[from] !== to) bad.add(from); else mv[from] = to; });
+    bad.forEach((k) => delete mv[k]);
+    return mv;
+}
+export function rekeyWho(who, moves) {
+    const out = {}, mv = moves || {};
+    Object.keys(who || {}).forEach((k) => { if (!mv[k]) out[k] = who[k]; });
+    Object.keys(who || {}).forEach((k) => { if (mv[k]) out[mv[k]] = who[k]; });
+    return out;
+}
 export function joinEntries(entries, names, opts) {
     const by = new Map(), test = !!(opts && opts.test);
     const who = (d) => {
@@ -568,6 +601,7 @@ export function joinEntries(entries, names, opts) {
         const { ni, nm, key } = w, T = String(id || "").startsWith("ext-") ? 0 : cut.get(key) || 0;
         if (!by.has(key)) by.set(key, { key, per: d.per, ni, nm, ids: [], lg: [], ans: {}, done: false, at: 0, sub: 0, cutN: 0 });
         const r = by.get(key); r.ids.push(id);
+        if (ni >= 0 && Number.isInteger(d.sni) && r.sni == null) r.sni = d.sni;   // Dec 16: the spot they picked (renumber)
         (Array.isArray(d.lg) ? d.lg : []).forEach((x) => r.lg.push(Object.assign({ dev: id }, x)));
         Object.entries(d.ans || {}).forEach(([q, a]) => {
             if (a && T && (+a.at || 0) > T) { r.cutN++; return; }   // the turning-in device saves its last answer before sub is set
@@ -731,7 +765,7 @@ export function missedByStudent(def, scored) {
         // n (Dec 10, test audit #12): the number each question had on this student's test (it may have been shuffled)
         // Dec 10 audit: a student who took it on paper (only paper/other-app results, ids "ext-…") had the printed order 1..n
         const onPaper = (r.ids || []).length > 0 && r.ids.every((id) => String(id).startsWith("ext-"));
-        const order = onPaper ? def.skills.map((_, k) => k) : testOrder(def.skills.length, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
+        const order = onPaper ? def.skills.map((_, k) => k) : testOrder(def.skills.length, seedOf(def.code, r.per, seedNi(r) >= 0 ? "#" + seedNi(r) : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
         who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100), n: miss.map((k) => order.indexOf(k) + 1),
             // y (Dec 10, #15): what they answered on the test, for "What went wrong?" (only on their own doc, never the public one)
             y: miss.map((k) => clip(String(((r.ans || {})[k] || {}).y || ""), 60)) };
@@ -750,8 +784,14 @@ export const shownOf = (def) => { const v = ((def && def.opts) || {}).shown; ret
 export const answered = (r) => Object.values((r && r.ans) || {}).some((a) => a && typeof a === "object" && String(a.y == null ? "" : a.y).trim() !== "");
 export function finished(def, r, now = Date.now()) {
     if (!r) return false; if (r.done) return true;
+    // Dec 16 (Eddie: a student "hasn't finished the test so it wont let her do the corrections"): she answered every
+    // question days ago but never tapped Turn in, and the test was still open. The teacher can count one student as
+    // turned in (def.tin, teacher's copy only) without closing the test for everyone.
+    if (answered(r) && def && def.tin && r.key && def.tin[r.key]) return true;
     return answered(r) && !!def && def.status !== "open" && def.status !== "draft";
 }
+/** Dec 16: answers saved, never turned in, test still open (corrections and results wait for them). */
+export const stuckOpen = (def, r) => !!r && !r.done && answered(r) && !finished(def, r);
 export function releaseDue(def, r, now = Date.now()) {
     const v = shownOf(def); if (v === "none") return false;
     if (v === "done") return finished(def, r, now);

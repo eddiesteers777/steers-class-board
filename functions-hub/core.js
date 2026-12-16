@@ -169,6 +169,35 @@ export function slimKid(k) {
     return out;
 }
 
+/* ---------- their character (js/buddy.js) ----------
+   The Student hub's Character tab saves the same look string the Vault Raid waiting room does. The server checks it the
+   way the Remote does (js/buddy.js cleanLook): any piece the student hasn't earned goes back to the first one.
+   LOOK_PARTS is js/buddy.js PARTS without the names: [key, how many pieces, { index: need }]. tools/hub/hub-look.test.mjs
+   checks that it matches, so a new piece added there fails the test until it is added here too. */
+const LV3 = { 10: { lv: 3 } };
+export const LOOK_PARTS = [
+    ["s", 6, {}], ["h", 10, {}], ["c", 10, { 6: { xp: 150 }, 7: { xp: 150 }, 8: { xp: 150 }, 9: { xp: 150 } }], ["e", 6, {}], ["m", 5, {}],
+    ["t", 6, { 3: { xp: 100 }, 4: { xp: 250 }, 5: { lv: 1 } }], ["u", 11, LV3], ["b", 5, { 4: { xp: 120 } }], ["v", 11, LV3],
+    ["f", 5, { 4: { xp: 400 } }], ["w", 11, LV3],
+    ["a", 8, { 5: { xp: 300 }, 6: { badge: "lock5" }, 7: { lv: 2 } }], ["k", 11, LV3],
+    ["g", 6, { 3: { xp: 200 }, 4: { badge: "steady" }, 5: { xp: 500 } }], ["x", 5, { 2: { lv: 2 }, 3: { xp: 600 }, 4: { badge: "eq" } }],
+];
+export const okLook = (s) => typeof s === "string" && s.length > 0 && s.length <= 40 && /^([a-z][0-9a-z])*$/.test(s);
+/** What this student has earned toward pieces: { xp, lv (topics locked), b (badges) }, from their game record. */
+export function lookMe(k) {
+    if (!k || typeof k !== "object") return { xp: 0, lv: 0, b: [] };
+    return { xp: Math.max(0, +k.xp || 0), lv: Object.values(k.t && typeof k.t === "object" ? k.t : {}).filter((t) => !!(t && t.m)).length,
+        b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string") };
+}
+const earnedLook = (need, me) => !need || (!!me && ((need.xp && me.xp >= need.xp) || (need.lv && me.lv >= need.lv) || (need.badge && me.b.includes(need.badge))));
+/** The look with every unearned or unknown piece set back to the first one; the same string js/buddy.js cleanLook makes. */
+export function cleanLookFor(str, me) {
+    const o = {}; LOOK_PARTS.forEach(([k]) => { o[k] = 0; });
+    const s = String(str || ""), n = Object.fromEntries(LOOK_PARTS.map((p) => [p[0], p]));
+    for (let i = 0; i + 1 < s.length; i += 2) { const p = n[s[i]], v = parseInt(s[i + 1], 36); if (p && Number.isInteger(v) && v >= 0 && v < p[1]) o[s[i]] = v; }
+    return LOOK_PARTS.map(([k, , need]) => k + (earnedLook(need[o[k]], me) ? o[k] : 0).toString(36)).join("");
+}
+
 /** The list in the order the page shows it: to do (due soonest first, no date last), then done (latest first). */
 export function sortItems(items) {
     const todo = items.filter((x) => x.st !== "done").sort((a, b) => (a.due || 9e15) - (b.due || 9e15) || a.t.localeCompare(b.t));

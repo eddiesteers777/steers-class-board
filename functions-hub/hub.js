@@ -13,7 +13,8 @@
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
    Read only: teacher/{uid}/hubPaths/{period} (My path: kids[their short name] only, cleaned by core.js cleanPath),
-   teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed),
+   teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed; look writes only
+   that student's .lk there),
    teacher/{uid}/rosters/all (names), teacher/{uid}/asg/index (the list), asg/{code} (the assignment's
    public doc), asg/{code}/p (each student's entry, found by period and name), asg/{code}/r/{entry} (a released score).
 
@@ -25,9 +26,10 @@
        work  {s}                   -> { nm, per, cls, uid, items, me, style, path }   style: their saved look or null;
                                       path: their own steps (core.js cleanPath) or null when the teacher isn't sending them
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
+       look  {s, lk}               -> { ok: true, lk }   their character (core.js cleanLookFor: unearned pieces reset)
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
-       tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}
+       tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
@@ -177,6 +179,26 @@ export function makeHub(store, opts = {}) {
             await store.merge("hubKids/" + x.kid, { st, stAt: now() });
             return { ok: true, style: st };
         },
+        /* Dec 16 (Eddie: "change their avatar on the student dashboard as well"): their character, the same look string
+           the Vault Raid waiting room saves (teacher/{uid}/profiles/{period}, kids[their key].lk). Pieces they haven't
+           earned go back to the first one, as the Remote does. A student with no game record yet gets a blank one with
+           just the look, the same shape js/profileCore.js makes. The next Vault Raid they join starts in this look. */
+        async look(d) {
+            const { x } = await sessionOf(d.s);
+            if (!K.okLook(d.lk)) no("invalid-argument", "That look couldn't be saved. Try again.");
+            const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm);
+            if (!key) no("invalid-argument", "That look couldn't be saved. Try again.");
+            const lk = await store.tx(path, (cur) => {
+                const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
+                const kid = was && typeof was === "object" ? Object.assign({}, was) : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
+                const clean = K.cleanLookFor(d.lk, K.lookMe(kid));
+                if (kid.lk === clean) return { data: null, out: clean };
+                kids[key] = Object.assign(kid, { lk: clean });
+                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: clean };
+            });
+            cache.delete(path);
+            return { ok: true, lk };
+        },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
             return { ok: 1 };
@@ -228,6 +250,25 @@ export function makeHub(store, opts = {}) {
             const t = now();
             await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0 }, out: 1 }));   // a new code keeps their page look
             return { ok: 1 };
+        },
+        /* Dec 16 (Eddie: first names only, "they reset"): after the roster's names change, take away every code and
+           sign-in saved under a name that is no longer on that period's list, so nothing keeps the old names and each
+           student makes a new code the next time they open the hub. Reads the roster fresh, not from the cache. */
+        async tForget(d, auth) {
+            const uid = await teacherOf(auth), t0 = now();
+            const r = await store.get("teacher/" + uid + "/rosters/all"), lists = {};
+            const onList = (per, nm) => (lists[per] = lists[per] || K.rosterNames(r && r.periods, per)).includes(nm);
+            let kids = 0, sess = 0;
+            // a query returns at most 200 (index.js): go round again while a full page still had names to take away
+            for (const [c, count] of [["hubKids", (n) => { kids += n; }], ["hubSess", (n) => { sess += n; }]]) {
+                for (let round = 0; round < 20; round++) {
+                    const page = await store.query(c, [["uid", uid]]); let n = 0;
+                    for (const x of page) if (!onList(x.data.per, x.data.nm)) { await store.del(c + "/" + x.id); n++; }
+                    count(n); if (page.length < 200 || !n) break;
+                }
+            }
+            cache.clear();
+            return { kids, sess, at: t0 };
         },
         async tWork(d, auth) {
             const uid = await teacherOf(auth);

@@ -6,7 +6,7 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=48";
+import * as C from "./assignCore.js?v=50";
 import { namesOnly } from "./acapAssign.js?v=27";
 import { shortNames } from "./vaultCore.js?v=79";
 import * as E from "./extTest.js?v=4";
@@ -29,9 +29,11 @@ export function scoreDef(d, list, rosters) {
 /** Same name, two Chromebooks (Dec 11): on a quiz, test or corrections, a name picked on two Chromebooks counts only
  *  the one the teacher tapped, as on the Assignments page. null when the teacher's decisions can't be read yet. */
 async function codesOk(io, d, list, rosters) {
-    if (!SN.gated(d)) return list || [];
+    // Dec 16 (as the Assignments page): an entry follows the name the student picked when a name above it came off the roster
+    const names = namesFor(rosters, d), raw = C.renumber(list || [], names);
+    if (!SN.gated(d)) return raw;
     const dec = await io.get(SN.decPath(d.id)); if (dec === undefined) return null;   // no answer from the server: try again next time
-    return SN.split(d, list || [], namesFor(rosters, d), dec || {}).ok;
+    return SN.split(d, raw, names, dec || {}).ok;
 }
 /** What changed in the attempts (the copy is skipped when this matches the last one sent). */
 export const sigOf = (rows) => JSON.stringify(rows.map((r) => [r.key, r.grade, r.complete, (r.lg || []).length, Object.keys(r.ans || {}).length, r.withFix]));

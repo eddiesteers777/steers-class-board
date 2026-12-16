@@ -15,6 +15,7 @@
 import { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, gradOf } from "./lookData.js?v=1";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { STICKER_SETS } from "./stickers.js?v=1";
+import * as Hl from "./hubLook.js?v=1";   // the Character tab (their Vault Raid character)
 
 /* Same list as functions-hub/core.js KID_WORDS (tools/hub/hub-style.test.mjs checks they match). */
 export const KID_WORDS = ["Let's go!", "Math is my thing", "Keep going", "I've got this", "Level up", "Mistakes help me learn", "Never give up",
@@ -119,19 +120,24 @@ const ICON = {
     del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
 };
 const svgI = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
-const TABS = [["looks", "Quick looks"], ["colors", "Colors"], ["bg", "Background"], ["fx", "Effects"], ["stk", "Stickers"], ["cards", "Cards"]];
+const TABS = [["char", "Character"], ["looks", "Quick looks"], ["colors", "Colors"], ["bg", "Background"], ["fx", "Effects"], ["stk", "Stickers"], ["cards", "Cards"]];
 const PRESET_GROUPS = [...new Set(LOOK_PRESETS.map((p) => p[6]))];
 
 /**
- * Open the studio. host: where the drawer goes (document.body). ctx: { style (saved), redraw() (draws the page with S.style
- * and edit marks), save(style) → Promise, onClose() }. Every tap previews on the page at once; Save keeps it, Cancel puts it back.
+ * Open the studio. ctx: { style (saved), preview(style, opts) (draws the page with it and edit marks),
+ * char: { lk (their look now), me (Hl.earnedOf) } or none, previewLook(lk, { back }) (shows it on their character),
+ * save(style, lk) → Promise of { style, lk } (lk null: the character didn't change), onClose(), tab }.
+ * Every tap previews on the page at once; Save keeps it, Cancel puts it back.
  */
 export function openStudio(ctx) {
     const saved = cleanLocal(ctx.style), cur = cleanLocal(ctx.style);
-    const st = { tab: "looks", group: "", sel: -1, set: SETS[0][0], busy: false, msg: "" };
+    const ch = ctx.char ? { saved: ctx.char.lk, lk: ctx.char.lk, me: ctx.char.me, part: 0 } : null;
+    const tabs0 = ch ? TABS : TABS.filter((t) => t[0] !== "char");
+    const st = { tab: ctx.tab && tabs0.some((t) => t[0] === ctx.tab) ? ctx.tab : tabs0[0][0], group: "", sel: -1, set: SETS[0][0], busy: false, msg: "" };
+    const lookNow = () => ch && ctx.previewLook && ctx.previewLook(ch.lk, { back: st.tab === "char" && Hl.isBack(ch.part) });
     const wrap = el("div", "hs-wrap"), panel = el("aside", "hs-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Make it yours");
     wrap.append(panel); document.body.append(wrap); document.body.classList.add("hs-open");
-    const preview = () => { applyStyle(cur); ctx.preview(cur, { edit: st.tab === "stk", sel: st.sel, onPick, onMove }); };
+    const preview = () => { applyStyle(cur); ctx.preview(cur, { edit: st.tab === "stk", sel: st.sel, onPick, onMove }); lookNow(); };
     const onPick = (i) => { st.sel = i; if (st.tab !== "stk") st.tab = "stk"; draw(); preview(); };
     const onMove = () => draw();   // the sticker already moved in place; this wakes up Save
     const set = (k, v) => { cur[k] = v; if (k !== "stk" && k !== "card" && k !== "acc") cur.pre = ""; preview(); draw(); };
@@ -141,7 +147,8 @@ export function openStudio(ctx) {
     function close(keep, force) {
         if (closed || (st.busy && !force)) return;
         closed = true;
-        if (!keep) { applyStyle(saved); ctx.preview(saved, {}); }
+        if (!keep) { applyStyle(saved); ctx.preview(saved, {}); if (ch && ctx.previewLook) ctx.previewLook(ch.saved, {}); }
+        else if (ch && ctx.previewLook) ctx.previewLook(ch.saved, {});
         wrap.classList.add("out"); document.body.classList.remove("hs-open");
         document.removeEventListener("keydown", esc);
         setTimeout(() => wrap.remove(), 220);
@@ -152,7 +159,11 @@ export function openStudio(ctx) {
 
     async function doSave() {
         if (st.busy) return; st.busy = true; st.msg = ""; draw();
-        try { const out = await ctx.save(cleanLocal(cur)); if (closed) return; Object.assign(saved, cleanLocal(out)); st.busy = false; close(true); }
+        try {
+            const out = await ctx.save(cleanLocal(cur), ch && ch.lk !== ch.saved ? ch.lk : null); if (closed) return;
+            Object.assign(saved, cleanLocal(out && out.style)); if (ch && out && out.lk) ch.saved = ch.lk = out.lk;
+            st.busy = false; close(true);
+        }
         catch (e) { if (closed) return; st.busy = false; st.msg = (e && e.message) || "Couldn't save. Try again."; draw(); }
     }
 
@@ -163,13 +174,13 @@ export function openStudio(ctx) {
         top.append(el("h2", null, "Make it yours"), btn("hs-x", null, () => close(false), "Close without saving"));
         top.lastChild.append(svgI("close"));
         const tabs = el("div", "hs-tabs"); tabs.setAttribute("role", "tablist");
-        TABS.forEach(([k, label]) => { const b = btn("hs-tab", label, () => { st.tab = k; if (k !== "stk") st.sel = -1; draw(); preview(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(st.tab === k)); tabs.append(b); });
+        tabs0.forEach(([k, label]) => { const b = btn("hs-tab", label, () => { st.tab = k; if (k !== "stk") st.sel = -1; draw(); preview(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(st.tab === k)); tabs.append(b); });
         const body = el("div", "hs-body");
-        ({ looks, colors, bg: bgTab, fx: fxTab, stk: stkTab, cards: cardTab })[st.tab](body);
-        const foot = el("div", "hs-foot"), changed = !same(cur, saved);
+        ({ char: charTab, looks, colors, bg: bgTab, fx: fxTab, stk: stkTab, cards: cardTab })[st.tab](body);
+        const foot = el("div", "hs-foot"), changed = !same(cur, saved) || !!(ch && ch.lk !== ch.saved);
         if (st.msg) foot.append(el("p", "hs-msg", st.msg));
         const fresh = btn("hs-ghost", "Start fresh", () => { Object.assign(cur, blank()); st.sel = -1; preview(); draw(); });
-        fresh.disabled = same(cur, blank());
+        fresh.disabled = same(cur, blank()); if (st.tab === "char") fresh.hidden = true;   // Start fresh is for the page look
         const cancel = btn("hs-ghost", "Cancel", () => close(false));
         const save = btn("hs-save", st.busy ? "Saving…" : changed ? "Save my look" : "Saved", doSave); save.disabled = st.busy || !changed;
         foot.append(fresh, el("span", "hs-sp"), cancel, save);
@@ -186,6 +197,11 @@ export function openStudio(ctx) {
         return p;
     };
 
+    function charTab(box) {
+        Hl.charTab(box, ch, { me: ch.me,
+            pick(lk) { ch.lk = lk; lookNow(); draw(); },
+            part(i) { const turn = Hl.isBack(i) !== Hl.isBack(ch.part); ch.part = i; draw(); if (turn) lookNow(); } });
+    }
     function looks(box) {
         h(box, "Quick looks", "One tap sets the colors, background and effect together. Change any part after.");
         PRESET_GROUPS.forEach((g) => {
