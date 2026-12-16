@@ -6,6 +6,8 @@
    and when the teacher loads last spring's ACAP file on Test readiness (js/acapPrior.js): that saves acap/2026; the Magma screener file (js/screeners.js) saves acap/screeners.
    Dec 9: Card check answers that the teacher saved to Class Tracker (cards/{day}) show on Today and on each student's
    sheet, kept apart from scores like the class tally: they never change a score, group or target.
+   Dec 14 (preview): the Paths tab shows each student's next practice steps (js/pathCore.js). It assigns nothing and saves
+   nothing to the account: Pin, Skip and Pause are kept on this device only while it is a preview.
    ?demo fills a this-tab store with made-up students (js/progressDemo.js) and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
@@ -29,7 +31,9 @@ const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").
 import { cleanItem as C_clean } from "./assignCore.js?v=47";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
-import * as CC from "./cardCore.js?v=3";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
+import * as CC from "./cardCore.js?v=3";
+import * as PC from "./pathCore.js?v=1";   // Dec 14 preview: practice paths (teacher only, nothing assigned)
+import { needsOf, floorOf, floorName, inClass } from "./timelineLinks.js?v=2";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
 
 const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
 const MARK = { teaching: "Teaching", taught: "Taught", reteach: "Reteach" };
@@ -50,7 +54,7 @@ export async function mountProgress() {
 
     const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PERIODS.some((x) => x[0] === p)) || "1st", view: remember("view") || "today", game: "", sort: "need", std: "" };
     if (!CLS[S.period]) S.period = PER[0][0];
-    const D = { rosters: {}, marks: {}, index: null, imports: new Map(), results: [], pindex: null, details: new Map(), tally: new Map(), prof: new Map(), asg: [], bank: null, flu: [], found: new Map(), sets: [], acap: undefined, cards: new Map() };
+    const D = { rosters: {}, marks: {}, index: null, imports: new Map(), results: [], pindex: null, details: new Map(), tally: new Map(), prof: new Map(), asg: [], bank: null, flu: [], found: new Map(), sets: [], acap: undefined, cards: new Map(), floors: null };
 
     // ---------- controls ----------
     PERIODS.forEach(([k, label]) => { const b = el("button", null, k + " period"); b.type = "button"; b.dataset.k = k; b.title = label; b.onclick = () => { S.period = k; S.game = ""; S.std = ""; remember("period", k); saveSharedPeriod(k); draw(); }; $("periodTabs").appendChild(b); });
@@ -86,6 +90,8 @@ export async function mountProgress() {
     // Last spring's ACAP scores from the school system (teacher-only; loaded from a file on the Test readiness tab).
     store.watch("acap/screeners", (s) => { if (s.pending) return; D.scr = s.exists ? s.data : null; soon(); }, () => { D.scr = null; soon(); });
     store.watch("acap/2026", (s) => { if (s.pending) return; D.acap = s.exists ? s.data : null; soon(); }, () => { D.acap = null; soon(); });
+    // The teacher's own floor skills per standard (Standards Timeline), read only, for the Paths tab's step back.
+    store.watch("standards/floors", (s) => { if (s.pending) return; D.floors = (s.exists && s.data) || null; soon(); }, () => {});
     // Foundational track placements (Eddie places students by hand), one document per period.
     const watchFound = (per) => { if (D.found.has(per)) return; D.found.set(per, null); store.watch("found/" + perKey(per), (s) => { if (s.pending) return; D.found.set(per, s.exists ? s.data : false); soon(); }, () => D.found.set(per, false)); };
     const watchProf = (per) => { if (D.prof.has(per)) return; D.prof.set(per, null); store.watch("profiles/" + perKey(per), (s) => { if (s.pending) return; D.prof.set(per, s.exists ? s.data : false); soon(); }, () => D.prof.set(per, false)); };
@@ -146,7 +152,7 @@ export async function mountProgress() {
         const oldOrder = document.getElementById("pgOrderF"); if (oldOrder) oldOrder.remove();   // Dec 5 audit: Order lives in the settings row only on Students
         if (!(D.rosters[S.period] || []).length) out.appendChild(empty("No class list for " + S.period + " period yet.", "Progress joins every score to a roster name. Add the class on the Rosters page first.", "Open Rosters", "rosters.html"));
         else if (!withData.length) out.appendChild(empty("No results for " + S.period + " period yet.", "Bring in a quiz, exit ticket or app report on Class Data, or play Vault Raid with “Save results to Class Data” on. Progress builds from there.", "Open Class Data", "data.html"));
-        else ({ today, class: classView, students, ready: readiness, questions }[S.view] || today)(out, M);
+        else ({ today, class: classView, students, ready: readiness, paths, questions }[S.view] || today)(out, M);
     }
     function skeleton() { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; }   // hoisted: a period or view tap during sign-in draws before this line runs
     function empty(h, p, label, href) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); const a = el("a", "btn go", label); a.href = href; box.appendChild(a); return box; }
@@ -379,6 +385,99 @@ export async function mountProgress() {
         });
         wrap.appendChild(T); out.appendChild(wrap);
         out.appendChild(el("p", "sub", "Column numbers are standard numbers (" + bp.key + ".1, " + bp.key + ".2, …). Hover or tap and hold a square for the score and what the lock still needs." + (scrOn ? " The two Magma columns are the district screener (MOY score, and points up or down since BOY), tinted by Magma's group. They sit beside the squares and never change them." : "")));
+    }
+
+    /* ---------- Paths (Dec 14 preview): each student's next practice steps, teacher only, nothing assigned ---------- */
+    const PATH_ICON = {
+        practice: "M4 12h12M12 6l6 6-6 6",
+        back: "M20 12H8M12 6l-6 6 6 6",
+        floor: "M4 19h16M7 19v-5h4v5M13 19V9h4v10",
+        recheck: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6",
+        first: "M12 5v14M5 12h14",
+    };
+    const svgIcon = (d) => { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.appendChild(p); return s; };
+    const pathPrefs = () => { try { return JSON.parse(remember("paths-" + S.period) || "{}") || {}; } catch (e) { return {}; } };
+    const setKid = (s, fn) => { const v = pathPrefs(); v.kids = v.kids || {}; v.kids[s] = fn(Object.assign({ skip: [] }, v.kids[s])); remember("paths-" + S.period, JSON.stringify(v)); draw(); };
+    function paths(out, M) {
+        if (!M.bp) { out.appendChild(el("p", "sub", "Practice paths need a state test blueprint, and this class does not have one yet. Everything else on this page works without it.")); return; }
+        const RD = M.ready(), kids = pathPrefs().kids || {};
+        const taught = new Set(M.C.standards.map((s) => s.code).filter((c) => M.mark(c)));
+        const recOf = new Map(M.P.students.map((r) => [r.s, r]));
+        const roster = (D.rosters[S.period] || []).map((n) => String(n).slice(0, 60));
+        const trail = R.answerTrail(M.P.details, (s) => { const i = matchRoster(s, roster); return i >= 0 ? roster[i] : ""; });
+        const PT = new Map([...RD.entries()].map(([s, x]) => {
+            if (!x) return [s, null];
+            const k = kids[s] || {};
+            return [s, Object.assign(PC.pathFor(x, recOf.get(s), trail.get(s), { needsOf, floorOf: (code) => floorOf(M.cls, code, D.floors), floorName, inClass: (c) => inClass(M.cls, c), taught, pin: k.pin || "", skip: k.skip || [] }), { paused: !!k.pause })];
+        }));
+        const sum = PC.boardSummary(PT);
+
+        const head = el("div", "ptHead");
+        head.append(el("h2", null, "Practice paths"), chip("Preview", "warn"));
+        out.appendChild(head);
+        out.appendChild(el("p", "pgNote", "A preview for you only. Nothing is assigned and students see nothing yet. When paths reach students, each new step starts on its own once the last one is done, and this board is where you pin, skip or pause. " + R.NOT_A_PREDICTION));
+
+        const tiles = el("div", "pgTiles small");
+        const tile = (n, label, sub) => { const t = el("div", "pgTile"); t.append(el("b", null, String(n)), el("span", null, label)); if (sub) t.appendChild(el("small", null, sub)); tiles.appendChild(t); };
+        tile(sum.withSteps, "with a path", "of " + sum.students + " students on the roster");
+        tile(sum.stuck, "missed the last two", "on a standard; a step back comes first");
+        tile(sum.due, "with a recheck due", "Secure, last scored " + PC.RECHECK_DAYS + "+ days ago");
+        tile(sum.empty, "with nothing to work on", "no scores yet, or every standard Secure");
+        out.appendChild(tiles);
+
+        const F = [["all", "Everyone"], ["stuck", "Missed the last two"], ["due", "Recheck due"], ["paused", "Paused"], ["empty", "Nothing to work on"]];
+        if (!F.some((f) => f[0] === S.pathF)) S.pathF = "all";
+        const bar = el("div", "ptFilter"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Show");
+        F.forEach(([k, label]) => { const b = el("button", "ptF", label); b.type = "button"; b.setAttribute("aria-pressed", String(S.pathF === k)); b.onclick = () => { S.pathF = k; draw(); }; bar.appendChild(b); });
+        out.appendChild(bar);
+
+        const show = [...PT.entries()].filter(([, p]) => p).filter(([, p]) => S.pathF === "all" || (S.pathF === "stuck" && p.stuck.length) || (S.pathF === "due" && p.due.length) || (S.pathF === "paused" && p.paused) || (S.pathF === "empty" && !p.steps.length));
+        if (!show.length) { out.appendChild(el("p", "sub", S.pathF === "all" ? "No students on the roster for " + S.period + " period yet." : "Nobody in this group right now.")); return; }
+        // students who need a step back first, then the rest by fewest Secure
+        show.sort(([a, x], [b, y]) => (y.stuck.length ? 1 : 0) - (x.stuck.length ? 1 : 0) || x.secure - y.secure || a.localeCompare(b));
+
+        const grid = el("div", "ptGrid");
+        show.forEach(([s, p]) => {
+            const card = el("section", "ptCard" + (p.paused ? " paused" : "")), top = el("div", "ptTop"), k = kids[s] || {};
+            top.appendChild(nameBtn(M, s));
+            const pz = el("button", "ptMini", p.paused ? "Resume" : "Pause"); pz.type = "button"; pz.setAttribute("aria-label", (p.paused ? "Resume " : "Pause ") + s + "'s path");
+            pz.onclick = () => setKid(s, (m) => Object.assign(m, { pause: !p.paused }));
+            top.appendChild(pz);
+            card.appendChild(top);
+            // their own bar per blueprint category: Secure / Developing / Not Yet / not checked
+            const x = RD.get(s), mini = el("div", "ptCats");
+            x.cats.forEach((c) => { const row = el("div", "ptCat"), b = el("div", "rdBar"); [["secure", "s"], ["developing", "d"], ["notyet", "n"], ["none", "0"]].forEach(([kk, z]) => { if (!c[kk]) return; const i = el("i", "rd-" + z); i.style.flexGrow = c[kk]; b.appendChild(i); }); row.append(el("small", null, c.id), b); row.title = c.name + ": " + c.secure + " of " + c.n + " Secure"; mini.appendChild(row); });
+            card.appendChild(mini);
+            card.appendChild(el("p", "ptCount", p.secure + " of " + p.total + " standards Secure" + (p.paused ? " · paused" : "")));
+            if (!p.steps.length) card.appendChild(el("p", "sub", "Nothing to work on yet. Steps show once a tagged score comes in, or a standard is marked Taught on the Standards page."));
+            const ol = el("ol", "ptSteps");
+            p.steps.forEach((st, i) => {
+                const F_ = st.code.startsWith("F:"), li = el("li", "ptStep k-" + st.kind), ic = el("span", "ptIc"); ic.appendChild(svgIcon(PATH_ICON[st.kind]));
+                const body = el("div", "ptBody"), line = el("div", "ptLine");
+                line.append(el("b", null, (i === 0 ? "Now · " : "") + PC.KIND_WORD[st.kind]), el("span", "ptCode", F_ ? st.name : st.code), chip(st.levels.map((l) => PC.LEVEL_WORD[l]).join(" + ")));
+                if (k.pin === st.code) line.appendChild(chip("Pinned", "ok"));
+                body.append(line, el("small", "ptWhy", (F_ ? "" : short(stdLine(M, st.code), 90) + " · ") + st.why));
+                const acts = el("div", "ptActs");
+                if (!F_) {
+                    const pin = el("button", "ptMini", k.pin === st.code ? "Unpin" : "Pin first"); pin.type = "button"; pin.setAttribute("aria-label", (k.pin === st.code ? "Unpin " : "Pin first ") + st.code + " for " + s);
+                    pin.onclick = () => setKid(s, (m) => Object.assign(m, { pin: m.pin === st.code ? "" : st.code }));
+                    acts.appendChild(pin);
+                }
+                const sk = el("button", "ptMini", "Skip"); sk.type = "button"; sk.setAttribute("aria-label", "Skip " + (F_ ? st.name : st.code) + " for " + s);
+                sk.onclick = () => setKid(s, (m) => Object.assign(m, { skip: [...new Set((m.skip || []).concat(st.code))], pin: m.pin === st.code ? "" : m.pin }));
+                acts.appendChild(sk);
+                li.append(ic, body, acts); ol.appendChild(li);
+            });
+            if (p.steps.length) card.appendChild(ol);
+            if ((k.skip || []).length) {
+                const un = el("button", "ptLink", "Bring back " + k.skip.length + " skipped"); un.type = "button";
+                un.onclick = () => setKid(s, (m) => Object.assign(m, { skip: [] }));
+                card.appendChild(un);
+            }
+            grid.appendChild(card);
+        });
+        out.appendChild(grid);
+        out.appendChild(el("p", "sub", "How steps are picked: standards not Secure yet, in Work on next order. After two misses in a row on one, a step back to what it builds on (Standards Timeline) or a foundational skill comes first. Then rechecks of Secure standards not scored for " + PC.RECHECK_DAYS + " days, then standards marked Taught with no score yet. Pin, Skip and Pause are kept on this device only during the preview."));
     }
 
     // ---------- the checks: Monday diagnostic, Friday check, cumulative check, Fact Blitz ----------

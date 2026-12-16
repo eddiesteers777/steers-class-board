@@ -7,9 +7,13 @@
    Remote then show the same line. Every other button saves at once, taking any waiting change with it; a change is
    never left waiting after a save (the save coming back would carry the state from before it).
    Keyboard: Tab to the line, ← → move a ring one small tick (Shift: one labelled step), Enter or Space taps there.
-   Nothing about a student is saved: Find it keeps only a class count on the board. */
+   Nothing about a student is saved: Find it keeps only a class count on the board.
+   Phase 3 of the plan (Dec 16): Plane explorer's "Zoom into the x-axis" turns the plane into this line in the same spot.
+   The line glides in from the plane's −10 to 10 (on every screen, once), with the plane's pins at their x and the distance
+   it showed as an amber landmark ("AB = √34"), already squeezed. "Back to the plane" glides back out and turns it into
+   the plane again. */
 
-const W = 360, H = 172, X0 = 20, X1 = 340, LY = 116, QUIET = 700, GLIDE = 420, NEAR = 8;
+const W = 360, H = 172, X0 = 20, X1 = 340, LY = 116, QUIET = 700, GLIDE = 420, NEAR = 8, HAND_MS = 8000;
 const ROWS = [13, 27, 41, 55];            // the landmarks' names, in up to four rows above the line
 const PIN_ROWS = [LY - 13, LY - 27];      // the pins' labels
 const BR = 74;                            // the distance brackets
@@ -83,7 +87,8 @@ export function makeNlz(k, ctx, P) {
     const bIn = btn("Zoom in ×10", "mt-go", () => move((V) => P.nzZoom(V, 1)), "Zoom in ×10");
     const bRight = btn("▶", "", () => move((V) => P.nzPan(V, 1)), "Move right");
     const bHome = btn("Home", "", () => move((V) => P.nzHome(V)), "Back to where the line starts");
-    viewRow.append(bLeft, bOut, bIn, bRight, bHome);
+    const bPlane = btn("Back to the plane", "nz-back", () => toPlane(), "Turn the line back into Plane explorer");
+    viewRow.append(bLeft, bOut, bIn, bRight, bHome, bPlane);
     const modes = h("div", "mt-row"), modeB = {}, setB = {};
     [["map", "Explore", "Explore: tap the line to drop pins, tap pins to pick them"], ["find", "Find it", "Find it: the board names a number; tap it"]].forEach(([m, lab, tip]) => {
         modeB[m] = btn(lab, "mt-chip", () => { flush(); if (P.nzMode(st(), m)) { p.say(""); saveNow(); } }, tip);
@@ -188,15 +193,15 @@ export function makeNlz(k, ctx, P) {
             }
             if (ps.length === 2 && !L) bracket(ps[0].v, ps[1].v, P.qText(Math.abs(ps[1].v - ps[0].v)), "d" + (V.sh === "dist" ? " on" : ""));
             /* the landmarks, their names in rows, and the squeeze around the one tapped */
-            if (L) { const a = P.bracket(L, vw.U), b = P.bracket(L, vw.m); band(a.lo, a.hi, "l"); if (!b.exact) band(b.lo, b.hi, "l2"); }
-            const lands = P.nzLands(V.set).map((x) => ({ L: x, v: P.numVal(x) * P.NZ_Q })).filter((u) => inView(u.v));
-            rows(lands.map((u) => Object.assign(u, { x: toX(u.v), w: wid(P.numPlain(u.L), 6.4) })), ROWS).forEach((u) => {
-                const on = L && L.id === u.L.id, g = s("g", { class: "nz-land" + (on ? " on" : ""), "data-lm": u.L.id }, marks);
+            if (L) { const a = P.bracket(L, vw.U), b = P.bracket(L, vw.m), c = P.isCarried(V, L) ? "c" : "l"; band(a.lo, a.hi, c); if (!b.exact) band(b.lo, b.hi, c + "2"); }
+            const lands = P.landsOf(V).map((x) => ({ L: x, v: P.numVal(x) * P.NZ_Q, t: P.landLabel(V, x) })).filter((u) => inView(u.v));
+            rows(lands.map((u) => Object.assign(u, { x: toX(u.v), w: wid(u.t, 6.4) })), ROWS).forEach((u) => {
+                const on = L && L.id === u.L.id, g = s("g", { class: "nz-land" + (on ? " on" : "") + (P.isCarried(V, u.L) ? " cx" : ""), "data-lm": u.L.id }, marks);
                 s("rect", { x: u.x - u.w / 2, y: u.y - 11, width: u.w, height: 14, class: "nz-hit" }, g);
                 s("line", { x1: u.x, y1: u.y + 3, x2: u.x, y2: LY - 9, class: "nz-lead" }, g);
                 s("line", { x1: u.x, y1: u.y + 3, x2: u.x, y2: LY - 9, class: "nz-hitl" }, g);
                 s("path", { d: "M" + u.x + " " + (LY - 2) + " l-4.5 -8 h9 z", class: "nz-mark" }, g);
-                txt(g, u.x, u.y, P.numPlain(u.L), "nz-lab land", { "text-anchor": "middle" });
+                txt(g, u.x, u.y, u.t, "nz-lab land", { "text-anchor": "middle" });
                 hits.push({ id: u.L.id, x0: u.x - Math.max(u.w / 2, 6), x1: u.x + Math.max(u.w / 2, 6), y0: u.y - 12, y1: LY - 10 });
             });
             /* the pins: picked ones amber with their value, the rest dim with their letter */
@@ -220,11 +225,16 @@ export function makeNlz(k, ctx, P) {
         if (cur !== null && inView(cur) && document.activeElement === svg && svg.matches(":focus-visible")) s("circle", { cx: toX(cur), cy: LY, r: 10, class: "pl-cur" }, marks);
     }
     /* A zoom or a move glides: the view's width changes evenly (on a log scale) while its middle slides. New pins pop. */
-    let shownIds = null, raf = 0, lastVis = "", lastSig = "", gliding = false;
+    let shownIds = null, raf = 0, lastVis = "", lastSig = "", gliding = false, seenHz = 0;
+    const PLANE = { A: -10 * P.NZ_Q, B: 10 * P.NZ_Q };   // the plane's x-axis, −10 to 10
     function draw(V) {
         side(V);
-        const vis = JSON.stringify([V.m, V.set, V.pins, V.sel, V.lm, V.sh, V.t, V.a, V.z, V.k]), fresh = vis !== lastVis, first = !lastVis;
+        const vis = JSON.stringify([V.m, V.set, V.pins, V.sel, V.lm, V.sh, V.t, V.a, V.z, V.k, V.cx || 0]), fresh = vis !== lastVis, first = !lastVis;
         lastVis = vis;
+        /* Just turned from the plane (hz new on this screen, and recent): glide in from the plane's x-axis */
+        const handIn = !!V.hz && V.hz !== seenHz && Math.abs(Date.now() - V.hz) < HAND_MS;
+        if (V.hz) seenHz = V.hz;
+        if (handIn && !calm()) { win = PLANE; lastSig = ""; glide(V, PLANE, P.view(V)); shownIds = V.pins.map((pin) => pin.id); return; }
         /* The same state again (a save coming back, a blur) leaves the drawing alone: nothing is redrawn under a finger
            that is half-way through a tap, and a glide that is running finishes. */
         const ring = cur !== null && document.activeElement === svg && svg.matches(":focus-visible"), sig = vis + "|" + (ring ? cur : "");
@@ -235,17 +245,32 @@ export function makeNlz(k, ctx, P) {
         const to = P.view(V), from = win;
         cancelAnimationFrame(raf); gliding = false;
         if (first || !fresh || !from || calm() || (from.A === to.A && from.B === to.B)) { paint(V, { A: to.A, B: to.B }, true, pop); return; }
-        gliding = true;
+        glide(V, from, to, pop);
+    }
+    /** Glide the view from one window to another: its width changes evenly on a log scale while its middle slides. done
+        (Back to the plane) runs at the end instead of the last still paint. */
+    function glide(V, from, to, pop, done) {
+        cancelAnimationFrame(raf); gliding = true;
         const w0 = from.B - from.A, w1 = to.B - to.A, c0 = (from.A + from.B) / 2, c1 = (to.A + to.B) / 2, t0 = performance.now();
         const step = (t) => {
             const q = Math.min(1, (t - t0) / GLIDE), e = 1 - (1 - q) ** 3;
-            if (q >= 1 || !svg.isConnected) { gliding = false; paint(V, { A: to.A, B: to.B }, true, null); return; }
+            if (q >= 1 || !svg.isConnected) { gliding = false; if (done) done(); else paint(V, { A: to.A, B: to.B }, true, null); return; }
             const wd = w0 * (w1 / w0) ** e, c = c0 + (c1 - c0) * e;
             paint(V, { A: c - wd / 2, B: c + wd / 2 }, false, null);
             raf = requestAnimationFrame(step);
         };
-        paint(V, { A: from.A, B: from.B }, false, pop);
+        paint(V, { A: from.A, B: from.B }, false, pop || null);
         raf = requestAnimationFrame(step);
+    }
+    /** Back to the plane: the line zooms back out to the plane's −10 to 10 (on this screen), then turns into the plane. */
+    let handing = false;
+    function toPlane() {
+        if (handing || !ctx.hand.ok()) return;
+        clearTimeout(saveT); saveT = 0;   // the hand-off's one save carries a tap or a zoom still waiting
+        const go = () => { handing = false; p.busy = false; ctx.hand.toPlane(k); };
+        if (calm() || !win) { go(); return; }
+        handing = true; p.busy = true;
+        glide(st(), win, PLANE, null, go);
     }
     /** Text with a bar over each repeating digit (a digit then U+0305). */
     function bar(el, text) { String(text).split(/(\d̅)/).forEach((bit) => { if (/^\d̅$/.test(bit)) el.appendChild(h("span", "nl-rep", bit[0])); else if (bit) el.append(bit); }); }
@@ -269,6 +294,7 @@ export function makeNlz(k, ctx, P) {
         bUnpick.hidden = bRemove.hidden = bClear.hidden = !map; bUnpick.disabled = bRemove.disabled = !ps.length; bClear.disabled = !V.pins.length;
         if (!map || !V.pins.length) disarm();
         bReset.hidden = map || !V.tries;
+        bPlane.hidden = !V.pl || !ctx.hand.ok();
         svg.setAttribute("aria-label", "Number line from " + P.qText(w.A) + " to " + P.qText(w.B) + ", small ticks every " + P.qText(w.m) + ". " + r.big.replace(/̅/g, "") + ". " + (map ? "Tap to drop a pin, or tap a pin to pick it." : "Tap the number."));
     }
     function factEls(r) {

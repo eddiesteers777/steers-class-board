@@ -1,0 +1,67 @@
+/* Anchor Board — "Open Notebook" (Eddie, Dec 16 2026: reimagine the students' whiteboard, same room or more; he picked
+   mockup A). On a Chromebook or wider the work pad runs edge to edge under everything: the bar's pieces float on top as
+   small pills, the problem is a sticky note that can be dragged or tucked away (js/do.js noteDrag), the pen bar is a
+   rail on the left edge, and the answer is a dock in the bottom-right corner. Phones keep the stacked layout (do.css).
+   Only the test / quiz / practice / corrections frame (.pcard.dfocus.dnb) changes; nothing else on the page. */
+@media (min-width:700px){
+  body.dnbody .pmain{padding:0}
+  body.dnbody.dslim .pmain{padding-top:0}
+  .pcard.dfocus.dnb{display:block;position:relative;height:100%;gap:0}
+
+  /* the paper: the whole frame */
+  .dnb .dfboard{position:absolute;inset:0;display:flex}
+  .dnb .dpad.dfpad{flex:1;border-radius:0;box-shadow:none}
+  .dnb .dpad .ptag{top:70px;right:12px}
+
+  /* the bar's pieces float over the paper's top edge as navy pills; the space between them is paper you can draw on */
+  .dnb .dfbar{position:absolute;z-index:30;left:10px;right:10px;top:10px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;gap:10px}
+  .dnb .dfbar>*{pointer-events:auto}
+  .dnb .dftitle,.dnb .dfbar>.dback,.dnb .dfbar>.dtt,.dnb .dfbar>.dprog{background:rgba(8,27,69,.92);border-radius:14px;padding:6px 14px;box-shadow:0 8px 22px rgba(8,27,69,.22)}
+  .dnb .dfbar>.dtt{flex:0 1 auto;display:flex;flex-direction:column}
+  .dnb .dfbar>.dprog{margin-left:auto}
+  .dnb .dqpick{flex:0 1 auto;margin:0 auto;padding:4px;border-radius:16px;background:rgba(8,27,69,.92);box-shadow:0 8px 22px rgba(8,27,69,.22)}
+  .dnb .dfhdr,.dnb .dclock,.dnb .dturn{padding:3px;border-radius:16px;background:rgba(8,27,69,.92);box-shadow:0 8px 22px rgba(8,27,69,.22)}
+  .dnb .dfhdr:empty{display:none}
+
+  /* the problem: a sticky note, tape on top. Drag it by its top line; Hide tucks it to one line */
+  .dnb .dfside{position:absolute;z-index:20;left:76px;top:72px;margin:0;width:var(--dfw);max-height:calc(100% - 200px);
+    background:#FFF6DA;border:1px solid #F0DFA8;border-radius:6px 6px 18px 6px;box-shadow:0 16px 36px rgba(8,27,69,.18),0 2px 5px rgba(8,27,69,.1);overflow:visible}
+  .dnb .dfside::before{content:"";position:absolute;left:50%;top:-11px;width:96px;height:22px;margin-left:-48px;border-radius:3px;background:rgba(242,179,61,.55);pointer-events:none}
+  .dnb .dfq{background:transparent;border-radius:inherit}
+  .dnb .dfq .dqhead{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  .dnb .dfside.dnbdrag{box-shadow:0 26px 50px rgba(8,27,69,.26),0 3px 8px rgba(8,27,69,.12)}
+  .dnb .dfside.dnbdrag .dqhead{cursor:grabbing}
+  .dnb .dfside .dqn{color:#7A5A12}
+  .dnb .dfside .dffold,.dnb .dfside .raSay,.dnb .dfside .dqhead button{background:#FFFBEE;border-color:#EAD9A6}
+
+  /* tools: a rail down the left edge */
+  .dnb .padbar,.dnb .dfside:not(.folded)~.dfboard .padbar{left:10px;top:calc(50% + 26px);bottom:auto;transform:translateY(-50%);flex-direction:column;
+    max-width:none;max-height:calc(100% - 124px);overflow-x:hidden;overflow-y:auto;padding:7px 5px;animation:dnbRail .28s cubic-bezier(.2,.9,.25,1.15)}
+  .dnb .padbar .pbsep{width:auto;height:1px;align-self:stretch;margin:4px 6px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent)}
+  .dnb .padbar .pbsizes{flex-direction:column}
+  .dnb .padbar .pbsize{width:40px;height:30px}
+  .dnb .padbar .pbink{margin:2px 0}
+
+  /* the answer: a dock in the bottom-right corner */
+  .dnb .dfdock{position:absolute;z-index:25;right:12px;bottom:12px;width:min(780px,calc(100% - 96px));box-sizing:border-box;
+    border:1px solid #DCE7F5;border-radius:20px;background:rgba(255,255,255,.97);box-shadow:0 18px 44px rgba(8,27,69,.2)}
+  /* the calculator and test tools open over the paper's top right, under the bar */
+  /* the calculator, chart and formula sheet live inside the note, but open over the paper's top right, clear of the
+     bar and the answer dock (fixed, so the note's scrolling never clips them) */
+  .dnb .dcalc.open{position:fixed;top:72px;right:16px}
+  .dnb .dtk.open .dtkPanel{position:fixed;top:72px;right:16px;max-height:calc(100vh - 230px)}
+}
+/* a short screen (a Chromebook zoomed in): a slimmer rail so every tool fits */
+@media (min-width:700px) and (max-height:820px){
+  .dnb .padbar .pbt{width:36px;height:34px}
+  .dnb .padbar .pbink{width:22px;height:22px}
+  .dnb .padbar .pbsize{height:24px}
+}
+/* Student view's own tag sits bottom left, clear of the answer dock */
+@media (min-width:700px){body.dnbody .peektag{left:80px;transform:none}}
+@media (min-width:700px) and (max-width:1099px){
+  .dnb .dfside{max-height:calc(100% - 260px)}
+}
+@media (min-width:700px) and (prefers-reduced-motion:reduce){.dnb .padbar{animation:none}}
+@keyframes dnbRail{from{opacity:0;transform:translate(-8px,-50%)}}

@@ -1,0 +1,129 @@
+// Student codes page end to end: the real codes.html + js/codesPage.js + the Students shell in Chromium, signed in
+// as the teacher (stub store), talking to the real server code (functions-hub/hub.js) with the pretend class.
+// node tools/hub/codes-e2e.mjs [shots-dir]
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { makeHub } from "../../functions-hub/hub.js";
+import { fakeStore, UID, seed } from "./fixture.mjs";
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const SHOTS = process.argv[2] || "";
+let n = 0; const ok = (name) => { n++; console.log("ok " + n + " - " + name); };
+
+const docs = JSON.parse(JSON.stringify(seed));
+docs["teacher/" + UID + "/rosters/all"].periods["2nd"] = ["Gia Park", "Hal Ruiz"];
+const store = fakeStore(docs), hub = makeHub(store, { approved: async (t) => t.email === "t@x.org" });
+const teacher = { uid: UID, token: { email: "t@x.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } };
+// some students already in: Ava made a code, Ben is locked out
+const link = (await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).links["1st"];
+await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580", again: "2580" });
+await hub({ op: "enter", k: link, nm: "Ben L.", code: "1357", again: "1357" });
+for (let i = 0; i < 5; i++) await hub({ op: "enter", k: link, nm: "Ben L.", code: "1111" });
+
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
+const server = http.createServer(async (req, res) => {
+    const u = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (u === "/__hub") {   // the pretend callable: the signed-in teacher's request goes to the real server code
+        let body = ""; for await (const c of req) body += c;
+        let out; try { out = { result: await hub(JSON.parse(body).data, teacher) }; } catch (e) { out = { error: { code: e.code || "internal", message: e.message } }; }
+        res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); return;
+    }
+    const f = path.join(ROOT, u === "/" ? "index.html" : u);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { "Content-Type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
+});
+await new Promise((r) => server.listen(0, r));
+const BASE = "http://127.0.0.1:" + server.address().port;
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
+await ctx.route(/\/js\/boardStore\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: `export async function ready() { return { uid: ${JSON.stringify(UID)}, name: "Teacher" }; } export function watch() { return () => {}; }` }));
+await ctx.route(/\/js\/firebase\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: "export const app = {};" }));
+await ctx.route(/\/js\/contentPack\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: "export const myPack = async () => 'calera'; export const mySetup = async () => null;" }));
+await ctx.route(/\/js\/topbar\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
+await ctx.route(/gstatic\.com\/firebasejs\/12\.1\.0\/firebase-functions\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: `
+export const getFunctions = () => ({});
+export const httpsCallable = (f, name) => async (data) => {
+  const r = await fetch("/__hub", { method: "POST", body: JSON.stringify({ data }) }), j = await r.json();
+  if (j.error) { const e = new Error(j.error.message); e.code = "functions/" + j.error.code; throw e; }
+  return { data: j.result };
+};` }));
+await ctx.addInitScript(() => { try { localStorage.setItem("anchorboard-codes-period", "1st"); } catch (e) { /* ok */ } });
+const page = await ctx.newPage();
+const errs = []; page.on("pageerror", (e) => errs.push(e.message));
+await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+const shot = async (name, el) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await (el ? page.locator(el) : page).screenshot({ path: path.join(SHOTS, name + ".png") }); };
+
+await page.goto(BASE + "/codes.html");
+await page.waitForSelector(".cdRow");
+await page.waitForFunction(() => /hub\.html#/.test(document.querySelector(".cdUrl code").textContent));
+const url = await page.locator(".cdUrl code").textContent();
+assert.equal(url, BASE + "/hub.html#" + link);
+assert.ok(await page.locator(".cdQr svg").count());
+assert.equal(await page.locator(".sxn a[aria-current] span").textContent(), "Students");
+assert.equal(await page.locator(".sxs a[aria-current]").textContent(), "Codes");
+ok("Students > Students > Codes: the period's link (the same one the students already use) with its QR");
+
+const rows = page.locator(".cdRow");
+assert.equal(await rows.count(), 3);
+assert.match(await rows.nth(0).textContent(), /Ava R\..*Last signed in Today.*Code made/);
+assert.match(await rows.nth(1).textContent(), /Ben L\..*Locked for now/);
+assert.match(await rows.nth(2).textContent(), /Cara D\..*Hasn't signed in yet.*No code yet/);
+assert.equal(await rows.nth(2).locator(".cdReset").count(), 0);
+assert.match(await page.locator(".cdCount").textContent(), /2 of 3 made a code · 1 locked/);
+await shot("8-codes-page");
+ok("each student: code made, locked or not yet, and when they last signed in");
+
+await page.locator(".cdBtns .btn", { hasText: "Copy link" }).click();
+assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url);
+ok("Copy link puts the link on the clipboard");
+
+await rows.nth(0).locator(".cdWho").click();
+await page.waitForSelector("#kid[open] .cdWork li");
+assert.deepEqual(await page.locator("#kid .cdWork b").allTextContents(), ["Slope practice", "Unit 3 test"]);
+assert.match(await page.locator("#kid .cdWork").textContent(), /50% done.*Score 50%/);
+await shot("9-profile", "#kid");
+await page.locator("#kid .cdX").click();
+ok("tapping a student opens their profile: code, last visit and their open work");
+
+await shot("10-locked-row", ".cdKids");
+await rows.nth(1).locator(".cdUnlock").click();
+await page.waitForFunction(() => /Code made/.test(document.querySelectorAll(".cdRow")[1].textContent));
+assert.equal(await rows.nth(1).locator(".cdUnlock").count(), 0);
+assert.deepEqual(await hub({ op: "who", k: link, nm: "Ben L." }), { state: "code" });
+assert.ok((await hub({ op: "enter", k: link, nm: "Ben L.", code: "1357" })).s);
+ok("Unlock (one tap) lets Ben back in with his same code");
+
+await rows.nth(1).locator(".cdReset").click();
+await page.locator(".cdRow .btn.danger", { hasText: "Reset Ben L." }).click();
+await page.waitForFunction(() => /No code yet/.test(document.querySelectorAll(".cdRow")[1].textContent));
+assert.match(await page.locator(".cdCount").textContent(), /1 of 3 made a code$/);
+assert.deepEqual(await hub({ op: "who", k: link, nm: "Ben L." }), { state: "new" });
+ok("Reset (with a second tap to be sure) unlocks Ben and he makes a new code next time");
+
+await page.locator(".cdLinkNew").click();
+await page.locator(".cdSure .btn.danger").click();
+await page.waitForFunction((old) => document.querySelector(".cdUrl code").textContent !== old, url);
+const url2 = await page.locator(".cdUrl code").textContent();
+assert.ok(/hub\.html#/.test(url2) && url2 !== url);
+await assert.rejects(hub({ op: "names", k: link }), /turned off/);
+ok("Make a new link turns the old one off");
+
+await page.locator("#sxPerBtn").click();
+await page.locator(".sxpgOpt", { hasText: "2nd" }).click();
+await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
+assert.match(await page.locator(".cdKick").first().textContent(), /2nd period/);
+await page.locator(".cdBtns .btn", { hasText: "Show QR big" }).click();
+await page.waitForSelector("#qrBig[open] svg[role=img]");
+await shot("10-qr-big", "#qrBig");
+ok("the period picker switches to 2nd period's own link and names; Show QR big for the board");
+
+assert.deepEqual(errs, []);
+ok("no page errors");
+await browser.close(); server.close();
+console.log("1.." + n);

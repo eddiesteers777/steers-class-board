@@ -21,12 +21,16 @@ const { initializeFirestore, connectFirestoreEmulator } = FS;
 // Student view: the assignment itself is really read; everything else this page reads or writes stays in memory.
 const { doc, getDoc, onSnapshot, setDoc, serverTimestamp } = PK.on ? PK.fsShim(FS, (path) => /^asg\/[0-9]{6}$/.test(path)) : FS;
 PK.mark();
+/* Dec 16 (Eddie: in Student view the work pad was an empty blue area on his laptop): the pad's paper is a large moving layer
+   (will-change), and the Student view frame scales the whole page down. Some laptop graphics drop a layer like that inside
+   a scaled frame. In Student view only, the paper is drawn as a plain layer; students' Chromebooks keep the fast one. */
+if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=47";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=3";
+import * as RA from "./readAloud.js?v=4";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=12";
 import { createStudentPad } from "./studentPad.js?v=8";
@@ -35,7 +39,7 @@ import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer
 import { calcBox } from "./stuCalc.js?v=2";
 import * as TT from "./testTools.js?v=1";   // Dec 15: multiplication chart and formula sheet
 import * as AC from "./accom.js?v=2";
-import * as CY from "./carry.js?v=1";   // Dec 11: what she did on her other Chromebooks   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
+import * as CY from "./carry.js?v=2";   // Dec 11: what she did on her other Chromebooks   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(...PK.appArgs(firebaseConfig));
@@ -269,7 +273,27 @@ function placeHdr() {
 function frame(extra) {
     const c = card("wide dfocus" + (extra ? " " + extra : "")), bar = el("div", "dfbar"), side = el("div", "dfside"), q = el("div", "dfq"), dock = el("div", "dfdock"), board = el("div", "dfboard");
     if (ST.foldQ) side.classList.add("folded");
-    side.append(q); c.append(bar, side, board, dock); return { c, bar, side, q, dock, board };
+    side.append(q); c.append(bar, side, board, dock); c.classList.add("dnb"); noteDrag(c, side); return { c, bar, side, q, dock, board };
+}
+/* Dec 16 (Eddie picked "Open Notebook"): on a Chromebook the problem card is a sticky note over the paper
+   (css/notebook.css). Drag it by its top line to see the paper under it; it stays where it was put until the page closes. */
+const wideNow = () => !window.matchMedia || matchMedia("(min-width:700px)").matches;
+function noteDrag(c, side) {
+    const put = () => { if (ST.noteAt && wideNow()) { side.style.left = ST.noteAt.x + "px"; side.style.top = ST.noteAt.y + "px"; } else { side.style.left = side.style.top = ""; } };
+    put();
+    side.addEventListener("pointerdown", (e) => {
+        if (!wideNow() || e.button || !e.target.closest(".dqhead") || e.target.closest("button,a,input,select,textarea")) return;
+        const r0 = side.getBoundingClientRect(), cr = c.getBoundingClientRect(), dx = e.clientX - r0.left, dy = e.clientY - r0.top;
+        let moved = false; try { side.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+        const move = (ev) => {
+            const x = Math.round(Math.max(4, Math.min(cr.width - r0.width - 4, ev.clientX - cr.left - dx))), y = Math.round(Math.max(60, Math.min(cr.height - 60, ev.clientY - cr.top - dy)));
+            if (!moved && Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) < 4) return;
+            moved = true; side.classList.add("dnbdrag"); ST.noteAt = { x, y }; put();
+        };
+        const up = () => { side.classList.remove("dnbdrag"); side.removeEventListener("pointermove", move); side.removeEventListener("pointerup", up); side.removeEventListener("pointercancel", up); };
+        side.addEventListener("pointermove", move); side.addEventListener("pointerup", up); side.addEventListener("pointercancel", up);
+        e.preventDefault();
+    });
 }
 /** The pad, as the board of the frame. prompt goes in the pad's corner tag. */
 function boardPad(f, prompt) { const p = padBox(prompt); p.classList.add("dfpad"); f.board.append(p); return p; }
@@ -345,6 +369,7 @@ async function open(code, typed) {
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : mustType() ? "type" : "name";
+        if (PK.on && !ST.me) peekMe();   // Dec 16 (Eddie): Student view opens straight into the work, no code and no name
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; ST.cyRaw = f.exists() ? f.data().cy || null : null; ST.cy = cyOf(ST.cyRaw); carryWork(); draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
         if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
@@ -361,7 +386,7 @@ async function open(code, typed) {
     }, () => {});
 }
 /** A quiz or test that takes answers, opened without its code typed on this device. */
-function mustType() { return !!ST.A && C.isTest(ST.A.type) && ST.A.status === "open" && typedCode !== ST.code; }
+function mustType() { return !PK.on && !!ST.A && C.isTest(ST.A.type) && ST.A.status === "open" && typedCode !== ST.code; }
 /** Dec 11: the passcode counts as given only once the student has answered (or turned in). Picking a name saves the
     entry before the passcode, so a reload used to skip the passcode. */
 function startedHere(m) { return !!m && (!!m.done || Object.keys(m.ans || {}).length > 0 || (m.lg || []).length > 0); }
@@ -422,8 +447,13 @@ const localCheck = (sk) => (i, y) => C.isRight(C.itemAt(sk, i), y);
 let lgMemo = [null, null, null];
 const LG = () => { const m = ST.me; if (!m) return []; if (lgMemo[0] !== m.lg || lgMemo[1] !== ST.cy) lgMemo = [m.lg, ST.cy, CY.withCarry(m.lg, ST.cy)]; return lgMemo[2]; };
 const ANS = () => CY.ansCarry(ST.me.ans, ST.cy);
-/** The carried copy, only on corrections and only if it is for the name picked here (a re-picked name waits for a new one). */
-const cyOf = (cy) => (cy && typeof cy === "object" && realFix() && ST.me && cy.key === myKey() ? cy : null);
+/** The carried copy, only on corrections, quizzes and tests (Dec 16), and only if it is for the name picked here (a re-picked
+    name waits for a new one). */
+const cyOf = (cy) => (cy && typeof cy === "object" && (realFix() || carryTest()) && ST.me && cy.key === myKey() ? cy : null);
+/** Dec 16 (Eddie, exam day 2: a student on a different Chromebook saw a blank test while his screen showed her answers):
+    a quiz or test shows her answers saved on her other Chromebooks too, and says so if she turned it in on one. */
+const carryTest = () => !!(ST.A && C.isTest(ST.A.type) && !C.isPaper(ST.A));
+const cyDone = () => !!(ST.cy && carryTest() && +ST.cy.done > 0);
 const stateOf = (sk) => C.skillState(sk, sk.kid, LG(), optsOf(), localCheck(sk), C.creditOf(ST.A));
 /** Dots and words for a skill: the high score (with a penalty the current score can be lower). */
 const scoreWords = (s, o) => (C.penaltyOf(o) ? "Score " + fmtN(s.score) + " of " + s.need + (s.high > s.score ? " (best " + fmtN(s.high) + ")" : "") : s.right + " of " + s.need + " right");
@@ -455,8 +485,8 @@ function draw() {
     // The card slides in when the screen changes, not every time an answer is checked or saved.
     const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
-    document.body.classList.toggle("dfull", isFull()); placeHdr();
-    if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q) box.restore(kept.s);
+    document.body.classList.toggle("dfull", isFull()); document.body.classList.toggle("dnbody", !!document.querySelector("#main .dnb")); placeHdr();
+    if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q && (hasBox(kept.s) || !hasBox(box.state()))) box.restore(kept.s);   // Dec 16: a blank box isn't put back over a saved answer that just came in
     drPos();
 }
 /** Dec 5: the teacher's live controls for this student's period, or null. */
@@ -565,6 +595,17 @@ function pick(ni, nm) {
         setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: {} }).catch(() => {});
         save(null, true); draw(); return; }
     save(); draw();
+}
+
+/** Dec 16 (Eddie: "no need for me to type in the code and then have to select a student's name... just sign me in as the
+    teacher and let me experience the assignment"): in Student view the teacher is the student. No code to type, no name
+    to pick, no passcode, and a closed or past-due assignment still opens, so every question can be clicked through.
+    The first period on the list sets which questions show; nothing is saved (js/peek.js). */
+function peekMe() {
+    const A = ST.A, pers = Object.keys(A.names || {}).filter((p) => (A.names[p] || []).length);
+    ST.per = pers[0] || Object.keys(A.names || {})[0] || "class";
+    ST.me = { per: ST.per, ni: -1, nm: "Teacher", lg: [], ans: {}, done: false };
+    ST.err = ""; ST.step = "home"; ST.view = "home"; ST.k = -1; ST.pend = null; ST.passOk = true; ST.meIn = true;
 }
 
 /* ---------- Dec 11 (test audit #1, Option B): same name, two Chromebooks ----------
@@ -1052,7 +1093,7 @@ function testCard() {
     const A = ST.A, n = A.skills.length, o = optsOf();
     const titled = (into) => { const ht = el("div", "dftitle"); ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); into.append(ht); return ht; };
     // Turning in, turned in or closed: the plain card (nothing to work on, so no board)
-    if (ST.turning || ST.me.done || A.status !== "open") {
+    if (ST.turning || ST.me.done || cyDone() || A.status !== "open") {
         const c = card("wide dfin"), head = el("div", "dhead"); titled(head); c.append(head);
         { const pl = heldLine(); if (pl) c.append(pl); }   // Dec 11 (#1)
         return ST.turning ? sendingBody(c) : resultBody(c);
@@ -1063,7 +1104,7 @@ function testCard() {
     if (ST.q >= n) ST.q = 0;
     const L = liveNow(), paceN = L && L.pace ? Math.min(n, L.pace) : n;
     if (ST.q >= paceN) ST.q = Math.max(0, paceN - 1);
-    const k = order[ST.q], sk = A.skills[k], ans = ST.me.ans || {};
+    const k = order[ST.q], sk = A.skills[k], ans = ANS();   // Dec 16: with her answers from her other Chromebooks
     // Dec 11: 3 choices (accommodation): the wrong choices the teacher's page picked for this student are taken away
     let it = view[k].it; const drop = accOn("c3") && ST.acc.drop ? ST.acc.drop[k] : null;
     if (it && Array.isArray(drop) && drop.length && it.ch && it.ch.length > 2) { const ch = it.ch.filter((t) => !drop.includes(String(t))); if (ch.length >= 2) it = Object.assign({}, it, { ch }); }
@@ -1108,7 +1149,7 @@ function keep(k, i, loud) {
     if (!box) return true; const r = box.read();
     if (r.err && r.blank && loud === "turn") return true;   // Dec 11: a box left empty on Turn in is just a blank question (counted in "N blank" below), not a half-filled one
     if (r.err) { if (loud === true || loud === "turn") { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before; Turn in stops (Dec 10 audit: a half-filled fraction was dropped and turned in blank)
-    const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = (ST.me.ans || {})[k];
+    const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = ANS()[k];   // Dec 16: an answer carried from her other Chromebook, unchanged, isn't saved again
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length > (sentN.get(wk) || 0);   // Dec 11: sentN, as the auto-save
     if (dirtyWork) saveWork(wk);
     if ((cur && cur.y) === y || (!cur && !y)) { if (y) drClearBox(wk); return true; }
@@ -1123,7 +1164,7 @@ function keep(k, i, loud) {
 }
 function turnIn(k, i) {
     if (!keep(k, i, "turn")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too, and a half-filled box stops it
-    const n = ST.A.skills.length, left = n - Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;
+    const n = ST.A.skills.length, left = n - Object.values(ANS()).filter((a) => a && a.y).length;
     if (!confirm(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank. Turn it in anyway? You can't change it after." : "Turn it in? You can't change it after.")) return;
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
     ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
@@ -1149,13 +1190,13 @@ function resultBody(c) {
     else if (ST.me.tm && ST.me.tm.up) { const n = ST.A.skills.length, got = Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;   // Dec 11: the clock turned it in
         c.append(el("p", "dall", "Time's up."), el("p", "pnote", "Your test was turned in for you with every answer you saved: " + got + " of " + n + (n === 1 ? " question" : " questions") + " answered.")); }
     else {   // Dec 15 (Eddie: the finish screen was hard to read): a clear "done" moment with how many they answered
-        const n = A.skills.length, got = Object.values(ST.me.ans || {}).filter((a) => a && a.y).length, d = el("div", "ddone");
+        const n = A.skills.length, got = Object.values(ANS()).filter((a) => a && a.y).length, d = el("div", "ddone");
         d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-        const t = el("div"); t.append(el("p", "dall", "Turned in. Nice work."));
+        const t = el("div"); t.append(el("p", "dall", !ST.me.done && cyDone() ? "Turned in on another Chromebook." : "Turned in. Nice work."));
         if (C.isTest(A.type) && n) t.append(el("p", "ddonen", got + " of " + n + (n === 1 ? " question" : " questions") + " answered"));
         d.append(t); c.append(d);
     }
-    if ((ST.me.done || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
+    if ((ST.me.done || cyDone() || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
     if (!r) { c.append(el("p", "pnote", "Your teacher will share your results.")); return c; }
     // Dec 11: bonus points add on top (the score stops at 100%)
     const bx = +r.bx || 0, sc = el("div", "dscore"); sc.append(ring(r.of ? Math.min(1, (r.pts + bx) / r.of) : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));

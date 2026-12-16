@@ -11,11 +11,11 @@
    between redraws of the board's panels, so a redraw never drops a drag, a half-typed equation or a spin in flight.
    A drag only moves things on this screen; the shared state is written once, when the finger lifts.
 ========================================== */
-import * as M from "./manipCore.js?v=29";
+import * as M from "./manipCore.js?v=30";
 import { makeCalc } from "./calcPanel.js?v=1";
 import { makeGraph } from "./graphPanel.js?v=1";
 import { makeAngle } from "./anglePanel.js?v=1";
-import { makeFn } from "./fnPanel.js?v=11";
+import { makeFn } from "./fnPanel.js?v=12";
 import { makeArea } from "./areaPanel.js?v=2";
 import { makeNl } from "./nlPanel.js?v=3";
 import { makeSys } from "./sysPanel.js?v=4";
@@ -28,11 +28,11 @@ import { makeRatio } from "./ratioPanel.js?v=1";
 import { makeStory } from "./storyPanel.js?v=2";
 import { makeCmp } from "./cmpPanel.js?v=1";
 import { makeTot } from "./totPanel.js?v=1";
-import { makePlane } from "./planePanel.js?v=5";
-import * as PL from "./planeCore.js?v=3";
-import { makeNlz } from "./nlzPanel.js?v=1";
-import * as NZ from "./nlzCore.js?v=1";
-import { guessFor, checkGuess } from "./guessCore.js?v=16";
+import { makePlane } from "./planePanel.js?v=6";
+import * as PL from "./planeCore.js?v=4";
+import { makeNlz } from "./nlzPanel.js?v=2";
+import * as NZ from "./nlzCore.js?v=2";
+import { guessFor, checkGuess } from "./guessCore.js?v=17";
 
 let api = null;
 const panels = new Map();
@@ -45,6 +45,7 @@ export function mtBody(a, k) {
     if (a.student) guard(p, k, a);
     const sig = JSON.stringify(M.mtOf(a.S.tools, k));   // only redraw when this panel's own state changed
     if (!p.busy && sig !== p.sig) { p.sig = sig; p.sync(); }
+    if (p.backBtn) p.backBtn.hidden = !hand.ok() || !M.mtOf(a.S.tools, k).pl;
     return p.root;
 }
 
@@ -430,7 +431,7 @@ function makeLine(k) {
     const tTri = btn("Slope triangle", "mt-chip", () => { const L = st(k); L.tri = !L.tri; save(); }), tEq = btn("Equation", "mt-chip mt-ans", () => { const L = st(k); L.eq = !L.eq; save(); });
     const tTb = btn("Table", "mt-chip", () => { const L = st(k); L.tb = !L.tb; save(); }, "Show a table of values");
     tog.append(tTri, tEq, tTb, btn("Start over", "", () => { Object.assign(st(k), M.lineDefault()); save(); }));
-    p.main.append(svg); p.side.append(eq, facts, prop, tbl, nums, tog, p.note);
+    p.main.append(svg, addBack(p, k)); p.side.append(eq, facts, prop, tbl, nums, tog, p.note);
     function draw(L) {
         const o = M.lineOf(L), [ax, ay] = L.a, [bx, by] = L.b;
         if (o.vert) { line.setAttribute("x1", G.X(ax)); line.setAttribute("x2", G.X(ax)); line.setAttribute("y1", G.Y(R + 2)); line.setAttribute("y2", G.Y(-R - 2)); }
@@ -525,7 +526,7 @@ function makePyth(k) {
     const sa = stepper("a", () => st(k).a, (v) => { st(k).a = v; save(); }, 1, M.PY_MAX), sb = stepper("b", () => st(k).b, (v) => { st(k).b = v; save(); }, 1, M.PY_MAX);
     const tC = btn("Show c", "mt-chip mt-ans", () => { const P = st(k); P.c = !P.c; save(); });
     steps.append(sa, sb, tC);
-    p.main.append(svg); p.side.append(eq, work, steps, p.note);
+    p.main.append(svg, addBack(p, k)); p.side.append(eq, work, steps, p.note);
     let view = null;
     function fit(P) { const x0 = -P.b - 0.8, y0 = -(P.a + P.b) - 0.8, w = P.a + 2 * P.b + 1.6, hh = 2 * P.a + P.b + 1.6, side = Math.max(w, hh); return [x0 - (side - w) / 2, y0 - (side - hh) / 2, side, side]; }
     function sq(g, pts, n, cls, label, sub) {   // a square with its unit grid, n by n, its area and its side
@@ -703,6 +704,25 @@ function makeCounters(k) {
     return p;
 }
 
-const CTX = () => ({ shell, h, btn, st, save, s, txt, svgPt, drag, clear, grid, stepper, M, api: () => api });
+/* Hand-offs between the math panels (Dec 16, Plane explorer Phase 3). Plane explorer turns into Number line zoom, Line
+   explorer or Pythagorean squares in its own spot (a math panel is as wide as the plane, so one never fits beside it on
+   the board), with the same numbers; that panel's "Back to the plane" turns it back. pl marks a panel standing in for the
+   plane; it goes whenever the panel is turned off (js/panels.js panelOff). Only where there is a board to change (the
+   board, the Remote, the Board Builder): a student's own copy (js/follow.js) has none, so the buttons stay hidden there.
+   Each hand-off is one save (js/boardApp.js mt.swap), carrying any change the panel itself still had waiting. */
+const hand = {
+    ok: () => !!(api && api.mt && !api.student),
+    zoomX(carry) { NZ.nzFromPlane(M.mtOf(api.S.tools, "nlz"), carry, Date.now()); api.mt.swap("plane", "nlz"); },
+    /** from the number line the pins rise back from the x-axis (hz); from the other panels the plane simply comes back */
+    toPlane(from) { if (from === "nlz") M.mtOf(api.S.tools, "plane").hz = Date.now(); api.mt.swap(from, "plane"); },
+    line(a, b) { const L = M.mtOf(api.S.tools, "line"); L.a = a.slice(); L.b = b.slice(); L.pl = true; api.mt.swap("plane", "line"); },
+    pyth(a, b) { const Y = M.mtOf(api.S.tools, "pyth"); Y.a = a; Y.b = b; Y.pl = true; api.mt.swap("plane", "pyth"); },
+};
+/** "Back to the plane" on a panel the plane turned into (mtBody shows it while the panel's state has pl). */
+function addBack(p, k) {
+    const b = btn("Back to the plane", "mt-back", () => { if (hand.ok()) hand.toPlane(k); }, "Turn this panel back into Plane explorer");
+    b.hidden = true; p.backBtn = b; return b;
+}
+const CTX = () => ({ shell, h, btn, st, save, s, txt, svgPt, drag, clear, grid, stepper, M, hand, api: () => api });
 const MAKE = { balance: makeBalance, chance: makeChance, line: makeLine, xform: makeXform, pyth: makePyth, counters: makeCounters, angle: (k) => makeAngle(k, CTX()), fn: (k) => makeFn(k, CTX()), area: (k) => makeArea(k, CTX()), nl: (k) => makeNl(k, CTX()), sys: (k) => makeSys(k, CTX()), scat: (k) => makeScat(k, CTX()), tape: (k) => makeTape(k, CTX()), vol: (k) => makeVol(k, CTX()), sol: (k) => makeSol(k, CTX()), circ: (k) => makeCirc(k, CTX()), ratio: (k) => makeRatio(k, CTX()), story: (k) => makeStory(k, CTX()), cmp: (k) => makeCmp(k, CTX()), tot: (k) => makeTot(k, CTX()), plane: (k) => makePlane(k, CTX(), PL), nlz: (k) => makeNlz(k, CTX(), NZ),
     calc: (k) => makeCalc(k, CTX(), false), sci: (k) => makeCalc(k, CTX(), true), graph: (k) => makeGraph(k, CTX()) };

@@ -35,7 +35,7 @@ function src() {
 }
 function words() {
     const what = kind === "a" ? "Assignment " + code : kind === "g" ? "Vault Raid " + code : "Live notes " + code;
-    if (kind === "a") return [what + " · practice run", "Try it the way a student does. <b>Nothing is saved</b>: no entry, no work, no score, and you won't show up on the Students list or the heat map."];
+    if (kind === "a") return [what + " · practice run", "It opens as you, with no code or name to pick, so you can click through every question. <b>Nothing is saved</b>: no entry, no work, no score, and you won't show up on the Students list or the heat map."];
     const nm = nameOf(who);
     return [what + (nm ? " · " + nm + "'s screen" : ""), "<b>Read only.</b> This is " + (nm ? nm + "'s" : "this student's") + " screen as it changes. Taps do nothing here, and nothing is saved. Their pen strokes stay on their Chromebook, so the work pad shows blank."];
 }
