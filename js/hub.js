@@ -30,7 +30,7 @@ import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=1";   // Dec 16: the Arcade (solo games, one batched save when they leave)
+import { makeArcade } from "./hubArcade.js?v=2";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -324,6 +324,11 @@ function arcade() {
             return call({ op: "arcade", s: sv.s, runs, id }, keepalive);
         },
         saved(r) { if (r && r.me) S.me = r.me; celebrate("Nice playing"); if (S.step === "home") draw(); },
+        async board() {   // Dec 16: the leaderboards, read when the Arcade opens (op board; writes nothing)
+            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=4"); return demoBoard(); }
+            const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
+            return call({ op: "board", s: sv.s });
+        },
         redraw: () => { if (S.step === "home") draw(); },
     });
     return S.arcade;
@@ -415,7 +420,7 @@ async function signOut() {
 }
 async function start() {
     if (DEMO) {
-        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=3");
+        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=4");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
         if (q.get("view")) S.view = q.get("view");

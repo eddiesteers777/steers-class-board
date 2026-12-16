@@ -5,7 +5,7 @@
    Server-only documents (firestore.rules ends in "allow read, write: if false", so no page can read or write these):
      hubLinks/{link}         one period's link: { uid, per, cls, at }
      hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }, and arcOff: { <period>: true } for
-                             each period with the Arcade turned off (Dec 16)
+                             each period with the Arcade turned off, arcAllOff: true when the all-classes Arcade leaderboard is off (Dec 16)
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
@@ -224,6 +224,30 @@ export function makeHub(store, opts = {}) {
             cache.delete(path);
             return { ok: true, xp: out.xp, me: K.slimKid(out.kid) };
         },
+        /* Dec 16: the Arcade leaderboards, read when the student opens the Arcade (not on every page load). This period's
+           board comes from the profiles document the page already reads; the all-classes board reads each of the teacher's
+           periods' profiles documents (cached here 30 s). Writes nothing. Periods with the Arcade off are left out. */
+        async board(d) {
+            const { x } = await sessionOf(d.s);
+            const tc = await teachDocOf(x.uid).catch(() => null);
+            if (!K.arcOn(tc, x.per)) return { off: true };
+            const wk = K.weekOf(K.dayUTC(now())), me = { nm: x.nm, per: x.per };
+            const r = await cached("teacher/" + x.uid + "/rosters/all", 60e3), periods = r && r.periods && typeof r.periods === "object" ? r.periods : {};
+            const docOf = (per) => cached("teacher/" + x.uid + "/profiles/" + K.perKey(per), 30e3);
+            const allOn = K.allBoardOn(tc), pers = allOn ? Object.keys(periods).filter((p) => K.okPer(p) && K.rosterNames(periods, p).length && K.arcOn(tc, p)).slice(0, 12) : [];
+            const own = await docOf(x.per), others = await Promise.all(pers.map((p) => (p === x.per ? own : docOf(p))));
+            const ownNames = K.rosterNames(periods, x.per);
+            const mine = K.rankBoard(K.boardRows(own && own.kids, ownNames, wk, ""), me);
+            const all = allOn ? K.rankBoard(pers.flatMap((p, i) => K.boardRows(others[i] && others[i].kids, K.rosterNames(periods, p), wk, p)), me) : null;
+            // Fact Blitz bests from the same documents (no extra reads); only sets somebody has played.
+            const fb = {};
+            K.BLITZ_SETS.forEach((set) => {
+                const m = K.rankBoard(K.blitzRows(own && own.kids, ownNames, set, ""), me, "pm");
+                const a = allOn ? K.rankBoard(pers.flatMap((p, i) => K.blitzRows(others[i] && others[i].kids, K.rosterNames(periods, p), set, p)), me, "pm") : null;
+                if (m.count || (a && a.count)) fb[set] = { mine: m, all: a };
+            });
+            return { wk, per: x.per, mine, all, fb };
+        },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
             return { ok: 1 };
@@ -241,7 +265,8 @@ export function makeHub(store, opts = {}) {
                 links[per] = await makeLink(uid, per, cls); grew = true;
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
-            return { links, arcOff: K.arcOffOf(grew ? await store.get("hubTeach/" + uid) : me) };
+            const tc = grew ? await store.get("hubTeach/" + uid) : me;
+            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc) };
         },
         async tNew(d, auth) {
             const uid = await teacherOf(auth);
@@ -264,6 +289,14 @@ export function makeHub(store, opts = {}) {
             });
             cache.delete("hubTeach/" + uid);
             return { arcOff };
+        },
+        /* Dec 16: the all-classes Arcade leaderboard on or off for every period (Students > Codes). */
+        async tArcadeAll(d, auth) {
+            const uid = await teacherOf(auth);
+            if (typeof d.on !== "boolean") no("invalid-argument", "Pick on or off.");
+            await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { arcAllOff: !d.on, arcAt: now() }), out: 1 }));
+            cache.delete("hubTeach/" + uid);
+            return { arcAll: d.on };
         },
         async tKids(d, auth) {
             const uid = await teacherOf(auth);

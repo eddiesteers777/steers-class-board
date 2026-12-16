@@ -169,6 +169,37 @@ body.ar-ingame .hb-home{max-width:1200px}
 .cel-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
 .cel-btns.one{grid-template-columns:1fr}
 
+/* leaderboards (Dec 16): same glass as the meter; amber for you, gold/silver/bronze places */
+.ar-lb{margin-top:14px;padding:14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(185,211,238,.18)}
+.ar-lbhead h3{display:flex;align-items:center;gap:8px;font-family:var(--display);font-size:1.25rem;color:#fff}
+.ar-lbhead .ar-hic{width:22px;height:22px}
+.ar-lbhead p{font-size:.86rem;color:var(--light);margin-top:2px}
+.ar-lbgames{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ar-lbgame{min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid rgba(185,211,238,.35);background:rgba(255,255,255,.06);color:var(--light);font-weight:700;font-size:.84rem;cursor:pointer;white-space:nowrap}
+.ar-lbgame.on{background:rgba(242,179,61,.18);border-color:rgba(242,179,61,.6);color:#fff}
+.ar-lbseg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:10px;padding:3px;border-radius:99px;background:rgba(4,14,38,.45);border:1px solid rgba(185,211,238,.25)}
+.ar-lbseg button{min-height:36px;padding:2px 16px;border:0;border-radius:99px;background:none;color:var(--light);font-weight:800;font-size:.86rem;cursor:pointer;white-space:nowrap}
+.ar-lbseg button.on{background:linear-gradient(180deg,color-mix(in srgb,var(--amber) 70%,#fff),var(--amber));color:var(--amber-ink)}
+.ar-lbrows{list-style:none;margin:10px 0 0;padding:0;columns:2;column-gap:12px}
+.ar-lbrows>li{break-inside:avoid;margin-bottom:6px}
+.ar-lbyours,.ar-lbsk{columns:1}
+.ar-lbrow{display:flex;align-items:center;gap:10px;min-height:42px;padding:5px 12px 5px 6px;border-radius:12px;background:rgba(4,14,38,.35);border:1px solid rgba(185,211,238,.14);min-width:0}
+.ar-lbrow.ar-lbme{background:rgba(242,179,61,.14);border-color:rgba(242,179,61,.6)}
+.ar-lbn{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(185,211,238,.14);color:#fff;font-weight:800;font-size:.9rem}
+.ar-lbrow.p1 .ar-lbn{background:linear-gradient(180deg,#FFE7A3,#E9B23C);color:#3B2600}
+.ar-lbrow.p2 .ar-lbn{background:linear-gradient(180deg,#F1F5FA,#AEBCCC);color:#1B2A3D}
+.ar-lbrow.p3 .ar-lbn{background:linear-gradient(180deg,#F3C9A0,#C07D45);color:#2F1704}
+.ar-lbnm{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-weight:700;color:#fff}
+.ar-lbnm>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar-lbyou{flex:none;font-style:normal;font-size:.7rem;font-weight:800;padding:1px 8px;border-radius:99px;background:var(--amber);color:var(--amber-ink)}
+.ar-lbper{flex:none;font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:99px;border:1px solid rgba(185,211,238,.35);color:var(--light)}
+.ar-lbv{flex:none;font-size:.9rem;color:#fff;white-space:nowrap}
+.ar-lbgap{margin-top:10px;font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--light)}
+.ar-lbyours{margin-top:4px}
+.ar-lbempty,.ar-lbnote{margin-top:10px;font-size:.86rem;color:var(--light);font-weight:600}
+.ar-lbsk .ar-lbrow{background:linear-gradient(90deg,rgba(185,211,238,.08),rgba(185,211,238,.16),rgba(185,211,238,.08));background-size:200% 100%;animation:arlbsk 1.2s linear infinite}
+@keyframes arlbsk{to{background-position:-200% 0}}
+
 /* Promethean: bigger */
 @media (min-width:1700px){
   .hb-home{max-width:1100px}
@@ -178,6 +209,8 @@ body.ar-ingame .hb-home{max-width:1200px}
   .ar-gmain{grid-template-columns:minmax(0,1fr) 400px}
   .ar-q{font-size:1.2rem}
   .ar-key{min-height:60px;font-size:1.6rem}
+  .ar-lbrow{min-height:50px}
+  .ar-lbnm,.ar-lbv{font-size:1.05rem}
 }
 /* Chromebook height: keep the controls in view */
 @media (max-height:800px) and (min-width:900px){
@@ -196,6 +229,8 @@ body.ar-ingame .hb-home{max-width:1200px}
   .ar-chip{max-width:none}
   .ar-gmain{grid-template-columns:1fr}
   .ar-cabs{grid-template-columns:1fr}
+  .ar-lbrows{columns:1}
+  .ar-lbseg{display:grid;width:100%}
   .ar-combo{min-height:0;padding-right:0}
   .ar-buddy{display:none}
   .ar-gtitle b{font-size:1.1rem}
@@ -208,4 +243,4 @@ body.ar-ingame .hb-home{max-width:1200px}
   .cel-card h2{font-size:2.3rem}
   .cel-char,.cel-char svg{height:150px}
 }
-@media (prefers-reduced-motion:reduce){.ar-ball.rolled,.ar-beam,.ar-walker,.ar-cab,.ar-bar i{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.ar-ball.rolled,.ar-beam,.ar-walker,.ar-cab,.ar-bar i,.ar-lbsk .ar-lbrow{animation:none;transition:none}}

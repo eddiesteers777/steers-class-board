@@ -275,11 +275,59 @@ export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcO
 export const ARCADE = { games: ["golf", "bridge"], xpRight: 5, dayCap: 60, perRun: 12, runsMax: 20 };
 export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
 const int = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
+/** The week a UTC day falls in, named by its Monday ("2026-12-14"). Leaderboards count Arcade XP from Monday. */
+export function weekOf(day) {
+    const t = Date.parse(day + "T00:00:00Z"); if (!isFinite(t)) return "";
+    const dow = (new Date(t).getUTCDay() + 6) % 7;   // Monday 0 ... Sunday 6
+    return new Date(t - dow * 864e5).toISOString().slice(0, 10);
+}
+/* ---------- Arcade leaderboards (Dec 16; Eddie: a board "for everyone" across his classes and one "for just that
+   class period"). Score = Arcade XP earned this week (Monday to Sunday, UTC), so the daily cap of 60 keeps it fair:
+   at most 420 a week, and nobody can pass a classmate by sending made-up rounds. Rows carry the name as it is on the
+   roster (first names only) and, on the all-classes board, the period. Nothing else about anyone is sent. */
+export const BOARD_TOP = 10;
+/** One period's rows: students on the roster with Arcade XP this week. */
+export function boardRows(kids, names, wk, per) {
+    const on = new Set(names || []), out = [];
+    Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
+        if (!k || typeof k !== "object" || !on.has(k.nm)) return;
+        const a = cleanAr(k.ar); if (a.wk !== wk || !(a.wx > 0)) return;
+        const r = { nm: String(k.nm).slice(0, 40), wx: a.wx }; if (per) r.per = per;
+        out.push(r);
+    });
+    return out;
+}
+/** Fact Blitz boards (Dec 16, Eddie: show the Fact Blitz scores "we already have"): each set's best right per minute,
+    the same number the student's own Fact Blitz card shows (fl[set].b, which only goes up). Rows are { nm, pm, per? }. */
+export const BLITZ_SETS = ["mul", "div", "ias", "imd", "int", "mix"];
+export function blitzRows(kids, names, set, per) {
+    const on = new Set(names || []), out = [];
+    Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
+        if (!k || typeof k !== "object" || !on.has(k.nm)) return;
+        const r0 = k.fl && typeof k.fl === "object" ? k.fl[set] : null, pm = r0 && typeof r0 === "object" ? Math.round(num(r0.b, 1000) * 10) / 10 : 0;
+        if (!(pm > 0)) return;
+        const r = { nm: String(k.nm).slice(0, 40), pm }; if (per) r.per = per;
+        out.push(r);
+    });
+    return out;
+}
+/** Ranks rows by score key (wx for the Arcade, pm for Fact Blitz; the same score shares a place), keeps the top
+    BOARD_TOP, marks the student's own row, and adds their place below when they are not in the top. me = { nm, per }. */
+export function rankBoard(rows, me, key = "wx") {
+    const list = rows.slice().sort((a, b) => b[key] - a[key] || a.nm.localeCompare(b.nm) || String(a.per || "").localeCompare(String(b.per || "")));
+    let place = 0, last = -1;
+    list.forEach((r, i) => { if (r[key] !== last) { place = i + 1; last = r[key]; } r.n = place; if (me && r.nm === me.nm && (!r.per || r.per === me.per)) r.me = true; });
+    const top = list.slice(0, BOARD_TOP), mine = list.find((r) => r.me);
+    return { top, you: mine && !top.includes(mine) ? mine : null, count: list.length };
+}
+/** Whether the teacher shows the all-classes board (on unless turned off on Students > Codes). */
+export const allBoardOn = (teach) => !(teach && teach.arcAllOff === true);
 export const okBatch = (s) => typeof s === "string" && /^[a-z0-9]{6,24}$/.test(s);
 export function cleanAr(a) {
     const out = { d: "", dx: 0, g: {} };
     if (!a || typeof a !== "object") return out;
     out.d = typeof a.d === "string" && /^\d{4}-\d\d-\d\d$/.test(a.d) ? a.d : ""; out.dx = int(a.dx, ARCADE.dayCap);
+    if (typeof a.wk === "string" && /^\d{4}-\d\d-\d\d$/.test(a.wk)) { out.wk = a.wk; out.wx = int(a.wx, ARCADE.dayCap * 7); }
     if (okBatch(a.lb)) out.lb = a.lb;
     ARCADE.games.forEach((g) => { const x = a.g && a.g[g]; if (x && typeof x === "object") out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) }; });
     return out;
@@ -296,6 +344,7 @@ export function arcadeApply(kidIn, runs, day, id) {
     const kid = Object.assign({}, kidIn), ar = cleanAr(kid.ar);
     if (okBatch(id) && kidIn && kidIn.ar && kidIn.ar.lb === id) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
     if (ar.d !== day) { ar.d = day; ar.dx = 0; }
+    const wk = weekOf(day); if (ar.wk !== wk) { ar.wk = wk; ar.wx = 0; }
     if (okBatch(id)) ar.lb = id;
     let right = 0;
     runs.forEach((x) => {
@@ -303,6 +352,6 @@ export function arcadeApply(kidIn, runs, day, id) {
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r; right += x.r;
     });
     const xp = Math.max(0, Math.min(right * ARCADE.xpRight, ARCADE.dayCap - ar.dx));
-    ar.dx += xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
+    ar.dx += xp; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
     return { kid, xp, ar };
 }

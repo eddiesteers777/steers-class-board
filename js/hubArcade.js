@@ -7,11 +7,17 @@
    call when they leave the Arcade (another tab, the page hidden, Not you?): op arcade in functions-hub. That is about
    one to three saves per student a day, all on their own record (kids[their key].xp and .ar). Nothing is sent when it
    would change nothing (no right answers left to earn XP today and no new best). Right answers on the first try earn
-   XP (5 each, 60 a day at most, checked again by the server); XP opens character pieces. No coins, no ranks, no clocks.
+   XP (5 each, 60 a day at most, checked again by the server); XP opens character pieces. No coins, no clocks.
+
+   Leaderboards (Dec 16, Eddie: one "for everyone" across the teacher's classes and one "for just that class period"):
+   read once when the Arcade opens (op board, writes nothing), again at most once a minute. Two kinds: Arcade XP this
+   week (the daily cap keeps it fair; a new board every Monday) and each Fact Blitz set's best right per minute. Rows show
+   the first name from the roster, the place, the score and (all classes) the period. The teacher can turn the
+   all-classes board off on Students > Codes; a period with the Arcade off has no boards.
 
    makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep) -> { xp, me }, saved(r),
-          redraw(), openChar() }
+          redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
 ========================================== */
 import * as A from "./arcadeCore.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
@@ -33,6 +39,7 @@ const ICON = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
     del: '<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/>',
+    cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4"/>',
     gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 7.8 4.2 9 8 12 8zM12 8s1.5-5 4.2-3.8S15 8 12 8z"/>',
 };
 const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
@@ -77,6 +84,7 @@ export function makeArcade(ctx) {
             const r = await ctx.save(runs, id, !!keepalive);
             pend = { runs: pend.runs.slice(runs.length), id: "" }; keep();
             state = "saved"; busy = false;
+            B.at = 0;   // their new XP: the board reads again next time the lobby shows
             ctx.saved(r);
         } catch (e) { busy = false; state = "fail"; if (!keepalive) ctx.redraw(); }
     }
@@ -110,8 +118,63 @@ export function makeArcade(ctx) {
             foot.append(bl, play); c.append(art, t, foot); cabs.append(c);
         });
         box.append(cabs);
+        if (ctx.board) box.append(boardBox());
         return box;
     }
+
+    /* ---------- the leaderboards ---------- */
+    const B = { data: null, at: 0, busy: false, err: "", game: "ar", scope: "mine" };
+    const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed" };
+    async function loadBoard() {
+        if (B.busy || (B.data && Date.now() - B.at < 60e3) || (B.err && Date.now() - B.at < 60e3)) return;
+        B.busy = true; B.err = "";
+        try { B.data = await ctx.board(); } catch (e) { B.err = "The leaderboard didn't load. It tries again in a minute."; }
+        B.busy = false; B.at = Date.now();
+        if (!G) ctx.redraw();
+    }
+    function boardBox() {
+        loadBoard();
+        const d = B.data, box = el("section", "ar-lb");
+        if (d && d.off) return el("span");
+        const fb = (d && d.fb) || {}, games = ["ar"].concat(Object.keys(SHORT).filter((k) => fb[k]));
+        if (!games.includes(B.game)) B.game = "ar";
+        const isAr = B.game === "ar", pair = d ? (isAr ? { mine: d.mine, all: d.all } : fb[B.game]) : null;
+        if (pair && !pair.all) B.scope = "mine";
+        const head = el("div", "ar-lbhead"), h = el("h3"); h.append(icon("cup", "ar-hic"), el("span", null, "Leaderboard"));
+        head.append(h, el("p", null, isAr ? "Arcade XP this week. A new board starts every Monday." : "Best right answers per minute in Fact Blitz " + SHORT[B.game] + "."));
+        box.append(head);
+        if (games.length > 1) {
+            const gp = el("div", "ar-lbgames"); gp.setAttribute("role", "group"); gp.setAttribute("aria-label", "Which game");
+            games.forEach((k) => { const b = btn("ar-lbgame" + (B.game === k ? " on" : ""), k === "ar" ? "Arcade XP" : SHORT[k], () => { B.game = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.game === k)); gp.append(b); });
+            box.append(gp);
+        }
+        if (pair && pair.all) {
+            const sc = el("div", "ar-lbseg"); sc.setAttribute("role", "group"); sc.setAttribute("aria-label", "Whose scores");
+            [["mine", (d.per ? d.per + " period" : "My class")], ["all", "All classes"]].forEach(([k, t]) => { const b = btn(B.scope === k ? "on" : "", t, () => { B.scope = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.scope === k)); sc.append(b); });
+            box.append(sc);
+        }
+        if (!d) { box.append(B.err ? el("p", "ar-lbempty", B.err) : skeleton()); return box; }
+        const bd = pair[B.scope] || pair.mine, unit = isAr ? " XP" : " a min", val = (r) => (isAr ? r.wx : r.pm) + unit;
+        if (!bd || !bd.top.length) {
+            box.append(el("p", "ar-lbempty", isAr ? "Nobody has Arcade XP yet this week. Play a round to be first." : "No Fact Blitz scores here yet."));
+        } else {
+            const ol = el("ol", "ar-lbrows");
+            const row = (r) => {
+                const li = el("li", "ar-lbrow" + (r.me ? " ar-lbme" : "") + (r.n <= 3 ? " p" + r.n : ""));
+                li.append(el("span", "ar-lbn", String(r.n)));
+                const nm = el("span", "ar-lbnm"); nm.append(el("span", null, r.nm));
+                if (r.me) nm.append(el("em", "ar-lbyou", "You"));
+                if (B.scope === "all" && r.per) nm.append(el("small", "ar-lbper", r.per));
+                li.append(nm, el("b", "ar-lbv", val(r))); return li;
+            };
+            bd.top.forEach((r) => ol.append(row(r)));
+            box.append(ol);
+            if (bd.you) { const y = el("ol", "ar-lbrows ar-lbyours"); y.append(row(bd.you)); box.append(el("p", "ar-lbgap", "Your place"), y); }
+        }
+        if (isAr && pendingXp() > 0) box.append(el("p", "ar-lbnote", "Your new XP shows here after it saves."));
+        return box;
+    }
+    function skeleton() { const ol = el("ol", "ar-lbrows ar-lbsk"); for (let i = 0; i < 4; i++) ol.append(el("li", "ar-lbrow")); return ol; }
     function statusChip() {
         const xp = pendingXp(), c = el("span", "ar-chip");
         if (state === "saving") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saving…")); }

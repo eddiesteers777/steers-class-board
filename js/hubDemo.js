@@ -9,6 +9,19 @@ function demoMe() {
         t: { "8.5": { l: "Scientific notation", a: 14, r: 11, h: "11011110", d: 3, m: "2026-12-09" }, "8.11": { l: "Multi-step equations", a: 6, r: 4, h: "101101", d: 1, m: "" } }, fl: {},
         ar: { d: new Date().toISOString().slice(0, 10), dx: 15, g: { golf: { b: 4, hi: 8, n: 3, r: 14 } } } };   // the Arcade: 15 XP today, a Slope Golf best
 }
+/** Made-up leaderboards for the sample page (made-up first names; Avery is 4th in 1st period, 7th of all classes). */
+export function demoBoard() {
+    const mine = [["Maya", 240], ["Jordan", 195], ["Leo", 180], ["Avery B.", 155], ["Priya", 120], ["Sam", 90], ["Noah", 60], ["Zoe", 25]];
+    const all = [["Rosa", "4th", 360], ["Kai", "6th", 300], ["Maya", "1st", 240], ["Eli", "5th", 230], ["Nina", "2nd", 210], ["Jordan", "1st", 195], ["Leo", "1st", 180], ["Omar", "6th", 175], ["Ivy", "2nd", 170], ["Theo", "4th", 160], ["Avery B.", "1st", 155]];
+    const rank = (rows) => { const top = rows.map((r, i) => Object.assign(r, { n: i + 1 }, r.nm === "Avery B." ? { me: true } : {})); return { top: top.slice(0, 10), you: top.length > 10 ? top[10] : null, count: top.length + 23 }; };
+    const pm = (rows) => rows.map(([nm, per, v], i) => Object.assign({ nm, pm: v, n: i + 1 }, per ? { per } : {}, nm === "Avery B." ? { me: true } : {}));
+    const fbm = [["Jordan", "", 34.5], ["Avery B.", "", 31], ["Maya", "", 28.5], ["Leo", "", 22], ["Sam", "", 19.5], ["Priya", "", 17]];
+    const fba = [["Rosa", "4th", 41], ["Kai", "6th", 37.5], ["Jordan", "1st", 34.5], ["Avery B.", "1st", 31], ["Nina", "2nd", 30], ["Maya", "1st", 28.5], ["Eli", "5th", 26], ["Omar", "6th", 24.5], ["Ivy", "2nd", 23], ["Leo", "1st", 22]];
+    const fbi = [["Maya", "", 26], ["Avery B.", "", 24.5], ["Sam", "", 18]];
+    const fbia = [["Kai", "6th", 33], ["Maya", "1st", 26], ["Avery B.", "1st", 24.5], ["Rosa", "4th", 21], ["Sam", "1st", 18]];
+    return { wk: "", per: "1st", mine: rank(mine.map(([nm, wx]) => ({ nm, wx }))), all: rank(all.map(([nm, per, wx]) => ({ nm, per, wx }))),
+        fb: { mul: { mine: { top: pm(fbm), you: null, count: 6 }, all: { top: pm(fba), you: null, count: 31 } }, ias: { mine: { top: pm(fbi), you: null, count: 3 }, all: { top: pm(fbia), you: null, count: 12 } } } };
+}
 /** The same student before their latest lock and their last 120 XP (?demo&away shows what changed). */
 export function demoBefore() { const m = demoMe(); m.xp = 140; m.t["8.5"].m = ""; m.b = []; return m; }
 export function demoHub() {

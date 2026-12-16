@@ -46,7 +46,7 @@ export async function mountCodes(opts = {}) {
     const store = await import("./boardStore.js?v=63");
     const PER = opts.periods || (await import("../data/weeks.js?v=64")).PERIODS;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
-    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "" };
+    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "" };
 
     PER.forEach(([k]) => { const b = btn(null, k + " period", () => { S.period = k; S.sure = ""; remember("period", k); saveSharedPeriod(k); loadKids(); draw(); syncTabs(); }); b.dataset.k = k; $("periodTabs").append(b); });
     const syncTabs = () => [...$("periodTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.period)));
@@ -69,7 +69,7 @@ export async function mountCodes(opts = {}) {
     };
 
     async function loadLinks() {
-        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.err = ""; status("Live", "ok"); }
+        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.err = ""; status("Live", "ok"); }
         catch (e) { S.err = why(e); status("Not connected", "bad"); }
         draw();
     }
@@ -133,7 +133,22 @@ export async function mountCodes(opts = {}) {
         sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", "Arcade for " + S.period + " period");
         sw.disabled = !ready || busy;
         c.append(ic, t, sw);
+        // Dec 16: the leaderboards. This period's board shows whenever the Arcade is on; the all-classes one has its own switch.
+        const row = el("div", "cdArcRow"), rt = el("div", "cdArcT"), allOn = S.arcAll, busy2 = S.busy === "arcAll";
+        rt.append(el("h3", null, "Leaderboard for all your classes"),
+            el("p", "cdSub", "Students always see their own period's board. This one ranks every period with the Arcade on. Students see first names, scores and the period."),
+            el("p", "cdArcSt" + (allOn ? " on" : ""), !ready ? "" : busy2 ? "Saving…" : allOn ? "On for every period" : "Off. Each period sees only its own board."));
+        const sw2 = btn("cdSw", null, () => setArcAll(!allOn)); sw2.append(el("i"));
+        sw2.setAttribute("role", "switch"); sw2.setAttribute("aria-checked", String(allOn)); sw2.setAttribute("aria-label", "Leaderboard for all classes");
+        sw2.disabled = !ready || busy2;
+        row.append(rt, sw2); c.append(row);
         return c;
+    }
+    async function setArcAll(on) {
+        S.busy = "arcAll"; draw();
+        try { S.arcAll = (await call({ op: "tArcadeAll", on })).arcAll !== false; }
+        catch (e) { S.err = why(e); }
+        S.busy = ""; draw();
     }
     async function setArc(on) {
         S.busy = "arc"; draw();

@@ -127,22 +127,36 @@ ok("the period picker switches to 2nd period's own link and names; Show QR big f
 
 // Dec 16: the Arcade switch for this period, on by default
 await page.keyboard.press("Escape"); if (await page.locator("#qrBig[open]").count()) await page.locator("#qrBig .cdX").click();
-const sw = page.locator(".cdArc .cdSw");
-await page.waitForFunction(() => !document.querySelector(".cdArc .cdSw").disabled);
+const sw = page.locator(".cdArc > .cdSw");
+await page.waitForFunction(() => !document.querySelector(".cdArc > .cdSw").disabled);
 assert.equal(await sw.getAttribute("aria-checked"), "true");
-assert.match(await page.locator(".cdArcSt").textContent(), /On for 2nd period/);
+assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /On for 2nd period/);
 await sw.click();
-await page.waitForFunction(() => document.querySelector(".cdArc .cdSw").getAttribute("aria-checked") === "false");
-assert.match(await page.locator(".cdArcSt").textContent(), /Off for 2nd period/);
+await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false");
+assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /Off for 2nd period/);
 assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, { "2nd": true });
 assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
 await shot("9-arcade-off", ".cdArc");
 await page.reload(); await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
-await page.waitForFunction(() => document.querySelector(".cdArc .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArc .cdSw").disabled);
-await page.locator(".cdArc .cdSw").click();
-await page.waitForFunction(() => document.querySelector(".cdArc .cdSw").getAttribute("aria-checked") === "true");
+await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArc > .cdSw").disabled);
+await page.locator(".cdArc > .cdSw").click();
+await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "true");
 assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, {});
 ok("the Arcade switch turns the Arcade off and on for this period, stays after a reload, and keeps the link");
+// Dec 16: the leaderboard for all classes, on by default, one switch for every period
+const sw2 = page.locator(".cdArcRow .cdSw");
+await page.waitForFunction(() => !document.querySelector(".cdArcRow .cdSw").disabled);
+assert.equal(await sw2.getAttribute("aria-checked"), "true");
+assert.match(await page.locator(".cdArcRow .cdArcSt").textContent(), /On for every period/);
+await sw2.click();
+await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArcRow .cdSw").disabled);
+assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, true);
+assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
+await page.reload(); await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw") && document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArcRow .cdSw").disabled);
+await page.locator(".cdArcRow .cdSw").click();
+await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "true");
+assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, false);
+ok("the all-classes leaderboard switch turns off and on, stays after a reload, and keeps the links");
 assert.deepEqual(errs, []);
 ok("no page errors");
 await browser.close(); server.close();
