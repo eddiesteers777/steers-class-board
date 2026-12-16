@@ -144,6 +144,29 @@ export function itemFor(m, pub, entry, res) {
     if (n || (d.lg || []).length) { out.st = "go"; if (isTest(type)) { out.n = n; out.of = ((pub.skills || []).filter((s) => !(s && s.bx)).length) || 0; } }
     return out;
 }
+/* ---------- one student's own stats (teacher/{uid}/profiles/{period}.kids[kidKey]) ----------
+   Only their own record, and only what their page shows: XP, coins, games, badges, bests, their character, each topic's
+   progress toward its lock, and Fact Blitz runs. Never anyone else's, never a class list or a rank. */
+const num = (v, max = 1e7) => { const n = +v; return isFinite(n) && n > 0 ? Math.min(max, Math.round(n * 100) / 100) : 0; };
+const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+export function slimKid(k) {
+    if (!k || typeof k !== "object") return null;
+    const out = { xp: num(k.xp), bank: num(k.bank), sp: num(k.sp), g: num(k.g, 1e5), ld: str(k.ld, 10), fx: num(k.fx), tr: num(k.tr),
+        b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20)),
+        best: { c: num(k.best && k.best.c), acc: num(k.best && k.best.acc, 1), st: num(k.best && k.best.st, 1e4) },
+        av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {} };
+    Object.entries(k.t && typeof k.t === "object" ? k.t : {}).slice(0, 80).forEach(([key, t]) => {
+        if (!t || typeof t !== "object") return;
+        out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
+    });
+    Object.entries(k.fl && typeof k.fl === "object" ? k.fl : {}).slice(0, 8).forEach(([set, r]) => {
+        if (!r || typeof r !== "object" || !/^[a-z]{2,6}$/.test(set)) return;
+        out.fl[set] = { b: num(r.b), n: num(r.n, 1e5), h: (Array.isArray(r.h) ? r.h : []).filter((h) => h && typeof h === "object").slice(-24)
+            .map((h) => ({ d: str(h.d, 10), p: num(h.p, 1000), a: num(h.a, 1), c: h.c ? 1 : 0 })) };
+    });
+    return out;
+}
+
 /** The list in the order the page shows it: to do (due soonest first, no date last), then done (latest first). */
 export function sortItems(items) {
     const todo = items.filter((x) => x.st !== "done").sort((a, b) => (a.due || 9e15) - (b.due || 9e15) || a.t.localeCompare(b.t));

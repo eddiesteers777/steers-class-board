@@ -11,7 +11,8 @@
                              setAt, lastAt, resetAt }. Nothing else about the student.
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
-   Read only: teacher/{uid}/rosters/all (names), teacher/{uid}/asg/index (the list), asg/{code} (the assignment's
+   Read only: teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed),
+   teacher/{uid}/rosters/all (names), teacher/{uid}/asg/index (the list), asg/{code} (the assignment's
    public doc), asg/{code}/p (each student's entry, found by period and name), asg/{code}/r/{entry} (a released score).
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
@@ -91,6 +92,11 @@ export function makeHub(store, opts = {}) {
         return K.sortItems(rows.filter(Boolean));
     }
 
+    /** Their own Vault Raid / Fact Blitz record, or null (no games yet, or a name the games don't know). */
+    async function meOf(uid, per, nm) {
+        const p = await cached("teacher/" + uid + "/profiles/" + K.perKey(per), 30e3);
+        return K.slimKid(p && p.kids && p.kids[K.kidKey(nm)]);
+    }
     async function teacherOf(auth) {
         const tok = auth && auth.token;
         if (!auth || !tok || (tok.firebase && tok.firebase.sign_in_provider === "anonymous")) no("permission-denied", "Teacher sign-in needed.");
@@ -144,7 +150,8 @@ export function makeHub(store, opts = {}) {
         async work(d) {
             const { x, k } = await sessionOf(d.s), t = now();
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items: await workOf(x.uid, x.per, x.nm) };
+            const [items, me] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null)]);
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));

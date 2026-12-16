@@ -9,11 +9,15 @@
    test still asks for the code on the board (Dec 11 rule). This Chromebook stays signed in for 30 days ("Not you?"
    signs it out).
 
+   "My stats" (Eddie, Dec 15 2026): the same sign-in also brings back their own Vault Raid / Fact Blitz record (level, XP,
+   coins, topic locks, badges, bests, Fact Blitz runs) and their character, drawn by js/hubMe.js. Only their own.
+
    No Firebase on this page: it talks to one server function (functions-hub/, "hub") with plain fetch. The server
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=1";
+import * as Me from "./hubMe.js?v=1";
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -37,7 +41,7 @@ const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || 
     set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: sign in each visit */ } },
     drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
 
-const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", busy: false, items: [], tab: "todo", at: 0, err: "" };
+const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. */
 async function call(data) {
@@ -156,12 +160,27 @@ function msgLine() { const p = el("p", "pnote err hb-msg", S.msg || ""); p.setAt
 /* ---------- home: my work ---------- */
 function homeCard() {
     const wrap = el("div", "hb-home");
-    const hero = el("section", "hb-hero");
-    hero.append(el("p", "hb-kick", titleLine()), el("h1", null, "Hi, " + H.firstName(S.nm)), el("p", "hb-count", H.countWords(S.items)));
-    if (S.made) hero.append(el("p", "hb-made", "Your code is set. Use it every time you sign in."));
-    const sync = btn("hb-sync", null, () => loadWork(true)); sync.append(svg("sync"), el("span", null, "Refresh")); sync.title = "Check for new assignments";
-    hero.append(sync);
+    const hero = el("section", "hb-hero"), words = el("div", "hb-herot");
+    words.append(el("p", "hb-kick", titleLine()), el("h1", null, "Hi, " + H.firstName(S.nm)), el("p", "hb-count", H.countWords(S.items)));
+    const f = Me.meFacts(S.me);
+    if (f.played) {
+        const pills = el("div", "hb-pills");
+        [["Level " + f.lv, "lv"], [f.xp.toLocaleString() + " XP", "xp"], [f.coins.toLocaleString() + " coins", "coin"]].forEach(([t, k]) => pills.append(el("span", "hb-pill " + k, t)));
+        words.append(pills);
+    }
+    if (S.made) words.append(el("p", "hb-made", "Your code is set. Use it every time you sign in."));
+    const sync = btn("hb-sync", null, () => loadWork(true)); sync.append(svg("sync"), el("span", null, "Refresh")); sync.title = "Check for new work and stats";
+    words.append(sync);
+    hero.append(words, heroChar());
     wrap.append(hero);
+
+    const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
+    [["work", "My work"], ["stats", "My stats"]].forEach(([k, label]) => {
+        const b = btn("hb-view", label, () => { if (S.view !== k) { S.view = k; draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
+        b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
+    });
+    wrap.append(views);
+    if (S.view === "stats") { wrap.append(Me.meView(S.me, S.nm)); return finishHome(wrap); }
 
     const todo = S.items.filter((x) => x.st !== "done"), done = S.items.filter((x) => x.st === "done");
     const tabs = el("div", "hb-tabs"); tabs.setAttribute("role", "tablist");
@@ -178,6 +197,15 @@ function homeCard() {
     } else rows.forEach((it) => list.append(itemCard(it)));
     wrap.append(list);
 
+    return finishHome(wrap);
+}
+/** The character, made once per sign-in (and again only when their look changes), so it keeps moving between taps. */
+function heroChar() {
+    const lk = (S.me && S.me.lk) || "";
+    if (!S.heroEl || S.heroLk !== lk + "|" + S.nm) { S.heroEl = Me.hero(S.nm, lk); S.heroLk = lk + "|" + S.nm; }
+    return S.heroEl;
+}
+function finishHome(wrap) {
     if (S.uid && S.cls) {
         const a = el("a", "hb-class"); a.href = "class.html?t=" + encodeURIComponent(S.uid) + "&c=" + encodeURIComponent(S.cls);
         const ic = el("span", "hb-classic"); ic.append(svg("book"));
@@ -218,7 +246,7 @@ async function loadWork(shown) {
     if (shown) { const b = document.querySelector(".hb-sync"); if (b) b.classList.add("spin"); }
     try {
         const r = await call({ op: "work", s: sv.s });
-        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], at: Date.now(), err: "" });
+        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, at: Date.now(), err: "" });
     } catch (e) {
         if (e.code === "unauthenticated") { saved.drop(); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
@@ -227,7 +255,7 @@ async function loadWork(shown) {
 }
 async function signOut() {
     const sv = saved.get(); saved.drop();
-    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false }); draw();
+    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null }); draw();
     if (sv) call({ op: "out", s: sv.s }).catch(() => {});
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
     draw();

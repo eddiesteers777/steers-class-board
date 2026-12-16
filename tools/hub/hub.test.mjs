@@ -90,9 +90,14 @@ assert.equal(W.nm, "Ava R."); assert.deepEqual(W.items.map((x) => x.code), ["111
 const [pr, ts] = W.items;
 assert.equal(pr.st, "go"); assert.equal(pr.pct, 0.5); assert.equal(pr.ty, "Practice");
 assert.equal(ts.st, "done"); assert.equal(ts.g, 0.5); assert.equal(ts.ty, "Test");
+assert.equal(W.me.xp, 340); assert.equal(W.me.lk.length, 30); assert.deepEqual(W.me.b, ["lock1", "comeback"]);
+assert.equal(W.me.t["8.16"].m, "2026-12-10"); assert.equal(W.me.t["8.16"].w, undefined); assert.equal(W.me.fl.mul.h.length, 4);
+assert.ok(!JSON.stringify(W.me).includes("Cara") && !JSON.stringify(W.me).includes("999"));
+ok("her own game stats come with it (character, XP, coins, topics, Fact Blitz), nobody else's");
 ok("her list: open assignments she is on (not closed, drafts, other apps or someone else's), practice progress, a released test score");
 const Wb = await (async () => { const s = (await hub({ op: "enter", k: link, nm: "Ben L.", code: "1357", again: "1357" })).s; return hub({ op: "work", s }); })();
 assert.deepEqual(Wb.items.map((x) => [x.code, x.st]), [["222222", "go"], ["333333", "new"], ["111111", "done"]]);
+assert.equal(Wb.me, null);
 assert.equal(Wb.items[0].n, 1); assert.equal(Wb.items[0].of, 2); assert.equal(Wb.items[0].g, undefined);
 ok("Ben sees his one-student assignment, a test in progress (1 of 2) and no score until it is turned in and released");
 
