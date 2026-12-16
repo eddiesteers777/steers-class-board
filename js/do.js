@@ -30,7 +30,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=47";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=3";
+import * as RA from "./readAloud.js?v=4";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=12";
 import { createStudentPad } from "./studentPad.js?v=8";

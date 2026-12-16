@@ -27,7 +27,7 @@ const ICON_GLOBE = '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentC
 /* ---------- fonts ---------- */
 function css() {
     if (document.getElementById("ra-css")) return;
-    const l = document.createElement("link"); l.id = "ra-css"; l.rel = "stylesheet"; l.href = "css/readaloud.css?v=2"; document.head.append(l);
+    const l = document.createElement("link"); l.id = "ra-css"; l.rel = "stylesheet"; l.href = "css/readaloud.css?v=3"; document.head.append(l);
 }
 function applyFont() {
     const h = document.documentElement;
