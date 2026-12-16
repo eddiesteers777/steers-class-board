@@ -20,7 +20,7 @@
    Assignments page brings results in.
 ========================================== */
 import { forStudent } from "./pathCore.js?v=2";
-import { skillState } from "./assignCore.js?v=48";
+import { skillState } from "./assignCore.js?v=49";
 import { shortNames } from "./vaultCore.js?v=79";
 
 export const RECENT_DAYS = 3, HIST = 6, MIN_POOL = 4, LEASE_MS = 90e3;
