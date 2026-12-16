@@ -227,7 +227,7 @@ await t.screenshot({ path: OUT + "/teacher-flag.png", fullPage: true });
 // ---- Batch 3 #7: Ben opens his corrections on a different Chromebook ----
 {
   const ben2 = await student("Ben S.", T1.def.fixCode); await t.waitForTimeout(9000); await ben2.waitForTimeout(500);
-  const b2 = await txt(ben2, "body"); ok("#7 corrections open on a second Chromebook", /Question \d/.test(b2) && !/open when your teacher/.test(b2), b2.slice(0, 160));
+  const b2 = await txt(ben2, "body"); ok("#7 corrections open on a second Chromebook", /Question \d/.test(b2) && !/open when your teacher|aren.t on this Chromebook/.test(b2), b2.slice(0, 160));
   const testPage = await student("Ben S.", T1.testE.code); await testPage.waitForTimeout(1500);
   ok("#7 the test page offers 'Go to your corrections'", (await testPage.locator("button:has-text('Go to your corrections')").count()) === 1);
 }
