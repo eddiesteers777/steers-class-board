@@ -10,8 +10,9 @@ import { cleanStickers } from "./stickers.js?v=1";
 import { cleanSty } from "./panelStyle.js?v=3";
 import { cleanFinds } from "./findCore.js?v=2";
 import { cleanMt } from "./manipCore.js?v=29";
+import qrcode from "./vendor/qrcode.js?v=1";
 
-export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"]];
+export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"], ["hub", "Student link"]];
 /* Lesson panels (js/panels.js builds them) sit in the same panel system as the tools. */
 export const LESSON_PANELS = [["ptimer", "Timer"], ["target", "Learning target"], ["agenda", "Agenda"], ["period", "Period clock"]];
 /* More Find panels: they come from a Find panel's "New panel" button, never from the switches, so they are not in TOOL_LIST. */
@@ -195,6 +196,22 @@ export function buildWidget(k, api) {
             GOAL_TARGETS.forEach((n) => { const m = el("button", null, "Goal " + n); m.type = "button"; m.setAttribute("aria-pressed", String(tgt === n)); m.onclick = () => { T.goal.target = n; push(); }; ctl.appendChild(m); });
             const rs = el("button", null, "Reset " + period); rs.type = "button"; rs.onclick = () => { delete T.goal.pts[period]; push(); }; ctl.appendChild(rs);
             b.appendChild(ctl);
+        }
+        /* Dec 15 (Eddie picked "Class page QR on the board"): the period's student link (hub.html, js/hub.js) as a big QR,
+           so students scan once and land on their own work, with the class page one tap away. The links come from
+           Students > Codes (settings/hubLinks, written by the hub server); the period follows the board's period. */
+        else if (k === "hub") {
+            const period = S.period || "1st", url = api.hubLink ? api.hubLink(period) : "";
+            if (!url) { b.appendChild(el("p", "vsub", "No student link for " + period + " period yet. Open Students > Codes once to make the links.")); }
+            else {
+                const q = qrcode(0, "M"); q.addData(url); q.make();
+                const n = q.getModuleCount(), s = n + 4; let d = ""; for (let r = 0; r < n; r++) for (let cc = 0; cc < n; cc++) if (q.isDark(r, cc)) d += "M" + (cc + 2) + " " + (r + 2) + "h1v1h-1z";
+                const box = el("div", "hubqr"); box.style.cssText = "background:#fff;border-radius:14px;padding:8px;width:min(100%,320px);margin:4px auto 0";
+                box.innerHTML = '<svg viewBox="0 0 ' + s + " " + s + '" shape-rendering="crispEdges" role="img" aria-label="QR code for ' + period + ' period\'s student link" style="display:block;width:100%;height:auto"><rect width="' + s + '" height="' + s + '" fill="#fff"/><path fill="#081B45" d="' + d + '"/></svg>';
+                b.appendChild(box);
+                b.appendChild(el("p", "vname", "Scan for your work"));
+                b.appendChild(el("p", "vsub", period + " period · tap your name, type your code"));
+            }
         }
         else if (k === "pick" || k === "groups") {
             const st = k === "pick" ? T.pick : T.groups, period = st.period || S.period || "1st", names = (api.rosters()[period]) || [];

@@ -1,0 +1,153 @@
+// Student hub: the rules (functions-hub/core.js) and every server call (functions-hub/hub.js) with a pretend database.
+// node tools/hub/hub.test.mjs
+import assert from "node:assert/strict";
+import * as K from "../../functions-hub/core.js";
+import { makeHub, HubError } from "../../functions-hub/hub.js";
+import { shortNames } from "../../js/vaultCore.js";
+import { kidKey, perKey } from "../../js/profileCore.js";
+import * as C from "../../js/assignCore.js";
+
+let n = 0; const ok = (name) => { n++; console.log("ok " + n + " - " + name); };
+
+/* ---------- copies match the site's own files ---------- */
+const ROSTERS = [
+    ["Ava Robinson", "Ava Rogers", "Ben Lee", "Carlos Diaz", "Mia", "Zoe Ann Smith", "Ava Robinson"],
+    ["Smith, John", "Smith, Jane", "Li Na", "Ana-Maria O'Neil", "  Ryan   West "],
+];
+ROSTERS.forEach((r) => assert.deepEqual(K.shortNames(r), shortNames(r)));
+ok("shortNames is the same as js/vaultCore.js");
+["Ava R.", "ana-maria o.", "Zoë  B.", "J. P. Smith 2", "!!"].forEach((s) => assert.equal(K.kidKey(s), kidKey(s)));
+["1st", "6th", "a/b", "", "Period 4"].forEach((s) => assert.equal(K.perKey(s), perKey(s)));
+ok("kidKey and perKey are the same as js/profileCore.js");
+
+// practice progress: the same as the teacher's Complete column (assignCore practiceScore with the right/wrong marks)
+const pub = { opts: { need: 3, tries: 2, cap: 0, penalty: 0 }, skills: [{ need: 3, w: 1, pool: [{ q: "a" }, { q: "b", ch: ["1", "2"] }, { q: "c" }] }, { w: 2, pool: [{ q: "x" }, { q: "y" }] }] };
+const logs = [
+    [],
+    [{ k: 0, i: 0, o: 1 }, { k: 0, i: 2, o: 0 }, { k: 0, i: 2, o: 1 }],
+    [{ k: 0, i: 1, o: 0 }, { k: 0, i: 0, o: 1 }, { k: 1, i: 0, o: 3 }, { k: 1, i: 1, o: 1 }, { k: 1, i: 0, o: 1 }, { k: 1, i: 1, o: 1 }],
+    [{ k: 0, i: 0, o: 1 }, { k: 0, i: 2, o: 1 }, { k: 0, i: 0, o: 1 }, { k: 0, i: 2, o: 1 }, { k: 1, i: 0, o: 0 }],
+];
+for (const pen of [0, 1]) for (const cap of [0, 2]) {
+    const p = JSON.parse(JSON.stringify(pub)); p.opts.penalty = pen; p.opts.cap = cap;
+    logs.forEach((lg) => assert.ok(Math.abs(K.practiceDone(p, lg) - C.practiceScore(p.skills, lg, p.opts, null, null).complete) < 1e-9, JSON.stringify([pen, cap, lg])));
+}
+ok("practice progress is the same as js/assignCore.js practiceScore");
+
+/* ---------- codes and lockout ---------- */
+["0000", "7777", "1234", "4321", "0123", "6789", "9876", "123", "12345", "12a4", ""].forEach((c) => assert.equal(K.weakCode(c), true, c));
+["1357", "2580", "0412", "9021", "1123"].forEach((c) => assert.equal(K.weakCode(c), false, c));
+ok("weak codes are refused, others are fine");
+const T = 1_800_000_000_000;
+assert.equal(K.lockAfter(4, T), 0); assert.equal(K.lockAfter(5, T), T + 15 * 60e3); assert.equal(K.lockAfter(6, T), 0);
+assert.equal(K.lockAfter(10, T), T + 3600e3); assert.equal(K.lockAfter(14, T), 0); assert.equal(K.lockAfter(15, T), -1); assert.equal(K.lockAfter(16, T), -1);
+assert.equal(K.failsNow({ fails: 3, failAt: T - 25 * 3600e3 }, T), 0); assert.equal(K.failsNow({ fails: 3, failAt: T - 3600e3 }, T), 3);
+assert.equal(K.failsNow({ fails: 15, failAt: T - 90 * 864e5, lock: -1 }, T), 15);
+assert.match(K.lockWords(T + 15 * 60e3, T), /15 minutes/); assert.match(K.lockWords(T + 3600e3, T), /1 hour/); assert.match(K.lockWords(-1, T), /reset/);
+ok("5 wrong tries: 15 minutes, 10: an hour, 15: until the teacher resets; old misses are forgotten after a day");
+
+import { fakeStore, UID, seed } from "./fixture.mjs";
+let clock = T;
+const store = fakeStore(seed);
+const hub = makeHub(store, { now: () => clock, approved: async (t) => t.email === "teacher@x.org" || t.email === "other@school.org" });
+const fails = async (p, code, re) => { try { await p; } catch (e) { assert.ok(e instanceof HubError, String(e)); assert.equal(e.code, code); if (re) assert.match(e.message, re); return e; } assert.fail("should have failed with " + code); };
+const teacher = { uid: UID, token: { email: "teacher@x.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } };
+
+/* ---------- the teacher makes the links ---------- */
+await fails(hub({ op: "tLinks", pers: [["1st", "8th"]] }, null), "permission-denied");
+await fails(hub({ op: "tLinks", pers: [["1st", "8th"]] }, { uid: "guest123456", token: { firebase: { sign_in_provider: "anonymous" } } }), "permission-denied");
+await fails(hub({ op: "tLinks", pers: [["1st", "8th"]] }, { uid: "stranger12345", token: { email: "x@y.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } }), "permission-denied");
+const L1 = await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher);
+assert.ok(K.okLink(L1.links["1st"]) && K.okLink(L1.links["5th"]) && L1.links["1st"] !== L1.links["5th"]);
+const L2 = await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher);
+assert.deepEqual(L2.links, L1.links);
+assert.deepEqual(store.docs.get("teacher/" + UID + "/settings/hubLinks").links, L1.links);
+ok("only the signed-in teacher makes links; one per period, and they stay the same");
+const link = L1.links["1st"];
+
+/* ---------- a student signs in for the first time ---------- */
+await fails(hub({ op: "names", k: "nope" }), "invalid-argument");
+await fails(hub({ op: "names", k: "a".repeat(24) }), "not-found", /turned off/);
+const N = await hub({ op: "names", k: link });
+assert.deepEqual(N, { per: "1st", cls: "8th", uid: UID, names: ["Ava R.", "Ben L.", "Cara D."] });
+ok("the link shows only that period's names (first name and last initial)");
+await fails(hub({ op: "who", k: link, nm: "Zed Q." }), "not-found");
+assert.deepEqual(await hub({ op: "who", k: link, nm: "Ava R." }), { state: "new" });
+assert.deepEqual(await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580" }), { need: "new" });
+assert.deepEqual(await hub({ op: "enter", k: link, nm: "Ava R.", code: "1234", again: "1234" }), { bad: "weak" });
+assert.deepEqual(await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580", again: "2581" }), { bad: "match" });
+await fails(hub({ op: "enter", k: link, nm: "Ava R.", code: "25a0", again: "25a0" }), "invalid-argument");
+const first = await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580", again: "2580" });
+assert.ok(K.okSess(first.s) && first.made && first.nm === "Ava R." && first.cls === "8th");
+const kd = store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ava R."));
+assert.ok(kd.h && kd.s && kd.h.length === 64 && !JSON.stringify(kd).includes("2580"));
+assert.ok([...store.docs.keys()].some((k) => k.startsWith("hubSess/")) && ![...store.docs.keys()].some((k) => k.includes(first.s)));
+ok("first time: the code is typed twice, easy codes are refused, and only a salted hash is kept");
+
+/* ---------- her work ---------- */
+const W = await hub({ op: "work", s: first.s });
+assert.equal(W.nm, "Ava R."); assert.deepEqual(W.items.map((x) => x.code), ["111111", "222222"]);
+const [pr, ts] = W.items;
+assert.equal(pr.st, "go"); assert.equal(pr.pct, 0.5); assert.equal(pr.ty, "Practice");
+assert.equal(ts.st, "done"); assert.equal(ts.g, 0.5); assert.equal(ts.ty, "Test");
+ok("her list: open assignments she is on (not closed, drafts, other apps or someone else's), practice progress, a released test score");
+const Wb = await (async () => { const s = (await hub({ op: "enter", k: link, nm: "Ben L.", code: "1357", again: "1357" })).s; return hub({ op: "work", s }); })();
+assert.deepEqual(Wb.items.map((x) => [x.code, x.st]), [["222222", "go"], ["333333", "new"], ["111111", "done"]]);
+assert.equal(Wb.items[0].n, 1); assert.equal(Wb.items[0].of, 2); assert.equal(Wb.items[0].g, undefined);
+ok("Ben sees his one-student assignment, a test in progress (1 of 2) and no score until it is turned in and released");
+
+/* ---------- wrong tries and lockout ---------- */
+for (let i = 1; i <= 4; i++) assert.deepEqual(await hub({ op: "enter", k: link, nm: "Ava R.", code: "1111" }), { bad: "wrong", left: 5 - i });
+const lk = await hub({ op: "enter", k: link, nm: "Ava R.", code: "1111" });
+assert.match(lk.locked, /15 minutes/);
+assert.match((await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580" })).locked, /Try again/);
+assert.equal((await hub({ op: "who", k: link, nm: "Ava R." })).state, "locked");
+clock += 16 * 60e3;
+const again = await hub({ op: "enter", k: link, nm: "Ava R.", code: "2580" });
+assert.ok(again.s && !again.made);
+assert.equal(store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ava R.")).fails, 0);
+ok("5 wrong tries lock her name for 15 minutes (even the right code waits); the right code after that clears it");
+for (let i = 0; i <= 15; i++) { await hub({ op: "enter", k: link, nm: "Cara D.", code: i ? "1111" : "9021", again: i ? undefined : "9021" }); if (i % 5 === 0) clock += 2 * 3600e3; }
+assert.match((await hub({ op: "enter", k: link, nm: "Cara D.", code: "9021" })).locked, /Ask your teacher/);
+ok("15 wrong tries in a day lock the name until the teacher resets it");
+
+/* ---------- the teacher's page ---------- */
+const TK = await hub({ op: "tKids", per: "1st" }, teacher);
+assert.deepEqual(TK.kids.map((k) => [k.nm, k.set, k.lock !== 0]), [["Ava R.", true, false], ["Ben L.", true, false], ["Cara D.", true, true]]);
+assert.ok(TK.kids[0].lastAt > 0 && TK.kids[0].setAt > 0);
+assert.ok(!JSON.stringify(TK).match(/"h"|"s":/));
+ok("the teacher sees who has a code, when they last came and who is locked, never the code");
+const TW = await hub({ op: "tWork", per: "1st", nm: "Ava R." }, teacher);
+assert.deepEqual(TW.items.map((x) => x.code), ["111111", "222222"]);
+await hub({ op: "tReset", per: "1st", nm: "Cara D." }, teacher);
+assert.deepEqual(await hub({ op: "who", k: link, nm: "Cara D." }), { state: "new" });
+assert.ok((await hub({ op: "enter", k: link, nm: "Cara D.", code: "8642", again: "8642" })).s);
+await hub({ op: "tReset", per: "1st", nm: "Ava R." }, teacher);
+await fails(hub({ op: "work", s: first.s }), "unauthenticated", /reset/);
+await fails(hub({ op: "work", s: again.s }), "unauthenticated");
+await fails(hub({ op: "tReset", per: "1st", nm: "Nobody" }, teacher), "not-found");
+ok("Reset unlocks the name, signs out every Chromebook she was on, and she makes a new code");
+
+/* ---------- a new link turns the old one off; another teacher can't touch these ---------- */
+const other = { uid: "otherTeacher99", token: { email: "other@school.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } };
+assert.deepEqual((await hub({ op: "tKids", per: "1st" }, other)).kids, []);
+const L3 = await hub({ op: "tNew", per: "1st", cls: "8th" }, teacher);
+assert.notEqual(L3.links["1st"], link); assert.equal(L3.links["5th"], L1.links["5th"]);
+assert.deepEqual(store.docs.get("teacher/" + UID + "/settings/hubLinks").links, L3.links);
+await fails(hub({ op: "names", k: link }), "not-found");
+assert.equal((await hub({ op: "names", k: L3.links["1st"] })).per, "1st");
+ok("a new link turns the old one off; another teacher sees none of these students");
+
+/* ---------- sessions ---------- */
+const s5 = (await hub({ op: "enter", k: L1.links["5th"], nm: "Eve H.", code: "4826", again: "4826" })).s;
+assert.deepEqual((await hub({ op: "work", s: s5 })).items.map((x) => x.code), ["222222"]);
+await hub({ op: "out", s: s5 });
+await fails(hub({ op: "work", s: s5 }), "unauthenticated");
+const s6 = (await hub({ op: "enter", k: L1.links["5th"], nm: "Eve H.", code: "4826" })).s;
+clock += 31 * 864e5;
+await fails(hub({ op: "work", s: s6 }), "unauthenticated");
+await fails(hub({ op: "work", s: "short" }), "unauthenticated");
+await fails(hub({ op: "drop" }), "invalid-argument"); await fails(hub({ op: "constructor" }), "invalid-argument"); await fails(hub(null), "invalid-argument");
+ok("Not you? signs that Chromebook out; a sign-in lasts 30 days; unknown requests are refused");
+
+console.log("1.." + n);

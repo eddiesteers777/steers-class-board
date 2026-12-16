@@ -20,7 +20,9 @@ import { scrollHint } from "./scrollHint.js?v=1";
 const TABS = [
     ["today", "Today", "sun", [["progress.html", "today", "Today"]]],
     // Dec 12 (Eddie: "All 7"): Accommodations are about a student, so they sit with that student's other parts here.
-    ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"], ["fluency.html", "extra", "Accommodations"]]],
+    ["students", "Students", "users", [["progress.html", "students", "Scores"], ["profiles.html", "students", "Game levels"], ["fluency.html", "progress", "Fact Blitz"], ["work.html", "kid", "Papers"], ["fluency.html", "extra", "Accommodations"],
+        // Dec 15 (Eddie: one link per period, kids pick their name and type their own code): the student hub's links and codes
+        ["codes.html", "", "Codes"]]],
     // Dec 12: "Mastery" says what the tab shows (how the class is doing on each standard); Standards is the Plan page.
     ["standards", "Mastery", "layers", [["progress.html", "class", "Class"], ["progress.html", "questions", "Questions"], ["progress.html", "ready", "Test readiness"], ["profiles.html", "topics", "Topics"]]],
     /* Dec 11 (Eddie: "limit all those tabs and buttons", picked option A): the parts sit in groups. A part's 4th field
@@ -401,7 +403,7 @@ export function mountStudentsShell(here) {
     const onScores = () => here === "progress.html" && nowView() === "students";
     find.oninput = () => { if (onScores() || here === "profiles.html") filter(); };
     find.onkeydown = (e) => {
-        if (e.key !== "Enter") return;
+        if (e.key !== "Enter" || here === "codes.html") return;   // Codes filters its own list as you type
         const t = find.value.trim(); if (!t) return;
         if (onScores()) { const hit = rows().filter((r) => !r.classList.contains("sxfind-none")); if (hit.length === 1) hit[0].click(); return; }
         location.href = href("progress.html", "students") + "&find=" + encodeURIComponent(t);
