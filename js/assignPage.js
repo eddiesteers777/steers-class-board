@@ -2423,7 +2423,7 @@ export async function mountAssign() {
     function assignAgain(d) {
         S.draft = againCopy(d); S.view = "build"; S.id = ""; S.prev = null; draw(); window.scrollTo(0, 0);
     }
-    async function setStatus(d, st) { d.status = st; await saveDef(d); if (st === "closed") syncNow(d.id); }
+    async function setStatus(d, st) { d.status = st; await saveDef(d); if (st === "closed") syncNow(d.id, true); }
     async function release(d, rel, quiet) {
         d.rel = rel; forget("man", d.id);
         if (rel === "none") d.hideN = (+d.hideN || 0) + 1;   // Dec 14: results taken back; showing them again sends them all again (in each fingerprint)
@@ -2654,7 +2654,14 @@ export async function mountAssign() {
 
     /* ---------- to Student Progress: the same Class Data + effort records Vault Raid writes ---------- */
     const syncT = new Map();
-    function syncSoon(id, now) { clearTimeout(syncT.get(id)); syncT.set(id, setTimeout(() => syncNow(id), now ? 300 : 5000)); }
+    function syncSoon(id, now) { clearTimeout(syncT.get(id)); syncT.set(id, setTimeout(() => syncNow(id, !!now), now ? 300 : 5000)); }
+    /* Dec 15 (Eddie: the free database's 20,000 saves a day ran out on exam day): while students work, every answer
+       changed the summary, so this page saved the assignment, each period's Class Data copy and its Student Progress
+       copy again after each 5-second lull, about 12 saves a minute for a whole test. Those copies now go at most once a
+       minute while answers come in (the last change always goes). Results, corrections and notes to students still go
+       right away, and a tap here (close, Count it, a hand-set score) still sends at once. */
+    const COPY_GAP = 60000, copyAt = new Map(), copyT = new Map();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") [...copyT.keys()].forEach((id) => { clearTimeout(copyT.get(id)); copyT.delete(id); syncNow(id, true); }); });
     /** Dec 5: Results shown on a timer. Writes each student's result once it is due (and again if it changes, like a
         "Count it" or a correction), and sets a timer for a release after the due time. Only while this page is open. */
     async function autoRelease(d) {
@@ -2673,7 +2680,7 @@ export async function mountAssign() {
     }
     /** The periods with a student who has started (the ones with a Student Progress copy). */
     const pers0 = (d, rows) => (d.periods || []).filter((p) => rows.some((r) => r.per === p && r.started));
-    async function syncNow(id) {
+    async function syncNow(id, force) {
         const d = D.defs.get(id); if (!d || d.status === "draft" || demo && !d.code) return;
         // Dec 10 audit: not before the students' entries have loaded (it saved an empty result list, so the gradebook column went blank); they sync this again when they arrive.
         // Dec 11 (#1): first of all, so nothing is sent before a quiz, test or corrections knows which Chromebooks count
@@ -2689,6 +2696,9 @@ export async function mountAssign() {
         const rows = scored(d), sig = SK.hash(JSON.stringify([rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]), SK.docHash(Object.assign({}, d, { res: 0 })), pers0(d, rows).map((p) => (D.rosters[p] || []).join("|"))]));
         await sentReady(id);
         if (D.synced.get(id + "|sig") === sig) return;
+        { const wait = force ? 0 : COPY_GAP - (Date.now() - (copyAt.get(id) || 0));
+            if (wait > 0) { if (!copyT.has(id)) copyT.set(id, setTimeout(() => { copyT.delete(id); syncNow(id, true); }, wait + 50)); return; }
+            clearTimeout(copyT.get(id)); copyT.delete(id); copyAt.set(id, Date.now()); }
         try {
             // the copy itself is in js/asgSync.js (Student Progress runs it too); sent = what was already saved (Dec 14)
             await sendToProgress({ save: (p, x) => store.save(p, x), get: getDoc, latest: (x) => D.defs.get(x.id) || x, sent: sentMap("doc", id) }, d, rows, D.rosters);
