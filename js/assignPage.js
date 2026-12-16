@@ -39,7 +39,8 @@ import { ico } from "./asgIcons.js?v=2";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
 import * as SH from "./shareAsg.js?v=2";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
-import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
+import { SORTS, okSort, sortRows } from "./asgSort.js?v=2";
+import { rankOf as classRank, hasOrder } from "./classOrder.js?v=1";   // Dec 16: Roster order = the PowerSchool file's order
 import * as GF from "./guessFlags.js?v=1";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher only, like the flags)   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
 import { mountPanel } from "./asgPanel.js?v=8";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
@@ -59,6 +60,9 @@ const short = (t, n = 90) => (t && t.length > n ? t.slice(0, n - 1).trim() + "�
     ("8.9 Understand that a l…"); those show the whole standard instead. A name the teacher typed stays as it is. */
 const skillName = (d, sk) => { const n = (sk && sk.name) || ""; if (!/…$/.test(n) || !sk.std) return n; const info = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((x) => x.code === sk.std); const no = n.startsWith(sk.std + " (") ? (n.slice(sk.std.length).match(/^ \(\d+\)/) || [""])[0] : "";   // Dec 9: keep "(2)" from + Another
     return info ? sk.std + no + " " + info.text : n; };
+/** Dec 16: a results row's place in the class order (set each time the results draw, for the period on screen). */
+let classRk = null;
+const rkRow = (x) => (classRk ? classRk(x.ni) : 0);
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-asg-" + k); localStorage.setItem("anchorboard-asg-" + k, v); } catch (e) { return null; } return null; };
 /** Dec 9 (Eddie: more color to tell things apart): each standard gets its own color in the builder, so questions on
     the same standard (and its bank row) match. Eight hues that read on white and on Night. */
@@ -110,6 +114,7 @@ export async function mountAssign() {
     if (demo) await seedDemo(store, rooms);
     // Dec 16 (student data safety): once, take the names off codes that were closed before names left closed codes (js/namesSweep.js)
     if (!demo) setTimeout(() => { import("./namesSweep.js?v=1").then((m) => m.sweepOnce(rooms)).catch(() => {}); }, 4000);
+    D.order = null; store.watch("rosters/order", (s) => { if (s.pending) return; D.order = (s.exists && s.data) || null; if (D.index != null) soon(); }, () => {});   // Dec 16: the class order from the PowerSchool file (js/classOrder.js)
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; if (D.raw) [...D.raw.keys()].forEach((id) => { refilter(id); syncSoon(id); }); soon(); }, () => {});   // Dec 16: renumber against the roster that just came in (and copy the moved names on)
     let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
     store.watch("asg/tview", (s) => { if (s.pending) return; D.tview = (s.exists && s.data) || { c: {} }; if (S.tvOpen) soon(); syncTV(); }, () => { D.tview = { c: {} }; });   // Dec 15: teacher view links
@@ -1438,6 +1443,7 @@ export async function mountAssign() {
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
+        classRk = classRank(names, ((D.order || {}).per || {})[S.period]);   // Dec 16: "Roster order" follows the PowerSchool file; the roster itself never moves
         if (E.isExt(d)) out.append(E.isPaper(d) ? paperUi().panel(d, S.period) : extPanel(d, S.period));
         else if (E.hasPaperSome(d)) { const pn = paperUi().panel(d, S.period); if (pn) out.append(pn); }
         // the numbers, in one row (Dec 11)
@@ -1470,7 +1476,7 @@ export async function mountAssign() {
         if (!S.room && ["heat", "stats", "list"].includes(S.rv)) {   // on the board (room view) the roster order stays: no ranking by score in front of the class
             if (S.rs == null) S.rs = okSort(remember("rsort"));
             const l = el("label", "asSortBy"), sel = el("select"); l.append(el("span", null, "Sort"), sel); l.title = "Order of the students";
-            SORTS.forEach(([v, t]) => { const o2 = el("option", null, t); o2.value = v; o2.selected = S.rs === v; sel.append(o2); });
+            SORTS.forEach(([v, t]) => { const o2 = el("option", null, v === "roster" && hasOrder(D.order, S.period) ? "PowerSchool order" : t); o2.value = v; o2.selected = S.rs === v; sel.append(o2); });
             sel.onchange = () => { S.rs = okSort(sel.value); remember("rsort", S.rs); draw(); }; vt.append(l);
         }
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
@@ -1482,7 +1488,7 @@ export async function mountAssign() {
         // Dec 11: a quiz or test student opened on the Heatmap, Stats or Students tab shows in the panel (js/asgPanel.js),
         // with the students in the same order as the Students tab for ← and →
         // Dec 11 (panel Phase 2): practice and corrections open in the panel too; the board (room view) keeps the row
-        if (!S.room) { const pr = sortRows(started.slice().sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
+        if (!S.room) { const pr = sortRows(started.slice().sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade), rkRow);
             panelUi().sync(d, pr, { avg: started.length ? avg((r) => (r.withFix != null ? r.withFix : r.grade)) : null }); }
         else if (panelM) panelM.sync(d, [], {});
         if (!S.room) { const sy = el("p", "asNote asSync"); const syv = D.synced.get(d.id); sy.textContent = syv ? "Sent to Student Progress " + ago(syv) + ". It sends again while this page is open." : E.isExt(d) ? "Results go to Student Progress and Class Data when you bring them in below." : "Results go to Student Progress and Class Data as students work."; out.append(sy); }
@@ -1629,7 +1635,7 @@ export async function mountAssign() {
             th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label + (c.bx ? " bonus" : "") : skillName(d, d.skills[c.k])), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: C.isTest(d.type) || d.type === "fix" ? "not right yet" : "working on it, target not reached yet", e: "not tried", x: "not missed on the test" };   // Dec 6 (glitch audit #4): red on practice means the target isn't reached yet, not that nothing is right
-        sortRows(H.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => x.g).forEach((row, j) => {
+        sortRows(H.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => x.g, rkRow).forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
             const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started")); if (row.bx) td0.append(el("small", "asBxNote", " +" + row.bx + " bonus"));   // Dec 11: where the points came from
             if (r && r.cutN > 0) { const w = el("small", "asWarn", " ⚑ " + r.cutN + " not counted"); w.title = r.cutN + (r.cutN === 1 ? " answer was" : " answers were") + " changed after this student turned in the test (on any device). Those don't count; the score is what they turned in. Details on the Students tab."; td0.append(w); }   // Dec 10 (test audit #1)
@@ -1655,7 +1661,7 @@ export async function mountAssign() {
         B.stds.forEach((s2) => { const th = el("th"), info = STD.find((x) => x.code === s2.std); th.title = info ? s2.std + ": " + info.text : s2.std;
             th.append(el("b", null, s2.std), el("small", null, s2.tried ? C.pct(s2.pct) + (test ? " right" : " of answers right") : "not tried yet")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
-        sortRows(B.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => (x.r && x.r.started ? (x.r.withFix != null ? x.r.withFix : x.r.grade) : null)).forEach((row, j) => {
+        sortRows(B.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => (x.r && x.r.started ? (x.r.withFix != null ? x.r.withFix : x.r.grade) : null), rkRow).forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : ""));
             tr.append(el("td", "asNm", S.anon ? "Student " + (j + 1) : row.nm));
             row.cells.forEach((c) => { const td = el("td", "asStatC");
@@ -2050,7 +2056,7 @@ export async function mountAssign() {
         const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) + (C.isBonus(sk) ? " bonus" : "") : sk.std && d.skills.filter((y) => y.std === sk.std).length === 1 ? sk.std : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody");
-        const order = sortRows(mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.room ? "roster" : S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
+        const order = sortRows(mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.room ? "roster" : S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade), rkRow);
         order.forEach((r) => {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
@@ -2070,7 +2076,7 @@ export async function mountAssign() {
             if (S.open === r.key && S.room && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 5 + (d.type === "fix" ? 1 : d.skills.length); td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         // roster students with no entry
-        names.forEach((nm, ni) => { if (!nm || mine.some((r) => r.ni === ni && r.started)) return; const tr = el("tr", "asRow none"); tr.append(el("td", "asNm", nm), el("td", null, "Not started")); for (let j = 0; j < 3 + (d.type === "fix" ? 1 : d.skills.length); j++) tr.append(el("td")); tb.append(tr); });
+        names.map((nm, ni) => ({ nm, ni })).sort((x, y) => rkRow(x) - rkRow(y) || x.ni - y.ni).forEach(({ nm, ni }) => { if (!nm || mine.some((r) => r.ni === ni && r.started)) return; const tr = el("tr", "asRow none"); tr.append(el("td", "asNm", nm), el("td", null, "Not started")); for (let j = 0; j < 3 + (d.type === "fix" ? 1 : d.skills.length); j++) tr.append(el("td")); tb.append(tr); });
         t.append(tb); wrap.append(t);
         if (!mine.length && !names.length) wrap.append(el("p", "asNote", "No class list for this period. Add one on the Rosters page so students can tap their name."));
         return wrap;
