@@ -26,3 +26,12 @@ const big = { X: { w: Object.fromEntries(Array.from({ length: 40 }, (_, j) => [j
 const capped = CY.carryFor([{ id: "X", data: { lg: [] } }, { id: "Y", data: {} }], "Y", (id) => big[id]);
 assert.ok(capped.w.length < 40 && capped.w.length > 0 && capped.w[0].at === 39, "newest work first, under the cap");
 console.log("carry checks passed");
+// Dec 16 (exam day 2): a test turned in on another Chromebook says so (the turn-in time); not when it wasn't
+{
+    const t = [{ id: "A", data: { per: "1st", ni: 3, ans: { 0: { i: 1, y: "7", at: 5 } }, done: true, sub: 50 } }, { id: "B", data: { per: "1st", ni: 3, ans: {} } }];
+    assert.equal(CY.carryFor(t, "B").done, 50); assert.equal(CY.carryFor(t, "A").done, undefined);
+    assert.equal(CY.ansCarry({}, CY.carryFor(t, "B"))[0].y, "7", "test answers carried");
+    const u = [{ id: "A", data: { per: "1st", ni: 3, ans: { 0: { y: "7", at: 5 } }, done: false } }, { id: "B", data: { per: "1st", ni: 3 } }];
+    assert.equal(CY.carryFor(u, "B").done, undefined);
+    console.log("test carry checks passed");
+}

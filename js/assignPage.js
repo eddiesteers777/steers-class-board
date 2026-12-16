@@ -29,7 +29,7 @@ import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (f
 import * as St from "./asgStats.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
-import * as CY from "./carry.js?v=1";   // Dec 11: a student's corrections follow her to any Chromebook
+import * as CY from "./carry.js?v=2";   // Dec 11: a student's corrections follow her to any Chromebook
 import * as E from "./extTest.js?v=4";   // Dec 10: a test given in another app (Magma Math and the like)
 import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
@@ -2536,15 +2536,20 @@ export async function mountAssign() {
         cyW.set(p, rooms.watch(p, (s) => { if (s.pending) return; cyWData.set(p, s.exists ? s.data : null); carrySoon(d.id); }, () => { cyWData.set(p, null); }));
     }
     async function carrySend(d) {
-        if (demo || !d || d.type !== "fix" || C.isPaper(d) || d.status !== "open" || !d.code || d.del || !D.entries.has(d.id)) return;
+        const test = C.isTest(d.type);   // Dec 16 (Eddie, exam day 2): quizzes and tests too, so a second Chromebook shows her saved answers
+        if (demo || !d || (d.type !== "fix" && !test) || C.isPaper(d) || d.status !== "open" || !d.code || d.del || !D.entries.has(d.id)) return;
         await sentReady(d.id); const cySent = sentMap("cy", d.id);
         const ent = (D.entries.get(d.id) || []).filter((e) => e && !E.isExtId(e.id));
         const rows = C.joinEntries(ent, namesFor(d.periods || [], d)), writes = [];
         rows.forEach((r) => {
             const ids = r.ids.filter((id) => !E.isExtId(id)); if (ids.length < 2) return;
             const mine = ent.filter((e) => ids.includes(e.id));
+            // On a quiz or test only the Chromebook she used last gets a copy (the one she is on), so each answer saved
+            // there doesn't send a copy back to the Chromebook she left. Once she turned it in, every one of them hears so.
+            const last = test && !mine.some((e) => e.data && e.data.done === true) ? mine.slice().sort((a, b) => (+(b.data && b.data.at) || 0) - (+(a.data && a.data.at) || 0))[0] : null;
             ids.forEach((dev) => {
-                carryWatch(d, dev);
+                carryWatch(d, dev);   // every Chromebook's board work is watched (it is what gets copied)
+                if (last && dev !== last.id) return;
                 const cy = Object.assign({ key: r.key }, CY.carryFor(mine, dev, (x) => cyWData.get("asg/" + d.code + "/w/" + x) || null));
                 const sig = SK.hash(JSON.stringify(cy)), at = "asg/" + d.code + "/f/" + dev; if (cySent.get(at) === sig) return; cySent.set(at, sig);
                 writes.push({ path: "asg/" + d.code + "/f/" + dev, data: { cy: Object.assign(cy, { at: Date.now() }) }, merge: true });
@@ -2704,7 +2709,7 @@ export async function mountAssign() {
         { const bf = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null; if (bf && C.usesPriv(bf) && !C.isPaper(bf) && D.entries.has(bf.id)) privSend(bf).then((g) => g && saveDef(bf)); }
         if (C.usesPriv(d)) privSend(d).then((grew) => (grew ? saveDef(d) : privMove(d)));   // Dec 10 (#10): a student's own test grade / paper fix. Audit #4: and publish without their list once it reached them
         if (C.fixAhead(d) && d.fixOf) handOut(D.defs.get(d.fixOf));   // Dec 10: a paper student just opened their corrections
-        if (d.type === "fix") carrySend(d);   // Dec 11: her corrections on any Chromebook she opens them on
+        if (d.type === "fix" || C.isTest(d.type)) carrySend(d);   // Dec 11: her corrections on any Chromebook she opens them on; Dec 16: quizzes and tests too
         // Dec 14: the assignment itself is in the signature too (a new title reaches Student Progress), and the last one sent
         // is kept between visits (sentReady), so opening the page sends nothing when nothing changed
         const rows = scored(d), sig = SK.hash(JSON.stringify([rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]), SK.docHash(Object.assign({}, d, { res: 0 })), pers0(d, rows).map((p) => (D.rosters[p] || []).join("|"))]));
