@@ -27,7 +27,7 @@
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
-       tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}
+       tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
@@ -228,6 +228,25 @@ export function makeHub(store, opts = {}) {
             const t = now();
             await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0 }, out: 1 }));   // a new code keeps their page look
             return { ok: 1 };
+        },
+        /* Dec 16 (Eddie: first names only, "they reset"): after the roster's names change, take away every code and
+           sign-in saved under a name that is no longer on that period's list, so nothing keeps the old names and each
+           student makes a new code the next time they open the hub. Reads the roster fresh, not from the cache. */
+        async tForget(d, auth) {
+            const uid = await teacherOf(auth), t0 = now();
+            const r = await store.get("teacher/" + uid + "/rosters/all"), lists = {};
+            const onList = (per, nm) => (lists[per] = lists[per] || K.rosterNames(r && r.periods, per)).includes(nm);
+            let kids = 0, sess = 0;
+            // a query returns at most 200 (index.js): go round again while a full page still had names to take away
+            for (const [c, count] of [["hubKids", (n) => { kids += n; }], ["hubSess", (n) => { sess += n; }]]) {
+                for (let round = 0; round < 20; round++) {
+                    const page = await store.query(c, [["uid", uid]]); let n = 0;
+                    for (const x of page) if (!onList(x.data.per, x.data.nm)) { await store.del(c + "/" + x.id); n++; }
+                    count(n); if (page.length < 200 || !n) break;
+                }
+            }
+            cache.clear();
+            return { kids, sess, at: t0 };
         },
         async tWork(d, auth) {
             const uid = await teacherOf(auth);

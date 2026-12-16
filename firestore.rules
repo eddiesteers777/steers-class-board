@@ -135,6 +135,9 @@ service cloud.firestore {
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || asgOwner());
         allow list, delete: if asgOwner();
+        // Dec 16 (Eddie: first names only): the teacher may rename the name on an entry, and nothing else on it
+        allow update: if asgOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nm'])
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 24;
         allow create, update: if signedIn() && request.auth.uid == who && asgOpen()
           && (resource == null || resource.data.get('done', false) != true)
           && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub', 'pin', 't0', 'sv', 'tm', 'fs'])
@@ -225,6 +228,9 @@ service cloud.firestore {
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || fluOwner());
         allow list, delete: if fluOwner();
+        // Dec 16 (Eddie: first names only): the teacher may rename the name on an entry, and nothing else on it
+        allow update: if fluOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nm'])
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 24;
         allow create, update: if signedIn() && request.auth.uid == who && flu().status == 'open'
           && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'runs'])
           && request.resource.data.per is string && request.resource.data.per.size() <= 12
@@ -262,6 +268,9 @@ service cloud.firestore {
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || scanOwner());
         allow list, delete: if scanOwner();
+        // Dec 16 (Eddie: first names only): the teacher may rename the name on an entry, and nothing else on it
+        allow update: if scanOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nm'])
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 24;
         allow create, update: if signedIn() && request.auth.uid == who && scanOpen()
           && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'n', 'at'])
           && request.resource.data.per is string && request.resource.data.per.size() <= 12
