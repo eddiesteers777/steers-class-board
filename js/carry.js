@@ -4,7 +4,10 @@
    the teacher's Assignments page (which can read them all) copies what her OTHER Chromebooks have done into each one's
    notes doc (asg/{code}/f/{guest}, field cy). Her page adds it to what it shows: the tries and problems done, her saved
    "What went wrong?" answers, and her board work that has not been checked yet.
-   Her page never saves the copied tries into its own entry, so the teacher's results don't count anything twice. */
+   Her page never saves the copied tries into its own entry, so the teacher's results don't count anything twice.
+   Dec 16 (Eddie: on day 2 of the nine weeks exam, students on a different Chromebook saw a blank test while his screen
+   showed their answers): quizzes and tests carry too. Her saved answers and board work from her other Chromebooks fill
+   in on this one, and done says she turned it in on another one (the time). */
 
 export const CARRY_W = 600000;   // board work carried to one Chromebook (Firestore allows 1 MB a document; notes share it)
 export const CARRY_LOG = 600;    // tries carried (the same cap as one entry's own log)
@@ -27,6 +30,8 @@ export function carryFor(entries, id, wOf) {
     });
     lg.sort((a, b) => atOf(a) - atOf(b));
     const out = { lg: lg.slice(-CARRY_LOG), ans, w: [] };
+    // Dec 16 (Eddie, exam day 2): a test turned in on another Chromebook shows as turned in on this one too
+    (entries || []).forEach((e) => { if (e && e.id !== id && e.data && e.data.done === true && +e.data.sub > 0) out.done = Math.max(out.done || 0, +e.data.sub); });
     let size = 0;
     Object.entries(w).sort((a, b) => atOf(b[1]) - atOf(a[1])).forEach(([k, v]) => {
         const n = v.o.reduce((t, x) => t + String(x).length + 4, 0) + k.length + 40; if (size + n > CARRY_W) return; size += n;
