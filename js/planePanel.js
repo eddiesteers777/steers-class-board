@@ -410,8 +410,10 @@ export function makePlane(k, ctx, P) {
     }
     /* The side is capped at the height of the map and its controls, so the panel never grows past them on the board;
        when the two sit one above the other (a narrow panel) there is no cap. */
-    const cap = () => { const stacked = p.side.offsetTop > p.main.offsetTop + 8; p.side.style.maxHeight = stacked || !p.main.offsetHeight ? "" : p.main.offsetHeight + "px"; };
+    /* Measured only while the panel is on the page: a sync runs while the board has it lifted off (height 0), and it is
+       put back within the same frame, too soon for the observer to see a change, so a cap worked out then would be lost. */
+    const cap = () => { if (!p.main.isConnected || !p.main.offsetHeight) return; const stacked = p.side.offsetTop > p.main.offsetTop + 8; p.side.style.maxHeight = stacked ? "" : p.main.offsetHeight + "px"; };
     if (typeof ResizeObserver === "function") new ResizeObserver(cap).observe(p.main);
-    p.sync = () => { draw(st()); refocus(); cap(); };
+    p.sync = () => { draw(st()); refocus(); cap(); requestAnimationFrame(cap); };
     return p;
 }
