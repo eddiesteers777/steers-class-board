@@ -21,6 +21,10 @@ const { initializeFirestore, connectFirestoreEmulator } = FS;
 // Student view: the assignment itself is really read; everything else this page reads or writes stays in memory.
 const { doc, getDoc, onSnapshot, setDoc, serverTimestamp } = PK.on ? PK.fsShim(FS, (path) => /^asg\/[0-9]{6}$/.test(path)) : FS;
 PK.mark();
+/* Dec 16 (Eddie: in Student view the work pad was an empty blue area on his laptop): the pad's paper is a large moving layer
+   (will-change), and the Student view frame scales the whole page down. Some laptop graphics drop a layer like that inside
+   a scaled frame. In Student view only, the paper is drawn as a plain layer; students' Chromebooks keep the fast one. */
+if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=47";
@@ -345,6 +349,7 @@ async function open(code, typed) {
         if (!s.exists()) { ST.err = "No assignment has that code. Check it and try again."; ST.code = ""; ST.step = "code"; stop(); draw(); return; }
         ST.A = s.data(); local.set("code", code);
         if (ST.step === "code") ST.step = ST.me ? "home" : mustType() ? "type" : "name";
+        if (PK.on && !ST.me) peekMe();   // Dec 16 (Eddie): Student view opens straight into the work, no code and no name
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; ST.cyRaw = f.exists() ? f.data().cy || null : null; ST.cy = cyOf(ST.cyRaw); carryWork(); draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
         if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
@@ -361,7 +366,7 @@ async function open(code, typed) {
     }, () => {});
 }
 /** A quiz or test that takes answers, opened without its code typed on this device. */
-function mustType() { return !!ST.A && C.isTest(ST.A.type) && ST.A.status === "open" && typedCode !== ST.code; }
+function mustType() { return !PK.on && !!ST.A && C.isTest(ST.A.type) && ST.A.status === "open" && typedCode !== ST.code; }
 /** Dec 11: the passcode counts as given only once the student has answered (or turned in). Picking a name saves the
     entry before the passcode, so a reload used to skip the passcode. */
 function startedHere(m) { return !!m && (!!m.done || Object.keys(m.ans || {}).length > 0 || (m.lg || []).length > 0); }
@@ -565,6 +570,17 @@ function pick(ni, nm) {
         setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: {} }).catch(() => {});
         save(null, true); draw(); return; }
     save(); draw();
+}
+
+/** Dec 16 (Eddie: "no need for me to type in the code and then have to select a student's name... just sign me in as the
+    teacher and let me experience the assignment"): in Student view the teacher is the student. No code to type, no name
+    to pick, no passcode, and a closed or past-due assignment still opens, so every question can be clicked through.
+    The first period on the list sets which questions show; nothing is saved (js/peek.js). */
+function peekMe() {
+    const A = ST.A, pers = Object.keys(A.names || {}).filter((p) => (A.names[p] || []).length);
+    ST.per = pers[0] || Object.keys(A.names || {})[0] || "class";
+    ST.me = { per: ST.per, ni: -1, nm: "Teacher", lg: [], ans: {}, done: false };
+    ST.err = ""; ST.step = "home"; ST.view = "home"; ST.k = -1; ST.pend = null; ST.passOk = true; ST.meIn = true;
 }
 
 /* ---------- Dec 11 (test audit #1, Option B): same name, two Chromebooks ----------

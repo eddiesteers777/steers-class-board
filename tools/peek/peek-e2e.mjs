@@ -80,10 +80,11 @@ const [pk] = await Promise.all([tc.waitForEvent("page"), eye.click()]); watch(pk
 await pk.waitForLoadState(); check(/peek\.html\?a=/.test(pk.url()), "it opens the Student view frame", pk.url());
 await pk.setViewportSize({ width: 1440, height: 900 });
 const fr = pk.frameLocator("#pkFrame");
-await fr.locator(".pname").first().waitFor({ timeout: 30000 });
-await sleep(600); await shot(pk, "a1-practice-names-chromebook");
-await fr.locator(".pname:has-text('Ava A.')").click({ timeout: 8000 });
-await fr.locator(".dskill").first().waitFor({ timeout: 15000 }); await sleep(800);
+// Dec 16 (Eddie): no code to type and no name to pick: it opens straight into the work as the teacher
+await fr.locator(".dskill").first().waitFor({ timeout: 30000 }); await sleep(800);
+check(await fr.locator(".pname").count() === 0, "no name list: it opens straight into the assignment");
+check(((await fr.locator("#who").textContent()) || "").trim() === "Teacher", "the name chip says Teacher");
+await shot(pk, "a1-practice-opens-as-teacher");
 await fr.locator(".dskill").first().click();
 await fr.locator(".dform input").first().waitFor({ timeout: 15000 });
 { const fe = await pk.$("#pkFrame"), ff = await fe.contentFrame(), pb = await (await ff.$(".dpad")).boundingBox(), fb = await fe.boundingBox(), k = fb.width / 1366 > 0 ? (await pk.evaluate(() => { const m = /scale\(([0-9.]+)\)/.exec(document.getElementById("pkDev").style.transform); return m ? +m[1] : 1; })) : 1;
@@ -99,6 +100,22 @@ check((await list("asg/" + K + "/p")).length === 0, "no student entry was writte
 check((await list("asg/" + K + "/w")).length === 0, "no saved work was written");
 check((await accounts()).length === acct0, "no student guest account was made");
 await pk.click(".pkseg button[data-size=cb]");
+// A test past its due date: no "type the code" card, no name list, straight to Question 1 with the work pad
+{ const KT = "74" + R, tdef = Object.assign({}, def, { id: "pt" + R, code: KT, type: "test", title: "Week 7 - Test", due: now - 4 * 864e5, fixCode: "81" + R,
+      skills: [0, 1, 2].map((j) => ({ k: "t" + j, std: "7.10", name: "Q" + (j + 1), w: 1, pool: [j === 2 ? { id: "mc", std: "7.10", q: "Is π rational or irrational?", a: "Irrational", ch: ["Rational", "Irrational"], lvl: 1 } : pool[j]] })) });
+  const tpub = C.publicDoc(tdef, names, "OWNER");
+  await t.evaluate(async ({ tpub, KT, uid }) => { const { db } = await import("/js/firebase.js"); const F = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js"); await F.setDoc(F.doc(db, "asg/" + KT), Object.assign({}, tpub, { owner: uid })); }, { tpub, KT, uid });
+  await pk.goto(BASE + "/peek.html?a=" + KT);
+  const ft = pk.frameLocator("#pkFrame");
+  await ft.locator(".dfocus .dpad.dfpad .padbar").waitFor({ timeout: 30000 }); await sleep(800);
+  check(await ft.locator(".pcode").count() === 0 && await ft.locator(".pname").count() === 0, "a test opens with no code to type and no name to pick");
+  for (let z = 0; z < 2; z++) { await ft.locator(".dqnext").click(); await sleep(900); }
+  const tq = ((await ft.locator(".dfq").textContent()) || "").replace(/\s+/g, " ");
+  check(/Question 3 of 3/.test(tq) && await ft.locator(".dfocus .dpad.dfpad .padbar").count() === 1, "clicking through to Question 3, the work pad and its pen bar are there", tq.slice(0, 80));
+  check(await ft.locator("body.peek").count() === 1 && (await ft.locator(".dfpad .padstage").evaluate((e) => getComputedStyle(e).willChange)) === "auto", "Student view draws the pad as a plain layer");
+  await shot(pk, "a4-test-question-3-chromebook");
+  await sleep(2000);
+  check((await list("asg/" + KT + "/p")).length === 0 && (await list("asg/" + KT + "/w")).length === 0, "the test run wrote nothing"); }
 await pk.close();
 
 // ---- B. Vault Raid: Ava plays; the teacher watches her screen ----
