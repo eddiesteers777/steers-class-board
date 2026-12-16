@@ -21,6 +21,7 @@
         "**/*.patch",
         "tools/**",
         "functions/**",
+        "functions-hub/**",
         "connector/**"
       ],
       "redirects": [
@@ -83,6 +84,7 @@
         "**/*.patch",
         "tools/**",
         "functions/**",
+        "functions-hub/**",
         "connector/**"
       ],
       "redirects": [
@@ -115,10 +117,18 @@
       ]
     }
   ],
-  "functions": {
-    "source": "functions",
-    "runtime": "nodejs22"
-  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs22"
+    },
+    {
+      "source": "functions-hub",
+      "codebase": "hub",
+      "runtime": "nodejs22"
+    }
+  ],
   "firestore": {
     "rules": "firestore.rules"
   },

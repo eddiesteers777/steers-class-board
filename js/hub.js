@@ -1,0 +1,252 @@
+/* ==========================================
+   Anchor Board — Student hub (hub.html#<period link>). Eddie, Dec 15 2026: "one code on schoology that is specific
+   for each period. They could select there name and then type in their code (the first time they do it I want them
+   to set it though)".
+
+   One link per period, posted on Schoology (or scanned from the board). A student taps their name, types their own
+   4-number code (the first time they make it, typed twice) and sees every open assignment they are on, newest test
+   included, with how far they got. Tapping one opens it on do.html already as them (one tap: "I'm Ava R."); a quiz or
+   test still asks for the code on the board (Dec 11 rule). This Chromebook stays signed in for 30 days ("Not you?"
+   signs it out).
+
+   No Firebase on this page: it talks to one server function (functions-hub/, "hub") with plain fetch. The server
+   checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
+========================================== */
+import { firebaseConfig } from "./firebaseConfig.js?v=1";
+import * as H from "./hubWords.js?v=1";
+
+const FN = H.HUB_FN(firebaseConfig.projectId);
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
+const ICON = {
+    back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
+    del: '<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/>',
+    lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M9 7h7M9 11h5"/>',
+    board: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    sync: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+};
+const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
+
+const link = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim();
+const KEY = "anchorboard-hub:" + link;
+const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || "null"); return r && typeof r.s === "string" ? r : null; } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: sign in each visit */ } },
+    drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
+
+const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", busy: false, items: [], tab: "todo", at: 0, err: "" };
+
+/** One request to the server. Throws { code, message }; code "net" when it can't be reached. */
+async function call(data) {
+    let r;
+    try { r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) }); }
+    catch (e) { throw { code: "net", message: "Can't reach Anchor Board. Check the wifi and try again." }; }
+    let j = null; try { j = await r.json(); } catch (e) { j = null; }
+    if (j && j.error) throw { code: String(j.error.status || "").toLowerCase(), message: j.error.message || "Something went wrong." };
+    if (!r.ok || !j || !("result" in j)) throw { code: "net", message: "Can't reach Anchor Board right now. Try again in a minute." };
+    return j.result;
+}
+
+/* ---------- drawing ---------- */
+function draw() {
+    const main = $("main"); main.replaceChildren();
+    const me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
+    if (S.step === "home") { me.append(el("b", null, S.nm), btn("hb-notme", "Not you?", signOut)); }
+    const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
+    main.append(card);
+}
+const titleLine = () => [S.per ? S.per + " period" : "", className(S.cls)].filter(Boolean).join(" · ");
+function className(c) { return { "7th": "7th Grade Math", "8th": "8th Grade Math", "8th-acc": "8th Grade Accelerated" }[c] || (c ? c + " Math" : ""); }
+
+function badCard() {
+    const c = el("section", "pcard hb-card");
+    c.append(el("h1", null, "This link isn't complete"), el("p", "plead", "Open the link again from Schoology, or scan the code on the board."));
+    return c;
+}
+function loadCard() {
+    const c = el("section", "pcard hb-card hb-load"); c.setAttribute("aria-busy", "true");
+    c.append(el("div", "hb-spin"), el("p", "plead", "Loading…"));
+    return c;
+}
+function errCard() {
+    const c = el("section", "pcard hb-card");
+    c.append(el("h1", null, "Couldn't load"), el("p", "plead", S.err || "Something went wrong."), btn("pbtn go", "Try again", start));
+    return c;
+}
+
+function namesCard() {
+    const c = el("section", "pcard wide hb-card");
+    c.append(el("p", "hb-kick", titleLine()), el("h1", null, "Tap your name"));
+    const g = el("div", "pnames hb-names");
+    S.names.forEach((nm) => g.append(btn("pname", nm, () => pickName(nm))));
+    if (!S.names.length) c.append(el("p", "plead", "Your teacher hasn't added a class list yet."));
+    c.append(g, msgLine());
+    return c;
+}
+async function pickName(nm) {
+    if (S.busy) return; S.busy = true; S.nm = nm; S.msg = ""; S.typed = ""; S.first = ""; S.lockMsg = "";
+    try {
+        const r = await call({ op: "who", k: link, nm });
+        S.mode = r.state === "new" ? "new" : r.state === "locked" ? "locked" : "code"; S.lockMsg = r.msg || "";
+        S.step = "code";
+    } catch (e) { S.msg = e.message; if (e.code === "not-found") await loadNames(); }
+    S.busy = false; draw();
+}
+
+function codeCard() {
+    const c = el("section", "pcard hb-card hb-codecard");
+    const back = btn("hb-back", null, () => { S.step = "names"; S.msg = ""; S.typed = ""; S.first = ""; draw(); });
+    back.append(svg("back"), el("span", null, "Not " + S.nm + "?"));
+    c.append(back);
+    if (S.mode === "locked") {
+        const ic = el("div", "hb-lockic"); ic.append(svg("lock"));
+        c.append(ic, el("h1", null, S.nm), el("p", "plead hb-lockmsg", S.lockMsg));
+        return c;
+    }
+    const making = S.mode === "new", again = making && S.first;
+    c.append(el("p", "hb-kick", making ? (again ? "Step 2 of 2" : "First time · Step 1 of 2") : titleLine()));
+    c.append(el("h1", null, making ? (again ? "Type your code again" : "Make your code") : "Hi, " + H.firstName(S.nm)));
+    c.append(el("p", "plead", making ? (again ? "The same 4 numbers, so we know you've got it." : "Pick 4 numbers you'll remember. Not 1234 or 0000. Don't share it.") : "Type your 4-number code."));
+    const slots = el("div", "hb-slots" + (S.shake ? " shake" : "")); slots.setAttribute("aria-label", S.typed.length + " of 4 numbers typed"); slots.setAttribute("role", "status");
+    for (let i = 0; i < 4; i++) slots.append(el("i", i < S.typed.length ? "on" : ""));
+    c.append(slots, msgLine());
+    const pad = el("div", "hb-keys");
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9"].forEach((d) => pad.append(key(d)));
+    const del = btn("hb-key hb-del", null, () => typeKey("del")); del.append(svg("del")); del.setAttribute("aria-label", "Delete");
+    pad.append(el("span"), key("0"), del);
+    c.append(pad);
+    if (!making) c.append(el("p", "hb-help", "Forgot it? Ask your teacher to reset it."));
+    S.shake = false;
+    return c;
+}
+const key = (d) => { const b = btn("hb-key", d, () => typeKey(d)); b.disabled = S.busy; return b; };
+function typeKey(k) {
+    if (S.step !== "code" || S.mode === "locked" || S.busy) return;
+    if (k === "del") S.typed = S.typed.slice(0, -1);
+    else if (S.typed.length < 4) S.typed += k;
+    S.msg = "";
+    draw();
+    if (S.typed.length === 4) setTimeout(sendCode, 120);
+}
+async function sendCode() {
+    const code = S.typed; if (code.length !== 4 || S.busy) return;
+    if (S.mode === "new" && !S.first) {
+        if (H.weakCode(code)) { S.msg = "That one is too easy to guess. Pick 4 numbers that aren't in a row or all the same."; S.typed = ""; S.shake = true; draw(); return; }
+        S.first = code; S.typed = ""; draw(); return;
+    }
+    if (S.mode === "new" && S.first !== code) { S.msg = "Those didn't match. Make your code again."; S.first = ""; S.typed = ""; S.shake = true; draw(); return; }
+    S.busy = true; draw();
+    try {
+        const r = await call(Object.assign({ op: "enter", k: link, nm: S.nm, code }, S.mode === "new" ? { again: S.first } : {}));
+        S.busy = false;
+        if (r.s) { saved.set({ s: r.s, nm: r.nm, at: Date.now() }); S.uid = r.uid; S.cls = r.cls; S.per = r.per; S.typed = ""; S.first = ""; S.made = !!r.made; await loadWork(); return; }
+        if (r.need === "new") { S.mode = "new"; S.first = ""; S.typed = ""; S.msg = "Make your code first."; }
+        else if (r.locked) { S.mode = "locked"; S.lockMsg = r.locked; }
+        else if (r.bad === "weak") { S.first = ""; S.typed = ""; S.msg = "That one is too easy to guess. Pick another."; S.shake = true; }
+        else if (r.bad === "match") { S.first = ""; S.typed = ""; S.msg = "Those didn't match. Make your code again."; S.shake = true; }
+        else if (r.bad === "wrong") { S.typed = ""; S.msg = "That code isn't right. " + r.left + (r.left === 1 ? " try" : " tries") + " left before a short lock."; S.shake = true; }
+    } catch (e) { S.busy = false; S.typed = ""; S.msg = e.message; if (e.code === "not-found") { await loadNames(); S.step = "names"; } }
+    draw();
+}
+function msgLine() { const p = el("p", "pnote err hb-msg", S.msg || ""); p.setAttribute("role", "alert"); return p; }
+
+/* ---------- home: my work ---------- */
+function homeCard() {
+    const wrap = el("div", "hb-home");
+    const hero = el("section", "hb-hero");
+    hero.append(el("p", "hb-kick", titleLine()), el("h1", null, "Hi, " + H.firstName(S.nm)), el("p", "hb-count", H.countWords(S.items)));
+    if (S.made) hero.append(el("p", "hb-made", "Your code is set. Use it every time you sign in."));
+    const sync = btn("hb-sync", null, () => loadWork(true)); sync.append(svg("sync"), el("span", null, "Refresh")); sync.title = "Check for new assignments";
+    hero.append(sync);
+    wrap.append(hero);
+
+    const todo = S.items.filter((x) => x.st !== "done"), done = S.items.filter((x) => x.st === "done");
+    const tabs = el("div", "hb-tabs"); tabs.setAttribute("role", "tablist");
+    [["todo", "To do", todo.length], ["done", "Done", done.length]].forEach(([k, label, n]) => {
+        const b = btn("hb-tab", null, () => { S.tab = k; draw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.tab === k));
+        b.append(el("span", null, label), el("b", null, String(n))); tabs.append(b);
+    });
+    wrap.append(tabs);
+    const list = el("section", "hb-list"), rows = S.tab === "done" ? done : todo;
+    if (!rows.length) {
+        const e = el("div", "hb-empty"), ic = el("div", "hb-emptyic"); ic.append(svg("check"));
+        e.append(ic, el("b", null, S.tab === "done" ? "Nothing turned in yet" : "All caught up"), el("span", null, S.tab === "done" ? "Finished work shows here." : "New assignments and tests show up here as soon as they're assigned."));
+        list.append(e);
+    } else rows.forEach((it) => list.append(itemCard(it)));
+    wrap.append(list);
+
+    if (S.uid && S.cls) {
+        const a = el("a", "hb-class"); a.href = "class.html?t=" + encodeURIComponent(S.uid) + "&c=" + encodeURIComponent(S.cls);
+        const ic = el("span", "hb-classic"); ic.append(svg("book"));
+        const t = el("span", "hb-classt"); t.append(el("b", null, "This week in class"), el("span", null, "Lessons, notes, videos, papers and practice"));
+        a.append(ic, t, svg("go")); wrap.append(a);
+    }
+    wrap.append(el("p", "hb-foot", "Signed in on this Chromebook for 30 days. Tap Not you? at the top to sign out."));
+    return wrap;
+}
+function itemCard(it) {
+    const s = H.statusWords(it), due = H.dueWords(it.due), c = el("article", "hb-item t-" + it.type + " s-" + s.tone + (due.late && it.st !== "done" ? " late" : ""));
+    const top = el("div", "hb-itop");
+    top.append(el("span", "hb-chip", it.ty));
+    if (due.text) top.append(el("span", "hb-due" + (due.late && it.st !== "done" ? " late" : due.soon ? " soon" : ""), due.text));
+    c.append(top, el("h2", null, it.t));
+    const row = el("div", "hb-irow"), st = el("span", "hb-st " + s.tone, s.text);
+    row.append(st);
+    if (s.bar != null) { const bar = el("span", "hb-bar"), fill = el("i"); fill.style.width = Math.round(s.bar * 100) + "%"; bar.append(fill); row.append(bar); }
+    c.append(row);
+    if (H.needsBoardCode(it)) { const n = el("p", "hb-note"); n.append(svg("board"), el("span", null, "You'll type the code from the board to start.")); c.append(n); }
+    const go = btn("pbtn " + (s.tone === "done" ? "ghost" : "go") + " hb-open", s.btn, () => openIt(it));
+    c.append(go);
+    return c;
+}
+function openIt(it) {
+    // do.html's one-tap start (Dec 11): it remembers the last name picked on this Chromebook
+    try { localStorage.setItem("anchorboard-do-me", JSON.stringify({ per: S.per, nm: S.nm.slice(0, 24) })); } catch (e) { /* ok: they pick their name there */ }
+    location.href = "do.html?c=" + encodeURIComponent(it.code);
+}
+
+/* ---------- loading ---------- */
+async function loadNames() {
+    const r = await call({ op: "names", k: link });
+    S.names = r.names || []; S.per = r.per; S.cls = r.cls; S.uid = r.uid;
+}
+async function loadWork(shown) {
+    const sv = saved.get(); if (!sv) { S.step = "names"; draw(); return; }
+    if (shown) { const b = document.querySelector(".hb-sync"); if (b) b.classList.add("spin"); }
+    try {
+        const r = await call({ op: "work", s: sv.s });
+        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], at: Date.now(), err: "" });
+    } catch (e) {
+        if (e.code === "unauthenticated") { saved.drop(); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
+        else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
+    }
+    draw();
+}
+async function signOut() {
+    const sv = saved.get(); saved.drop();
+    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false }); draw();
+    if (sv) call({ op: "out", s: sv.s }).catch(() => {});
+    try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
+    draw();
+}
+async function start() {
+    if (!H.okLink(link)) { S.step = "bad"; draw(); return; }
+    S.step = "load"; draw();
+    if (saved.get()) { await loadWork(); return; }
+    try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
+    draw();
+}
+
+document.addEventListener("keydown", (e) => {
+    if (S.step !== "code" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); typeKey(e.key); }
+    else if (e.key === "Backspace") { e.preventDefault(); typeKey("del"); }
+});
+// coming back from an assignment: the list catches up (at most every 30 seconds)
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.step === "home" && Date.now() - S.at > 30e3) loadWork(); });
+window.addEventListener("pageshow", (e) => { if (e.persisted && S.step === "home") loadWork(); });
+window.addEventListener("hashchange", () => location.reload());
+start();
