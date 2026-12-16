@@ -8,12 +8,24 @@
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
-                             setAt, lastAt, resetAt }. Nothing else about the student.
+                             setAt, lastAt, resetAt }, and how they made their page look: st (core.js cleanStyle, or
+                             null), stAt. Nothing else about the student.
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
    Read only: teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed),
    teacher/{uid}/rosters/all (names), teacher/{uid}/asg/index (the list), asg/{code} (the assignment's
    public doc), asg/{code}/p (each student's entry, found by period and name), asg/{code}/r/{entry} (a released score).
+
+   Requests ({ op, ... }):
+     Student's page (no sign-in; a session from enter):
+       names {k}                   -> { per, cls, uid, names }
+       who   {k, nm}               -> { state: "new" | "code" | "locked", msg? }
+       enter {k, nm, code, again?} -> { s, nm, per, cls, uid, made } or { need } / { bad, left? } / { locked }
+       work  {s}                   -> { nm, per, cls, uid, items, me, style }   style: their saved look or null
+       style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
+       out   {s}                   -> { ok: 1 }
+     Teacher's Student codes page (teacher Google sign-in, on the early access list):
+       tLinks {pers}, tNew {per, cls}, tKids {per}, tReset {per, nm}, tWork {per, nm}
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
@@ -151,7 +163,14 @@ export function makeHub(store, opts = {}) {
             const { x, k } = await sessionOf(d.s), t = now();
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
             const [items, me] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null)]);
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me };
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st) };
+        },
+        async style(d) {
+            const { x } = await sessionOf(d.s);
+            const st = d.style === null ? null : K.cleanStyle(d.style);
+            if (d.style !== null && !st) no("invalid-argument", "That look couldn't be saved. Try again.");
+            await store.merge("hubKids/" + x.kid, { st, stAt: now() });
+            return { ok: true, style: st };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
@@ -195,7 +214,7 @@ export function makeHub(store, opts = {}) {
             if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
             if (!(await namesOf(uid, d.per)).includes(d.nm)) no("not-found", "That name isn't on the roster.");
             const t = now();
-            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t }, out: 1 }));
+            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0 }, out: 1 }));   // a new code keeps their page look
             return { ok: 1 };
         },
         async tWork(d, auth) {

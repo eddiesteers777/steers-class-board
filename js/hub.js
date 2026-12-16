@@ -18,6 +18,7 @@
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=1";
 import * as Me from "./hubMe.js?v=1";
+import * as Hs from "./hubStyle.js?v=1";
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -31,6 +32,7 @@ const ICON = {
     book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M9 7h7M9 11h5"/>',
     board: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13z"/><path d="M7.5 14.5c-2 0-3.5 1.6-3.5 3.6 0 1.3-.7 2.2-2 2.4 1 .9 2.4 1.5 4 1.5 2.6 0 4.6-2 4.6-4.6z"/>',
     sync: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
 };
 const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
@@ -42,11 +44,14 @@ document.documentElement.setAttribute("data-sky", SKIES[new Date().getDay()]);
 
 const link = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim();
 const KEY = "anchorboard-hub:" + link;
+const STYLE_KEY = "anchorboard-hub-style:" + link;
+const myStyle = { get() { try { return JSON.parse(localStorage.getItem(STYLE_KEY) || "null"); } catch (e) { return null; } },
+    set(v) { try { if (v) localStorage.setItem(STYLE_KEY, JSON.stringify(v)); else localStorage.removeItem(STYLE_KEY); } catch (e) { /* ok */ } } };
 const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || "null"); return r && typeof r.s === "string" ? r : null; } catch (e) { return null; } },
     set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: sign in each visit */ } },
     drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
 
-const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null };
+const S = { step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. */
 async function call(data) {
@@ -175,8 +180,13 @@ function homeCard() {
     }
     if (S.made) words.append(el("p", "hb-made", "Your code is set. Use it every time you sign in."));
     const sync = btn("hb-sync", null, () => loadWork(true)); sync.append(svg("sync"), el("span", null, "Refresh")); sync.title = "Check for new work and stats";
-    words.append(sync);
-    hero.append(words, heroChar());
+    const tools = el("div", "hb-herobtns");
+    const mine = btn("hb-mine", null, openStudio); mine.append(svg("brush"), el("span", null, "Make it yours")); mine.title = "Colors, backgrounds, effects and stickers";
+    tools.append(sync, mine); words.append(tools);
+    const layer = el("div", "hs-layer" + (S.pv && S.pv.opts.edit ? " editing" : ""));
+    const look = S.pv ? S.pv.style : Hs.cleanLocal(S.style);
+    Hs.drawStickers(layer, look.stk, S.pv ? S.pv.opts : {});
+    hero.append(layer, words, heroChar());
     wrap.append(hero);
 
     const views = el("div", "hb-views"); views.setAttribute("role", "tablist"); views.setAttribute("aria-label", "Show");
@@ -204,6 +214,23 @@ function homeCard() {
 
     return finishHome(wrap);
 }
+/* ---------- Make it yours (js/hubStyle.js) ---------- */
+function openStudio() {
+    if (S.studio) return;
+    S.studio = Hs.openStudio({
+        style: S.style,
+        preview(style, opts) { S.pv = { style, opts }; if (S.step === "home") draw(); },
+        async save(style) {
+            const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
+            const r = await call({ op: "style", s: sv.s, style });
+            if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };   // someone else signed in meanwhile
+            S.style = r.style || null; myStyle.set(S.style); return S.style;
+        },
+        onClose() { S.studio = null; S.pv = null; Hs.applyStyle(S.style); if (S.step === "home") draw(); },
+    });
+}
+function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studio) Hs.applyStyle(S.style); }
+
 /** The character, made once per sign-in (and again only when their look changes), so it keeps moving between taps. */
 function heroChar() {
     const lk = (S.me && S.me.lk) || "";
@@ -252,15 +279,17 @@ async function loadWork(shown) {
     try {
         const r = await call({ op: "work", s: sv.s });
         Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, at: Date.now(), err: "" });
+        setStyle(r.style);
     } catch (e) {
-        if (e.code === "unauthenticated") { saved.drop(); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
+        if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
     }
     draw();
 }
 async function signOut() {
     const sv = saved.get(); saved.drop();
-    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null }); draw();
+    if (S.studio) S.studio.close(false, true);
+    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null }); setStyle(null); draw();
     if (sv) call({ op: "out", s: sv.s }).catch(() => {});
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
     draw();
@@ -268,7 +297,7 @@ async function signOut() {
 async function start() {
     if (!H.okLink(link)) { S.step = "bad"; draw(); return; }
     S.step = "load"; draw();
-    if (saved.get()) { await loadWork(); return; }
+    if (saved.get()) { Hs.applyStyle(myStyle.get()); await loadWork(); return; }
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
     draw();
 }

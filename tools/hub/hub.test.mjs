@@ -155,4 +155,69 @@ await fails(hub({ op: "work", s: "short" }), "unauthenticated");
 await fails(hub({ op: "drop" }), "invalid-argument"); await fails(hub({ op: "constructor" }), "invalid-argument"); await fails(hub(null), "invalid-argument");
 ok("Not you? signs that Chromebook out; a sign-in lasts 30 days; unknown requests are refused");
 
+/* ---------- her page's look ---------- */
+const L1st = L3.links["1st"];
+const sA = (await hub({ op: "enter", k: L1st, nm: "Ava R.", code: "2468", again: "2468" })).s;
+const sC = (await hub({ op: "enter", k: L1st, nm: "Cara D.", code: "8642" })).s;
+assert.ok(sA && sC);
+assert.equal((await hub({ op: "work", s: sA })).style, null);
+const look = { v: 1, pre: "space", th: "ocean", bg: "ph-lake", fx: "snow", fxn: 3, card: "glass", acc: "sky",
+    stk: [{ t: "e", v: "🚀", x: 12.34, y: 80, s: 1.25, r: 10.6 }, { t: "m", v: "π", x: 50, y: 50, s: 1, r: 0 }, { t: "w", v: "Level up", x: 70, y: 20, s: 2, r: -5 }] };
+const SA = await hub({ op: "style", s: sA, style: look });
+assert.deepEqual(SA, { ok: true, style: { v: 1, pre: "space", th: "ocean", bg: "ph-lake", fx: "snow", fxn: 3, card: "glass", acc: "sky",
+    stk: [{ t: "e", v: "🚀", x: 12.3, y: 80, s: 1.3, r: 11 }, { t: "m", v: "π", x: 50, y: 50, s: 1, r: 0 }, { t: "w", v: "Level up", x: 70, y: 20, s: 2, r: -5 }] } });
+const kA = store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ava R."));
+assert.deepEqual(kA.st, SA.style); assert.equal(kA.stAt, clock); assert.ok(kA.h && kA.s && kA.nm === "Ava R.");
+const WA = await hub({ op: "work", s: sA });
+assert.deepEqual(WA.style, SA.style); assert.equal(WA.me.xp, 340); assert.deepEqual(WA.items.map((x) => x.code), ["111111", "222222"]);
+ok("she saves how her page looks (on her own code doc, nothing else changed) and her work comes back with it");
+
+const junk = await hub({ op: "style", s: sA, style: { v: 9, pre: "<b>", th: "Navy Blue", bg: "my-x", fx: "x".repeat(40), fxn: 7, card: "gold", acc: "red", extra: "drop me",
+    stk: [{ t: "w", v: "You stink" }, { t: "e", v: "<script>alert(1)</script>" }, { t: "e", v: "a\u0007" }, { t: "e", v: "" }, { t: "e", v: "x".repeat(25) }, { t: "z", v: "★" }, "nope",
+        { t: "m", v: "x²", x: -20, y: 400, s: 9, r: -100 }, { t: "e", v: "⭐", x: NaN, y: Infinity, s: "big", r: 44.6 },
+        ...Array.from({ length: 20 }, (_, i) => ({ t: "e", v: "🔥", x: i, y: i, s: 1, r: 0 }))] } });
+const J = junk.style;
+assert.deepEqual([J.v, J.pre, J.th, J.bg, J.fx, J.fxn, J.card, J.acc], [1, "", "navy", "", "none", 2, "white", "amber"]);
+assert.equal(J.extra, undefined); assert.equal(J.stk.length, 12);
+assert.deepEqual(J.stk[0], { t: "m", v: "x²", x: 0, y: 100, s: 2.5, r: -45 });
+assert.deepEqual(J.stk[1], { t: "e", v: "⭐", x: 50, y: 50, s: 1, r: 45 });
+assert.ok(J.stk.slice(2).every((k) => k.v === "🔥"));
+assert.ok(!JSON.stringify(J).match(/script|stink|my-x/));
+assert.equal(K.cleanStyle({ bg: "pd-3" }).bg, "pd-3"); assert.equal(K.cleanStyle({ bg: "my-photo" }).bg, "");
+[null, undefined, "x", 5, [], [1]].forEach((v) => assert.equal(K.cleanStyle(v), null));
+const big = K.cleanStyle({ pre: "a".repeat(32), th: "b".repeat(32), bg: "ph-" + "c".repeat(29), fx: "d".repeat(32), stk: Array.from({ length: 12 }, () => ({ t: "e", v: "👩‍👩‍👧‍👦".repeat(3), x: 33.3, y: 66.6, s: 1.1, r: -45 })) });
+assert.equal(big.stk.length, 12); assert.ok(Buffer.byteLength(JSON.stringify(big)) < 2500, String(Buffer.byteLength(JSON.stringify(big))));
+assert.ok(Buffer.byteLength(JSON.stringify(J)) < 2500);
+ok("junk is cleaned: bad ids blanked, her teacher's own pictures refused, unknown words and tags dropped, 12 stickers at most, numbers kept in range, under 2,500 bytes");
+
+await fails(hub({ op: "style", s: sA, style: "pink" }), "invalid-argument");
+await fails(hub({ op: "style", s: sA, style: [1] }), "invalid-argument");
+await fails(hub({ op: "style", s: "short", style: look }), "unauthenticated");
+await fails(hub({ op: "style", s: "a".repeat(40), style: look }), "unauthenticated");
+const sOut = (await hub({ op: "enter", k: L1st, nm: "Ben L.", code: "1357" })).s;
+await hub({ op: "out", s: sOut });
+await fails(hub({ op: "style", s: sOut, style: look }), "unauthenticated");
+assert.equal(store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ben L.")).st ?? null, null);
+ok("a style needs a real sign-in and an object; a signed-out Chromebook can't save one");
+
+await hub({ op: "style", s: sA, style: look });
+const WC = await hub({ op: "work", s: sC });
+assert.equal(WC.style, null); assert.equal(WC.nm, "Cara D.");
+assert.equal(store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Cara D.")).st ?? null, null);
+await hub({ op: "style", s: sC, style: { th: "forest" } });
+assert.equal((await hub({ op: "work", s: sC })).style.th, "forest");
+assert.equal((await hub({ op: "work", s: sA })).style.th, "ocean");
+ok("Cara never gets Ava's look, and her own look doesn't touch Ava's");
+
+assert.deepEqual(await hub({ op: "style", s: sA, style: null }), { ok: true, style: null });
+assert.equal((await hub({ op: "work", s: sA })).style, null);
+assert.ok(store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ava R.")).h);
+ok("style null clears her look and keeps her code");
+
+// a teacher reset gives Cara a new code but keeps her page look
+await hub({ op: "tReset", per: "1st", nm: "Cara D." }, teacher);
+const cDoc = store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Cara D."));
+assert.equal(cDoc.st.th, "forest"); assert.ok(!cDoc.h);
+ok("a teacher reset clears the code but keeps the kid's look");
+
 console.log("1.." + n);
