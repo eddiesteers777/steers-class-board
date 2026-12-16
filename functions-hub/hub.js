@@ -208,15 +208,15 @@ export function makeHub(store, opts = {}) {
            profiles document (kids[their key].xp and .ar only). core.js arcadeApply caps the XP per day. */
         async arcade(d) {
             const { x } = await sessionOf(d.s);
-            const runs = K.cleanRuns(d.runs);
-            if (!runs.length) no("invalid-argument", "Nothing to save.");
+            const runs = K.cleanRuns(d.runs), blitz = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
+            if (!runs.length && !blitz.length) no("invalid-argument", "Nothing to save.");
             if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { ok: true, xp: 0, off: true };   // the teacher turned the Arcade off for this period: the rounds count for nothing
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
             if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
             const out = await store.tx(path, (cur) => {
                 const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
                 const kid = was && typeof was === "object" ? was : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
-                const r = K.arcadeApply(kid, runs, day, d.id);
+                const r = K.arcadeApply(kid, runs, day, d.id, blitz);
                 if (r.again) return { data: null, out: { xp: 0, kid } };
                 kids[key] = r.kid;
                 return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid } };

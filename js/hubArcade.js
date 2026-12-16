@@ -15,14 +15,20 @@
    the first name from the roster, the place, the score and (all classes) the period. The teacher can turn the
    all-classes board off on Students > Codes; a period with the Arcade off has no boards.
 
+   Fact Blitz (Dec 16, Eddie: merge it into the Arcade, "store those inside of the Student Hub" so runs don't pile up on
+   the assignments page): a third cabinet, js/hubBlitz.js. A finished one-minute run waits here with the rounds and goes
+   in the same one save (blitz). The server scores it from its log and adds it to the student's Fact Blitz record (fl),
+   the one the teacher's Fact Blitz page uses. 1 XP per right answer inside the same 60 a day. No assignment is made.
+
    makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
-   ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep) -> { xp, me }, saved(r),
+   ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
 ========================================== */
 import * as A from "./arcadeCore.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
-import { meFacts } from "./hubMe.js?v=2";
+import { meFacts } from "./hubMe.js?v=3";
+import { makeBlitz, shortName } from "./hubBlitz.js?v=1";   // Dec 16: Fact Blitz as an Arcade game
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -52,6 +58,7 @@ const GAMES = [
     { g: "bridge", t: "Balance Bridge", tag: "Equations", d: "Find the x that keeps both sides even, plank by plank.", unit: "Plank" },
 ];
 const ART = {
+    blitz: '<svg viewBox="0 0 200 110" aria-hidden="true"><circle cx="150" cy="55" r="34" fill="none" stroke="rgba(185,211,238,.25)" stroke-width="8"/><path d="M150 21a34 34 0 0 1 32 45" fill="none" stroke="#F2B33D" stroke-width="8" stroke-linecap="round"/><path d="M150 55V33M150 55l12 8" stroke="#B9D3EE" stroke-width="4" stroke-linecap="round"/><rect x="14" y="22" width="88" height="32" rx="8" fill="#B9D3EE"/><text x="58" y="44" font-size="17" font-weight="800" text-anchor="middle" fill="#081B45" font-family="sans-serif">7 × 8</text><rect x="14" y="62" width="88" height="32" rx="8" fill="#F2B33D"/><text x="58" y="84" font-size="17" font-weight="800" text-anchor="middle" fill="#3A2A00" font-family="sans-serif">√81</text></svg>',
     golf: '<svg viewBox="0 0 200 110" aria-hidden="true"><defs><pattern id="arg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(185,211,238,.18)"/></pattern></defs><rect width="200" height="110" fill="url(#arg)"/><path d="M20 95 168 26" stroke="#F2B33D" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/><circle cx="20" cy="95" r="7" fill="#fff"/><path d="M168 30v-26l18 7-18 7" fill="#F2B33D" stroke="#F2B33D" stroke-width="2" stroke-linejoin="round"/><ellipse cx="168" cy="30" rx="10" ry="3.5" fill="#030a1c"/></svg>',
     bridge: '<svg viewBox="0 0 200 110" aria-hidden="true"><path d="M10 84h70M120 84h70" stroke="#B9D3EE" stroke-width="5" stroke-linecap="round"/><path d="M80 84h40" stroke="#F2B33D" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 4"/><path d="M100 70V36" stroke="#7FAEDD" stroke-width="3"/><path d="M92 72h16l-8-10z" fill="#7FAEDD"/><path d="M58 36h84" stroke="#B9D3EE" stroke-width="4" stroke-linecap="round"/><rect x="46" y="12" width="48" height="24" rx="6" fill="#F2B33D"/><text x="70" y="29" font-size="14" font-weight="800" text-anchor="middle" fill="#3A2A00" font-family="sans-serif">2x+3</text><rect x="112" y="12" width="36" height="24" rx="6" fill="#B9D3EE"/><text x="130" y="29" font-size="14" font-weight="800" text-anchor="middle" fill="#081B45" font-family="sans-serif">11</text><path d="M10 84v20M190 84v20" stroke="#7FAEDD" stroke-width="4"/></svg>',
 };
@@ -59,35 +66,41 @@ const ART = {
 export function makeArcade(ctx) {
     const PEND = ctx.key;
     let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false;
-    function cleanPend(p) { return p && Array.isArray(p.runs) ? { runs: p.runs.slice(-20), id: typeof p.id === "string" ? p.id : "" } : { runs: [], id: "" }; }
+    function cleanPend(p) {
+        const fb = p && Array.isArray(p.fb) ? p.fb.filter((x) => x && typeof x.set === "string" && Array.isArray(x.lg)).slice(-6) : [];
+        return p && Array.isArray(p.runs) ? { runs: p.runs.slice(-20), id: typeof p.id === "string" ? p.id : "", fb } : { runs: [], id: "", fb };
+    }
     const keep = () => ls.set(PEND, pend);
 
     /* ---------- what is saved, what is waiting ---------- */
     const ar = () => { const a = (ctx.me() || {}).ar; return a && typeof a === "object" ? a : { d: "", dx: 0, g: {} }; };
     const dayLeft = () => { const a = ar(); return Math.max(0, A.DAY_CAP - (a.d === today() ? +a.dx || 0 : 0)); };
-    function pendingXp() { return Math.min(dayLeft(), pend.runs.reduce((s, r) => s + r.r * A.XP_RIGHT, 0)); }
+    function pendingXp() { return Math.min(dayLeft(), pend.runs.reduce((s, r) => s + r.r * A.XP_RIGHT, 0) + pend.fb.reduce((s, r) => s + (+r.r || 0), 0)); }
+    const waiting = () => pend.runs.length + pend.fb.length;
     function best(g) {
         const s = (ar().g || {})[g] || {}, out = { b: +s.b || 0, hi: +s.hi || 0, n: +s.n || 0 };
         pend.runs.filter((r) => r.g === g).forEach((r) => { out.b = Math.max(out.b, r.st); out.hi = Math.max(out.hi, r.hi); out.n++; });
         return out;
     }
-    const worthSaving = () => pend.runs.length && (pendingXp() > 0 || GAMES.some(({ g }) => { const s = (ar().g || {})[g] || {}; return pend.runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0))); }));
+    const worthSaving = () => pend.fb.length || pend.runs.length && (pendingXp() > 0 || GAMES.some(({ g }) => { const s = (ar().g || {})[g] || {}; return pend.runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0))); }));
 
     /** Sends everything kept, once. keep: the page is closing (fetch keepalive; the answer may never come). */
     async function flush(keepalive) {
-        if (busy || !pend.runs.length) return;
-        if (!worthSaving()) { pend = { runs: [], id: "" }; keep(); return; }   // nothing would change: no save
+        if (busy || !waiting()) return;
+        if (!worthSaving()) { pend = { runs: [], id: "", fb: [] }; keep(); return; }   // nothing would change: no save
         if (!pend.id) { pend.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); keep(); }   // the server skips a batch it already has
-        const runs = pend.runs.slice(), id = pend.id;
+        const runs = pend.runs.slice(), fb = pend.fb.slice(), id = pend.id;
         busy = true; state = "saving"; if (!keepalive) ctx.redraw();
         try {
-            const r = await ctx.save(runs, id, !!keepalive);
-            pend = { runs: pend.runs.slice(runs.length), id: "" }; keep();
+            const r = await ctx.save(runs, id, !!keepalive, fb);
+            pend = { runs: pend.runs.slice(runs.length), id: "", fb: pend.fb.slice(fb.length) }; keep();
             state = "saved"; busy = false;
             B.at = 0;   // their new XP: the board reads again next time the lobby shows
             ctx.saved(r);
         } catch (e) { busy = false; state = "fail"; if (!keepalive) ctx.redraw(); }
     }
+    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpLeft: () => dayLeft() - pendingXp(), pending: () => pend.fb,
+        add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; } });
     function addRun(run) { if (run && run.n) { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); keep(); state = ""; } }
 
     /* ---------- the lobby ---------- */
@@ -117,14 +130,26 @@ export function makeArcade(ctx) {
             const play = btn("ar-play", null, () => startGame(x.g)); play.append(icon("play"), el("span", null, "Play"));
             foot.append(bl, play); c.append(art, t, foot); cabs.append(c);
         });
+        cabs.append(blitzCab());
         box.append(cabs);
         if (ctx.board) box.append(boardBox());
         return box;
     }
 
+    /* Fact Blitz's cabinet: one-minute fact runs (js/hubBlitz.js) */
+    function blitzCab() {
+        const c = el("article", "ar-cab ar-cabfb"), art = el("div", "ar-art"); art.innerHTML = ART.blitz;
+        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Facts"), el("h3", null, "Fact Blitz"), el("p", null, "One minute. How many facts can you get right?"));
+        const fl = (ctx.me() || {}).fl || {}, sets = Object.keys(fl).concat(pend.fb.map((r) => r.set)), top = sets.map((k) => [k, blitz.bestOf(k)]).sort((a, b) => b[1] - a[1])[0];
+        const foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
+        bl.append(icon("star"), el("span", null, top && top[1] ? "Best: " + Math.round(top[1] * 10) / 10 + " a min, " + shortName(top[0]) : "New"));
+        const play = btn("ar-play", null, () => blitz.open()); play.append(icon("play"), el("span", null, "Play"));
+        foot.append(bl, play); c.append(art, t, foot); return c;
+    }
+
     /* ---------- the leaderboards ---------- */
     const B = { data: null, at: 0, busy: false, err: "", game: "ar", scope: "mine" };
-    const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed" };
+    const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents" };
     async function loadBoard() {
         if (B.busy || (B.data && Date.now() - B.at < 60e3) || (B.err && Date.now() - B.at < 60e3)) return;
         B.busy = true; B.err = "";
@@ -179,8 +204,8 @@ export function makeArcade(ctx) {
         const xp = pendingXp(), c = el("span", "ar-chip");
         if (state === "saving") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saving…")); }
         else if (state === "fail") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Not saved yet. It tries again when you leave.")); }
-        else if (pend.runs.length && xp) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "+" + xp + " XP saves when you leave the Arcade")); }
-        else if (pend.runs.length) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saves when you leave the Arcade")); }
+        else if (waiting() && xp) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "+" + xp + " XP saves when you leave the Arcade")); }
+        else if (waiting()) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saves when you leave the Arcade")); }
         else { c.classList.add("ok"); c.append(icon("check"), el("span", null, "Saved")); }
         return c;
     }
@@ -404,11 +429,12 @@ export function makeArcade(ctx) {
     });
 
     return {
-        view: () => (G ? gameView() : lobby()),
-        inGame: () => !!G,
+        view: () => (blitz.active() ? blitz.view() : G ? gameView() : lobby()),
+        inGame: () => !!G || blitz.active(),
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
         leave(keepalive) {
+            if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
             if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
         },

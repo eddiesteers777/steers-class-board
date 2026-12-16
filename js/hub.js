@@ -25,12 +25,12 @@
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=1";
-import * as Me from "./hubMe.js?v=2";
+import * as Me from "./hubMe.js?v=3";
 import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=2";   // Dec 16: the Arcade (solo games, one batched save when they leave)
+import { makeArcade } from "./hubArcade.js?v=3";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -318,10 +318,10 @@ function arcade() {
     S.arcade = makeArcade({
         key: "anchorboard-hub-arcade:" + (DEMO ? "demo" : link) + ":" + S.nm, demo: DEMO, cls: S.cls, nm: S.nm,
         me: () => S.me, lk: () => savedLk(),
-        async save(runs, id, keepalive) {
-            if (DEMO) return demoArcade(runs);   // made-up page: nothing leaves this Chromebook
+        async save(runs, id, keepalive, fb) {   // fb: finished Fact Blitz runs (js/hubBlitz.js), sent with the same one save
+            if (DEMO) return demoArcade(runs, fb);   // made-up page: nothing leaves this Chromebook
             const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
-            return call({ op: "arcade", s: sv.s, runs, id }, keepalive);
+            return call({ op: "arcade", s: sv.s, runs, id, blitz: (fb || []).map((x) => ({ set: x.set, id: x.id, lg: x.lg })) }, keepalive);
         },
         saved(r) { if (r && r.me) S.me = r.me; celebrate("Nice playing"); if (S.step === "home") draw(); },
         async board() {   // Dec 16: the leaderboards, read when the Arcade opens (op board; writes nothing)
@@ -334,12 +334,15 @@ function arcade() {
     return S.arcade;
 }
 /** The sample page's pretend save: the same XP rules as the server (functions-hub/core.js arcadeApply). */
-function demoArcade(runs) {
+function demoArcade(runs, fb) {
     const me = Object.assign({ xp: 0 }, S.me || {}), day = new Date().toISOString().slice(0, 10), ar = Object.assign({ d: "", dx: 0, g: {} }, me.ar || {});
+    const fl = Object.assign({}, me.fl || {}); let fbRight = 0;
+    (fb || []).forEach((x) => { const r = Object.assign({ b: 0, n: 0, h: [] }, fl[x.set]); r.b = Math.max(+r.b || 0, x.pm); r.n++; fl[x.set] = r; fbRight += x.r || 0; });
+    me.fl = fl;
     if (ar.d !== day) { ar.d = day; ar.dx = 0; }
     let right = 0; ar.g = Object.assign({}, ar.g);
     runs.forEach((x) => { const g = Object.assign({ b: 0, hi: 0, n: 0, r: 0 }, ar.g[x.g]); g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; ar.g[x.g] = g; right += x.r; });
-    const xp = Math.max(0, Math.min(right * 5, 60 - ar.dx)); ar.dx += xp;
+    const xp = Math.max(0, Math.min(right * 5 + fbRight, 60 - ar.dx)); ar.dx += xp;
     return { ok: true, xp, me: Object.assign(me, { xp: (+me.xp || 0) + xp, ar }) };
 }
 /** Something new since they last looked (a level, a badge, a character piece): one card, once. */

@@ -161,7 +161,7 @@ export function slimKid(k) {
         if (!t || typeof t !== "object") return;
         out.t[String(key).slice(0, 40)] = { l: str(t.l, 60), a: num(t.a), r: num(t.r), h: str(t.h, 20).replace(/[^01]/g, ""), d: num(t.d, 1e4), m: str(t.m, 10) };
     });
-    Object.entries(k.fl && typeof k.fl === "object" ? k.fl : {}).slice(0, 8).forEach(([set, r]) => {
+    Object.entries(k.fl && typeof k.fl === "object" ? k.fl : {}).slice(0, 12).forEach(([set, r]) => {
         if (!r || typeof r !== "object" || !/^[a-z]{2,6}$/.test(set)) return;
         out.fl[set] = { b: num(r.b), n: num(r.n, 1e5), h: (Array.isArray(r.h) ? r.h : []).filter((h) => h && typeof h === "object").slice(-24)
             .map((h) => ({ d: str(h.d, 10), p: num(h.p, 1000), a: num(h.a, 1), c: h.c ? 1 : 0 })) };
@@ -299,7 +299,7 @@ export function boardRows(kids, names, wk, per) {
 }
 /** Fact Blitz boards (Dec 16, Eddie: show the Fact Blitz scores "we already have"): each set's best right per minute,
     the same number the student's own Fact Blitz card shows (fl[set].b, which only goes up). Rows are { nm, pm, per? }. */
-export const BLITZ_SETS = ["mul", "div", "ias", "imd", "int", "mix"];
+export const BLITZ_SETS = ["mul", "div", "ias", "imd", "int", "mix", "sq", "sqr", "cu", "cur", "pct"];
 export function blitzRows(kids, names, set, per) {
     const on = new Set(names || []), out = [];
     Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
@@ -339,19 +339,93 @@ export function cleanRuns(runs) {
         return { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
 }
-/** Add the rounds to a student's record. Returns { kid, xp: added now, ar }. Never takes anything away. */
-export function arcadeApply(kidIn, runs, day, id) {
+/* ---------- Fact Blitz in the Arcade (Dec 16; Eddie: merge Fact Blitz into the Arcade so it doesn't add assignments) ----------
+   A one-minute run on the student's own Chromebook. The page sends the run's log ("<fact>:<typed>:<ms>", the same as the
+   Fact Blitz page); the server scores it here, never trusting a score the page reports, and adds it to the same record the
+   teacher's Fact Blitz page writes (kids[key].fl[set], js/factCore.js addRun), so old scores and new ones are one list.
+   These rules are js/factCore.js's (answerOf, factsOf, scoreRun) for the facts a set can hold; tools/hub/hub.test.mjs
+   checks that both agree on every fact of every set. */
+export const BLITZ = { secs: 60, logMax: 200, runsMax: 6, xpRight: 1, hist: 24 };
+const FACT_RE = /^(-?\d{1,4})([xdpmerf])(-?\d{1,4})$/;
+const gcdOf = (a, b) => (b ? gcdOf(b, a % b) : Math.abs(a));
+export function factAnswer(f) {
+    const m = FACT_RE.exec(String(f || "")); if (!m) return null;
+    const a = +m[1], op = m[2], b = +m[3];
+    if (op === "x") return a * b;
+    if (op === "p") return a + b;
+    if (op === "m") return a - b;
+    if (op === "d") return b !== 0 && a % b === 0 ? a / b : null;
+    if (op === "e") return (b === 2 || b === 3) && a >= 0 ? a ** b : null;
+    if (op === "r") { if (!(b === 2 || b === 3) || a < 0) return null; const x = Math.round(a ** (1 / b)); return x ** b === a ? x : null; }
+    if (op === "f") return b > 0 && a > 0 && a < b && (a * 100) % b === 0 ? (a * 100) / b : null;
+    return null;
+}
+/** Whether a fact belongs to a set (so a run can't be padded with easier facts). Facts go up to 12. */
+export function factInSet(f, set) {
+    const m = FACT_RE.exec(String(f || "")); if (!m || factAnswer(f) == null) return false;
+    const a = +m[1], op = m[2], b = +m[3], A = Math.abs(a), B = Math.abs(b), small = (n) => n >= 2 && n <= 12;
+    const mul = op === "x" && a > 0 && b > 0 && small(a) && small(b);
+    const div = op === "d" && a > 0 && b > 0 && small(b) && small(a / b);
+    const ias = (op === "p" || op === "m") && a && b && A <= 12 && B <= 12 && (a < 0 || b < 0);
+    const imd = (op === "x" && (a < 0 || b < 0) && small(A) && small(B)) || (op === "d" && (a < 0 || b < 0) && small(B) && small(A / B));
+    if (set === "mul") return mul;
+    if (set === "div") return div;
+    if (set === "ias") return !!ias;
+    if (set === "imd") return imd;
+    if (set === "int") return !!ias || imd;
+    if (set === "mix") return mul || div || !!ias || imd;
+    if (set === "sq") return op === "e" && b === 2 && a >= 1 && a <= 15;
+    if (set === "sqr") return op === "r" && b === 2 && factAnswer(f) >= 1 && factAnswer(f) <= 15;
+    if (set === "cu") return op === "e" && b === 3 && a >= 1 && a <= 10;
+    if (set === "cur") return op === "r" && b === 3 && factAnswer(f) >= 1 && factAnswer(f) <= 10;
+    if (set === "pct") return op === "f" && [2, 4, 5, 10, 20, 25].includes(b) && gcdOf(a, b) === 1;
+    return false;
+}
+/** The runs as sent: known set, a run id, a log of facts from that set. */
+export function cleanBlitz(runs) {
+    return (Array.isArray(runs) ? runs : []).slice(0, BLITZ.runsMax).filter((x) => x && typeof x === "object" && BLITZ_SETS.includes(x.set) && okBatch(x.id)).map((x) => ({
+        set: x.set, id: x.id, lg: (Array.isArray(x.lg) ? x.lg : []).slice(0, BLITZ.logMax).map((v) => String(v).slice(0, 24)) }));
+}
+/** Score a run from its log, as js/factCore.js scoreRun does for a one-minute run. */
+export function scoreBlitz(run) {
+    const items = run.lg.map((v) => {
+        const p = v.split(":"); if (p.length !== 3 || !factInSet(p[0], run.set)) return null;
+        const y = p[1].replace(/[−–—]/g, "-"), ms = Math.max(0, Math.min(99999, Math.round(+p[2] || 0)));
+        return { ok: /^-?\d+$/.test(y) && +y === factAnswer(p[0]), ms };
+    });
+    if (items.some((x) => !x)) return { ok: false, n: 0, r: 0, pm: 0, acc: 0 };
+    const n = items.length, r = items.filter((x) => x.ok).length, total = items.reduce((t, x) => t + x.ms, 0);
+    const fits = total <= BLITZ.secs * 1000 + 3000 && items.every((x) => x.ms >= 150 || !x.ok);
+    return { ok: fits && n > 0, n, r, pm: Math.round((r / (BLITZ.secs / 60)) * 10) / 10, acc: n ? Math.round((r / n) * 100) / 100 : 0 };
+}
+/** Add the rounds (and Fact Blitz runs) to a student's record. Returns { kid, xp: added now, ar, fb: { set: pm } }. Never takes anything away. */
+export function arcadeApply(kidIn, runs, day, id, blitz) {
     const kid = Object.assign({}, kidIn), ar = cleanAr(kid.ar);
     if (okBatch(id) && kidIn && kidIn.ar && kidIn.ar.lb === id) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
     if (ar.d !== day) { ar.d = day; ar.dx = 0; }
     const wk = weekOf(day); if (ar.wk !== wk) { ar.wk = wk; ar.wx = 0; }
     if (okBatch(id)) ar.lb = id;
-    let right = 0;
+    let right = 0, fbRight = 0;
     runs.forEach((x) => {
         const g = ar.g[x.g] || (ar.g[x.g] = { b: 0, hi: 0, n: 0, r: 0 });
         g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r; right += x.r;
     });
-    const xp = Math.max(0, Math.min(right * ARCADE.xpRight, ARCADE.dayCap - ar.dx));
+    const fb = {};
+    if (blitz && blitz.length) {
+        const fl = JSON.parse(JSON.stringify(kid.fl && typeof kid.fl === "object" ? kid.fl : {}));
+        blitz.forEach((x) => {
+            const sc = scoreBlitz(x); if (!sc.ok) return;
+            const rec = fl[x.set] && typeof fl[x.set] === "object" ? fl[x.set] : (fl[x.set] = { b: 0, n: 0, h: [] });
+            rec.h = (Array.isArray(rec.h) ? rec.h : []).filter((h) => h && typeof h === "object" && !Array.isArray(h));
+            const hid = "a" + x.id; if (rec.h.some((h) => h.i === hid)) return;
+            rec.h.push({ i: hid, d: day, p: sc.pm, a: sc.acc, c: 0, s: BLITZ.secs });
+            rec.h.sort((a, b) => String(a.d).localeCompare(String(b.d))); rec.h = rec.h.slice(-BLITZ.hist);
+            rec.n = (+rec.n || 0) + 1; rec.b = Math.max(+rec.b || 0, sc.pm);
+            fb[x.set] = Math.max(fb[x.set] || 0, sc.pm); fbRight += sc.r;
+        });
+        kid.fl = fl;
+    }
+    const xp = Math.max(0, Math.min(right * ARCADE.xpRight + fbRight * BLITZ.xpRight, ARCADE.dayCap - ar.dx));
     ar.dx += xp; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
-    return { kid, xp, ar };
+    return { kid, xp, ar, fb };
 }

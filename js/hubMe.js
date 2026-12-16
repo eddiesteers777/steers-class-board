@@ -10,7 +10,7 @@
    js/buddy.js (the character, drawn and brought to life).
 ========================================== */
 import * as PC from "./profileCore.js?v=2";
-import * as F from "./factCore.js?v=1";
+import * as F from "./factCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

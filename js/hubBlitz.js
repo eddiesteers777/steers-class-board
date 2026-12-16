@@ -1,0 +1,203 @@
+/* ==========================================
+   Anchor Board — Student hub, Fact Blitz in the Arcade (Dec 16 2026). Eddie: "the arcade, I want those two to be
+   merged ... store those inside of the Student Hub ... so that they don't bog down the assignment page. And kids can do
+   it ... whenever they're on the board". Plus new quick-recall sets: perfect squares, square roots, perfect cubes, cube
+   roots, fractions as percents (js/factCore.js SETS).
+
+   A one-minute run on the student's own Chromebook, the same facts and answer check as the Fact Blitz page
+   (js/factCore.js deck, answerLen, isRight, logItem). The answer checks itself once it is long enough. Nothing is saved
+   during a run: the finished run's log goes into the Arcade's waiting list (js/hubArcade.js) and is sent with the
+   Arcade's one save when the student leaves the Arcade. The server scores it from the log (functions-hub/core.js
+   scoreBlitz) and adds it to the same Fact Blitz record the teacher's Fact Blitz page writes, so a student's old scores
+   and new ones are one list, their My stats card and the leaderboards show it, and no assignment is made.
+   1 XP for each right answer, inside the Arcade's 60 a day.
+
+   makeBlitz(ctx) -> { view(), active(), stop() }
+   ctx: { me(), lk(), redraw(), add(run), xpLeft(), pending() -> [{ set, pm }] }
+========================================== */
+import * as F from "./factCore.js?v=2";
+import * as Buddy from "./buddy.js?v=2";
+import * as Cel from "./hubCelebrate.js?v=1";
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
+const NS = "http://www.w3.org/2000/svg";
+const ICON = {
+    back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    del: '<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/>',
+    on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+    off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>',
+};
+const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
+const minus = (n) => String(n).replace("-", "−");
+
+export const SECS = 60;
+export const GROUPS = [
+    ["Multiply and divide", ["mul", "div"]],
+    ["Integers", ["ias", "imd", "int"]],
+    ["Squares, cubes and roots", ["sq", "sqr", "cu", "cur"]],
+    ["Percents", ["pct"]],
+    ["Everything", ["mix"]],
+];
+const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all four", mix: "Mixed", sq: "Perfect squares", sqr: "Square roots", cu: "Perfect cubes", cur: "Cube roots", pct: "Fractions as percents" };
+export const shortName = (k) => SHORT[k] || F.setName(k);
+
+export function makeBlitz(ctx) {
+    let B = null, raf = 0;
+    const one = (x) => Math.round(x * 10) / 10;
+    function bestOf(set) {
+        const rec = ((ctx.me() || {}).fl || {})[set];
+        return Math.max(rec ? +rec.b || 0 : 0, ...ctx.pending().filter((r) => r.set === set).map((r) => r.pm), 0);
+    }
+
+    /* ---------- a run ---------- */
+    function start(set) {
+        const seed = (Date.now() % 2147483646) || 7;
+        B = { step: "run", tok: seed, set, deck: F.deck(set, 12, seed, 200), i: 0, lg: [], typed: "", streak: 0, top: 0, right: 0, t0: 0, shown: 0, flash: null, count: 3 };
+        Cel.play("tap"); ctx.redraw(); countdown();
+    }
+    function countdown() {
+        const tok = B.tok, tick = () => {
+            if (!B || B.step !== "run" || B.tok !== tok) return;
+            if (B.count > 1) { B.count--; Cel.play("tap"); ctx.redraw(); setTimeout(tick, 700); return; }
+            B.count = 0; B.t0 = performance.now(); B.shown = B.t0; ctx.redraw(); loop();
+        };
+        setTimeout(tick, 700);
+    }
+    function loop() {
+        cancelAnimationFrame(raf);
+        const step = () => {
+            if (!B || B.step !== "run" || !B.t0) return;
+            const left = Math.max(0, SECS - (performance.now() - B.t0) / 1000);
+            const c = document.querySelector(".fbz-clock b"), bar = document.querySelector(".fbz-time i");
+            if (c) c.textContent = String(Math.ceil(left)); if (bar) bar.style.width = (left / SECS) * 100 + "%";
+            if (left <= 0) { finish(); return; }
+            raf = requestAnimationFrame(step);
+        };
+        raf = requestAnimationFrame(step);
+    }
+    const fact = () => B.deck[B.i % B.deck.length];
+    function type(k) {
+        if (!B || B.step !== "run" || !B.t0 || B.flash) return;
+        let v = B.typed;
+        if (k === "del") v = v.slice(0, -1);
+        else if (k === "±") v = v.startsWith("-") ? v.slice(1) : "-" + v;
+        else if (v.replace("-", "").length < 5) v += k;
+        B.typed = v;
+        const f = fact(), need = F.answerLen(f);
+        if (k !== "del" && k !== "±" && v.length >= need) return check();
+        ctx.redraw();
+    }
+    function check() {
+        const f = fact(), now = performance.now(), ms = now - B.shown, ok = F.isRight(f, B.typed);
+        B.lg.push(F.logItem(f, B.typed, ms));
+        if (ok) { B.right++; B.streak++; B.top = Math.max(B.top, B.streak); Cel.play(B.streak % 5 === 0 ? "in" : "tap"); next(); }
+        else { B.streak = 0; Cel.play("miss"); B.flash = { f, a: F.answerOf(f) }; ctx.redraw(); const tok = B.tok; setTimeout(() => { if (B && B.step === "run" && B.tok === tok) { B.flash = null; next(); } }, 700); }
+    }
+    function next() { B.i++; B.typed = ""; B.shown = performance.now(); ctx.redraw(); }
+    function finish(early) {
+        cancelAnimationFrame(raf);
+        if (!B || B.step !== "run") return;
+        const sc = F.scoreRun({ s: SECS, b: SECS, lg: B.lg }), was = bestOf(B.set), pm = one(sc.pm);
+        const xp = Math.max(0, Math.min(sc.r, ctx.xpLeft()));
+        if (sc.n) ctx.add({ set: B.set, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), lg: B.lg.slice(0, 200), pm, r: sc.r });
+        B = { step: "over", early: !!early, set: B.set, sc, pm, xp, best: sc.r > 0 && pm > was, was, top: B.top };
+        Cel.play("win"); ctx.redraw();
+        setTimeout(() => { const h = document.querySelector(".fbz-over"); if (h && B && B.best) Cel.confetti(h, 90); }, 50);
+    }
+    function stop() { cancelAnimationFrame(raf); if (B && B.step === "run" && B.t0 && B.lg.length) finish(true); B = null; }
+
+    /* ---------- the screens ---------- */
+    function bar(sub) {
+        const b = el("div", "ar-gbar");
+        const back = btn("ar-gx", null, () => {
+            if (B && B.step === "run" && B.t0 && B.lg.length) { finish(true); return; }   // stopped early: what they answered still counts
+            cancelAnimationFrame(raf); B = B && B.step !== "pick" ? { step: "pick" } : null; ctx.redraw();
+        });
+        back.append(icon("back"), el("span", null, B && B.step !== "pick" ? "Fact Blitz" : "Arcade")); back.setAttribute("aria-label", B && B.step !== "pick" ? "Back to Fact Blitz" : "Back to the Arcade");
+        const tt = el("div", "ar-gtitle"); tt.append(el("b", null, B && B.set && B.step !== "pick" ? shortName(B.set) : "Fact Blitz"), el("span", null, sub));
+        const snd = btn("ar-gsnd", null, () => { Cel.setSound(!Cel.soundOn()); Cel.play("tap"); ctx.redraw(); });
+        snd.append(icon(Cel.soundOn() ? "on" : "off")); snd.setAttribute("aria-label", Cel.soundOn() ? "Sound on. Tap to turn it off" : "Sound off. Tap to turn it on");
+        b.append(back, tt, snd); return b;
+    }
+    function pick() {
+        const box = el("section", "ar-game fbz");
+        box.append(bar("One minute. Type the answer and it checks itself."));
+        const wrap = el("div", "fbz-pick");
+        GROUPS.forEach(([title, sets]) => {
+            const g = el("div", "fbz-group"); g.append(el("h3", null, title));
+            const row = el("div", "fbz-sets");
+            sets.forEach((k) => {
+                const s = F.SETS.find((x) => x[0] === k); if (!s) return;
+                const b = btn("fbz-set", null, () => start(k)), best = bestOf(k);
+                b.append(el("span", "fbz-sym" + (s[2].replace(/\s/g, "").length > 2 ? " long" : ""), s[2]), el("b", null, shortName(k)), el("small", null, best ? "Best " + one(best) + " a min" : "New"));
+                b.setAttribute("aria-label", shortName(k) + (best ? ", best " + one(best) + " right a minute" : "") + ". Start a one-minute run");
+                row.append(b);
+            });
+            g.append(row); wrap.append(g);
+        });
+        box.append(wrap);
+        return box;
+    }
+    function run() {
+        const box = el("section", "ar-game fbz");
+        box.append(bar(B.t0 ? "Right on the first try: " + B.right : "Get ready"));
+        const main = el("div", "ar-gmain fbz-run"), card = el("div", "fbz-card");
+        const top = el("div", "fbz-top"), clk = el("div", "fbz-clock"); clk.append(el("b", null, String(SECS)), el("span", null, "seconds"));
+        const st = el("div", "fbz-streak"); st.append(icon("bolt"), el("b", null, String(B.streak)), el("span", null, "in a row"));
+        top.append(clk, st);
+        const tm = el("div", "fbz-time"), ti = el("i"); tm.append(ti);
+        card.append(top, tm);
+        if (!B.t0) { const c = el("div", "fbz-count", String(B.count)); c.setAttribute("aria-live", "assertive"); card.append(c); main.append(card); box.append(main); return box; }
+        const f = fact(), q = el("div", "fbz-q" + (B.flash ? " miss" : ""));
+        q.append(el("span", "fbz-f", F.showFact(f)));
+        const ans = el("span", "fbz-a", B.flash ? minus(B.flash.a) : B.typed === "" ? "?" : minus(B.typed));
+        q.append(el("span", "fbz-eq", "="), ans);
+        if (/f/.test(f)) q.classList.add("pct");
+        card.append(q, el("p", "fbz-hint", B.flash ? "The answer is " + minus(B.flash.a) + ". Next one!" : "Type it. It checks itself."));
+        const side = el("div", "ar-side fbz-side"), pad = el("div", "ar-keys");
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "del"].forEach((k) => {
+            const b = btn("ar-key", k === "del" ? null : k === "±" ? "−/+" : k, () => type(k));
+            if (k === "del") { b.append(icon("del")); b.setAttribute("aria-label", "Delete"); }
+            if (k === "±") b.setAttribute("aria-label", "Make it negative or positive");
+            pad.append(b);
+        });
+        const buddy = el("div", "fbz-buddy"); buddy.innerHTML = Buddy.svg(ctx.lk(), { size: 110 });
+        side.append(pad, buddy);
+        main.append(card, side); box.append(main);
+        return box;
+    }
+    function over() {
+        const box = el("section", "ar-game fbz");
+        box.append(bar("Run done"));
+        const sc = B.sc, c = el("div", "ar-over fbz-over"), ch = el("div", "ar-overchar");
+        ch.innerHTML = Buddy.svg(ctx.lk(), { size: 160 }); setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: B && B.best ? "dance" : "cheer" }); }, 30);
+        const t = el("div", "ar-overt");
+        t.append(el("p", "hb-kick", B.best ? (B.was ? "New best" : "First score") : "Run done"), el("h2", null, B.early ? sc.r + " right before you stopped" : sc.r + " right in one minute"));
+        const facts = el("div", "ar-facts");
+        [["A minute", String(B.pm)], ["Right", Math.round(sc.acc * 100) + "%"], ["XP", "+" + B.xp]].forEach(([k, v]) => { const f = el("div", "ar-fact"); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
+        t.append(facts, el("p", "ar-overnote", sc.n ? (B.best && B.was ? "Your best was " + one(B.was) + " a minute. " : "") + "It saves when you leave the Arcade." : "No answers that time. Try again!"));
+        const b = el("div", "ar-overbtns"), set = B.set;
+        b.append(btn("pbtn ghost", "Pick facts", () => { B = { step: "pick" }; ctx.redraw(); }), btn("pbtn go", "Play again", () => start(set)));
+        t.append(b); c.append(ch, t); box.append(c);
+        return box;
+    }
+
+    document.addEventListener("keydown", (ev) => {
+        if (!B || B.step !== "run" || !B.t0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); type(ev.key); }
+        else if (ev.key === "-") { ev.preventDefault(); type("±"); }
+        else if (ev.key === "Backspace") { ev.preventDefault(); type("del"); }
+    });
+
+    return {
+        open() { B = { step: "pick" }; ctx.redraw(); },
+        view: () => (!B ? null : B.step === "pick" ? pick() : B.step === "run" ? run() : over()),
+        active: () => !!B,
+        running: () => !!(B && B.step === "run"),
+        stop,
+        bestOf,
+    };
+}

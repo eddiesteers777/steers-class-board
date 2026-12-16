@@ -412,4 +412,38 @@ for (let i = 0; i < 300; i++) {
 }
 ok("every Slope Golf hole and Balance Bridge equation the Arcade makes has the answer it says");
 
+// ---- Dec 16: Fact Blitz in the Arcade (scored by the server from the log; saved into the same fl record) ----
+import * as F from "../../js/factCore.js";
+for (const [set] of F.SETS) {
+    assert.ok(K.BLITZ_SETS.includes(set), set);
+    for (const f of F.factsOf(set, 12)) { assert.equal(K.factAnswer(f), F.answerOf(f), f); assert.ok(K.factInSet(f, set), set + " " + f); }
+}
+assert.ok(!K.factInSet("1e2", "mul") && !K.factInSet("2x2", "sq") && !K.factInSet("1x1", "mul") && !K.factInSet("3f6", "pct") && !K.factInSet("50f100", "pct"));
+clock += 864e5;
+const fbLog = (facts, ms = 1500, wrong = 0) => facts.map((f, i) => F.logItem(f, i < wrong ? "0" : String(F.answerOf(f)), ms));
+const sqFacts = F.factsOf("sq", 12).slice(1, 13);   // 12 facts, 2² to 13²
+const before = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"].fl || {}));
+const b1 = await hub({ op: "arcade", s: sA, id: "batchfb1", runs: [], blitz: [{ set: "sq", id: "runfb0001", lg: fbLog(sqFacts, 1500, 2) }] });
+assert.equal(b1.xp, 10);   // 10 right × 1 XP
+let avaF = store.docs.get(profPath).kids["ava-r"];
+assert.deepEqual(avaF.fl.sq.h.map((h) => [h.p, h.a, h.c, h.s]), [[10, 0.83, 0, 60]]); assert.equal(avaF.fl.sq.b, 10); assert.equal(avaF.fl.sq.n, 1);
+assert.deepEqual(avaF.fl.mul, before.mul);   // old Fact Blitz scores are kept as they were
+assert.equal(b1.me.fl.sq.b, 10);
+// the same run again (a retry) adds nothing; a forged log is dropped; facts from another set are dropped; too fast is dropped
+await hub({ op: "arcade", s: sA, id: "batchfb2", runs: [], blitz: [{ set: "sq", id: "runfb0001", lg: fbLog(sqFacts) }] });
+assert.equal(store.docs.get(profPath).kids["ava-r"].fl.sq.n, 1);
+const b3 = await hub({ op: "arcade", s: sA, id: "batchfb3", runs: [], blitz: [
+    { set: "sq", id: "runfb0002", lg: fbLog(sqFacts, 9000) },          // 108 s of answers in a 60 s run
+    { set: "sq", id: "runfb0003", lg: fbLog(["2x2", "3x3"]) },        // not squares facts
+    { set: "sq", id: "runfb0004", lg: fbLog(sqFacts, 50) },           // faster than anyone types
+    { set: "zz", id: "runfb0005", lg: fbLog(sqFacts) }] });
+assert.equal(b3.xp, 0); assert.equal(store.docs.get(profPath).kids["ava-r"].fl.sq.n, 1);
+// a better run raises the best; XP still stops at 60 a day across both kinds of game
+const fb40 = []; for (let i = 0; i < 40; i++) fb40.push(sqFacts[i % 12]);
+const b4 = await hub({ op: "arcade", s: sA, id: "batchfb4", runs: [run("golf", 9, 9, 9, 9)], blitz: [{ set: "sq", id: "runfb0006", lg: fbLog(fb40, 1400) }] });
+avaF = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaF.fl.sq.b, 40); assert.equal(avaF.fl.sq.n, 2); assert.equal(b4.xp, 50); assert.equal(avaF.ar.dx, 60);
+await fails(hub({ op: "arcade", s: sA, id: "batchfb5", runs: [], blitz: [] }), "invalid-argument");
+ok("Fact Blitz in the Arcade: every set's facts check the same on the server, runs are scored from their log, saved into the same Fact Blitz record (old scores kept), counted once, forged runs dropped, XP inside the 60 a day");
+
 console.log("1.." + n);

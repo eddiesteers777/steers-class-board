@@ -22,6 +22,12 @@ export const SETS = [
     ["imd", "Integers: multiply and divide", "× ÷"],
     ["int", "Integers: all four", "+ − × ÷"],
     ["mix", "Mixed: all of it", "×  ÷  ±"],
+    // Dec 16 (Eddie: "a Fact Blitz on perfect squares, a Fact Blitz on perfect cubes ... stuff that can be done very quickly")
+    ["sq", "Perfect squares", "x²"],
+    ["sqr", "Square roots", "√"],
+    ["cu", "Perfect cubes", "x³"],
+    ["cur", "Cube roots", "∛"],
+    ["pct", "Fractions as percents", "%"],
 ];
 export const setName = (k) => (SETS.find((s) => s[0] === k) || SETS[0])[1];
 export const isSet = (k) => SETS.some((s) => s[0] === k);
@@ -32,7 +38,10 @@ export const MAX_RUNS = 30, MAX_LOG = 400;
 
 /* ---------- facts ---------- */
 const OPS = { x: "×", d: "÷", p: "+", m: "−" };
-const FACT = /^(-?\d+)([xdpm])(-?\d+)$/;
+// Dec 16: e = power ("7e2" is 7², "4e3" is 4³), r = root ("49r2" is √49, "64r3" is ∛64), f = fraction as a percent ("3f4" is 3/4 = 75%).
+const FACT = /^(-?\d+)([xdpmerf])(-?\d+)$/;
+export const PCT_DENS = [2, 4, 5, 10, 20, 25];
+const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 /** "7x8" -> { a: 7, op: "x", b: 8 } or null. */
 export function parseFact(f) { const m = FACT.exec(String(f || "")); return m ? { a: +m[1], op: m[2], b: +m[3] } : null; }
 export const makeFact = (a, op, b) => a + op + b;
@@ -43,12 +52,18 @@ export function answerOf(f) {
     if (p.op === "p") return p.a + p.b;
     if (p.op === "m") return p.a - p.b;
     if (p.op === "d") return p.b !== 0 && p.a % p.b === 0 ? p.a / p.b : null;
+    if (p.op === "e") return (p.b === 2 || p.b === 3) && p.a >= 0 ? p.a ** p.b : null;
+    if (p.op === "r") { if (!(p.b === 2 || p.b === 3) || p.a < 0) return null; const x = Math.round(p.a ** (1 / p.b)); return x ** p.b === p.a ? x : null; }
+    if (p.op === "f") return p.b > 0 && p.a > 0 && p.a < p.b && (p.a * 100) % p.b === 0 ? (p.a * 100) / p.b : null;
     return null;
 }
 const neg = (n) => (n < 0 ? "−" + -n : String(n));
 /** How a fact reads on screen: "7 × 8", "−56 ÷ 7", "4 − (−6)". A negative second number gets parentheses. */
 export function showFact(f) {
     const p = typeof f === "string" ? parseFact(f) : f; if (!p) return "";
+    if (p.op === "e") return p.a + (p.b === 3 ? "³" : "²");
+    if (p.op === "r") return (p.b === 3 ? "∛" : "√") + p.a;
+    if (p.op === "f") return p.a + "/" + p.b + " = ?%";
     return neg(p.a) + " " + OPS[p.op] + " " + (p.b < 0 ? "(" + neg(p.b) + ")" : String(p.b));
 }
 
@@ -68,6 +83,13 @@ export function factsOf(set, top = 12) {
         [[-a, b], [a, -b], [-a, -b]].forEach(([x, y]) => out.push(makeFact(x, "x", y)));
         [[-a * b, a], [a * b, -a], [-a * b, -a]].forEach(([x, y]) => out.push(makeFact(x, "d", y)));
     }));
+    const pw = (b, hi) => { for (let a = 1; a <= hi; a++) out.push(makeFact(a, "e", b)); };
+    const rt = (b, hi) => { for (let a = 1; a <= hi; a++) out.push(makeFact(a ** b, "r", b)); };
+    if (set === "sq") { pw(2, T === 10 ? 12 : 15); return out; }
+    if (set === "sqr") { rt(2, T === 10 ? 12 : 15); return out; }
+    if (set === "cu") { pw(3, T === 10 ? 6 : 10); return out; }
+    if (set === "cur") { rt(3, T === 10 ? 6 : 10); return out; }
+    if (set === "pct") { PCT_DENS.forEach((d) => { for (let n = 1; n < d; n++) if (gcd(n, d) === 1) out.push(makeFact(n, "f", d)); }); return out; }
     if (set === "mul") mul(); else if (set === "div") div(); else if (set === "ias") ias(); else if (set === "imd") imd();
     else if (set === "int") { ias(); imd(); }
     else { mul(); div(); ias(); imd(); }
