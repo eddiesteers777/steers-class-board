@@ -35,6 +35,11 @@ const ICON = {
 };
 const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 
+// The backdrop (Eddie, Dec 16 2026: "more dynamic, like the public site, but not too busy"): the public site's
+// landscape photos under a navy veil, a new one each school day, with its slow rings and glows (css/hub.css .hb-sky).
+const SKIES = ["sky-milky", "mtn-dusk", "mtn-lake", "sky-aurora", "sky-peaks", "mtn-snow", "sky-galaxy"];
+document.documentElement.setAttribute("data-sky", SKIES[new Date().getDay()]);
+
 const link = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim();
 const KEY = "anchorboard-hub:" + link;
 const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || "null"); return r && typeof r.s === "string" ? r : null; } catch (e) { return null; } },

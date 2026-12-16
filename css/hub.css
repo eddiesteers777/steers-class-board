@@ -1,6 +1,30 @@
 /* Student hub (hub.html, js/hub.js). Built on css/play.css (colours, header, cards, buttons, names).
    Amber = do this next, green = done, red = past due, sky = not started. */
 html{background:#081B45}
+
+/* backdrop: photo under a navy veil, big faint rings turning slowly, two soft glows drifting (transform/opacity only) */
+body.hub{background:transparent}
+.hb-sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#081B45}
+.hb-ph{position:absolute;inset:-3%;background:linear-gradient(180deg,rgba(8,27,69,.62),rgba(8,27,69,.78) 55%,rgba(8,27,69,.9)),var(--sky-s) center/cover no-repeat;animation:hbdrift 60s ease-in-out infinite alternate;opacity:0;transition:opacity 1.2s ease}
+html[data-sky] .hb-ph{opacity:1}
+@media (min-width:900px){.hb-ph{background-image:linear-gradient(180deg,rgba(8,27,69,.62),rgba(8,27,69,.78) 55%,rgba(8,27,69,.9)),var(--sky-l)}}
+html[data-sky="sky-milky"]{--sky-s:url(../site/img/bg/sky-milky-s.jpg);--sky-l:url(../site/img/bg/sky-milky.jpg)}
+html[data-sky="mtn-dusk"]{--sky-s:url(../site/img/bg/mtn-dusk-s.jpg);--sky-l:url(../site/img/bg/mtn-dusk.jpg)}
+html[data-sky="mtn-lake"]{--sky-s:url(../site/img/bg/mtn-lake-s.jpg);--sky-l:url(../site/img/bg/mtn-lake.jpg)}
+html[data-sky="sky-aurora"]{--sky-s:url(../site/img/bg/sky-aurora-s.jpg);--sky-l:url(../site/img/bg/sky-aurora.jpg)}
+html[data-sky="sky-peaks"]{--sky-s:url(../site/img/bg/sky-peaks-s.jpg);--sky-l:url(../site/img/bg/sky-peaks.jpg)}
+html[data-sky="mtn-snow"]{--sky-s:url(../site/img/bg/mtn-snow-s.jpg);--sky-l:url(../site/img/bg/mtn-snow.jpg)}
+html[data-sky="sky-galaxy"]{--sky-s:url(../site/img/bg/sky-galaxy-s.jpg);--sky-l:url(../site/img/bg/sky-galaxy.jpg)}
+@keyframes hbdrift{from{transform:scale(1.02) translate(0,0)}to{transform:scale(1.06) translate(-1.2%,-.8%)}}
+.hb-rings{position:absolute;right:-26vmax;top:-24vmax;width:78vmax;height:78vmax;opacity:.9;animation:hbturn 140s linear infinite}
+.hb-rings circle{fill:none;stroke:rgba(127,174,221,.1)}
+.hb-rings .hb-arc{stroke:rgba(242,179,61,.28);stroke-linecap:round;animation:hbarc 2.4s cubic-bezier(.2,.7,.2,1) both .3s}
+@keyframes hbturn{to{transform:rotate(360deg)}}
+@keyframes hbarc{from{stroke-dasharray:0 1}}
+.hb-glow{position:absolute;width:52vmax;height:52vmax;border-radius:50%}
+.hb-glow.a{left:-18vmax;bottom:-22vmax;background:radial-gradient(circle,rgba(242,179,61,.16),transparent 65%);animation:hbfloat 34s ease-in-out infinite alternate}
+.hb-glow.b{left:35%;top:-20vmax;background:radial-gradient(circle,rgba(127,174,221,.16),transparent 65%);animation:hbfloat 46s ease-in-out infinite alternate-reverse}
+@keyframes hbfloat{from{transform:translate(0,0)}to{transform:translate(8vmax,-6vmax)}}
 .hb-main{padding-top:4px}
 .hb-card{max-width:540px}
 .hb-card.wide{max-width:860px}
@@ -225,4 +249,4 @@ html{background:#081B45}
   .me-grid{grid-template-columns:1fr}
 }
 @media (max-width:400px){ .me-badgegrid{grid-template-columns:repeat(2,1fr)} .me-bestgrid{grid-template-columns:1fr} }
-@media (prefers-reduced-motion:reduce){.hb-slots.shake,.hb-spin,.hb-sync.spin svg,.me-glow,.me{animation:none}}
+@media (prefers-reduced-motion:reduce){.hb-slots.shake,.hb-spin,.hb-sync.spin svg,.me-glow,.me,.hb-ph,.hb-rings,.hb-arc,.hb-glow{animation:none}}
