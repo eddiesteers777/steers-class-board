@@ -135,4 +135,18 @@ export function roundResult(g, holes) {
     return { g, n: holes.length, r, st, hi: holes.filter((h) => h.ok).length };
 }
 /** XP the page shows for a round before it is saved (the server caps it per day). */
-export const XP_RIGHT = 5, DAY_CAP = 60;
+export const XP_RIGHT = 5, DAY_CAP = 60, SLOW_CAP = 1000;
+/** Same rules as functions-hub/core.js arcadeXp. Dec 17 2026 (Eddie picked "Keep earning, slower after 60"): XP for a batch of Arcade right answers. Up to 60 XP a day
+    at the full rate (5 a game right, 1 a Fact Blitz right); after that every right answer still earns 1 XP, up to a
+    safety limit of 1,000 a day so a faked result stays small. full/slow: XP already earned today at each rate.
+    Returns { xp, full, slow }: XP now, and how much of it is full rate and slow rate. */
+export function arcadeXp(gameRights, blitzRights, full, slow) {
+    let left = Math.max(0, DAY_CAP - (+full || 0)), f = 0;
+    const slowLeft = Math.max(0, SLOW_CAP - (+slow || 0)), g = Math.max(0, Math.floor(+gameRights || 0)), b = Math.max(0, Math.floor(+blitzRights || 0));
+    const g5 = Math.min(g, Math.floor(left / XP_RIGHT)); f += g5 * XP_RIGHT; left -= g5 * XP_RIGHT;
+    let rest = g - g5; if (rest > 0 && left > 0) { f += left; left = 0; rest--; }
+    const b1 = Math.min(b, left); f += b1; left -= b1;
+    const s = Math.min(slowLeft, rest + (b - b1));
+    return { xp: f + s, full: f, slow: s };
+}
+

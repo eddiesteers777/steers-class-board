@@ -7,7 +7,7 @@
    call when they leave the Arcade (another tab, the page hidden, Not you?): op arcade in functions-hub. That is about
    one to three saves per student a day, all on their own record (kids[their key].xp and .ar). Nothing is sent when it
    would change nothing (no right answers left to earn XP today and no new best). Right answers on the first try earn
-   XP (5 each, 60 a day at most, checked again by the server); XP opens character pieces. No coins, no clocks.
+   XP (5 each up to 60 a day, then 1 each; checked again by the server); XP opens character pieces. No coins, no clocks.
 
    Leaderboards (Dec 16, Eddie: one "for everyone" across the teacher's classes and one "for just that class period"):
    read once when the Arcade opens (op board, writes nothing), again at most once a minute. Two kinds: Arcade XP this
@@ -18,7 +18,7 @@
    Fact Blitz (Dec 16, Eddie: merge it into the Arcade, "store those inside of the Student Hub" so runs don't pile up on
    the assignments page): a third cabinet, js/hubBlitz.js. A finished one-minute run waits here with the rounds and goes
    in the same one save (blitz). The server scores it from its log and adds it to the student's Fact Blitz record (fl),
-   the one the teacher's Fact Blitz page uses. 1 XP per right answer inside the same 60 a day. No assignment is made.
+   the one the teacher's Fact Blitz page uses. 1 XP per right answer, before and after the 60. No assignment is made.
 
    Fact Blitz of the day (Dec 16, Eddie on a call): the set the teacher picked for this class on the week plan shows first
    in the lobby, with its goal and how many tries count. The leaderboard opens on Today (that set, best counted try today,
@@ -30,11 +30,11 @@
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
 ========================================== */
-import * as A from "./arcadeCore.js?v=1";
+import * as A from "./arcadeCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=5";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=6";   // Dec 16: Fact Blitz as an Arcade game
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -89,8 +89,14 @@ export function makeArcade(ctx) {
 
     /* ---------- what is saved, what is waiting ---------- */
     const ar = () => { const a = (ctx.me() || {}).ar; return a && typeof a === "object" ? a : { d: "", dx: 0, g: {} }; };
-    const dayLeft = () => { const a = ar(); return Math.max(0, A.DAY_CAP - (a.d === today() ? +a.dx || 0 : 0)); };
-    function pendingXp() { return Math.min(dayLeft(), pend.runs.reduce((s, r) => s + r.r * A.XP_RIGHT, 0) + pend.fb.reduce((s, r) => s + (+r.r || 0), 0)); }
+    const usedToday = () => { const a = ar(), on = a.d === today(); return { full: on ? +a.dx || 0 : 0, slow: on ? +a.ds || 0 : 0 }; };
+    const dayLeft = () => Math.max(0, A.DAY_CAP - usedToday().full);   // full-rate XP left today (Dec 17: after it, 1 XP a right answer)
+    /** XP for right answers on top of what is saved today (Dec 17: full rate up to 60, then 1 a right answer). */
+    const xpFor = (gameRights, blitzRights) => { const u = usedToday(); return A.arcadeXp(gameRights, blitzRights, u.full, u.slow); };
+    const pendRights = () => [pend.runs.reduce((s, r) => s + (+r.r || 0), 0), pend.fb.reduce((s, r) => s + (+r.r || 0), 0)];
+    function pendingXp() { const [g, b] = pendRights(); return xpFor(g, b).xp; }
+    /** Full-rate XP still left today once what is waiting saves. */
+    const fullLeft = () => { const [g, b] = pendRights(); return Math.max(0, dayLeft() - xpFor(g, b).full); };
     const waiting = () => pend.runs.length + pend.fb.length;
     function best(g) {
         const s = (ar().g || {})[g] || {}, out = { b: +s.b || 0, hi: +s.hi || 0, n: +s.n || 0 };
@@ -116,7 +122,7 @@ export function makeArcade(ctx) {
             ctx.saved(r);
         } catch (e) { busy = false; state = "fail"; if (!keepalive) ctx.redraw(); }
     }
-    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpLeft: () => dayLeft() - pendingXp(), pending: () => pend.fb,
+    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g, b + r).xp - xpFor(g, b).xp; }, pending: () => pend.fb,
         add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; },
         daily, dailyDone: () => flush(false) });
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
@@ -203,13 +209,13 @@ export function makeArcade(ctx) {
         if (tgOn()) { if (!T.chk) tgCheck(false); else if (!T.timer || Date.now() - T.chk > TG_POLL + 2e3) tgSchedule(); box.append(tgCard()); }
         const dl = daily(); if (dl) box.append(todayCard(dl));
 
-        const left = dayLeft(), got = A.DAY_CAP - left + pendingXp(), f = meFacts(ctx.me()), nx = (f.unlocks || []).find((u) => u.need && u.need.xp);
+        const u = usedToday(), got = u.full + u.slow + pendingXp(), fullGot = A.DAY_CAP - fullLeft(), f = meFacts(ctx.me()), nx = (f.unlocks || []).find((u) => u.need && u.need.xp);
         const meter = el("div", "ar-meter"), mt = el("div", "ar-mt");
-        mt.append(el("b", null, "Arcade XP today"), el("span", null, Math.min(A.DAY_CAP, got) + " of " + A.DAY_CAP));
-        const bar = el("div", "ar-bar"), fill = el("i"); fill.style.width = Math.round(Math.min(1, got / A.DAY_CAP) * 100) + "%"; bar.append(fill);
+        mt.append(el("b", null, "Arcade XP today"), el("span", null, fullGot < A.DAY_CAP ? fullGot + " of " + A.DAY_CAP + " at full speed" : got + " XP"));
+        const bar = el("div", "ar-bar"), fill = el("i"); fill.style.width = Math.round(Math.min(1, fullGot / A.DAY_CAP) * 100) + "%"; bar.append(fill);
         meter.append(mt, bar);
         if (nx) { const n = el("p", "ar-next"); n.append(icon("gift"), el("span", null, nx.need.xp - f.xp - pendingXp() > 0 ? "Next piece: " + nx.name + " at " + nx.need.xp + " XP (" + (nx.need.xp - f.xp - pendingXp()) + " to go)" : "Next piece: " + nx.name + " opens when your XP saves")); meter.append(n); }
-        if (got >= A.DAY_CAP) meter.append(el("p", "ar-capped", "That's all the Arcade XP for today. Keep playing for practice and new bests."));
+        if (fullGot >= A.DAY_CAP) meter.append(el("p", "ar-capped", "Full-speed XP is done for today. Every right answer on the first try still earns 1 XP."));
         box.append(meter);
 
         const pickG = dl ? "" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
@@ -349,7 +355,7 @@ export function makeArcade(ctx) {
     }
     function nextHole() {
         G.i++; G.tries = 0; G.done = false; G.msg = null; G.shot = null;
-        if (G.i >= A.ROUND) { const r = A.roundResult(G.g, G.holes); G.xp = Math.max(0, Math.min(r.r * A.XP_RIGHT, dayLeft() - pendingXp())); G.over = true; endGame(false); Cel.play("win"); setTimeout(() => { const h = document.querySelector(".ar-over"); if (h) Cel.confetti(h, 90); }, 50); return; }
+        if (G.i >= A.ROUND) { const r = A.roundResult(G.g, G.holes); G.xp = (() => { const [g, b] = pendRights(); return xpFor(g + r.r, b).xp - xpFor(g, b).xp; })(); G.over = true; endGame(false); Cel.play("win"); setTimeout(() => { const h = document.querySelector(".ar-over"); if (h) Cel.confetti(h, 90); }, 50); return; }
         G.item = makeItem(); G.guess = G.g === "golf" ? { rise: 1, run: 1 } : { x: "" }; ctx.redraw();
     }
     function finishHole(ok) {
@@ -381,7 +387,7 @@ export function makeArcade(ctx) {
         t.append(el("p", "hb-kick", "Round done"), el("h2", null, r.r + " of " + A.ROUND + " on the first try"));
         const facts = el("div", "ar-facts");
         [["Best in a row", String(r.st)], ["Finished", r.hi + " of " + A.ROUND], ["XP", "+" + xp]].forEach(([k, v]) => { const f = el("div", "ar-fact"); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
-        t.append(facts, el("p", "ar-overnote", xp ? "Your XP saves when you leave the Arcade." : dayLeft() ? "Right on the first try earns XP. You've got this." : "That's all the Arcade XP for today. Your bests still count."));
+        t.append(facts, el("p", "ar-overnote", xp ? "Your XP saves when you leave the Arcade." : "Right on the first try earns XP. You've got this."));
         const b = el("div", "ar-overbtns");
         b.append(btn("pbtn ghost", "Back to the Arcade", () => { G = null; ctx.redraw(); }), btn("pbtn go", "Play again", () => startGame(G.g)));
         t.append(b); c.append(ch, t);
