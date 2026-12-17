@@ -14,10 +14,12 @@ on:
       - ".github/workflows/deploy-hub.yml"
       - "js/assignCore.js"
       - "js/extTest.js"
+      - "js/carry.js"
       - "js/vaultCore.js"
       - "js/fresh*.js"
       - "tools/hub/share-scoring.mjs"
       - "tools/hub/fix-server.test.mjs"
+      - "tools/hub/carry-server.test.mjs"
   workflow_dispatch:
 
 concurrency:
@@ -33,7 +35,7 @@ jobs:
         with:
           node-version: "22"
       - name: Tests
-        run: node tools/hub/hub.test.mjs && node tools/hub/fix-server.test.mjs
+        run: node tools/hub/hub.test.mjs && node tools/hub/fix-server.test.mjs && node tools/hub/carry-server.test.mjs
       - name: The teacher page's scoring code, for test corrections
         run: node tools/hub/share-scoring.mjs && node tools/hub/share-scoring.mjs --check
       - run: npm ci

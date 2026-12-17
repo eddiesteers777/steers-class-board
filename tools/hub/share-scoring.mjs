@@ -9,7 +9,7 @@ import path from "node:path";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const JS = path.join(ROOT, "js"), OUT = path.join(ROOT, "functions-hub", "shared");
-export const ENTRY = ["assignCore.js", "extTest.js"];
+export const ENTRY = ["assignCore.js", "extTest.js", "carry.js"];   // Dec 17: carry.js for op carry (carryAhead.js)
 
 /** Every file the entry files import, following relative imports ("./x.js?v=3" is x.js). */
 export function closure(entry = ENTRY) {
@@ -37,6 +37,8 @@ if (process.argv.includes("--check")) {
     const C = await import(new URL("file://" + path.join(OUT, "assignCore.js"))), E = await import(new URL("file://" + path.join(OUT, "extTest.js")));
     const need = ["isTest", "fixAhead", "renumber", "joinEntries", "scoreRows", "finished", "fixReady", "missedByStudent", "fixDoc", "fixHold", "shownOf", "releaseDue", "resultDoc"].filter((k) => typeof C[k] !== "function")
         .concat(["paperKeys", "extEntries", "isExtId"].filter((k) => typeof E[k] !== "function").map((k) => "extTest." + k));
+    const CY = await import(new URL("file://" + path.join(OUT, "carry.js")));
+    if (typeof CY.carryFor !== "function") need.push("carry.carryFor");
     if (need.length) { console.error("functions-hub/shared does not have " + need.join(", ") + " (functions-hub/fixAhead.js needs them)"); process.exit(1); }
     console.log("functions-hub/shared is up to date (" + files.length + " files) and loads");
 } else {

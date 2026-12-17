@@ -40,6 +40,8 @@
      Assignments page (do.html, the student's guest sign-in; fixAhead.js):
        fix   {code}                -> { st, fx?, n?, done? }   her test corrections made with the test (and her released
                                      test result), written to her Chromebooks and her k copy if missing (Dec 17)
+       carry {code}                -> { st, n?, sent? }   her other Chromebooks' work on this code, copied into this
+                                     Chromebook's notes doc (f/{guest}.cy) as the teacher's page does (carryAhead.js, Dec 17)
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tGive {per, nms, n, why} gives tokens (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
@@ -47,6 +49,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
 import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by the server (op fix)
+import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const no = (code, msg) => { throw new HubError(code, msg); };
@@ -184,9 +187,14 @@ export function makeHub(store, opts = {}) {
     let scoring = null;
     const load = opts.scoring || (() => scoring || (scoring = Promise.all([import("./shared/assignCore.js"), import("./shared/extTest.js")]).then(([C, E]) => ({ C, E }), (e) => { scoring = null; throw e; })));
     const fixOp = makeFix(store, { now, cached, load, no });
+    // Dec 17: the copy of her other Chromebooks' work (js/carry.js, copied into ./shared with the scoring code)
+    let carryMod = null;
+    const loadCarry = async () => { const s = await load(); return s.CY ? s : Object.assign({}, s, { CY: await (carryMod || (carryMod = import("./shared/carry.js").catch((e) => { carryMod = null; throw e; }))) }); };
+    const carryOp = makeCarry(store, { now, load: loadCarry, no });
     const OPS = {
         /* ---------- the student's page ---------- */
         fix: (d, auth) => fixOp(d, auth),   // Dec 17: from do.html (a guest sign-in), not the hub page
+        carry: (d, auth) => carryOp(d, auth),   // Dec 17: from do.html, the copy of her other Chromebooks' work
         async names(d) {
             const l = await linkOf(d.k);
             return { per: l.per, cls: l.cls || "", uid: l.uid, names: await namesOf(l.uid, l.per) };

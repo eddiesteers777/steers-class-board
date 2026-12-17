@@ -411,6 +411,7 @@ async function open(code, typed) {
         ST.me = Object.assign({ lg: [], ans: {} }, d); ST.meIn = true; watchAcc(); watchFixKey();
         if (ST.A && ST.A.fx && C.isTest(ST.A.type) && !d.done) wantFix(ST.code);   // Dec 17: turned in on another Chromebook? (her entry is on the server now)
         if (!ST.cy && ST.cyRaw) { ST.cy = cyOf(ST.cyRaw); if (ST.cy) carryWork(); }
+        askCarry(ST.code);   // Dec 17: once her entry is on the server, her work on her other Chromebooks (the server copies it in)
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code" || ST.step === "type") ST.step = "home"; ST.passOk = startedHere(ST.me); draw(); }
         else if (!ST.passOk && startedHere(ST.me)) { ST.passOk = true; draw(); }   // the saved copy came in after a stale one
     }, () => {});
@@ -625,7 +626,8 @@ function pick(ni, nm) {
         setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: {} }).catch(() => {});
         save(null, true); draw(); return; }
     // Dec 17: once her entry is on the server, ask whether she turned this test in on another Chromebook
-    save().then(() => { if (ST.A && ST.A.fx && C.isTest(ST.A.type) && ST.me && !ST.me.done && ST.saved !== "fail") wantFix(ST.code); }); draw();
+    save().then(() => { if (ST.A && ST.A.fx && C.isTest(ST.A.type) && ST.me && !ST.me.done && ST.saved !== "fail") wantFix(ST.code);
+        if (ST.saved !== "fail") askCarry(ST.code); }); draw();   // Dec 17: and her work on her other Chromebooks (the server copies it in)
 }
 
 /** Dec 16 (Eddie: "no need for me to type in the code and then have to select a student's name... just sign me in as the
@@ -1020,6 +1022,25 @@ async function askFix(code) {
     if (later) setTimeout(() => { if (ST.code === code) draw(); }, later);
     if (ST.code === code) draw();
 }
+/* Dec 17 (Eddie, 1st period: a student did her corrections inside Schoology, then opened them full screen and saw no
+   progress). Chrome keeps a page embedded in another site apart from the same page in its own tab, so the full tab is a
+   new Chromebook here. Copying her other Chromebooks' work across (asg/{code}/f/{guest}.cy, js/carry.js) was done only
+   by the teacher's Assignments page while it was open; now this page also asks the hub server for it (op carry,
+   functions-hub/carryAhead.js) once her entry is on the server (first time on this code on this page) and when she comes
+   back to the tab (at most every 20 s). The copy arrives through the notes listener already open (unsubF), so nothing
+   else changes here. Never in Student view. */
+const CYA = new Map();   // key: code|guest -> time of the last ask
+/** again: she came back to the tab (asks at most every 20 s); otherwise only the first time on this code. */
+async function askCarry(code, again) {
+    const A = ST.A, key = code + "|" + ST.uid;
+    if (!code || code !== ST.code || !ST.uid || PK.on || !auth.currentUser || !A || !ST.me || !ST.meIn || C.isPaper(A) || A.status !== "open" || !(A.type === "fix" || C.isTest(A.type))) return;
+    const last = CYA.get(key); if (last && (!again || Date.now() - last < 20e3)) return; CYA.set(key, Date.now());
+    try {
+        const tok = await auth.currentUser.getIdToken();
+        await fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "carry", code } }) });
+    } catch (e) { /* no wifi or no server: the teacher's page still copies it when open, and the next visit asks again */ }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && ST.code && ST.me) askCarry(ST.code, true); });
 /** Ask (once, then again only as above) and return the last answer, or null while there is none. */
 function wantFix(code) {
     if (!code || !ST.uid || PK.on) return null;
