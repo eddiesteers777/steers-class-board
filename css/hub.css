@@ -522,6 +522,12 @@ body.hb-card-night :is(.hp-card,.hp-empty){background:#0E1D45;border:1px solid r
 @keyframes stblink{0%,100%{opacity:1}50%{opacity:.35}}
 .st-pet .pt-wing{transform-origin:50% 60%;animation:stwing .5s ease-in-out infinite alternate}
 @keyframes stwing{from{transform:scaleY(1)}to{transform:scaleY(.82)}}
+.st-pet .pt-wag{transform-origin:38px 49px;animation:stwag .45s ease-in-out infinite alternate}
+@keyframes stwag{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+.st-pet .pt-ear{transform-origin:30px 22px;animation:stear 2.4s ease-in-out infinite}
+@keyframes stear{0%,80%,100%{transform:rotate(0)}88%{transform:rotate(-5deg)}94%{transform:rotate(4deg)}}
+.st-pet .pt-wiggle{transform-origin:30px 44px;animation:stwiggle .9s ease-in-out infinite alternate}
+@keyframes stwiggle{from{transform:skewX(-7deg)}to{transform:skewX(7deg)}}
 
 .au-glow i:nth-child(1){background:radial-gradient(circle,rgba(111,190,255,.7) 0,rgba(64,140,255,.28) 45%,transparent 70%);animation:stpulse 2.6s ease-in-out infinite}
 .au-glow i:nth-child(2){inset:18%;border:2px solid rgba(160,215,255,.55);animation:stripple 2.6s ease-out infinite}
@@ -610,3 +616,23 @@ body.hb-card-night :is(.hp-card,.hp-empty){background:#0E1D45;border:1px solid r
 .st-msg{margin:0 16px 12px}
 @media (max-width:620px){.st-stage{min-height:128px}.st-fig{width:100px;height:128px}.st-fig .st-char svg{height:118px}.st-fig .st-aura{width:108px;height:108px}}
 @media (prefers-reduced-motion:reduce){.st-pet,.st-pet *,.st-aura i,.st-toastc{animation:none}.st-toast{transition:none}}
+
+/* Dec 17: Store-only extras, inside the character's own stage so they sit on the head and at the hand at any size */
+.st-hd,.st-hn{position:absolute;pointer-events:none;line-height:0;z-index:3}
+.st-hd > svg,.st-hn > svg{width:100% !important;height:auto !important;display:block}
+.st-hd{left:50%;top:-17%;width:54%;aspect-ratio:1;transform:translateX(-50%);animation:sthd 2.8s ease-in-out infinite;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+.st-hd.ex-halo{top:-12%;width:56%}
+@keyframes sthd{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-5%)}}
+.st-hn{left:-12%;top:47%;width:38%;aspect-ratio:1;animation:sthn 3.4s ease-in-out infinite;transform-origin:50% 100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+.st-hn.ex-balloon{top:2%;width:30%;left:-4%;aspect-ratio:2/5;transform-origin:70% 100%}
+@keyframes sthn{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.st-hd .pt-glow{animation:stblink 2s ease-in-out infinite}
+.st-hd .pt-blink,.st-hn .pt-blink,.st-pv .pt-blink{animation:stblink 1.6s ease-in-out infinite}
+.st-lvtag{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--light);font-size:.74rem;font-weight:800;letter-spacing:.02em}
+.st-lvtag svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.st-lvtag.ok{background:rgba(76,195,138,.22);color:#9FF0CB}
+.st-lvnow{margin-top:-4px;font-weight:700;color:#FFE7B0}
+/* room above the character in the Store for a head extra */
+.st-stage:has(.st-hd){min-height:176px}.st-stage:has(.st-hd) .st-fig{height:176px}
+@media (max-width:620px){.st-stage:has(.st-hd){min-height:150px}.st-stage:has(.st-hd) .st-fig{height:150px}}
+@media (prefers-reduced-motion:reduce){.st-hd,.st-hn,.st-hd *,.st-hn *{animation:none}}

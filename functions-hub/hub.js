@@ -34,7 +34,7 @@
        game  {k, nm}               -> { st, set, at, n, in, now }   Start together (Dec 17): the class game open on the board
                                      for this link's period (core.js tgState); by the link, no session, both reads cached
        join  {s}                   -> the same, after adding their first name to its lobby (one small write)
-       buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy); wear {s, kind, id|null} the same
+       buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy; an extra also needs its level); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
@@ -312,8 +312,10 @@ export function makeHub(store, opts = {}) {
         /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
         async buy(d) {
             const { x } = await sessionOf(d.s);
+            let me = null;   // an extra needs a level: read their game record (one read, only for extras)
+            if (K.storeLv(d.id)) { const p = await store.get("teacher/" + x.uid + "/profiles/" + K.perKey(x.per)); me = K.lookMe(p && p.kids && p.kids[K.kidKey(x.nm)]); }
             return store.tx("hubKids/" + x.kid, (cur) => {
-                const r = K.tkBuy(cur && cur.tk, d.id);
+                const r = K.tkBuy(cur && cur.tk, d.id, me);
                 if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
                 return { data: Object.assign({}, cur, { tk: r.tk }), out: { ok: true, tk: K.tkSlim(r.tk) } };
             });

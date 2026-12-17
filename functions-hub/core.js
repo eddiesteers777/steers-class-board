@@ -583,15 +583,21 @@ export function bossHit(b, hp, wk, day, nm, key, hits, t) {
    personal bests in the Arcade save that already happens. Only looks are sold, never anything that helps a score.
    js/storeCore.js ITEMS is the same list as STORE here (tools/hub/hub.test.mjs checks they match). ---------- */
 export const TOKENS = { welcome: 10, boss: 10, pb: 2, pbDay: 3, good: 5, goodAt: 0.8, up: 5, upBy: 0.05, giveMax: 25, giveNames: 40, hist: 12, cr: 60, bw: 12 };
-/** [id, kind, price]. Kinds: ti (title under their name), au (aura behind their character), pe (pet beside it). */
+/** [id, kind, price, level?]. Kinds: ti (title under their name), au (aura behind their character), pe (pet beside it),
+ *  hd (an extra above their head), hn (an extra held beside them). */
 export const STORE = [
     ["ti-star", "ti", 10], ["ti-ninja", "ti", 15], ["ti-fix", "ti", 15], ["ti-ace", "ti", 20], ["ti-solve", "ti", 20],
     ["ti-back", "ti", 25], ["ti-boss", "ti", 30], ["ti-brain", "ti", 30], ["ti-legend", "ti", 50],
     ["au-glow", "au", 25], ["au-leaf", "au", 30], ["au-fire", "au", 40], ["au-storm", "au", 40], ["au-stars", "au", 45], ["au-rain", "au", 55], ["au-gold", "au", 70],
     ["pe-bot", "pe", 40], ["pe-owl", "pe", 45], ["pe-slime", "pe", 45], ["pe-cat", "pe", 50], ["pe-ghost", "pe", 55], ["pe-dragon", "pe", 75],
+    ["pe-frog", "pe", 40], ["pe-pup", "pe", 45], ["pe-bunny", "pe", 50], ["pe-penguin", "pe", 55], ["pe-octo", "pe", 60], ["pe-fox", "pe", 65],
+    // Dec 17 extras: only in the Store, [id, kind, price, level]. The level is locks cracked (lookMe), checked when they buy.
+    ["ex-balloon", "hn", 90, 2], ["ex-trophy", "hn", 110, 3], ["ex-halo", "hd", 130, 4], ["ex-crown", "hd", 160, 5],
 ];
-export const STORE_KINDS = ["ti", "au", "pe"];
+export const STORE_KINDS = ["ti", "au", "pe", "hd", "hn"];
 const ITEM = new Map(STORE.map((x) => [x[0], x]));
+/** The level an item needs before it can be bought (0: none). */
+export const storeLv = (id) => { const it = ITEM.get(id); return (it && it[3]) || 0; };
 /** Why tokens came in. give reasons are a fixed list, the same as js/storeCore.js GIVE_WHY (no typing, so no names). */
 export const GIVE_WHY = ["Great effort", "Helping others", "Hard work", "Teamwork", "Great question", "Bounced back", "Bonus"];
 const TK_KINDS = ["welcome", "boss", "pb", "good", "up", "give"];
@@ -672,11 +678,13 @@ export function tkGive(tkIn, n, why, t) {
     earn(k, whole(n, 0, TOKENS.giveMax), "give", GIVE_WHY.includes(why) ? why : "Bonus", t, got);
     return { tk: k, got };
 }
-/** Buy one look: enough tokens, not owned yet. It goes on right away. -> { tk } or { bad: "item" | "owned" | "short" }. Pure. */
-export function tkBuy(tkIn, id) {
+/** Buy one look: enough tokens, not owned yet, and the level an extra needs (me: lookMe of their game record).
+ *  It goes on right away. -> { tk } or { bad: "item" | "owned" | "level" | "short" }. Pure. */
+export function tkBuy(tkIn, id, me) {
     const k = cleanTk(tkIn), it = ITEM.get(id);
     if (!it) return { bad: "item" };
     if (k.own.includes(id)) return { bad: "owned" };
+    if (it[3] && !(me && me.lv >= it[3])) return { bad: "level" };
     if (k.e - k.s < it[2]) return { bad: "short" };
     k.s += it[2]; k.own.push(id); k.on[it[1]] = id;
     return { tk: k };

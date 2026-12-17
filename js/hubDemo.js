@@ -64,10 +64,10 @@ export function demoHub() {
 }
 
 /** Dec 17: the Store on the made-up page: buy and wear change only this page (the same rules as the server). */
-export async function demoStore(tk, d) {
-    const SC = await import("./storeCore.js?v=1"), it = SC.item(d.id), k = { n: tk.n, e: tk.e, own: tk.own.slice(), on: Object.assign({}, tk.on), h: tk.h };
+export async function demoStore(tk, d, lv) {
+    const SC = await import("./storeCore.js?v=2"), it = SC.item(d.id), k = { n: tk.n, e: tk.e, own: tk.own.slice(), on: Object.assign({}, tk.on), h: tk.h };
     if (d.op === "buy") {
-        if (!it) return { bad: "item", tk }; if (k.own.includes(it[0])) return { bad: "owned", tk }; if (k.n < it[2]) return { bad: "short", tk };
+        if (!it) return { bad: "item", tk }; if (k.own.includes(it[0])) return { bad: "owned", tk }; if ((it[5] || 0) > (+lv || 0)) return { bad: "level", tk }; if (k.n < it[2]) return { bad: "short", tk };
         k.n -= it[2]; k.own.push(it[0]); k.on[it[1]] = it[0]; return { ok: true, tk: k };
     }
     if (d.id == null) delete k.on[d.kind]; else if (it && k.own.includes(it[0])) k.on[it[1]] = it[0];

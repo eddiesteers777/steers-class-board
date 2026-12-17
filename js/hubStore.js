@@ -3,11 +3,12 @@
    matters more than rank", "the reward should be something kids pick themselves").
 
    Tokens come from the hub server (functions-hub/core.js tkClaim, tkPb, tkGive); this page only shows them. The Store
-   sells looks only (js/storeCore.js): a title under their name, an aura behind their character, a pet beside it.
+   sells looks only (js/storeCore.js): a title under their name, an aura behind their character, a pet beside it, and
+   (Dec 17) Store-only extras above their head or in their hand, which also need a level (locks cracked) before Buy opens.
    Buying takes two taps (Buy, then Yes), and is one save on the server (op buy). Wearing or taking off is one save (op wear).
    The panel has its own little stage, so a student sees the look on their character before they spend anything.
 ========================================== */
-import * as SC from "./storeCore.js?v=1";
+import * as SC from "./storeCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 
@@ -26,13 +27,21 @@ const ICON = {
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
 const tok = (n, cls) => { const t = el("span", "st-price" + (cls ? " " + cls : "")); t.innerHTML = SC.tokenSvg(16); t.append(el("b", null, String(n))); return t; };
 
-/** Put an aura and a pet on a character box (the hero's .me-hero, or the Store's own stage). on: { au, pe }. */
+/** Put an aura, a pet and any extras on a character box (the hero's .me-hero, or the Store's own stage). on: { au, pe, hd, hn }.
+ *  Extras go inside the character's own stage (.me-stage / .st-char), so they sit on the head and at the hand at any size. */
 export function dress(box, on) {
     if (!box) return;
     const au = SC.auraClass(on && on.au), pe = on && SC.item(on.pe) ? on.pe : "";
     let a = box.querySelector(":scope > .st-aura"), p = box.querySelector(":scope > .st-pet");
     if (au) { if (!a) { a = el("div", "st-aura"); a.append(el("i"), el("i"), el("i")); box.prepend(a); } a.className = "st-aura " + au; } else if (a) a.remove();
     if (pe) { if (!p || p.dataset.id !== pe) { if (p) p.remove(); p = el("div", "st-pet"); p.dataset.id = pe; p.innerHTML = SC.petSvg(pe); box.append(p); } } else if (p) p.remove();
+    const stage = box.querySelector(":scope > .me-stage, :scope > .st-char");
+    if (!stage) return;
+    ["hd", "hn"].forEach((k) => {
+        const id = on && SC.item(on[k]) && SC.item(on[k])[1] === k ? on[k] : "";
+        let x = stage.querySelector(":scope > .st-" + k);
+        if (id) { if (!x || x.dataset.id !== id) { if (x) x.remove(); x = el("div", "st-" + k + " " + id); x.dataset.id = id; x.innerHTML = SC.extraSvg(id); stage.append(x); } } else if (x) x.remove();
+    });
 }
 /** The title under their name, or null. */
 export function titleTag(on) { const t = SC.titleOf(on); if (!t) return null; const e = el("p", "st-title"); e.append(icon("star"), el("span", null, t)); return e; }
@@ -72,10 +81,10 @@ const EARN = [
 
 /**
  * The Store panel. ctx: { nm, lk, tk() -> { n, own, on, h }, buy(id) -> Promise<tk | { bad, tk }>, wear(kind, id|null) -> same,
- * changed(tk) (the page redraws its hero), onClose(), tab ("ti" | "au" | "pe" | "earn") }.
+ * changed(tk) (the page redraws its hero), onClose(), tab ("ti" | "au" | "pe" | "ex" | "earn"), lv() -> their level (locks cracked) }.
  */
 export function openStore(ctx) {
-    const st = { tab: ["ti", "au", "pe", "earn"].includes(ctx.tab) ? ctx.tab : "ti", try: null, sure: "", busy: "", msg: "" };
+    const st = { tab: SC.TABS.some((t) => t[0] === ctx.tab) || ctx.tab === "earn" ? ctx.tab : "ti", try: null, sure: "", busy: "", msg: "" };
     const wrap = el("div", "hs-wrap st-wrap"), panel = el("aside", "hs-panel st-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Store");
     wrap.append(panel); document.body.append(wrap); document.body.classList.add("hs-open");
     requestAnimationFrame(() => wrap.classList.add("in"));
@@ -108,7 +117,7 @@ export function openStore(ctx) {
         if (st.busy) return; st.busy = id; st.msg = ""; draw();
         try {
             const r = await fn(); if (closed) return;
-            if (r && r.bad) st.msg = r.bad === "short" ? "Not enough tokens yet." : r.bad === "owned" ? "You already have that one." : "That couldn't be saved. Try again.";
+            if (r && r.bad) st.msg = r.bad === "short" ? "Not enough tokens yet." : r.bad === "owned" ? "You already have that one." : r.bad === "level" ? "Reach Level " + SC.levelOf(id) + " first." : "That couldn't be saved. Try again.";
             if (r && r.tk) ctx.changed(r.tk);
             if (r && r.ok && st.sure) { Cel.play("win"); const c = fig.querySelector(".st-char"); if (c) Buddy.animate(c, { move: "cheer" }); }
         } catch (e) { if (closed) return; st.msg = (e && e.message) || "That couldn't be saved. Try again."; }
@@ -122,8 +131,11 @@ export function openStore(ctx) {
         const pv = el("span", "st-pv");
         if (it[1] === "ti") { const p = el("span", "st-pvti"); p.append(icon("star"), el("span", null, it[3])); pv.append(p); }
         else if (it[1] === "au") { const a = el("span", "st-pvau"); dress(a, { au: it[0] }); a.append(el("span", "st-pvdot")); pv.append(a); }
-        else pv.innerHTML = SC.petSvg(it[0], 58);
+        else if (it[1] === "pe") pv.innerHTML = SC.petSvg(it[0], 58);
+        else pv.innerHTML = SC.extraSvg(it[0], 58);
         look.append(pv, el("b", "st-nm", it[3]), el("small", "st-ab", it[4]));
+        const need = it[5] || 0, myLv = ctx.lv ? +ctx.lv() || 0 : 0, lowLv = !own && need > myLv;
+        if (need) { const lt = el("span", "st-lvtag" + (lowLv ? "" : " ok")); lt.append(icon(lowLv ? "lock" : "check"), el("span", null, "Level " + need)); look.append(lt); }
         c.append(look);
         const foot = el("div", "st-foot");
         if (own) {
@@ -133,6 +145,7 @@ export function openStore(ctx) {
             foot.append(btn("st-btn ghost", "Not now", () => { st.sure = ""; draw(); }), btn("st-btn go", st.busy === it[0] ? "Buying…" : "Yes, buy it", () => act(() => ctx.buy(it[0]), it[0])));
         } else {
             foot.append(tok(it[2]));
+            if (lowLv) { const b = btn("st-btn short", "Reach Level " + need); b.disabled = true; b.prepend(icon("lock")); foot.append(b); c.append(foot); return c; }
             const short = tk.n < it[2];
             const b = btn("st-btn" + (short ? " short" : " go"), short ? "Need " + (it[2] - tk.n) + " more" : "Buy", () => { st.sure = it[0]; st.try = it; draw(); });
             b.disabled = short || !!st.busy; if (short) b.prepend(icon("lock"));
@@ -164,13 +177,14 @@ export function openStore(ctx) {
         const x = btn("hs-x", null, close, "Close the Store"); x.append(icon("close"));
         top.append(el("h2", null, "Store"), bal, x);
         const tabs = el("div", "hs-tabs st-tabs"); tabs.setAttribute("role", "tablist");
-        SC.KINDS.concat([["earn", "Earn"]]).forEach(([k, label]) => { const b = btn("hs-tab", label, () => { st.tab = k; st.sure = ""; draw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(st.tab === k)); tabs.append(b); });
+        SC.TABS.concat([["earn", "Earn"]]).forEach(([k, label]) => { const b = btn("hs-tab", label, () => { st.tab = k; st.sure = ""; draw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(st.tab === k)); tabs.append(b); });
         const body = el("div", "hs-body st-body");
         if (st.tab === "earn") earnTab(body);
         else {
-            const kind = SC.KINDS.find((k) => k[0] === st.tab);
-            body.append(el("p", "hs-hint", kind[2] + ". Tap one to try it on. Looks only, so pick what you like."));
-            const grid = el("div", "st-grid"); SC.ITEMS.filter((it) => it[1] === st.tab).forEach((it) => grid.append(card(it))); body.append(grid);
+            const tab = SC.TABS.find((k) => k[0] === st.tab);
+            body.append(el("p", "hs-hint", tab[2] + ". Tap one to try it on" + (st.tab === "ex" ? ", even before you reach the level." : ". Looks only, so pick what you like.")));
+            if (st.tab === "ex") body.append(el("p", "hs-hint st-lvnow", "You're Level " + (ctx.lv ? +ctx.lv() || 0 : 0) + ". Crack a topic's lock to go up a level."));
+            const grid = el("div", "st-grid"); SC.ITEMS.filter((it) => tab[3].includes(it[1])).forEach((it) => grid.append(card(it))); body.append(grid);
         }
         panel.append(top, stage, tabs, body);
         if (st.msg) { const m = el("p", "hs-msg st-msg", st.msg); m.setAttribute("role", "alert"); panel.append(m); }
