@@ -2328,7 +2328,7 @@ function makeCv() {
 function snap() { hist.push(JSON.stringify({ strokes, items: pad ? pad.items() : padItems })); if (hist.length > 60) hist.shift(); }
 function undo() {
     const last = hist.pop(); if (!last) return; const d = JSON.parse(last);
-    strokes = d.strokes || []; padItems = d.items || []; if (pad) pad.setItems(padItems); redraw(); saveInk();
+    strokes = d.strokes || []; padItems = d.items || []; if (pad) pad.setItems(padItems); redraw(); saveInk(); liveDrop();
 }
 function setPaper(p) { paper = p; const cv = $("cv"); if (cv) { PAPERS.forEach(([k]) => { if (k) cv.classList.remove("p-" + k); }); if (p) cv.classList.add("p-" + p); } }
 const PENS = { ink: "--pen-ink", blue: "--pen-blue", red: "--pen-red", green: "--pen-green" }, SIZES = [3, 6, 11];
@@ -2369,7 +2369,7 @@ function rail() {
     const pi = Math.max(0, PAPERS.findIndex((x) => x[0] === paper));
     b("paper", "Paper: " + PAPERS[pi][1] + " (tap for " + PAPERS[(pi + 1) % PAPERS.length][1].toLowerCase() + ")", null, () => { setPaper(PAPERS[(pi + 1) % PAPERS.length][0]); saveInk(); retool(); });
     const cl = b("trash", Date.now() - clearArm < 3000 ? "Tap again to clear this page" : "Clear this page", null, () => {
-        if (Date.now() - clearArm < 3000) { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); clearArm = 0; clearMarks(); retool(); }
+        if (Date.now() - clearArm < 3000) { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); liveDrop(); clearArm = 0; clearMarks(); retool(); }
         else { clearArm = Date.now(); retool(); setTimeout(() => { if (Date.now() - clearArm >= 2900) retool(); }, 3000); }
     }, Date.now() - clearArm < 3000 ? "armed" : "");
     void cl; return t;
@@ -2409,21 +2409,21 @@ function marksSync() {
     drawMarks(card, S.wb.mk[inkBase()] || [], inkBase(), markColor);
 }
 function sizeCanvas() { fitPdf(); if (!canvas) return; const r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2); if (r.width < 2) return; canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); ctx = canvas.getContext("2d"); redraw(); if (pad) pad.resize(); }
-function drawStroke(s) {
+function drawStroke(s, going) {
     if (!ctx || !s.p || s.p.length < 2) return; const Wd = canvas.width, H = canvas.height, p = s.p;
     ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.strokeStyle = s.h && (s.c === "ink" || s.c === "white" || (!PENS[s.c] && !SPOT_PENS[s.c])) ? "#F2B33D" : inkColor(s.c);
     ctx.globalAlpha = s.h ? 0.38 : 1;
     // Dec 8: smooth ink (js/inkSmooth.js); same saved points, same widths and colours.
     drawInk(ctx, { pts: () => boardPts(p, Wd, H), w: (s.e ? 5 : s.h ? 3.4 : 1) * (SIZES[s.w] || 6) * Wd / 1400, kind: s.e ? "eraser" : s.h ? "hi" : "pen",
-        done: s !== cur, color: ctx.strokeStyle, key: s, sig: Wd + "x" + H + "|" + p.length + "|" + s.c });
+        done: s !== cur && !going, color: ctx.strokeStyle, key: s, sig: Wd + "x" + H + "|" + p.length + "|" + s.c });
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
 }
-function redraw() { if (!ctx || !canvas) return; ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach(drawStroke); if (cur) drawStroke(cur); }
+function redraw() { if (!ctx || !canvas) return; ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach((x) => drawStroke(x)); live.forEach((l) => drawStroke(l.s, !l.d)); if (cur) drawStroke(cur); }
 function pt(e) { const r = canvas.getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 10000), Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 10000)]; }
 function bindCanvas() {
-    canvas.addEventListener("pointerdown", (e) => { if (e.button || (pad && pad.on) || toolNow() === "mark") return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } fixPen(); const p = pt(e); cur = { c: pen, w: size, e: tool === "eraser" ? 1 : 0, p: [p[0], p[1]] }; if (tool === "hi") cur.h = 1; redraw(); });
-    canvas.addEventListener("pointermove", (e) => { if (!cur) return; const p = pt(e), a = cur.p, n = a.length; if (Math.abs(p[0] - a[n - 2]) + Math.abs(p[1] - a[n - 1]) < 14) return; a.push(p[0], p[1]); redraw(); });
-    const end = () => { if (!cur) return; snap(); strokes.push(cur); cur = null; redraw(); saveInkSoon(); };
+    canvas.addEventListener("pointerdown", (e) => { if (e.button || (pad && pad.on) || toolNow() === "mark") return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } fixPen(); const p = pt(e); cur = { c: pen, w: size, e: tool === "eraser" ? 1 : 0, p: [p[0], p[1]] }; if (tool === "hi") cur.h = 1; liveStart(); redraw(); });
+    canvas.addEventListener("pointermove", (e) => { if (!cur) return; const p = pt(e), a = cur.p, n = a.length; if (Math.abs(p[0] - a[n - 2]) + Math.abs(p[1] - a[n - 1]) < 14) return; a.push(p[0], p[1]); liveSoon(); redraw(); });
+    const end = () => { if (!cur) return; liveNow(1); snap(); strokes.push(cur); cur = null; redraw(); saveInkSoon(); };
     canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
 }
 function note(t) { const n = $("inknote"); if (n) n.textContent = t; }
@@ -2439,6 +2439,56 @@ function saveInkSoon() {
     inkT = setTimeout(() => { inkT = 0; saveInk(); }, wait);
 }
 function flushInk() { if (!inkT) return; clearTimeout(inkT); inkT = 0; saveInk(); }
+/* ---------- Live ink (Dec 17, Eddie: "Is it possible for it to show up instant as if I am standing at the board, rather than
+   the pen stroke showing up after I stop that stroke?") ----------
+   While the pen moves, the stroke so far goes over the live link (js/boardRelay.js, relay/{uid}/ink) every LIVE_EVERY ms,
+   and once more as the pen lifts. Every other board and Remote showing the same drawing (inkKey) draws it at once, on top
+   of the saved strokes. The saved Firestore copy (saveInk, unchanged) is still the drawing: when a copy saved after the
+   stroke finished arrives (or one that holds the same stroke), the live copy is dropped, so nothing is drawn twice.
+   Undo and Clear send "drop my live strokes". A stroke that stops arriving before the pen lifts is dropped after
+   LIVE_LOST ms. With the link down, or the other page on an older version, the stroke shows when the pen lifts, as before.
+   Linked TVs (tv.html) don't use the link. The math tools (js/mathPad.js) aren't sent live. */
+const LIVE_EVERY = 70, LIVE_LOST = 5000, LIVE_MAX = 200;
+const live = new Map();   // live strokes from other pages: "page|stroke" -> { s, d (pen lifted), by, at (their clock), t (heard, our clock) }
+let liveT = 0, liveLast = 0, liveId = "", liveTidyT = 0, inkSeenAt = 0;
+const liveOn = () => !!(relay && relay.sendInk && relay.connected() && inkKey && inkWrite && !tvView);
+function liveStart() { liveId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); liveLast = 0; liveSoon(); }
+function liveSoon() {
+    if (liveT || !liveOn()) return;
+    const wait = liveLast + LIVE_EVERY - Date.now();
+    if (wait <= 0) liveNow(); else liveT = setTimeout(() => { liveT = 0; liveNow(); }, wait);
+}
+function liveNow(done) {
+    if (liveT) { clearTimeout(liveT); liveT = 0; }
+    if (!cur || !liveId || !liveOn()) return;
+    liveLast = Date.now(); relay.sendInk({ k: inkKey, id: liveId, s: cur, d: done ? 1 : 0, at: liveLast });
+}
+function liveDrop() { if (liveOn()) relay.sendInk({ k: inkKey, x: 1, at: Date.now() }); }   // Undo, Clear: the saved copy is the drawing now
+/** A live-ink message from another page (js/boardRelay.js unpackInk). */
+function fromInk(m) {
+    if (!m || m.by === PAGE || !canvas || !inkKey || m.k !== inkKey) return;
+    if (m.x) { let n = 0; for (const [id, l] of live) if (l.by === m.by) { live.delete(id); n++; } if (n) redraw(); return; }
+    const id = m.by + "|" + m.id, had = live.get(id);
+    if (m.d && m.at <= inkSeenAt) { if (had) { live.delete(id); redraw(); } return; }   // the saved copy with it is here already
+    if (had && had.d) return;
+    live.delete(id); live.set(id, { s: m.s, d: m.d, by: m.by, at: m.at, t: Date.now() });
+    while (live.size > LIVE_MAX) live.delete(live.keys().next().value);
+    if (!m.d && !liveTidyT) liveTidyT = setTimeout(liveTidy, 1000);
+    redraw();
+}
+function liveTidy() {
+    liveTidyT = 0; let n = 0, going = 0; const now = Date.now();
+    for (const [id, l] of live) if (!l.d) { if (now - l.t > LIVE_LOST) { live.delete(id); n++; } else going++; }
+    if (n) redraw(); if (going) liveTidyT = setTimeout(liveTidy, 1000);
+}
+/** A saved copy of this drawing arrived: drop the live strokes it holds. */
+function liveSaved(dd) {
+    const at = +(dd && dd.at) || 0; if (at > inkSeenAt) inkSeenAt = at;
+    if (!live.size) return;
+    const sig = (x) => [x.c, x.w, x.e ? 1 : 0, x.h ? 1 : 0, x.p.length, x.p.slice(0, 4).join(), x.p.slice(-4).join()].join("|");
+    const saved = new Set(strokes.filter((x) => x && Array.isArray(x.p)).map(sig));
+    for (const [id, l] of live) if (l.d && (l.at <= at || saved.has(sig(l.s)))) live.delete(id);
+}
 function saveInk() {
     if (inkT) { clearTimeout(inkT); inkT = 0; }   // a save now covers a waiting one
     inkSavedAt = Date.now();
@@ -2453,7 +2503,7 @@ function pageCount() { if (S.screen === "canvas") { const d = spotDeck(); return
 function pageNow() { if (S.screen === "canvas") { const d = spotDeck(); return d ? d.n : 0; } const b = inkBase(); return S.wb.pg.k === b ? Math.min(S.wb.pg.n, pageCount() - 1) : 0; }
 function watchInk() {
     const key = canvas ? inkBase() + (pageNow() && S.screen !== "canvas" ? "_pg" + pageNow() : "") : "";
-    if (key === inkKey) return; flushInk(); inkKey = key; if (inkUnsub) { inkUnsub(); inkUnsub = null; } inkWrite = null; strokes = []; cur = null; hist = []; padItems = []; if (pad) pad.setItems([]); redraw();
+    if (key === inkKey) return; flushInk(); inkKey = key; if (inkUnsub) { inkUnsub(); inkUnsub = null; } inkWrite = null; strokes = []; cur = null; hist = []; padItems = []; live.clear(); inkSeenAt = 0; if (pad) pad.setItems([]); redraw();
     if (!key || !signedIn) return;
     inkWrite = writer("ink/" + key);
     inkUnsub = store.watch("ink/" + key, (sn) => {
@@ -2461,7 +2511,7 @@ function watchInk() {
         strokes = dd && Array.isArray(dd.strokes) ? JSON.parse(JSON.stringify(dd.strokes)) : [];
         padItems = dd && Array.isArray(dd.items) ? JSON.parse(JSON.stringify(dd.items)) : []; if (pad) pad.setItems(padItems);
         const pp = dd && PAPERS.some((x) => x[0] === dd.paper) ? dd.paper : ""; if (pp !== paper) { setPaper(pp); retool(); }
-        redraw(); }, () => note("Saved drawings are not available right now."));
+        liveSaved(dd); redraw(); }, () => note("Saved drawings are not available right now."));
 }
 
 /* ---------- Fix It Together: the speed dating error review ----------
@@ -2939,7 +2989,7 @@ export async function startApp(opts) {
             heard = { by: d.by, at }; applyState(d); render(); seen(d); quickSave(d);
         };
         const onConn = (up) => { if (!up && writeState && writeState.flush) writeState.flush(); refreshStatus(); };   // the link dropped: save what is waiting now
-        import("./boardRelay.js?v=2").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn)).then((r) => { relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
+        import("./boardRelay.js?v=3").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn, fromInk)).then((r) => { relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
         window.addEventListener("anchor:savelimit", (ev) => {
             const on = !!(ev.detail && ev.detail.on);
             if (on && relay && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S)));   // send where the board is now
