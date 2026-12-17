@@ -19,9 +19,9 @@
     <link rel="modulepreload" href="js/boardStore.js?v=63">
     <!-- Dec 17: the board code and its first imports load side by side, not one after another (keep these ?v= in step
          with the imports in js/boardApp.js and the startApp import below) -->
-    <link rel="modulepreload" href="js/boardApp.js?v=314">
+    <link rel="modulepreload" href="js/boardApp.js?v=316">
     <link rel="modulepreload" href="js/boardTools.js?v=100">
-    <link rel="modulepreload" href="js/panels.js?v=73">
+    <link rel="modulepreload" href="js/panels.js?v=74">
     <link rel="modulepreload" href="data/weeks.js?v=64">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="css/board.css?v=64">
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/steps.css?v=5">
+    <link rel="stylesheet" href="css/steps.css?v=7">
     <link rel="stylesheet" href="css/boardnav.css?v=1">
     <link rel="stylesheet" href="css/games.css?v=93">
     <link rel="stylesheet" href="css/buddy.css?v=2">
@@ -105,7 +105,7 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=314";
+        import { startApp } from "./js/boardApp.js?v=316";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=63").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=59")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         // Dec 17 (Gemini audit): the recorder loads the first time Record a lesson is opened, not on every page load
