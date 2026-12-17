@@ -547,13 +547,13 @@ function headParts(C, sk, o, pose, skin, hc) {
     const fd = (lx, ly, inner, lift = 0.05, min = 0.08) => { const s = onBall(H, N, r, lx, ly, lift); const d = decal(C, s.p, s.tx, s.ty, inner, { nrm: s.nrm, min }); if (d) face.push(d); };
     const B = C.boss;
     if (!B) for (const sx of [1, -1]) fd(sx * 11.4, -6.4, `<ellipse cx="0" cy="0" rx="2.6" ry="1.4" fill="#F28CB8" opacity=".4"/>`);
-    for (const sx of [1, -1]) fd(sx * 7, -1.6, B && !pose.worried && pose.eyes !== 1 ? bossEye(B.eyes || "#FFD84A", bl, lk[0] * 0.8, -lk[1] * 0.6, sx) : eyeSvg(eyeType, bl, lk[0] * 0.8, -lk[1] * 0.6, eyeType === 5 && sx < 0));
+    for (const sx of [1, -1]) fd(sx * 7, -1.6, B && !B.own && !pose.worried && pose.eyes !== 1 ? bossEye(B.eyes || "#FFD84A", bl, lk[0] * 0.8, -lk[1] * 0.6, sx) : eyeSvg(eyeType, bl, lk[0] * 0.8, -lk[1] * 0.6, eyeType === 5 && sx < 0));
     const browC = rgb(!st ? dk(skin, 0.6) : dk(hc, 0.85));
     for (const sx of [1, -1]) {
-        const tilt = (pose.worried ? 12 : B ? -22 : eyeType === 4 ? -13 : 0) * sx;
+        const tilt = (pose.worried ? 12 : B ? (B.brow != null ? B.brow : -22) : eyeType === 4 ? -13 : 0) * sx;
         fd(sx * 7, 4.8, `<path d="M-2.5.3q2.5-1.6 5-.1" transform="translate(0 ${f1(-1.3 * brow)}) rotate(${tilt})" stroke="${browC}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`);
     }
-    fd(0, -9.4, B && pose.mouth < 0 ? BOSS_MOUTH(B.fangs) : B && pose.mouth === 1 ? BOSS_ROAR : MOUTHS[pose.mouth >= 0 ? pose.mouth : o.m] || MOUTHS[0]);
+    fd(0, -9.4, B && !B.own && pose.mouth < 0 ? BOSS_MOUTH(B.fangs) : B && pose.mouth === 1 ? BOSS_ROAR : MOUTHS[pose.mouth >= 0 ? pose.mouth : o.m] || MOUTHS[0]);
     // The boss's horns: two curved sweeps out of the top of the head, sorted with the ears (behind or in front of the head).
     if (B && B.horns) {
         const hornC = hexRgb(B.horns);
@@ -798,6 +798,8 @@ function bodyParts(C, sk, o, pose) {
         put(fr(-2.8, 8.6, `<path d="M-11.4 0h22.8" stroke="${rgb(lite(shirt, 0.35))}" stroke-width="1.5"/>`), "torso", tz + 0.35);
     }
     if (o.t === 4) put(fr(-8, 9.1, `<path d="M0-8.8v18" stroke="${shade}" stroke-width=".75"/><rect x=".4" y="-6.8" width="1.15" height="2.3" rx=".4" fill="${rgb(lite(shirt, 0.6))}"/><path d="M-7.8 2.7l3-1M7.8 2.7l-3-1" stroke="${shade}" stroke-width=".75" stroke-linecap="round"/>`), "torso", tz + 0.36);
+    // The teacher boss's tie (js/bossCore.js teacherBoss): a knot in the shirt's V and a blade down the front.
+    if (o.t === 4 && C.boss && C.boss.tie) { const tc = hexRgb(C.boss.tie); put(fr(-4.2, 8.2, `<path d="M-1.15-5.2h2.3l-.5 1.9h-1.3z" fill="${rgb(dk(tc, 0.85))}"/><path d="M-.65-3.4h1.3l1.5 9.8-2.15 2.2-2.15-2.2z" fill="${rgb(tc)}"/><path d="M-1.6 1.2l3.1-1.3" stroke="${rgb(lite(tc, 0.45))}" stroke-width=".45" opacity=".7"/>`), "torso", tz + 0.38); }
     if (o.t === 5) put(fr(-8.8, 9.1, `<text x="0" y="3.6" text-anchor="middle" font-family="Bricolage Grotesque,Arial,sans-serif" font-weight="800" font-size="10" fill="${ink}">π</text>`), "torso", tz + 0.36);
     if (bx === 1) for (const sx of [1, -1]) {
         const strap = rgb(dk(hexRgb(col((o.u + 2) % 10)), 0.7));

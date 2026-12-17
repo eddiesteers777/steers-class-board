@@ -11,11 +11,13 @@
    Sounds are made in the browser with ZzFX (js/vendor/zzfx.js, MIT, Frank Force): no sound files to load. They play
    only on the screen that plays the board's sound, with the panel's own speaker switch on.
 
-   The teacher picks the boss's HP for the period here (settings/boss). Reads: the boss doc and settings/boss, both
-   live. Writes: only when the teacher changes the HP.
+   The teacher picks the boss's HP for the period here (settings/boss). Teacher boss (Dec 17, Eddie: a boss that looks
+   like him): the teacher can turn on a boss dressed as themselves, in a jacket and tie, with the look picked here
+   (skin, hair, glasses, jacket, tie, name). It comes first in the rotation. Nobody's look is built in.
+   Reads: the boss doc and settings/boss, both live. Writes: only when the teacher changes the boss setup.
 ========================================== */
 import * as BD from "./buddy.js?v=3";
-import { bossNow, bossHpFor, bossOf, phaseOf, daysLeft, suggestHp, HP_CHOICES, dayUTC, weekOf, fmt } from "./bossCore.js?v=1";
+import { bossNow, bossHpFor, bossOf, teacherBoss, TEACHER_LOOK, TIES, cleanName, phaseOf, daysLeft, suggestHp, HP_CHOICES, dayUTC, weekOf, fmt } from "./bossCore.js?v=1";
 import { perKey } from "./profileCore.js?v=2";
 
 const SOUND_KEY = "anchor:bossSound";
@@ -80,11 +82,11 @@ function watchPer(per) {
 function build() {
     const r = mk("div", "bp"); r.innerHTML =
         '<div class="bp-top"><div class="bp-name"></div><div class="bp-days"></div></div>'
-        + '<div class="bp-stage"><div class="bp-aura"></div><div class="bp-who"></div><div class="bp-fx"></div><div class="bp-banner" hidden></div></div>'
+        + '<div class="bp-stage"><div class="bp-aura"></div><div class="bp-math" hidden aria-hidden="true">' + ["π", "√x", "x²", "÷", "∑", "=", "½", "∞"].map((t, i) => '<i style="--i:' + i + '">' + t + "</i>").join("") + '</div><div class="bp-who"></div><div class="bp-fx"></div><div class="bp-banner" hidden></div></div>'
         + '<div class="bp-bar" role="meter" aria-label="Boss health"><div class="bp-ghost"></div><div class="bp-fill"></div><div class="bp-hp"></div></div>'
         + '<div class="bp-heal" hidden></div>'
         + '<ol class="bp-feed" aria-label="Latest hits"></ol>'
-        + '<div class="bp-ctl"><button type="button" class="bp-btn bp-snd"></button><button type="button" class="bp-btn bp-gear" aria-expanded="false">' + icon("gear") + "<span>Boss HP</span></button></div>"
+        + '<div class="bp-ctl"><button type="button" class="bp-btn bp-snd"></button><button type="button" class="bp-btn bp-gear" aria-expanded="false">' + icon("gear") + "<span>Boss setup</span></button></div>"
         + '<div class="bp-set" hidden></div>'
         + '<div class="bp-none" hidden></div>';
     P.root = r;
@@ -94,12 +96,63 @@ function build() {
 
 const q = (s) => P.root.querySelector(s);
 function hpNow() { return bossHpFor(P.cfg, P.per); }
-function setHp(n) {
+// settings/boss is saved whole (hp for each period and the teacher boss), so one change never drops the other.
+function saveCfg(next, close) {
     const st = P.api.store(); if (!st) return;
+    const c = { hp: next.hp || {}, at: Date.now() }; if (next.me) c.me = next.me;
+    P.cfg = c; if (close) P.open = false; draw();
+    st.save("settings/boss", c);
+}
+function setHp(n) {
     const hp = Object.assign({}, (P.cfg && P.cfg.hp && typeof P.cfg.hp === "object") ? P.cfg.hp : {});
     if (n) hp[P.per] = n; else delete hp[P.per];
-    P.cfg = { hp }; P.open = false; draw();
-    st.save("settings/boss", { hp, at: Date.now() });
+    saveCfg({ hp, me: P.cfg && P.cfg.me }, true);
+}
+/** The teacher boss's saved setup, with the starting look for anything not picked yet. */
+function meNow() {
+    const m = P.cfg && P.cfg.me && typeof P.cfg.me === "object" ? P.cfg.me : {};
+    return { on: !!m.on, lk: typeof m.lk === "string" && m.lk.length === 30 ? m.lk : TEACHER_LOOK, tie: Math.floor(+m.tie) || 0, nm: cleanName(m.nm) };
+}
+function setMe(ch) {
+    const me = Object.assign(meNow(), ch);
+    const out = { on: me.on ? 1 : 0, lk: me.lk, tie: me.tie }; if (me.nm) out.nm = me.nm;
+    saveCfg({ hp: P.cfg && P.cfg.hp, me: out }, false);
+}
+// The pieces the teacher picks for their boss: [look key, label, [[value, name]], swatches?]. The jacket stays on.
+const ME_ROWS = [
+    ["s", "Skin", BD.SKINS.map((c, i) => [i, "Tone " + (i + 1), c])],
+    ["h", "Hair", [[0, "Short"], [7, "Swoop"], [5, "Buzz"], [2, "Curly"], [1, "Spiky"], [3, "Long"], [9, "None"]]],
+    ["c", "Hair color", BD.HAIR_COLORS.slice(0, 7).map(([c, n], i) => [i, n, c])],
+    ["g", "Glasses", [[0, "None"], [2, "Round"], [1, "Shades"]]],
+    ["u", "Jacket", [0, 8, 4, 3, 5, 1, 9].map((i) => [i, BD.COLORS[i][1], BD.COLORS[i][0]])],
+    ["tie", "Tie", TIES.map((c, i) => [i, "Tie " + (i + 1), c])],
+];
+function meSection(set) {
+    const me = meNow(), o = BD.parse(me.lk), box = mk("div", "bp-me");
+    const hd = mk("div", "bp-mehd"); hd.appendChild(mk("p", "bp-sethd", "Teacher boss"));
+    const sw = mk("button", "bp-chip", me.on ? "On" : "Off"); sw.type = "button"; sw.setAttribute("aria-pressed", String(me.on));
+    sw.title = me.on ? "Turn off the boss that looks like you" : "Add a boss that looks like you. It comes first, then the others."; sw.onclick = () => setMe({ on: !me.on });
+    hd.appendChild(sw); box.appendChild(hd);
+    if (!me.on) { box.appendChild(mk("p", "bp-tip", "Add a boss dressed as you, in a jacket and tie. You pick the look.")); set.appendChild(box); return; }
+    const t = teacherBoss({ me: { on: 1, lk: me.lk, tie: me.tie, nm: me.nm } }), body = mk("div", "bp-mebody");
+    const pv = mk("div", "bp-mepv"); pv.innerHTML = BD.svg(t.lk, { size: 120, boss: t.boss }); body.appendChild(pv);
+    const rows = mk("div", "bp-merows");
+    ME_ROWS.forEach(([k, label, list]) => {
+        const row = mk("div", "bp-merow"); row.appendChild(mk("span", "bp-mel", label));
+        const chips = mk("div", "bp-chips bp-mechips"), cur = k === "tie" ? me.tie : o[k];
+        list.forEach(([v, nm, col]) => {
+            const c = mk("button", col ? "bp-sw" : "bp-chip", col ? null : nm); c.type = "button"; c.setAttribute("aria-pressed", String(v === cur));
+            if (col) { c.style.background = col; c.setAttribute("aria-label", label + ": " + nm); c.title = nm; }
+            c.onclick = () => { if (k === "tie") setMe({ tie: v }); else { const n = Object.assign({}, o, { [k]: v, t: 4 }); setMe({ lk: BD.stringify(n) }); } };
+            chips.appendChild(c);
+        });
+        row.appendChild(chips); rows.appendChild(row);
+    });
+    const nrow = mk("label", "bp-merow"); nrow.appendChild(mk("span", "bp-mel", "Name"));
+    const inp = mk("input", "bp-mename"); inp.type = "text"; inp.maxLength = 24; inp.placeholder = "The Teacher"; inp.value = me.nm;
+    inp.onchange = () => setMe({ nm: cleanName(inp.value) }); inp.onkeydown = (e) => { if (e.key === "Enter") inp.blur(); };
+    nrow.appendChild(inp); rows.appendChild(nrow);
+    body.appendChild(rows); box.appendChild(body); set.appendChild(box);
 }
 
 function draw() {
@@ -119,26 +172,31 @@ function draw() {
         if (hp) { const off = mk("button", "bp-chip bp-off", "No boss"); off.type = "button"; off.onclick = () => setHp(0); row.appendChild(off); }
         set.appendChild(row);
         if (sug) set.appendChild(mk("p", "bp-tip", "Suggested: " + fmt(sug) + " (about 100 a student). Each right Fact Blitz answer is 1 hit."));
+        if (P.open) meSection(set);
     }
     const fight = !!b;
-    ["bp-top", "bp-stage", "bp-bar", "bp-feed"].forEach((c) => { q("." + c).hidden = !fight; });
+    // While the teacher has Boss setup open, the setup takes the panel's place (its own small picture shows the look).
+    const setting = edit && P.open;
+    ["bp-top", "bp-stage", "bp-bar", "bp-feed"].forEach((c) => { q("." + c).hidden = !fight || (setting && c !== "bp-top"); });
     none.hidden = fight || (!P.cfgIn);
     if (!fight) {
         none.innerHTML = icon("bolt", "bp-big") + "<p class=\"bp-nonehd\">No class boss for " + P.per + " period</p><p class=\"bp-tip\">" + (edit ? "Pick its HP below to start one this week." : "Turn it on from the Remote: Class boss, Boss HP.") + "</p>";
         q(".bp-heal").hidden = true; return;
     }
-    const who = bossOf(b.lv), left = b.max - b.dmg, phase = phaseOf(b), dl = daysLeft(b.w, day);
+    const who = bossOf(b.lv, P.cfg), left = b.max - b.dmg, phase = phaseOf(b), dl = daysLeft(b.w, day);
     // the boss itself: redrawn only when a new boss comes
-    if (P.lv !== b.lv || P.down !== !!b.down || !P.svg || !P.svg.isConnected) {
-        P.lv = b.lv; P.down = !!b.down; const w = q(".bp-who"); w.innerHTML = BD.svg(who.lk, { size: 260, boss: who.boss }); P.svg = w.querySelector("svg");
+    const look = who.lk + (who.boss.tie || "");
+    if (P.lv !== b.lv || P.down !== !!b.down || P.look !== look || !P.svg || !P.svg.isConnected) {
+        P.lv = b.lv; P.down = !!b.down; P.look = look; const w = q(".bp-who"); w.innerHTML = BD.svg(who.lk, { size: 260, boss: who.boss }); P.svg = w.querySelector("svg");
         P.root.style.setProperty("--aura", who.boss.aura || "#8E6BE8");
+        q(".bp-math").hidden = !who.boss.math;
         if (b.down) BD.animate(P.svg, { move: "ko", loop: true, gap: 0 }); else BD.animate(P.svg);
     }
     q(".bp-name").innerHTML = icon("crown", "bp-ic bp-crown") + "<span></span>" + (b.lv > 1 ? '<span class="bp-lv">Boss ' + b.lv + "</span>" : "");
     q(".bp-name span").textContent = who.name;
     q(".bp-days").textContent = b.down ? "Beaten! New boss Monday" : dl > 1 ? dl + " school days left" : dl === 1 ? "Last day to beat it" : "It heals a bit and comes back Monday";
     q(".bp-days").className = "bp-days" + (!b.down && dl <= 1 ? " bp-urgent" : "");
-    const heal = q(".bp-heal"); heal.hidden = !(b.healed > 0 && !b.down);
+    const heal = q(".bp-heal"); heal.hidden = !(b.healed > 0 && !b.down) || setting;
     if (!heal.hidden) heal.innerHTML = icon("heart") + "<span>It healed " + fmt(b.healed) + " HP since last week</span>";
     // new hits since the last look: play them one after another; on the first look, show where things stand
     const feed = Array.isArray(b.feed) ? b.feed : [], newest = feed.reduce((m, x) => Math.max(m, x[2] || 0), 0);
@@ -297,6 +355,25 @@ const CSS = `
 .bp-none{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3em;text-align:center}
 .bp-big{width:2.6em;height:2.6em;color:#F5C518}
 .bp-nonehd{margin:0;font-weight:800}
+.bp-math{position:absolute;inset:0;z-index:0;pointer-events:none}
+.bp-math i{position:absolute;bottom:-12%;left:calc(6% + var(--i) * 12%);font:800 1.15em/1 "Bricolage Grotesque",Arial,sans-serif;font-style:normal;color:color-mix(in srgb,var(--aura) 75%,#fff);opacity:0;text-shadow:0 0 .5em var(--aura);animation:bpMath 7s linear infinite;animation-delay:calc(var(--i) * -0.9s)}
+.bp-angry .bp-math i{animation-duration:4.5s}
+.bp-last .bp-math i{animation-duration:2.8s;color:#FFB4A8}
+.bp-down .bp-math{display:none}
+.bp-me{display:flex;flex-direction:column;gap:.3em;width:100%;padding-top:.35em;border-top:1px solid rgba(255,255,255,.16)}
+.bp-mehd{display:flex;align-items:center;justify-content:center;gap:.5em}
+.bp-mebody{display:flex;gap:.4em;align-items:center}
+.bp-mepv{flex:none;width:5.4em;display:flex;justify-content:center}
+.bp-mepv svg{width:100%;height:auto}
+.bp-merows{flex:1;min-width:0;display:flex;flex-direction:column;gap:.22em}
+.bp-merow{display:flex;align-items:center;gap:.35em}
+.bp-mel{flex:none;width:4.6em;font-size:.62em;font-weight:700;opacity:.85}
+.bp-mechips{justify-content:flex-start;gap:.22em}
+.bp-mechips .bp-chip{font-size:.58em;padding:.22em .55em}
+.bp-sw{width:1.15em;height:1.15em;border-radius:50%;border:2px solid rgba(255,255,255,.35);padding:0;cursor:pointer;flex:none}
+.bp-sw[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px var(--blue,#3A7BD5)}
+.bp-mename{flex:1;min-width:0;font:inherit;font-size:.66em;padding:.25em .5em;border-radius:.5em;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:inherit}
+@keyframes bpMath{0%{transform:translateY(0) rotate(-8deg);opacity:0}15%{opacity:.55}85%{opacity:.4}100%{transform:translateY(-15em) rotate(10deg);opacity:0}}
 @keyframes bpSpin{to{transform:rotate(360deg)}}
 @keyframes bpThrob{50%{box-shadow:inset 0 0 3em rgba(229,72,77,.55)}}
 @keyframes bpFlash{0%{filter:brightness(2.6) saturate(0) drop-shadow(0 0 .8em #fff)}100%{filter:drop-shadow(0 0 .5em color-mix(in srgb,var(--aura) 70%,transparent))}}
@@ -306,5 +383,5 @@ const CSS = `
 @keyframes bpConf{to{transform:translateY(22em) rotate(var(--rot));opacity:.2}}
 @keyframes bpBan{0%{transform:translateX(-50%) scale(.3);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
 @keyframes bpPop{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.bp-aura,.bp-last{animation:none}}
+@media (prefers-reduced-motion:reduce){.bp-aura,.bp-last,.bp-math i{animation:none}.bp-math i{opacity:.35;bottom:auto;top:calc(10% + var(--i) * 9%)}}
 `;

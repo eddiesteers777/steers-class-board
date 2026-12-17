@@ -25,7 +25,26 @@ export const BOSSES = [
     { name: "Lord Exponent", lk: "s0h1c0e4m0t3u3b2v8f4w3a0k0g0x3", boss: { skin: "#E0605A", horns: "#F3E7C9", eyes: "#FFE066", aura: "#F28C28", fangs: 1 } },
     { name: "Queen Zero", lk: "s0h3c6e4m0t4u1b3v1f2w9a6k1g0x4", boss: { skin: "#86C4EE", eyes: "#E7F6FF", aura: "#3A7BD5", fangs: 0 } },
 ];
-export const bossOf = (lv) => BOSSES[(Math.max(1, Math.floor(+lv) || 1) - 1) % BOSSES.length];
+/** The teacher boss (Dec 17; Eddie asked for a boss that looks like him). Each teacher dresses their own on the Class
+ *  boss panel (Boss settings, Teacher boss), so nobody's look is built in. Saved in settings/boss as
+ *  me: { on, lk (a character look string), tie (a COLORS index), nm (its name, up to 24 letters) }. */
+export const TEACHER_LOOK = "s1h0c2e0m3t4u0b0v8f2w8a0k0g2x0";
+export const TIES = ["#D94848", "#10358A", "#2E9A69", "#7B5CD6", "#F2B33D", "#2A3346"];
+const LOOK_RE = /^(?:[a-z][0-9a-z]){15}$/;
+export const cleanName = (s) => String(s == null ? "" : s).replace(/[<>&"\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
+/** The teacher's own boss from settings/boss, or null when it's off. */
+export function teacherBoss(cfg) {
+    const me = cfg && typeof cfg === "object" && cfg.me && typeof cfg.me === "object" ? cfg.me : null;
+    if (!me || !me.on) return null;
+    const lk = typeof me.lk === "string" && LOOK_RE.test(me.lk) ? me.lk : TEACHER_LOOK;
+    const tie = TIES[Math.floor(+me.tie)] || TIES[0];
+    return { name: cleanName(me.nm) || "The Teacher", lk, teacher: true, boss: { own: true, tie, aura: "#F2B33D", fangs: 0, brow: -12, math: true } };
+}
+/** The boss for level lv: with the teacher boss on, it comes first, then the four in turn. */
+export function bossOf(lv, cfg) {
+    const t = teacherBoss(cfg), list = t ? [t].concat(BOSSES) : BOSSES;
+    return list[(Math.max(1, Math.floor(+lv) || 1) - 1) % list.length];
+}
 
 export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
 /** "2026-12-16" -> its Monday, "2026-12-14" (the hub server's week, in UTC). */
