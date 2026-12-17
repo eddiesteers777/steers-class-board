@@ -588,7 +588,7 @@ ok("class boss: the board's rules match the server's; right Fact Blitz answers h
 /* ---------- 43: tokens and the Store (phase 3) ---------- */
 {
     const SC = await import("../../js/storeCore.js");
-    assert.deepEqual(SC.ITEMS.map((x) => [x[0], x[1], x[2]]), K.STORE, "js/storeCore.js ITEMS has the same ids, kinds and prices as the server");
+    assert.deepEqual(SC.ITEMS.map((x) => x[5] ? [x[0], x[1], x[2], x[5]] : [x[0], x[1], x[2]]), K.STORE, "js/storeCore.js ITEMS has the same ids, kinds, prices and levels as the server");
     assert.deepEqual(SC.GIVE_WHY, K.GIVE_WHY); assert.deepEqual(SC.TOKENS, { welcome: K.TOKENS.welcome, boss: K.TOKENS.boss, pb: K.TOKENS.pb, pbDay: K.TOKENS.pbDay, good: K.TOKENS.good, up: K.TOKENS.up, giveMax: K.TOKENS.giveMax });
     const D = 864e5, t0 = T + 100 * D;
     // welcome once; scores from before they started never count, so nobody starts with a pile
@@ -703,5 +703,36 @@ ok("tokens: a welcome, B or above and improvement (each assignment once, nothing
     store.docs.delete(go); clock += 3e3;
 }
 ok("class game through the server: the check reads by the link with no session and is cached; Join adds the name once and only to an open game; the teacher's Start keeps the names");
+
+
+/* ---------- Dec 17: more pets and Store-only extras that need a level ---------- */
+{
+    const SC = await import("../../js/storeCore.js");
+    // every pet and extra has a drawing; extras cost more than any pet and each needs a level
+    SC.ITEMS.filter((x) => x[1] === "pe").forEach((x) => assert.ok(SC.petSvg(x[0]).includes("<svg"), x[0] + " has a drawing"));
+    const ex = SC.ITEMS.filter((x) => x[1] === "hd" || x[1] === "hn"), topPet = Math.max(...SC.ITEMS.filter((x) => x[1] === "pe").map((x) => x[2]));
+    assert.equal(ex.length, 4); ex.forEach((x) => { assert.ok(SC.extraSvg(x[0]).includes("<svg"), x[0]); assert.ok(x[2] > topPet, x[0] + " costs more than any pet"); assert.ok(x[5] >= 2, x[0] + " needs a level"); });
+    assert.equal(SC.levelOf("ex-crown"), Math.max(...ex.map((x) => x[5])), "the crown needs the highest level");
+    assert.equal(SC.levelOf("pe-fox"), 0);
+    // pure rules: the level comes before the price; a head extra and a hand extra can be worn together
+    let k = null; for (let i = 0; i < 8; i++) k = K.tkGive(k, 25, "Bonus", T + i).tk;   // 200 tokens
+    assert.equal(K.tkBuy(k, "ex-crown", { lv: 4 }).bad, "level"); assert.equal(K.tkBuy(k, "ex-crown", null).bad, "level");
+    let b = K.tkBuy(k, "ex-halo", { lv: 4 }); assert.ok(b.tk); b = K.tkBuy(b.tk, "ex-balloon", { lv: 4 }).bad; assert.equal(b, "short");
+    b = K.tkBuy(k, "ex-balloon", { lv: 2 }); assert.ok(b.tk); const both = K.tkWear(b.tk, "hd", "ex-halo"); assert.equal(both.bad, "item", "can't wear one they don't own");
+    let k2 = K.tkBuy(k, "ex-balloon", { lv: 2 }).tk; for (let i = 0; i < 4; i++) k2 = K.tkGive(k2, 25, "Bonus", T + 99 + i).tk;
+    k2 = K.tkBuy(k2, "ex-trophy", { lv: 3 }).tk; assert.equal(K.tkSlim(k2).on.hn, "ex-trophy");
+    k2 = K.tkWear(k2, "hn", "ex-balloon").tk; assert.deepEqual(K.tkSlim(k2).on, { hn: "ex-balloon" });
+    assert.equal(K.tkBuy(k, "pe-fox", null).tk.on.pe, "pe-fox", "pets need no level");
+    // through the server: the level is read from their game record (locks cracked), only for extras
+    const sA = (await hub({ op: "enter", k: L1st, nm: "Ava R.", code: "2580", again: "2580" })).s;
+    for (let i = 0; i < 4; i++) await hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 25, why: "Bonus" }, teacher);
+    let r = await hub({ op: "buy", s: sA, id: "ex-balloon" }); assert.equal(r.bad, "level", "Ava has 1 lock cracked, the balloon needs Level 2");
+    const pp = "teacher/" + UID + "/profiles/1st", prof = JSON.parse(JSON.stringify(store.docs.get(pp)));
+    prof.kids["ava-r"].t["8.17"] = { l: "8.17", a: 20, r: 15, h: "1111111111", d: 4, m: "2026-12-15" }; store.docs.set(pp, prof);
+    r = await hub({ op: "buy", s: sA, id: "ex-balloon" }); assert.ok(r.ok); assert.equal(r.tk.on.hn, "ex-balloon");
+    r = await hub({ op: "buy", s: sA, id: "ex-trophy" }); assert.equal(r.bad, "level");
+    r = await hub({ op: "wear", s: sA, kind: "hn", id: null }); assert.equal(r.tk.on.hn, undefined);
+}
+ok("more pets and Store-only extras: every pet and extra is drawn; extras cost more than any pet and need a level, the crown the highest; the server checks the level from locks cracked before the price; a head and a hand extra are separate slots");
 
 console.log("1.." + n);

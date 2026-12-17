@@ -58,9 +58,11 @@ const uid = await t0.evaluate(async ({ names }) => {
 await t0.close();
 const R = await ctx.newPage(); watch(R, "remote");
 await R.goto(BASE + "/remote.html?emu&screen=blank&period=1st");
-await R.waitForSelector("#notesOpen", { timeout: 30000 });
+await R.waitForSelector("#notesOpen", { state: "attached", timeout: 30000 }); await sleep(2500);
+if (await R.locator("#rtab-class").isVisible().catch(() => false)) { await R.click("#rtab-class"); await sleep(300); }   // the Remote's Class tab (Dec 3)
 await R.click("#notesOpen");
 await R.click("text=Start live notes for 1st period");
+await R.click(".lntab:has-text('Send')"); await sleep(300);   // Blank whiteboard sits on the panel's Send tab (Dec 2)
 await R.waitForSelector(".lnwbbtn", { timeout: 20000 });
 const code = (await get("teacher/" + uid + "/games/notes")).code; console.log("code", code);
 
@@ -98,7 +100,9 @@ await shot("3-checkin-arrives", "#padhost canvas", 700);
 await shot("3-checkin", "#padhost canvas");
 // each student shows work, types an answer (with the math keys when there are any) and submits
 for (const [k, pg] of Object.entries(kids)) {
-  const cv = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await cv.boundingBox();
+  const cv = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const b0 = await cv.boundingBox();
+  // on the Chromebook the problem card floats over the pad's top-left (Dec 5, #234): draw clear of it; the phone stacks the card above the pad
+  const bb = k === "chromebook" ? { x: b0.x + 520, y: b0.y + 240 } : b0;
   await pg.mouse.move(bb.x + 90, bb.y + 60); await pg.mouse.down(); await pg.mouse.move(bb.x + 220, bb.y + 60, { steps: 8 }); await pg.mouse.move(bb.x + 220, bb.y + 140, { steps: 8 }); await pg.mouse.move(bb.x + 120, bb.y + 140, { steps: 8 }); await pg.mouse.up();
   await pg.fill(".pform.ans .ptext", "x = 6");
   if (await pg.locator(".lnkey").count()) { await pg.click(".pform.ans .ptext"); await pg.keyboard.press("End"); }

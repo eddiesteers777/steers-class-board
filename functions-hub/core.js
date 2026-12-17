@@ -124,6 +124,26 @@ export function bestEntry(entries) {
     const work = (e) => (Array.isArray(e.lg) ? e.lg.length : 0) + Object.keys(e.ans || {}).length;
     return (entries || []).slice().sort((a, b) => (b.data.done === true) - (a.data.done === true) || work(b.data) - work(a.data) || (+b.data.at || 0) - (+a.data.at || 0))[0] || null;
 }
+/** Dec 17 (Eddie: finished work showing in To do): her tries from every Chromebook, oldest first, as the teacher's page
+    joins them (assignCore joinEntries), so practice done half on one Chromebook and half on another counts as done. */
+export function allLg(entries) {
+    const out = [];
+    (entries || []).forEach((e) => { const lg = e && e.data && e.data.lg; if (Array.isArray(lg)) lg.forEach((x) => { if (x && typeof x === "object") out.push(x); }); });
+    return (entries || []).length > 1 ? out.sort((a, b) => (+a.at || 0) - (+b.at || 0)) : out;
+}
+/** Her saved answers from every Chromebook, the latest of each (as joinEntries; on paper corrections, her test numbers). */
+export function allAns(entries) {
+    const out = {};
+    (entries || []).forEach((e) => Object.entries((e && e.data && e.data.ans) || {}).forEach(([q, a]) => {
+        if (a && typeof a === "object" && (!out[q] || (+a.at || 0) >= (+out[q].at || 0))) out[q] = a;
+    }));
+    return out;
+}
+/** The entry the list reads (bestEntry), carrying her tries from all her Chromebooks. */
+export function joinedEntry(entries) {
+    const best = bestEntry(entries); if (!best || (entries || []).length < 2) return best;
+    return { id: best.id, data: Object.assign({}, best.data, { lg: allLg(entries) }) };
+}
 /** A released quiz or test result (asg/{code}/r/{entry}) as a fraction, or null. */
 export function resultPct(r) {
     if (!r || typeof r !== "object") return null;
@@ -131,10 +151,20 @@ export function resultPct(r) {
     if (!(+r.of > 0) || !isFinite(+r.pts)) return null;
     return Math.max(0, Math.min(1, (+r.pts + (+r.bx || 0)) / +r.of));
 }
-/** One line on the student's list. st: "new" (not started), "go" (started), "done" (turned in or mastered). */
-export function itemFor(m, pub, entry, res) {
+/** One line on the student's list. st: "new" (not started), "go" (started), "done" (turned in or mastered).
+    fx (corrections only, workDone.js fixProgress): { n fixed, of questions, back sent back } once her list is there, or null. */
+export function itemFor(m, pub, entry, res, fx) {
     const type = pub.type || m.type || "practice", d = entry ? entry.data : null;
     const out = { code: String(m.code), t: String(pub.title || m.title || "Assignment").slice(0, 80), ty: TYPE_WORD[type] || "Assignment", type, due: +(pub.due0 || pub.due) || 0, st: "new", lock: !!pub.lock && +pub.due > 0 ? +pub.due : 0 };
+    // Dec 17 (Eddie: finished corrections showing in To do): corrections are never "turned in"; they are done when every
+    // question is fixed (as her corrections page counts them) and nothing is sent back, or when there is nothing to correct
+    if (type === "fix" && fx && Number.isInteger(fx.of) && fx.of >= 0) {
+        const n = Math.max(0, Math.min(fx.of, +fx.n || 0)), back = Math.max(0, +fx.back || 0), lg = (d && d.lg) || [];
+        out.n = n; out.of = fx.of; if (back) out.back = back;
+        if (fx.of === 0 || (n >= fx.of && !back)) { out.st = "done"; const last = lg.reduce((s, x) => Math.max(s, +(x && x.at) || 0), 0); if (last) out.sub = last; }
+        else if (d && (lg.length || Object.keys(d.ans || {}).length)) out.st = "go";
+        return out;
+    }
     if (!d) return out;
     if (type === "practice") {
         const p = practiceDone(pub, d.lg); out.pct = Math.round(p * 100) / 100;
@@ -142,9 +172,18 @@ export function itemFor(m, pub, entry, res) {
         return out;
     }
     const n = Object.keys(d.ans || {}).filter((k) => /^\d+$/.test(k)).length;
-    if (d.done === true) { out.st = "done"; if (+d.sub) out.sub = +d.sub; const g = isTest(type) ? resultPct(res) : null; if (g != null) out.g = Math.round(g * 1000) / 1000; return out; }
+    if (d.done === true) { out.st = "done"; if (+d.sub) out.sub = +d.sub; const g = isTest(type) ? resultPct(res) : null; if (g != null) out.g = Math.round(g * 1000) / 1000;
+        if (isTest(type) && /^[1-9]\d{5}$/.test(String(pub.fx || ""))) out.fx = String(pub.fx);   // Dec 17: its corrections, made with the test (one tap from the hub)
+        return out; }
     if (n || (d.lg || []).length) { out.st = "go"; if (isTest(type)) { out.n = n; out.of = ((pub.skills || []).filter((s) => !(s && s.bx)).length) || 0; } }
     return out;
+}
+/** Dec 17: a turned-in test's corrections (fx) are offered from the test's line only while they are open on her list and
+    not finished; once she has finished them the test's line says so (fxd). Pure; changes the items in place. */
+export function linkFixes(items) {
+    const fix = new Map((items || []).filter((x) => x && x.type === "fix").map((x) => [x.code, x]));
+    (items || []).forEach((x) => { if (!x || !x.fx) return; const f = fix.get(x.fx); if (!f) delete x.fx; else if (f.st === "done") x.fxd = 1; });
+    return items;
 }
 /* ---------- one student's own stats (teacher/{uid}/profiles/{period}.kids[kidKey]) ----------
    Only their own record, and only what their page shows: XP, coins, games, badges, bests, their character, each topic's
@@ -583,15 +622,21 @@ export function bossHit(b, hp, wk, day, nm, key, hits, t) {
    personal bests in the Arcade save that already happens. Only looks are sold, never anything that helps a score.
    js/storeCore.js ITEMS is the same list as STORE here (tools/hub/hub.test.mjs checks they match). ---------- */
 export const TOKENS = { welcome: 10, boss: 10, pb: 2, pbDay: 3, good: 5, goodAt: 0.8, up: 5, upBy: 0.05, giveMax: 25, giveNames: 40, hist: 12, cr: 60, bw: 12 };
-/** [id, kind, price]. Kinds: ti (title under their name), au (aura behind their character), pe (pet beside it). */
+/** [id, kind, price, level?]. Kinds: ti (title under their name), au (aura behind their character), pe (pet beside it),
+ *  hd (an extra above their head), hn (an extra held beside them). */
 export const STORE = [
     ["ti-star", "ti", 10], ["ti-ninja", "ti", 15], ["ti-fix", "ti", 15], ["ti-ace", "ti", 20], ["ti-solve", "ti", 20],
     ["ti-back", "ti", 25], ["ti-boss", "ti", 30], ["ti-brain", "ti", 30], ["ti-legend", "ti", 50],
     ["au-glow", "au", 25], ["au-leaf", "au", 30], ["au-fire", "au", 40], ["au-storm", "au", 40], ["au-stars", "au", 45], ["au-rain", "au", 55], ["au-gold", "au", 70],
     ["pe-bot", "pe", 40], ["pe-owl", "pe", 45], ["pe-slime", "pe", 45], ["pe-cat", "pe", 50], ["pe-ghost", "pe", 55], ["pe-dragon", "pe", 75],
+    ["pe-frog", "pe", 40], ["pe-pup", "pe", 45], ["pe-bunny", "pe", 50], ["pe-penguin", "pe", 55], ["pe-octo", "pe", 60], ["pe-fox", "pe", 65],
+    // Dec 17 extras: only in the Store, [id, kind, price, level]. The level is locks cracked (lookMe), checked when they buy.
+    ["ex-balloon", "hn", 90, 2], ["ex-trophy", "hn", 110, 3], ["ex-halo", "hd", 130, 4], ["ex-crown", "hd", 160, 5],
 ];
-export const STORE_KINDS = ["ti", "au", "pe"];
+export const STORE_KINDS = ["ti", "au", "pe", "hd", "hn"];
 const ITEM = new Map(STORE.map((x) => [x[0], x]));
+/** The level an item needs before it can be bought (0: none). */
+export const storeLv = (id) => { const it = ITEM.get(id); return (it && it[3]) || 0; };
 /** Why tokens came in. give reasons are a fixed list, the same as js/storeCore.js GIVE_WHY (no typing, so no names). */
 export const GIVE_WHY = ["Great effort", "Helping others", "Hard work", "Teamwork", "Great question", "Bounced back", "Bonus"];
 const TK_KINDS = ["welcome", "boss", "pb", "good", "up", "give"];
@@ -672,11 +717,13 @@ export function tkGive(tkIn, n, why, t) {
     earn(k, whole(n, 0, TOKENS.giveMax), "give", GIVE_WHY.includes(why) ? why : "Bonus", t, got);
     return { tk: k, got };
 }
-/** Buy one look: enough tokens, not owned yet. It goes on right away. -> { tk } or { bad: "item" | "owned" | "short" }. Pure. */
-export function tkBuy(tkIn, id) {
+/** Buy one look: enough tokens, not owned yet, and the level an extra needs (me: lookMe of their game record).
+ *  It goes on right away. -> { tk } or { bad: "item" | "owned" | "level" | "short" }. Pure. */
+export function tkBuy(tkIn, id, me) {
     const k = cleanTk(tkIn), it = ITEM.get(id);
     if (!it) return { bad: "item" };
     if (k.own.includes(id)) return { bad: "owned" };
+    if (it[3] && !(me && me.lv >= it[3])) return { bad: "level" };
     if (k.e - k.s < it[2]) return { bad: "short" };
     k.s += it[2]; k.own.push(id); k.on[it[1]] = id;
     return { tk: k };

@@ -143,9 +143,20 @@ let saveFailedAt = 0;
 // Board and Remote open in the same browser hear each other's changes at once through this channel,
 // without waiting for the server. Firestore still saves every change for reloads and other devices.
 let wantWeek = "", lateWeek = "", autoWeekUntil = 0;   // a ?week= the Remote was opened with, or the saved board week, that has not loaded yet
-let relay = null;   // the backup link (js/boardRelay.js), used while the free daily save limit is used up
+let relay = null;   // the live link (js/boardRelay.js): every board/state change goes over it at once (Dec 17)
 const limitOn = () => !!(store && store.saveLimitHit && store.saveLimitHit());
 const LIMIT_STATUS = "Save limit used up for today. The board follows over the backup link.";
+const LIMIT_DOWN = "Save limit used up for today, and the backup link isn't connected. The board won't follow until one comes back.";
+/* Dec 17 (Gemini audit, item 1): the Realtime Database link carries each change to the board at once, and the Firestore
+   save of board/state waits FS_WAIT after the last change (never more than FS_MAX after the first), so a burst of taps
+   is one save instead of ten. Saves go out at once, as before, when the link is down or refused the last change, when
+   a TV is linked with a code (tv.html can't use the link), and when the tab is hidden or closed. */
+const FS_WAIT = 5000, FS_MAX = 15000;
+let relayBad = false;   // the link refused the last change (too big, or the database said no)
+let tvLinked = -1;      // screens linked with a code (teacher/{uid}/tv); -1 until known
+let lastAt = 0;         // the newest change time this tab has stamped
+const relayUp = () => !!(relay && relay.connected && relay.connected() && !relayBad);
+const slowSaves = () => relayUp() && tvLinked === 0;
 let tabs = null, heard = { by: "", at: 0 };   // a failed save stays on screen a few seconds, even when the connection itself is fine
 let mode = "remote", signedIn = false, sig = "", writeState = null;
 /* The Board Builder (studio.html) runs the Remote with a builder rail: stickers can be moved there, panels snap to a
@@ -155,26 +166,56 @@ let tvView = false;   // this page is a linked screen (tv.html): it shows the bo
 let presence = null, shown = { by: "", at: 0 };   // Live status check-ins (js/presence.js): which screens are on, and which change each one shows
 
 function writer(path) {
-    let busy = false, next = null;
-    const w = function (d) {
-        if (tvView) return;   // a linked screen only follows
-        d.by = PAGE; d.at = Date.now();
-        if (path === "board/state") { seen(d); quickSave(d); }   // this tab shows its own change at once
-        if (path === "board/state" && tabs) { try { tabs.postMessage(d); } catch (e) { /* the server copy still gets there */ } }
-        if (path === "board/state" && relay && limitOn()) relay.send(d);   // Dec 15: the daily save limit is used up, so the backup link carries it
-        next = d; if (busy) return; busy = true;
+    const state = path === "board/state";
+    let busy = false, next = null, waitT = 0, firstAt = 0;
+    const run = () => {
+        clearTimeout(waitT); waitT = 0; firstAt = 0;
+        if (busy || !next) return;
+        const x = next; next = null; busy = true;
         (async function () {
-            while (next) { const x = next; next = null; try { await store.save(path, x); } catch (e) { saveFailedAt = Date.now(); setStatus("Could not save (" + ((e && e.code) || "connection") + "). The board did not change."); } }
+            try { await store.save(path, x); } catch (e) { saveFailedAt = Date.now(); setStatus("Could not save (" + ((e && e.code) || "connection") + "). The board did not change."); }
             busy = false;
+            if (next) later();   // changes made while that save was out
         })();
     };
+    // board/state waits while the live link carries it; everything else (and board/state without the link) saves at once
+    const later = () => {
+        if (!state || !slowSaves()) { run(); return; }
+        const t = Date.now(); if (!firstAt) firstAt = t;
+        clearTimeout(waitT); waitT = setTimeout(run, Math.max(0, Math.min(FS_WAIT, firstAt + FS_MAX - t)));
+    };
+    const w = function (d) {
+        if (tvView) return;   // a linked screen only follows
+        d.by = PAGE;
+        // board/state: the shared clock (now()), and always newer than anything this tab has shown, so a board whose own
+        // clock runs ahead can never make the Chromebook's next change look old to it (fromRelay drops at <= shown.at)
+        if (state) d.at = lastAt = Math.max(now(), shown.at + 1, lastAt + 1); else d.at = Date.now();
+        if (state) { seen(d); quickSave(d); }   // this tab shows its own change at once
+        if (state && tabs) { try { tabs.postMessage(d); } catch (e) { /* the server copy still gets there */ } }
+        if (state) sendRelay(d);
+        next = d; if (!busy) later();
+    };
     w.busy = () => busy || !!next;
+    w.flush = run;   // save a waiting change now (tab hidden or closing, the link dropped)
     return w;
 }
-function seen(d) { if (!d || !d.by || !d.at) return; shown = { by: d.by, at: +d.at || 0 }; if (presence) presence.saw(shown.by, shown.at); }
+/** Send one board state over the live link. If the link refuses it, save to Firestore now and say so when it matters. */
+function sendRelay(d) {
+    if (!relay) return;
+    relay.send(d).then((ok) => {
+        const was = relayBad; relayBad = !ok;
+        if (!ok && writeState && writeState.flush) writeState.flush();
+        if (!ok && limitOn()) setStatus(LIMIT_DOWN);
+        else if (was !== relayBad) refreshStatus();
+    }, () => {});
+}
+/** Re-draw a connection status that depends on the live link (it came up, dropped, or refused a change). */
+function refreshStatus() { const s = $("status"); if (s && ["Connected", LIMIT_STATUS, LIMIT_DOWN].includes(s.textContent)) setStatus("Connected"); }
+let shownStamp = "";   // the day (stamp) of the board state this tab shows
+function seen(d) { if (!d || !d.by || !d.at) return; shown = { by: d.by, at: +d.at || 0 }; if (d.stamp) shownStamp = d.stamp; if (presence) presence.saw(shown.by, shown.at); }
 function setStatus(t) {
-    if (t === "Connected" && limitOn()) t = LIMIT_STATUS;
-    const st = t === LIMIT_STATUS ? "wait" : (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
+    if (t === "Connected" && limitOn()) t = relayUp() ? LIMIT_STATUS : LIMIT_DOWN;   // never claim the backup link when it isn't there
+    const st = t === LIMIT_STATUS ? "wait" : t === LIMIT_DOWN ? "bad" : (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
     // data-long: a message to read (not just "Connected" or the first "Connecting…"); a phone gives it its own row
     const s = $("status"); if (s) { s.textContent = t; s.dataset.state = st; s.dataset.long = st === "ok" || t.startsWith("Connecting") || t.startsWith("Syncing") ? "" : "1"; }
     // The board view hides the header, so a lost connection shows as a small pill in the corner instead.
@@ -2382,11 +2423,25 @@ function pt(e) { const r = canvas.getBoundingClientRect(); return [Math.round(Ma
 function bindCanvas() {
     canvas.addEventListener("pointerdown", (e) => { if (e.button || (pad && pad.on) || toolNow() === "mark") return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } fixPen(); const p = pt(e); cur = { c: pen, w: size, e: tool === "eraser" ? 1 : 0, p: [p[0], p[1]] }; if (tool === "hi") cur.h = 1; redraw(); });
     canvas.addEventListener("pointermove", (e) => { if (!cur) return; const p = pt(e), a = cur.p, n = a.length; if (Math.abs(p[0] - a[n - 2]) + Math.abs(p[1] - a[n - 1]) < 14) return; a.push(p[0], p[1]); redraw(); });
-    const end = () => { if (!cur) return; snap(); strokes.push(cur); cur = null; redraw(); saveInk(); };
+    const end = () => { if (!cur) return; snap(); strokes.push(cur); cur = null; redraw(); saveInkSoon(); };
     canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
 }
 function note(t) { const n = $("inknote"); if (n) n.textContent = t; }
+/* Dec 17 (Gemini audit, item 2): a stroke lifted saves at once if nothing was saved in the last INK_WAIT, and otherwise the
+   strokes of a burst (writing out an equation) go in one save INK_WAIT after the last save. Moving to another problem,
+   page or screen, clearing, and hiding or closing the tab save a waiting drawing first. Undo and drawing stay instant here. */
+const INK_WAIT = 2000;
+let inkT = 0, inkSavedAt = 0;
+function saveInkSoon() {
+    if (inkT) return;
+    const wait = inkSavedAt + INK_WAIT - Date.now();
+    if (wait <= 0) { saveInk(); return; }
+    inkT = setTimeout(() => { inkT = 0; saveInk(); }, wait);
+}
+function flushInk() { if (!inkT) return; clearTimeout(inkT); inkT = 0; saveInk(); }
 function saveInk() {
+    if (inkT) { clearTimeout(inkT); inkT = 0; }   // a save now covers a waiting one
+    inkSavedAt = Date.now();
     if (pad) padItems = pad.items();
     if (!inkWrite) return; const body = { strokes, items: padItems, paper, at: Date.now() };
     if (canvas && canvas.width > 2 && canvas.height > 2) body.ar = +(canvas.width / canvas.height).toFixed(3);   // the page's shape, so a copy of it (Vault Raid's Send it back) isn't stretched
@@ -2398,11 +2453,11 @@ function pageCount() { if (S.screen === "canvas") { const d = spotDeck(); return
 function pageNow() { if (S.screen === "canvas") { const d = spotDeck(); return d ? d.n : 0; } const b = inkBase(); return S.wb.pg.k === b ? Math.min(S.wb.pg.n, pageCount() - 1) : 0; }
 function watchInk() {
     const key = canvas ? inkBase() + (pageNow() && S.screen !== "canvas" ? "_pg" + pageNow() : "") : "";
-    if (key === inkKey) return; inkKey = key; if (inkUnsub) { inkUnsub(); inkUnsub = null; } inkWrite = null; strokes = []; cur = null; hist = []; padItems = []; if (pad) pad.setItems([]); redraw();
+    if (key === inkKey) return; flushInk(); inkKey = key; if (inkUnsub) { inkUnsub(); inkUnsub = null; } inkWrite = null; strokes = []; cur = null; hist = []; padItems = []; if (pad) pad.setItems([]); redraw();
     if (!key || !signedIn) return;
     inkWrite = writer("ink/" + key);
     inkUnsub = store.watch("ink/" + key, (sn) => {
-        if (key !== inkKey || sn.pending || cur || (inkWrite && inkWrite.busy()) || (pad && pad.busy())) return; const dd = sn.exists && sn.data;
+        if (key !== inkKey || sn.pending || cur || inkT || (inkWrite && inkWrite.busy()) || (pad && pad.busy())) return; const dd = sn.exists && sn.data;
         strokes = dd && Array.isArray(dd.strokes) ? JSON.parse(JSON.stringify(dd.strokes)) : [];
         padItems = dd && Array.isArray(dd.items) ? JSON.parse(JSON.stringify(dd.items)) : []; if (pad) pad.setItems(padItems);
         const pp = dd && PAPERS.some((x) => x[0] === dd.paper) ? dd.paper : ""; if (pp !== paper) { setPaper(pp); retool(); }
@@ -2661,7 +2716,7 @@ function tvChrome() {
     document.addEventListener("fullscreenchange", show); show();
     document.body.appendChild(b);
 }
-const HEAL_KEY = "anchorboard-healed", HEAL_WAIT = 3500;
+const HEAL_KEY = "anchorboard-healed", HEAL_WAIT = 6500;   // Dec 17 (Gemini audit, item 3): was 3.5 s; school Wi-Fi on a waking Chromebook often needs longer
 export async function startApp(opts) {
     mode = (opts && opts.mode) || "remote";
     studio = (opts && opts.studio) || null; document.body.classList.toggle("studio", !!studio);
@@ -2822,6 +2877,8 @@ export async function startApp(opts) {
             healT = setTimeout(async () => {
                 if (serverAt >= back || document.visibilityState === "hidden" || !navigator.onLine || refusedHere()) return;
                 if (store && signedIn && await store.reachable("board/state", 2500)) { serverAt = Date.now(); return; }
+                // one more chance before a full reload: wake the connection and ask again
+                if (store && signedIn) { if (store.kick) await store.kick(); if (serverAt >= back || document.visibilityState === "hidden") return; if (await store.reachable("board/state", 4000)) { serverAt = Date.now(); return; } }
                 if (serverAt >= back || document.visibilityState === "hidden" || !navigator.onLine) return;
                 try { if (Date.now() - (+sessionStorage.getItem(HEAL_KEY) || 0) < 60000) return; sessionStorage.setItem(HEAL_KEY, String(Date.now())); } catch (e) { return; }
                 trail("board-heal", why + ", no answer in " + Math.round((Date.now() - back) / 100) / 10 + " s, reloading");
@@ -2868,28 +2925,42 @@ export async function startApp(opts) {
     }
     writeState = writer("board/state");
     // Dec 15 (Eddie: "why remote is not working"): the free daily save limit ran out, and the board stopped following.
-    // Every board and Remote listens on the backup link; changes go over it only while the limit is used up.
+    // Dec 17: every board and Remote listens on the live link, and every change goes over it at once; the Firestore save
+    // of board/state follows a few seconds later (writer above). heardRelay: the newest change heard on the link.
     if (!guest && !tvView && !studio && !(opts && opts.store)) {
+        let heardRelay = { by: "", at: 0 };
         const fromRelay = (d, tries = 0) => {
             if (!d || d.by === PAGE) return;
             if (!synced) { if (tries < 40) setTimeout(() => fromRelay(d, tries + 1), 500); return; }   // wait for the first board state
-            const at = +d.at || 0; if (at <= shown.at || at <= heard.at) return;   // an old copy (yesterday's, or one already shown)
+            const at = +d.at || 0;
+            if (d.by === heardRelay.by && at <= heardRelay.at) return;   // the same change again
+            if (at <= shown.at || at <= heard.at) return;   // an old copy (yesterday's, or one already shown)
+            heardRelay = { by: d.by, at };
             heard = { by: d.by, at }; applyState(d); render(); seen(d); quickSave(d);
         };
-        import("./boardRelay.js?v=1").then((m) => m.startRelay(user.uid, PAGE, fromRelay)).then((r) => { relay = r; if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
+        const onConn = (up) => { if (!up && writeState && writeState.flush) writeState.flush(); refreshStatus(); };   // the link dropped: save what is waiting now
+        import("./boardRelay.js?v=2").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn)).then((r) => { relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
         window.addEventListener("anchor:savelimit", (ev) => {
             const on = !!(ev.detail && ev.detail.on);
             if (on && relay && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S)));   // send where the board is now
-            const s = $("status"); if (s && (on ? s.textContent === "Connected" : s.textContent === LIMIT_STATUS)) setStatus("Connected");
+            refreshStatus();
         });
+        // A TV linked with a code (tv.html) reads only Firestore, so while one is linked board/state saves at once.
+        Promise.all([import("./firebase.js"), import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js")])
+            .then(([f, F]) => F.onSnapshot(F.collection(f.db, "teacher/" + user.uid + "/tv"), (q) => { tvLinked = q.size; if (q.size && writeState && writeState.flush) writeState.flush(); }, () => { tvLinked = -1; }))
+            .catch(() => { tvLinked = -1; });
     }
+    // Leaving the tab or closing it: save a waiting board state and drawing now.
+    { const flushAll = () => { if (writeState && writeState.flush) writeState.flush(); flushInk(); };
+        window.addEventListener("pagehide", flushAll);
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); }); }
     // Dec 2 (Eddie): the Remote showed plain slides while the board showed the whiteboard, because the Remote was still on
     // the version from before that morning's update. Every board, Remote and linked screen now reloads itself onto the live
     // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
     if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=1").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
-    if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 20 s, and answer the Remote's "Check now"
-        import("./presence.js?v=7").then((m) => {
-            presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now,
+    if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 2.5 min and soon after a change, and answer the Remote's "Check now"
+        import("./presence.js?v=8").then((m) => {
+            presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now, latest: () => shown,
                 snap: () => ({ screen: S.screen, screenName: screenName(S.screen), period: S.period, day: DK[S.day] || "", week: S.week,
                     panels: PANEL_LIST.filter(([k]) => S.tools.on[k]).map((x) => x[1]), look: [S.look.theme, S.look.bg, S.look.fx].join(" "), conn: ($("status") || {}).textContent || "" }) });
             if (shown.at) presence.saw(shown.by, shown.at);
@@ -2957,11 +3028,17 @@ export async function startApp(opts) {
         if ((snap.pending && !(snap.data && snap.data.by && snap.data.by !== PAGE)) || (writeState && writeState.busy())) return;
         // An older copy of a change this tab already heard over the channel must not wind it back.
         if (snap.data && heard.by && snap.data.by === heard.by && (+snap.data.at || 0) < heard.at) return;
+        // Dec 17: nor may an older saved copy from another page. Firestore is saved a few seconds after the live link, so a
+        // reconnect or a fresh tab can get a server copy older than a change this tab already shows from the live link.
+        // (Change times only go up across pages now: the writer stamps each change after anything the page has shown.)
+        // The first copy still runs the start-of-day and link checks below, on the newer board this tab shows.
+        const stale = !!(snap.exists && snap.data && shown.at && (+snap.data.at || 0) < shown.at);
+        if (stale && !first) { clearTimeout(slow); stateIn = true; arrived(); if (!guest && !snap.fromCache) live(); return; }
         if (!synced) mark("board-shown", ms() + (snap.fromCache ? " (saved copy)" : " (server)"));
         clearTimeout(slow);
         if (guest) setStatus("This device only"); else if (!snap.fromCache) live(); else if (!gotServer) setStatus(synced ? "Syncing\u2026" : "Connecting\u2026");
         if (earlyTap) { earlyTap = false; first = false; stateIn = true; arrived(); push(); return; }   // a tap made before sign-in finished wins over the copy it was made on
-        if (snap.exists) { applyState(snap.data); seen(snap.data); quickSave(snap.data); }
+        if (snap.exists && !stale) { applyState(snap.data); seen(snap.data); quickSave(snap.data); }
         stateIn = true; arrived();
         if (first && tvView) first = false;   // a linked screen shows the board exactly as it is
         if (first) {
@@ -2969,7 +3046,7 @@ export async function startApp(opts) {
             const q = new URLSearchParams(location.search), c = q.get("class"), dy = q.get("day"), di = DK.map((k) => k.toLowerCase()).indexOf((dy || "").toLowerCase());
             let changed = !snap.exists;
             // A board left on another day must not come back on that day tomorrow: on a new calendar day, start on the real day.
-            if (!guest && snap.exists && snap.data.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); changed = true; }
+            if (!guest && snap.exists && (stale ? shownStamp : snap.data.stamp) !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); changed = true; }
             // That default was picked before private weeks loaded: for a few seconds, move to a newer one when it arrives.
             if (!guest && changed) autoWeekUntil = Date.now() + 120000;   // Dec 6 (audit: board stuck on Week 5): 15 s was too short when the saved weeks load slowly
             const pq = q.get("period"), sq = q.get("screen");

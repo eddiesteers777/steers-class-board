@@ -27,14 +27,22 @@ export function statusWords(it) {
     const pct = (v) => Math.round(v * 100) + "%";
     if (it.st === "done") {
         if (it.type === "practice") return { tone: "done", text: "Mastered", btn: "Practice more" };
+        // Dec 17 (Eddie: finished corrections showing in To do): corrections are done once every question is fixed
+        if (it.type === "fix" && typeof it.of === "number") return { tone: "done", text: it.of ? "All " + it.of + " fixed" : "Nothing to fix", btn: "Open" };
+        // Dec 17: a turned-in test whose corrections she has finished says so (the server sets fxd)
+        if (it.fxd) return { tone: "done", text: (typeof it.g === "number" ? "Score " + pct(it.g) + " · " : "") + "Corrections done", btn: typeof it.g === "number" ? "See results" : "Open" };
+        // Dec 17 (Eddie: "open it up and start right away"): a turned-in test with corrections opens them (not at 100%)
+        if (it.fx && !(typeof it.g === "number" && it.g >= 1)) return { tone: "done", text: typeof it.g === "number" ? "Score " + pct(it.g) : "Turned in", btn: "Start corrections", fix: 1 };
         if (typeof it.g === "number") return { tone: "done", text: "Score " + pct(it.g), btn: "See results" };
         return { tone: "done", text: "Turned in", btn: "Open" };
     }
     if (it.st === "go") {
         if (it.type === "practice") return { tone: "go", text: pct(it.pct || 0) + " done", btn: "Keep going", bar: it.pct || 0 };
+        if (it.type === "fix" && it.of) return { tone: "go", text: it.back && it.n >= it.of ? "Your teacher sent " + (it.back === 1 ? "a question" : it.back + " questions") + " back" : it.n + " of " + it.of + " fixed", btn: "Keep going", bar: Math.min(1, it.n / it.of) };
         if (it.of) return { tone: "go", text: it.n + " of " + it.of + " answered", btn: "Keep going", bar: Math.min(1, it.n / it.of) };
         return { tone: "go", text: "Started", btn: "Keep going" };
     }
+    if (it.type === "fix" && it.of) return { tone: "new", text: it.of + (it.of === 1 ? " question" : " questions") + " to fix", btn: "Start" };
     return { tone: "new", text: "Not started", btn: "Start" };
 }
 

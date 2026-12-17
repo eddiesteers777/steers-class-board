@@ -271,6 +271,10 @@ body.ar-ingame .hb-home{max-width:1200px}
 .fbz-q.miss .fbz-a{border-color:rgba(127,174,221,.9);color:var(--sky,#7FAEDD)}
 .fbz-hint{text-align:center;color:var(--light);font-weight:700;font-size:.95rem}
 .fbz-side .ar-key{min-height:58px;font-size:1.5rem}
+/* Dec 17: Check (Enter) under the keypad, for an answer typed shorter than the right one; amber edge once there is one to check */
+.fbz-side .ar-key.fbz-go{grid-column:1/-1;min-height:44px;font-family:var(--ui);font-size:1.05rem;font-weight:800;letter-spacing:.02em;border-color:rgba(242,179,61,.7)}
+.fbz-side .ar-key.fbz-go:disabled{border-color:rgba(185,211,238,.25);color:rgba(255,255,255,.45);cursor:default}
+.fbz-side .ar-key.fbz-go:disabled:active{transform:none}
 .fbz-buddy{display:flex;justify-content:center}
 .fbz-buddy svg{height:120px;width:auto}
 @media (min-width:1700px){.fbz-q{font-size:5.6rem;min-height:320px}.fbz-q.pct{font-size:4.2rem}.fbz-q.xlong{font-size:3.3rem}.fbz-side .ar-key{min-height:70px}.fbz-set{min-height:72px}}

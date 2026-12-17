@@ -74,7 +74,7 @@ await p.$eval("#cFile", (b) => b.click());
 await p.waitForFunction(() => /Filed \d+ assignment/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
 console.log("status:", await p.$eval("#status", (e) => e.textContent));
 const got = await p.evaluate(async () => {
-    const S = await import("/js/localStore.js?v=57"), G = await import("/js/gradeCore.js?v=9"), get = (q) => new Promise((ok) => S.watch(q, (s) => ok(s.data)));
+    const S = await import("/js/localStore.js?v=57"), G = await import("/js/gradeCore.js?v=10"), get = (q) => new Promise((ok) => S.watch(q, (s) => ok(s.data)));
     const ix = await get("work/index"), sets = []; for (const m of ix.sets) sets.push(await get("work/s_" + m.id));
     const items = (await get("gb/items")).list, hand = new Map(); for (const it of items) hand.set(it.id, await get("gb/s_" + it.id));
     const names = ["Ava R.", "Ben T.", "Cy L.", "Dee M."];

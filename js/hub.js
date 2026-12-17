@@ -24,15 +24,15 @@
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
-import * as H from "./hubWords.js?v=1";
+import * as H from "./hubWords.js?v=3";
 import * as Me from "./hubMe.js?v=4";
 import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=6";   // Dec 16: the Arcade (solo games, one batched save when they leave)
+import { makeArcade } from "./hubArcade.js?v=7";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
-import * as St from "./hubStore.js?v=1";           // Dec 17: tokens and the looks-only Store
+import * as St from "./hubStore.js?v=2";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -304,14 +304,14 @@ function gotTokens(tk) {
 function openStore(tab) {
     if (S.store || S.studio || !S.tk) return;
     const send = async (data) => {
-        if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=6"); return demoStore(S.tk, data); }   // made-up page: nothing leaves this Chromebook
+        if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=7"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
         const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
         const r = await call(Object.assign({ s: sv.s }, data));
         if ((saved.get() || {}).s !== sv.s) throw { message: "Signed out." };
         return r;
     };
     S.store = St.openStore({
-        nm: S.nm, lk: savedLk(), tab, tk: () => S.tk,
+        nm: S.nm, lk: savedLk(), tab, tk: () => S.tk, lv: () => Me.meFacts(S.me).lv,
         buy: (id) => send({ op: "buy", id }),
         wear: (kind, id) => send({ op: "wear", kind, id }),
         changed(tk) { gotTokens(Object.assign({}, tk, { got: [] })); if (S.step === "home") draw(); },
@@ -354,7 +354,7 @@ function arcade() {
         },
         saved(r) { if (r && r.me) S.me = r.me; if (r && r.tk) gotTokens(r.tk); celebrate("Nice playing"); if (S.step === "home") draw(); },
         async board() {   // Dec 16: the leaderboards, read when the Arcade opens (op board; writes nothing)
-            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=6"); return demoBoard(S.me, localDay()); }
+            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=7"); return demoBoard(S.me, localDay()); }
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
             return call({ op: "board", s: sv.s, date: localDay() });   // their own day, for today's Fact Blitz
         },
@@ -424,7 +424,7 @@ function itemCard(it) {
     if (s.bar != null) { const bar = el("span", "hb-bar"), fill = el("i"); fill.style.width = Math.round(s.bar * 100) + "%"; bar.append(fill); row.append(bar); }
     c.append(row);
     if (H.needsBoardCode(it)) { const n = el("p", "hb-note"); n.append(svg("board"), el("span", null, "You'll type the code from the board to start.")); c.append(n); }
-    const go = btn("pbtn " + (s.tone === "done" ? "ghost" : "go") + " hb-open", s.btn, () => openIt(it));
+    const go = btn("pbtn " + (s.tone === "done" && !s.fix ? "ghost" : "go") + " hb-open", s.btn, () => openIt(s.fix ? { code: it.fx } : it));   // Dec 17: Start corrections opens the corrections
     c.append(go);
     return c;
 }
@@ -474,7 +474,7 @@ async function signOut() {
 }
 async function start() {
     if (DEMO) {
-        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=6");
+        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=7");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
         if (q.get("view")) S.view = q.get("view");

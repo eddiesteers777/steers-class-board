@@ -6,10 +6,10 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=50";
-import { namesOnly } from "./acapAssign.js?v=27";
+import * as C from "./assignCore.js?v=51";
+import { namesOnly } from "./acapAssign.js?v=28";
 import { shortNames } from "./vaultCore.js?v=79";
-import * as E from "./extTest.js?v=4";
+import * as E from "./extTest.js?v=5";
 import * as SN from "./sameName.js?v=2";
 import * as SK from "./sentKeep.js?v=1";
 
@@ -23,8 +23,10 @@ export const namesFor = (rosters, d) => (d && C.isPick(d) ? C.pickNames(d, Objec
 /** Score the attempts as the Assignments page does: results brought in from another app or scanned from paper count,
  *  and a student's saved paper copy stands in for anything they answered on a device. */
 export function scoreDef(d, list, rosters) {
-    const pk = E.paperKeys(d), dev = (list || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
-    return C.scoreRows(d, C.joinEntries(dev.concat(E.extEntries(d)), namesFor(rosters, d), { test: C.isTest(d.type) }));
+    // Dec 17 (as the Assignments page): paper and imported results follow the student's name after a roster move (renumber)
+    const nmz = namesFor(rosters, d), ext = C.renumber(E.extEntries(d), nmz), pk = E.paperKeysAt(d, ext);
+    const dev = (list || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
+    return C.scoreRows(d, C.joinEntries(dev.concat(ext), nmz, { test: C.isTest(d.type) }));
 }
 /** Same name, two Chromebooks (Dec 11): on a quiz, test or corrections, a name picked on two Chromebooks counts only
  *  the one the teacher tapped, as on the Assignments page. null when the teacher's decisions can't be read yet. */

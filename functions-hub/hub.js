@@ -34,15 +34,23 @@
        game  {k, nm}               -> { st, set, at, n, in, now }   Start together (Dec 17): the class game open on the board
                                      for this link's period (core.js tgState); by the link, no session, both reads cached
        join  {s}                   -> the same, after adding their first name to its lobby (one small write)
-       buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy); wear {s, kind, id|null} the same
+       buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy; an extra also needs its level); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
+     Assignments page (do.html, the student's guest sign-in; fixAhead.js):
+       fix   {code}                -> { st, fx?, n?, done? }   her test corrections made with the test (and her released
+                                     test result), written to her Chromebooks and her k copy if missing (Dec 17)
+       carry {code}                -> { st, n?, sent? }   her other Chromebooks' work on this code, copied into this
+                                     Chromebook's notes doc (f/{guest}.cy) as the teacher's page does (carryAhead.js, Dec 17)
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tGive {per, nms, n, why} gives tokens (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
+import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by the server (op fix)
+import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
+import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const no = (code, msg) => { throw new HubError(code, msg); };
@@ -59,7 +67,7 @@ function codeMatches(code, k) {
 /**
  * store: { get(path), set(path, data), merge(path, data), del(path), query(collection, [[field, value]...]),
  *          tx(path, fn(current) => ({ data, out })) }   data null = leave the document as it is
- * opts:  { now(), approved(token) }
+ * opts:  { now(), approved(token), scoring() -> Promise<{ C, E }> (the teacher page's scoring code; default ./shared) }
  */
 export function makeHub(store, opts = {}) {
     const now = opts.now || Date.now;
@@ -123,12 +131,32 @@ export function makeHub(store, opts = {}) {
         const rows = await Promise.all(list.map(async (m) => {
             const code = String(m.code), pub = await cached("asg/" + code, 20e3);
             if (!pub || pub.status !== "open" || !K.onList(pub, per, nm)) return null;
-            const best = K.bestEntry(await store.query("asg/" + code + "/p", [["per", per], ["nm", nm]]));
+            const ents = await store.query("asg/" + code + "/p", [["per", per], ["nm", nm]]), best = K.joinedEntry(ents);   // Dec 17: her work from every Chromebook
             const t = pub.type || m.type;
             const res = best && best.data.done === true && (t === "quiz" || t === "test") ? await store.get("asg/" + code + "/r/" + best.id) : null;
-            return K.itemFor(m, pub, best, res);
+            return K.itemFor(m, pub, best, res, t === "fix" ? await fixOf(code, pub, per, nm, ents) : null);
         }));
-        return K.sortItems(rows.filter(Boolean));
+        return K.sortItems(K.linkFixes(rows.filter(Boolean)));
+    }
+
+    /** Dec 17 (Eddie: finished corrections showing in To do): how far she is on test corrections, worked out as her own
+        corrections page does (workDone.js), or null (her list isn't there yet, or it couldn't be worked out: the line then
+        reads as before). Reads her corrections copy (the shared one when she picked her name from the list, else a
+        Chromebook's own), and only when every question is fixed, each Chromebook's feedback doc for a sent-back question. */
+    async function fixOf(code, pub, per, nm, ents) {
+        try {
+            const list = Array.isArray((pub.names || {})[per]) ? pub.names[per] : [], ni = list.indexOf(nm), key = per + "|" + (ni >= 0 ? "#" + ni : String(nm).toLowerCase());
+            const { C } = await load(), ahead = C.fixAhead(pub);
+            if (!ents.length && !(ahead && ni >= 0)) return null;
+            const ids = ents.map((e) => e.id).filter((id) => K.okUid(id)).slice(0, 4);
+            let res = ahead && ni >= 0 ? await store.get("asg/" + code + "/k/" + per + "|" + ni) : null;
+            for (let j = 0; !res && j < ids.length; j++) res = await store.get("asg/" + code + "/r/" + ids[j]);
+            const skills = W.fixSkills(C, pub, res, key, K.allAns(ents));
+            if (!skills) return null;
+            const lg = K.allLg(ents); let p = W.fixProgress(C, pub, skills, lg, {});
+            if (p.of && p.n >= p.of && !C.isPaper(pub) && ids.length) p = W.fixProgress(C, pub, skills, lg, W.mergeSb(await Promise.all(ids.map((id) => store.get("asg/" + code + "/f/" + id)))));
+            return p;
+        } catch (e) { return null; }
     }
 
     /** Their own Vault Raid / Fact Blitz record, or null (no games yet, or a name the games don't know). */
@@ -175,8 +203,19 @@ export function makeHub(store, opts = {}) {
         return k;
     }
 
+    /* Dec 17: test corrections made by the server (fixAhead.js). The scoring code loads on the first ask only, so the
+       hub's other requests (sign-in, the Arcade) start as fast as before. */
+    let scoring = null;
+    const load = opts.scoring || (() => scoring || (scoring = Promise.all([import("./shared/assignCore.js"), import("./shared/extTest.js")]).then(([C, E]) => ({ C, E }), (e) => { scoring = null; throw e; })));
+    const fixOp = makeFix(store, { now, cached, load, no });
+    // Dec 17: the copy of her other Chromebooks' work (js/carry.js, copied into ./shared with the scoring code)
+    let carryMod = null;
+    const loadCarry = async () => { const s = await load(); return s.CY ? s : Object.assign({}, s, { CY: await (carryMod || (carryMod = import("./shared/carry.js").catch((e) => { carryMod = null; throw e; }))) }); };
+    const carryOp = makeCarry(store, { now, load: loadCarry, no });
     const OPS = {
         /* ---------- the student's page ---------- */
+        fix: (d, auth) => fixOp(d, auth),   // Dec 17: from do.html (a guest sign-in), not the hub page
+        carry: (d, auth) => carryOp(d, auth),   // Dec 17: from do.html, the copy of her other Chromebooks' work
         async names(d) {
             const l = await linkOf(d.k);
             return { per: l.per, cls: l.cls || "", uid: l.uid, names: await namesOf(l.uid, l.per) };
@@ -312,8 +351,10 @@ export function makeHub(store, opts = {}) {
         /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
         async buy(d) {
             const { x } = await sessionOf(d.s);
+            let me = null;   // an extra needs a level: read their game record (one read, only for extras)
+            if (K.storeLv(d.id)) { const p = await store.get("teacher/" + x.uid + "/profiles/" + K.perKey(x.per)); me = K.lookMe(p && p.kids && p.kids[K.kidKey(x.nm)]); }
             return store.tx("hubKids/" + x.kid, (cur) => {
-                const r = K.tkBuy(cur && cur.tk, d.id);
+                const r = K.tkBuy(cur && cur.tk, d.id, me);
                 if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
                 return { data: Object.assign({}, cur, { tk: r.tk }), out: { ok: true, tk: K.tkSlim(r.tk) } };
             });

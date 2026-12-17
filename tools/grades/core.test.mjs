@@ -118,3 +118,22 @@ console.log("grades core: all checks passed");
     delete it.scl; near(G.cellsFor(it, "1st", roster, c2).get(1).f, 0.7, "undo gives raw back");
 }
 console.log("scaling checks passed");
+
+// Dec 17 (Eddie: roster order = the Rosters page, even after an edit): a saved assignment row goes by its name, not by
+// the roster spot it was saved with, so moving names on the Rosters page never puts a score under the wrong student
+{
+    const R = ["Ana", "Ben", "Cora", "Dev"];
+    assert.deepEqual(G.spotsOf([{ ni: 0, nm: "Ana" }, { ni: 1, nm: "Ben" }], R), [0, 1], "unchanged roster: same spots");
+    assert.deepEqual(G.spotsOf([{ ni: 0, nm: "Dev" }, { ni: 3, nm: "Ana" }], R), [3, 0], "names moved: each goes to its name");
+    assert.deepEqual(G.spotsOf([{ ni: 2, nm: "Zed" }, { ni: 3, nm: "Cora" }], R), [-1, 2], "a name taken off: no one gets that score; Cora moved up keeps hers");
+    assert.deepEqual(G.spotsOf([{ ni: 1, nm: "Benny" }], R), [1], "renamed in place (nobody else's name there): its old spot");
+    assert.deepEqual(G.spotsOf([{ ni: 1, nm: "Benny" }, { ni: 3, nm: "Ben" }], R), [-1, 1], "the old spot now has another saved row's name: not a guess");
+    assert.deepEqual(G.spotsOf([{ ni: 0, nm: "Ava R." }], ["Ben", "Ava"], (n, r) => r.indexOf(n.split(" ")[0])), [1], "Ava R. saved before first names only: finds Ava");
+    assert.deepEqual(G.spotsOf([{ ni: 2 }], R), [2], "an old row with no name keeps its spot");
+    assert.deepEqual(G.spotsOf([{ ni: 0, nm: "Ana" }, { ni: 0, nm: "ana" }], R), [0, -1], "one student per spot");
+    // the gradebook cell: the 1st period roster edited (Dev moved to the top, Fay added), scores stay with their names
+    const moved = ["Dev P.", "Ava R.", "Fay K.", "Ben S.", "Cora D."], cM = G.cellsFor(itA, "1st", moved, ctx);
+    near(cM.get(1).f, 0.85, "Ava's test (with corrections) under Ava"); near(cM.get(3).f, 0.9, "Ben's typed score under Ben"); assert.equal(cM.get(0).x, "m", "Dev's missing under Dev");
+    assert.equal(cM.has(2), false, "Fay (new) has nothing"); assert.equal(cM.has(4), false, "Cora not started");
+}
+console.log("roster moves: scores follow the name");

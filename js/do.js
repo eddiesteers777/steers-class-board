@@ -27,7 +27,7 @@ PK.mark();
 if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=50";
+import * as C from "./assignCore.js?v=51";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=4";
@@ -39,6 +39,7 @@ import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer
 import { calcBox } from "./stuCalc.js?v=2";
 import * as TT from "./testTools.js?v=1";   // Dec 15: multiplication chart and formula sheet
 import * as AC from "./accom.js?v=2";
+import { HUB_FN } from "./hubWords.js?v=2";   // Dec 17: the server that makes test corrections (op fix)
 import * as CY from "./carry.js?v=2";   // Dec 11: what she did on her other Chromebooks   // Dec 11: accommodations (3 choices, read aloud, bigger text, breaks, calculator, extra time)
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
@@ -408,7 +409,9 @@ async function open(code, typed) {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
         const d = s.data(), had = !!ST.me;
         ST.me = Object.assign({ lg: [], ans: {} }, d); ST.meIn = true; watchAcc(); watchFixKey();
+        if (ST.A && ST.A.fx && C.isTest(ST.A.type) && !d.done) wantFix(ST.code);   // Dec 17: turned in on another Chromebook? (her entry is on the server now)
         if (!ST.cy && ST.cyRaw) { ST.cy = cyOf(ST.cyRaw); if (ST.cy) carryWork(); }
+        askCarry(ST.code);   // Dec 17: once her entry is on the server, her work on her other Chromebooks (the server copies it in)
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code" || ST.step === "type") ST.step = "home"; ST.passOk = startedHere(ST.me); draw(); }
         else if (!ST.passOk && startedHere(ST.me)) { ST.passOk = true; draw(); }   // the saved copy came in after a stale one
     }, () => {});
@@ -622,7 +625,9 @@ function pick(ni, nm) {
     if (again) { ST.repick = false; ST.ck = ""; ST.cy = ST.cyRaw = null; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; drDrop();
         setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: {} }).catch(() => {});
         save(null, true); draw(); return; }
-    save(); draw();
+    // Dec 17: once her entry is on the server, ask whether she turned this test in on another Chromebook
+    save().then(() => { if (ST.A && ST.A.fx && C.isTest(ST.A.type) && ST.me && !ST.me.done && ST.saved !== "fail") wantFix(ST.code);
+        if (ST.saved !== "fail") askCarry(ST.code); }); draw();   // Dec 17: and her work on her other Chromebooks (the server copies it in)
 }
 
 /** Dec 16 (Eddie: "no need for me to type in the code and then have to select a student's name... just sign me in as the
@@ -694,9 +699,17 @@ function homeCard() {
     // sign-in on the same one) gets it only once that page is open, so "Turn in the test first" was wrong for them.
     // Dec 17: any Chromebook now reads the student's own copy (watchFixKey), so this shows only until the teacher's page
     // has made her corrections (results shared, and the page open once since she turned it in).
-    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", ST.rIn && (ST.kIn || !(ST.me && ST.me.ni >= 0)) ? "Your corrections aren't ready yet." : "Looking for your corrections…"),
-        el("p", "plead", "Already turned in the test? Keep this page open. Your corrections show up here once your teacher shares your test results."),
-        el("p", "plead", "Still taking the test? Turn it in first.")); return c; }
+    // Dec 17: and if nothing is here, the server makes them (askFix) when her results are shared, with no page open
+    if (!skills.length && C.fixAhead(A) && !ST.res) {
+        const looked = ST.rIn && (ST.kIn || !(ST.me && ST.me.ni >= 0)), a = looked && ST.meIn ? wantFix(ST.code) : null, st = a ? a.st : "";
+        if (!looked || !a || st === "ok") c.append(head, el("p", "plead", looked ? "Getting your corrections ready…" : "Looking for your corrections…"), el("p", "plead", "Keep this page open. It only takes a moment."));
+        else if (st === "wait") c.append(head, el("p", "plead", "Your corrections aren't ready yet."), el("p", "plead", "Your teacher hasn't shared your test results yet. Keep this page open: your corrections show up here as soon as they are."));
+        else if (st === "notdone") c.append(head, el("p", "plead", "Turn in the test first."), el("p", "plead", "Your corrections show up here once you've turned in the test and your teacher shares the results."), el("p", "plead", "Already turned it in? Make sure you picked the same name as on the test, or tell your teacher."));
+        else c.append(head, el("p", "plead", "Your corrections aren't ready yet."),
+            el("p", "plead", "Already turned in the test? Keep this page open. Your corrections show up here once your teacher shares your test results."),
+            el("p", "plead", "Still taking the test? Turn it in first."));
+        return c;
+    }
     // Dec 10 audit #4: on the list, but this Chromebook hasn't got their own list of questions yet (the teacher's page sends it)
     if (!skills.length && A.type === "fix" && !C.isPaper(A) && !C.fixAhead(A) && C.fixMine(A, ST.res, myKey()) === 1) { c.append(head, el("p", "plead", "Your teacher is getting your corrections ready. Wait a moment, or ask your teacher to open Assignments.")); return c; }
     if (!skills.length) { c.append(head, el("p", "plead", A.type === "fix" ? "You have nothing to correct on this test. Nice work." : "This assignment has no problems yet.")); return c; }
@@ -984,6 +997,64 @@ function watchFixKey() {
     }, () => { unsubK = null; ST.kKey = ""; if (++kTries <= 5) setTimeout(watchFixKey, 3000 * kTries); });   // the entry may not have reached the server yet
 }
 
+/* ---------- Dec 17 (Eddie: "make things super easy for kids to open it up and start right away ... happen automatically") ----------
+   Her corrections (and her released test result) were made only by the teacher's Assignments page, while it was open.
+   Now this page asks the hub server (functions-hub/fixAhead.js), which makes them the same way, with no page of the
+   teacher's open: right after she turns in, when she opens the test or its corrections on a Chromebook that doesn't have
+   them, and again now and then while she waits. What it writes reaches this page through the listeners already open
+   (r and k above, fixStart's), so its answer here only picks the words on the screen and whether she turned it in on
+   another Chromebook (st: ok | wait | notdone | noname | closed | page | nocode | err). Never in Student view. */
+const FX = { asked: new Map(), busy: new Set(), n: new Map() };   // key: code|guest
+const fixAns = (code) => FX.asked.get((code || ST.code) + "|" + ST.uid) || null;
+async function askFix(code) {
+    const key = code + "|" + ST.uid; if (!code || !ST.uid || PK.on || FX.busy.has(key) || !auth.currentUser) return;
+    FX.busy.add(key); let out = { st: "err" };
+    try {
+        const tok = await auth.currentUser.getIdToken();
+        const r = await fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "fix", code } }) });
+        const j = await r.json().catch(() => null); if (j && j.result && typeof j.result.st === "string") out = j.result;
+    } catch (e) { /* no wifi or no server: the words stay as before, and it asks again later */ }
+    FX.busy.delete(key); FX.asked.set(key, Object.assign({}, out, { at: Date.now() }));
+    // a test she is still taking here stays as it is (no redraw under her answer) unless she turned it in on another one
+    if (ST.code === code && ST.A && C.isTest(ST.A.type) && ST.me && !ST.me.done && !out.done) return;
+    // ask again later: still waiting on results (or no answer), the turn-in not on the server yet, or the docs not here yet
+    const later = out.st === "wait" || out.st === "err" ? 91e3 : out.st === "notdone" || out.st === "noname" ? 6e3 : out.st === "ok" ? 21e3 : 0;
+    if (later) setTimeout(() => { if (ST.code === code) draw(); }, later);
+    if (ST.code === code) draw();
+}
+/* Dec 17 (Eddie, 1st period: a student did her corrections inside Schoology, then opened them full screen and saw no
+   progress). Chrome keeps a page embedded in another site apart from the same page in its own tab, so the full tab is a
+   new Chromebook here. Copying her other Chromebooks' work across (asg/{code}/f/{guest}.cy, js/carry.js) was done only
+   by the teacher's Assignments page while it was open; now this page also asks the hub server for it (op carry,
+   functions-hub/carryAhead.js) once her entry is on the server (first time on this code on this page) and when she comes
+   back to the tab (at most every 20 s). The copy arrives through the notes listener already open (unsubF), so nothing
+   else changes here. Never in Student view. */
+const CYA = new Map();   // key: code|guest -> time of the last ask
+/** again: she came back to the tab (asks at most every 20 s); otherwise only the first time on this code. */
+async function askCarry(code, again) {
+    const A = ST.A, key = code + "|" + ST.uid;
+    if (!code || code !== ST.code || !ST.uid || PK.on || !auth.currentUser || !A || !ST.me || !ST.meIn || C.isPaper(A) || A.status !== "open" || !(A.type === "fix" || C.isTest(A.type))) return;
+    const last = CYA.get(key); if (last && (!again || Date.now() - last < 20e3)) return; CYA.set(key, Date.now());
+    try {
+        const tok = await auth.currentUser.getIdToken();
+        await fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "carry", code } }) });
+    } catch (e) { /* no wifi or no server: the teacher's page still copies it when open, and the next visit asks again */ }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && ST.code && ST.me) askCarry(ST.code, true); });
+/** Ask (once, then again only as above) and return the last answer, or null while there is none. */
+function wantFix(code) {
+    if (!code || !ST.uid || PK.on) return null;
+    const key = code + "|" + ST.uid, a = FX.asked.get(key), tries = FX.n.get(key) || 0, age = a ? Date.now() - a.at : 0;
+    const again = !a || (a.st === "wait" || a.st === "err" ? age > 90e3 && tries < 7
+        : a.st === "notdone" ? !!(ST.me && ST.me.done) && age > 5e3 && tries < 4
+        : a.st === "noname" ? !!ST.me && age > 5e3 && tries < 4
+        : a.st === "ok" ? !ST.res && age > 20e3 && tries < 3 : false);
+    if (again && !FX.busy.has(key)) { FX.n.set(key, tries + 1); askFix(code); }
+    return a || null;
+}
+/** She turned this test in on another Chromebook (the server says so), and not on this one. */
+const elseDone = () => !!(ST.A && ST.me && C.isTest(ST.A.type) && ST.A.fx && !ST.me.done && (fixAns() || {}).done);
+
 /* The time limit: a quiet clock in the test's top bar (right side, beside Turn in). It starts the first time this
    student sees a question (the server's time, kept in their entry as t0, so a reload or another tab doesn't restart
    it), stops while the teacher has the class paused or on a break, turns amber at 5 minutes and red at 1 minute with a
@@ -1141,8 +1212,11 @@ setInterval(clockTick, 1000);
 function testCard() {
     const A = ST.A, n = A.skills.length, o = optsOf();
     const titled = (into) => { const ht = el("div", "dftitle"); ht.append(el("p", "dkind", C.TYPES[A.type].label), el("h1", null, A.title)); const due = dueLine(); if (due) ht.append(due); into.append(ht); return ht; };
+    // Dec 17: not turned in on this Chromebook: the server says whether she turned it in on another one (and then makes her
+    // result and corrections here), so a second Chromebook doesn't show her a blank test to take again
+    if (A.fx && !ST.me.done && !ST.turning && ST.meIn) wantFix(ST.code);
     // Turning in, turned in or closed: the plain card (nothing to work on, so no board)
-    if (ST.turning || ST.me.done || cyDone() || A.status !== "open") {
+    if (ST.turning || ST.me.done || cyDone() || elseDone() || A.status !== "open") {
         const c = card("wide dfin"), head = el("div", "dhead"); titled(head); c.append(head);
         { const pl = heldLine(); if (pl) c.append(pl); }   // Dec 11 (#1)
         return ST.turning ? sendingBody(c) : resultBody(c);
@@ -1223,7 +1297,7 @@ function turnIn(k, i) {
     save().then(() => {
         clearTimeout(slow); window.removeEventListener("beforeunload", holdPage);
         if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Not turned in yet. " + (/Wi-Fi/.test(ST.err) ? "Check the Wi-Fi, then tap Turn in again." : ST.err); }
-        else drDrop();   // Dec 11: turned in, so nothing to put back
+        else { drDrop(); if (ST.A && ST.A.fx) { FX.asked.delete(ST.code + "|" + ST.uid); askFix(ST.code); } }   // Dec 11: turned in, so nothing to put back; Dec 17: her corrections, now
         ST.turning = ""; draw();
     });
     draw();
@@ -1236,17 +1310,17 @@ function sendingBody(c) {
 }
 function resultBody(c) {
     const A = ST.A, r = ST.res;
-    if (!ST.me.done && A.status !== "open") c.append(el("p", "plead", "This " + C.TYPES[A.type].word + " is closed."));
+    if (!ST.me.done && A.status !== "open" && !elseDone()) c.append(el("p", "plead", "This " + C.TYPES[A.type].word + " is closed."));
     else if (ST.me.tm && ST.me.tm.up) { const n = ST.A.skills.length, got = Object.values(ST.me.ans || {}).filter((a) => a && a.y).length;   // Dec 11: the clock turned it in
         c.append(el("p", "dall", "Time's up."), el("p", "pnote", "Your test was turned in for you with every answer you saved: " + got + " of " + n + (n === 1 ? " question" : " questions") + " answered.")); }
     else {   // Dec 15 (Eddie: the finish screen was hard to read): a clear "done" moment with how many they answered
         const n = A.skills.length, got = Object.values(ANS()).filter((a) => a && a.y).length, d = el("div", "ddone");
         d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-        const t = el("div"); t.append(el("p", "dall", !ST.me.done && cyDone() ? "Turned in on another Chromebook." : "Turned in. Nice work."));
-        if (C.isTest(A.type) && n) t.append(el("p", "ddonen", got + " of " + n + (n === 1 ? " question" : " questions") + " answered"));
+        const t = el("div"); t.append(el("p", "dall", !ST.me.done && (cyDone() || elseDone()) ? "Turned in on another Chromebook." : "Turned in. Nice work."));
+        if (C.isTest(A.type) && n && !(elseDone() && !cyDone())) t.append(el("p", "ddonen", got + " of " + n + (n === 1 ? " question" : " questions") + " answered"));   // Dec 17: her answers aren't on this Chromebook
         d.append(t); c.append(d);
     }
-    if ((ST.me.done || cyDone() || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
+    if ((ST.me.done || cyDone() || elseDone() || (A.status !== "open" && C.answered(ST.me))) && A.fx) fixStart(c);   // Dec 10 audit: closed before they tapped Turn in counts as finished
     if (!r) { c.append(el("p", "pnote", "Your teacher will share your results.")); return c; }
     // Dec 11: bonus points add on top (the score stops at 100%)
     const bx = +r.bx || 0, sc = el("div", "dscore"); sc.append(ring(r.of ? Math.min(1, (r.pts + bx) / r.of) : 0, "Your score"), el("div", "dscoret")); sc.lastChild.append(el("b", null, r.pts + " of " + r.of), el("span", null, "points"));
@@ -1276,8 +1350,10 @@ async function goFix(fx) {
 }
 function fixStart(c) {
     const fx = ST.A.fx;
+    // Dec 17: nothing here yet? The server makes her result and corrections when they're due (no page of the teacher's open)
+    const a = ST.turning ? null : !ST.res || !ST.fxr ? wantFix(ST.code) : fixAns();
     // Dec 10 (test audit #2): corrections show which questions were missed, so they wait for the test results
-    if (!ST.res) { const w = el("div", "dfixgo"); w.append(el("b", null, "Test corrections"), el("span", null, "Your corrections open when your teacher shares your test results.")); c.append(w); return; }
+    if (!ST.res && !(a && a.st === "ok")) { const w = el("div", "dfixgo"); w.append(el("b", null, "Test corrections"), el("span", null, a && a.st === "closed" ? "Your teacher has closed the corrections." : !a || a.st === "notdone" ? "Getting your corrections ready. Keep this page open." : "Your corrections open when your teacher shares your test results.")); c.append(w); return; }
     if (!unsubX) unsubX = onSnapshot(doc(db, "asg", fx, "r", ST.uid), (s) => { ST.fxr = s.exists() ? s.data() : null; draw(); }, () => { ST.fxr = null; });
     const box = el("div", "dfixgo"), x = ST.fxr;
     if (x === undefined || x === null) box.append(el("b", null, "Test corrections"), el("span", null, "Getting your corrections ready. Keep this page open. If it takes more than a minute, tell your teacher."));

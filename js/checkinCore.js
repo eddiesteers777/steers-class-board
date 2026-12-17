@@ -21,7 +21,7 @@
      gb/ci   { log: { "<period>|<roster name>": [{ at, d: "YYYY-MM-DD", term, v: 0..1 | null, tone }] }, next: { "<cls>": "text" }, at }
              one line per update the teacher logged as sent, newest last (at most LOG_KEEP kept per student)
 ========================================== */
-import * as G from "./gradeCore.js?v=9";
+import * as G from "./gradeCore.js?v=10";
 
 export const CLOSE_PTS = 10;   // points above the passing line that still count as close
 export const UP_PTS = 8;       // points up since the last check-in that make good news
