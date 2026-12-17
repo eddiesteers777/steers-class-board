@@ -585,4 +585,78 @@ ok("Fact Blitz of the day: read from the week's plan by its Monday (newest copy)
 }
 ok("class boss: the board's rules match the server's; right Fact Blitz answers hit this period's boss when the teacher set its HP, 120 a student a day, the last hit takes what is left, beaten bosses come back stronger, standing ones heal a fifth; a resent save counts once");
 
+/* ---------- 43: tokens and the Store (phase 3) ---------- */
+{
+    const SC = await import("../../js/storeCore.js");
+    assert.deepEqual(SC.ITEMS.map((x) => [x[0], x[1], x[2]]), K.STORE, "js/storeCore.js ITEMS has the same ids, kinds and prices as the server");
+    assert.deepEqual(SC.GIVE_WHY, K.GIVE_WHY); assert.deepEqual(SC.TOKENS, { welcome: K.TOKENS.welcome, boss: K.TOKENS.boss, pb: K.TOKENS.pb, pbDay: K.TOKENS.pbDay, good: K.TOKENS.good, up: K.TOKENS.up, giveMax: K.TOKENS.giveMax });
+    const D = 864e5, t0 = T + 100 * D;
+    // welcome once; scores from before they started never count, so nobody starts with a pile
+    let r = K.tkClaim(null, [{ code: "q1", t: "Quiz 1", g: 0.95, sub: t0 - D }], [], t0);
+    assert.deepEqual(r.got, [[10, "welcome", ""]]); assert.equal(K.tkSlim(r.tk).n, 10);
+    assert.equal(K.tkClaim(r.tk, [{ code: "q1", t: "Quiz 1", g: 0.95, sub: t0 - D }], [], t0 + 1).got.length, 0, "nothing new, nothing to save");
+    // B or above, and improvement on their last score (a low score that goes up still earns)
+    const items = [{ code: "q1", t: "Quiz 1", g: 0.95, sub: t0 - D }, { code: "q2", t: "Quiz 2", g: 0.55, sub: t0 + D }, { code: "q3", t: "Quiz 3", g: 0.62, sub: t0 + 2 * D }, { code: "q4", t: "Quiz 4", g: 0.81, sub: t0 + 3 * D }, { code: "p1", t: "Practice", pct: 1 }];
+    r = K.tkClaim(r.tk, items, [], t0 + 4 * D);
+    assert.deepEqual(r.got.map((g) => g[1] + ":" + g[2]), ["up:Quiz 3", "good:Quiz 4", "up:Quiz 4"]);
+    assert.equal(K.tkSlim(r.tk).n, 25);
+    assert.equal(K.tkClaim(r.tk, items, [], t0 + 5 * D).got.length, 0, "each assignment counts once");
+    // the class boss: the same for everyone in the period, each win once, not wins from long before they started
+    r = K.tkClaim(r.tk, [], [["2026-01-05", T], ["2026-12-14", t0 + 2 * D]], t0 + 5 * D);
+    assert.deepEqual(r.got, [[10, "boss", ""]]);
+    assert.equal(K.tkClaim(r.tk, [], [["2026-12-14", t0 + 2 * D]], t0 + 6 * D).got.length, 0);
+    // personal bests: only beating a best they had, 3 a day
+    const was = { ar: { d: "2026-12-14", dx: 0, g: { golf: { b: 4, hi: 4, n: 2, r: 9 } } }, fl: { mul: { b: 30, n: 2, h: [] }, add: { b: 0, n: 0, h: [] } } };
+    const now2 = { ar: { d: "2026-12-14", dx: 0, g: { golf: { b: 5, hi: 5, n: 3, r: 14 }, bridge: { b: 3, hi: 3, n: 1, r: 3 } } }, fl: { mul: { b: 34, n: 3, h: [] }, add: { b: 20, n: 1, h: [] }, sq: { b: 9 } } };
+    assert.equal(K.pbCount(was, now2), 2, "golf and mul beat a best; a first play is not a best yet");
+    let p = K.tkPb(r.tk, 2, "2026-12-17", t0 + 6 * D); assert.deepEqual(p.got, [[4, "pb", "2"]]);
+    p = K.tkPb(p.tk, 5, "2026-12-17", t0 + 6 * D); assert.deepEqual(p.got, [[2, "pb", ""]], "3 a day");
+    assert.equal(K.tkPb(p.tk, 1, "2026-12-17", t0).got.length, 0);
+    assert.equal(K.tkPb(p.tk, 1, "2026-12-18", t0).got.length, 1, "a new day");
+    assert.equal(K.tkPb(null, 3, "2026-12-18", t0).got.length, 0, "no tokens before they open the hub");
+    // buying and wearing: looks only, enough tokens, once
+    let k = p.tk; const bal = K.tkSlim(k).n;
+    assert.equal(K.tkBuy(k, "nope").bad, "item"); assert.equal(K.tkBuy(k, "pe-dragon").bad, "short");
+    let b = K.tkBuy(k, "ti-ninja"); assert.ok(b.tk); assert.equal(K.tkSlim(b.tk).n, bal - 15); assert.equal(b.tk.on.ti, "ti-ninja");
+    assert.equal(K.tkBuy(b.tk, "ti-ninja").bad, "owned");
+    assert.equal(K.tkWear(b.tk, "au", "ti-ninja").bad, "item"); assert.equal(K.tkWear(b.tk, "ti", "ti-boss").bad, "item", "not owned");
+    assert.equal(K.tkWear(b.tk, "ti", null).tk.on.ti, undefined);
+    // nothing odd gets in
+    const junk = K.cleanTk({ e: -5, s: "x", own: ["ti-ninja", "ti-ninja", "evil", 4], on: { ti: "ti-star", au: "ti-ninja", zz: 1 }, h: [[1, 2, "hack", "x"], [1, 5, "give", "<b>"]], cr: ["a b", "ok"], pb: ["x", 9], lg: 9 });
+    assert.deepEqual([junk.e, junk.s, junk.own, junk.on, junk.h.length, junk.cr, junk.pb, junk.lg], [0, 0, ["ti-ninja"], {}, 1, ["ok"], ["", 0], undefined]);
+    assert.equal(K.tkGive(null, 99, "Anything I type", t0).got[0][0], K.TOKENS.giveMax); assert.equal(K.tkGive(null, 3, "Anything I type", t0).got[0][2], "Bonus");
+    // a beaten boss keeps its week after the next one starts
+    let bh = K.bossHit(null, 200, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 120, 50);
+    bh = K.bossHit(bh.boss, 200, "2026-12-14", "2026-12-14", "Ben L.", "ben-l", 120, 51);
+    assert.deepEqual(bh.boss.won, [["2026-12-14", 51]]);
+    bh = K.bossHit(bh.boss, 200, "2026-12-21", "2026-12-21", "Ava R.", "ava-r", 3, 60);
+    assert.deepEqual([bh.boss.won, bh.boss.lv, bh.boss.dmg], [[["2026-12-14", 51]], 2, 3]);
+
+    // through the server: the welcome on opening the hub (one save), nothing saved on the next open
+    const kidDoc = () => store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ava R."));
+    const before = kidDoc(); delete before.tk;
+    let w = await hub({ op: "work", s: sA });
+    assert.equal(w.tk.n, 10); assert.deepEqual(w.tk.got.map((g) => g[1]), ["welcome"]);
+    const w0 = store.writes ? store.writes.n : 0;
+    w = await hub({ op: "work", s: sA }); assert.equal(w.tk.got.length, 0); assert.equal(w.tk.n, 10);
+    if (store.writes) assert.equal(store.writes.n - w0, 0, "no new tokens: no save");
+    // the teacher gives tokens: fixed reasons, roster names only, 1 to 25
+    await fails(hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 5 }, null), "permission-denied");
+    await fails(hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 0 }, teacher), "invalid-argument");
+    await fails(hub({ op: "tGive", per: "1st", nms: ["Nobody Here"], n: 5 }, teacher), "invalid-argument");
+    const g = await hub({ op: "tGive", per: "1st", nms: ["Ava R.", "Ava R.", "Nobody Here"], n: 5, why: "Helping others" }, teacher);
+    assert.deepEqual([g.given, g.n], [1, 5]);
+    w = await hub({ op: "work", s: sA }); assert.equal(w.tk.n, 15); assert.deepEqual(w.tk.h[0].slice(1), [5, "give", "Helping others"]);
+    const kids = await hub({ op: "tKids", per: "1st" }, teacher); assert.equal(kids.kids.find((x) => x.nm === "Ava R.").tk, 15);
+    // buy and wear
+    let bu = await hub({ op: "buy", s: sA, id: "pe-dragon" }); assert.equal(bu.bad, "short"); assert.equal(bu.tk.n, 15);
+    bu = await hub({ op: "buy", s: sA, id: "ti-ninja" }); assert.ok(bu.ok); assert.deepEqual([bu.tk.n, bu.tk.on.ti], [0, "ti-ninja"]);
+    let we = await hub({ op: "wear", s: sA, kind: "ti", id: null }); assert.equal(we.tk.on.ti, undefined);
+    we = await hub({ op: "wear", s: sA, kind: "ti", id: "ti-ninja" }); assert.equal(we.tk.on.ti, "ti-ninja");
+    // a code reset keeps their tokens
+    await hub({ op: "tReset", per: "1st", nm: "Ava R." }, teacher);
+    assert.deepEqual(K.tkSlim(kidDoc().tk).own, ["ti-ninja"]);
+}
+ok("tokens: a welcome, B or above and improvement (each assignment once, nothing from before they started), the class boss win for everyone, personal bests 3 a day, the teacher's give button (fixed reasons, roster names), buying and wearing looks; saved only when something new came in; a code reset keeps them");
+
 console.log("1.." + n);

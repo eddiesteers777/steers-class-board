@@ -10,7 +10,7 @@
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
                              setAt, lastAt, resetAt }, and how they made their page look: st (core.js cleanStyle, or
-                             null), stAt. Nothing else about the student.
+                             null), stAt, and their tokens: tk (Dec 17, core.js cleanTk). Nothing else about the student.
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
    Read only: teacher/{uid}/hubPaths/{period} (My path: kids[their short name] only, cleaned by core.js cleanPath),
@@ -28,12 +28,15 @@
                                       path: their own steps (core.js cleanPath) or null when the teacher isn't sending them
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
        look  {s, lk}               -> { ok: true, lk }   their character (core.js cleanLookFor: unearned pieces reset)
-       arcade {s, runs, id}        -> { ok: true, xp, me, boss }   the Arcade rounds kept since the last save (core.js arcadeApply);
-                                      boss: hits on the period's class boss (teacher/{uid}/boss/{period}, core.js bossHit)
+       arcade {s, runs, id}        -> { ok: true, xp, me, boss, tk? }   the Arcade rounds kept since the last save (core.js arcadeApply);
+                                      boss: hits on the period's class boss (teacher/{uid}/boss/{period}, core.js bossHit);
+                                      tk: their tokens, when a personal best in this save earned some (Dec 17)
+       buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy); wear {s, kind, id|null} the same
+       work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
-       tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
+       tGive {per, nms, n, why} gives tokens (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
@@ -95,6 +98,19 @@ export function makeHub(store, opts = {}) {
         const k = await store.get("hubKids/" + x.kid);
         if (!k || !k.h || (k.gen || 0) !== (x.gen || 0)) { await store.del(id); no("unauthenticated", "Your teacher reset your code. Sign in again."); }
         return { id, x, k };
+    }
+
+    /** Dec 17 (tokens): what this student has coming (core.js tkClaim), saved only when something new came in.
+        b: the period's boss document, for the weeks it was beaten. */
+    async function claimTokens(x, k, items, b) {
+        const wins = K.bossWins(b);
+        if (b && +b.down > 0 && typeof b.w === "string" && !wins.some((w) => w[0] === b.w)) wins.push([b.w, +b.down]);
+        if (!K.tkClaim(k.tk, items, wins, now()).got.length) return Object.assign(K.tkSlim(k.tk), { got: [] });
+        return store.tx("hubKids/" + x.kid, (cur) => {
+            const r = K.tkClaim(cur && cur.tk, items, wins, now());
+            if (!cur || !cur.h || !r.got.length) return { data: null, out: Object.assign(K.tkSlim(cur && cur.tk), { got: [] }) };
+            return { data: Object.assign({}, cur, { tk: r.tk }), out: Object.assign(K.tkSlim(r.tk), { got: r.got }) };
+        });
     }
 
     /** Every open assignment this student is on, with how far they got. */
@@ -192,8 +208,10 @@ export function makeHub(store, opts = {}) {
         async work(d) {
             const { x, k } = await sessionOf(d.s), t = now();
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
-            const [items, me, pd, tc] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null)]);
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per) };
+            const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
+                cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
+            const tk = await claimTokens(x, k, items, bd).catch(() => Object.assign(K.tkSlim(k.tk), { got: [] }));   // a failure here never stops the page
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk };
         },
         async style(d) {
             const { x } = await sessionOf(d.s);
@@ -238,7 +256,7 @@ export function makeHub(store, opts = {}) {
                 const r = K.arcadeApply(kid, runs, day, d.id, blitz, daily, today);
                 if (r.again) return { data: null, out: { xp: 0, kid, hits: 0 } };
                 kids[key] = r.kid;
-                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid, hits: r.hits || 0 } };
+                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid, hits: r.hits || 0, pb: K.pbCount(kid, r.kid) } };
             });
             cache.delete(path);
             // Dec 16 (the class boss): right Fact Blitz answers hit this period's boss, when the teacher set one. Its own small
@@ -253,7 +271,35 @@ export function makeHub(store, opts = {}) {
                     });
                 } catch (e) { boss = 0; }
             }
-            return { ok: true, xp: out.xp, me: K.slimKid(out.kid), boss };
+            // Dec 17 (tokens): personal bests in this save earn tokens, on the student's own hubKids document
+            let tk = null;
+            if (out.pb > 0) {
+                try {
+                    tk = await store.tx("hubKids/" + x.kid, (cur) => {
+                        if (!cur || !cur.h) return { data: null, out: null };
+                        const r = K.tkPb(cur.tk, out.pb, day, now());
+                        return r.got.length ? { data: Object.assign({}, cur, { tk: r.tk }), out: Object.assign(K.tkSlim(r.tk), { got: r.got }) } : { data: null, out: null };
+                    });
+                } catch (e) { tk = null; }
+            }
+            return Object.assign({ ok: true, xp: out.xp, me: K.slimKid(out.kid), boss }, tk ? { tk } : {});
+        },
+        /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
+        async buy(d) {
+            const { x } = await sessionOf(d.s);
+            return store.tx("hubKids/" + x.kid, (cur) => {
+                const r = K.tkBuy(cur && cur.tk, d.id);
+                if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
+                return { data: Object.assign({}, cur, { tk: r.tk }), out: { ok: true, tk: K.tkSlim(r.tk) } };
+            });
+        },
+        async wear(d) {
+            const { x } = await sessionOf(d.s);
+            return store.tx("hubKids/" + x.kid, (cur) => {
+                const r = K.tkWear(cur && cur.tk, d.kind, d.id == null ? null : d.id);
+                if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
+                return { data: Object.assign({}, cur, { tk: r.tk }), out: { ok: true, tk: K.tkSlim(r.tk) } };
+            });
         },
         /* Dec 16: the Arcade leaderboards, read when the student opens the Arcade (not on every page load). This period's
            board comes from the profiles document the page already reads; the all-classes board reads each of the teacher's
@@ -351,7 +397,26 @@ export function makeHub(store, opts = {}) {
             (await store.query("hubKids", [["uid", uid], ["per", d.per]])).forEach((r) => by.set(r.data.nm, r.data));
             return { per: d.per, kids: names.map((nm) => { const k = by.get(nm) || null;
                 return { nm, set: !!(k && k.h), setAt: (k && k.setAt) || 0, lastAt: (k && k.lastAt) || 0, resetAt: (k && k.resetAt) || 0,
-                    fails: k ? K.failsNow(k, t) : 0, lock: k && K.lockedNow(k, t) ? k.lock : 0 }; }) };
+                    fails: k ? K.failsNow(k, t) : 0, lock: k && K.lockedNow(k, t) ? k.lock : 0, tk: k ? K.tkSlim(k.tk).n : 0 }; }) };
+        },
+        /* Dec 17 (Eddie, phase 3: a teacher "give tokens" button): tokens for one student, a few, or the whole class.
+           n is 1 to TOKENS.giveMax; why is one of the fixed reasons (core.js GIVE_WHY), so nothing typed reaches a student. */
+        async tGive(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
+            const n = Math.floor(+d.n);
+            if (!(n >= 1 && n <= K.TOKENS.giveMax)) no("invalid-argument", "Give 1 to " + K.TOKENS.giveMax + " tokens.");
+            const roster = await namesOf(uid, d.per);
+            const nms = (Array.isArray(d.nms) ? d.nms : []).filter((nm, i, a) => K.okName(nm) && roster.includes(nm) && a.indexOf(nm) === i).slice(0, K.TOKENS.giveNames);
+            if (!nms.length) no("invalid-argument", "Pick at least one student.");
+            const t = now();
+            for (const nm of nms) {
+                await store.tx(kidPath(uid, d.per, nm), (k) => {
+                    const base = Object.assign({ uid, per: d.per, nm, gen: 0 }, k || {});
+                    return { data: Object.assign(base, { tk: K.tkGive(base.tk, n, d.why, t).tk }), out: 1 };
+                });
+            }
+            return { ok: 1, given: nms.length, n };
         },
         async tUnlock(d, auth) {
             const uid = await teacherOf(auth);
@@ -365,7 +430,7 @@ export function makeHub(store, opts = {}) {
             if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
             if (!(await namesOf(uid, d.per)).includes(d.nm)) no("not-found", "That name isn't on the roster.");
             const t = now();
-            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0 }, out: 1 }));   // a new code keeps their page look
+            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0, tk: (k && k.tk) || null }, out: 1 }));   // a new code keeps their page look and their tokens
             return { ok: 1 };
         },
         /* Dec 16 (Eddie: first names only, "they reset"): after the roster's names change, take away every code and

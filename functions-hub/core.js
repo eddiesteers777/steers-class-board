@@ -522,7 +522,7 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
    period's boss at teacher/{uid}/boss/{period}: one small document, written in the same Arcade save that already
    happens (only when that save has right Fact Blitz answers and the period has a boss). js/bossCore.js bossNow is the
    same as bossNow here (the board shows the boss from it; tools/hub/hub.test.mjs checks they agree). ---------- */
-export const BOSS = { hpMin: 50, hpMax: 100000, heal: 0.2, feed: 8, kidDay: 120 };
+export const BOSS = { hpMin: 50, hpMax: 100000, heal: 0.2, feed: 8, kidDay: 120, won: 8 };
 const whole = (v, lo, hi) => { const n = Math.floor(+v); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
 /** The HP the teacher set for a period, or 0 (no boss). */
 export function bossHpFor(cfg, per) {
@@ -551,6 +551,11 @@ export function bossNow(b, hp, wk) {
     const heal = Math.min(dmg0, Math.round(max0 * BOSS.heal * weeksApart(was.w, wk)));
     return { w: wk, lv, max: H, dmg: Math.max(0, Math.min(dmg0 - heal, H - 1)), down: 0, feed: [], kd: {}, healed: heal };
 }
+/** The weeks this period's boss was beaten: [[week, when (ms)]], oldest first. Kept in the boss document (won). */
+export function bossWins(b) {
+    const w = b && typeof b === "object" && Array.isArray(b.won) ? b.won : [];
+    return w.filter((x) => Array.isArray(x) && typeof x[0] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x[0]) && +x[1] > 0).slice(-BOSS.won).map((x) => [x[0], whole(x[1], 1, 9e15)]);
+}
 /**
  * Hits from one student's save. Each student counts up to BOSS.kidDay hits a day, so one student can't beat it alone.
  * -> { boss (to save), hit (the hits that counted) }. Pure.
@@ -559,12 +564,128 @@ export function bossHit(b, hp, wk, day, nm, key, hits, t) {
     const cur = bossNow(b, hp, wk); if (!cur) return { boss: null, hit: 0 };
     const kd = {}; Object.entries(cur.kd).forEach(([k, v]) => { if (Array.isArray(v) && v[0] === day) kd[String(k).slice(0, 40)] = [day, whole(v[1], 0, BOSS.kidDay)]; });   // only today's counts are kept
     const used = kd[key] ? kd[key][1] : 0, hit = cur.down ? 0 : Math.min(whole(hits, 0, 9999), BOSS.kidDay - used, cur.max - cur.dmg);
-    const out = Object.assign({}, cur, { kd });
+    const out = Object.assign({}, cur, { kd, won: bossWins(b) });   // Dec 17 (tokens): the weeks it was beaten, kept past the week
     if (hit > 0) {
         kd[key] = [day, used + hit]; out.dmg = cur.dmg + hit;
         out.feed = cur.feed.concat([[String(nm).slice(0, 40), hit, whole(t, 0, 9e15)]]).slice(-BOSS.feed);
-        if (out.dmg >= out.max) { out.dmg = out.max; out.down = whole(t, 1, 9e15); }
+        if (out.dmg >= out.max) { out.dmg = out.max; out.down = whole(t, 1, 9e15); out.won = out.won.filter((x) => x[0] !== out.w).concat([[out.w, out.down]]).slice(-BOSS.won); }
     }
     return { boss: Object.assign(out, { at: whole(t, 0, 9e15) }), hit };
 }
 
+
+/* ---------- Tokens and the Store (Dec 17; Eddie, phase 3: "tokens + looks-only store", tokens from beating the class
+   boss (the same for the whole period), personal bests, scores of B or above and improvement, and a teacher "give tokens"
+   button; "don't discourage low kids", personal best over rank, the reward is something they pick themselves).
+   Kept with the student's own code at hubKids/{kid}.tk (one small document per student, written only by this server), so
+   a class claiming at the same moment never fights over one document, and the Vault Raid record is never touched.
+   Earning needs no extra save of its own: boss wins and scores are picked up when the student opens the hub (work), and
+   personal bests in the Arcade save that already happens. Only looks are sold, never anything that helps a score.
+   js/storeCore.js ITEMS is the same list as STORE here (tools/hub/hub.test.mjs checks they match). ---------- */
+export const TOKENS = { welcome: 10, boss: 10, pb: 2, pbDay: 3, good: 5, goodAt: 0.8, up: 5, upBy: 0.05, giveMax: 25, giveNames: 40, hist: 12, cr: 60, bw: 12 };
+/** [id, kind, price]. Kinds: ti (title under their name), au (aura behind their character), pe (pet beside it). */
+export const STORE = [
+    ["ti-star", "ti", 10], ["ti-ninja", "ti", 15], ["ti-fix", "ti", 15], ["ti-ace", "ti", 20], ["ti-solve", "ti", 20],
+    ["ti-back", "ti", 25], ["ti-boss", "ti", 30], ["ti-brain", "ti", 30], ["ti-legend", "ti", 50],
+    ["au-glow", "au", 25], ["au-leaf", "au", 30], ["au-fire", "au", 40], ["au-storm", "au", 40], ["au-stars", "au", 45], ["au-rain", "au", 55], ["au-gold", "au", 70],
+    ["pe-bot", "pe", 40], ["pe-owl", "pe", 45], ["pe-slime", "pe", 45], ["pe-cat", "pe", 50], ["pe-ghost", "pe", 55], ["pe-dragon", "pe", 75],
+];
+export const STORE_KINDS = ["ti", "au", "pe"];
+const ITEM = new Map(STORE.map((x) => [x[0], x]));
+/** Why tokens came in. give reasons are a fixed list, the same as js/storeCore.js GIVE_WHY (no typing, so no names). */
+export const GIVE_WHY = ["Great effort", "Helping others", "Hard work", "Teamwork", "Great question", "Bounced back", "Bonus"];
+const TK_KINDS = ["welcome", "boss", "pb", "good", "up", "give"];
+const okAsg = (c) => typeof c === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(c);
+/** A student's tokens, cleaned. t0: when they first had tokens (scores before then don't count, so nobody starts with a pile). */
+export function cleanTk(t) {
+    const o = t && typeof t === "object" && !Array.isArray(t) ? t : {};
+    const out = { t0: whole(o.t0, 0, 9e15), e: whole(o.e, 0, 1e6), s: whole(o.s, 0, 1e6), own: [], on: {}, h: [], cr: [], bw: [], pb: ["", 0] };
+    out.own = (Array.isArray(o.own) ? o.own : []).filter((id) => ITEM.has(id)).filter((id, i, a) => a.indexOf(id) === i);
+    STORE_KINDS.forEach((k) => { const id = o.on && o.on[k]; if (typeof id === "string" && out.own.includes(id) && ITEM.get(id)[1] === k) out.on[k] = id; });
+    out.h = (Array.isArray(o.h) ? o.h : []).filter((x) => Array.isArray(x) && TK_KINDS.includes(x[2])).slice(-TOKENS.hist)
+        .map((x) => [whole(x[0], 0, 9e15), whole(x[1], 0, 1000), x[2], typeof x[3] === "string" ? x[3].slice(0, 80) : ""]);
+    out.cr = (Array.isArray(o.cr) ? o.cr : []).filter(okAsg).slice(-TOKENS.cr);
+    out.bw = (Array.isArray(o.bw) ? o.bw : []).filter((w) => typeof w === "string" && /^\d{4}-\d{2}-\d{2}$/.test(w)).slice(-TOKENS.bw);
+    if (Array.isArray(o.pb) && typeof o.pb[0] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.pb[0])) out.pb = [o.pb[0], whole(o.pb[1], 0, 99)];
+    if (typeof o.lg === "number" && o.lg >= 0 && o.lg <= 1.5) out.lg = Math.round(o.lg * 1000) / 1000;
+    return out;
+}
+/** What the student's page gets: the balance, what they own and wear, and the last few things that earned tokens. */
+export function tkSlim(t) {
+    const k = cleanTk(t);
+    return { n: Math.max(0, k.e - k.s), e: k.e, own: k.own, on: k.on, h: k.h.slice(-8).reverse() };
+}
+const earn = (k, n, kind, label, t, got) => {
+    n = whole(n, 0, 1000); if (!n) return;
+    k.e += n; k.h.push([whole(t, 0, 9e15), n, kind, String(label || "").slice(0, 80)]); k.h = k.h.slice(-TOKENS.hist);
+    got.push([n, kind, String(label || "").slice(0, 80)]);
+};
+/**
+ * Tokens the student has coming when they open the hub. Pure.
+ * items: their work list (core.js itemFor: quizzes and tests carry g, the score released, and sub, when turned in);
+ * wins: the period's boss wins [[week, when]] (bossWins, plus this week's if it is down).
+ * Welcome: once. Boss: each win from a week before they started on. Scores: each quiz or test turned in after they
+ * started: B or above (g >= goodAt), and beating their last score by upBy or more. Each assignment counts once.
+ * -> { tk, got: [[n, kind, label]] } (got empty: nothing new, nothing to save).
+ */
+export function tkClaim(tkIn, items, wins, t) {
+    const k = cleanTk(tkIn), got = [];
+    if (!k.t0) { k.t0 = whole(t, 1, 9e15); earn(k, TOKENS.welcome, "welcome", "", t, got); }
+    (wins || []).forEach(([w, at]) => {
+        if (k.bw.includes(w) || !(+at >= k.t0 - 7 * 864e5)) return;
+        k.bw.push(w); k.bw = k.bw.slice(-TOKENS.bw); earn(k, TOKENS.boss, "boss", "", t, got);
+    });
+    const scored = (items || []).filter((x) => x && okAsg(x.code) && typeof x.g === "number" && isFinite(x.g)).slice().sort((a, b) => (+a.sub || 0) - (+b.sub || 0));
+    let last = typeof k.lg === "number" ? k.lg : null;
+    scored.forEach((x) => {
+        const g = Math.max(0, Math.min(1.5, x.g));
+        if (!k.cr.includes(x.code) && (+x.sub || 0) >= k.t0) {
+            k.cr.push(x.code); k.cr = k.cr.slice(-TOKENS.cr);
+            if (g >= TOKENS.goodAt) earn(k, TOKENS.good, "good", x.t, t, got);
+            if (last != null && g - last >= TOKENS.upBy - 1e-9) earn(k, TOKENS.up, "up", x.t, t, got);
+            k.lg = Math.round(g * 1000) / 1000;
+        }
+        last = g;
+    });
+    return { tk: k, got };
+}
+/** How many personal bests an Arcade save set: a game or Fact Blitz set they had played before, beaten. Pure. */
+export function pbCount(was, now) {
+    const a0 = cleanAr(was && was.ar), a1 = cleanAr(now && now.ar); let n = 0;
+    ARCADE.games.forEach((g) => { const x = a0.g[g], y = a1.g[g]; if (x && y && x.b > 0 && y.b > x.b) n++; });
+    const f0 = was && was.fl && typeof was.fl === "object" ? was.fl : {}, f1 = now && now.fl && typeof now.fl === "object" ? now.fl : {};
+    Object.keys(f1).forEach((s) => { const b0 = +(f0[s] && f0[s].b) || 0, b1 = +(f1[s] && f1[s].b) || 0; if (b0 > 0 && b1 > b0) n++; });
+    return n;
+}
+/** Tokens for personal bests, up to pbDay a day. -> { tk, got }. Pure. */
+export function tkPb(tkIn, n, day, t) {
+    const k = cleanTk(tkIn), got = [];
+    if (!k.t0) return { tk: k, got };   // they haven't opened the hub since tokens started: the welcome comes first, there
+    const used = k.pb[0] === day ? k.pb[1] : 0, take = Math.max(0, Math.min(whole(n, 0, 99), TOKENS.pbDay - used));
+    if (!take) return { tk: k, got };
+    k.pb = [day, used + take]; earn(k, TOKENS.pb * take, "pb", take > 1 ? String(take) : "", t, got);
+    return { tk: k, got };
+}
+/** The teacher gave tokens. -> { tk, got }. Pure. */
+export function tkGive(tkIn, n, why, t) {
+    const k = cleanTk(tkIn), got = [];
+    earn(k, whole(n, 0, TOKENS.giveMax), "give", GIVE_WHY.includes(why) ? why : "Bonus", t, got);
+    return { tk: k, got };
+}
+/** Buy one look: enough tokens, not owned yet. It goes on right away. -> { tk } or { bad: "item" | "owned" | "short" }. Pure. */
+export function tkBuy(tkIn, id) {
+    const k = cleanTk(tkIn), it = ITEM.get(id);
+    if (!it) return { bad: "item" };
+    if (k.own.includes(id)) return { bad: "owned" };
+    if (k.e - k.s < it[2]) return { bad: "short" };
+    k.s += it[2]; k.own.push(id); k.on[it[1]] = id;
+    return { tk: k };
+}
+/** Wear one they own (id), or take that kind off (id null). -> { tk } or { bad }. Pure. */
+export function tkWear(tkIn, kind, id) {
+    const k = cleanTk(tkIn);
+    if (!STORE_KINDS.includes(kind)) return { bad: "item" };
+    if (id == null) { delete k.on[kind]; return { tk: k }; }
+    const it = ITEM.get(id); if (!it || it[1] !== kind || !k.own.includes(id)) return { bad: "item" };
+    k.on[kind] = id; return { tk: k };
+}

@@ -38,6 +38,9 @@ export function demoBefore() { const m = demoMe(); m.xp = 140; m.t["8.5"].m = ""
 export function demoHub() {
     return {
         nm: "Avery B.", per: "1st", cls: "8th", uid: "", view: "path",
+        // Dec 17: made-up tokens, so the Store shows things bought, worn and still to save for
+        tk: { n: 42, e: 87, own: ["ti-ninja", "au-glow", "pe-slime"], on: { ti: "ti-ninja", pe: "pe-slime" },
+            h: [[at(0), 10, "boss", ""], [at(0), 4, "pb", "2"], [at(-1), 5, "good", "Exponent rules exit ticket"], [at(-2), 5, "give", "Helping others"], [at(-3), 5, "up", "Scientific notation check"], [at(-5), 10, "welcome", ""]] },
         // a made-up game record, so the Character tab shows some pieces earned and some still locked
         me: demoMe(),
         items: [
@@ -58,4 +61,15 @@ export function demoHub() {
             ],
         },
     };
+}
+
+/** Dec 17: the Store on the made-up page: buy and wear change only this page (the same rules as the server). */
+export async function demoStore(tk, d) {
+    const SC = await import("./storeCore.js?v=1"), it = SC.item(d.id), k = { n: tk.n, e: tk.e, own: tk.own.slice(), on: Object.assign({}, tk.on), h: tk.h };
+    if (d.op === "buy") {
+        if (!it) return { bad: "item", tk }; if (k.own.includes(it[0])) return { bad: "owned", tk }; if (k.n < it[2]) return { bad: "short", tk };
+        k.n -= it[2]; k.own.push(it[0]); k.on[it[1]] = it[0]; return { ok: true, tk: k };
+    }
+    if (d.id == null) delete k.on[d.kind]; else if (it && k.own.includes(it[0])) k.on[it[1]] = it[0];
+    return { ok: true, tk: k };
 }

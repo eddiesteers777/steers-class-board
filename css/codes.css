@@ -93,3 +93,22 @@ html[data-mode="dark"] .cdRow.locked,html[data-mode="dark"] .cdSure,html[data-mo
 .cdRow.locked{flex-wrap:wrap}
 .cdRow.locked .cdActs{flex:1 0 100%;justify-content:flex-end}
 @media (max-width:520px){.cdRow{flex-wrap:wrap}.cdWho{flex:1 0 100%}.cdRow>.cdReset{margin-left:auto}.cdList{grid-template-columns:1fr}}
+/* Give tokens (Dec 17) */
+.cdGiveBtn{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+.cdGiveBtn svg,.cdKidBtns svg,.cdGiveGo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cdKidBtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cdTk{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:.86rem;color:var(--c-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cdTk svg{flex:none}
+.cdGive{width:min(620px,calc(100vw - 24px));margin:auto}
+.cdGiveH{margin:16px 20px 8px;font-size:.95rem;color:var(--c-ink)}
+.cdChips{display:flex;flex-wrap:wrap;gap:6px;margin:0 20px;max-height:220px;overflow-y:auto}
+.cdChip{min-height:36px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font-weight:700;font-size:.88rem;cursor:pointer}
+.cdChip.on{background:var(--s-acc2,#10358A);border-color:var(--s-acc2,#10358A);color:#fff}
+.cdChip.all{border-style:dashed}
+.cdChip.all.on{border-style:solid}
+.cdChip:focus-visible{outline:3px solid #7FAEDD;outline-offset:2px}
+.cdGiveFoot{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin:18px 20px 0;padding-top:14px;border-top:1px solid var(--c-line)}
+.cdGiveGo{display:inline-flex;align-items:center;gap:8px}
+.cdGiveMsg{margin:0 auto 0 0;font-weight:700}
+.cdGiveMsg.ok{color:var(--green,#1F7A45)}
+.cdGiveMsg.bad{color:#B4232A}
