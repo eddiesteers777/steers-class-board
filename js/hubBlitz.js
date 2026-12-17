@@ -12,7 +12,7 @@
    Arcade's one save when the student leaves the Arcade. The server scores it from the log (functions-hub/core.js
    scoreBlitz) and adds it to the same Fact Blitz record the teacher's Fact Blitz page writes, so a student's old scores
    and new ones are one list, their My stats card and the leaderboards show it, and no assignment is made.
-   1 XP for each right answer, inside the Arcade's 60 a day.
+   1 XP for each right answer (Dec 17: still 1 each after the Arcade's 60 a day).
 
    Fact Blitz of the day (Dec 16, Eddie on a call: pick the day's Fact Blitz on the week plan, with a goal and how many
    tries count, "one good try a day"). ctx.daily() gives today's pick; a run started from it is marked dy and, while
@@ -25,7 +25,7 @@
    the game before it starts.
 
    makeBlitz(ctx) -> { view(), active(), stop(), open(set?, daily?), together(set, goAt, daily?), cancel() }
-   ctx: { me(), lk(), redraw(), add(run), xpLeft(), pending() -> [{ set, pm }],
+   ctx: { me(), lk(), redraw(), add(run), xpFor(rights) (XP those right answers earn now), pending() -> [{ set, pm }],
           daily() -> { set, goal, tries, left } | null, dailyDone(run) }
 ========================================== */
 import * as F from "./factCore.js?v=3";
@@ -134,7 +134,7 @@ export function makeBlitz(ctx) {
         cancelAnimationFrame(raf);
         if (!B || B.step !== "run") return;
         const sc = F.scoreRun({ s: SECS, b: SECS, lg: B.lg }), was = bestOf(B.set), pm = one(sc.pm);
-        const xp = Math.max(0, Math.min(sc.r, ctx.xpLeft()));
+        const xp = Math.max(0, ctx.xpFor(sc.r));
         const dy = B.dy && sc.n > 0, dl = dy && ctx.daily ? ctx.daily() : null;
         const run = { set: B.set, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), lg: B.lg.slice(0, 200), pm, r: sc.r };
         if (dy) { run.dy = 1; run.dd = dl ? dl.date : ""; }

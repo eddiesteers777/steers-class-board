@@ -290,14 +290,14 @@ await fails(hub({ op: "look", s: sOut, lk: "s1" }), "unauthenticated");
 await fails(hub({ op: "look", lk: "s1" }), "unauthenticated");
 ok("a look needs a real sign-in and a look string; it only touches that student's own period");
 
-// ---- Arcade: XP only, 60 a day, one write per batch, nothing else changes ----
+// ---- Arcade: XP only, 5 a right answer up to 60 a day then 1 each (Dec 17), one write per batch, nothing else changes ----
 const avaPre = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
 const run = (g, n, r, st, hi) => ({ g, n, r, st, hi });
 const a1 = await hub({ op: "arcade", s: sA, id: "batch01", runs: [run("golf", 9, 7, 5, 6)] });
 assert.equal(a1.ok, true); assert.equal(a1.xp, 35);
 let avaA = store.docs.get(profPath).kids["ava-r"];
 assert.equal(avaA.xp, avaPre.xp + 35);
-assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, lb: "batch01", wk: K.weekOf(K.dayUTC(clock)), wx: 35, g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
+assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, ds: 0, lb: "batch01", wk: K.weekOf(K.dayUTC(clock)), wx: 35, g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
 assert.deepEqual(Object.assign({}, avaA, { xp: avaPre.xp, ar: undefined }), Object.assign({}, avaPre, { ar: undefined }));
 assert.deepEqual(a1.me.ar, avaA.ar);
 assert.equal(a1.me.xp, avaA.xp);
@@ -308,32 +308,32 @@ assert.equal(again1.xp, 0); assert.equal(store.docs.get(profPath).kids["ava-r"].
 ok("the same batch sent twice (a retry after a dropped connection) counts once");
 
 const a2 = await hub({ op: "arcade", s: sA, id: "batch02", runs: [run("bridge", 9, 9, 9, 9), run("golf", 9, 2, 1, 3)] });
-assert.equal(a2.xp, 25);
+assert.equal(a2.xp, 31);   // 11 right: 5 at 5 XP fill the 60, the other 6 earn 1 each
 avaA = store.docs.get(profPath).kids["ava-r"];
-assert.equal(avaA.xp, avaPre.xp + 60); assert.equal(avaA.ar.dx, 60);
+assert.equal(avaA.xp, avaPre.xp + 66); assert.equal(avaA.ar.dx, 60); assert.equal(avaA.ar.ds, 6); assert.equal(avaA.ar.wx, 66);
 assert.deepEqual(avaA.ar.g.golf, { b: 5, hi: 6, n: 2, r: 9 });
 assert.deepEqual(avaA.ar.g.bridge, { b: 9, hi: 9, n: 1, r: 9 });
 const a3 = await hub({ op: "arcade", s: sA, id: "batch03", runs: [run("bridge", 9, 9, 9, 9)] });
-assert.equal(a3.xp, 0); avaA = store.docs.get(profPath).kids["ava-r"];
-assert.equal(avaA.xp, avaPre.xp + 60); assert.equal(avaA.ar.g.bridge.n, 2);
-ok("Arcade XP stops at 60 a day; rounds and bests still count after that");
+assert.equal(a3.xp, 9); avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.xp, avaPre.xp + 75); assert.equal(avaA.ar.g.bridge.n, 2); assert.equal(avaA.ar.ds, 15);
+ok("after 60 a day at full speed, every right answer still earns 1 XP; rounds and bests still count");
 
 clock += 864e5;
 const a4 = await hub({ op: "arcade", s: sA, id: "batch04", runs: [run("golf", 3, 3, 3, 3)] });
 assert.equal(a4.xp, 15); avaA = store.docs.get(profPath).kids["ava-r"];
-assert.equal(avaA.ar.d, K.dayUTC(clock)); assert.equal(avaA.ar.dx, 15);
+assert.equal(avaA.ar.d, K.dayUTC(clock)); assert.equal(avaA.ar.dx, 15); assert.equal(avaA.ar.ds, 0);
 ok("a new day starts a new 60");
 
 const cheat = await hub({ op: "arcade", s: sA, id: "batch05", runs: [run("golf", 9, 50, 40, 99), run("golf", 400, 400, 400, 400), run("pinball", 9, 9, 9, 9)] });
-assert.equal(cheat.xp, 45); avaA = store.docs.get(profPath).kids["ava-r"];
-assert.equal(avaA.ar.dx, 60); assert.ok(avaA.ar.g.golf.b <= K.ARCADE.perRun && avaA.ar.g.golf.hi <= K.ARCADE.perRun);
+assert.equal(cheat.xp, 57); avaA = store.docs.get(profPath).kids["ava-r"];   // trimmed to 9 + 12 right: 9 fill the 60, 12 at 1 each
+assert.equal(avaA.ar.dx, 60); assert.equal(avaA.ar.ds, 12); assert.ok(avaA.ar.g.golf.b <= K.ARCADE.perRun && avaA.ar.g.golf.hi <= K.ARCADE.perRun);
 assert.equal(avaA.ar.g.pinball, undefined);
 clock -= 864e5;
 for (const bad of [[], [run("pinball", 9, 9, 9, 9)], "x", null, [run("golf", 0, 0, 0, 0)]]) await fails(hub({ op: "arcade", s: sA, id: "batch06", runs: bad }), "invalid-argument");
 await fails(hub({ op: "arcade", s: sOut, id: "batch07", runs: [run("golf", 9, 9, 9, 9)] }), "unauthenticated");
 await fails(hub({ op: "arcade", id: "batch08", runs: [run("golf", 9, 9, 9, 9)] }), "unauthenticated");
 assert.equal(store.docs.get("teacher/" + UID + "/profiles/5th"), undefined);
-ok("made-up rounds are trimmed to a real round and still stop at 60 a day; the Arcade needs a real sign-in and only touches that student's own period");
+ok("made-up rounds are trimmed to a real round, and only 60 a day earn full speed; the Arcade needs a real sign-in and only touches that student's own period");
 
 // ---- Dec 16: a teacher can turn the Arcade off for one period ----
 assert.equal((await hub({ op: "work", s: sA })).arc, true);
@@ -438,13 +438,13 @@ const b3 = await hub({ op: "arcade", s: sA, id: "batchfb3", runs: [], blitz: [
     { set: "sq", id: "runfb0004", lg: fbLog(sqFacts, 50) },           // faster than anyone types
     { set: "zz", id: "runfb0005", lg: fbLog(sqFacts) }] });
 assert.equal(b3.xp, 0); assert.equal(store.docs.get(profPath).kids["ava-r"].fl.sq.n, 1);
-// a better run raises the best; XP still stops at 60 a day across both kinds of game
+// a better run raises the best; full-speed XP is 60 a day across both kinds of game, then 1 a right answer
 const fb40 = []; for (let i = 0; i < 40; i++) fb40.push(sqFacts[i % 12]);
 const b4 = await hub({ op: "arcade", s: sA, id: "batchfb4", runs: [run("golf", 9, 9, 9, 9)], blitz: [{ set: "sq", id: "runfb0006", lg: fbLog(fb40, 1400) }] });
 avaF = store.docs.get(profPath).kids["ava-r"];
-assert.equal(avaF.fl.sq.b, 40); assert.equal(avaF.fl.sq.n, 2); assert.equal(b4.xp, 50); assert.equal(avaF.ar.dx, 60);
+assert.equal(avaF.fl.sq.b, 40); assert.equal(avaF.fl.sq.n, 2); assert.equal(b4.xp, 85); assert.equal(avaF.ar.dx, 60); assert.equal(avaF.ar.ds, 35);   // 9 golf at 5 + 5 facts fill the 60; 35 facts at 1
 await fails(hub({ op: "arcade", s: sA, id: "batchfb5", runs: [], blitz: [] }), "invalid-argument");
-ok("Fact Blitz in the Arcade: every set's facts check the same on the server, runs are scored from their log, saved into the same Fact Blitz record (old scores kept), counted once, forged runs dropped, XP inside the 60 a day");
+ok("Fact Blitz in the Arcade: every set's facts check the same on the server, runs are scored from their log, saved into the same Fact Blitz record (old scores kept), counted once, forged runs dropped, full speed up to 60 a day, then 1 a right answer");
 
 // Dec 16 second batch: one-step equations, plug in a number, exponent rules, powers of ten
 for (const [f, ans, shown] of [["3q-21", -7, "3x = −21, x"], ["-1q4", -4, "−x = 4, x"], ["5u12", 7, "x + 5 = 12, x"], ["-2u-9", -7, "x − 2 = −9, x"],
