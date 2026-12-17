@@ -51,7 +51,9 @@ function nameTools() { return document.querySelectorAll(".tool-pick, .tool-group
 function fileName(ext) {
     const clean = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
     const per = clean(($("periodSel") && $("periodSel").selectedOptions[0] && $("periodSel").selectedOptions[0].textContent) || "");
-    const title = clean((document.querySelector("#stage .ttl h1") || {}).textContent), sub = clean((document.querySelector("#stage .ttl p") || {}).textContent);
+    let title = clean((document.querySelector("#stage .ttl h1") || {}).textContent), sub = clean((document.querySelector("#stage .ttl p") || {}).textContent);
+    // Dec 17 (Gemini audit): Slides, Spotlight and the whiteboard have no title bar; name the file by the screen picked on the Remote
+    if (!title) { const b = document.querySelector('#screens [aria-pressed="true"], #scrMore [aria-pressed="true"]'); title = clean(b && ((b.querySelector(".scl") || b).textContent)); }
     const d = new Date(), day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
     return [surname(ME) || "Lesson", per, title, sub, day].filter(Boolean).join(" - ").slice(0, 120) + "." + ext;
 }
