@@ -1,0 +1,885 @@
+/* ==========================================
+   Anchor Board — Live Arena: the referee, the Remote's panel and the board's screen. Dec 17 2026.
+   Eddie: "Add a Live Multiplayer Arena mode to Anchor Board so students can play Tetris (Block Drop), 2048 Merge, and
+   Minesweeper (Safe Grid) live against each other—1v1 head-to-head or on Teams".
+
+   A third game beside Vault Raid and Fact Blitz on the Student Game screen (js/liveRoom.js lends this file its pieces:
+   the question sets, the panel's buttons, the board's header). Students play at /join on play.html (js/arenaPlay.js).
+   The Remote that opens the room is the referee, as in Vault Raid: it checks every answer and runs every move through
+   js/arenaCore.js, so answers, the mines and the other students' entries never reach a student's device.
+
+   Everything live is in the Realtime Database (js/roomsRt.js), which counts no reads:
+     rooms/{code}/d          the room students read: status, names to pick, the clock            (Remote writes)
+     rooms/{code}/s/{who}    what one student sees: their question, board, opponent or team     (Remote writes)
+     rooms/{code}/p/{who}    the student's own entry: name pick, answer (a), moves (mv)          (that student writes)
+     rooms/{code}/v          the board's scoreboard: no answers, no mistakes                      (Remote writes)
+     rooms/{code}/s/_host    the referee's whole game (mines, scores), so a reloaded or second Remote carries on
+     rooms/{code}/s/_qs      the questions with their answers, written once                     (teacher only)
+     rooms/{code}/s/_hb      the referee's check-in every 8 s (a few bytes), so another Remote can take over a stopped one
+   Firestore holds one small pointer, teacher/{uid}/games/arena { code, status, host }, written when the game opens,
+   starts, ends, closes or moves to another Remote: a handful of saves a game, so the board knows a game is up.
+   Closing the room deletes rooms/{code} and everything under it.
+========================================== */
+import * as V from "./vaultCore.js?v=79";
+import * as CK from "./choiceKey.js?v=1";
+import * as F from "./acapFormats.js?v=4";
+import * as PC from "./profileCore.js?v=2";
+import * as FSC from "./fsCount.js?v=1";
+import * as AC from "./arenaCore.js?v=1";
+import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
+const why = (e) => (e && e.code) || "connection";
+
+const STALE = 20000;         // a referee that hasn't checked in for this long can be taken over
+const HB_MS = 8000;          // the referee checks in this often (its saved copy, in the Realtime Database)
+const HOST_MS = 4000;        // changes to the saved copy are bundled this long
+const STAGE_MS = 1000;       // the board's scoreboard changes at most once a second
+const LEFT_OPEN = 24 * 3600 * 1000;
+const SETUP_KEY = "anchorboard-arena-setup";
+
+let L = null;                // lent by js/liveRoom.js (see mountArena there)
+const A = () => L.A();
+let PT = null, ptLoaded = false, unsubPtr = null;              // the pointer (Firestore games/arena)
+let G = null, hosting = false, unsubP = null, listenFor = "";   // the whole game, on the Remote running it
+let SV = null, vFor = "", unsubV = null;                        // the board's scoreboard
+let PF = null;                                                  // the period's student profiles (levels, for pairs and teams)
+let note = "", busy = "", rev = 0, sel = "", endArm = 0, closeArm = 0, tab = "players", resuming = false, closing = false;
+let hbFor = "", unsubHb = null, hbSeen = 0, hbVal = "";          // another Remote's check-in, as this Remote last heard it
+let lastHb = 0, lastRank = 0;
+let hostT = 0, hostDirty = false, lastHost = 0, stageT = 0, stageDirty = false, lastStage = 0;
+const draft = { game: "drop", fmt: "duel", mins: 10, names: "roster", board: true, prof: true, snd: true, fs: true };
+try { const k = JSON.parse(localStorage.getItem(SETUP_KEY) || "null"); if (k && typeof k === "object") Object.keys(draft).forEach((f) => { if (typeof k[f] === typeof draft[f]) draft[f] = k[f]; }); } catch (e) { /* none saved yet */ }
+if (!AC.GAMES.some((g) => g[0] === draft.game)) draft.game = "drop";
+if (!AC.FORMATS.some((f) => f[0] === draft.fmt)) draft.fmt = "duel";
+const keepDraft = () => { try { localStorage.setItem(SETUP_KEY, JSON.stringify(draft)); } catch (e) { /* private window */ } };
+
+export function mountArena(api) { L = api; }
+/** An arena room is open (or opening). */
+export const arenaOn = () => !!(PT || busy === "open");
+/** What the board's screen shows: changes only when the scoreboard or the pointer does. */
+export const arenaStageSig = () => (PT ? PT.code + PT.status + (PT.host || "") : "-") + "#" + (SV ? SV.n : "") + "#" + ptLoaded + "#" + hosting;
+/** The Remote's panel: every change. */
+export const arenaPanelSig = () => arenaStageSig() + "#" + rev + "#" + note + "#" + busy + "#" + sel + "#" + endArm + "#" + closeArm + "#" + tab + "#" + JSON.stringify(draft) + "#" + (L && L.rtOk());
+const running = (d) => !!d && (d.status === "lobby" || d.status === "play");
+function bump() { rev++; if (!L) return; A().redraw(); L.redrawPanel(false); }
+function panel() { rev++; if (L) L.redrawPanel(true); }
+
+/* ---------- following the game ---------- */
+export function syncArena() {
+    if (!L || unsubPtr) return;
+    const a = A(); if (!a.signedIn() || a.mode() === "sub") return;
+    unsubPtr = a.store().watch("games/arena", (snap) => {
+        if (snap.pending) return;
+        const x = snap.exists ? snap.data : null;
+        const d = x && x.v === 1 && V.validRoomCode(x.code) && x.status && x.status !== "none" ? x : null;
+        ptLoaded = true; PT = d;
+        if (!d) { if (hosting) stopHost(); G = null; watchStage(""); bump(); return; }
+        if (G && G.code !== d.code) { stopHost(); G = null; }
+        watchStage(d.code);
+        if (L.isRemote()) {
+            // Another Remote took the game over: stop refereeing here.
+            if (hosting && G && d.host && d.host !== L.page && (+d.tk || 0) > (+G.tk || 0)) { stopHost(); G = null; note = "This game is running from another Remote now."; }
+            else if (!hosting && running(d) && d.host === L.page) resume();   // this tab ran it before a reload
+            watchHb(!hosting && running(d) ? d.code : "");
+        }
+        bump();
+    }, () => { ptLoaded = true; bump(); });
+}
+function watchStage(code) {
+    if (code === vFor) return;
+    if (unsubV) { unsubV(); unsubV = null; }
+    vFor = code; SV = null;
+    if (!code) return;
+    unsubV = L.RT().watch("rooms/" + code + "/v", (snap) => { if (vFor !== code || hosting) return; SV = snap.exists ? snap.data : null; A().redraw(); }, () => {});
+}
+/** On a Remote that isn't running the game: listen for the referee's check-in. Times are this device's own (when a new
+    check-in arrived), so a clock that is off on one Chromebook doesn't matter. */
+function watchHb(code) {
+    if (code === hbFor) return;
+    if (unsubHb) { unsubHb(); unsubHb = null; }
+    hbFor = code; hbSeen = Date.now(); hbVal = "";
+    if (!code) return;
+    unsubHb = L.RT().watch("rooms/" + code + "/s/_hb", (snap) => { const v = snap.exists && snap.data ? String(snap.data.hb) : ""; if (v !== hbVal) { hbVal = v; hbSeen = Date.now(); } }, () => {});
+}
+async function resume() {
+    if (resuming || !PT) return;
+    resuming = true; const code = PT.code; note = "";
+    try {
+        const R = L.RT(), [g, qd] = await Promise.all([R.get("rooms/" + code + "/s/_host"), R.get("rooms/" + code + "/s/_qs")]);
+        if (!PT || PT.code !== code) return;
+        if (!g || !qd || !Array.isArray(qd.qs)) { note = "This game's saved copy is missing. Close the room and open a new one."; return; }
+        G = Object.assign(g, { qs: qd.qs }); G.host = L.page; G.tk = Date.now(); delete G.pfBusy; hosting = true; watchHb("");
+        await savePtr();
+        if (G.opts.prof !== false) loadPf();
+        listen(); send(everyone()); saveHost(true); flushStage(true); checkIn();
+    } catch (e) { note = "Couldn't pick up this game (" + why(e) + ")."; hosting = false; G = null; }
+    finally { resuming = false; panel(); A().redraw(); }
+}
+function stopHost() {
+    hosting = false; if (unsubP) { unsubP(); unsubP = null; } listenFor = "";
+    clearTimeout(hostT); hostT = 0; clearTimeout(stageT); stageT = 0; hostDirty = stageDirty = false;
+    if (PT) { const c = vFor; vFor = ""; watchStage(c); }   // follow the scoreboard again
+}
+function loadPf() {
+    const code = G.code;
+    loadKids(A().store().rooms, G.per).then((k) => { if (G && G.code === code) { PF = k; send(everyone()); } }, () => { PF = PF || {}; });
+}
+function listen() {
+    if (unsubP && listenFor === G.code) return;
+    if (unsubP) unsubP();
+    listenFor = G.code;
+    unsubP = L.RT().watchAll("rooms/" + G.code + "/p", (docs, changed) => {
+        if (!hosting || !G) return;
+        const PL = {}; docs.forEach((d) => { PL[d.id] = d.data; });
+        const out = new Set();
+        changed.forEach((id) => { if (PL[id]) handle(id, PL[id], out); });
+        send(out);
+    }, (e) => { note = "Can't hear the students' devices right now (" + why(e) + "). Trying again…"; panel(); });
+}
+
+/* ---------- saving ---------- */
+function ptDoc() { return { v: 1, kind: "arena", code: G.code, status: G.status, title: G.title, game: G.game, fmt: G.fmt, host: G.host, tk: +G.tk || 0, at: Date.now() }; }
+async function savePtr() { PT = ptDoc(); return A().store().save("games/arena", PT).catch((e) => { note = "Could not save the game (" + why(e) + ")."; }); }
+function hostCopy() { const o = Object.assign({}, G); delete o.qs; o.hb = Date.now(); return o; }
+/** The referee's copy (rooms/{code}/s/_host): bundled, or at once. */
+function saveHost(now) {
+    if (!hosting || !G) return;
+    hostDirty = true;
+    if (!now && hostT) return;
+    clearTimeout(hostT); hostT = 0;
+    const go = () => {
+        hostT = 0; if (!hosting || !G || !hostDirty) return; hostDirty = false; lastHost = Date.now();
+        L.RT().save("rooms/" + G.code + "/s/_host", hostCopy()).catch((e) => { note = "Could not save the game's backup copy (" + why(e) + ")."; panel(); });
+    };
+    if (now) go(); else hostT = setTimeout(go, Math.max(0, HOST_MS - (Date.now() - lastHost)));
+}
+/** The referee's check-in: a few bytes every 8 s, so another Remote knows this one is still running the game. */
+function checkIn() {
+    if (!hosting || !G) return; lastHb = Date.now();
+    L.RT().save("rooms/" + G.code + "/s/_hb", { hb: lastHb, host: G.host, tk: +G.tk || 0 }).catch(() => {});
+}
+/** The board's scoreboard (rooms/{code}/v): at most once a second. */
+function flushStage(now) {
+    if (!hosting || !G) return;
+    stageDirty = true;
+    if (!now && stageT) return;
+    clearTimeout(stageT); stageT = 0;
+    const go = () => {
+        stageT = 0; if (!hosting || !G || !stageDirty) return; stageDirty = false; lastStage = Date.now();
+        SV = stageDoc(); L.RT().save("rooms/" + G.code + "/v", SV).catch(() => {}); A().redraw();
+    };
+    if (now) go(); else stageT = setTimeout(go, Math.max(0, STAGE_MS - (Date.now() - lastStage)));
+}
+function roomDoc() {
+    return { kind: "arena", owner: A().store().rooms.uid(), status: G.status, title: G.title, per: G.per || "", mode: G.mode, names: G.mode === "roster" ? G.names : [], taken: G.taken || [],
+        game: G.game, fmt: G.fmt, ends: G.ends || 0, paused: +G.paused || 0, fs: G.opts.fs !== false, snd: G.opts.snd !== false, work: false, at: Date.now() };
+}
+const everyone = () => { const s = new Set(Object.keys(G.players)); s.add("room"); return s; };
+/** Send the room and each named student's view, then mark the copies to save. */
+function send(out) {
+    if (!G || !hosting) return;
+    if (out.size) {
+        const ord = rankedIds(), list = [];
+        if (out.has("room")) list.push({ path: "rooms/" + G.code, data: roomDoc() });
+        out.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + G.code + "/s/" + id, data: view(id, ord) }); });
+        L.RT().many(list).catch((e) => { note = "Could not reach the students' devices (" + why(e) + ")."; panel(); });
+    }
+    saveHost(false); flushStage(false); bump();
+}
+function sendErr(id, msg) { L.RT().save("rooms/" + G.code + "/s/" + id, { n: Date.now(), err: msg, status: G.status }).catch(() => {}); }
+
+/* ---------- the referee ---------- */
+const P = (id) => (G && G.players ? G.players[id] : null);
+const sh = () => AC.shared(G.game, G.fmt);
+const teamOf = (p) => AC.TEAMS[Math.max(0, Math.min(AC.TEAMS.length - 1, +p.tm || 0))];
+const kidOf = (p) => (p && p.pk && PF ? PF[p.pk] || null : null);
+const lvOf = (id) => { const k = kidOf(P(id)); return k ? PC.levelOf(k) : 0; };
+const rankedIds = () => AC.ranked(Object.keys(G.players).map((id) => Object.assign({ id }, G.players[id])));
+const teammates = (p) => Object.keys(G.players).filter((x) => (+P(x).tm || 0) === (+p.tm || 0));
+const rosterShort = () => V.shortNames((A().rosters()[G.per] || []).filter(Boolean));
+const qOf = (p) => G.qs[p.ord[p.qn % p.ord.length]];
+function order() { const o = G.qs.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
+function newBoard(rg) {
+    if (G.game === "drop") return { c: AC.emptyDrop(), nx: AC.bag(rg) + AC.bag(rg), pc: 0 };
+    if (G.game === "merge") return { c: AC.newMerge(rg), sc: 0, bt: 1, rs: 0, mv: 0 };
+    return { c: AC.emptyGrid(), m: "", sc: 0, bc: 0, bm: 0 };
+}
+function teamBoard(t) {
+    G.tb = G.tb || {};
+    if (!G.tb[t]) { const rg = { r: AC.seed() }; G.tb[t] = Object.assign(newBoard(rg), { rg }); }
+    return G.tb[t];
+}
+const boardOf = (p) => (sh() ? teamBoard(+p.tm || 0) : p.b);
+function feed(f) { G.feed = (G.feed || []).concat([Object.assign({ t: Date.now() }, f)]).slice(-14); }
+
+function handle(id, d, out) {
+    let p = P(id);
+    if (!p) { p = join(id, d, out); if (!p) return; }
+    if (typeof d.fs === "string" && d.fs !== p.fs && FSC.parse(d.fs)) p.fs = d.fs;   // times out of full screen (teacher only)
+    const a = d.a;
+    if (a && (+a.n || 0) > (+p.sa || 0)) { p.sa = +a.n; answer(id, p, a, out); }
+    const mv = d.mv;
+    if (mv && (+mv.n || 0) > (+p.mn || 0)) {
+        AC.decMoves(G.game, mv.d, +mv.n).forEach((m) => { if (m.n > p.mn) { p.mn = m.n; move(id, p, m, out); } });
+        p.mn = Math.max(p.mn, +mv.n);
+    }
+    out.add(id);
+}
+function join(id, d, out) {
+    if (d.ni == null && !d.nm) return null;
+    if (G.status === "done") { sendErr(id, "This game has ended."); return null; }
+    let nm = "", ni = -1, pk = "";
+    if (G.mode === "roster") {
+        ni = Math.floor(+d.ni); nm = G.names[ni] || "";
+        const holder = Object.keys(G.players).find((k) => G.players[k].ni === ni);
+        if (!nm || holder) { sendErr(id, nm ? "That name is taken. Pick yours, or ask your teacher to free it." : "Pick your name from the list."); return null; }
+        pk = PC.kidKey(nm);
+    } else {
+        nm = V.cleanTyped(d.nm); if (!nm) { sendErr(id, "Type your first name and last initial."); return null; }
+        const names = rosterShort(), at = PC.matchRoster(nm, names);
+        if (at >= 0) {
+            nm = names[at]; pk = PC.kidKey(nm);
+            if (Object.values(G.players).some((x) => x.pk === pk)) { sendErr(id, nm + " is already playing. Ask your teacher to free that name."); return null; }
+        } else {
+            const used = new Set(Object.values(G.players).map((x) => x.nm.toLowerCase())); let k = 2; const base = nm;
+            while (used.has(nm.toLowerCase())) nm = base + " " + k++;
+        }
+    }
+    const kid = pk && PF ? PF[pk] : null, rg = { r: AC.seed() };
+    const p = G.players[id] = { nm, ni, pk, no: (G.no = (+G.no || 0) + 1), av: 0, sc: 0, r: 0, n: 0, st: 0, best: 0, lg: [], ord: order(), qn: 0, sa: 0, mn: 0, tk: 0, cd: 0, ms: 0,
+        ko: 0, to: 0, gs: 0, gr: 0, ln: 0, lb: "", tm: 0, sn: 0, fb: null, ev: null, at: Date.now(), rg };
+    p.av = kid && Number.isInteger(kid.av) && kid.av < PC.avatarsOpen(kid.xp) ? kid.av : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0)));
+    if (!sh()) p.b = newBoard(rg);
+    if (ni >= 0) G.taken = (G.taken || []).concat([ni]);
+    seat(id, out);
+    feed({ k: "join", who: id }); out.add("room");
+    return p;
+}
+/** Put a new student in a team or a match. In the waiting room, until the teacher moves someone, everyone is mixed again by level. */
+function seat(id, out) {
+    const p = P(id);
+    if (G.fmt === "teams") {
+        if (G.status === "lobby" && !G.tmHand) { const r = AC.mixTeams(Object.keys(G.players), lvOf, G.rg); G.tn = r.tn; Object.keys(r.tm).forEach((x) => { P(x).tm = r.tm[x]; }); Object.keys(G.players).forEach((x) => out.add(x)); }
+        else { const tm = {}; Object.keys(G.players).forEach((x) => { if (x !== id) tm[x] = +P(x).tm || 0; }); const r = AC.joinTeam(tm, G.tn || 0); G.tn = r.tn; p.tm = r.t; teammates(p).forEach((x) => out.add(x)); }
+        if (sh() && G.status !== "lobby") teamBoard(+p.tm || 0);
+    } else if (G.fmt === "duel") {
+        if (G.status === "lobby" && !G.pmHand) { G.matches = AC.pairUp(Object.keys(G.players), lvOf, G.rg); Object.keys(G.players).forEach((x) => out.add(x)); }
+        else { G.matches = AC.joinMatch(G.matches, id); (AC.matchOf(G.matches, id) || []).forEach((x) => out.add(x)); }
+    }
+}
+function answer(id, p, a, out) {
+    const now = Date.now(), nk = (msg) => { p.fb = { n: +a.n, nk: msg }; };
+    if (G.status !== "play") nk("The game isn't taking answers right now.");
+    else if (G.paused) nk("The game is paused. Submit again when your teacher starts it.");
+    else if ((+p.cd || 0) > now) nk("Two misses in a row. Look it over, then submit in " + Math.ceil((p.cd - now) / 1000) + " s.");
+    else if (+a.q !== p.qn) nk("That question already moved on. Here is your next one.");
+    else {
+        const q = qOf(p), typed = CK.readText(a.t, q.ch), ok = V.checkAnswer(q, typed), qi = p.ord[p.qn % p.ord.length], add = AC.PER_RIGHT[G.game] || 1;
+        p.n++; p.lg = (p.lg || []).concat([ok ? { i: qi, ok: 1 } : { i: qi, ok: 0, y: String(typed).slice(0, 40) }]).slice(-150);
+        if (ok) { p.r++; p.st++; p.best = Math.max(p.best, p.st); p.tk += add; p.ms = 0; }
+        else { p.st = 0; p.ms = (+p.ms || 0) + 1; if (p.ms >= 2) { p.cd = now + AC.COOL_S * 1000; p.ms = 0; } }
+        p.fb = { n: +a.n, ok: ok ? 1 : 0, y: String(typed).slice(0, 40), a: ok ? "" : String(q.a).slice(0, 80), add: ok ? add : 0 };
+        p.qn++;
+    }
+    out.add(id);
+}
+/** One move. A move that can't happen (no moves earned, a piece that isn't theirs, a cell already open) changes nothing. */
+function move(id, p, m, out) {
+    if (G.status !== "play" || G.paused) return;
+    if (G.game === "drop") dropMove(id, p, m, out);
+    else if (G.game === "merge") mergeMove(id, p, m, out);
+    else gridMove(id, p, m, out);
+}
+/** Who sees a change to this student's board: them, their opponent(s), or their team. */
+function tell(id, out) {
+    out.add(id); const p = P(id); if (!p) return;
+    if (G.fmt === "duel") (AC.matchOf(G.matches, id) || []).forEach((x) => out.add(x));
+    else if (G.fmt === "teams") teammates(p).forEach((x) => out.add(x));
+}
+function dropMove(id, p, m, out) {
+    const b = p.b; if (p.tk < 1 || m.p !== b.nx[0]) return;
+    const res = AC.place(b.c, m.p, m.r, m.x); if (!res) return;
+    p.tk--; b.pc++; b.nx = b.nx.slice(1); if (b.nx.length < 7) b.nx += AC.bag(p.rg);
+    p.sc += AC.PIECE_PTS;
+    if (res.top) { topOut(id, p, "", out); return; }
+    b.c = res.b;
+    if (res.lines) {
+        const n = Math.min(4, res.lines), s = G.fmt === "ffa" ? 0 : AC.SENT[n];
+        p.ln += res.lines; p.sc += AC.LINE_PTS[n];
+        feed({ k: "line", who: id, n: res.lines, s });
+        if (s) attack(id, p, s, out);
+    }
+    tell(id, out);
+}
+/** Garbage lines from a clear: to the opponent (1v1) or an opposing team's board (Teams), whoever has had the fewest. */
+function attack(id, p, n, out) {
+    let cands = [];
+    if (G.fmt === "duel") cands = (AC.matchOf(G.matches, id) || []).filter((x) => x !== id && P(x));
+    else if (G.fmt === "teams") cands = Object.keys(G.players).filter((x) => (+P(x).tm || 0) !== (+p.tm || 0));
+    if (!cands.length) return;
+    const t = AC.pickTarget(cands.sort(() => Math.random() - 0.5), (x) => P(x).gr), q = P(t);
+    const res = AC.addGarbage(q.b.c, n, Math.floor(AC.rnd(p.rg) * AC.DW));
+    q.gr += n; p.gs += n; q.lb = id;
+    if (res.top) topOut(t, q, id, out);
+    else { q.b.c = res.b; q.ev = { k: "g", n, by: p.nm, at: Date.now() }; tell(t, out); }
+}
+/** A board too full to take a piece starts fresh (its score stays). The opponent, or the student who sent the last
+    garbage line from another team, gets the KO points. */
+function topOut(id, p, by, out) {
+    p.b.c = AC.emptyDrop(); p.to++;
+    let win = by;
+    if (!win && G.fmt === "duel") {
+        const opp = (AC.matchOf(G.matches, id) || []).filter((x) => x !== id && P(x));
+        win = opp.length === 1 ? opp[0] : opp.includes(p.lb) ? p.lb : "";
+    } else if (!win && G.fmt === "teams") win = p.lb && P(p.lb) && (+P(p.lb).tm || 0) !== (+p.tm || 0) ? p.lb : "";
+    p.lb = "";
+    const w = win ? P(win) : null;
+    if (w) { w.ko++; w.sc += AC.KO_PTS; w.ev = { k: "ko", at: Date.now() }; feed({ k: "ko", who: win }); tell(win, out); }
+    p.ev = { k: "reset", at: Date.now(), by: w ? w.nm : "" };
+    tell(id, out);
+}
+function mergeMove(id, p, m, out) {
+    if (p.tk < 1) return;
+    const s = sh(), b = boardOf(p), rg = s ? b.rg : p.rg, res = AC.slide(b.c, m.d);
+    if (!res || !res.moved) return;
+    p.tk--; b.c = AC.spawn(res.b, rg); p.sc += res.gain; b.mv = (+b.mv || 0) + 1;
+    if (s) { b.sc = (+b.sc || 0) + res.gain; b.lm = { nm: p.nm, d: m.d, at: Date.now() }; }
+    const top = AC.bestTile(b.c);
+    if (top > (+b.bt || 0)) { b.bt = top; if (top >= 6) feed({ k: "tile", who: id, t: s ? +p.tm || 0 : -1, v: top }); }   // 64 and up
+    if (AC.stuck(b.c)) { b.rs = (+b.rs || 0) + 1; b.c = AC.newMerge(rg); (s ? teammates(p) : [id]).forEach((x) => { P(x).ev = { k: "full", at: Date.now() }; }); }
+    tell(id, out);
+}
+function gridMove(id, p, m, out) {
+    const s = sh(), b = boardOf(p), rg = s ? b.rg : p.rg;
+    if (m.a === "f") { const f = AC.flag(b.c, m.i); if (f == null) return; b.c = f; tell(id, out); return; }   // flags are free
+    if (p.tk < 1) return;
+    const res = AC.dig(b.c, b.m, m.i, rg); if (!res) return;
+    p.tk--; b.c = res.pub; b.m = res.mines;
+    if (res.boom) { b.bm = (+b.bm || 0) + 1; p.ev = { k: "boom", at: Date.now() }; }
+    else { p.sc += res.got; if (s) b.sc = (+b.sc || 0) + res.got; }
+    if (s) b.lm = { nm: p.nm, at: Date.now(), i: m.i };
+    if (res.clear) {
+        b.bc = (+b.bc || 0) + 1; p.sc += AC.CLEAR_PTS; if (s) b.sc += AC.CLEAR_PTS;
+        feed({ k: "clear", who: id, t: s ? +p.tm || 0 : -1 });
+        b.c = AC.emptyGrid(); b.m = "";
+        (s ? teammates(p) : [id]).forEach((x) => { P(x).ev = { k: "clear", at: Date.now() }; });
+    }
+    tell(id, out);
+}
+
+/* ---------- what each screen may see ---------- */
+/** A board for a student's screen: never the mines. */
+function boardView(b) {
+    if (!b) return null;
+    if (G.game === "drop") return { c: b.c, nx: String(b.nx || "").slice(0, 2) };
+    if (G.game === "merge") return { c: b.c, bt: +b.bt || 0, rs: +b.rs || 0, sc: +b.sc || 0, lm: b.lm || null };
+    return { c: b.c, bc: +b.bc || 0, sc: +b.sc || 0, lm: b.lm || null };
+}
+/** Teams with their score, best first: { t, ic, nm, sc, ids }. A shared board's score is the team's score. */
+function teamRows() {
+    const ts = [];
+    for (let t = 0; t < Math.max(1, +G.tn || 0); t++) {
+        const ids = Object.keys(G.players).filter((id) => (+P(id).tm || 0) === t); if (!ids.length) continue;
+        const sc = sh() ? +((G.tb && G.tb[t] && G.tb[t].sc) || 0) : ids.reduce((a, id) => a + P(id).sc, 0);
+        ts.push({ t, ic: AC.TEAMS[t][0], nm: AC.TEAMS[t][1], sc, ids });
+    }
+    return ts.sort((a, b) => b.sc - a.sc || a.t - b.t);
+}
+function livePf(p) {
+    if (G.opts.prof === false || !p.pk || PF == null) return null;
+    const kid = kidOf(p), g = gainOf(p), r = PC.applyGain(kid, g, PC.dayOf()), s = PC.summary(r.kid);
+    s.gx = g.xp + PC.XP.lock * r.locks.length; s.gb = g.bank; return s;
+}
+const gainOf = (p) => PC.vaultGain({ nm: p.nm, lg: p.lg, c: 0, best: p.best }, G.qs);
+function results(p) {
+    return (p.lg || []).slice(-40).map((x) => { const q = G.qs[x.i]; return q ? (x.ok ? { t: q.q, ok: 1 } : { t: q.q, ok: 0, y: x.y || "", a: String(q.a).slice(0, 80) }) : null; }).filter(Boolean);
+}
+/** What a student's place line depends on: their place, how many play, their team's score and place. */
+function sumKey(id) {
+    const p = P(id); if (!p) return "";
+    let k = rankedIds().findIndex((x) => x.id === id) + "/" + Object.keys(G.players).length;
+    if (G.fmt === "teams") { const ts = teamRows(), at = ts.findIndex((t) => t.t === (+p.tm || 0)); k += "|" + at + "/" + ts.length + ":" + (ts[at] ? ts[at].sc : 0); }
+    return k;
+}
+function view(id, ord) {
+    const p = P(id), rank = ord.findIndex((x) => x.id === id) + 1, q = G.status === "play" ? qOf(p) : null;
+    p.sk = sumKey(id);
+    p.sn = (+p.sn || 0) + 1;
+    const v = { n: p.sn, k: "arena", status: G.status, title: G.title, game: G.game, fmt: G.fmt, nm: p.nm, av: p.av, ends: G.ends || 0, paused: +G.paused || 0,
+        sc: p.sc, r: p.r, of: p.n, st: p.st, best: p.best, rank, players: ord.length, tk: p.tk, cd: +p.cd || 0, mn: p.mn, ko: p.ko, ln: p.ln, to: p.to,
+        q: q ? { n: p.qn, c: q.c, t: q.q, f: F.formOf(q), ch: q.ch || null } : null, fb: p.fb || null, ev: p.ev || null, me: boardView(boardOf(p)), opp: null, tm: null };
+    if (G.fmt === "duel") v.opp = (AC.matchOf(G.matches, id) || []).filter((x) => x !== id && P(x)).map((x) => { const o = P(x); return { nm: o.nm, av: o.av, sc: o.sc, ko: o.ko, ln: o.ln, b: boardView(o.b) }; });
+    if (G.fmt === "teams") {
+        const ts = teamRows(), at = ts.findIndex((t) => t.t === (+p.tm || 0)), me = ts[at];
+        v.tm = me ? { t: me.t, ic: me.ic, nm: me.nm, sc: me.sc, rank: at + 1, of: ts.length, mates: me.ids.filter((x) => x !== id).map((x) => P(x).nm) } : null;
+    }
+    if (G.status === "done") v.res = results(p);
+    v.pf = G.status === "done" ? p.pres || livePf(p) : p.pk && PF ? { lv: kidOf(p) ? PC.levelOf(kidOf(p)) : 0 } : null;
+    return v;
+}
+/** The name the board shows: the student's, or "Player 3" when names are off the board (a team player in Teams). */
+function boardName(id) {
+    const p = P(id); if (!p) return "";
+    if (G.opts.board) return p.nm;
+    return G.fmt === "teams" ? "A " + teamOf(p)[1].replace(/s$/, "") + " player" : "Player " + p.no;
+}
+/** The board shows wins only: rows cleared, KOs, big tiles, cleared grids. Never a miss, a dug mine or who got knocked out. */
+function feedText(f) {
+    const who = boardName(f.who) || "Someone", team = (t) => (AC.TEAMS[t] ? AC.TEAMS[t][0] + " " + AC.TEAMS[t][1] : who);
+    if (f.k === "line") return who + " cleared " + (f.n === 1 ? "a row" : f.n + " rows") + (f.s ? " · sent " + f.s + (f.s === 1 ? " line" : " lines") : "");
+    if (f.k === "ko") return who + " scored a KO! +" + AC.KO_PTS;
+    if (f.k === "tile") return (f.t >= 0 ? team(f.t) : who) + " made a " + AC.tileOf(f.v) + "!";
+    if (f.k === "clear") return (f.t >= 0 ? team(f.t) : who) + " cleared a grid! +" + AC.CLEAR_PTS;
+    if (f.k === "start") return "Game on!";
+    if (f.k === "end") return "Game over";
+    return "";
+}
+const STAGE_FEED = new Set(["line", "ko", "tile", "clear", "start", "end"]);
+/** A board for the projected screen: a dug mine shows like a flag, so no one's miss is on the board. */
+const stageBoard = (b) => (!b ? "" : G.game === "grid" ? String(b.c).replace(/x/g, "f") : String(b.c));
+function statOf(p) { return G.game === "drop" ? { ln: p.ln, ko: p.ko } : G.game === "merge" ? { bt: p.b ? +p.b.bt || 0 : 0 } : { bc: p.b ? +p.b.bc || 0 : 0 }; }
+function stageDoc() {
+    const ord = rankedIds(), s = sh(), duelBoards = (G.matches || []).length <= 8;
+    G.vn = (+G.vn || 0) + 1;
+    const d = { n: G.vn, code: G.code, status: G.status, title: G.title, game: G.game, fmt: G.fmt, ends: G.ends || 0, paused: +G.paused || 0, names: !!G.opts.board, np: ord.length,
+        feed: (G.feed || []).filter((f) => STAGE_FEED.has(f.k)).slice(-6).map((f) => ({ t: f.t, k: f.k, x: feedText(f) })).filter((f) => f.x) };
+    if (G.fmt === "ffa") d.lead = ord.slice(0, 10).map((p, i) => Object.assign({ nm: boardName(p.id), sc: p.sc, av: p.av }, statOf(p), i < 6 ? { b: stageBoard(p.b) } : {}));
+    if (G.fmt === "duel") d.duels = (G.matches || []).map((m) => m.filter((id) => P(id)).map((id) => Object.assign({ nm: boardName(id), sc: P(id).sc, ko: P(id).ko }, statOf(P(id)), duelBoards ? { b: stageBoard(P(id).b) } : {}))).filter((m) => m.length);
+    if (G.fmt === "teams") d.teams = teamRows().map((t) => Object.assign({ t: t.t, ic: t.ic, nm: t.nm, sc: t.sc, n: t.ids.length }, s ? { b: stageBoard(teamBoard(t.t)), x: G.game === "merge" ? +teamBoard(t.t).bt || 0 : +teamBoard(t.t).bc || 0 } : { x: t.ids.reduce((a, id) => a + P(id).ln, 0) }, G.status === "lobby" && G.opts.board ? { m: t.ids.map((id) => P(id).nm) } : {}));
+    if (G.status === "lobby" && G.opts.board && G.fmt === "ffa") d.who = ord.map((p) => p.nm);
+    return d;
+}
+
+/* ---------- teacher moves ---------- */
+async function open() {
+    if (busy) return;
+    if (!L.rtOk()) { note = "Live Arena runs on the live game database, and this Remote can't reach it right now. Check the Wi-Fi, then try again."; panel(); return; }
+    if (L.vaultOn()) { note = "A Vault Raid room is open. Close it first."; panel(); return; }
+    const meta = L.setMeta(); if (!meta) { note = "Pick a question set first."; panel(); return; }
+    busy = "open"; note = ""; panel();
+    try {
+        const { set, qs } = await L.setQuestions(meta);
+        const a = A(), per = a.S.period, roster = (a.rosters()[per] || []).filter(Boolean), names = draft.names === "roster" ? V.shortNames(roster) : [];
+        if (draft.names === "roster" && !names.length) throw new Error("There is no class list for " + per + " period. Add one on the Rosters page, or let students type a name.");
+        const R = L.RT(); let code = "";
+        for (let i = 0; i < 6 && !code; i++) { const c = V.newRoomCode(); try { if (!(await R.get("rooms/" + c))) code = c; } catch (e) { code = c; } }
+        if (!code) throw new Error("Could not find a free game code. Try again.");
+        G = { v: 1, kind: "arena", code, status: "lobby", title: (set && set.title) || meta.title || "Review", setId: meta.id, per, game: draft.game, fmt: draft.fmt, qs, mode: draft.names, names, taken: [],
+            opts: { mins: draft.mins, board: draft.board, prof: draft.prof, snd: draft.snd, fs: draft.fs }, players: {}, matches: [], tn: 0, tmHand: 0, pmHand: 0, tb: {}, feed: [], ends: 0, t0: 0, paused: 0,
+            no: 0, rg: { r: AC.seed() }, host: L.page, tk: Date.now(), at: Date.now() };
+        await R.save("rooms/" + code, roomDoc());
+        await R.save("rooms/" + code + "/s/_qs", { qs });
+        hosting = true; PF = null;
+        if (G.opts.prof !== false) { try { PF = await loadKids(a.store().rooms, per); } catch (e) { PF = {}; } }
+        await savePtr(); L.keepSet(per, meta.id); L.fbOff();
+        watchStage(code); listen(); saveHost(true); flushStage(true); checkIn(); tab = "players"; sel = "";
+    } catch (e) { note = e && e.message && !e.code ? e.message : "Could not open the room (" + why(e) + ")."; G = null; hosting = false; PT = null; }
+    busy = ""; panel(); A().redraw();
+}
+function start() {
+    if (!G || G.status !== "lobby") return;
+    G.status = "play"; G.t0 = Date.now(); G.ends = G.opts.mins ? G.t0 + G.opts.mins * 60000 : 0; sel = "";
+    if (sh()) teamRows().forEach((t) => teamBoard(t.t));
+    feed({ k: "start" }); savePtr(); send(everyone()); saveHost(true); flushStage(true); panel();
+}
+function setPause(on) {
+    if (!G || G.status !== "play") return;
+    if (on && !G.paused) G.paused = Date.now();
+    else if (!on && G.paused) {
+        const gap = Date.now() - G.paused; G.paused = 0;
+        if (G.ends) G.ends += gap;
+        Object.values(G.players).forEach((p) => { if ((+p.cd || 0) > 0) p.cd += gap; });
+    }
+    send(everyone()); saveHost(true); flushStage(true); panel();
+}
+function addTime(mins) { if (!G || G.status !== "play" || !G.ends) return; G.ends += mins * 60000; endArm = 0; send(everyone()); saveHost(true); flushStage(true); panel(); }
+function end() {
+    if (!G || G.status !== "play") return;
+    G.status = "done"; endArm = 0; feed({ k: "end" });
+    savePtr(); send(everyone()); saveHost(true); flushStage(true); panel();
+    saveProfiles();
+}
+async function close(auto) {
+    const code = (G && G.code) || (PT && PT.code); if (!code || closing) return;
+    closing = true; busy = "close"; panel();
+    try {
+        if (hosting) stopHost();
+        const R = L.RT();
+        let there = true; try { there = !!(await R.get("rooms/" + code)); } catch (e) { there = true; }
+        if (there) { await R.clear("rooms/" + code + "/s"); await R.clear("rooms/" + code + "/p"); await R.del("rooms/" + code); }
+        await A().store().save("games/arena", { v: 1, status: "none", at: Date.now() });
+        G = null; PT = null; SV = null; watchStage(""); watchHb(""); note = auto ? "A Live Arena game left open for a day was closed. Its names and scores are deleted." : ""; sel = ""; endArm = 0;
+    } catch (e) { note = "Could not close the room (" + why(e) + "). Try again."; }
+    closing = false; busy = ""; panel(); A().redraw();
+}
+function removePlayer(id) {
+    const p = P(id); if (!p) return;
+    delete G.players[id]; if (p.ni >= 0) G.taken = (G.taken || []).filter((i) => i !== p.ni);
+    const out = new Set(["room"]);
+    if (G.fmt === "duel") { const m = AC.matchOf(G.matches, id) || []; G.matches = AC.leaveMatch(G.matches, id); m.forEach((x) => { if (x !== id) out.add(x); }); }
+    if (G.fmt === "teams") {
+        if (G.status === "lobby" && !G.tmHand && Object.keys(G.players).length) { const r = AC.mixTeams(Object.keys(G.players), lvOf, G.rg); G.tn = r.tn; Object.keys(r.tm).forEach((x) => { P(x).tm = r.tm[x]; }); }
+        Object.keys(G.players).forEach((x) => out.add(x));
+    }
+    if (sel === id) sel = "";
+    const room = "rooms/" + G.code;
+    L.RT().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }]).catch(() => {});
+    send(out); panel();
+}
+/** 1v1: new opponents for everyone, as few repeats as can be helped. Scores and boards stay. */
+function rePair() {
+    if (!G || G.fmt !== "duel" || G.status === "done") return;
+    G.matches = G.status === "lobby" && !G.pmHand ? AC.rePair(Object.keys(G.players), G.matches, G.rg) : AC.rePair(Object.keys(G.players), G.matches, G.rg);
+    G.pmHand = 1; sel = ""; send(everyone()); panel();
+}
+/** 1v1 waiting room: tap one name, then another, to swap them. */
+function tapPair(id) {
+    if (!sel || sel === id || !P(sel)) { sel = sel === id ? "" : id; panel(); return; }
+    G.matches = AC.swapIn(G.matches, sel, id); G.pmHand = 1; sel = ""; send(everyone()); panel();
+}
+function moveTeam(id) {
+    const p = P(id); if (!p || G.fmt !== "teams" || G.status !== "lobby") return;
+    const n = Object.keys(G.players).length, most = Math.min(AC.TEAMS.length, (G.tn || 1) + (n > AC.TEAM_MAX * (G.tn || 1) ? 1 : 0));
+    p.tm = ((+p.tm || 0) + 1) % Math.max(1, most); G.tn = Math.max(G.tn || 1, p.tm + 1); G.tmHand = 1;
+    send(everyone()); panel();
+}
+function remixTeams() {
+    if (!G || G.fmt !== "teams" || G.status !== "lobby") return;
+    const r = AC.mixTeams(Object.keys(G.players), lvOf, G.rg); G.tn = r.tn; Object.keys(r.tm).forEach((x) => { P(x).tm = r.tm[x]; }); G.tmHand = 0;
+    send(everyone()); panel();
+}
+/** Game over: each roster student's answers go on their profile (XP, banked coins, topic locks), once a game. */
+async function saveProfiles() {
+    if (!G || G.opts.prof === false || G.pfSaved || G.pfBusy) return;
+    const gains = {}, who = {};
+    Object.keys(G.players).forEach((id) => { const p = P(id); if (!p.pk || !p.n) return; gains[p.nm] = gainOf(p); who[p.nm] = id; });
+    if (!Object.keys(gains).length) { G.pfSaved = true; panel(); return; }
+    G.pfBusy = true; panel();
+    const code = G.code;
+    try {
+        const out = await creditProfiles(A().store().rooms, G.per, gains);
+        if (!G || G.code !== code) return;
+        if (out.kids) PF = out.kids;
+        Object.entries(out.res).forEach(([nm, r]) => { const p = P(who[nm]); if (p) p.pres = Object.assign({}, r.sum, { gx: gains[nm].xp + PC.XP.lock * r.locks.length, gb: gains[nm].bank, nl: r.locks, nb: r.badges, saved: 1 }); });
+        G.pfSaved = true; note = ""; send(everyone());
+    } catch (e) { note = "Could not save to student profiles (" + why(e) + "). Tap Save to profiles to try again."; }
+    if (G) { delete G.pfBusy; saveHost(true); }
+    panel();
+}
+
+/* ---------- the clock ---------- */
+const clockLeft = (d) => (d && d.status === "play" && d.ends ? Math.max(0, d.ends - (+d.paused || Date.now())) : -1);
+function clockText(d) {
+    const left = clockLeft(d);
+    if (left < 0) return d && d.status === "play" ? (d.paused ? "Paused" : "No time limit") : "";
+    return (d.paused ? "Paused · " : "") + Math.floor(left / 60000) + ":" + ("0" + Math.floor((left % 60000) / 1000)).slice(-2);
+}
+export function tickArena() {
+    if (!L) return;
+    const now = Date.now();
+    if (hosting && G) {
+        if (G.status === "play" && G.ends && !G.paused && now >= G.ends) end();
+        if (running(G) && now - lastHb > HB_MS) checkIn();
+        // Places and team scores move when other students score: every few seconds, tell the students whose place changed.
+        if (G.status === "play" && now - lastRank > 4000) { lastRank = now; const out = new Set(); rankedIds().forEach((x) => { if (P(x.id).sk !== sumKey(x.id)) out.add(x.id); }); if (out.size) send(out); }
+    }
+    // The Remote running the game stopped checking in (closed, asleep, off the Wi-Fi): this Remote carries on.
+    if (PT && hbFor && !hosting && !resuming && L.isRemote() && running(PT) && now - hbSeen > STALE) { hbSeen = now; resume(); }
+    if (PT && L.isRemote() && !hosting && !busy && !closing && now - (+PT.at || 0) > LEFT_OPEN) close(true);
+    if (endArm && now - endArm > 4000) { endArm = 0; panel(); }
+    if (closeArm && now - closeArm > 4000) { closeArm = 0; panel(); }
+    const d = hosting && G ? G : SV, c = document.getElementById("arenaClock"), pc = document.getElementById("arenaPClock");
+    if (d && (c || pc)) {
+        const t = clockText(d), left = clockLeft(d);
+        if (c) { c.textContent = t.replace("Paused · ", ""); c.classList.toggle("hot", left >= 0 && left < 30000 && !d.paused); c.classList.toggle("paused", !!d.paused); }
+        if (pc) { pc.textContent = t; pc.classList.toggle("long", t.length > 5); }
+    }
+}
+
+/* ---------- the board's sound ---------- */
+const CUES = { start: "start", line: "box", ko: "crack", tile: "pop", clear: "win", end: "win" };
+let heardT = -1, lastPhase = "";
+export function arenaSound() {
+    const d = SV;
+    if (!PT || !d) { heardT = -1; lastPhase = ""; return { phase: "", cues: [], song: "vault" }; }
+    const t = Date.now(), phase = d.status === "lobby" ? "lobby" : d.status !== "play" ? "" : d.paused ? "paused" : d.ends && d.ends > t && d.ends - t <= 30000 ? "rush" : "play";
+    const list = d.feed || [], newest = list.reduce((m, f) => Math.max(m, +f.t || 0), 0), cues = [];
+    if (heardT < 0) heardT = newest;
+    else { list.filter((f) => (+f.t || 0) > heardT && CUES[f.k]).slice(-3).forEach((f) => cues.push(CUES[f.k])); heardT = Math.max(heardT, newest); if (phase === "rush" && lastPhase === "play") cues.push("rush"); }
+    lastPhase = phase;
+    return { phase, cues, song: "vault" };
+}
+
+/* ---------- drawing boards (the projected screen and the Remote) ---------- */
+/** Piece colours: the site's own palette (sky, amber, lilac, mint, pale amber, blue, ice), garbage in the muted ink. */
+export const DROP_COLORS = { 1: "#7FAEDD", 2: "#F2B33D", 3: "#C9A2F2", 4: "#7FE0A8", 5: "#FFE3A3", 6: "#6EA8FF", 7: "#BFE6FF", 8: "#55627F" };
+function dropSvg(c) {
+    const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 " + AC.DW + " " + AC.DH); s.setAttribute("class", "arsvg"); s.setAttribute("aria-hidden", "true"); s.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", AC.DW); bg.setAttribute("height", AC.DH); bg.setAttribute("rx", ".25"); bg.setAttribute("class", "arsvgbg"); s.append(bg);
+    for (let i = 0; i < c.length; i++) {
+        if (c[i] === ".") continue;
+        const r = document.createElementNS(NS, "rect"); r.setAttribute("x", (i % AC.DW) + 0.06); r.setAttribute("y", Math.floor(i / AC.DW) + 0.06);
+        r.setAttribute("width", ".88"); r.setAttribute("height", ".88"); r.setAttribute("rx", ".14"); r.setAttribute("fill", DROP_COLORS[c[i]] || "#7FAEDD"); s.append(r);
+    }
+    return s;
+}
+function mergeGrid(c) {
+    const g = el("div", "armg"); g.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 16; i++) { const e = parseInt(c[i], 36) || 0, t = el("i", "t" + Math.min(e, 12), e ? String(AC.tileOf(e)) : ""); if (e >= 10) t.classList.add("sm"); g.append(t); }
+    return g;
+}
+function gridCells(c) {
+    const g = el("div", "argg"); g.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < AC.GN; i++) { const ch = c[i], t = el("i", ch === "." ? "cv" : ch === "f" ? "fl" : "op n" + ch, ch === "f" ? "⚑" : /[1-8]/.test(ch) ? ch : ""); g.append(t); }
+    return g;
+}
+export function miniBoard(game, c) {
+    if (!c) return el("div", "armini none");
+    const w = el("div", "armini " + game); w.append(game === "drop" ? dropSvg(c) : game === "merge" ? mergeGrid(c) : gridCells(c)); return w;
+}
+const statText = (game, x) => (game === "drop" ? (x.ln || 0) + (x.ln === 1 ? " row" : " rows") + (x.ko ? " · " + x.ko + " KO" : "") : game === "merge" ? (x.bt ? "best " + AC.tileOf(x.bt) : "") : (x.bc || 0) + (x.bc === 1 ? " grid" : " grids"));
+
+/* ---------- the projected board ---------- */
+const RULES = {
+    drop: "Answer right to get a piece. Place it to clear rows. In 1v1 and Teams, every row you clear sends a garbage line to an opponent.",
+    merge: "Every right answer earns " + AC.PER_RIGHT.merge + " swipes. Slide the tiles: two the same make one bigger tile. Build the biggest tile you can.",
+    grid: "Every right answer earns " + AC.PER_RIGHT.grid + " digs. Open the safe squares; the numbers tell how many mines touch a square. Flag the mines. Clear the grid for +" + AC.CLEAR_PTS + ".",
+};
+const FMT_LINE = { ffa: "Everyone races for the top of the leaderboard.", duel: "Head to head: you play one classmate.", teams: "Teams play together. Your team's score is everyone's." };
+export function drawArenaStage(st) {
+    const a = A(), d = SV, game = (d && d.game) || (PT && PT.game) || "drop", fmt = (d && d.fmt) || (PT && PT.fmt) || "ffa";
+    st.append(a.header("Live Arena", AC.gameIcon(game) + " " + AC.gameName(game) + " · " + AC.fmtName(fmt) + ((PT && PT.title) ? " · " + PT.title : "")));
+    const body = el("div", "gbody vr arstage g-" + game + " f-" + fmt);
+    if (!d) { const e = el("div", "empty"); e.append(el("b", null, "Getting the game…")); body.append(e); st.append(body); return; }
+    if (d.status === "lobby") lobbyStage(body, d);
+    else if (d.status === "play") playStage(body, d);
+    else doneStage(body, d);
+    if (d.status === "play" && d.paused) { const pz = el("div", "vrpaused"); pz.append(el("b", null, "Paused"), el("span", null, "Eyes up here")); body.append(pz); }
+    st.append(body);
+}
+function lobbyStage(body, d) {
+    const join = el("div", "vrjoin vrlobby"), how = el("div", "vrhow");
+    how.append(el("p", "vrlab", "Go to"), el("p", "vrurl", L.ui.joinUrl()), el("p", "vrlab", "Game code"), el("p", "vrcode", d.code.slice(0, 3) + " " + d.code.slice(3)));
+    const qr = el("div", "vrqr"), scan = el("div", "vrscan"); qr.append(L.ui.qrSvg(d.code), el("p", null, "Scan to join"));
+    scan.append(qr, el("p", "vrrule", RULES[d.game] + " " + FMT_LINE[d.fmt]));
+    how.append(scan);
+    const who = el("div", "vrwho"); who.append(el("p", "vrcount", d.np + (d.np === 1 ? " player is in" : " players are in")));
+    if (d.fmt === "duel" && d.duels && d.duels.length && d.names) {
+        const box = el("div", "arpairs"); d.duels.forEach((m) => { const c = el("div", "arpair"); m.forEach((x, i) => { if (i) c.append(el("i", null, "vs")); c.append(el("b", null, x.nm)); }); box.append(c); }); who.append(box);
+    } else if (d.fmt === "teams" && d.teams && d.teams.length) {
+        const box = el("div", "arteamsl"); d.teams.forEach((t) => { const c = el("div", "arteamc"); c.append(el("b", null, t.ic + " " + t.nm), el("span", null, (t.m || []).join(", ") || t.n + (t.n === 1 ? " player" : " players"))); box.append(c); }); who.append(box);
+    } else if (d.who && d.who.length) {
+        const chips = el("div", "vrchips"); d.who.forEach((n) => chips.append(el("span", "vrchip", n))); who.append(chips);
+    } else who.append(el("p", "vrwait", d.np ? "Get ready…" : "Names show here as students join."));
+    join.append(how, who); body.append(join);
+}
+function clockBox() { const box = el("div", "vrclockbox"), c = el("p", "vrclock", clockText(SV).replace("Paused · ", "")); c.id = "arenaClock"; box.append(el("p", "vrlab", "Time left"), c); return box; }
+function feedBox(d) {
+    const fd = el("div", "vrfeed"); fd.append(el("p", "vrlab", "Latest"));
+    (d.feed || []).slice().reverse().forEach((f) => fd.append(el("p", "vrf " + (f.k === "ko" ? "crack" : f.k === "line" || f.k === "clear" ? "goal" : "event"), f.x)));
+    if (!(d.feed || []).length) fd.append(el("p", "vrf", "Rows, KOs and big moves show here."));
+    return fd;
+}
+function playStage(body, d) {
+    const grid = el("div", "arplay"), main = el("div", "armain"), side = el("div", "vrside");
+    if (d.fmt === "duel") {
+        const cards = el("div", "arduels" + ((d.duels || []).length > 8 ? " many" : ""));
+        (d.duels || []).forEach((m) => {
+            const card = el("div", "arduel" + (m.length > 2 ? " trio" : "")), top = Math.max(...m.map((x) => x.sc));
+            m.forEach((x, i) => {
+                if (i) card.append(el("i", "arvs", "vs"));
+                const s = el("div", "ards" + (x.sc === top && m.some((y) => y.sc < top) ? " lead" : ""));
+                const head = el("div", "ardh"); head.append(el("b", null, x.nm), el("span", "arsc", String(x.sc)));
+                s.append(head); if (x.b) s.append(miniBoard(d.game, x.b));
+                s.append(el("small", null, statText(d.game, x))); card.append(s);
+            });
+            cards.append(card);
+        });
+        if (!(d.duels || []).length) cards.append(el("p", "vrwait", "Waiting for players."));
+        main.append(cards);
+    } else if (d.fmt === "teams") {
+        const ts = d.teams || [], wall = el("div", "arteams n" + Math.min(4, ts.length) + (ts.some((t) => t.b) ? " boards" : ""));
+        ts.forEach((t, i) => {
+            const c = el("div", "arteam" + (i === 0 && ts.length > 1 && t.sc > ts[1].sc ? " lead" : "")), head = el("div", "ardh");
+            head.append(el("b", null, t.ic + " " + t.nm), el("span", "arsc", String(t.sc))); c.append(head);
+            if (t.b) c.append(miniBoard(d.game, t.b));
+            c.append(el("small", null, d.game === "drop" ? t.x + (t.x === 1 ? " row" : " rows") + " · " + t.n + " players" : (d.game === "merge" ? (t.x ? "best " + AC.tileOf(t.x) : "") : t.x + (t.x === 1 ? " grid" : " grids")) + " · " + t.n + " players"));
+            wall.append(c);
+        });
+        main.append(wall);
+    } else {
+        const lead = d.lead || [], wall = el("div", "arwall"), rows = el("div", "arrows");
+        lead.slice(0, 6).forEach((x, i) => { const c = el("div", "arcell" + (i === 0 ? " lead" : "")), head = el("div", "ardh"); head.append(el("b", null, (i + 1) + ". " + x.nm), el("span", "arsc", String(x.sc))); c.append(head, miniBoard(d.game, x.b), el("small", null, statText(d.game, x))); wall.append(c); });
+        lead.slice(6).forEach((x, i) => { const r = el("div", "arrow"); r.append(el("b", null, (i + 7) + ". " + x.nm), el("span", null, String(x.sc))); rows.append(r); });
+        if (!lead.length) wall.append(el("p", "vrwait", "Waiting for players."));
+        main.append(wall); if (lead.length > 6) main.append(rows);
+    }
+    side.append(clockBox(), feedBox(d), el("p", "vrlate", "Joining late? " + L.ui.joinUrl() + " · code " + d.code));
+    grid.append(main, side); body.append(grid);
+}
+function doneStage(body, d) {
+    const box = el("div", "gdone ardone"); box.append(el("p", "gwinlab", "Game over"));
+    if (d.fmt === "teams") {
+        const ts = d.teams || [], tl = el("div", "arfinal");
+        ts.forEach((t, i) => tl.append(el("div", "arfin" + (i === 0 ? " win" : ""), (i === 0 ? "🏆 " : (i + 1) + ". ") + t.ic + " " + t.nm + " · " + t.sc)));
+        box.append(tl);
+    } else if (d.fmt === "duel") {
+        const tl = el("div", "arfinal duel");
+        (d.duels || []).forEach((m) => { const top = Math.max(...m.map((x) => x.sc)), r = el("div", "arfin"); m.forEach((x, i) => { if (i) r.append(el("i", null, " vs ")); r.append(el("b", x.sc === top ? "win" : "", (x.sc === top ? "🏆 " : "") + x.nm + " " + x.sc)); }); tl.append(r); });
+        box.append(tl);
+    } else {
+        const lead = d.lead || [], pod = el("div", "vrpod");
+        lead.slice(0, 3).forEach((x, i) => { const s = el("div", "vrstep s" + (i + 1)); s.append(el("b", null, ["1st", "2nd", "3rd"][i]), el("i", "vravatar", V.avatar(x.av)[0]), el("span", null, x.nm), el("small", null, x.sc + " points")); pod.append(s); });
+        if (lead.length) box.append(pod); else box.append(el("p", "gwin", "No players"));
+    }
+    body.append(box);
+}
+
+/* ---------- the Remote's panel ---------- */
+const SETUP_HOW = "Students join at " + "/join with the code and their name, no sign-in, and answer questions from your set. Right answers earn moves on their own live board: pieces in Block Drop, swipes in 2048 Merge, digs in Safe Grid. Answers are checked on this Remote and never sent to a student's device.";
+export function arenaPanel(p) {
+    const ui = L.ui;
+    if (note) p.append(el("p", "gpnote bad", note));
+    if (!ptLoaded) { p.append(ui.hd("Live Arena"), el("p", "gpnote", "Checking for a game…")); return; }
+    if (!PT || (busy === "open" && !G)) { setupView(p); return; }
+    if (!hosting || !G) { elsewhereView(p); return; }
+    if (G.status === "lobby") lobbyView(p);
+    else if (G.status === "play") playView(p);
+    else doneView(p);
+    const foot = el("div", "vrfoot"), cl = closeBtn();
+    foot.append(cl, el("p", "gpnote", G.status === "done" ? "Closing the room deletes the names and scores from this game." : "Closing the room ends the game for everyone and deletes the names and scores."));
+    p.append(foot);
+}
+function setupView(p) {
+    const ui = L.ui, how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, SETUP_HOW));
+    ui.hero(p, "setup", "Not open yet", { title: "Live Arena", sub: "Live games, head to head or in teams. A code and a name. No sign-in.", main: how });
+    const set = (k) => (v) => { draft[k] = v; keepDraft(); };
+    p.append(ui.sec("Game"), ui.seg(AC.GAMES.map(([k, n, ic]) => [k, ic + " " + n]), draft.game, set("game"), "argamesw", "Arena game"), el("p", "gpnote", RULES[draft.game]));
+    p.append(ui.sec("Format"), ui.seg(AC.FORMATS.map(([k, n]) => [k, n]), draft.fmt, set("fmt"), "arfmtsw", "Format"),
+        el("p", "gpnote", draft.fmt === "duel" ? "Students are paired by level as they join (a three-way match when the count is odd). Tap two names to swap them, or Re-pair for new opponents." + (draft.game === "drop" ? " Clearing rows sends garbage lines to the opponent; a board that fills up starts fresh and the opponent gets KO points." : "")
+            : draft.fmt === "teams" ? "Teams of 3-4, mixed by level as students join, with sea-animal names." + (AC.shared(draft.game, "teams") ? " Each team shares one board: every teammate's right answers earn moves on it." : " Each student has a board; rows they clear send garbage to the other teams.")
+            : "Everyone plays their own board. The board shows the top of the leaderboard."));
+    if (!L.setPicker(p)) return;
+    p.append(ui.sec("Length"), ui.chips(L.lengths.map(([m, t]) => [m, m ? (m === draft.mins ? m + " min" : String(m)) : "No limit", t]), draft.mins, set("mins"), "Game length"));
+    const more = el("details", "gpopts vpmore"), sm = el("summary"); sm.append(el("b", null, "⚙ More options"), el("small", null, [draft.names === "roster" ? "Class list" : "Typed names", draft.board ? "names on the board" : "no names on the board", draft.prof ? "profiles on" : "profiles off"].join(" · "))); more.append(sm);
+    more.append(ui.sec("Names"), ui.seg([["roster", "Pick from my class list"], ["typed", "Type their name"]], draft.names, set("names"), "vrnames", "Students"),
+        ui.check("Show names on the board", draft.board, set("board"), "Off: the board says Player 1, Player 2 (or a team name)."),
+        ui.check("Students stay in full screen", draft.fs, set("fs"), "On: a student's Chromebook asks for full screen before they play. You see who left and for how long."),
+        ui.check("Sound effects on student devices", draft.snd, set("snd")),
+        ui.check("Add to student profiles", draft.prof, set("prof"), "On: at Game over each roster student's answers add XP, banked coins and topic progress to their profile, like Vault Raid. Students never write to it."));
+    p.append(more);
+    const rt = L.rtOk();
+    if (rt === false) p.append(el("p", "gpnote bad", "Live Arena runs on the live game database, and this Remote can't reach it right now."));
+    const go = btn("btn go vrbig", busy === "open" ? "Opening…" : rt == null ? "Checking the live database…" : "Open the room", open); go.disabled = !!busy || !rt; ui.dock(p, go);
+}
+function elsewhereView(p) {
+    const ui = L.ui;
+    p.append(ui.hd("Live Arena"), el("p", "gpnote", resuming ? "Picking up the game…" : "This game is running from another Remote. Answers are checked there, so keep that one open."));
+    p.append(btn("btn ghost", "Run it from this Remote instead", () => resume()));
+    p.append(closeBtn());
+}
+/** Close the room: tap twice (it deletes the names and scores). */
+function closeBtn() {
+    const cl = btn("btn ghost gpend" + (closeArm ? " armed" : ""), busy === "close" ? "Closing…" : closeArm ? "Tap again to close the room" : "Close the room", () => { if (closeArm) { closeArm = 0; close(false); } else { closeArm = Date.now(); panel(); } });
+    cl.disabled = !!busy; return cl;
+}
+function joinBox(p) {
+    const join = el("div", "vrpcode vrjoin2"), c = el("div", "vrjc");
+    c.append(el("small", null, L.ui.joinUrl()), el("b", null, G.code), el("em", null, "The board shows this too"));
+    const qr = el("div", "vrpqr"); qr.append(L.ui.qrSvg(G.code)); join.append(c, qr); p.append(join);
+}
+function nameChip(id, x, extra) {
+    const on = sel === id, b = btn("vrppn arname" + (on ? " on" : ""), null, () => { if (G.fmt === "duel" && G.status === "lobby") tapPair(id); else { sel = on ? "" : id; panel(); } });
+    b.append(el("span", "vrav", V.avatar(x.av)[0]), el("span", "vrppnm", x.nm)); if (extra) b.append(el("small", null, extra));
+    b.setAttribute("aria-pressed", String(on)); return b;
+}
+function removeMenu(p) {
+    const x = P(sel); if (!x) return;
+    const m = el("div", "vrmenu vrppmenu"); m.append(el("p", "vrmhead", x.nm));
+    if (G.fmt === "teams" && G.status === "lobby") m.append(btn("vrmi", teamOf(x)[0] + "  Move to the next team", () => moveTeam(sel)));
+    m.append(btn("vrmi red", "Remove and free the name", () => { const id = sel; sel = ""; removePlayer(id); }), btn("vrmi", "Cancel", () => { sel = ""; panel(); }));
+    p.append(m);
+}
+function lobbyView(p) {
+    const ui = L.ui, n = Object.keys(G.players).length;
+    ui.hero(p, "lobby", "Waiting room", { right: G.opts.mins ? G.opts.mins + " min" : "No time limit", title: G.title || "Live Arena", sub: AC.gameIcon(G.game) + " " + AC.gameName(G.game) + " · " + AC.fmtName(G.fmt) + " · " + G.qs.length + " questions" });
+    joinBox(p);
+    p.append(ui.sec("In the room", String(n) + (G.mode === "roster" ? " of " + (G.names || []).length : "")));
+    if (!n) p.append(el("p", "gpnote vrwaiting", "Waiting for the first student… Late students can still join after you start."));
+    else if (G.fmt === "duel") {
+        p.append(el("p", "gpnote", sel && P(sel) ? "Now tap who " + P(sel).nm + " should swap with." : G.pmHand ? "Pairs are set. New students join a match of one, or wait for the next." : "Paired by level as students join. Tap two names to swap them."));
+        const box = el("div", "arpanel-pairs");
+        G.matches.forEach((m, i) => { const c = el("div", "arpcard"); c.append(el("small", null, "Match " + (i + 1))); m.forEach((id, k) => { if (k) c.append(el("i", "arvs", "vs")); if (P(id)) c.append(nameChip(id, P(id))); }); if (m.length === 1) c.append(el("em", null, "waiting for an opponent")); box.append(c); });
+        p.append(box, btn("btn ghost", "Re-pair", rePair));
+        if (sel && P(sel)) p.append(btn("btn ghost", "Remove " + P(sel).nm, () => { const id = sel; sel = ""; removePlayer(id); }));
+    } else if (G.fmt === "teams") {
+        const box = el("div", "arpanel-teams");
+        teamRows().slice().sort((a, b) => a.t - b.t).forEach((t) => {
+            const c = el("div", "arpcard"); c.append(el("b", null, t.ic + " " + t.nm + " · " + t.ids.length));
+            t.ids.forEach((id) => { const row = el("div", "artrow"); row.append(nameChip(id, P(id))); const tb = btn("gpok vrtmbtn", "⇄", () => moveTeam(id)); tb.title = "Move " + P(id).nm + " to the next team"; tb.setAttribute("aria-label", tb.title); row.append(tb); c.append(row); });
+            box.append(c);
+        });
+        p.append(el("p", "gpnote", G.tmHand ? "You moved someone, so new players join the smallest team." : "Teams mix by level as students join. ⇄ moves a student to the next team."), box, btn("btn ghost", "Mix the teams again", remixTeams));
+        removeMenu(p);
+    } else {
+        const grid = el("div", "vrppl"); Object.keys(G.players).map((id) => [id, P(id)]).sort((a, b) => a[1].nm.localeCompare(b[1].nm)).forEach(([id, x]) => grid.append(nameChip(id, x)));
+        p.append(grid, el("p", "gpnote", "Tap a name to remove it. Late students can still join."));
+        removeMenu(p);
+    }
+    const go = btn("btn go vrbig", null, start); go.append(document.createTextNode("Start the game")); if (n) go.append(el("small", null, " · " + n + " in")); go.disabled = !n;
+    ui.dock(p, go);
+}
+function playerRows(p, final) {
+    const box = el("div", "gprows");
+    rankedIds().forEach((x, i) => {
+        const row = el("div", "gprow vrprow arprow"), last = (x.lg || []).slice(-1)[0];
+        row.append(el("span", "vrav", V.avatar(x.av)[0]));
+        const t = el("div", "arpn"); t.append(el("b", "gpname", (i + 1) + ". " + x.nm), el("small", null, x.r + " of " + x.n + " right" + (final ? "" : " · " + x.tk + (G.game === "drop" ? (x.tk === 1 ? " piece" : " pieces") : G.game === "merge" ? " swipes" : " digs") + " left") + (G.fmt === "teams" ? " · " + teamOf(x)[0] : "")));
+        const fs = FSC.parse(x.fs); if (fs && fs.n) { const c = el("span", "vrfs", FSC.chip(fs)); c.title = FSC.tip(fs); t.append(c); }
+        row.append(t, el("span", "gpscore", String(x.sc)));
+        if (!final) row.append(el("small", "vrla " + (!last ? "" : last.ok ? "ok" : "no"), !last ? "–" : last.ok ? "✓" : "✗"));
+        if (!final) row.append(btn("btn ghost vrcall", sel === x.id ? "Cancel" : "⋯", () => { sel = sel === x.id ? "" : x.id; panel(); }));
+        box.append(row);
+        if (!final && sel === x.id) { const m = el("div", "vrmenu"); m.append(btn("vrmi red", "Remove " + x.nm + " and free the name", () => { sel = ""; removePlayer(x.id); })); box.append(m); }
+    });
+    p.append(box);
+}
+function playView(p) {
+    const ui = L.ui, ord = rankedIds(), all = ord.reduce((a, x) => [a[0] + x.r, a[1] + x.n], [0, 0]);
+    const txt = clockText(G), clock = el("b", "vrhclock" + (txt.length > 5 ? " long" : ""), txt); clock.id = "arenaPClock";
+    const cr = el("div", "vrhclk"); cr.append(clock, el("span", null, (G.ends ? "left · " : "") + AC.gameName(G.game) + " · " + AC.fmtName(G.fmt)));
+    ui.hero(p, G.paused ? "paused" : "live", G.paused ? "Paused" : "Live", { right: "Code " + G.code, main: cr, stats: [[ord.length, "playing"], [all[1] ? Math.round(100 * all[0] / all[1]) + "%" : "–", "right so far"], [all[1], "answers"]] });
+    const ctl = el("div", "vrctl2");
+    const pz = ui.ctlBtn("vrpausebtn" + (G.paused ? " on" : ""), G.paused ? "▶" : "❚❚", G.paused ? "Resume" : "Pause", () => setPause(!G.paused)); pz.title = G.paused ? "Unfreeze every screen" : "Freeze every screen";
+    const end1 = ui.ctlBtn("vrendbtn" + (endArm ? " armed" : ""), "■", endArm ? "Tap again to end" : "End the game", () => { if (endArm) end(); else { endArm = Date.now(); panel(); } }); end1.title = endArm ? "Ends the game for everyone" : "Tap twice to end the game";
+    ctl.append(pz);
+    if (G.fmt === "duel") { const rp = ui.ctlBtn("arrepair", "⇄", "Re-pair", rePair); rp.title = "New opponents for everyone. Scores and boards stay."; ctl.append(rp); }
+    ctl.append(end1); p.append(ctl);
+    if (G.ends) { const tr = el("div", "vrctl2 vraddt"); [1, 3, 5].forEach((m) => { const b = ui.ctlBtn("vraddbtn", "+" + m, m === 1 ? "1 more min" : m + " more min", () => addTime(m)); b.setAttribute("aria-label", "Add " + m + (m === 1 ? " minute" : " minutes")); tr.append(b); }); p.append(tr); }
+    const tabs = el("div", "vrtabs"); [["players", "Players"], ["board", G.fmt === "duel" ? "Matches" : G.fmt === "teams" ? "Teams" : "Leaderboard"]].forEach(([k, label]) => { const b = btn("btn " + (tab === k ? "go" : "ghost"), label, () => { tab = k; sel = ""; panel(); }); b.setAttribute("aria-pressed", String(tab === k)); tabs.append(b); });
+    p.append(tabs);
+    if (tab === "board") summaryRows(p); else playerRows(p, false);
+}
+/** Matches, teams or the leaderboard, as the teacher sees them. */
+function summaryRows(p) {
+    const box = el("div", "gprows");
+    if (G.fmt === "duel") G.matches.forEach((m, i) => { const r = el("div", "gprow arsum"); r.append(el("small", null, "Match " + (i + 1)), el("b", null, m.filter(P).map((id) => P(id).nm + " " + P(id).sc).join("  vs  ") || "—")); box.append(r); });
+    else if (G.fmt === "teams") teamRows().forEach((t, i) => { const r = el("div", "gprow arsum"); r.append(el("small", null, (i + 1) + ". " + t.ic + " " + t.nm), el("b", null, t.sc + " · " + t.ids.map((id) => P(id).nm).join(", "))); box.append(r); });
+    else rankedIds().slice(0, 15).forEach((x, i) => { const r = el("div", "gprow arsum"); r.append(el("small", null, String(i + 1)), el("b", null, x.nm + " · " + x.sc)); box.append(r); });
+    p.append(box);
+}
+function doneView(p) {
+    const ui = L.ui, ord = rankedIds(), all = ord.reduce((a, x) => [a[0] + x.r, a[1] + x.n], [0, 0]);
+    ui.hero(p, "done", "Game over", { title: G.title || "Live Arena", small: true, stats: [[all[1] ? Math.round(100 * all[0] / all[1]) + "%" : "–", "class right"], [all[1], "answers"], [ord.length, "players"]] });
+    if (G.opts.prof !== false) {
+        const row = el("div", "vrsaved"), on = !!G.pfSaved;
+        row.append(el("span", "vrsv " + (on ? "ok" : "no"), on ? "✓ Added to student profiles" : G.pfBusy ? "Adding to student profiles…" : "Not added to profiles yet"));
+        if (!on && !G.pfBusy) row.append(btn("btn ghost", "Save to profiles", saveProfiles));
+        p.append(row);
+    }
+    p.append(ui.sec(G.fmt === "duel" ? "Matches" : G.fmt === "teams" ? "Teams" : "Final standings")); summaryRows(p);
+    if (G.fmt !== "ffa") { p.append(ui.sec("Everyone")); playerRows(p, true); }
+}

@@ -12,6 +12,7 @@
      rooms/{code}/d          { j: the room document as JSON, owner, status, at }   only the teacher writes it
      rooms/{code}/s/{who}    { j: what the Remote sends that student, as JSON }     only the teacher writes it
      rooms/{code}/p/{who}    the student's own entry, field by field (the rules check each field), merged on write
+     rooms/{code}/v          { j: the board's scoreboard as JSON }   Live Arena (js/arenaLive.js): any signed-in screen may read it
    database.rules.json has the rules. Nothing here runs unless firebaseConfig has a databaseURL and a test write works.
 ========================================== */
 import { app } from "./firebase.js";
@@ -34,21 +35,21 @@ export function rtdb() {
 }
 
 const parts = (path) => String(path).split("/");
-const isRoom = (path) => /^rooms\/[^/]+(\/(p|s)(\/[^/]+)?)?$/.test(String(path));
+const isRoom = (path) => /^rooms\/[^/]+(\/(p|s)(\/[^/]+)?|\/v)?$/.test(String(path));
 /** "rooms/C" is the room document at rooms/C/d; collections and entries keep their path. */
 export const rtPath = (path) => { const p = parts(path); return p.length === 2 ? path + "/d" : path; };
 /** What the database holds for a document, from the page's data. */
 export function encode(path, data, uid) {
     const p = parts(path);
     if (p.length === 2) return { j: JSON.stringify(data), owner: data.owner || uid || "", status: String(data.status || ""), at: Date.now() };
-    if (p[2] === "s") return { j: JSON.stringify(data) };
+    if (p[2] === "s" || p[2] === "v") return { j: JSON.stringify(data) };
     return Object.assign({}, data);   // a student entry, field by field
 }
 /** The page's data from what the database holds. */
 export function decode(path, v) {
     if (v == null) return null;
     const p = parts(path);
-    if (p.length === 2 || p[2] === "s") { try { return JSON.parse(v.j); } catch (e) { return null; } }
+    if (p.length === 2 || p[2] === "s" || p[2] === "v") { try { return JSON.parse(v.j); } catch (e) { return null; } }
     return v;
 }
 const timeout = (ms, what) => new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(what + " took too long"), { code: "unavailable" })), ms));

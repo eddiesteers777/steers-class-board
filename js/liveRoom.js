@@ -18,6 +18,10 @@
    teacher/{uid}/games/fact { id, code, title, … }; the check itself is Fact Blitz's (flu/…, js/fluencyKeep.js).
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
+
+   Dec 17: Live Arena is the third pick (js/arenaLive.js runs it: Block Drop, 2048 Merge, Safe Grid; Free-for-All, 1v1 or Teams).
+   It lives in the Realtime Database only, with a small pointer at teacher/{uid}/games/arena. This file lends it the set picker,
+   the panel's pieces and the board's header, and hands it the panel, the stage and the sound while an arena room is open.
 ========================================== */
 import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
@@ -30,7 +34,8 @@ import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
 import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
-import { makeRoomsRt } from "./roomsRt.js?v=2";
+import { makeRoomsRt } from "./roomsRt.js?v=3";
+import * as AL from "./arenaLive.js?v=1";   // Dec 17: Live Arena (Block Drop, 2048 Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
@@ -127,7 +132,7 @@ async function keepMade(id) {
 }
 const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
 const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
-const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, teams: false, fs: true, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
+const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, teams: false, fs: true, game: (() => { try { const g = localStorage.getItem("anchorboard-live-game"); return g === "fact" || g === "arena" ? g : "vault"; } catch (e) { return "vault"; } })() };
 /* Dec 7 (simulation): the setup switches (Bronze / Silver / Gold, Teams, how students join, and the rest) went back to their
    defaults after a room closed or the page reloaded. They are kept on this device now; the set stays per period (keepSet). */
 const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "teams", "fs"];
@@ -140,8 +145,14 @@ function keepChoice() {
 /** "questions", or how many came from the set and the bank when Bronze / Silver / Gold added bank problems (Dec 7: 30 in the Library, 42 here). */
 const qLabel = () => (H && +H.qset > 0 && H.qs.length > +H.qset ? "questions (" + H.qset + " from the set, " + (H.qs.length - H.qset) + " from the bank)" : "questions");
 
-export function mountLive(api) { A = api; }
-export const liveSig = () => stageKey() + "#" + loaded + "#" + hosting + "#" + (PAD ? PAD.it : "") + "#" + fbRev;
+export function mountLive(api) {
+    A = api;
+    AL.mountArena({ A: () => A, RT: () => RTA(), rtOk: () => rtOk, page: PAGE, isRemote: () => isRemote(), vaultOn: () => !!H,
+        redrawPanel: (force) => { panelSig = ""; drawLivePanel(force); },
+        ui: { hero, sec, hd, seg, chips, check, ctlBtn, dock, qrSvg, joinUrl }, lengths: LENGTHS,
+        setPicker, setMeta: () => (allSets() || []).find((s) => s.id === choice.set) || null, setQuestions, keepSet, fbOff: () => { if (FB) fbOff(); } });
+}
+export const liveSig = () => stageKey() + "#" + loaded + "#" + hosting + "#" + (PAD ? PAD.it : "") + "#" + fbRev + "#" + AL.arenaStageSig();
 /** What the board's game screen shows right now. During play it changes only when something on screen does (coins,
     places, the feed, a banner), not on every answer, so the board and the Remote stop rebuilding the whole scene,
     and its music and moving divers stop catching (Dec 1). Other screens follow every change, as before. */
@@ -212,6 +223,7 @@ export function syncLive() {
     watchCmd();
     watchPad();
     fbWatch();
+    AL.syncArena();
 }
 /* ---------- moves made on a screen that isn't running the game ----------
    Only the Remote running the game writes the game. When the board (or another Remote)
@@ -1318,16 +1330,22 @@ function roomDoc() {
 }
 
 /* ---------- teacher moves ---------- */
+/** A set's questions for a game ({ set, qs }): each clue with its ACAP format and choices, then the final. At least 3. Live Arena uses it too. */
+async function setQuestions(meta) {
+    const made = isMade(meta.id);
+    const set = made ? await keepMade(meta.id) : await RM().get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
+    const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k), wholeChoices(k))); }));   // fm: an ACAP format (js/acapFormats.js)
+    if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
+    if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
+    return { set, qs };
+}
 async function openRoom() {
     const meta = (allSets() || []).find((s) => s.id === choice.set); if (!meta || busy) return;
+    if (AL.arenaOn()) { note = "A Live Arena room is open. Close it first."; panelSig = ""; drawLivePanel(true); return; }
     busy = "open"; note = ""; panelSig = ""; drawLivePanel(true);
     if (FB) fbOff();   // Vault Raid takes the board
     try {
-        const made = isMade(meta.id);
-        const set = made ? await keepMade(meta.id) : await RM().get("teacher/" + A.store().rooms.uid() + "/games/s_" + meta.id);
-        const qs = []; ((set && set.cats) || []).forEach((c) => (c.clues || []).forEach((k) => { if (k && k.q && k.a) qs.push(Object.assign(V.gameQuestion(k, c.n), F.fmOf(k), wholeChoices(k))); }));   // fm: an ACAP format (js/acapFormats.js)
-        if (set && set.final && set.final.q && set.final.a) qs.push(V.gameQuestion(set.final, set.final.c || "Final"));
-        if (qs.length < 3) throw new Error("That set needs at least 3 questions.");
+        const { set, qs } = await setQuestions(meta);
         const inSet = qs.length;
         if (choice.med) await medPools(qs);
         const roster = (A.rosters()[A.S.period] || []).filter(Boolean), names = choice.names === "roster" ? V.shortNames(roster) : [];
@@ -1562,6 +1580,7 @@ function clockText() {
 }
 let weeksSeen = "";
 export function tickLive() {
+    AL.tickArena();
     // Nov 30: the private weeks (this week's file) can arrive after the set list was drawn; redraw it once they do.
     if (A && !H && SETS && isRemote() && onLive()) { const k = ((A.weeks && A.weeks()) || []).length + A.S.week; if (k !== weeksSeen) { weeksSeen = k; panelSig = ""; drawLivePanel(true); } }
     // Dec 12: with no room (set up, or Fact Blitz on the board) nothing else redraws the panel each second, so a redraw skipped
@@ -1601,6 +1620,7 @@ const FEED_CUES = { join: "join", start: "start", crack: "crack", block: "block"
 let heardT = -1, lastPhase = "";
 /** What the game sounds like right now: { phase: "" | lobby | play | rush | paused, cues: [names of moments that just happened] }. */
 export function liveSound() {
+    if (!H && AL.arenaOn()) return AL.arenaSound();
     if (!H || !loaded) { heardT = -1; lastPhase = ""; return { phase: "", cues: [], song: "vault" }; }
     const t = Date.now(), ends = +H.ends || 0, calm = (H.exit && !H.exit.done) || (H.redo && !H.redo.done);
     const phase = H.status === "lobby" ? "lobby" : H.status !== "play" ? "" : H.paused ? "paused" : calm ? "lobby" : ends && ends > t && ends - t <= 30000 ? "rush" : "play";
@@ -1828,6 +1848,7 @@ function fitLobby(join, chips) {
 export function drawLiveStage(st) {
     const per = A.S.period + " period";
     if (!loaded) { st.append(A.header("Student Game", per), el("div", "gbody")); return; }
+    if (!H && AL.arenaOn()) { AL.drawArenaStage(st); return; }
     if (!H && FB) { drawFactStage(st); return; }
     if (!H) {
         st.append(A.header("Student Game", per));
@@ -2010,7 +2031,7 @@ export function drawLivePanel(force) {
     checkRt();
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;   // many students answering at once: redraw about once a second (tickLive catches up)
-    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + aq + "#" + agOpen + "#" + apeek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
+    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + aq + "#" + agOpen + "#" + apeek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",") + "|" + AL.arenaPanelSig();
     const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== "checkbox";
     if (sig === panelSig || typing || handsBusy()) return; panelSig = sig; panelAt = Date.now();
     // Built off the page, then only the changes go in (js/morph.js): the scroll spot, pictures and buttons stay put.
@@ -2018,6 +2039,7 @@ export function drawLivePanel(force) {
 }
 function buildPanel(p) {
     if (!loaded) { p.append(hd("Student game"), el("p", "gpnote", "Checking for a game…")); return; }
+    if (!H && busy !== "open" && AL.arenaOn()) { AL.arenaPanel(p); return; }   // Dec 17: a Live Arena room is open
     if (note) p.append(el("p", "gpnote bad", note));
     if (!H || busy === "open") { keepChoice(); setupPanel(p); return; }   // Dec 7: while this Remote opens the room, it is not "another Remote's" game
     if (!hosting && running()) {
@@ -2212,12 +2234,18 @@ function moreLine() {
 function setupPanel(p) {
     gameSwitch(p);
     if (choice.game === "fact") { factPanel(p); return; }
+    if (choice.game === "arena") { AL.arenaPanel(p); return; }
     const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students play on their Chromebooks with a game code and their name. No sign-in. Right answers earn coins and hacks; a hack guesses a classmate's 3-digit vault code to take some of their coins. Each question has a pad to show their work, which you can see here and put on the board."));
     hero(p, "setup", "Not open yet", { title: "Vault Raid", sub: "Chromebooks, a code and a name. No sign-in.", main: how });
-    if (!SETS) { p.append(el("p", "gpnote", "Getting your question sets…")); return; }
+    if (!setPicker(p)) return;
+    setupRest(p);
+}
+/** The question set dropdown (saved sets, this week's made sets, Question Maker links). False when there is no set to pick yet. Live Arena uses it too. */
+function setPicker(p) {
+    if (!SETS) { p.append(el("p", "gpnote", "Getting your question sets…")); return false; }
     wantBank();
     const ALL = allSets();
-    if (!ALL.length) { p.append(el("p", "gpnote", "No question sets are saved yet.")); const a = el("a", "btn go gplink", "Make a question set"); a.href = "maker.html?per=" + encodeURIComponent(A.S.period); p.append(a); return; }
+    if (!ALL.length) { p.append(el("p", "gpnote", "No question sets are saved yet.")); const a = el("a", "btn go gplink", "Make a question set"); a.href = "maker.html?per=" + encodeURIComponent(A.S.period); p.append(a); return false; }
     // Nov 28: the pick is per period (remembered on this device) and the default prefers this period's class (js/vaultPick.js)
     const list = setsFor(ALL, A.S.period);
     if (choice.per !== A.S.period) { const first = choice.per === undefined && choice.set; choice.per = A.S.period; if (!first) choice.set = recallSet(A.S.period); }
@@ -2239,6 +2267,10 @@ function setupPanel(p) {
     const cur = list.find((s) => s.id === choice.set), nq = cur ? +cur.clues || 0 : 0;
     const when = cur && cur.at ? new Date(cur.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
     p.append(sec("Question set"), selField(sel, cur ? cur.title || "Review game" : "Pick a question set", cur ? nq + (nq === 1 ? " question" : " questions") + (madeFlag(cur) ? " · " + madeFlag(cur) : when ? " · saved " + when : "") : "", "Question set"));
+    return true;
+}
+/** Vault Raid's setup after the set: length, mode, options, Open the room. */
+function setupRest(p) {
     p.append(sec("Length"), chips(LENGTHS.map(([m, t]) => [m, m ? (m === choice.mins ? m + " min" : String(m)) : "No limit", t]), choice.mins, (v) => { choice.mins = v; }, "Game length"));
     p.append(sec("Mode"),
         check("Bronze / Silver / Gold", choice.med, (v) => { choice.med = v; if (v) wantBank(); }, choice.med ? "Before each question a student picks Bronze (on-ramp, " + V.coinsFor(1) + " coins), Silver (on level, " + (V.coinsFor(1) + MED_EXTRA) + ") or Gold (stretch, " + (V.coinsFor(1) + 2 * MED_EXTRA) + "), plus the streak. A miss costs nothing. Bank problems on the set's standards fill in the levels it is short of." : "Each student picks their level per question"),
@@ -2481,7 +2513,7 @@ function setGame(g) {
     note = ""; panelSig = ""; drawLivePanel(true);
 }
 function gameSwitch(p) {
-    p.append(seg([["vault", "🔐 Vault Raid"], ["fact", "⚡ Fact Blitz"]], choice.game, setGame, "vrgamesw", "Game"));
+    p.append(seg([["vault", "🔐 Vault Raid"], ["fact", "⚡ Fact Blitz"], ["arena", "🎮 Live Arena"]], choice.game, setGame, "vrgamesw", "Game"));
 }
 async function fbShow(x) {
     const doc = { id: x.id, code: x.code, title: x.title, mode: x.mode, set: x.set, top: x.top || 12, secs: x.secs, at: Date.now() };

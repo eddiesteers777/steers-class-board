@@ -125,6 +125,16 @@ const ST = {
     skin: null, skinsSeen: null, skinFb: "", newSkin: -1, back: "q", lastBonus: null, lastStatus: "", endSnd: false,
 };
 let unsubRoom = null, unsubMe = null, sig = "";
+/* Dec 17: Live Arena (Block Drop, 2048 Merge, Safe Grid). A room of kind "arena" hands the screen to js/arenaPlay.js once a
+   name is picked; it loads only then, so Vault Raid's page is no heavier. Joining (the code, the name) stays here. */
+let AP = null, apLoading = false;
+function loadArena() {
+    if (AP || apLoading) return; apLoading = true;
+    import("./arenaPlay.js?v=1").then((m) => {
+        m.mountArenaPlay({ ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA });
+        AP = m; draw(true);
+    }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
+}
 
 /* ---------- sound: short tones made right here (no sound files) ---------- */
 // The teacher can switch sound off for the whole game; each student can mute their own (kept on this device).
@@ -957,6 +967,12 @@ function draw(force) {
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";
+    if (ST.room && ST.room.kind === "arena" && !ST.roomGone && (ST.step === "vault" || ST.step === "play")) {
+        sig = ""; lastScreen = "";
+        if (AP) return AP.drawArena();
+        loadArena(); const main = $("main"); main.textContent = ""; const c = el("section", "pcard"); c.append(el("h1", null, "Loading the game…")); main.append(c); return;
+    }
+    if (document.body.classList.contains("argame")) { document.body.classList.remove("argame"); const a = $("armain"); if (a) a.remove(); }
     const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.sentM, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.tm ? [m.tm.nm, m.tm.mates.join()] : 0, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
     if (k === sig && !force) return;
     // Keep the pad (and anything typed) while the same question stays on screen.

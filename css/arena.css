@@ -1,0 +1,188 @@
+/* Anchor Board — Live Arena (Dec 17 2026): js/arenaLive.js (the board's screen, the Remote's panel) and js/arenaPlay.js
+   (the student page). Only colours the site already uses: navy, deep, blue, sky, light, paper, amber, pale amber,
+   mint, lilac, ice, green, red and the muted ink (DESIGN.md "Restraint"). */
+
+/* ---------- pieces, tiles and squares (the same on every screen) ---------- */
+.c1{background:#7FAEDD}.c2{background:#F2B33D}.c3{background:#C9A2F2}.c4{background:#7FE0A8}.c5{background:#FFE3A3}.c6{background:#6EA8FF}.c7{background:#BFE6FF}.c8{background:#55627F}
+.armg,.argg{display:grid;aspect-ratio:1/1}
+.armg{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:4%;padding:3%;border-radius:6%;background:#0B2559}
+.argg{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));gap:1.5%;padding:2%;border-radius:4%;background:#0B2559}
+.armg i,.argg i{display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;min-width:0;overflow:hidden}
+.armg i{border-radius:12%;background:rgba(185,211,238,.12);color:#0E1B3A}
+.armg i.t1{background:#F6F9FD}.armg i.t2{background:#B9D3EE}.armg i.t3{background:#7FAEDD}.armg i.t4{background:#6EA8FF}
+.armg i.t5{background:#1552D6;color:#F4F7FB}.armg i.t6{background:#10358A;color:#F4F7FB;box-shadow:inset 0 0 0 2px #7FAEDD}
+.armg i.t7{background:#FFE3A3}.armg i.t8{background:#F6D58A}.armg i.t9{background:#F2B33D}.armg i.t10{background:#7FE0A8}
+.armg i.t11{background:#1F9D61;color:#F4F7FB}.armg i.t12{background:#C9A2F2}
+.argg i{border-radius:14%}
+.argg .cv{background:#10358A;box-shadow:inset 0 0 0 1px rgba(127,174,221,.55)}
+.argg .fl{background:#10358A;color:#F2B33D}
+.argg .op{background:rgba(185,211,238,.10);color:#F4F7FB}
+.argg .n1{color:#7FAEDD}.argg .n2{color:#7FE0A8}.argg .n3{color:#F2B33D}.argg .n4{color:#C9A2F2}.argg .n5{color:#FFE3A3}.argg .n6{color:#BFE6FF}
+
+/* ---------- the board's screen ---------- */
+.arstage .arplay{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:1em}
+.arstage .armain{min-height:0;display:flex;flex-direction:column;gap:.6em;overflow:hidden}
+.arstage .ardh{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;min-width:0}
+.arstage .ardh b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.05em}
+.arstage .arsc{color:var(--amber,#F2B33D);font-weight:800;font-variant-numeric:tabular-nums;font-size:1.15em}
+.arstage small{color:var(--soft);font-size:.8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.armini{flex:1;min-height:0;min-width:0;container-type:size;display:flex;align-items:center;justify-content:center}
+.armini.none{display:none}
+.armini .arsvg{width:100%;height:100%;display:block}
+.arsvgbg{fill:#0B2559;stroke:rgba(127,174,221,.45);stroke-width:.06}
+.armini .armg,.armini .argg{width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
+.armini .armg i{font-size:9cqmin}.armini .armg i.sm{font-size:7cqmin}
+.armini .argg i{font-size:6.5cqmin}
+/* Free-for-All: the top 6 boards, then the rest of the top 10 in rows */
+.arwall{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.6em}
+.g-merge .arwall,.g-grid .arwall{grid-template-columns:repeat(3,minmax(0,1fr))}
+.arcell{min-height:0;min-width:0;background:var(--deep);border:.1em solid transparent;border-radius:.7em;padding:.45em .55em;display:flex;flex-direction:column;gap:.3em}
+.arcell.lead{border-color:var(--amber,#F2B33D)}
+.arrows{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3em .6em}
+.arrow{display:flex;justify-content:space-between;gap:.5em;background:var(--deep);border-radius:.4em;padding:.15em .6em;font-size:.9em}
+.arrow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.arrow span{color:var(--amber,#F2B33D);font-weight:800}
+/* 1v1: one card a match */
+.arduels{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));grid-auto-rows:minmax(0,1fr);gap:.6em}
+.arduels.many{grid-template-columns:repeat(auto-fit,minmax(13em,1fr));grid-auto-rows:min-content;align-content:start}
+.arduel{min-height:0;min-width:0;display:flex;align-items:stretch;gap:.4em;background:var(--deep);border-radius:.7em;padding:.5em}
+.ards{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.25em}
+.ards.lead .ardh b{color:var(--amber,#F2B33D)}
+.arduel.trio .ardh{flex-direction:column;align-items:flex-start;gap:0}
+.arduel.trio .ardh b{max-width:100%}
+.arvs{align-self:center;font-style:normal;color:var(--soft);font-weight:800;font-size:.85em}
+/* Teams: one card a team (a shared board for 2048 and Safe Grid) */
+.arteams{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));grid-auto-rows:minmax(0,1fr);gap:.8em}
+.arteam{min-height:0;min-width:0;background:var(--deep);border:.12em solid transparent;border-radius:.8em;padding:.6em .9em;display:flex;flex-direction:column;gap:.35em}
+.arteam.lead{border-color:var(--amber,#F2B33D)}
+.arteams:not(.boards) .arteam{justify-content:center;align-items:center;text-align:center}
+.arteams:not(.boards) .ardh{flex-direction:column;align-items:center}
+.arteams:not(.boards) .ardh b{font-size:1.6em}
+.arteams:not(.boards) .arsc{font-size:3.4em;line-height:1}
+/* waiting room */
+.arpairs{display:flex;flex-wrap:wrap;gap:.4em;align-content:flex-start;overflow:hidden}
+.arpair{background:var(--blue);border:.07em solid var(--sky);border-radius:2em;padding:.2em .9em;font-size:1.05em;white-space:nowrap}
+.arpair b{font-weight:600}
+.arpair i{color:var(--soft);margin:0 .4em;font-style:normal;font-size:.85em}
+.arteamsl{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:.5em;overflow:hidden}
+.arteamc{background:var(--blue);border:.07em solid var(--sky);border-radius:.6em;padding:.4em .7em;display:flex;flex-direction:column;gap:.1em;min-width:0}
+.arteamc span{font-size:.8em;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+/* Game over */
+.ardone .arfinal{display:flex;flex-direction:column;gap:.35em;align-items:center;margin-top:.4em}
+.ardone .arfin{font-size:1.6em;font-weight:700}
+.ardone .arfin.win{color:var(--amber,#F2B33D);font-size:2.3em}
+.ardone .arfinal.duel{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:.3em 1.2em;width:100%}
+.ardone .arfinal.duel .arfin{font-size:1.05em;background:var(--deep);border-radius:.5em;padding:.25em .7em;text-align:center}
+.ardone .arfinal.duel b.win{color:var(--amber,#F2B33D)}
+.ardone .arfinal.duel i{font-style:normal;color:var(--soft)}
+
+/* ---------- the Remote's panel ---------- */
+.vrpanel .arpanel-pairs,.vrpanel .arpanel-teams{display:flex;flex-direction:column;gap:8px}
+.vrpanel .arpcard{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border-radius:13px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
+.vrpanel .arpcard > small{width:100%;font-weight:700;color:var(--gp-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+.vrpanel .arpcard > b{width:100%;font-size:.88rem}
+.vrpanel .arpcard em{color:var(--gp-mute);font-size:.8rem}
+.vrpanel .arpcard .arvs{font-style:normal;color:var(--gp-dim);font-weight:800;font-size:.75rem}
+.vrpanel .arpcard .vrppn{flex:1 1 40%;background:var(--gp-s2)}
+.vrpanel .arname.on{box-shadow:0 0 0 2px #F2B33D}
+.vrpanel .artrow{display:flex;align-items:center;gap:6px;width:100%}
+.vrpanel .artrow .gpok.vrtmbtn{flex:none;min-height:34px;padding:2px 10px;border-radius:999px;border:0;background:rgba(110,168,255,.16);color:#BCD5FF}
+.vrpanel .gprow.vrprow.arprow{grid-template-columns:auto minmax(0,1fr) auto auto auto}
+.vrpanel .arpn{display:flex;flex-direction:column;min-width:0;flex:1}
+.vrpanel .arpn small{color:var(--gp-dim);font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrpanel .gprow.arsum{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 10px;border-radius:12px;background:var(--gp-s1);border:1px solid var(--gp-ln)}
+.vrpanel .gprow.arsum small{color:var(--gp-dim);font-size:.72rem}
+.vrpanel .gprow.arsum b{font-size:.86rem;line-height:1.35}
+
+/* ---------- the student page (play.html) ---------- */
+body.argame .pmain{padding:8px 12px 24px}
+.arpage{width:100%;max-width:1280px;display:flex;justify-content:center}
+.arpage > .pcard{max-width:560px}
+.arpage.arplaying{display:grid;grid-template-columns:minmax(0,1.15fr) auto minmax(0,.7fr);gap:14px;align-items:start}
+.arpage.arplaying > .pcard{max-width:none;padding:16px}
+.arq{text-align:left;gap:10px}
+.arq .pq{font-size:1.35rem;line-height:1.4;color:#0E1B3A}
+.arq .pqtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.arform{flex-direction:column;align-items:stretch}
+.arform .arsubmit{min-height:52px;font-size:1.1rem}
+.arfb{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 12px;border-radius:12px;font-size:.98rem}
+.arfb.ok{background:#E8F6EE;color:#1F9D61}
+.arfb.no{background:#EEF3FA;color:#0E1B3A}
+.arfb b{font-family:var(--display);font-size:1.1rem}
+.arb{align-items:center;gap:10px}
+.arbhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%}
+.artk{font-family:var(--display);font-size:1.3rem;color:#081B45;background:#FFE3A3;border-radius:999px;padding:2px 14px;transition:transform .2s}
+.artk.none{background:#EEF3FA;color:#55627F}
+.artk.up{animation:arup .5s}
+.arbsub{font-size:.85rem;color:#55627F;text-align:right}
+@keyframes arup{40%{transform:scale(1.18)}}
+.arboard{background:#081B45;border-radius:14px;padding:6px;outline:none;user-select:none;-webkit-user-select:none;position:relative}
+.arboard:focus-visible{box-shadow:0 0 0 3px #F2B33D}
+.arboard.drop{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(14,minmax(0,1fr));gap:2px;width:min(270px,calc((100vh - 250px) * 8 / 14),70vw);aspect-ratio:8/14;cursor:pointer}
+.arboard.drop i{border-radius:3px}
+.arboard.drop i:not([class]){background:rgba(185,211,238,.08)}
+.arboard.drop i[class^="c"],.arboard.drop i[class*=" c"]{box-shadow:inset 0 -2px 0 rgba(8,27,69,.25)}
+.arboard.drop i.gh{opacity:.38;box-shadow:inset 0 0 0 2px #F4F7FB}
+.arboard.merge{width:min(330px,calc(100vh - 300px),86vw);aspect-ratio:1/1;touch-action:none}
+.arboard.merge{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;padding:8px}
+.arboard.merge i{display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:1.9rem;border-radius:10px;background:rgba(185,211,238,.12);color:#0E1B3A;font-variant-numeric:tabular-nums;transition:background .12s}
+.arboard.merge i.t0{background:rgba(185,211,238,.12)}
+.arboard.merge i.sm{font-size:1.4rem}
+.arboard.merge i.t1{background:#F6F9FD}.arboard.merge i.t2{background:#B9D3EE}.arboard.merge i.t3{background:#7FAEDD}.arboard.merge i.t4{background:#6EA8FF}
+.arboard.merge i.t5{background:#1552D6;color:#F4F7FB}.arboard.merge i.t6{background:#10358A;color:#F4F7FB;box-shadow:inset 0 0 0 2px #7FAEDD}
+.arboard.merge i.t7{background:#FFE3A3}.arboard.merge i.t8{background:#F6D58A}.arboard.merge i.t9{background:#F2B33D}.arboard.merge i.t10{background:#7FE0A8}
+.arboard.merge i.t11{background:#1F9D61;color:#F4F7FB}.arboard.merge i.t12{background:#C9A2F2}
+.arboard.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));gap:3px;width:min(360px,calc(100vh - 300px),92vw);aspect-ratio:1/1}
+.arboard.grid button{border:0;border-radius:5px;padding:0;font:inherit;font-weight:800;font-size:1.05rem;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;line-height:1}
+.arboard.grid .cv{background:#10358A;box-shadow:inset 0 0 0 1px rgba(127,174,221,.55);cursor:pointer}
+.arboard.grid .cv:hover{background:#1552D6}
+.arboard.grid .cv.dig{animation:ardig .6s infinite alternate}
+.arboard.grid .fl{background:#10358A;color:#F2B33D;cursor:pointer}
+.arboard.grid .op{background:rgba(185,211,238,.10);color:#F4F7FB;cursor:default}
+.arboard.grid .mx{background:#B4232A;color:#F4F7FB;cursor:default}
+.arboard.grid .n1{color:#7FAEDD}.arboard.grid .n2{color:#7FE0A8}.arboard.grid .n3{color:#F2B33D}.arboard.grid .n4{color:#C9A2F2}.arboard.grid .n5{color:#FFE3A3}.arboard.grid .n6{color:#BFE6FF}
+.arboard.grid button:disabled{opacity:1}
+@keyframes ardig{to{background:#7FAEDD}}
+.arboard.empty{opacity:.82}
+.arboard.hit{animation:arshake .45s}
+.arboard.flash{animation:arflash .5s}
+@keyframes arshake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes arflash{30%{box-shadow:0 0 0 4px #F2B33D}}
+@media (prefers-reduced-motion:reduce){.arboard.hit,.arboard.flash,.artk.up,.arboard.grid .cv.dig{animation:none}}
+.arwait{font-size:.95rem;color:#3A2A00;background:#FFE3A3;border-radius:10px;padding:6px 12px;text-align:center;width:100%}
+.arwait[hidden]{display:none}
+.ardroprow{display:flex;align-items:flex-start;gap:10px}
+.arnext{display:flex;flex-direction:column;align-items:center;gap:6px}
+.arnext small{font-size:.75rem;font-weight:700;color:#55627F;text-transform:uppercase;letter-spacing:.06em}
+.arnx{display:flex;flex-direction:column;gap:4px;align-items:center}
+.arnx small{font-size:.7rem;font-weight:700;color:#55627F;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.arpc{display:grid;grid-template-columns:repeat(4,12px);grid-template-rows:repeat(2,12px);gap:2px;padding:6px;background:#081B45;border-radius:8px}
+.arpc:first-of-type{grid-template-columns:repeat(4,16px);grid-template-rows:repeat(2,16px)}
+.arpc i{border-radius:3px}
+.arctl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%}
+.arcb{min-width:56px;min-height:52px;font-size:1.35rem;padding:6px 12px}
+.arcb.ardrop{min-width:110px;font-size:1.1rem}
+.arctl.arrows .arcb{min-width:64px}
+.arflag.on{background:#FFE3A3;color:#3A2A00;border-color:#F2B33D}
+.arhint{font-size:.8rem}
+.aro{text-align:left;gap:8px}
+.aro .wrh{font-family:var(--display);font-size:1.15rem;color:#081B45}
+.aro .arbig{font-family:var(--display);font-size:2.6rem;font-weight:800;color:#081B45;line-height:1}
+.aropp{background:#081B45;color:#F4F7FB;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.aropp .ardh{display:flex;justify-content:space-between;gap:8px}
+.aropp .ardh b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aropp .arsc{color:#F2B33D;font-weight:800}
+.aropp small{color:#B9D3EE;font-size:.78rem}
+.aropp .armini{flex:none;height:180px;container-type:size}
+.aropp .armini.drop{height:210px}
+.aropd{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(14,minmax(0,1fr));gap:1px;height:100%;aspect-ratio:8/14;background:#0B2559;border-radius:6px;padding:3px}
+.aropd i{border-radius:2px}
+.arvsline{font-weight:700;color:#081B45;font-size:1.02rem}
+.arvsline.lead{color:#1F9D61}
+.arlobby .arme{align-self:center}
+.arhow{background:#EEF3FA;border-radius:14px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:6px}
+.arhow b{font-family:var(--display);color:#081B45}
+.arhow p{line-height:1.45;color:#0E1B3A}
+.arpage > .ardone{max-width:640px}
+@media (max-width:1050px){.arpage.arplaying{grid-template-columns:minmax(0,1fr) auto}.arpage.arplaying .aro{grid-column:1 / -1}}
+@media (max-width:720px){.arpage.arplaying{grid-template-columns:minmax(0,1fr)}.arboard.drop{width:min(250px,64vw)}}

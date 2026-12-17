@@ -45,6 +45,10 @@
             ".validate": "newData.hasChildren(['j']) && newData.child('j').isString() && newData.child('j').val().length <= 300000"
           }
         },
+        "v": {
+          ".read": "auth != null",
+          ".validate": "newData.hasChildren(['j']) && newData.child('j').isString() && newData.child('j').val().length <= 100000"
+        },
         "p": {
           ".read": "auth != null && data.parent().child('d').child('owner').val() === auth.uid",
           "$who": {
@@ -63,6 +67,12 @@
             "pu": { ".validate": "newData.isString() && newData.val().length <= 12" },
             "lk": { ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^([a-z][0-9a-z])*$/)" },
             "fs": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,3}[.][0-9]{1,5}$/)" },
+            "mv": {
+              ".validate": "newData.hasChildren(['n', 'd'])",
+              "n": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+              "d": { ".validate": "newData.isString() && newData.val().length <= 48 && newData.val().matches(/^[0-9A-Za-z_-]*$/)" },
+              "$x": { ".validate": false }
+            },
             "a": {
               "n": { ".validate": "newData.isNumber()" },
               "q": { ".validate": "newData.isNumber()" },
