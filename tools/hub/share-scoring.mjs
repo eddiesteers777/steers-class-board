@@ -33,13 +33,14 @@ const files = closure();
 if (process.argv.includes("--check")) {
     const stale = files.filter((f) => { try { return fs.readFileSync(path.join(OUT, f), "utf8") !== fs.readFileSync(path.join(JS, f), "utf8"); } catch (e) { return true; } });
     if (stale.length) { console.error("functions-hub/shared is out of date: " + stale.join(", ") + ". Run node tools/hub/share-scoring.mjs"); process.exit(1); }
-    // and the copy loads in Node with everything functions-hub/fixAhead.js calls (no browser-only code on the way)
+    // and the copy loads in Node with everything functions-hub/fixAhead.js, carryAhead.js and workDone.js call (no browser-only code on the way)
     const C = await import(new URL("file://" + path.join(OUT, "assignCore.js"))), E = await import(new URL("file://" + path.join(OUT, "extTest.js")));
-    const need = ["isTest", "fixAhead", "renumber", "joinEntries", "scoreRows", "finished", "fixReady", "missedByStudent", "fixDoc", "fixHold", "shownOf", "releaseDue", "resultDoc"].filter((k) => typeof C[k] !== "function")
+    const need = ["isTest", "fixAhead", "renumber", "joinEntries", "scoreRows", "finished", "fixReady", "missedByStudent", "fixDoc", "fixHold", "shownOf", "releaseDue", "resultDoc",
+        "isPaper", "usesPriv", "paperEntry", "paperPlanFor", "fixMine", "fixNeed", "creditOf", "isRight", "itemAt", "skillState", "sentBack"].filter((k) => typeof C[k] !== "function")
         .concat(["paperKeys", "extEntries", "isExtId"].filter((k) => typeof E[k] !== "function").map((k) => "extTest." + k));
     const CY = await import(new URL("file://" + path.join(OUT, "carry.js")));
     if (typeof CY.carryFor !== "function") need.push("carry.carryFor");
-    if (need.length) { console.error("functions-hub/shared does not have " + need.join(", ") + " (functions-hub/fixAhead.js needs them)"); process.exit(1); }
+    if (need.length) { console.error("functions-hub/shared does not have " + need.join(", ") + " (functions-hub/fixAhead.js, carryAhead.js and workDone.js need them)"); process.exit(1); }
     console.log("functions-hub/shared is up to date (" + files.length + " files) and loads");
 } else {
     fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });

@@ -124,6 +124,26 @@ export function bestEntry(entries) {
     const work = (e) => (Array.isArray(e.lg) ? e.lg.length : 0) + Object.keys(e.ans || {}).length;
     return (entries || []).slice().sort((a, b) => (b.data.done === true) - (a.data.done === true) || work(b.data) - work(a.data) || (+b.data.at || 0) - (+a.data.at || 0))[0] || null;
 }
+/** Dec 17 (Eddie: finished work showing in To do): her tries from every Chromebook, oldest first, as the teacher's page
+    joins them (assignCore joinEntries), so practice done half on one Chromebook and half on another counts as done. */
+export function allLg(entries) {
+    const out = [];
+    (entries || []).forEach((e) => { const lg = e && e.data && e.data.lg; if (Array.isArray(lg)) lg.forEach((x) => { if (x && typeof x === "object") out.push(x); }); });
+    return (entries || []).length > 1 ? out.sort((a, b) => (+a.at || 0) - (+b.at || 0)) : out;
+}
+/** Her saved answers from every Chromebook, the latest of each (as joinEntries; on paper corrections, her test numbers). */
+export function allAns(entries) {
+    const out = {};
+    (entries || []).forEach((e) => Object.entries((e && e.data && e.data.ans) || {}).forEach(([q, a]) => {
+        if (a && typeof a === "object" && (!out[q] || (+a.at || 0) >= (+out[q].at || 0))) out[q] = a;
+    }));
+    return out;
+}
+/** The entry the list reads (bestEntry), carrying her tries from all her Chromebooks. */
+export function joinedEntry(entries) {
+    const best = bestEntry(entries); if (!best || (entries || []).length < 2) return best;
+    return { id: best.id, data: Object.assign({}, best.data, { lg: allLg(entries) }) };
+}
 /** A released quiz or test result (asg/{code}/r/{entry}) as a fraction, or null. */
 export function resultPct(r) {
     if (!r || typeof r !== "object") return null;
@@ -131,10 +151,20 @@ export function resultPct(r) {
     if (!(+r.of > 0) || !isFinite(+r.pts)) return null;
     return Math.max(0, Math.min(1, (+r.pts + (+r.bx || 0)) / +r.of));
 }
-/** One line on the student's list. st: "new" (not started), "go" (started), "done" (turned in or mastered). */
-export function itemFor(m, pub, entry, res) {
+/** One line on the student's list. st: "new" (not started), "go" (started), "done" (turned in or mastered).
+    fx (corrections only, workDone.js fixProgress): { n fixed, of questions, back sent back } once her list is there, or null. */
+export function itemFor(m, pub, entry, res, fx) {
     const type = pub.type || m.type || "practice", d = entry ? entry.data : null;
     const out = { code: String(m.code), t: String(pub.title || m.title || "Assignment").slice(0, 80), ty: TYPE_WORD[type] || "Assignment", type, due: +(pub.due0 || pub.due) || 0, st: "new", lock: !!pub.lock && +pub.due > 0 ? +pub.due : 0 };
+    // Dec 17 (Eddie: finished corrections showing in To do): corrections are never "turned in"; they are done when every
+    // question is fixed (as her corrections page counts them) and nothing is sent back, or when there is nothing to correct
+    if (type === "fix" && fx && Number.isInteger(fx.of) && fx.of >= 0) {
+        const n = Math.max(0, Math.min(fx.of, +fx.n || 0)), back = Math.max(0, +fx.back || 0), lg = (d && d.lg) || [];
+        out.n = n; out.of = fx.of; if (back) out.back = back;
+        if (fx.of === 0 || (n >= fx.of && !back)) { out.st = "done"; const last = lg.reduce((s, x) => Math.max(s, +(x && x.at) || 0), 0); if (last) out.sub = last; }
+        else if (d && (lg.length || Object.keys(d.ans || {}).length)) out.st = "go";
+        return out;
+    }
     if (!d) return out;
     if (type === "practice") {
         const p = practiceDone(pub, d.lg); out.pct = Math.round(p * 100) / 100;
@@ -147,6 +177,13 @@ export function itemFor(m, pub, entry, res) {
         return out; }
     if (n || (d.lg || []).length) { out.st = "go"; if (isTest(type)) { out.n = n; out.of = ((pub.skills || []).filter((s) => !(s && s.bx)).length) || 0; } }
     return out;
+}
+/** Dec 17: a turned-in test's corrections (fx) are offered from the test's line only while they are open on her list and
+    not finished; once she has finished them the test's line says so (fxd). Pure; changes the items in place. */
+export function linkFixes(items) {
+    const fix = new Map((items || []).filter((x) => x && x.type === "fix").map((x) => [x.code, x]));
+    (items || []).forEach((x) => { if (!x || !x.fx) return; const f = fix.get(x.fx); if (!f) delete x.fx; else if (f.st === "done") x.fxd = 1; });
+    return items;
 }
 /* ---------- one student's own stats (teacher/{uid}/profiles/{period}.kids[kidKey]) ----------
    Only their own record, and only what their page shows: XP, coins, games, badges, bests, their character, each topic's

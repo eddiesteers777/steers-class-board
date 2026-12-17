@@ -26,7 +26,11 @@ docs["asg/666666"] = { owner: UID, kind: "asg", title: "Quiz: Functions", type: 
 docs["asg/777777"] = { owner: UID, kind: "asg", title: "Linear equations review", type: "practice", status: "open", due: day(-2), names: { "1st": ["Ava R.", "Ben L.", "Cara D."] }, opts: { need: 4 }, skills: [{ need: 4 }, { need: 4 }] };
 docs["asg/111111"].due = docs["asg/111111"].due0 = day(1);
 docs["asg/222222"].due = day(3, 8);
-docs["asg/222222"].fx = "543210";   // its corrections, made with the test
+docs["asg/222222"].fx = "543210";   // its corrections, made with the test, open on her list, with her copy (question 1 to fix)
+docs["teacher/" + UID + "/asg/index"].list.push({ id: "fx", code: "543210", status: "open", type: "fix", cls: "8th", periods: ["1st"], title: "Unit 3 test corrections" });
+docs["asg/543210"] = { owner: UID, kind: "asg", title: "Unit 3 test corrections", type: "fix", status: "open", due: 0, names: { "1st": ["Ava R.", "Ben L.", "Cara D."] },
+    opts: { fixNeed: 4 }, fix: { auto: 1, test: "b", rk: 1 }, skills: [{ w: 1, pool: [{ q: "3 + 4", a: "7" }] }, { w: 1, pool: [{ q: "5 + 6", a: "11" }] }] };
+docs["asg/543210/k/1st|0"] = { q: [0], i: [0], g: 0.5, of: 2, l: [1], n: [1], at: NOW };
 const store = fakeStore(docs), hub = makeHub(store, { approved: async () => true });
 const calls = [];
 
@@ -86,15 +90,16 @@ assert.match(await page.locator(".hb-made").textContent(), /code is set/);
 ok("first time: easy codes are refused, a mismatch starts over, the same code twice signs her in");
 
 const titles = await page.locator(".hb-item h2").allTextContents();
-assert.deepEqual(titles, ["Linear equations review", "Quiz: Functions", "Slope practice"]);
-assert.match(await page.locator(".hb-count").textContent(), /3 to do · 1 past due/);
+assert.deepEqual(titles, ["Linear equations review", "Quiz: Functions", "Slope practice", "Unit 3 test corrections"]);
+assert.match(await page.locator(".hb-count").textContent(), /4 to do · 1 past due/);
 const cards = page.locator(".hb-item");
 assert.match(await cards.nth(0).textContent(), /Was due/); assert.match(await cards.nth(0).textContent(), /Not started/);
 assert.match(await cards.nth(1).textContent(), /Due today/); assert.match(await cards.nth(1).textContent(), /code from the board/);
 assert.match(await cards.nth(2).textContent(), /Due tomorrow, 3 PM/); assert.match(await cards.nth(2).textContent(), /50% done/);
+assert.match(await cards.nth(3).textContent(), /1 question to fix/);   // Dec 17: corrections made with the test, not started
 assert.equal(await page.locator(".hb-class").getAttribute("href"), "class.html?t=" + UID + "&c=8th");
 await shot("3-my-work");
-ok("To do: past due first, then today and tomorrow, with progress and the board-code note on the quiz");
+ok("To do: past due first, then today and tomorrow, with progress, the board-code note on the quiz, and the test corrections (1 question to fix)");
 
 await page.locator(".hb-tab", { hasText: "Done" }).click();
 assert.deepEqual(await page.locator(".hb-item h2").allTextContents(), ["Unit 3 test"]);

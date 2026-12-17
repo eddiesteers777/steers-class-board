@@ -50,6 +50,7 @@ import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypt
 import * as K from "./core.js";
 import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by the server (op fix)
 import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
+import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const no = (code, msg) => { throw new HubError(code, msg); };
@@ -130,12 +131,32 @@ export function makeHub(store, opts = {}) {
         const rows = await Promise.all(list.map(async (m) => {
             const code = String(m.code), pub = await cached("asg/" + code, 20e3);
             if (!pub || pub.status !== "open" || !K.onList(pub, per, nm)) return null;
-            const best = K.bestEntry(await store.query("asg/" + code + "/p", [["per", per], ["nm", nm]]));
+            const ents = await store.query("asg/" + code + "/p", [["per", per], ["nm", nm]]), best = K.joinedEntry(ents);   // Dec 17: her work from every Chromebook
             const t = pub.type || m.type;
             const res = best && best.data.done === true && (t === "quiz" || t === "test") ? await store.get("asg/" + code + "/r/" + best.id) : null;
-            return K.itemFor(m, pub, best, res);
+            return K.itemFor(m, pub, best, res, t === "fix" ? await fixOf(code, pub, per, nm, ents) : null);
         }));
-        return K.sortItems(rows.filter(Boolean));
+        return K.sortItems(K.linkFixes(rows.filter(Boolean)));
+    }
+
+    /** Dec 17 (Eddie: finished corrections showing in To do): how far she is on test corrections, worked out as her own
+        corrections page does (workDone.js), or null (her list isn't there yet, or it couldn't be worked out: the line then
+        reads as before). Reads her corrections copy (the shared one when she picked her name from the list, else a
+        Chromebook's own), and only when every question is fixed, each Chromebook's feedback doc for a sent-back question. */
+    async function fixOf(code, pub, per, nm, ents) {
+        try {
+            const list = Array.isArray((pub.names || {})[per]) ? pub.names[per] : [], ni = list.indexOf(nm), key = per + "|" + (ni >= 0 ? "#" + ni : String(nm).toLowerCase());
+            const { C } = await load(), ahead = C.fixAhead(pub);
+            if (!ents.length && !(ahead && ni >= 0)) return null;
+            const ids = ents.map((e) => e.id).filter((id) => K.okUid(id)).slice(0, 4);
+            let res = ahead && ni >= 0 ? await store.get("asg/" + code + "/k/" + per + "|" + ni) : null;
+            for (let j = 0; !res && j < ids.length; j++) res = await store.get("asg/" + code + "/r/" + ids[j]);
+            const skills = W.fixSkills(C, pub, res, key, K.allAns(ents));
+            if (!skills) return null;
+            const lg = K.allLg(ents); let p = W.fixProgress(C, pub, skills, lg, {});
+            if (p.of && p.n >= p.of && !C.isPaper(pub) && ids.length) p = W.fixProgress(C, pub, skills, lg, W.mergeSb(await Promise.all(ids.map((id) => store.get("asg/" + code + "/f/" + id)))));
+            return p;
+        } catch (e) { return null; }
     }
 
     /** Their own Vault Raid / Fact Blitz record, or null (no games yet, or a name the games don't know). */
