@@ -15,6 +15,7 @@ import * as C from "./assignCore.js?v=51";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { namesOnly, indexEntry } from "./acapAssign.js?v=28";
+import { sendToProgress } from "./asgSync.js?v=36";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -2803,28 +2804,8 @@ export async function mountAssign() {
             if (wait > 0) { if (!copyT.has(id)) copyT.set(id, setTimeout(() => { copyT.delete(id); syncNow(id, true); }, wait + 50)); return; }
             clearTimeout(copyT.get(id)); copyT.delete(id); copyAt.set(id, Date.now()); }
         try {
-            const resWas = d.res ? SK.docHash(d.res) : "", dsent = sentMap("doc", id);
-            const pers = pers0(d, rows);
-            const ixD = await getDoc("data/index"), ixP = await getDoc("progress/index");
-            let imports = ((ixD && ixD.imports) || []), games = ((ixP && ixP.games) || []);
-            const ix0 = imports, gx0 = games;
-            // Dec 14: each period's copy is saved only when it changed (or its line is missing from the list)
-            const keep = async (k, doc, list, id2) => { const h = SK.docHash(doc); if (dsent.get(k) === h && list.some((x) => x && x.id === id2)) return; await store.save(k, doc); dsent.set(k, h); };
-            for (const p of pers) {
-                const { imp, det } = C.toProgress(d, p, rows, (D.rosters[p] || []).filter(Boolean));
-                if (imp && imp.rows.length) { await keep("data/i_" + imp.id, imp, imports, imp.id); imports = imports.filter((x) => x && x.id !== imp.id).concat([{ id: imp.id, title: imp.title, std: "", skill: "", date: imp.date, source: "Assignment", period: p, n: imp.rows.length, items: imp.items.length }]); }
-                if (det.st.length) { await keep("progress/g_" + det.id, det, games, det.id); games = games.filter((x) => x && x.id !== det.id).concat([{ id: det.id, date: det.date, period: p, title: det.title, n: det.st.length }]).slice(-2000); }
-            }
-            if (!SK.sameList(imports, ix0)) await store.save("data/index", { imports, at: Date.now() });
-            if (!SK.sameList(games, gx0)) await store.save("progress/index", { games, at: Date.now() });
-            // A small summary on the assignment itself, for the list and the grade table.
-            const started = rows.filter((r) => r.started);
-            d.res = { n: rows.length, started: started.length, done: C.isTest(d.type) ? rows.filter((r) => r.done).length : started.filter((r) => r.grade >= 1).length,
-                avg: started.length ? started.reduce((s, r) => s + r.grade, 0) / started.length : null, at: Date.now(),
-                rows: rows.map((r) => ({ key: r.key, per: r.per, ni: r.ni, nm: r.nm, g: Math.round(r.grade * 1e4) / 1e4, c: Math.round(r.complete * 1e4) / 1e4, s: r.started ? 1 : 0, after: r.after != null ? Math.round(r.after * 1e4) / 1e4 : null, b: r.before != null ? Math.round(r.before * 1e4) / 1e4 : null, fx: r.withFix != null ? Math.round(r.withFix * 1e4) / 1e4 : null, ...(C.isTest(d.type) && r.bonus ? { bx: Math.round(r.bonus * 100) / 100 } : {}) })) };   // Dec 11: bx = bonus points (the Gradebook shows them)
-            // Dec 10 audit: onto the newest copy (a tap during the reads above, like Pause or a hand-set score, was saved over)
-            const cur = D.defs.get(id) || d, curWas = cur !== d ? (cur.res ? SK.docHash(cur.res) : "") : resWas; if (cur !== d) cur.res = d.res;
-            { const h = SK.docHash(d.res); if (h !== curWas || dsent.get("res") !== h) { await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(cur))); dsent.set("res", h); } }   // Dec 14: only when the summary changed
+            // the copy itself is in js/asgSync.js (Student Progress runs it too); sent = what was already saved (Dec 14)
+            await sendToProgress({ save: (p, x) => store.save(p, x), get: getDoc, latest: (x) => D.defs.get(x.id) || x, sent: sentMap("doc", id) }, d, rows, D.rosters);
             D.synced.set(id, Date.now()); D.synced.set(id + "|sig", sig); sentSave(id); rpDone(id);
             // Corrections raise the test: re-send the test so its Class Data score and released results go up too.
             if (d.type === "fix" && d.fixOf && D.defs.get(d.fixOf)) { const t = D.defs.get(d.fixOf); watchEntries(t); setTimeout(() => { syncNow(t.id); relSend(t); autoRelease(t); }, 1500); }   // Dec 10 audit: relSend sends only what changed (release() re-saved the test and rewrote every result each time)
