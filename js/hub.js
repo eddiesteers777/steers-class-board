@@ -24,7 +24,7 @@
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
-import * as H from "./hubWords.js?v=1";
+import * as H from "./hubWords.js?v=2";
 import * as Me from "./hubMe.js?v=4";
 import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
@@ -424,7 +424,7 @@ function itemCard(it) {
     if (s.bar != null) { const bar = el("span", "hb-bar"), fill = el("i"); fill.style.width = Math.round(s.bar * 100) + "%"; bar.append(fill); row.append(bar); }
     c.append(row);
     if (H.needsBoardCode(it)) { const n = el("p", "hb-note"); n.append(svg("board"), el("span", null, "You'll type the code from the board to start.")); c.append(n); }
-    const go = btn("pbtn " + (s.tone === "done" ? "ghost" : "go") + " hb-open", s.btn, () => openIt(it));
+    const go = btn("pbtn " + (s.tone === "done" && !s.fix ? "ghost" : "go") + " hb-open", s.btn, () => openIt(s.fix ? { code: it.fx } : it));   // Dec 17: Start corrections opens the corrections
     c.append(go);
     return c;
 }
