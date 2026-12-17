@@ -88,7 +88,7 @@ console.log("filed:", named.length, "assignments,", filedPages, "pages,", unsort
 assert.equal(filedPages, order.length - 1, "every page but the skipped one");
 // step 3: the Gradebook got one completion column per paper (the Study Guide one added to the column already there)
 const gb = await page.evaluate(async ([per, names]) => {
-    const S = await import("/js/localStore.js?v=57"), G = await import("/js/gradeCore.js?v=9"), get = (p) => new Promise((ok) => S.watch(p, (s) => ok(s.data)));
+    const S = await import("/js/localStore.js?v=57"), G = await import("/js/gradeCore.js?v=10"), get = (p) => new Promise((ok) => S.watch(p, (s) => ok(s.data)));
     const items = (await get("gb/items")).list, hand = new Map(), out = [];
     for (const it of items) hand.set(it.id, await get("gb/s_" + it.id));
     for (const it of items) { const cells = G.cellsFor(it, per, names, { hand, asg: new Map(), imports: new Map() }); out.push({ title: it.title, id: it.id, pts: it.pts, cat: it.cat, cells: names.map((n, i) => { const c = cells.get(i) || {}; return c.x === "m" ? "M" : c.x === "ex" ? "EX" : c.f == null ? "" : Math.round(c.f * 100); }) }); }

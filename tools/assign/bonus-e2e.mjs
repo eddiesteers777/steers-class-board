@@ -121,7 +121,10 @@ check(/100%/.test(await rowTxt("Cal T.")), "teacher: Cal 100%");
 check(/\+5 bonus/.test(await rowTxt("Ava R.")) && /\+5 bonus/.test(await rowTxt("Ben S.")) && !/bonus/.test(await rowTxt("Cal T.")), "teacher: +5 bonus beside Ava and Ben, not Cal");
 check(/Q2 bonus/.test(await txt(t, "thead")), "teacher: the Q2 column says bonus");
 await t.screenshot({ path: OUT + "/bonus-3-teacher.png", fullPage: true });
+// Dec 16 the page started holding these copies up to 5 minutes while students work (saves a day); leaving the page sends them at once
+await t.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
 const d2 = await until(async () => { const x = await get("teacher/" + uid + "/asg/a_" + meta.id); return x && x.res && (x.res.rows || []).length >= 3 ? x : null; });
+await t.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); });
 const g = (ni) => ((d2.res.rows || []).find((r) => r.ni === ni) || {}).g;
 const bxOf = (ni) => ((d2.res.rows || []).find((r) => r.ni === ni) || {}).bx;
 check(bxOf(0) === 5 && bxOf(1) === 5 && bxOf(2) === undefined, "the Gradebook gets the bonus points: Ava 5, Ben 5, Cal none — " + JSON.stringify([bxOf(0), bxOf(1), bxOf(2)]));

@@ -8,8 +8,8 @@
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=9";
-import * as C from "./checkinCore.js?v=1";
+import * as G from "./gradeCore.js?v=10";
+import * as C from "./checkinCore.js?v=2";
 import { buildProgress } from "./progress.js?v=6";
 import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR, TERM_NAME } from "./schoolCal.js?v=59";

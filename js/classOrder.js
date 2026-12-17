@@ -4,8 +4,10 @@
 
    Saved in teacher/{uid}/rosters/order as { per: { "1st": ["Ava", "Ben", …] }, at }: each period's roster names in
    the order of the PowerSchool file. Only roster names are saved (never the file's full names or student numbers).
-   The roster arrays in rosters/all are NEVER reordered: assignment entries point at a roster spot (ni), so moving
-   names there would put work under the wrong kid (Dec 16, PR #335). The order only changes what is on screen.
+   This file never reorders the roster arrays in rosters/all; the order only changes what is on screen.
+   Dec 17 (Eddie): "Roster order" on Grades and Assignments is the Rosters page's own order, which Eddie edits there;
+   this saved order is the separate Sort choice "PowerSchool order". Moving names on the Rosters page is safe: entries
+   follow their name (assignCore renumber, PR #335) and saved results go by name (gradeCore spotsOf).
 
    A roster name the saved order doesn't have (a student added later) goes after the ordered ones, in roster order.
    No page, no network: tested in Node (tools/grades/order.test.mjs).
