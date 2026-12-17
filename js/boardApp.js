@@ -28,7 +28,7 @@ import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSet
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=134";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=56";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=57";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
@@ -2957,7 +2957,7 @@ export async function startApp(opts) {
     // Dec 2 (Eddie): the Remote showed plain slides while the board showed the whiteboard, because the Remote was still on
     // the version from before that morning's update. Every board, Remote and linked screen now reloads itself onto the live
     // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
-    if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=1").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
+    if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=2").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
     if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 2.5 min and soon after a change, and answer the Remote's "Check now"
         import("./presence.js?v=8").then((m) => {
             presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now, latest: () => shown,

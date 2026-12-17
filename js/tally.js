@@ -20,14 +20,30 @@ export function mount({ store, period }) {
     const full = (p) => "teacher/" + store.rooms.uid() + "/" + p;
     const watchDay = () => {
         if (unsub) unsub();
-        unsub = store.watch("track/" + day, (snap) => { if (snap.pending) return; DOC = snap.exists ? snap.data : null; draw(); }, () => say("The tally is not available right now."));
+        unsub = store.watch("track/" + day, (snap) => { if (snap.pending) return; DOC = withPending(snap.exists ? snap.data : null); draw(); }, () => say("The tally is not available right now."));
     };
+    /* Dec 17 (Gemini audit): a run of taps is one save. Each tap shows at once; the marks wait WAIT ms after the last tap
+       and go in one merge, and go at once when the day changes or the tab is hidden or closed. */
+    const WAIT = 800;
+    let pend = {}, pendDay = "", pendT = 0;
+    const withPending = (d) => { if (pendDay !== day) return d; d = d || { day, ev: {} }; d.ev = d.ev || {}; Object.keys(pend).forEach((id) => { d.ev[id] = Object.assign({}, d.ev[id] || {}, pend[id]); }); return d; };
+    function flushTally() {
+        clearTimeout(pendT); pendT = 0;
+        const ev = pend, d = pendDay; pend = {}; pendDay = "";
+        if (!d || !Object.keys(ev).length) return;
+        store.rooms.save(full("track/" + d), { day: d, v: 1, ev }, true).then(() => say("")).catch((e) => say("Could not save (" + ((e && e.code) || "connection") + "). Try again."));
+    }
     function write(id, data) {
         DOC = DOC || { day, ev: {} }; DOC.ev = DOC.ev || {}; DOC.ev[id] = Object.assign({}, DOC.ev[id] || {}, data); draw();
-        store.rooms.save(full("track/" + day), { day, v: 1, ev: { [id]: data } }, true).then(() => say("")).catch((e) => say("Could not save (" + ((e && e.code) || "connection") + "). Try again."));
+        if (pendDay && pendDay !== day) flushTally();
+        pendDay = day; pend[id] = Object.assign({}, pend[id] || {}, data);
+        clearTimeout(pendT); pendT = setTimeout(flushTally, WAIT);
     }
+    window.addEventListener("pagehide", flushTally);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushTally(); });
     function draw() {
         const p = period(), names = roster[p] || [], list = $("tallyList");
+        const fl = $("tallyFull"); if (fl) fl.href = "tracker.html?per=" + encodeURIComponent(p);   // middle-click and long-press carry the period too
         $("tallyHead").textContent = p + " period · " + new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
         list.textContent = "";
         if (!names.length) { list.appendChild(el("p", "tnote", "No names saved for " + p + " period yet. Add them on the Rosters page.")); return; }
@@ -53,10 +69,10 @@ export function mount({ store, period }) {
     store.watch("rosters/all", (snap) => { const ps = (snap.exists && snap.data && snap.data.periods) || {}; roster = {}; Object.keys(ps).forEach((k) => { if (Array.isArray(ps[k])) roster[k] = ps[k].map((n) => String(n).slice(0, 60)); }); draw(); }, () => {});
     store.watch("settings/track", (snap) => { if (snap.pending) return; TAGS = T.cleanTags(snap.exists ? snap.data : null); draw(); }, () => {});
     watchDay();
-    open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); if (!panel.hidden) { if (T.localIso() !== day) { day = T.localIso(); DOC = null; watchDay(); } draw(); } };
+    open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); if (!panel.hidden) { if (T.localIso() !== day) { flushTally(); day = T.localIso(); DOC = null; watchDay(); } draw(); } };
     $("tallyClose").onclick = () => { panel.hidden = true; open.setAttribute("aria-expanded", "false"); };
     const full2 = $("tallyFull"); if (full2) full2.onclick = () => { full2.href = "tracker.html?per=" + encodeURIComponent(period()); };
     $("periodSel").addEventListener("change", () => { if (!panel.hidden) draw(); });
     let shown = period();   // the Remote can change period from another device; follow it while open
-    setInterval(() => { if (T.localIso() !== day) { day = T.localIso(); DOC = null; watchDay(); } if (!panel.hidden && period() !== shown) { shown = period(); draw(); } }, 1000);
+    setInterval(() => { if (T.localIso() !== day) { flushTally(); day = T.localIso(); DOC = null; watchDay(); } if (!panel.hidden && period() !== shown) { shown = period(); draw(); } }, 1000);
 }
