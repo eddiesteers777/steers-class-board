@@ -142,7 +142,9 @@ export function itemFor(m, pub, entry, res) {
         return out;
     }
     const n = Object.keys(d.ans || {}).filter((k) => /^\d+$/.test(k)).length;
-    if (d.done === true) { out.st = "done"; if (+d.sub) out.sub = +d.sub; const g = isTest(type) ? resultPct(res) : null; if (g != null) out.g = Math.round(g * 1000) / 1000; return out; }
+    if (d.done === true) { out.st = "done"; if (+d.sub) out.sub = +d.sub; const g = isTest(type) ? resultPct(res) : null; if (g != null) out.g = Math.round(g * 1000) / 1000;
+        if (isTest(type) && /^[1-9]\d{5}$/.test(String(pub.fx || ""))) out.fx = String(pub.fx);   // Dec 17: its corrections, made with the test (one tap from the hub)
+        return out; }
     if (n || (d.lg || []).length) { out.st = "go"; if (isTest(type)) { out.n = n; out.of = ((pub.skills || []).filter((s) => !(s && s.bx)).length) || 0; } }
     return out;
 }

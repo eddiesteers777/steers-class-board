@@ -10,7 +10,7 @@
    Writes nothing to Firestore itself.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as H from "./hubWords.js?v=1";
+import * as H from "./hubWords.js?v=2";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { GIVE_WHY, TOKENS, tokenSvg } from "./storeCore.js?v=1";
 

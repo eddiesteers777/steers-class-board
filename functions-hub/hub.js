@@ -37,12 +37,16 @@
        buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy; an extra also needs its level); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
+     Assignments page (do.html, the student's guest sign-in; fixAhead.js):
+       fix   {code}                -> { st, fx?, n?, done? }   her test corrections made with the test (and her released
+                                     test result), written to her Chromebooks and her k copy if missing (Dec 17)
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tGive {per, nms, n, why} gives tokens (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
+import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by the server (op fix)
 
 export class HubError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const no = (code, msg) => { throw new HubError(code, msg); };
@@ -59,7 +63,7 @@ function codeMatches(code, k) {
 /**
  * store: { get(path), set(path, data), merge(path, data), del(path), query(collection, [[field, value]...]),
  *          tx(path, fn(current) => ({ data, out })) }   data null = leave the document as it is
- * opts:  { now(), approved(token) }
+ * opts:  { now(), approved(token), scoring() -> Promise<{ C, E }> (the teacher page's scoring code; default ./shared) }
  */
 export function makeHub(store, opts = {}) {
     const now = opts.now || Date.now;
@@ -175,8 +179,14 @@ export function makeHub(store, opts = {}) {
         return k;
     }
 
+    /* Dec 17: test corrections made by the server (fixAhead.js). The scoring code loads on the first ask only, so the
+       hub's other requests (sign-in, the Arcade) start as fast as before. */
+    let scoring = null;
+    const load = opts.scoring || (() => scoring || (scoring = Promise.all([import("./shared/assignCore.js"), import("./shared/extTest.js")]).then(([C, E]) => ({ C, E }), (e) => { scoring = null; throw e; })));
+    const fixOp = makeFix(store, { now, cached, load, no });
     const OPS = {
         /* ---------- the student's page ---------- */
+        fix: (d, auth) => fixOp(d, auth),   // Dec 17: from do.html (a guest sign-in), not the hub page
         async names(d) {
             const l = await linkOf(d.k);
             return { per: l.per, cls: l.cls || "", uid: l.uid, names: await namesOf(l.uid, l.per) };

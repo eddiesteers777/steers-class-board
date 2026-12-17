@@ -27,6 +27,8 @@ export function statusWords(it) {
     const pct = (v) => Math.round(v * 100) + "%";
     if (it.st === "done") {
         if (it.type === "practice") return { tone: "done", text: "Mastered", btn: "Practice more" };
+        // Dec 17 (Eddie: "open it up and start right away"): a turned-in test with corrections opens them (not at 100%)
+        if (it.fx && !(typeof it.g === "number" && it.g >= 1)) return { tone: "done", text: typeof it.g === "number" ? "Score " + pct(it.g) : "Turned in", btn: "Start corrections", fix: 1 };
         if (typeof it.g === "number") return { tone: "done", text: "Score " + pct(it.g), btn: "See results" };
         return { tone: "done", text: "Turned in", btn: "Open" };
     }
