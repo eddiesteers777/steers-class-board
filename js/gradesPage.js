@@ -9,7 +9,7 @@
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=9";
+import * as G from "./gradeCore.js?v=10";
 import { shortNames } from "./vaultCore.js?v=79";
 import { buildProgress, BAND_WORD } from "./progress.js?v=6";
 import { lineChart } from "./charts.js?v=1";
@@ -17,7 +17,7 @@ import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
 import * as GI from "./gradeImport.js?v=1";
 import { icon } from "./icons.js";
-import { SORTS, okSort, sortRows } from "./asgSort.js?v=2";   // Dec 16: the same Sort as Assignments, one choice for both pages
+import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";   // Dec 16: the same Sort as Assignments, one choice for both pages
 import * as O from "./classOrder.js?v=1";   // Dec 16: the class order from the PowerSchool file
 
 const $ = (id) => document.getElementById(id);
@@ -96,13 +96,16 @@ export async function mountGrades() {
     // ---------- the model for the period on screen ----------
     const setup = () => G.cleanSetup(D.setupRaw);
     const rosterOf = (p) => shortNames(((D.rosters || {})[p] || []).filter(Boolean));
-    /* Dec 16: students on screen in the order picked under Sort. "Roster order" is the PowerSchool file's order once
-       it is saved (rosters/order, js/classOrder.js). Only the screen changes: the roster and every score stay put. */
+    /* Dec 16: students on screen in the order picked under Sort. Only the screen changes: the roster and every score stay put.
+       Dec 17 (Eddie: "the exact order that is on the roster page ... even after I edit it"): "Roster order" is the Rosters
+       page's order, the current one. The PowerSchool file's order (rosters/order, js/classOrder.js) is its own choice,
+       "PowerSchool order", listed only for a period that has one saved. */
     const savedOrder = (p) => ((D.order && D.order.per) || {})[p] || null;
-    const rankFor = (roster) => O.rankOf(roster, savedOrder(S.period));
+    const rankFor = (roster) => O.rankOf(roster, sortNow(S.rs, O.hasOrder(D.order, S.period)) === "file" ? savedOrder(S.period) : null);
     function sortBox() {
         const l = el("label", "gbSortBy"), sel = el("select"); l.append(el("span", null, "Sort"), sel); l.title = "Order of the students";
-        SORTS.forEach(([v, t]) => { const o = el("option", null, v === "roster" && O.hasOrder(D.order, S.period) ? "PowerSchool order" : t); o.value = v; o.selected = S.rs === v; sel.append(o); });
+        const has = O.hasOrder(D.order, S.period), now = sortNow(S.rs, has);
+        sortsFor(has).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; o.selected = now === v; sel.append(o); });
         sel.onchange = () => { S.rs = okSort(sel.value); sortPick(S.rs); draw(); };
         return l;
     }
@@ -497,21 +500,22 @@ export async function mountGrades() {
     }
 
     /* Dec 16 (Eddie): list the students in the PowerSchool file's order. Saves only roster names, in file order, in
-       rosters/order. The roster itself and every score stay where they are; Grades and Assignments only show that order. */
+       rosters/order. The roster itself and every score stay where they are; Grades and Assignments only show that order.
+       Dec 17: that order is the Sort choice "PowerSchool order" (saving it picks it); "Roster order" stays the Rosters page. */
     function orderRow(names, roster) {
         const box = el("div", "gbImpOrder"), per = S.period, have = savedOrder(per);
         const same = have && O.orderOf(roster, have).join() === O.orderOf(roster, names).join();
         const save = async (list, done) => {
             status("Saving…", "wait");
-            try { const doc = O.withPeriod(D.order, per, list); D.order = doc; await store.save("rosters/order", doc); status(demo ? "Sample data" : "Saved", "ok"); impDone = ""; draw(); status(done, "ok"); }
+            try { const doc = O.withPeriod(D.order, per, list); D.order = doc; await store.save("rosters/order", doc); if (list) { S.rs = "file"; sortPick(S.rs); } status(demo ? "Sample data" : "Saved", "ok"); impDone = ""; draw(); status(done, "ok"); }
             catch (e) { status("Not saved (" + ((e && e.code) || "error") + "). Try again.", "bad"); }
         };
         if (names.length < 2) return box;
         if (same) {
-            box.append(el("p", "gbImpOk", "Students in " + per + " period already show in this file's order (PowerSchool order) on Grades and Assignments."));
-            box.append(btn("gbLink", "Go back to roster order", () => save(null, per + " period: roster order")));
+            box.append(el("p", "gbImpOk", "This file's order is saved for " + per + " period. Pick \u201cPowerSchool order\u201d under Sort on Grades or Assignments to list the students that way. \u201cRoster order\u201d is always the order on the Rosters page."));
+            box.append(btn("gbLink", "Remove the saved PowerSchool order", () => save(null, per + " period: PowerSchool order removed")));
         } else {
-            box.append(el("p", "gbHint", have ? per + " period has a saved order from an earlier file. This file lists the students differently." : "Grades and Assignments list " + per + " period in roster order now."));
+            box.append(el("p", "gbHint", (have ? per + " period has a saved PowerSchool order from an earlier file. This file lists the students differently. " : "") + "\u201cRoster order\u201d is the order on the Rosters page; saving this file's order adds \u201cPowerSchool order\u201d under Sort."));
             box.append(btn("btn ghost", "Use this file's order for " + per + " period", () => save(names, per + " period now shows in this file's order")));
         }
         return box;

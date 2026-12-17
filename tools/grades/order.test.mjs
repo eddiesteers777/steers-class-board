@@ -42,4 +42,12 @@ const d1 = O.withPeriod(null, "1st", ["B", "A"]); assert.deepEqual(d1.per, { "1s
 const d2 = O.withPeriod(d1, "2nd", ["C"]); assert.deepEqual(d2.per, { "1st": ["B", "A"], "2nd": ["C"] });
 assert.deepEqual(O.withPeriod(d2, "1st", null).per, { "2nd": ["C"] });
 assert.ok(O.hasOrder(d2, "2nd") && !O.hasOrder(d2, "5th"));
+// Dec 17 (Eddie: "the exact order that is on the roster page ... even after I edit it"): the pages rank Roster order by
+// the roster as it is now (no saved order passed), and PowerSchool order by the saved file order
+const shown = (names, how, saved) => { const r = O.rankOf(names, how === "file" ? saved : null); return sortRows(names.map((nm, ni) => ({ nm, ni })), how, (x) => x.nm, null, (x) => r(x.ni)).map((x) => x.nm); };
+assert.deepEqual(shown(roster, "roster", file), roster, "Roster order is the roster, even with a PowerSchool order saved");
+assert.deepEqual(shown(roster, "file", file), file, "PowerSchool order is the file's");
+const edited = ["Eli", "Ana", "Fay", "Ben", "Dev"];   // the Rosters page after an edit: Eli moved up, Fay added, Cora gone
+assert.deepEqual(shown(edited, "roster", file), edited, "Roster order follows the edit, new name in its spot");
+assert.deepEqual(shown(edited, "file", file), ["Dev", "Ana", "Eli", "Ben", "Fay"], "PowerSchool order: a name the file lacks goes last");
 console.log("class order: all checks passed");

@@ -18,7 +18,7 @@ import { namesOnly, indexEntry } from "./acapAssign.js?v=27";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { cleanSetup, guessCat } from "./gradeCore.js?v=9";
+import { cleanSetup, guessCat, spotsOf } from "./gradeCore.js?v=10";
 import * as V from "./vaultCore.js?v=79";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=9";
 import { STANDARDS } from "../data/standards.js?v=68";
@@ -39,8 +39,8 @@ import { ico } from "./asgIcons.js?v=2";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
 import * as SH from "./shareAsg.js?v=2";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
-import { SORTS, okSort, sortRows } from "./asgSort.js?v=2";
-import { rankOf as classRank, hasOrder } from "./classOrder.js?v=1";   // Dec 16: Roster order = the PowerSchool file's order
+import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";
+import { rankOf as classRank, hasOrder } from "./classOrder.js?v=1";   // Dec 16: the PowerSchool file's order (Dec 17: its own Sort choice)
 import * as GF from "./guessFlags.js?v=1";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher only, like the flags)   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
 import { mountPanel } from "./asgPanel.js?v=8";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
@@ -1443,7 +1443,10 @@ export async function mountAssign() {
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
-        classRk = classRank(names, ((D.order || {}).per || {})[S.period]);   // Dec 16: "Roster order" follows the PowerSchool file; the roster itself never moves
+        /* Dec 17 (Eddie): "Roster order" is the Rosters page's order, the current one (names comes from the roster as it is
+           now). "PowerSchool order" (only for a period with one saved) is the file's. The board (room view) keeps Roster order. */
+        if (S.rs == null) S.rs = okSort(remember("rsort"));
+        classRk = classRank(names, !S.room && sortNow(S.rs, hasOrder(D.order, S.period)) === "file" ? ((D.order || {}).per || {})[S.period] : null);
         if (E.isExt(d)) out.append(E.isPaper(d) ? paperUi().panel(d, S.period) : extPanel(d, S.period));
         else if (E.hasPaperSome(d)) { const pn = paperUi().panel(d, S.period); if (pn) out.append(pn); }
         // the numbers, in one row (Dec 11)
@@ -1476,7 +1479,8 @@ export async function mountAssign() {
         if (!S.room && ["heat", "stats", "list"].includes(S.rv)) {   // on the board (room view) the roster order stays: no ranking by score in front of the class
             if (S.rs == null) S.rs = okSort(remember("rsort"));
             const l = el("label", "asSortBy"), sel = el("select"); l.append(el("span", null, "Sort"), sel); l.title = "Order of the students";
-            SORTS.forEach(([v, t]) => { const o2 = el("option", null, v === "roster" && hasOrder(D.order, S.period) ? "PowerSchool order" : t); o2.value = v; o2.selected = S.rs === v; sel.append(o2); });
+            const hasO = hasOrder(D.order, S.period), now = sortNow(S.rs, hasO);   // Dec 17: PowerSchool order is its own choice, for a period with one saved
+            sortsFor(hasO).forEach(([v, t]) => { const o2 = el("option", null, t); o2.value = v; o2.selected = now === v; sel.append(o2); });
             sel.onchange = () => { S.rs = okSort(sel.value); remember("rsort", S.rs); draw(); }; vt.append(l);
         }
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
@@ -2811,6 +2815,7 @@ export async function mountAssign() {
         // Dec 5: corrections for a paper test show as that test's column (typed score → new test grade)
         const list = metas.map((m) => D.defs.get(m.id)).filter((d) => d && (d.type !== "fix" || C.isPaper(d))).map((d) => {
             const rs = ((d.res && d.res.rows) || []).filter((r) => r.per === S.table).map((r) => (C.isPaper(d) ? { ni: r.ni, nm: r.nm, started: !!r.s && r.b != null, grade: r.b, complete: r.c, withFix: r.after } : { ni: r.ni, nm: r.nm, started: !!r.s, grade: r.g, complete: r.c, withFix: r.fx != null ? r.fx : null }));
+            const sp = spotsOf(rs, roster, matchRoster); rs.forEach((r, k) => { r.ni = sp[k]; });   // Dec 17: by name, so a name moved on the Rosters page keeps its own scores (js/gradeCore.js spotsOf)
             return { def: d, rows: rs };
         });
         if (!list.length) { out.append(empty("No results for " + S.table + " period yet", "Assign something to this period. Each assignment becomes a column here, with grade and complete for every student.", "New assignment", startDraft)); return; }
