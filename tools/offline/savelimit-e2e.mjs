@@ -39,6 +39,11 @@ await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(def
 const R = await device(), B = await device();
 const uid = R.uid;
 await fetch(RT + "/hosts/" + uid + ".json" + NS, { method: "PUT", headers: { Authorization: "Bearer owner" }, body: "true" });
+// Dec 17: every test that signs in as teacher@example.com gets the same account on the auth emulator (same email, any sub),
+// so an earlier test in the same emulator run can leave board/state on Bellringer, and this test's own last run leaves a
+// live-link copy stamped up to 2 minutes ahead (part 1b). Start from no saved board state and an empty live link.
+await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/teacher/" + uid + "/board/state", { method: "DELETE", headers: { Authorization: "Bearer owner" } });
+await fetch(RT + "/relay/" + uid + ".json" + NS, { method: "DELETE", headers: { Authorization: "Bearer owner" } });
 await B.p.goto(BASE + "/board.html?emu"); await R.p.goto(BASE + "/remote.html?emu&week=week5&class=8th&day=tue");
 await R.p.waitForFunction(() => (document.getElementById("status") || {}).textContent === "Connected", null, { timeout: 30000 });
 await sleep(3000);
@@ -47,16 +52,18 @@ const boardScreen = () => B.p.evaluate(() => JSON.parse(localStorage.getItem("sc
 const remoteGo = async (label) => { await R.p.locator("#rail, .rail, body").getByText(label, { exact: true }).first().click(); };
 
 const fsScreen = async () => { const r = await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/teacher/" + uid + "/board/state", { headers: { Authorization: "Bearer owner" } }); const j = await r.json(); return j.fields && j.fields.screen && j.fields.screen.stringValue; };
+const fsAt = async () => { const r = await fetch("http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents/teacher/" + uid + "/board/state", { headers: { Authorization: "Bearer owner" } }); const a = ((await r.json()).fields || {}).at || {}; return +(a.integerValue || a.doubleValue || 0); };
 const waitFs = async (want, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if ((await fsScreen()) === want) return Date.now() - t; await sleep(250); } return -1; };
 
 // 1. A normal day: the board follows at once over the live link; Firestore gets one save a few seconds later
+const at0 = await fsAt();
 await remoteGo("Bellringer"); await sleep(1500);
 check((await boardScreen()) === "bell", "normal day: the board follows the Remote within 1.5 s (screen " + (await boardScreen()) + ")");
 const rel0 = await relayNow();
 check(rel0 && typeof rel0.j === "string" && JSON.parse(rel0.j).screen === "bell", "normal day: the change went over the live link");
-check((await fsScreen()) !== "bell", "normal day: Firestore has not been saved yet, right after the tap (server " + (await fsScreen()) + ")");
+{ const at1 = await fsAt(); check(at1 === at0, "normal day: Firestore has not been saved yet, right after the tap (server " + (await fsScreen()) + ", saved " + (at1 === at0 ? "nothing new" : "at " + at1) + ")"); }
 await remoteGo("Seating Chart"); await sleep(400); await remoteGo("Bellringer");
-const fsIn = await waitFs("bell", 20000);
+const fsIn = await (async () => { const t = Date.now(); while (Date.now() - t < 20000) { if ((await fsAt()) > at0 && (await fsScreen()) === "bell") return Date.now() - t; await sleep(250); } return -1; })();
 check(fsIn >= 0, "normal day: Firestore gets the newest screen a few seconds after the last tap (" + fsIn + " ms after polling began)");
 
 // 1b. A board whose clock runs 2 minutes ahead sends a change: the Remote's next change still reaches the board
