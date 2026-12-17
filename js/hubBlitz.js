@@ -19,7 +19,12 @@
    tries are left, its score goes on today's leaderboard (the server counts the tries again). It shows first in the
    set list, and the run's end says whether the goal was met.
 
-   makeBlitz(ctx) -> { view(), active(), stop(), open(set?, daily?) }
+   Start together (Dec 17, Eddie: phase 4): together(set, goAt, daily) starts a run whose countdown ends at goAt (this
+   page's performance clock, worked out from the server's), so every Chromebook that joined starts the same second. The
+   run saves as soon as it ends, so the class's hits land on the boss together. cancel() drops it if the teacher stops
+   the game before it starts.
+
+   makeBlitz(ctx) -> { view(), active(), stop(), open(set?, daily?), together(set, goAt, daily?), cancel() }
    ctx: { me(), lk(), redraw(), add(run), xpLeft(), pending() -> [{ set, pm }],
           daily() -> { set, goal, tries, left } | null, dailyDone(run) }
 ========================================== */
@@ -68,10 +73,20 @@ export function makeBlitz(ctx) {
     }
 
     /* ---------- a run ---------- */
-    function start(set, dy) {
-        const seed = (Date.now() % 2147483646) || 7;
-        B = { step: "run", tok: seed, set, dy: !!dy, deck: F.deck(set, 12, seed, 200), i: 0, lg: [], typed: "", streak: 0, top: 0, right: 0, t0: 0, shown: 0, flash: null, count: 3 };
-        Cel.play("tap"); ctx.redraw(); countdown();
+    function start(set, dy, goAt) {
+        const seed = (Date.now() % 2147483646) || 7, tg = goAt > 0;
+        B = { step: "run", tok: seed, set, dy: !!dy, tg, goAt: tg ? goAt : 0, deck: F.deck(set, 12, seed, 200), i: 0, lg: [], typed: "", streak: 0, top: 0, right: 0, t0: 0, shown: 0, flash: null, count: tg ? Math.max(1, Math.ceil((goAt - performance.now()) / 1000)) : 3 };
+        Cel.play("tap"); ctx.redraw(); if (tg) countTo(); else countdown();
+    }
+    // Start together: count down to the shared start second
+    function countTo() {
+        const tok = B.tok, tick = () => {
+            if (!B || B.step !== "run" || B.tok !== tok) return;
+            const left = Math.ceil((B.goAt - performance.now()) / 1000);
+            if (left > 0) { if (left !== B.count) { B.count = left; if (left <= 3) Cel.play("tap"); ctx.redraw(); } setTimeout(tick, 100); return; }
+            B.count = 0; B.t0 = performance.now(); B.shown = B.t0; Cel.play("in"); ctx.redraw(); loop();
+        };
+        setTimeout(tick, 100);
     }
     function countdown() {
         const tok = B.tok, tick = () => {
@@ -121,8 +136,10 @@ export function makeBlitz(ctx) {
         const run = { set: B.set, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), lg: B.lg.slice(0, 200), pm, r: sc.r };
         if (dy) { run.dy = 1; run.dd = dl ? dl.date : ""; }
         if (sc.n) ctx.add(run);
-        B = { step: "over", early: !!early, set: B.set, sc, pm, xp, best: sc.r > 0 && pm > was, was, top: B.top, dy, goal: dl ? dl.goal : 0 };
-        if (dy && ctx.dailyDone) ctx.dailyDone(run);   // today's board shows it right away
+        B = { step: "over", early: !!early, set: B.set, sc, pm, xp, best: sc.r > 0 && pm > was, was, top: B.top, dy, goal: dl ? dl.goal : 0, tg: !!B.tg };
+        const tg = !!B.tg;
+        B.tgDone = tg;
+        if ((dy || tg) && ctx.dailyDone) ctx.dailyDone(run);   // today's board shows it right away; a class game's hits go to the boss now
         Cel.play("win"); ctx.redraw();
         setTimeout(() => { const h = document.querySelector(".fbz-over"); if (h && B && B.best) Cel.confetti(h, 90); }, 50);
     }
@@ -176,7 +193,7 @@ export function makeBlitz(ctx) {
         top.append(clk, st);
         const tm = el("div", "fbz-time"), ti = el("i"); tm.append(ti);
         card.append(top, tm);
-        if (!B.t0) { const c = el("div", "fbz-count", String(B.count)); c.setAttribute("aria-live", "assertive"); card.append(c); main.append(card); box.append(main); return box; }
+        if (!B.t0) { if (B.tg) card.append(el("p", "fbz-tgnote", "Class game: everyone starts together")); const c = el("div", "fbz-count" + (B.tg && B.count > 3 ? " fbz-wait" : ""), String(B.count)); c.setAttribute("aria-live", "assertive"); card.append(c); main.append(card); box.append(main); return box; }
         const f = fact(), q = el("div", "fbz-q" + (B.flash ? " miss" : ""));
         q.append(el("span", "fbz-f", F.showFact(f)));
         const ans = el("span", "fbz-a", B.flash ? minus(B.flash.a) : B.typed === "" ? "?" : minus(B.typed));
@@ -208,7 +225,7 @@ export function makeBlitz(ctx) {
         t.append(el("p", "hb-kick" + (B.best ? " fbz-pb" : ""), kick), el("h2", null, B.early ? sc.r + " right before you stopped" : sc.r + " right in one minute"));
         const facts = el("div", "ar-facts");
         [["Your best", String(one(Math.max(B.was, B.pm)))], ["This run", String(B.pm)], ["XP", "+" + B.xp]].forEach(([k, v], i) => { const f = el("div", "ar-fact" + (i === 0 && B.best ? " pb" : "")); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
-        const note = !sc.n ? "No answers that time. Try again!" : B.dy
+        const note = !sc.n ? "No answers that time. Try again!" : B.tg ? (B.dy ? "It counts as today's try too. " : "") + "Your hits are on their way to the boss." : B.dy
             ? (B.goal ? (goalMet ? "Goal met: today's goal was " + B.goal + " a minute. " : "Today's goal is " + B.goal + " a minute. ") : "") + "It's on today's leaderboard."
             : (B.best && B.was ? "Up from " + one(B.was) + " a minute. " : "") + "It saves when you leave the Arcade.";
         t.append(facts, el("p", "ar-overnote", note));
@@ -227,6 +244,9 @@ export function makeBlitz(ctx) {
 
     return {
         open(set, dy) { if (set) { start(set, dy); return; } B = { step: "pick" }; ctx.redraw(); },
+        together(set, goAt, dy) { cancelAnimationFrame(raf); start(set, dy, Math.max(goAt, performance.now() + 1000)); },
+        cancel() { if (B && B.tg && B.step === "run" && !B.t0) { B = null; ctx.redraw(); return true; } return false; },
+        waitingTg: () => !!(B && B.tg && B.step === "run" && !B.t0),
         view: () => (!B ? null : B.step === "pick" ? pick() : B.step === "run" ? run() : over()),
         active: () => !!B,
         running: () => !!(B && B.step === "run"),

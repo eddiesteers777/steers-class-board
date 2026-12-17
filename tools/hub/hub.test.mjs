@@ -659,4 +659,49 @@ ok("class boss: the board's rules match the server's; right Fact Blitz answers h
 }
 ok("tokens: a welcome, B or above and improvement (each assignment once, nothing from before they started), the class boss win for everyone, personal bests 3 a day, the teacher's give button (fixed reasons, roster names), buying and wearing looks; saved only when something new came in; a code reset keeps them");
 
+/* ---------- Start together (Dec 17): the class game lobby ---------- */
+{
+    const B = await import("../../js/togetherCore.js");
+    assert.deepEqual(B.TG, K.TG); assert.deepEqual(B.BLITZ_SETS, K.BLITZ_SETS);
+    const t0 = clock, docs = [null, {}, { o: t0, set: "mul" }, { o: t0, set: "nope" }, { o: t0, set: "mul", at: t0 + 10e3, in: ["Ava R.", 4] }, { o: t0 - K.TG.life - 1, set: "mul" }];
+    for (const d of docs) for (const dt of [-61e3, 0, 5e3, 11e3, 65e3, 75e3, 95e3, K.TG.life + 2e3]) assert.deepEqual(B.tgState(d, t0 + dt), K.tgState(d, t0 + dt));
+    ok("the board's copy of the class game rules (js/togetherCore.js) is the same as the server's");
+
+    const lob = { o: t0, set: "mul", at: 0, in: [] };
+    assert.deepEqual([K.tgState(null, t0).st, K.tgState(lob, t0).st, K.tgState(Object.assign({}, lob, { at: t0 + 10e3 }), t0 + 5e3).st], ["none", "lobby", "count"]);
+    const run = Object.assign({}, lob, { at: t0 + 10e3 });
+    assert.deepEqual([K.tgState(run, t0 + 20e3).st, K.tgState(run, t0 + 80e3).st, K.tgState(run, t0 + 101e3).st], ["run", "done", "none"]);
+    assert.equal(K.tgState(lob, t0 + K.TG.life + 1).st, "none");   // an open lobby closes itself after 20 minutes
+    assert.equal(K.tgState(Object.assign({}, lob, { set: "<b>" }), t0).st, "none");
+    const j1 = K.tgJoin(lob, "Ava R.", t0); assert.deepEqual(j1.in, ["Ava R."]);
+    assert.equal(K.tgJoin(j1, "Ava R.", t0), null);                    // once each
+    assert.equal(K.tgJoin(run, "Ben L.", t0 + 20e3), null);            // not after the start
+    assert.equal(K.tgJoin(lob, "x".repeat(31), t0), null);   // names come from the signed-in session (the roster), never typed
+    assert.equal(K.tgJoin({ o: t0, set: "mul", in: Array.from({ length: K.TG.max }, (_, i) => "Kid " + i + ".") }, "Ava R.", t0), null);
+    ok("class game: lobby, countdown, run, then closed; it closes itself after 20 minutes; each name joins once, only before the run starts, 60 at most");
+
+    // through the server: nothing open, then the teacher's board opens it (Ava signs in again: her code was reset above)
+    const sA = (await hub({ op: "enter", k: L1st, nm: "Ava R.", code: "2580", again: "2580" })).s;
+    const go = "teacher/" + UID + "/settings/go-" + K.perKey("1st");
+    let g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.equal(g.st, "none"); assert.equal(g.now, clock);
+    await fails(hub({ op: "game", k: "nope" }), "invalid-argument");
+    g = await hub({ op: "join", s: sA }); assert.equal(g.st, "none");
+    assert.equal(store.docs.get(go), undefined, "joining nothing writes nothing");
+    store.docs.set(go, { o: clock, set: "mul", at: 0, in: [] });
+    clock += 3e3;   // past the 2-second cache
+    g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.deepEqual([g.st, g.set, g.n, g.in], ["lobby", "mul", 0, false]);
+    g = await hub({ op: "join", s: sA }); assert.deepEqual([g.st, g.n, g.in], ["lobby", 1, true]);
+    g = await hub({ op: "join", s: sA }); assert.equal(g.n, 1);
+    assert.deepEqual(store.docs.get(go).in, ["Ava R."]);
+    g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.deepEqual([g.n, g.in], [1, true]);   // a join clears the cache
+    // the teacher presses Start (a merge of at only): their name stays; a check is cached, so a full lobby reads little
+    store.docs.set(go, Object.assign({}, store.docs.get(go), { at: clock + K.TG.lead }));
+    clock += 3e3;
+    g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.deepEqual([g.st, g.at, g.in], ["count", store.docs.get(go).at, true]);
+    clock += 15e3; g = await hub({ op: "game", k: L1st }); assert.equal(g.st, "run");
+    g = await hub({ op: "join", s: sA }); assert.equal(g.st, "run");
+    store.docs.delete(go); clock += 3e3;
+}
+ok("class game through the server: the check reads by the link with no session and is cached; Join adds the name once and only to an open game; the teacher's Start keeps the names");
+
 console.log("1.." + n);

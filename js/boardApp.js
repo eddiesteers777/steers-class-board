@@ -258,7 +258,7 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
 const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS,
     // Dec 15: the Student link panel (js/boardTools.js "hub"): a period's hub.html link from settings/hubLinks
     // Dec 16: the Class boss panel (js/bossPanel.js), loaded the first time it shows
-    boss: (body, per) => { import("./bossPanel.js?v=1").then((m) => m.mountBoss(body, BOSS_API, per)).catch(() => {}); },
+    boss: (body, per) => { import("./bossPanel.js?v=2").then((m) => m.mountBoss(body, BOSS_API, per)).catch(() => {}); },
     hubLink: (p) => (HUBLINKS[p] && /^[A-Za-z0-9_-]{20,48}$/.test(HUBLINKS[p]) ? new URL("hub.html#" + HUBLINKS[p], location.href).href : ""),
     // This or That (js/totPanel.js): the Remote, signed in, hosts its Chromebook room and reads Card check; a linked screen only shows it
     store: () => store, tv: () => tvView, host: () => mode === "remote" && !studio && !tvView && signedIn && !!(store && store.rooms), cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },

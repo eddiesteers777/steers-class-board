@@ -31,6 +31,9 @@
        arcade {s, runs, id}        -> { ok: true, xp, me, boss, tk? }   the Arcade rounds kept since the last save (core.js arcadeApply);
                                       boss: hits on the period's class boss (teacher/{uid}/boss/{period}, core.js bossHit);
                                       tk: their tokens, when a personal best in this save earned some (Dec 17)
+       game  {k, nm}               -> { st, set, at, n, in, now }   Start together (Dec 17): the class game open on the board
+                                     for this link's period (core.js tgState); by the link, no session, both reads cached
+       join  {s}                   -> the same, after adding their first name to its lobby (one small write)
        buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
@@ -283,6 +286,28 @@ export function makeHub(store, opts = {}) {
                 } catch (e) { tk = null; }
             }
             return Object.assign({ ok: true, xp: out.xp, me: K.slimKid(out.kid), boss }, tk ? { tk } : {});
+        },
+        /* Dec 17 (Start together): the class game for this period. game is the Arcade's check while a student waits in
+           the lobby (every few seconds, only while they wait): by the period link, no session, and both reads are cached,
+           so most checks read nothing. It gives where the game stands and the server's clock, so every countdown ends
+           together. join adds their name once (one small transaction). */
+        async game(d) {
+            if (!K.okLink(d.k)) no("invalid-argument", "This link isn't right.");
+            const l = await cached("hubLinks/" + d.k, 60e3);
+            if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) return { st: "none", now: now() };
+            const g = K.tgState(await cached("teacher/" + l.uid + "/settings/go-" + K.perKey(l.per), 2e3), now());
+            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: K.okName(d.nm) && g.nms.includes(d.nm), now: now() };
+        },
+        async join(d) {
+            const { x } = await sessionOf(d.s);
+            if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { st: "none", off: true, now: now() };
+            const path = "teacher/" + x.uid + "/settings/go-" + K.perKey(x.per);
+            const g = await store.tx(path, (cur) => {
+                const nx = K.tgJoin(cur, x.nm, now());
+                return { data: nx, out: K.tgState(nx || cur, now()) };
+            });
+            cache.delete(path);
+            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: g.nms.includes(x.nm), now: now() };
         },
         /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
         async buy(d) {

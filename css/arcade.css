@@ -292,3 +292,26 @@ body.ar-ingame .hb-home{max-width:1200px}
 .fbz-set.hot{border-color:rgba(242,179,61,.75);box-shadow:0 0 0 1px rgba(242,179,61,.4)}
 .ar-lbmine{margin-top:10px;min-height:36px;padding:4px 14px;border-radius:99px;border:1px solid rgba(185,211,238,.3);background:none;color:var(--light);font-weight:700;font-size:.84rem;cursor:pointer}
 .ar-fact.pb{border-color:rgba(242,179,61,.7);background:rgba(242,179,61,.14)}
+
+/* Start together (Dec 17): the class game card, the waiting room, and the run's shared countdown */
+.ar-tg{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:14px;padding:14px 16px;border-radius:18px;background:rgba(16,53,138,.42);border:1px solid rgba(185,211,238,.28);backdrop-filter:blur(8px)}
+.ar-tg.open{background:linear-gradient(135deg,rgba(80,200,150,.22),rgba(16,53,138,.55) 60%);border-color:rgba(110,220,170,.7);box-shadow:0 0 0 1px rgba(110,220,170,.25),0 10px 26px rgba(0,0,0,.25)}
+.ar-tgt{flex:1 1 300px;min-width:0}
+.ar-tgt h3{margin:4px 0 2px;font-family:var(--display);font-size:1.25rem}
+.ar-tgt p{margin:0;color:rgba(232,240,252,.85);line-height:1.35}
+.ar-tgt .ar-tgmsg{margin-top:6px;color:var(--amber);font-weight:700}
+.ar-tg.open .ar-tag{color:#9FF0CB}
+.ar-join{animation:ar-joinpulse 1.6s ease-in-out infinite}
+@keyframes ar-joinpulse{0%,100%{box-shadow:0 0 0 0 rgba(110,220,170,.55)}50%{box-shadow:0 0 0 8px rgba(110,220,170,0)}}
+.ar-tgwait{display:grid;place-items:center;min-height:min(70vh,560px);padding:12px}
+.ar-tgcard{display:grid;justify-items:center;gap:8px;text-align:center;width:min(480px,100%);padding:22px 20px;border-radius:22px;background:rgba(16,53,138,.5);border:1px solid rgba(110,220,170,.55);box-shadow:0 14px 40px rgba(0,0,0,.3);backdrop-filter:blur(10px)}
+.ar-tgcard h2{margin:2px 0 0;font-family:var(--display);font-size:2rem;color:#fff}
+.ar-tgcard p{margin:0;color:rgba(232,240,252,.88)}
+.ar-tgcard .ar-tgset{font-weight:800;font-size:1.15rem;color:var(--amber)}
+.ar-tgcard .ar-tgcount{font-size:.95rem;opacity:.85}
+.ar-tgcard .pbtn{margin-top:8px}
+.ar-tgbuddy{width:140px;margin-bottom:6px}.ar-tgbuddy svg{display:block;width:100%;height:auto}
+.fbz-tgnote{margin:0 0 4px;text-align:center;font-weight:800;color:#9FF0CB}
+.fbz-count.fbz-wait{font-size:4.5rem;opacity:.85}
+@media (max-width:760px){.ar-tgcard h2{font-size:1.6rem}.ar-tgbuddy{width:110px}.fbz-count.fbz-wait{font-size:3.5rem}}
+@media (prefers-reduced-motion:reduce){.ar-join{animation:none}}

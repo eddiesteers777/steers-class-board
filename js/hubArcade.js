@@ -34,12 +34,13 @@ import * as A from "./arcadeCore.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=3";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=4";   // Dec 16: Fact Blitz as an Arcade game
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const NS = "http://www.w3.org/2000/svg";
 const ICON = {
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
     pad: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 11v3M6 12.5h3M15.5 11.5h.01M18 13.5h.01"/>',
     back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
     play: '<path d="M7 4.5v15l12-7.5z"/>',
@@ -57,6 +58,14 @@ const ICON = {
 const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
 const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ok */ } } };
 const today = () => new Date().toISOString().slice(0, 10);   // the server counts the day the same way (UTC)
+/* Start together (Dec 17, Eddie: phase 4). The teacher opens a class game on the board's Class boss panel. Here a
+   "Play with your class" card checks for it when the Arcade opens and every 20 seconds while the Arcade is on screen
+   (op game: by the class link, no session, cached on the server, so it reads almost nothing). Join puts their first
+   name in the lobby (op join, one small write). Then a waiting room checks every 3 seconds; when the teacher presses
+   Start, every Chromebook counts down to the same second (the server's clock, not this one's) and the one-minute run
+   starts together. The run saves the moment it ends, so the class's hits land on the boss together. */
+const TG_POLL = 20e3, TG_WAIT = 3e3;
+
 const minus = (n) => String(n).replace("-", "−");
 
 const GAMES = [
@@ -116,6 +125,71 @@ export function makeArcade(ctx) {
         const used = (+d.n || 0) + pend.fb.filter((r) => r.dy && r.dd === d.date && r.set === d.set).length;
         return { set: d.set, goal: +d.goal || 0, tries: +d.tries || 0, date: d.date, b: +d.b || 0, left: d.tries ? Math.max(0, d.tries - used) : 99 };
     }
+    /* ---------- Start together ---------- */
+    const T = { st: "", set: "", at: 0, n: 0, in: false, joined: false, busy: false, msg: "", off: 0, chk: 0, timer: 0, armed: false };
+    const tgOn = () => typeof ctx.game === "function";
+    function tgTake(r, t0) {
+        if (!r) return;
+        const t1 = Date.now();
+        T.off = (+r.now || t1) - (t0 + t1) / 2;   // the server's clock minus this one's, half the trip counted
+        T.st = r.st || "none"; T.set = r.set || ""; T.at = +r.at || 0; T.n = +r.n || 0; T.in = !!r.in;
+    }
+    async function tgCheck(join) {
+        if (!tgOn() || T.busy) return;
+        T.busy = true; T.chk = Date.now(); const was = T.st + T.at + T.n + T.in, t0 = Date.now();
+        try { tgTake(await ctx.game(!!join), t0); if (join) T.msg = T.in ? "" : T.st === "none" ? "Your teacher hasn't opened a class game yet." : "That class game is full or already going."; }
+        catch (e) { if (join) T.msg = (e && e.message) || "That didn't go through. Try again."; }
+        T.busy = false;
+        if (join && T.in) T.joined = true;
+        if (T.joined || T.armed) tgFollow();
+        if (join || was !== T.st + T.at + T.n + T.in) ctx.redraw();
+        tgSchedule();
+    }
+    /** After joining: start the run on the teacher's Start, or let them go if the teacher closes the game. */
+    function tgFollow() {
+        if (T.armed) {   // counting down already: only a Stop (the game closed) matters
+            if (T.st === "none" || T.st === "lobby") { T.armed = false; if (blitz.cancel()) T.msg = "Your teacher stopped the class game."; }
+            if (!blitz.waitingTg()) T.armed = false;
+            return;
+        }
+        if (T.st === "none" || T.st === "done") { T.joined = false; T.msg = T.st === "none" ? "Your teacher closed the class game." : ""; return; }
+        if ((T.st === "count" || T.st === "run") && T.at && T.at > Date.now() + T.off - 5e3) {   // a run that started over 5 seconds ago is missed
+            const dl = daily(), dy = !!(dl && dl.set === T.set && dl.left > 0);
+            T.joined = false; T.armed = true; G = null;
+            blitz.together(T.set, tgLocal(T.at), dy);
+        }
+    }
+    /** A time on the server's clock as this page's performance clock. */
+    const tgLocal = (at) => performance.now() + (at - (Date.now() + T.off));
+    function tgSchedule() {
+        clearTimeout(T.timer); T.timer = 0;
+        const fast = T.joined || T.armed, inLobby = !G && !blitz.active();
+        if (!tgOn() || !(fast || inLobby)) return;
+        T.timer = setTimeout(() => { if (document.visibilityState === "visible") tgCheck(false); else tgSchedule(); }, fast ? TG_WAIT : TG_POLL);
+    }
+    function tgCard() {
+        const c = el("article", "ar-tg" + (T.st === "lobby" || T.st === "count" ? " open" : "")), t = el("div", "ar-tgt");
+        const open = T.st === "lobby" || T.st === "count";
+        t.append(el("span", "ar-tag", "Class game"), el("h3", null, open ? "Fact Blitz with your class: " + shortName(T.set) : "Play with your class"),
+            el("p", null, open ? T.n + (T.n === 1 ? " student has" : " students have") + " joined. Everyone starts at the same time, and every right answer hits the class boss." : "When your teacher opens a class game on the board, join here and start together."));
+        if (T.msg) t.append(el("p", "ar-tgmsg", T.msg));
+        const f = el("div", "ar-todayf"), b = btn("ar-play" + (open ? " ar-join" : ""), null, () => tgCheck(true));
+        b.append(icon("users"), el("span", null, T.busy ? "Joining…" : "Join")); b.disabled = T.busy;
+        f.append(b); c.append(t, f); return c;
+    }
+    function tgWaitView() {
+        const box = el("section", "ar-tgwait"), card = el("div", "ar-tgcard");
+        const ch = el("div", "ar-tgbuddy"); ch.innerHTML = Buddy.svg(ctx.lk(), { size: 140 });
+        setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: "dance" }); }, 30);
+        const counting = T.st === "count" && T.at;
+        card.append(ch, el("span", "ar-tag", "Class game"), el("h2", null, counting ? "Get ready!" : "You're in!"),
+            el("p", "ar-tgset", shortName(T.set)),
+            el("p", null, counting ? "Your teacher pressed Start." : "Waiting for your teacher to start. Keep this page open."),
+            el("p", "ar-tgcount", T.n + (T.n === 1 ? " student" : " students") + " in the lobby"));
+        const back = btn("pbtn ghost", "Leave", () => { T.joined = false; T.msg = ""; ctx.redraw(); tgSchedule(); });
+        card.append(back); box.append(card); return box;
+    }
+
     function addRun(run) { if (run && run.n) { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); keep(); state = ""; } }
 
     /* ---------- the lobby ---------- */
@@ -126,6 +200,7 @@ export function makeArcade(ctx) {
         ht.append(h2, el("p", null, "Games for what you're learning. Right on the first try earns XP toward new character pieces."));
         head.append(ht, statusChip()); box.append(head);
         if (ctx.board) loadBoard();
+        if (tgOn()) { if (!T.chk) tgCheck(false); else if (!T.timer || Date.now() - T.chk > TG_POLL + 2e3) tgSchedule(); box.append(tgCard()); }
         const dl = daily(); if (dl) box.append(todayCard(dl));
 
         const left = dayLeft(), got = A.DAY_CAP - left + pendingXp(), f = meFacts(ctx.me()), nx = (f.unlocks || []).find((u) => u.need && u.need.xp);
@@ -480,11 +555,12 @@ export function makeArcade(ctx) {
     });
 
     return {
-        view: () => (blitz.active() ? blitz.view() : G ? gameView() : lobby()),
-        inGame: () => !!G || blitz.active(),
+        view: () => (blitz.active() ? blitz.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
+        inGame: () => !!G || blitz.active() || T.joined,
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
         leave(keepalive) {
+            if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; }
             if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
             if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back

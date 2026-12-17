@@ -15,10 +15,18 @@
    like him): the teacher can turn on a boss dressed as themselves, in a jacket and tie, with the look picked here
    (skin, hair, glasses, jacket, tie, name). It comes first in the rotation. Nobody's look is built in.
    Reads: the boss doc and settings/boss, both live. Writes: only when the teacher changes the boss setup.
+
+   Start together (Dec 17, Eddie: phase 4). The teacher taps Class game, picks a Fact Blitz set and opens the lobby.
+   Students tap Join in their Student hub Arcade and their names pop up here. Start gives everyone the same 10 second
+   countdown (on the board too), then a one-minute run starts on every Chromebook at once; each run saves when it ends,
+   so the hits land on the boss together. One small document: settings/go-{period} (js/togetherCore.js). The teacher
+   writes it three times a game (open, start, close); the hub server adds each name once.
 ========================================== */
 import * as BD from "./buddy.js?v=3";
 import { bossNow, bossHpFor, bossOf, teacherBoss, TEACHER_LOOK, TIES, cleanName, phaseOf, daysLeft, suggestHp, HP_CHOICES, dayUTC, weekOf, fmt } from "./bossCore.js?v=1";
 import { perKey } from "./profileCore.js?v=2";
+import { tgState, TG } from "./togetherCore.js?v=1";
+import { SETS as FB_SETS } from "./factCore.js?v=3";
 
 const SOUND_KEY = "anchor:bossSound";
 const reduce = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -41,6 +49,8 @@ const SFX = {
     big: [1.4, 0.05, 95, 0, 0.05, 0.3, 3, 2.5, -2, , , , , 2, , 0.3, , 0.6, 0.08],
     roar: [1.5, 0.1, 68, 0.05, 0.45, 0.5, 1, 2.2, -0.4, , , , , 1.6, 14, 0.25, 0.08, 0.8, 0.2, 0.3],
     heal: [0.5, 0, 520, 0.05, 0.2, 0.35, 0, 1, 5, , , , 0.06, , , , , 0.8],
+    tick: [0.5, 0, 660, , 0.01, 0.08, 1, 1.5],
+    go: [0.9, 0, 880, 0.01, 0.1, 0.4, 1, 1.8, , , 440, 0.08],
 };
 function soundOk() { try { return localStorage.getItem(SOUND_KEY) !== "0"; } catch { return true; } }
 function play(name) {
@@ -59,7 +69,8 @@ let woke = false;
 function wakeAudio() { if (woke || typeof document === "undefined") return; woke = true; document.addEventListener("pointerdown", () => zz().then((m) => { try { if (m && m.ZZFX._ac && m.ZZFX._ac.state === "suspended") m.ZZFX._ac.resume(); } catch { /* fine */ } }), { passive: true }); }
 
 /* ---------- the panel (one per page: a board shows one period) ---------- */
-const P = { down: false, root: null, api: null, per: "", un: null, unCfg: null, doc: null, docIn: false, cfg: null, cfgIn: false, seen: -1, lv: 0, phase: "", shown: null, open: false, timer: 0, svg: null, sig: "" };
+const TG_SET_KEY = "anchor:tgSet";
+const P = { tg: null, unTg: null, tgPick: false, tgSig: "", tgSt: "none", tgTimer: 0, tgBusy: false, tgLast: -1, down: false, root: null, api: null, per: "", un: null, unCfg: null, doc: null, docIn: false, cfg: null, cfgIn: false, seen: -1, lv: 0, phase: "", shown: null, open: false, timer: 0, svg: null, sig: "" };
 
 /** Show the Class boss in a board panel body. api: { store(), plays(), edit(), roster(per) }. */
 export function mountBoss(body, api, per) {
@@ -77,21 +88,26 @@ function watchPer(per) {
     P.per = per; P.doc = null; P.docIn = false; P.seen = -1; P.lv = 0; P.down = false; P.phase = ""; P.shown = null; P.sig = "";
     const st = P.api.store();
     P.un = st ? st.watch("boss/" + perKey(per), (s) => { if (s.pending) return; P.doc = s.exists ? s.data : null; P.docIn = true; draw(); }, () => { P.docIn = true; draw(); }) : null;
+    if (P.unTg) { try { P.unTg(); } catch { /* gone */ } }
+    P.tg = null; P.tgPick = false; P.tgSig = ""; P.tgSt = "none";
+    P.unTg = st ? st.watch(tgPath(), (s) => { P.tg = s.exists ? s.data : null; P.tgSig = ""; draw(); }, () => {}) : null;
 }
 
 function build() {
     const r = mk("div", "bp"); r.innerHTML =
         '<div class="bp-top"><div class="bp-name"></div><div class="bp-days"></div></div>'
-        + '<div class="bp-stage"><div class="bp-aura"></div><i class="bp-ring"></i><i class="bp-ring"></i><div class="bp-math" hidden aria-hidden="true">' + ["π", "√x", "x²", "÷", "∑", "=", "½", "∞"].map((t, i) => '<i style="--i:' + i + '">' + t + "</i>").join("") + '</div><div class="bp-who"></div><div class="bp-fx"></div><div class="bp-banner" hidden></div></div>'
+        + '<div class="bp-stage"><div class="bp-aura"></div><i class="bp-ring"></i><i class="bp-ring"></i><div class="bp-math" hidden aria-hidden="true">' + ["π", "√x", "x²", "÷", "∑", "=", "½", "∞"].map((t, i) => '<i style="--i:' + i + '">' + t + "</i>").join("") + '</div><div class="bp-who"></div><div class="bp-fx"></div><div class="bp-banner" hidden></div><div class="bp-count" hidden aria-live="assertive"></div></div>'
         + '<div class="bp-bar" role="meter" aria-label="Boss health"><div class="bp-ghost"></div><div class="bp-fill"></div><div class="bp-hp"></div></div>'
+        + '<div class="bp-tg" hidden></div>'
         + '<div class="bp-heal" hidden></div>'
         + '<ol class="bp-feed" aria-label="Latest hits"></ol>'
-        + '<div class="bp-ctl"><button type="button" class="bp-btn bp-snd"></button><button type="button" class="bp-btn bp-gear" aria-expanded="false">' + icon("gear") + "<span>Boss setup</span></button></div>"
+        + '<div class="bp-ctl"><button type="button" class="bp-btn bp-snd"></button><button type="button" class="bp-btn bp-game" aria-expanded="false">' + icon("bolt") + "<span>Class game</span></button>" + '<button type="button" class="bp-btn bp-gear" aria-expanded="false">' + icon("gear") + "<span>Boss setup</span></button></div>"
         + '<div class="bp-set" hidden></div>'
         + '<div class="bp-none" hidden></div>';
     P.root = r;
     r.querySelector(".bp-snd").onclick = () => { try { localStorage.setItem(SOUND_KEY, soundOk() ? "0" : "1"); } catch { /* fine */ } if (soundOk()) play("hit"); draw(); };
-    r.querySelector(".bp-gear").onclick = () => { P.open = !P.open; draw(); };
+    r.querySelector(".bp-gear").onclick = () => { P.open = !P.open; P.tgPick = false; draw(); };
+    r.querySelector(".bp-game").onclick = () => { if (tgNow().st !== "none") return; P.tgPick = !P.tgPick; P.open = false; P.tgSig = ""; draw(); };
 }
 
 const q = (s) => P.root.querySelector(s);
@@ -179,7 +195,11 @@ function draw() {
     const setting = edit && P.open;
     ["bp-top", "bp-stage", "bp-bar", "bp-feed"].forEach((c) => { q("." + c).hidden = !fight || (setting && c !== "bp-top"); });
     none.hidden = fight || (!P.cfgIn);
+    // Start together: the class game takes the feed's place (or the "no boss" note's) while it is on
+    const tgOn = tgDraw(setting);
+    if (tgOn) { q(".bp-feed").hidden = true; none.hidden = true; }
     if (!fight) {
+        if (tgOn) { q(".bp-heal").hidden = true; return; }
         none.innerHTML = icon("bolt", "bp-big") + "<p class=\"bp-nonehd\">No class boss for " + P.per + " period</p><p class=\"bp-tip\">" + (edit ? "Pick its HP below to start one this week." : "Turn it on from the Remote: Class boss, Boss HP.") + "</p>";
         q(".bp-heal").hidden = true; return;
     }
@@ -271,9 +291,83 @@ function confetti() {
 
 // Every second: an angry boss roars now and then; nothing runs once the panel is closed.
 let tickN = 0;
+/* ---------- Start together (Dec 17) ---------- */
+const tgPath = () => "settings/go-" + perKey(P.per);
+const tgNow = () => tgState(P.tg, Date.now());
+const tgName = (k) => (FB_SETS.find((x) => x[0] === k) || [k, k])[1];
+function tgSetPick() { try { const k = localStorage.getItem(TG_SET_KEY); if (FB_SETS.some((x) => x[0] === k)) return k; } catch { /* fine */ } return "mul"; }
+async function tgWrite(fn) {
+    const st = P.api.store(); if (!st || P.tgBusy) return;
+    P.tgBusy = true; P.tgSig = ""; draw();
+    try { await fn(st); } catch { /* the watch shows what stuck */ }
+    P.tgBusy = false; P.tgSig = ""; draw();
+}
+// Open: the whole document, fresh (no names from an earlier game). Start: only at, merged, so no name that just joined is lost.
+const tgOpen = () => { const set = tgSetPick(); P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: Date.now(), set, at: 0, in: [] })); };
+const tgStart = () => tgWrite((st) => (st.rooms && st.rooms.uid() ? st.rooms.save("teacher/" + st.rooms.uid() + "/" + tgPath(), { at: Date.now() + TG.lead }, true) : null));
+const tgClose = () => { P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: 0 })); };
+const tbtn = (cls, txt, fn, ic) => { const b = mk("button", "bp-btn " + cls); b.type = "button"; b.innerHTML = (ic ? icon(ic) : "") + "<span></span>"; b.querySelector("span").textContent = txt; b.onclick = fn; b.disabled = P.tgBusy; return b; };
+/** Draws the class game where the feed goes. Returns whether it is showing. */
+function tgDraw(setting) {
+    const box = q(".bp-tg"), g = tgNow(), edit = P.api.edit(), t = Date.now();
+    P.tgSt = g.st;
+    const gb = q(".bp-game"); gb.hidden = !edit; gb.setAttribute("aria-expanded", String(P.tgPick || g.st !== "none"));
+    const show = !setting && (g.st !== "none" || (edit && P.tgPick));
+    box.hidden = !show;
+    // the big countdown on the stage
+    const cnt = q(".bp-count"), left = g.at ? Math.ceil((g.at - t) / 1000) : 0;
+    if (g.st === "count") { cnt.hidden = false; cnt.className = "bp-count" + (left <= 3 ? " bp-hot" : ""); if (cnt.textContent !== String(left)) { cnt.textContent = String(left); if (left <= 3 && P.tgLast !== left) play("tick"); } }
+    else if (g.st === "run" && t - g.at < 1500) { if (cnt.textContent !== "GO!") { cnt.textContent = "GO!"; cnt.className = "bp-count bp-go"; play("go"); } cnt.hidden = false; }
+    else cnt.hidden = true;
+    P.tgLast = left;
+    // a quick timer only while counting down or running
+    const fast = g.st === "count" || g.st === "run";
+    if (fast && !P.tgTimer) P.tgTimer = setInterval(() => { if (!P.root || !P.root.isConnected) { clearInterval(P.tgTimer); P.tgTimer = 0; return; } tgDraw(edit && P.open); }, 250);
+    if (!fast && P.tgTimer) { clearInterval(P.tgTimer); P.tgTimer = 0; }
+    if (!show) { P.tgSig = ""; return false; }
+    const runLeft = g.st === "run" ? Math.max(0, Math.ceil((g.at + TG.run - t) / 1000)) : 0;
+    const sig = [g.st, g.set, g.nms.length, runLeft, P.tgPick, P.tgBusy, edit, g.st === "count" ? left : ""].join("|");
+    if (sig === P.tgSig) return true;
+    P.tgSig = sig; box.innerHTML = "";
+    const hd = (txt) => box.appendChild(mk("p", "bp-tghd", txt));
+    const tip = (txt) => box.appendChild(mk("p", "bp-tip", txt));
+    const row = () => box.appendChild(mk("div", "bp-tgbtns"));
+    const names = () => {
+        const w = box.appendChild(mk("div", "bp-tgnames")), list = g.nms.slice(-14);
+        if (!g.nms.length) { w.appendChild(mk("span", "bp-tgwait", "Waiting for the first student…")); return; }
+        list.forEach((nm, i) => w.appendChild(mk("span", "bp-tgnm" + (i === list.length - 1 && g.st === "lobby" ? " bp-tgnew" : ""), nm)));
+        if (g.nms.length > list.length) w.appendChild(mk("span", "bp-tgmore", "+" + (g.nms.length - list.length) + " more"));
+    };
+    if (g.st === "none") {   // the teacher picks a set
+        hd("Class game: everyone plays Fact Blitz at the same time");
+        const chips = box.appendChild(mk("div", "bp-chips bp-tgsets")), pick = tgSetPick();
+        FB_SETS.forEach(([k, name, sym]) => { const c = mk("button", "bp-chip"); c.type = "button"; c.textContent = sym + "  " + name; c.setAttribute("aria-pressed", String(k === pick)); c.onclick = () => { try { localStorage.setItem(TG_SET_KEY, k); } catch { /* fine */ } P.tgSig = ""; tgDraw(false); }; chips.appendChild(c); });
+        const r = row(); r.append(tbtn("bp-prime", "Open the lobby", tgOpen, "bolt"), tbtn("", "Not now", () => { P.tgPick = false; P.tgSig = ""; draw(); }));
+        tip("Students tap Join in their Arcade. You start it when they're in. Every right answer hits the boss.");
+    } else if (g.st === "lobby") {
+        hd(tgName(g.set) + ": " + g.nms.length + (g.nms.length === 1 ? " student joined" : " students joined"));
+        tip("Open the Arcade on your Student hub and tap Join.");
+        names();
+        if (edit) { const r = row(); r.append(tbtn("bp-prime", "Start", tgStart, "bolt"), tbtn("", "Close", tgClose)); }
+    } else if (g.st === "count") {
+        hd("Get ready! " + tgName(g.set) + " starts in " + left);
+        names();
+        if (edit) { const r = row(); r.append(tbtn("", "Stop", tgClose)); }
+    } else if (g.st === "run") {
+        hd(tgName(g.set) + ": " + runLeft + " seconds left");
+        const tb = box.appendChild(mk("div", "bp-tgtime")), fill = tb.appendChild(mk("i")); fill.style.width = (100 * runLeft / (TG.run / 1000)).toFixed(1) + "%";
+        tip(g.nms.length + (g.nms.length === 1 ? " student is" : " students are") + " playing. Every right answer hits when the minute is up.");
+    } else {
+        hd("Time! The hits are coming in");
+        if (edit) { const r = row(); r.append(tbtn("", "Play again", () => { P.tgPick = true; tgClose(); P.tgPick = true; }, "bolt"), tbtn("", "Done", tgClose)); }
+    }
+    return true;
+}
+
 function idle() {
     if (!P.root || !P.root.isConnected) { clearInterval(P.timer); P.timer = 0; return; }
     tickN++;
+    if (P.tg) { const st = tgNow().st; if (st !== P.tgSt) { P.tgSig = ""; draw(); } }
     if (!P.svg || reduce()) return;
     if ((P.phase === "angry" && tickN % 16 === 0) || (P.phase === "last" && tickN % 9 === 0)) BD.emote(P.svg, "roar");
     if (P.phase === "fresh" && tickN % 20 === 0) BD.emote(P.svg, "hop");
@@ -347,6 +441,24 @@ const CSS = `
 .bp-fn{font-weight:700}
 .bp-fh{opacity:.85}
 .bp-ctl{display:flex;gap:.4em;justify-content:center;flex:none}
+.bp-tg{display:flex;flex-direction:column;align-items:center;gap:.3em;flex:none;text-align:center;padding:.35em .5em;border-radius:.6em;background:rgba(127,174,221,.12);border:1px solid rgba(127,174,221,.35)}
+.bp-tghd{margin:0;font-weight:800;font-size:.8em}
+.bp-tgsets{max-height:6.4em;overflow-y:auto}
+.bp-tgsets .bp-chip{font-size:.56em;padding:.22em .55em}
+.bp-tgbtns{display:flex;gap:.4em;justify-content:center;flex-wrap:wrap}
+.bp-prime{background:var(--gold,#F2B33D);border-color:var(--gold,#F2B33D);color:#2B1A00;font-weight:800;font-size:.7em}
+.bp-btn:disabled{opacity:.55;cursor:default}
+.bp-tgnames{display:flex;flex-wrap:wrap;gap:.25em;justify-content:center;max-height:3.4em;overflow:hidden}
+.bp-tgnm,.bp-tgmore,.bp-tgwait{font-size:.58em;padding:.15em .55em;border-radius:1em;background:rgba(255,255,255,.12);font-weight:700}
+.bp-tgwait{background:none;opacity:.8;font-weight:600}
+.bp-tgnew{animation:bpPop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bpPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.bp-tgtime{width:100%;height:.45em;border-radius:1em;background:rgba(255,255,255,.15);overflow:hidden}
+.bp-tgtime i{display:block;height:100%;background:var(--gold,#F2B33D);transition:width .25s linear}
+.bp-count{position:absolute;inset:0;display:grid;place-items:center;z-index:4;font-weight:900;font-size:5em;color:#fff;text-shadow:0 .06em .3em rgba(0,0,0,.6);pointer-events:none;animation:bpPop .35s cubic-bezier(.2,1.6,.4,1)}
+.bp-count.bp-hot{color:#FFD36B}
+.bp-count.bp-go{color:#7CF29A;font-size:4em}
+@media (prefers-reduced-motion:reduce){.bp-tgnew,.bp-count{animation:none}}
 .bp-btn{display:inline-flex;align-items:center;gap:.3em;font-size:.62em;padding:.3em .7em;border-radius:1em;border:1px solid var(--blue,#3A7BD5);background:transparent;color:inherit;cursor:pointer}
 .bp-btn[aria-pressed="true"],.bp-btn[aria-expanded="true"]{background:var(--blue,#3A7BD5);color:var(--on,#fff)}
 .bp-ic{width:1.1em;height:1.1em;flex:none}

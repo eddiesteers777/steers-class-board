@@ -30,7 +30,7 @@ import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=5";   // Dec 16: the Arcade (solo games, one batched save when they leave)
+import { makeArcade } from "./hubArcade.js?v=6";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 import * as St from "./hubStore.js?v=1";           // Dec 17: tokens and the looks-only Store
 
@@ -358,9 +358,27 @@ function arcade() {
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
             return call({ op: "board", s: sv.s, date: localDay() });   // their own day, for today's Fact Blitz
         },
+        /* Dec 17 Start together: is a class game open on the board? (op game: by the link, no session, cached on the
+           server, so it reads almost nothing). join: put my name in its lobby (op join, one small write). */
+        async game(join) {
+            if (DEMO) return demoGame(join);   // made-up page: a pretend lobby that starts a few seconds after Join
+            if (!join) return call({ op: "game", k: link, nm: S.nm });
+            const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
+            return call({ op: "join", s: sv.s });
+        },
         redraw: () => { if (S.step === "home") draw(); },
     });
     return S.arcade;
+}
+/** The sample page's pretend class game: open until you join, then the teacher starts it 4 seconds later (10-second count). */
+let demoTg = 0;
+function demoGame(join) {
+    const t = Date.now(), q = new URLSearchParams(location.search);
+    if (join && !demoTg) demoTg = t;
+    const n = 14 + (demoTg ? 1 : 0), set = "mul";
+    if (q.get("tg") === "wait" || !demoTg) return { st: "lobby", set, at: 0, n, in: !!demoTg, now: t };
+    const at = demoTg + 4e3 + 10e3;
+    return { st: t < demoTg + 4e3 ? "lobby" : t < at ? "count" : t < at + 60e3 ? "run" : "done", set, at: t < demoTg + 4e3 ? 0 : at, n, in: true, now: t };
 }
 /** The day on this Chromebook's own clock (today's Fact Blitz is picked by the school day, not by UTC). */
 const localDay = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); };
