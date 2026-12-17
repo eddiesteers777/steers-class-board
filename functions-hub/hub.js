@@ -4,16 +4,18 @@
 
    Server-only documents (firestore.rules ends in "allow read, write: if false", so no page can read or write these):
      hubLinks/{link}         one period's link: { uid, per, cls, at }
-     hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }
+     hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }, and arcOff: { <period>: true } for
+                             each period with the Arcade turned off, arcAllOff: true when the all-classes Arcade leaderboard is off (Dec 16)
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
                              setAt, lastAt, resetAt }, and how they made their page look: st (core.js cleanStyle, or
-                             null), stAt. Nothing else about the student.
+                             null), stAt, and their tokens: tk (Dec 17, core.js cleanTk). Nothing else about the student.
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
    Read only: teacher/{uid}/hubPaths/{period} (My path: kids[their short name] only, cleaned by core.js cleanPath),
-   teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed),
+   teacher/{uid}/profiles/{period} (the student's own game stats: kids[their key] only, slimmed; look writes only
+   that student's .lk there),
    teacher/{uid}/rosters/all (names), teacher/{uid}/asg/index (the list), asg/{code} (the assignment's
    public doc), asg/{code}/p (each student's entry, found by period and name), asg/{code}/r/{entry} (a released score).
 
@@ -25,10 +27,19 @@
        work  {s}                   -> { nm, per, cls, uid, items, me, style, path }   style: their saved look or null;
                                       path: their own steps (core.js cleanPath) or null when the teacher isn't sending them
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
+       look  {s, lk}               -> { ok: true, lk }   their character (core.js cleanLookFor: unearned pieces reset)
+       arcade {s, runs, id}        -> { ok: true, xp, me, boss, tk? }   the Arcade rounds kept since the last save (core.js arcadeApply);
+                                      boss: hits on the period's class boss (teacher/{uid}/boss/{period}, core.js bossHit);
+                                      tk: their tokens, when a personal best in this save earned some (Dec 17)
+       game  {k, nm}               -> { st, set, at, n, in, now }   Start together (Dec 17): the class game open on the board
+                                     for this link's period (core.js tgState); by the link, no session, both reads cached
+       join  {s}                   -> the same, after adding their first name to its lobby (one small write)
+       buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy); wear {s, kind, id|null} the same
+       work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
-       tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}
-       tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
+       tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
+       tGive {per, nms, n, why} gives tokens (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
@@ -92,6 +103,19 @@ export function makeHub(store, opts = {}) {
         return { id, x, k };
     }
 
+    /** Dec 17 (tokens): what this student has coming (core.js tkClaim), saved only when something new came in.
+        b: the period's boss document, for the weeks it was beaten. */
+    async function claimTokens(x, k, items, b) {
+        const wins = K.bossWins(b);
+        if (b && +b.down > 0 && typeof b.w === "string" && !wins.some((w) => w[0] === b.w)) wins.push([b.w, +b.down]);
+        if (!K.tkClaim(k.tk, items, wins, now()).got.length) return Object.assign(K.tkSlim(k.tk), { got: [] });
+        return store.tx("hubKids/" + x.kid, (cur) => {
+            const r = K.tkClaim(cur && cur.tk, items, wins, now());
+            if (!cur || !cur.h || !r.got.length) return { data: null, out: Object.assign(K.tkSlim(cur && cur.tk), { got: [] }) };
+            return { data: Object.assign({}, cur, { tk: r.tk }), out: Object.assign(K.tkSlim(r.tk), { got: r.got }) };
+        });
+    }
+
     /** Every open assignment this student is on, with how far they got. */
     async function workOf(uid, per, nm) {
         const ix = await cached("teacher/" + uid + "/asg/index", 15e3);
@@ -114,6 +138,25 @@ export function makeHub(store, opts = {}) {
     }
     /** The period's My path document (teacher/{uid}/hubPaths/{period}), or null while sending is off. */
     const pathDocOf = (uid, per) => cached("teacher/" + uid + "/hubPaths/" + K.perKey(per), 30e3);
+    /** The teacher's hub settings (hubTeach/{uid}): links, and which periods have the Arcade off. */
+    const teachDocOf = (uid) => cached("hubTeach/" + uid, 20e3);
+    /* Dec 16: Fact Blitz of the day. The week's plan (Plan the Week saves it at teacher/{uid}/plans/<week>, with its Monday),
+       found by that Monday and kept here a minute, so a class opening the Arcade together costs one read. */
+    async function planOf(uid, day) {
+        const key = "plans@" + uid + "@" + K.mondayOfDay(day), c = cache.get(key), t = now();
+        if (c && t - c.at < 60e3) return c.data;
+        const list = await store.query("teacher/" + uid + "/plans", [["monday", K.mondayOfDay(day)]]).catch(() => []);
+        const data = list.map((x) => x.data).sort((a, b) => (+b.at || 0) - (+a.at || 0))[0] || null;
+        cache.set(key, { at: t, data }); if (cache.size > 500) cache.clear();
+        return data;
+    }
+    const dailyFor = async (uid, cls, day) => (cls ? K.dailyFrom(await planOf(uid, day), cls, day) : null);
+    /** Each period's class, from its student link (hubLinks/{link}.cls), for the grade boards. Cached 10 minutes. */
+    async function classesOf(tc) {
+        const links = tc && tc.links && typeof tc.links === "object" ? tc.links : {}, out = {};
+        await Promise.all(Object.entries(links).slice(0, 12).map(async ([per, k]) => { if (!K.okLink(k)) return; const l = await cached("hubLinks/" + k, 600e3).catch(() => null); if (l && l.cls) out[per] = String(l.cls).slice(0, 20); }));
+        return out;
+    }
     async function teacherOf(auth) {
         const tok = auth && auth.token;
         if (!auth || !tok || (tok.firebase && tok.firebase.sign_in_provider === "anonymous")) no("permission-denied", "Teacher sign-in needed.");
@@ -122,7 +165,8 @@ export function makeHub(store, opts = {}) {
         return auth.uid;
     }
     async function saveLinks(uid, links) {
-        await store.set("hubTeach/" + uid, { links, at: now() });
+        await store.merge("hubTeach/" + uid, { links, at: now() });   // merge: keeps arcOff
+        cache.delete("hubTeach/" + uid);
         await store.set("teacher/" + uid + "/settings/hubLinks", { links, at: now() });
     }
     async function makeLink(uid, per, cls) {
@@ -167,8 +211,10 @@ export function makeHub(store, opts = {}) {
         async work(d) {
             const { x, k } = await sessionOf(d.s), t = now();
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
-            const [items, me, pd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null)]);
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items) };
+            const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
+                cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
+            const tk = await claimTokens(x, k, items, bd).catch(() => Object.assign(K.tkSlim(k.tk), { got: [] }));   // a failure here never stops the page
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk };
         },
         async style(d) {
             const { x } = await sessionOf(d.s);
@@ -176,6 +222,148 @@ export function makeHub(store, opts = {}) {
             if (d.style !== null && !st) no("invalid-argument", "That look couldn't be saved. Try again.");
             await store.merge("hubKids/" + x.kid, { st, stAt: now() });
             return { ok: true, style: st };
+        },
+        /* Dec 16 (Eddie: "change their avatar on the student dashboard as well"): their character, the same look string
+           the Vault Raid waiting room saves (teacher/{uid}/profiles/{period}, kids[their key].lk). Pieces they haven't
+           earned go back to the first one, as the Remote does. A student with no game record yet gets a blank one with
+           just the look, the same shape js/profileCore.js makes. The next Vault Raid they join starts in this look. */
+        async look(d) {
+            const { x } = await sessionOf(d.s);
+            if (!K.okLook(d.lk)) no("invalid-argument", "That look couldn't be saved. Try again.");
+            const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm);
+            if (!key) no("invalid-argument", "That look couldn't be saved. Try again.");
+            const lk = await store.tx(path, (cur) => {
+                const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
+                const kid = was && typeof was === "object" ? Object.assign({}, was) : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
+                const clean = K.cleanLookFor(d.lk, K.lookMe(kid));
+                if (kid.lk === clean) return { data: null, out: clean };
+                kids[key] = Object.assign(kid, { lk: clean });
+                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: clean };
+            });
+            cache.delete(path);
+            return { ok: true, lk };
+        },
+        /* Dec 16 (the Arcade): the rounds the page kept since the last save, all in one transaction on the period's
+           profiles document (kids[their key].xp and .ar only). core.js arcadeApply caps the XP per day. */
+        async arcade(d) {
+            const { x } = await sessionOf(d.s);
+            const runs = K.cleanRuns(d.runs), blitz = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
+            if (!runs.length && !blitz.length) no("invalid-argument", "Nothing to save.");
+            if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { ok: true, xp: 0, off: true };   // the teacher turned the Arcade off for this period: the rounds count for nothing
+            const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
+            if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
+            const today = K.localDay(d.date, now()), daily = blitz.some((b) => b.dy) ? await dailyFor(x.uid, x.cls, today) : null;   // read the plan only for a run of the day
+            const out = await store.tx(path, (cur) => {
+                const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
+                const kid = was && typeof was === "object" ? was : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
+                const r = K.arcadeApply(kid, runs, day, d.id, blitz, daily, today);
+                if (r.again) return { data: null, out: { xp: 0, kid, hits: 0 } };
+                kids[key] = r.kid;
+                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid, hits: r.hits || 0, pb: K.pbCount(kid, r.kid) } };
+            });
+            cache.delete(path);
+            // Dec 16 (the class boss): right Fact Blitz answers hit this period's boss, when the teacher set one. Its own small
+            // document, so the board can watch it; a failure here never loses the save above.
+            let boss = 0;
+            if (out.hits > 0) {
+                try {
+                    const hp = K.bossHpFor(await cached("teacher/" + x.uid + "/settings/boss", 60e3), x.per);
+                    if (hp) boss = await store.tx("teacher/" + x.uid + "/boss/" + K.perKey(x.per), (cur) => {
+                        const r = K.bossHit(cur, hp, K.weekOf(day), day, x.nm, key, out.hits, now());
+                        return r.hit > 0 ? { data: r.boss, out: r.hit } : { data: null, out: 0 };
+                    });
+                } catch (e) { boss = 0; }
+            }
+            // Dec 17 (tokens): personal bests in this save earn tokens, on the student's own hubKids document
+            let tk = null;
+            if (out.pb > 0) {
+                try {
+                    tk = await store.tx("hubKids/" + x.kid, (cur) => {
+                        if (!cur || !cur.h) return { data: null, out: null };
+                        const r = K.tkPb(cur.tk, out.pb, day, now());
+                        return r.got.length ? { data: Object.assign({}, cur, { tk: r.tk }), out: Object.assign(K.tkSlim(r.tk), { got: r.got }) } : { data: null, out: null };
+                    });
+                } catch (e) { tk = null; }
+            }
+            return Object.assign({ ok: true, xp: out.xp, me: K.slimKid(out.kid), boss }, tk ? { tk } : {});
+        },
+        /* Dec 17 (Start together): the class game for this period. game is the Arcade's check while a student waits in
+           the lobby (every few seconds, only while they wait): by the period link, no session, and both reads are cached,
+           so most checks read nothing. It gives where the game stands and the server's clock, so every countdown ends
+           together. join adds their name once (one small transaction). */
+        async game(d) {
+            if (!K.okLink(d.k)) no("invalid-argument", "This link isn't right.");
+            const l = await cached("hubLinks/" + d.k, 60e3);
+            if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) return { st: "none", now: now() };
+            const g = K.tgState(await cached("teacher/" + l.uid + "/settings/go-" + K.perKey(l.per), 2e3), now());
+            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: K.okName(d.nm) && g.nms.includes(d.nm), now: now() };
+        },
+        async join(d) {
+            const { x } = await sessionOf(d.s);
+            if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { st: "none", off: true, now: now() };
+            const path = "teacher/" + x.uid + "/settings/go-" + K.perKey(x.per);
+            const g = await store.tx(path, (cur) => {
+                const nx = K.tgJoin(cur, x.nm, now());
+                return { data: nx, out: K.tgState(nx || cur, now()) };
+            });
+            cache.delete(path);
+            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: g.nms.includes(x.nm), now: now() };
+        },
+        /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
+        async buy(d) {
+            const { x } = await sessionOf(d.s);
+            return store.tx("hubKids/" + x.kid, (cur) => {
+                const r = K.tkBuy(cur && cur.tk, d.id);
+                if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
+                return { data: Object.assign({}, cur, { tk: r.tk }), out: { ok: true, tk: K.tkSlim(r.tk) } };
+            });
+        },
+        async wear(d) {
+            const { x } = await sessionOf(d.s);
+            return store.tx("hubKids/" + x.kid, (cur) => {
+                const r = K.tkWear(cur && cur.tk, d.kind, d.id == null ? null : d.id);
+                if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
+                return { data: Object.assign({}, cur, { tk: r.tk }), out: { ok: true, tk: K.tkSlim(r.tk) } };
+            });
+        },
+        /* Dec 16: the Arcade leaderboards, read when the student opens the Arcade (not on every page load). This period's
+           board comes from the profiles document the page already reads; the all-classes board reads each of the teacher's
+           periods' profiles documents (cached here 30 s). Writes nothing. Periods with the Arcade off are left out. */
+        async board(d) {
+            const { x } = await sessionOf(d.s);
+            const tc = await teachDocOf(x.uid).catch(() => null);
+            if (!K.arcOn(tc, x.per)) return { off: true };
+            const wk = K.weekOf(K.dayUTC(now())), me = { nm: x.nm, per: x.per };
+            const r = await cached("teacher/" + x.uid + "/rosters/all", 60e3), periods = r && r.periods && typeof r.periods === "object" ? r.periods : {};
+            const docOf = (per) => cached("teacher/" + x.uid + "/profiles/" + K.perKey(per), 30e3);
+            const allOn = K.allBoardOn(tc), pers = allOn ? Object.keys(periods).filter((p) => K.okPer(p) && K.rosterNames(periods, p).length && K.arcOn(tc, p)).slice(0, 12) : [];
+            const own = await docOf(x.per), others = await Promise.all(pers.map((p) => (p === x.per ? own : docOf(p))));
+            const ownNames = K.rosterNames(periods, x.per);
+            const mine = K.rankBoard(K.boardRows(own && own.kids, ownNames, wk, ""), me);
+            const all = allOn ? K.rankBoard(pers.flatMap((p, i) => K.boardRows(others[i] && others[i].kids, K.rosterNames(periods, p), wk, p)), me) : null;
+            // Fact Blitz bests from the same documents (no extra reads); only sets somebody has played.
+            const fb = {};
+            K.BLITZ_SETS.forEach((set) => {
+                const m = K.rankBoard(K.blitzRows(own && own.kids, ownNames, set, ""), me, "pm");
+                const a = allOn ? K.rankBoard(pers.flatMap((p, i) => K.blitzRows(others[i] && others[i].kids, K.rosterNames(periods, p), set, p)), me, "pm") : null;
+                if (m.count || (a && a.count)) fb[set] = { mine: m, all: a };
+            });
+            // Dec 16 (Eddie: today's board first, all-time a tap away, with 7th and 8th grade): today's Fact Blitz of the
+            // day, all-time XP, and a board per grade when the teacher's classes are in more than one grade.
+            const today = K.localDay(d.date, now()), daily = await dailyFor(x.uid, x.cls, today);
+            const cls = allOn ? await classesOf(tc) : {}, gr = {};
+            if (allOn) { cls[x.per] = cls[x.per] || x.cls; pers.forEach((p, i) => { const g = K.gradeOf(cls[p]); if (g) (gr[g] = gr[g] || []).push(i); }); }
+            const grades = Object.keys(gr).map(Number).sort((a, b) => a - b), byGrade = grades.length > 1;
+            const three = (rowsOf, key) => {
+                const out = { mine: K.rankBoard(rowsOf(own && own.kids, ownNames, ""), me, key), all: allOn ? K.rankBoard(pers.flatMap((p, i) => rowsOf(others[i] && others[i].kids, K.rosterNames(periods, p), p)), me, key) : null };
+                if (byGrade) { out.gr = {}; grades.forEach((g) => { out.gr[g] = K.rankBoard(gr[g].flatMap((i) => rowsOf(others[i] && others[i].kids, K.rosterNames(periods, pers[i]), pers[i])), me, key); }); }
+                return out;
+            };
+            const mineToday = daily ? K.dailyMine(own && own.kids && own.kids[K.kidKey(x.nm)], daily, today) : null;
+            const day = daily ? Object.assign({ date: today, n: mineToday.n, b: mineToday.b }, daily, { board: three((k, n, p) => K.dailyRows(k, n, daily.set, today, p), "pm") }) : null;
+            const xp = three((k, n, p) => K.xpRows(k, n, p), "xp"), fbAll = {};
+            K.BLITZ_SETS.forEach((set) => { const b = three((k, n, p) => K.blitzRows(k, n, set, p), "pm"); if (b.mine.count || (b.all && b.all.count)) fbAll[set] = b; });
+            return { wk, per: x.per, mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(x.cls) };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
@@ -194,7 +382,8 @@ export function makeHub(store, opts = {}) {
                 links[per] = await makeLink(uid, per, cls); grew = true;
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
-            return { links };
+            const tc = grew ? await store.get("hubTeach/" + uid) : me;
+            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc) };
         },
         async tNew(d, auth) {
             const uid = await teacherOf(auth);
@@ -205,6 +394,27 @@ export function makeHub(store, opts = {}) {
             await saveLinks(uid, links);
             return { links };
         },
+        /* Dec 16: the Arcade on or off for one period (Students > Codes). Students in that period no longer see the
+           Arcade tab once their page next loads, and rounds sent after that earn nothing. */
+        async tArcade(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per) || typeof d.on !== "boolean") no("invalid-argument", "Pick a period.");
+            const arcOff = await store.tx("hubTeach/" + uid, (cur) => {
+                const off = K.arcOffOf(cur);
+                if (d.on) delete off[d.per]; else off[d.per] = true;
+                return { data: Object.assign({}, cur || {}, { arcOff: off, arcAt: now() }), out: off };
+            });
+            cache.delete("hubTeach/" + uid);
+            return { arcOff };
+        },
+        /* Dec 16: the all-classes Arcade leaderboard on or off for every period (Students > Codes). */
+        async tArcadeAll(d, auth) {
+            const uid = await teacherOf(auth);
+            if (typeof d.on !== "boolean") no("invalid-argument", "Pick on or off.");
+            await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { arcAllOff: !d.on, arcAt: now() }), out: 1 }));
+            cache.delete("hubTeach/" + uid);
+            return { arcAll: d.on };
+        },
         async tKids(d, auth) {
             const uid = await teacherOf(auth);
             if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
@@ -212,7 +422,26 @@ export function makeHub(store, opts = {}) {
             (await store.query("hubKids", [["uid", uid], ["per", d.per]])).forEach((r) => by.set(r.data.nm, r.data));
             return { per: d.per, kids: names.map((nm) => { const k = by.get(nm) || null;
                 return { nm, set: !!(k && k.h), setAt: (k && k.setAt) || 0, lastAt: (k && k.lastAt) || 0, resetAt: (k && k.resetAt) || 0,
-                    fails: k ? K.failsNow(k, t) : 0, lock: k && K.lockedNow(k, t) ? k.lock : 0 }; }) };
+                    fails: k ? K.failsNow(k, t) : 0, lock: k && K.lockedNow(k, t) ? k.lock : 0, tk: k ? K.tkSlim(k.tk).n : 0 }; }) };
+        },
+        /* Dec 17 (Eddie, phase 3: a teacher "give tokens" button): tokens for one student, a few, or the whole class.
+           n is 1 to TOKENS.giveMax; why is one of the fixed reasons (core.js GIVE_WHY), so nothing typed reaches a student. */
+        async tGive(d, auth) {
+            const uid = await teacherOf(auth);
+            if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
+            const n = Math.floor(+d.n);
+            if (!(n >= 1 && n <= K.TOKENS.giveMax)) no("invalid-argument", "Give 1 to " + K.TOKENS.giveMax + " tokens.");
+            const roster = await namesOf(uid, d.per);
+            const nms = (Array.isArray(d.nms) ? d.nms : []).filter((nm, i, a) => K.okName(nm) && roster.includes(nm) && a.indexOf(nm) === i).slice(0, K.TOKENS.giveNames);
+            if (!nms.length) no("invalid-argument", "Pick at least one student.");
+            const t = now();
+            for (const nm of nms) {
+                await store.tx(kidPath(uid, d.per, nm), (k) => {
+                    const base = Object.assign({ uid, per: d.per, nm, gen: 0 }, k || {});
+                    return { data: Object.assign(base, { tk: K.tkGive(base.tk, n, d.why, t).tk }), out: 1 };
+                });
+            }
+            return { ok: 1, given: nms.length, n };
         },
         async tUnlock(d, auth) {
             const uid = await teacherOf(auth);
@@ -226,8 +455,27 @@ export function makeHub(store, opts = {}) {
             if (!K.okPer(d.per) || !K.okName(d.nm)) no("invalid-argument", "Pick a student.");
             if (!(await namesOf(uid, d.per)).includes(d.nm)) no("not-found", "That name isn't on the roster.");
             const t = now();
-            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0 }, out: 1 }));   // a new code keeps their page look
+            await store.tx(kidPath(uid, d.per, d.nm), (k) => ({ data: { uid, per: d.per, nm: d.nm, gen: ((k && k.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: 0, lastAt: (k && k.lastAt) || 0, resetAt: t, st: (k && k.st) || null, stAt: (k && k.stAt) || 0, tk: (k && k.tk) || null }, out: 1 }));   // a new code keeps their page look and their tokens
             return { ok: 1 };
+        },
+        /* Dec 16 (Eddie: first names only, "they reset"): after the roster's names change, take away every code and
+           sign-in saved under a name that is no longer on that period's list, so nothing keeps the old names and each
+           student makes a new code the next time they open the hub. Reads the roster fresh, not from the cache. */
+        async tForget(d, auth) {
+            const uid = await teacherOf(auth), t0 = now();
+            const r = await store.get("teacher/" + uid + "/rosters/all"), lists = {};
+            const onList = (per, nm) => (lists[per] = lists[per] || K.rosterNames(r && r.periods, per)).includes(nm);
+            let kids = 0, sess = 0;
+            // a query returns at most 200 (index.js): go round again while a full page still had names to take away
+            for (const [c, count] of [["hubKids", (n) => { kids += n; }], ["hubSess", (n) => { sess += n; }]]) {
+                for (let round = 0; round < 20; round++) {
+                    const page = await store.query(c, [["uid", uid]]); let n = 0;
+                    for (const x of page) if (!onList(x.data.per, x.data.nm)) { await store.del(c + "/" + x.id); n++; }
+                    count(n); if (page.length < 200 || !n) break;
+                }
+            }
+            cache.clear();
+            return { kids, sess, at: t0 };
         },
         async tWork(d, auth) {
             const uid = await teacherOf(auth);

@@ -175,7 +175,7 @@ export function mountPanel(api) {
     function testModel(d, r, first) {
         const parts = r.parts || [], shown = C.shownFor(d, r), order = orderOf(d, r), g = r.withFix != null ? r.withFix : r.grade;
         const flags = [];
-        if (!r.done) flags.push(["Still working", 1]);
+        if (!r.done) flags.push(C.finished(d, r) ? ["Counted as turned in", 0] : ["Still working", 1]);
         if (r.devices > 1) flags.push([r.devices + " Chromebooks", 1]);
         if (r.cutN > 0) flags.push([r.cutN + (r.cutN === 1 ? " change" : " changes") + " after turn-in, not counted", 1, "Answers saved after the student turned in the test (on any device) don't count. The score is what they turned in."]);
         const score = [scoreLine(r)];
@@ -189,7 +189,11 @@ export function mountPanel(api) {
             view: (j) => question(d, r, j, shown[j], order, first),
             foot: (fx) => {
                 const miss = (C.missedByStudent(d, [r])[r.key] || { q: [] }).q, fixOn = !!(d.fixId || (d.opts && d.opts.fixAuto));
-                if (!r.done) fx.append(el("span", null, "Corrections are made after the test is turned in."));
+                // Dec 16: answered but never tapped Turn in, test still open: the teacher can count it as turned in
+                if (!r.done && C.stuckOpen(d, r) && api.countIn) { fx.append(el("span", null, "Answers saved, but not turned in. Corrections and results wait for that."));
+                    const b = btn("btn go sm", "Count as turned in", () => api.countIn(d, r)); b.title = "Counts this student's saved answers as turned in, so their results and corrections go out. The test stays open for everyone else."; fx.append(b); }
+                else if (!r.done && C.finished(d, r)) fx.append(el("span", null, "Counted as turned in."));
+                else if (!r.done) fx.append(el("span", null, "Corrections are made after the test is turned in."));
                 else if (!miss.length) fx.append(el("b", null, r.grade >= 1 ? "100%: nothing to correct" : "Nothing to correct"));
                 else { fx.append(el("b", null, fixOn ? "Corrections:" : "Missed:"), el("span", null, miss.map((q) => "Q" + (q + 1)).join(", ")));
                     stdChips(d, fx, miss.map((q) => d.skills[q].std)); }
@@ -347,7 +351,7 @@ export function mountPanel(api) {
         try {
             const onPaper = (r.ids || []).length > 0 && r.ids.every((id) => String(id).startsWith("ext-"));
             const o = Object.assign({}, C.DEFAULTS, d.opts || {}); if (onPaper || !o.shuffle) return null;
-            const ord = C.testOrder(d.skills.length, C.seedOf(d.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), o.shuffle);
+            const ord = C.testOrder(d.skills.length, C.seedOf(d.code, r.per, C.seedNi(r) >= 0 ? "#" + C.seedNi(r) : String(r.nm || "").toLowerCase()), o.shuffle);
             return d.skills.map((_, k) => ord.indexOf(k));
         } catch (e) { return null; }
     }

@@ -387,3 +387,5 @@ details.rv-day>summary:focus-visible{outline:3px solid #7FAEDD;outline-offset:4p
 details.rv-day .rv-fold{flex-basis:100%;color:var(--c-mute);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details.rv-day[open] .rv-fold{display:none}
 details.rv-day:not([open])>summary{margin-bottom:0}
+.wp-fbz-goal{max-width:150px}
+.wp-fbz-row{margin-top:8px}

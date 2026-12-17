@@ -246,4 +246,462 @@ const cDoc = store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Cara D."));
 assert.equal(cDoc.st.th, "forest"); assert.ok(!cDoc.h);
 ok("a teacher reset clears the code but keeps the kid's look");
 
+/* ---------- their character (Dec 16): the look op ---------- */
+import * as Buddy from "../../js/buddy.js";
+assert.deepEqual(K.LOOK_PARTS.map(([k, n, need]) => [k, n, Array.from({ length: n }, (_, i) => need[i] || null)]),
+    Buddy.PARTS.map(([k, , list]) => [k, list.length, list.map((x) => x[1] || null)]));
+ok("the server's list of pieces and what each takes is the same as js/buddy.js");
+let seedN = 7; const rnd = () => { seedN = (seedN * 16807) % 2147483647; return seedN / 2147483647; };
+for (let i = 0; i < 400; i++) {
+    const str = Buddy.PARTS.map(([k, , list]) => k + Math.floor(rnd() * (list.length + 2)).toString(36)).join("").slice(0, Math.floor(rnd() * 3) ? 30 : 12);
+    const me = { xp: Math.floor(rnd() * 700), lv: Math.floor(rnd() * 4), b: ["lock5", "steady", "eq", "lock1"].filter(() => rnd() < 0.3) };
+    assert.equal(K.cleanLookFor(str, me), Buddy.cleanLook(str, me), str + " " + JSON.stringify(me));
+}
+assert.deepEqual(K.lookMe({ xp: 340, b: ["lock1"], t: { a: { m: "x" }, b: {}, c: { m: "" } } }), { xp: 340, lv: 1, b: ["lock1"] });
+ok("the server takes unearned pieces off a look the same way the Remote does");
+
+const profPath = "teacher/" + UID + "/profiles/1st";
+const avaBefore = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
+const want = "s2h3c9e1m1t5ua b2v0f0w3a6k1g4x4".replace(" ", "");
+const r1 = await hub({ op: "look", s: sA, lk: want });
+assert.equal(r1.ok, true);
+assert.equal(r1.lk, "s2h3c9e1m1t5u0b2v0f0w3a0k1g0x0");   // Gold top (level 3), Crown, Star shades and Anchor wings aren't hers yet
+const avaAfter = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaAfter.lk, r1.lk);
+assert.deepEqual(Object.assign({}, avaAfter, { lk: avaBefore.lk }), avaBefore);
+assert.equal(store.docs.get(profPath).kids["cara-d"].xp, 999);
+assert.equal((await hub({ op: "work", s: sA })).me.lk, r1.lk);
+ok("Ava saves her character: only the pieces she earned, only her .lk changes, and her page shows it right away");
+
+const sBen = (await hub({ op: "enter", k: L1st, nm: "Ben L.", code: "1357" })).s;
+const rB = await hub({ op: "look", s: sBen, lk: "s5h9c9a5" });
+assert.equal(rB.lk, "s5h9c0e0m0t0u0b0v0f0w0a0k0g0x0");
+const benRec = store.docs.get(profPath).kids["ben-l"];
+assert.equal(benRec.nm, "Ben L."); assert.equal(benRec.xp, 0); assert.equal(benRec.lk, rB.lk);
+assert.equal((await hub({ op: "work", s: sBen })).me.lk, rB.lk);
+assert.equal(store.docs.get(profPath).kids["ava-r"].lk, r1.lk);
+ok("Ben has no game record yet: he gets a blank one with just his look, and Ava's stays hers");
+
+await hub({ op: "look", s: sBen, lk: "s1h1c1e1m1t1u1b1v1f1w1a1k1g1x1" });
+assert.equal(store.docs.get(profPath).kids["ben-l"].lk, "s1h1c1e1m1t1u1b1v1f1w1a1k1g1x1");
+assert.equal(store.docs.get("teacher/" + UID + "/profiles/5th"), undefined);
+for (const bad of ["", "S1", "s1h", "x".repeat(41), 5, null, "s1 h1"]) await fails(hub({ op: "look", s: sBen, lk: bad }), "invalid-argument");
+await fails(hub({ op: "look", s: sOut, lk: "s1" }), "unauthenticated");
+await fails(hub({ op: "look", lk: "s1" }), "unauthenticated");
+ok("a look needs a real sign-in and a look string; it only touches that student's own period");
+
+// ---- Arcade: XP only, 60 a day, one write per batch, nothing else changes ----
+const avaPre = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
+const run = (g, n, r, st, hi) => ({ g, n, r, st, hi });
+const a1 = await hub({ op: "arcade", s: sA, id: "batch01", runs: [run("golf", 9, 7, 5, 6)] });
+assert.equal(a1.ok, true); assert.equal(a1.xp, 35);
+let avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.xp, avaPre.xp + 35);
+assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, lb: "batch01", wk: K.weekOf(K.dayUTC(clock)), wx: 35, g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
+assert.deepEqual(Object.assign({}, avaA, { xp: avaPre.xp, ar: undefined }), Object.assign({}, avaPre, { ar: undefined }));
+assert.deepEqual(a1.me.ar, avaA.ar);
+assert.equal(a1.me.xp, avaA.xp);
+ok("Ava plays a round of Slope Golf: 7 right is 35 XP; only her XP and Arcade record change");
+
+const again1 = await hub({ op: "arcade", s: sA, id: "batch01", runs: [run("golf", 9, 7, 5, 6)] });
+assert.equal(again1.xp, 0); assert.equal(store.docs.get(profPath).kids["ava-r"].xp, avaPre.xp + 35);
+ok("the same batch sent twice (a retry after a dropped connection) counts once");
+
+const a2 = await hub({ op: "arcade", s: sA, id: "batch02", runs: [run("bridge", 9, 9, 9, 9), run("golf", 9, 2, 1, 3)] });
+assert.equal(a2.xp, 25);
+avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.xp, avaPre.xp + 60); assert.equal(avaA.ar.dx, 60);
+assert.deepEqual(avaA.ar.g.golf, { b: 5, hi: 6, n: 2, r: 9 });
+assert.deepEqual(avaA.ar.g.bridge, { b: 9, hi: 9, n: 1, r: 9 });
+const a3 = await hub({ op: "arcade", s: sA, id: "batch03", runs: [run("bridge", 9, 9, 9, 9)] });
+assert.equal(a3.xp, 0); avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.xp, avaPre.xp + 60); assert.equal(avaA.ar.g.bridge.n, 2);
+ok("Arcade XP stops at 60 a day; rounds and bests still count after that");
+
+clock += 864e5;
+const a4 = await hub({ op: "arcade", s: sA, id: "batch04", runs: [run("golf", 3, 3, 3, 3)] });
+assert.equal(a4.xp, 15); avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.ar.d, K.dayUTC(clock)); assert.equal(avaA.ar.dx, 15);
+ok("a new day starts a new 60");
+
+const cheat = await hub({ op: "arcade", s: sA, id: "batch05", runs: [run("golf", 9, 50, 40, 99), run("golf", 400, 400, 400, 400), run("pinball", 9, 9, 9, 9)] });
+assert.equal(cheat.xp, 45); avaA = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaA.ar.dx, 60); assert.ok(avaA.ar.g.golf.b <= K.ARCADE.perRun && avaA.ar.g.golf.hi <= K.ARCADE.perRun);
+assert.equal(avaA.ar.g.pinball, undefined);
+clock -= 864e5;
+for (const bad of [[], [run("pinball", 9, 9, 9, 9)], "x", null, [run("golf", 0, 0, 0, 0)]]) await fails(hub({ op: "arcade", s: sA, id: "batch06", runs: bad }), "invalid-argument");
+await fails(hub({ op: "arcade", s: sOut, id: "batch07", runs: [run("golf", 9, 9, 9, 9)] }), "unauthenticated");
+await fails(hub({ op: "arcade", id: "batch08", runs: [run("golf", 9, 9, 9, 9)] }), "unauthenticated");
+assert.equal(store.docs.get("teacher/" + UID + "/profiles/5th"), undefined);
+ok("made-up rounds are trimmed to a real round and still stop at 60 a day; the Arcade needs a real sign-in and only touches that student's own period");
+
+// ---- Dec 16: a teacher can turn the Arcade off for one period ----
+assert.equal((await hub({ op: "work", s: sA })).arc, true);
+assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).arcOff, {});
+await fails(hub({ op: "tArcade", per: "1st", on: false }, null), "permission-denied");
+await fails(hub({ op: "tArcade", per: "1st", on: false }, { uid: "guest123456", token: { firebase: { sign_in_provider: "anonymous" } } }), "permission-denied");
+for (const bad of [{ per: "", on: false }, { per: "1st" }, { per: "1st", on: "no" }]) await fails(hub(Object.assign({ op: "tArcade" }, bad), teacher), "invalid-argument");
+const linksBefore = JSON.parse(JSON.stringify(store.docs.get("hubTeach/" + UID).links));
+assert.deepEqual((await hub({ op: "tArcade", per: "1st", on: false }, teacher)).arcOff, { "1st": true });
+assert.deepEqual(store.docs.get("hubTeach/" + UID).links, linksBefore);
+assert.equal((await hub({ op: "work", s: sA })).arc, false);
+const xpOff = store.docs.get(profPath).kids["ava-r"].xp, offR = await hub({ op: "arcade", s: sA, id: "batch09", runs: [run("golf", 9, 9, 9, 9)] });
+assert.equal(offR.xp, 0); assert.equal(offR.off, true); assert.equal(store.docs.get(profPath).kids["ava-r"].xp, xpOff);
+const Larc = await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher);
+assert.deepEqual(Larc.arcOff, { "1st": true }); assert.deepEqual(Larc.links, linksBefore);
+await hub({ op: "tNew", per: "5th", cls: "7th" }, teacher);
+assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, { "1st": true });
+assert.deepEqual((await hub({ op: "tArcade", per: "1st", on: true }, teacher)).arcOff, {});
+assert.equal((await hub({ op: "work", s: sA })).arc, true);
+ok("the Arcade is on unless the teacher turns it off for a period; off hides it and its rounds earn nothing; links are kept");
+
+// ---- Dec 16: Arcade leaderboards (this week's Arcade XP; this period and all classes) ----
+assert.equal(K.weekOf("2026-12-16"), "2026-12-14"); assert.equal(K.weekOf("2026-12-14"), "2026-12-14"); assert.equal(K.weekOf("2026-12-20"), "2026-12-14"); assert.equal(K.weekOf("2026-12-21"), "2026-12-21");
+const rk = K.rankBoard([{ nm: "A", wx: 30 }, { nm: "B", wx: 60 }, { nm: "C", wx: 30 }, { nm: "D", wx: 5 }], { nm: "C" });
+assert.deepEqual(rk.top.map((r) => [r.nm, r.n]), [["B", 1], ["A", 2], ["C", 2], ["D", 4]]); assert.equal(rk.top[2].me, true); assert.equal(rk.you, null);
+const many = Array.from({ length: 14 }, (_, i) => ({ nm: "K" + String(i).padStart(2, "0"), wx: 100 - i }));
+const rk2 = K.rankBoard(many, { nm: "K12" }); assert.equal(rk2.top.length, K.BOARD_TOP); assert.equal(rk2.you.nm, "K12"); assert.equal(rk2.you.n, 13); assert.equal(rk2.count, 14);
+const wkNow = K.weekOf(K.dayUTC(clock)), avaWx = store.docs.get(profPath).kids["ava-r"].ar.wx;
+assert.ok(avaWx > 0 && store.docs.get(profPath).kids["ava-r"].ar.wk === wkNow);
+store.docs.set("teacher/" + UID + "/profiles/5th", { v: 1, per: "5th", kids: {
+    "dan-m": { nm: "Dan M.", xp: 999, ar: { d: K.dayUTC(clock), dx: 60, wk: wkNow, wx: 400, g: {} }, fl: { mul: { b: 33, n: 1, h: [] } } },
+    "eve-h": { nm: "Eve H.", xp: 5, ar: { d: "2020-01-01", dx: 5, wk: "2020-01-06", wx: 50, g: {} } },   // last played long ago: not on this week's board
+    "zed-q": { nm: "Zed Q.", xp: 5, ar: { wk: wkNow, wx: 90, g: {} }, fl: { mul: { b: 99, n: 1, h: [] } } } } });
+// Fact Blitz bests ride along from the same documents: best right per minute, roster names only, all classes tagged.
+const avaPm = Math.round(store.docs.get(profPath).kids["ava-r"].fl.mul.b * 10) / 10;   // her Fact Blitz best from the runs above
+assert.ok(avaPm > 0 && avaPm < 33);   // no longer on the roster: left out
+let bd = await hub({ op: "board", s: sA });
+assert.equal(bd.wk, wkNow); assert.equal(bd.per, "1st");
+assert.deepEqual(bd.mine.top.map((r) => [r.nm, r.wx, r.n, !!r.me]), [["Ava R.", avaWx, 1, true]]);
+assert.deepEqual(bd.all.top.map((r) => [r.nm, r.per, r.wx]), [["Dan M.", "5th", 400], ["Ava R.", "1st", avaWx]]);
+assert.equal(bd.all.top[1].me, true); assert.equal(bd.all.top[0].me, undefined);
+assert.deepEqual(Object.keys(bd.all.top[0]).sort(), ["n", "nm", "per", "wx"]);
+assert.ok(bd.fb.mul && !bd.fb.ias);   // a set nobody has a score in is left out
+assert.deepEqual(bd.fb.mul.mine.top.map((r) => [r.nm, r.pm, r.n, !!r.me]), [["Ava R.", avaPm, 1, true]]);
+assert.deepEqual(bd.fb.mul.all.top.map((r) => [r.nm, r.per, r.pm, r.n]), [["Dan M.", "5th", 33, 1], ["Ava R.", "1st", avaPm, 2]]);
+assert.deepEqual(Object.keys(bd.fb.mul.all.top[0]).sort(), ["n", "nm", "per", "pm"]);
+await hub({ op: "tArcade", per: "5th", on: false }, teacher);
+bd = await hub({ op: "board", s: sA }); assert.deepEqual(bd.all.top.map((r) => r.nm), ["Ava R."]);
+await hub({ op: "tArcade", per: "5th", on: true }, teacher);
+await fails(hub({ op: "tArcadeAll", on: "x" }, teacher), "invalid-argument");
+await fails(hub({ op: "tArcadeAll", on: false }, null), "permission-denied");
+assert.deepEqual(await hub({ op: "tArcadeAll", on: false }, teacher), { arcAll: false });
+assert.equal((await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).arcAll, false);
+bd = await hub({ op: "board", s: sA }); assert.equal(bd.all, null); assert.equal(bd.mine.top.length, 1);
+await hub({ op: "tArcadeAll", on: true }, teacher);
+await hub({ op: "tArcade", per: "1st", on: false }, teacher);
+assert.deepEqual(await hub({ op: "board", s: sA }), { off: true });
+await hub({ op: "tArcade", per: "1st", on: true }, teacher);
+assert.ok(store.docs.get("hubTeach/" + UID).links["1st"]);
+await fails(hub({ op: "board", s: sOut }), "unauthenticated");
+const xpWk = store.docs.get(profPath).kids["ava-r"].ar.wx, wkR = await hub({ op: "arcade", s: sA, id: "batch10", runs: [run("golf", 9, 9, 9, 9)] });
+assert.equal(store.docs.get(profPath).kids["ava-r"].ar.wx, xpWk + wkR.xp);
+store.docs.delete("teacher/" + UID + "/profiles/5th");
+ok("leaderboards: this week's Arcade XP and Fact Blitz bests, ties share a place, top 10 plus your own place, names and periods only; off periods and the all-classes switch are kept");
+
+import * as A from "../../js/arcadeCore.js";
+assert.equal(A.XP_RIGHT, K.ARCADE.xpRight); assert.equal(A.DAY_CAP, K.ARCADE.dayCap); assert.ok(A.ROUND <= K.ARCADE.perRun);
+const rr = A.rng(11);
+for (let i = 0; i < 300; i++) {
+    const h = A.golfHole(i % A.ROUND, rr), ans = A.golfAnswer(h);
+    assert.ok(A.golfIn(h, ans.rise, ans.run), JSON.stringify(h));
+    assert.ok(A.golfIn(h, ans.rise * 2, ans.run * 2) || ans.run * 2 > 11);
+    assert.ok(!A.golfIn(h, ans.rise + 1, ans.run));
+    const e = A.bridgeEq(i % A.ROUND, rr), x = e.x;
+    assert.ok(A.bridgeTry(e, x).ok, JSON.stringify(e)); assert.ok(!A.bridgeTry(e, x + 1).ok);
+}
+ok("every Slope Golf hole and Balance Bridge equation the Arcade makes has the answer it says");
+
+// ---- Dec 16: Fact Blitz in the Arcade (scored by the server from the log; saved into the same fl record) ----
+import * as F from "../../js/factCore.js";
+for (const [set] of F.SETS) {
+    assert.ok(K.BLITZ_SETS.includes(set), set);
+    for (const f of F.factsOf(set, 12)) { assert.equal(K.factAnswer(f), F.answerOf(f), f); assert.ok(K.factInSet(f, set), set + " " + f); }
+}
+assert.ok(!K.factInSet("1e2", "mul") && !K.factInSet("2x2", "sq") && !K.factInSet("1x1", "mul") && !K.factInSet("3f6", "pct") && !K.factInSet("50f100", "pct"));
+clock += 864e5;
+const fbLog = (facts, ms = 1500, wrong = 0) => facts.map((f, i) => F.logItem(f, i < wrong ? "0" : String(F.answerOf(f)), ms));
+const sqFacts = F.factsOf("sq", 12).slice(1, 13);   // 12 facts, 2² to 13²
+const before = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"].fl || {}));
+const b1 = await hub({ op: "arcade", s: sA, id: "batchfb1", runs: [], blitz: [{ set: "sq", id: "runfb0001", lg: fbLog(sqFacts, 1500, 2) }] });
+assert.equal(b1.xp, 10);   // 10 right × 1 XP
+let avaF = store.docs.get(profPath).kids["ava-r"];
+assert.deepEqual(avaF.fl.sq.h.map((h) => [h.p, h.a, h.c, h.s]), [[10, 0.83, 0, 60]]); assert.equal(avaF.fl.sq.b, 10); assert.equal(avaF.fl.sq.n, 1);
+assert.deepEqual(avaF.fl.mul, before.mul);   // old Fact Blitz scores are kept as they were
+assert.equal(b1.me.fl.sq.b, 10);
+// the same run again (a retry) adds nothing; a forged log is dropped; facts from another set are dropped; too fast is dropped
+await hub({ op: "arcade", s: sA, id: "batchfb2", runs: [], blitz: [{ set: "sq", id: "runfb0001", lg: fbLog(sqFacts) }] });
+assert.equal(store.docs.get(profPath).kids["ava-r"].fl.sq.n, 1);
+const b3 = await hub({ op: "arcade", s: sA, id: "batchfb3", runs: [], blitz: [
+    { set: "sq", id: "runfb0002", lg: fbLog(sqFacts, 9000) },          // 108 s of answers in a 60 s run
+    { set: "sq", id: "runfb0003", lg: fbLog(["2x2", "3x3"]) },        // not squares facts
+    { set: "sq", id: "runfb0004", lg: fbLog(sqFacts, 50) },           // faster than anyone types
+    { set: "zz", id: "runfb0005", lg: fbLog(sqFacts) }] });
+assert.equal(b3.xp, 0); assert.equal(store.docs.get(profPath).kids["ava-r"].fl.sq.n, 1);
+// a better run raises the best; XP still stops at 60 a day across both kinds of game
+const fb40 = []; for (let i = 0; i < 40; i++) fb40.push(sqFacts[i % 12]);
+const b4 = await hub({ op: "arcade", s: sA, id: "batchfb4", runs: [run("golf", 9, 9, 9, 9)], blitz: [{ set: "sq", id: "runfb0006", lg: fbLog(fb40, 1400) }] });
+avaF = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaF.fl.sq.b, 40); assert.equal(avaF.fl.sq.n, 2); assert.equal(b4.xp, 50); assert.equal(avaF.ar.dx, 60);
+await fails(hub({ op: "arcade", s: sA, id: "batchfb5", runs: [], blitz: [] }), "invalid-argument");
+ok("Fact Blitz in the Arcade: every set's facts check the same on the server, runs are scored from their log, saved into the same Fact Blitz record (old scores kept), counted once, forged runs dropped, XP inside the 60 a day");
+
+// Dec 16 second batch: one-step equations, plug in a number, exponent rules, powers of ten
+for (const [f, ans, shown] of [["3q-21", -7, "3x = −21, x"], ["-1q4", -4, "−x = 4, x"], ["5u12", 7, "x + 5 = 12, x"], ["-2u-9", -7, "x − 2 = −9, x"],
+    ["4v-3", -12, "x ÷ 4 = −3, x"], ["3g-4_5", 11, "3x − 4 when x = 5"], ["-1g0_-2", 2, "−x when x = −2"], ["5h-3", 2, "x⁵ · x⁻³ = xⁿ, n"],
+    ["7k2", 5, "x⁷ ÷ x² = xⁿ, n"], ["-2w3", -6, "(x⁻²)³ = xⁿ, n"], ["5t-3", -3, "0.005 = 5 × 10ⁿ, n"], ["32t4", 4, "32,000 = 3.2 × 10ⁿ, n"], ["7t-1", -1, "0.7 = 7 × 10ⁿ, n"]]) {
+    assert.equal(F.answerOf(f), ans, f); assert.equal(K.factAnswer(f), ans, f); assert.equal(F.showFact(f), shown, f);
+}
+assert.equal(F.showFact("3f4"), "3/4 as a %");
+for (const [f, set] of [["3q7", "eq1"], ["1q4", "eq1"], ["3q-60", "eq1"], ["0u4", "eq1"], ["1v4", "eq1"], ["3g4", "fx"], ["7g1_2", "fx"], ["3g1_9", "fx"],
+    ["0h3", "exr"], ["9w2", "exr"], ["10t2", "p10"], ["5t0", "p10"], ["5t9", "p10"], ["3q-21_2", "eq1"], ["5h-3", "eq1"], ["2x3", "eq1"]]) assert.ok(!K.factInSet(f, set), f + " " + set);
+clock += 864e5;
+const exFacts = F.factsOf("exr", 12).filter((f) => F.answerOf(f) < 0).slice(0, 12);   // negative answers, typed with a minus sign
+const b6 = await hub({ op: "arcade", s: sA, id: "batchfb6", runs: [], blitz: [{ set: "exr", id: "runfb0007", lg: fbLog(exFacts, 1500) }, { set: "fx", id: "runfb0008", lg: fbLog(F.factsOf("fx", 12).slice(0, 8), 2000) }] });
+avaF = store.docs.get(profPath).kids["ava-r"];
+assert.equal(avaF.fl.exr.b, 12); assert.equal(avaF.fl.fx.b, 8); assert.equal(b6.xp, 20);
+ok("Fact Blitz second batch: equations, plug in, exponent rules and powers of ten answer and read the same on both sides, stray facts are refused, runs with negative answers save");
+
+// ---- Dec 16: Fact Blitz of the day (picked on Plan the Week) and the Today / All-time leaderboards ----
+assert.equal(K.gradeOf("8th"), 8); assert.equal(K.gradeOf("8th-acc"), 8); assert.equal(K.gradeOf("7th"), 7); assert.equal(K.gradeOf("Math 6"), 6); assert.equal(K.gradeOf("Algebra"), 0); assert.equal(K.gradeOf("Room 214"), 0);
+assert.deepEqual(K.cleanDaily({ set: "sq", goal: "25", tries: 1 }), { set: "sq", goal: 25, tries: 1 });
+assert.deepEqual(K.cleanDaily({ set: "sq", goal: 900, tries: 40 }), { set: "sq", goal: 120, tries: 5 });
+assert.deepEqual(K.cleanDaily({ set: "sq" }), { set: "sq", goal: 0, tries: 0 });
+assert.equal(K.cleanDaily({ set: "zz", goal: 5 }), null);
+clock += 864e5;
+const dToday = K.dayUTC(clock), dPrev = K.dayUTC(clock - 864e5), dFar = K.dayUTC(clock - 3 * 864e5);
+assert.equal(K.localDay(dPrev, clock), dPrev); assert.equal(K.localDay(dFar, clock), dToday); assert.equal(K.localDay("nonsense", clock), dToday);
+const mon = K.mondayOfDay(dToday), wkDays = [0, 1, 2, 3, 4].map((i) => new Date(Date.parse(mon + "T00:00:00Z") + i * 864e5).toISOString().slice(0, 10));
+const ti = wkDays.indexOf(dToday);
+const planDays = wkDays.map((date) => ({ date, school: true }));
+const dayPicks = [{}, {}, {}, {}, {}]; if (ti >= 0) dayPicks[ti] = { fb: { set: "sq", goal: 10, tries: 1 } };
+const planDoc = { id: "wk-test", monday: mon, days: planDays, classes: { "8th": { day: dayPicks }, "7th": { day: [{}, {}, {}, {}, {}] } }, at: 5 };
+store.docs.set("teacher/" + UID + "/plans/wk-test", planDoc);
+store.docs.set("teacher/" + UID + "/plans/wk-old", { id: "wk-old", monday: mon, days: planDays, classes: { "8th": { day: [0, 1, 2, 3, 4].map(() => ({ fb: { set: "mul" } })) } }, at: 1 });   // an older copy of the week: the newest wins
+if (ti >= 0) {   // a weekday
+    assert.deepEqual(K.dailyFrom(planDoc, "8th", dToday), { set: "sq", goal: 10, tries: 1 });
+    assert.equal(K.dailyFrom(planDoc, "7th", dToday), null);
+    assert.equal(K.dailyFrom(Object.assign({}, planDoc, { days: planDays.map((d, i) => (i === ti ? { date: d.date, school: false } : d)) }), "8th", dToday), null);   // a day off
+    let bd2 = await hub({ op: "board", s: sA, date: dToday });
+    assert.deepEqual([bd2.daily.set, bd2.daily.goal, bd2.daily.tries, bd2.daily.n, bd2.daily.date], ["sq", 10, 1, 0, dToday]);
+    assert.equal(bd2.daily.board.mine.count, 0);
+    // a run of the day counts once (1 try), the next one still saves as practice but not on today's board
+    const sq12 = F.factsOf("sq", 12).slice(1, 13);
+    const reads0 = store.reads.n;
+    const d1 = await hub({ op: "arcade", s: sA, id: "batchdy1", date: dToday, runs: [], blitz: [{ set: "sq", id: "rundy0001", dy: 1, lg: fbLog(sq12, 1500, 1) }] });
+    assert.ok(d1.ok); let avaD = store.docs.get(profPath).kids["ava-r"];
+    assert.deepEqual(avaD.fd, { d: dToday, s: "sq", n: 1, b: 11 });
+    await hub({ op: "arcade", s: sA, id: "batchdy2", date: dToday, runs: [], blitz: [{ set: "sq", id: "rundy0002", dy: 1, lg: fbLog(sq12, 1400) }] });
+    avaD = store.docs.get(profPath).kids["ava-r"];
+    assert.deepEqual(avaD.fd, { d: dToday, s: "sq", n: 1, b: 11 }); assert.equal(avaD.fl.sq.b, 40);   // practice still raises their all-time best
+    assert.ok(store.reads.n - reads0 <= 8, "the week's plan is read once and kept a minute");
+    // a run not from today's card, or of another set, never counts for the day
+    await hub({ op: "arcade", s: sA, id: "batchdy3", date: dToday, runs: [], blitz: [{ set: "mul", id: "rundy0003", dy: 1, lg: fbLog(F.factsOf("mul", 12).slice(0, 5), 1500) }] });
+    assert.deepEqual(store.docs.get(profPath).kids["ava-r"].fd, { d: dToday, s: "sq", n: 1, b: 11 });
+    assert.equal(K.slimKid(store.docs.get(profPath).kids["ava-r"]).fd.b, 11);
+    // the 5th period (7th grade) has a player too: today's board, all-time XP and the grade boards
+    store.docs.set("teacher/" + UID + "/profiles/5th", { v: 1, per: "5th", kids: {
+        "dan-m": { nm: "Dan M.", xp: 900, fd: { d: dToday, s: "sq", n: 1, b: 30 } },
+        "eve-h": { nm: "Eve H.", xp: 20, fd: { d: dPrev, s: "sq", n: 1, b: 50 } } } });   // yesterday's run: not on today's board
+    clock += 31e3;   // the boards keep each period's scores 30 seconds
+    bd2 = await hub({ op: "board", s: sA, date: dToday });
+    assert.deepEqual([bd2.daily.n, bd2.daily.b], [1, 11]);
+    assert.deepEqual(bd2.daily.board.mine.top.map((r) => [r.nm, r.pm, !!r.me]), [["Ava R.", 11, true]]);
+    assert.deepEqual(bd2.daily.board.all.top.map((r) => [r.nm, r.per, r.pm]), [["Dan M.", "5th", 30], ["Ava R.", "1st", 11]]);
+    assert.deepEqual(bd2.grades, [7, 8]); assert.equal(bd2.myGrade, 8);
+    assert.deepEqual(bd2.xp.gr[7].top.map((r) => r.nm), ["Dan M.", "Eve H."]); assert.deepEqual(bd2.xp.gr[8].top.map((r) => r.nm), ["Cara D.", "Ava R."]);
+    assert.deepEqual(bd2.xp.all.top.map((r) => [r.nm, r.per, r.xp]).slice(0, 2), [["Cara D.", "1st", 999], ["Dan M.", "5th", 900]]);
+    assert.ok(bd2.fbAll.sq.gr[8].top.length && bd2.mine && bd2.all && bd2.fb);   // the older fields stay for pages not yet refreshed
+    // all classes off: no all-classes or grade boards
+    await hub({ op: "tArcadeAll", on: false }, teacher);
+    bd2 = await hub({ op: "board", s: sA, date: dToday }); assert.equal(bd2.daily.board.all, null); assert.deepEqual(bd2.grades, []); assert.equal(bd2.xp.gr, undefined);
+    await hub({ op: "tArcadeAll", on: true }, teacher);
+    store.docs.delete("teacher/" + UID + "/profiles/5th");
+}
+// no plan that week: no day's pick, the boards still work
+store.docs.delete("teacher/" + UID + "/plans/wk-test"); store.docs.delete("teacher/" + UID + "/plans/wk-old");
+clock += 7 * 864e5;
+const bd3 = await hub({ op: "board", s: sA, date: K.dayUTC(clock) });
+assert.equal(bd3.daily, null); assert.ok(bd3.xp.mine.top.length);
+ok("Fact Blitz of the day: read from the week's plan by its Monday (newest copy), counted on the student's own day, only the tries the teacher allows count, practice still raises bests; Today and All-time boards with all classes and each grade");
+
+/* ---------- 42: the class boss (phase 2) ---------- */
+{
+    const BC = await import("../../js/bossCore.js");
+    // the board's copy of the rules is the same as the server's
+    const wks = ["2026-12-07", "2026-12-14", "2026-12-21", "2027-01-04"];
+    const docs = [null, undefined, {}, { w: "bad" },
+        { w: "2026-12-14", lv: 1, max: 1000, dmg: 300, down: 0, feed: [["Ava R.", 5, 9]], kd: {}, healed: 0 },
+        { w: "2026-12-14", lv: 2, max: 1000, dmg: 1000, down: 77, feed: [], kd: {}, healed: 0 },
+        { w: "2026-12-07", lv: 1, max: 1000, dmg: 900, down: 0, feed: [], kd: {}, healed: 0 },
+        { w: "2026-12-07", lv: 3, max: 500, dmg: 100, down: 0, feed: [["x", 1, 1]], kd: { a: ["2026-12-08", 4] }, healed: 0 }];
+    for (const d of docs) for (const w of wks) for (const hp of [0, 1000, 2500]) assert.deepEqual(BC.bossNow(d, hp, w), K.bossNow(d, hp, w), JSON.stringify([d, w, hp]));
+    for (const cfg of [null, {}, { hp: { "1st": 1000 } }, { hp: { "1st": 10 } }, { hp: { "1st": 1e9 } }, { hp: { "1st": "abc" } }]) assert.equal(BC.bossHpFor(cfg, "1st"), K.bossHpFor(cfg, "1st"));
+    ["2026-12-14", "2026-12-16", "2026-12-20", "2027-01-01"].forEach((d) => assert.equal(BC.weekOf(d), K.weekOf(d)));
+    // a new boss, hits, the daily cap per student, going down
+    let r = K.bossHit(null, 300, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 100, 10);
+    assert.deepEqual([r.hit, r.boss.dmg, r.boss.lv, r.boss.feed.length], [100, 100, 1, 1]);
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 50, 11);
+    assert.equal(r.hit, 20, "120 hits a student a day at most");
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 5, 12); assert.equal(r.hit, 0);
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Ava R.", "ava-r", 5, 13); assert.equal(r.hit, 5, "a new day, new hits");
+    assert.deepEqual(Object.keys(r.boss.kd), ["ava-r"]); assert.equal(r.boss.kd["ava-r"][0], "2026-12-15");
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Ben L.", "ben-l", 999, 14); assert.equal(r.hit, 120);
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Cara D.", "cara-d", 999, 15);
+    assert.deepEqual([r.hit, r.boss.dmg, r.boss.down], [55, 300, 15], "the last hit only takes what is left, and it goes down");
+    assert.equal(K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Dan M.", "dan-m", 3, 16).hit, 0, "a beaten boss takes no more hits");
+    assert.equal(BC.phaseOf(r.boss), "down");
+    // beaten: next Monday, the next boss at full HP; not beaten: heals a fifth and comes back
+    const nx = K.bossNow(r.boss, 300, "2026-12-21"); assert.deepEqual([nx.lv, nx.dmg, nx.down, nx.feed.length], [2, 0, 0, 0]);
+    assert.equal(BC.bossOf(2).name, BC.BOSSES[1].name);
+    const stood = K.bossNow({ w: "2026-12-14", lv: 1, max: 1000, dmg: 700, down: 0, feed: [], kd: {} }, 1000, "2026-12-21");
+    assert.deepEqual([stood.lv, stood.dmg, stood.healed], [1, 500, 200]);
+    assert.deepEqual([BC.phaseOf({ max: 100, dmg: 40 }), BC.phaseOf({ max: 100, dmg: 50 }), BC.phaseOf({ max: 100, dmg: 85 })], ["fresh", "angry", "last"]);
+    assert.deepEqual(["2026-12-14", "2026-12-18", "2026-12-19"].map((d) => BC.daysLeft("2026-12-14", d)), [5, 1, 0]);
+    assert.equal(BC.suggestHp(28), 2800);
+    // through the server: no HP set, no boss doc; HP set, a Fact Blitz save hits it (one extra write)
+    const bossPath = "teacher/" + UID + "/boss/" + K.perKey("1st"), cfgPath = "teacher/" + UID + "/settings/boss";
+    store.docs.delete(bossPath); store.docs.delete(cfgPath);
+    const mulF = F.factsOf("mul", 12).slice(0, 10);
+    let sv = await hub({ op: "arcade", s: sA, id: "batchbs1", runs: [], blitz: [{ set: "mul", id: "runbs0001", lg: fbLog(mulF, 1500, 3) }] });
+    assert.equal(sv.boss, 0); assert.equal(store.docs.get(bossPath), undefined);
+    store.docs.set(cfgPath, { hp: { "1st": 500 } }); clock += 61e3;   // the HP is kept a minute on the server
+    sv = await hub({ op: "arcade", s: sA, id: "batchbs2", runs: [], blitz: [{ set: "mul", id: "runbs0002", lg: fbLog(mulF, 1500, 2) }] });
+    assert.equal(sv.boss, 8);
+    let bd = store.docs.get(bossPath);
+    assert.deepEqual([bd.max, bd.dmg, bd.lv, bd.feed.map((f) => [f[0], f[1]])], [500, 8, 1, [["Ava R.", 8]]]);
+    assert.equal(bd.w, K.weekOf(K.dayUTC(clock)));
+    // the same save sent again counts once
+    sv = await hub({ op: "arcade", s: sA, id: "batchbs2", runs: [], blitz: [{ set: "mul", id: "runbs0002", lg: fbLog(mulF, 1500, 2) }] });
+    assert.equal(sv.boss, 0); assert.equal(store.docs.get(bossPath).dmg, 8);
+    // a run with no right answers writes nothing to the boss
+    const w0 = store.writes ? store.writes.n : 0;
+    sv = await hub({ op: "arcade", s: sA, id: "batchbs3", runs: [], blitz: [{ set: "mul", id: "runbs0003", lg: fbLog(mulF.slice(0, 3), 1500, 3) }] });
+    assert.equal(sv.boss, 0); assert.equal(store.docs.get(bossPath).dmg, 8);
+    if (store.writes) assert.ok(store.writes.n - w0 <= 1);
+    // another period's boss is its own
+    assert.equal(store.docs.get("teacher/" + UID + "/boss/2nd"), undefined);
+    store.docs.delete(bossPath); store.docs.delete(cfgPath);
+}
+ok("class boss: the board's rules match the server's; right Fact Blitz answers hit this period's boss when the teacher set its HP, 120 a student a day, the last hit takes what is left, beaten bosses come back stronger, standing ones heal a fifth; a resent save counts once");
+
+/* ---------- 43: tokens and the Store (phase 3) ---------- */
+{
+    const SC = await import("../../js/storeCore.js");
+    assert.deepEqual(SC.ITEMS.map((x) => [x[0], x[1], x[2]]), K.STORE, "js/storeCore.js ITEMS has the same ids, kinds and prices as the server");
+    assert.deepEqual(SC.GIVE_WHY, K.GIVE_WHY); assert.deepEqual(SC.TOKENS, { welcome: K.TOKENS.welcome, boss: K.TOKENS.boss, pb: K.TOKENS.pb, pbDay: K.TOKENS.pbDay, good: K.TOKENS.good, up: K.TOKENS.up, giveMax: K.TOKENS.giveMax });
+    const D = 864e5, t0 = T + 100 * D;
+    // welcome once; scores from before they started never count, so nobody starts with a pile
+    let r = K.tkClaim(null, [{ code: "q1", t: "Quiz 1", g: 0.95, sub: t0 - D }], [], t0);
+    assert.deepEqual(r.got, [[10, "welcome", ""]]); assert.equal(K.tkSlim(r.tk).n, 10);
+    assert.equal(K.tkClaim(r.tk, [{ code: "q1", t: "Quiz 1", g: 0.95, sub: t0 - D }], [], t0 + 1).got.length, 0, "nothing new, nothing to save");
+    // B or above, and improvement on their last score (a low score that goes up still earns)
+    const items = [{ code: "q1", t: "Quiz 1", g: 0.95, sub: t0 - D }, { code: "q2", t: "Quiz 2", g: 0.55, sub: t0 + D }, { code: "q3", t: "Quiz 3", g: 0.62, sub: t0 + 2 * D }, { code: "q4", t: "Quiz 4", g: 0.81, sub: t0 + 3 * D }, { code: "p1", t: "Practice", pct: 1 }];
+    r = K.tkClaim(r.tk, items, [], t0 + 4 * D);
+    assert.deepEqual(r.got.map((g) => g[1] + ":" + g[2]), ["up:Quiz 3", "good:Quiz 4", "up:Quiz 4"]);
+    assert.equal(K.tkSlim(r.tk).n, 25);
+    assert.equal(K.tkClaim(r.tk, items, [], t0 + 5 * D).got.length, 0, "each assignment counts once");
+    // the class boss: the same for everyone in the period, each win once, not wins from long before they started
+    r = K.tkClaim(r.tk, [], [["2026-01-05", T], ["2026-12-14", t0 + 2 * D]], t0 + 5 * D);
+    assert.deepEqual(r.got, [[10, "boss", ""]]);
+    assert.equal(K.tkClaim(r.tk, [], [["2026-12-14", t0 + 2 * D]], t0 + 6 * D).got.length, 0);
+    // personal bests: only beating a best they had, 3 a day
+    const was = { ar: { d: "2026-12-14", dx: 0, g: { golf: { b: 4, hi: 4, n: 2, r: 9 } } }, fl: { mul: { b: 30, n: 2, h: [] }, add: { b: 0, n: 0, h: [] } } };
+    const now2 = { ar: { d: "2026-12-14", dx: 0, g: { golf: { b: 5, hi: 5, n: 3, r: 14 }, bridge: { b: 3, hi: 3, n: 1, r: 3 } } }, fl: { mul: { b: 34, n: 3, h: [] }, add: { b: 20, n: 1, h: [] }, sq: { b: 9 } } };
+    assert.equal(K.pbCount(was, now2), 2, "golf and mul beat a best; a first play is not a best yet");
+    let p = K.tkPb(r.tk, 2, "2026-12-17", t0 + 6 * D); assert.deepEqual(p.got, [[4, "pb", "2"]]);
+    p = K.tkPb(p.tk, 5, "2026-12-17", t0 + 6 * D); assert.deepEqual(p.got, [[2, "pb", ""]], "3 a day");
+    assert.equal(K.tkPb(p.tk, 1, "2026-12-17", t0).got.length, 0);
+    assert.equal(K.tkPb(p.tk, 1, "2026-12-18", t0).got.length, 1, "a new day");
+    assert.equal(K.tkPb(null, 3, "2026-12-18", t0).got.length, 0, "no tokens before they open the hub");
+    // buying and wearing: looks only, enough tokens, once
+    let k = p.tk; const bal = K.tkSlim(k).n;
+    assert.equal(K.tkBuy(k, "nope").bad, "item"); assert.equal(K.tkBuy(k, "pe-dragon").bad, "short");
+    let b = K.tkBuy(k, "ti-ninja"); assert.ok(b.tk); assert.equal(K.tkSlim(b.tk).n, bal - 15); assert.equal(b.tk.on.ti, "ti-ninja");
+    assert.equal(K.tkBuy(b.tk, "ti-ninja").bad, "owned");
+    assert.equal(K.tkWear(b.tk, "au", "ti-ninja").bad, "item"); assert.equal(K.tkWear(b.tk, "ti", "ti-boss").bad, "item", "not owned");
+    assert.equal(K.tkWear(b.tk, "ti", null).tk.on.ti, undefined);
+    // nothing odd gets in
+    const junk = K.cleanTk({ e: -5, s: "x", own: ["ti-ninja", "ti-ninja", "evil", 4], on: { ti: "ti-star", au: "ti-ninja", zz: 1 }, h: [[1, 2, "hack", "x"], [1, 5, "give", "<b>"]], cr: ["a b", "ok"], pb: ["x", 9], lg: 9 });
+    assert.deepEqual([junk.e, junk.s, junk.own, junk.on, junk.h.length, junk.cr, junk.pb, junk.lg], [0, 0, ["ti-ninja"], {}, 1, ["ok"], ["", 0], undefined]);
+    assert.equal(K.tkGive(null, 99, "Anything I type", t0).got[0][0], K.TOKENS.giveMax); assert.equal(K.tkGive(null, 3, "Anything I type", t0).got[0][2], "Bonus");
+    // a beaten boss keeps its week after the next one starts
+    let bh = K.bossHit(null, 200, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 120, 50);
+    bh = K.bossHit(bh.boss, 200, "2026-12-14", "2026-12-14", "Ben L.", "ben-l", 120, 51);
+    assert.deepEqual(bh.boss.won, [["2026-12-14", 51]]);
+    bh = K.bossHit(bh.boss, 200, "2026-12-21", "2026-12-21", "Ava R.", "ava-r", 3, 60);
+    assert.deepEqual([bh.boss.won, bh.boss.lv, bh.boss.dmg], [[["2026-12-14", 51]], 2, 3]);
+
+    // through the server: the welcome on opening the hub (one save), nothing saved on the next open
+    const kidDoc = () => store.docs.get("hubKids/" + K.kidDocId(UID, "1st", "Ava R."));
+    const before = kidDoc(); delete before.tk;
+    let w = await hub({ op: "work", s: sA });
+    assert.equal(w.tk.n, 10); assert.deepEqual(w.tk.got.map((g) => g[1]), ["welcome"]);
+    const w0 = store.writes ? store.writes.n : 0;
+    w = await hub({ op: "work", s: sA }); assert.equal(w.tk.got.length, 0); assert.equal(w.tk.n, 10);
+    if (store.writes) assert.equal(store.writes.n - w0, 0, "no new tokens: no save");
+    // the teacher gives tokens: fixed reasons, roster names only, 1 to 25
+    await fails(hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 5 }, null), "permission-denied");
+    await fails(hub({ op: "tGive", per: "1st", nms: ["Ava R."], n: 0 }, teacher), "invalid-argument");
+    await fails(hub({ op: "tGive", per: "1st", nms: ["Nobody Here"], n: 5 }, teacher), "invalid-argument");
+    const g = await hub({ op: "tGive", per: "1st", nms: ["Ava R.", "Ava R.", "Nobody Here"], n: 5, why: "Helping others" }, teacher);
+    assert.deepEqual([g.given, g.n], [1, 5]);
+    w = await hub({ op: "work", s: sA }); assert.equal(w.tk.n, 15); assert.deepEqual(w.tk.h[0].slice(1), [5, "give", "Helping others"]);
+    const kids = await hub({ op: "tKids", per: "1st" }, teacher); assert.equal(kids.kids.find((x) => x.nm === "Ava R.").tk, 15);
+    // buy and wear
+    let bu = await hub({ op: "buy", s: sA, id: "pe-dragon" }); assert.equal(bu.bad, "short"); assert.equal(bu.tk.n, 15);
+    bu = await hub({ op: "buy", s: sA, id: "ti-ninja" }); assert.ok(bu.ok); assert.deepEqual([bu.tk.n, bu.tk.on.ti], [0, "ti-ninja"]);
+    let we = await hub({ op: "wear", s: sA, kind: "ti", id: null }); assert.equal(we.tk.on.ti, undefined);
+    we = await hub({ op: "wear", s: sA, kind: "ti", id: "ti-ninja" }); assert.equal(we.tk.on.ti, "ti-ninja");
+    // a code reset keeps their tokens
+    await hub({ op: "tReset", per: "1st", nm: "Ava R." }, teacher);
+    assert.deepEqual(K.tkSlim(kidDoc().tk).own, ["ti-ninja"]);
+}
+ok("tokens: a welcome, B or above and improvement (each assignment once, nothing from before they started), the class boss win for everyone, personal bests 3 a day, the teacher's give button (fixed reasons, roster names), buying and wearing looks; saved only when something new came in; a code reset keeps them");
+
+/* ---------- Start together (Dec 17): the class game lobby ---------- */
+{
+    const B = await import("../../js/togetherCore.js");
+    assert.deepEqual(B.TG, K.TG); assert.deepEqual(B.BLITZ_SETS, K.BLITZ_SETS);
+    const t0 = clock, docs = [null, {}, { o: t0, set: "mul" }, { o: t0, set: "nope" }, { o: t0, set: "mul", at: t0 + 10e3, in: ["Ava R.", 4] }, { o: t0 - K.TG.life - 1, set: "mul" }];
+    for (const d of docs) for (const dt of [-61e3, 0, 5e3, 11e3, 65e3, 75e3, 95e3, K.TG.life + 2e3]) assert.deepEqual(B.tgState(d, t0 + dt), K.tgState(d, t0 + dt));
+    ok("the board's copy of the class game rules (js/togetherCore.js) is the same as the server's");
+
+    const lob = { o: t0, set: "mul", at: 0, in: [] };
+    assert.deepEqual([K.tgState(null, t0).st, K.tgState(lob, t0).st, K.tgState(Object.assign({}, lob, { at: t0 + 10e3 }), t0 + 5e3).st], ["none", "lobby", "count"]);
+    const run = Object.assign({}, lob, { at: t0 + 10e3 });
+    assert.deepEqual([K.tgState(run, t0 + 20e3).st, K.tgState(run, t0 + 80e3).st, K.tgState(run, t0 + 101e3).st], ["run", "done", "none"]);
+    assert.equal(K.tgState(lob, t0 + K.TG.life + 1).st, "none");   // an open lobby closes itself after 20 minutes
+    assert.equal(K.tgState(Object.assign({}, lob, { set: "<b>" }), t0).st, "none");
+    const j1 = K.tgJoin(lob, "Ava R.", t0); assert.deepEqual(j1.in, ["Ava R."]);
+    assert.equal(K.tgJoin(j1, "Ava R.", t0), null);                    // once each
+    assert.equal(K.tgJoin(run, "Ben L.", t0 + 20e3), null);            // not after the start
+    assert.equal(K.tgJoin(lob, "x".repeat(31), t0), null);   // names come from the signed-in session (the roster), never typed
+    assert.equal(K.tgJoin({ o: t0, set: "mul", in: Array.from({ length: K.TG.max }, (_, i) => "Kid " + i + ".") }, "Ava R.", t0), null);
+    ok("class game: lobby, countdown, run, then closed; it closes itself after 20 minutes; each name joins once, only before the run starts, 60 at most");
+
+    // through the server: nothing open, then the teacher's board opens it (Ava signs in again: her code was reset above)
+    const sA = (await hub({ op: "enter", k: L1st, nm: "Ava R.", code: "2580", again: "2580" })).s;
+    const go = "teacher/" + UID + "/settings/go-" + K.perKey("1st");
+    let g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.equal(g.st, "none"); assert.equal(g.now, clock);
+    await fails(hub({ op: "game", k: "nope" }), "invalid-argument");
+    g = await hub({ op: "join", s: sA }); assert.equal(g.st, "none");
+    assert.equal(store.docs.get(go), undefined, "joining nothing writes nothing");
+    store.docs.set(go, { o: clock, set: "mul", at: 0, in: [] });
+    clock += 3e3;   // past the 2-second cache
+    g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.deepEqual([g.st, g.set, g.n, g.in], ["lobby", "mul", 0, false]);
+    g = await hub({ op: "join", s: sA }); assert.deepEqual([g.st, g.n, g.in], ["lobby", 1, true]);
+    g = await hub({ op: "join", s: sA }); assert.equal(g.n, 1);
+    assert.deepEqual(store.docs.get(go).in, ["Ava R."]);
+    g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.deepEqual([g.n, g.in], [1, true]);   // a join clears the cache
+    // the teacher presses Start (a merge of at only): their name stays; a check is cached, so a full lobby reads little
+    store.docs.set(go, Object.assign({}, store.docs.get(go), { at: clock + K.TG.lead }));
+    clock += 3e3;
+    g = await hub({ op: "game", k: L1st, nm: "Ava R." }); assert.deepEqual([g.st, g.at, g.in], ["count", store.docs.get(go).at, true]);
+    clock += 15e3; g = await hub({ op: "game", k: L1st }); assert.equal(g.st, "run");
+    g = await hub({ op: "join", s: sA }); assert.equal(g.st, "run");
+    store.docs.delete(go); clock += 3e3;
+}
+ok("class game through the server: the check reads by the link with no session and is cached; Join adds the name once and only to an open game; the teacher's Start keeps the names");
+
 console.log("1.." + n);

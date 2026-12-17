@@ -27,7 +27,7 @@ PK.mark();
 if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=47";
+import * as C from "./assignCore.js?v=50";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=4";
@@ -70,7 +70,7 @@ const ST = {
     fb: null,                   // feedback on the open problem: { kind: "right"|"again"|"out"|"stuck", hint, i }
     shownAt: 0, ex: false, q: 0, saved: "", passOk: false,
 };
-let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, unsubX = null, unsubAc = null, box = null;
+let unsubA = null, unsubMe = null, unsubR = null, unsubF = null, unsubX = null, unsubAc = null, unsubK = null, box = null;
 /* Dec 5 (spec 3.5): a work pad under every problem. Each problem's work is saved to asg/{code}/w/{guest} so the teacher
    can replay it; the teacher's notes come back in asg/{code}/f/{guest}. */
 const pad = createStudentPad({ grow: true, change: () => padChanged() }), WK = new Map();   // WK: this visit's work per problem, so a test question keeps its work
@@ -80,7 +80,7 @@ const IT = new Map(), sentN = new Map();   // Dec 11: IT the math tools per prob
 function padFor(key) {
     if (padKey === key) return;
     if (padKey) { const ops = pad.work(); if (ops.length) WK.set(padKey, ops); IT.set(padKey, pad.items());
-        if (ops.length > (sentN.get(padKey) || 0) && ST.A && ST.A.status === "open" && !(ST.me && ST.me.done && C.isTest(ST.A.type))) saveWork(padKey); }   // Dec 15: the question she leaves takes its unsaved work with it (no more saves every pause)
+        if (ops.length > (sentN.get(padKey) || 0) && ST.A && ST.A.status === "open" && !(ST.me && ST.me.done && C.isTest(ST.A.type))) { if (batchWork()) queueWork(padKey); else saveWork(padKey); } }   // Dec 15: the question she leaves takes its unsaved work with it (no more saves every pause)
     padKey = key; const ops = WK.get(key);
     pad.setPaper((ST.A && ST.A.opts && ST.A.opts.pap) || "grid", true);   // Dec 16: the teacher's starting paper (the student can pick another)
     if (ops) pad.load(ops, W.strokesAt(ops)); else pad.clear();
@@ -91,13 +91,38 @@ function padFor(key) {
 function padBox(prompt) {
     const host = el("div", "wbpaper ppaper dpad"); host.append(el("p", "ptag", prompt || "Show your thinking")); pad.mount(host); return host;
 }
-/** Save one problem's work (merge, so other problems' work stays). Quiet on failure: the answer is what counts. */
-function saveWork(key) {
-    const ops = key === padKey ? pad.work() : WK.get(key) || []; if (!ops.length || !ST.me || !ST.code) return;
-    WK.set(key, ops); const enc = W.encode(ops), n = W.size(enc);
-    let total = n; wSize.forEach((v, k) => { if (k !== key) total += v; }); if (total > W.MAX_DOC) return; wSize.set(key, n);
-    sentN.set(key, ops.length);
-    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at: Date.now(), w: { [key]: { o: enc.o, at: Date.now(), cut: enc.cut } } }, { merge: true }).catch(() => { if (sentN.get(key) === ops.length) sentN.delete(key); });
+/** Save problems' work (merge, so other problems' work stays). keys: one key or a list; a list goes up in ONE save
+    (it is all one document). Quiet on failure: the answer is what counts. */
+function saveWork(keys) {
+    if (!ST.me || !ST.code) return;
+    const w = {}, went = [], at = Date.now();
+    [].concat(keys).forEach((key) => {
+        if (!key || w[key]) return;
+        const ops = key === padKey ? pad.work() : WK.get(key) || []; if (!ops.length) return;
+        WK.set(key, ops); const enc = W.encode(ops), n = W.size(enc);
+        let total = n; wSize.forEach((v, k) => { if (k !== key) total += v; }); if (total > W.MAX_DOC) return; wSize.set(key, n);
+        sentN.set(key, ops.length); went.push([key, ops.length]);
+        w[key] = { o: enc.o, at, cut: enc.cut };
+    });
+    if (!went.length) return;
+    setDoc(doc(db, "asg", ST.code, "w", ST.uid), { per: ST.me.per, ni: ST.me.ni, at, w }, { merge: true }).catch(() => { went.forEach(([key, n]) => { if (sentN.get(key) === n) sentN.delete(key); }); });
+}
+/* Dec 16 (Eddie: 6,800 saves by 8:41 AM on exam day 2): on a quiz or test her board work went up once per question
+   (with the answer, or when she moved on), so a 26-question exam cost about 26 work saves per student on top of her 26
+   answer saves. Her work is one document, so it now waits and goes up together: at most once every 3 minutes, and at
+   once when she turns it in, time runs out, the page goes to the background or closes, or she opens another
+   assignment. Answers still save right away (they are the grade). This Chromebook keeps every stroke as she draws
+   (drKeep), so a reload loses nothing. Practice and corrections are unchanged. */
+const TEST_GAP = 180000, wDue = new Set();
+let wT = 0;
+const batchWork = () => !!(ST.A && C.isTest(ST.A.type) && !PK.on);
+function queueWork(key) { if (!key) return; wDue.add(key); if (!wT) wT = setTimeout(flushWork, TEST_GAP); }
+/** Every problem waiting (and the open one, if it has more than was saved) in one save. */
+function flushWork() {
+    clearTimeout(wT); wT = 0;
+    if (padKey && pad.work().length > (sentN.get(padKey) || 0)) wDue.add(padKey);
+    const keys = [...wDue].filter((k) => ((k === padKey ? pad.work() : WK.get(k) || []).length > (sentN.get(k) || 0))); wDue.clear();
+    if (keys.length) saveWork(keys);
 }
 
 /* ---------- Dec 11 (Eddie: a student's corrections lost her progress each time she left and came back) ----------
@@ -165,14 +190,15 @@ function resume() {
 const WORK_GAP = 60000;
 function padChanged() {
     clearTimeout(drT); drT = setTimeout(drKeep, 400);
-    if (ST.A && ST.A.type === "fix") { clearTimeout(svT); svT = setTimeout(sendWork, 4000); } else if (!svT) svT = setTimeout(sendWork, WORK_GAP);
+    if (ST.A && ST.A.type === "fix") { clearTimeout(svT); svT = setTimeout(sendWork, 4000); } else if (!svT) svT = setTimeout(sendWork, batchWork() ? TEST_GAP : WORK_GAP);
 }
 function boxChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); }
 /** The open problem's board work to her saved work, if there's more than what's saved. */
 function sendWork() {
     clearTimeout(svT); svT = 0;
-    if (!padKey || !ST.me || !ST.A || ST.A.status !== "open" || (ST.me.done && C.isTest(ST.A.type))) return;
-    if (pad.work().length > (sentN.get(padKey) || 0)) saveWork(padKey);
+    if (!ST.me || !ST.A || ST.A.status !== "open" || (ST.me.done && C.isTest(ST.A.type))) { wDue.clear(); clearTimeout(wT); wT = 0; return; }
+    if (batchWork()) { flushWork(); return; }   // Dec 16: a quiz or test sends everything waiting, in one save
+    if (padKey && pad.work().length > (sentN.get(padKey) || 0)) saveWork(padKey);
 }
 /** Dec 11: board work she did on another Chromebook and hasn't checked yet, onto this one's problems. Work she drew here
     is never replaced (CY.takeWork); the open problem's board is redrawn only if it is still blank here. */
@@ -339,13 +365,14 @@ const mineRef = () => doc(db, "asg", ST.code, "p", ST.uid);
    already started (its own entry) goes straight back in. typed: the code was typed here (or on the game page). */
 let typedCode = "";
 async function open(code, typed) {
+    if (ST.code && ST.code !== code) sendWork();   // Dec 16: work waiting on the last assignment goes before this page moves on
     ST.err = ""; ST.busy = true; draw();
     if (typed) typedCode = code;
     try { ST.uid = await signInSoon(); }
     catch (e) { ST.busy = false; ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
-    [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
+    [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
     ST.acc = null; ST.accKey = ""; ST.meIn = false; ST.cy = ST.cyRaw = null; clockReset();
-    ST.code = code; ST.A = null; ST.me = null; ST.res = null;
+    ST.code = code; ST.A = null; ST.me = null; ST.res = null; ST.resR = ST.resK = null; ST.rIn = ST.kIn = false; ST.kKey = "";
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
     ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.repick = false;
@@ -373,14 +400,14 @@ async function open(code, typed) {
         if (PK.on && !ST.me) peekMe();   // Dec 16 (Eddie): Student view opens straight into the work, no code and no name
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; ST.cyRaw = f.exists() ? f.data().cy || null : null; ST.cy = cyOf(ST.cyRaw); carryWork(); draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
-        if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.res = r.exists() ? r.data() : null; draw(); }, () => {});
+        if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.resR = r.exists() ? r.data() : null; ST.rIn = true; resPick(); watchFixKey(); draw(); }, () => {});
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
     }, async () => { await ready; if (tok !== openTok) return; ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     await ready; if (tok !== openTok || !unsubA) return;   // a newer code, or this one was not found (stop() ran)
     unsubMe = onSnapshot(mineRef(), (s) => {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
         const d = s.data(), had = !!ST.me;
-        ST.me = Object.assign({ lg: [], ans: {} }, d); ST.meIn = true; watchAcc();
+        ST.me = Object.assign({ lg: [], ans: {} }, d); ST.meIn = true; watchAcc(); watchFixKey();
         if (!ST.cy && ST.cyRaw) { ST.cy = cyOf(ST.cyRaw); if (ST.cy) carryWork(); }
         if (!had) { ST.per = d.per; if (ST.step === "name" || ST.step === "code" || ST.step === "type") ST.step = "home"; ST.passOk = startedHere(ST.me); draw(); }
         else if (!ST.passOk && startedHere(ST.me)) { ST.passOk = true; draw(); }   // the saved copy came in after a stale one
@@ -391,7 +418,7 @@ function mustType() { return !PK.on && !!ST.A && C.isTest(ST.A.type) && ST.A.sta
 /** Dec 11: the passcode counts as given only once the student has answered (or turned in). Picking a name saves the
     entry before the passcode, so a reload used to skip the passcode. */
 function startedHere(m) { return !!m && (!!m.done || Object.keys(m.ans || {}).length > 0 || (m.lg || []).length > 0); }
-function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = unsubAc = null; ST.accKey = ""; }
+function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.accKey = ""; ST.kKey = ""; }
 
 /** Write this student's entry (small: who they are plus their attempts).
     Dec 10 (test audit #8): an answer that changed goes up with the server's own time on it (st), so late credit doesn't
@@ -412,7 +439,7 @@ function save(k, full) {
     return setDoc(mineRef(), data, full ? {} : { merge: true }).then(() => { ST.saved = "saved"; drawSaved();
         // Dec 11: the entry is on the server now (its own snapshot doesn't fire again for a write made here), so this
         // Chromebook can read its accommodations and start the clock
-        if (!ST.meIn && ST.me === m) { ST.meIn = true; watchAcc(); if (ST.A && C.isTest(ST.A.type) && limMs()) startClock(); }
+        if (!ST.meIn && ST.me === m) { ST.meIn = true; watchAcc(); watchFixKey(); if (ST.A && C.isTest(ST.A.type) && limMs()) startClock(); }
     }, (e) => {
         send.forEach((q) => dirty.add(q));   // sent again with the next save
         ST.saved = "fail"; ST.err = /permission/.test((e && e.code) || "") ? (ST.A && ST.A.status !== "open" ? "This assignment is closed, so new answers can't be saved." : "Your answer couldn't be saved. Tell your teacher.") : "Not saved yet: check the Wi-Fi. Keep going; it will try again.";
@@ -513,7 +540,7 @@ function drawInto(m) {
     if (L && L.st === "wait") return m.append(liveCard("Wait for your teacher", "Your teacher will start in a moment. Keep this page open."));
     if (L && L.st === "end") return m.append(liveCard("Class is over", "Your teacher ended this session. Your answers are saved."));
     if (L && (L.st === "pause" || L.fz)) setTimeout(() => liveCover(L), 0);
-    if (ST.me) watchAcc();   // Dec 11: this student's accommodations (once their entry is saved)
+    if (ST.me) { watchAcc(); watchFixKey(); }   // Dec 11: this student's accommodations (once their entry is saved)
     if (ST.pend) resume();   // Dec 11: back on the question she was on
     if (C.isTest(ST.A.type) && limMs() && tmOf().on && !ST.me.done && !ST.turning && ST.A.status === "open") return m.append(breakCard());   // Dec 11: on a break
     m.append(C.isTest(ST.A.type) ? testCard() : C.isPaper(ST.A) && (ST.paperEdit || !myPaper().ok) ? paperCard() : ST.view === "work" && ST.k >= 0 ? workCard() : homeCard());
@@ -665,8 +692,10 @@ function homeCard() {
     // Dec 15 (Eddie: "why do students sometime see this even if they havent completed test corrections"): this doc is
     // written by the teacher's Assignments page to each Chromebook the student uses. A second Chromebook (or a new
     // sign-in on the same one) gets it only once that page is open, so "Turn in the test first" was wrong for them.
-    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", "Your corrections aren't on this Chromebook yet."),
-        el("p", "plead", "Already turned in the test? Keep this page open. Your corrections show up here once your teacher opens Assignments."),
+    // Dec 17: any Chromebook now reads the student's own copy (watchFixKey), so this shows only until the teacher's page
+    // has made her corrections (results shared, and the page open once since she turned it in).
+    if (!skills.length && C.fixAhead(A) && !ST.res) { c.append(head, el("p", "plead", ST.rIn && (ST.kIn || !(ST.me && ST.me.ni >= 0)) ? "Your corrections aren't ready yet." : "Looking for your corrections…"),
+        el("p", "plead", "Already turned in the test? Keep this page open. Your corrections show up here once your teacher shares your test results."),
         el("p", "plead", "Still taking the test? Turn it in first.")); return c; }
     // Dec 10 audit #4: on the list, but this Chromebook hasn't got their own list of questions yet (the teacher's page sends it)
     if (!skills.length && A.type === "fix" && !C.isPaper(A) && !C.fixAhead(A) && C.fixMine(A, ST.res, myKey()) === 1) { c.append(head, el("p", "plead", "Your teacher is getting your corrections ready. Wait a moment, or ask your teacher to open Assignments.")); return c; }
@@ -937,6 +966,24 @@ function watchAcc() {
     }, () => { unsubAc = null; ST.accKey = ""; if (++accTries <= 5) setTimeout(watchAcc, 3000 * accTries); });   // the entry may not have reached the server yet
 }
 
+/* ---------- Dec 17 (Eddie: "I want it to load for them on any Chromebook no matter what Chromebook they are on") ----------
+   Corrections made with the test go to each Chromebook the student used (asg/{code}/r/{guest}), so a different
+   Chromebook (or a lost guest sign-in) had nothing until the teacher's Assignments page was open again. The teacher's
+   page now also keeps one copy per student at asg/{code}/k/{period}|{roster number}, which only a Chromebook whose own
+   entry on these corrections is that period and roster number can read (firestore.rules, like accommodations). This
+   Chromebook reads it only when it has no r doc of its own, so the Chromebook she took the test on costs nothing extra. */
+function resPick() { ST.res = ST.resR || (ST.A && C.fixAhead(ST.A) ? ST.resK : null) || null; }
+let kTries = 0;
+function watchFixKey() {
+    const A = ST.A, m = ST.me; if (!A || !C.fixAhead(A) || !m || !ST.meIn || !ST.rIn || ST.resR || !(m.ni >= 0) || !m.per || !ST.code) return;
+    const key = m.per + "|" + m.ni; if (ST.kKey === key) return;
+    if (unsubK) unsubK(); ST.kKey = key; ST.resK = null;
+    unsubK = onSnapshot(doc(db, "asg", ST.code, "k", key), (s) => {
+        const was = JSON.stringify(ST.res), first = !ST.kIn; ST.resK = s.exists() ? s.data() : null; ST.kIn = true; kTries = 0; resPick();
+        if (first || JSON.stringify(ST.res) !== was) draw();
+    }, () => { unsubK = null; ST.kKey = ""; if (++kTries <= 5) setTimeout(watchFixKey, 3000 * kTries); });   // the entry may not have reached the server yet
+}
+
 /* The time limit: a quiet clock in the test's top bar (right side, beside Turn in). It starts the first time this
    student sees a question (the server's time, kept in their entry as t0, so a reload or another tab doesn't restart
    it), stops while the teacher has the class paused or on a break, turns amber at 5 minutes and red at 1 minute with a
@@ -1065,6 +1112,7 @@ function timesUp() {
     CK.upAt = Date.now() + 15000; CK.menu = false; paintMenu();
     const q = document.querySelector("#main .dq"); if (q && box) keep(+q.dataset.k, +q.dataset.i, false);
     ST.me.tm = Object.assign(tmOf(), { up: 1, on: 0 });
+    sendWork();   // Dec 16: her board work still waiting goes up first (nothing is sent once it is turned in)
     ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
     save().then(() => { if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Time's up, but it couldn't be turned in yet. Check the Wi-Fi."; } ST.turning = ""; draw(); });
     draw();
@@ -1100,7 +1148,7 @@ function testCard() {
         return ST.turning ? sendingBody(c) : resultBody(c);
     }
     // Dec 4: a fresh-numbers question shows the problem the teacher's page built for this student (no answer in it)
-    watchAcc();
+    watchAcc(); watchFixKey();
     const view = C.testView(A, ST.me.per, ST.me.ni >= 0 ? ST.me.ni : -1, seed()), items = view.map((v) => v.i), order = C.testOrder(n, seed(), o.shuffle);
     if (ST.q >= n) ST.q = 0;
     const L = liveNow(), paceN = L && L.pace ? Math.min(n, L.pace) : n;
@@ -1152,7 +1200,7 @@ function keep(k, i, loud) {
     if (r.err) { if (loud === true || loud === "turn") { ST.err = r.err; draw(); return false; } return true; }   // moving on: an unreadable box isn't saved, as before; Turn in stops (Dec 10 audit: a half-filled fraction was dropped and turned in blank)
     const y = String(r.t || "").trim().slice(0, C.ANS_MAX), cur = ANS()[k];   // Dec 16: an answer carried from her other Chromebook, unchanged, isn't saved again
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length > (sentN.get(wk) || 0);   // Dec 11: sentN, as the auto-save
-    if (dirtyWork) saveWork(wk);
+    if (dirtyWork) { if (batchWork()) queueWork(wk); else saveWork(wk); }   // Dec 16: on a quiz or test it waits for the next batch
     if ((cur && cur.y) === y || (!cur && !y)) { if (y) drClearBox(wk); return true; }
     if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
     // Dec 14 ("Check this kid" flags, teacher's page only): s, seconds this question was on screen before its first answer;
@@ -1168,6 +1216,7 @@ function turnIn(k, i) {
     const n = ST.A.skills.length, left = n - Object.values(ANS()).filter((a) => a && a.y).length;
     if (!confirm(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank. Turn it in anyway? You can't change it after." : "Turn it in? You can't change it after.")) return;
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
+    sendWork();   // Dec 16: her board work still waiting goes up first (nothing is sent once it is turned in)
     ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
     window.addEventListener("beforeunload", holdPage);
     const slow = setTimeout(() => { if (ST.turning) { ST.turning = "slow"; draw(); } }, 8000);

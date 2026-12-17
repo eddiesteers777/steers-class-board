@@ -464,3 +464,149 @@ body.hb-card-night :is(.hp-card,.hp-empty){background:#0E1D45;border:1px solid r
   .hp-go{align-self:stretch}
 }
 @media (prefers-reduced-motion:reduce){.hp-dot{box-shadow:none}}
+
+/* Dec 16: their character. Tap it on the hero to open Make it yours on the Character tab (js/hubLook.js). */
+.hb-charbtn{position:relative;z-index:1;display:block;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:24px;-webkit-tap-highlight-color:transparent}
+.hb-charbtn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.hb-dress{position:absolute;right:14px;bottom:26px;z-index:2;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(14,32,74,.55);border:1px solid rgba(185,211,238,.45);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.3);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s,background .15s}
+.hb-dress svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.hb-charbtn:hover .hb-dress{transform:scale(1.08);background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+@media (max-width:560px){ .hb-dress{right:2px;bottom:18px;width:34px;height:34px} .hb-dress svg{width:17px;height:17px} }
+.hl-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.hl-tile{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:8px 4px 7px;border-radius:14px;border:1px solid rgba(185,211,238,.2);background:rgba(255,255,255,.06);color:var(--light);font:inherit;text-align:center;transition:transform .12s,background .12s,box-shadow .12s}
+.hl-tile:hover:not(:disabled){background:rgba(255,255,255,.12);transform:translateY(-1px)}
+.hl-tile.on{border-color:var(--amber);background:rgba(242,179,61,.14);box-shadow:0 0 0 1.5px var(--amber)}
+.hl-pic{position:relative;display:grid;place-items:center;height:76px;line-height:0}
+.hl-pic svg.bd{height:auto;max-height:76px;width:auto;max-width:100%}
+.hl-tn{font-size:.76rem;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.hl-tile.on .hl-tn{color:#fff}
+.hl-need{font-size:.68rem;font-weight:800;line-height:1.15;color:var(--amber)}
+.hl-tile.locked{cursor:not-allowed}
+.hl-tile.locked .hl-pic svg.bd{opacity:.45;filter:grayscale(.6)}
+.hl-tile.locked .hl-tn{opacity:.7}
+.hl-lock{width:22px;height:22px;padding:4px;border-radius:50%;background:rgba(8,20,52,.85);border:1px solid rgba(185,211,238,.45);fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hl-pic .hl-lock{position:absolute;top:-2px;right:-6px}
+.hl-swatches .hs-dot{position:relative;display:grid;place-items:center}
+.hl-sw.locked{cursor:not-allowed}
+.hl-sw.locked .hs-dot{opacity:.55}
+.hl-sw.locked .hs-swn{color:var(--amber);font-size:.68rem;font-weight:800}
+.hl-foot{margin-top:14px}
+@media (max-width:400px){ .hl-tiles{grid-template-columns:repeat(3,1fr)} }
+.hl-intro{margin-top:4px}
+@media (max-width:760px){
+  /* the bottom sheet is short: tabs and outfit parts each take one row that slides sideways */
+  .hs-tabs,.hl-parts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .hl-parts::-webkit-scrollbar{display:none}
+  .hl-parts .hs-chip{flex:none}
+}
+
+/* ---------- Dec 17: tokens and the Store (js/hubStore.js, js/storeCore.js) ---------- */
+.hb-tok{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 14px 4px 6px;border-radius:999px;border:1px solid rgba(242,179,61,.65);background:rgba(242,179,61,.16);color:#fff;font-weight:800;font-size:.92rem}
+.hb-tok:hover{background:rgba(242,179,61,.28)}
+.hb-tok b{font-size:1.02rem;font-variant-numeric:tabular-nums}
+.hb-tok > span:last-child{font-weight:700;opacity:.9;border-left:1px solid rgba(255,255,255,.3);padding-left:7px}
+.hb-tokc{display:inline-flex;line-height:0}
+.st-title{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 12px 3px 8px;border-radius:8px;background:linear-gradient(90deg,rgba(242,179,61,.28),rgba(242,179,61,.06));border-left:3px solid var(--amber);color:#FFE7B0;font-weight:800;font-size:.9rem;letter-spacing:.02em;text-transform:uppercase}
+.st-title svg{width:14px;height:14px;fill:var(--amber);stroke:none}
+.hb-hero .st-title{margin:4px 0 2px}
+
+/* the aura sits behind the character, the pet floats beside it */
+.st-aura{position:absolute;left:50%;bottom:16px;width:200px;height:200px;transform:translateX(-50%);border-radius:50%;pointer-events:none;z-index:0}
+.st-aura i{position:absolute;inset:0;border-radius:50%}
+.me-hero .me-glow{transition:opacity .3s}
+.me-hero:has(.st-aura) .me-glow{opacity:0}
+.me-hero .me-stage,.st-fig .st-char{position:relative;z-index:1}
+.st-pet{position:absolute;right:-18px;bottom:44px;z-index:2;line-height:0;animation:stpet 3.2s ease-in-out infinite;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+@keyframes stpet{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12px) rotate(3deg)}}
+.st-pet .pt-blink{animation:stblink 1.6s ease-in-out infinite}
+@keyframes stblink{0%,100%{opacity:1}50%{opacity:.35}}
+.st-pet .pt-wing{transform-origin:50% 60%;animation:stwing .5s ease-in-out infinite alternate}
+@keyframes stwing{from{transform:scaleY(1)}to{transform:scaleY(.82)}}
+
+.au-glow i:nth-child(1){background:radial-gradient(circle,rgba(111,190,255,.7) 0,rgba(64,140,255,.28) 45%,transparent 70%);animation:stpulse 2.6s ease-in-out infinite}
+.au-glow i:nth-child(2){inset:18%;border:2px solid rgba(160,215,255,.55);animation:stripple 2.6s ease-out infinite}
+.au-leaf i:nth-child(1){background:conic-gradient(from 0deg,transparent,rgba(76,195,138,.75),transparent 35%,rgba(170,240,120,.6),transparent 70%,rgba(76,195,138,.7),transparent);-webkit-mask:radial-gradient(circle,transparent 38%,#000 40%,#000 66%,transparent 70%);mask:radial-gradient(circle,transparent 38%,#000 40%,#000 66%,transparent 70%);animation:stspin 6s linear infinite}
+.au-leaf i:nth-child(2){background:radial-gradient(circle,rgba(76,195,138,.4),transparent 62%)}
+.au-fire i:nth-child(1){inset:-6% 6% 0;border-radius:46% 46% 40% 40%;background:radial-gradient(ellipse at 50% 85%,rgba(255,236,140,.9) 0,rgba(255,150,40,.75) 30%,rgba(230,60,30,.4) 55%,transparent 72%);animation:stflick .9s ease-in-out infinite alternate;transform-origin:50% 100%}
+.au-fire i:nth-child(2){inset:-16% 22% 30%;border-radius:50% 50% 40% 40%;background:radial-gradient(ellipse at 50% 90%,rgba(255,200,80,.8),rgba(255,90,30,.35) 50%,transparent 70%);animation:stflick .7s ease-in-out infinite alternate-reverse;transform-origin:50% 100%}
+.au-fire i:nth-child(3){background:radial-gradient(circle,rgba(255,120,40,.25),transparent 65%)}
+.au-storm i:nth-child(1){background:radial-gradient(circle,rgba(150,110,255,.62) 0,rgba(90,50,200,.3) 45%,transparent 70%)}
+.au-storm i:nth-child(2){inset:4%;background:linear-gradient(115deg,transparent 46%,#E9E2FF 47%,#fff 48.5%,transparent 50%),linear-gradient(60deg,transparent 60%,#D9CCFF 61%,transparent 62.5%);opacity:0;animation:stbolt 2.4s steps(1) infinite}
+.au-storm i:nth-child(3){border:2px dashed rgba(190,165,255,.5);animation:stspin 9s linear infinite}
+.au-stars i:nth-child(1){background:radial-gradient(circle,rgba(40,40,110,.75) 0,rgba(30,30,90,.45) 50%,transparent 70%)}
+.au-stars i:nth-child(2),.au-stars i:nth-child(3){inset:12%;border-radius:50%;background:radial-gradient(1.6px 1.6px at 20% 30%,#fff 99%,transparent),radial-gradient(1.4px 1.4px at 70% 20%,#fff 99%,transparent),radial-gradient(2px 2px at 85% 60%,#FFE9A8 99%,transparent),radial-gradient(1.4px 1.4px at 35% 78%,#fff 99%,transparent),radial-gradient(1.8px 1.8px at 12% 62%,#BFDFFF 99%,transparent),radial-gradient(1.4px 1.4px at 58% 88%,#fff 99%,transparent),radial-gradient(1.6px 1.6px at 50% 8%,#fff 99%,transparent);animation:sttwinkle 2.2s ease-in-out infinite}
+.au-stars i:nth-child(3){transform:rotate(140deg) scale(1.15);animation-delay:-1.1s}
+.au-rain i:nth-child(1){background:conic-gradient(#ff5e7e,#ffb347,#ffe66d,#6be38a,#5ec8ff,#9b7bff,#ff5e7e);-webkit-mask:radial-gradient(circle,transparent 44%,#000 46%,#000 62%,transparent 68%);mask:radial-gradient(circle,transparent 44%,#000 46%,#000 62%,transparent 68%);filter:blur(3px);animation:stspin 5s linear infinite}
+.au-rain i:nth-child(2){background:radial-gradient(circle,rgba(255,255,255,.22),transparent 60%)}
+.au-gold i:nth-child(1){background:repeating-conic-gradient(rgba(255,214,110,.55) 0 7deg,transparent 7deg 22deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);mask:radial-gradient(circle,#000 20%,transparent 70%);animation:stspin 14s linear infinite}
+.au-gold i:nth-child(2){background:radial-gradient(circle,rgba(255,220,120,.75) 0,rgba(242,179,61,.35) 40%,transparent 68%);animation:stpulse 2.2s ease-in-out infinite}
+@keyframes stpulse{0%,100%{opacity:.75;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+@keyframes stripple{from{opacity:.9;transform:scale(.8)}to{opacity:0;transform:scale(1.25)}}
+@keyframes stspin{to{transform:rotate(360deg)}}
+@keyframes stflick{from{transform:scale(1,1)}to{transform:scale(1.06,1.12)}}
+@keyframes stbolt{0%,62%,72%,100%{opacity:0}64%,68%{opacity:1}}
+@keyframes sttwinkle{0%,100%{opacity:.45}50%{opacity:1}}
+@media (max-width:620px){.hb-hero .st-aura{width:120px;height:120px;bottom:12px}.hb-hero .st-pet svg{width:40px;height:40px}.hb-hero .st-pet{right:-12px;bottom:30px}}
+
+/* a short card when tokens come in */
+.st-toast{position:fixed;left:50%;bottom:18px;z-index:70;display:flex;align-items:center;gap:12px;max-width:min(520px,calc(100vw - 24px));padding:10px 10px 10px 14px;border-radius:16px;background:linear-gradient(180deg,#14306A,#0B1E4A);border:1px solid rgba(242,179,61,.6);box-shadow:0 16px 40px rgba(0,0,0,.45);color:#fff;transform:translate(-50%,140%);transition:transform .3s cubic-bezier(.2,1.3,.4,1)}
+.st-toast.in{transform:translate(-50%,0)}
+.st-toastc{line-height:0;animation:stcoin 1s ease-out 1}
+@keyframes stcoin{0%{transform:rotateY(0) scale(.6)}60%{transform:rotateY(540deg) scale(1.15)}100%{transform:rotateY(720deg) scale(1)}}
+.st-toastt{display:flex;flex-direction:column;min-width:0;flex:1}
+.st-toastt b{font-size:1.1rem;color:#FFD27A}
+.st-toastt span{font-size:.86rem;color:#C8D8EE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-toastgo{min-height:38px;padding:4px 16px;border-radius:999px;border:0;background:var(--amber);color:var(--amber-ink);font-weight:800}
+.st-toastx{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#fff}
+.st-toastx svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+
+/* the Store panel (the same glass side panel as Make it yours) */
+.st-top{display:flex;align-items:center;gap:12px}
+.st-top h2{margin-right:auto}
+.st-bal{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 5px;border-radius:999px;background:rgba(242,179,61,.16);border:1px solid rgba(242,179,61,.55)}
+.st-bal b{font-size:1.2rem;font-variant-numeric:tabular-nums;color:#FFD27A}
+.st-bal span{font-size:.85rem;color:#C8D8EE;font-weight:700}
+.st-stage{position:relative;display:flex;align-items:flex-end;gap:12px;margin:0 16px 8px;padding:6px 14px 10px;min-height:150px;border-radius:16px;background:radial-gradient(ellipse at 30% 100%,rgba(127,174,221,.25),transparent 65%),rgba(255,255,255,.05);border:1px solid rgba(185,211,238,.2);overflow:hidden}
+.st-fig{position:relative;width:130px;height:150px;margin-right:30px;display:flex;justify-content:center;align-items:flex-end;flex:none}
+.st-fig .st-char svg{height:140px;width:auto}
+.st-fig .st-aura{width:130px;height:130px;bottom:4px}
+.st-fig .st-pet{right:-26px;bottom:30px}
+.st-fig .st-pet svg{width:46px;height:46px}
+.st-cap{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding-bottom:10px;min-width:0}
+.st-cap > b{font-family:var(--display);font-size:1.4rem;color:#fff}
+.st-trying{color:#FFD27A;font-weight:700}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.st-item{display:flex;flex-direction:column;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(185,211,238,.2);overflow:hidden}
+.st-item.try{border-color:var(--amber);box-shadow:0 0 0 2px rgba(242,179,61,.35)}
+.st-item.on{border-color:rgba(76,195,138,.8)}
+.st-look{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px 6px;border:0;background:none;color:var(--on);text-align:center;cursor:pointer;min-width:0}
+.st-pv{height:66px;display:grid;place-items:center;line-height:0;width:100%}
+.st-pvti{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 7px;border-radius:7px;background:linear-gradient(90deg,rgba(242,179,61,.3),rgba(242,179,61,.06));border-left:3px solid var(--amber);color:#FFE7B0;font-weight:800;font-size:.72rem;text-transform:uppercase;line-height:1.2;max-width:100%}
+.st-pvti svg{width:12px;height:12px;fill:var(--amber);flex:none}
+.st-pvau{position:relative;width:62px;height:62px}
+.st-pvau .st-aura{width:62px;height:62px;bottom:0}
+.st-pvdot{position:absolute;left:50%;top:50%;width:18px;height:26px;transform:translate(-50%,-45%);border-radius:9px 9px 6px 6px;background:#0B1E4A;border:2px solid rgba(255,255,255,.7);z-index:1}
+.st-nm{font-size:.95rem;color:#fff;margin-top:2px}
+.st-ab{font-size:.78rem;color:#B9D3EE;line-height:1.25}
+.st-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px 8px;border-top:1px solid rgba(185,211,238,.14);min-height:48px;flex-wrap:wrap}
+.st-price{display:inline-flex;align-items:center;gap:4px;font-weight:800;color:#FFD27A;font-variant-numeric:tabular-nums}
+.st-price svg{flex:none}
+.st-price.plus{color:#8FE3B5}
+.st-btn{min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid rgba(185,211,238,.4);background:rgba(255,255,255,.08);color:#fff;font-weight:800;font-size:.86rem;display:inline-flex;align-items:center;gap:5px}
+.st-btn.go{border:0;background:var(--amber);color:var(--amber-ink)}
+.st-btn.short{font-size:.78rem;color:#B9D3EE;border-style:dashed;padding:4px 10px}
+.st-btn.short svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2}
+.st-btn:disabled{cursor:default}
+.st-foot .st-btn:only-child{margin-left:auto}
+.st-wearing{display:inline-flex;align-items:center;gap:4px;color:#8FE3B5;font-weight:800;font-size:.85rem}
+.st-wearing svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.st-ownd{color:#B9D3EE;font-weight:700;font-size:.85rem}
+.st-earn,.st-hist{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.st-earn li,.st-hist li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(185,211,238,.16)}
+.st-earn li > span:last-child,.st-hist li > span:first-child{display:flex;flex-direction:column;min-width:0;flex:1}
+.st-earn small,.st-hist small{color:#B9D3EE;font-size:.82rem}
+.st-earnic{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(242,179,61,.16);color:#FFD27A}
+.st-earnic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.st-msg{margin:0 16px 12px}
+@media (max-width:620px){.st-stage{min-height:128px}.st-fig{width:100px;height:128px}.st-fig .st-char svg{height:118px}.st-fig .st-aura{width:108px;height:108px}}
+@media (prefers-reduced-motion:reduce){.st-pet,.st-pet *,.st-aura i,.st-toastc{animation:none}.st-toast{transition:none}}

@@ -47,8 +47,8 @@ project, not here.
   8th: 30 standards (8.1–8.30).
 - Student data today: game results at `teacher/{uid}/games/results`, Class Data
   imports at `teacher/{uid}/data/i_*`, rosters at `teacher/{uid}/rosters/all`
-  (84 students, first name + last initial — the canonical key is
-  period + first name + last initial).
+  (84 students, FIRST NAME ONLY since Dec 16 — the canonical key is period + first
+  name; a first name that repeats in a period gets a name Eddie picks, e.g. "Lay").
 - Assignments DO exist (checked against the live repo Dec 4): `assign.html` builder
   (practice / quiz / test / corrections from the bank), `do.html` student page,
   Gradebook (`grades.html`). Fresh numbers (`js/fresh*.js`, Dec 4) are templates

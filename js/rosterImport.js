@@ -1,8 +1,9 @@
 /* ==========================================
    Anchor Board — roster import (rosters.html).
    Reads a class list exported from Google Classroom, PowerSchool, a gradebook or a sheet (CSV),
-   or pasted names, and keeps first name and last initial only ("Ava R."), so full names never
-   need to be stored. Two students who would get the same short name keep one more letter ("Ava Ro.").
+   or pasted names, and keeps the first name only ("Ava"; Dec 16, Eddie: "lets just use their first names"), so last
+   names are never stored. Two students with the same first name in a class keep a last initial ("Ava R.", "Ava S.")
+   until the teacher gives one of them a name of their own on the Rosters page.
 ========================================== */
 
 /** CSV text to rows of cells. Handles quotes, commas and new lines inside quotes, tabs, and semicolons. */
@@ -48,6 +49,13 @@ export function shortNames(list) {
     return out;
 }
 
+/** First names for one class, in the same order (Dec 16). A first name that repeats keeps its short name ("Ava R."). */
+export function firstNames(list) {
+    const short = shortNames(list), first = short.map((s) => s.replace(/\s+\S+\.$/, "")), count = {};
+    first.forEach((f) => { const k = f.toLowerCase(); count[k] = (count[k] || 0) + 1; });
+    return first.map((f, i) => (count[f.toLowerCase()] > 1 ? short[i] : f));
+}
+
 /** Which period a cell names, from the teacher's period keys ("1st", "2nd"…): "1", "Period 1", "P1", "01", "1st Period", "Math 7 - 4th". */
 export function periodOf(cell, keys) {
     const s = String(cell || "").toLowerCase();
@@ -83,6 +91,6 @@ export function rowsToRosters(rows, keys, fallback) {
         if (!p) { unplaced.push(name); return; }
         (raw[p] = raw[p] || []).push(name);
     });
-    const byPeriod = {}; Object.keys(raw).forEach((p) => { byPeriod[p] = shortNames(raw[p]).slice(0, 60); });
-    return { byPeriod, unplaced: shortNames(unplaced), how: pi >= 0 ? "periods" : "one" };
+    const byPeriod = {}; Object.keys(raw).forEach((p) => { byPeriod[p] = firstNames(raw[p]).slice(0, 60); });
+    return { byPeriod, unplaced: firstNames(unplaced), how: pi >= 0 ? "periods" : "one" };
 }
