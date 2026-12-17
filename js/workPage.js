@@ -14,7 +14,7 @@ import { shrink, rotate, buildPdf, mb, pdfPages } from "./studentWork.js?v=58";
 import { SCHOOL_YEAR, isSchoolDay } from "./schoolCal.js?v=59";
 import { weekIdFor } from "./weeksLive.js?v=59";
 import * as W from "./workCore.js?v=1";
-import { mountScans } from "./scanCollect.js?v=3";
+import { mountScans } from "./scanCollect.js?v=4";
 import { mountPhoneScan } from "./teacherScan.js?v=4";
 
 mountStudentsShell("work.html");
@@ -596,7 +596,7 @@ const gbFind = (items, col, date) => (items || []).find((it) => it.from === col.
 let GC = null;
 function drawGb() {
     const box = $("cGb"); box.replaceChildren(); if (!codes) return;
-    loadGb(); if (!GC) { import("./gradeCore.js?v=9").then((m) => { GC = m; drawCodes(); }); return; }
+    loadGb(); if (!GC) { import("./gradeCore.js?v=10").then((m) => { GC = m; drawCodes(); }); return; }
     const cols = codes.S.gradePlan(codes.S.grid(codes.copies, codeRuns())); if (!cols.length) return;
     const setup = GC.cleanSetup(GB.setup || {}), date = $("iDate").value || todayIso();
     const head = el("label", "wk-gbon"), cb = el("input"); cb.type = "checkbox"; cb.checked = gbSend;

@@ -54,7 +54,8 @@
     <script src="js/topbar.js?v=7"></script>
     <main>
         <h1>Rosters</h1>
-        <p class="sub">One name per line for each period. Names are saved only to your private account and are never part of the site's public code. The Name picker and Group maker use them. First name and last initial is all the board needs.</p>
+        <p class="sub">One name per line for each period. Names are saved only to your private account and are never part of the site's public code. The Name picker and Group maker use them. First names are all the board needs; give a student whose first name repeats in a class a name of their own. The order here is “Roster order” on Grades and Assignments: move a name up or down, tap Save rosters, and it shows there in that spot. Grades stay with each name. If a quiz or test is open for that period, move names after it closes.</p>
+        <section id="fnBox"></section>
         <section class="imp" id="pcBox" aria-labelledby="pcH">
             <h2 id="pcH">Periods and classes</h2>
             <p class="sub" id="pcSub">Loading…</p>
@@ -64,7 +65,7 @@
         </section>
         <section class="imp" aria-labelledby="impH">
             <h2 id="impH">Import a class list</h2>
-            <p class="sub">A CSV from Google Classroom, PowerSchool, your gradebook or a sheet (File, Download, CSV). With a Period or Class column, each student goes to their period. Names are cut to first name and last initial before anything is saved.</p>
+            <p class="sub">A CSV from Google Classroom, PowerSchool, your gradebook or a sheet (File, Download, CSV). With a Period or Class column, each student goes to their period. Names are cut to first names before anything is saved (a first name that repeats in a class keeps its last initial until you rename one).</p>
             <div class="rowx">
                 <input type="file" id="csvIn" accept=".csv,.tsv,.txt,text/csv,text/plain" class="vh">
                 <label class="btn go" for="csvIn" id="csvBtn" role="button" tabindex="0">Choose a CSV file</label>
@@ -78,7 +79,7 @@
         <h2>Paste everything at once</h2>
         <p class="sub">Paste a full list with a line such as "1st period" above each class, then choose Fill the boxes. Check the boxes, then Save rosters.</p>
         <textarea id="all" aria-label="Paste all rosters"></textarea>
-        <div class="rowx"><button class="btn ghost" id="fill" type="button">Fill the boxes</button><label class="sub" style="margin:0;display:inline-flex;gap:8px;align-items:center"><input type="checkbox" id="shortOn" checked> First name and last initial only</label><button class="btn ghost" id="shorten" type="button">Shorten the names in the boxes</button></div>
+        <div class="rowx"><button class="btn ghost" id="fill" type="button">Fill the boxes</button><label class="sub" style="margin:0;display:inline-flex;gap:8px;align-items:center"><input type="checkbox" id="shortOn" checked> First names only</label><button class="btn ghost" id="shorten" type="button">First names only in the boxes</button></div>
     </main>
     <script type="module">
         import * as store from "./js/boardStore.js?v=63";
@@ -86,7 +87,8 @@
         import { saveSetup, cleanSetup } from "./js/contentPack.js?v=5";
         import { COURSES, NO_COURSE, guessCourse } from "./js/courseRules.js?v=1";
         import { STANDARDS } from "./data/standards.js?v=68";
-        import { parseCsv, rowsToRosters, shortNames } from "./js/rosterImport.js?v=1";
+        import { parseCsv, rowsToRosters, firstNames as shortNames } from "./js/rosterImport.js?v=2";   // Dec 16: first names only (a repeated first name keeps its initial)
+        import { mountFirstNames } from "./js/firstNamesPage.js?v=1";
         import { saveChecked } from "./js/saveCheck.js?v=3";   // Dec 11: Save rosters no longer waits forever on a stalled connection
         const KEYS = PERIODS.map((p) => p[0]), $ = (id) => document.getElementById(id), boxes = {};
         const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
@@ -189,6 +191,7 @@
         if (!user) location.replace("login.html");
         else {
             $("who").textContent = "For teachers";
+            mountFirstNames($("fnBox"), { store });   // Dec 16: the one-time switch to first names only
             let loaded = false, kept = {};
             store.watch("rosters/all", (snap) => {
                 if (snap.pending || loaded) return; loaded = true; status("Live");

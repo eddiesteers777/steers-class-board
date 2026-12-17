@@ -10,7 +10,7 @@
    js/buddy.js (the character, drawn and brought to life).
 ========================================== */
 import * as PC from "./profileCore.js?v=2";
-import * as F from "./factCore.js?v=1";
+import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -46,7 +46,7 @@ export function meFacts(me) {
     unlocks.sort((a, b2) => a.gap - b2.gap || a.name.localeCompare(b2.name));
     const seen = new Set(), next = unlocks.filter((u) => { const k = u.name; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
     return {
-        played: !!me, xp: who.xp, coins: Math.max(0, (+kid.bank || 0) - (+kid.sp || 0)), games: +kid.g || 0, lv, badges: b,
+        played: !!me && (who.xp > 0 || +kid.g > 0 || topics.length > 0 || sets.length > 0 || b.length > 0), xp: who.xp, coins: Math.max(0, (+kid.bank || 0) - (+kid.sp || 0)), games: +kid.g || 0, lv, badges: b,
         best: kid.best || {}, fx: +kid.fx || 0, tr: +kid.tr || 0,
         cracked: topics.filter((t) => t.open).sort((a, b2) => String(b2.m).localeCompare(String(a.m))),
         going: topics.filter((t) => !t.open && +t.a > 0).sort((a, b2) => b2.p.pct - a.p.pct || (+b2.a) - (+a.a)),
@@ -146,7 +146,7 @@ export function meView(me, nm) {
         const c = card("me-unlock", "Coming up for your character", "Unlock next");
         const ul = el("ul", "me-unlocks");
         f.unlocks.forEach((u) => { const li = el("li"); li.append(icon("gift"), el("span", null, u.name), el("small", null, u.part + " · " + u.how + (u.need.xp ? " (" + fmt(Math.max(0, u.gap)) + " to go)" : ""))); ul.append(li); });
-        c.append(ul, el("p", "me-foot", "Pick your look when you join Vault Raid."));
+        c.append(ul, el("p", "me-foot", "Tap your character up top to change your look. It's the same character you play as in Vault Raid."));
         grid.append(c);
     }
     wrap.append(grid, el("p", "me-note", "Your stats come from Vault Raid and Fact Blitz in class. Only you and your teacher see them, and they only go up."));

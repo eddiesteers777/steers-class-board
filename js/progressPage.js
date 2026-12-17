@@ -16,8 +16,8 @@ import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
 import { STANDARDS } from "../data/standards.js?v=68";
 import * as R from "./readiness.js?v=1";
 import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=3";
-import * as AA from "./acapAssign.js?v=27";
-import * as K from "./checks.js?v=19";
+import * as AA from "./acapAssign.js?v=28";
+import * as K from "./checks.js?v=20";
 import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
 import * as AF from "./acapFormats.js?v=4";
@@ -27,12 +27,12 @@ import { shortNames, mathText } from "./vaultCore.js?v=79";
 import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
-import { cleanItem as C_clean } from "./assignCore.js?v=47";
+import { cleanItem as C_clean } from "./assignCore.js?v=51";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
 import * as CC from "./cardCore.js?v=3";
 import * as PC from "./pathCore.js?v=2";   // Dec 14: practice paths (the board, teacher only)
-import * as PS from "./pathSend.js?v=1";   // Dec 16 preview: steps that reach the Student hub (off until the teacher turns it on)
+import * as PS from "./pathSend.js?v=2";   // Dec 16 preview: steps that reach the Student hub (off until the teacher turns it on)
 import { needsOf, floorOf, floorName, inClass } from "./timelineLinks.js?v=2";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
 
 const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];

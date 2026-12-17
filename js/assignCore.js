@@ -252,13 +252,19 @@ export const fixReady = (test, r, now = Date.now()) => releaseDue(test, r, now) 
 export const fixHold = (test, now = Date.now()) => (solHeld(test, now) ? (+test.due > now ? +test.due : 1)
     : shownOf(test) === "none" && test.rel === "score" ? 1 : 0);   // Dec 10 audit: "Release scores" (not answers) holds them too, until "Release answers too"
 export const fixHeld = (res, now = Date.now()) => !!(res && res.h && (res.h === 1 || +res.h > now));
+/** Dec 16 (Eddie, student data safety): a code's public doc keeps its name list only while it is open. Anyone with the
+    6-digit code can read that doc, and nobody needs to pick a name once it is closed. Same periods, empty lists, so
+    pages that only need which periods it is for (Student view) still work. Reopening puts the names back. */
+export function hideNames(names) { const out = {}; Object.keys(names || {}).forEach((p) => { out[p] = []; }); return out; }
+/** The name list a code's public doc should carry for this status. */
+export const namesWhile = (status, names) => (status === "open" ? (names || {}) : hideNames(names));
 export function publicDoc(def, names, owner) {
     const o = Object.assign({}, DEFAULTS, def.opts || {}), keyed = !isTest(def.type) && !fixAhead(def), ahead = fixAhead(def);
     return {
         owner, kind: "asg", v: 1, title: clip(def.title, 80), type: def.type, status: def.status === "open" ? "open" : "closed",
         // Dec 5: "due" is when answers stop (the rules read it when lock is on): the last late date if there are late dates.
         // due0 is the real due time, late the late dates (the student's page shows them and its own score with them).
-        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names, one: !!(def.only || def.grp || isPick(def)),
+        due: o.lock && def.due ? cutoffOf(def) : +def.due || 0, due0: +def.due || 0, late: lateTiers(def), lock: !!(o.lock && def.due), names: namesWhile(def.status === "open" ? "open" : "closed", names), one: !!(def.only || def.grp || isPick(def)),
         opts: { need: o.need, tries: o.tries, cap: o.cap, example: !!o.example, stuck: !!o.stuck, shuffle: !!o.shuffle, back: o.back, work: !!o.work, calc: calcOf(o), ref: refOf(o), mult: !!o.mult, fs: o.fs !== false && !isPaper(def), penalty: penaltyOf(o), fixNeed: def.type === "fix" ? fixNeed(def) : 1, fixAdd: fixAdd(def),
             pass: o.pass ? String(hash("ab|" + def.code + "|" + String(o.pass).trim().toLowerCase())) : "",
             // Dec 11 (Eddie): a quiz or test's time limit in minutes (0 = none) and what happens when it runs out
@@ -289,8 +295,8 @@ function noAnswers(fix) {
 /** Dec 10 (#10): one student's own doc (asg/{code}/r/{guest}) for corrections made with the button or for a paper test:
     their test grade (button-made), or the teacher's fix of the numbers they typed (paper; null = their own numbers).
     Only that student and the teacher can read it. Not for corrections made with the test (fixDoc does those). */
-export function privDoc(def, key) {
-    if (isPaper(def)) { const p = (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
+export function privDoc(def, key, r) {   // Dec 17: r (the student's row) finds a fix saved by name
+    if (isPaper(def)) { const p = r ? markOf(def.pov, r) : (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
     const m = ((def.fix || {}).who || {})[key];
     const arr = (f) => (m && Array.isArray(m[f]) ? m[f].slice() : null);
     // l: Dec 10 audit (same grade as the teacher's). q, i, n: Dec 10 audit #4 (which questions they missed, kept off the public doc)
@@ -489,9 +495,9 @@ export function testView(pub, per, ni, seed) {
 }
 /** The problem index each question showed one student (their answer's, or their seed's pick for a blank). */
 export function shownFor(def, r) {
-    const seedPick = testItems(def.skills, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm).toLowerCase()), { code: def.code, per: r.per, ni: r.ni });
+    const si = seedNi(r), seedPick = testItems(def.skills, seedOf(def.code, r.per, si >= 0 ? "#" + si : String(r.nm).toLowerCase()), { code: def.code, per: r.per, ni: si });
     // a fresh question is always the one built for this student (never the index their device sent)
-    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return testFreshOn(sk) && r.ni >= 0 ? seedPick[k] : a && +a.i >= 0 ? +a.i : seedPick[k]; });
+    return def.skills.map((sk, k) => { const a = (r.ans || {})[k]; return testFreshOn(sk) && si >= 0 ? seedPick[k] : a && +a.i >= 0 ? +a.i : seedPick[k]; });
 }
 /** The order the questions show in (shuffled per student when the teacher asks). */
 export const testOrder = (n, seed, shuffle) => (shuffle ? shuffled(n, seed + "|order") : Array.from({ length: n }, (_, i) => i));
@@ -540,6 +546,82 @@ export function newTestGrade(testGrade, fixGrade, back) {
  * entries: [{ id, data: { per, ni, nm, lg, ans, done, at } }]; names: { period: ["Ava R.", …] }.
  * Two devices that picked the same name are merged (their attempts in time order) and flagged.
  */
+/** Dec 16 (Eddie: 5th period corrections showed Jaycob's work as Kenli's): a student's entry keeps the spot (ni) on the
+    name list they picked from. When a name comes off the roster above them, every spot after it moves up one, so the
+    teacher's page read each entry as the student one place up. An entry whose own name (nm) isn't at its spot any more
+    is moved to the spot that name has now; sni keeps the spot it was picked at (their problems and order were built
+    from it). A name not on the list now keeps its spot, as before. */
+export function renumber(entries, names) {
+    return (entries || []).map((e) => {
+        const d = e && e.data; if (!d || !d.per || !Number.isInteger(+d.ni) || +d.ni < 0) return e;
+        const nm = typeof d.nm === "string" ? d.nm.trim() : "", list = (names || {})[d.per] || [];
+        if (!nm || String(list[+d.ni] || "").trim() === nm) return e;
+        let j = list.findIndex((x) => String(x || "").trim() === nm);
+        if (j < 0) j = list.findIndex((x) => String(x || "").trim().toLowerCase() === nm.toLowerCase());
+        if (j < 0) return e;
+        return Object.assign({}, e, { data: Object.assign({}, d, { ni: j, sni: +d.ni }) });
+    });
+}
+/** The spot a row's problems and question order were built from (the spot they picked, before renumber moved it). */
+export const seedNi = (r) => (r && Number.isInteger(r.sni) && r.sni >= 0 ? r.sni : r ? r.ni : -1);
+/* Dec 17 (Eddie, 4th period: "whenever I change the order of the students, their score did not move with them. now the
+   scores are paired up with the wrong student"). The teacher's marks for one student: points typed for a test question
+   (def.ov), the numbers fixed on a paper test (def.pov), counted as turned in (def.tin). They were saved under the
+   student's roster spot ("4th|#1"); after names moved on the Rosters page that spot was someone else's, so Ben's typed
+   points showed on Cal. Now a mark is saved under the student's name ("4th|ben", the key a student off the roster always
+   had) and read by name. A mark saved the old way is read at the spot the student picked the assignment from (seedNi):
+   that is where the page saved it before any move. marksByName moves old marks to names once the students are known. */
+const spotKey = (r) => (r && r.per && Number.isInteger(+r.ni) && +r.ni >= 0 ? r.per + "|#" + seedNi(r) : "");
+export const markKey = (r) => { const nm = r && typeof r.nm === "string" ? r.nm.trim().toLowerCase() : ""; return r && r.per && nm ? r.per + "|" + nm : (r && r.key) || ""; };
+/** This student's mark in a map (def.ov, def.pov, def.tin), saved by name or the old way. */
+export function markOf(map, r) {
+    if (!map || typeof map !== "object" || !r) return undefined;
+    const nk = markKey(r); if (nk && map[nk] !== undefined) return map[nk];
+    const old = spotKey(r); if (old) return map[old];
+    return r.key ? map[r.key] : undefined;
+}
+/** The map with this student's mark set (v) or taken off (v == null), under their name; their old-way key goes. */
+export function setMark(map, r, v) {
+    const out = Object.assign({}, map && typeof map === "object" ? map : {}), nk = markKey(r), old = spotKey(r);
+    if (old) delete out[old];
+    if (v == null) delete out[nk]; else out[nk] = v;
+    return out;
+}
+/** Move a def's old-way marks (saved under a roster spot) to the student's name. rows: the joined rows (joinEntries,
+    after renumber). A spot only one student picked from goes to that student; otherwise it stays as it was. true = changed. */
+export function marksByName(def, rows) {
+    let any = false;
+    ["ov", "pov", "tin"].forEach((f) => {
+        const map = def && def[f]; if (!map || typeof map !== "object") return;
+        let changed = false; const out = {};
+        Object.entries(map).forEach(([k, v]) => { if (!/\|#\d+$/.test(k) && out[k] === undefined) out[k] = v; });
+        Object.entries(map).forEach(([k, v]) => {
+            const m = /^(.+)\|#(\d+)$/.exec(k); if (!m) return;
+            const at = (rows || []).filter((r) => r && r.per === m[1] && r.ni >= 0 && seedNi(r) === +m[2] && markKey(r));
+            const moved = at.filter((r) => Number.isInteger(r.sni) && r.sni === +m[2]);
+            const own = at.length === 1 ? at[0] : moved.length === 1 ? moved[0] : null;
+            if (!own) { out[k] = v; return; }
+            changed = true; const nk = markKey(own); if (out[nk] === undefined) out[nk] = v;   // a mark already saved by name wins
+        });
+        if (changed) { def[f] = out; any = true; }
+    });
+    return any;
+}
+/** Dec 16: corrections lists made before renumber are keyed by the spot each student picked. moves: { oldKey: newKey }
+    from the test's entries; a spot that two entries would send to different places is left where it is. */
+export function whoMoves(entries) {
+    const mv = {}, bad = new Set();
+    (entries || []).forEach((e) => { const d = e && e.data; if (!d || !d.per || !Number.isInteger(d.sni) || !(d.ni >= 0)) return;
+        const from = d.per + "|#" + d.sni, to = d.per + "|#" + d.ni; if (mv[from] && mv[from] !== to) bad.add(from); else mv[from] = to; });
+    bad.forEach((k) => delete mv[k]);
+    return mv;
+}
+export function rekeyWho(who, moves) {
+    const out = {}, mv = moves || {};
+    Object.keys(who || {}).forEach((k) => { if (!mv[k]) out[k] = who[k]; });
+    Object.keys(who || {}).forEach((k) => { if (mv[k]) out[mv[k]] = who[k]; });
+    return out;
+}
 export function joinEntries(entries, names, opts) {
     const by = new Map(), test = !!(opts && opts.test);
     const who = (d) => {
@@ -562,6 +644,7 @@ export function joinEntries(entries, names, opts) {
         const { ni, nm, key } = w, T = String(id || "").startsWith("ext-") ? 0 : cut.get(key) || 0;
         if (!by.has(key)) by.set(key, { key, per: d.per, ni, nm, ids: [], lg: [], ans: {}, done: false, at: 0, sub: 0, cutN: 0 });
         const r = by.get(key); r.ids.push(id);
+        if (ni >= 0 && Number.isInteger(d.sni) && r.sni == null) r.sni = d.sni;   // Dec 16: the spot they picked (renumber)
         (Array.isArray(d.lg) ? d.lg : []).forEach((x) => r.lg.push(Object.assign({ dev: id }, x)));
         Object.entries(d.ans || {}).forEach(([q, a]) => {
             if (a && T && (+a.at || 0) > T) { r.cutN++; return; }   // the turning-in device saves its last answer before sub is set
@@ -585,7 +668,7 @@ export function scoreRows(def, rows, extra = {}) {
         let s, chk = check;
         if (isTest(def.type)) {
             const shown = shownFor(def, r);
-            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)), credit, (def.ov || {})[r.key]);
+            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)), credit, markOf(def.ov, r));
         } else if (isPaper(def)) {
             s = paperScore(def, r, check);
         } else if (def.type === "fix") {
@@ -680,7 +763,7 @@ export function paperCheck(def, score, vals) {
 }
 /** A student's entry: the teacher's fix if there is one, else what they typed. */
 export function paperEntry(def, r) {
-    const pov = ((def.pov || (def.paper && def.paper.pov)) || {})[r.key];
+    const pov = markOf(def.pov || (def.paper && def.paper.pov), r);   // Dec 17: by name
     if (pov) return Object.assign(paperCheck(def, pov.t, pov.q), { by: "teacher", t: pov.t, q: pov.q });
     const a = r.ans || {}, get = (k) => (a[k] && a[k].y != null ? a[k].y : "");
     if (!a.t) return { ok: false, err: "none", by: "", lost: [] };
@@ -725,7 +808,7 @@ export function missedByStudent(def, scored) {
         // n (Dec 10, test audit #12): the number each question had on this student's test (it may have been shuffled)
         // Dec 10 audit: a student who took it on paper (only paper/other-app results, ids "ext-…") had the printed order 1..n
         const onPaper = (r.ids || []).length > 0 && r.ids.every((id) => String(id).startsWith("ext-"));
-        const order = onPaper ? def.skills.map((_, k) => k) : testOrder(def.skills.length, seedOf(def.code, r.per, r.ni >= 0 ? "#" + r.ni : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
+        const order = onPaper ? def.skills.map((_, k) => k) : testOrder(def.skills.length, seedOf(def.code, r.per, seedNi(r) >= 0 ? "#" + seedNi(r) : String(r.nm || "").toLowerCase()), Object.assign({}, DEFAULTS, def.opts || {}).shuffle);
         who[r.key] = { q: miss, i: miss.map((k) => shown[k]), g: Math.round(r.grade * 1e4) / 1e4, of: r.of, l: miss.map((k) => Math.round((r.parts[k].w - r.parts[k].pts) * 100) / 100), n: miss.map((k) => order.indexOf(k) + 1),
             // y (Dec 10, #15): what they answered on the test, for "What went wrong?" (only on their own doc, never the public one)
             y: miss.map((k) => clip(String(((r.ans || {})[k] || {}).y || ""), 60)) };
@@ -744,8 +827,14 @@ export const shownOf = (def) => { const v = ((def && def.opts) || {}).shown; ret
 export const answered = (r) => Object.values((r && r.ans) || {}).some((a) => a && typeof a === "object" && String(a.y == null ? "" : a.y).trim() !== "");
 export function finished(def, r, now = Date.now()) {
     if (!r) return false; if (r.done) return true;
+    // Dec 16 (Eddie: a student "hasn't finished the test so it wont let her do the corrections"): she answered every
+    // question days ago but never tapped Turn in, and the test was still open. The teacher can count one student as
+    // turned in (def.tin, teacher's copy only) without closing the test for everyone.
+    if (answered(r) && def && def.tin && markOf(def.tin, r)) return true;   // Dec 17: by name
     return answered(r) && !!def && def.status !== "open" && def.status !== "draft";
 }
+/** Dec 16: answers saved, never turned in, test still open (corrections and results wait for them). */
+export const stuckOpen = (def, r) => !!r && !r.done && answered(r) && !finished(def, r);
 export function releaseDue(def, r, now = Date.now()) {
     const v = shownOf(def); if (v === "none") return false;
     if (v === "done") return finished(def, r, now);

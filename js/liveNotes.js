@@ -42,7 +42,13 @@ const clean = (o) => JSON.parse(JSON.stringify(o));
 
 const PAGE = (() => { try { let id = sessionStorage.getItem("focal-notes-host"); if (!id) { id = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("focal-notes-host", id); } return id; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
 const LEFT_OPEN = 24 * 3600 * 1000;   // a room untouched this long is closed the next time the Remote opens
-const HOST_STALE = 20000;
+/* Dec 17 (Gemini audit): games/notes is saved when something changed (dirty), checked every 8 s as before, and otherwise
+   only as a heartbeat every IDLE_BEAT so other Remotes can tell the host is still there (was: every 8 s, changed or not).
+   HOST_STALE grew to match; a Remote that isn't hosting also checks it each tick, so it takes over within HOST_STALE of
+   the host going quiet even when no new copy arrives (before, it waited for one). */
+const IDLE_BEAT = 45000;
+const HOST_STALE = 70000;
+let dirty = false;
 const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1, slide: 1 };   // where the Live notes panel and the board's check-in ring appear
 
 let A = null;      // lent by the board app: { S, store, rosters, redraw, mode, signedIn, frames, day }
@@ -104,10 +110,10 @@ function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode =
 function saveSoon(now) {
     if (!hosting || !H) return;
     clearTimeout(saveTimer);
-    const go = () => { H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/notes", clean(Object.assign({}, H, { codes: CODES }))).catch((e) => { note = "Could not save live notes (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
+    const go = () => { H.hb = Date.now(); lastSave = Date.now(); dirty = false; A.store().save("games/notes", clean(Object.assign({}, H, { codes: CODES }))).catch((e) => { dirty = true; note = "Could not save live notes (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
     if (now) go(); else saveTimer = setTimeout(go, Math.max(0, 1000 - (Date.now() - lastSave)));
 }
-function changed(now) { rev++; saveSoon(now); redraw(); }
+function changed(now) { rev++; dirty = true; saveSoon(now); redraw(); }
 
 /* ---------- what the board is showing, for the students' screens ---------- */
 /** The notes card (or bellringer problem) on the board right now, as plain text. */
@@ -220,7 +226,7 @@ function followBoard() {
     if (sig === nowSig) return;
     nowSig = sig; clearTimeout(nowTimer);
     nowTimer = setTimeout(() => {
-        if (!running()) return; H.now = nowOf(c);
+        if (!running()) return; H.now = nowOf(c); dirty = true;
         /* Dec 7: a problem Send on Next is about to send goes out with its check-in in one write. Sent alone first, students saw the notes card, then the check-in popped over it a second later. */
         if (autoTimer && autoFor && c && autoFor === lessonKey() + "|" + c.src) { nowHeld = true; return; }
         // Back on a fill-in card: students who already typed in it get their boxes back.
@@ -636,7 +642,8 @@ export function tickNotes() {
     if (!A) return;
     if (isRemote() && open && Date.now() - panelAt > 1000) drawNotesPanel(true);
     if (!H) return;
-    if (hosting && running()) { followBoard(); pickUpRequest(); if (Date.now() - lastSave > 8000) saveSoon(true); }
+    if (hosting && running()) { followBoard(); pickUpRequest(); const since = Date.now() - lastSave; if ((dirty && since > 8000) || since > IDLE_BEAT) saveSoon(true); }
+    else if (isRemote() && running() && !hosting && document.visibilityState !== "hidden" && Date.now() - (+H.hb || 0) > HOST_STALE) takeHost();   // the host went quiet
     const c = document.getElementById("lnClock");
     if (c && H.lad && H.lad.open) { const s = Math.floor((Date.now() - H.lad.t0) / 1000); c.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
     else if (c && H.ci && H.ci.open) { const s = Math.floor((Date.now() - H.ci.t0) / 1000); c.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }

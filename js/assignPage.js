@@ -11,14 +11,14 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=47";
+import * as C from "./assignCore.js?v=51";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=27";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=28";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
-import { cleanSetup, guessCat } from "./gradeCore.js?v=9";
+import { cleanSetup, guessCat, spotsOf } from "./gradeCore.js?v=10";
 import * as V from "./vaultCore.js?v=79";
 import { loadStdBank, inClass, LEVELS } from "./stdBank.js?v=9";
 import { STANDARDS } from "../data/standards.js?v=68";
@@ -30,19 +30,20 @@ import * as St from "./asgStats.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import * as Like from "./assignLike.js?v=1";
 import * as CY from "./carry.js?v=2";   // Dec 11: a student's corrections follow her to any Chromebook
-import * as E from "./extTest.js?v=4";   // Dec 10: a test given in another app (Magma Math and the like)
-import { mountPaper } from "./paperPanel.js?v=7";   // Dec 10: a paper test printed here and scanned back in
+import * as E from "./extTest.js?v=5";   // Dec 10: a test given in another app (Magma Math and the like)
+import { mountPaper } from "./paperPanel.js?v=8";   // Dec 10: a paper test printed here and scanned back in
 import { readXlsx } from "./xlsxRead.js?v=57";
 import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=2";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
-import * as SH from "./shareAsg.js?v=2";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
+import * as SH from "./shareAsg.js?v=3";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
-import { SORTS, okSort, sortRows } from "./asgSort.js?v=1";
+import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";
+import { rankOf as classRank, hasOrder } from "./classOrder.js?v=1";   // Dec 16: the PowerSchool file's order (Dec 17: its own Sort choice)
 import * as GF from "./guessFlags.js?v=1";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher only, like the flags)   // Dec 14: "Check this kid" flags (teacher only, never in Classroom view)
-import { mountPanel } from "./asgPanel.js?v=6";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
+import { mountPanel } from "./asgPanel.js?v=8";   // Dec 11: one student's test in a panel (list plus focus)   // Dec 11: sort the students on the results
 import * as SK from "./sentKeep.js?v=1";   // Dec 14: what this page already sent, kept between visits (the daily save limit)
 import { currentWeek } from "./planWeeks.js?v=1";   // Dec 11: this week's standards from Plan the Week, above the bank   // Dec 11: icons in place of emoji and long button words
 /** Dec 16 (Eddie picked "Yes, plus a teacher default"): the paper students' work pads start on (opts.pap; the grid
@@ -59,6 +60,9 @@ const short = (t, n = 90) => (t && t.length > n ? t.slice(0, n - 1).trim() + "�
     ("8.9 Understand that a l…"); those show the whole standard instead. A name the teacher typed stays as it is. */
 const skillName = (d, sk) => { const n = (sk && sk.name) || ""; if (!/…$/.test(n) || !sk.std) return n; const info = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((x) => x.code === sk.std); const no = n.startsWith(sk.std + " (") ? (n.slice(sk.std.length).match(/^ \(\d+\)/) || [""])[0] : "";   // Dec 9: keep "(2)" from + Another
     return info ? sk.std + no + " " + info.text : n; };
+/** Dec 16: a results row's place in the class order (set each time the results draw, for the period on screen). */
+let classRk = null;
+const rkRow = (x) => (classRk ? classRk(x.ni) : 0);
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-asg-" + k); localStorage.setItem("anchorboard-asg-" + k, v); } catch (e) { return null; } return null; };
 /** Dec 9 (Eddie: more color to tell things apart): each standard gets its own color in the builder, so questions on
     the same standard (and its bank row) match. Eight hues that read on white and on Night. */
@@ -108,10 +112,13 @@ export async function mountAssign() {
     const saveFolders = (list) => { D.folders = list; draw(); return store.save("asg/folders", { list, at: Date.now() }).catch(() => { S.err = "Couldn't save the folder. Try again."; draw(); }); };
 
     if (demo) await seedDemo(store, rooms);
-    store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
+    // Dec 16 (student data safety): once, take the names off codes that were closed before names left closed codes (js/namesSweep.js)
+    if (!demo) setTimeout(() => { import("./namesSweep.js?v=1").then((m) => m.sweepOnce(rooms)).catch(() => {}); }, 4000);
+    D.order = null; store.watch("rosters/order", (s) => { if (s.pending) return; D.order = (s.exists && s.data) || null; if (D.index != null) soon(); }, () => {});   // Dec 16: the class order from the PowerSchool file (js/classOrder.js)
+    store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; D.rosterIn = true; repairSweep(); if (D.raw) [...D.raw.keys()].forEach((id) => { refilter(id); syncSoon(id); }); soon(); }, () => {});   // Dec 16: renumber against the roster that just came in (and copy the moved names on)
     let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
     store.watch("asg/tview", (s) => { if (s.pending) return; D.tview = (s.exists && s.data) || { c: {} }; if (S.tvOpen) soon(); syncTV(); }, () => { D.tview = { c: {} }; });   // Dec 15: teacher view links
-    store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); status(demo ? "Sample data" : "Live", "ok"); soon(); clearTimeout(pubT); pubT = setTimeout(syncPub, 1500); accSync(); }, (e) => status("Could not load (" + ((e && e.code) || "error") + ")", "bad"));
+    store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); repairSweep(); status(demo ? "Sample data" : "Live", "ok"); soon(); clearTimeout(pubT); pubT = setTimeout(syncPub, 1500); accSync(); }, (e) => status("Could not load (" + ((e && e.code) || "error") + ")", "bad"));
     /* Dec 11 (Eddie): accommodations (Students > Work > Accommodations) go to each open quiz or test, privately, for
        each student who has one (js/accom.js). Sent again when the list, a test, or who is in a class changes. */
     D.acc = null; D.setup = null; let accT = 0;
@@ -153,7 +160,7 @@ export async function mountAssign() {
     }
     /** Keep the fingerprints: in the page's first 2 minutes, 2 seconds after a send (what opening the page sent is kept
         before a quick refresh); after that once in 30 seconds at most (so it adds little); and when the page goes to the background. */
-    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), Date.now() - sentT0 < 120000 ? 2000 : 30000)); }
+    function sentSave(id) { if (demo || !id || sentT.has(id)) return; sentT.set(id, setTimeout(() => sentFlush(id), Date.now() - sentT0 < 120000 ? 2000 : 180000)); }   // Dec 16: 30 s → 3 min after the first 2 minutes (a save each time); leaving the page still keeps them
     function sentFlush(id) {
         clearTimeout(sentT.get(id)); sentT.delete(id);
         sentReady(id).then(() => {
@@ -178,10 +185,13 @@ export async function mountAssign() {
        corrections has no entries yet, so nothing is sent early. */
     const CP = "teacher/" + user.uid + "/", decUnsub = new Map(), ckSent = new Map();
     D.raw = new Map(); D.dec = new Map(); D.held = new Map();
+    // Dec 16: entries follow the name the student picked when a name above them came off the roster (C.renumber)
+    const rawOf = (d) => { const raw = D.raw.get(d.id); return raw ? C.renumber(raw, namesFor(d.periods || [], d)) : raw; };
     function refilter(id) {
-        const raw = D.raw.get(id); if (!raw) return;
         const d = D.defs.get(id);
+        if (!D.raw.get(id)) return;
         if (!d) { D.entries.delete(id); return; }
+        const raw = rawOf(d);
         if (demo || !SN.gated(d)) { D.entries.set(id, raw); D.held.delete(id); return; }
         if (!D.dec.has(id)) { D.entries.delete(id); return; }
         const names = namesFor(d.periods || [], d), sp = SN.split(d, raw, names, D.dec.get(id));
@@ -205,7 +215,7 @@ export async function mountAssign() {
         try { await rooms.save(CP + SN.decPath(d.id), { d: nd }, true); } catch (e) { S.err = "Couldn't save that (" + ((e && e.code) || "connection") + ")."; draw(); }
     }
     /** Names on two Chromebooks, for the teacher, on one assignment. */
-    function waitList(d) { const raw = D.raw.get(d.id); return raw && D.dec.has(d.id) && SN.gated(d) && !demo ? SN.waitingNames(d, raw, namesFor(d.periods || [], d), D.dec.get(d.id)) : []; }
+    function waitList(d) { const raw = rawOf(d); return raw && D.dec.has(d.id) && SN.gated(d) && !demo ? SN.waitingNames(d, raw, namesFor(d.periods || [], d), D.dec.get(d.id)) : []; }
     function heldBox(d) {
         const ws = waitList(d); if (!ws.length) return null;
         const box = el("div", "asHeld"); box.setAttribute("role", "region"); box.setAttribute("aria-label", "Names picked on two Chromebooks");
@@ -228,8 +238,11 @@ export async function mountAssign() {
     function scored(d) {
         // Dec 10: plus results brought in from another app or scanned from paper; a student's saved paper copy
         // stands in for anything they answered on a device for this test
-        const pk = E.paperKeys(d), dev = (D.entries.get(d.id) || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
-        const rows = C.joinEntries(dev.concat(E.extEntries(d)), namesFor(d.periods || [], d), { test: C.isTest(d.type) });
+        // Dec 17 (Eddie, 4th period: scores stayed put when names moved): paper and imported results were read at the roster
+        // spot they were saved at, so after a move they showed on whoever took that spot. They follow the name now (renumber).
+        const nmz = namesFor(d.periods || [], d), ext = C.renumber(E.extEntries(d), nmz), pk = E.paperKeysAt(d, ext);
+        const dev = (D.entries.get(d.id) || []).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
+        const rows = C.joinEntries(dev.concat(ext), nmz, { test: C.isTest(d.type) });
         const out = C.scoreRows(d, rows);
         if (C.isTest(d.type) && d.fixId) { const f = D.defs.get(d.fixId), fr = f && f.res && f.res.rows || []; out.forEach((r) => { const x = fr.find((y) => y.key === r.key); if (x && x.after != null) r.withFix = Math.round(Math.max(r.grade, x.after) * 1e4) / 1e4; }); }   // rounded as the gradebook's fx (Dec 10 audit: 37% here, 38% there)
         return out;
@@ -441,6 +454,11 @@ export async function mountAssign() {
             if (!d) return;
             const w = waitList(d).length;
             if (w) rows.push({ o: 0, at: m.at || 0, t: d.title, why: w === 1 ? "A name was picked on two Chromebooks" : w + " names were picked on two Chromebooks", b: "Pick", fn: () => openCard(m) });
+            // Dec 16: past due, still open, and someone saved answers without turning in: their corrections and results wait
+            if (C.isTest(d.type) && !E.isExt(d) && d.status === "open" && d.due && +d.due < now && D.entries.has(d.id)) {
+                const st = scored(d).filter((r) => C.stuckOpen(d, r));
+                if (st.length) rows.push({ o: 0, at: m.at || 0, t: d.title, why: (st.length === 1 ? (!S.anon && st[0].nm || "1 student") + " saved answers but didn't turn in" : st.length + " students saved answers but didn't turn in") + ": their corrections wait", b: "See who", fn: () => { openCard(m); S.rv = "list"; draw(); } });
+            }
             if (C.isTest(d.type) && !E.isExt(d) && C.shownOf(d) === "none" && (d.rel || "none") === "none" && (d.status === "closed" || (d.due && +d.due < now))) {
                 const n = D.entries.has(d.id) ? scored(d).filter((r) => r.done).length : d.res && d.res.done || 0;
                 if (n) rows.push({ o: 1, at: m.at || 0, t: d.title, why: n + " turned in, scores not out yet", b: "Release scores", fn: () => release(d, "score"), go: true });
@@ -1428,6 +1446,10 @@ export async function mountAssign() {
         if (S.err) out.append(el("p", "asErr", S.err));
         if (S.note) out.append(el("p", "asNote asOk", S.note));
         const names = namesFor([S.period], d)[S.period] || [], nN = names.filter(Boolean).length, mine = rows.filter((r) => r.per === S.period), started = mine.filter((r) => r.started);
+        /* Dec 17 (Eddie): "Roster order" is the Rosters page's order, the current one (names comes from the roster as it is
+           now). "PowerSchool order" (only for a period with one saved) is the file's. The board (room view) keeps Roster order. */
+        if (S.rs == null) S.rs = okSort(remember("rsort"));
+        classRk = classRank(names, !S.room && sortNow(S.rs, hasOrder(D.order, S.period)) === "file" ? ((D.order || {}).per || {})[S.period] : null);
         if (E.isExt(d)) out.append(E.isPaper(d) ? paperUi().panel(d, S.period) : extPanel(d, S.period));
         else if (E.hasPaperSome(d)) { const pn = paperUi().panel(d, S.period); if (pn) out.append(pn); }
         // the numbers, in one row (Dec 11)
@@ -1460,7 +1482,8 @@ export async function mountAssign() {
         if (!S.room && ["heat", "stats", "list"].includes(S.rv)) {   // on the board (room view) the roster order stays: no ranking by score in front of the class
             if (S.rs == null) S.rs = okSort(remember("rsort"));
             const l = el("label", "asSortBy"), sel = el("select"); l.append(el("span", null, "Sort"), sel); l.title = "Order of the students";
-            SORTS.forEach(([v, t]) => { const o2 = el("option", null, t); o2.value = v; o2.selected = S.rs === v; sel.append(o2); });
+            const hasO = hasOrder(D.order, S.period), now = sortNow(S.rs, hasO);   // Dec 17: PowerSchool order is its own choice, for a period with one saved
+            sortsFor(hasO).forEach(([v, t]) => { const o2 = el("option", null, t); o2.value = v; o2.selected = now === v; sel.append(o2); });
             sel.onchange = () => { S.rs = okSort(sel.value); remember("rsort", S.rs); draw(); }; vt.append(l);
         }
         if (!S.room && ["heat", "log", "stats"].includes(S.rv)) { const an = chk("Hide names", S.anon, (v) => { S.anon = v; draw(); }); an.classList.add("asAnon"); an.title = "Shows Student 1, 2, … instead of names"; vt.append(an); }   // Dec 6 audit: the long label ran off the tab row
@@ -1472,21 +1495,21 @@ export async function mountAssign() {
         // Dec 11: a quiz or test student opened on the Heatmap, Stats or Students tab shows in the panel (js/asgPanel.js),
         // with the students in the same order as the Students tab for ← and →
         // Dec 11 (panel Phase 2): practice and corrections open in the panel too; the board (room view) keeps the row
-        if (!S.room) { const pr = sortRows(started.slice().sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
+        if (!S.room) { const pr = sortRows(started.slice().sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade), rkRow);
             panelUi().sync(d, pr, { avg: started.length ? avg((r) => (r.withFix != null ? r.withFix : r.grade)) : null }); }
         else if (panelM) panelM.sync(d, [], {});
         if (!S.room) { const sy = el("p", "asNote asSync"); const syv = D.synced.get(d.id); sy.textContent = syv ? "Sent to Student Progress " + ago(syv) + ". It sends again while this page is open." : E.isExt(d) ? "Results go to Student Progress and Class Data when you bring them in below." : "Results go to Student Progress and Class Data as students work."; out.append(sy); }
     }
     // Dec 11: one student's test in a panel (js/asgPanel.js). var: draw() can run before this line
     var panelM = null;
-    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, flagOf: rowFlag, fsOf: (r) => FSC.add(r.fsl), fsLine: FSC.line, pointsBox, countIt, strip: stripFigures, sameAnswer: V.sameAnswer,
+    function panelUi() { return panelM || (panelM = mountPanel({ S, C, V, el, btn, ico, mathEl, draw, fmtWhen, flagOf: rowFlag, fsOf: (r) => FSC.add(r.fsl), fsLine: FSC.line, pointsBox, countIt, countIn, strip: stripFigures, sameAnswer: V.sameAnswer,
         skillName, workNote, paperBox: (d, r) => (C.isPaper(d) ? paperEntryBox(d, r) : null),
         sbRow: (d, r, k) => { if (C.isPaper(d) || !d.code) return null; const b = el("div", "spSb"); sbRows(d, r, b, C.keyCheck(d), k); return b.childNodes.length ? b : null; },
         workThumb, workLoading: (d, r) => !!d.code && D.work.get(d.id + "|" + r.key) === null,
         stdText: (d, code) => { const x = ((STANDARDS[d.cls] || { standards: [] }).standards || []).find((y) => y.code === code); return x ? x.text : ""; } })); }
     // Dec 10: a paper test printed here and scanned back in (js/paperPanel.js)
     var paperM = null;   // var: draw() can run before this line
-    function paperUi() { return paperM || (paperM = mountPaper({ S, D, el, btn, draw, saveDef, mathEl, extPrint, extGrid, fmtWhen, remember, matchRoster,
+    function paperUi() { return paperM || (paperM = mountPaper({ S, D, el, btn, draw, saveDef, mathEl, extPrint, extGrid, fmtWhen, remember, matchRoster, spotsOf,   // Dec 17: spotsOf, saved paper rows by name
         rosterNames: (per) => V.shortNames((D.rosters[per] || []).filter(Boolean)), unprintable: (d) => E.paperUnprintable(d), who: (d, per) => C.pickIn(d, per) })); }
     /* ---------- Dec 10: a test given in another app (Magma Math and the like) ----------
        The navy box where a code would be: which app, and the two printouts. The panel under the period tabs brings
@@ -1525,8 +1548,8 @@ export async function mountAssign() {
         const nQ = d.skills.length, roster = (D.rosters[per] || []).filter(Boolean), names = V.shortNames(roster);
         const got = ((d.ext.got || {})[per]) || null;
         // Dec 10 audit: the saved results are the starting point for every report loaded (a makeup report used to wipe the period)
-        const savedGrid = () => { const g = names.map(() => Array.from({ length: nQ }, () => null));
-            ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < g.length) g[r.ni] = (r.ok || []).slice(0, nQ).concat(Array(Math.max(0, nQ - (r.ok || []).length)).fill(null)); }); return g; };
+        const savedGrid = () => { const g = names.map(() => Array.from({ length: nQ }, () => null)), rws = (got && got.rows) || [], at = spotsOf(rws, names, matchRoster);   // Dec 17: by name
+            rws.forEach((r, j) => { r = Object.assign({}, r, { ni: at[j] }); if (r.ni >= 0 && r.ni < g.length) g[r.ni] = (r.ok || []).slice(0, nQ).concat(Array(Math.max(0, nQ - (r.ok || []).length)).fill(null)); }); return g; };
         if (!S.xr || S.xr.id !== d.id || S.xr.per !== per) S.xr = { id: d.id, per, grid: savedGrid(), odd: [], msg: "", src: got ? got.src : "", open: !got };
         const X = S.xr, app = E.appName(d), card = el("section", "asExtPanel"), on = C.pickIn(d, per);   // Dec 10: only the picked students
         const head = el("div", "asExtHead"), ht = el("div"); ht.append(el("h3", null, "Results from " + app + ", " + per + " period"));
@@ -1619,7 +1642,7 @@ export async function mountAssign() {
             th.append(el("b", null, C.pct(c.pct)), el("span", null, C.isTest(d.type) || d.type === "fix" ? c.label + (c.bx ? " bonus" : "") : skillName(d, d.skills[c.k])), el("small", "asHeatN", c.tried ? c.good + " of " + c.tried + (C.isTest(d.type) || d.type === "fix" ? " right" : " who tried, mastered") : "not tried yet")); if (c.ace) th.append(el("small", "asAce", "★ discuss")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody"), word = { g: "right the first time", o: "right after misses", r: C.isTest(d.type) || d.type === "fix" ? "not right yet" : "working on it, target not reached yet", e: "not tried", x: "not missed on the test" };   // Dec 6 (glitch audit #4): red on practice means the target isn't reached yet, not that nothing is right
-        sortRows(H.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => x.g).forEach((row, j) => {
+        sortRows(H.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => x.g, rkRow).forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : "")), nm = S.anon ? "Student " + (j + 1) : row.nm;
             const td0 = el("td", "asNm"); td0.append(el("b", null, nm), el("small", null, row.g != null ? " " + C.pct(row.g) : " not started")); if (row.bx) td0.append(el("small", "asBxNote", " +" + row.bx + " bonus"));   // Dec 11: where the points came from
             if (r && r.cutN > 0) { const w = el("small", "asWarn", " ⚑ " + r.cutN + " not counted"); w.title = r.cutN + (r.cutN === 1 ? " answer was" : " answers were") + " changed after this student turned in the test (on any device). Those don't count; the score is what they turned in. Details on the Students tab."; td0.append(w); }   // Dec 10 (test audit #1)
@@ -1645,7 +1668,7 @@ export async function mountAssign() {
         B.stds.forEach((s2) => { const th = el("th"), info = STD.find((x) => x.code === s2.std); th.title = info ? s2.std + ": " + info.text : s2.std;
             th.append(el("b", null, s2.std), el("small", null, s2.tried ? C.pct(s2.pct) + (test ? " right" : " of answers right") : "not tried yet")); hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th); const tb = el("tbody");
-        sortRows(B.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => (x.r && x.r.started ? (x.r.withFix != null ? x.r.withFix : x.r.grade) : null)).forEach((row, j) => {
+        sortRows(B.rows, S.room ? "roster" : S.rs, (x) => x.nm, (x) => (x.r && x.r.started ? (x.r.withFix != null ? x.r.withFix : x.r.grade) : null), rkRow).forEach((row, j) => {
             const r = row.r, tr = el("tr", "asRow" + (r && r.started ? "" : " none") + (r && S.open === r.key ? " open" : ""));
             tr.append(el("td", "asNm", S.anon ? "Student " + (j + 1) : row.nm));
             row.cells.forEach((c) => { const td = el("td", "asStatC");
@@ -2040,7 +2063,7 @@ export async function mountAssign() {
         const hr = el("tr"); ["Student", "Grade", "Complete"].concat(d.type === "fix" ? ["Test score"] : d.skills.map((sk, k) => C.isTest(d.type) ? "Q" + (k + 1) + (C.isBonus(sk) ? " bonus" : "") : sk.std && d.skills.filter((y) => y.std === sk.std).length === 1 ? sk.std : short(sk.name, 18))).concat(["Tries", "Last active"]).forEach((h, j) => { const th = el("th", null, h); if (j > 2 && j < 3 + d.skills.length && d.type !== "fix") th.title = d.skills[j - 3].name; hr.append(th); });
         const th = el("thead"); th.append(hr); t.append(th);
         const tb = el("tbody");
-        const order = sortRows(mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.room ? "roster" : S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade));
+        const order = sortRows(mine.filter((r) => r.started).sort((a, b) => (a.ni < 0) - (b.ni < 0) || a.ni - b.ni || a.nm.localeCompare(b.nm)), S.room ? "roster" : S.rs, (r) => r.nm, (r) => (r.withFix != null ? r.withFix : r.grade), rkRow);
         order.forEach((r) => {
             const tr = el("tr", "asRow" + (S.open === r.key ? " open" : "")); tr.tabIndex = 0; tr.onclick = () => { if (S.room) return; S.open = S.open === r.key ? "" : r.key; draw(); }; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.onclick(); } };
             const nm = el("td", "asNm"); nm.append(el("b", null, r.nm)); if (r.ni < 0) nm.append(el("small", null, " not on roster")); if (r.devices > 1) nm.append(el("small", "asWarn", " " + r.devices + " devices"));
@@ -2060,7 +2083,7 @@ export async function mountAssign() {
             if (S.open === r.key && S.room && !C.isTest(d.type)) { const dr = el("tr", "asDetail"), td = el("td"); td.colSpan = 5 + (d.type === "fix" ? 1 : d.skills.length); td.append(history(d, r)); dr.append(td); tb.append(dr); }
         });
         // roster students with no entry
-        names.forEach((nm, ni) => { if (!nm || mine.some((r) => r.ni === ni && r.started)) return; const tr = el("tr", "asRow none"); tr.append(el("td", "asNm", nm), el("td", null, "Not started")); for (let j = 0; j < 3 + (d.type === "fix" ? 1 : d.skills.length); j++) tr.append(el("td")); tb.append(tr); });
+        names.map((nm, ni) => ({ nm, ni })).sort((x, y) => rkRow(x) - rkRow(y) || x.ni - y.ni).forEach(({ nm, ni }) => { if (!nm || mine.some((r) => r.ni === ni && r.started)) return; const tr = el("tr", "asRow none"); tr.append(el("td", "asNm", nm), el("td", null, "Not started")); for (let j = 0; j < 3 + (d.type === "fix" ? 1 : d.skills.length); j++) tr.append(el("td")); tb.append(tr); });
         t.append(tb); wrap.append(t);
         if (!mine.length && !names.length) wrap.append(el("p", "asNote", "No class list for this period. Add one on the Rosters page so students can tap their name."));
         return wrap;
@@ -2227,9 +2250,9 @@ export async function mountAssign() {
         const l = el("label", "asPts"), i = el("input"); i.type = "number"; i.min = 0; i.max = x.w; i.step = "any"; i.value = x.ov ? x.pts : ""; i.placeholder = String(x.pts);
         i.setAttribute("aria-label", "Points for question " + (k + 1) + " out of " + x.w);
         i.onclick = (e) => e.stopPropagation();
-        i.onchange = async () => { d.ov = d.ov || {}; const mine = Object.assign({}, d.ov[r.key]);
+        i.onchange = async () => { const mine = Object.assign({}, C.markOf(d.ov, r));   // Dec 17: by the student's name, so a roster move can't hand it to someone else
             if (i.value === "") delete mine[k]; else mine[k] = Math.max(0, Math.min(x.w, +i.value));
-            if (Object.keys(mine).length) d.ov[r.key] = mine; else delete d.ov[r.key];
+            d.ov = C.setMark(d.ov, r, Object.keys(mine).length ? mine : null);
             await saveDef(d); if (d.rel && d.rel !== "none" && C.shownOf(d) === "none") await release(d, d.rel, true); };
         l.append(i, document.createTextNode(" / " + x.w + " pts")); return l;
     }
@@ -2245,8 +2268,8 @@ export async function mountAssign() {
         const msg = el("small", "asWarn");
         const sv = btn("btn ghost sm", "Save my fix", async () => {
             const chk2 = C.paperCheck(d, ti.value, ins.map((i) => i.value)); if (!chk2.ok) { msg.textContent = chk2.err === "total" ? "Those don't add up to the score." : "Check the numbers."; return; }
-            d.pov = Object.assign({}, d.pov, { [r.key]: { t: +ti.value, q: ins.map((i) => +i.value) } }); await saveDef(d); });
-        f.append(sv); if (d.pov && d.pov[r.key]) f.append(btn("btn ghost sm", "Use the student's numbers", async () => { const p2 = Object.assign({}, d.pov); delete p2[r.key]; d.pov = p2; await saveDef(d); }));
+            d.pov = C.setMark(d.pov, r, { t: +ti.value, q: ins.map((i) => +i.value) }); await saveDef(d); });   // Dec 17: by name
+        f.append(sv); if (C.markOf(d.pov, r)) f.append(btn("btn ghost sm", "Use the student's numbers", async () => { d.pov = C.setMark(d.pov, r, null); await saveDef(d); }));
         f.onclick = (ev) => ev.stopPropagation(); f.onsubmit = (ev) => ev.preventDefault();
         box.append(f, msg);
         return box;
@@ -2401,6 +2424,15 @@ export async function mountAssign() {
         row.append(pic, qb, go, say);
         return row;
     }
+    /* Dec 16 (Eddie: a student "hasn't finished the test so it wont let her do the corrections"): she saved answers but
+       never tapped Turn in, and the test is still open for absent students. Count just her as turned in (def.tin, the
+       teacher's copy only; never on the public doc), so her results and corrections go out now. */
+    async function countIn(d, r) {
+        if (!d || !r || !r.key) return;
+        if (!confirm("Count " + (r.nm || "this student") + "'s saved answers as turned in? Their results and corrections go out now. The test stays open for everyone else.")) return;
+        d.tin = C.setMark(d.tin, r, Date.now());   // Dec 17: by name
+        await saveDef(d); syncSoon(d.id, true); draw();
+    }
     async function countIt(d, k, i, y) {
         const it = d.skills[k] && d.skills[k].pool[i]; if (!it) return;
         if (!confirm("Count \"" + y + "\" as right for this problem? It will count for every student who wrote it.")) return;
@@ -2467,7 +2499,7 @@ export async function mountAssign() {
        each student (only the questions they missed, with the key in their own asg/{code}/r/{guest}) once they turn it in. */
     async function makeFixAhead(d) {
         const f = { id: uidOf(), at: Date.now(), title: (d.title.trim() || autoTitle(d)) + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "open", opened: Date.now(), fix: { who: {}, test: d.id, auto: 1 }, fixOf: d.id, ...sameWho(d) };
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "open", opened: Date.now(), fix: { who: {}, test: d.id, auto: 1, rk: 1 }, fixOf: d.id, ...sameWho(d) };
         f.code = await freeCode();
         const clean = JSON.parse(JSON.stringify(f));
         await store.save("asg/a_" + f.id, clean); D.defs.set(f.id, clean); await saveIndex(clean);
@@ -2478,10 +2510,11 @@ export async function mountAssign() {
     async function handOut(d) {
         if (!d || !C.isTest(d.type) || !d.fixId || !d.code) return;
         const f = D.defs.get(d.fixId) || def(d.fixId); if (!f || !C.fixAhead(f) || !f.code) return;
+        const moved = whoRekey(f); if (rekeyWait(f)) return;   // Dec 16: saved below with the rest when anything changed
         const rows = scored(d).filter((r) => C.finished(d, r)); if (!rows.length) return;   // Dec 10 audit: closed with answers counts as finished
         await sentReady(d.id);
         const who = C.missedByStudent(d, rows), sent = sentMap("fix", d.id);
-        const src = Object.assign({}, f, { skills: d.skills }), writes = [], now = Date.now(), hold = C.fixHold(d, now); let changed = false;
+        const src = Object.assign({}, f, { skills: d.skills }), writes = [], now = Date.now(), hold = C.fixHold(d, now); let changed = moved;
         // Dec 10: a student who took it on paper has no device on the test; their corrections go to the device they
         // open the corrections on (its entry there, same period and name)
         // Dec 10 (test audit #7): also any device the student opens the corrections on (a different Chromebook from the test)
@@ -2490,7 +2523,12 @@ export async function mountAssign() {
         rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)), ready = C.fixReady(d, r, now); r = Object.assign({}, r, { ids: [...new Set(dev.concat(onFix(r)))] }); const mine = who[r.key] || null, sig = SK.hash(JSON.stringify([mine, hold, mine ? mine.q.map((k) => ((d.skills[k] || {}).pool || []).map((p) => p.al || [])) : 0]));   // al: a Count it reaches their key too (Dec 10 audit)
             if (JSON.stringify((f.fix.who || {})[r.key] || null) !== JSON.stringify(mine)) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
             // Dec 10 (audit, batch 1): nothing goes to the device until this student's result is released
-            if (ready) r.ids.forEach((id) => { const p = "asg/" + f.code + "/r/" + id; if (sent.get(p) === sig) return; sent.set(p, sig); writes.push({ path: p, data: C.fixDoc(src, mine, now, hold) }); }); });
+            if (ready) r.ids.forEach((id) => { const p = "asg/" + f.code + "/r/" + id; if (sent.get(p) === sig) return; sent.set(p, sig); writes.push({ path: p, data: C.fixDoc(src, mine, now, hold) }); });
+            // Dec 17 (Eddie: "load for them on any Chromebook no matter what Chromebook they are on"): one more copy per
+            // student, by period and roster number, which any Chromebook she picks her name on can read with no page of
+            // the teacher's open (js/do.js watchFixKey, firestore.rules asg/{code}/k). One save per student, sent again
+            // only when her corrections change.
+            const kp = ready && r.per && r.ni >= 0 ? "asg/" + f.code + "/k/" + String(r.per) + "|" + (+r.ni) : ""; if (kp && sent.get(kp) !== sig) { sent.set(kp, sig); writes.push({ path: kp, data: C.fixDoc(src, mine, now, hold) }); } });
         if (JSON.stringify(f.skills) !== JSON.stringify(d.skills)) { f.skills = JSON.parse(JSON.stringify(d.skills)); changed = true; }   // a "Count it" on the test counts in the corrections too
         try { if (changed) await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); if (writes.length) { await rooms.many(writes); sentSave(d.id); } }
         catch (e) { writes.forEach((w) => sent.delete(w.path)); }
@@ -2499,20 +2537,34 @@ export async function mountAssign() {
        student's test grade (or the teacher's fix of their typed score) on the public doc, which any student with the code
        can read. Each student's now goes to their own asg/{code}/r/{guest} (C.privDoc), on every device they open it on,
        sent again only when it changes. Corrections made with the test already work this way (handOut). */
+    /* Dec 16 (Eddie: 5th period corrections, Jaycob's work under Kenli): corrections lists saved before renumber are keyed
+       by the spot each student picked on the test. Move each list to the student's spot on the roster now, once (fix.rk;
+       new corrections are made from renumbered rows). Waits for the test's entries. true = the list changed. */
+    function whoRekey(f) {
+        if (!f || !f.fix || !f.fix.who || f.fix.rk) return false;
+        const t = f.fixOf ? D.defs.get(f.fixOf) : null; if (!t) return false;
+        watchEntries(t); if (!D.entries.has(t.id)) return false;
+        f.fix.rk = 1; const mv = C.whoMoves(D.entries.get(t.id)); if (!Object.keys(mv).length) return false;
+        f.fix.who = C.rekeyWho(f.fix.who, mv); if (f.fix.pv) f.fix.pv = C.rekeyWho(f.fix.pv, mv);
+        return true;
+    }
+    const rekeyWait = (f) => !!(f && f.fix && f.fix.who && !f.fix.rk && f.fixOf && D.defs.get(f.fixOf));   // not moved yet
     async function privSend(f) {
         if (!f || !C.usesPriv(f) || !f.code || f.status === "draft") return false;
+        if (!C.isPaper(f) && whoRekey(f)) await saveDef(f);
+        if (!C.isPaper(f) && rekeyWait(f)) return false;   // its test's entries aren't here yet: send nothing from the old spots
         watchEntries(f); await sentReady(f.id); const ent = D.entries.get(f.id) || [];
         const rows = C.joinEntries(ent, namesFor(f.periods || [], f)), sent = sentMap("priv", f.id);
         /* Dec 10 (audit #4): which questions each student missed now goes in their own doc too, so it also goes to the
            Chromebooks they took the test on: they have it before they open the corrections, and the public doc can drop it. */
-        const devs = new Map(); rows.forEach((r) => devs.set(r.key, { key: r.key, ids: r.ids.slice() }));
+        const devs = new Map(); rows.forEach((r) => devs.set(r.key, { key: r.key, ids: r.ids.slice(), r }));
         const test = !C.isPaper(f) && f.fixOf ? D.defs.get(f.fixOf) : null;
         if (test && f.fix && f.fix.who) { watchEntries(test);
             C.joinEntries(D.entries.get(test.id) || [], namesFor(test.periods || [], test), { test: true }).forEach((r) => { if (!f.fix.who[r.key]) return;
                 const x = devs.get(r.key) || { key: r.key, ids: [] }; x.ids = [...new Set(x.ids.concat(r.ids))]; devs.set(r.key, x); }); }
         if (!devs.size) return false;
         const writes = [], now = Date.now(), keyOf = new Map();
-        devs.forEach((r) => { const mine = C.privDoc(f, r.key), sig = SK.hash(JSON.stringify(mine));
+        devs.forEach((r) => { const mine = C.privDoc(f, r.key, r.r), sig = SK.hash(JSON.stringify(mine));
             r.ids.forEach((id) => { if (E.isExtId(id)) return; keyOf.set(id, r.key); const p = "asg/" + f.code + "/r/" + id; if (sent.get(p) === sig) return; sent.set(p, sig); writes.push({ path: p, data: Object.assign({}, mine, { at: now }) }); }); });
         if (writes.length) try { await rooms.many(writes); sentSave(f.id); } catch (e) { writes.forEach((w) => sent.delete(w.path)); }
         // a student whose own doc has reached a Chromebook: the public doc keeps only a 1 for them (C.publicDoc)
@@ -2550,7 +2602,9 @@ export async function mountAssign() {
             ids.forEach((dev) => {
                 carryWatch(d, dev);   // every Chromebook's board work is watched (it is what gets copied)
                 if (last && dev !== last.id) return;
-                const cy = Object.assign({ key: r.key }, CY.carryFor(mine, dev, (x) => cyWData.get("asg/" + d.code + "/w/" + x) || null));
+                // Dec 16: her page checks the key against the spot she picked there (renumber may have moved her row)
+                const de = mine.find((e) => e.id === dev), sk = de && de.data && Number.isInteger(de.data.sni) ? de.data.per + "|#" + de.data.sni : r.key;
+                const cy = Object.assign({ key: sk }, CY.carryFor(mine, dev, (x) => cyWData.get("asg/" + d.code + "/w/" + x) || null));
                 const sig = SK.hash(JSON.stringify(cy)), at = "asg/" + d.code + "/f/" + dev; if (cySent.get(at) === sig) return; cySent.set(at, sig);
                 writes.push({ path: "asg/" + d.code + "/f/" + dev, data: { cy: Object.assign(cy, { at: Date.now() }) }, merge: true });
             });
@@ -2596,6 +2650,7 @@ export async function mountAssign() {
     async function refreshFix(d) {
         if (!d || !C.isTest(d.type) || !d.fixId) return;
         const f = D.defs.get(d.fixId); if (!f || f.type !== "fix" || C.fixAhead(f) || !f.fix || !f.fix.who || f.status === "draft" || f.del) return;
+        if (whoRekey(f)) await saveDef(f); if (rekeyWait(f)) return;
         const rows = scored(d).filter((r) => r.done || Object.keys(r.ans).length), now = C.liveWho(f.fix.who, C.missedByStudent(d, rows), rows);
         if (JSON.stringify(now) === JSON.stringify(f.fix.who)) return;
         f.fix.who = now; await saveDef(f);
@@ -2612,7 +2667,7 @@ export async function mountAssign() {
             const cp = JSON.parse(JSON.stringify(old)); cp.fix = Object.assign({}, cp.fix, { who }); S.draft = cp; S.view = "build"; draw(); window.scrollTo(0, 0); } return; }
         if (!confirm("Start test corrections? " + Object.keys(who).length + " students get back only the questions they missed, with feedback. Each missed question asks for 4 right, starting with the exact problem they missed, and half of what they fix (you can change both) raises their test score. When you assign the corrections, the test closes.")) return;
         const f = { id: uidOf(), at: Date.now(), title: d.title + " corrections", type: "fix", cls: d.cls, periods: d.periods.slice(), skills: JSON.parse(JSON.stringify(d.skills)),
-            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id }, fixOf: d.id, priv: 1, ...sameWho(d) };   // priv: scores go to each student's own doc (#10)
+            opts: Object.assign({}, C.DEFAULTS, C.WORK_NEW, { tries: 2, example: false, stuck: true, pass: "" }, C.FIX_NEW), due: 0, status: "draft", fix: { who, test: d.id, rk: 1 }, fixOf: d.id, priv: 1, ...sameWho(d) };   // priv: scores go to each student's own doc (#10)
         S.draft = f; S.view = "build"; draw(); window.scrollTo(0, 0);
     }
     /* Dec 6 (Eddie's audit: a Test vanished and Delete showed no question). The browser's own confirm() box can be
@@ -2672,6 +2727,29 @@ export async function mountAssign() {
     }
 
     /* ---------- to Student Progress: the same Class Data + effort records Vault Raid writes ---------- */
+    /* Dec 17 (Eddie, 4th period: "whenever I change the order of the students, their score did not move with them. now the
+       scores are paired up with the wrong student"). Until this fix, an assignment with paper or imported results, or with
+       points typed by hand, sent its results with those on the wrong student once names had moved on the Rosters page
+       (its summary for Grades, the Class Data and Student Progress copies, a student's released result). Each such
+       assignment is sent once more with the fix, once on each device, one at a time; only what changed is saved. */
+    // function declarations and var: the roster and index watchers near the top call repairSweep as soon as they load
+    function rpDone(id) { remember("rp1-" + id, "1"); }
+    function needsRp(d) { return !!(d && d.code && d.status !== "draft" && !d.del && !d.removed && (E.extEntries(d).length || ["ov", "pov", "tin"].some((f) => d[f] && typeof d[f] === "object" && Object.keys(d[f]).length))); }
+    var rpOn;   // eslint-disable-line no-var -- no initial value: a sweep started before this line keeps it
+    function repairSweep() {
+        if (rpOn || demo || !D.rosterIn || !Array.isArray(D.index)) return; rpOn = true;
+        const todo = D.index.filter((m) => m && m.id && m.code && m.status !== "draft" && !m.del).map((m) => m.id).filter((id) => remember("rp1-" + id) !== "1");
+        let waits = 0;
+        const step = () => {
+            if (!todo.length) return;
+            const id = todo[0], d = def(id);
+            if (d === null && ++waits < 20) { setTimeout(step, 500); return; }   // still loading (a missing one is skipped after 10 s)
+            todo.shift(); waits = 0;
+            if (d && needsRp(d)) { watchEntries(d); setTimeout(step, 3000); }   // its entries arrive, then syncNow sends it (and marks it done)
+            else { if (d) rpDone(id); setTimeout(step, 50); }
+        };
+        setTimeout(step, 5000);
+    }
     const syncT = new Map();
     function syncSoon(id, now) { clearTimeout(syncT.get(id)); syncT.set(id, setTimeout(() => syncNow(id, !!now), now ? 300 : 5000)); }
     /* Dec 15 (Eddie: the free database's 20,000 saves a day ran out on exam day): while students work, every answer
@@ -2679,7 +2757,11 @@ export async function mountAssign() {
        copy again after each 5-second lull, about 12 saves a minute for a whole test. Those copies now go at most once a
        minute while answers come in (the last change always goes). Results, corrections and notes to students still go
        right away, and a tap here (close, Count it, a hand-set score) still sends at once. */
-    const COPY_GAP = 60000, copyAt = new Map(), copyT = new Map();
+    /* Dec 16 (Eddie: 6,800 saves by 8:41 AM on exam day 2): once a minute was still about 3 to 5 saves a minute for each
+       open quiz or test with students working, all class long. Nothing in class reads these copies live (this page draws
+       results from the students' entries), so they now go at most once every 5 minutes; close, Count it, a hand-set
+       score and leaving the page still send at once. */
+    const COPY_GAP = 300000, copyAt = new Map(), copyT = new Map();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") [...copyT.keys()].forEach((id) => { clearTimeout(copyT.get(id)); copyT.delete(id); syncNow(id, true); }); });
     /** Dec 5: Results shown on a timer. Writes each student's result once it is due (and again if it changes, like a
         "Count it" or a correction), and sets a timer for a release after the due time. Only while this page is open. */
@@ -2704,6 +2786,8 @@ export async function mountAssign() {
         // Dec 10 audit: not before the students' entries have loaded (it saved an empty result list, so the gradebook column went blank); they sync this again when they arrive.
         // Dec 11 (#1): first of all, so nothing is sent before a quiz, test or corrections knows which Chromebooks count
         if (d.code && !D.entries.has(id)) { watchEntries(d); return; }
+        // Dec 17: points typed by hand, paper fixes and "counted as turned in" saved under a roster spot move to the student's name (C.marksByName)
+        if (!demo && C.marksByName(d, scored(d))) { await saveDef(d); return; }
         autoRelease(d); if (C.shownOf(d) === "none") relSend(d); handOut(d); refreshFix(d);
         // Dec 10 audit #4: the test's Chromebooks get each student's list for corrections made with the button (their entries may load after the corrections')
         { const bf = C.isTest(d.type) && d.fixId ? D.defs.get(d.fixId) : null; if (bf && C.usesPriv(bf) && !C.isPaper(bf) && D.entries.has(bf.id)) privSend(bf).then((g) => g && saveDef(bf)); }
@@ -2714,7 +2798,7 @@ export async function mountAssign() {
         // is kept between visits (sentReady), so opening the page sends nothing when nothing changed
         const rows = scored(d), sig = SK.hash(JSON.stringify([rows.map((r) => [r.key, r.grade, r.complete, r.lg.length, Object.keys(r.ans).length, r.withFix]), SK.docHash(Object.assign({}, d, { res: 0 })), pers0(d, rows).map((p) => (D.rosters[p] || []).join("|"))]));
         await sentReady(id);
-        if (D.synced.get(id + "|sig") === sig) return;
+        if (D.synced.get(id + "|sig") === sig) { rpDone(id); return; }
         { const wait = force ? 0 : COPY_GAP - (Date.now() - (copyAt.get(id) || 0));
             if (wait > 0) { if (!copyT.has(id)) copyT.set(id, setTimeout(() => { copyT.delete(id); syncNow(id, true); }, wait + 50)); return; }
             clearTimeout(copyT.get(id)); copyT.delete(id); copyAt.set(id, Date.now()); }
@@ -2741,7 +2825,7 @@ export async function mountAssign() {
             // Dec 10 audit: onto the newest copy (a tap during the reads above, like Pause or a hand-set score, was saved over)
             const cur = D.defs.get(id) || d, curWas = cur !== d ? (cur.res ? SK.docHash(cur.res) : "") : resWas; if (cur !== d) cur.res = d.res;
             { const h = SK.docHash(d.res); if (h !== curWas || dsent.get("res") !== h) { await store.save("asg/a_" + d.id, JSON.parse(JSON.stringify(cur))); dsent.set("res", h); } }   // Dec 14: only when the summary changed
-            D.synced.set(id, Date.now()); D.synced.set(id + "|sig", sig); sentSave(id);
+            D.synced.set(id, Date.now()); D.synced.set(id + "|sig", sig); sentSave(id); rpDone(id);
             // Corrections raise the test: re-send the test so its Class Data score and released results go up too.
             if (d.type === "fix" && d.fixOf && D.defs.get(d.fixOf)) { const t = D.defs.get(d.fixOf); watchEntries(t); setTimeout(() => { syncNow(t.id); relSend(t); autoRelease(t); }, 1500); }   // Dec 10 audit: relSend sends only what changed (release() re-saved the test and rewrote every result each time)
             soon();
@@ -2759,6 +2843,7 @@ export async function mountAssign() {
         // Dec 5: corrections for a paper test show as that test's column (typed score → new test grade)
         const list = metas.map((m) => D.defs.get(m.id)).filter((d) => d && (d.type !== "fix" || C.isPaper(d))).map((d) => {
             const rs = ((d.res && d.res.rows) || []).filter((r) => r.per === S.table).map((r) => (C.isPaper(d) ? { ni: r.ni, nm: r.nm, started: !!r.s && r.b != null, grade: r.b, complete: r.c, withFix: r.after } : { ni: r.ni, nm: r.nm, started: !!r.s, grade: r.g, complete: r.c, withFix: r.fx != null ? r.fx : null }));
+            const sp = spotsOf(rs, roster, matchRoster); rs.forEach((r, k) => { r.ni = sp[k]; });   // Dec 17: by name, so a name moved on the Rosters page keeps its own scores (js/gradeCore.js spotsOf)
             return { def: d, rows: rs };
         });
         if (!list.length) { out.append(empty("No results for " + S.table + " period yet", "Assign something to this period. Each assignment becomes a column here, with grade and complete for every student.", "New assignment", startDraft)); return; }

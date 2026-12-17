@@ -41,7 +41,7 @@ service cloud.firestore {
       allow get: if signedIn() && request.auth.uid == me;   // the screen checks it is still linked
     }
     match /teacher/{uid}/{col}/{rest=**} {
-      allow read: if col in ['board', 'ink', 'rosters', 'seats', 'settings', 'walk', 'games', 'slides', 'slideimg', 'weekfiles', 'bgimg']
+      allow read: if col in ['board', 'ink', 'rosters', 'seats', 'settings', 'walk', 'games', 'slides', 'slideimg', 'weekfiles', 'bgimg', 'boss']
         && screenOf(uid);
     }
 
@@ -135,6 +135,9 @@ service cloud.firestore {
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || asgOwner());
         allow list, delete: if asgOwner();
+        // Dec 16 (Eddie: first names only): the teacher may rename the name on an entry, and nothing else on it
+        allow update: if asgOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nm'])
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 24;
         allow create, update: if signedIn() && request.auth.uid == who && asgOpen()
           && (resource == null || resource.data.get('done', false) != true)
           && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'lg', 'ans', 'done', 'sub', 'pin', 't0', 'sv', 'tm', 'fs'])
@@ -162,6 +165,16 @@ service cloud.firestore {
       // teacher writes them; only the Chromebook whose own entry is that period and roster number can read them, so
       // classmates never see who has what.
       match /a/{key} {
+        allow get: if signedIn() && (asgOwner()
+          || (exists(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid))
+              && key == get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.per + '|'
+                 + string(get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.ni)));
+        allow list, write: if asgOwner();
+      }
+      // Dec 17 (Eddie: test corrections load on any Chromebook): a student's own corrections made with the test, at
+      // {period}|{roster number}, written by the teacher's page next to the r docs below. Only the Chromebook whose own
+      // entry on these corrections is that period and roster number can read it (the same check as accommodations).
+      match /k/{key} {
         allow get: if signedIn() && (asgOwner()
           || (exists(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid))
               && key == get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.per + '|'
@@ -225,6 +238,9 @@ service cloud.firestore {
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || fluOwner());
         allow list, delete: if fluOwner();
+        // Dec 16 (Eddie: first names only): the teacher may rename the name on an entry, and nothing else on it
+        allow update: if fluOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nm'])
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 24;
         allow create, update: if signedIn() && request.auth.uid == who && flu().status == 'open'
           && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'at', 'runs'])
           && request.resource.data.per is string && request.resource.data.per.size() <= 12
@@ -262,6 +278,9 @@ service cloud.firestore {
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || scanOwner());
         allow list, delete: if scanOwner();
+        // Dec 16 (Eddie: first names only): the teacher may rename the name on an entry, and nothing else on it
+        allow update: if scanOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nm'])
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 24;
         allow create, update: if signedIn() && request.auth.uid == who && scanOpen()
           && request.resource.data.keys().hasOnly(['per', 'ni', 'nm', 'n', 'at'])
           && request.resource.data.per is string && request.resource.data.per.size() <= 12

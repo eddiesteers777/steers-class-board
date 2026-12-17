@@ -26,4 +26,13 @@ assert.ok(LOOK_PHOTOS.every((p) => Hs.cleanLocal(cleanStyle({ bg: p[0] })).bg ==
 ok("every quick look and every board photo can be saved and drawn (" + LOOK_PRESETS.length + " looks, " + LOOK_PHOTOS.length + " photos)");
 assert.ok(Hs.same({ th: "navy" }, null)); assert.ok(!Hs.same({ th: "ocean" }, null));
 ok("same() tells a change from no change");
+
+// the Character tab counts what a student has earned the same way the server checks a saved look
+import * as Hl from "../../js/hubLook.js";
+import { lookMe } from "../../functions-hub/core.js";
+import { seedLook } from "../../js/buddy.js";
+[null, {}, { xp: 340, b: ["lock1", "steady"], t: { a: { m: "2026-12-10" }, b: { m: "" }, c: {} } }, { xp: "12", t: null, b: "x" }].forEach((me) => assert.deepEqual(Hl.earnedOf(me), lookMe(me)));
+assert.equal(Hl.lookOf("Ava R.", ""), seedLook("Ava R.")); assert.equal(Hl.lookOf("Ava R.", "s1h2"), "s1h2"); assert.equal(Hl.lookOf("Ava R.", "BAD!"), seedLook("Ava R."));
+assert.ok(Hl.isBack(Hl.PART_TABS.findIndex((t) => t[0] === "Back")) && !Hl.isBack(0));
+ok("the Character tab counts earned pieces like the server, and shows the name's starting look until they pick one");
 console.log("1.." + n);

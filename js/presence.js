@@ -45,6 +45,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": 
  *   uid, page (this tab's mark on what it saves), mode ("board" | "remote"),
  *   snap() -> { screen, screenName, period, day, week, panels: [names], look, conn }
  *   now() -> shared-clock ms (this device's clock corrected by the measured skew)
+ *   latest() -> { by, at } of the newest board state this tab has (optional; board/state in Firestore lags a few seconds)
  * Returns { saw(by, at), beat(), mount(host) }.
  */
 export function startPresence(api) {
@@ -74,10 +75,14 @@ export function startPresence(api) {
         last = k;
         setDoc(me, b).catch(() => { /* the next check-in tries again */ });
     }
-    const beatSoon = () => { if (!soon) soon = setTimeout(beat, 250); };
+    // Dec 17 (Gemini audit, item 2): a change shown waits SOON before it checks in (was 250 ms), so a run of taps on the Remote
+    // is one write per open tab instead of one per tap. "Check now" (_ping) and hiding the tab still check in at once.
+    const SOON = 6000;
+    const beatSoon = () => { if (!soon) soon = setTimeout(beat, SOON); };
+    const onVis = () => { if (document.visibilityState === "hidden") beat(); else beatSoon(); };   // a hidden tab's timers run late
     // Only a tab in view checks in on the clock; a hidden tab said "hidden" when it was hidden and stays quiet.
     timer = setInterval(() => { if (document.visibilityState !== "hidden" && Date.now() - lastBeat >= BEAT - 1000) beat(); }, 20000);
-    document.addEventListener("visibilitychange", beatSoon);
+    document.addEventListener("visibilitychange", onVis);
     document.addEventListener("fullscreenchange", beatSoon);
     window.addEventListener("online", beatSoon);
     window.addEventListener("pagehide", () => { try { setDoc(me, { vis: "closed", t: serverTimestamp(), ct: api.now() }, { merge: true }); } catch (e) { /* closing */ } });
@@ -153,7 +158,12 @@ function mountSheet(api, host, myId) {
     const stateOf = (r) => (r.vis === "closed" ? "off" : age(r) < FRESH ? (r.vis === "hidden" ? "quiet" : "on") : age(r) < QUIET ? "quiet" : "off");
     const isBoard = (r) => r.kind === "board" || r.showing;
     const nameOf = (r) => names[r.dev] || r.label || "Device";
-    const gotIt = (r) => state && r.got && ((r.got.by === state.by && r.got.at === state.at) || r.got.at > state.at);
+    // Dec 17: board/state in Firestore is saved a few seconds after a change (js/boardApp.js), so the newest change is the
+    // newer of that and what this tab has shown, and a board gets GRACE to check in before the badge says Catching up
+    // (boards check in up to 6 s after a change now).
+    const GRACE = 10000;
+    const newest = () => { const l = api.latest ? api.latest() : null; return l && l.at && (!state || l.at > state.at) ? { by: l.by, at: l.at } : state; };
+    const gotIt = (r) => { const st = newest(); return st && r.got && ((r.got.by === st.by && r.got.at === st.at) || r.got.at > st.at); };
 
     function draw() {
         const now = api.now();
@@ -162,8 +172,9 @@ function mountSheet(api, host, myId) {
         const boardsOn = list.filter((r) => isBoard(r) && stateOf(r) === "on" && r.id !== myId);
         // the button: a count anyone can read at a glance
         const dot = btn.querySelector(".lsdot"), bt = btn.querySelector("#lsBtnText");
-        const allGot = boardsOn.length && boardsOn.every(gotIt);
-        const s = !boardsOn.length ? "bad" : allGot ? "ok" : "wait";
+        const allGot = boardsOn.length && boardsOn.every(gotIt), cur = newest();
+        const young = cur && cur.at && now - cur.at < GRACE && btn.dataset.s === "ok";   // just changed: keep green while boards check in
+        const s = !boardsOn.length ? "bad" : allGot || young ? "ok" : "wait";
         dot.dataset.s = s; btn.dataset.s = s;
         const n = boardsOn.length;
         // Dec 6 UX audit: "Board on" read like "live for students". It means a projector page is connected and has your change.
@@ -175,6 +186,7 @@ function mountSheet(api, host, myId) {
         if (sheet.hidden) return;
         // the newest change, and who has it
         let ack = "";
+        const state = newest();   // this draw's newest change (see newest above)
         if (!state || !state.at) ack = "<p>No board changes saved yet.</p>";
         else if (!boardsOn.length && !list.some((r) => isBoard(r) && r.id !== myId)) ack = '<p class="lsbig" data-s="bad">No board has checked in.</p><p>A board page opened before this update was added keeps working, but it can only check in here after it is reloaded once.</p>';
         else {

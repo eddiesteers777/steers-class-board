@@ -1,7 +1,7 @@
 /* ==========================================
    Anchor Board — the room's microphone and camera, on this device only.
-   Voice level panel: "Listen" asks for the microphone and shows how loud the room is against the
-   chosen voice level (Silent, Whisper, Partner, Group). Webcam panel: asks for the camera, shows it,
+   Hush Hollow panel (js/hushHollow.js): "Listen" asks for the microphone; its animals come out while the room
+   stays under the chosen voice level (Silent, Whisper, Partner, Group) and hide when it is too loud. Webcam panel: asks for the camera, shows it,
    and records a video that is saved straight to this device (Downloads). Nothing here is sent anywhere:
    no sound or picture leaves the browser, and nothing is stored in the database.
    Each device asks for itself, so the board computer listens with its own microphone.
@@ -52,24 +52,13 @@ function loop() {
 let curVoice = "silent";
 /** The voice level the class is on now (the panel tells this module each time it draws). */
 export function setVoice(v) { curVoice = v; }
-/** Every meter on the page follows the microphone: .vmeter elements made by meterEl(). */
+/** Pages that follow the microphone (Hush Hollow, js/hushHollow.js) ask to be called on every reading,
+    and once more when it stops. */
+const hooks = [];
+export function onMicFrame(fn) { hooks.push(fn); }
 function paintMic() {
-    document.querySelectorAll(".vmeter").forEach((m) => {
-        const lim = VOICE_LIMIT[curVoice] || 1, loud = mic.on && mic.over > 1.2;
-        m.classList.toggle("on", mic.on); m.classList.toggle("loud", loud);
-        const f = m.querySelector(".vmfill"); if (f) f.style.width = Math.round(mic.level * 100) + "%";
-        const l = m.querySelector(".vmlim"); if (l) l.style.left = Math.round(lim * 100) + "%";
-        const s = m.querySelector(".vmstat"); if (s) { const t = mic.err ? mic.err : !mic.on ? (mic.busy ? "Asking for the microphone…" : "Tap Listen to hear the room") : loud ? "Too loud!" : mic.level > lim * 0.85 ? "Getting loud" : "Just right"; if (s.textContent !== t) s.textContent = t; }
-        const b = m.querySelector(".vmbtn"); if (b) { const t = mic.on ? "Stop listening" : "Listen"; if (b.textContent !== t) b.textContent = t; b.setAttribute("aria-pressed", String(mic.on)); }
-        const card = m.closest(".card"); if (card) card.classList.toggle("tooloud", loud);
-    });
-}
-export function meterEl(el) {
-    const m = el("div", "vmeter"), bar = el("div", "vmbar"); bar.append(el("i", "vmfill"), el("b", "vmlim"));
-    const row = el("div", "vmrow"), btn = el("button", "vmbtn", "Listen"); btn.type = "button";
-    btn.onclick = (e) => { e.stopPropagation(); if (mic.on) micStop(); else micStart(); };
-    row.append(btn, el("span", "vmstat")); m.append(bar, row);
-    setTimeout(paintMic, 0); return m;
+    hooks.forEach((fn) => { try { fn(); } catch (e) { /* one painter can't stop the others */ } });
+    document.querySelectorAll(".card.tool-work").forEach((card) => card.classList.toggle("tooloud", mic.on && mic.over > 1.2));
 }
 
 /* ---------- camera ---------- */
@@ -145,7 +134,7 @@ export function paintCam() {
         const n = b.querySelector(".camnote"); if (n) { const t = cam.err || (cam.rec ? "Recording on this device" : cam.saved ? "Saved to this device: " + cam.saved : cam.on ? "Videos save to this device only" : ""); if (n.textContent !== t) n.textContent = t; }
     });
 }
-/** A Webcam or Voice level panel that was taken off lets go of the camera or microphone (a running recording is saved first).
+/** A Webcam or Hush Hollow panel that was taken off lets go of the camera or microphone (a running recording is saved first).
     A minimized panel keeps them: the recording goes on, and the chip still says when the room is too loud. */
-export function senseIdle(on) { if (cam.on && !on.cam) camStop(); if (mic.on && !on.work) micStop(); }
+export function senseIdle(on) { if (cam.on && !on.cam) camStop(); if (mic.on && !on.hush) micStop(); }
 export const tooLoud = () => mic.on && mic.over > 1.2;

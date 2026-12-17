@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hear the HD voices | Anchor Board</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+    <link rel="stylesheet" href="css/wb.css?v=13">
+    <link rel="stylesheet" href="css/play.css?v=87">
+    <meta name="theme-color" content="#081B45">
+    <style>
+        .hv-q { font-size: 1.05rem; line-height: 1.5; margin: 0 0 14px; }
+        .hv-list { display: grid; gap: 10px; }
+        .hv-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 14px; border: 1.5px solid rgba(8,27,69,.14); background: #fff; color: #081B45; font: 600 1rem "Instrument Sans", system-ui, sans-serif; text-align: left; cursor: pointer; }
+        .hv-btn small { display: block; font-weight: 500; color: #5a6784; font-size: .85rem; }
+        .hv-btn.on { background: #F2B33D; border-color: #F2B33D; }
+        .hv-btn svg { width: 22px; height: 22px; flex: none; }
+        .hv-pace { display: flex; gap: 8px; align-items: center; margin: 16px 0 6px; }
+        .hv-pace button { padding: 8px 16px; border-radius: 12px; border: 1.5px solid rgba(8,27,69,.14); background: #fff; font: 600 .95rem "Instrument Sans", system-ui, sans-serif; color: #081B45; cursor: pointer; }
+        .hv-pace button.on { border-color: #081B45; background: #e8eef9; }
+        .hv-msg { min-height: 1.4em; color: #5a6784; font-size: .92rem; margin: 10px 0 0; }
+    </style>
+</head>
+<body>
+    <header class="pbar"><span class="pbrand"><img src="brand/logo.svg" alt=""><b>Anchor Board</b></span></header>
+    <main class="pmain">
+        <section class="pcard">
+            <h1 class="ptitle">Hear the HD voices</h1>
+            <p class="plead">Tap a voice to hear a problem read out loud. Turn the sound up first. On an iPhone, flip the ring/silent switch to ring.</p>
+            <p class="hv-q">A recipe uses 3/4 cup of flour for each batch. How much flour is in 2 batches?<br>Choices: 1 1/2 cups, 1 1/4 cups, 6/8 cup, 2 3/4 cups</p>
+            <div class="hv-list" id="list"></div>
+            <div class="hv-pace" role="radiogroup" aria-label="Speed"><span>Speed</span><button type="button" data-r="1" class="on">Normal</button><button type="button" data-r="0.8">Slower</button></div>
+            <p class="hv-msg" id="msg" aria-live="polite"></p>
+        </section>
+    </main>
+    <noscript><p class="pnojs">This page needs JavaScript turned on.</p></noscript>
+    <script type="module" src="js/hearVoices.js?v=1"></script>
+</body>
+</html>

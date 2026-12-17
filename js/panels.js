@@ -7,8 +7,9 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=99";
-import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=101";
+import { setVoice, camBody, tooLoud } from "./roomSense.js?v=2";
+import { hushBody, hushChip } from "./hushHollow.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "./myPhotos.js?v=1";
@@ -31,6 +32,7 @@ const IC = {
     period: '<rect x="3" y="5" width="18" height="15" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M12 13v3l2 1.2"/>',
     traffic: '<rect x="8" y="2.5" width="8" height="19" rx="4"/><circle cx="12" cy="7" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="17" r="1.4"/>',
     work: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>',
+    hush: '<path d="M3 19c3-1 5-1 9 0s6 1 9 0"/><circle cx="12" cy="12" r="4.5"/><path d="M9 8.5L8 5l3 2.4M15 8.5L16 5l-3 2.4"/><circle cx="10.4" cy="11.6" r=".5"/><circle cx="13.6" cy="11.6" r=".5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     stopwatch: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14l3-3M10 2.5h4M12 2.5v4M18.5 6.5L20 5"/>',
     text: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
@@ -41,6 +43,7 @@ const IC = {
     groups: '<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9" r="3"/><path d="M2.5 19a5.5 5.5 0 0111 0M11 19a5.5 5.5 0 0111 0"/>',
     layout: '<rect x="3" y="4" width="12" height="16" rx="2"/><rect x="17" y="4" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/>',
     slide: '<rect x="3" y="5" width="13" height="10" rx="2"/><path d="M7 19h13a1 1 0 0 0 1-1V9"/>',
+    boss: '<path d="M4 9l3.5 3L12 5l4.5 7L20 9l-1.8 9H5.8z"/><path d="M9 15h.01M15 15h.01"/>',
     hub: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
     find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/>',
     cam: '<rect x="2.5" y="6" width="13.5" height="12" rx="2.5"/><path d="M16 10.5l5.5-3v9l-5.5-3z"/>',
@@ -88,11 +91,12 @@ export const icon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 export const PANEL_INFO = {
     ptimer: "A countdown the whole room can see", target: "Today's learning target", agenda: "Today's plan, and where we are in it", period: "The time, and when class ends",
-    traffic: "Stop, slow down, go", work: "From silent to group work", clock: "Time and date", stopwatch: "Count up from zero", text: "Type a note for the room",
+    traffic: "Stop, slow down, go", work: "From silent to group work", hush: "Animals come out when the room is quiet", clock: "Time and date", stopwatch: "Count up from zero", text: "Type a note for the room",
     dice: "Roll one to three dice", score: "Points for teams or periods", goal: "Class points toward a reward", pick: "A random name, no repeats", groups: "Random groups from the roster",
     cam: "The camera, live, and recording to this device",
     slide: "One of this lesson's slides, as a panel you can move and size",
     find: "Search the problem bank by standard or topic and put one on the board",
+    hub: "The period's Student hub link as a QR code", boss: "This week's class boss: right Fact Blitz answers hit it",
     calc: "Plus, minus, times, divide and percent, with the order of operations", sci: "Powers, roots, trig in degrees or radians, logs, Ans and fraction answers",
     graph: "Type equations and see them graphed live, with sliders, zoom and tap-to-trace",
     balance: "x and unit tiles on a scale that tips until both sides match", chance: "Spinner, coin and dice, with a tally beside the expected results",
@@ -216,8 +220,12 @@ export function buildPanel(k, api) {
     if (MATH.has(k)) { const c = api.card(labelOf(k), "tool panel tool-mt tool-" + k); c.i.appendChild(mtBody(api, k)); return c.c; }
     if (isFind(k)) { const c = api.card(findTitle(k, api.S.tools) || labelOf(k), "tool panel tool-find"); c.i.appendChild(findBody(api, k)); return c.c; }
     if (k === "cam") { const c = api.card(labelOf(k), "tool tool-cam"); c.i.appendChild(camBody(api.el)); return c.c; }
-    if (k === "work") {   // the voice level, and the room's microphone against it (js/roomSense.js, this device only)
-        const w = buildWidget(k, api); setVoice(api.S.tools.work); const inn = w.querySelector(".in") || w; inn.appendChild(meterEl(api.el)); return w;
+    if (k === "hush") { const c = api.card(labelOf(k), "tool tool-hush"); c.i.appendChild(hushBody(api)); return c.c; }   // the room's microphone, this device only
+    if (k === "work") {   // the voice level; the room's mic moved to Hush Hollow (Dec 17), which uses this level as its limit
+        const w = buildWidget(k, api); setVoice(api.S.tools.work); const inn = w.querySelector(".in") || w;
+        if (!api.S.tools.on.hush) { const row = api.el("div", "minis setup"), b = api.el("button", null, "Listen with Hush Hollow"); b.type = "button"; b.title = "Animals come out while the room stays at this level";
+            b.onclick = (e) => { e.stopPropagation(); panelOn(api.S.tools, "hush"); api.push(); }; row.appendChild(b); inn.appendChild(row); }
+        return w;
     }
     if (!LESSON.has(k)) return buildWidget(k, api);
     const { S, el } = api, c = api.card(labelOf(k), "tool panel tool-" + k), b = c.i, d = api.day();
@@ -320,6 +328,7 @@ export function chipValue(k, api) {
     if (k === "traffic") return { v: { red: "Stop", yellow: "Slow down", green: "Go" }[T.traffic], tone: T.traffic === "yellow" ? "amber" : T.traffic };
     if (k === "work") { const w = WORK.find((x) => x[0] === T.work) || WORK[0]; return tooLoud() ? { v: "Too loud!", tone: "red" } : { v: w[1], tone: "v-" + w[0] }; }
     if (k === "cam") return { v: "Camera" };
+    if (k === "hush") return hushChip();
     if (isFind(k)) return findChip(k, T);
     if (isMt(k)) return mtChip(k, T);
     if (k === "slide") { const l = api.slideList ? api.slideList() : [], i = Math.max(0, l.findIndex((x) => x.id === T.slp)); return { v: l.length ? "Slide " + (i + 1) + " of " + l.length : "No slides" }; }
@@ -332,6 +341,7 @@ export function chipValue(k, api) {
     if (k === "agenda") { const items = agendaItems(api), at = agendaAt(api, items); return { v: at >= 0 && items[at] ? String(items[at].t).replace(/[{}]/g, "").slice(0, 30) : items.length + (items.length === 1 ? " item" : " items") }; }
     if (k === "target") return { v: "I can…" };
     if (k === "hub") return { v: (api.S.period || "1st") + " link" };
+    if (k === "boss") return { v: (api.S.period || "1st") + " boss" };
     return { v: "" };
 }
 export function chip(k, api, onOpen) {

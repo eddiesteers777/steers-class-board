@@ -3,14 +3,15 @@
    The gear on a panel's title bar opens a glass side panel on the right with
    that panel's own settings: size, place, layer, lock, show in all screens,
    then the things only that panel has (timer minutes, alerts, message,
-   voice level and mic, webcam, dice, teams, goal, group size).
+   voice level, Hush Hollow and the mic, webcam, dice, teams, goal, group size).
    Everything writes to the shared board state, so the projector follows.
 ========================================== */
 
-import { WORK, PALERT_MINS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=99";
+import { WORK, PALERT_MINS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=101";
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, MATCH_BOARD, cleanSty, applySty, swatchBg, styToSave, styShown } from "./panelStyle.js?v=3";
-import { themeCols } from "./panels.js?v=72";
-import { micSens, setMicSens, micState, micStart, micStop, camMirror, setCamMirror, camState, camStart, camStop, recStart, recStop } from "./roomSense.js?v=1";
+import { themeCols, panelOn } from "./panels.js?v=74";
+import { micSens, setMicSens, micState, micStart, micStop, camMirror, setCamMirror, camState, camStart, camStop, recStart, recStop } from "./roomSense.js?v=2";
+import { ANIMALS, HUSH_PACES, hushPace, setHushPace, hushReset } from "./hushHollow.js?v=1";
 
 let open = "", api = null, box = null, sigWas = "", focusTo = "", paintedFor = "";
 const GOALS = [10, 20, 30, 50, 100];
@@ -38,7 +39,7 @@ export function refreshSettings() {
 
 function sig() {
     const T = api.S.tools, k = open;
-    const own = { ptimer: [api.S.timers && api.S.timers.free, T.ivt], period: T.palert, text: T.text, work: T.work, traffic: T.traffic, dice: T.dice && T.dice.n, score: T.score, goal: T.goal, groups: T.groups && T.groups.size }[k];
+    const own = { ptimer: [api.S.timers && api.S.timers.free, T.ivt], period: T.palert, text: T.text, work: T.work, hush: [T.work, T.on.hush], traffic: T.traffic, dice: T.dice && T.dice.n, score: T.score, goal: T.goal, groups: T.groups && T.groups.size }[k];
     return JSON.stringify([k, (T.sty || {})[k] || null, T.on, T.pos[k] || null, !!T.min[k], !!(T.pin || {})[k], !!(T.lock || {})[k], (T.zo || []).indexOf(k), (T.zo || []).length, own === undefined ? null : own]);
 }
 
@@ -119,13 +120,20 @@ function own(k, sec, row, chips, toggle) {
         s.appendChild(ta);
         const r = row(s, "pslayer"); r.appendChild(btn("psbtn", "Clear", "Clear the message", () => { T.text = ""; ta.value = ""; push(); }));
     } else if (k === "work") {
-        const s = sec("Voice level");
+        const s = sec("Voice level", "Hush Hollow uses this level: its animals come out while the room stays at or under it.");
         chips(s, WORK.map((w) => [w[0], w[1]]), T.work, (v) => { T.work = v; push(); });
-        const m = micState(), s2 = sec("Room mic", "Listens on this device only. Nothing is recorded or sent anywhere.");
-        toggle(s2, "Listen to the room", m.on, async () => { if (m.on) micStop(); else await micStart(); setTimeout(() => { sigWas = ""; refreshSettings(); }, 50); }, m.err || (m.on ? "On: the panel shows how loud it is" : "Your browser asks first"));
+        if (!T.on.hush) { const r = row(s, "pslayer"); r.appendChild(btn("psbtn", "Open Hush Hollow", "Listen to the room with Hush Hollow", () => { panelOn(T, "hush"); push(); })); }
+    } else if (k === "hush") {
+        const s = sec("How quiet", "The animals stay out while the room is at or under this voice level. It is the Voice level panel's level too.");
+        chips(s, WORK.map((w) => [w[0], w[1]]), T.work, (v) => { T.work = v; push(); });
+        const m = micState(), s2 = sec("Room mic", "Listens on this device only. Nothing is recorded, saved or sent anywhere.");
+        toggle(s2, "Listen to the room", m.on, async () => { if (m.on) { micStop(); hushReset(); } else await micStart(); setTimeout(() => { sigWas = ""; refreshSettings(); }, 50); }, m.err || (m.on ? "On: the animals are listening" : "Your browser asks first"));
         const r = row(s2, "psrange"); const rg = document.createElement("input"); rg.type = "range"; rg.min = "50"; rg.max = "200"; rg.step = "10"; rg.value = String(Math.round(micSens() * 100)); rg.setAttribute("aria-label", "Mic sensitivity");
         const rv = el("span", "psrv", sensWord(micSens())); rg.oninput = () => { setMicSens(+rg.value / 100); rv.textContent = sensWord(+rg.value / 100); };
         r.append(el("span", "psrl", "Sensitivity"), rg, rv);
+        const s3 = sec("Come out every", "Seconds of quiet before the next animal peeks out. There are " + ANIMALS.length + " to find.");
+        chips(s3, HUSH_PACES.map((v) => [v, v < 60 ? v + " sec" : "1 min"]), hushPace(), (v) => { setHushPace(v); sigWas = ""; refreshSettings(); });
+        const r3 = row(s3, "pslayer"); r3.appendChild(btn("psbtn", "Start over", "Send every animal back into hiding", () => hushReset()));
     } else if (k === "cam") {
         const c = camState(), s = sec("Webcam", "Stays on this device. A recording downloads to this computer.");
         toggle(s, "Camera", c.on, async () => { if (c.on) camStop(); else await camStart(); setTimeout(() => { sigWas = ""; refreshSettings(); }, 50); }, c.err || "");

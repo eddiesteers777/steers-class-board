@@ -1,0 +1,570 @@
+/* ==========================================
+   Anchor Board — Student hub, the Arcade (Dec 16 2026). Eddie: "maybe there is an arcade dashboard that are the math
+   games" ... "without it cause to use a tone of saves for firebase". Picked: "Arcade + level-up".
+
+   Two solo games that run on the student's own Chromebook (rules in js/arcadeCore.js): Slope Golf and Balance Bridge.
+   Each finished round (or the holes done before they leave one) is kept in this browser. Everything kept is sent in one
+   call when they leave the Arcade (another tab, the page hidden, Not you?): op arcade in functions-hub. That is about
+   one to three saves per student a day, all on their own record (kids[their key].xp and .ar). Nothing is sent when it
+   would change nothing (no right answers left to earn XP today and no new best). Right answers on the first try earn
+   XP (5 each, 60 a day at most, checked again by the server); XP opens character pieces. No coins, no clocks.
+
+   Leaderboards (Dec 16, Eddie: one "for everyone" across the teacher's classes and one "for just that class period"):
+   read once when the Arcade opens (op board, writes nothing), again at most once a minute. Two kinds: Arcade XP this
+   week (the daily cap keeps it fair; a new board every Monday) and each Fact Blitz set's best right per minute. Rows show
+   the first name from the roster, the place, the score and (all classes) the period. The teacher can turn the
+   all-classes board off on Students > Codes; a period with the Arcade off has no boards.
+
+   Fact Blitz (Dec 16, Eddie: merge it into the Arcade, "store those inside of the Student Hub" so runs don't pile up on
+   the assignments page): a third cabinet, js/hubBlitz.js. A finished one-minute run waits here with the rounds and goes
+   in the same one save (blitz). The server scores it from its log and adds it to the student's Fact Blitz record (fl),
+   the one the teacher's Fact Blitz page uses. 1 XP per right answer inside the same 60 a day. No assignment is made.
+
+   Fact Blitz of the day (Dec 16, Eddie on a call): the set the teacher picked for this class on the week plan shows first
+   in the lobby, with its goal and how many tries count. The leaderboard opens on Today (that set, best counted try today,
+   this period, with All classes a tap away) and All-time is the other tab (total XP or a Fact Blitz set, with All classes
+   and, when the teacher's classes are in more than one grade, each grade). A run of the day saves as soon as it ends,
+   so it shows on today's board right away; other play still saves once, when they leave.
+
+   makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
+   ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
+          redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
+========================================== */
+import * as A from "./arcadeCore.js?v=1";
+import * as Buddy from "./buddy.js?v=2";
+import * as Cel from "./hubCelebrate.js?v=1";
+import { meFacts } from "./hubMe.js?v=4";
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=5";   // Dec 16: Fact Blitz as an Arcade game
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
+const NS = "http://www.w3.org/2000/svg";
+const ICON = {
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+    pad: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 11v3M6 12.5h3M15.5 11.5h.01M18 13.5h.01"/>',
+    back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
+    play: '<path d="M7 4.5v15l12-7.5z"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    cloud: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/>',
+    on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+    off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    del: '<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/>',
+    cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4"/>',
+    gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 7.8 4.2 9 8 12 8zM12 8s1.5-5 4.2-3.8S15 8 12 8z"/>',
+};
+const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
+const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ok */ } } };
+const today = () => new Date().toISOString().slice(0, 10);   // the server counts the day the same way (UTC)
+/* Start together (Dec 17, Eddie: phase 4). The teacher opens a class game on the board's Class boss panel. Here a
+   "Play with your class" card checks for it when the Arcade opens and every 20 seconds while the Arcade is on screen
+   (op game: by the class link, no session, cached on the server, so it reads almost nothing). Join puts their first
+   name in the lobby (op join, one small write). Then a waiting room checks every 3 seconds; when the teacher presses
+   Start, every Chromebook counts down to the same second (the server's clock, not this one's) and the one-minute run
+   starts together. The run saves the moment it ends, so the class's hits land on the boss together. */
+const TG_POLL = 20e3, TG_WAIT = 3e3;
+
+const minus = (n) => String(n).replace("-", "−");
+
+const GAMES = [
+    { g: "golf", t: "Slope Golf", tag: "Slope", d: "Aim with rise over run and sink the ball.", unit: "Hole" },
+    { g: "bridge", t: "Balance Bridge", tag: "Equations", d: "Find the x that keeps both sides even, plank by plank.", unit: "Plank" },
+];
+const ART = {
+    blitz: '<svg viewBox="0 0 200 110" aria-hidden="true"><circle cx="150" cy="55" r="34" fill="none" stroke="rgba(185,211,238,.25)" stroke-width="8"/><path d="M150 21a34 34 0 0 1 32 45" fill="none" stroke="#F2B33D" stroke-width="8" stroke-linecap="round"/><path d="M150 55V33M150 55l12 8" stroke="#B9D3EE" stroke-width="4" stroke-linecap="round"/><rect x="14" y="22" width="88" height="32" rx="8" fill="#B9D3EE"/><text x="58" y="44" font-size="17" font-weight="800" text-anchor="middle" fill="#081B45" font-family="sans-serif">7 × 8</text><rect x="14" y="62" width="88" height="32" rx="8" fill="#F2B33D"/><text x="58" y="84" font-size="17" font-weight="800" text-anchor="middle" fill="#3A2A00" font-family="sans-serif">√81</text></svg>',
+    golf: '<svg viewBox="0 0 200 110" aria-hidden="true"><defs><pattern id="arg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(185,211,238,.18)"/></pattern></defs><rect width="200" height="110" fill="url(#arg)"/><path d="M20 95 168 26" stroke="#F2B33D" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/><circle cx="20" cy="95" r="7" fill="#fff"/><path d="M168 30v-26l18 7-18 7" fill="#F2B33D" stroke="#F2B33D" stroke-width="2" stroke-linejoin="round"/><ellipse cx="168" cy="30" rx="10" ry="3.5" fill="#030a1c"/></svg>',
+    bridge: '<svg viewBox="0 0 200 110" aria-hidden="true"><path d="M10 84h70M120 84h70" stroke="#B9D3EE" stroke-width="5" stroke-linecap="round"/><path d="M80 84h40" stroke="#F2B33D" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 4"/><path d="M100 70V36" stroke="#7FAEDD" stroke-width="3"/><path d="M92 72h16l-8-10z" fill="#7FAEDD"/><path d="M58 36h84" stroke="#B9D3EE" stroke-width="4" stroke-linecap="round"/><rect x="46" y="12" width="48" height="24" rx="6" fill="#F2B33D"/><text x="70" y="29" font-size="14" font-weight="800" text-anchor="middle" fill="#3A2A00" font-family="sans-serif">2x+3</text><rect x="112" y="12" width="36" height="24" rx="6" fill="#B9D3EE"/><text x="130" y="29" font-size="14" font-weight="800" text-anchor="middle" fill="#081B45" font-family="sans-serif">11</text><path d="M10 84v20M190 84v20" stroke="#7FAEDD" stroke-width="4"/></svg>',
+};
+
+export function makeArcade(ctx) {
+    const PEND = ctx.key;
+    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false;
+    function cleanPend(p) {
+        const fb = p && Array.isArray(p.fb) ? p.fb.filter((x) => x && typeof x.set === "string" && Array.isArray(x.lg)).slice(-6) : [];
+        return p && Array.isArray(p.runs) ? { runs: p.runs.slice(-20), id: typeof p.id === "string" ? p.id : "", fb } : { runs: [], id: "", fb };
+    }
+    const keep = () => ls.set(PEND, pend);
+
+    /* ---------- what is saved, what is waiting ---------- */
+    const ar = () => { const a = (ctx.me() || {}).ar; return a && typeof a === "object" ? a : { d: "", dx: 0, g: {} }; };
+    const dayLeft = () => { const a = ar(); return Math.max(0, A.DAY_CAP - (a.d === today() ? +a.dx || 0 : 0)); };
+    function pendingXp() { return Math.min(dayLeft(), pend.runs.reduce((s, r) => s + r.r * A.XP_RIGHT, 0) + pend.fb.reduce((s, r) => s + (+r.r || 0), 0)); }
+    const waiting = () => pend.runs.length + pend.fb.length;
+    function best(g) {
+        const s = (ar().g || {})[g] || {}, out = { b: +s.b || 0, hi: +s.hi || 0, n: +s.n || 0 };
+        pend.runs.filter((r) => r.g === g).forEach((r) => { out.b = Math.max(out.b, r.st); out.hi = Math.max(out.hi, r.hi); out.n++; });
+        return out;
+    }
+    const worthSaving = () => pend.fb.length || pend.runs.length && (pendingXp() > 0 || GAMES.some(({ g }) => { const s = (ar().g || {})[g] || {}; return pend.runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0))); }));
+
+    /** Sends everything kept, once. keep: the page is closing (fetch keepalive; the answer may never come). */
+    async function flush(keepalive) {
+        if (busy || !waiting()) return;
+        if (!worthSaving()) { pend = { runs: [], id: "", fb: [] }; keep(); return; }   // nothing would change: no save
+        if (!pend.id) { pend.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); keep(); }   // the server skips a batch it already has
+        const runs = pend.runs.slice(), fb = pend.fb.slice(), id = pend.id;
+        busy = true; state = "saving"; if (!keepalive) ctx.redraw();
+        try {
+            const r = await ctx.save(runs, id, !!keepalive, fb);
+            pend = { runs: pend.runs.slice(runs.length), id: "", fb: pend.fb.slice(fb.length) }; keep();
+            const dd = B.data && B.data.daily;   // the tries just saved count now, before the board reads again
+            if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; dd.b = Math.max(+dd.b || 0, x.pm); } });
+            state = "saved"; busy = false;
+            B.at = 0;   // their new XP: the board reads again next time the lobby shows
+            ctx.saved(r);
+        } catch (e) { busy = false; state = "fail"; if (!keepalive) ctx.redraw(); }
+    }
+    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpLeft: () => dayLeft() - pendingXp(), pending: () => pend.fb,
+        add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; },
+        daily, dailyDone: () => flush(false) });
+    /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
+    function daily() {
+        const d = B.data && B.data.daily; if (!d || !d.set) return null;
+        const used = (+d.n || 0) + pend.fb.filter((r) => r.dy && r.dd === d.date && r.set === d.set).length;
+        return { set: d.set, goal: +d.goal || 0, tries: +d.tries || 0, date: d.date, b: +d.b || 0, left: d.tries ? Math.max(0, d.tries - used) : 99 };
+    }
+    /* ---------- Start together ---------- */
+    const T = { st: "", set: "", at: 0, n: 0, in: false, joined: false, busy: false, msg: "", off: 0, chk: 0, timer: 0, armed: false };
+    const tgOn = () => typeof ctx.game === "function";
+    function tgTake(r, t0) {
+        if (!r) return;
+        const t1 = Date.now();
+        T.off = (+r.now || t1) - (t0 + t1) / 2;   // the server's clock minus this one's, half the trip counted
+        T.st = r.st || "none"; T.set = r.set || ""; T.at = +r.at || 0; T.n = +r.n || 0; T.in = !!r.in;
+    }
+    async function tgCheck(join) {
+        if (!tgOn() || T.busy) return;
+        T.busy = true; T.chk = Date.now(); const was = T.st + T.at + T.n + T.in, t0 = Date.now();
+        try { tgTake(await ctx.game(!!join), t0); if (join) T.msg = T.in ? "" : T.st === "none" ? "Your teacher hasn't opened a class game yet." : "That class game is full or already going."; }
+        catch (e) { if (join) T.msg = (e && e.message) || "That didn't go through. Try again."; }
+        T.busy = false;
+        if (join && T.in) T.joined = true;
+        if (T.joined || T.armed) tgFollow();
+        if (join || was !== T.st + T.at + T.n + T.in) ctx.redraw();
+        tgSchedule();
+    }
+    /** After joining: start the run on the teacher's Start, or let them go if the teacher closes the game. */
+    function tgFollow() {
+        if (T.armed) {   // counting down already: only a Stop (the game closed) matters
+            if (T.st === "none" || T.st === "lobby") { T.armed = false; if (blitz.cancel()) T.msg = "Your teacher stopped the class game."; }
+            if (!blitz.waitingTg()) T.armed = false;
+            return;
+        }
+        if (T.st === "none" || T.st === "done") { T.joined = false; T.msg = T.st === "none" ? "Your teacher closed the class game." : ""; return; }
+        if ((T.st === "count" || T.st === "run") && T.at && T.at > Date.now() + T.off - 5e3) {   // a run that started over 5 seconds ago is missed
+            const dl = daily(), dy = !!(dl && dl.set === T.set && dl.left > 0);
+            T.joined = false; T.armed = true; G = null;
+            blitz.together(T.set, tgLocal(T.at), dy);
+        }
+    }
+    /** A time on the server's clock as this page's performance clock. */
+    const tgLocal = (at) => performance.now() + (at - (Date.now() + T.off));
+    function tgSchedule() {
+        clearTimeout(T.timer); T.timer = 0;
+        const fast = T.joined || T.armed, inLobby = !G && !blitz.active();
+        if (!tgOn() || !(fast || inLobby)) return;
+        T.timer = setTimeout(() => { if (document.visibilityState === "visible") tgCheck(false); else tgSchedule(); }, fast ? TG_WAIT : TG_POLL);
+    }
+    function tgCard() {
+        const c = el("article", "ar-tg" + (T.st === "lobby" || T.st === "count" ? " open" : "")), t = el("div", "ar-tgt");
+        const open = T.st === "lobby" || T.st === "count";
+        t.append(el("span", "ar-tag", "Class game"), el("h3", null, open ? "Fact Blitz with your class: " + shortName(T.set) : "Play with your class"),
+            el("p", null, open ? T.n + (T.n === 1 ? " student has" : " students have") + " joined. Everyone starts at the same time, and every right answer hits the class boss." : "When your teacher opens a class game on the board, join here and start together."));
+        if (T.msg) t.append(el("p", "ar-tgmsg", T.msg));
+        const f = el("div", "ar-todayf"), b = btn("ar-play" + (open ? " ar-join" : ""), null, () => tgCheck(true));
+        b.append(icon("users"), el("span", null, T.busy ? "Joining…" : "Join")); b.disabled = T.busy;
+        f.append(b); c.append(t, f); return c;
+    }
+    function tgWaitView() {
+        const box = el("section", "ar-tgwait"), card = el("div", "ar-tgcard");
+        const ch = el("div", "ar-tgbuddy"); ch.innerHTML = Buddy.svg(ctx.lk(), { size: 140 });
+        setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: "dance" }); }, 30);
+        const counting = T.st === "count" && T.at;
+        card.append(ch, el("span", "ar-tag", "Class game"), el("h2", null, counting ? "Get ready!" : "You're in!"),
+            el("p", "ar-tgset", shortName(T.set)),
+            el("p", null, counting ? "Your teacher pressed Start." : "Waiting for your teacher to start. Keep this page open."),
+            el("p", "ar-tgcount", T.n + (T.n === 1 ? " student" : " students") + " in the lobby"));
+        const back = btn("pbtn ghost", "Leave", () => { T.joined = false; T.msg = ""; ctx.redraw(); tgSchedule(); });
+        card.append(back); box.append(card); return box;
+    }
+
+    function addRun(run) { if (run && run.n) { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); keep(); state = ""; } }
+
+    /* ---------- the lobby ---------- */
+    function lobby() {
+        const box = el("section", "ar-lobby");
+        const head = el("div", "ar-head"), ht = el("div");
+        const h2 = el("h2"); h2.append(icon("pad", "ar-hic"), el("span", null, "Arcade"));
+        ht.append(h2, el("p", null, "Games for what you're learning. Right on the first try earns XP toward new character pieces."));
+        head.append(ht, statusChip()); box.append(head);
+        if (ctx.board) loadBoard();
+        if (tgOn()) { if (!T.chk) tgCheck(false); else if (!T.timer || Date.now() - T.chk > TG_POLL + 2e3) tgSchedule(); box.append(tgCard()); }
+        const dl = daily(); if (dl) box.append(todayCard(dl));
+
+        const left = dayLeft(), got = A.DAY_CAP - left + pendingXp(), f = meFacts(ctx.me()), nx = (f.unlocks || []).find((u) => u.need && u.need.xp);
+        const meter = el("div", "ar-meter"), mt = el("div", "ar-mt");
+        mt.append(el("b", null, "Arcade XP today"), el("span", null, Math.min(A.DAY_CAP, got) + " of " + A.DAY_CAP));
+        const bar = el("div", "ar-bar"), fill = el("i"); fill.style.width = Math.round(Math.min(1, got / A.DAY_CAP) * 100) + "%"; bar.append(fill);
+        meter.append(mt, bar);
+        if (nx) { const n = el("p", "ar-next"); n.append(icon("gift"), el("span", null, nx.need.xp - f.xp - pendingXp() > 0 ? "Next piece: " + nx.name + " at " + nx.need.xp + " XP (" + (nx.need.xp - f.xp - pendingXp()) + " to go)" : "Next piece: " + nx.name + " opens when your XP saves")); meter.append(n); }
+        if (got >= A.DAY_CAP) meter.append(el("p", "ar-capped", "That's all the Arcade XP for today. Keep playing for practice and new bests."));
+        box.append(meter);
+
+        const pickG = dl ? "" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
+        GAMES.forEach((x) => {
+            const c = el("article", "ar-cab" + (x.g === pickG ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART[x.g];
+            if (x.g === pickG) c.append(el("span", "ar-ribbon", "Today's pick"));
+            const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", x.tag), el("h3", null, x.t), el("p", null, x.d));
+            const b = best(x.g), foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
+            bl.append(icon("star"), el("span", null, b.n ? "Best: " + b.b + " in a row" : "New"));
+            const play = btn("ar-play", null, () => startGame(x.g)); play.append(icon("play"), el("span", null, "Play"));
+            foot.append(bl, play); c.append(art, t, foot); cabs.append(c);
+        });
+        cabs.append(blitzCab());
+        box.append(cabs);
+        if (ctx.board) box.append(boardBox());
+        return box;
+    }
+
+    /* Today's Fact Blitz, picked by the teacher on the week plan */
+    function todayCard(dl) {
+        const c = el("article", "ar-today"), t = el("div", "ar-todayt");
+        t.append(el("span", "ar-tag", "Today's Fact Blitz"), el("h3", null, shortName(dl.set)), el("p", null, dailyWords(dl)));
+        const f = el("div", "ar-todayf");
+        if (dl.b) { const b = el("span", "ar-best"); b.append(icon("star"), el("span", null, "Today: " + Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : ""))); f.append(b); }
+        const can = dl.left > 0, play = btn("ar-play", null, () => blitz.open(dl.set, can)); play.append(icon("play"), el("span", null, can ? "Play" : "Practice"));
+        play.setAttribute("aria-label", (can ? "Play" : "Practice") + " today's Fact Blitz, " + shortName(dl.set));
+        f.append(play); c.append(t, f); return c;
+    }
+
+    /* Fact Blitz's cabinet: one-minute fact runs (js/hubBlitz.js) */
+    function blitzCab() {
+        const c = el("article", "ar-cab ar-cabfb" + (daily() ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART.blitz;
+        if (daily()) c.append(el("span", "ar-ribbon", "Today's pick"));
+        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Facts"), el("h3", null, "Fact Blitz"), el("p", null, "One minute. How many facts can you get right?"));
+        const fl = (ctx.me() || {}).fl || {}, sets = Object.keys(fl).concat(pend.fb.map((r) => r.set)), top = sets.map((k) => [k, blitz.bestOf(k)]).sort((a, b) => b[1] - a[1])[0];
+        const foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
+        bl.append(icon("star"), el("span", null, top && top[1] ? "Best: " + Math.round(top[1] * 10) / 10 + " a min, " + shortName(top[0]) : "New"));
+        const play = btn("ar-play", null, () => blitz.open()); play.append(icon("play"), el("span", null, "Play"));
+        foot.append(bl, play); c.append(art, t, foot); return c;
+    }
+
+    /* ---------- the leaderboards ---------- */
+    const B = { data: null, at: 0, busy: false, err: "", game: "xp", scope: "mine", tab: "", showMe: false };
+    const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents", eq1: "Equations", fx: "Plug in", exr: "Exponents", p10: "Powers of ten" };
+    async function loadBoard() {
+        if (B.busy || (B.data && Date.now() - B.at < 60e3) || (B.err && Date.now() - B.at < 60e3)) return;
+        B.busy = true; B.err = "";
+        try { B.data = await ctx.board(); } catch (e) { B.err = "The leaderboard didn't load. It tries again in a minute."; }
+        B.busy = false; B.at = Date.now();
+        if (!G) ctx.redraw();
+    }
+    function boardBox() {
+        loadBoard();
+        const d = B.data, box = el("section", "ar-lb");
+        if (d && d.off) return el("span");
+        // Today: the day's Fact Blitz (when the teacher picked one). All-time: total XP or one Fact Blitz set.
+        const dl = d && d.daily && d.daily.board ? d.daily : null;
+        if (!B.tab && d) B.tab = dl ? "today" : "all";
+        if (B.tab === "today" && d && !dl) B.tab = "all";
+        const today = B.tab === "today";
+        const xp = d ? d.xp || { mine: d.mine, all: d.all } : null, fbAll = (d && (d.fbAll || d.fb)) || {};
+        const games = ["xp"].concat(Object.keys(SHORT).filter((k) => fbAll[k]));
+        if (!games.includes(B.game)) B.game = "xp";
+        const isXp = !today && B.game === "xp", trio = !d ? null : today ? dl.board : isXp ? xp : fbAll[B.game];
+        const grades = !today && d && Array.isArray(d.grades) && trio && trio.gr ? d.grades : [];
+        const scopes = [["mine", d && d.per ? d.per + " period" : "My class"]];
+        if (trio && trio.all) scopes.push(["all", "All classes"]);
+        grades.forEach((g) => scopes.push(["g" + g, ord(g) + " grade"]));
+        if (!scopes.some(([k]) => k === B.scope)) B.scope = "mine";
+
+        const head = el("div", "ar-lbhead"), h = el("h3"); h.append(icon("cup", "ar-hic"), el("span", null, "Leaderboard"));
+        head.append(h, el("p", null, today ? "Today's Fact Blitz, " + shortName(dl.set) + ". Best counted try today." : isXp ? "All the XP they've earned." : "Best right answers per minute in Fact Blitz " + SHORT[B.game] + "."));
+        box.append(head);
+        if (dl) {
+            const tb = el("div", "ar-lbtabs"); tb.setAttribute("role", "tablist"); tb.setAttribute("aria-label", "Which leaderboard");
+            [["today", "Today"], ["all", "All-time"]].forEach(([k, t]) => { const b = btn("ar-lbtab" + (B.tab === k ? " on" : ""), t, () => { B.tab = k; ctx.redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(B.tab === k)); tb.append(b); });
+            box.append(tb);
+        }
+        if (!today && games.length > 1) {
+            const gp = el("div", "ar-lbgames"); gp.setAttribute("role", "group"); gp.setAttribute("aria-label", "Which game");
+            games.forEach((k) => { const b = btn("ar-lbgame" + (B.game === k ? " on" : ""), k === "xp" ? "XP" : SHORT[k], () => { B.game = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.game === k)); gp.append(b); });
+            box.append(gp);
+        }
+        if (scopes.length > 1) {
+            const sc = el("div", "ar-lbseg" + (scopes.length > 2 ? " wide" : "")); sc.setAttribute("role", "group"); sc.setAttribute("aria-label", "Whose scores");
+            scopes.forEach(([k, t]) => { const b = btn(B.scope === k ? "on" : "", t, () => { B.scope = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.scope === k)); sc.append(b); });
+            box.append(sc);
+        }
+        if (!d) { box.append(B.err ? el("p", "ar-lbempty", B.err) : skeleton()); return box; }
+        const bd = !trio ? null : B.scope[0] === "g" ? (trio.gr || {})[B.scope.slice(1)] : trio[B.scope] || trio.mine;
+        const val = (r) => (isXp ? (r.xp != null ? r.xp : r.wx) + " XP" : r.pm + " a min");
+        if (!bd || !bd.top.length) {
+            box.append(el("p", "ar-lbempty", today ? "Nobody has played today's Fact Blitz yet. Be the first." : isXp ? "Nobody has XP yet. Play a round to be first." : "No Fact Blitz scores here yet."));
+        } else {
+            const ol = el("ol", "ar-lbrows");
+            const row = (r) => {
+                const li = el("li", "ar-lbrow" + (r.me ? " ar-lbme" : "") + (r.n <= 3 ? " p" + r.n : ""));
+                li.append(el("span", "ar-lbn", String(r.n)));
+                const nm = el("span", "ar-lbnm"); nm.append(el("span", null, r.nm));
+                if (r.me) nm.append(el("em", "ar-lbyou", "You"));
+                if (B.scope !== "mine" && r.per) nm.append(el("small", "ar-lbper", r.per));
+                li.append(nm, el("b", "ar-lbv", val(r))); return li;
+            };
+            bd.top.forEach((r) => ol.append(row(r)));
+            box.append(ol);
+            // Top 10 only. Their own place further down is there if they look for it (Eddie: not up front).
+            if (bd.you) {
+                if (B.showMe) { const y = el("ol", "ar-lbrows ar-lbyours"); y.append(row(bd.you)); box.append(y); }
+                else { const m = btn("ar-lbmine", "Find my place", () => { B.showMe = true; ctx.redraw(); }); box.append(m); }
+            }
+        }
+        if (isXp && pendingXp() > 0) box.append(el("p", "ar-lbnote", "Your new XP shows here after it saves."));
+        return box;
+    }
+    const ord = (g) => g + (g % 10 === 1 && g !== 11 ? "st" : g % 10 === 2 && g !== 12 ? "nd" : g % 10 === 3 && g !== 13 ? "rd" : "th");
+    function skeleton() { const ol = el("ol", "ar-lbrows ar-lbsk"); for (let i = 0; i < 4; i++) ol.append(el("li", "ar-lbrow")); return ol; }
+    function statusChip() {
+        const xp = pendingXp(), c = el("span", "ar-chip");
+        if (state === "saving") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saving…")); }
+        else if (state === "fail") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Not saved yet. It tries again when you leave.")); }
+        else if (waiting() && xp) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "+" + xp + " XP saves when you leave the Arcade")); }
+        else if (waiting()) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saves when you leave the Arcade")); }
+        else { c.classList.add("ok"); c.append(icon("check"), el("span", null, "Saved")); }
+        return c;
+    }
+
+    /* ---------- a game ---------- */
+    function startGame(g) {
+        const seed = Date.now() % 2147483646 || 7;
+        G = { g, rand: A.rng(seed), i: 0, holes: [], tries: 0, done: false, over: false, item: null, guess: g === "golf" ? { rise: 1, run: 1 } : { x: "" }, msg: null, shot: null };
+        G.item = makeItem(); Cel.play("tap"); ctx.redraw();
+    }
+    const makeItem = () => (G.g === "golf" ? A.golfHole(G.i, G.rand) : A.bridgeEq(G.i, G.rand));
+    function endGame(toLobby) {
+        if (G && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; }
+        if (toLobby) { G = null; } ctx.redraw();
+    }
+    function nextHole() {
+        G.i++; G.tries = 0; G.done = false; G.msg = null; G.shot = null;
+        if (G.i >= A.ROUND) { const r = A.roundResult(G.g, G.holes); G.xp = Math.max(0, Math.min(r.r * A.XP_RIGHT, dayLeft() - pendingXp())); G.over = true; endGame(false); Cel.play("win"); setTimeout(() => { const h = document.querySelector(".ar-over"); if (h) Cel.confetti(h, 90); }, 50); return; }
+        G.item = makeItem(); G.guess = G.g === "golf" ? { rise: 1, run: 1 } : { x: "" }; ctx.redraw();
+    }
+    function finishHole(ok) {
+        G.done = true; G.holes.push({ ok, tries: G.tries });
+        const st = document.querySelector(".ar-buddy"); if (st && ok) Buddy.animate(st, { move: "cheer" });
+    }
+
+    function gameView() {
+        const box = el("section", "ar-game ar-" + G.g), info = GAMES.find((x) => x.g === G.g);
+        const bar = el("div", "ar-gbar");
+        const back = btn("ar-gx", null, () => { endGame(true); }); back.append(icon("back"), el("span", null, "Arcade")); back.setAttribute("aria-label", "Back to the Arcade");
+        const tt = el("div", "ar-gtitle"); tt.append(el("b", null, info.t), el("span", null, G.over ? "Round done" : info.unit + " " + (G.i + 1) + " of " + A.ROUND));
+        const stars = el("div", "ar-gstars"); const total = G.holes.reduce((s, h) => s + A.starsFor(h.tries, h.ok), 0);
+        stars.append(icon("star", "on"), el("b", null, String(total))); stars.setAttribute("aria-label", total + " stars this round");
+        const snd = btn("ar-gsnd", null, () => { Cel.setSound(!Cel.soundOn()); Cel.play("tap"); ctx.redraw(); });
+        snd.append(icon(Cel.soundOn() ? "on" : "off")); snd.setAttribute("aria-label", Cel.soundOn() ? "Sound on. Tap to turn it off" : "Sound off. Tap to turn it on");
+        bar.append(back, tt, stars, snd); box.append(bar);
+        if (G.over) { box.append(overCard()); return box; }
+        const main = el("div", "ar-gmain");
+        if (G.g === "golf") main.append(golfBoard(), golfSide()); else main.append(bridgeBoard(), bridgeSide());
+        box.append(main);
+        return box;
+    }
+    function overCard() {
+        const r = A.roundResult(G.g, G.holes), c = el("div", "ar-over"), ch = el("div", "ar-overchar");
+        ch.innerHTML = Buddy.svg(ctx.lk(), { size: 160 }); setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: "dance" }); }, 30);
+        const xp = G.xp || 0;
+        const t = el("div", "ar-overt");
+        t.append(el("p", "hb-kick", "Round done"), el("h2", null, r.r + " of " + A.ROUND + " on the first try"));
+        const facts = el("div", "ar-facts");
+        [["Best in a row", String(r.st)], ["Finished", r.hi + " of " + A.ROUND], ["XP", "+" + xp]].forEach(([k, v]) => { const f = el("div", "ar-fact"); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
+        t.append(facts, el("p", "ar-overnote", xp ? "Your XP saves when you leave the Arcade." : dayLeft() ? "Right on the first try earns XP. You've got this." : "That's all the Arcade XP for today. Your bests still count."));
+        const b = el("div", "ar-overbtns");
+        b.append(btn("pbtn ghost", "Back to the Arcade", () => { G = null; ctx.redraw(); }), btn("pbtn go", "Play again", () => startGame(G.g)));
+        t.append(b); c.append(ch, t);
+        return c;
+    }
+    function buddyBox() {
+        const w = el("div", "ar-buddy"); w.innerHTML = Buddy.svg(ctx.lk(), { size: 120 });
+        setTimeout(() => { if (w.isConnected) Buddy.animate(w, { move: "wave", delay: 0.2 }); }, 0);
+        return w;
+    }
+    function streak() {
+        let run = 0; for (let k = G.holes.length - 1; k >= 0 && G.holes[k].ok && G.holes[k].tries === 1; k--) run++;
+        const w = el("div", "ar-combo"), t = el("div", "ar-ct"); t.append(el("span", null, "In a row"), el("b", null, String(run)));
+        const pips = el("div", "ar-pips"); for (let k = 0; k < A.ROUND; k++) { const h = G.holes[k]; pips.append(el("i", h ? (h.ok && h.tries === 1 ? "on" : h.ok ? "mid" : "off") : "")); }
+        w.append(t, pips, buddyBox()); return w;
+    }
+    function feedback() {
+        if (!G.msg) return el("p", "ar-msg", "");
+        const p = el("div", "ar-msg " + G.msg.tone); p.setAttribute("role", "status");
+        p.append(el("b", null, G.msg.head)); (G.msg.lines || []).forEach((l) => p.append(el("span", null, l)));
+        return p;
+    }
+
+    /* ---------- Slope Golf ---------- */
+    const CELL = 50, PAD = 34, GW = A.GRID.w - 1, GH = A.GRID.h - 1;
+    const X = (x) => PAD + x * CELL, Y = (y) => PAD + (GH - y) * CELL;
+    function golfBoard() {
+        const h = G.item, b = el("div", "ar-board");
+        const W = PAD * 2 + GW * CELL, H = PAD * 2 + GH * CELL;
+        let s = '<svg class="ar-course" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Ball at (' + h.ball + "), hole at (" + h.hole + ')"><g class="ar-gl">';
+        for (let x = 0; x <= GW; x++) s += '<path d="M' + X(x) + " " + Y(0) + "V" + Y(GH) + '"/>';
+        for (let y = 0; y <= GH; y++) s += '<path d="M' + X(0) + " " + Y(y) + "H" + X(GW) + '"/>';
+        s += "</g>";
+        for (let x = 0; x <= GW; x += 2) s += '<text class="ar-tick" x="' + X(x) + '" y="' + (Y(0) + 22) + '" text-anchor="middle">' + x + "</text>";
+        for (let y = 0; y <= GH; y += 2) s += '<text class="ar-tick" x="' + (X(0) - 14) + '" y="' + (Y(y) + 5) + '" text-anchor="middle">' + y + "</text>";
+        s += '<path class="ar-ax" d="M' + X(0) + " " + Y(0) + "H" + X(GW) + "M" + X(0) + " " + Y(0) + "V" + Y(GH) + '"/>';
+        const [bx, by] = h.ball, [hx, hy] = h.hole, gu = G.guess;
+        if (G.tries >= A.TRIES - 1 && !G.done) {   // the guide before the last try: the steps from the ball to the hole
+            s += '<path class="ar-guide" d="M' + X(bx) + " " + Y(by) + "H" + X(hx) + "V" + Y(hy) + '"/>';
+            s += '<text class="ar-gtxt" x="' + (X(bx) + X(hx)) / 2 + '" y="' + (Y(by) + (hy >= by ? 20 : -10)) + '" text-anchor="middle">across ' + (hx - bx) + "</text>";
+            s += '<text class="ar-gtxt" x="' + (X(hx) + 10) + '" y="' + (Y(by) + Y(hy)) / 2 + '">' + (hy >= by ? "up " : "down ") + Math.abs(hy - by) + "</text>";
+        }
+        if (G.shot) s += '<path class="ar-shot' + (G.shot.ok ? " in" : "") + '" d="M' + X(G.shot.p[0][0]) + " " + Y(G.shot.p[0][1]) + "L" + X(G.shot.ok ? hx : G.shot.p[1][0]) + " " + Y(G.shot.ok ? hy : G.shot.p[1][1]) + '"/>';   // a ball that drops stops at the hole
+        if (!G.done) {   // their step: run across, then rise
+            const ex = bx + gu.run, ey = by + gu.rise;
+            s += '<g class="ar-step"><path d="M' + X(bx) + " " + Y(by) + "H" + X(ex) + "V" + Y(ey) + '"/><circle cx="' + X(ex) + '" cy="' + Y(ey) + '" r="5"/>';
+            s += '<text x="' + (X(bx) + X(ex)) / 2 + '" y="' + (Y(by) + (gu.rise >= 0 ? 20 : -10)) + '" text-anchor="middle">run ' + gu.run + "</text>";
+            s += '<text x="' + (X(ex) + 9) + '" y="' + (Y(by) + Y(ey)) / 2 + '">rise ' + minus(gu.rise) + "</text></g>";
+        }
+        s += '<ellipse class="ar-hole" cx="' + X(hx) + '" cy="' + Y(hy) + '" rx="13" ry="5"/><path class="ar-pin" d="M' + X(hx) + " " + Y(hy) + "v-46l26 9-26 9" + '"/>';
+        s += '<text class="ar-pt" x="' + (X(hx) + 16) + '" y="' + (Y(hy) + 22) + '">(' + hx + ", " + hy + ")</text>";
+        s += '<text class="ar-pt" x="' + (X(bx) + 14) + '" y="' + (Y(by) + (by === 0 ? -14 : 24)) + '">(' + bx + ", " + by + ")</text>";
+        const end = G.shot ? (G.shot.ok ? [hx, hy] : G.shot.p[1]) : [bx, by];
+        s += '<circle class="ar-ball' + (G.shot ? " rolled" : "") + '" cx="' + X(end[0]) + '" cy="' + Y(end[1]) + '" r="11" style="--fx:' + (X(bx) - X(end[0])) + "px;--fy:" + (Y(by) - Y(end[1])) + 'px"/>';
+        b.innerHTML = s + "</svg>";
+        return b;
+    }
+    function stepper(label, val, min, max, set) {
+        const r = el("div", "ar-step-row"), dn = btn("ar-sbtn", null, () => { if (val > min) { set(val - 1); Cel.play("tap"); ctx.redraw(); } }), up = btn("ar-sbtn", null, () => { if (val < max) { set(val + 1); Cel.play("tap"); ctx.redraw(); } });
+        dn.append(icon("minus")); up.append(icon("plus")); dn.setAttribute("aria-label", "Less " + label); up.setAttribute("aria-label", "More " + label);
+        dn.disabled = G.done || val <= min; up.disabled = G.done || val >= max;
+        const v = el("b", null, minus(val)); v.setAttribute("aria-label", label + " " + val);
+        r.append(dn, v, up); return r;
+    }
+    function golfSide() {
+        const h = G.item, side = el("div", "ar-side");
+        const q = el("p", "ar-q"); q.append("The ball is at ", el("b", null, "(" + h.ball[0] + ", " + h.ball[1] + ")"), ". The hole is at ", el("b", null, "(" + h.hole[0] + ", " + h.hole[1] + ")"), ". Pick a slope that gets there.");
+        side.append(q);
+        const f = el("div", "ar-frac");
+        f.append(el("span", "ar-fl", "rise"), stepper("rise", G.guess.rise, -8, 8, (v) => { G.guess.rise = v; }), el("i", "ar-line"), stepper("run", G.guess.run, 1, 11, (v) => { G.guess.run = v; }), el("span", "ar-fl", "run"));
+        side.append(f, el("p", "ar-rule", "slope = rise ÷ run"));
+        if (!G.done) side.append(btn("pbtn go ar-act", "Take the shot", shoot));
+        else side.append(btn("pbtn go ar-act", G.i + 1 >= A.ROUND ? "See the round" : "Next hole", nextHole));
+        side.append(feedback(), streak());
+        return side;
+    }
+    function shoot() {
+        const h = G.item, { rise, run } = G.guess; G.tries++;
+        const ok = A.golfIn(h, rise, run);
+        G.shot = { ok, p: A.golfPath(h, rise, run) };
+        const a = A.golfAnswer(h);
+        if (ok) { Cel.play("in"); finishHole(true); G.msg = { tone: "good", head: G.tries === 1 ? "In on the first try!" : "In!", lines: ["Slope " + minus(rise) + "/" + run + (rise !== a.rise ? " is the same as " + minus(a.rise) + "/" + a.run : "") + ": " + (a.dy < 0 ? "down " : "up ") + Math.abs(a.dy) + ", across " + a.dx + " to the hole."] }; }
+        else if (G.tries >= A.TRIES) { Cel.play("miss"); finishHole(false); G.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + "."] }; }
+        else {
+            Cel.play("miss");
+            const lines = [(rise === 0 ? "Your line went flat." : "Your line went " + (rise > 0 ? "up " : "down ") + Math.abs(rise) + " for every " + run + " across.")];
+            const sign = Math.sign(a.dy), mine = Math.sign(rise);
+            lines.push(sign !== mine ? "The hole is " + (sign > 0 ? "up" : "down") + " from the ball." : rise / run > a.dy / a.dx === (sign > 0) ? "Too steep. Try a gentler slope." : "Not steep enough. Try a steeper slope.");
+            if (G.tries === A.TRIES - 1) lines.push("Last try: the guide shows how far across and up to the hole.");
+            G.msg = { tone: "miss", head: "Close, try again", lines };
+        }
+        ctx.redraw();
+    }
+
+    /* ---------- Balance Bridge ---------- */
+    function bridgeBoard() {
+        const e = G.item, b = el("div", "ar-board"), tr = G.shot;
+        const tip = tr && !tr.ok ? tr.tip * 8 : 0, W = 640, H = 420, cx = W / 2;
+        const lt = tr ? A.sideWork(e.L, tr.x) : A.sideText(e.L), rt = tr ? A.sideWork(e.R, tr.x) : A.sideText(e.R);
+        let s = '<svg class="ar-scale" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + A.sideText(e.L) + " equals " + A.sideText(e.R) + '">';
+        s += '<path class="ar-post" d="M' + cx + ' 120V300"/><path class="ar-foot" d="M' + (cx - 46) + ' 312h92l-46-30z"/>';
+        s += '<g class="ar-beam' + (tr && tr.ok ? " even" : "") + '" style="transform:rotate(' + tip + 'deg)"><path class="ar-bar2" d="M' + (cx - 230) + " 120H" + (cx + 230) + '"/>';
+        s += '<path class="ar-str" d="M' + (cx - 200) + " 120l-40 70M" + (cx - 200) + " 120l40 70M" + (cx + 200) + " 120l-40 70M" + (cx + 200) + ' 120l40 70"/>';
+        const fs = (t) => (String(t).length > 14 ? ' style="font-size:16px"' : String(t).length > 10 ? ' style="font-size:19px"' : "");   // long work like 4(10 + 2) = 48 still fits the pan
+        s += '<rect class="ar-pan l" x="' + (cx - 305) + '" y="190" width="210" height="62" rx="14"/><text class="ar-pant l" x="' + (cx - 200) + '" y="229" text-anchor="middle"' + fs(lt) + ">" + esc(lt) + "</text>";
+        s += '<rect class="ar-pan r" x="' + (cx + 95) + '" y="190" width="210" height="62" rx="14"/><text class="ar-pant" x="' + (cx + 200) + '" y="229" text-anchor="middle"' + fs(rt) + ">" + esc(rt) + "</text></g>";
+        // the bridge: one plank per equation, the character stands on the last one laid
+        const n = A.ROUND, x0 = 40, pw = (W - 80) / n, by = 380;
+        s += '<path class="ar-cliff" d="M0 ' + by + "h" + x0 + "v40H0zM" + (W - x0) + " " + by + "h" + x0 + "v40h-" + x0 + 'z"/>';
+        for (let k = 0; k < n; k++) { const h = G.holes[k], cls = h ? (h.ok ? "laid" : "help") : k === G.i ? "now" : ""; s += '<rect class="ar-plank ' + cls + '" x="' + (x0 + k * pw + 3) + '" y="' + by + '" width="' + (pw - 6) + '" height="12" rx="4"/>'; }
+        b.innerHTML = '<div class="ar-stage">' + s + "</svg></div>";
+        const walker = el("div", "ar-walker"); walker.innerHTML = Buddy.svg(ctx.lk(), { size: 70 });
+        walker.style.left = ((x0 + Math.max(0, G.holes.length - 0.5) * pw) / W * 100) + "%"; if (!G.holes.length) walker.style.left = (x0 / 2 / W * 100) + "%";
+        b.firstChild.append(walker);
+        return b;
+    }
+    const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    function bridgeSide() {
+        const e = G.item, side = el("div", "ar-side");
+        const q = el("p", "ar-q"); q.append("Find the ", el("b", null, "x"), " that makes both sides weigh the same.");
+        const eq = el("p", "ar-eq", A.sideText(e.L) + " = " + A.sideText(e.R));
+        const shown = el("div", "ar-xval"); shown.append(el("span", null, "x ="), el("b", null, G.guess.x === "" ? "?" : minus(G.guess.x)));
+        side.append(q, eq, shown);
+        if (!G.done) {
+            const pad = el("div", "ar-keys");
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "del"].forEach((k) => {
+                const b = btn("ar-key", k === "del" ? null : k === "±" ? "−/+" : k, () => typeX(k));
+                if (k === "del") { b.append(icon("del")); b.setAttribute("aria-label", "Delete"); }
+                if (k === "±") b.setAttribute("aria-label", "Make it negative or positive");
+                pad.append(b);
+            });
+            side.append(pad);
+            const go = btn("pbtn go ar-act", "Test it", testX); go.disabled = !/\d/.test(G.guess.x); side.append(go);
+        } else side.append(btn("pbtn go ar-act", G.i + 1 >= A.ROUND ? "See the round" : "Next plank", nextHole));
+        side.append(feedback(), streak());
+        return side;
+    }
+    function typeX(k) {
+        if (G.done) return; let v = G.guess.x;
+        if (k === "del") v = v.slice(0, -1);
+        else if (k === "±") v = v.startsWith("-") ? v.slice(1) : "-" + v;
+        else if (v.replace("-", "").length < 3) v = (v === "0" ? "" : v === "-0" ? "-" : v) + k;
+        G.guess.x = v; G.shot = null; Cel.play("tap"); ctx.redraw();
+    }
+    function testX() {
+        const x = parseInt(G.guess.x, 10); if (!isFinite(x)) return;
+        const e = G.item, t = A.bridgeTry(e, x); G.tries++;
+        G.shot = Object.assign({ x }, t);
+        if (t.ok) { Cel.play("in"); finishHole(true); G.msg = { tone: "good", head: G.tries === 1 ? "Balanced on the first try!" : "Balanced!", lines: ["Both sides are " + minus(t.left) + " when x = " + minus(x) + "."] }; }
+        else if (G.tries >= A.TRIES) { Cel.play("miss"); finishHole(false); G.shot = Object.assign({ x: e.x }, A.bridgeTry(e, e.x)); G.msg = { tone: "show", head: "Here's how it balances", lines: A.bridgeSteps(e) }; }
+        else {
+            Cel.play("miss");
+            const heavy = t.tip < 0 ? "left" : "right";
+            const lines = ["Left side is " + minus(t.left) + ". Right side is " + minus(t.right) + ". The " + heavy + " side is heavier."];
+            if (t.hint) lines.push("Try a " + t.hint + " x.");
+            if (G.tries === A.TRIES - 1) lines.push("Last try: undo what's done to x, one step at a time.");
+            G.msg = { tone: "miss", head: "It tipped, try again", lines };
+            G.guess.x = "";
+        }
+        ctx.redraw();
+    }
+
+    document.addEventListener("keydown", (ev) => {
+        if (!G || G.over || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (G.g === "bridge" && !G.done) {
+            if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); typeX(ev.key); }
+            else if (ev.key === "-") { ev.preventDefault(); typeX("±"); }
+            else if (ev.key === "Backspace") { ev.preventDefault(); typeX("del"); }
+            else if (ev.key === "Enter" && /\d/.test(G.guess.x)) { ev.preventDefault(); testX(); }
+        }
+    });
+
+    return {
+        view: () => (blitz.active() ? blitz.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
+        inGame: () => !!G || blitz.active() || T.joined,
+        pendingXp,
+        /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
+        leave(keepalive) {
+            if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; }
+            if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
+            if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it
+            return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
+        },
+        retry: () => flush(false),
+    };
+}

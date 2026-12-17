@@ -93,8 +93,9 @@ export function cellsFor(item, per, roster, ctx) {
     const src = item.src || { k: "hand" };
     if (src.k === "asg") {
         const d = ctx.asg && ctx.asg.get(src.id);
-        ((d && d.res && d.res.rows) || []).filter((r) => r && r.per === per && r.s).forEach((r) => {
-            const i = r.ni >= 0 && r.ni < roster.length ? r.ni : matchRoster(r.nm, roster); if (i < 0) return;
+        const rows = ((d && d.res && d.res.rows) || []).filter((r) => r && r.per === per), spot = spotsOf(rows, roster, matchRoster);   // Dec 17: by name, not by the saved spot
+        rows.forEach((r, k) => {
+            const i = spot[k]; if (i < 0 || !r.s) return;
             const cell = at(i), g = r.fx != null ? r.fx : r.g;
             cell.f = clamp01(+g || 0); cell.c = r.c == null ? null : clamp01(+r.c); cell.before = r.fx != null && r.fx > r.g ? clamp01(+r.g) : null; cell.by = "asg"; cell.bx = +r.bx > 0 ? +r.bx : 0;   // Dec 11: bonus points in the grade
         });
@@ -123,6 +124,32 @@ export function cellsFor(item, per, roster, ctx) {
     // Dec 15: scaled to the top score. The raw score stays in cell.raw; cell.f is what counts.
     const scl = scaleOf(item, per);
     if (scl) out.forEach((cell) => { if (cell.f == null) return; cell.raw = cell.f; cell.f = Math.min(1, cell.f / scl.top); cell.sc = scl.top; });
+    return out;
+}
+
+/* Dec 17 (Eddie: "the roster order to be the exact order that is on the roster page ... even after I edit it"). An
+   assignment's saved results (res.rows) keep the roster spot (ni) each student had when they were saved. When names
+   move on the Rosters page (or one is added or removed above them), that spot can hold someone else, and the score
+   showed under the wrong student until the Assignments page saved the results again. Now the name decides:
+   - a row whose spot still has its name stays there;
+   - otherwise it goes to the spot its name has now (exactly, then match(nm, roster), e.g. "Ava R." saved, "Ava" now);
+   - a name not on the roster now (renamed there) keeps its old spot only when no other row's name is in that spot;
+   - otherwise -1 (not on this roster now): its score isn't put under anyone.
+   One student per spot: a spot found by name is never given to a guess. rows: [{ ni, nm }]; roster: the names now.
+   Returns each row's spot (index into roster) or -1. Also used by the Assignments page's Grade table (js/assignPage.js). */
+export function spotsOf(rows, roster, match) {
+    const list = (roster || []).map((n) => String(n || "").trim().toLowerCase()), low = (r) => String((r && r.nm) || "").trim().toLowerCase();
+    const named = new Set((rows || []).map(low).filter(Boolean)), taken = new Set(), out = (rows || []).map(() => -1), later = [];
+    (rows || []).forEach((r, k) => {
+        const ni = r && Number.isInteger(+r.ni) && +r.ni >= 0 && +r.ni < list.length ? +r.ni : -1, nm = low(r);
+        const at = !nm ? ni : ni >= 0 && list[ni] === nm ? ni : list.indexOf(nm);
+        if (at >= 0 && !taken.has(at)) { out[k] = at; taken.add(at); } else if (nm && at < 0) later.push([k, ni]);
+    });
+    later.forEach(([k, ni]) => {
+        const nm = String(rows[k].nm).trim(), m = match ? match(nm, roster) : -1;
+        const at = m >= 0 && !taken.has(m) ? m : ni >= 0 && !taken.has(ni) && !named.has(list[ni]) ? ni : -1;
+        if (at >= 0) { out[k] = at; taken.add(at); }
+    });
     return out;
 }
 

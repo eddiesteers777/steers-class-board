@@ -1,0 +1,35 @@
+name: Deploy HD voice server
+
+# The HD read-aloud voice (functions-voice/, Cloud Functions codebase "voice": Google's Chirp 3 HD voices for the
+# speaker button on student pages). Runs on every merge that changes it, or by hand (Actions > Deploy HD voice server).
+# Needs the Blaze plan (on since Dec 15 2026) and the Cloud Text-to-Speech API turned on for the project. No key or secret.
+# It never deploys functions/ or functions-hub/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions-voice/**"
+      - ".github/workflows/deploy-voice.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-voice
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests
+        run: node tools/voice/voice.test.mjs
+      - run: npm ci
+        working-directory: functions-voice
+      - run: npm install -g firebase-tools
+      - name: HD voice server
+        run: firebase deploy --only functions:voice --project steers-class-board --force
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
