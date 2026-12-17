@@ -15,6 +15,7 @@
         <span class="pkbrand"><img src="brand/logo.svg" alt=""><span><b>Student view</b><small id="pkWhat">Loading…</small></span></span>
         <div class="pkctl">
             <label class="pkwho" id="pkWhoBox" hidden><span>Watching</span><select id="pkWho" aria-label="Whose screen to watch"></select></label>
+            <label class="pkwho" id="pkHrsBox" hidden><span>Hours</span><select id="pkHrs" aria-label="Show the hub during or outside school hours"><option value="">Open now</option><option value="closed">After school</option><option value="noschool">No school day</option></select></label>
             <div class="pkseg" role="group" aria-label="Screen size">
                 <button type="button" data-size="cb" aria-pressed="true">Chromebook</button>
                 <button type="button" data-size="ph" aria-pressed="false">Phone</button>
@@ -27,6 +28,6 @@
         <div class="pkdev" id="pkDev"><iframe id="pkFrame" title="What students see"></iframe></div>
     </main>
     <p class="pknote" id="pkNote"></p>
-    <script type="module" src="js/peekPage.js?v=2"></script>
+    <script type="module" src="js/peekPage.js?v=3"></script>
 </body>
 </html>

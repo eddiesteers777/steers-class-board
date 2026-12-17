@@ -6,6 +6,11 @@
    Dec 16: an Arcade switch for each period (Eddie: "Yes" to turning the Arcade off for one class period). On by default.
    Dec 17: Give tokens (Eddie, phase 3: a teacher "give tokens" button). Pick students or the whole class, how many and
    why (a fixed list, so nothing typed reaches a student); each student's tokens show on their row.
+   Dec 17: School hours (Eddie: "a lock on all those features other than completing assignments ... at specific times of
+   the day ... aligns with my planning calendar"). One window for every period; outside it, and all day with no school
+   (weekends, days off on the school year, days marked no school on the week plan), the hub's Arcade, Store and Make it
+   yours show with a lock. Off by default. Preview the hub: a made-up student in the Student view frame (peek.html?h=1),
+   everything opens and nothing saves.
    Everything goes through the hub server (functions-hub/, callable "hub"): codes are never readable, not here either.
    Writes nothing to Firestore itself.
 ========================================== */
@@ -28,6 +33,8 @@ const ICON = {
     next: '<path d="m9 6 6 6-6 6"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     pad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
 };
 const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + "</svg>";
@@ -50,7 +57,7 @@ export async function mountCodes(opts = {}) {
     const store = await import("./boardStore.js?v=63");
     const PER = opts.periods || (await import("../data/weeks.js?v=64")).PERIODS;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
-    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
+    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, hrs: null, hrsEdit: null, hrsErr: "", kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
 
     PER.forEach(([k]) => { const b = btn(null, k + " period", () => { S.period = k; S.sure = ""; remember("period", k); saveSharedPeriod(k); loadKids(); draw(); syncTabs(); }); b.dataset.k = k; $("periodTabs").append(b); });
     const syncTabs = () => [...$("periodTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.period)));
@@ -73,7 +80,7 @@ export async function mountCodes(opts = {}) {
     };
 
     async function loadLinks() {
-        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.err = ""; status("Live", "ok"); }
+        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.hrs = r.hrs || { on: false, s: "08:00", e: "15:30", yr: false }; S.err = ""; status("Live", "ok"); }
         catch (e) { S.err = why(e); status("Not connected", "bad"); }
         draw();
     }
@@ -93,7 +100,7 @@ export async function mountCodes(opts = {}) {
     function draw() {
         const out = $("out"); out.replaceChildren();
         if (S.err) { const b = el("div", "cdErr"); b.setAttribute("role", "alert"); b.append(el("b", null, "Student codes aren't working yet"), el("span", null, S.err)); b.append(btn("btn ghost", "Try again", () => { S.err = ""; loadLinks(); loadKids(); draw(); })); out.append(b); }
-        out.append(linkCard(), arcCard(), kidsCard());
+        out.append(linkCard(), arcCard(), hoursCard(), kidsCard());
     }
     function linkCard() {
         const c = el("section", "cdLink"), url = linkOf(S.period), cls = (PER.find((x) => x[0] === S.period) || [])[1];
@@ -107,7 +114,10 @@ export async function mountCodes(opts = {}) {
         const open = el("a", "btn ghost"); open.href = url || "#"; open.target = "_blank"; open.rel = "noopener"; open.innerHTML = svg("open") + "<span>Open as a student</span>";
         const big = iconBtn("btn ghost", "qr", "Show QR big", () => bigQr(url));
         [copy, big].forEach((b) => { b.disabled = !url; }); if (!url) open.setAttribute("aria-disabled", "true");
-        row.append(copy, open, big); t.append(row);
+        // Dec 17: a made-up student in a Chromebook or phone frame; everything opens, nothing saves (js/peekPage.js ?h=1)
+        const pv = el("a", "btn ghost"); pv.href = "peek.html?h=1"; pv.target = "_blank"; pv.rel = "noopener"; pv.innerHTML = svg("eye") + "<span>Preview the hub</span>";
+        pv.title = "See the hub as a made-up student. Everything opens and nothing saves.";
+        row.append(copy, open, big, pv); t.append(row);
         if (S.sure === "link") {
             const w = el("div", "cdSure"); w.append(el("span", null, "The old link stops working right away. Post the new one on Schoology after."));
             w.append(btn("btn danger", "Make a new link", async () => { S.sure = ""; S.busy = "link"; draw(); try { S.links = (await call({ op: "tNew", per: S.period, cls })).links; } catch (e) { S.err = why(e); } S.busy = ""; draw(); }), btn("btn ghost", "Cancel", () => { S.sure = ""; draw(); }));
@@ -147,6 +157,55 @@ export async function mountCodes(opts = {}) {
         sw2.disabled = !ready || busy2;
         row.append(rt, sw2); c.append(row);
         return c;
+    }
+    /* ---------- School hours (Dec 17): one window for every period ---------- */
+    const hm = (v) => { const m = /^(\d{2}):(\d{2})$/.exec(v || ""); if (!m) return ""; const h = +m[1]; return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
+    function hoursCard() {
+        const c = el("section", "cdHrs"), h = S.hrs, ready = !!h, busy = S.busy === "hrs", ed = S.hrsEdit || (h ? { s: h.s, e: h.e } : { s: "08:00", e: "15:30" });
+        const ic = el("span", "cdArcIc"); ic.innerHTML = svg("clock");
+        const t = el("div", "cdArcT");
+        t.append(el("h2", null, "School hours"), el("p", "cdSub", "Outside these hours, and all day when there's no school, the Arcade, the Store and Make it yours stay on the Student hub with a lock. Assignments always open."));
+        const st = el("p", "cdArcSt" + (h && h.on ? " on" : ""), !ready ? (S.err ? "Not available" : "Loading…") : busy ? "Saving…" : h.on ? "On for every period, " + hm(h.s) + " to " + hm(h.e) + "." : "Off. Everything on the hub is open all the time.");
+        st.setAttribute("aria-live", "polite"); t.append(st);
+        const sw = btn("cdSw", null, () => saveHours(!(h && h.on))); sw.append(el("i"));
+        sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(!!(h && h.on))); sw.setAttribute("aria-label", "School hours lock for every period");
+        sw.disabled = !ready || busy;
+        c.append(ic, t, sw);
+        const row = el("div", "cdArcRow cdHrsRow"), rt = el("div", "cdArcT"), times = el("div", "cdHrsTimes");
+        const box = (lab, k) => { const l = el("label", "cdHrsT"), i = el("input"); i.type = "time"; i.value = ed[k]; i.step = 300; i.disabled = !ready || busy;
+            i.oninput = () => { S.hrsEdit = Object.assign({}, S.hrsEdit || ed, { [k]: i.value }); S.hrsErr = ""; drawSave(); }; l.append(el("span", null, lab), i); return l; };
+        times.append(box("Opens", "s"), box("Closes", "e"));
+        const save = btn("btn go cdHrsSave", "Save hours", () => saveHours(h && h.on));
+        const drawSave = () => { const e = S.hrsEdit, ok = e && /^\d{2}:\d{2}$/.test(e.s) && /^\d{2}:\d{2}$/.test(e.e) && e.s < e.e;
+            save.hidden = !e || !h || (e.s === h.s && e.e === h.e); save.disabled = !ok || busy; msg.textContent = e && !ok ? "Pick an opening time before the closing time." : S.hrsErr || ""; };
+        const msg = el("p", "cdHrsMsg"); msg.setAttribute("aria-live", "polite");
+        times.append(save);
+        rt.append(times, msg, el("p", "cdSub cdHrsDays", yearWords()));
+        row.append(rt); c.append(row);
+        drawSave();
+        return c;
+    }
+    let YEAR = null;   // the school year the hours go with: the teacher's saved one (and the Calera account's), else none
+    async function yearFor() {
+        if (YEAR) return YEAR;
+        try {
+            const [{ SCHOOL_YEAR, CAL_SOURCE }, { PACK }] = await Promise.all([import("./schoolCal.js?v=59"), import("../data/weeks.js?v=64")]);
+            if (!(CAL_SOURCE === "saved" || PACK === "calera")) return (YEAR = { yr: null });
+            const off = (SCHOOL_YEAR.events || []).filter((x) => x[2] === "off" || x[2] === "work").map((x) => [x[0], x[1]]);
+            YEAR = { yr: { first: SCHOOL_YEAR.first, last: SCHOOL_YEAR.last, off } };
+        } catch (e) { YEAR = { yr: null }; }
+        return YEAR;
+    }
+    const yearWords = () => "Locked all day: " + (YEAR && YEAR.yr ? "weekends, days off on your school year, and days you mark no school on the week plan." : "weekends and days you mark no school on the week plan. Save your school year in Settings to add holidays and breaks.");
+    yearFor().then(() => { const n = document.querySelector(".cdHrsDays"); if (n) n.textContent = yearWords(); });   // text only: a redraw would close an open menu
+    async function saveHours(on) {
+        const e = S.hrsEdit || { s: S.hrs.s, e: S.hrs.e };
+        S.busy = "hrs"; draw();
+        try {
+            const { yr } = await yearFor(), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            S.hrs = (await call({ op: "tHours", on: !!on, s: e.s, e: e.e, tz, yr })).hrs; S.hrsEdit = null;
+        } catch (x) { S.hrsErr = "Didn't save. " + why(x); }
+        S.busy = ""; draw();
     }
     async function setArcAll(on) {
         S.busy = "arcAll"; draw();

@@ -5,7 +5,9 @@
    Server-only documents (firestore.rules ends in "allow read, write: if false", so no page can read or write these):
      hubLinks/{link}         one period's link: { uid, per, cls, at }
      hubTeach/{uid}          the teacher's links: { links: { <period>: <link> } }, and arcOff: { <period>: true } for
-                             each period with the Arcade turned off, arcAllOff: true when the all-classes Arcade leaderboard is off (Dec 16)
+                             each period with the Arcade turned off, arcAllOff: true when the all-classes Arcade leaderboard is off (Dec 16),
+                             hrs: hub hours (Dec 17, core.js cleanHours): outside them style, look, arcade, join, buy, wear and
+                             board are refused or empty; work returns hrs { on, open, why, s, e, until }
    Written for the teacher's own pages: teacher/{uid}/settings/hubLinks, the same { links } (the board's Student link
    panel reads it for its QR). The rules already let only that teacher (and their linked board screens) read it.
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
@@ -39,7 +41,7 @@
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
-       tGive {per, nms, n, why} gives tokens (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
+       tGive {per, nms, n, why} gives tokens (Dec 17). tHours {on, s, e, tz, yr} sets hub hours for every period (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
@@ -140,6 +142,16 @@ export function makeHub(store, opts = {}) {
     const pathDocOf = (uid, per) => cached("teacher/" + uid + "/hubPaths/" + K.perKey(per), 30e3);
     /** The teacher's hub settings (hubTeach/{uid}): links, and which periods have the Arcade off. */
     const teachDocOf = (uid) => cached("hubTeach/" + uid, 20e3);
+    /* Dec 17: hub hours. Are the extras open now for this teacher's students? Reads the teacher doc (cached) and, only while
+       hours are on and it's a weekday, that week's plan (cached a minute) for a day marked no school. */
+    async function hoursOf(uid, grace) {
+        const tc = await teachDocOf(uid).catch(() => null), hrs = tc && tc.hrs, t = now();
+        if (!K.cleanHours(hrs).on) return K.hoursNow(null, t);
+        const day = K.hoursDay(hrs, t), plan = await planOf(uid, day).catch(() => null);
+        return K.hoursNow(hrs, t, plan, grace || 0);
+    }
+    /** Refuses a save outside the hours (the page locks these too; this is the real lock). */
+    async function mustBeOpen(uid, grace) { const h = await hoursOf(uid, grace); if (!h.open) no("failed-precondition", K.closedWords(h)); return h; }
     /* Dec 16: Fact Blitz of the day. The week's plan (Plan the Week saves it at teacher/{uid}/plans/<week>, with its Monday),
        found by that Monday and kept here a minute, so a class opening the Arcade together costs one read. */
     async function planOf(uid, day) {
@@ -214,10 +226,13 @@ export function makeHub(store, opts = {}) {
             const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch(() => Object.assign(K.tkSlim(k.tk), { got: [] }));   // a failure here never stops the page
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk };
+            const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk,
+                hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until } };
         },
         async style(d) {
             const { x } = await sessionOf(d.s);
+            await mustBeOpen(x.uid);
             const st = d.style === null ? null : K.cleanStyle(d.style);
             if (d.style !== null && !st) no("invalid-argument", "That look couldn't be saved. Try again.");
             await store.merge("hubKids/" + x.kid, { st, stAt: now() });
@@ -229,6 +244,7 @@ export function makeHub(store, opts = {}) {
            just the look, the same shape js/profileCore.js makes. The next Vault Raid they join starts in this look. */
         async look(d) {
             const { x } = await sessionOf(d.s);
+            await mustBeOpen(x.uid);
             if (!K.okLook(d.lk)) no("invalid-argument", "That look couldn't be saved. Try again.");
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm);
             if (!key) no("invalid-argument", "That look couldn't be saved. Try again.");
@@ -250,6 +266,7 @@ export function makeHub(store, opts = {}) {
             const runs = K.cleanRuns(d.runs), blitz = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
             if (!runs.length && !blitz.length) no("invalid-argument", "Nothing to save.");
             if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { ok: true, xp: 0, off: true };   // the teacher turned the Arcade off for this period: the rounds count for nothing
+            await mustBeOpen(x.uid, K.HOURS.grace);   // Dec 17: outside hub hours the rounds stay on the Chromebook (a game finished just after closing still saves)
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
             if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
             const today = K.localDay(d.date, now()), daily = blitz.some((b) => b.dy) ? await dailyFor(x.uid, x.cls, today) : null;   // read the plan only for a run of the day
@@ -301,6 +318,7 @@ export function makeHub(store, opts = {}) {
         async join(d) {
             const { x } = await sessionOf(d.s);
             if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { st: "none", off: true, now: now() };
+            if (!(await hoursOf(x.uid)).open) return { st: "none", closed: true, now: now() };
             const path = "teacher/" + x.uid + "/settings/go-" + K.perKey(x.per);
             const g = await store.tx(path, (cur) => {
                 const nx = K.tgJoin(cur, x.nm, now());
@@ -312,6 +330,7 @@ export function makeHub(store, opts = {}) {
         /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
         async buy(d) {
             const { x } = await sessionOf(d.s);
+            await mustBeOpen(x.uid);
             return store.tx("hubKids/" + x.kid, (cur) => {
                 const r = K.tkBuy(cur && cur.tk, d.id);
                 if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
@@ -320,6 +339,7 @@ export function makeHub(store, opts = {}) {
         },
         async wear(d) {
             const { x } = await sessionOf(d.s);
+            await mustBeOpen(x.uid);
             return store.tx("hubKids/" + x.kid, (cur) => {
                 const r = K.tkWear(cur && cur.tk, d.kind, d.id == null ? null : d.id);
                 if (r.bad) return { data: null, out: { bad: r.bad, tk: K.tkSlim(cur && cur.tk) } };
@@ -333,6 +353,7 @@ export function makeHub(store, opts = {}) {
             const { x } = await sessionOf(d.s);
             const tc = await teachDocOf(x.uid).catch(() => null);
             if (!K.arcOn(tc, x.per)) return { off: true };
+            if (!(await hoursOf(x.uid)).open) return { off: true, closed: true };   // Dec 17: no board reads outside hub hours
             const wk = K.weekOf(K.dayUTC(now())), me = { nm: x.nm, per: x.per };
             const r = await cached("teacher/" + x.uid + "/rosters/all", 60e3), periods = r && r.periods && typeof r.periods === "object" ? r.periods : {};
             const docOf = (per) => cached("teacher/" + x.uid + "/profiles/" + K.perKey(per), 30e3);
@@ -383,7 +404,7 @@ export function makeHub(store, opts = {}) {
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
             const tc = grew ? await store.get("hubTeach/" + uid) : me;
-            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc) };
+            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc), hrs: K.hoursSlim(tc && tc.hrs) };
         },
         async tNew(d, auth) {
             const uid = await teacherOf(auth);
@@ -414,6 +435,19 @@ export function makeHub(store, opts = {}) {
             await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { arcAllOff: !d.on, arcAt: now() }), out: 1 }));
             cache.delete("hubTeach/" + uid);
             return { arcAll: d.on };
+        },
+        /* Dec 17: hub hours for every period (Students > Codes). on, start and end ("HH:MM", start before end), the
+           teacher's time zone and school year (the one their own pages use; js/schoolCal.js). Students see the change the
+           next time their page loads; saves are refused outside the hours right away. */
+        async tHours(d, auth) {
+            const uid = await teacherOf(auth);
+            if (typeof d.on !== "boolean") no("invalid-argument", "Pick on or off.");
+            const c = K.cleanHours({ on: true, s: d.s, e: d.e, tz: d.tz, yr: d.yr });
+            if (d.s !== c.s || d.e !== c.e || !c.on) no("invalid-argument", "Pick a start time before the end time.");
+            const hrs = { on: d.on, s: c.s, e: c.e, tz: c.tz, yr: c.yr, at: now() };
+            await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { hrs }), out: 1 }));
+            cache.delete("hubTeach/" + uid);
+            return { hrs: K.hoursSlim(hrs) };
         },
         async tKids(d, auth) {
             const uid = await teacherOf(auth);
