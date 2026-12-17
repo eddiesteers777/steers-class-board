@@ -14,10 +14,12 @@ on:
       - ".github/workflows/deploy-hub.yml"
       - "js/assignCore.js"
       - "js/extTest.js"
+      - "js/carry.js"
       - "js/vaultCore.js"
       - "js/fresh*.js"
       - "tools/hub/share-scoring.mjs"
       - "tools/hub/fix-server.test.mjs"
+      - "tools/hub/carry-server.test.mjs"
       - "tools/hub/work-done.test.mjs"
   workflow_dispatch:
 
@@ -36,7 +38,7 @@ jobs:
       - name: The teacher page's scoring code, for test corrections
         run: node tools/hub/share-scoring.mjs && node tools/hub/share-scoring.mjs --check
       - name: Tests
-        run: node tools/hub/hub.test.mjs && node tools/hub/fix-server.test.mjs && node tools/hub/work-done.test.mjs
+        run: node tools/hub/hub.test.mjs && node tools/hub/fix-server.test.mjs && node tools/hub/carry-server.test.mjs && node tools/hub/work-done.test.mjs
       - run: npm ci
         working-directory: functions-hub
       - run: npm install -g firebase-tools

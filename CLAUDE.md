@@ -32,6 +32,12 @@ asks for it. Weekly Math Planning (agendas, guided notes, bellringers, homework,
 slides, parent messages, modified versions) stays in the Weekly Math Planning
 project, not here.
 
+## Gemini audits
+
+When Eddie pastes findings from a Gemini Notebook audit, follow `GEMINI_AUDIT.md` (Prompt 2): verify each finding
+against current main, fix only confirmed ones, branch-only, report as a table, ideas and new features under
+"Needs Eddie". It also says what the hourly Drive bundle Gemini reads does and doesn't include.
+
 ## What exists
 
 - Board + Remote: 11 fixed screens sharing one state doc
