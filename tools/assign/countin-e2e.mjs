@@ -86,8 +86,9 @@ const head = await txt(t, D + " .spHead"); check(/Still working/.test(head), "pa
 const foot = await txt(t, D); check(/not turned in/i.test(foot) && !!(await t.$(D + " button:has-text('Count as turned in')")), "panel offers Count as turned in");
 await t.screenshot({ path: OUT + "/countin-before.png" });
 await t.click(D + " button:has-text('Count as turned in')");
-const saved = await until(async () => { const d2 = await get("teacher/" + uid + "/asg/a_" + meta.id); return d2 && d2.tin && d2.tin["5th|#2"] ? d2 : null; });
-check(!!saved, "saved on the teacher's copy: tin 5th|#2");
+// Dec 17: saved under Cal's name, so moving names on the Rosters page can't hand it to someone else (C.setMark)
+const saved = await until(async () => { const d2 = await get("teacher/" + uid + "/asg/a_" + meta.id); return d2 && d2.tin && d2.tin["5th|cal t."] ? d2 : null; });
+check(!!saved, "saved on the teacher's copy under Cal's name: tin 5th|cal t.");
 const pub = await get("asg/" + acode); check(!("tin" in pub), "not on the public doc");
 const fx = await until(async () => await get("asg/" + def.fixCode + "/r/" + calDev), 20000);
 check(!!fx && Array.isArray(fx.q) && fx.q.length === 1, "Cal's corrections reach his Chromebook: " + JSON.stringify(fx && fx.q));

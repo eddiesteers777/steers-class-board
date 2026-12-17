@@ -295,8 +295,8 @@ function noAnswers(fix) {
 /** Dec 10 (#10): one student's own doc (asg/{code}/r/{guest}) for corrections made with the button or for a paper test:
     their test grade (button-made), or the teacher's fix of the numbers they typed (paper; null = their own numbers).
     Only that student and the teacher can read it. Not for corrections made with the test (fixDoc does those). */
-export function privDoc(def, key) {
-    if (isPaper(def)) { const p = (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
+export function privDoc(def, key, r) {   // Dec 17: r (the student's row) finds a fix saved by name
+    if (isPaper(def)) { const p = r ? markOf(def.pov, r) : (def.pov || {})[key]; return { pov: p && typeof p === "object" ? { t: p.t, q: Array.isArray(p.q) ? p.q.slice() : [] } : null }; }
     const m = ((def.fix || {}).who || {})[key];
     const arr = (f) => (m && Array.isArray(m[f]) ? m[f].slice() : null);
     // l: Dec 10 audit (same grade as the teacher's). q, i, n: Dec 10 audit #4 (which questions they missed, kept off the public doc)
@@ -564,6 +564,49 @@ export function renumber(entries, names) {
 }
 /** The spot a row's problems and question order were built from (the spot they picked, before renumber moved it). */
 export const seedNi = (r) => (r && Number.isInteger(r.sni) && r.sni >= 0 ? r.sni : r ? r.ni : -1);
+/* Dec 17 (Eddie, 4th period: "whenever I change the order of the students, their score did not move with them. now the
+   scores are paired up with the wrong student"). The teacher's marks for one student: points typed for a test question
+   (def.ov), the numbers fixed on a paper test (def.pov), counted as turned in (def.tin). They were saved under the
+   student's roster spot ("4th|#1"); after names moved on the Rosters page that spot was someone else's, so Ben's typed
+   points showed on Cal. Now a mark is saved under the student's name ("4th|ben", the key a student off the roster always
+   had) and read by name. A mark saved the old way is read at the spot the student picked the assignment from (seedNi):
+   that is where the page saved it before any move. marksByName moves old marks to names once the students are known. */
+const spotKey = (r) => (r && r.per && Number.isInteger(+r.ni) && +r.ni >= 0 ? r.per + "|#" + seedNi(r) : "");
+export const markKey = (r) => { const nm = r && typeof r.nm === "string" ? r.nm.trim().toLowerCase() : ""; return r && r.per && nm ? r.per + "|" + nm : (r && r.key) || ""; };
+/** This student's mark in a map (def.ov, def.pov, def.tin), saved by name or the old way. */
+export function markOf(map, r) {
+    if (!map || typeof map !== "object" || !r) return undefined;
+    const nk = markKey(r); if (nk && map[nk] !== undefined) return map[nk];
+    const old = spotKey(r); if (old) return map[old];
+    return r.key ? map[r.key] : undefined;
+}
+/** The map with this student's mark set (v) or taken off (v == null), under their name; their old-way key goes. */
+export function setMark(map, r, v) {
+    const out = Object.assign({}, map && typeof map === "object" ? map : {}), nk = markKey(r), old = spotKey(r);
+    if (old) delete out[old];
+    if (v == null) delete out[nk]; else out[nk] = v;
+    return out;
+}
+/** Move a def's old-way marks (saved under a roster spot) to the student's name. rows: the joined rows (joinEntries,
+    after renumber). A spot only one student picked from goes to that student; otherwise it stays as it was. true = changed. */
+export function marksByName(def, rows) {
+    let any = false;
+    ["ov", "pov", "tin"].forEach((f) => {
+        const map = def && def[f]; if (!map || typeof map !== "object") return;
+        let changed = false; const out = {};
+        Object.entries(map).forEach(([k, v]) => { if (!/\|#\d+$/.test(k) && out[k] === undefined) out[k] = v; });
+        Object.entries(map).forEach(([k, v]) => {
+            const m = /^(.+)\|#(\d+)$/.exec(k); if (!m) return;
+            const at = (rows || []).filter((r) => r && r.per === m[1] && r.ni >= 0 && seedNi(r) === +m[2] && markKey(r));
+            const moved = at.filter((r) => Number.isInteger(r.sni) && r.sni === +m[2]);
+            const own = at.length === 1 ? at[0] : moved.length === 1 ? moved[0] : null;
+            if (!own) { out[k] = v; return; }
+            changed = true; const nk = markKey(own); if (out[nk] === undefined) out[nk] = v;   // a mark already saved by name wins
+        });
+        if (changed) { def[f] = out; any = true; }
+    });
+    return any;
+}
 /** Dec 16: corrections lists made before renumber are keyed by the spot each student picked. moves: { oldKey: newKey }
     from the test's entries; a spot that two entries would send to different places is left where it is. */
 export function whoMoves(entries) {
@@ -625,7 +668,7 @@ export function scoreRows(def, rows, extra = {}) {
         let s, chk = check;
         if (isTest(def.type)) {
             const shown = shownFor(def, r);
-            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)), credit, (def.ov || {})[r.key]);
+            s = testScore(def.skills, r.ans, (k, i, y) => (isFresh(i) ? i === shown[k] && testFreshOn(def.skills[k]) && isRight(itemAt(def.skills[k], i), y) : check(k, i, y)), credit, markOf(def.ov, r));
         } else if (isPaper(def)) {
             s = paperScore(def, r, check);
         } else if (def.type === "fix") {
@@ -720,7 +763,7 @@ export function paperCheck(def, score, vals) {
 }
 /** A student's entry: the teacher's fix if there is one, else what they typed. */
 export function paperEntry(def, r) {
-    const pov = ((def.pov || (def.paper && def.paper.pov)) || {})[r.key];
+    const pov = markOf(def.pov || (def.paper && def.paper.pov), r);   // Dec 17: by name
     if (pov) return Object.assign(paperCheck(def, pov.t, pov.q), { by: "teacher", t: pov.t, q: pov.q });
     const a = r.ans || {}, get = (k) => (a[k] && a[k].y != null ? a[k].y : "");
     if (!a.t) return { ok: false, err: "none", by: "", lost: [] };
@@ -787,7 +830,7 @@ export function finished(def, r, now = Date.now()) {
     // Dec 16 (Eddie: a student "hasn't finished the test so it wont let her do the corrections"): she answered every
     // question days ago but never tapped Turn in, and the test was still open. The teacher can count one student as
     // turned in (def.tin, teacher's copy only) without closing the test for everyone.
-    if (answered(r) && def && def.tin && r.key && def.tin[r.key]) return true;
+    if (answered(r) && def && def.tin && markOf(def.tin, r)) return true;   // Dec 17: by name
     return answered(r) && !!def && def.status !== "open" && def.status !== "draft";
 }
 /** Dec 16: answers saved, never turned in, test still open (corrections and results wait for them). */

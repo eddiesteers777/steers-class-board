@@ -103,7 +103,7 @@ export function mountPaper(ctx) {
     async function doPrint(d) {
         const P0 = S.pp; P0.busy = true; P0.msg = ""; draw();
         try {
-            const M = await import("./paperPrint.js?v=4"), E = await import("./extTest.js?v=4");
+            const M = await import("./paperPrint.js?v=4"), E = await import("./extTest.js?v=5");
             const some = someMode(d), sheet = E.extSheet(d), names = {};
             P0.pers.forEach((p) => { const w = ctx.who ? ctx.who(d, p) : null; names[p] = ctx.rosterNames(p).filter((_, i) => (some ? (P0.who[p] || []).includes(i) : true) && (!w || w.has(i))); });
             const pers = some ? P0.pers.filter((p) => names[p].length || P0.blanks) : P0.pers;
@@ -188,7 +188,9 @@ export function mountPaper(ctx) {
         const R = sc(d), names = ctx.rosterNames(per), nQ = d.skills.length, got = (((PX(d) || {}).got || {})[per]) || null, C = combine(d, per);
         const fit = (a, fill) => Array.from({ length: nQ }, (_, k) => (a && a[k] !== undefined ? a[k] : fill));
         const grid = names.map(() => fit(null, null)), y = names.map(() => fit(null, "")), flag = names.map(() => new Set());
-        ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < grid.length) { grid[r.ni] = fit(r.ok, null); y[r.ni] = fit(Array.isArray(r.y) ? r.y : null, ""); } });
+        // Dec 17 (Eddie, 4th period): saved rows go to their student's spot now, by name (a roster move put them on whoever took the old spot)
+        const rows0 = (got && got.rows) || [], at0 = ctx.spotsOf ? ctx.spotsOf(rows0, names, ctx.matchRoster) : null, savedRows = rows0.map((r, j) => (at0 ? Object.assign({}, r, { ni: at0[j] }) : r));
+        savedRows.forEach((r) => { if (r.ni >= 0 && r.ni < grid.length) { grid[r.ni] = fit(r.ok, null); y[r.ni] = fit(Array.isArray(r.y) ? r.y : null, ""); } });
         C.rows.forEach((r, i) => { if (i < grid.length) { grid[i] = r.ok.slice(); y[i] = r.y.slice(); flag[i] = r.flag; } });
         Object.entries(R.hand).forEach(([key, v]) => { const [p, i, k] = key.split("|"); if (p === per && +i < grid.length && +k < nQ) { grid[+i][+k] = v; y[+i][+k] = ""; } });
         // Dec 10: on a test taken here, only the paper students show: those printed for, scanned, saved or tapped
@@ -196,7 +198,7 @@ export function mountPaper(ctx) {
         const w = ctx.who ? ctx.who(d, per) : null;
         if (w && !someMode(d)) {
             // Dec 10: a paper test for picked students shows them (and anyone already saved or scanned)
-            only = new Set(w); ((got && got.rows) || []).forEach((r) => { if (r.ni >= 0 && r.ni < names.length) only.add(r.ni); });
+            only = new Set(w); savedRows.forEach((r) => { if (r.ni >= 0 && r.ni < names.length) only.add(r.ni); });
             C.rows.forEach((r, i) => { if (r.ok && r.ok.some((v) => v != null)) only.add(i); });
         } else if (someMode(d)) {
             only = new Set();

@@ -79,9 +79,9 @@ export function makeFix(store, opts) {
         if (!names) return { st: "page", fx };
 
         // her test, scored as the teacher's page scores it (scored(d) in js/assignPage.js), for her period only
-        const pk = E.paperKeys(d);
+        // Dec 17 (Eddie, 4th period): paper results follow the student's name too (renumber), as on the teacher's page
+        const ext = C.renumber(E.extEntries(d).filter((e) => e && e.data && e.data.per === per), names), pk = E.paperKeysAt(d, ext);
         const dev = C.renumber(await entriesOf(d.code, per), names).filter((e) => !(pk.size && e.data && pk.has(e.data.per + "|" + e.data.ni)));
-        const ext = E.extEntries(d).filter((e) => e && e.data && e.data.per === per);
         const rows = C.scoreRows(d, C.joinEntries(dev.concat(ext), names, { test: true }));
         const fr = (f.res && Array.isArray(f.res.rows) && f.res.rows) || [];
         rows.forEach((r) => { const x = fr.find((y) => y && y.key === r.key); if (x && x.after != null) r.withFix = Math.round(Math.max(r.grade, x.after) * 1e4) / 1e4; });
