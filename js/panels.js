@@ -7,8 +7,9 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=99";
-import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=100";
+import { setVoice, camBody, tooLoud } from "./roomSense.js?v=2";
+import { hushBody, hushChip } from "./hushHollow.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "./myPhotos.js?v=1";
@@ -31,6 +32,7 @@ const IC = {
     period: '<rect x="3" y="5" width="18" height="15" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M12 13v3l2 1.2"/>',
     traffic: '<rect x="8" y="2.5" width="8" height="19" rx="4"/><circle cx="12" cy="7" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="17" r="1.4"/>',
     work: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>',
+    hush: '<path d="M3 19c3-1 5-1 9 0s6 1 9 0"/><circle cx="12" cy="12" r="4.5"/><path d="M9 8.5L8 5l3 2.4M15 8.5L16 5l-3 2.4"/><circle cx="10.4" cy="11.6" r=".5"/><circle cx="13.6" cy="11.6" r=".5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     stopwatch: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14l3-3M10 2.5h4M12 2.5v4M18.5 6.5L20 5"/>',
     text: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
@@ -89,7 +91,7 @@ export const icon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 export const PANEL_INFO = {
     ptimer: "A countdown the whole room can see", target: "Today's learning target", agenda: "Today's plan, and where we are in it", period: "The time, and when class ends",
-    traffic: "Stop, slow down, go", work: "From silent to group work", clock: "Time and date", stopwatch: "Count up from zero", text: "Type a note for the room",
+    traffic: "Stop, slow down, go", work: "From silent to group work", hush: "Animals come out when the room is quiet", clock: "Time and date", stopwatch: "Count up from zero", text: "Type a note for the room",
     dice: "Roll one to three dice", score: "Points for teams or periods", goal: "Class points toward a reward", pick: "A random name, no repeats", groups: "Random groups from the roster",
     cam: "The camera, live, and recording to this device",
     slide: "One of this lesson's slides, as a panel you can move and size",
@@ -218,8 +220,12 @@ export function buildPanel(k, api) {
     if (MATH.has(k)) { const c = api.card(labelOf(k), "tool panel tool-mt tool-" + k); c.i.appendChild(mtBody(api, k)); return c.c; }
     if (isFind(k)) { const c = api.card(findTitle(k, api.S.tools) || labelOf(k), "tool panel tool-find"); c.i.appendChild(findBody(api, k)); return c.c; }
     if (k === "cam") { const c = api.card(labelOf(k), "tool tool-cam"); c.i.appendChild(camBody(api.el)); return c.c; }
-    if (k === "work") {   // the voice level, and the room's microphone against it (js/roomSense.js, this device only)
-        const w = buildWidget(k, api); setVoice(api.S.tools.work); const inn = w.querySelector(".in") || w; inn.appendChild(meterEl(api.el)); return w;
+    if (k === "hush") { const c = api.card(labelOf(k), "tool tool-hush"); c.i.appendChild(hushBody(api)); return c.c; }   // the room's microphone, this device only
+    if (k === "work") {   // the voice level; the room's mic moved to Hush Hollow (Dec 17), which uses this level as its limit
+        const w = buildWidget(k, api); setVoice(api.S.tools.work); const inn = w.querySelector(".in") || w;
+        if (!api.S.tools.on.hush) { const row = api.el("div", "minis setup"), b = api.el("button", null, "Listen with Hush Hollow"); b.type = "button"; b.title = "Animals come out while the room stays at this level";
+            b.onclick = (e) => { e.stopPropagation(); panelOn(api.S.tools, "hush"); api.push(); }; row.appendChild(b); inn.appendChild(row); }
+        return w;
     }
     if (!LESSON.has(k)) return buildWidget(k, api);
     const { S, el } = api, c = api.card(labelOf(k), "tool panel tool-" + k), b = c.i, d = api.day();
@@ -322,6 +328,7 @@ export function chipValue(k, api) {
     if (k === "traffic") return { v: { red: "Stop", yellow: "Slow down", green: "Go" }[T.traffic], tone: T.traffic === "yellow" ? "amber" : T.traffic };
     if (k === "work") { const w = WORK.find((x) => x[0] === T.work) || WORK[0]; return tooLoud() ? { v: "Too loud!", tone: "red" } : { v: w[1], tone: "v-" + w[0] }; }
     if (k === "cam") return { v: "Camera" };
+    if (k === "hush") return hushChip();
     if (isFind(k)) return findChip(k, T);
     if (isMt(k)) return mtChip(k, T);
     if (k === "slide") { const l = api.slideList ? api.slideList() : [], i = Math.max(0, l.findIndex((x) => x.id === T.slp)); return { v: l.length ? "Slide " + (i + 1) + " of " + l.length : "No slides" }; }

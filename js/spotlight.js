@@ -24,8 +24,8 @@
    old drawing rail, while a whiteboard is up (body.wbon). The board keeps its own corners, arrows, keys and fade (body.idle), so
    bar mode adds none of Spotlight's: no Back, no Show on board, no screens pill, no keys, swipes or idle timer of its own.
 ========================================== */
-import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=99";
-import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=72";
+import { PANEL_LIST, LESSON_PANELS, TOOL_LIST, MATH_LIST, CALC_LIST } from "./boardTools.js?v=100";
+import { panelOn, panelOff, icon, labelOf, PANEL_INFO, lookPicker, photoGroupNow, gradOf } from "./panels.js?v=73";
 import { wbIcon } from "./wbIcons.js?v=3";
 import { FIND_KEYS } from "./findCore.js?v=2";
 
@@ -233,7 +233,7 @@ function scrollable(box) {
     const end = () => { if (dr && dr.moved) { box.classList.remove("spdrag"); const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; box.addEventListener("click", swallow, { capture: true, once: true }); setTimeout(() => box.removeEventListener("click", swallow, true), 0); } dr = null; };
     box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
 }
-const SHORT = { ptimer: "Timer", target: "Target", agenda: "Agenda", period: "Period clock", traffic: "Traffic light", work: "Voice level", stopwatch: "Stopwatch", text: "Message", score: "Scoreboard", goal: "Class goal", pick: "Name picker", groups: "Groups" };
+const SHORT = { ptimer: "Timer", target: "Target", agenda: "Agenda", period: "Period clock", traffic: "Traffic light", work: "Voice level", hush: "Hush Hollow", stopwatch: "Stopwatch", text: "Message", score: "Scoreboard", goal: "Class goal", pick: "Name picker", groups: "Groups" };
 const shortName = (k, label) => SHORT[k] || label;
 
 /* ---------- doing things ---------- */

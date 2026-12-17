@@ -19,9 +19,9 @@
     <link rel="modulepreload" href="js/boardStore.js?v=63">
     <!-- Dec 17: the board code and its first imports load side by side, not one after another (keep these ?v= in step
          with the imports in js/boardApp.js and the startApp import below) -->
-    <link rel="modulepreload" href="js/boardApp.js?v=310">
-    <link rel="modulepreload" href="js/boardTools.js?v=99">
-    <link rel="modulepreload" href="js/panels.js?v=72">
+    <link rel="modulepreload" href="js/boardApp.js?v=311">
+    <link rel="modulepreload" href="js/boardTools.js?v=100">
+    <link rel="modulepreload" href="js/panels.js?v=73">
     <link rel="modulepreload" href="data/weeks.js?v=64">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
@@ -35,7 +35,7 @@
     <link rel="stylesheet" href="css/games.css?v=93">
     <link rel="stylesheet" href="css/buddy.css?v=2">
     <link rel="stylesheet" href="css/wb.css?v=12">
-    <link rel="stylesheet" href="css/panels.css?v=9">
+    <link rel="stylesheet" href="css/panels.css?v=10">
     <link rel="stylesheet" href="css/look.css?v=13">
     <link rel="stylesheet" href="css/boardglass.css?v=5">
     <link rel="stylesheet" href="css/slides.css?v=6">
@@ -105,7 +105,7 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=310";
+        import { startApp } from "./js/boardApp.js?v=311";
         startApp({ mode: "remote" });
         import("./js/boardStore.js?v=63").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
         import("./js/recorder.js?v=58").then((m) => m.mount());
