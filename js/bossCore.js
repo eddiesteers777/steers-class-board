@@ -38,7 +38,9 @@ export function teacherBoss(cfg) {
     if (!me || !me.on) return null;
     const lk = typeof me.lk === "string" && LOOK_RE.test(me.lk) ? me.lk : TEACHER_LOOK;
     const tie = TIES[Math.floor(+me.tie)] || TIES[0];
-    return { name: cleanName(me.nm) || "The Teacher", lk, teacher: true, boss: { own: true, tie, aura: "#F2B33D", fangs: 0, brow: -12, math: true } };
+    // Boss parts on top of the teacher's own look: a long cape, glowing glasses (when they wear glasses), angry brows.
+    const look = lk.replace(/x[0-9a-z]/, "x2");
+    return { name: cleanName(me.nm) || "The Teacher", lk: look, teacher: true, boss: { own: true, tie, aura: "#F2B33D", fangs: 0, brow: -34, math: true, glare: true, cape: "#6E1423" } };
 }
 /** The boss for level lv: with the teacher boss on, it comes first, then the four in turn. */
 export function bossOf(lv, cfg) {

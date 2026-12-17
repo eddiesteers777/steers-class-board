@@ -82,7 +82,7 @@ function watchPer(per) {
 function build() {
     const r = mk("div", "bp"); r.innerHTML =
         '<div class="bp-top"><div class="bp-name"></div><div class="bp-days"></div></div>'
-        + '<div class="bp-stage"><div class="bp-aura"></div><div class="bp-math" hidden aria-hidden="true">' + ["π", "√x", "x²", "÷", "∑", "=", "½", "∞"].map((t, i) => '<i style="--i:' + i + '">' + t + "</i>").join("") + '</div><div class="bp-who"></div><div class="bp-fx"></div><div class="bp-banner" hidden></div></div>'
+        + '<div class="bp-stage"><div class="bp-aura"></div><i class="bp-ring"></i><i class="bp-ring"></i><div class="bp-math" hidden aria-hidden="true">' + ["π", "√x", "x²", "÷", "∑", "=", "½", "∞"].map((t, i) => '<i style="--i:' + i + '">' + t + "</i>").join("") + '</div><div class="bp-who"></div><div class="bp-fx"></div><div class="bp-banner" hidden></div></div>'
         + '<div class="bp-bar" role="meter" aria-label="Boss health"><div class="bp-ghost"></div><div class="bp-fill"></div><div class="bp-hp"></div></div>'
         + '<div class="bp-heal" hidden></div>'
         + '<ol class="bp-feed" aria-label="Latest hits"></ol>'
@@ -293,7 +293,7 @@ function styleOnce() {
     const s = document.createElement("style"); s.id = "bossPanelCss"; s.textContent = CSS; document.head.appendChild(s);
 }
 const CSS = `
-.float.tool-boss{width:22em}
+.float.tool-boss{width:26em}
 .tool-boss .in{padding:.3em .4em}
 .bp{--aura:#8E6BE8;width:100%;height:100%;display:flex;flex-direction:column;gap:.3em;min-height:0;font-size:.9em}
 .bp [hidden]{display:none!important}
@@ -303,7 +303,7 @@ const CSS = `
 .bp-lv{font-size:.65em;font-weight:700;padding:.15em .5em;border-radius:1em;background:color-mix(in srgb,var(--aura) 28%,transparent);border:1px solid color-mix(in srgb,var(--aura) 60%,transparent)}
 .bp-days{font-size:.72em;font-weight:600;opacity:.85;white-space:nowrap}
 .bp-days.bp-urgent{color:#F5C518;opacity:1}
-.bp-stage{position:relative;flex:1 0 11em;border-radius:.9em;overflow:hidden;background:radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--aura) 40%,transparent) 0,color-mix(in srgb,var(--navy,#0b1a3a) 92%,#000) 68%);border:1px solid color-mix(in srgb,var(--aura) 45%,rgba(255,255,255,.15));box-shadow:inset 0 0 2.4em rgba(0,0,0,.45)}
+.bp-stage{position:relative;flex:1 0 15em;border-radius:.9em;overflow:hidden;background:radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--aura) 40%,transparent) 0,color-mix(in srgb,var(--navy,#0b1a3a) 92%,#000) 68%);border:1px solid color-mix(in srgb,var(--aura) 45%,rgba(255,255,255,.15));box-shadow:inset 0 0 2.4em rgba(0,0,0,.45)}
 .bp-stage::after{content:"";position:absolute;left:18%;right:18%;bottom:4%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent)}
 .bp-aura{position:absolute;inset:-20%;background:conic-gradient(from 0deg,transparent,color-mix(in srgb,var(--aura) 55%,transparent),transparent 30%,color-mix(in srgb,var(--aura) 45%,transparent),transparent 62%);filter:blur(1.4em);opacity:.35;animation:bpSpin 14s linear infinite}
 .bp-angry .bp-aura{opacity:.6;animation-duration:7s}
@@ -312,7 +312,12 @@ const CSS = `
 .bp-down .bp-aura{opacity:.12;animation:none}
 .bp-down .bp-who{filter:saturate(.35) brightness(.8)}
 .bp-who{position:absolute;inset:4% 0 3%;display:flex;align-items:flex-end;justify-content:center;z-index:1}
-.bp-who svg{height:100%;width:auto;max-width:100%;filter:drop-shadow(0 0 .5em color-mix(in srgb,var(--aura) 70%,transparent))}
+.bp-who svg{height:100%;width:auto;max-width:100%;transform:scale(1.14);transform-origin:50% 97%;filter:drop-shadow(0 0 .5em color-mix(in srgb,var(--aura) 70%,transparent))}
+.bp-ring{position:absolute;left:50%;bottom:5%;width:46%;height:12%;transform:translateX(-50%);border-radius:50%;border:2px solid color-mix(in srgb,var(--aura) 80%,#fff);opacity:0;z-index:0;animation:bpRing 2.6s ease-out infinite}
+.bp-ring+.bp-ring{animation-delay:1.3s}
+.bp-angry .bp-ring{animation-duration:1.6s}
+.bp-last .bp-ring{animation-duration:1s;border-color:#FF6B5E}
+.bp-down .bp-ring{display:none}
 .bp-flash .bp-who svg{animation:bpFlash .32s ease-out}
 .bp-shake{animation:bpShake .32s linear}
 .bp-shake.bp-hard{animation:bpShake .45s linear}
@@ -323,7 +328,7 @@ const CSS = `
 .bp-crit b{font-size:2.8em;color:#FF7A45}
 .bp-spark{position:absolute;left:50%;top:45%;width:.45em;height:.45em;border-radius:50%;background:#FFE066;box-shadow:0 0 .6em #FFB020;animation:bpSpark .65s ease-out forwards}
 .bp-conf{position:absolute;top:-6%;width:.5em;height:.8em;border-radius:.1em;animation:bpConf 2.8s ease-in forwards}
-.bp-banner{position:absolute;left:50%;top:10%;transform:translateX(-50%);z-index:3;font-weight:900;font-size:1.6em;letter-spacing:.02em;padding:.15em .7em;border-radius:.4em;white-space:nowrap;animation:bpBan .5s cubic-bezier(.2,1.6,.4,1)}
+.bp-banner{position:absolute;left:50%;bottom:20%;transform:translateX(-50%);z-index:3;font-weight:900;font-size:1.6em;letter-spacing:.02em;padding:.15em .7em;border-radius:.4em;white-space:nowrap;animation:bpBan .5s cubic-bezier(.2,1.6,.4,1)}
 .bp-mad{background:#B4232A;color:#fff;box-shadow:0 0 1.4em #E5484D}
 .bp-win{background:#F5C518;color:#2a1d00;box-shadow:0 0 1.4em #FFE066}
 .bp-bar{position:relative;height:1.5em;border-radius:.75em;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.22);overflow:hidden;flex:none}
@@ -374,6 +379,7 @@ const CSS = `
 .bp-sw[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px var(--blue,#3A7BD5)}
 .bp-mename{flex:1;min-width:0;font:inherit;font-size:.66em;padding:.25em .5em;border-radius:.5em;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:inherit}
 @keyframes bpMath{0%{transform:translateY(0) rotate(-8deg);opacity:0}15%{opacity:.55}85%{opacity:.4}100%{transform:translateY(-15em) rotate(10deg);opacity:0}}
+@keyframes bpRing{0%{transform:translateX(-50%) scale(.4);opacity:.9}100%{transform:translateX(-50%) scale(1.9);opacity:0}}
 @keyframes bpSpin{to{transform:rotate(360deg)}}
 @keyframes bpThrob{50%{box-shadow:inset 0 0 3em rgba(229,72,77,.55)}}
 @keyframes bpFlash{0%{filter:brightness(2.6) saturate(0) drop-shadow(0 0 .8em #fff)}100%{filter:drop-shadow(0 0 .5em color-mix(in srgb,var(--aura) 70%,transparent))}}
@@ -383,5 +389,5 @@ const CSS = `
 @keyframes bpConf{to{transform:translateY(22em) rotate(var(--rot));opacity:.2}}
 @keyframes bpBan{0%{transform:translateX(-50%) scale(.3);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
 @keyframes bpPop{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.bp-aura,.bp-last,.bp-math i{animation:none}.bp-math i{opacity:.35;bottom:auto;top:calc(10% + var(--i) * 9%)}}
+@media (prefers-reduced-motion:reduce){.bp-aura,.bp-last,.bp-math i,.bp-ring{animation:none}.bp-math i{opacity:.35;bottom:auto;top:calc(10% + var(--i) * 9%)}}
 `;

@@ -551,7 +551,7 @@ function headParts(C, sk, o, pose, skin, hc) {
     const browC = rgb(!st ? dk(skin, 0.6) : dk(hc, 0.85));
     for (const sx of [1, -1]) {
         const tilt = (pose.worried ? 12 : B ? (B.brow != null ? B.brow : -22) : eyeType === 4 ? -13 : 0) * sx;
-        fd(sx * 7, 4.8, `<path d="M-2.5.3q2.5-1.6 5-.1" transform="translate(0 ${f1(-1.3 * brow)}) rotate(${tilt})" stroke="${browC}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`);
+        fd(sx * 7, 4.8, `<path d="M-2.5.3q2.5-1.6 5-.1" transform="translate(0 ${f1(-1.3 * brow)}) rotate(${tilt})" stroke="${browC}" stroke-width="${B && B.own ? 1.6 : 1.05}" fill="none" stroke-linecap="round"/>`);
     }
     fd(0, -9.4, B && !B.own && pose.mouth < 0 ? BOSS_MOUTH(B.fangs) : B && pose.mouth === 1 ? BOSS_ROAR : MOUTHS[pose.mouth >= 0 ? pose.mouth : o.m] || MOUTHS[0]);
     // The boss's horns: two curved sweeps out of the top of the head, sorted with the ears (behind or in front of the head).
@@ -648,10 +648,12 @@ function headParts(C, sk, o, pose, skin, hc) {
     }
     // Glasses (over the face, under a hat brim).
     if (o.g) {
-        const lens = { 1: `<rect x="-3.8" y="-3" width="7.6" height="5.8" rx="1.9" fill="${rgb(INK)}"/><path d="M-2.5-1.7h2.7" stroke="#fff" stroke-width=".7" opacity=".55" stroke-linecap="round"/>`,
+        let lens = { 1: `<rect x="-3.8" y="-3" width="7.6" height="5.8" rx="1.9" fill="${rgb(INK)}"/><path d="M-2.5-1.7h2.7" stroke="#fff" stroke-width=".7" opacity=".55" stroke-linecap="round"/>`,
             2: `<circle r="3.8" fill="rgba(255,255,255,.18)" stroke="${rgb(INK)}" stroke-width=".85"/>`,
             4: (() => { let p = ""; for (let i = 0; i < 10; i++) { const rr = i % 2 ? 2.3 : 4.9, a = -Math.PI / 2 + (i * Math.PI) / 5; p += (i ? "L" : "M") + f1(rr * Math.cos(a)) + " " + f1(rr * Math.sin(a)); } return `<path d="${p}Z" fill="#F2B33D" stroke="${rgb(INK)}" stroke-width=".7" stroke-linejoin="round"/>`; })(),
             5: `<circle r="4.3" fill="#B9E3F2" stroke="${rgb(INK)}" stroke-width="1.5"/><circle cx="1.3" cy="-1.3" r="1" fill="#fff"/>` }[o.g];
+        // A teacher boss's glasses glare: the lenses light up white so the eyes behind them can't be seen.
+        if (C.boss && C.boss.glare && o.g !== 3) lens = `<circle r="${o.g === 1 ? 3.9 : 4.1}" fill="#F4FDFF" stroke="${rgb(INK)}" stroke-width="${o.g === 1 ? 1.4 : 0.95}"/><circle r="3" fill="${C.boss.glare === true ? "#BFEFFF" : C.boss.glare}" opacity=".55"/><path d="M-2.6 1.6l3.8-4.2M-.4 2.6l2.8-3.1" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>`;
         const put = (d, z) => { if (d) { d.z = z; over.push(d); } };
         if (o.g === 5) { const p = zone(C, H, N, r + 0.9, [0, 1, 0], -0.2, 0.02, INK, 0); if (p) over.push(p); }
         if (o.g === 3) {
@@ -754,8 +756,10 @@ function bodyParts(C, sk, o, pose) {
     } else if (bx === 2) {
         const top = [-9.4, -4.7, 0, 4.7, 9.4].map((x) => CH(x, 0.6, -7.2 - (x ? 0 : 0.5)));
         const sway = 1.6 * Math.sin(t * 2.2);
-        const bot = [9.4, 4.7, 0, -4.7, -9.4].map((x, i) => add(PV(x * 1.65, -21, -10.5 - Math.abs(x) * 0.15 + (i % 2 ? 0.8 : 0)), add(scale(lag, 1.4), [sway * 0.3, 0, sway * 0.4])));
-        put(poly(C, [...top, ...bot], [217, 72, 72], 1, 0), "back");
+        // A boss's cape is longer and wider, in the boss's own color (boss.cape).
+        const cb = C.boss && C.boss.cape, spread = cb ? 2.1 : 1.65, drop = cb ? -27 : -21;
+        const bot = [9.4, 4.7, 0, -4.7, -9.4].map((x, i) => add(PV(x * spread, drop, -10.5 - Math.abs(x) * (cb ? 0.3 : 0.15) + (i % 2 ? 0.8 : 0)), add(scale(lag, 1.4), [sway * 0.3, 0, sway * 0.4])));
+        put(poly(C, [...top, ...bot], cb ? hexRgb(cb) : [217, 72, 72], 1, 0), "back");
         for (const sx of [1, -1]) put(ball(C, CH(sx * 5.4, 1.4, 5.6), 1.35, [230, 180, 34], 1, 0, 2), "torso", null);
     } else if (bx === 3) {
         for (const sx of [1, -1]) {
