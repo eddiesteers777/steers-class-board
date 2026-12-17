@@ -214,6 +214,15 @@ export const MOVES = {
         face: (t) => (t < 0.56 ? { mouth: 1, eyes: 1 } : null) },
     oops: { dur: 1.7, peak: 0.6, keys: [[0, {}], [0.3, SHRUG], [1.15, SHRUG], [1.7, {}]],
         face: (t) => (t > 0.12 && t < 1.5 ? { mouth: 2, brow: 0.9, worried: 1, look: [-0.5, -0.4] } : null) },
+    /* Dec 16: the class boss (js/bossPanel.js). hit: knocked back by a hit and straight back up. roar: arms wide, leaning
+       in. ko: beaten, down on one knee and slumped (looped, it stays down). */
+    hit: { dur: 0.55, peak: 0.12, keys: [[0, {}], [0.08, { pos: [-2.2, -1.4, -2.6], root: [0, -8, 0], spine: [-16, -6, 4], neck: [-14, 8, -10], lSh: [-30, 0, 46], rSh: [-30, 0, -46], lEl: [-40, 0, 0], rEl: [-40, 0, 0], sq: -0.06 }, "out"], [0.55, {}]],
+        face: (t) => (t < 0.45 ? { mouth: 2, eyes: 3, worried: 1, brow: -0.4, look: [0.3, 0.5] } : null) },
+    roar: { dur: 1.6, peak: 0.6, keys: [[0, {}], [0.3, { pos: [0, -2.2, 0], spine: [10, 0, 0], lSh: [10, 0, 20], rSh: [10, 0, -20], lEl: [-70, 0, 0], rEl: [-70, 0, 0], sq: -0.05 }], [0.6, { pos: [0, 1.2, 0], spine: [-12, 0, 0], neck: [-10, 0, 0], shr: 2, lSh: [-30, 0, 96], rSh: [-30, 0, -96], lEl: [-30, 0, 20], rEl: [-30, 0, -20], sq: 0.05 }, "out"], [1.25, { spine: [-10, 0, 0], neck: [-8, 0, 0], shr: 1.6, lSh: [-30, 0, 92], rSh: [-30, 0, -92], lEl: [-30, 0, 20], rEl: [-30, 0, -20] }], [1.6, {}]],
+        add: (t) => { const w = env(t, 0.55, 0.65, 1.2, 1.3), s = Math.sin((2 * Math.PI * t) / 0.12); return { pos: [0.4 * s * w, 0, 0], neck: [0, 3 * s * w, 0] }; },
+        face: (t) => (t > 0.2 && t < 1.45 ? { mouth: 1, brow: -1, eyes: 4 } : null) },
+    ko: { dur: 1.6, peak: 1.6, hold: true, keys: [[0, { pos: [0, -7, 1], ...FEET(2.4, 0), spine: [22, 0, 4], neck: [20, 0, 10], lSh: [8, 0, 10], rSh: [8, 0, -10], lEl: [-10, 0, 0], rEl: [-10, 0, 0], sq: -0.04 }], [1.6, { pos: [0, -7, 1], ...FEET(2.4, 0), spine: [22, 0, 4], neck: [20, 0, 10], lSh: [8, 0, 10], rSh: [8, 0, -10], lEl: [-10, 0, 0], rEl: [-10, 0, 0], sq: -0.04 }]],
+        face: () => ({ eyes: 1, mouth: 2, worried: 1, look: [0, -0.6] }) },
 };
 const idleDelta = (t) => {
     const br = Math.sin((2 * Math.PI * t) / 3.4), lk = Math.sin((2 * Math.PI * t) / 7.3), tl = Math.sin((2 * Math.PI * t) / 5.1 + 1), sw = Math.sin((2 * Math.PI * t) / 6.3);
@@ -436,6 +445,16 @@ const MOUTHS = [
     `<path d="M-3.2-.5q3.2 3.3 6.4 0" stroke="#1B2238" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M.3 1q1.45 3.3 2.9.2z" fill="#E85A71"/>`,
 ];
 
+/* The boss's face (Dec 16): eyes that glow, and a grin with fangs. */
+function bossEye(glow, blink, lx, ly, sx) {
+    const ry = Math.max(0.25, 2.3 * (1 - blink * 0.9));
+    return `<ellipse cx="${f1(lx)}" cy="${f1(ly)}" rx="4.4" ry="${f1(ry + 1.8)}" fill="${glow}" opacity=".28"/>`
+        + `<path d="M${f1(lx - 3.2)} ${f1(ly - ry * 0.4 - sx * 0.9)}L${f1(lx + 3.2)} ${f1(ly - ry * 0.4 + sx * 0.9)}L${f1(lx + 3)} ${f1(ly + ry)}Q${f1(lx)} ${f1(ly + ry + 1.2)} ${f1(lx - 3)} ${f1(ly + ry)}Z" fill="${glow}" stroke="${rgb(INK)}" stroke-width=".6" stroke-linejoin="round"/>`
+        + `<ellipse cx="${f1(lx)}" cy="${f1(ly + 0.4)}" rx=".7" ry="${f1(Math.max(0.2, ry * 0.8))}" fill="${rgb(INK)}"/>`;
+}
+const BOSS_MOUTH = (fangs) => `<path d="M-4.6-1.2q4.6 4.6 9.2 0z" fill="#1B2238"/>` + (fangs ? `<path d="M-3.4-1.1l.9 2.1.9-2.1zM1.6-1.1l.9 2.1.9-2.1z" fill="#fff"/>` : `<path d="M-3.6-1.1h7.2l-.4.9h-6.4z" fill="#fff"/>`);
+const BOSS_ROAR = `<path d="M-5-1.4q5 8.4 10 0z" fill="#1B2238"/><path d="M-4-1.2l1 2.2 1-2.2zM2-1.2l1 2.2 1-2.2z" fill="#fff"/><ellipse cx="0" cy="3.6" rx="2.4" ry="1.1" fill="#E85A71"/>`;
+
 /* ---------- hair, hats and glasses (in the head's own frame: x the kid's left, y up, z front) ----------
    Hair on the head is a region of a slightly bigger ball: round the axis n, out to an angle that changes as it goes
    round (th: [degrees round from the front, degrees from the axis], mirrored left/right; asym: both sides given).
@@ -526,14 +545,23 @@ function headParts(C, sk, o, pose, skin, hc) {
     // The face, printed on the front of the head.
     const lk = pose.look || [0, 0], bl = pose.blink || 0, eyeType = pose.eyes >= 0 ? pose.eyes : o.e, brow = pose.brow || 0;
     const fd = (lx, ly, inner, lift = 0.05, min = 0.08) => { const s = onBall(H, N, r, lx, ly, lift); const d = decal(C, s.p, s.tx, s.ty, inner, { nrm: s.nrm, min }); if (d) face.push(d); };
-    for (const sx of [1, -1]) fd(sx * 11.4, -6.4, `<ellipse cx="0" cy="0" rx="2.6" ry="1.4" fill="#F28CB8" opacity=".4"/>`);
-    for (const sx of [1, -1]) fd(sx * 7, -1.6, eyeSvg(eyeType, bl, lk[0] * 0.8, -lk[1] * 0.6, eyeType === 5 && sx < 0));
+    const B = C.boss;
+    if (!B) for (const sx of [1, -1]) fd(sx * 11.4, -6.4, `<ellipse cx="0" cy="0" rx="2.6" ry="1.4" fill="#F28CB8" opacity=".4"/>`);
+    for (const sx of [1, -1]) fd(sx * 7, -1.6, B && !B.own && !pose.worried && pose.eyes !== 1 ? bossEye(B.eyes || "#FFD84A", bl, lk[0] * 0.8, -lk[1] * 0.6, sx) : eyeSvg(eyeType, bl, lk[0] * 0.8, -lk[1] * 0.6, eyeType === 5 && sx < 0));
     const browC = rgb(!st ? dk(skin, 0.6) : dk(hc, 0.85));
     for (const sx of [1, -1]) {
-        const tilt = (eyeType === 4 ? -13 : pose.worried ? 12 : 0) * sx;
-        fd(sx * 7, 4.8, `<path d="M-2.5.3q2.5-1.6 5-.1" transform="translate(0 ${f1(-1.3 * brow)}) rotate(${tilt})" stroke="${browC}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`);
+        const tilt = (pose.worried ? 12 : B ? (B.brow != null ? B.brow : -22) : eyeType === 4 ? -13 : 0) * sx;
+        fd(sx * 7, 4.8, `<path d="M-2.5.3q2.5-1.6 5-.1" transform="translate(0 ${f1(-1.3 * brow)}) rotate(${tilt})" stroke="${browC}" stroke-width="${B && B.own ? 1.6 : 1.05}" fill="none" stroke-linecap="round"/>`);
     }
-    fd(0, -9.4, MOUTHS[pose.mouth >= 0 ? pose.mouth : o.m] || MOUTHS[0]);
+    fd(0, -9.4, B && !B.own && pose.mouth < 0 ? BOSS_MOUTH(B.fangs) : B && pose.mouth === 1 ? BOSS_ROAR : MOUTHS[pose.mouth >= 0 ? pose.mouth : o.m] || MOUTHS[0]);
+    // The boss's horns: two curved sweeps out of the top of the head, sorted with the ears (behind or in front of the head).
+    if (B && B.horns) {
+        const hornC = hexRgb(B.horns);
+        for (const sx of [1, -1]) {
+            sv(sweep(C, { a: L([sx * 10.5, 13.4, 1.5]), b: L([sx * 19.5, 20.5, 2.5]), fr: N, prof: [{ t: 0, w: 5, d: 5 }, { t: 1, w: 3.4, d: 3.4 }], c: hornC, steps: 3 }));
+            sv(sweep(C, { a: L([sx * 19.5, 20.5, 2.5]), b: L([sx * 17.5, 29.5, 5]), fr: N, prof: [{ t: 0, w: 3.4, d: 3.4 }, { t: 1, w: 0.4, d: 0.4 }], c: hornC, steps: 3 }));
+        }
+    }
     const nose = onBall(H, N, r, 0, -4.4, 0);
     if (sp(C, nose.nrm).z > 0.05) face.push({ z: 0, svg: solo(C, ball(C, add(nose.p, scale(nose.nrm, 0.25)), 1.4, dk(skin, 0.96), 1, 0, 0)) });
     // Hair on the head, then what sticks out (spikes, curls, buns, puffs, the swoop).
@@ -620,10 +648,12 @@ function headParts(C, sk, o, pose, skin, hc) {
     }
     // Glasses (over the face, under a hat brim).
     if (o.g) {
-        const lens = { 1: `<rect x="-3.8" y="-3" width="7.6" height="5.8" rx="1.9" fill="${rgb(INK)}"/><path d="M-2.5-1.7h2.7" stroke="#fff" stroke-width=".7" opacity=".55" stroke-linecap="round"/>`,
+        let lens = { 1: `<rect x="-3.8" y="-3" width="7.6" height="5.8" rx="1.9" fill="${rgb(INK)}"/><path d="M-2.5-1.7h2.7" stroke="#fff" stroke-width=".7" opacity=".55" stroke-linecap="round"/>`,
             2: `<circle r="3.8" fill="rgba(255,255,255,.18)" stroke="${rgb(INK)}" stroke-width=".85"/>`,
             4: (() => { let p = ""; for (let i = 0; i < 10; i++) { const rr = i % 2 ? 2.3 : 4.9, a = -Math.PI / 2 + (i * Math.PI) / 5; p += (i ? "L" : "M") + f1(rr * Math.cos(a)) + " " + f1(rr * Math.sin(a)); } return `<path d="${p}Z" fill="#F2B33D" stroke="${rgb(INK)}" stroke-width=".7" stroke-linejoin="round"/>`; })(),
             5: `<circle r="4.3" fill="#B9E3F2" stroke="${rgb(INK)}" stroke-width="1.5"/><circle cx="1.3" cy="-1.3" r="1" fill="#fff"/>` }[o.g];
+        // A teacher boss's glasses glare: the lenses light up white so the eyes behind them can't be seen.
+        if (C.boss && C.boss.glare && o.g !== 3) lens = `<circle r="${o.g === 1 ? 3.9 : 4.1}" fill="#F4FDFF" stroke="${rgb(INK)}" stroke-width="${o.g === 1 ? 1.4 : 0.95}"/><circle r="3" fill="${C.boss.glare === true ? "#BFEFFF" : C.boss.glare}" opacity=".55"/><path d="M-2.6 1.6l3.8-4.2M-.4 2.6l2.8-3.1" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>`;
         const put = (d, z) => { if (d) { d.z = z; over.push(d); } };
         if (o.g === 5) { const p = zone(C, H, N, r + 0.9, [0, 1, 0], -0.2, 0.02, INK, 0); if (p) over.push(p); }
         if (o.g === 3) {
@@ -650,7 +680,7 @@ function headParts(C, sk, o, pose, skin, hc) {
 function bodyParts(C, sk, o, pose) {
     const { P, F } = sk, S = F.spine, R0 = F.root, parts = [];
     const put = (x, g, z) => { if (x) { if (g) x.g = g; if (z != null) x.z = z; parts.push(x); } return x; };
-    const skin = hexRgb(SKINS[o.s] || SKINS[0]), hc = hexRgb(HAIR_COLORS[o.c] ? HAIR_COLORS[o.c][0] : HAIR_COLORS[0][0]);
+    const skin = hexRgb(C.boss && C.boss.skin ? C.boss.skin : SKINS[o.s] || SKINS[0]), hc = hexRgb(HAIR_COLORS[o.c] ? HAIR_COLORS[o.c][0] : HAIR_COLORS[0][0]);
     const shirt = hexRgb(col(o.u)), pants = hexRgb(col(o.v)), shoe = hexRgb(col(o.w)), lag = pose.lag || [0, 0, 0], t = pose.t || 0;
     const cz = sp(C, along(P.pelvis, P.chest, 0.5)).z, depth = (p) => Math.max(0.84, Math.min(1.04, 0.97 + (sp(C, p).z - cz) / 60));
     const CH = (x, y, z) => add(P.chest, app(S, [x, y, z])), PV = (x, y, z) => add(P.pelvis, app(R0, [x, y, z]));
@@ -726,8 +756,10 @@ function bodyParts(C, sk, o, pose) {
     } else if (bx === 2) {
         const top = [-9.4, -4.7, 0, 4.7, 9.4].map((x) => CH(x, 0.6, -7.2 - (x ? 0 : 0.5)));
         const sway = 1.6 * Math.sin(t * 2.2);
-        const bot = [9.4, 4.7, 0, -4.7, -9.4].map((x, i) => add(PV(x * 1.65, -21, -10.5 - Math.abs(x) * 0.15 + (i % 2 ? 0.8 : 0)), add(scale(lag, 1.4), [sway * 0.3, 0, sway * 0.4])));
-        put(poly(C, [...top, ...bot], [217, 72, 72], 1, 0), "back");
+        // A boss's cape is longer and wider, in the boss's own color (boss.cape).
+        const cb = C.boss && C.boss.cape, spread = cb ? 2.1 : 1.65, drop = cb ? -27 : -21;
+        const bot = [9.4, 4.7, 0, -4.7, -9.4].map((x, i) => add(PV(x * spread, drop, -10.5 - Math.abs(x) * (cb ? 0.3 : 0.15) + (i % 2 ? 0.8 : 0)), add(scale(lag, 1.4), [sway * 0.3, 0, sway * 0.4])));
+        put(poly(C, [...top, ...bot], cb ? hexRgb(cb) : [217, 72, 72], 1, 0), "back");
         for (const sx of [1, -1]) put(ball(C, CH(sx * 5.4, 1.4, 5.6), 1.35, [230, 180, 34], 1, 0, 2), "torso", null);
     } else if (bx === 3) {
         for (const sx of [1, -1]) {
@@ -770,6 +802,8 @@ function bodyParts(C, sk, o, pose) {
         put(fr(-2.8, 8.6, `<path d="M-11.4 0h22.8" stroke="${rgb(lite(shirt, 0.35))}" stroke-width="1.5"/>`), "torso", tz + 0.35);
     }
     if (o.t === 4) put(fr(-8, 9.1, `<path d="M0-8.8v18" stroke="${shade}" stroke-width=".75"/><rect x=".4" y="-6.8" width="1.15" height="2.3" rx=".4" fill="${rgb(lite(shirt, 0.6))}"/><path d="M-7.8 2.7l3-1M7.8 2.7l-3-1" stroke="${shade}" stroke-width=".75" stroke-linecap="round"/>`), "torso", tz + 0.36);
+    // The teacher boss's tie (js/bossCore.js teacherBoss): a knot in the shirt's V and a blade down the front.
+    if (o.t === 4 && C.boss && C.boss.tie) { const tc = hexRgb(C.boss.tie); put(fr(-4.2, 8.2, `<path d="M-1.15-5.2h2.3l-.5 1.9h-1.3z" fill="${rgb(dk(tc, 0.85))}"/><path d="M-.65-3.4h1.3l1.5 9.8-2.15 2.2-2.15-2.2z" fill="${rgb(tc)}"/><path d="M-1.6 1.2l3.1-1.3" stroke="${rgb(lite(tc, 0.45))}" stroke-width=".45" opacity=".7"/>`), "torso", tz + 0.38); }
     if (o.t === 5) put(fr(-8.8, 9.1, `<text x="0" y="3.6" text-anchor="middle" font-family="Bricolage Grotesque,Arial,sans-serif" font-weight="800" font-size="10" fill="${ink}">π</text>`), "torso", tz + 0.36);
     if (bx === 1) for (const sx of [1, -1]) {
         const strap = rgb(dk(hexRgb(col((o.u + 2) % 10)), 0.7));
@@ -806,7 +840,7 @@ const GROUP_Z = { leg: -3.4, arm: 1.8 };
  *  the page; without one, the colors go inline in this frame. */
 export function frame(look, pose = {}, opts = {}) {
     const o = typeof look === "string" ? parse(look) : Object.assign(parse(""), look || {}), id = opts.id || "bd";
-    const C = { M: mul(rx(opts.pitch != null ? opts.pitch : PITCH), ry(opts.yaw != null ? opts.yaw : YAW)), defs: [], gid: 0, id, sw: opts.face ? 0.42 : 0.5, face: !!opts.face, pal: opts.pal || newPalette(id) };
+    const C = { M: mul(rx(opts.pitch != null ? opts.pitch : PITCH), ry(opts.yaw != null ? opts.yaw : YAW)), defs: [], gid: 0, id, sw: opts.face ? 0.42 : 0.5, face: !!opts.face, pal: opts.pal || newPalette(id), boss: opts.boss || null };
     const sk = skeleton(pose), groups = new Map(), items = [];
     for (const p of bodyParts(C, sk, o, pose)) {
         if (!p.g) { items.push(p.tag ? { z: p.z, svg: solo(C, p) } : p); continue; }
@@ -833,6 +867,7 @@ const faceBox = () => {
     return (FACE_BOX = { x: f1(q.x - 26), y: f1(q.y - 28), w: 52, h: 52 });
 };
 let uid = 0;
+const BOSS_OF = new Map();   // svg id -> boss parts (js/bossCore.js), for a character drawn as the class boss
 /**
  * The character as an <svg> string, standing still. opts: { size (px, default 160), face (head and shoulders),
  * pose (a move's name: show that move's key moment), yaw }. animate() brings one to life.
@@ -841,7 +876,9 @@ export function svg(look, opts = {}) {
     const lk = typeof look === "string" ? (validLook(look) ? look : "") : stringify(look || {});
     const id = "bd" + (++uid), face = !!opts.face, size = opts.size || 160, yaw = opts.yaw != null ? opts.yaw : YAW, box = face ? faceBox() : BODY_BOX;
     const w = Math.round((size * box.w) / box.h), P = opts.pose && MOVES[opts.pose] ? poseAt(opts.pose, MOVES[opts.pose].peak, 0) : poseAt("", 0, 1.2);
-    return `<svg class="bd${face ? " bd-face" : ""}" id="${id}" data-lk="${lk}" data-yaw="${yaw}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" width="${w}" height="${size}" role="img" aria-hidden="true">${frame(lk, P, { yaw, face, id })}</svg>`;
+    const boss = opts.boss || null;
+    if (boss) BOSS_OF.set(id, boss);
+    return `<svg class="bd${face ? " bd-face" : ""}" id="${id}" data-lk="${lk}" data-yaw="${yaw}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" width="${w}" height="${size}" role="img" aria-hidden="true">${frame(lk, P, { yaw, face, id, boss })}</svg>`;
 }
 
 /* ---------- bringing it to life (the page only) ----------
@@ -860,12 +897,12 @@ const svgIn = (el) => (!el ? null : el.matches && el.matches("svg.bd") ? el : el
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 function stateOf(s) {
     return s._bd || (s._bd = { lk: s.getAttribute("data-lk") || "", face: s.classList.contains("bd-face"), yaw: +s.getAttribute("data-yaw") || YAW, t0: now() - Math.random() * 3000,
-        move: "", mt: 0, loop: false, gap: 0, on: false, last: 0, hot: 0, vis: true, gone: 0, lag: [0, 0, 0], lagV: [0, 0, 0], prev: null, spin: null, pal: null, palEl: null, frEl: null });
+        move: "", mt: 0, loop: false, gap: 0, on: false, last: 0, hot: 0, vis: true, gone: 0, lag: [0, 0, 0], lagV: [0, 0, 0], prev: null, spin: null, pal: null, palEl: null, frEl: null, boss: BOSS_OF.get(s.id) || null });
 }
-const still = (s, st) => { const m = MOVES[st.move]; st.pal = null; s.innerHTML = frame(st.lk, m ? poseAt(st.move, m.peak, 0) : poseAt("", 0, 1.2), { yaw: st.yaw, face: st.face, id: s.id }); };
+const still = (s, st) => { const m = MOVES[st.move]; st.pal = null; s.innerHTML = frame(st.lk, m ? poseAt(st.move, m.peak, 0) : poseAt("", 0, 1.2), { yaw: st.yaw, face: st.face, id: s.id, boss: st.boss }); };
 /** Draw one frame of a live character. Its colors stay in the page between frames; only new ones are added. */
 function render(s, st, P, yaw) {
-    const o = { yaw, face: st.face, id: s.id, pal: st.pal };
+    const o = { yaw, face: st.face, id: s.id, pal: st.pal, boss: st.boss };
     if (!st.pal || !st.frEl || st.frEl.parentNode !== s) {
         o.pal = st.pal = newPalette(s.id);
         const body = frame(st.lk, P, o);

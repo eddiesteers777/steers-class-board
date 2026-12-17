@@ -79,6 +79,7 @@ assert.match(await page.locator(".cdCount").textContent(), /2 of 3 made a code Â
 await shot("8-codes-page");
 ok("each student: code made, locked or not yet, and when they last signed in");
 
+
 await page.locator(".cdBtns .btn", { hasText: "Copy link" }).click();
 assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url);
 ok("Copy link puts the link on the clipboard");
@@ -114,6 +115,7 @@ assert.ok(/hub\.html#/.test(url2) && url2 !== url);
 await assert.rejects(hub({ op: "names", k: link }), /turned off/);
 ok("Make a new link turns the old one off");
 
+await page.locator("#sxPerBtn").scrollIntoViewIfNeeded(); await page.waitForTimeout(400);   // the menu closes on scroll: let the page settle first (Dec 16: the Arcade card made the page taller)
 await page.locator("#sxPerBtn").click();
 await page.locator(".sxpgOpt", { hasText: "2nd" }).click();
 await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
@@ -123,6 +125,38 @@ await page.waitForSelector("#qrBig[open] svg[role=img]");
 await shot("10-qr-big", "#qrBig");
 ok("the period picker switches to 2nd period's own link and names; Show QR big for the board");
 
+// Dec 16: the Arcade switch for this period, on by default
+await page.keyboard.press("Escape"); if (await page.locator("#qrBig[open]").count()) await page.locator("#qrBig .cdX").click();
+const sw = page.locator(".cdArc > .cdSw");
+await page.waitForFunction(() => !document.querySelector(".cdArc > .cdSw").disabled);
+assert.equal(await sw.getAttribute("aria-checked"), "true");
+assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /On for 2nd period/);
+await sw.click();
+await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false");
+assert.match(await page.locator(".cdArc > .cdArcT .cdArcSt").textContent(), /Off for 2nd period/);
+assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, { "2nd": true });
+assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
+await shot("9-arcade-off", ".cdArc");
+await page.reload(); await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
+await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArc > .cdSw").disabled);
+await page.locator(".cdArc > .cdSw").click();
+await page.waitForFunction(() => document.querySelector(".cdArc > .cdSw").getAttribute("aria-checked") === "true");
+assert.deepEqual(store.docs.get("hubTeach/" + UID).arcOff, {});
+ok("the Arcade switch turns the Arcade off and on for this period, stays after a reload, and keeps the link");
+// Dec 16: the leaderboard for all classes, on by default, one switch for every period
+const sw2 = page.locator(".cdArcRow .cdSw");
+await page.waitForFunction(() => !document.querySelector(".cdArcRow .cdSw").disabled);
+assert.equal(await sw2.getAttribute("aria-checked"), "true");
+assert.match(await page.locator(".cdArcRow .cdArcSt").textContent(), /On for every period/);
+await sw2.click();
+await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArcRow .cdSw").disabled);
+assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, true);
+assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
+await page.reload(); await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw") && document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "false" && !document.querySelector(".cdArcRow .cdSw").disabled);
+await page.locator(".cdArcRow .cdSw").click();
+await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "true");
+assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, false);
+ok("the all-classes leaderboard switch turns off and on, stays after a reload, and keeps the links");
 assert.deepEqual(errs, []);
 ok("no page errors");
 await browser.close(); server.close();

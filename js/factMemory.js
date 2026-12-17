@@ -18,7 +18,7 @@
    Pure functions (no page, no storage) so tools/fluency/memory.test.mjs can test them.
 ========================================== */
 import { fsrs, createEmptyCard, Rating, State } from "./vendor/ts-fsrs.js";
-import { factsOf, rng } from "./factCore.js?v=1";
+import { factsOf, rng } from "./factCore.js?v=3";
 
 const F = fsrs({ enable_fuzz: false });
 export const MAX_CARDS = 600;

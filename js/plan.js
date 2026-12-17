@@ -20,6 +20,7 @@ import { rich } from "./weekSheets.js?v=69";
 import { loadStdBank } from "./stdBank.js?v=9";
 import { bellWeek } from "./acapFormats.js?v=4";
 import { icon } from "./icons.js";
+import { SETS as BLITZ_SETS } from "./factCore.js?v=3";
 const bellMsg = {};   // the last "Fill every day" result, per class
 
 const qs = new URLSearchParams(location.search), demo = qs.has("demo");
@@ -480,7 +481,7 @@ function drawClass(cls, label, periods) {
         b.appendChild(el("small", null, DK[i])); b.appendChild(el("span", null, pd.school ? SHORT[p] || p || "Pick" : "Off"));
         const ds = pd.school ? dayStds(d, c.standards) : [];
         if (ds.length) b.appendChild(el("i", "wp-dstd", ds[0] + (ds.length > 1 ? " +" + (ds.length - 1) : "")));   // the day's own standards
-        else if (pd.school && (n || d.lt || d.set || d.asg || d.note)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
+        else if (pd.school && (n || d.lt || d.set || d.asg || d.note || d.fb)) b.appendChild(el("i", null, n ? n + " bell" : "+"));
         // Dec 8 (accessibility check): the name is the words shown ("Mon Notes"); the class, the full plan and what a tap does
         // are the description, so voice control's "click Notes" still finds it.
         if (!pd.school) b.disabled = true; else b.setAttribute("aria-description", label + " " + DAYS[i] + ": " + (p || "nothing yet") + ". Change it");
@@ -579,6 +580,34 @@ function pickCodes(cls, c) {
     if (ev) { ev.reteach.forEach((x) => out.push(x)); ev.below.forEach((x) => out.push(x.code)); }
     return [...new Set(out)];
 }
+/* Dec 16 (Eddie, on a call: pick the day's Fact Blitz while planning the week, with a goal score and how many tries,
+   "one good try a day"). Saved on the day as d.fb = { set, goal, tries }; the Student hub's Arcade shows it first that
+   day, with today's leaderboard. goal 0 = no goal; tries 0 = as many as they like. */
+const BLITZ_TRIES = [[1, "1 try"], [2, "2 tries"], [3, "3 tries"], [0, "Any"]];
+function blitzField(d, i) {
+    const f = el("div", "pw-field wp-fbz"); f.appendChild(el("span", "pw-lab", "Fact Blitz of the day"));
+    const fb = d.fb && typeof d.fb === "object" ? d.fb : null;
+    const s = select([["", "None"]].concat(BLITZ_SETS.map(([k, name]) => [k, name])), fb ? fb.set : "", (v) => {
+        d.fb = v ? { set: v, goal: fb ? fb.goal || 0 : 0, tries: fb ? fb.tries : 1 } : null; drawClasses(); fbFocus("select");
+    });
+    s.setAttribute("aria-label", DAYS[i] + " Fact Blitz of the day");
+    f.appendChild(s);
+    if (fb) {
+        const row = el("div", "pw-row wp-fbz-row");
+        const g = el("input", "pw-in wp-fbz-goal"); g.type = "number"; g.min = "0"; g.max = "120"; g.inputMode = "numeric"; g.placeholder = "No goal";
+        g.value = fb.goal ? String(fb.goal) : ""; g.setAttribute("aria-label", DAYS[i] + " Fact Blitz goal, right answers in a minute");
+        g.oninput = () => { const n = Math.floor(+g.value); fb.goal = isFinite(n) && n > 0 ? Math.min(120, n) : 0; touch(); };
+        row.appendChild(field("Goal (right in a minute)", g));
+        const tw = el("div", "pw-field"); tw.appendChild(el("span", "pw-lab", "Tries that count"));
+        const tc = el("div", "wp-chips"); tc.setAttribute("role", "group"); tc.setAttribute("aria-label", DAYS[i] + " Fact Blitz tries that count");
+        BLITZ_TRIES.forEach(([n, t], k) => tc.appendChild(chip(t, (fb.tries || 0) === n, () => { fb.tries = n; touch(); drawClasses(); fbFocus(".wp-chip:nth-child(" + (k + 1) + ")"); }, "sm")));
+        tw.appendChild(tc); row.appendChild(tw);
+        f.appendChild(row);
+    }
+    f.appendChild(el("small", "pw-hint", fb ? "Students see it first in the Arcade that day, with today's leaderboard. Their best counted try goes on the board." : "Pick a set and it shows first in the Student hub's Arcade that day."));
+    return f;
+}
+const fbFocus = (q) => { const x = document.querySelector("dialog[open] .wp-fbz " + q); if (x) x.focus(); };   // the sheet redraws: keep the place
 function dayDrawer(cls, label, i) {
     const c = plan.classes[cls], d = dayOf(c, i), box = el("div", "pw-drawer"); box.setAttribute("role", "group"); box.setAttribute("aria-label", label + " " + DAYS[i] + " day plan");
     // The day's standards (Nov 29, Eddie: "Can there be a way to choose which standards are on those days"; Dec 6: "Can you
@@ -635,6 +664,7 @@ function dayDrawer(cls, label, i) {
     bw.appendChild(brow);
     bw.appendChild(el("small", "pw-hint", (d.bell || []).length ? "Claude keeps these exactly as picked. Their answers were checked when the bank was built." : "Empty is fine: Claude writes the bellringers."));
     box.appendChild(bw);
+    box.appendChild(blitzField(d, i));
     // Materials
     const mrow = el("div", "pw-row");
     const mySets = [["", sets.length ? "None" : "No saved sets yet"]].concat(sets.map((x) => [x.id, x.title || "Untitled set"]));

@@ -14,9 +14,9 @@
                     in the shared document, so the class never sees who has it.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as F from "./factCore.js?v=1";
+import * as F from "./factCore.js?v=3";
 import * as AC from "./accom.js?v=2";
-import { createKeeper } from "./fluencyKeep.js?v=5";
+import { createKeeper } from "./fluencyKeep.js?v=7";
 import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
 import { lineChart, sparkline } from "./charts.js?v=1";

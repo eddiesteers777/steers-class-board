@@ -3,12 +3,16 @@
    Each period's student hub link (to post on Schoology, or show as a QR), who has made their code, when they last
    signed in, who is locked out, and Reset code. Tap a student for their profile: code, last visit and every open
    assignment with how far they got.
+   Dec 16: an Arcade switch for each period (Eddie: "Yes" to turning the Arcade off for one class period). On by default.
+   Dec 17: Give tokens (Eddie, phase 3: a teacher "give tokens" button). Pick students or the whole class, how many and
+   why (a fixed list, so nothing typed reaches a student); each student's tokens show on their row.
    Everything goes through the hub server (functions-hub/, callable "hub"): codes are never readable, not here either.
    Writes nothing to Firestore itself.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import * as H from "./hubWords.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
+import { GIVE_WHY, TOKENS, tokenSvg } from "./storeCore.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -23,6 +27,8 @@ const ICON = {
     ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     next: '<path d="m9 6 6 6-6 6"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/>',
+    pad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
 };
 const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + "</svg>";
 const iconBtn = (cls, ic, text, fn) => { const b = btn(cls, null, fn); b.innerHTML = svg(ic) + "<span></span>"; b.lastChild.textContent = text; return b; };
@@ -44,7 +50,7 @@ export async function mountCodes(opts = {}) {
     const store = await import("./boardStore.js?v=63");
     const PER = opts.periods || (await import("../data/weeks.js?v=64")).PERIODS;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
-    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "" };
+    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
 
     PER.forEach(([k]) => { const b = btn(null, k + " period", () => { S.period = k; S.sure = ""; remember("period", k); saveSharedPeriod(k); loadKids(); draw(); syncTabs(); }); b.dataset.k = k; $("periodTabs").append(b); });
     const syncTabs = () => [...$("periodTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.period)));
@@ -67,7 +73,7 @@ export async function mountCodes(opts = {}) {
     };
 
     async function loadLinks() {
-        try { S.links = (await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) })).links || {}; S.err = ""; status("Live", "ok"); }
+        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.err = ""; status("Live", "ok"); }
         catch (e) { S.err = why(e); status("Not connected", "bad"); }
         draw();
     }
@@ -87,7 +93,7 @@ export async function mountCodes(opts = {}) {
     function draw() {
         const out = $("out"); out.replaceChildren();
         if (S.err) { const b = el("div", "cdErr"); b.setAttribute("role", "alert"); b.append(el("b", null, "Student codes aren't working yet"), el("span", null, S.err)); b.append(btn("btn ghost", "Try again", () => { S.err = ""; loadLinks(); loadKids(); draw(); })); out.append(b); }
-        out.append(linkCard(), kidsCard());
+        out.append(linkCard(), arcCard(), kidsCard());
     }
     function linkCard() {
         const c = el("section", "cdLink"), url = linkOf(S.period), cls = (PER.find((x) => x[0] === S.period) || [])[1];
@@ -118,11 +124,48 @@ export async function mountCodes(opts = {}) {
         d.append(x, el("p", "cdKick", S.period + " period"), el("h2", null, "Scan to see your work"), qrSvg(url, "QR code for the student link"), el("p", "cdSub", url.replace(/^https?:\/\//, "").replace(/#.*/, "") + " · tap your name, type your code"));
         d.showModal();
     }
+    /* ---------- the Arcade switch for this period ---------- */
+    function arcCard() {
+        const c = el("section", "cdArc"), ready = !!S.arcOff, on = !ready || !S.arcOff[S.period], busy = S.busy === "arc";
+        const ic = el("span", "cdArcIc"); ic.innerHTML = svg("pad");
+        const t = el("div", "cdArcT");
+        t.append(el("h2", null, "Arcade"), el("p", "cdSub", "Math games on the Student hub. A right answer on the first try earns XP toward character pieces, never grades, coins or levels."));
+        const st = el("p", "cdArcSt" + (on ? " on" : ""), !ready ? (S.err ? "Not available" : "Loading…") : busy ? "Saving…" : on ? "On for " + S.period + " period" : "Off for " + S.period + " period. Students stop seeing it the next time their page loads.");
+        st.setAttribute("aria-live", "polite");
+        t.append(st);
+        const sw = btn("cdSw", null, () => setArc(!on)); sw.append(el("i"));
+        sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.setAttribute("aria-label", "Arcade for " + S.period + " period");
+        sw.disabled = !ready || busy;
+        c.append(ic, t, sw);
+        // Dec 16: the leaderboards. This period's board shows whenever the Arcade is on; the all-classes one has its own switch.
+        const row = el("div", "cdArcRow"), rt = el("div", "cdArcT"), allOn = S.arcAll, busy2 = S.busy === "arcAll";
+        rt.append(el("h3", null, "Leaderboard for all your classes"),
+            el("p", "cdSub", "Students always see their own period's board. This one ranks every period with the Arcade on. Students see first names, scores and the period."),
+            el("p", "cdArcSt" + (allOn ? " on" : ""), !ready ? "" : busy2 ? "Saving…" : allOn ? "On for every period" : "Off. Each period sees only its own board."));
+        const sw2 = btn("cdSw", null, () => setArcAll(!allOn)); sw2.append(el("i"));
+        sw2.setAttribute("role", "switch"); sw2.setAttribute("aria-checked", String(allOn)); sw2.setAttribute("aria-label", "Leaderboard for all classes");
+        sw2.disabled = !ready || busy2;
+        row.append(rt, sw2); c.append(row);
+        return c;
+    }
+    async function setArcAll(on) {
+        S.busy = "arcAll"; draw();
+        try { S.arcAll = (await call({ op: "tArcadeAll", on })).arcAll !== false; }
+        catch (e) { S.err = why(e); }
+        S.busy = ""; draw();
+    }
+    async function setArc(on) {
+        S.busy = "arc"; draw();
+        try { S.arcOff = (await call({ op: "tArcade", per: S.period, on })).arcOff || {}; }
+        catch (e) { S.err = why(e); }
+        S.busy = ""; draw();
+    }
     function kidsCard() {
         const c = el("section", "cdKids"), list = S.kids.get(S.period);
         const head = el("div", "cdKidsH");
         const made = (list || []).filter((k) => k.set).length, locked = (list || []).filter((k) => k.lock).length;
         head.append(el("h2", null, "Students"), el("span", "cdCount", list ? made + " of " + list.length + " made a code" + (locked ? " · " + locked + " locked" : "") : "Loading…"));
+        if (list && list.length) head.append(iconBtn("btn go sm cdGiveBtn", "gift", "Give tokens", () => openGive([])));
         c.append(head);
         if (!list) { const sk = el("div", "pgSkel"); sk.setAttribute("aria-hidden", "true"); sk.append(el("i"), el("i")); c.append(sk); return c; }
         if (!list.length) { c.append(el("p", "cdSub", "No roster for " + S.period + " period yet. Add one on the Rosters page.")); return c; }
@@ -132,7 +175,8 @@ export async function mountCodes(opts = {}) {
             const li = el("li", "cdRow" + (k.lock ? " locked" : k.set ? " set" : ""));
             const who = btn("cdWho", null, () => openKid(k.nm)); who.append(el("b", null, k.nm), el("small", null, k.lastAt ? "Last signed in " + H.whenWords(k.lastAt) : k.resetAt && !k.set ? "Code reset " + H.whenWords(k.resetAt) : "Hasn't signed in yet"));
             const st = el("span", "cdSt"); st.innerHTML = svg(k.lock ? "lock" : k.set ? "ok" : "next"); st.append(document.createTextNode(k.lock ? (k.lock === -1 ? "Locked until reset" : "Locked for now") : k.set ? "Code made" : "No code yet"));
-            li.append(who, st, resetBtn(k));
+            const tk = el("span", "cdTk"); tk.title = (k.tk || 0) + " tokens"; tk.innerHTML = tokenSvg(16); tk.append(el("b", null, String(k.tk || 0)));
+            li.append(who, tk, st, resetBtn(k));
             ul.append(li);
         });
         c.append(ul);
@@ -180,7 +224,8 @@ export async function mountCodes(opts = {}) {
         f("Last signed in", k.lastAt ? H.whenWords(k.lastAt) : "Never");
         if (k.fails && !k.lock) f("Wrong tries", String(k.fails));
         d.append(facts);
-        const r = el("div", "cdKidBtns"); r.append(resetBtn(k)); d.append(r);
+        f("Tokens", String(k.tk || 0));
+        const r = el("div", "cdKidBtns"); r.append(resetBtn(k), iconBtn("btn ghost sm", "gift", "Give tokens", () => { d.close(); openGive([k.nm]); })); d.append(r);
         d.append(el("h3", null, "Open assignments"));
         const w = S.work.get(S.period + "|" + k.nm);
         if (w == null) d.append(el("p", "cdSub", "Loading…"));
@@ -194,6 +239,45 @@ export async function mountCodes(opts = {}) {
             d.append(ul);
         }
         d.append(el("p", "cdHelp", "What " + H.firstName(k.nm) + " sees on their own page. Scores show only after you release them."));
+    }
+    /* ---------- Give tokens (Dec 17) ---------- */
+    const giveBox = el("dialog", "pgKid cdKid cdGive"); giveBox.setAttribute("aria-label", "Give tokens"); document.body.append(giveBox);
+    giveBox.addEventListener("close", () => { S.give = null; });
+    function openGive(nms) { S.give = { per: S.period, nms: new Set(nms), n: 2, why: GIVE_WHY[0], busy: false, msg: "", done: "" }; drawGive(); if (!giveBox.open) giveBox.showModal(); }
+    function drawGive() {
+        const g = S.give; if (!g) return;
+        const list = (S.kids.get(g.per) || []).map((k) => k.nm), all = list.length > 0 && list.every((nm) => g.nms.has(nm));
+        giveBox.replaceChildren();
+        const x = btn("cdX", null, () => giveBox.close()); x.innerHTML = svg("x"); x.setAttribute("aria-label", "Close");
+        const top = el("header", "cdKidH"); top.append(el("p", "cdKick", g.per + " period"), el("h2", null, "Give tokens"));
+        giveBox.append(x, top);
+        const chip = (on, text, fn, cls) => { const b = btn("cdChip" + (on ? " on" : "") + (cls ? " " + cls : ""), text, fn); b.setAttribute("aria-pressed", String(on)); return b; };
+        const sec = (t) => { giveBox.append(el("h3", "cdGiveH", t)); const w = el("div", "cdChips"); giveBox.append(w); return w; };
+        const who = sec("Who");
+        who.append(chip(all, "Whole class", () => { g.nms = all ? new Set() : new Set(list); g.done = ""; drawGive(); }, "all"));
+        list.forEach((nm) => who.append(chip(g.nms.has(nm), nm, () => { if (g.nms.has(nm)) g.nms.delete(nm); else g.nms.add(nm); g.done = ""; drawGive(); })));
+        const how = sec("How many each");
+        [1, 2, 5, 10].forEach((n) => how.append(chip(g.n === n, String(n), () => { g.n = n; g.done = ""; drawGive(); })));
+        const why = sec("Why (students see this)");
+        GIVE_WHY.forEach((w) => why.append(chip(g.why === w, w, () => { g.why = w; g.done = ""; drawGive(); })));
+        const foot = el("div", "cdGiveFoot"), count = g.nms.size;
+        if (g.msg) foot.append(el("p", "cdGiveMsg bad", g.msg));
+        if (g.done) foot.append(el("p", "cdGiveMsg ok", g.done));
+        const go = iconBtn("btn go cdGiveGo", "gift", g.busy ? "Giving…" : count ? "Give " + g.n + (g.n === 1 ? " token" : " tokens") + " to " + (all ? "the whole class" : count === 1 ? [...g.nms][0] : count + " students") : "Pick students first", doGive);
+        go.disabled = g.busy || !count;
+        foot.append(go);
+        giveBox.append(foot, el("p", "cdHelp", "Students see it the next time they open their page, with the reason. Up to " + TOKENS.giveMax + " at a time. Tokens buy looks only in their Store (titles, auras and pets), never points."));
+    }
+    async function doGive() {
+        const g = S.give; if (!g || g.busy || !g.nms.size) return;
+        g.busy = true; g.msg = ""; drawGive();
+        try {
+            const r = await call({ op: "tGive", per: g.per, nms: [...g.nms], n: g.n, why: g.why });
+            if (S.give !== g) return;
+            g.done = "Given: " + r.n + (r.n === 1 ? " token" : " tokens") + " to " + (r.given === 1 ? [...g.nms][0] : r.given + " students") + ".";
+            await loadKids(g.per);
+        } catch (e) { if (S.give === g) g.msg = why(e); }
+        g.busy = false; if (S.give === g) drawGive();
     }
     $("kid").addEventListener("close", () => { S.pick = ""; if (S.sure && S.sure.indexOf(S.period + "|") === 0) { S.sure = ""; draw(); } });
     document.addEventListener("input", (e) => { if (e.target && e.target.id === "sxFindIn") draw(); });

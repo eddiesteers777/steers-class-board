@@ -17,8 +17,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as F from "./factCore.js?v=1";
-import * as M from "./factMemory.js?v=1";
+import * as F from "./factCore.js?v=3";
+import * as M from "./factMemory.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 
@@ -354,6 +354,7 @@ function play() {
 function paintPlay() {
     const f = ST.deck[ST.di], q = document.querySelector(".fbq"), a = document.querySelector(".fbans"); if (!q || !a) return;
     q.textContent = F.showFact(f) + " =";
+    const n = q.textContent.length; q.classList.toggle("long", n > 10 && n <= 18); q.classList.toggle("xlong", n > 18);   // equations, powers of ten
     a.textContent = ST.typed ? ST.typed.replace("-", "−") : "";
     a.classList.toggle("empty", !ST.typed);
     const cb = document.querySelector(".fbcombo"), m = F.comboOf(ST.streak); cb.textContent = m > 1 ? "COMBO ×" + m : ST.streak >= 3 ? ST.streak + " IN A ROW" : ""; cb.dataset.m = m;

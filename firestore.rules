@@ -41,7 +41,7 @@ service cloud.firestore {
       allow get: if signedIn() && request.auth.uid == me;   // the screen checks it is still linked
     }
     match /teacher/{uid}/{col}/{rest=**} {
-      allow read: if col in ['board', 'ink', 'rosters', 'seats', 'settings', 'walk', 'games', 'slides', 'slideimg', 'weekfiles', 'bgimg']
+      allow read: if col in ['board', 'ink', 'rosters', 'seats', 'settings', 'walk', 'games', 'slides', 'slideimg', 'weekfiles', 'bgimg', 'boss']
         && screenOf(uid);
     }
 
@@ -165,6 +165,16 @@ service cloud.firestore {
       // teacher writes them; only the Chromebook whose own entry is that period and roster number can read them, so
       // classmates never see who has what.
       match /a/{key} {
+        allow get: if signedIn() && (asgOwner()
+          || (exists(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid))
+              && key == get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.per + '|'
+                 + string(get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.ni)));
+        allow list, write: if asgOwner();
+      }
+      // Dec 17 (Eddie: test corrections load on any Chromebook): a student's own corrections made with the test, at
+      // {period}|{roster number}, written by the teacher's page next to the r docs below. Only the Chromebook whose own
+      // entry on these corrections is that period and roster number can read it (the same check as accommodations).
+      match /k/{key} {
         allow get: if signedIn() && (asgOwner()
           || (exists(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid))
               && key == get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.per + '|'

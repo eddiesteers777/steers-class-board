@@ -12,7 +12,7 @@ import { cleanFinds } from "./findCore.js?v=2";
 import { cleanMt } from "./manipCore.js?v=30";
 import qrcode from "./vendor/qrcode.js?v=1";
 
-export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"], ["hub", "Student link"]];
+export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"], ["hub", "Student link"], ["boss", "Class boss"]];
 /* Lesson panels (js/panels.js builds them) sit in the same panel system as the tools. */
 export const LESSON_PANELS = [["ptimer", "Timer"], ["target", "Learning target"], ["agenda", "Agenda"], ["period", "Period clock"]];
 /* More Find panels: they come from a Find panel's "New panel" button, never from the switches, so they are not in TOOL_LIST. */
@@ -212,6 +212,11 @@ export function buildWidget(k, api) {
                 b.appendChild(el("p", "vname", "Scan for your work"));
                 b.appendChild(el("p", "vsub", period + " period · tap your name, type your code"));
             }
+        }
+        /* Dec 16 (Eddie, phase 2 of the Student hub game): this week's class boss for the board's period. Right Fact Blitz
+           answers in the Student hub hit it; js/bossPanel.js draws it and plays the hits. */
+        else if (k === "boss") {
+            if (api.boss) api.boss(b, S.period || "1st"); else b.appendChild(el("p", "vsub", "The class boss shows on the board."));
         }
         else if (k === "pick" || k === "groups") {
             const st = k === "pick" ? T.pick : T.groups, period = st.period || S.period || "1st", names = (api.rosters()[period]) || [];

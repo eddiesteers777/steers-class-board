@@ -55,6 +55,12 @@
 .gbPers>span{font-size:.78rem;font-weight:700;color:var(--c-mute)}
 .gbDel{margin-left:auto;min-height:44px;color:var(--k-bad-ink,#8E1B21)}
 .gbListHead{margin-bottom:6px}
+.gbListTop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.gbListTop h3{margin:0}
+/* Dec 16: Sort, the same choice as Assignments */
+.gbSortBy{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;white-space:nowrap}
+.gbSortBy span{font-weight:700;color:var(--c-mute,#5b6478)}
+.gbSortBy select{font:inherit;min-height:44px;padding:8px 10px;border:1.5px solid var(--c-line);border-radius:10px;background:var(--c-surface,#fff);color:inherit;max-width:200px}
 .gbEntry{display:grid;grid-template-columns:minmax(120px,1fr) auto auto;gap:8px 14px;align-items:center;padding:8px 0;border-top:1px solid var(--k-bd,#EEF1F6)}
 .gbEntry.edited .gbENm small::after{content:" · typed in";color:var(--k-warn-ink,#5A4200)}
 .gbENm b{display:block}
@@ -187,3 +193,5 @@ html[data-mode="dark"] .gbWhoL span{background:rgba(255,255,255,.07)}
 .gbScale{display:block}
 .gbScale p{margin:4px 0 8px;line-height:1.45}
 .gbScale .btn{min-height:44px}
+.gbImpOrder{margin-top:10px;padding-top:10px;border-top:1px dashed var(--k-bd,#D5DCE9);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.gbImpOrder p{margin:0;flex:1 1 260px}

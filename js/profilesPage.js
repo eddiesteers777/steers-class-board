@@ -8,7 +8,7 @@
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
 import { shortNames } from "./vaultCore.js?v=79";
 import * as PC from "./profileCore.js?v=2";
-import * as F from "./factCore.js?v=1";
+import * as F from "./factCore.js?v=3";
 import * as TC from "./trackCore.js?v=2";
 import * as CC from "./cardCore.js?v=3";
 import { SCHOOL_YEAR, SCHOOL_DAYS } from "./schoolCal.js?v=59";
