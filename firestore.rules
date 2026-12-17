@@ -171,6 +171,16 @@ service cloud.firestore {
                  + string(get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.ni)));
         allow list, write: if asgOwner();
       }
+      // Dec 17 (Eddie: test corrections load on any Chromebook): a student's own corrections made with the test, at
+      // {period}|{roster number}, written by the teacher's page next to the r docs below. Only the Chromebook whose own
+      // entry on these corrections is that period and roster number can read it (the same check as accommodations).
+      match /k/{key} {
+        allow get: if signedIn() && (asgOwner()
+          || (exists(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid))
+              && key == get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.per + '|'
+                 + string(get(/databases/$(database)/documents/asg/$(code)/p/$(request.auth.uid)).data.ni)));
+        allow list, write: if asgOwner();
+      }
       match /r/{who} {
         allow get: if signedIn() && (request.auth.uid == who || asgOwner());
         allow list, write: if asgOwner();

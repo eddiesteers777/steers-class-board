@@ -2516,7 +2516,12 @@ export async function mountAssign() {
         rows.forEach((r) => { const dev = r.ids.filter((id) => !E.isExtId(id)), ready = C.fixReady(d, r, now); r = Object.assign({}, r, { ids: [...new Set(dev.concat(onFix(r)))] }); const mine = who[r.key] || null, sig = SK.hash(JSON.stringify([mine, hold, mine ? mine.q.map((k) => ((d.skills[k] || {}).pool || []).map((p) => p.al || [])) : 0]));   // al: a Count it reaches their key too (Dec 10 audit)
             if (JSON.stringify((f.fix.who || {})[r.key] || null) !== JSON.stringify(mine)) { f.fix.who = f.fix.who || {}; if (mine) f.fix.who[r.key] = mine; else delete f.fix.who[r.key]; changed = true; }
             // Dec 10 (audit, batch 1): nothing goes to the device until this student's result is released
-            if (ready) r.ids.forEach((id) => { const p = "asg/" + f.code + "/r/" + id; if (sent.get(p) === sig) return; sent.set(p, sig); writes.push({ path: p, data: C.fixDoc(src, mine, now, hold) }); }); });
+            if (ready) r.ids.forEach((id) => { const p = "asg/" + f.code + "/r/" + id; if (sent.get(p) === sig) return; sent.set(p, sig); writes.push({ path: p, data: C.fixDoc(src, mine, now, hold) }); });
+            // Dec 17 (Eddie: "load for them on any Chromebook no matter what Chromebook they are on"): one more copy per
+            // student, by period and roster number, which any Chromebook she picks her name on can read with no page of
+            // the teacher's open (js/do.js watchFixKey, firestore.rules asg/{code}/k). One save per student, sent again
+            // only when her corrections change.
+            const kp = ready && r.per && r.ni >= 0 ? "asg/" + f.code + "/k/" + String(r.per) + "|" + (+r.ni) : ""; if (kp && sent.get(kp) !== sig) { sent.set(kp, sig); writes.push({ path: kp, data: C.fixDoc(src, mine, now, hold) }); } });
         if (JSON.stringify(f.skills) !== JSON.stringify(d.skills)) { f.skills = JSON.parse(JSON.stringify(d.skills)); changed = true; }   // a "Count it" on the test counts in the corrections too
         try { if (changed) await store.save("asg/a_" + f.id, JSON.parse(JSON.stringify(f))); if (writes.length) { await rooms.many(writes); sentSave(d.id); } }
         catch (e) { writes.forEach((w) => sent.delete(w.path)); }
