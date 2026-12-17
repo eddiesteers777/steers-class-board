@@ -312,7 +312,7 @@ export function cleanPath(raw, items) {
     { <period>: true } for each period with the Arcade off. On unless the teacher turned it off. */
 export const arcOn = (teach, per) => !(teach && teach.arcOff && typeof teach.arcOff === "object" && teach.arcOff[per] === true);
 export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge"], xpRight: 5, dayCap: 60, perRun: 12, runsMax: 20 };
+export const ARCADE = { games: ["golf", "bridge"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
 export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
 const int = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
 /** The week a UTC day falls in, named by its Monday ("2026-12-14"). Leaderboards count Arcade XP from Monday. */
@@ -322,7 +322,7 @@ export function weekOf(day) {
     return new Date(t - dow * 864e5).toISOString().slice(0, 10);
 }
 /* ---------- Arcade leaderboards (Dec 16; Eddie: a board "for everyone" across his classes and one "for just that
-   class period"). Score = Arcade XP earned this week (Monday to Sunday, UTC), so the daily cap of 60 keeps it fair:
+   class period"). Score = Arcade XP earned this week (Monday to Sunday, UTC), so the daily 60 at full speed (then 1 a right answer, Dec 17) keeps it fair:
    at most 420 a week, and nobody can pass a classmate by sending made-up rounds. Rows carry the name as it is on the
    roster (first names only) and, on the all-classes board, the period. Nothing else about anyone is sent. */
 export const BOARD_TOP = 10;
@@ -366,8 +366,8 @@ export const okBatch = (s) => typeof s === "string" && /^[a-z0-9]{6,24}$/.test(s
 export function cleanAr(a) {
     const out = { d: "", dx: 0, g: {} };
     if (!a || typeof a !== "object") return out;
-    out.d = typeof a.d === "string" && /^\d{4}-\d\d-\d\d$/.test(a.d) ? a.d : ""; out.dx = int(a.dx, ARCADE.dayCap);
-    if (typeof a.wk === "string" && /^\d{4}-\d\d-\d\d$/.test(a.wk)) { out.wk = a.wk; out.wx = int(a.wx, ARCADE.dayCap * 7); }
+    out.d = typeof a.d === "string" && /^\d{4}-\d\d-\d\d$/.test(a.d) ? a.d : ""; out.dx = int(a.dx, ARCADE.dayCap); out.ds = int(a.ds, ARCADE.slowCap);
+    if (typeof a.wk === "string" && /^\d{4}-\d\d-\d\d$/.test(a.wk)) { out.wk = a.wk; out.wx = int(a.wx, (ARCADE.dayCap + ARCADE.slowCap) * 7); }
     if (okBatch(a.lb)) out.lb = a.lb;
     ARCADE.games.forEach((g) => { const x = a.g && a.g[g]; if (x && typeof x === "object") out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) }; });
     return out;
@@ -517,11 +517,24 @@ export function scoreBlitz(run) {
     const fits = total <= BLITZ.secs * 1000 + 3000 && items.every((x) => x.ms >= 150 || !x.ok);
     return { ok: fits && n > 0, n, r, pm: Math.round((r / (BLITZ.secs / 60)) * 10) / 10, acc: n ? Math.round((r / n) * 100) / 100 : 0 };
 }
+/** Dec 17 2026 (Eddie picked "Keep earning, slower after 60"): XP for a batch of Arcade right answers. Up to 60 XP a day
+    at the full rate (5 a game right, 1 a Fact Blitz right); after that every right answer still earns 1 XP, up to a
+    safety limit of 1,000 a day so a faked result stays small. full/slow: XP already earned today at each rate.
+    Returns { xp, full, slow }: XP now, and how much of it is full rate and slow rate. */
+export function arcadeXp(gameRights, blitzRights, full, slow) {
+    let left = Math.max(0, ARCADE.dayCap - (+full || 0)), slowLeft = Math.max(0, ARCADE.slowCap - (+slow || 0)), f = 0, s = 0;
+    const g = Math.max(0, Math.floor(+gameRights || 0)), b = Math.max(0, Math.floor(+blitzRights || 0));
+    const g5 = Math.min(g, Math.floor(left / ARCADE.xpRight)); f += g5 * ARCADE.xpRight; left -= g5 * ARCADE.xpRight;
+    let rest = g - g5; if (rest > 0 && left > 0) { f += left; left = 0; rest--; }   // one right answer fills the last few full-rate XP
+    const b1 = Math.min(b, left); f += b1 * BLITZ.xpRight; left -= b1;
+    s = Math.min(slowLeft, rest + (b - b1));
+    return { xp: f + s, full: f, slow: s };
+}
 /** Add the rounds (and Fact Blitz runs) to a student's record. Returns { kid, xp: added now, ar, fb: { set: pm } }. Never takes anything away. */
 export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     const kid = Object.assign({}, kidIn), ar = cleanAr(kid.ar);
     if (okBatch(id) && kidIn && kidIn.ar && kidIn.ar.lb === id) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
-    if (ar.d !== day) { ar.d = day; ar.dx = 0; }
+    if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
     const wk = weekOf(day); if (ar.wk !== wk) { ar.wk = wk; ar.wx = 0; }
     if (okBatch(id)) ar.lb = id;
     let right = 0, fbRight = 0;
@@ -549,8 +562,8 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
         });
         kid.fl = fl;
     }
-    const xp = Math.max(0, Math.min(right * ARCADE.xpRight + fbRight * BLITZ.xpRight, ARCADE.dayCap - ar.dx));
-    ar.dx += xp; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
+    const got = arcadeXp(right, fbRight, ar.dx, ar.ds || 0), xp = got.xp;
+    ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
     return { kid, xp, ar, fb, hits: fbRight };   // hits: right Fact Blitz answers in new runs (the class boss, Dec 16)
 }
 

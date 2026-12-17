@@ -30,7 +30,8 @@ import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=7";   // Dec 16: the Arcade (solo games, one batched save when they leave)
+import { makeArcade } from "./hubArcade.js?v=8";
+import { arcadeXp } from "./arcadeCore.js?v=2";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 import * as St from "./hubStore.js?v=2";           // Dec 17: tokens and the looks-only Store
 
@@ -389,10 +390,10 @@ function demoArcade(runs, fb) {
     (fb || []).forEach((x) => { const r = Object.assign({ b: 0, n: 0, h: [] }, fl[x.set]); r.b = Math.max(+r.b || 0, x.pm); r.n++; fl[x.set] = r; fbRight += x.r || 0;
         if (x.dy) { const f = me.fd && me.fd.d === localDay() && me.fd.s === x.set ? me.fd : { d: localDay(), s: x.set, n: 0, b: 0 }; me.fd = { d: f.d, s: f.s, n: f.n + 1, b: Math.max(f.b, x.pm) }; } });
     me.fl = fl;
-    if (ar.d !== day) { ar.d = day; ar.dx = 0; }
+    if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
     let right = 0; ar.g = Object.assign({}, ar.g);
     runs.forEach((x) => { const g = Object.assign({ b: 0, hi: 0, n: 0, r: 0 }, ar.g[x.g]); g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; ar.g[x.g] = g; right += x.r; });
-    const xp = Math.max(0, Math.min(right * 5 + fbRight, 60 - ar.dx)); ar.dx += xp;
+    const got = arcadeXp(right, fbRight, ar.dx, ar.ds || 0), xp = got.xp; ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow;
     return { ok: true, xp, me: Object.assign(me, { xp: (+me.xp || 0) + xp, ar }) };
 }
 /** Something new since they last looked (a level, a badge, a character piece): one card, once. */
