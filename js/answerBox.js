@@ -5,7 +5,7 @@
    is not touched while it runs in class every day. Styles come from css/play.css (.pabox …).
    Later, play.js can import this file instead of keeping its own copy.
 ========================================== */
-import * as V from "./vaultCore.js?v=77";
+import * as V from "./vaultCore.js?v=79";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -80,7 +80,7 @@ export function answerBox(kind, options) {
         if (k === "") b.append(el("b", null, "123"));
         else if (SPECIAL[k]) b.append(el("b", null, SPECIAL[k][1]));
         else { const f = el("span", "frac"); f.append(el("span", null, "a"), el("span", null, "b")); if (k === "mixed") b.append(el("b", null, "1")); b.append(f); }
-        b.append(el("small", null, n.replace(" number", ""))); tabs.append(b);
+        b.append(el("small", null, n.replace(" number", "").replace(" notation", ""))); tabs.append(b);   // Dec 15: short words so the tab never runs into its border; the full name stays in title and aria-label
     });
     if (sk === "mc") tabs.hidden = true;   // only one way to answer
     wrap.append(tabs, field); show();
@@ -111,6 +111,13 @@ export function answerBox(kind, options) {
         /** The answer as text ("3/4", "-1 1/2", "12", "3^3", "8 × 10^5", "6, 7"), or an error message to show. */
         read() {
             if (mode === "") return { t: text.value.trim() };
+            // Dec 11: nothing chosen or typed at all is a blank answer, not a half-filled one (Turn in lets a blank through)
+            const bl = (mode === "sol" || mode === "mc") ? !choice : mode === "pow" || mode === "sci" ? !base.value.trim() && !exp.value.trim()
+                : mode === "list" ? boxes.every((b) => !b.value.trim()) : !whole.value.trim() && !top.value.trim() && !bot.value.trim();
+            if (bl) { const e = this.readFull(); return e.err ? Object.assign(e, { blank: true }) : e; }
+            return this.readFull();
+        },
+        readFull() {
             if (mode === "sol" || mode === "mc") return choice ? { t: choice } : { err: "Tap one of the choices." };
             if (mode === "pow" || mode === "sci") {
                 const x = base.value.trim(), e = exp.value.trim();

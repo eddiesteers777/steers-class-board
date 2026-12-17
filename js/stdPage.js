@@ -5,7 +5,7 @@
    the notes words and plain-words example Eddie wrote (data/stdNotes.js, data/stdExamples.js), the district's
    objectives and prior knowledge, and how many bank problems it has at each level. Read-only: nothing is saved.
 ========================================== */
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { STD_EXAMPLES } from "../data/stdExamples.js?v=1";
 import { STD_NOTES } from "../data/stdNotes.js?v=3";
 import { contentOf, loadContent, fx } from "./stdContent.js?v=2";
@@ -37,7 +37,7 @@ function bullets(list, cls) { const ul = el("ul", cls || "sp-list"); list.forEac
 
 async function bankCounts(code) {
     try {
-        const { loadStdBank } = await import("./stdBank.js?v=7");
+        const { loadStdBank } = await import("./stdBank.js?v=9");
         const items = (await loadStdBank()).filter((x) => x.std === code);
         const by = [1, 2, 3].map((l) => items.filter((x) => x.lvl === l).length);
         return { n: items.length, by };
@@ -149,7 +149,7 @@ $("back").href = "standards.html" + (demo ? "?demo" : "");
 const start = qs.get("code") || "7.1";
 await draw(start);
 
-const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
+const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
 const user = await store.ready();
 if (!user) location.replace("login.html");
 else { $("who").textContent = demo ? "This device only, nothing is saved" : "For teachers"; status(demo ? "This device only" : "Ready", "ok"); }

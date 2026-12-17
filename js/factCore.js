@@ -22,6 +22,17 @@ export const SETS = [
     ["imd", "Integers: multiply and divide", "× ÷"],
     ["int", "Integers: all four", "+ − × ÷"],
     ["mix", "Mixed: all of it", "×  ÷  ±"],
+    // Dec 16 (Eddie: "a Fact Blitz on perfect squares, a Fact Blitz on perfect cubes ... stuff that can be done very quickly")
+    ["sq", "Perfect squares", "x²"],
+    ["sqr", "Square roots", "√"],
+    ["cu", "Perfect cubes", "x³"],
+    ["cur", "Cube roots", "∛"],
+    ["pct", "Fractions as percents", "%"],
+    // Dec 16 (Eddie picked 4 more quick-recall sets from the 7th and 8th grade standards)
+    ["eq1", "One-step equations", "x ="],
+    ["fx", "Plug in a number", "f(x)"],
+    ["exr", "Exponent rules", "xⁿ"],
+    ["p10", "Powers of ten", "10ⁿ"],
 ];
 export const setName = (k) => (SETS.find((s) => s[0] === k) || SETS[0])[1];
 export const isSet = (k) => SETS.some((s) => s[0] === k);
@@ -32,10 +43,17 @@ export const MAX_RUNS = 30, MAX_LOG = 400;
 
 /* ---------- facts ---------- */
 const OPS = { x: "×", d: "÷", p: "+", m: "−" };
-const FACT = /^(-?\d+)([xdpm])(-?\d+)$/;
+// Dec 16: e = power ("7e2" is 7², "4e3" is 4³), r = root ("49r2" is √49, "64r3" is ∛64), f = fraction as a percent ("3f4" is 3/4 = 75%).
+// Dec 16 (second batch): q = a·x = b ("3q-21" is 3x = −21), u = x + a = b ("5u12"), v = x ÷ a = b ("4v-3"),
+// g = m·x + b at a value ("3g-4_5" is 3x − 4 when x = 5), h/k/w = exponent rules ("5h-3" is x⁵ · x⁻³, "7k2" x⁷ ÷ x²,
+// "3w4" (x³)⁴; the answer is the exponent), t = powers of ten ("5t-3" is 0.005 = 5 × 10ⁿ; "32t4" is 32,000 = 3.2 × 10ⁿ).
+const FACT = /^(-?\d+)([xdpmerfquvghkwt])(-?\d+)(?:_(-?\d+))?$/;
+export const PCT_DENS = [2, 4, 5, 10, 20, 25];
+const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 /** "7x8" -> { a: 7, op: "x", b: 8 } or null. */
-export function parseFact(f) { const m = FACT.exec(String(f || "")); return m ? { a: +m[1], op: m[2], b: +m[3] } : null; }
-export const makeFact = (a, op, b) => a + op + b;
+export function parseFact(f) { const m = FACT.exec(String(f || "")); return m ? { a: +m[1], op: m[2], b: +m[3], c: m[4] == null ? null : +m[4] } : null; }
+export const makeFact = (a, op, b, c) => a + op + b + (c == null ? "" : "_" + c);
+const okCoef = (a) => (a >= 1 && a <= 9) || (a >= 11 && a <= 99 && a % 10 !== 0);
 /** The answer to a fact, or null for a bad one (or a division that doesn't come out even). */
 export function answerOf(f) {
     const p = typeof f === "string" ? parseFact(f) : f; if (!p) return null;
@@ -43,12 +61,48 @@ export function answerOf(f) {
     if (p.op === "p") return p.a + p.b;
     if (p.op === "m") return p.a - p.b;
     if (p.op === "d") return p.b !== 0 && p.a % p.b === 0 ? p.a / p.b : null;
+    if (p.op === "e") return (p.b === 2 || p.b === 3) && p.a >= 0 ? p.a ** p.b : null;
+    if (p.op === "r") { if (!(p.b === 2 || p.b === 3) || p.a < 0) return null; const x = Math.round(p.a ** (1 / p.b)); return x ** p.b === p.a ? x : null; }
+    if (p.op === "f") return p.b > 0 && p.a > 0 && p.a < p.b && (p.a * 100) % p.b === 0 ? (p.a * 100) / p.b : null;
+    if (p.c != null && p.op !== "g") return null;
+    if (p.op === "q") return p.a !== 0 && p.b % p.a === 0 ? p.b / p.a : null;
+    if (p.op === "u") return p.a !== 0 ? p.b - p.a : null;
+    if (p.op === "v") return p.a > 1 ? p.b * p.a : null;
+    if (p.op === "g") return p.c == null || p.a === 0 ? null : p.a * p.c + p.b;
+    if (p.op === "h") return p.a && p.b ? p.a + p.b : null;
+    if (p.op === "k") return p.a && p.b ? p.a - p.b : null;
+    if (p.op === "w") return p.a && p.b ? p.a * p.b : null;
+    if (p.op === "t") return okCoef(p.a) && p.b !== 0 ? p.b : null;
     return null;
 }
 const neg = (n) => (n < 0 ? "−" + -n : String(n));
-/** How a fact reads on screen: "7 × 8", "−56 ÷ 7", "4 − (−6)". A negative second number gets parentheses. */
+const SUP = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+const sup = (n) => String(n).split("").map((ch) => SUP[ch]).join("");
+const term = (m) => (m === 1 ? "x" : m === -1 ? "−x" : neg(m) + "x");
+const plus = (b) => (b > 0 ? " + " + b : b < 0 ? " − " + -b : "");
+/** 32 and 4 -> "32,000"; 5 and -3 -> "0.005" (the number a × 10ⁿ stands for, with the point after a's first digit). */
+export function tenNumber(a, n) {
+    const D = String(a), at = 1 + n;
+    if (at >= D.length) return (D + "0".repeat(at - D.length)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    if (at <= 0) return "0." + "0".repeat(-at) + D;
+    return D.slice(0, at) + "." + D.slice(at);
+}
+const coef = (a) => { const D = String(a); return D.length > 1 ? D[0] + "." + D.slice(1) : D; };
+/** How a fact reads on screen, before " = answer": "7 × 8", "−56 ÷ 7", "4 − (−6)", "3x = −21, x". A negative second
+    number gets parentheses. */
 export function showFact(f) {
     const p = typeof f === "string" ? parseFact(f) : f; if (!p) return "";
+    if (p.op === "e") return p.a + (p.b === 3 ? "³" : "²");
+    if (p.op === "r") return (p.b === 3 ? "∛" : "√") + p.a;
+    if (p.op === "f") return p.a + "/" + p.b + " as a %";
+    if (p.op === "q") return term(p.a) + " = " + neg(p.b) + ", x";
+    if (p.op === "u") return "x" + plus(p.a) + " = " + neg(p.b) + ", x";
+    if (p.op === "v") return "x ÷ " + p.a + " = " + neg(p.b) + ", x";
+    if (p.op === "g") return term(p.a) + plus(p.b) + " when x = " + neg(p.c);
+    if (p.op === "h") return "x" + sup(p.a) + " · x" + sup(p.b) + " = xⁿ, n";
+    if (p.op === "k") return "x" + sup(p.a) + " ÷ x" + sup(p.b) + " = xⁿ, n";
+    if (p.op === "w") return "(x" + sup(p.a) + ")" + sup(p.b) + " = xⁿ, n";
+    if (p.op === "t") return tenNumber(p.a, p.b) + " = " + coef(p.a) + " × 10ⁿ, n";
     return neg(p.a) + " " + OPS[p.op] + " " + (p.b < 0 ? "(" + neg(p.b) + ")" : String(p.b));
 }
 
@@ -68,6 +122,29 @@ export function factsOf(set, top = 12) {
         [[-a, b], [a, -b], [-a, -b]].forEach(([x, y]) => out.push(makeFact(x, "x", y)));
         [[-a * b, a], [a * b, -a], [-a * b, -a]].forEach(([x, y]) => out.push(makeFact(x, "d", y)));
     }));
+    const pw = (b, hi) => { for (let a = 1; a <= hi; a++) out.push(makeFact(a, "e", b)); };
+    const rt = (b, hi) => { for (let a = 1; a <= hi; a++) out.push(makeFact(a ** b, "r", b)); };
+    if (set === "sq") { pw(2, T === 10 ? 12 : 15); return out; }
+    if (set === "sqr") { rt(2, T === 10 ? 12 : 15); return out; }
+    if (set === "cu") { pw(3, T === 10 ? 6 : 10); return out; }
+    if (set === "cur") { rt(3, T === 10 ? 6 : 10); return out; }
+    if (set === "pct") { PCT_DENS.forEach((d) => { for (let n = 1; n < d; n++) if (gcd(n, d) === 1) out.push(makeFact(n, "f", d)); }); return out; }
+    const span = (lo, hi, skip0 = true) => { const o = []; for (let i = lo; i <= hi; i++) if (!(skip0 && i === 0)) o.push(i); return o; };
+    if (set === "eq1") {
+        // ax = b, x + a = b, x ÷ a = b; every x is a whole number from −10 to 10
+        span(-10, 10).forEach((a) => { if (Math.abs(a) >= 2) span(-10, 10).forEach((x) => out.push(makeFact(a, "q", a * x))); });
+        span(-12, 12).forEach((a) => span(-10, 10, false).forEach((x) => out.push(makeFact(a, "u", x + a))));
+        span(2, 10).forEach((a) => span(-10, 10).forEach((q) => out.push(makeFact(a, "v", q))));
+        return out;
+    }
+    if (set === "fx") { span(-6, 6).forEach((m) => span(-9, 9, false).forEach((b) => span(-5, 5, false).forEach((x) => out.push(makeFact(m, "g", b, x))))); return out; }
+    if (set === "exr") {
+        const e = span(-5, 9), w = span(-4, 5);
+        e.forEach((a) => e.forEach((b) => { out.push(makeFact(a, "h", b)); out.push(makeFact(a, "k", b)); }));
+        w.forEach((a) => w.forEach((b) => out.push(makeFact(a, "w", b))));
+        return out;
+    }
+    if (set === "p10") { span(1, 99).filter(okCoef).forEach((a) => span(-5, 7).forEach((n) => { if (a < 10 || n >= 1 || n <= -1) out.push(makeFact(a, "t", n)); })); return out; }
     if (set === "mul") mul(); else if (set === "div") div(); else if (set === "ias") ias(); else if (set === "imd") imd();
     else if (set === "int") { ias(); imd(); }
     else { mul(); div(); ias(); imd(); }
@@ -86,7 +163,9 @@ export function rng(seed) {
  */
 export function deck(set, top, seed, n = 200) {
     const r = rng(seed);
-    const groups = set === "mix" ? ["mul", "div", "ias", "imd"].map((k) => factsOf(k, top)) : set === "int" ? ["ias", "imd"].map((k) => factsOf(k, top)) : [factsOf(set, top)];
+    const byOp = (all) => [...new Set(all.map((f) => parseFact(f).op))].map((op) => all.filter((f) => parseFact(f).op === op));
+    const groups = set === "mix" ? ["mul", "div", "ias", "imd"].map((k) => factsOf(k, top)) : set === "int" ? ["ias", "imd"].map((k) => factsOf(k, top))
+        : set === "eq1" || set === "exr" ? byOp(factsOf(set, top)) : [factsOf(set, top)];   // each kind of equation or rule comes up about as often
     const bags = groups.map(() => []), out = [];
     const twin = (f, g) => { const a = parseFact(f), b = parseFact(g); return a && b && a.op === b.op && a.op === "x" && Math.abs(a.a) === Math.abs(b.b) && Math.abs(a.b) === Math.abs(b.a); };
     for (let i = 0; i < n; i++) {

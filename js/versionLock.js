@@ -42,7 +42,7 @@ export function lockVersion(opts) {
     const triedRecently = (v) => {
         try { const t = JSON.parse(sessionStorage.getItem(TRIED) || "null"); return !!t && t.v === v && Date.now() - t.at < RETRY_MS; } catch (e) { return false; }
     };
-    const showNote = (text) => {
+    const showNote = (text, action) => {
         if (!note) {
             note = document.createElement("div"); note.className = "verlock"; note.setAttribute("role", "status");
             Object.assign(note.style, {
@@ -54,11 +54,22 @@ export function lockVersion(opts) {
             document.body.appendChild(note);
         }
         note.textContent = text;
+        // Dec 17 (Gemini audit): when the automatic reload didn't take, a tap fixes it (phones and touch Chromebooks have no
+        // Ctrl + Shift + R). The page opens again at a fresh address, which skips a stale copy the browser kept.
+        note.style.pointerEvents = action ? "auto" : "none"; note.style.cursor = action ? "pointer" : "";
+        note.onclick = action || null;
+        if (action) {
+            const b = document.createElement("button"); b.type = "button"; b.textContent = "Refresh now";
+            Object.assign(b.style, { marginLeft: "12px", padding: "6px 14px", minHeight: "36px", border: "0", borderRadius: "999px", background: "#F2B33D", color: "#081B45", font: "700 14px/1 'Instrument Sans', system-ui, sans-serif", cursor: "pointer" });
+            b.onclick = (e) => { e.stopPropagation(); action(); };
+            note.appendChild(b);
+        }
     };
+    const freshLoad = () => { try { const u = new URL(location.href); u.searchParams.set("fresh", String(Date.now())); location.replace(u.href); } catch (e) { location.reload(); } };
     const tryReload = () => {
         timer = 0;
         if (!live || live === mine || !opts.reload) return;
-        if (triedRecently(live)) { showNote("A newer Anchor Board is out. Refresh this page (Ctrl + Shift + R) so it matches the board."); return; }
+        if (triedRecently(live)) { showNote("A newer Anchor Board is out. Refresh so this page matches the board.", freshLoad); return; }
         if (document.visibilityState === "hidden" || (opts.idleFor && opts.idleFor() < QUIET_MS) || busyTyping()) { timer = setTimeout(tryReload, 1000); return; }
         try { sessionStorage.setItem(TRIED, JSON.stringify({ v: live, at: Date.now() })); } catch (e) { /* storage off: reload once anyway */ }
         showNote("Updating to the newest version…");

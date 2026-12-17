@@ -34,3 +34,25 @@
 .fbXtSave.bad{background:var(--k-bad-bg,#FDECEE);color:var(--k-bad-ink,#8E1B21)}
 .fbXtOk{font-size:.78rem;font-weight:700;color:var(--k-ok-ink,#0F6B40);white-space:nowrap}
 .fbXtRow.on b::after{content:"Extra time";display:block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--k-warn-ink,#5A4200)}
+/* Dec 11 (Eddie): Accommodations (was Extra time): one row per student, a chip for each accommodation */
+.acKey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:2px 0 14px;font-size:.85rem;color:var(--k-mute,#55627F);max-width:980px}
+.acKey span{display:block;line-height:1.45}
+.acKey b{color:var(--k-ink,#0E1B3A);font-weight:700}
+.acKey svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
+.acList{display:flex;flex-direction:column;gap:8px}
+.acRow{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;background:var(--c-surface,#fff);border:1.5px solid var(--c-line,#D5DCE9);border-radius:14px;padding:10px 12px 10px 16px}
+.acRow.on{border-color:color-mix(in srgb,var(--s-acc,#1B4FBF) 35%,#fff);box-shadow:inset 3px 0 0 var(--s-acc,#1B4FBF)}
+.acWho{flex:0 0 150px;min-width:0;display:flex;flex-direction:column}
+.acWho b{font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acWho small{font-size:.78rem;color:var(--k-mute,#55627F);font-weight:600}
+.acChips{flex:1 1 400px;display:flex;flex-wrap:wrap;gap:6px}
+.acChip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--c-line,#D5DCE9);background:var(--c-surface,#fff);color:var(--k-ink,#0E1B3A);font:inherit;font-size:.9rem;font-weight:650;white-space:nowrap;cursor:pointer}
+.acChip svg{width:17px;height:17px;flex:none;color:var(--k-mute,#55627F)}
+.acChip:hover{border-color:var(--s-acc,#1B4FBF)}
+.acChip:focus-visible,.acChip:focus-within{outline:3px solid var(--amber,#F2B33D);outline-offset:2px}
+.acChip.on{background:var(--s-acc,#1B4FBF);border-color:var(--s-acc,#1B4FBF);color:#fff}
+.acChip.on svg{color:#fff}
+.acChip select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;padding:0 16px 0 2px;min-height:0;font-weight:700;cursor:pointer;outline:none;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 6px) 55%,100% 55%;background-size:5px 5px;background-repeat:no-repeat}
+.acChip select option{color:#0E1B3A;background:#fff}
+@media (max-width:640px){.acWho{flex-basis:100%}.acRow{padding:10px 12px}}

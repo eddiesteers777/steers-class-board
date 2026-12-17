@@ -6,29 +6,35 @@
    and when the teacher loads last spring's ACAP file on Test readiness (js/acapPrior.js): that saves acap/2026; the Magma screener file (js/screeners.js) saves acap/screeners.
    Dec 9: Card check answers that the teacher saved to Class Tracker (cards/{day}) show on Today and on each student's
    sheet, kept apart from scores like the class tally: they never change a score, group or target.
+   Dec 14 (preview): the Paths tab shows each student's next practice steps (js/pathCore.js). It assigns nothing and saves
+   nothing to the account: Pin, Skip and Pause are kept on this device only while it is a preview.
    ?demo fills a this-tab store with made-up students (js/progressDemo.js) and saves nothing.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=5";
+import { buildProgress, distribution, standardOverTime, needGroups, missedOn, heatmap, engagement, fidelity, studentSummary, stdIn, BAND_WORD } from "./progress.js?v=6";
 import { lineChart, sparkline, bandBar, meter } from "./charts.js?v=1";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import * as R from "./readiness.js?v=1";
-import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=2";
-import * as AA from "./acapAssign.js?v=18";
-import * as K from "./checks.js?v=12";
+import { MY_CLASSES, IS_CALERA } from "./myStandards.js?v=3";
+import * as AA from "./acapAssign.js?v=28";
+import * as K from "./checks.js?v=20";
 import * as FB from "./foundBank.js?v=2";
 import * as FT from "./foundational.js?v=2";
-import * as AF from "./acapFormats.js?v=3";
-import { matchRoster } from "./progress.js?v=5";
+import * as AF from "./acapFormats.js?v=4";
+import { catchUp } from "./asgSync.js?v=36";
+import { matchRoster } from "./progress.js?v=6";
 import { perKey } from "./profileCore.js?v=2";
-import { shortNames, mathText } from "./vaultCore.js?v=77";
+import { shortNames, mathText } from "./vaultCore.js?v=79";
 import { withFigures, stripFigures } from "./figures.js?v=4";   // Dec 6: a graph in a question or an answer is drawn, not shown as [[graph …]]
 const fig = (t) => { const s = el("span", "pgFig"); s.append(withFigures(t, mathText)); return s; };
 const plainQ = (t) => { const p = stripFigures(t); return p === String(t || "").trim() ? p : (p ? p + " (with a picture)" : "(a picture)"); };
-import { cleanItem as C_clean } from "./assignCore.js?v=27";
+import { cleanItem as C_clean } from "./assignCore.js?v=51";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
-import * as CC from "./cardCore.js?v=3";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
+import * as CC from "./cardCore.js?v=3";
+import * as PC from "./pathCore.js?v=2";   // Dec 14: practice paths (the board, teacher only)
+import * as PS from "./pathSend.js?v=2";   // Dec 16 preview: steps that reach the Student hub (off until the teacher turns it on)
+import { needsOf, floorOf, floorName, inClass } from "./timelineLinks.js?v=2";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
 
 const DEMO_PERIODS = [["1st", "8th"], ["2nd", "8th"], ["4th", "8th"], ["5th", "7th"], ["6th", "8th-acc"]];
 const MARK = { teaching: "Teaching", taught: "Taught", reteach: "Reteach" };
@@ -41,7 +47,7 @@ const remember = (k, v) => { try { if (v === undefined) return localStorage.getI
 
 export async function mountProgress() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
     // This teacher's periods and the class each one is (Mr. Steers' five, or a new teacher's own from Setup).
     const PER = demo ? DEMO_PERIODS : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER), PERIODS = PER.map(([p, c]) => [p, (STANDARDS[c] && STANDARDS[c].label) || c]);
@@ -49,7 +55,7 @@ export async function mountProgress() {
 
     const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PERIODS.some((x) => x[0] === p)) || "1st", view: remember("view") || "today", game: "", sort: "need", std: "" };
     if (!CLS[S.period]) S.period = PER[0][0];
-    const D = { rosters: {}, marks: {}, index: null, imports: new Map(), results: [], pindex: null, details: new Map(), tally: new Map(), prof: new Map(), asg: [], bank: null, flu: [], found: new Map(), sets: [], acap: undefined, cards: new Map() };
+    const D = { rosters: {}, marks: {}, index: null, imports: new Map(), results: [], pindex: null, details: new Map(), tally: new Map(), prof: new Map(), asg: [], bank: null, flu: [], found: new Map(), sets: [], acap: undefined, cards: new Map(), floors: null, pdoc: new Map(), asgReady: false };
 
     // ---------- controls ----------
     PERIODS.forEach(([k, label]) => { const b = el("button", null, k + " period"); b.type = "button"; b.dataset.k = k; b.title = label; b.onclick = () => { S.period = k; S.game = ""; S.std = ""; remember("period", k); saveSharedPeriod(k); draw(); }; $("periodTabs").appendChild(b); });
@@ -63,9 +69,9 @@ export async function mountProgress() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading (each document once; the page reads, never writes) ----------
-    let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
+    let drawT = 0; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); if (typeof soonSync === "function") soonSync(); };
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
-    store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
+    store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; if (!s.fromCache) D.rosIn = true; soon(); setTimeout(catchSoon, 0); }, () => {});
     store.watch("standards/progress", (s) => { if (s.pending) return; D.marks = (s.exists && s.data) || {}; soon(); }, () => {});
     store.watch("games/results", (s) => { if (s.pending) return; D.results = ((s.exists && s.data && s.data.list) || []).filter((r) => r && r.id); soon(); }, () => {});
     store.watch("data/index", (s) => {
@@ -81,15 +87,31 @@ export async function mountProgress() {
     // ACAP readiness: game profiles (cracked locks) per period, and the Assignments list (one extra credit a week).
     store.watch("flu/index", (s) => { if (s.pending) return; D.flu = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); soon(); }, () => {});
     store.watch("games/index", (s) => { if (s.pending) return; D.sets = ((s.exists && s.data && s.data.sets) || []).filter((x) => x && x.id); soon(); }, () => {});
-    store.watch("asg/index", (s) => { if (s.pending) return; D.asg = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); soon(); }, () => {});
+    store.watch("asg/index", (s) => { if (s.pending) return; D.asg = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); D.asgReady = true; if (!s.fromCache) D.asgIn = true; soon(); setTimeout(catchSoon, 0); }, () => {});
     // Last spring's ACAP scores from the school system (teacher-only; loaded from a file on the Test readiness tab).
     store.watch("acap/screeners", (s) => { if (s.pending) return; D.scr = s.exists ? s.data : null; soon(); }, () => { D.scr = null; soon(); });
     store.watch("acap/2026", (s) => { if (s.pending) return; D.acap = s.exists ? s.data : null; soon(); }, () => { D.acap = null; soon(); });
+    // The teacher's own floor skills per standard (Standards Timeline), read only, for the Paths tab's step back.
+    store.watch("standards/floors", (s) => { if (s.pending) return; D.floors = (s.exists && s.data) || null; soon(); }, () => {});
     // Foundational track placements (Eddie places students by hand), one document per period.
     const watchFound = (per) => { if (D.found.has(per)) return; D.found.set(per, null); store.watch("found/" + perKey(per), (s) => { if (s.pending) return; D.found.set(per, s.exists ? s.data : false); soon(); }, () => D.found.set(per, false)); };
     const watchProf = (per) => { if (D.prof.has(per)) return; D.prof.set(per, null); store.watch("profiles/" + perKey(per), (s) => { if (s.pending) return; D.prof.set(per, s.exists ? s.data : false); soon(); }, () => D.prof.set(per, false)); };
     const rooms = demo ? memRooms() : store.rooms;
-    const bank = () => (D.bank ? Promise.resolve(D.bank) : import("./stdBank.js?v=8").then((m) => m.loadStdBank()).then((b) => (D.bank = b)));
+    // Assignment results (checks, Work on next, foundational practice) reach Readiness without opening the Assignments page:
+    // once the class lists and the assignments list are in, copy any open assignment whose attempts changed.
+    let caught = false;
+    const catchSoon = () => {
+        if (caught || demo || !D.asgIn || !D.rosIn) return; caught = true;
+        // From the server, not this device's saved copy (which can be behind): wait for a server answer, up to 6 seconds.
+        const fresh = (listen, isServer) => new Promise((res) => { let un = null, done = false, last; /* undefined: no answer yet (null: no such document) */ const end = (v) => { if (done) return; done = true; res(v); if (un) setTimeout(un, 0); };
+            un = listen((v, server) => { last = v; if (server) end(v); }, () => end(last)); setTimeout(() => end(last), 6000); });
+        const get = (path) => fresh((ok, bad) => store.watch(path, (sn) => { if (!sn.pending) ok(sn.exists ? sn.data : null, !sn.fromCache); }, bad));
+        // A collection has no "from the server" flag here: take the attempts once they stop changing (or after 6 seconds).
+        const entriesOf = (code) => new Promise((res) => { let un = null, done = false, last = [], t = 0; const end = () => { if (done) return; done = true; res(last); if (un) setTimeout(un, 0); };
+            un = rooms.watchAll("asg/" + code + "/p", (list) => { last = list; clearTimeout(t); t = setTimeout(end, list.length ? 1200 : 4000); }, end); setTimeout(end, 6000); });
+        catchUp({ save: (p, x) => store.save(p, x), get }, D.asg, D.rosters, entriesOf).then((n) => { if (n) status("Live · " + n + (n === 1 ? " assignment's" : " assignments'") + " new results added", "ok"); }).catch(() => {});
+    };
+    const bank = () => (D.bank ? Promise.resolve(D.bank) : import("./stdBank.js?v=9").then((m) => m.loadStdBank()).then((b) => (D.bank = b)));
     // The class tally for the last 45 days (one document per day).
     for (let i = 0; i < 45; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); once("tally/" + k, (t) => { if (t && t.periods) { D.tally.set(k, t); soon(); } }); }
     // Card check answers saved to Class Tracker (Dec 9), one document per day at cards/{day}, last 45 days.
@@ -98,27 +120,27 @@ export async function mountProgress() {
     import("./trackCore.js?v=2").then((TC) => once("settings/track", (st) => { const tags = TC.cleanTags(st); for (let i = 0; i < 45; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = TC.localIso(d); once("track/" + k, (t) => { if (t && t.ev) { D.tally.set("t:" + k, TC.toTally(Object.assign({ day: k }, t), tags)); soon(); } }); } })).catch(() => {});
 
     // ---------- the model for the period on screen ----------
-    function model() {
-        const cls = CLS[S.period], C = STANDARDS[cls] || { standards: [], units: [] }, codes = new Set(C.standards.map((s) => s.code));
+    function model(per = S.period) {
+        const cls = CLS[per], C = STANDARDS[cls] || { standards: [], units: [] }, codes = new Set(C.standards.map((s) => s.code));
         const imports = [...D.imports.values()].filter(Boolean), vrIds = new Set(imports.filter((i) => i.source === "Vault Raid" || i.source === "Assignment").map((i) => String(i.id).replace(/^vr/, "")));
         const details = [...D.details.values()].filter((g) => g && !g.removed).map((g) => Object.assign({}, g, { vr: vrIds.has(g.id), qs: (g.qs || []).map((q) => Object.assign({}, q, { std: stdIn(q.c, codes) })) }));
         const cut = +$("cut").value;
-        const P = buildProgress({ roster: (D.rosters[S.period] || []).map((n) => String(n).slice(0, 60)), codes, imports, results: D.results, details, tally: [...D.tally.values()], period: S.period, cut });
+        const P = buildProgress({ roster: (D.rosters[per] || []).map((n) => String(n).slice(0, 60)), codes, imports, results: D.results, details, tally: [...D.tally.values()], period: per, cut });
         const order = []; C.units.forEach((u) => u.standards.forEach((x) => { if (!order.includes(x.code)) order.push(x.code); })); C.standards.forEach((s) => { if (!order.includes(s.code)) order.push(s.code); });
         const std = (code) => C.standards.find((s) => s.code === code) || null;
-        watchProf(S.period); watchFound(S.period);
-        const roster = (D.rosters[S.period] || []).map((n) => String(n).slice(0, 60));
+        watchProf(per); watchFound(per);
+        const roster = (D.rosters[per] || []).map((n) => String(n).slice(0, 60));
         let RD = null;   // readiness, worked out the first time a view asks for it
         const ready = () => {
             if (RD) return RD;
             const nameOf = (s) => { const i = matchRoster(s, roster); return i >= 0 ? roster[i] : ""; };
-            const trail = R.answerTrail(P.details, nameOf), prof = D.prof.get(S.period) || null;
+            const trail = R.answerTrail(P.details, nameOf), prof = D.prof.get(per) || null;
             RD = new Map(P.students.filter((r) => r.onRoster).map((r) => [r.s, R.readinessOf(cls, C.standards, r, trail.get(r.s), R.kidOf(prof, r.s))]));
-            const fdoc = D.found.get(S.period) || null;   // the foundational ladder for students placed on it
+            const fdoc = D.found.get(per) || null;   // the foundational ladder for students placed on it
             P.students.filter((r) => r.onRoster).forEach((r) => { const x = RD.get(r.s); if (x) x.ladder = FT.ladderOf(FT.placementOf(fdoc, r.s), r, trail.get(r.s)); });
             return RD;
         };
-        return { P, cut, cls, C, order, std, ready, bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
+        return { per, P, cut, cls, C, order, std, ready, bp: hasBlueprint(cls) ? R.blueprintFor(cls) : null, mark: (code) => ((D.marks[cls] || {})[code] || {}).s || "" };
     }
 
     function draw() {
@@ -131,9 +153,9 @@ export async function mountProgress() {
         const oldOrder = document.getElementById("pgOrderF"); if (oldOrder) oldOrder.remove();   // Dec 5 audit: Order lives in the settings row only on Students
         if (!(D.rosters[S.period] || []).length) out.appendChild(empty("No class list for " + S.period + " period yet.", "Progress joins every score to a roster name. Add the class on the Rosters page first.", "Open Rosters", "rosters.html"));
         else if (!withData.length) out.appendChild(empty("No results for " + S.period + " period yet.", "Bring in a quiz, exit ticket or app report on Class Data, or play Vault Raid with “Save results to Class Data” on. Progress builds from there.", "Open Class Data", "data.html"));
-        else ({ today, class: classView, students, ready: readiness, questions }[S.view] || today)(out, M);
+        else ({ today, class: classView, students, ready: readiness, paths, questions }[S.view] || today)(out, M);
     }
-    const skeleton = () => { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; };
+    function skeleton() { const s = el("div", "pgSkel"); s.setAttribute("aria-hidden", "true"); s.append(el("i"), el("i"), el("i")); return s; }   // hoisted: a period or view tap during sign-in draws before this line runs
     function empty(h, p, label, href) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); const a = el("a", "btn go", label); a.href = href; box.appendChild(a); return box; }
     const stdLine = (M, code) => { if (FB.isFoundational(code)) return "Foundational: " + FB.nameOf(code); const s = M.std(code); return s ? s.text : ""; };   // Dec 5: the full standard, not cut mid-phrase
     const chip = (text, cls) => el("span", "pgChip " + (cls || ""), text);
@@ -344,6 +366,9 @@ export async function mountProgress() {
         const wrap = el("div", "gridwrap rdWrap"), T = el("table", "rdGrid"), h1 = el("tr"), h2 = el("tr");
         h1.appendChild(el("th", "rdN", "")); h2.appendChild(el("th", "rdN", "Student"));
         bp.cats.forEach((c) => { const mine = codes.filter((x) => R.catOf(M.cls, x).id === c.id); if (!mine.length) return; const th = el("th", "rdCh", c.name + " · " + c.pts + " pts"); th.colSpan = mine.length; h1.appendChild(th); mine.forEach((x, i) => { const t = el("th", i === 0 ? "rdC first" : "rdC", x.split(".")[1]); t.title = x + " " + short((M.std(x) || {}).text || "", 120); h2.appendChild(t); }); });
+        // Dec 9: Magma MOY beside the grid (school data, own columns; never changes a square)
+        const scrOn = !!(D.scr && SC.periodScreen(D.scr, S.period));
+        if (scrOn) { const th = el("th", "rdCh rdScrH", "Magma screener"); th.colSpan = 2; h1.appendChild(th); [["MOY", "Magma MOY screener score (Dec)"], ["+/−", "Change from BOY (Aug) to MOY. Different tests, so a rough guide."]].forEach(([t, ti], i) => { const c = el("th", "rdC rdScrC" + (i === 0 ? " first" : ""), t); c.title = ti; h2.appendChild(c); }); }
         T.append(h1, h2);
         [...RD.entries()].forEach(([s, x]) => {
             if (!x) return; const tr = el("tr"), n = el("th", "rdN"); n.appendChild(nameBtn(M, s)); tr.appendChild(n);
@@ -352,10 +377,241 @@ export async function mountProgress() {
                 td.title = s + " · " + code + ": " + R.STATE_WORD[r.state] + (r.latest != null ? ", " + pct(r.latest) + " latest" : "") + (r.state !== "none" && !r.lock.met ? " · lock: " + r.lock.left : r.lock.met ? " · lock met" : "");
                 tr.appendChild(td);
             }));
+            if (scrOn) {
+                const k = SC.kidScreen(D.scr, s), m = el("td", "rdScr first" + (k && k.moy != null && k.group ? " sc-" + k.group : ""), k ? SC.pctTxt(k.moy) : "–"), d = el("td", "rdScr rdScrD" + (k && k.pts > 0 ? " up" : k && k.pts < 0 ? " down" : ""), k && k.pts != null ? (k.pts > 0 ? "+" : k.pts < 0 ? "−" : "±") + Math.abs(k.pts) : "–");
+                m.title = d.title = s + " · " + (k ? SC.kidLine(k) : "no Magma screener result in the file");
+                tr.append(m, d);
+            }
             T.appendChild(tr);
         });
         wrap.appendChild(T); out.appendChild(wrap);
-        out.appendChild(el("p", "sub", "Column numbers are standard numbers (" + bp.key + ".1, " + bp.key + ".2, …). Hover or tap and hold a square for the score and what the lock still needs."));
+        out.appendChild(el("p", "sub", "Column numbers are standard numbers (" + bp.key + ".1, " + bp.key + ".2, …). Hover or tap and hold a square for the score and what the lock still needs." + (scrOn ? " The two Magma columns are the district screener (MOY score, and points up or down since BOY), tinted by Magma's group. They sit beside the squares and never change them." : "")));
+    }
+
+    /* ---------- Paths (Dec 14 preview): each student's next practice steps, teacher only, nothing assigned ---------- */
+    const PATH_ICON = {
+        practice: "M4 12h12M12 6l6 6-6 6",
+        back: "M20 12H8M12 6l-6 6 6 6",
+        floor: "M4 19h16M7 19v-5h4v5M13 19V9h4v10",
+        recheck: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6",
+        first: "M12 5v14M5 12h14",
+    };
+    const svgIcon = (d) => { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.appendChild(p); return s; };
+    // Dec 16: Pin, Skip and Pause live in the teacher's account (paths/{period}), so every computer shows the same.
+    // The old this-device copy (Dec 16 morning) moves up once, the first time a period has no account copy.
+    const pathDocPath = (per) => "paths/" + perKey(per);
+    const watchPaths = (per) => {
+        if (D.pdoc.has(per)) return; D.pdoc.set(per, null);
+        store.watch(pathDocPath(per), (s) => {
+            if (s.pending) return;
+            if (!s.exists) { const old = PS.fromLocal(remember("paths-" + per)); if (old) { store.save(pathDocPath(per), { kids: old, at: Date.now() }).then(() => remember("paths-" + per, "")).catch(() => {}); } }
+            D.pdoc.set(per, PS.cleanDoc(s.exists ? s.data : null)); soon(); soonSync();
+        }, () => D.pdoc.set(per, PS.cleanDoc(null)));
+    };
+    PER.forEach(([p]) => watchPaths(p));
+    const pdocOf = (per) => D.pdoc.get(per) || PS.cleanDoc(null);
+    /** Change a period's paths document in one go. fn(clean doc) changes it and returns it, or null to leave it. */
+    async function editPaths(per, fn) {
+        if (!demo && store.rooms && store.rooms.tx) {
+            const r = await store.rooms.tx("teacher/" + user.uid + "/" + pathDocPath(per), (raw) => { const d = fn(PS.cleanDoc(raw)); return d ? Object.assign(d, { at: Date.now() }) : null; });
+            return r ? PS.cleanDoc(r) : null;
+        }
+        const d = fn(PS.cleanDoc(D.pdoc.get(per))); if (!d) return null;
+        await store.save(pathDocPath(per), Object.assign(d, { at: Date.now() })); D.pdoc.set(per, PS.cleanDoc(d)); return D.pdoc.get(per);
+    }
+    const setKid = (s, fn) => {
+        const per = S.period;
+        editPaths(per, (d) => { d.kids[s] = fn(Object.assign({ pin: "", skip: [], pause: false }, d.kids[s])); return d; })
+            .then(() => { draw(); soonSync(true); }).catch((e) => { S.pathMsg = "Not saved (" + ((e && e.code) || "connection") + "). Try again."; draw(); });
+    };
+
+    /** Each student's path for a period: Map roster line -> path (pathCore.pathFor) with paused, or null with no data. */
+    function pathsOf(M, doc) {
+        const RD = M.ready(), kids = doc.kids || {};
+        const taught = new Set(M.C.standards.map((s) => s.code).filter((c) => M.mark(c)));
+        const recOf = new Map(M.P.students.map((r) => [r.s, r]));
+        const roster = (D.rosters[M.per] || []).map((n) => String(n).slice(0, 60));
+        const trail = R.answerTrail(M.P.details, (s) => { const i = matchRoster(s, roster); return i >= 0 ? roster[i] : ""; });
+        return new Map([...RD.entries()].map(([s, x]) => {
+            if (!x) return [s, null];
+            const k = kids[s] || {}, cur = doc.on ? doc.cur[s] : null;
+            // on the hub: the step there now and the ones finished in the last few days are not picked again
+            const skip = (k.skip || []).concat(doc.on ? PS.recentCodes(doc.hist[s]) : [], cur ? [cur.std] : []);
+            const p = PC.pathFor(x, recOf.get(s), trail.get(s), { needsOf, floorOf: (code) => floorOf(M.cls, code, D.floors), floorName, inClass: (c) => inClass(M.cls, c), taught, pin: k.pin || "", skip });
+            return [s, Object.assign(p, { paused: !!k.pause, picked: p.steps, steps: PS.composed(cur, p.steps), skipped: k.skip || [] })];
+        }));
+    }
+
+    /* ---------- Start on its own (Dec 16 preview): steps that reach each student's Student hub ----------
+       Runs while Student Progress is open (any view), for every period with "Send steps to students" on: when the step
+       on a student's hub is finished, the next one is made (a one-student Practice, js/acapAssign.js) and hubPaths is
+       written for the hub server. At most once every SYNC_MS per period, or right away after the teacher changes something. */
+    const ME = Math.random().toString(36).slice(2, 10), SYNC_MS = 10 * 60e3, lastSync = new Map(), lastPub = new Map(), pubCache = new Map();
+    let syncT = 0, syncing = false, syncAgain = false, syncForce = false;
+    function soonSync(force) { syncForce = syncForce || !!force; clearTimeout(syncT); syncT = setTimeout(() => { const f = syncForce; syncForce = false; runSync(f); }, syncForce ? 300 : 3000); }
+    async function runSync(force) {
+        if (syncing) { syncAgain = syncAgain || force; return; }
+        syncing = true;
+        try { for (const [per] of PER) { const d = D.pdoc.get(per); if (d && d.on) await syncPeriod(per, force); } }
+        catch (e) { console.warn("paths", e); }
+        finally { syncing = false; if (syncAgain) { const f = syncAgain; syncAgain = false; soonSync(f); } }
+    }
+    const pathReady = (per) => D.index != null && D.pindex != null && D.asgReady && D.rosters[per] && ![...D.imports.values()].some((x) => x === null) && D.prof.get(per) != null && D.found.get(per) != null && D.floors !== undefined;
+    /** Their entries on one assignment (any Chromebook), read once. */
+    const entriesOf = (code) => new Promise((res) => { let un = null, done = false; const fin = (v) => { if (done) return; done = true; res(v); if (un) setTimeout(un, 0); }; try { un = rooms.watchAll ? rooms.watchAll("asg/" + code + "/p", (list) => fin(list.map((x) => x.data)), () => fin([])) : (fin([]), null); } catch (e) { fin([]); } setTimeout(() => fin([]), 15000); });
+    const pubOf = async (code) => { if (!pubCache.has(code)) pubCache.set(code, await rooms.get("asg/" + code).catch(() => null)); return pubCache.get(code); };
+    const poolOf = (items, cls, st) => {
+        if (st.kind === "floor") return FB.problemsFor(st.code).map(C_clean);
+        const all = (items || []).filter((x) => x.std === st.code && (x.cls === cls || (x.for || []).includes(cls))), mine = all.filter((x) => (st.levels || []).includes(x.lvl));
+        return (mine.length >= 6 ? mine : all).map(C_clean);
+    };
+    async function syncPeriod(per, force) {
+        const now = Date.now();
+        if (!force && now - (lastSync.get(per) || 0) < SYNC_MS) return;
+        model(per); if (!pathReady(per)) return;   // model() starts the period's watches; the next draw comes back here
+        const M = model(per); if (!M.bp) return;
+        lastSync.set(per, now);
+        // only one computer makes steps at a time
+        const held = await editPaths(per, (d) => (d.on && PS.leaseFree(d.lease, ME, now) ? Object.assign(d, { lease: { by: ME, until: now + PS.LEASE_MS } }) : null));
+        if (!held) return;
+        const names = PS.hubNames(D.rosters[per] || []), items = await bank(), changes = new Map();
+        let made = 0, failed = "";
+        for (const [s, p0] of pathsOf(M, held)) {
+            if (!p0 || !names.has(s)) continue;
+            const cur = held.cur[s] || null;
+            let state = null;
+            if (cur) {
+                const pre = PS.curState(cur, D.asg, false);
+                const fin = pre === "open" && PS.practiceFinished(await pubOf(cur.code), (await entriesOf(cur.code)).filter((e) => e && e.per === per && e.nm === names.get(s)));
+                state = PS.curState(cur, D.asg, fin);
+            }
+            // a finished or closed step comes out first, so the picker can move on
+            const hist = (held.hist[s] || []).slice();
+            if (cur && state !== "open") hist.push(PS.histFor(cur, now, state === "gone"));
+            const doc2 = Object.assign({}, held, { cur: Object.assign({}, held.cur, { [s]: state === "open" ? cur : undefined }), hist: Object.assign({}, held.hist, { [s]: hist }) });
+            const p = pathsOf(M, doc2).get(s); if (!p) continue;
+            const dec = PS.decide({ paused: p.paused, cur, state, steps: p.picked, poolOf: (st) => poolOf(items, M.cls, st) });
+            let next = state === "open" ? cur : null;
+            if (dec.make && !failed) {
+                try {
+                    const st = dec.make.step, after = p.picked.slice(p.picked.indexOf(st) + 1).find((x) => x.kind !== "floor");
+                    const def = AA.makeDef({ cls: M.cls, per, nm: s, code: st.code, text: st.name, state: st.state, latest: st.latest, pool: dec.make.pool, fnd: st.kind === "floor" });
+                    const saved = await AA.approve(store, rooms, user.uid, def, D.asg, D.rosters[per] || []);
+                    D.asg = D.asg.filter((a) => a.id !== saved.id).concat([AA.indexEntry(saved)]);
+                    next = PS.curFor(st, saved, after, now); made++;
+                } catch (e) { failed = (e && e.code) || "connection"; }
+            }
+            if (next !== cur || hist.length !== (held.hist[s] || []).length) changes.set(s, { cur: next, hist });
+        }
+        // save what changed (on top of whatever another page saved meanwhile) and let go of the lease
+        await editPaths(per, (d) => { changes.forEach((c, s) => { if (c.cur) d.cur[s] = c.cur; else delete d.cur[s]; d.hist[s] = c.hist.slice(-PS.HIST); }); d.lease = null; return d; });
+        // what each student's hub shows
+        const fresh = pdocOf(per), pub = {};
+        for (const [s, p] of pathsOf(M, fresh)) { if (p && names.has(s)) pub[names.get(s)] = PS.forHub(fresh.cur[s] || null, p.picked, p.paused, fresh.hist[s]); }
+        const json = JSON.stringify(pub);
+        if (lastPub.get(per) !== json) { await store.save("hubPaths/" + perKey(per), { at: Date.now(), kids: pub }); lastPub.set(per, json); }
+        S.syncNote = Object.assign(S.syncNote || {}, { [per]: { at: Date.now(), made, failed } });
+        if (per === S.period && S.view === "paths") draw();
+    }
+    /** Turn sending on or off for the period on screen. Off clears what the hubs show; open practices stay open. */
+    async function setSending(on) {
+        const per = S.period;
+        await editPaths(per, (d) => Object.assign(d, { on, lease: on ? d.lease : null }));
+        if (!on) { await store.save("hubPaths/" + perKey(per), { at: Date.now(), kids: {} }); lastPub.delete(per); }
+        else soonSync(true);
+        draw();
+    }
+
+    function paths(out, M) {
+        if (!M.bp) { out.appendChild(el("p", "sub", "Practice paths need a state test blueprint, and this class does not have one yet. Everything else on this page works without it.")); return; }
+        const RD = M.ready(), doc = pdocOf(S.period), kids = doc.kids, on = doc.on;
+        const PT = pathsOf(M, doc);
+        const sum = PC.boardSummary(PT);
+
+        const head = el("div", "ptHead");
+        head.append(el("h2", null, "Practice paths"), chip(on ? "Sending to students" : "Teacher only", on ? "ok" : "warn"));
+        const sw = el("button", "ptSend" + (on ? " on" : ""), on ? "Stop sending" : "Send steps to students"); sw.type = "button";
+        sw.setAttribute("aria-pressed", String(on));
+        sw.onclick = () => {
+            if (on) { sw.disabled = true; setSending(false).catch(() => { sw.disabled = false; }); return; }
+            const box = $("ptConfirm") || el("div", "ptConfirm"); box.id = "ptConfirm"; box.replaceChildren();
+            box.append(el("p", null, "Each student in " + S.period + " period gets their first step as a one-student practice on their Student hub, under My path and My work. When they finish it, the next one starts on its own the next time this page is open. Paused students get nothing. You can stop any time."));
+            const go = el("button", "ptSend", "Start sending"); go.type = "button"; go.onclick = () => { go.disabled = true; box.remove(); setSending(true).catch(() => draw()); };
+            const no = el("button", "ptMini", "Not now"); no.type = "button"; no.onclick = () => box.remove();
+            box.append(go, no); head.after(box);
+        };
+        head.appendChild(sw);
+        out.appendChild(head);
+        const note = (S.syncNote || {})[S.period];
+        out.appendChild(el("p", "pgNote", on
+            ? "Each student's first step is on their Student hub as a one-student practice. When they finish it, the next step starts on its own while Student Progress is open on any of your computers. Students see their steps in plain words: never Not Yet, Developing, Secure, a score or the test's name." + (note ? " Last checked " + new Date(note.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (note.made ? ", " + note.made + " new step" + (note.made === 1 ? "" : "s") + " made" : "") + (note.failed ? ". Some steps were not made (" + note.failed + "); it tries again in a few minutes." : ".") : "")
+            : "For you only right now: nothing is assigned and students see nothing. Turn on Send steps to students and each step starts on its own once the last one is done. " + R.NOT_A_PREDICTION));
+        if (S.pathMsg) { out.appendChild(el("p", "pgNote bad", S.pathMsg)); S.pathMsg = ""; }
+
+        const tiles = el("div", "pgTiles small");
+        const tile = (n, label, sub) => { const t = el("div", "pgTile"); t.append(el("b", null, String(n)), el("span", null, label)); if (sub) t.appendChild(el("small", null, sub)); tiles.appendChild(t); };
+        tile(sum.withSteps, "with a path", "of " + sum.students + " students on the roster");
+        tile(sum.stuck, "missed the last two", "on a standard; a step back comes first");
+        tile(sum.due, "with a recheck due", "Secure, last scored " + PC.RECHECK_DAYS + "+ days ago");
+        tile(sum.empty, "with nothing to work on", "no scores yet, or every standard Secure");
+        out.appendChild(tiles);
+
+        const F = [["all", "Everyone"], ["stuck", "Missed the last two"], ["due", "Recheck due"], ["paused", "Paused"], ["empty", "Nothing to work on"]];
+        if (!F.some((f) => f[0] === S.pathF)) S.pathF = "all";
+        const bar = el("div", "ptFilter"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Show");
+        F.forEach(([k, label]) => { const b = el("button", "ptF", label); b.type = "button"; b.setAttribute("aria-pressed", String(S.pathF === k)); b.onclick = () => { S.pathF = k; draw(); }; bar.appendChild(b); });
+        out.appendChild(bar);
+
+        const show = [...PT.entries()].filter(([, p]) => p).filter(([, p]) => S.pathF === "all" || (S.pathF === "stuck" && p.stuck.length) || (S.pathF === "due" && p.due.length) || (S.pathF === "paused" && p.paused) || (S.pathF === "empty" && !p.steps.length));
+        if (!show.length) { out.appendChild(el("p", "sub", S.pathF === "all" ? "No students on the roster for " + S.period + " period yet." : "Nobody in this group right now.")); return; }
+        // students who need a step back first, then the rest by fewest Secure
+        show.sort(([a, x], [b, y]) => (y.stuck.length ? 1 : 0) - (x.stuck.length ? 1 : 0) || x.secure - y.secure || a.localeCompare(b));
+
+        const grid = el("div", "ptGrid");
+        show.forEach(([s, p]) => {
+            const card = el("section", "ptCard" + (p.paused ? " paused" : "")), top = el("div", "ptTop"), k = kids[s] || {};
+            top.appendChild(nameBtn(M, s));
+            const pz = el("button", "ptMini", p.paused ? "Resume" : "Pause"); pz.type = "button"; pz.setAttribute("aria-label", (p.paused ? "Resume " : "Pause ") + s + "'s path");
+            pz.onclick = () => setKid(s, (m) => Object.assign(m, { pause: !p.paused }));
+            top.appendChild(pz);
+            card.appendChild(top);
+            // their own bar per blueprint category: Secure / Developing / Not Yet / not checked
+            const x = RD.get(s), mini = el("div", "ptCats");
+            x.cats.forEach((c) => { const row = el("div", "ptCat"), b = el("div", "rdBar"); [["secure", "s"], ["developing", "d"], ["notyet", "n"], ["none", "0"]].forEach(([kk, z]) => { if (!c[kk]) return; const i = el("i", "rd-" + z); i.style.flexGrow = c[kk]; b.appendChild(i); }); row.append(el("small", null, c.id), b); row.title = c.name + ": " + c.secure + " of " + c.n + " Secure"; mini.appendChild(row); });
+            card.appendChild(mini);
+            card.appendChild(el("p", "ptCount", p.secure + " of " + p.total + " standards Secure" + (p.paused ? " · paused" : "")));
+            if (!p.steps.length) card.appendChild(el("p", "sub", "Nothing to work on yet. Steps show once a tagged score comes in, or a standard is marked Taught on the Standards page."));
+            const ol = el("ol", "ptSteps");
+            p.steps.forEach((st, i) => {
+                const F_ = st.code.startsWith("F:"), li = el("li", "ptStep k-" + st.kind), ic = el("span", "ptIc"); ic.appendChild(svgIcon(PATH_ICON[st.kind]));
+                const body = el("div", "ptBody"), line = el("div", "ptLine");
+                line.append(el("b", null, (i === 0 ? "Now · " : "") + PC.KIND_WORD[st.kind]), el("span", "ptCode", F_ ? st.name : st.code), chip(st.levels.map((l) => PC.LEVEL_WORD[l]).join(" + ")));
+                if (st.sent) line.appendChild(chip("On their hub · " + st.sent, "ok"));
+                if (k.pin === st.code) line.appendChild(chip("Pinned", "ok"));
+                body.append(line, el("small", "ptWhy", (F_ ? "" : short(stdLine(M, st.code), 90) + " · ") + st.why));
+                const acts = el("div", "ptActs");
+                if (!F_ && !st.sent) {
+                    const pin = el("button", "ptMini", k.pin === st.code ? "Unpin" : "Pin first"); pin.type = "button"; pin.setAttribute("aria-label", (k.pin === st.code ? "Unpin " : "Pin first ") + st.code + " for " + s);
+                    pin.onclick = () => setKid(s, (m) => Object.assign(m, { pin: m.pin === st.code ? "" : st.code }));
+                    acts.appendChild(pin);
+                }
+                if (!st.sent) {
+                    const sk = el("button", "ptMini", "Skip"); sk.type = "button"; sk.setAttribute("aria-label", "Skip " + (F_ ? st.name : st.code) + " for " + s);
+                    sk.onclick = () => setKid(s, (m) => Object.assign(m, { skip: [...new Set((m.skip || []).concat(st.code))], pin: m.pin === st.code ? "" : m.pin }));
+                    acts.appendChild(sk);
+                }
+                li.append(ic, body, acts); ol.appendChild(li);
+            });
+            if (p.steps.length) card.appendChild(ol);
+            if ((k.skip || []).length) {
+                const un = el("button", "ptLink", "Bring back " + k.skip.length + " skipped"); un.type = "button";
+                un.onclick = () => setKid(s, (m) => Object.assign(m, { skip: [] }));
+                card.appendChild(un);
+            }
+            grid.appendChild(card);
+        });
+        out.appendChild(grid);
+        out.appendChild(el("p", "sub", "How steps are picked: standards not Secure yet, in Work on next order. After two misses in a row on one, a step back to what it builds on (Standards Timeline) or a foundational skill comes first. Then rechecks of Secure standards not scored for " + PC.RECHECK_DAYS + " days, then standards marked Taught with no score yet. Pin, Skip and Pause are saved to your account. A step already on a student's hub stays until they finish it; to take it away, close it on the Assignments page."));
     }
 
     // ---------- the checks: Monday diagnostic, Friday check, cumulative check, Fact Blitz ----------

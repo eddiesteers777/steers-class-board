@@ -25,15 +25,18 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=77";
+import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
-import { createStudentPad } from "./studentPad.js?v=4";
-import * as PC from "./pushCore.js?v=13";
+import { createStudentPad } from "./studentPad.js?v=9";
+import * as PC from "./pushCore.js?v=20";
 import { toolDuo } from "./followDuo.js?v=1";
-import { mountReading } from "./readAloud.js?v=1";
+import { mountReading, esLine } from "./readAloud.js?v=4";
+import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
+import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+PK.mark();
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
-const app = initializeApp(firebaseConfig, "play");
+const app = initializeApp(...PK.appArgs(firebaseConfig));
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
 const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
@@ -43,15 +46,15 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing w
         if (sessionStorage.getItem("focal-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+setPersistence(auth, browserLocalPersistence).catch(() => {});   // Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(V.mathText(text)); return e; };
 const store = {
-    get: (k) => { try { return localStorage.getItem("focal-follow-" + k) || ""; } catch (e) { return ""; } },
-    set: (k, v) => { try { localStorage.setItem("focal-follow-" + k, v); } catch (e) { /* ok */ } },
+    get: (k) => { try { return PK.ls.getItem("focal-follow-" + k) || ""; } catch (e) { return ""; } },
+    set: (k, v) => { try { PK.ls.setItem("focal-follow-" + k, v); } catch (e) { /* ok */ } },
 };
 
 const ST = {
@@ -80,6 +83,7 @@ function logNote(n, o) {
 
 /* ---------- connecting ---------- */
 async function signIn() {
+    if (PK.on) { await PK.teacher(auth); return PK.watch; }   // Student view: signed in as the teacher, looking at this student's screen
     if (auth.currentUser) return auth.currentUser.uid;
     await new Promise((r) => { const u = onAuthStateChanged(auth, () => { u(); r(); }); });
     if (auth.currentUser) return auth.currentUser.uid;
@@ -90,13 +94,13 @@ async function join(code) {
     try { ST.uid = await signIn(); }
     catch (e) {
         ST.busy = false;
-        ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Live notes aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
+        ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Live notes aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
         draw(); return;
     }
     stopAll();
     ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.gone = false; ST.waiting = false;
     store.set("code", code); logLoad();
-    try { history.replaceState(null, "", "follow.html?code=" + code); } catch (e) { /* ok */ }
+    try { history.replaceState(null, "", "follow.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); } catch (e) { /* ok */ }
     unsubRoom = onSnapshot(doc(db, "rooms", code), (s) => {
         ST.busy = false;
         if (!s.exists()) {
@@ -105,7 +109,7 @@ async function join(code) {
             ST.room = null; ST.waiting = !ST.gone; draw(true); return;
         }
         const r = s.data();
-        if (r.kind !== "notes") { location.replace("play.html?code=" + code); return; }
+        if (r.kind !== "notes") { location.replace("play.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }
         if (ST.gone) { ST.gone = false; ST.me = null; ST.hadMe = false; LOG = []; logSave(); }   // a new session on the same class link
         ST.room = r; ST.waiting = false; draw();
     }, () => { ST.busy = false; ST.err = "Couldn't open that code. Check it and try again."; ST.code = ""; stopAll(); draw(true); });
@@ -126,6 +130,7 @@ async function join(code) {
 }
 function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRoom = unsubMe = null; }
 function send(data) {
+    if (PK.on) return Promise.resolve(false);   // Student view writes nothing
     return setDoc(doc(db, "rooms", ST.code, "p", ST.uid), Object.assign({ at: Date.now() }, data), { merge: true }).then(() => true).catch((e) => {
         ST.busy = false; ST.sentQ = 0; ST.joining = false;
         ST.err = (e && e.code) === "permission-denied" ? "Live notes aren't taking work right now." : "That didn't send. Check the Wi-Fi and try again.";
@@ -178,7 +183,14 @@ function phase() {
     if (m.fb && m.fb.q !== ST.seenFb) return "fb";
     return "follow";
 }
+/** Dec 15: full screen while the notes are open, unless the teacher turned it off (room fs false). The count goes up with
+    the student's own entry (fs) on its own small save, so a refused save never shows them an error. */
+function gate() {
+    if (PK.on || !ST.room || !ST.code || ST.room.fs === false) { FG.off(); return; }
+    FG.arm({ key: "ln-" + ST.code + "-" + new Date().toDateString().replace(/ /g, ""), ls: PK.ls, save: (v) => (ST.me && v ? setDoc(doc(db, "rooms", ST.code, "p", ST.uid), { fs: v }, { merge: true }).catch(() => {}) : null) });
+}
 function draw(force) {
+    gate();
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
     /* Only what this screen shows. Classmates joining (taken) and the teacher's Next (now) used to rebuild every page: a blink, a jump to the top, and a fresh tool. */
     const nameSt = ph === "name" || ph === "joining";
@@ -412,6 +424,7 @@ function checkView(card, ci) {
     const hb = btn("pbtn ghost lnhelp", "", toggleHelp); hb.id = "helpBtn"; setHelp(hb); top.append(hb);
     // A blank whiteboard (no problem): the pad is theirs to draw on, and sending it is up to them.
     left.append(top, ci.wb ? el("p", "plead lnwbhint", "Your whiteboard. Draw or write on it, then tap Send when your teacher asks.") : mathEl("p", "pq", ci.q));
+    if (!ci.wb && ci.q) left.append(esLine(ci.q, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
     const right = el("div", "pqright");
     const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = ci.wb ? "Answer or note (optional)" : "Your answer"; inp.setAttribute("aria-label", ci.wb ? "Answer or note" : "Your answer"); inp.value = ST.answer;
     inp.oninput = () => { ST.answer = inp.value; };
@@ -474,6 +487,7 @@ function ladView(card, lad, ld) {
         left.append(f);
     }
     left.append(ld.q ? mathEl("p", "pq", ld.q) : el("p", "plead", "Getting your problem…"));
+    if (ld.q) left.append(esLine(ld.q, (t) => mathEl("p", null, t)));
     const right = el("div", "pqright");
     const form = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer");
     inp.value = ST.ladAns || ""; inp.oninput = () => { ST.ladAns = inp.value; };
@@ -514,7 +528,7 @@ function mathKeys(inp) {
 let manip = null, TOOL = null;
 function cssOnce(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l); }
 function loadManip() {
-    if (!manip) { cssOnce("css/manip.css?v=25"); manip = import("./manipPanels.js?v=23").catch((e) => { manip = null; throw e; }); }
+    if (!manip) { cssOnce("css/manip.css?v=34"); manip = import("./manipPanels.js?v=31").catch((e) => { manip = null; throw e; }); }
     return manip;
 }
 /** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */

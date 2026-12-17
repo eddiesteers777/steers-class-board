@@ -19,9 +19,9 @@
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
 ========================================== */
-import * as V from "./vaultCore.js?v=77";
+import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
-import * as F from "./acapFormats.js?v=3";
+import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
@@ -34,6 +34,10 @@ import { makeRoomsRt } from "./roomsRt.js?v=2";
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
+import { answerGroups } from "./pushCore.js?v=20";
+import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
+import * as GF from "./guessFlags.js?v=1";
+import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only, like the flags)   // Dec 14: "Check this kid" flags (teacher screens only)
 const STD_PRE = PACK === "calera" ? "AL " : "";   /* Dec 2: "AL " in front of a standard is only for the Alabama pack; every other teacher sees their own code as it is. */
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -48,7 +52,7 @@ const PAGE = (() => { try { let id = sessionStorage.getItem("anchorboard-live-ho
 const LENGTHS = [[5, "5 minutes"], [8, "8 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"], [0, "Until I end it"]];
 const LEFT_OPEN = 24 * 3600 * 1000;   // a room untouched this long is closed the next time the Remote opens
 const HOST_STALE = 20000;    // another Remote that has not checked in for this long can be taken over
-const JOIN_PATH = "play";
+const JOIN_PATH = "join";   // Dec 12: one student address for every code (play.html sends each code on)
 
 let A = null;                // lent by the board app: { S, header, store, writer, now, redraw, mode, signedIn, rosters }
 let H = null, loaded = false, rev = 0, hosting = false, unsubH = null, unsubP = null, watchingCode = "";
@@ -75,6 +79,11 @@ const lkMe = (p) => { const s = livePf(p); return s ? { xp: s.xp, lv: s.lv, b: s
 const rosterShort = () => V.shortNames((A.rosters()[H.per] || []).filter(Boolean));
 let exPick = null;   // the exit ticket being picked on this Remote: [question numbers], or null when the picker is closed
 let SETS = null, setsWatched = false, note = "", busy = "", tab = "players", dtab = "report", peek = "", endArm = 0, resetArm = 0;
+let pmenu = "", pmSt = "";   // Dec 12: the student whose menu is open on this Remote (waiting room grid, live rows)
+let aq = -1, agOpen = null, apeek = "", rvSeen = -1;   // the Answers tab: the question open (-1: none), the answer group open, the entry whose work shows
+/* Each first try's work picture, on the Remote running the game only (never saved: pictures are big). Key: code|student|question. */
+const WK = new Map(), WK_MAX = 600;
+function keepWork(id, qi, img) { if (!img || !H) return; const k = H.code + "|" + id + "|" + qi; WK.delete(k); WK.set(k, img); while (WK.size > WK_MAX) WK.delete(WK.keys().next().value); }
 let saveTimer = 0, lastSave = 0, panelSig = "", panelAt = 0, padWatch = null, padFor = "", PAD = null;
 const setKey = (per) => "anchorboard-vset:" + per;
 /** The teacher's last pick for a period on this device ("" when none). */
@@ -118,10 +127,10 @@ async function keepMade(id) {
 }
 const recallSet = (per) => { try { return localStorage.getItem(setKey(per)) || ""; } catch (e) { return ""; } };
 const keepSet = (per, id) => { try { if (id) localStorage.setItem(setKey(per), id); } catch (e) { /* private window */ } };
-const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, teams: false, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
+const choice = { set: (() => { try { return new URLSearchParams(location.search).get("vset") || ""; } catch (e) { return ""; } })(), mins: 10, names: "roster", board: true, save: false, live: false, work: true, retry: true, steps: true, slow: true, snd: true, comeback: true, sab: true, dj: true, goal: "auto", prof: true, med: false, teams: false, fs: true, game: (() => { try { return localStorage.getItem("anchorboard-live-game") === "fact" ? "fact" : "vault"; } catch (e) { return "vault"; } })() };
 /* Dec 7 (simulation): the setup switches (Bronze / Silver / Gold, Teams, how students join, and the rest) went back to their
    defaults after a room closed or the page reloaded. They are kept on this device now; the set stays per period (keepSet). */
-const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "teams"];
+const CHOICE_KEY = "anchorboard-vault-setup", CHOICE_KEEP = ["mins", "names", "board", "save", "live", "work", "retry", "steps", "slow", "snd", "comeback", "sab", "dj", "goal", "prof", "med", "teams", "fs"];
 let choiceSaved = "";
 try { const k = JSON.parse(localStorage.getItem(CHOICE_KEY) || "null"); if (k && typeof k === "object") CHOICE_KEEP.forEach((f) => { if (f in k && (typeof k[f] === typeof choice[f] || (f === "goal" && /^(string|number)$/.test(typeof k[f])))) choice[f] = k[f]; }); } catch (e) { /* none saved yet */ }
 function keepChoice() {
@@ -155,6 +164,8 @@ function sceneKey() {
 const onLive = () => A && A.S.screen === "live";
 const isRemote = () => A.mode() === "remote";
 const running = () => H && (H.status === "lobby" || H.status === "play");
+/** Dec 14: a game still going (waiting room, playing, or after Game over an exit ticket or a send-back students are on). */
+const checkInNeeded = () => !!(running() || (H && H.exit && !H.exit.done) || (H && H.redo && !H.redo.done));
 const joinUrl = () => location.host + "/" + JOIN_PATH;
 /** A QR code that opens the student page with this game's code already typed in. */
 function qrSvg(code, url) {
@@ -352,6 +363,11 @@ function teamScores() {
 }
 function moveTeam(id) { const p = P(id); if (!p || !teamsOn() || H.status !== "lobby") return; p.tm = ((+p.tm || 0) + 1) % Math.max(1, Math.min(TEAMS.length, (H.tn || 1) + (Object.keys(H.players).length > 4 * (H.tn || 1) ? 1 : 0))); H.tn = Math.max(H.tn || 1, p.tm + 1); H.tmHand = 1; flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true); }
 function remixTeams() { if (!teamsOn() || H.status !== "lobby") return; H.tmHand = 0; mixTeams(); flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true); }
+/** A player's game record at the start: no coins, no answers, first question. (Also a follow-up round's fresh start.) */
+function blankPlayer() {
+    return { c: 0, r: 0, n: 0, st: 0, best: 0, h: 0, code: "", qn: 0, ord: medOn() ? [] : shuffledOrder(), g: {}, sh: 0, la: null, fb: null, hk: null, hit: null, cr: 0, sa: 0, sk: 0, sc: 0, sn: 0, at: Date.now(),
+        av: 0, pu: "", dbl: 0, blk: 0, ins: 0, box: 0, vs: 0, top: 0, qt: Date.now(), sm: 0, sp: 0, su: 0 };
+}
 function shuffledOrder() { const o = H.qs.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
 function feed(txt, kind, vs) { H.feed = (H.feed || []).concat([Object.assign({ t: Date.now(), txt, k: kind || "" }, vs ? { vs } : {})]).slice(-12); }
 
@@ -378,8 +394,7 @@ function handle(id, d, sends) {
             }
         }
         const kid = pk && PF ? PF[pk] : null, kAv = kid && Number.isInteger(kid.av) && kid.av < PC.avatarsOpen(kid.xp) ? kid.av : -1;
-        p = H.players[id] = { nm, ni, pk, c: 0, r: 0, n: 0, st: 0, best: 0, h: 0, code: "", qn: 0, ord: medOn() ? [] : shuffledOrder(), g: {}, sh: 0, la: null, fb: null, hk: null, hit: null, cr: 0, sa: 0, sk: 0, sc: 0, sn: 0, at: Date.now(),
-            av: kAv >= 0 ? kAv : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0))), pu: "", dbl: 0, blk: 0, ins: 0, box: 0, vs: 0, top: 0, qt: Date.now(), sm: 0, sp: 0, su: 0 };
+        p = H.players[id] = Object.assign({ nm, ni, pk }, blankPlayer(), { av: kAv >= 0 ? kAv : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0))) });
         if (ni >= 0) H.taken = (H.taken || []).concat([ni]);
         if (kid && Number.isInteger(kid.vs) && kid.vs < skOpen(p)) p.vs = kid.vs;   // the vault skin they picked last game
         p.lk = kid && Buddy.validLook(kid.lk) && kid.lk ? Buddy.cleanLook(kid.lk, lkMe(p)) : Buddy.seedLook(nm);   // their character's outfit
@@ -390,6 +405,8 @@ function handle(id, d, sends) {
     if (d.av != null && Number.isInteger(+d.av) && +d.av >= 0 && +d.av < avOpen(p) && +d.av !== p.av) { p.av = +d.av; sends.add("room"); }
     if (typeof d.lk === "string" && Buddy.validLook(d.lk) && d.lk) { const lk = Buddy.cleanLook(d.lk, lkMe(p)); if (lk !== p.lk) { p.lk = lk; sends.add("room"); } }
     if (d.pu != null && H.status === "lobby" && (d.pu === "" || V.starter(d.pu))) p.pu = d.pu;
+    // Dec 15: times this student left full screen (js/fullGate.js). Teacher's panel only.
+    if (typeof d.fs === "string" && d.fs !== p.fs && FSC.parse(d.fs)) { p.fs = d.fs; panelSig = ""; }
     // A vault skin, any time, once the student has held enough coins to unlock it.
     if (d.vs != null && Number.isInteger(+d.vs) && +d.vs >= 0 && +d.vs < skOpen(p) && +d.vs !== (p.vs || 0)) p.vs = +d.vs;
     // A new vault code.
@@ -441,7 +458,7 @@ function handle(id, d, sends) {
                 else p.st = 0;
                 const stepIn = !ok && steps.length > 0, retry = !ok && !stepIn && H.opts.retry !== false;
                 p.la = { qi, q: p.qn, y: typed, ok };
-                tally(p, qi, typed, ok);
+                tally(p, qi, typed, ok, a); keepWork(id, qi, d.img);
                 if (stepIn) {
                     // Step-by-step help: a real first try unlocks step 1. A quick guess unlocks nothing yet.
                     const fast = Date.now() - (+p.qt || 0) < V.STEP_TRY_MS;
@@ -642,6 +659,59 @@ function finishRedo() {
     H.redos = (H.redos || []).filter((x) => x.qi !== rd.qi).concat([{ qi: rd.qi, ok: r.filter((x) => x.ok).length, of: r.length }]);
     H.status = "done"; flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
 }
+/** The answers sent back so far for the question tried again, grouped like live notes (right ones first, then the misses, most common first). */
+function redoGroups() {
+    const rd = H.redo, res = {}; if (!rd) return [];
+    Object.keys(rd.res || {}).forEach((id) => { if (P(id)) res[id] = { y: String(rd.res[id].y || "").trim(), ok: !!rd.res[id].ok }; });
+    const ids = Object.keys(res), right = answerGroups(res, ids.filter((id) => res[id].ok), sameY), miss = answerGroups(res, ids.filter((id) => !res[id].ok), sameY);
+    right.forEach((g) => { g.ok = true; g.byYou = g.ids.some((id) => rd.res[id].ct); }); miss.forEach((g) => { g.ok = false; });
+    return right.concat(miss);
+}
+/** Count one group of missed answers to the question tried again right: each student gets what a right try earns
+    (the +REDO_COINS), and anyone who sends the same answer later in this try gets it right on their own. Scores only go up. */
+function countRedo(gy) {
+    const rd = H && H.redo; if (!rd || rd.done || !gy) return;
+    const q = H.qs[rd.qi], g = redoGroups().find((x) => !x.ok && !x.blank && x.y === gy); if (!q || !g) return;
+    const sends = new Set(["room"]);
+    g.ids.forEach((id) => {
+        const r = rd.res[id], p = P(id); if (!r || r.ok || !p) return;
+        r.ok = 1; r.ct = 1; p.c += REDO_COINS;
+        if (p.fb && p.fb.redo && p.fb.q === redoN()) p.fb = Object.assign({}, p.fb, { ok: true, a: "", plus: REDO_COINS, fixed: 1 });
+        sends.add(id);
+    });
+    if (!q.al.includes(gy)) q.al = q.al.concat([gy]).slice(-6);
+    flush(sends); saveSoon(true); panelSig = ""; drawLivePanel(true);
+}
+let rdOpen = null, rdSeen = 0;   // the answer group opened on the Trying it again panel, and which send-back it was for
+/** The Trying it again panel's answers: one row per answer, tap a row for who sent it and Count it right. */
+function redoAnswers() {
+    const rd = H.redo, gs = redoGroups(), wrap = el("div", "vrqbody vrredoans");
+    if (rdSeen !== rd.k) { rdSeen = rd.k; rdOpen = null; }
+    if (!gs.length) { wrap.append(el("p", "gpnote", "Answers show here as they come in.")); return wrap; }
+    const max = Math.max(1, ...gs.map((g) => g.n)), box = el("div", "lngroups");
+    gs.forEach((g) => {
+        const gk = (g.ok ? "r:" : "m:") + (g.blank ? "" : g.y), isOpen = rdOpen === gk, st = g.ok ? "ok" : "no";
+        const b = btn("lngrp " + st + (isOpen ? " on" : ""), null, () => { rdOpen = isOpen ? null : gk; panelSig = ""; drawLivePanel(true); });
+        b.setAttribute("aria-expanded", String(isOpen));
+        const label = el("span", "lngy"); if (g.blank) label.append("No answer"); else label.append(V.mathText(g.y)); if (g.byYou) label.append(el("small", "vrbyyou", " counted by you"));
+        const bar = el("span", "lngbar"), fill = el("i"); fill.style.width = Math.round(g.n / max * 100) + "%"; bar.append(fill);
+        b.append(el("span", "lngmk", g.ok ? "✓" : "✗"), label, bar, el("b", "lngn", String(g.n)));
+        b.setAttribute("aria-label", (g.blank ? "No answer" : g.y) + ": " + g.n + (g.n === 1 ? " answer" : " answers") + (g.ok ? ", right" : ", missed"));
+        box.append(b);
+        if (!isOpen) return;
+        const more = el("div", "lngmore"), names = el("div", "lnnames");
+        g.ids.forEach((id) => { const x = P(id); if (x) names.append(el("span", "lnname", x.nm)); });
+        more.append(names);
+        if (!g.ok && !g.blank) {
+            const r = el("div", "gpbtns");
+            r.append(btn("gpok vrcount", "Count it right" + (g.n > 1 ? " for all " + g.n : ""), () => countRedo(g.y)));
+            more.append(r, el("small", "vrsub", "+" + REDO_COINS + " coins each. Anyone who sends " + g.y + " later in this try gets it right too."));
+        }
+        box.append(more);
+    });
+    wrap.append(box);
+    return wrap;
+}
 const redoCount = () => { const r = Object.values((H.redo && H.redo.res) || {}); return { of: r.length, ok: r.filter((x) => x.ok).length, n: Object.keys(H.players).length }; };
 
 /* ---------- pause: freeze the clock and every screen so the teacher can teach ---------- */
@@ -660,6 +730,16 @@ function setPause(on) {
         });
         feed("Back to the game!", "start");
     }
+    flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
+}
+
+/* ---------- more time (Eddie, Dec 14: "a way to add time to an active game") ---------- */
+const ADD_MINS = [1, 3, 5];
+function addTime(mins) {
+    if (!H || H.status !== "play" || !H.ends) return;
+    claim();
+    H.ends = +H.ends + mins * 60000; endArm = 0;
+    feed("+" + mins + (mins === 1 ? " minute" : " minutes") + " on the clock!", "start");
     flush(everyone()); saveSoon(true); panelSig = ""; drawLivePanel(true);
 }
 
@@ -752,6 +832,7 @@ function exitPick() {
 }
 function startExit(picked) {
     if (!H || H.status !== "done") return;
+    fuPick = null;
     claim();
     const list = (picked && picked.length ? picked : exitPick()).filter((x) => (typeof x === "string" ? bankQ(x) : H.qs[x])).slice(0, EXIT_MAX);
     const qis = list.map((x) => (typeof x === "string" ? -1 : x));   // -1: a fresh question from the standards bank (not in the game)
@@ -811,6 +892,106 @@ function exitPicker(p) {
     go.disabled = !pick.length;
     p.append(go, btn("btn ghost", "Cancel", () => set(null)));
 }
+/* ---------- follow-up game (Eddie, Dec 14): a new round in the same room, built from this game's weak spots ----------
+   Same code and the same kids: nobody joins again, and their name, character, team and vault code carry over. Coins,
+   hacks and answers start over. The questions: the ones nobody got right, the ones missed most, and the ones with the
+   fewest tries (nobody tried them, or far fewer than the rest). The teacher can take any off or add any back. */
+const FU_MIN = 3, FU_MAX = 20, FU_MISS = 0.75;
+const FU_KINDS = [["none", "Nobody got right"], ["miss", "Missed most"], ["few", "Fewest tries"]];
+let fuPick = null, fuMins = 0;
+/** Each question's kind for the follow-up ("" when the class did fine on it), in the order to take them. */
+function fuKinds() {
+    const st = (qi) => (H.qst || [])[qi] || { n: 0, ok: 0 }, inSet = H.qset || H.qs.length;
+    const qis = H.qs.map((_, qi) => qi).filter((qi) => qi < inSet || st(qi).n);   // Bronze / Silver / Gold extras only if someone got one
+    const tried = qis.map((qi) => st(qi).n).filter((n) => n), avg = tried.length ? tried.reduce((a, b) => a + b, 0) / tried.length : 0;
+    const out = { none: [], miss: [], few: [], rest: [] };
+    qis.forEach((qi) => {
+        const t = st(qi);
+        if (t.n && !t.ok) out.none.push(qi);
+        else if (t.n && t.ok / t.n < FU_MISS) out.miss.push(qi);
+        else if (!t.n || t.n <= avg / 2) out.few.push(qi);
+        else out.rest.push(qi);
+    });
+    const rate = (qi) => { const t = st(qi); return t.n ? t.ok / t.n : 1; };
+    out.none.sort((a, b) => st(b).n - st(a).n || a - b);
+    out.miss.sort((a, b) => rate(a) - rate(b) || st(b).n - st(a).n || a - b);
+    out.few.sort((a, b) => st(a).n - st(b).n || rate(a) - rate(b) || a - b);
+    out.rest.sort((a, b) => rate(a) - rate(b) || st(a).n - st(b).n || a - b);
+    return out;
+}
+const fuKindOf = (k, qi) => (k.none.includes(qi) ? "none" : k.miss.includes(qi) ? "miss" : k.few.includes(qi) ? "few" : "");
+/** The automatic pick: every question nobody got right, then the most missed, then the fewest tries, up to FU_MAX.
+    Fewer than FU_MIN: filled with the ones the class did worst on. */
+function fuAuto() {
+    const k = fuKinds(), list = k.none.concat(k.miss, k.few).slice(0, FU_MAX);
+    k.rest.forEach((qi) => { if (list.length < FU_MIN) list.push(qi); });
+    return list;
+}
+function fuPicker(p) {
+    const k = fuKinds(), pick = fuPick, st = (qi) => (H.qst || [])[qi] || { n: 0, ok: 0 };
+    const set = (list) => { fuPick = list; panelSig = ""; drawLivePanel(true); };
+    p.append(hd("Follow-up game"));
+    p.append(el("p", "gpnote", "Same room and the same kids. Nobody joins again. Coins and hacks start over, and only these questions come up."));
+    const chips = el("div", "gpbtns vrexpbar vrfuchips");
+    FU_KINDS.forEach(([kk, label]) => {
+        const all = k[kk], on = all.length && all.every((qi) => pick.includes(qi));
+        const b = btn("vpchip vrfuchip" + (on ? " on" : ""), label + " · " + all.length, () => set(on ? pick.filter((qi) => !all.includes(qi)) : pick.concat(all.filter((qi) => !pick.includes(qi))).slice(0, FU_MAX)));
+        b.disabled = !all.length; b.setAttribute("aria-pressed", String(!!on)); b.title = on ? "Take these off" : "Add all of these"; chips.append(b);
+    });
+    p.append(chips);
+    const top = el("div", "gpbtns vrexpbar");
+    top.append(btn("btn ghost", "Pick for me", () => set(fuAuto())), btn("btn ghost", "Clear", () => set([])));
+    p.append(top);
+    const groups = FU_KINDS.map(([kk, label]) => [kk, label, k[kk]]).concat([["rest", "The class did well on these", k.rest]]);
+    groups.forEach(([kk, label, list]) => {
+        if (!list.length) return;
+        const chosen = list.filter((qi) => pick.includes(qi)).length;
+        const g = el("details", "vrexpg vrfug " + kk); g.dataset.id = "fu:" + kk; if (kk !== "rest" || chosen) g.open = true;
+        const sm = el("summary"); sm.append(el("b", null, label), el("small", null, list.length + (list.length === 1 ? " question" : " questions") + (chosen ? " · " + chosen + " picked" : "")));
+        g.append(sm);
+        list.forEach((qi) => {
+            const t = st(qi), on = pick.includes(qi), full = !on && pick.length >= FU_MAX;
+            const b = btn("vrexpq" + (on ? " on" : "") + (!t.n ? " new" : ""), null, () => set(on ? pick.filter((x) => x !== qi) : pick.concat([qi])));
+            b.dataset.id = "fq" + qi; b.disabled = full; b.setAttribute("aria-pressed", String(on));
+            b.append(el("i", "vrexpbox", on ? "✓" : ""), mathEl("span", "vrexpt", H.qs[qi].q), el("small", null, (t.n ? t.ok + " of " + t.n + " right" : "Nobody tried it") + (H.qs[qi].c ? " · " + H.qs[qi].c : "")));
+            g.append(b);
+        });
+        p.append(g);
+    });
+    // Length: the clock for the follow-up round
+    const lens = el("div", "gpbtns vrexpbar vrfulen"); lens.append(el("small", "vrlab", "Clock"));
+    const lenList = [3, 5, 8, 10]; if (fuMins && !lenList.includes(fuMins)) lenList.push(fuMins);
+    lenList.sort((a, b) => a - b).map((m) => [m, m + " min"]).concat([[0, "No clock"]]).forEach(([m, label]) => { const b = btn("vpchip" + (fuMins === m ? " on" : ""), label, () => { fuMins = m; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(fuMins === m)); lens.append(b); });
+    p.append(lens);
+    if (!H.saved && H.opts.save) p.append(el("p", "gpnote", "This game isn't saved to Class Data yet. It saves first, then the follow-up starts."));
+    else if (!H.saved) p.append(el("p", "gpnote", "This game's report goes away when the follow-up starts (Class Data saving is off)."));
+    const n = pick.length, go = btn("btn go vrbig", busy === "follow" ? "Starting…" : n >= FU_MIN ? "Start the follow-up (" + n + " questions)" : "Pick at least " + FU_MIN + " questions", () => startFollowUp(pick, fuMins));
+    go.disabled = n < FU_MIN || !!busy;
+    p.append(go, btn("btn ghost", "Cancel", () => set(null)));
+}
+async function startFollowUp(list, mins) {
+    if (!H || H.status !== "done" || busy) return;
+    const pick = [...new Set(list)].filter((qi) => H.qs[qi]).slice(0, FU_MAX); if (pick.length < FU_MIN) return;
+    claim(); busy = "follow"; panelSig = ""; drawLivePanel(true);
+    try {
+        if (!H.saved && H.opts.save) await saveResults();
+        busy = "follow";
+        if (H.saved) await saveProgress();   // send-backs and exit tickets after the game go on its effort record first
+        const qs = pick.map((qi) => Object.assign({}, H.qs[qi]));
+        if (H.opts.med) await medPools(qs);   // Bronze / Silver / Gold: fill the levels from the bank, as Open the room does
+        const keep = ["nm", "ni", "pk", "av", "lk", "vs", "top", "tm", "code", "sc", "sa", "sk", "sn", "plk", "gr", "bsp", "bkr", "at"];
+        const base = String(H.title || "Review").replace(/^Follow-up( \d+)?: /, ""), round = (+H.fu || 0) + 1;
+        Object.assign(H, { status: "lobby", title: "Follow-up" + (round > 1 ? " " + round : "") + ": " + base, fu: round, qs, qset: pick.length, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })),
+            opts: Object.assign({}, H.opts, { mins }), paused: 0, exit: null, redo: null, redos: [], rdl: [], review: null, rvl: null, show: null, ends: 0, t0: 0, bonus: 0, lock: 0,
+            tr: 0, goalHit: 0, dj: null, feed: [], heat: { on: false, names: !!(H.heat && H.heat.names) }, rid: "", saved: false, pfSaved: false, pfBusy: false });
+        Object.keys(H.players).forEach((id) => { const o = H.players[id], np = blankPlayer(); keep.forEach((x) => { if (o[x] !== undefined) np[x] = o[x]; }); H.players[id] = np; });
+        WK.clear(); exPick = null; fuPick = null; dtab = "report"; tab = "players"; peek = ""; endArm = 0;
+        feed("Follow-up round: " + qs.length + " questions", "start");
+        flush(everyone()); saveSoon(true);
+    } catch (e) { note = "Could not start the follow-up (" + ((e && e.code) || (e && e.message) || "connection") + ")."; }
+    busy = ""; panelSig = ""; rev++; A.redraw(); drawLivePanel(true);
+}
+
 /* Phase 2 (Dec 1): fresh questions from the standards bank (data/stdbank), for a standard the game didn't cover or
    questions the class hasn't seen. Picked as "b:<bank id>". The bank's text is turned into a game question the way the
    Question Maker does it (js/maker.js fromBank). */
@@ -1040,7 +1221,7 @@ function startBonus() { if (!H || H.status !== "play" || bonusOn()) return; H.bo
 
 /* ---------- the after-game report: kept in the teacher's private game doc only ---------- */
 /** Count one answer: how many tried each question, how many got it, which wrong answers came up, and each student's own list. */
-function tally(p, qi, typed, ok) {
+function tally(p, qi, typed, ok, a) {
     if (!Array.isArray(H.qst) || H.qst.length !== H.qs.length) H.qst = H.qs.map(() => ({ n: 0, ok: 0, w: [] }));
     const st = H.qst[qi]; if (!st) return;
     st.n++;
@@ -1051,14 +1232,25 @@ function tally(p, qi, typed, ok) {
         if (w) w.n++; else if (st.w.length < 12) st.w.push({ y, n: 1 });
     }
     const t = Math.max(0, Math.min(900, Math.round((Date.now() - (+p.qt || Date.now())) / 1000)));   // seconds on this question before the first try
-    p.lg = (p.lg || []).concat([ok ? { i: qi, ok: 1, t } : { i: qi, ok: 0, y: String(typed || "").trim().slice(0, 40), t }]).slice(-80);
+    // Dec 14 ("Check this kid" flags, js/guessFlags.js): what the student's page sent with the answer: w, their pad as
+    // "marks.scribbles.strokes", and sv, seconds the question was on their screen. tr, kept when sv is missing (an older
+    // page): seconds from when they could answer (after a slow-down wait). None of these changes a score.
+    const now = Date.now(), from = Math.max(+p.qt || now, Math.min(+p.cd || 0, now)), tr = Math.max(0, Math.min(900, Math.round((now - from) / 1000)));
+    const w = a && a.w, sv = a && Number.isFinite(+a.sv) && a.sv !== "" && a.sv != null ? Math.max(0, Math.min(900, Math.round(+a.sv))) : null;
+    const wk = Object.assign(typeof w === "string" && GF.inkRead(w) ? { w } : {}, sv != null ? { sv } : {});
+    p.lg = (p.lg || []).concat([Object.assign({ i: qi, ok: ok ? 1 : 0, y: String(typed || "").trim().slice(0, 40), t, tr }, wk)]).slice(-80);   // Dec 10: right answers keep what was typed too, for the Answers tab
 }
 /** Undo the miss when the teacher counts a wrong answer as right. */
-function untally(p, qi, typed) {
+function untally(qi, typed) {
     const st = H.qst && H.qst[qi]; if (st) { st.ok++; const k = String(typed || "").trim().toLowerCase().replace(/\s+/g, ""); const w = st.w.find((x) => x.y.toLowerCase().replace(/\s+/g, "") === k); if (w) { w.n--; if (w.n <= 0) st.w = st.w.filter((x) => x !== w); } }
-    const last = (p.lg || []).slice().reverse().find((x) => x.i === qi && !x.ok); if (last) last.ok = 1;
 }
 const pctOf = (ok, of) => (of ? Math.round(100 * ok / of) : 0);
+/** The order to go over the missed questions on the board. Kept from when the review started, so counting an answer right
+    never reshuffles it or drops the question on the board out of it (Dec 10). */
+function reviewList() {
+    const keep = Array.isArray(H.rvl) ? H.rvl.filter((qi) => H.qs[qi]) : [];
+    return keep.length ? keep : missedList().map((x) => x.qi);
+}
 /** The questions students missed, worst first: [{ qi, q, n, ok, w (wrong answers, most common first) }]. */
 function missedList() {
     return (H.qst || []).map((st, qi) => ({ qi, q: H.qs[qi], n: st.n, ok: st.ok, w: st.w.slice().sort((a, b) => b.n - a.n) }))
@@ -1075,6 +1267,8 @@ function byCategory(p) {
 /** Put one question on the board to go over (null: back to the final scores). Saved straight away, even after the game. */
 function review(qi, ans) {
     claim();
+    if (qi == null) H.rvl = null; else if (!H.review || !Array.isArray(H.rvl)) H.rvl = missedList().map((x) => x.qi);
+    if (qi != null && !H.rvl.includes(qi)) H.rvl.push(qi);
     H.review = qi == null ? null : { qi, ans: !!ans }; H.rv = (+H.rv || 0) + 1; if (qi != null && H.heat) H.heat.on = false; rev++; panelSig = "";
     if (hosting) lastSave = Date.now();
     A.store().save("games/room", clean(H)).catch((e) => { note = "Could not update the board (" + ((e && e.code) || "connection") + ")."; });
@@ -1119,7 +1313,7 @@ function flush(sends) {
 const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"); return s; };
 function roomDoc() {
     return { owner: A.store().rooms.uid(), status: H.status, title: H.title, per: H.per || "", mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        live: !!H.opts.live, work: H.opts.work !== false, ends: H.ends || 0, bonus: +H.bonus || 0, lock: +H.lock || 0, sab: H.opts.sab !== false, paused: +H.paused || 0, snd: H.opts.snd !== false, call: H.status === "play" && H.show ? H.show.id : "",
+        live: !!H.opts.live, work: H.opts.work !== false, ends: H.ends || 0, bonus: +H.bonus || 0, lock: +H.lock || 0, sab: H.opts.sab !== false, fs: H.opts.fs !== false, paused: +H.paused || 0, snd: H.opts.snd !== false, call: H.status === "play" && H.show ? H.show.id : "",
         rw: H.status === "play" && H.redo && !H.redo.done && redoWork && redoWork.k === H.redo.k ? { k: redoWork.k, img: redoWork.img, w: redoWork.w, h: redoWork.h, fw: redoWork.fw } : null, at: Date.now() };
 }
 
@@ -1144,7 +1338,7 @@ async function openRoom() {
         if (!code) throw new Error("Could not find a free game code. Try again.");
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         H = { v: 1, code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, qset: inSet, mode: choice.names, names, taken: [],
-            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: !!choice.med, teams: !!choice.teams }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
+            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: choice.prof, med: !!choice.med, teams: !!choice.teams, fs: choice.fs !== false }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now(), be };
         await RM().save("rooms/" + code, roomDoc());
         if (H.opts.prof !== false) { try { PF = await loadKids(A.store().rooms, H.per); } catch (e) { PF = {}; } pfFor = code; }
@@ -1273,14 +1467,66 @@ function removePlayer(id) {
     RM().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }]).catch(() => {});
     changed(true);
 }
-function acceptAnswer(id) {
-    const p = P(id); if (!p || !p.la || p.la.ok) return;
-    const q = H.qs[p.la.qi]; if (q && p.la.y && !q.al.includes(p.la.y)) q.al = q.al.concat([p.la.y]).slice(-6);
-    untally(p, p.la.qi, p.la.y);
-    p.la.ok = true; p.r++; p.st = 1; classRight(); p.c += V.coinsFor(1); p.h = Math.min(V.MAX_HACKS, p.h + 1);
-    if (p.fb && p.fb.q === p.la.q) p.fb = Object.assign({}, p.fb, { ok: true, a: "", plus: V.coinsFor(1), fixed: 1, retry: 0, step: 0, hint: "" });
-    if (p.rt === p.qn && p.la.q === p.qn) { p.rt = -1; nextQ(p); }   // counted while they were on their second try: move them on
-    flush(new Set([id]));
+/* ---------- Answers: every first try to a question, grouped, and a close one counted right (Dec 10, Eddie: "see all the
+   submissions and mark them right if they are close, just like the live notes"). Same look and wording as live notes'
+   answer groups (js/liveNotes.js groupsBox, js/pushCore.js answerGroups). Scores only go up: there is no "mark wrong". */
+/** Every first try at question qi, newest log first: { k: "student#index", id, x (the log entry), y, ok }. */
+function answerEntries(qi) {
+    const out = [];
+    Object.keys(H.players).forEach((id) => (H.players[id].lg || []).forEach((x, i) => { if (x.i === qi) out.push({ k: id + "#" + i, id, x, y: String(x.y || "").trim(), ok: !!x.ok }); }));
+    return out;
+}
+const sameY = (a, b) => V.sameAnswer(a, b) || V.sameAnswer(b, a);
+/** The answer groups for one question: right ones first (by what was typed), then the misses, most common first. */
+function answerGroupsFor(qi) {
+    const es = answerEntries(qi), res = {}; es.forEach((e) => { res[e.k] = { y: e.y, ok: e.ok }; });
+    const right = answerGroups(res, es.filter((e) => e.ok).map((e) => e.k), sameY), miss = answerGroups(res, es.filter((e) => !e.ok).map((e) => e.k), sameY);
+    right.forEach((g) => { g.ok = true; }); miss.forEach((g) => { g.ok = false; });
+    return { es, gs: right.concat(miss) };
+}
+/** The questions with at least one answer, the ones with the most misses first: [{ qi, n, ok, miss }]. */
+function answeredQs() {
+    const m = new Map();
+    Object.values(H.players).forEach((p) => (p.lg || []).forEach((x) => { if (!H.qs[x.i]) return; const r = m.get(x.i) || { qi: x.i, n: 0, ok: 0 }; r.n++; if (x.ok) r.ok++; m.set(x.i, r); }));
+    return [...m.values()].map((r) => Object.assign(r, { miss: r.n - r.ok })).sort((a, b) => b.miss - a.miss || a.qi - b.qi);
+}
+/**
+ * Count one group of missed first tries right. What each student gets is what a right first try earns, minus the extras
+ * that depend on the moment (streak, bonus round, double, comeback, tax, mystery box): +1 right (their percent goes up),
+ * the base coins (plus the Silver / Gold extra), and, while the game runs, one hack. A miss they already fixed on the
+ * second try got half coins then, so it gets the other half now. The typed answer is added to the question's key, so the
+ * same answer from anyone later counts right on its own. Saved results are saved again.
+ */
+function countGroup(qi, gy) {
+    const q = H.qs[qi]; if (!q || !gy) return;
+    const g = answerGroupsFor(qi).gs.find((x) => !x.ok && !x.blank && x.y === gy); if (!g) return;
+    const play = H.status === "play", sends = new Set(["room"]), full = V.coinsFor(1) + medPlus(q), es = answerEntries(qi);
+    g.ids.forEach((k) => {
+        const e = es.find((x) => x.k === k); if (!e || e.x.ok) return;
+        const p = P(e.id), fixed = !!e.x.fx;
+        e.x.ok = 1; e.x.ct = 1; untally(qi, e.y);
+        p.r++; p.c += fixed ? full - Math.round(full / 2) : full;
+        if (play) { p.h = Math.min(V.MAX_HACKS, p.h + 1); if (!fixed) classRight(); }
+        // Their latest answer: the row on Players shows it right, and a student still on that question moves on.
+        if (p.la && p.la.qi === qi && !p.la.ok && sameY(String(p.la.y || ""), gy)) {
+            p.la.ok = true; if (play && !p.st) p.st = 1;
+            if (p.fb && p.fb.q === p.la.q) p.fb = Object.assign({}, p.fb, { ok: true, a: "", plus: full, fixed: 1, retry: 0, step: 0, hint: "" });
+            if (play && p.rt === p.qn && p.la.q === p.qn) { p.rt = -1; nextQ(p); }
+        }
+        sends.add(e.id);
+    });
+    if (!q.al.includes(gy)) q.al = q.al.concat([gy]).slice(-6);
+    flush(sends); saveSoon(true);
+    if (H.saved && !busy) { H.saved = false; saveResults(); }   // Class Data and Student Progress get the new score
+    panelSig = ""; drawLivePanel(true);
+}
+/** Open the Answers tab on one question (and one student's answer group), from a Players row. */
+function openAnswers(qi, id) {
+    aq = qi; agOpen = null; apeek = "";
+    const { es, gs } = answerGroupsFor(qi), mine = es.filter((e) => e.id === id).pop();
+    if (mine) { const g = gs.find((x) => x.ids.includes(mine.k)); if (g) agOpen = (g.ok ? "r:" : "m:") + (g.blank ? "" : g.y); apeek = mine.k; }
+    if (H.status === "play") tab = "answers"; else dtab = "answers";
+    panelSig = ""; drawLivePanel(true);
 }
 function setLive(on) { H.opts.live = on; flush(new Set(["room"])); saveSoon(true); }
 function showWork(id, withName) {
@@ -1304,7 +1550,6 @@ function boardSwitch(p) {
     row.append(seg);
     if (now === "work") row.append(el("small", "vrsub", "Showing " + (H.show.nm ? P(H.show.id).nm + "'s" : "a student's") + " work. Pick another in the Work tab."));
     else if (now === "heat") row.append(btn("btn ghost", H.heat.names ? "Heat map shows names (tap for anonymous)" : "Heat map is anonymous (tap to show names)", () => setHeat(true, !H.heat.names)));
-    else if (H.status === "play") row.append(el("small", "vrsub", "To show work, open the Work tab and tap a student."));
     p.append(row);
 }
 
@@ -1319,20 +1564,26 @@ let weeksSeen = "";
 export function tickLive() {
     // Nov 30: the private weeks (this week's file) can arrive after the set list was drawn; redraw it once they do.
     if (A && !H && SETS && isRemote() && onLive()) { const k = ((A.weeks && A.weeks()) || []).length + A.S.week; if (k !== weeksSeen) { weeksSeen = k; panelSig = ""; drawLivePanel(true); } }
+    // Dec 12: with no room (set up, or Fact Blitz on the board) nothing else redraws the panel each second, so a redraw skipped
+    // while the panel scrolled (the page settling after Open it) was never caught up and "Close the check" didn't show.
+    if (A && !H && isRemote() && onLive() && Date.now() - panelAt > 1000) drawLivePanel(true);
     if (!A || !H) return;
     // A banner that times out (a climb arrow, "takes the lead") changes the scene with no new answer: catch it up.
     if (onLive() && !stageT && H.status === "play" && sceneKey() !== stageK) A.redraw();
     const c = document.getElementById("liveClock"), pc = document.getElementById("livePClock");
     const left = clockLeft(), txt = clockText();
     if (c) { c.textContent = txt.replace("Paused · ", ""); c.classList.toggle("hot", left >= 0 && left < 30000 && !H.paused); c.classList.toggle("paused", !!H.paused); }
-    if (pc) pc.textContent = txt;
+    if (pc) { pc.textContent = txt; pc.classList.toggle("long", txt.length > 5); }
     const bl = H.bonus ? Math.max(0, +H.bonus - Date.now()) : 0, bb = document.getElementById("liveBonusBtn"), bs = document.getElementById("liveBonus");
-    if (bb) { const l = bb.querySelector(".vrtl"), sub = bb.querySelector(".vrts"); if (l) l.textContent = bl ? "Bonus on" : "Bonus round"; if (sub) sub.textContent = bl ? Math.ceil(bl / 1000) + " s left" : "2× coins · 60 s"; bb.disabled = !!bl; bb.classList.toggle("on", !!bl); }
+    if (bb) { const l = bb.querySelector(".vrtl"); if (l) l.textContent = bl ? "Bonus · " + Math.ceil(bl / 1000) + " s" : "Bonus round"; bb.disabled = !!bl; bb.classList.toggle("on", !!bl); }
     if (bs) { bs.hidden = !bl; const t = bs.querySelector("b"); if (t) t.textContent = Math.ceil(bl / 1000) + " s"; }
     const crk = document.getElementById("liveCrack"); if (crk && Date.now() > +crk.dataset.until) crk.remove();
     if (hosting && H.status === "play" && H.ends && !H.paused && !(H.exit && !H.exit.done) && !(H.redo && !H.redo.done) && Date.now() >= H.ends) endGame();
     if (hosting && H.status === "play") stuckSteps();
-    if (hosting && Date.now() - lastSave > 8000) saveSoon(true);   // check in, so another screen knows this one is running the game   // check in, so another Remote knows this one is running the game
+    // Check in, so another screen knows this one is running the game. Dec 14 (Eddie: the free database's 20,000 saves a day
+    // ran out by noon): only while there is a game to run (waiting room, playing, an exit ticket or a send-back going).
+    // After Game over it saved the whole game every 8 seconds until Close the room, about 450 saves an hour for nothing.
+    if (hosting && Date.now() - lastSave > 8000 && checkInNeeded()) saveSoon(true);
     if (endArm && Date.now() - endArm > 4000) { endArm = 0; panelSig = ""; }
     if (resetArm && Date.now() - resetArm > 4000) { resetArm = 0; panelSig = ""; }
     const ll = H.lock ? Math.max(0, +H.lock - Date.now()) : 0, lb = document.getElementById("liveLockBtn"), ls = document.getElementById("liveLock");
@@ -1366,8 +1617,8 @@ export function liveSound() {
 export function liveReview() {
     if (!H || !(H.status === "done" || (H.redo && !H.redo.done)) || !H.review || !H.qs || !H.qs[H.review.qi]) return null;
     if (H.status === "play" && H.show && P(H.show.id)) return null;   // a student is called up: their screen has the board
-    const list = missedList(), at = list.findIndex((x) => x.qi === H.review.qi);
-    return { key: "vr" + String(H.rid || H.code || "").replace(/\W/g, "") + "q" + H.review.qi, qi: H.review.qi, at, count: list.length, list: list.map((x) => x.qi), title: H.title || "Student Game", ans: !!H.review.ans };
+    const list = reviewList(), at = list.indexOf(H.review.qi);
+    return { key: "vr" + String(H.rid || H.code || "").replace(/\W/g, "") + "q" + H.review.qi, qi: H.review.qi, at, count: list.length, list, title: H.title || "Student Game", ans: !!H.review.ans };
 }
 /** Go to a missed question (null: back to the final scores), or show or hide its answer. Works from the board or the Remote. */
 export function goReview(qi, ans) { ask("review", qi, ans); }
@@ -1552,6 +1803,28 @@ function nowPlaying() {
     else if (H.opts.dj !== false && !H.opts.djlock) t.append(el("small", null, "Earn a DJ Ticket to pick the song"));
     w.append(t); return w;
 }
+/** The lobby on the board: stack the two sides on a tall (phone) stage, then make every joined name fit (Dec 10).
+    Names shrink step by step down to about half size. Past that, the newest names stay and "+N more" stands for
+    the earliest ones, so a name is never cut in half. Runs again when the board changes size. */
+function fitLobby(join, chips) {
+    let busy = false;
+    const go = () => {
+        if (!chips.isConnected) { if (ro) ro.disconnect(); return; }
+        if (busy) return; busy = true;
+        join.classList.toggle("vrstack", join.clientWidth < join.clientHeight * 1.15);
+        const all = [...chips.querySelectorAll(".vrchip:not(.vrmore)")], over = () => chips.scrollHeight > chips.clientHeight + 1 || (all.length > 0 && all[all.length - 1].getBoundingClientRect().bottom > chips.getBoundingClientRect().bottom - 2);
+        chips.querySelectorAll(".vrmore").forEach((m) => m.remove()); all.forEach((c) => { c.hidden = false; });
+        let lo = 0.5, hi = join.classList.contains("vrstack") ? 1.5 : 1.15, f = hi; chips.style.fontSize = f + "em";
+        if (over()) { for (let i = 0; i < 7; i++) { f = (lo + hi) / 2; chips.style.fontSize = f + "em"; if (over()) hi = f; else lo = f; } f = lo; chips.style.fontSize = f + "em"; }
+        if (over() && all.length > 1) {
+            const more = el("span", "vrchip vrmore"); chips.prepend(more);
+            for (let n = 1; n < all.length; n++) { all[n - 1].hidden = true; more.textContent = "+" + n + " more"; if (!over()) break; }
+        }
+        busy = false;
+    };
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => requestAnimationFrame(go)) : null;
+    if (ro) ro.observe(chips); else requestAnimationFrame(go);
+}
 export function drawLiveStage(st) {
     const per = A.S.period + " period";
     if (!loaded) { st.append(A.header("Student Game", per), el("div", "gbody")); return; }
@@ -1564,13 +1837,20 @@ export function drawLiveStage(st) {
     st.append(A.header("Vault Raid", H.title));
     const body = el("div", "gbody vr");
     if (H.status === "lobby") {
-        const join = el("div", "vrjoin"), how = el("div", "vrhow");
+        // Dec 10 (Eddie's board photo: the third row of names was cut in half and the rest never showed): how to join
+        // (link, code, QR, the rules) all sits on the left, so the right side is only the names, and they shrink to fit.
+        const join = el("div", "vrjoin vrlobby"), how = el("div", "vrhow");
         how.append(el("p", "vrlab", "Go to"), el("p", "vrurl", joinUrl()), el("p", "vrlab", "Game code"), el("p", "vrcode", H.code.slice(0, 3) + " " + H.code.slice(3)));
+        const qr = el("div", "vrqr"), scan = el("div", "vrscan"); qr.append(qrSvg(H.code), el("p", null, "Scan to join"));
+        scan.append(qr, el("p", "vrrule", "Pick your name, then set a secret vault code: 3 different digits, 1 to 9. Right answers earn coins and hacks. Use a hack to guess a classmate's code and take a share of their coins."));
+        how.append(scan);
         const who = el("div", "vrwho"), names = Object.values(H.players);
-        const qr = el("div", "vrqr"), head = el("div", "vrwhohead"); qr.append(qrSvg(H.code), el("p", null, "Scan to join"));
-        head.append(qr, el("p", "vrcount", names.length + (names.length === 1 ? " player is in" : " players are in"))); who.append(head);
-        if (H.opts.board) { const chips = el("div", "vrchips"); names.slice(-40).forEach((p) => chips.append(el("span", "vrchip", V.avatar(p.av)[0] + " " + p.nm))); who.append(chips); }
-        who.append(el("p", "vrrule", "Pick your name, then set a secret vault code: 3 different digits, 1 to 9. Right answers earn coins and hacks. Use a hack to guess a classmate's code and take a share of their coins."));
+        who.append(el("p", "vrcount", names.length + (names.length === 1 ? " player is in" : " players are in")));
+        if (H.opts.board) {
+            const chips = el("div", "vrchips"); names.forEach((p) => chips.append(el("span", "vrchip", V.avatar(p.av)[0] + " " + p.nm)));
+            if (!names.length) chips.append(el("p", "vrwait", "Names show here as students join."));
+            who.append(chips); fitLobby(join, chips);
+        }
         join.append(how, who); body.append(join);
     } else if (H.status === "play" && H.exit && !H.exit.done) {
         const rows = exitRows(), fin = rows.filter((r) => r.n >= r.of).length, card = el("div", "vrexit");
@@ -1608,7 +1888,7 @@ export function drawLiveStage(st) {
             body.append(o);
         }
     } else if (H.review && H.qs[H.review.qi]) {
-        const qi = H.review.qi, q = H.qs[qi], st = (H.qst || [])[qi] || { n: 0, ok: 0, w: [] }, list = missedList(), at = list.findIndex((x) => x.qi === qi);
+        const qi = H.review.qi, q = H.qs[qi], st = (H.qst || [])[qi] || { n: 0, ok: 0, w: [] }, list = reviewList(), at = list.indexOf(qi);
         const card = el("div", "vrrev"), top = el("div", "vrrevtop");
         top.append(el("span", "gchip", "Let's go over it" + (at >= 0 ? " · " + (at + 1) + " of " + list.length : "")));
         if (q.c) top.append(el("span", "gchip alt", q.c));
@@ -1658,30 +1938,69 @@ function panelEl() {
     return p;
 }
 const hd = (text) => el("p", "gph", text);
-const sec = (text) => el("p", "vrsec", text);
-/** The panel's header card: what state the game is in, the set, the room code, and the numbers that matter now. */
-function hero(p, state, label, main, stats) {
+const sec = (text, right) => { const e = el("p", "vrsec", text); if (right) e.append(el("b", null, right)); return e; };
+/* Dec 12 (Eddie picked the panel mockups: "push it and build all 7 screens"): the panel's pieces. The header card's colour
+   says the stage (blue setup, amber waiting, green live, purple over, orange Fact Blitz); choices are chips and switches;
+   the one big action (Open the room, Start the game, Open it) is pinned to the bottom of the panel. */
+/** The panel's header card: a pill for the state, a note on the right (the code, or the length), a title, a line under it,
+    then anything else and up to 3 numbers. o: { right, title, small, sub, main, stats: [[value, label]] } */
+function hero(p, state, label, o) {
+    o = o || {};
     const h = el("div", "vrhero s-" + state), top = el("div", "vrhtop"), pill = el("span", "vrpill"); pill.append(el("i"), document.createTextNode(label));
-    top.append(pill); if (H && H.code && H.status !== "done") top.append(el("span", "vrhcode", "Code " + H.code));
-    h.append(top, el("p", "vrhtitle", (H && H.title) || "Vault Raid"));
-    if (main) h.append(main);
-    if (stats && stats.length) { const st = el("div", "vrhstats"); stats.forEach(([v, l]) => { const x = el("span"); x.append(el("b", null, String(v)), el("small", null, l)); st.append(x); }); h.append(st); }
+    top.append(pill); if (o.right) top.append(el("span", "vrhcode", o.right));
+    h.append(top);
+    if (o.title) h.append(el("p", "vrhbig" + (o.small ? " sm" : ""), o.title));
+    if (o.sub) h.append(el("p", "vrhsub", String(o.sub).replace(/No sign-in/g, "No\u00a0sign\u2011in")));   // "No sign-in" never splits over two lines
+    if (o.main) h.append(o.main);
+    if (o.stats && o.stats.length) { const st = el("div", "vrhstats"); o.stats.forEach(([v, l]) => { const x = el("span"); x.append(el("b", null, String(v)), el("small", null, l)); st.append(x); }); h.append(st); }
     p.append(h); return h;
 }
 /** A big control button: an icon, a label and a short line under it. */
 function tileBtn(cls, icon, label, sub, fn) {
     const b = btn("vrtilebtn " + cls, null, fn); b.append(el("span", "vrti", icon), el("span", "vrtl", label)); if (sub) b.append(el("small", "vrts", sub)); return b;
 }
+/** One of the 3 buttons under the live header (Pause, Bonus round, End the game): an icon over a label. */
+function ctlBtn(cls, icon, label, fn) { const b = btn("vrcb " + cls, null, fn); b.append(el("i", "vrci", icon), el("span", "vrtl", label)); return b; }
+/** A next-step card at Game over: an icon, a label and a line under it. */
+function actBtn(cls, icon, label, sub, fn) { const b = btn("vract " + cls, null, fn), t = el("span", "vratx"); t.append(el("b", "vrtl", label), el("small", null, sub)); b.append(el("span", "vrai", icon), t); return b; }
 const liveStats = () => { const order = ranked(), all = order.reduce((a, x) => [a[0] + x.r, a[1] + x.n], [0, 0]); return { n: order.length, ans: all[1], pct: all[1] ? pctOf(all[0], all[1]) + "%" : "–" }; };
 function songSelect(v) { const s = el("select"); V.SONGS.forEach(([k, n, e, d]) => { const o = el("option", null, e + " " + n + " · " + d); o.value = k; s.append(o); }); s.value = v; return s; }
 const GOALS = [["auto", "Auto (about 6 right answers each)"], ["25", "25 right answers"], ["50", "50 right answers"], ["100", "100 right answers"], ["150", "150 right answers"], ["200", "200 right answers"], ["300", "300 right answers"], ["0", "Off"]];
-function goalRow(v, fn) {
-    const l = el("label", "gprow2"), s = el("select"); GOALS.forEach(([k, t]) => { const o = el("option", null, t); o.value = k; s.append(o); });
-    s.value = String(v == null ? "auto" : v); s.onchange = () => fn(s.value === "0" ? 0 : s.value);
-    l.append(el("span", null, "Class Treasure goal"), s, el("small", "vrsub", "The whole class's right answers fill a treasure chest on the board. Reaching the goal opens it. The reward is up to you."));
+function goalRow(v, fn, help) {
+    const l = el("label", "gprow2 vrgoalrow"), s = el("select"); GOALS.forEach(([k, t]) => { const o = el("option", null, t); o.value = k; s.append(o); });
+    s.value = String(v == null ? "auto" : v); s.onchange = () => { s.blur(); fn(s.value === "0" ? 0 : s.value); };
+    l.append(el("span", null, "Class Treasure goal"), s);
+    if (help) l.append(el("small", "vrsub", "The whole class's right answers fill a treasure chest on the board. Reaching the goal opens it. The reward is up to you."));
     return l;
 }
-function check(label, on, fn, sub) { const l = el("label", "gpchk"), i = el("input"); i.type = "checkbox"; i.checked = on; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(label)); if (sub) l.append(el("small", "vrsub", sub)); return l; }
+/** An on/off switch: the label and a line under it on the left, the switch on the right. It is a real checkbox. */
+function check(label, on, fn, sub) {
+    const l = el("label", "gpchk vrtg"), t = el("span", "vrtgx"), i = el("input");
+    i.type = "checkbox"; i.className = "vrsw"; i.setAttribute("role", "switch"); i.checked = on;
+    i.onchange = () => { fn(i.checked); panelSig = ""; drawLivePanel(true); };
+    t.append(el("b", null, label)); if (sub) t.append(el("small", "vrsub", sub));
+    l.append(t, i); return l;
+}
+/** A row of chips, one picked: [[value, text, spoken label?]]. */
+function chips(opts, val, fn, label) {
+    const row = el("div", "vpchips"); row.setAttribute("role", "group"); if (label) row.setAttribute("aria-label", label);
+    opts.forEach(([v, t, say]) => { const on = String(v) === String(val), b = btn("vpchip" + (on ? " on" : ""), t, () => { fn(v); panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(on)); if (say) b.setAttribute("aria-label", say); row.append(b); });
+    return row;
+}
+/** Two or three side-by-side choices (the game switch, Speed check / Practice). */
+function seg(opts, val, fn, cls, label) {
+    const row = el("div", "vrseg" + (cls ? " " + cls : "")); row.setAttribute("role", "group"); if (label) row.setAttribute("aria-label", label);
+    opts.forEach(([v, t]) => { const on = String(v) === String(val), b = btn("vrsegb" + (on ? " on" : ""), t, () => { fn(v); panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(on)); row.append(b); });
+    return row;
+}
+/** A dropdown that looks like a card: what is picked, a line under it, and the real dropdown over the whole card. */
+function selField(sel, title, sub, label) {
+    const l = el("label", "vrfld"), v = el("span", "vrfldv"); v.append(el("b", null, title)); if (sub) v.append(el("small", null, sub));
+    if (label) sel.setAttribute("aria-label", label);
+    l.append(v, el("span", "vrchev", "▾"), sel); return l;
+}
+/** The one big action, pinned to the bottom of the panel while the teacher scrolls. */
+function dock(p, b) { const d = el("div", "vrdock"); d.append(b); p.append(d); return d; }
 
 export function drawLivePanel(force) {
     if (!A) return;
@@ -1691,8 +2010,8 @@ export function drawLivePanel(force) {
     checkRt();
     const p = panelEl(); p.hidden = false;
     if (!force && Date.now() - panelAt < 700) return;   // many students answering at once: redraw about once a second (tickLive catches up)
-    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
-    const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+    const sig = rev + "#" + loaded + "#" + hosting + "#" + fbRev + "|" + (SETS ? SETS.map((x) => x.id + "@" + (x.at || 0)).join(",") : "x") + (BANK ? "b" : "") + A.S.week + ((A.weeks && A.weeks()) || []).map((w) => w.id + "@" + (w._at || "")).join(",") + "|" + busy + "|" + note + "|" + tab + dtab + "|" + peek + "|" + aq + "#" + agOpen + "#" + apeek + "|" + endArm + resetArm + "|" + JSON.stringify(choice) + "|" + Object.keys(PL).map((k) => k + (PL[k].it || 0)).join(",");
+    const typing = document.activeElement && p.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== "checkbox";
     if (sig === panelSig || typing || handsBusy()) return; panelSig = sig; panelAt = Date.now();
     // Built off the page, then only the changes go in (js/morph.js): the scroll spot, pictures and buttons stay put.
     const next = el("div"); buildPanel(next); morph(p, next);
@@ -1707,21 +2026,24 @@ function buildPanel(p) {
         return;
     }
     const n = Object.keys(H.players).length;
+    if (pmenu && (!P(pmenu) || pmSt !== H.status)) pmenu = "";   // a menu opened in the waiting room doesn't stay open into the game
     if (H.status === "lobby") {
-        hero(p, "lobby", "Waiting room", null, [[n, n === 1 ? "student in" : "students in"], [H.qs.length, qLabel()], [H.opts.mins ? H.opts.mins + " min" : "No limit", "game length"]]);
-        p.append(sec("Students, join now"));
-        const code = el("div", "vrpcode"); code.append(el("small", null, "Go to " + joinUrl() + " and type"), el("b", null, H.code));
-        const qr = el("div", "vrpqr"); qr.append(qrSvg(H.code), el("small", null, "Or scan this. The board shows it too.")); code.append(qr); p.append(code);
-        p.append(el("p", "gpnote", n ? n + " joined. Start when everyone is in. Late students can still join." : "Waiting for the first student…"));
-        const go = btn("btn go vrbig", "Start the game", startGame); go.disabled = !n; p.append(go);
-        if (n) p.append(sec("In the room"));
-        playerRows(p, false);
+        hero(p, "lobby", "Waiting room", { right: H.opts.mins ? H.opts.mins + " min" : "No time limit", title: H.title || "Vault Raid", sub: [H.per ? H.per + " period" : "", H.qs.length + " " + qLabel()].filter(Boolean).join(" · ") });
+        const join = el("div", "vrpcode vrjoin2"), c = el("div", "vrjc");
+        c.append(el("small", null, joinUrl()), el("b", null, H.code), el("em", null, "The board shows this too"));
+        const qr = el("div", "vrpqr"); qr.append(qrSvg(H.code)); join.append(c, qr); p.append(join);
+        const of = H.mode === "roster" ? (H.names || []).length : 0;
+        p.append(sec("In the room", n + (of ? " of " + of : "") + (H.per ? " · " + H.per + " period" : "")));
+        lobbyGrid(p);
+        const go = btn("btn go vrbig", null, startGame); go.append(document.createTextNode("Start the game"));
+        if (n) go.append(el("small", null, " · " + n + " in")); go.disabled = !n;
+        dock(p, go);
     } else if (H.status === "play" && H.exit && !H.exit.done) {
-        hero(p, "redo", "Exit ticket", null, [[n, "students"], [H.exit.qis.length, "questions"], ["0", "coins"]]);
+        hero(p, "redo", "Exit ticket", { right: "Code " + H.code, title: H.title || "Vault Raid", small: true, stats: [[n, "students"], [H.exit.qis.length, "questions"], ["0", "coins"]] });
         exitPanel(p, true);
     } else if (H.status === "play" && H.redo && !H.redo.done) {
         const q = H.qs[H.redo.qi], rc = redoCount();
-        hero(p, "redo", "Trying it again", mathEl("p", "vrhq", q.q), [[rc.of + "/" + rc.n, "answered"], [rc.ok, "right"], ["+" + REDO_COINS, "coins if right"]]);
+        hero(p, "redo", "Trying it again", { right: "Code " + H.code, main: mathEl("p", "vrhq", q.q), stats: [[rc.of + "/" + rc.n, "answered"], [rc.ok, "right"], ["+" + REDO_COINS, "coins if right"]] });
         if (H.redo.mine) p.append(el("p", "gpnote vrmine", redoWork && redoWork.k === H.redo.k ? "Your board work is on their pads. They pick up where you left off." : "Sending your board work to their pads…"));
         const box = el("div", "gprows");
         Object.keys(H.players).map((id) => Object.assign({ id }, H.players[id])).sort((a, b) => a.nm.localeCompare(b.nm)).forEach((x) => {
@@ -1731,126 +2053,167 @@ function buildPanel(p) {
             row.append(btn("btn " + (on ? "go" : "ghost") + " vrcall", on ? "On the board" : "Call on", () => showWork(on ? "" : x.id, true)));
             box.append(row);
         });
-        p.append(btn("btn go vrbig", "Stop and show the results", () => ask("finish")), sec("Students"), box);
+        p.append(btn("btn go vrbig", "Stop and show the results", () => ask("finish")), sec("Answers"), redoAnswers(), sec("Students"), box);
     } else if (H.status === "play") {
-        const ls = liveStats(), clock = el("b", "vrhclock", clockText()); clock.id = "livePClock";
-        hero(p, H.paused ? "paused" : bonusOn() ? "bonus" : "live", H.paused ? "Paused" : bonusOn() ? "Bonus round" : "Live", clock, [[ls.n, "playing"], [ls.pct, "right so far"], [ls.ans, "answers"]]);
-        const ctl = el("div", "vrctl");
-        ctl.append(tileBtn("vrpausebtn" + (H.paused ? " on" : ""), H.paused ? "▶" : "❚❚", H.paused ? "Resume" : "Pause", H.paused ? "Unfreeze screens" : "Freeze every screen", () => setPause(!H.paused)));
-        const bon = tileBtn("vrbonusbtn" + (bonusOn() ? " on" : ""), "⚡", bonusOn() ? "Bonus on" : "Bonus round", bonusOn() ? Math.ceil((H.bonus - Date.now()) / 1000) + " s left" : "2× coins · 60 s", startBonus); bon.id = "liveBonusBtn"; bon.disabled = bonusOn(); ctl.append(bon);
-        ctl.append(tileBtn("vrendbtn" + (endArm ? " armed" : ""), "■", endArm ? "Tap again to end" : "End the game", endArm ? "Ends for everyone" : "Tap twice", () => { if (endArm) endGame(); else { endArm = Date.now(); panelSig = ""; drawLivePanel(true); } }));
-        p.append(ctl);
-        // Game events: shake things up. Each shows on the board and on every student's screen.
-        p.append(sec("Game events"));
-        const ev = el("div", "vrctl vrevents"), lk = tileBtn("vrlockbtn" + (lockOn() ? " on" : ""), "🔒", lockOn() ? "Lockdown on" : "Lockdown", lockOn() ? Math.ceil((H.lock - Date.now()) / 1000) + " s left" : "No hacks or sabotage · 60 s", startLock);
-        lk.id = "liveLockBtn"; lk.disabled = lockOn();
-        ev.append(lk, tileBtn("vrkeybtn", "🗝", "Key drop", "Everyone gets a hack", keyDrop), tileBtn("vrboxbtn", "🎁", "Mystery drop", "Next right answer opens a box", mysteryDrop),
-            tileBtn("vralarmbtn" + (resetArm ? " armed" : ""), "🚨", resetArm ? "Tap again to reset" : "Code reset", resetArm ? "Every vault code resets" : "Everyone picks a new code", () => { if (resetArm) { resetArm = 0; codeReset(); } else { resetArm = Date.now(); panelSig = ""; drawLivePanel(true); } }));
-        p.append(ev);
-        p.append(check("Sabotages", H.opts.sab !== false, setSab, "Students spend coins to Fog, Jam, Tax or Spy on a player with at least as many coins. Off stops them right away."));
-        p.append(sec("Music and Class Treasure"));
-        const dj = el("div", "vrdjrow"), pick = songSelect(H.dj ? H.dj.k : "vault");
-        pick.setAttribute("aria-label", "Song"); dj.append(pick, btn("btn ghost", "Play it", () => teacherSong(pick.value)));
-        p.append(dj, el("p", "gpnote", H.dj && H.dj.nm ? "Playing " + V.song(H.dj.k)[1] + ", picked by " + H.dj.nm + "." : "Playing " + V.song(H.dj ? H.dj.k : "vault")[1] + "."));
-        p.append(check("DJ Tickets", H.opts.dj !== false, setDj, "Students pick the song with a DJ Ticket (from a mystery box, or the 🎧 button on their row) or for " + V.DJ_COST + " coins. Each song plays at least 2 minutes."),
-            check("Lock the music", !!H.opts.djlock, setDjLock, "On: only you can change the song."));
-        p.append(goalRow(H.opts.goal, setGoal));
-        p.append(sec("What you see"));
-        const tabs = el("div", "vrtabs"); [["players", "Players"], ["heat", "Heat map"], ["work", "Work"]].forEach(([k, label]) => { const b = btn("btn " + (tab === k ? "go" : "ghost"), label, () => { tab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(tab === k)); tabs.append(b); });
+        const ls = liveStats(), txt = clockText(), clock = el("b", "vrhclock" + (txt.length > 5 ? " long" : ""), txt); clock.id = "livePClock";
+        const cr = el("div", "vrhclk"); cr.append(clock, el("span", null, (H.ends ? "left · " : "") + (H.title || "Vault Raid")));
+        hero(p, H.paused ? "paused" : bonusOn() ? "bonus" : "live", H.paused ? "Paused" : bonusOn() ? "Bonus round" : "Live", { right: "Code " + H.code, main: cr, stats: [[ls.n, "playing"], [ls.pct, "right so far"], [ls.ans, "answers"]] });
+        const ctl = el("div", "vrctl2");
+        const pz = ctlBtn("vrpausebtn" + (H.paused ? " on" : ""), H.paused ? "▶" : "❚❚", H.paused ? "Resume" : "Pause", () => setPause(!H.paused)); pz.title = H.paused ? "Unfreeze every screen" : "Freeze every screen";
+        const bon = ctlBtn("vrbonusbtn" + (bonusOn() ? " on" : ""), "⚡", bonusOn() ? "Bonus · " + Math.ceil((H.bonus - Date.now()) / 1000) + " s" : "Bonus round", startBonus); bon.id = "liveBonusBtn"; bon.disabled = bonusOn(); bon.title = "2× coins for 60 seconds";
+        const end = ctlBtn("vrendbtn" + (endArm ? " armed" : ""), "■", endArm ? "Tap again to end" : "End the game", () => { if (endArm) endGame(); else { endArm = Date.now(); panelSig = ""; drawLivePanel(true); } }); end.title = endArm ? "Ends the game for everyone" : "Tap twice to end the game";
+        ctl.append(pz, bon, end); p.append(ctl);
+        // Dec 14 (Eddie): more time on a running clock. Students' clocks and the board follow at once.
+        if (H.ends && !(H.exit && !H.exit.done) && !(H.redo && !H.redo.done)) {
+            const tr = el("div", "vrctl2 vraddt");
+            ADD_MINS.forEach((m) => { const b = ctlBtn("vraddbtn", "+" + m, m === 1 ? "1 more min" : m + " more min", () => addTime(m)); b.title = "Add " + m + (m === 1 ? " minute" : " minutes") + " to the clock"; b.setAttribute("aria-label", "Add " + m + (m === 1 ? " minute" : " minutes")); tr.append(b); });
+            p.append(tr);
+        }
+        const need = needsYou();
+        const tabs = el("div", "vrtabs vrtabs5");
+        [["players", "Players"], ["answers", "Answers"], ["work", "Work"], ["heat", "Heat"], ["tools", "Tools"]].forEach(([k, label]) => {
+            const b = btn("btn " + (tab === k ? "go" : "ghost"), label, () => { tab = k; pmenu = ""; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(tab === k));
+            if (k === "players" && need.length && tab !== "players") { b.append(el("em", "vrbadge", String(need.length))); b.setAttribute("aria-label", "Players, " + need.length + " need you"); }
+            if (k === "heat") b.setAttribute("aria-label", "Heat map");
+            tabs.append(b);
+        });
         p.append(tabs);
-        boardSwitch(p);
-        if (tab === "work") workGrid(p);
+        if (tab !== "tools") boardSwitch(p);
+        if (tab === "tools") toolsPanel(p);
+        else if (tab === "work") workGrid(p);
+        else if (tab === "answers") answersPanel(p);
         else if (tab === "heat") {
             const hm = H.heat || {}, row = el("div", "vrheatctl");
             row.append(btn("btn " + (hm.on ? "ghost" : "go"), hm.on ? "Back to the scores on the board" : "Show it on the board", () => setHeat(!hm.on, hm.names)),
                 btn("btn ghost", hm.names ? "Board: names" : "Board: anonymous", () => setHeat(hm.on, !hm.names)));
             p.append(row, el("p", "gpnote", "Last " + HEAT_COLS + " answers each: ✓ right, ↻ right on the second try, ✗ missed. Stuck = 3 misses in a row (only you see that)."), heatGrid(heatRows(), true, true));
-        } else playerRows(p, true);
+        } else { needBox(p, need); playerRows(p, true); }
     } else {
-        const ls = liveStats(); hero(p, "done", "Game over", null, [[ls.pct, "class right"], [ls.ans, "answers"], [ls.n, "players"]]);
-        const tabs = el("div", "vrtabs"); [["report", "Report"], ["players", "Standings"]].forEach(([k, label]) => { const b = btn("btn " + (dtab === k ? "go" : "ghost"), label, () => { dtab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(dtab === k)); tabs.append(b); });
+        const ls = liveStats();
+        hero(p, "done", "Game over", { title: H.title || "Vault Raid", small: true, stats: [[ls.pct, "class right"], [ls.ans, "answers"], [ls.n, "players"]] });
+        if (exPick) { exitPicker(p); return; }
+        if (fuPick) { fuPicker(p); return; }
+        nextSteps(p);
+        const tabs = el("div", "vrtabs"); [["report", "Report"], ["answers", "Answers"], ["players", "Standings"]].forEach(([k, label]) => { const b = btn("btn " + (dtab === k ? "go" : "ghost"), label, () => { dtab = k; panelSig = ""; drawLivePanel(true); }); b.setAttribute("aria-pressed", String(dtab === k)); tabs.append(b); });
         p.append(tabs);
         if (!H.review && !(H.exit && !H.exit.done)) boardSwitch(p);
-        if (dtab === "report") {
-            if (exPick) { exitPicker(p); return; }
-            if (H.exit && H.exit.done) exitPanel(p, false);
-            const openPick = () => { exPick = exitPick(); panelSig = ""; drawLivePanel(true); };
-            if (Object.keys(H.players).length) p.append(tileBtn("vrwide vrexitbtn", "✎", H.exit && H.exit.done ? "Another exit ticket" : "Exit ticket", "Pick 1 to " + EXIT_MAX + " questions by standard, no coins", openPick));
-            reportPanel(p); saveRow(p);
-        }
-        else { p.append(hd("Final standings")); saveRow(p); playerRows(p, false, true); }
+        if (dtab === "report") { if (H.exit && H.exit.done) exitPanel(p, false); reportPanel(p); saveRow(p); }
+        else if (dtab === "answers") { answersPanel(p); saveRow(p); }
+        else { p.append(sec("Final standings")); playerRows(p, false, true); saveRow(p); }
     }
     const foot = el("div", "vrfoot"), close = btn("btn ghost gpend", busy === "close" ? "Closing…" : "Close the room", closeRoom); close.disabled = !!busy;
     foot.append(close, el("p", "gpnote", H.status === "done" ? "Closing the room deletes the names, answers and work from this game." : "Closing the room ends the game for everyone and deletes the names, answers and work."));
     p.append(foot);
 }
+/** Saved or not: Class Data and the student profiles, as two chips. */
 function saveRow(p) {
-    const n = Object.keys(H.players).length;
-    {
-        if (H.saved) { const t = el("p", "gpnote"), a = el("a", null, "Class Data"); a.href = "data.html#games"; t.append(document.createTextNode("Saved to "), a, document.createTextNode(".")); p.append(t); }
-        else if (n) p.append(el("p", "gpnote", "Not saved. This report stays only until you close the room."), btn("btn ghost", busy ? "Saving…" : "Save results to Class Data", saveResults));
-    }
+    const n = Object.keys(H.players).length; if (!n && !H.saved) return;
+    const row = el("div", "vrsaved");
+    if (H.saved) { const a = el("a", "vrsv ok", "✓ Saved to Class Data"); a.href = "data.html#games"; row.append(a); }
+    else row.append(btn("vrsv", busy ? "Saving…" : "Save to Class Data", saveResults));
     if (profOn()) {
-        if (H.pfSaved) { const t = el("p", "gpnote"), a = el("a", null, "student profiles"); a.href = "profiles.html"; t.append(document.createTextNode("Added to "), a, document.createTextNode(" (levels, XP, banked coins, topic locks).")); p.append(t); }
-        else if (n) p.append(btn("btn ghost", H.pfBusy ? "Saving…" : "Save to profiles", saveProfiles));
+        if (H.pfSaved) { const a = el("a", "vrsv ok", "✓ Profiles saved"); a.href = "profiles.html"; a.title = "Added to student profiles: levels, XP, banked coins and topic locks"; row.append(a); }
+        else row.append(btn("vrsv", H.pfBusy ? "Saving…" : "Save to profiles", saveProfiles));
     }
+    p.append(row);
+    if (!H.saved) p.append(el("p", "gpnote", "Not saved to Class Data. This report stays only until you close the room."));
 }
-/** After the game: top 3, everyone's percent right, the most-missed questions with the wrong answers we saw, and buttons to go over them on the board. */
+/** Game over, before the tabs: what to do next. While a missed question is on the board, its controls. */
+function nextSteps(p) {
+    if (H.review) {
+        const rl = reviewList(), qi = H.review.qi, at = rl.indexOf(qi);
+        if (qi !== rvSeen) { rvSeen = qi; agOpen = null; apeek = ""; }   // a new question on the board: start with its groups closed
+        const box = el("div", "vrrevctl");
+        box.append(el("b", null, "On the board: question " + (at + 1) + " of " + rl.length));
+        const row = el("div", "gpbtns");
+        row.append(btn("btn ghost", "Back", () => review(rl[Math.max(0, at - 1)])), btn("btn go", H.review.ans ? "Hide answer" : "Show answer", () => review(qi, !H.review.ans)),
+            btn("btn ghost", at + 1 < rl.length ? "Next" : "Done", () => (at + 1 < rl.length ? review(rl[at + 1]) : review(null))));
+        if (at <= 0) row.firstChild.disabled = true;
+        box.append(row);
+        // Dec 10: the class's answers to the question on the board, right here, following Back and Next (only on this Remote, never on the board)
+        const ans = el("div", "vrrevans2"); ans.append(el("p", "vrlab", "Their answers · only on this Remote"), questionAnswers(qi)); box.append(ans);
+        box.append(btn("btn go", "Send it back with my work (+" + REDO_COINS + " coins if right)", () => ask("send", qi)), btn("btn ghost", "Send it back blank", () => ask("send", qi, true)), btn("btn ghost", "Back to final scores", () => review(null))); p.append(box);
+        return;
+    }
+    const list = missedList(), acts = el("div", "vracts");
+    if (list.length) acts.append(actBtn("pri vrgoover", "↺", "Go over the missed questions · " + list.length, "On the board, then send them back for coins", () => review(list[0].qi)));
+    if (Object.keys(H.players).length) acts.append(actBtn("vrexitbtn", "✎", H.exit && H.exit.done ? "Another exit ticket" : "Exit ticket", "Pick 1 to " + EXIT_MAX + " questions by standard, no coins", () => { exPick = exitPick(); fuPick = null; panelSig = ""; drawLivePanel(true); }));
+    if (Object.keys(H.players).length && H.qs.length >= FU_MIN) acts.append(actBtn("vrfubtn", "⟳", H.fu ? "Another follow-up game" : "Follow-up game", "Same kids, same code: nobody got right, missed most, fewest tries", () => { fuPick = fuAuto(); fuMins = H.opts.mins ? Math.min(10, +H.opts.mins) : 0; panelSig = ""; drawLivePanel(true); }));
+    if (acts.childNodes.length) p.append(acts);
+}
+/** After the game: the top 3, the most-missed questions with the wrong answers we saw, and everyone's percent right. */
+/* ---------- Dec 14: "Check this kid" (js/guessFlags.js) ----------
+   Eddie: flag students who are scribbling and clicking random answers. Only when several strong signs agree, with the
+   reasons. Teacher's panel only: never on the board, never a score change. */
+const flagOf = (x) => GF.flagFor(GF.fromVault(x.lg, H.qs, H.opts.work !== false));
+function flagChip(x, f) {
+    const c = el("small", "vrflag", "⚑ Check"); c.title = "Check " + x.nm + ": " + f.reasons.join(" ") + " A flag only means look closer. It changes nothing.";
+    c.setAttribute("aria-label", "Check " + x.nm + ". " + f.reasons.join(" ")); return c;
+}
+function fsChip(x) {
+    const f = FSC.parse(x.fs); if (!f) return null;
+    const c = el("small", "vrflag vrfs", FSC.chip(f)); c.title = x.nm + ": " + FSC.tip(f); c.setAttribute("aria-label", x.nm + ". " + FSC.line(f)); return c;
+}
+function flagSection(p, order) {
+    const hits = order.map((x) => ({ x, f: flagOf(x) })).filter((h) => h.f); if (!hits.length) return;
+    p.append(sec("Check these students", hits.length + (hits.length === 1 ? " student" : " students")));
+    hits.forEach(({ x, f }) => { const r = el("div", "vrflagrow"); r.append(el("b", null, x.nm)); const ul = el("ul"); f.reasons.forEach((t) => ul.append(el("li", null, t))); r.append(ul); p.append(r); });
+    p.append(el("p", "gpnote", "Several signs of random clicking or scribbling showed up together. A flag only means take a closer look before deciding (during a game, ⋯ → See their work). It never changes coins or scores."));
+}
 function reportPanel(p) {
     const order = ranked(), list = missedList();
     if (!order.length) { p.append(el("p", "gpnote", "No one played.")); return; }
-    const all = order.reduce((a, x) => [a[0] + x.r, a[1] + x.n], [0, 0]);
-    const tiles = el("div", "vrtiles"), tile = (v, l) => { const t = el("div", "vrtile"); t.append(el("b", null, v), el("small", null, l)); tiles.append(t); };
-    void tiles; void tile;   // the header card shows class right, answers and players now
-
-    if (H.review) {
-        const box = el("div", "vrrevctl"), at = list.findIndex((x) => x.qi === H.review.qi);
-        box.append(el("b", null, "On the board: question " + (at >= 0 ? at + 1 + " of " + list.length : "")));
-        const row = el("div", "gpbtns");
-        row.append(btn("btn ghost", "Back", () => review(list[Math.max(0, at - 1)].qi)), btn("btn go", H.review.ans ? "Hide answer" : "Show answer", () => review(H.review.qi, !H.review.ans)),
-            btn("btn ghost", at + 1 < list.length ? "Next" : "Done", () => (at + 1 < list.length ? review(list[at + 1].qi) : review(null))));
-        if (at <= 0) row.firstChild.disabled = true;
-        box.append(row, btn("btn go", "Send it back with my work (+" + REDO_COINS + " coins if right)", () => ask("send", H.review.qi)), btn("btn ghost", "Send it back blank", () => ask("send", H.review.qi, true)), btn("btn ghost", "Back to final scores", () => review(null))); p.append(box);
-    } else if (list.length) p.append(tileBtn("vrwide vrgoover", "↺", "Go over the missed questions", list.length + (list.length === 1 ? " question" : " questions") + " on the board, then send them back", () => review(list[0].qi)));
-
-    p.append(hd("Top 3"));
-    const pod = el("div", "gprows");
-    order.slice(0, 3).forEach((x, i) => { const r = el("div", "gprow vrtop3"), left = el("div", "vrpl"); left.append(el("span", "gpname", x.nm), el("small", "vrinfo", x.c + " coins · " + x.r + " of " + x.n + " right")); r.append(el("span", "vrmedal m" + (i + 1), String(i + 1)), left, el("b", "vrpct", pctOf(x.r, x.n) + "%")); pod.append(r); });
+    p.append(sec("Top 3"));
+    const pod = el("div", "vppod");
+    [1, 0, 2].forEach((k) => {
+        const x = order[k], c = el("div", "vppodx p" + (k + 1) + (x ? "" : " empty"));
+        if (x) c.append(el("span", "vrmedal m" + (k + 1), String(k + 1)), el("span", "vppodav", V.avatar(x.av)[0]), el("b", null, x.nm), el("small", null, pctOf(x.r, x.n) + "% right"), el("small", null, x.c + " coins"));
+        pod.append(c);
+    });
     p.append(pod);
-
-    p.append(hd("Missed most"));
+    p.append(sec("Missed most", list.length ? list.length + (list.length === 1 ? " question" : " questions") : ""));
     if (!list.length) p.append(el("p", "gpnote", "Every question was answered right. Nice."));
     list.slice(0, 12).forEach((x) => {
         const r = el("div", "vrmiss" + (H.review && H.review.qi === x.qi ? " on" : ""));
-        const head = el("div", "vrmisshead"); head.append(el("b", "vrmisspct", pctOf(x.ok, x.n) + "%"), el("small", null, x.ok + " of " + x.n + " right" + (x.q.c ? " · " + x.q.c : "")));
+        const go = btn("vrmissgo", "On the board ›", () => review(x.qi)); go.setAttribute("aria-label", "Go over this question on the board");
+        const head = el("div", "vrmisshead"); head.append(el("b", "vrmisspct", pctOf(x.ok, x.n) + "%"), el("small", null, x.ok + " of " + x.n + " right" + (x.q.c ? " · " + x.q.c : "")), go);
         r.append(head, mathEl("p", "vrmissq", x.q.q));
-        const ans = el("p", "vrmissa"); ans.append(el("small", null, "Answer "), mathEl("b", null, x.q.a)); r.append(ans);
+        const w = el("div", "vrrevw"), key = el("span", "vrkey"); key.append(el("small", null, "Key "), mathEl("b", null, x.q.a)); w.append(key);
+        x.w.slice(0, 4).forEach((y) => { const c = el("span", "vrwrong"); c.append(mathEl("span", null, y.y), el("small", null, "×" + y.n)); w.append(c); });
+        r.append(w);
         const used = Object.values(H.players).map((y) => (y.lg || []).find((z) => z.i === x.qi && !z.ok && z.sp)).filter(Boolean);
         if (used.length) r.append(el("small", "vrsub vrstepnote", used.length + (used.length === 1 ? " student" : " students") + " used steps · " + used.filter((z) => z.fx).length + " then got it"));
-        if (x.w.length) { const w = el("div", "vrrevw"); x.w.slice(0, 4).forEach((y) => { const c = el("span", "vrwrong"); c.append(mathEl("span", null, y.y), el("small", null, "×" + y.n)); w.append(c); }); r.append(el("small", "vrsub", "Common wrong answers"), w); }
-        r.append(btn("btn ghost", "Go over on the board", () => review(x.qi)));
         p.append(r);
     });
-
-    p.append(hd("Every student"));
+    flagSection(p, order);
+    p.append(sec("Every student"));
     const t = el("div", "gprows");
     order.forEach((x, i) => {
-        const r = el("div", "gprow vrprow"), left = el("div", "vrpl");
+        const r = el("div", "gprow vrprow vrevery"), left = el("div", "vrpl");
         const miss = [...new Set((x.lg || []).filter((y) => !y.ok).map((y) => y.i))].length;
-        left.append(el("span", "gpname", (i + 1) + ". " + x.nm), el("small", "vrinfo", pctOf(x.r, x.n) + "% right · " + x.r + " of " + x.n + (miss ? " · missed " + miss + (miss === 1 ? " question" : " questions") : "")));
+        left.append(el("span", "gpname", (i + 1) + ". " + x.nm), el("small", "vrinfo", x.r + " of " + x.n + " right" + (miss ? " · missed " + miss + (miss === 1 ? " question" : " questions") : "")));
+        { const f = flagOf(x); if (f) left.append(flagChip(x, f)); const fc = fsChip(x); if (fc) left.append(fc); }
         const cats = byCategory(x).filter((c) => c.of); if (cats.length > 1) left.append(el("small", "vrsub", cats.map((c) => c.c + " " + c.ok + "/" + c.of).join(" · ")));
         const sx = (x.lg || []).filter((y) => !y.ok && y.sp); if (sx.length) left.append(el("small", "vrsub vrstepnote", "Used steps on " + sx.length + " · fixed " + sx.filter((y) => y.fx).length + " with them"));
         r.append(left, el("b", "vrpct " + (x.n ? (x.r / x.n >= 0.8 ? "hi" : x.r / x.n >= 0.6 ? "mid" : "lo") : ""), x.n ? pctOf(x.r, x.n) + "%" : "–")); t.append(r);
     });
     p.append(t);
 }
+/** The 14 options folded under More options, and the line that says what's on. */
+const MORE_OPTS = [["board", "names on the board"], ["work", "show work"], ["slow", "slow guessing"], ["snd", "sounds"], ["comeback", "catch-up boost"], ["retry", "second chance"], ["steps", "steps"], ["dj", "DJ Tickets"], ["goal", "Class Treasure"], ["sab", "sabotages"], ["live", "live work"], ["prof", "profiles"], ["fs", "full screen"], ["save", "Class Data"]];
+function moreLine() {
+    const isOn = ([k]) => (k === "goal" ? String(choice.goal) !== "0" : !!choice[k]), on = MORE_OPTS.filter(isOn).map((x) => x[1]), off = MORE_OPTS.filter((x) => !isOn(x)).map((x) => x[1]);
+    const and = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
+    const head = on.length + " of " + MORE_OPTS.length + " on";
+    if (!off.length) return head;
+    if (off.length <= 3) return head + " · " + and(off) + " off";
+    return head + (on.length ? " · " + and(on.slice(0, 3)) + (on.length > 3 ? " and " + (on.length - 3) + " more" : "") : "");
+}
 function setupPanel(p) {
     gameSwitch(p);
     if (choice.game === "fact") { factPanel(p); return; }
-    const intro = el("div", "vrhero s-setup"), pill = el("span", "vrpill"); pill.append(el("i"), document.createTextNode("Student game"));
     const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students play on their Chromebooks with a game code and their name. No sign-in. Right answers earn coins and hacks; a hack guesses a classmate's 3-digit vault code to take some of their coins. Each question has a pad to show their work, which you can see here and put on the board."));
-    const tt = el("div", "vrhtop"); tt.append(pill); intro.append(tt, el("p", "vrhbig", "Vault Raid"), el("p", "vrhsub", "Chromebooks, a code and a name. No sign-in."), how); p.append(intro);
-    p.append(sec("Set up the game"));
+    hero(p, "setup", "Not open yet", { title: "Vault Raid", sub: "Chromebooks, a code and a name. No sign-in.", main: how });
     if (!SETS) { p.append(el("p", "gpnote", "Getting your question sets…")); return; }
     wantBank();
     const ALL = allSets();
@@ -1859,8 +2222,8 @@ function setupPanel(p) {
     const list = setsFor(ALL, A.S.period);
     if (choice.per !== A.S.period) { const first = choice.per === undefined && choice.set; choice.per = A.S.period; if (!first) choice.set = recallSet(A.S.period); }
     choice.set = pickSet(ALL, A.S.period, A.S.cls, choice.set);
-    const row = (label, ctl) => { const l = el("label", "gpchk vrfield"); l.append(el("span", null, label), ctl); return l; };
-    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")" + (isMade(s.id) ? (MADE.find((x) => x.meta.id === s.id).upd ? " · updated" : " · new") : "")); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
+    const madeFlag = (s) => (isMade(s.id) ? (MADE.find((x) => x.meta.id === s.id).upd ? "updated" : "new") : "");
+    const sel = el("select"); list.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).forEach((s) => { const o = el("option", null, (s.title || "Review game") + " (" + (s.clues || 0) + ")" + (madeFlag(s) ? " · " + madeFlag(s) : "")); o.value = s.id; sel.append(o); }); // The last options open the Question Maker: edit the picked set, or start a new one.
     const per = "&per=" + encodeURIComponent(A.S.period), tools = el("optgroup"); tools.label = "Question Maker";
     const edit = el("option", null, "✎ Edit this set's questions"); edit.value = "__edit"; const make = el("option", null, "+ Make a new question set"); make.value = "__new";
     tools.append(edit, make); sel.append(tools);
@@ -1871,16 +2234,22 @@ function setupPanel(p) {
             location.href = "maker.html?set=" + encodeURIComponent(id) + per; return;
         }
         if (sel.value === "__new") { location.href = "maker.html?" + per.slice(1); sel.value = choice.set; return; }
-        choice.set = sel.value; keepSet(A.S.period, choice.set); panelSig = "";
+        choice.set = sel.value; keepSet(A.S.period, choice.set); sel.blur(); panelSig = ""; drawLivePanel(true);
     };
-    const len = el("select"); LENGTHS.forEach(([m, t]) => { const o = el("option", null, t); o.value = String(m); len.append(o); }); len.value = String(choice.mins); len.onchange = () => { choice.mins = +len.value; panelSig = ""; };
-    const nm = el("select"); [["roster", "Pick from my class list"], ["typed", "Type their name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; nm.append(o); }); nm.value = choice.names; nm.onchange = () => { choice.names = nm.value; panelSig = ""; };
-    p.append(row("Question set", sel), row("Length", len), row("Students", nm));
-    p.append(check("Bronze / Silver / Gold questions", choice.med, (v) => { choice.med = v; if (v) wantBank(); }, "On: before each question a student picks Bronze (on-ramp, " + V.coinsFor(1) + " coins), Silver (on level, " + (V.coinsFor(1) + MED_EXTRA) + ") or Gold (stretch, " + (V.coinsFor(1) + 2 * MED_EXTRA) + "), plus the streak. A miss costs nothing. Bank problems on the set's standards fill in the levels it is short of."),
-        check("Teams of 3-4", choice.teams, (v) => { choice.teams = v; }, "On: students are put in teams as they join, mixed by level. Tap a student's team to move them before you start. A team's score is its players' coins, and nobody can hack or sabotage a teammate."));
-    if (choice.names === "roster") p.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
-    const more = el("details", "gpopts"); more.append(el("summary", null, "Options"));
-    more.append(check("Show names on the board", choice.board, (v) => { choice.board = v; }),
+    const cur = list.find((s) => s.id === choice.set), nq = cur ? +cur.clues || 0 : 0;
+    const when = cur && cur.at ? new Date(cur.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+    p.append(sec("Question set"), selField(sel, cur ? cur.title || "Review game" : "Pick a question set", cur ? nq + (nq === 1 ? " question" : " questions") + (madeFlag(cur) ? " · " + madeFlag(cur) : when ? " · saved " + when : "") : "", "Question set"));
+    p.append(sec("Length"), chips(LENGTHS.map(([m, t]) => [m, m ? (m === choice.mins ? m + " min" : String(m)) : "No limit", t]), choice.mins, (v) => { choice.mins = v; }, "Game length"));
+    p.append(sec("Mode"),
+        check("Bronze / Silver / Gold", choice.med, (v) => { choice.med = v; if (v) wantBank(); }, choice.med ? "Before each question a student picks Bronze (on-ramp, " + V.coinsFor(1) + " coins), Silver (on level, " + (V.coinsFor(1) + MED_EXTRA) + ") or Gold (stretch, " + (V.coinsFor(1) + 2 * MED_EXTRA) + "), plus the streak. A miss costs nothing. Bank problems on the set's standards fill in the levels it is short of." : "Each student picks their level per question"),
+        check("Teams of 3-4", choice.teams, (v) => { choice.teams = v; }, choice.teams ? "Students are put in teams as they join, mixed by level. Tap a student's team to move them before you start. A team's score is its players' coins, and nobody can hack or sabotage a teammate." : "Mixed by level as they join"));
+    const more = el("details", "gpopts vpmore"), sm = el("summary"); sm.append(el("b", null, "⚙ More options"), el("small", null, moreLine())); more.append(sm);
+    more.append(sec("Names"), seg([["roster", "Pick from my class list"], ["typed", "Type their name"]], choice.names, (v) => { choice.names = v; }, "vrnames", "Students"));
+    if (choice.names === "roster") more.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
+    more.append(sec("During the game"),
+        check("Show names on the board", choice.board, (v) => { choice.board = v; }),
+        // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
+        check("Students stay in full screen", choice.fs !== false, (v) => { choice.fs = v; }, "On: a student's Chromebook asks for full screen before they play, and covers the game if they leave it until they tap back in. You see who left and for how long in Players. A web page can't lock full screen, so holding Esc still gets out."),
         check("Students must show work before they can submit", choice.work, (v) => { choice.work = v; }, "On: the answer button waits until there is real work on their pad."),
         check("Slow down guessing", choice.slow, (v) => { choice.slow = v; }, "On: after 2 misses in a row, a student waits " + COOL_S + " seconds before the next answer."),
         check("Sound effects on student devices", choice.snd, (v) => { choice.snd = v; }, "On: short sounds for right answers, cracks and mystery boxes. Each student can still mute their own."),
@@ -1888,41 +2257,116 @@ function setupPanel(p) {
         check("Second chance after a miss", choice.retry, (v) => { choice.retry = v; }, "On: a wrong answer gets a hint and one more try for half coins. Only the first try counts in the report."),
         check("Step-by-step help after a miss", choice.steps, (v) => { choice.steps = v; }, "On: when a question has steps, a miss shows step 1 in a small pop-up on the right of the student's screen (they can shrink it), and each wrong try shows the next one. Every step lowers the coins it's worth (60%, 40%, 25%). Quick guesses unlock nothing, students must read each step and add work before trying again, and steps never show the answer. Who used steps shows on your Remote only."),
         check("DJ Tickets", choice.dj, (v) => { choice.dj = v; }, "On: a student with a DJ Ticket (from a mystery box or your 🎧 button) or " + V.DJ_COST + " coins picks the game's song from 7 original tracks. Each song plays at least 2 minutes, and you can lock the music."),
-        goalRow(choice.goal, (v) => { choice.goal = v; panelSig = ""; }),
+        goalRow(choice.goal, (v) => { choice.goal = v; panelSig = ""; drawLivePanel(true); }, true),
         check("Sabotages", choice.sab, (v) => { choice.sab = v; }, "On: students spend coins to Fog, Jam, Tax or Spy on a classmate with at least as many coins (never someone behind them). Each one costs coins and recharges, a player who was just hit is safe for a minute, and none of them touch anyone's questions or work. You can turn it off during the game."),
         check("See their work live as they draw", choice.live, (v) => { choice.live = v; }, "Off: you see each student's work when they answer. On: it updates every few seconds, which uses more of the free daily allowance."),
+        sec("After the game"),
         check("Add to student profiles", choice.prof, (v) => { choice.prof = v; }, "On: at Game over each roster student's XP, banked coins and topic locks are added to their profile (Students > Profiles). First name and last initial only, in your private account. Students never write to it."),
         check("Save each student's result to Class Data", choice.save, (v) => { choice.save = v; }, "Off by default. Names, coins and right answers are kept in your private account. Leave off until the district says student data can be stored."));
     p.append(more);
-    const go = btn("btn go vrbig", busy === "open" ? "Opening…" : "Open the room", openRoom); go.disabled = !!busy; p.append(go);
+    const go = btn("btn go vrbig", busy === "open" ? "Opening…" : "Open the room", openRoom); go.disabled = !!busy; dock(p, go);
 }
-function playerRows(p, live, final) {
-    const order = ranked(); if (!order.length) return;
+/** The waiting room: everyone who joined, as a grid of names. Tap a name for Remove (and Move team). */
+function lobbyGrid(p) {
+    const order = Object.keys(H.players).map((id) => Object.assign({ id }, H.players[id])).sort((a, b) => a.nm.localeCompare(b.nm));
+    if (!order.length) { p.append(el("p", "gpnote vrwaiting", "Waiting for the first student… Late students can still join after you start.")); return; }
     if (teamsOn()) {
-        const tb = el("div", "vrteams");
-        teamScores().forEach((t, i) => tb.append(el("span", "vrteam", (final ? (i + 1) + ". " : "") + t.ic + " " + t.nm + " · " + (H.status === "lobby" ? t.ids.length + " players" : t.c + " coins"))));
-        p.append(tb);
-        if (H.status === "lobby") p.append(el("p", "gpnote", H.tmHand ? "You moved someone, so new players join the smallest team." : "Teams mix by level as students join. Tap a student's team to move them."), btn("btn ghost", "Mix the teams again", remixTeams));
+        const tb = el("div", "vrteams"); teamScores().forEach((t) => tb.append(el("span", "vrteam", t.ic + " " + t.nm + " · " + t.ids.length + (t.ids.length === 1 ? " player" : " players")))); p.append(tb);
+        p.append(el("p", "gpnote", H.tmHand ? "You moved someone, so new players join the smallest team." : "Teams mix by level as students join."), btn("btn ghost", "Mix the teams again", remixTeams));
     }
-    const box = el("div", "gprows");
-    order.forEach((x, i) => {
-        const r = el("div", "gprow vrprow");
-        const name = el("span", "gpname", (final ? (i + 1) + ". " : "") + x.nm + (H.status === "lobby" && x.pu && V.starter(x.pu) ? " · " + V.starter(x.pu)[1] : ""));
-        r.append(el("span", "vrav", V.avatar(x.av)[0]));
-        const info = el("small", "vrinfo", final || live ? x.c + " coins · " + x.r + " of " + x.n + " right" + (x.cr ? " · cracked " + x.cr : "") : x.code ? "Vault set" : "Setting a vault code…");
-        const left = el("div", "vrpl"); left.append(name, info);
-        if (live && x.la) { const la = el("small", "vrla " + (x.la.ok ? "ok" : "no"), (x.la.ok ? "✓ " : "✗ ") + (x.la.y || "(blank)")); left.append(la); }
-        if (live && x.sm && x.rt === x.qn) { const n = V.stepsFor(qOf(x, x.qn)).length; left.append(el("small", "vrstepchip", x.sp ? "On step " + x.sp + " of " + n : "Working before step 1")); }
-        r.append(left);
-        if (teamsOn()) { const tb = btn("gpok vrtmbtn", teamOf(x)[0] + " " + teamOf(x)[1], () => moveTeam(x.id)); tb.disabled = H.status !== "lobby"; tb.title = H.status === "lobby" ? "Move " + x.nm + " to the next team" : x.nm + "'s team"; r.append(tb); }
-        if (live && x.la && !x.la.ok && x.la.y) r.append(btn("gpok", "Count it", () => acceptAnswer(x.id)));
-        if (live && H.opts.dj !== false) { const g = btn("gpok vrdjgive", "🎧" + (x.dj ? " " + x.dj : ""), () => giveDj(x.id)); g.title = "Give " + x.nm + " a DJ Ticket"; g.setAttribute("aria-label", "Give " + x.nm + " a DJ Ticket" + (x.dj ? " (has " + x.dj + ")" : "")); r.append(g); }
-        if (live) { const so = btn("gpok vrshout", "★ +" + V.SHOUT_COINS, () => shoutOut(x.id)); so.title = "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"; so.setAttribute("aria-label", "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"); r.append(so); }
-        if (!final) { const rm = btn("gpno vrrm", "Remove", () => removePlayer(x.id)); rm.title = "Remove " + x.nm + " and free the name"; rm.setAttribute("aria-label", "Remove " + x.nm + " and free the name"); r.append(rm); }
+    const grid = el("div", "vrppl");
+    order.forEach((x) => {
+        const on = pmenu === x.id, chip = el("div", "gprow vrpp" + (x.code ? "" : " wait") + (on ? " on" : "")); chip.dataset.id = "pp" + x.id;
+        const nb = btn("vrppn", null, () => { pmenu = on ? "" : x.id; pmSt = H.status; panelSig = ""; drawLivePanel(true); });
+        nb.append(el("span", "vrav", V.avatar(x.av)[0]), el("span", "vrppnm", x.nm)); if (!x.code) nb.append(el("small", null, "joining…"));
+        nb.setAttribute("aria-expanded", String(on)); nb.setAttribute("aria-label", x.nm + (x.code ? "" : ", still setting a vault code") + ". Tap for Remove");
+        chip.append(nb);
+        if (teamsOn()) { const tb = btn("gpok vrtmbtn", teamOf(x)[0], () => moveTeam(x.id)); tb.title = "Move " + x.nm + " to the next team (" + teamOf(x)[1] + " now)"; tb.setAttribute("aria-label", tb.title); chip.append(tb); }
+        grid.append(chip);
+        if (!on) return;
+        const st = x.pu && V.starter(x.pu), m = el("div", "vrmenu vrppmenu"); m.dataset.id = "pm" + x.id;
+        m.append(el("p", "vrmhead", x.nm + (st ? " · " + st[1] : "")));
+        if (teamsOn()) m.append(btn("vrmi", teamOf(x)[0] + "  Move to the next team", () => moveTeam(x.id)));
+        m.append(btn("vrmi red", "Remove and free the name", () => { pmenu = ""; removePlayer(x.id); }), btn("vrmi", "Cancel", () => { pmenu = ""; panelSig = ""; drawLivePanel(true); }));
+        grid.append(m);
+    });
+    p.append(grid, el("p", "gpnote", "Tap a name to remove it" + (teamsOn() ? "; tap the team icon to move them" : "") + ". Remove frees the name for another device. Late students can still join."));
+}
+/** Students who need the teacher: 3 misses in a row (stuck), or working through the steps. Only on this Remote. */
+function needsYou() {
+    return Object.keys(H.players).map((id) => Object.assign({ id }, H.players[id])).map((x) => {
+        const tail = (x.lg || []).slice(-3), stuck = tail.length === 3 && tail.every((y) => !y.ok && !y.fx), steps = !!(x.sm && x.rt === x.qn);
+        if (!stuck && !steps) return null;
+        let why = "";
+        if (steps) { const n = V.stepsFor(qOf(x, x.qn)).length; why = x.sp ? "On step " + x.sp + " of " + n : "Working before step 1"; }
+        if (stuck) { const last = tail[2], q = last && last.i < H.qs.length ? " · last on Q" + (last.i + 1) : ""; why = "3 misses in a row" + q + (why ? " · " + why : ""); }
+        return { x, why, stuck };
+    }).filter(Boolean).sort((a, b) => b.stuck - a.stuck || a.x.nm.localeCompare(b.x.nm));
+}
+function needBox(p, need) {
+    if (!need.length) return;
+    const box = el("div", "vrneed"); box.append(el("p", "vrnh", "Needs you · " + need.length));
+    need.forEach(({ x, why }) => {
+        const r = el("div", "vrnr"), t = el("div", "vrnrx"); r.dataset.id = "nr" + x.id;
+        t.append(el("b", null, x.nm), el("small", null, why));
+        r.append(el("span", "vrav", V.avatar(x.av)[0]), t, btn("vrnrgo", "See work", () => { peek = x.id; tab = "work"; pmenu = ""; panelSig = ""; drawLivePanel(true); }));
         box.append(r);
     });
     p.append(box);
-    if (live) p.append(el("p", "gpnote", "Count it accepts that answer from now on and gives the coins. ★ +" + V.SHOUT_COINS + " is a shout-out: " + V.SHOUT_COINS + " coins for great effort, and it shows on the board. Remove frees the name so a student can pick it again on another device."));
+}
+/** Live: one row per student (rank, name, coins, last answer, shout-out, and a ⋯ menu). Game over: the final standings. */
+function playerRows(p, live, final) {
+    const order = ranked(); if (!order.length) { p.append(el("p", "gpnote", "No one has joined.")); return; }
+    if (teamsOn()) { const tb = el("div", "vrteams"); teamScores().forEach((t, i) => tb.append(el("span", "vrteam", (final ? (i + 1) + ". " : "") + t.ic + " " + t.nm + " · " + t.c + " coins"))); p.append(tb); }
+    const box = el("div", "gprows vrrows");
+    order.forEach((x, i) => {
+        const on = live && pmenu === x.id, r = el("div", "gprow vrprow vrpr" + (on ? " on" : "")); r.dataset.id = "pr" + x.id;
+        r.append(el("span", "vrrk", String(i + 1)), el("span", "vrav", V.avatar(x.av)[0]));
+        const left = el("div", "vrpl"), bits = [x.c + " coins", final ? x.r + " of " + x.n + " right" : x.r + "/" + x.n];
+        if (x.cr) bits.push("🔓" + x.cr); if (teamsOn()) bits.unshift(teamOf(x)[0]);
+        const info = el("small", "vrinfo", bits.join(" · ")); info.title = x.c + " coins · " + x.r + " of " + x.n + " right" + (x.cr ? " · cracked " + x.cr : "");
+        left.append(el("span", "gpname", x.nm), info); { const f = flagOf(x); if (f) left.append(flagChip(x, f)); const fc = fsChip(x); if (fc) left.append(fc); } r.append(left);
+        if (final) r.append(el("b", "vrpct " + (x.n ? (x.r / x.n >= 0.8 ? "hi" : x.r / x.n >= 0.6 ? "mid" : "lo") : ""), x.n ? pctOf(x.r, x.n) + "%" : "–"));
+        if (live) {
+            if (x.la) { const la = btn("vrla vrlab " + (x.la.ok ? "ok" : "no"), (x.la.ok ? "✓ " : "✗ ") + (x.la.y || "(blank)"), () => openAnswers(x.la.qi, x.id)); la.title = "See the class's answers to this question"; la.setAttribute("aria-label", x.nm + "'s last answer, " + (x.la.y || "blank") + (x.la.ok ? ", right" : ", missed") + ". See the class's answers to this question"); r.append(la); }
+            const so = btn("gpok vrshout", "★", () => shoutOut(x.id)); so.title = "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"; so.setAttribute("aria-label", "Shout-out: give " + x.nm + " " + V.SHOUT_COINS + " coins"); r.append(so);
+            const mo = btn("vrdots", "⋯", () => { pmenu = on ? "" : x.id; pmSt = H.status; panelSig = ""; drawLivePanel(true); }); mo.setAttribute("aria-expanded", String(on)); mo.setAttribute("aria-label", "More for " + x.nm + ": DJ Ticket, student view, work, call on, remove"); r.append(mo);
+        }
+        box.append(r);
+        if (!on) return;
+        const m = el("div", "vrmenu"), shown = H.show && H.show.id === x.id; m.dataset.id = "pm" + x.id;
+        if (H.opts.dj !== false) m.append(btn("vrmi", "🎧  Give a DJ Ticket" + (x.dj ? " (has " + x.dj + ")" : ""), () => { pmenu = ""; giveDj(x.id); }));
+        m.append(btn("vrmi", "👀  Student view: watch their screen", () => { pmenu = ""; panelSig = ""; drawLivePanel(true); openPeek("g", H.code, x.id, ranked()); }),
+            btn("vrmi", "🔍  See their work", () => { peek = x.id; tab = "work"; pmenu = ""; panelSig = ""; drawLivePanel(true); }),
+            btn("vrmi" + (shown ? " on" : ""), shown ? "📺  Take their work off the board" : "📺  Call on (their work on the board)", () => { pmenu = ""; showWork(shown ? "" : x.id, true); }),
+            btn("vrmi red", "Remove and free the name", () => { pmenu = ""; removePlayer(x.id); }));
+        box.append(m);
+    });
+    p.append(box);
+    if (live) p.append(el("p", "gpnote", "Tap a student's answer to see the class's answers to that question and count a close one right. ★ is a shout-out: " + V.SHOUT_COINS + " coins for great effort, shown on the board. ⋯ has a DJ Ticket, Student view (watch their screen, read only), their work, Call on and Remove (frees the name for another device)."));
+}
+/** Live: the Tools tab. Game events, the music, the Class Treasure and the rules, out of the way of the class list. */
+function toolsPanel(p) {
+    p.append(sec("Game events", "on every screen"));
+    const ev = el("div", "vrctl vrevents"), lk = tileBtn("vrlockbtn" + (lockOn() ? " on" : ""), "🔒", lockOn() ? "Lockdown on" : "Lockdown", lockOn() ? Math.ceil((H.lock - Date.now()) / 1000) + " s left" : "No hacks or sabotage · 60 s", startLock);
+    lk.id = "liveLockBtn"; lk.disabled = lockOn();
+    ev.append(lk, tileBtn("vrkeybtn", "🗝", "Key drop", "Everyone gets a hack", keyDrop), tileBtn("vrboxbtn", "🎁", "Mystery drop", "Next right answer opens a box", mysteryDrop),
+        tileBtn("vralarmbtn" + (resetArm ? " armed" : ""), "🚨", resetArm ? "Tap again to reset" : "Code reset", resetArm ? "Every vault code resets" : "Tap twice · new vault codes", () => { if (resetArm) { resetArm = 0; codeReset(); } else { resetArm = Date.now(); panelSig = ""; drawLivePanel(true); } }));
+    p.append(ev);
+    p.append(sec("Music"));
+    const s = H.dj && V.song(H.dj.k) ? V.song(H.dj.k) : V.song("vault"), card = el("div", "vrsong"), tx = el("div", "vrsongx");
+    tx.append(el("b", null, s[1]), el("small", null, H.dj && H.dj.nm ? "Picked by " + H.dj.nm : "Playing now" + (H.opts.dj !== false ? " · DJ Tickets on" : "")));
+    card.append(el("span", "vrsongart", s[2]), tx); p.append(card);
+    const dj = el("div", "vrdjrow"), pick = songSelect(H.dj ? H.dj.k : "vault");
+    pick.setAttribute("aria-label", "Song"); dj.append(pick, btn("btn ghost", "Play it", () => teacherSong(pick.value))); p.append(dj);
+    const g = V.classGoal(H.opts.goal, Object.keys(H.players).length), tr = +H.tr || 0;
+    p.append(sec("Class Treasure", g ? (H.goalHit ? "Unlocked · " : "") + Math.min(tr, g) + " of " + g + " right answers" : "Off"));
+    if (g) { const bar = el("div", "vrtbar"), f = el("i"); f.style.width = Math.min(100, 100 * tr / g) + "%"; bar.append(f); bar.setAttribute("role", "img"); bar.setAttribute("aria-label", Math.min(tr, g) + " of " + g + " right answers"); p.append(bar); }
+    p.append(goalRow(H.opts.goal, setGoal));
+    p.append(sec("Rules"),
+        check("Sabotages", H.opts.sab !== false, setSab, "Fog, Jam, Tax or Spy on a player with at least as many coins. Off stops them right away."),
+        check("DJ Tickets", H.opts.dj !== false, setDj, "A ticket (from a mystery box, or ⋯ on a student) or " + V.DJ_COST + " coins picks the song. Each plays at least 2 minutes."),
+        check("Lock the music", !!H.opts.djlock, setDjLock, "Only you can change the song"));
 }
 function workGrid(p) {
     const order = ranked();
@@ -1945,6 +2389,66 @@ function workGrid(p) {
     p.append(grid);
 }
 
+/** The Answers tab: each question students answered, the most missed first. Open one for its answer groups. */
+function answersPanel(p) {
+    const list = answeredQs();
+    if (!list.length) { p.append(el("p", "gpnote", "Answers show here as students send them.")); return; }
+    p.append(el("p", "gpnote", "Every first try, by question. Open an answer to see who sent it and their work. Count it right gives them the coins and the percent, and counts that answer for anyone who sends it later."));
+    const box = el("div", "vransq");
+    list.forEach((r) => {
+        const q = H.qs[r.qi], on = aq === r.qi;
+        const b = btn("vrqrow" + (on ? " on" : ""), null, () => { aq = on ? -1 : r.qi; agOpen = null; apeek = ""; panelSig = ""; drawLivePanel(true); });
+        b.setAttribute("aria-expanded", String(on));
+        const t = el("span", "vrqt"); t.append(V.mathText(clipQ(q.q, 110, true)));
+        b.append(el("span", "vrqn", "Q" + (r.qi + 1)), t, el("span", "vrqc" + (r.miss ? " no" : " ok"), r.miss ? r.miss + " missed" : "All right"), el("small", "vrqof", r.ok + " of " + r.n + " right"));
+        box.append(b);
+        if (on) box.append(questionAnswers(r.qi));
+    });
+    p.append(box);
+    if (H.pfSaved) p.append(el("p", "gpnote", "Student profiles were saved before, so counting an answer now changes the game and Class Data, not the profiles."));
+}
+/** One question's answers, grouped like live notes: tap a group for who sent it, tap a name for their work. */
+function questionAnswers(qi) {
+    const q = H.qs[qi], wrap = el("div", "vrqbody"), { es, gs } = answerGroupsFor(qi);
+    wrap.append(mathEl("p", "vrqfull", q.q));
+    const key = el("p", "vrqkey"); key.append(el("b", null, "Key "), V.mathText(String(q.a))); wrap.append(key);
+    const max = Math.max(1, ...gs.map((g) => g.n)), box = el("div", "lngroups");
+    gs.forEach((g) => {
+        const gk = (g.ok ? "r:" : "m:") + (g.blank ? "" : g.y), isOpen = agOpen === gk, st = g.ok ? "ok" : "no", byYou = g.ok && g.ids.some((k) => { const e = es.find((x) => x.k === k); return e && e.x.ct; });
+        const b = btn("lngrp " + st + (isOpen ? " on" : ""), null, () => { agOpen = isOpen ? null : gk; apeek = ""; panelSig = ""; drawLivePanel(true); });
+        b.setAttribute("aria-expanded", String(isOpen));
+        const label = el("span", "lngy"); if (g.blank) label.append("No answer"); else label.append(V.mathText(g.y)); if (byYou) label.append(el("small", "vrbyyou", " counted by you"));
+        const bar = el("span", "lngbar"), fill = el("i"); fill.style.width = Math.round(g.n / max * 100) + "%"; bar.append(fill);
+        b.append(el("span", "lngmk", g.ok ? "✓" : "✗"), label, bar, el("b", "lngn", String(g.n)));
+        b.setAttribute("aria-label", (g.blank ? "No answer" : g.y) + ": " + g.n + (g.n === 1 ? " answer" : " answers") + (g.ok ? ", right" : ", missed"));
+        box.append(b);
+        if (!isOpen) return;
+        const more = el("div", "lngmore"), names = el("div", "lnnames");
+        g.ids.forEach((k) => { const e = es.find((x) => x.k === k), x = e && P(e.id); if (!x) return; names.append(btn("lnname" + (apeek === k ? " on" : ""), x.nm + (e.x.fx ? " · fixed it" : ""), () => { apeek = apeek === k ? "" : k; panelSig = ""; drawLivePanel(true); })); });
+        more.append(names);
+        const pe = es.find((x) => x.k === apeek && g.ids.includes(x.k));
+        if (pe) more.append(workOf(pe, qi));
+        if (!g.ok && !g.blank) {
+            const r = el("div", "gpbtns"), plus = V.coinsFor(1) + medPlus(q);
+            r.append(btn("gpok vrcount", "Count it right" + (g.n > 1 ? " for all " + g.n : ""), () => countGroup(qi, g.y)));
+            more.append(r, el("small", "vrsub", "+1 right and " + plus + " coins each" + (H.status === "play" ? ", plus a hack" : "") + ". Anyone who sends " + g.y + " later gets it right too."));
+        }
+        box.append(more);
+    });
+    wrap.append(box);
+    return wrap;
+}
+/** One student's work for one first try: the picture kept when they answered, or their pad if it is still on that question. */
+function workOf(e, qi) {
+    const x = P(e.id), big = el("div", "vrpeek vrawork");
+    big.append(el("b", null, x.nm + ": " + (e.y || "(blank)")));
+    let img = WK.get(H.code + "|" + e.id + "|" + qi) || "", late = false;
+    if (!img) { const pad = padOf(e.id); if (pad && pad.img && x.ord && x.ord[pad.iq % x.ord.length] === qi) { img = pad.img; late = true; } }
+    if (img) { const im = el("img"); im.src = img; im.alt = x.nm + "'s work"; big.append(im); if (late) big.append(el("small", "vrsub", "Their pad now. It may include a second try.")); }
+    else big.append(el("p", "gpnote", "No picture of this work on this Remote. Work is kept here from the moment this Remote runs the game."));
+    return big;
+}
+
 /* ---------- Fact Blitz on the Student Game screen ----------
    teacher/{uid}/games/fact holds the check on the board ({ id: "" } when none). The check is Fact Blitz's own
    (opened here or on the Fact Blitz page). The keeper (js/fluencyKeep.js) loads only when Fact Blitz is used. */
@@ -1963,7 +2467,7 @@ function fbWatch() {
 }
 function fkEnsure() {
     if (FK || fkLoading) return; fkLoading = true;
-    Promise.all([import("./fluencyKeep.js?v=2"), import("./factCore.js?v=1")]).then(([m, f]) => {
+    Promise.all([import("./fluencyKeep.js?v=8"), import("./factCore.js?v=1")]).then(([m, f]) => {
         FX = f; fkLoading = false;
         FK = m.createKeeper({ store: A.store(), rooms: A.store().rooms, periods: () => null, onChange: fbChanged, onErr: (msg) => { note = msg; fbChanged(); } });
         fbChanged();
@@ -1977,9 +2481,7 @@ function setGame(g) {
     note = ""; panelSig = ""; drawLivePanel(true);
 }
 function gameSwitch(p) {
-    const row = el("div", "vrboardsw vrgamesw"), seg = el("div", "vrtabs");
-    [["vault", "Vault Raid"], ["fact", "Fact Blitz"]].forEach(([k, label]) => { const b = btn("btn " + (choice.game === k ? "go" : "ghost"), label, () => setGame(k)); b.setAttribute("aria-pressed", String(choice.game === k)); seg.append(b); });
-    row.append(el("small", null, "GAME"), seg); p.append(row);
+    p.append(seg([["vault", "🔐 Vault Raid"], ["fact", "⚡ Fact Blitz"]], choice.game, setGame, "vrgamesw", "Game"));
 }
 async function fbShow(x) {
     const doc = { id: x.id, code: x.code, title: x.title, mode: x.mode, set: x.set, top: x.top || 12, secs: x.secs, at: Date.now() };
@@ -2009,28 +2511,53 @@ function fbCounts(d) {
     return { of: mine.length, in: mine.filter((r) => r.state !== "none").length, playing: mine.filter((r) => r.state === "playing").length, done: mine.filter((r) => r.state === "done" || r.state === "practiced").length };
 }
 const fbFacts = (x) => (FX ? FX.setName(x.set) : "Facts") + " · up to " + (x.top || 12) + " · " + (FX ? FX.fmtSecs(x.secs) : Math.round((x.secs || 0) / 60) + " min");
+/** "Multiplication to 12 × 12 · 2 minutes" */
+const fbLine = (x) => { const s = +x.secs || 0, t = s && s % 60 === 0 ? s / 60 + (s === 60 ? " minute" : " minutes") : FX ? FX.fmtSecs(s) : ""; return (FX ? FX.setName(x.set) : "Facts") + " to " + (x.top || 12) + " × " + (x.top || 12) + (t ? " · " + t : ""); };
+/** The ring: joined of everyone, with done (blue) and playing (green) around it. Counts only. */
+function fbRing(c) {
+    const w = el("div", "vrfbst"), ring = el("div", "vrring"), d = c.of ? 100 * c.done / c.of : 0, pl = c.of ? 100 * c.playing / c.of : 0;
+    const arc = (len, off, col) => '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + col + '" stroke-width="5" stroke-dasharray="' + len.toFixed(2) + " " + (100 - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '"/>';
+    ring.innerHTML = '<svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="15.915" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/>' + (d ? arc(d, 0, "#6EA8FF") : "") + (pl ? arc(pl, d, "#3DDC84") : "") + "</svg>";
+    const mid = el("b"); mid.append(document.createTextNode(c.in + "/" + c.of), el("small", null, "in")); ring.append(mid);
+    ring.setAttribute("role", "img"); ring.setAttribute("aria-label", c.in + " of " + c.of + " in, " + c.playing + " playing, " + c.done + " done");
+    const leg = el("div", "vrleg");
+    [["pl", "Playing", c.playing], ["dn", "Done", c.done], ["no", "Not in yet", Math.max(0, c.of - c.in)]].forEach(([k, t, v]) => { const r = el("div"); r.append(el("i", "vrlk " + k), document.createTextNode(t), el("b", null, String(v))); leg.append(r); });
+    w.append(ring, leg); return w;
+}
+/** Each student in the check, by score, with where they are (playing, done, not in yet) and any extra time. */
+function fbRows(p, d) {
+    const rows = FK.rowsOf(d), mineOnly = (d.periods || []).includes(A.S.period), mine = mineOnly ? rows.filter((r) => r.per === A.S.period) : rows;
+    if (!mine.length) return;
+    const live = (r) => (r.live ? FX.scoreRun(r.live).r : -1);
+    const score = (r) => (r.sc ? r.sc.r : r.bestP ? r.bestP.r : live(r));
+    const word = { playing: ["pl", "playing"], done: ["dn", "done"], left: ["no", "left early"], practiced: ["dn", "practiced"], joined: ["jn", "joined"], none: ["no", "not in yet"] };
+    const order = mine.slice().sort((a, b) => score(b) - score(a) || (b.state === "playing") - (a.state === "playing") || a.nm.localeCompare(b.nm));
+    p.append(sec("Students", "by score"));
+    const box = el("div", "vrfbrows");
+    order.forEach((r) => {
+        const row = el("div", "vrfbr"), w = word[r.state] || ["no", r.state], xt = r.xt > 1 ? " · +" + FX.fmtSecs((+d.secs || 0) * (r.xt - 1)) : "";
+        row.dataset.id = "fb" + r.key;
+        row.append(el("b", null, r.nm + (mineOnly ? "" : " · " + r.per)), el("span", "vrst " + w[0], w[1] + xt), el("span", "vrsc", r.sc ? String(r.sc.r) : r.bestP ? String(r.bestP.r) : r.live ? String(live(r)) : "–"));
+        if (xt) row.title = r.nm + " has extra time (" + r.xt + "×)";
+        box.append(row);
+    });
+    p.append(box);
+}
 function factPanel(p) {
     fkEnsure();
-    const on = FB && FK ? FK.def(FB.id) : null, x = on || FB;
-    const intro = el("div", "vrhero " + (FB ? (on && on.status !== "open" ? "s-done" : "s-lobby") : "s-setup")), pill = el("span", "vrpill"), tt = el("div", "vrhtop");
-    pill.append(el("i"), document.createTextNode(FB ? (on && on.status !== "open" ? "Closed" : "On the board") : "Student game"));
-    tt.append(pill); if (FB) tt.append(el("span", "vrhcode", "Code " + FB.code));
-    intro.append(tt);
-    if (FB) {
-        intro.append(el("p", "vrhtitle", x.title || "Fact Blitz"), el("p", "vrhbig", "Fact Blitz"), el("p", "vrhsub", (x.mode === "check" ? "Speed check" : "Practice") + " · " + fbFacts(x)));
-        if (on && FK) { const c = fbCounts(on), st = el("div", "vrhstats"); [[c.in + "/" + c.of, "joined"], [c.playing, "playing"], [c.done, "done"]].forEach(([v, l]) => { const s = el("span"); s.append(el("b", null, String(v)), el("small", null, l)); st.append(s); }); intro.append(st); }
-    } else {
-        const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students go to " + location.host + "/fact on their Chromebooks, type the code and pick their name. No sign-in. Each run is timed and stops on its own. Answers check themselves as they type. A Speed check's score goes to the Gradebook (Add scores) and Student Progress, and every run goes on the student's profile."));
-        intro.append(el("p", "vrhbig", "Fact Blitz"), el("p", "vrhsub", "Timed math facts. A code and a name. No sign-in."), how);
+    const on = FB && FK ? FK.def(FB.id) : null, x = on || FB, closed = !!(on && on.status !== "open");
+    if (FB) hero(p, closed ? "factdone" : "fact", closed ? "Closed" : "On the board", { right: "Code " + FB.code, title: x.mode === "check" ? "Speed check" : "Practice", sub: fbLine(x) });
+    else {
+        const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students go to " + location.host + "/join on their Chromebooks, type the code and pick their name. No sign-in. Each run is timed and stops on its own. Answers check themselves as they type. A Speed check's score goes to the Gradebook (Add scores) and Student Progress, and every run goes on the student's profile."));
+        hero(p, "fact", "Not open yet", { title: "Fact Blitz", sub: "Timed math facts. A code and a name. No sign-in.", main: how });
     }
-    p.append(intro);
     if (!FK || !FK.D.index || !FK.D.rosters) { p.append(el("p", "gpnote", "Getting your Fact Blitz checks…")); return; }
     const page = el("a", "btn ghost gplink", "Scores, extra time and progress: Fact Blitz page"); page.href = "fluency.html";
     if (FB) {
-        const acts = el("div", "gpcol");
-        if (on && on.status === "open") acts.append(btn("btn go vrbig", busy === "factclose" ? "Closing…" : "Close the check", () => fbClose(on)));
-        acts.append(btn("btn ghost", "Take it off the board", fbOff));
-        p.append(acts, el("p", "gpnote", "Keep this Remote or the board open while students play. That's what sends each student their clock (with any extra time) and saves the scores."), page);
+        if (on && FK) { p.append(fbRing(fbCounts(on))); fbRows(p, on); }
+        p.append(el("p", "gpnote", "Keep this Remote or the board open while students play. That's what sends each student their clock (with any extra time) and saves the scores."));
+        p.append(btn("btn ghost", "Take it off the board", fbOff), page);
+        if (on && on.status === "open") dock(p, btn("btn vrbig vrsoft", busy === "factclose" ? "Closing…" : "Close the check", () => fbClose(on)));
         return;
     }
     const open = FK.D.index.filter((y) => y.status === "open");
@@ -2040,19 +2567,20 @@ function factPanel(p) {
         open.slice(0, 6).forEach((y) => { const r = el("div", "gprow vrfbrow"), t = el("div"); t.append(el("b", "gpname", y.title), el("small", "vrsub", (y.mode === "check" ? "Speed check" : "Practice") + " · code " + y.code + " · " + (y.periods || []).join(", "))); r.append(t, btn("btn go vrcall", "Show on board", () => fbShow(y))); rows.append(r); });
         p.append(rows);
     }
-    p.append(sec(open.length ? "Or open a new one" : "Open a speed check"));
     if (!fbDraft.set) { const last = FK.D.index[0] || {}; fbDraft.set = last.set || FX.DEFAULTS.set; fbDraft.top = last.top || 12; }
     if (!fbDraft.secs) fbDraft.secs = fbDraft.mode === "check" ? 120 : 60;
-    const row = (label, ctl) => { const l = el("label", "gpchk vrfield"); l.append(el("span", null, label), ctl); return l; };
-    const pick = (opts, val, fn) => { const s = el("select"); opts.forEach(([v, t]) => { const o = el("option", null, t); o.value = String(v); s.append(o); }); s.value = String(val); s.onchange = () => { fn(s.value); panelSig = ""; drawLivePanel(true); }; return s; };
-    p.append(row("Kind", pick([["check", "Speed check (for a grade)"], ["practice", "Practice (no grade)"]], fbDraft.mode, (v) => { fbDraft.mode = v; fbDraft.secs = v === "check" ? 120 : 60; })),
-        row("Facts", pick(FX.SETS.map((s) => [s[0], s[1]]), fbDraft.set, (v) => { fbDraft.set = v; })),
-        row("Up to", pick([[12, "12 × 12"], [10, "10 × 10"]], fbDraft.top, (v) => { fbDraft.top = +v; })),
-        row("Time on the clock", pick(FX.TIMES.map((t) => [t, (t / 60) + (t === 60 ? " minute" : " minutes")]), fbDraft.secs, (v) => { fbDraft.secs = +v; })),
-        row("Classes", pick([["one", A.S.period + " period"], ["all", "All my classes"]], fbDraft.all ? "all" : "one", (v) => { fbDraft.all = v === "all"; })));
+    p.append(sec(open.length ? "Or open a new one" : "Kind"), seg([["check", "Speed check"], ["practice", "Practice"]], fbDraft.mode, (v) => { fbDraft.mode = v; fbDraft.secs = v === "check" ? 120 : 60; }, "vrkind", "Kind"),
+        el("p", "gpnote", "A speed check counts for a grade (Gradebook and Student Progress); practice doesn't."));
+    const fs = el("select"); FX.SETS.forEach((s) => { const o = el("option", null, s[1]); o.value = s[0]; fs.append(o); }); fs.value = fbDraft.set;
+    fs.onchange = () => { fbDraft.set = fs.value; fs.blur(); panelSig = ""; drawLivePanel(true); };
+    p.append(sec("Facts"), selField(fs, FX.setName(fbDraft.set), "", "Facts"),
+        chips([[12, "Up to 12 × 12"], [10, "Up to 10 × 10"]], fbDraft.top, (v) => { fbDraft.top = +v; }, "Up to"),
+        sec("Time"), chips(FX.TIMES.map((t) => [t, t / 60 + " min", t / 60 + (t === 60 ? " minute" : " minutes")]), fbDraft.secs, (v) => { fbDraft.secs = +v; }, "Time on the clock"),
+        sec("Who"), chips([["one", A.S.period + " period"], ["all", "All my classes"]], fbDraft.all ? "all" : "one", (v) => { fbDraft.all = v === "all"; }, "Classes"));
     const xt = Object.keys((FK.D.setup && FK.D.setup.xt) || {}).length;
     p.append(el("p", "gpnote", (xt ? xt + (xt === 1 ? " student has" : " students have") + " extra time from the Fact Blitz page; it's used here too. " : "Extra time is set per student on the Fact Blitz page. ") + (fbDraft.mode === "check" ? "Goal: " + ((FK.D.setup && FK.D.setup.goal) || FX.DEFAULTS.goal) + " right a minute, 1 try." : "")));
-    const go = btn("btn go vrbig", busy === "fact" ? "Opening…" : "Open it and show on the board", fbOpen); go.disabled = !!busy; p.append(go, page);
+    p.append(page);   // above the pinned button, so the button never covers it
+    const go = btn("btn go vrbig", busy === "fact" ? "Opening…" : "Open it and show on the board", fbOpen); go.disabled = !!busy; dock(p, go);
 }
 /** The board: where to go, the code, a QR code and how many are in. No names. */
 function drawFactStage(st) {
@@ -2064,7 +2592,7 @@ function drawFactStage(st) {
         if (FK) { const c = fbCounts(d); box.append(el("p", "vrclass", c.done + " of " + c.of + " finished")); }
         body.append(box); st.append(body); return;
     }
-    how.append(el("p", "vrlab", "Go to"), el("p", "vrurl", location.host + "/fact"), el("p", "vrlab", "Code"), el("p", "vrcode", FB.code.slice(0, 3) + " " + FB.code.slice(3)));
+    how.append(el("p", "vrlab", "Go to"), el("p", "vrurl", location.host + "/join"), el("p", "vrlab", "Code"), el("p", "vrcode", FB.code.slice(0, 3) + " " + FB.code.slice(3)));
     const who = el("div", "vrwho"), head = el("div", "vrwhohead"), qr = el("div", "vrqr");
     qr.append(qrSvg(FB.code, location.origin + "/fact.html?c=" + FB.code), el("p", null, "Scan to join"));
     const c = d && FK ? fbCounts(d) : null;

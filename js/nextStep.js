@@ -16,7 +16,7 @@
    Only one-variable linear equations and inequalities whose numbers are whole or terminating decimals.
    Pure JavaScript, no page needed: tools/notes/next-step-check.mjs runs it over the bank in Node.
 ========================================== */
-import { walkFor, Q, dtText } from "./walk.js?v=14";
+import { walkFor, Q, dtText } from "./walk.js?v=15";
 
 const MOVES = new Set(["both", "divide", "flip", "distribute", "combine", "reciprocal", "clear"]);
 const MINUS = "−";

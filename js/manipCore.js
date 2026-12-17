@@ -20,8 +20,14 @@
                                     constant, linear or not; match a story to its graph (8.F.3, 8.F.5)
      cmp       Compare functions    two functions shown different ways (table, graph, equation, words); which has the
                                     greater rate of change and starting value, and where they meet (8.F.2, 8.F.4)
+     sol       3D solids            turn a cube, prism, pyramid, cylinder, cone or sphere and slice it; name the cross section (7.G.3); the model is js/solidCore.js
      vol       Volume shapes        cylinder, cone and sphere; volume or a missing size, in π or 3.14; a cone is 1/3 of a cylinder (8.G.9)
      circ      Circle lab           roll a circle out to see C = πd; cut it into wedges that make a near rectangle, A = πr² (7.G.4)
+     plane     Plane explorer       a map of lettered pins: one pin (where, from (0, 0), flips), two (distance, slope, midpoint,
+                                    the line), three (a triangle, right or not); flips, turns and slides; Find it; a typed line
+                                    y = mx + b (8.27, 8.26, 8.23, 8.22, 8.9; js/planeCore.js)
+     nlz       Number line zoom     pins on a number line zoomed ×10 at a time: decimal, fraction, distance as |B − A|; landmarks
+                                    squeezed between closer ticks (√30, π, 5/8, 1/3) (7.4, 8.1, 8.2, 8.4; js/nlzCore.js)
      fn        Function machine     inputs go in, the rule makes outputs; mystery rules, and "function or not?" (8.13, 8.14)
      calc      Basic calculator     + − × ÷ and percent, with the order of operations
      sci       Scientific calculator powers, roots, trig, logs, Ans and fraction answers
@@ -31,8 +37,12 @@
    Original Anchor Board tools; the ideas (balance, spinner, counters…) are classroom staples.
 ========================================== */
 import { gcDefault, cleanGc, fmt } from "./graphCalc.js?v=1";
+import { solDefault, cleanSol, solChip } from "./solidCore.js?v=1";
+import { totDefault, cleanTot, totChip } from "./totCore.js?v=1";
+import { planeDefault, cleanPlane, planeChip } from "./planeCore.js?v=4";
+import { nlzDefault, cleanNlz, nlzChip } from "./nlzCore.js?v=2";
 
-export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "circ", "ratio", "story", "cmp", "calc", "sci", "graph"];
+export const MT_KEYS = ["balance", "chance", "line", "xform", "pyth", "counters", "angle", "fn", "area", "nl", "sys", "scat", "tape", "vol", "sol", "circ", "ratio", "story", "cmp", "tot", "plane", "nlz", "calc", "sci", "graph"];
 export const isMt = (k) => MT_KEYS.includes(k);
 
 const int = (v, d) => { const n = Math.round(+v); return Number.isFinite(n) ? n : d; };
@@ -288,6 +298,7 @@ function cleanLine(o) {
     const pt = (p, q) => (Array.isArray(p) ? [cint(p[0], -LINE_R, LINE_R, q[0]), cint(p[1], -LINE_R, LINE_R, q[1])] : q);
     const L = { a: pt(o.a, d.a), b: pt(o.b, d.b), tri: o.tri !== false, eq: o.eq !== false, tb: o.tb !== false };
     if (L.a[0] === L.b[0] && L.a[1] === L.b[1]) { L.a = d.a; L.b = d.b; }
+    if (o.pl === true) L.pl = true;   // standing in for Plane explorer: "Back to the plane" shows (Dec 16)
     return L;
 }
 
@@ -345,7 +356,7 @@ export function pyOf(P) {
     let out = 1, inn = s; for (let k = Math.floor(Math.sqrt(s)); k > 1; k--) if (s % (k * k) === 0) { out = k; inn = s / (k * k); break; }
     return { a2: P.a * P.a, b2: P.b * P.b, c2: s, c: Math.sqrt(s), whole, cText: whole ? String(r) : "√" + s, simple: !whole && out > 1 ? out + "√" + inn : "" };
 }
-function cleanPy(o) { const d = pyDefault(); if (!o || typeof o !== "object") return d; return { a: cint(o.a, 1, PY_MAX, 3), b: cint(o.b, 1, PY_MAX, 4), c: o.c !== false }; }
+function cleanPy(o) { const d = pyDefault(); if (!o || typeof o !== "object") return d; return Object.assign({ a: cint(o.a, 1, PY_MAX, 3), b: cint(o.b, 1, PY_MAX, 4), c: o.c !== false }, o.pl === true ? { pl: true } : {}); }   // pl: standing in for Plane explorer (Dec 16)
 
 /* ---------- Integer counters ---------- */
 export const CT_MAX = 20;
@@ -1674,8 +1685,8 @@ function cleanCmp(o) {
     };
 }
 
-const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault };
-const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc };
+const DEFAULTS = { balance: balDefault, chance: chanceDefault, line: lineDefault, xform: xfDefault, pyth: pyDefault, counters: ctDefault, angle: angDefault, fn: fnDefault, area: exDefault, nl: nlDefault, sys: sysDefault, scat: () => scDefault(), tape: tpDefault, vol: volDefault, sol: solDefault, circ: circDefault, ratio: ratioDefault, story: storyDefault, cmp: cmpDefault, tot: totDefault, calc: calcDefault, sci: sciDefault, graph: gcDefault , plane: planeDefault, nlz: nlzDefault };
+const CLEAN = { balance: cleanBal, chance: cleanChance, line: cleanLine, xform: cleanXf, pyth: cleanPy, counters: cleanCt, angle: cleanAng, fn: cleanFn, area: cleanEx, nl: cleanNl, sys: cleanSys, scat: cleanSc, tape: cleanTape, vol: cleanVol, sol: cleanSol, circ: cleanCirc, ratio: cleanRatio, story: cleanStory, cmp: cleanCmp, tot: cleanTot, calc: cleanCalc, sci: (o) => Object.assign(sciDefault(), cleanCalc(o)), graph: cleanGc , plane: cleanPlane, nlz: cleanNlz };
 export const mtDefault = (k) => DEFAULTS[k]();
 /** tools.mt as saved: only panels that were used are kept, each cleaned. */
 export function cleanMt(o) { const out = {}; if (!o || typeof o !== "object") return out; MT_KEYS.forEach((k) => { if (o[k] && typeof o[k] === "object") out[k] = CLEAN[k](o[k]); }); return out; }
@@ -1698,8 +1709,12 @@ export function mtChip(k, T) {
     if (k === "scat") return { v: scChip(s) };
     if (k === "tape") return { v: tpChip(s), tone: s.s >= 2 ? "green" : "" };
     if (k === "vol") return { v: volChip(s), tone: s.s >= volN(s) ? "green" : "" };
+    if (k === "sol") return { v: solChip(s), tone: s.name ? "green" : "" };
     if (k === "circ") return { v: circChip(s), tone: s.s >= circN(s) ? "green" : "" };
     if (k === "cmp") return { v: cmpChip(s) };
+    if (k === "tot") return totChip(s);
+    if (k === "plane") return { v: planeChip(s) };
+    if (k === "nlz") return { v: nlzChip(s) };
     if (k === "story") return { v: storyChip(s), tone: s.m === "match" && s.mq && s.pk >= 0 ? (s.pk === s.mq.a ? "green" : "amber") : "" };
     if (k === "ratio") return { v: rtChip(s), tone: s.m === "test" ? (s.pk ? "green" : "") : s.hide && !s.rv ? "" : "green" };
     if (k === "fn") return { v: s.m === "test" ? "Function or not?" : s.hide ? "Mystery rule" : "y = " + fnRule(s) };

@@ -13,7 +13,7 @@
 ========================================== */
 import * as C from "./cardCore.js?v=2";
 import { AR } from "./vendor/aruco.js?v=1";
-import { shortNames } from "./vaultCore.js?v=77";
+import { shortNames } from "./vaultCore.js?v=79";
 
 const Q = new URLSearchParams(location.search), DEMO = Q.has("demo");
 const $ = (id) => document.getElementById(id);
@@ -40,7 +40,7 @@ function demoStore() {
         merge(path, data) { docs[path] = deep(JSON.parse(JSON.stringify(docs[path] || {})), JSON.parse(JSON.stringify(data))); window.__cardsDemo = docs; return Promise.resolve(); } };
 }
 const deep = (a, b) => { Object.keys(b).forEach((k) => { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k])) { a[k] = a[k] && typeof a[k] === "object" ? a[k] : {}; deep(a[k], b[k]); } else a[k] = b[k]; }); return a; };
-async function realStore() { const s = await import("./boardStore.js?v=60"); return { ready: s.ready, watch: s.watch, save: s.save, merge: (path, data) => s.rooms.save("teacher/" + s.rooms.uid() + "/" + path, data, true) }; }
+async function realStore() { const s = await import("./boardStore.js?v=63"); return { ready: s.ready, watch: s.watch, save: s.save, merge: (path, data) => s.rooms.save("teacher/" + s.rooms.uid() + "/" + path, data, true) }; }
 
 /* ---------- state ---------- */
 const S = { view: remember("view") === "print" ? "print" : "check", period: "", key: "", size: remember("size") === "small" ? "small" : "big", picked: new Set(), board: false, reveal: false, saved: false, qid: "" };

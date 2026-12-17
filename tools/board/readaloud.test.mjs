@@ -18,7 +18,31 @@ t("≥ and unicode minus", S("x ≥ −2"), "x is greater than or equal to negat
 t("percent", S("12% of 50"), "12 percent of 50");
 t("angle and degrees", S("∠A = 40°"), "angle A equals 40 degrees");
 t("braced exponent", S("2^{-3}"), "2 to the power of negative 3");
-t("money stays", S("A shirt costs $24.50."), "A shirt costs $24.50.");
+t("money in words", S("A shirt costs $24.50."), "A shirt costs 24 dollars and 50 cents.");
+// Dec 15 fixes
+t("board dollar sign", S("You earn §15.50 an hour."), "You earn 15 dollars and 50 cents an hour.");
+t("cents only", S("§0.75 each"), "75 cents each");
+t("one dollar", S("§1 off"), "1 dollar off");
+t("big dollars", S("§1,250 saved"), "1,250 dollars saved");
+t("odd decimals", S("§2.5 per pound"), "2.5 dollars per pound");
+t("mixed number stacked", S("Kai runs 2{1/2} miles"), "Kai runs 2 and 1 over 2 miles");
+t("mixed number plain", S("3 1/2 + 2 3/4"), "3 and 1 over 2 plus 2 and 3 over 4");
+t("repeating decimal", S("Write 0.777… as a fraction."), "Write 0.777 and so on as a fraction.");
+t("blank", S("The event is ___."), "The event is blank.");
+t("arrow", S("1 → 3, 2 → 5"), "1 goes to 3, 2 goes to 5");
+t("letter over number", S("x/4 = 3"), "x over 4 equals 3");
+t("number over letter", S("1/x"), "1 over x");
+t("group over number", S("(x+1)/2"), "(x plus 1) over 2");
+t("and/or stays", S("and/or"), "and/or");
+t("measure of angle", S("m∠A = 45°"), "the measure of angle A equals 45 degrees");
+t("congruent", S("∠A ≅ ∠B"), "angle A is congruent to angle B");
+t("similar", S("△ABC ~ △DEF"), "triangle ABC is similar to triangle DEF");
+t("ratio", S("The ratio is 3:4."), "The ratio is 3 to 4.");
+t("letter ratio", S("a:b"), "a to b");
+t("clock time stays", S("at 7:00 AM"), "at 7:00 AM");
+t("infinity", S("as x goes to -∞"), "as x goes to negative infinity");
+t("subscript", S("V_cylinder = πr²h"), "V cylinder equals pi r squared h");
+t("Solve: stays", S("Solve: 2x = 4"), "Solve: 2x equals 4");
 t("dates stay", S("On 12/9 the class met."), "On 12 over 9 the class met.");   // known: a date reads as a fraction
 t("choices", speakQuestion("Which is bigger?", ["3/4", "2/3"]), "Which is bigger? Choices: 3 over 4. 2 over 3.");
 t("adds a stop", speakQuestion("Solve 2x = 8"), "Solve 2x equals 8.");

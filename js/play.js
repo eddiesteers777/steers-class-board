@@ -13,7 +13,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=3";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=77";
+import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
@@ -21,11 +21,16 @@ import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=1";
+import * as RA from "./readAloud.js?v=4";
+import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
+import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+PK.mark();
+import { inkStats } from "./padWork.js?v=3";
+import { inkCode } from "./guessFlags.js?v=1";   // Dec 14: what was on the pad, as three numbers, for the teacher's "Check this kid" flags
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
-const app = initializeApp(firebaseConfig, "play");
+const app = initializeApp(...PK.appArgs(firebaseConfig));
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (seen 2026-11-07 and in the
 // first live test, 2026-11-17: the first question took about 30 seconds). Those devices use plain requests.
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
@@ -36,7 +41,7 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing w
         if (sessionStorage.getItem("anchorboard-emu")) { connectFirestoreEmulator(db, "127.0.0.1", 8080); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); }
     } catch (e) { /* storage blocked */ }
 }
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+setPersistence(auth, browserLocalPersistence).catch(() => {});   // Student view: the same storage as the site's own sign-in (js/firebase.js), so the teacher stays signed in
 
 /* Dec 1: a game can live in the Realtime Database (js/roomsRt.js), which counts no reads on the free plan; the Remote
    picks it when the site has one. A code is looked up there first, then in Firestore as before. Same shapes either way:
@@ -67,6 +72,7 @@ function listenTo(kind, code, uid, next, err) {
 }
 /** Add these fields to my own entry (merged). */
 async function writeMine(data) {
+    if (PK.on) return;   // Student view writes nothing
     if (ST.be === "rt") { const d = await rtdb(); return RD.update(RD.ref(d, "rooms/" + ST.code + "/p/" + ST.uid), data); }
     return setDoc(doc(db, "rooms", ST.code, "p", ST.uid), data, { merge: true });
 }
@@ -75,7 +81,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6b: a graph or number line in a question is drawn
-const store = { get: (k) => { try { return localStorage.getItem("anchorboard-play-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { localStorage.setItem("anchorboard-play-" + k, v); } catch (e) { /* ok */ } } };
+const store = { get: (k) => { try { return PK.ls.getItem("anchorboard-play-" + k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { PK.ls.setItem("anchorboard-play-" + k, v); } catch (e) { /* ok */ } } };
 /* ---------- who plays on this Chromebook ----------
    After a student joins as a roster name, this browser remembers it (and their character), so next game it says
    "Playing as Ava R." and one tap joins. Only this browser keeps it; nothing is sent anywhere. "Not you?" picks again. */
@@ -164,6 +170,7 @@ function pickSkin(i) {
 
 /* ---------- connecting ---------- */
 async function signIn() {
+    if (PK.on) { await PK.teacher(auth); return PK.watch; }   // Student view: signed in as the teacher, looking at this student's screen
     if (auth.currentUser) return auth.currentUser.uid;
     await new Promise((r) => { const u = onAuthStateChanged(auth, () => { u(); r(); }); });
     if (auth.currentUser) return auth.currentUser.uid;
@@ -174,7 +181,7 @@ async function join(code) {
     try { ST.uid = await signIn(); }
     catch (e) {
         ST.busy = false;
-        ST.err = /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student games aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
+        ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student games aren't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again.";
         draw(); return;
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
@@ -186,13 +193,21 @@ async function join(code) {
         if (!s.exists()) {
             if (ST.room) { ST.roomGone = true; draw(); return; }
             // Not a game: it may be an assignment code (do.html), so one join page works for both.
-            stopAll(); getDoc(doc(db, "asg", code)).then((a) => a.exists(), () => false).then((isAsg) => {
-                if (isAsg) { location.replace("do.html?c=" + code); return; }
-                ST.err = "No game has that code. Check the board."; ST.step = "code"; ST.code = ""; draw();
+            /* Dec 12 (Eddie: "All 7", one student address): /join takes every code. A game first, then an assignment,
+               then a Fact Blitz check (fact.html), then a scan space (scan.html). Each page's own address still works. */
+            const has = (col) => getDoc(doc(db, col, code)).then((a) => a.exists(), () => false);
+            stopAll(); has("asg").then(async (isAsg) => {
+                if (ST.code !== code) return;
+                if (isAsg) { try { sessionStorage.setItem("anchorboard-do-typed", code); } catch (e) { /* ok */ } location.replace("do.html?c=" + code); return; }   // Dec 11: typed here, so a test doesn't ask again
+                if (await has("flu")) { location.replace("fact.html?c=" + code); return; }
+                if (await has("scan")) { location.replace("scan.html?c=" + code); return; }
+                if (ST.code !== code) return;
+                ST.err = "No game or assignment has that code. Check the board."; ST.step = "code"; ST.code = ""; draw();
             });
             return;
         }
-        if (s.data().kind === "notes") { stopAll(); location.replace("follow.html?code=" + code); return; }   // a Live notes code (js/follow.js)
+        if (s.data().kind === "notes") { stopAll(); location.replace("follow.html?code=" + code + (PK.watch ? "&watch=" + PK.watch : "")); return; }   // a Live notes code (js/follow.js)
+        if (s.data().kind === "tot") { stopAll(); location.replace("vote.html?code=" + code); return; }   // Dec 12: a This or That vote (js/votePage.js)
         const was = ST.room; ST.room = s.data(); store.set("code", code);
         const bn = +ST.room.bonus || 0;
         if (was && bn > Date.now() && bn !== ST.lastBonus) sfx("bonus");
@@ -216,6 +231,11 @@ async function join(code) {
         ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d);
         if (ST.skinsSeen == null) ST.skinsSeen = V.skinsOpen(d.top);
         if (d.hit && d.hit.at > ST.seenHit && d.need) { ST.view = "hit"; }
+        /* Student view (watching): the answer result is a screen the student's own page opens when its answer comes back.
+           The watcher sent nothing, so a new result opens it here too, for a few seconds (the student taps on from it). */
+        if (PK.watch) { const fk = d.fb ? JSON.stringify([d.fb.q, d.fb.t, d.fb.ok, d.fb.retry]) : "";
+            if (ST.wFb != null && fk && fk !== ST.wFb && ST.view === "q" && !d.fb.exit && !(d.fb.step && !d.fb.ok)) { ST.sentQ = d.fb.q; clearTimeout(ST.wFbT); ST.wFbT = setTimeout(() => { if (ST.view === "fb") { ST.view = "q"; draw(true); } }, 6000); }
+            ST.wFb = fk; }
         if (ST.view === "q" && ST.sentQ >= 0 && d.fb && d.fb.q === ST.sentQ) {
             if (d.fb.exit) { ST.sentQ = -1; pad.clear(); }   // exit ticket: straight on to the next question, no right or wrong
             else if (d.fb.step && !d.fb.ok) ST.sentQ = -1;   // step help: they stay on the question (the step pops up on the right)
@@ -239,6 +259,10 @@ function stopAll() { if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe(); unsubRo
 function send(data) {
     if (data && data.a) { ST.sentN = +data.a.n; ST.nkMsg = null; }
     return writeMine(Object.assign({ at: Date.now() }, data)).catch((e) => {
+        // Dec 14: the pad numbers (a.w) and seconds on screen (a.sv) are new. Should the room's rules not take them yet, send the answer without them.
+        if (data && data.a && (data.a.w != null || data.a.sv != null)) { if ((e && e.code) === "permission-denied" || /PERMISSION/i.test(String(e && e.message))) ST.noInk = true; const a = Object.assign({}, data.a); delete a.w; delete a.sv; return send(Object.assign({}, data, { a })); }
+        throw e;
+    }).catch((e) => {
         ST.busy = false; ST.sentQ = -1; ST.sentK = 0;
         ST.err = (e && e.code) === "permission-denied" ? "The game isn't taking answers right now." : "That didn't send. Check the Wi-Fi and try again.";
         draw();
@@ -399,6 +423,10 @@ const pad = (() => {
         dirty: () => dirty, sent() { dirty = false; sentAt = Date.now(); }, sentAt: () => sentAt, has: () => strokes.length > 0,
         /** Real work on the pad: pen strokes (not eraser) adding up to more than a quick tap, or math typed in a text box. */
         shown() { return this.len() >= 60; },
+        /** Dec 14: the pad as three numbers (real marks, scribbles, strokes) for the teacher's "Check this kid" flags (js/guessFlags.js). */
+        inkCode() {
+            try { return inkCode(inkStats(strokes.filter((s) => !s.e && !s.h && !s.ring && Array.isArray(s.p)).map((s) => s.p), (mp ? mp.items() : items).filter((it) => it.k === "text").map((it) => String(it.txt || "")))); } catch (e) { return ""; }
+        },
         /** How much work is on the pad: pen length in pad units, plus 40 for each character typed in a text box. */
         len() {
             let len = 0;
@@ -423,6 +451,8 @@ setInterval(() => {
    (3³), scientific notation (8 × 10⁵) or one box per number (6 and 7). The Remote says which one
    fits the question (V.answerKind); a student can still switch to a plain box. */
 const KINDS = [["", "Number"], ["frac", "Fraction"], ["mixed", "Mixed number"]];
+/** About how many letters a choice shows: {3/4} reads as a short fraction, a picture token counts as a long choice. */
+const plainLen = (t) => { const s = String(t || ""); return /\[\[/.test(s) ? 60 : s.replace(/\{([^{}\/]*)\/([^{}]*)\}/g, "$1$2").replace(/[§^]/g, "").length; };
 const SPECIAL = { sol: ["Choose", "✓"], mc: ["Choose", "✓"], ms: ["Select all", "✓✓"], ord: ["Order", "1 2 3"], pow: ["Exponent", "xⁿ"], sci: ["Sci. notation", "×10ⁿ"], list: ["Boxes", "□ □"] };
 const SOLS = ["One solution", "No solution", "Infinitely many solutions"];
 function answerBox(kind, options) {
@@ -473,22 +503,27 @@ function answerBox(kind, options) {
         const c = btn("pachoice", listy ? null : label, () => {
             if (many) { const at = tapped.indexOf(k); if (at >= 0) tapped.splice(at, 1); else tapped.push(k); marks(); return; }
             choice = label; [...choiceEl.children].forEach((x) => { const on = x === c; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
+            if (sk === "mc" && mode !== "mc") { mode = "mc"; show(); }   // back from the typed box (a circled answer) to the choices
         });
         if (listy) { c.append(el("b", "pachl", "ABCDE"[k]), mathEl("span", "pacht", label)); c.setAttribute("aria-label", "ABCDE"[k] + ": " + label); }
         if (sk === "ms") c.setAttribute("role", "checkbox"); else if (sk === "ord") c.setAttribute("aria-pressed", "false"); else c.setAttribute("role", "radio");
         if (sk !== "ord") c.setAttribute("aria-checked", "false"); choiceEl.append(c);
     });
+    // Dec 10: multiple choice sits full width under the question too, laid out by how long the choices are (fitQ picks the columns).
+    if (listy) { const len = Math.max(...options.map((o) => plainLen(o))); choiceEl.dataset.len = len <= 14 ? "s" : len <= 44 ? "m" : "l"; }
     const help = many ? el("p", "pamany", sk === "ms" ? "Tap every one that is true. Tap again to undo." : "Tap the steps in order: first step first. Tap again to undo.") : null;
     const first = () => mode === "" ? text : mode === "mixed" ? whole : mode === "frac" ? top : mode === "list" ? boxes[0] : mode === "sol" || mode === "mc" || mode === "ms" || mode === "ord" ? choiceEl.firstChild : base;
     function show() {
         field.textContent = ""; field.classList.toggle("choices", mode === "sol" || mode === "mc" || many);
         if (mode === "") { field.append(text); if (syms.childNodes.length) field.append(syms); }
-        else if (mode === "sol" || mode === "mc") field.append(choiceEl);
+        else if (mode === "sol") field.append(choiceEl);
+        else if (mode === "mc") { /* the choices sit under the question (wide), see box.wide */ }
         else if (mode === "ms" || mode === "ord") field.append(help);   // the choices go under the question (wide), see box.wide
         else if (mode === "pow" || mode === "sci") field.append(powEl);
         else if (mode === "list") field.append(listEl);
         else { field.append(sign); if (mode === "mixed") field.append(whole); field.append(frac); }
         [...tabs.children].forEach((b) => { const on = b.dataset.k === mode; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+        field.hidden = mode === "mc"; wrap.classList.toggle("mc", mode === "mc");
     }
     kinds.forEach(([k, n]) => {
         const b = btn("patab", null, () => { mode = k; show(); first().focus(); });
@@ -496,18 +531,23 @@ function answerBox(kind, options) {
         if (k === "") b.append(el("b", null, "123"));
         else if (SPECIAL[k]) b.append(el("b", null, SPECIAL[k][1]));
         else { const f = el("span", "frac"); f.append(el("span", null, "a"), el("span", null, "b")); if (k === "mixed") b.append(el("b", null, "1")); b.append(f); }
-        b.append(el("small", null, n.replace(" number", ""))); tabs.append(b);
+        b.append(el("small", null, n.replace(" number", "").replace(" notation", ""))); tabs.append(b);   // Dec 15: short words so the tab never runs into its border; the full name stays in title and aria-label
     });
     if (sk === "mc" || many) tabs.hidden = true;   // only one way to answer
     wrap.append(tabs, field); show();
     return {
         el: wrap,
-        wide: many ? choiceEl : null,
+        wide: listy ? choiceEl : null,
         focus() { first().focus(); },
         /** Put an answer read from the work pad into the box: into the fraction or exponent boxes when it fits them, otherwise the plain box. */
         fill(t) {
             t = String(t || "").trim(); if (!t || many) return;
             let m;
+            if (sk === "mc") {   // a circled letter or choice picks that choice
+                const norm = (x) => String(x).toLowerCase().replace(/\s+/g, "").replace(/[−–]/g, "-");
+                const k = /^[a-e]$/i.test(t) ? "ABCDE".indexOf(t.toUpperCase()) : options.findIndex((o) => norm(o) === norm(t));
+                if (k >= 0 && choiceEl.children[k]) { choiceEl.children[k].click(); return; }
+            }
             if ((mode === "frac" || mode === "mixed") && (m = /^(-?)(?:(\d+) )?(\d+)\/(\d+)$/.exec(t))) { if (neg !== !!m[1]) sign.click(); whole.value = m[2] || ""; top.value = m[3]; bot.value = m[4]; if (m[2] && mode === "frac") { mode = "mixed"; show(); } return; }
             if (mode === "pow" && (m = /^(-?[\da-z.]+)\^(-?\d+)$/i.exec(t))) { base.value = m[1]; exp.value = m[2]; return; }
             if (mode === "list") { const parts = t.split(/\s*(?:,|and|&)\s*|\s+/).filter(Boolean); if (parts.length === count) { boxes.forEach((b, i) => { b.value = parts[i]; }); return; } }
@@ -865,7 +905,7 @@ function stats() {
     chip("Name", m.nm); s.lastChild.lastChild.prepend(buddyEl(myLook(m), { face: true, size: 22 })); const fog = fogged(m); ST.fogOn = fog;
     if (m.pf) chip("Level", String(m.pf.lv), "lvl");
     if (m.tm) { chip("Team", m.tm.ic + " " + m.tm.nm + (m.status !== "lobby" ? " · " + m.tm.c : ""), "team"); const c = s.lastChild; c.title = m.tm.mates.length ? "With " + m.tm.mates.join(", ") : "Just you so far"; }
-    chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h)); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : "");
+    chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h), "hk"); s.lastChild.lastChild.prepend(keyIcon()); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : "");
     const t = el("span", "pstat"); t.append(el("small", null, "Time"), el("b", null, "")); t.id = "ptime"; s.append(t); tickTime();
     if (!(ST.room && ST.room.snd === false)) {
         const on = store.get("mute") !== "1", b = btn("pstat pmute" + (on ? "" : " off"), null, () => { store.set("mute", on ? "1" : ""); stats(); if (!on) sfx("tap"); });
@@ -873,6 +913,14 @@ function stats() {
     }
 }
 const fogged = (m) => !!(m && m.status === "play" && +m.fog > Date.now());
+/* Dec 14 (Eddie picked mockup A): the game bar on top of the question screen, like a test's glass bar. A key on Hacks and a
+   streak row: five pips that fill with right answers in a row (the streak bonus grows with them, V.coinsFor). */
+function keyIcon() { const k = el("span", "pkey-ic"); k.setAttribute("aria-hidden", "true"); k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>'; return k; }
+function streakChip(s, m) {
+    const st = +m.st || 0, c = el("span", "pstat pstk" + (st >= 3 ? " hot" : "")), pips = el("span", "ppips");
+    for (let i = 0; i < 5; i++) pips.append(el("i", i < Math.min(st, 5) ? "on" : ""));
+    c.append(el("small", null, st > 5 ? "Streak ×" + st : "Streak"), pips); c.title = st + " right in a row"; c.setAttribute("aria-label", "Streak: " + st + " right in a row"); s.append(c);
+}
 function tickTime() {
     const t = $("ptime"); if (!t) return; const e = ST.me && ST.me.ends;
     t.hidden = !(ST.me && ST.me.status === "play" && e);
@@ -897,7 +945,15 @@ function callBanner() {
     if (on && !c) { c = el("div", "pcall"); c.id = "pcall"; c.setAttribute("role", "status"); c.append(el("b", null, "You're on the board!"), el("span", null, "Work it out on your pad. The class sees it live.")); document.body.append(c); sfx("start"); }
     else if (!on && c) c.remove();
 }
+/** Dec 15: full screen once a game is open, unless the teacher turned it off for this game (fs false); off at Game over. */
+function gate() {
+    const R = ST.room, m = ST.me;
+    const want = !PK.on && !!R && !!ST.code && !ST.roomGone && R.fs !== false && (R.status === "lobby" || R.status === "play") && !(m && m.status === "done");
+    if (!want) { FG.off(); return; }
+    FG.arm({ key: "vr-" + ST.code, ls: PK.ls, save: (v) => (ST.me && v ? writeMine({ fs: v }).catch(() => {}) : null) });
+}
 function draw(force) {
+    gate();
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";
@@ -905,12 +961,12 @@ function draw(force) {
     if (k === sig && !force) return;
     // Keep the pad (and anything typed) while the same question stays on screen.
     const cq = curQ(m), sameQ = !force && ST.step === "play" && ST.view === "q" && cq && document.getElementById("padhost") && +$("padhost").dataset.q === cq.n && !ST.roomGone;
-    sig = k; stats();
+    sig = k; document.body.classList.toggle("vrgame", !!(m && m.nm && m.status === "play" && ST.step === "play" && !ST.roomGone)); stats();
     if (m && m.hit && m.hit.blocked && m.hit.at > ST.seenBlock) { ST.seenBlock = m.hit.at; toast("Your Shield blocked " + m.hit.by + "'s crack! Your coins are safe.", "good"); sfx("box"); }
     if (sameQ) { const rw = ST.room && ST.room.rw; if (rw && cq.n === 100000 + (+rw.k || 0)) { pad.setBg(rw); teacherTag($("padhost"), !!(ST.room && ST.room.work !== false)); }
         const n = $("pnote"); if (n) n.textContent = ST.err; const fx = $("pfx"); if (fx) fx.replaceWith(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" })); refreshTools(); return; }
     document.body.classList.remove("qmode");
-    const main = $("main"), y = window.scrollY; main.textContent = "";
+    const main = $("main"), y = window.scrollY; main.textContent = ""; const ht = $("phtools"); if (ht) ht.textContent = "";
     const card = el("section", "pcard"); main.append(card);
     // Only a new screen slides in. Redrawing the same screen (a typed digit, a pick) stays still and keeps its scroll spot.
     const screen = [ST.step, ST.view, m && m.status, m && m.need, ST.roomGone].join("|");
@@ -1091,22 +1147,26 @@ function questionView(card) {
     if (!q && m.mdp && m.mdp.length && !ex && !m.redo) return medalView(card, m);
     if (!q) { card.classList.add("wide"); card.append(el("p", "plead", "Getting your question…")); return; }
     ST.sentM = 0;   // the question came: the next medal pick starts fresh
+    if (!ST.qShown || ST.qShown.n !== q.n) ST.qShown = { n: q.n, at: Date.now() };   // Dec 14: when this question first showed here (a.sv, for the teacher's Check flags)
     // The question and answer sit in a slim card on top; the work pad takes the rest of the screen.
-    card.classList.add("qview"); document.body.classList.add("qmode");
+    card.classList.add("qview", "vrq"); document.body.classList.add("qmode");
     const need = !!(ST.room && ST.room.work);
-    const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
+    const qc = el("div", "pqcard fit"), left = el("div", "pqleft"), top = el("div", "pqtop");
     top.append(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" }));
     if (q.md && !ex && !m.redo) top.append(el("span", "pchip pmed m" + q.md, MEDAL[q.md][0] + " " + MEDAL[q.md][1]));
     if (q.c) top.append(el("span", "pchip", q.c + (ex ? " · " + (ex.i + 1) + " of " + ex.of : "")));
-    top.append(qTools(m));
+    { const ht = $("phtools"); if (ht) { ht.textContent = ""; ht.append(qTools(m)); } else top.append(qTools(m)); }   // Dec 14: Hack, Sabotage and DJ sit in the game bar
     { const say = RA.speakBtn(() => ({ q: q.t, choices: Array.isArray(q.ch) && q.ch.length >= 2 ? q.ch : null })); if (say) top.append(say); }   // read the problem out loud
-    left.append(top, mathEl("p", "pq", q.t));
+    const qp = mathEl("p", "pq", q.t);
+    left.append(top, qp, RA.esLine(q.t, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
     // Step help after a miss: the steps so far sit under the question while they work.
     const sf = !ex && !m.redo && m.fb && m.fb.step && m.fb.q === q.n ? m.fb : null;
     if (sf) left.append(stepStrip(sf));
     const right = el("div", "pqright");
     const f = el("form", "pform ans"), box = answerBox(q.f || "", q.ch); ST.box = box;
-    if (box.wide) left.append(box.wide);   // select all / order the steps: long choices read better full width under the question
+    /* Dec 14 (Eddie picked mockup A): the test layout. The problem floats over the pad's top left, the pad fills the screen,
+       and the answer (choices or the answer box) and Submit run in a strip under the pad, like the assignment page. */
+    if (box.wide) { const fc = el("div", "pvch"); fc.append(box.wide); f.append(fc); f.classList.add("wch"); }
     const go = el("button", "pbtn go", "Submit"); go.type = "submit";
     // Two misses in a row: a short wait before the next answer, to look over the work.
     const cool = () => Math.ceil(((+m.cd || 0) - Date.now()) / 1000);
@@ -1127,21 +1187,72 @@ function questionView(card) {
         if (sf && need && pad.len() - (+ST.stepInk || 0) < 40) { ST.err = (sf.sp || []).length ? "Use the step: add new work on your pad, then submit." : "Change something in your work on the pad first, then submit."; const n = $("pnote"); if (n) n.textContent = ST.err; return; }
         if (ST.sentQ === q.n || go.disabled) return;
         ST.sentQ = q.n; ST.err = ""; go.disabled = true; go.textContent = "Checking…";
-        const img = pad.image(); pad.sent(); send({ a: { n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, img, iq: q.n, it: Date.now() });
+        const img = pad.image(), w = ST.noInk ? "" : pad.inkCode(), sv = ST.qShown && ST.qShown.n === q.n ? Math.max(0, Math.min(900, Math.round((Date.now() - ST.qShown.at) / 1000))) : 900;   // not known: counted as slow, never as rushed
+        pad.sent(); send(Object.assign({ a: Object.assign({ n: Date.now(), q: q.n, t: CK.sendText(t, q.ch) }, w ? { w, sv } : {}) }, { img, iq: q.n, it: Date.now() }));
         setTimeout(() => { if (ST.sentQ === q.n && ST.view === "q") { ST.sentQ = -1; ST.err = "Your teacher's screen didn't answer. Try Submit again, or tell your teacher."; draw(true); } }, 10000);
     };
-    f.append(box.el, go); right.append(f);
+    f.append(box.el, go); right.append(f); right.className = "pvdock";
     if (sf) { const sb = left.querySelector(".pstepbar"); if (sb) sb.append(btn("pbtn ghost small pskip", "Skip it", () => { if (ST.sentQ === q.n) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" }, img: pad.image(), iq: q.n, it: Date.now() }); })); }
     if (!ST.err && ST.nkMsg && Date.now() - ST.nkMsg.at < 15000) ST.err = ST.nkMsg.why;
     note(right);
-    qc.append(left, right); card.append(qc);
+    // The card folds to one line so the whole pad is free (it starts folded when the teacher's work is on the pad).
+    const rw0 = ST.room && ST.room.rw, work0 = !!(rw0 && q.n === 100000 + (+rw0.k || 0));
+    if (ST.foldQ !== q.n && ST.openQ !== q.n && work0) ST.foldQ = q.n;
+    const fold = btn("pvfold", null, () => { const on = !qc.classList.contains("folded"); qc.classList.toggle("folded", on); ST.foldQ = on ? q.n : -1; ST.openQ = on ? -1 : q.n; fold.lastChild.textContent = on ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!on)); fitQ(); });
+    fold.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg><span></span>';
+    const folded = ST.foldQ === q.n; fold.lastChild.textContent = folded ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!folded)); fold.title = "Hide or show the problem";
+    top.append(fold); if (folded) qc.classList.add("folded");
+    qc.append(left);
     const host = el("div", "wbpaper ppaper"); host.id = "padhost"; host.dataset.q = String(q.n);
     host.append(el("p", "ptag", need ? "Show your work here (needed to submit)" : "Show your work here"));
-    card.append(host); pad.mount(host);
+    const stage = el("div", "pvstage"); stage.append(host, qc); card.append(stage, right); pad.mount(host); fitQ();
     if (sf && (sf.sp || []).length) host.append(stepPop(sf, q.n));   // over the top right of the pad (the tool rail is on the left)
     const rw = ST.room && ST.room.rw, withWork = !!(rw && q.n === 100000 + (+rw.k || 0)); pad.setBg(withWork ? rw : null);
     if (withWork) teacherTag(host, need);
 }
+/* Dec 10: the whole question fits on the screen with no scrolling: the problem, every choice and Submit.
+   The question card takes the room it needs, up to what leaves the work pad a usable strip, and its words get
+   a little smaller (to about two thirds) when that isn't enough. Choices go in as many columns as fit their length:
+   short ones side by side, long ones two across, one across on a phone. Runs again when the screen or the words change. */
+const COLW = { s: 120, m: 230, l: 330 };
+function fitQ() {
+    const card = document.querySelector(".pcard.qview"), qc = card && card.querySelector(".pqcard"); if (!qc || !qc.isConnected) return;
+    const ch = qc.querySelector(".pqleft .pachoices.mc"), left = qc.querySelector(".pqleft");
+    const cols = () => {
+        if (!ch || !left) return;
+        const n = ch.children.length, w = ch.clientWidth, gap = 6, minW = COLW[ch.dataset.len] || COLW.l;
+        let c = Math.max(1, Math.min(n, Math.floor((w + gap) / (minW * fitQ.z + gap))));
+        if (c < n && c > 1) c = Math.ceil(n / Math.ceil(n / c));   // even rows: 4 as 2 + 2, 5 as 3 + 2, never 3 + 1
+        ch.style.setProperty("--c", String(c));
+    };
+    { const dc = card.querySelector(".pvch .pachoices"); if (dc) {   // the strip's choices: all in one row when they fit, else even rows
+        const n = dc.children.length, w = dc.clientWidth, minW = COLW[dc.dataset.len] || COLW.l;
+        let c = Math.max(1, Math.min(n, Math.floor((w + 8) / (minW + 8)))); if (c < n && c > 1) c = Math.ceil(n / Math.ceil(n / c));
+        dc.style.setProperty("--c", String(c)); } }
+    // Dec 14: the problem floats over the pad (a phone stacks it above the pad), so it fits the pad's area, not the card's.
+    const stg = card.querySelector(".pvstage"), float = !!stg && window.innerWidth >= 700;
+    const room = (stg || card).clientHeight, gap = 8;
+    if (room < 50) return;
+    if (qc.classList.contains("folded")) { qc.style.maxHeight = ""; zoomTo(qc, 1); return; }
+    // The pad keeps a good strip (190 to 240 px) when it can, and never less than 150 px. Words shrink to 88% for the good
+    // strip, and to 76% (about 12 px on a phone) before the pad gives up more room. Only a question too long even then scrolls.
+    const padGood = float ? 24 : room < 480 ? 150 : room < 700 ? 190 : 240, capGood = Math.max(120, room - padGood - gap), capMost = float ? capGood : Math.max(120, room - 150 - gap);
+    const aim = Math.min(capGood, Math.round(room * (float ? 0.7 : 0.58)));
+    const fits = (h) => qc.scrollHeight <= Math.min(h, qc.clientHeight) + 1;
+    const zoom = (z) => { fitQ.z = Math.round(z * 100) / 100; qc.style.setProperty("--qz", String(fitQ.z)); cols(); };
+    qc.style.maxHeight = capGood + "px"; zoom(1);
+    while (!fits(aim) && fitQ.z > 0.88) zoom(fitQ.z - 0.04);
+    while (!fits(capGood) && fitQ.z > 0.76) zoom(fitQ.z - 0.04);
+    if (!fits(capGood)) { qc.style.maxHeight = capMost + "px"; zoom(fitQ.z); while (!fits(capMost) && fitQ.z > 0.7) zoom(fitQ.z - 0.03); }
+    if (!fitQ.ro && window.ResizeObserver) {   // the screen turned or resized, the reading font changed, a step strip came in
+        let t = 0; fitQ.ro = new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { const v = document.querySelector(".pcard.qview"), c = v && v.querySelector(".pqcard"); if (c && (c.dataset.w !== v.clientWidth + "x" + v.clientHeight || c.dataset.h !== String(c.querySelector(".pqleft").scrollHeight))) fitQ(); }); });
+    }
+    if (fitQ.ro) { fitQ.ro.disconnect(); fitQ.ro.observe(card); if (left) fitQ.ro.observe(left); }
+    qc.dataset.w = card.clientWidth + "x" + card.clientHeight; if (left) qc.dataset.h = String(left.scrollHeight);
+}
+fitQ.z = 1;
+function zoomTo(qc, z) { fitQ.z = z; qc.style.setProperty("--qz", String(z)); }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitQ());
 /** Under the question in step help: what just happened, and what a right answer is worth now. The steps themselves pop up on the right. */
 function stepStrip(f) {
     const sp = (f.sp || []).length, fresh = ST.stepNew && Date.now() - ST.stepNew.at < 1500, b = el("div", "pstepbar" + (fresh ? " fresh" : "") + (sp ? "" : " wait"));
@@ -1217,7 +1328,7 @@ function fbView(card) {
     if (f.step && !f.ok) { ST.view = "q"; return questionView(card); }   // step help stays on the question
     card.classList.add(f.ok ? "good" : "miss");
     if (f.ok) {
-        if (fresh) card.classList.add("pop");
+        card.classList.add("pheist", "pwinmoment"); if (fresh) card.classList.add("pop");
         const pick = (list) => list[(f.q || 0) % list.length];
         card.append(el("h1", null, f.fixed ? "Your teacher counted it!" : f.second ? "You fixed it!" : f.redo ? "You got it this time!" : pick(RIGHT_WORDS)));
         const win = el("div", "pwin"), amt = el("b", "pplus", fresh ? "+0" : "+" + f.plus); win.append(buddyEl(myLook(m), { size: 92, move: fresh ? "cheer" : "", live: true }, "pfbbuddy"), coinPic(), amt); card.append(win);
@@ -1263,9 +1374,18 @@ function fbView(card) {
         card.append(el("p", "pnote", f.skip ? "Check how the answer works, then keep going." : MISS_WORDS[(f.q || 0) % MISS_WORDS.length]));
         once(key, () => { sfx("miss"); });
     }
+    // Dec 14 (Eddie picked it): after a right answer the vaults are right here to pick, like the hack screen.
+    const pickNow = f.ok && m.h > 0 && !m.redo && !m.exit && m.status === "play" && (m.targets || []).length > 0;
+    if (pickNow) {
+        const off = hackOff(m), h = el("div", "pvpick"); h.append(el("h2", null, off ? (off === "Lockdown" ? "Lockdown! No hacking right now." : "Your hacks are jammed for a few seconds.") : "Pick a vault to hack"), el("small", null, m.h + (m.h === 1 ? " hack" : " hacks") + " · each guess uses one"));
+        // a big class: the 8 richest open vaults here, the rest one tap away
+        const open = (m.targets || []).filter((t) => !t.sh).sort((x, y) => (+y.c || 0) - (+x.c || 0)), few = open.length > 8 ? open.slice(0, 8) : open;
+        card.append(h, targetList({ ...m, targets: few.length ? few : m.targets }, off));
+        if (few.length < (m.targets || []).length) card.append(btn("pbtn ghost small pvall", "All vaults (" + m.targets.length + ")", () => { ST.view = "targets"; draw(true); }));
+    }
     const row = el("div", "prow");
     row.append(btn("pbtn go", f.redo ? "OK" : "Next question", () => { ST.view = "q"; draw(true); }));
-    if (m.h > 0 && !m.redo && !m.exit && m.status === "play") row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
+    if (!pickNow && m.h > 0 && !m.redo && !m.exit && m.status === "play") row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
     if (!f.redo) row.append(btn("pbtn ghost", "Vault skins", () => { ST.back = "q"; ST.view = "skins"; draw(true); }));
     card.append(row);
 }
@@ -1285,23 +1405,29 @@ function skinsView(card) {
     card.append(skinsGrid(m, true), btn("pbtn go", "Back to questions", () => { ST.view = ST.back || "q"; draw(true); }));
 }
 function targetsView(card) {
-    const m = ST.me; card.classList.add("wide");
+    const m = ST.me; card.classList.add("wide", "pheist");
     card.append(el("h1", null, "Pick a vault to hack"), el("p", "plead", "You have " + m.h + (m.h === 1 ? " hack" : " hacks") + ". Each guess uses one. Crack a code to take a share of the coins."));
     const off = hackOff(m); if (off) card.append(el("p", "pnote err", off === "Lockdown" ? "Lockdown! No hacking until it ends. Answer questions." : "Your hacks are jammed for a few seconds. Answer questions."));
+    card.append(targetList(m, off), btn("pbtn ghost", "Back to questions", () => { ST.view = "q"; draw(true); }));
+}
+/** Every vault they can hack, as cards: the player's character, their coins, and how it's going. Dec 14: also right on the
+    "Right!" screen, so a right answer goes straight to picking a vault. */
+function targetList(m, off) {
     const list = el("div", "ptargets");
     (m.targets || []).forEach((t) => {
         const b = btn("ptarget", null, () => { ST.target = t.id; ST.guess = ""; ST.view = "guess"; draw(true); });
         const nm = el("b"); nm.append(vaultPic("mini", t.vs), buddyEl(t.lk || Buddy.seedLook(t.nm), { face: true, size: 26 }), document.createTextNode(" " + t.nm));
         b.append(nm, el("span", null, t.c + " coins"), el("small", null, t.sh ? "Firewall up" : t.g.length ? t.g.length + (t.g.length === 1 ? " guess so far" : " guesses so far") : "Not tried yet"));
+        if (t.sh) b.classList.add("shield");
         b.disabled = !!t.sh || m.h < 1 || !!off; list.append(b);
     });
     if (!(m.targets || []).length) list.append(el("p", "plead", "No one else is playing yet."));
-    card.append(list, btn("pbtn ghost", "Back to questions", () => { ST.view = "q"; draw(true); }));
+    return list;
 }
 function guessView(card) {
     const m = ST.me, t = (m.targets || []).find((x) => x.id === ST.target);
     if (!t) { ST.view = "targets"; return targetsView(card); }
-    card.classList.add("wide");
+    card.classList.add("wide", "pheist");
     const hk = m.hk && m.hk.to === t.id ? m.hk : null, cracked = m.hk && m.hk.steal != null && m.hk.m === "222" && m.hk.tn === t.nm && !t.g.length;
     card.append(el("h1", null, cracked ? "You cracked " + t.nm + "'s vault!" : "Hack " + t.nm + "'s vault"));
     if (cracked) { card.classList.add("good", "center"); if (celebrated !== "crack" + m.hk.n) card.classList.add("pop"); card.append(vaultPic("open", t.vs), el("p", "pbig", "Cracked! +" + m.hk.steal + " coins"), m.hk.grace ? el("p", "plead", t.nm + "'s grace lock kept their coins, so you found " + m.hk.steal + " new ones.") : el("span")); once("crack" + m.hk.n, () => { confetti(150, 0.5, 0.35, ["#F2B33D", "#F6C866", "#FFE3A3", "#7FAEDD", "#FFFFFF"]); sfx("crack"); }); card.append( el("p", "plead", t.nm + " has to set a new code.")); card.append(btn("pbtn go", "Back to questions", () => { ST.view = "q"; ST.target = ""; draw(true); })); return; }

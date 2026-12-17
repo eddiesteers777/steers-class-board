@@ -128,3 +128,426 @@
 .dform:has(.pachoices.mc){flex-direction:column;align-items:stretch;flex-wrap:nowrap}
 .dform:has(.pachoices.mc)>.pbtn{align-self:flex-start}
 @media (max-width:560px){.dform:has(.pachoices.mc)>.pbtn{align-self:stretch}}
+
+/* Dec 9 (Eddie): start test corrections right from the finished test */
+.dfixgo{display:flex;flex-direction:column;gap:6px;margin:14px 0;padding:14px 16px;border-radius:14px;border:2px solid var(--k-warn-bd,#F2B33D);background:var(--k-warn-bg,#FFF8E6)}
+.dfixgo b{font-size:1.05rem}
+.dfixgo span{color:var(--c-mute,#4A5872)}
+.dfixgo .pbtn{align-self:flex-start;margin-top:4px}
+
+/* Dec 10 (test audit #7): a quiet text link under the test for a student on a second Chromebook */
+.dother{margin-top:14px}
+.plink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--navy,#081B45);text-decoration:underline;cursor:pointer}
+.plink:focus-visible{outline:3px solid #F2B33D;outline-offset:2px;border-radius:4px}
+/* Dec 10 (#15): "What went wrong?" before a corrections question */
+.dwhy{display:flex;flex-direction:column;gap:12px}
+.dwhy h2{font-family:var(--display);font-size:1.4rem;color:var(--navy);margin:0}
+.dwhyq{background:var(--paper);border-radius:16px;padding:12px 16px;border:1.5px solid var(--line);--fig-bg:var(--paper)}
+.dwhyq small{font-size:.78rem;font-weight:800;color:var(--mute);letter-spacing:.05em;text-transform:uppercase}
+.dwhyy{font-weight:600;color:var(--ink)}
+.dwhyy b{color:var(--red)}
+.dwhyf{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.dwhyc{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.dwhyc legend{font-weight:700;color:var(--mute);margin-bottom:6px;padding:0}
+.dwhyo{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;font-weight:600;color:var(--ink)}
+.dwhyo:hover{border-color:var(--blue)}
+.dwhyo.on{border-color:var(--amber);background:#FFF8E6}
+.dwhyo input{width:20px;height:20px;accent-color:var(--navy);flex:none}
+.dwhyt{display:flex;flex-direction:column;gap:6px;font-weight:700;color:var(--navy)}
+.dwhyt input{font:inherit;font-weight:500;font-size:1.05rem;padding:12px 14px;border-radius:12px;border:2px solid var(--line);width:100%;box-sizing:border-box}
+.dwhyt input:focus{outline:none;border-color:var(--blue)}
+/* Dec 10 (#15 Phase 2): a question the teacher sent back */
+.dsbbox{border-left:4px solid var(--amber)}
+.dsbbox small{color:var(--mute);font-weight:600}
+.dskill.sback{border-color:var(--amber);background:#FFF8E6}
+.dsbtag{color:#7A5200!important;font-weight:800!important}
+.dsbnote{background:#FFF8E6;border:1.5px solid #E8C66E;border-left:5px solid var(--amber)}
+.dsbnote small{color:#5A4200;font-weight:600}
+/* Dec 11: bonus questions */
+.dbonus{color:#11703A!important;font-weight:800!important}
+.dresbx{color:#11703A}
+
+/* ---------- Dec 11 (Eddie: "I want the whiteboard to take up the majority of the screen"): whiteboard first ----------
+   js/do.js frame(): .dfocus holds a glass bar (.dfbar), the problem panel (.dfside = .dfq, the problem, and .dfdock, the
+   answer) and the board (.dfboard, the work pad). The page fills the window and never scrolls; only a long problem
+   scrolls inside its panel. The panel floats over the board's top-left like Live notes (Eddie's pick, Dec 11) and hides to
+   one line. A phone stacks instead. */
+body.dfull{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.dfull .pbar{flex:none;padding:6px 14px}
+body.dfull .pbrand{font-size:1rem}
+body.dfull .pbrand img{width:26px;height:26px}
+body.dfull .dwho{padding:2px 12px;font-size:.9rem}
+body.dfull .pmain{flex:1;min-height:0;padding:0 12px 12px}
+.dmain .pcard.dfocus,.pcard.dfocus{max-width:none;width:100%;height:100%;min-height:0;padding:0;gap:10px;display:grid;background:transparent;box-shadow:none;border-radius:0;animation:none}
+.pcard.dfocus.good,.pcard.dfocus.miss{border-top:0}
+.dfbar{grid-area:bar}.dfside{grid-area:side}.dfboard{grid-area:board}
+
+/* the glass bar: what this is · the question numbers · Turn in (practice: Skills · the skill · its dots) */
+.dfbar{display:flex;align-items:center;gap:10px 18px;min-width:0;padding:7px 10px 7px 16px;border-radius:18px;color:#F4F8FF;
+  background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));background-color:rgba(12,28,66,.5);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 10px 30px rgba(2,8,26,.22)}
+.dftitle{display:flex;flex-direction:column;min-width:0;flex:0 1 auto;max-width:34%}
+.dftitle .dkind{color:var(--light);font-size:.68rem;line-height:1.2}
+.dftitle h1{font-size:1.15rem;line-height:1.25;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.dftitle .ddue{margin:0;font-size:.78rem;line-height:1.3;color:rgba(226,236,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dftitle .ddue.late{color:#FFB4B4}
+.dfbar .dnav{flex:1 1 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:3px}
+/* Dec 15: centred with auto margins, not justify-content:center (that cut off questions 1-3 when the row is wider than the bar: they could not be scrolled to) */
+.dfbar .dnav>:first-child{margin-left:auto}.dfbar .dnav>:last-child{margin-right:auto}
+.dfbar .dnav::-webkit-scrollbar{display:none}
+.dfbar .dnq{flex:none;width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.22);color:rgba(226,236,255,.8);transition:background .2s,border-color .2s}
+.dfbar .dnq:hover{border-color:rgba(255,255,255,.5)}
+.dfbar .dnq.has{background:rgba(127,174,221,.3);border-color:rgba(185,211,238,.55);color:#fff}
+.dfbar .dnq.on{background:var(--amber);border-color:var(--amber);color:var(--amber-ink);box-shadow:0 6px 16px rgba(2,8,26,.3)}   /* amber = where you are, like the board's page dots */
+.dfbar .pbtn{min-height:44px;padding:6px 16px;font-size:.95rem;display:inline-flex;align-items:center;gap:8px;flex:none}
+.dfbar .pbtn svg,.dftool svg{width:20px;height:20px;flex:none}
+.dfbar .pbtn.ghost{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.35);color:#fff}
+.dfbar .pbtn.ghost:hover{background:rgba(255,255,255,.16)}
+.dfturn small{font-size:.75rem;font-weight:700;color:rgba(226,236,255,.75);border-left:1px solid rgba(255,255,255,.3);padding-left:8px}
+.dfbar .dback{padding:6px 14px 6px 10px}
+.dfbar .dtt{flex:1;min-width:0}
+.dfbar .dtt b{color:#fff;font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dfbar .dtt small,.dfbar .dprog small{color:rgba(226,236,255,.72)}
+.dfbar .ddots i{border-color:rgba(255,255,255,.45);background:transparent}
+.dfbar .ddots i.on{background:var(--amber);border-color:var(--amber)}
+
+/* the problem panel: the problem on top (scrolls if long), the answer docked under it */
+.dfside{display:flex;flex-direction:column;min-height:0;min-width:0;background:#fff;border-radius:18px;box-shadow:0 8px 32px rgba(8,27,69,.3);overflow:hidden}
+.dfq{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.dfocus .dq{background:transparent;border:0;padding:0;border-radius:0}
+.dfocus .dqhead{gap:8px}
+.dfocus .dqn{margin-right:auto}
+.dfocus .dqt{font-size:1.35rem;line-height:1.45}
+.dftools{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.dftool{min-height:44px;padding:6px 14px;font-size:.92rem;display:inline-flex;align-items:center;gap:7px;color:var(--blue)}
+.dfocus .dcalc{width:auto}
+.dfocus .dcalcTg{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px 6px 38px;font-size:.92rem;color:var(--blue);border-radius:14px;border:2px solid var(--line);
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310358A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2.5'/%3E%3Cpath d='M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 18.5h.01M12 18.5h.01'/%3E%3C/svg%3E") 12px center/20px no-repeat}
+.dfocus .dcalc.open{width:100%;max-width:360px}
+/* an open calculator floats over the board's top-right corner (it is not clipped by the problem panel: its box is the frame) */
+.pcard.dfocus{position:relative}
+@media (min-width:700px){
+  .dfocus .dcalc.open{position:absolute;z-index:20;top:92px;right:16px;width:300px;max-width:none;border:1px solid rgba(8,27,69,.1);box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14)}
+}
+.dfdock{flex:none;display:flex;flex-direction:column;gap:6px;padding:12px 16px 14px;border-top:1px solid var(--line);background:#F7F9FD}
+.dfdock .dform{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px}
+.dfdock .dform>.pbtn{width:100%;min-width:0;min-height:50px}
+.dfdock .pabox{flex:none}
+.dfdock{container-type:inline-size}
+.dfdock .patab{min-width:0}
+@container (max-width:430px){.dfdock .patabs:has(.patab:nth-child(4)) .patab small{display:none}}
+@container (max-width:330px){.dfdock .patab small{display:none}}
+@container (max-width:300px){.dfdock .patab{padding:4px 2px}}
+.dfdock .prow{gap:8px}
+.dfdock .pnote{margin:0;text-align:left;font-size:.85rem}
+.dfdock .pnote:empty{display:none}
+.dfq .dnote,.dfq .dnotes{margin:0}
+
+/* the board: the work pad across the rest of the screen, its pen bar floating at the bottom */
+.dfboard{display:flex;min-height:0;min-width:0}
+.dfocus .dpad.dfpad{flex:1;height:auto;min-height:0;margin:0;border:0;border-radius:18px;box-shadow:0 8px 32px rgba(8,27,69,.3)}
+
+/* the problem card floats over the board's top-left (like Live notes) and hides to one line */
+.pcard.dfocus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"bar" "board"}
+.pcard.dfocus{--dfw:min(clamp(380px,27vw,520px),44%)}
+.dfocus .dfside{grid-area:board;z-index:5;align-self:start;justify-self:start;margin:12px;width:var(--dfw);max-height:calc(100% - 96px);
+  box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14);border:1px solid rgba(8,27,69,.08)}
+.dffold{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:.85rem}
+.dffold svg{width:18px;height:18px}
+.dfside.folded .dfq>:not(.dq),.dfside.folded .dq>:not(.dqhead),.dfside.folded .dfdock{display:none}
+.dfside.folded .dfq{padding:8px 10px 8px 16px}
+.dfocus .dfside.folded{width:auto;max-width:calc(100% - 24px)}
+.dfside.folded .dqn,.dffold{white-space:nowrap}
+/* on a wide screen the open card may run the board's full height (a graph and its choices fit) and the pen bar centres in
+   the space beside it, so the two never overlap */
+@media (min-width:1100px){
+  .dfocus .dfside{max-height:calc(100% - 24px)}
+  .dfocus .dfside:not(.folded)~.dfboard .padbar{left:calc(50% + (var(--dfw) + 12px) / 2)}
+}
+
+/* a phone stacks: bar, problem, board, answer */
+@media (max-width:699px){
+  body.dfull .pbar{padding:4px 10px}
+  body.dfull .pmain{padding:0 6px 6px}
+  body.dfull .pcard.dfocus{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"bar" "q" "board" "dock";gap:6px}
+  body.dfull .dfside{display:contents}
+  body.dfull .dfq{grid-area:q;max-height:24vh;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(8,27,69,.3);padding:10px 12px;gap:8px}
+  body.dfull .dftools{flex-direction:row;align-items:flex-start}
+  body.dfull .dfdock{grid-area:dock;flex-direction:column;border:0;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(8,27,69,.3);padding:8px 10px}
+  body.dfull .dfdock .dform{flex-direction:row;align-items:flex-end}
+  body.dfull .dfdock .dform>.pbtn{width:auto;min-width:0;padding:8px 16px}
+  body.dfull .dfdock .pabox{flex:1 1 0;min-width:0}
+  body.dfull .dfdock .patab{flex:1 1 auto}
+  body.dfull .dfdock .dform:has(.pachoices.mc){flex-direction:column;align-items:stretch}
+  .dfbar{flex-wrap:wrap;gap:6px 10px;padding:6px 8px 6px 12px;border-radius:14px}
+  .dftitle{flex:1 1 0;max-width:none}
+  .dftitle .ddue{display:none}
+  .dfbar .dnav{order:3;flex:1 1 100%;justify-content:flex-start;padding:2px 0}
+  .dfbar .dnq{width:40px;height:40px}
+  .dfbar .pbtn{min-height:40px;padding:4px 12px}
+  .dfturn small{display:none}
+  .dfocus .dqt{font-size:1.1rem}
+  .dffold{display:none}
+  .dftool,.dfocus .dcalcTg{min-height:40px;font-size:.85rem}
+  .dfocus .dcalc.open{position:absolute;z-index:20;left:0;right:0;bottom:0;width:auto;max-width:none;border-radius:18px 18px 14px 14px;border:1px solid rgba(8,27,69,.1);box-shadow:0 -12px 40px rgba(8,27,69,.32)}
+  .dfocus .dpad.dfpad{border-radius:14px}
+}
+@media (prefers-reduced-motion:reduce){.dfbar .dnq{transition:none}}
+
+/* Dec 11: one-tap start with the name this device remembers */
+.pbtn.pme{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;max-width:440px;min-height:76px;margin:4px 0 10px}
+.pbtn.pme b{font-size:1.35rem;font-weight:800}
+.pbtn.pme small{font-size:.95rem;font-weight:600;opacity:.8}
+
+/* Dec 11 (Eddie: on some students' screens the answer choices took most of the problem card and the problem was hard to
+   see): compact choices (one to a row when long, js/do.js fitChoices). Later that day (Eddie: "put the options across the
+   bottom of the page below the whiteboard"): the answer and Save are a glass strip under the board (js/do.js frame), so
+   the floating card holds only the problem. */
+.pcard.dfocus{--dfw:min(clamp(360px,29vw,520px),44%)}
+.dfdock .pachoices.mc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.dfdock .pachoices.mc.dlong{grid-template-columns:minmax(0,1fr)}
+.dfdock .pachoices.mc .pachoice{min-height:42px;padding:6px 10px;gap:9px;font-size:.98rem;font-weight:600;line-height:1.3}
+.dfdock .pachoices.mc .pachl{width:24px;height:24px;font-size:.78rem}
+@media (min-width:700px){
+  .pcard.dfocus{grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"bar" "board" "dock"}
+  /* the strip: the answer across, Save on the right with the tries and "Saved" under it */
+  .dfocus .dfdock{grid-area:dock;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 14px;padding:10px 12px 10px 14px;
+    border:1px solid rgba(255,255,255,.6);border-radius:18px;background:rgba(255,255,255,.96);box-shadow:0 8px 32px rgba(8,27,69,.3)}
+  .dfocus .dfdock .dform{display:contents}
+  .dfocus .dfdock .pabox{grid-column:1;grid-row:1/span 2;align-self:center;min-width:0}
+  .dfocus .dfdock .dform>.pbtn{grid-column:3;grid-row:1/span 2;align-self:center;width:auto;min-width:170px;min-height:52px;padding:8px 22px}
+  .dfocus .dfdock>.pnote{grid-column:2;margin:0;text-align:right;font-size:.8rem;line-height:1.3;max-width:150px;justify-self:end}
+  .dfocus .dfdock>.dfnote{grid-row:1;align-self:end}.dfocus .dfdock>.dsaved{grid-row:2;align-self:start}
+  .dfocus .dfdock:has(.dsaved:empty)>.dfnote,.dfocus .dfdock:not(:has(.dfnote))>.dsaved{grid-row:1/span 2;align-self:center}
+  .dfocus .dfdock>.pnote.err{grid-column:1/-1;grid-row:auto;max-width:none;text-align:left;font-size:.9rem}
+  .dfocus .dfdock>.prow{grid-column:1/-1;justify-content:flex-end;margin:0}
+  /* choices: one row when they fit (short ones from about 760 px of strip, long ones from about 1200), else two to a row */
+  .dfocus .dfdock .pachoices.mc,.dfocus .dfdock .pachoices.mc.dlong{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dfocus .dfdock .pachoices.mc{max-height:min(30vh,240px);max-height:min(30dvh,240px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px;margin:-2px}
+  .dfocus .dfdock .pafield.choices{position:relative}
+  /* a typed answer: its kinds (Number, Fraction ...) beside the box when there is room */
+  .dfocus .dfdock .pabox:not(.mc){gap:6px}
+}
+@container (min-width:760px){
+  .dfocus .dfdock .pachoices.mc:not(.dlong){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .dfocus .dfdock .pabox:not(.mc):has(.patabs:not([hidden])){flex-direction:row;align-items:center}
+  .dfocus .dfdock .pabox:not(.mc) .patabs{flex:0 1 auto;width:auto}
+  .dfocus .dfdock .pabox:not(.mc) .patab{flex:none}   /* Dec 15: each kind at its own width beside the box, never squeezed into its border */
+  .dfocus .dfdock .pabox:not(.mc) .pafield{flex:1 1 auto;min-width:0}
+}
+@container (min-width:1200px){
+  .dfocus .dfdock .pachoices.mc.dlong{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+}
+@media (min-width:700px) and (max-height:760px){.dfocus .dqt{font-size:1.2rem;line-height:1.4}}
+/* a short screen (a Chromebook zoomed in): the strip stays slim so the board keeps its room */
+@media (min-width:700px) and (max-height:600px){
+  .dfocus .dfdock{padding:8px 10px 8px 12px}
+  .dfocus .dfdock .pachoices.mc .pachoice{min-height:38px;padding:4px 10px;font-size:.92rem;line-height:1.25}
+  .dfocus .dfdock .dform>.pbtn{min-height:46px}
+}
+/* the card runs the board's full height once the pen bar fits beside it (a Chromebook zoomed in is about 1090 wide) */
+@media (min-width:1040px){
+  .dfocus .dfside{max-height:calc(100% - 24px)}
+  .dfocus .dfside:not(.folded)~.dfboard .padbar{left:calc(50% + (var(--dfw) + 12px) / 2)}
+}
+/* "More choices" shows while choices are out of sight below (js/do.js fitChoices) */
+.dfdock .pafield.choices{position:relative}
+.dmore{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:2;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px 0 10px;
+  border-radius:999px;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:.82rem;box-shadow:0 6px 18px rgba(8,27,69,.35);cursor:pointer}
+.dmore svg{width:16px;height:16px}
+.dmore[hidden]{display:none}
+
+/* ---------- Dec 11 (Eddie): a quiz or test's time limit (js/do.js clockEl) and accommodations ----------
+   A quiet clock in the glass bar beside Turn in: a ring that empties, the time, and "Left". Amber at 5 minutes, red at
+   1 minute. Tap it to hide it (or, with Breaks, for a small menu). Notes and the menu float under it on the page. */
+.dclock{position:relative;flex:none;display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:5px 14px 5px 7px;border-radius:999px;
+  background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.28);color:#fff;font:inherit;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:background .25s,border-color .25s}
+.dclock:hover{border-color:rgba(255,255,255,.5)}
+.dclock:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.dclock .dcring{width:32px;height:32px;flex:none;transform:rotate(-90deg)}
+.dclock .dcring circle{fill:none;stroke-width:3.4}
+.dclock .dcring .tr{stroke:rgba(255,255,255,.18)}
+.dclock .dcring .fg{stroke:#7FAEDD;stroke-linecap:round;transition:stroke-dashoffset .4s linear}
+.dclock .dcico{display:none;width:22px;height:22px;flex:none}
+.dclock .dct{display:flex;flex-direction:column;line-height:1.05;text-align:left}
+.dclock .dct b{font-size:1.12rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap}
+.dclock .dct small{font-size:.68rem;font-weight:700;color:rgba(226,236,255,.72);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.dclock .dct small:empty{display:none}
+.dclock.warn{border-color:rgba(242,179,61,.75);background:rgba(242,179,61,.14)}
+.dclock.warn .dcring .fg{stroke:var(--amber)}.dclock.warn .dct b{color:#FFD88A}
+.dclock.last{border-color:rgba(255,150,150,.75);background:rgba(239,68,68,.16)}
+.dclock.last .dcring .fg{stroke:#FF8A8A}.dclock.last .dct b{color:#FFC2C2}
+.dclock.off{padding:5px 14px 5px 10px;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.22)}
+.dclock.off .dcring{display:none}.dclock.off .dcico{display:block}
+.dclock.off .dct b{font-size:.95rem;font-weight:700;color:#fff}
+.dtip,.dcmenu{position:fixed;z-index:45;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));background-color:rgba(12,28,66,.9);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:0 14px 34px rgba(2,8,26,.38)}
+.dtip{display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:9px 14px;border-radius:14px;border:1px solid rgba(242,179,61,.6);font-weight:700;font-size:.92rem;animation:dtipIn .25s ease-out}
+.dtip svg{width:18px;height:18px;flex:none;color:var(--amber)}
+.dtip.last{border-color:rgba(255,138,138,.7)}.dtip.last svg{color:#FF8A8A}
+@keyframes dtipIn{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+.dcmenu{min-width:250px;max-width:calc(100vw - 24px);padding:8px;border-radius:16px;border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;gap:4px}
+.dcmenu .dcmi{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 12px;border-radius:12px;border:0;background:transparent;color:#fff;font:inherit;font-weight:700;font-size:.98rem;text-align:left;cursor:pointer}
+.dcmenu .dcmi:hover,.dcmenu .dcmi:focus-visible{background:rgba(255,255,255,.12);outline:none}
+.dcmenu .dcmi span{display:flex;flex-direction:column}
+.dcmenu svg{width:20px;height:20px;flex:none;color:#B9D3EE}
+.dcmenu small{font-weight:600;font-size:.78rem;color:rgba(226,236,255,.72)}
+/* On a break: the test is hidden behind this card and the clock is stopped */
+.dbrk{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgba(8,27,69,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.dbrkbox{width:min(460px,100%);text-align:center;padding:30px 28px;border-radius:24px;color:#fff;
+  background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05));background-color:rgba(12,28,66,.6);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 24px 60px rgba(2,8,26,.4)}
+.dbrkico{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:rgba(127,174,221,.2);color:#B9D3EE}
+.dbrkico svg{width:32px;height:32px}
+.dbrkbox h2{margin:0 0 6px;font-size:1.6rem;color:#fff}
+.dbrkbox p{margin:0 0 6px;color:rgba(226,236,255,.85);font-size:1rem;line-height:1.5}
+.dbrkbox .dbrkbig{font-size:2.4rem;font-weight:800;font-variant-numeric:tabular-nums;margin:14px 0 0;color:#fff;line-height:1.1}
+.dbrkbox .dbrksm{font-size:.85rem;margin:2px 0 18px}
+.dbrkbox .pbtn{min-height:48px;padding:10px 26px}
+/* Bigger text (accommodation): the problem, its choices and the answer box */
+.dfocus.dbig .dqt{font-size:1.5rem!important;line-height:1.5!important}
+.dfocus.dbig .pachoices button,.dfocus.dbig .pachoices label,.dfocus.dbig .pabox input{font-size:1.25rem}
+/* Read aloud (accommodation): the speaker button is big and says what it does */
+.dfocus.dra .ra-say{width:auto;height:auto;min-height:44px;padding:6px 14px 6px 10px;border-radius:999px;gap:8px;display:inline-flex;align-items:center}
+.dfocus.dra .ra-say::after{content:"Read it to me";font-weight:700;font-size:.95rem;white-space:nowrap}
+@media (max-width:699px){
+  .dclock{order:2;min-height:40px;padding:3px 12px 3px 5px;gap:7px}
+  .dclock .dcring{width:28px;height:28px}
+  .dclock .dct small{display:none}
+  .dclock .dct b{font-size:1.02rem}
+  .dfocus.dbig .dqt{font-size:1.3rem!important}
+}
+@media (prefers-reduced-motion:reduce){.dclock,.dclock .dcring .fg{transition:none}.dtip{animation:none}}
+/* Dec 11: opened inside another site with no storage: a full tab keeps the work (js/do.js) */
+.dframe{display:inline-flex;align-items:center;gap:6px;min-width:0;margin:0 10px 0 auto;padding:5px 12px;border-radius:999px;background:#F2B33D;color:#081B45;font:600 .85rem/1.2 "Instrument Sans",system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 12px rgba(8,27,69,.25)}
+.dframe svg{width:16px;height:16px;flex:none}
+.dframe span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dframe:hover,.dframe:focus-visible{background:#FFC95C;outline:2px solid #fff;outline-offset:2px}
+@media (max-width:560px){.dframe{order:5;flex-basis:100%;justify-content:center;margin:0}}
+
+
+/* Dec 15: multiplication chart and formula sheet (js/testTools.js), beside the calculator; they open where it opens */
+.dtk{display:flex;flex-direction:column}
+.dtkTg{font:inherit;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px 6px 12px;font-size:.92rem;font-weight:700;color:var(--blue,#10358A);border-radius:14px;border:2px solid var(--line,#C9D3E4);background:#fff;cursor:pointer;white-space:nowrap}
+.dtkTg svg{width:20px;height:20px;flex:none}
+.dtk.open .dtkTg{background:var(--k-sub,#EEF3FB);border-color:var(--blue,#10358A)}
+.dtkTg:focus-visible,.dtkX:focus-visible,.ttGrid button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+.dtkPanel{margin-top:8px;width:min(400px,100%);max-height:60vh;display:flex;flex-direction:column;border-radius:18px;background:#fff;border:1px solid rgba(8,27,69,.1);box-shadow:0 18px 50px rgba(8,27,69,.28),0 2px 8px rgba(8,27,69,.14);overflow:hidden;animation:dtkIn .16s ease-out}
+.dtkPanel:focus:not(:focus-visible){outline:none}
+@keyframes dtkIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.dtkHead{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;background:radial-gradient(120% 140% at 100% 0%,#24489a 0%,#13306e 40%,#081B45 100%);color:#fff}
+.dtkHead b{flex:1;font-size:1rem;font-weight:800;letter-spacing:-.005em}
+.dtkX{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.dtkX svg{width:18px;height:18px}
+.dtkBody{overflow:auto;padding:12px 14px 14px;overscroll-behavior:contain}
+/* the chart */
+.ttSay{margin:0 0 8px;font-weight:800;font-size:1.05rem;color:var(--navy,#081B45);text-align:center;min-height:1.4em}
+.ttGrid{border-collapse:separate;border-spacing:2px;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+.ttGrid th{font-size:.78rem;font-weight:800;color:#fff;background:#13306e;border-radius:6px;height:26px;text-align:center;padding:0}
+.ttGrid th.on{background:#F2B33D;color:#2B1D00}
+.ttGrid td{padding:0}
+.ttGrid td button{all:unset;box-sizing:border-box;display:block;width:100%;height:26px;line-height:26px;text-align:center;border-radius:6px;font-size:.8rem;font-weight:600;color:#14213D;background:#F1F4F9;cursor:pointer}
+.ttGrid td.ln button{background:#FFF1D2}
+.ttGrid td.hit button{background:#F2B33D;color:#2B1D00;font-weight:800;box-shadow:0 0 0 2px #E0A12C inset}
+/* the formula sheet */
+.ttSheet{display:flex;flex-direction:column;gap:12px}
+.ttSec h4{margin:0 0 6px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--k-mute,#55627F)}
+.ttRow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;align-items:center;padding:7px 10px;border-radius:10px;background:#F6F8FC;margin-bottom:4px}
+.ttN{font-size:.86rem;font-weight:600;color:var(--k-mute,#55627F)}
+.ttF{font-size:1.02rem;font-weight:700;color:#14213D;white-space:pre-wrap;line-height:1.5}
+.ttF sup,.ttF sub{font-size:.68em}
+.ttFr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;font-size:.86em;line-height:1.15}
+.ttFr>span:first-child{border-bottom:1.5px solid currentColor;padding:0 2px}
+.ttConvG{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ttConvG>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:#F6F8FC;font-size:.84rem;color:#14213D}
+.ttConvG b{font-size:.8rem;color:var(--k-mute,#55627F);margin-bottom:2px}
+@media (min-width:700px){
+  .dfocus .dtk.open .dtkPanel{position:absolute;z-index:21;top:92px;right:16px;width:400px;max-height:calc(100% - 200px);margin:0}
+}
+@media (max-width:699px){
+  .dtkTg{min-height:40px;font-size:.85rem}
+  .dfocus .dtk.open .dtkPanel{position:absolute;z-index:21;left:0;right:0;bottom:0;width:auto;max-height:72%;margin:0;border-radius:18px 18px 14px 14px;box-shadow:0 -12px 40px rgba(8,27,69,.32)}
+  .ttRow{grid-template-columns:1fr;gap:2px}
+}
+@media (prefers-reduced-motion:reduce){.dtkPanel{animation:none}}
+
+/* Dec 15 (Eddie: "make them icons and take away the words"): the tool row is icon buttons; the name stays for screen readers and shows on hover */
+.dfocus .dftools > .dcalc:not(.open) > .dcalcTg{width:44px;height:44px;min-height:44px;padding:0;gap:0;font-size:0;justify-content:center;background-position:center;background-size:22px}
+.dftools .dtkTg{position:relative;width:44px;height:44px;min-height:44px;padding:0;gap:0;justify-content:center}
+.dftools .dtkTg svg{width:22px;height:22px}
+.dftools .dtkTg span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dftools .dtk.open .dtkTg{background:#10358A;border-color:#10358A;color:#fff}
+
+/* ---------- Dec 15 (Eddie picked C: more room to work): one slim bar on a test ----------
+   js/do.js qPicker(): "Question 8 of 26" with back/next, tap it for a grid of every number; placeHdr(): the page's top
+   bar (name, Aa) sits inside the test's bar (body.dslim), so its own row is gone. The answer strip is slimmer too. */
+body.dslim .pbar{display:none}
+body.dslim .pmain{padding-top:8px}
+body.dslim .pcard.dfocus{gap:8px}
+body.dslim .dfbar{padding:4px 6px 4px 14px;border-radius:14px;gap:8px 12px;position:relative;z-index:30}
+body.dslim .dftitle .dkind{display:none}
+body.dslim .dftitle h1{font-size:1.02rem}
+body.dslim .dftitle .ddue{font-size:.72rem}
+body.dslim .dfbar .pbtn{min-height:38px;padding:4px 12px}
+body.dslim .dclock{min-height:38px;padding:3px 12px 3px 5px}
+body.dslim .dclock .dcring{width:28px;height:28px}
+.dfhdr{display:flex;align-items:center;gap:8px;flex:none}
+.dfhdr:empty{display:none}
+.dfhdr .dwho{padding:3px 12px;font-size:.88rem;white-space:nowrap}
+.dfhdr .dframe{font-size:.8rem}
+.dqpick{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;position:relative}
+.dqpick .dqstep{flex:none;width:38px;height:38px;display:grid;place-items:center;padding:0;border-radius:11px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.3);color:#fff}
+.dqpick .dqstep span{display:none}
+.dqpick .dqstep svg{width:18px;height:18px}
+.dqpick .dqnext svg{transform:scaleX(-1)}
+.dqpick .dqstep:disabled{opacity:.35;cursor:default}
+.dqpick .dqstep:not(:disabled):hover{border-color:rgba(255,255,255,.6)}
+.dqnow{flex:0 1 auto;min-width:0;height:38px;display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 16px;border-radius:11px;border:1.5px solid var(--amber);background:var(--amber);color:var(--amber-ink);font-weight:800;font-size:.98rem;white-space:nowrap;box-shadow:0 6px 16px rgba(2,8,26,.25)}
+.dqnow span{overflow:hidden;text-overflow:ellipsis}
+.dqnow .dqword{font-style:normal}
+body.dslim .dfturn{white-space:nowrap}
+.dqnow svg{width:16px;height:16px;flex:none;transition:transform .2s}
+.dqpick.open .dqnow svg{transform:rotate(180deg)}
+.dqnow:focus-visible,.dqstep:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.dqgrid{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:40;width:max-content;max-width:min(560px,calc(100vw - 24px));
+  background:#fff;border-radius:16px;padding:12px;box-shadow:0 18px 50px rgba(8,27,69,.35),0 2px 8px rgba(8,27,69,.14);border:1px solid rgba(8,27,69,.08)}
+.dqgrid[hidden]{display:none}
+.dqgrid .dqlegend{margin:0 2px 8px;font-size:.8rem;font-weight:700;color:var(--mute)}
+.dfbar .dqgrid .dnav{display:grid;grid-template-columns:repeat(auto-fill,42px);width:min(498px,calc(100vw - 48px));gap:6px;overflow:visible;padding:0;justify-content:start}
+.dfbar .dqgrid .dnav>:first-child,.dfbar .dqgrid .dnav>:last-child{margin:0}
+.dfbar .dqgrid .dnq{width:42px;height:42px;border-radius:11px;background:#fff;border:1.5px solid #D5DDEA;color:var(--navy);font-weight:700}
+.dfbar .dqgrid .dnq:hover{border-color:var(--blue)}
+.dfbar .dqgrid .dnq.has{background:#E4EEF9;border-color:#9CC0E6;color:var(--navy)}
+.dfbar .dqgrid .dnq.on{background:var(--amber);border-color:var(--amber);color:var(--amber-ink);box-shadow:none}
+.dfbar .dqgrid .dnq.held{border-style:dashed}
+/* the answer strip: icons only on the kinds, smaller boxes */
+body.dslim .dfocus .dfdock{padding:6px 8px 6px 12px}
+body.dslim .dfdock .patab{flex:0 0 auto;min-height:36px;padding:2px 9px}
+body.dslim .dfdock .patab small{display:none}
+body.dslim .dfdock .pnum{height:40px}
+body.dslim .dfocus .dfdock .dform>.pbtn{min-height:42px}
+@media (max-width:699px){
+  body.dslim .dftitle{display:none}
+  body.dslim .dfbar{flex-wrap:nowrap;padding:4px 6px}
+  body.dslim .dqpick{justify-content:flex-start;gap:4px}
+  body.dslim .dqnow{padding:0 10px;font-size:.92rem}
+  body.dslim .dqnow .dqword{display:none}
+  body.dslim .dfhdr .dwho{display:none}
+  .dqgrid{position:fixed;top:62px;left:50%}
+}
+@media (prefers-reduced-motion:reduce){.dqnow svg{transition:none}}
+
+/* ---------- Dec 15 (Eddie: "when a student finishes they see this", the test name was invisible) ----------
+   The title block (.dftitle) is white for the glass test bar; on the plain white finish card it was white on white.
+   The finish card is centred, bigger, with a green check and how many questions were answered. */
+.dhead .dftitle{max-width:none}
+.dhead .dftitle .dkind{color:var(--mute)}
+.dhead .dftitle h1{color:var(--navy);white-space:normal;font-size:1.5rem}
+.dhead .dftitle .ddue{color:var(--mute);white-space:normal}
+.pcard.dfin{max-width:640px;margin:min(10vh,80px) auto 0;padding:28px 30px 30px;gap:16px}
+.ddone{display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:16px;background:#EAF7EF;border:1.5px solid #B8E3C8}
+.ddone svg{flex:none;width:48px;height:48px;padding:10px;border-radius:50%;background:var(--green);color:#fff}
+.ddone .dall{margin:0;font-size:1.3rem}
+.ddone .ddonen{margin:2px 0 0;font-weight:700;color:var(--navy)}
+.pcard.dfin>.pnote{font-size:1rem}
+.dhead .dftitle .ddue.late{color:var(--red)}

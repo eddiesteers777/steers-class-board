@@ -14,13 +14,16 @@
                     in the shared document, so the class never sees who has it.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as F from "./factCore.js?v=1";
-import { createKeeper } from "./fluencyKeep.js?v=2";
+import * as F from "./factCore.js?v=3";
+import * as AC from "./accom.js?v=2";
+import { createKeeper } from "./fluencyKeep.js?v=8";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=77";
+import { shortNames } from "./vaultCore.js?v=79";
 import { lineChart, sparkline } from "./charts.js?v=1";
 import qrcode from "./vendor/qrcode.js?v=1";
+import { ico } from "./asgIcons.js?v=2";   // Dec 12: the same icons as the Assignments cards
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";   // Dec 6 (glitch audit #12): same period as the other Students tabs
+import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (js/fullGate.js)
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -33,7 +36,7 @@ const one = (x) => (Math.round((+x || 0) * 10) / 10).toString();
 
 export async function mountFluency() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
     const rooms = demo ? demoRooms() : store.rooms;
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     // Sign-in and the class list (data/weeks.js) load side by side, not one after the other (Nov 22: the page was slow to open).
@@ -83,7 +86,7 @@ export async function mountFluency() {
 
     function drawList(out) {
         const bar = el("div", "asBar");
-        bar.append(el("p", "asNote", "Students play at " + location.host + "/fact with the code. Each run is timed and stops on its own."), btn("btn go", "New speed check", () => newDraft("check")));
+        bar.append(el("p", "asNote", "Students play at " + location.host + "/join with the code. Each run is timed and stops on its own."), btn("btn go", "New speed check", () => newDraft("check")));
         out.append(bar);
         if (!D.index) { out.append(el("p", "asNote fbPriv", "Still connecting. Your checks show here as soon as the connection answers; you can start a new one now."), skel()); return; }
         const list = (D.index || []).slice().sort((a, b) => (b.status === "open") - (a.status === "open") || (b.at || 0) - (a.at || 0));
@@ -93,17 +96,43 @@ export async function mountFluency() {
         }
         const g = el("div", "asList");
         const seenT = new Map(); list.forEach((x) => seenT.set(x.title, (seenT.get(x.title) || 0) + 1));   // Dec 5 audit: same title twice -> say whose
-        list.forEach((x) => {
-            const c = el("button", "asCard"); c.type = "button"; c.onclick = () => { S.id = x.id; S.err = ""; draw(); window.scrollTo(0, 0); };
-            const top = el("div", "asCardTop"); top.append(el("span", "asChip " + (x.mode === "check" ? "t-quiz" : "t-practice"), x.mode === "check" ? "Speed check" : "Practice"), el("span", "asChip" + (x.status === "open" ? " s-open" : ""), x.status === "open" ? "Open" : "Closed"));
-            if (x.status === "open" && x.code) top.append(el("span", "asCode", x.code));
-            const d = D.defs.get(x.id), res = d && d.res;
-            c.append(top, el("h3", null, x.title + (seenT.get(x.title) > 1 && (x.periods || []).length ? " · " + x.periods.join(", ") : "")), el("p", "asFacts", F.setName(x.set) + " · up to " + (x.top || 12) + " · " + F.fmtSecs(x.secs) + " · " + (x.periods || []).join(", ")),
-                el("p", "asSum", res ? res.done + " of " + res.n + " " + (x.mode === "check" ? "checked" : "played") + (res.avgR != null ? " · " + one(res.avgR) + " right on average" : "") : fmtDay(new Date(x.at).toISOString().slice(0, 10))));
-            g.append(c);
-        });
+        list.forEach((x) => card(g, x, seenT));
         out.append(g);
         list.forEach((x) => def(x.id));
+    }
+
+    /* Dec 12 (Eddie: "make these cards appear the same as tests, quizzes, and assignments"): the same card as the
+       Assignments page (js/assignPage.js card, Eddie's Dec 11 mockup B). A coloured edge and a small label for the kind
+       and status, the title, a strip along the bottom, and the arrow that shows the details and the code (Copy link,
+       Show big). The strip is the share of the class that has played (no score bands: a check counts facts right, not a
+       percent). Cards start small; which ones are open is remembered on this device. */
+    const CARD_OPEN = new Set((() => { try { return JSON.parse(remember("cardOpen") || "[]"); } catch (e) { return []; } })());
+    const icoBtn = (name, label, fn) => { const b = btn("asIco", null, fn); b.append(ico(name)); b.title = label; b.setAttribute("aria-label", label); return b; };
+    function card(g, x, seenT) {
+        const check = x.mode === "check", d = D.defs.get(x.id), res = d && d.res, open = x.status === "open";
+        const c = el("button", "asCard asB " + (check ? "t-quiz" : "t-practice")); c.type = "button"; c.onclick = () => { S.id = x.id; S.err = ""; draw(); window.scrollTo(0, 0); };
+        const top = el("div", "asCardLab"), sw = el("span", "asLabS s-" + (open ? "open" : "closed"));
+        sw.append(el("i", "asLabDot"), document.createTextNode(open ? "Open" : "Closed"));
+        top.append(el("span", "asLabK", check ? "Speed check" : "Practice"), sw);
+        c.append(top, el("h3", null, x.title + (seenT.get(x.title) > 1 && (x.periods || []).length ? " · " + x.periods.join(", ") : "")));
+        c.append(el("p", "asFacts", F.setName(x.set) + " · up to " + (x.top || 12) + " · " + F.fmtSecs(x.secs) + " · " + (x.periods || []).join(", ")),
+            el("p", "asSum", res ? res.done + " of " + res.n + " " + (check ? "checked" : "played") + (res.avgR != null ? " · " + one(res.avgR) + " right on average" : "") : fmtDay(new Date(x.at).toISOString().slice(0, 10))));
+        const bot = el("div", "asCardBot"), bar = el("span", "asPBar");
+        if (res && res.n && res.done) { const sg = el("span"); sg.style.flex = String(res.done); sg.style.background = check ? "#E0A11F" : "#2F5FC4"; bar.append(sg);
+            if (res.n > res.done) { const r = el("span", "asPBarRest"); r.style.flex = String(res.n - res.done); bar.append(r); } }
+        else bar.classList.add("asPBarNone");
+        bar.title = res && res.n ? res.done + " of " + res.n + " " + (check ? "checked" : "played") : "No results yet"; bar.setAttribute("role", "img"); bar.setAttribute("aria-label", bar.title);
+        bot.append(bar); c.append(bot);
+        const isOpen = CARD_OPEN.has(x.id), w = el("div", "asCardW" + (isOpen ? "" : " asMin")); w.append(c);
+        if (open && x.code) {
+            c.classList.add("asCardHasF");
+            const f = el("div", "asCardF"); f.append(el("span", "asCardCode", x.code));
+            const cp = icoBtn("copy", "Copy link", () => { navigator.clipboard && navigator.clipboard.writeText(joinUrl(x.code)).then(() => { cp.replaceChildren(ico("check")); cp.title = "Copied"; setTimeout(() => { cp.replaceChildren(ico("copy")); cp.title = "Copy link"; }, 1500); }, () => {}); });
+            f.append(cp, icoBtn("big", "Show code big", () => bigCode(D.defs.get(x.id) || x))); w.append(f);
+        }
+        const tg = btn("asCardTg", null, () => { const on = !CARD_OPEN.has(x.id); if (on) CARD_OPEN.add(x.id); else CARD_OPEN.delete(x.id); remember("cardOpen", JSON.stringify([...CARD_OPEN].slice(-60))); w.classList.toggle("asMin", !on); label(on); });
+        const label = (on) => { tg.title = on ? "Hide details" : "Show details"; tg.setAttribute("aria-label", (on ? "Hide details: " : "Show details: ") + x.title); tg.setAttribute("aria-expanded", String(on)); };
+        tg.append(ico("down", 18)); label(isOpen); w.append(tg); g.append(w);
     }
 
     /* ---------- a new check ---------- */
@@ -137,6 +166,8 @@ export async function mountFluency() {
             grid.append(field("Tries", sel([[1, "1 try"], [2, "2 tries"], [3, "3 tries"]], dr.tries, (v) => { dr.tries = +v; draw(); })));
             if (dr.tries > 1) grid.append(field("Which try counts", sel([["first", "The first try"], ["best", "The best try"]], dr.counts, (v) => { dr.counts = v; })));
         }
+        // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
+        grid.append(field("Full screen", sel([["on", "Students stay in full screen"], ["off", "Off"]], dr.fs === false ? "off" : "on", (v) => { dr.fs = v !== "off"; })));
         s2.append(grid, el("p", "asNote", "Students with extra time (the Extra time tab) get their own longer clock, sent only to their Chromebook. The run still stops on its own when their time is up."));
         w.append(s2);
         // who
@@ -174,7 +205,7 @@ export async function mountFluency() {
         t.append(chips, el("h2", null, d.title + (twin && (d.periods || []).length ? " · " + d.periods.join(", ") : "")), el("p", "asFacts", F.setName(d.set) + " · up to " + d.top + " · " + F.fmtSecs(d.secs) + " on the clock" + (check ? " · goal " + d.goal + " a minute · " + d.tries + (d.tries > 1 ? " tries, " + (d.counts === "best" ? "best" : "first") + " counts" : " try") : "")));
         top.append(back, t);
         if (d.status === "open") {
-            const j = el("div", "asJoin"); j.append(el("small", null, "Students go to"), el("b", "asUrl", location.host + "/fact"), el("span", "asBigCode", d.code));
+            const j = el("div", "asJoin"); j.append(el("small", null, "Students go to"), el("b", "asUrl", location.host + "/join"), el("span", "asBigCode", d.code));
             const jb = el("div", "asJoinBtns"); jb.append(btn("btn ghost sm", "Show big", () => bigCode(d)), btn("btn ghost sm", "Copy link", (e) => { try { navigator.clipboard.writeText(joinUrl(d.code)); e.target.textContent = "Copied"; } catch (x) { /* ok */ } })); j.append(jb); top.append(j);
         }
         out.append(top);
@@ -210,6 +241,9 @@ export async function mountFluency() {
         mine.forEach((r) => {
             const tr = el("tr", "asRow" + (r.state === "none" ? " none" : ""));
             const nmC = el("td", "asNm"); nmC.append(el("b", null, r.nm)); tr.append(nmC);
+            // Dec 15: times out of full screen. Each run carries its Chromebook's count so far: the most per Chromebook, added up.
+            { const per = new Map(); r.runs.forEach((x) => { if (x.fs) per.set(x.who, (per.get(x.who) || []).concat([x.fs])); });
+              const fx = FSC.add([...per.values()].map((l) => FSC.most(l))); if (fx) { const c = el("small", "asFlag asFs", FSC.chip(fx)); c.title = FSC.tip(fx); nmC.append(c); } }
             const word = { playing: "Playing…", done: "Done", left: "Left early", practiced: check ? "Practice only" : "Played", joined: "Joined", none: "Not started" }[r.state];
             const st = el("td", "fbSt", word); st.dataset.s = r.state; tr.append(st);
             const timeCell = el("td", null, F.fmtSecs(Math.round(d.secs * r.xt)) + (r.xt > 1 ? " (" + r.xt + "×)" : ""));
@@ -256,7 +290,7 @@ export async function mountFluency() {
         const n = q.getModuleCount(), NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 " + (n + 4) + " " + (n + 4)); svg.setAttribute("class", "asQr"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code for Fact Blitz " + d.code);
         let p = ""; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += "M" + (c + 2) + " " + (r + 2) + "h1v1h-1z";
         const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%"); bg.setAttribute("fill", "#fff"); const path = document.createElementNS(NS, "path"); path.setAttribute("d", p); path.setAttribute("fill", "#081B45"); svg.append(bg, path);
-        dlg.append(el("p", "asBigT", "Fact Blitz: " + d.title), el("p", "asBigU", location.host + "/fact"), el("p", "asBigC", d.code), svg, btn("btn", "Close", () => dlg.close()));
+        dlg.append(el("p", "asBigT", "Fact Blitz: " + d.title), el("p", "asBigU", location.host + "/join"), el("p", "asBigC", d.code), svg, btn("btn", "Close", () => dlg.close()));
         dlg.showModal();
     }
 
@@ -325,25 +359,53 @@ export async function mountFluency() {
         dlg.showModal();
     }
 
-    /* ---------- extra time ---------- */
+    /* ---------- accommodations (Dec 11, Eddie; was "Extra time") ----------
+       One row per student: extra time (as before, shared with Fact Blitz) and the test accommodations from js/accom.js.
+       Each tap saves. Open quizzes and tests get the change on the next sync (js/accom.js syncAll). */
+    const AIC = { clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', c3: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+        ra: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>', bt: '<path d="M4 18L9 6l5 12M5.8 14h6.4"/><path d="M15 18l3-7 3 7M15.9 16h4.2"/>',
+        br: '<path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 010 5H17"/><path d="M8 3v3M12 3v3"/>', calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>',
+        mult: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.5h17M9.5 3.5v17"/><path d="M13 13l4 4M17 13l-4 4"/>',
+        ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
+    const aico = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (AIC[n] || "") + "</svg>";
+    const AHELP = { c3: "Multiple choice shows 3 choices (one wrong choice taken away, never the right one)", ra: "A big Read it to me button on each question", bt: "Larger problem and answer text", br: "Up to " + AC.BREAKS + " breaks that stop their clock and hide the test", calc: "A basic calculator, even on a test without one", mult: "A 12 by 12 multiplication chart they can open on any quiz or test" };
+    D.acc = null; let accIn = false;
+    store.watch("flu/acc", (s) => { if (s.pending) return; accIn = true; D.acc = (s.exists && s.data) || { s: {} }; D.acc.s = D.acc.s || {}; soon(); }, () => { accIn = true; D.acc = { s: {} }; soon(); });
+    // Send open quizzes and tests their accommodations (on this page's changes; the Assignments page also does it)
+    let syncT = 0;
+    const accSync = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
+        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=51"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
+            await AC.syncAll({ C, store, rooms, index: idx }); } catch (e) { /* the next change, or the Assignments page, sends it */ }
+    }, 800); };
     function drawExtra(out) {
         const list = periodsWithRoster();
-        if (!list.length) { const e = el("div", "pgEmpty"); e.append(el("h2", null, "No class lists yet"), el("p", null, "Extra time is set per student from your Rosters page."), btn("btn go", "Open Rosters", () => { location.href = "rosters.html"; })); out.append(e); return; }
-        out.append(el("p", "asNote fbPriv", "Only you see this. A student with extra time gets their own longer clock on their Chromebook; nobody else sees who has it. Their run still stops on its own when their time is up, and their grade uses the same goal as everyone (extra time doesn't raise it)."));
+        if (!list.length) { const e = el("div", "pgEmpty"); e.append(el("h2", null, "No class lists yet"), el("p", null, "Accommodations are set per student from your class lists. Add them on the Rosters page."), btn("btn go", "Open Rosters", () => { location.href = "rosters.html"; })); out.append(e); return; }
+        if (!accIn) { out.append(skel()); return; }
+        const pv = el("p", "asNote fbPriv"); pv.append(el("b", null, "Only you see this. "), "Each student gets theirs on their own Chromebook, on every quiz and test (extra time counts in Fact Blitz too). Classmates never see who has what, and nothing shows on the board.");
+        out.append(pv);
         perTabs(out, list);
-        const withXt = rosterOf(S.per).filter((nm) => xtOf(S.per, nm) > 1), sum = el("p", "fbXtSum");   // Dec 5 audit: say who has it, and that it saved
-        sum.append(withXt.length ? "Extra time in " + S.per + ": " + withXt.map((nm) => nm + " (" + xtOf(S.per, nm) + "×)").join(", ") + "." : "Nobody in " + S.per + " has extra time.");
-        // Dec 5 re-audit: a clear save state, always visible (there is no Save button: each change saves when you pick it)
-        const st = el("span", "fbXtSave" + (S.xtErr ? " bad" : ""), S.xtErr ? "Not saved" : S.xtSaved ? "✓ Saved " + new Date(S.xtSaved).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "✓ All saved");
-        sum.append(st, el("small", "asNote", " Each change saves as soon as you pick it."));
+        const names = rosterOf(S.per), n = AC.countIn(D.acc, D.setup, S.per, names), sum = el("p", "fbXtSum");
+        sum.append(el("b", null, n ? n + (n === 1 ? " student" : " students") + " in " + S.per + " " + (n === 1 ? "has" : "have") + " accommodations." : "Nobody in " + S.per + " has accommodations yet."));
+        const st = el("span", "fbXtSave" + (S.xtErr ? " bad" : ""), S.xtErr ? "Not saved" : S.xtSaved ? "Saved " + new Date(S.xtSaved).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "All saved");
+        sum.append(st, el("small", "asNote", "Each tap saves."));
         out.append(sum);
-        const g = el("div", "fbXt");
-        rosterOf(S.per).forEach((nm) => {
-            const row = el("div", "fbXtRow" + (xtOf(S.per, nm) > 1 ? " on" : ""));
-            row.append(el("b", null, nm));
-            const s = sel(F.EXTRA.map((x) => [x, x === 1 ? "Standard time" : x + "× time"]), xtOf(S.per, nm), (v) => setXt(S.per, nm, +v)); s.setAttribute("aria-label", "Time for " + nm);
-            row.append(s);
-            if (S.xtLast === S.per + "|" + nm && S.xtSaved && !S.xtErr) row.append(el("span", "fbXtOk", "Saved ✓"));
+        const key = el("div", "acKey"); AC.FLAGS.forEach(([f, label]) => { const k = el("span"); k.innerHTML = aico(f); k.append(el("b", null, label + ": "), AHELP[f]); key.append(k); }); out.append(key);
+        const g = el("div", "acList");
+        names.forEach((nm) => {
+            const fl = AC.flagsOf(D.acc, D.setup, S.per, nm) || {}, cnt = Object.keys(fl).length;
+            const row = el("div", "acRow" + (cnt ? " on" : "")), who = el("div", "acWho");
+            const just = S.xtLast === S.per + "|" + nm && S.xtSaved && !S.xtErr;
+            who.append(el("b", null, nm), el("small", null, (cnt ? cnt + " on" : "None") + (just ? " · Saved" : ""))); row.append(who);
+            const chips = el("div", "acChips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Accommodations for " + nm);
+            const xt = el("label", "acChip" + (fl.xt ? " on" : "")); xt.innerHTML = aico("clock"); xt.append("Extra time");
+            const s = sel(F.EXTRA.map((x) => [x, x === 1 ? "Off" : x + "×"]), xtOf(S.per, nm), (v) => setXt(S.per, nm, +v)); s.setAttribute("aria-label", "Extra time for " + nm);
+            xt.append(s); chips.append(xt);
+            AC.FLAGS.forEach(([f, label]) => {
+                const on = !!fl[f], b = btn("acChip" + (on ? " on" : ""), null, () => setFlag(S.per, nm, f, !on));
+                b.innerHTML = aico(on ? "ok" : f); b.append(label); b.setAttribute("aria-pressed", String(on)); b.title = AHELP[f];
+                chips.append(b);
+            });
+            row.append(chips);
             g.append(row);
         });
         out.append(g);
@@ -351,7 +413,14 @@ export async function mountFluency() {
     async function setXt(per, nm, x) {
         const xt = Object.assign({}, (D.setup && D.setup.xt) || {}); if (x > 1) xt[per + "|" + nm] = x; else delete xt[per + "|" + nm];
         D.setup = Object.assign({}, D.setup, { xt });
-        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); S.xtSaved = Date.now(); S.xtLast = per + "|" + nm; S.xtErr = false; draw(); } catch (e) { S.xtErr = true; S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
+        try { await store.save("flu/setup", { xt, goal: D.setup.goal || F.DEFAULTS.goal, at: Date.now() }); pushClocksAll(); accSync(); S.xtSaved = Date.now(); S.xtLast = per + "|" + nm; S.xtErr = false; draw(); } catch (e) { S.xtErr = true; S.err = "Couldn't save extra time (" + ((e && e.code) || "connection") + ")."; draw(); }
+    }
+    async function setFlag(per, nm, f, on) {
+        const k = AC.keyOf(per, nm), all = Object.assign({}, (D.acc && D.acc.s) || {}), me = Object.assign({}, all[k] || {});
+        if (on) me[f] = 1; else delete me[f];
+        if (Object.keys(me).length) all[k] = me; else delete all[k];
+        D.acc = { s: all }; draw();
+        try { await store.save("flu/acc", { s: all, at: Date.now() }); accSync(); S.xtSaved = Date.now(); S.xtLast = per + "|" + nm; S.xtErr = false; draw(); } catch (e) { S.xtErr = true; S.err = "Couldn't save that (" + ((e && e.code) || "connection") + ")."; draw(); }
     }
 
     draw();

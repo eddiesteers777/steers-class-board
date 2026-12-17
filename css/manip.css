@@ -1021,3 +1021,348 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 @container (max-width:22em){.cf-cards{grid-template-columns:minmax(0,1fr)}}
 .cf-g .tk{font-size:12.5px}.cf-g .axl{font-size:14px}.cf-g .cf-ln{stroke-width:3.2}.cf-g .cf-dot{r:4}
 .cf-og .tk{font-size:10.5px}
+
+/* ================= 3D solids (js/solidPanel.js) ================= */
+.sl-q{font-size:.95em;line-height:1.3;text-align:left;padding:.2em 0 .1em}
+.sl-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:.8em;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,var(--mt-fill2),transparent 72%);border:.06em solid var(--mt-line)}
+.sl-cv{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
+.sl-cv:active{cursor:grabbing}
+.sl-tip{position:absolute;left:.7em;bottom:.55em;font-size:.56em;font-weight:650;opacity:.62;pointer-events:none;transition:opacity .4s}
+.sl-tip.off{opacity:0}
+.sl-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:1em;text-align:center;font-size:.7em;opacity:.8}
+.sl-flat{display:flex;align-items:center;gap:.6em;padding:.35em .6em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line)}
+.sl-fsvg{flex:0 0 auto;width:42%;max-width:12em}
+.sl-cut{fill:color-mix(in srgb,var(--mt-amber) 34%,transparent);stroke:var(--mt-amber);stroke-width:2.4;stroke-linejoin:round}
+.sl-none{font-size:12px;opacity:.7}
+.sl-name{flex:1;margin:0;font-size:.8em;font-weight:750;line-height:1.25;opacity:.8}
+.sl-name.ok{color:var(--mt-green);opacity:1}
+.sl-fact{margin:0;font-size:.64em;line-height:1.4;opacity:.85}
+.sl-shapes .mt-b,.sl-cuts .mt-b{font-size:.6em!important}
+.sl-slide{display:flex;flex-direction:column;gap:.2em}
+.sl-range{width:100%;accent-color:var(--mt-amber);height:1.6em;margin:0;touch-action:none}
+.sl-size,.sl-vol{margin:0;font-size:.64em;line-height:1.4;opacity:.85}
+.sl-vol{opacity:1}.sl-vol b{color:var(--mt-green)}
+.sl-vf{font-weight:700}
+@container (max-width:30em){.mt-sol{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.sl-tip{transition:none}}
+
+/* ---------- This or That (js/totPanel.js, Dec 12) ----------
+   The board shows only the stage (the vote, then the graph and the bell ringer questions); the Remote, the Board Builder
+   and the sub page show the stage beside the controls. Choice colors: amber, blue, green, rose. */
+.float.tool-tot{width:46em}
+.mt.tot{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+/* the controls scroll inside the panel, so the panel stays the size of the vote */
+.mt.tot:not(.tot-bd)>.mt-side{max-height:25em;overflow-y:auto;overscroll-behavior:contain;padding-right:.25em;scrollbar-width:thin}
+.docked .mt.tot:not(.tot-bd)>.mt-side{max-height:none;overflow:visible}
+.mt.tot.tot-bd{grid-template-columns:minmax(0,1fr)}
+.mt.tot.tot-bd>.mt-side{display:none}
+@container (max-width:40em){.mt.tot{grid-template-columns:minmax(0,1fr)}}
+.tot-ic{width:1em;height:1em;flex:none}
+.tot-let{display:inline-grid;place-items:center;border-radius:50%;background:var(--c,#F2B33D);color:#14213d;font-weight:800;font-size:.7em;width:1.4em;height:1.4em}
+.tot-stage{display:flex;flex-direction:column;gap:.55em;min-width:0}
+.tot-head{display:flex;align-items:flex-start;gap:.6em}
+.tot-hl{flex:1;min-width:0}
+.tot-kick{margin:0;font-size:.5em;font-weight:800;letter-spacing:.13em;text-transform:uppercase;opacity:.7}
+.tot-q{margin:.08em 0 0;font-family:var(--display,"Bricolage Grotesque"),var(--ui,system-ui),sans-serif;font-size:1.45em;font-weight:750;line-height:1.08;letter-spacing:-.015em;overflow-wrap:anywhere}
+.tot-stage[data-st="res"] .tot-q{font-size:1.05em}
+.tot-pills{display:flex;gap:.3em;flex-wrap:wrap;justify-content:flex-end}
+.tot-pill{display:inline-flex;align-items:center;gap:.35em;padding:.3em .7em;border-radius:999px;background:var(--mt-fill2);border:.06em solid var(--mt-line);font-size:.56em;font-weight:650;white-space:nowrap}
+.tot-pill svg{width:1.2em;height:1.2em;fill:none;stroke:var(--mt-amber);stroke-width:2}
+.tot-pill b{font-variant-numeric:tabular-nums}
+/* the vote */
+.tot-cards{display:flex;align-items:stretch;gap:.3em;min-height:7em}
+.tot-stage[data-k="3"] .tot-cards,.tot-stage[data-k="4"] .tot-cards{gap:.45em}
+.tot-or{align-self:center;flex:none;font-family:var(--display,"Bricolage Grotesque"),sans-serif;font-size:.85em;font-weight:750;opacity:.6;padding:0 .15em}
+.tot-stage[data-k="3"] .tot-or,.tot-stage[data-k="4"] .tot-or{display:none}
+.tot-card{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3em;padding:.7em .4em .6em;border-radius:.9em;
+  background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.04));border:.08em solid var(--mt-line);box-shadow:inset 0 .05em 0 rgba(255,255,255,.3);transition:border-color .15s,box-shadow .15s,transform .12s}
+.tot-card:not(:disabled):hover{border-color:var(--c)}
+.tot-card:not(:disabled):active{transform:scale(.97)}
+.tot-card:disabled{cursor:default;opacity:1}
+.tot-card.got{border-color:var(--c);box-shadow:0 0 0 .18em color-mix(in srgb,var(--c) 35%,transparent),inset 0 .05em 0 rgba(255,255,255,.3)}
+.tot-icw{display:grid;place-items:center;width:3.2em;height:3.2em;border-radius:50%;background:color-mix(in srgb,var(--c) 18%,transparent);border:.05em solid color-mix(in srgb,var(--c) 50%,transparent);color:var(--c)}
+.tot-icw .tot-ic{width:1.9em;height:1.9em}
+.tot-icw .tot-let{width:1.7em;height:1.7em;font-size:1.1em;background:var(--c)}
+.tot-stage[data-k="4"] .tot-icw{width:2.5em;height:2.5em}
+.tot-cn{font-family:var(--display,"Bricolage Grotesque"),sans-serif;font-size:1.2em;font-weight:750;line-height:1.05;text-align:center;overflow-wrap:anywhere}
+.tot-stage[data-k="4"] .tot-cn{font-size:1em}
+.tot-sub{font-size:.52em;opacity:.72;text-align:center}
+.tot-got{display:inline-flex;align-items:center;gap:.3em;padding:.25em .7em;border-radius:999px;background:var(--c);color:#14213d;font-size:.56em;font-weight:750}
+.tot-got svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2.6}
+.tot-cl{position:absolute;top:.35em;left:.45em;display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:.4em;background:var(--c);color:#14213d;font-weight:800;font-size:.72em}
+.tot-live{display:flex;align-items:center;gap:.4em;width:80%;font-size:.6em}
+.tot-live i{display:block;height:.5em;border-radius:999px;background:var(--c);min-width:.2em}
+.tot-live b{font-variant-numeric:tabular-nums}
+.tot-join{display:flex;align-items:center;justify-content:center;gap:.6em;flex-wrap:wrap;padding:.35em .6em;border-radius:.7em;background:var(--mt-fill);border:.06em solid var(--mt-line);font-size:.72em}
+.tot-code{font-family:var(--display,"Bricolage Grotesque"),sans-serif;font-size:1.6em;font-weight:800;letter-spacing:.06em;color:var(--mt-amber);font-variant-numeric:tabular-nums}
+.tot-foot{display:flex;align-items:center;gap:.6em;padding:.4em .6em;border-radius:.8em;background:rgba(0,10,40,.25);border:.06em solid var(--mt-line)}
+.tot-stage[data-st="res"] .tot-foot{display:none}
+.tot-ring{position:relative;flex:none;width:2.3em;height:2.3em;display:grid;place-items:center}
+.tot-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.tot-ring .rt{fill:none;stroke:var(--mt-fill2);stroke-width:4}
+.tot-ring .rf{fill:none;stroke:var(--mt-amber);stroke-width:4;stroke-linecap:round;transition:stroke-dasharray .3s}
+.tot-ring b{position:relative;font-size:.78em;font-variant-numeric:tabular-nums}
+.tot-cnt{display:flex;flex-direction:column;min-width:0}
+.tot-cnt b{font-size:.8em}
+.tot-cnt span{font-size:.52em;opacity:.72}
+.tot-when{margin-left:auto;display:inline-flex;align-items:center;gap:.35em;font-size:.56em;opacity:.85;text-align:right}
+.tot-when svg{width:1.3em;height:1.3em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9}
+/* the results */
+.tot-body{display:flex;flex-direction:column;gap:.5em;min-width:0}
+.tot-body.res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:.55em;align-items:start}
+@container (max-width:34em){.tot-body.res{grid-template-columns:minmax(0,1fr)}}
+.tot-gcard,.tot-qcard{display:flex;flex-direction:column;gap:.35em;padding:.55em .65em;border-radius:.8em;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.035));border:.06em solid var(--mt-line);min-width:0}
+.tot-glab{display:flex;align-items:center;gap:.5em;flex-wrap:wrap}
+.tot-sl{font-size:.5em;font-weight:800;letter-spacing:.11em;text-transform:uppercase;opacity:.72}
+.tot-leg{margin-left:auto;display:flex;gap:.7em;flex-wrap:wrap;font-size:.52em}
+.tot-leg i{display:inline-block;width:.9em;height:.9em;border-radius:.25em;margin-right:.3em;vertical-align:-.1em}
+.tot-gw{display:grid;place-items:center;min-height:0}
+.tot-g{display:block;width:100%;height:auto;max-height:13em;overflow:visible}
+.tot-g text{font-family:var(--ui,system-ui),sans-serif;fill:currentColor}
+.tot-g .gl{stroke:currentColor;stroke-opacity:.12;stroke-width:2}
+.tot-g .gl2{stroke:currentColor;stroke-opacity:.4;stroke-width:2}
+.tot-g .gt{font-size:20px;opacity:.75}
+.tot-g .gv{font-size:38px;font-weight:750}
+.tot-g .gv.in{fill:#14213d}
+.tot-g .gn{font-size:27px;font-weight:700}
+.tot-g .geq{stroke:currentColor;stroke-width:2.5;stroke-dasharray:10 9;opacity:.75}
+.tot-g .geqt{font-size:19px;font-weight:700;opacity:.85}
+.tot-g .pv,.tot-g .pv2,.tot-g .tv{fill:#14213d;font-weight:750}
+.tot-g .pslice{stroke:rgba(12,28,66,.9);stroke-width:3}
+.card.plight .tot-g .pslice{stroke:#fff}
+.tot-empty{margin:.4em 0;font-size:.62em;opacity:.7;text-align:center}
+.tot-qs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.32em}
+.tot-qs li{display:flex;gap:.45em;align-items:flex-start;padding:.38em .45em;border-radius:.6em;background:rgba(0,10,40,.22);border:.05em solid var(--mt-line)}
+.tot-qn{flex:none;display:grid;place-items:center;width:1.55em;height:1.55em;border-radius:.4em;background:color-mix(in srgb,var(--mt-blue) 28%,transparent);font-weight:750;font-size:.62em}
+.tot-qs li>div{min-width:0}
+.tot-qq{margin:0;font-size:.62em;line-height:1.32}
+.tot-qa{display:inline-block;margin:.3em 0 0;padding:.12em .5em;border-radius:.4em;border:.08em solid var(--mt-amber);background:color-mix(in srgb,var(--mt-amber) 14%,transparent);color:var(--mt-amber);font-size:.58em;font-weight:750}
+.tot-qs.many{gap:.22em}
+.tot-qs.many li{padding:.25em .4em}
+.tot-qs.many .tot-qq{font-size:.54em}
+.tot-qs.many .tot-qa{font-size:.5em;margin-top:.2em}
+/* the controls (the Remote, the Board Builder, the sub page) */
+.tot-side{gap:.32em}
+.tot-sh{margin:.35em 0 0;font-size:.5em;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.7}
+.tot-side>.tot-sh:first-child{margin-top:0}
+.tot-qin{flex:none;width:100%}
+.tot-chs{display:grid;grid-template-columns:1fr 1fr;gap:.25em}
+.tot-chr{display:flex;align-items:center;gap:.2em;min-width:0}
+.tot-chr .mt-in{min-width:0;flex:1}
+.tot-icb{width:2.2em;padding:0;flex:none;color:var(--c)}
+.tot-icb .tot-ic{width:1.45em;height:1.45em}
+.tot-icb .tot-let{background:var(--c)}
+.tot-x{width:1.9em;padding:0;flex:none}
+.tot-ideas{flex:1 1 9em;min-width:0;appearance:auto}
+.tot-ideas option{color:#14213d}
+.tot-how .mt-b,.tot-lv .mt-b{flex:1 1 0;min-width:0;white-space:normal;line-height:1.1;text-align:center;padding:.25em .4em}
+.tot-note{margin:0;font-size:.56em;line-height:1.4;opacity:.78}
+.tot-note.warn{color:var(--mt-amber);opacity:1}
+.tot-link{align-self:flex-start;text-decoration:none;color:inherit}
+.tot-swb{justify-content:space-between;width:100%;border-radius:.7em;white-space:normal;text-align:left}
+.tot-swl{flex:1}
+.tot-sw{position:relative;flex:none;width:2.4em;height:1.4em;border-radius:999px;background:var(--mt-fill2);transition:background .2s}
+.tot-sw::after{content:"";position:absolute;top:.17em;left:.17em;width:1.06em;height:1.06em;border-radius:50%;background:#fff;transition:left .2s}
+.tot-swb[aria-checked="true"] .tot-sw{background:#2E9A69}
+.tot-swb[aria-checked="true"] .tot-sw::after{left:1.17em}
+.tot-graphs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25em}
+.tot-gb{flex-direction:column;gap:.15em;min-height:3.2em;padding:.3em .1em;border-radius:.7em;white-space:normal;line-height:1.1;font-size:.6em!important}
+.tot-gi svg{width:1.7em;height:1.7em}
+.tot-kinds .mt-b{font-size:.6em!important;padding:.2em .6em}
+.tot-later{opacity:.55}
+.tot-pop{display:flex;align-items:center;gap:.4em;font-size:.64em}
+.tot-pop .mt-in{flex:none;width:6.5em;min-width:0;font-size:1em}
+.tot-start{width:100%;min-height:2.6em;margin-top:.3em;font-size:.76em!important}
+/* the main button stays in reach while the controls scroll */
+.mt.tot:not(.tot-bd)>.mt-side>.tot-start{position:sticky;bottom:0;z-index:1;box-shadow:0 -.5em 1em rgba(12,28,66,.55)}
+.tot-live2{font-size:.86em}
+.tot-live2 b{font-size:1.3em;font-variant-numeric:tabular-nums}
+.tot-live2 span{display:block;font-size:.62em;opacity:.7}
+.tot-rows{display:flex;flex-direction:column;gap:.3em}
+.tot-row{display:flex;align-items:center;gap:.4em;font-size:.64em}
+.tot-rn{display:flex;align-items:center;gap:.3em;width:7.5em;min-width:0;color:var(--c)}
+.tot-rn b{color:var(--s-ink,currentColor);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-side .tot-rn b{color:inherit}
+.tot-rn .tot-ic{width:1.3em;height:1.3em}
+.tot-rb{flex:1;height:.7em;border-radius:999px;background:var(--mt-fill2);overflow:hidden}
+.tot-rb i{display:block;height:100%;background:var(--c);border-radius:999px}
+.tot-rv{width:2em;text-align:right;font-variant-numeric:tabular-nums}
+.tot-p1{font-size:1em!important;min-height:2em;padding:.2em .6em}
+.tot-arows{display:flex;flex-direction:column;gap:.3em}
+.tot-arow{display:flex;gap:.4em;align-items:flex-start;padding:.35em .4em;border-radius:.6em;background:rgba(0,10,40,.2);border:.05em solid var(--mt-line)}
+.tot-arow>div{flex:1;min-width:0}
+.tot-arow p{margin:0;font-size:.56em;line-height:1.35}
+.tot-arow .tot-qa{font-size:.52em}
+.tot-sbtn{flex:none}
+/* while This or That counts the cards, the board shows the vote, not Card check's own box */
+body.tot-cards .cdbxlayer{display:none!important}
+
+/* ---------- Plane explorer (js/planePanel.js, Dec 15) ---------- */
+.mt-plane{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@container (max-width:30em){.mt-plane{grid-template-columns:minmax(0,1fr)}}
+.pl-svg{cursor:crosshair;touch-action:manipulation}
+.pl-big{text-align:left;padding-left:0;font-size:1.5em}
+.pl-big[data-tone="amber"]{color:var(--mt-amber)}
+.pl-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25em .7em;margin:0;font-size:.74em;line-height:1.3;font-variant-numeric:tabular-nums}
+.pl-facts dt{opacity:.68;font-weight:600}
+.pl-facts dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.pl-facts dd.pl-wide{grid-column:1/-1;font-weight:600;opacity:.85}
+.pl-count{font-size:.66em;font-weight:700;color:var(--mt-green)}
+.pl-dot.main{fill:var(--mt-amber);stroke:#0B1A3A;stroke-width:1.6}
+.pl-dot.goal{fill:var(--mt-green);stroke:#0B1A3A;stroke-width:1.6}
+.pl-dot.ghost{fill:none;stroke:var(--mt-blue);stroke-width:2;stroke-dasharray:3 2}
+.pl-lab{font-size:11px;font-weight:800;paint-order:stroke;stroke:var(--s-bg,#0E1A2E);stroke-width:3px;stroke-linejoin:round}
+.pl-lab.main{fill:var(--mt-amber)}.pl-lab.goal{fill:var(--mt-green)}.pl-lab.ghost{fill:var(--mt-blue)}
+.pl-leg{fill:none;stroke-width:1.8;stroke-dasharray:4 3;transition:stroke-width .15s}
+.pl-hyp{stroke:var(--mt-amber);stroke-width:2.2;opacity:.85}
+.pl-mid{fill:var(--mt-blue)}
+.pl-miss{stroke:var(--mt-red);stroke-width:2;stroke-dasharray:4 3}
+.pl-line{stroke:var(--mt-green);stroke-width:2.4}
+.card.psty.plight.tool-plane .pl-lab{stroke:#fff}
+.card.psty.plight.tool-plane .pl-dot.main,.card.psty.plight.tool-plane .pl-dot.goal{stroke:#fff}
+.pl-svg:focus{outline:none}
+.pl-svg:focus-visible{outline:.14em solid #8CC8FF;outline-offset:.1em;border-radius:.3em}
+.pl-cur{fill:none;stroke:#8CC8FF;stroke-width:2.5}
+/* Board-size reading (Dec 15): bigger axis numbers, and a backing behind the grid so board text under a see-through panel doesn't show through the plot */
+.mt-plane .pl-svg{background:rgba(8,27,69,.55);border-radius:.4em}
+.mt-plane .mt-grid .tk{font-size:10.5px;font-weight:700;opacity:.85}
+.mt-plane .mt-grid .axl{font-size:12px;opacity:.9}
+.mt-plane .pl-lab{font-size:13px}
+.card.psty.plight.tool-plane .pl-svg{background:rgba(255,255,255,.7)}
+/* Plane explorer, Phase 1 (Dec 15): sideways is blue and up-down is pink, in the drawing and in the facts.
+   Tap a fact to draw it on the grid; point at a leg (or a fact) to light the matching number (or legs). */
+.mt-plane{--pl-x:#6FC3FF;--pl-y:#FF8AA8}
+.card.psty.plight.tool-plane .mt-plane{--pl-x:#1D63B8;--pl-y:#C2185B}
+.pl-leg.x{stroke:var(--pl-x)}.pl-leg.y{stroke:var(--pl-y)}
+.pl-gx .pl-leg.x,.pl-gy .pl-leg.y{stroke-width:3.6;stroke-dasharray:none}
+.pl-hit{stroke:transparent;stroke-width:14}
+.pl-sq,.pl-st,.pl-shade,.pl-axhi,.pl-fl,.pl-tick,.mt-plane .pl-lab{pointer-events:none}   /* drawings never catch the pointer: the legs under them still light */
+.pl-hyp.on{stroke-width:4;opacity:1}
+.pl-kx{color:var(--pl-x)}.pl-ky{color:var(--pl-y)}
+.pl-kx,.pl-ky{border-radius:.2em;transition:background .15s}
+.pl-gx .pl-kx{background:color-mix(in srgb,var(--pl-x) 24%,transparent)}
+.pl-gy .pl-ky{background:color-mix(in srgb,var(--pl-y) 24%,transparent)}
+.pl-facts dt.pl-dtb{cursor:pointer}
+.pl-fb{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border-radius:.35em;padding:.15em .4em;margin:-.15em -.4em;font-weight:700;overflow-wrap:anywhere}
+.pl-fb:hover{background:var(--mt-fill)}
+.pl-fb[aria-pressed="true"]{background:var(--mt-fill2);box-shadow:inset .2em 0 0 var(--mt-amber)}
+.pl-fb:focus-visible{outline:.12em solid var(--mt-amber);outline-offset:.05em}
+.pl-ex{display:block;font-weight:600;font-size:.9em;opacity:.9;margin-top:.2em}
+.pl-sq{stroke-width:1.4;fill-opacity:.2}
+.pl-sq.x{fill:var(--pl-x);stroke:var(--pl-x)}.pl-sq.y{fill:var(--pl-y);stroke:var(--pl-y)}.pl-sq.a{fill:var(--mt-amber);stroke:var(--mt-amber)}
+.pl-lab.x{fill:var(--pl-x)}.pl-lab.y{fill:var(--pl-y)}.pl-lab.a{fill:var(--mt-amber)}.pl-lab.mid{fill:currentColor}
+.mt-plane .pl-area{font-size:15px}
+.pl-st{stroke-width:3.4;stroke-linecap:round;fill:none}
+.pl-st.x{stroke:var(--pl-x)}.pl-st.y{stroke:var(--pl-y)}
+.pl-dot.mid{fill:currentColor;stroke:#0B1A3A;stroke-width:1.4}
+.pl-dot.trav{fill:var(--mt-blue);stroke:#0B1A3A;stroke-width:1.4}
+.pl-tick{stroke:currentColor;stroke-width:2.2}
+.pl-fl{stroke:currentColor;stroke-width:1.4;stroke-dasharray:4 3;opacity:.75}
+.pl-shade{fill:var(--mt-amber);opacity:.13}
+.pl-axhi{stroke:var(--mt-amber);stroke-width:4.5;opacity:.8}
+.card.psty.plight.tool-plane .pl-dot.mid,.card.psty.plight.tool-plane .pl-dot.trav{stroke:#fff}
+.pl-grow{transform-box:fill-box;transform-origin:center;animation:plGrow .5s ease-out both}
+@keyframes plGrow{from{opacity:0;transform:scale(.25)}}
+.pl-fade{animation:plFade .45s ease-out both}
+@keyframes plFade{from{opacity:0}}
+.pl-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:plDraw .35s ease-out forwards}
+@keyframes plDraw{to{stroke-dashoffset:0}}
+.pl-pulse{animation:plPulse 1.1s ease-in-out infinite}
+@keyframes plPulse{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.pl-grow,.pl-fade,.pl-pulse{animation:none}.pl-draw{animation:none;stroke-dasharray:none;stroke-dashoffset:0}.pl-leg,.pl-kx,.pl-ky{transition:none}}
+/* Plane explorer, Phase 2 (Dec 15): one map. Pins stay; picked pins are amber, the others smaller. Images of a move
+   are lilac (A′). In a triangle the two shorter sides' squares are green and the longest side's square amber. */
+.mt-plane{--pl-i:#C7AEFF;--pl-s:#7FD9A8}
+.card.psty.plight.tool-plane .mt-plane{--pl-i:#6A3FC1;--pl-s:#1E8A55}
+.pl-where{margin:0;font-size:.66em;line-height:1.35;font-weight:600;padding:.35em .55em;border-radius:.45em;background:var(--mt-fill);font-variant-numeric:tabular-nums}
+.pl-dot.pin{fill:var(--mt-amber);fill-opacity:.5;stroke:#0B1A3A;stroke-width:1.2}
+.pl-lab.pin{fill:currentColor;opacity:.8}
+.pl-dot.img{fill:var(--pl-i);stroke:#0B1A3A;stroke-width:1.4}
+.pl-lab.img{fill:var(--pl-i)}
+.pl-img{fill:color-mix(in srgb,var(--pl-i) 16%,transparent);stroke:var(--pl-i);stroke-width:2;stroke-dasharray:5 3;stroke-linejoin:round}
+.pl-tri{fill:color-mix(in srgb,var(--mt-amber) 9%,transparent);stroke:var(--mt-amber);stroke-width:1.6;stroke-linejoin:round;opacity:.9}
+.pl-thru{stroke:var(--mt-amber);stroke-width:1.8;stroke-dasharray:7 4}
+.pl-dot.yint{fill:var(--mt-amber);stroke:#0B1A3A;stroke-width:1.2}
+.pl-lab.yint{fill:var(--mt-amber)}
+.pl-lab.trav{fill:var(--mt-blue)}
+.pl-ra{fill:none;stroke:currentColor;stroke-width:1.8}
+.pl-sq.s{fill:var(--pl-s);stroke:var(--pl-s)}.pl-lab.s{fill:var(--pl-s)}
+.pl-ks{color:var(--pl-s)}.pl-ka{color:var(--mt-amber)}
+.pl-img,.pl-tri,.pl-thru,.pl-ra,.pl-dot.img,.pl-dot.yint{pointer-events:none}
+.card.psty.plight.tool-plane .pl-dot.pin,.card.psty.plight.tool-plane .pl-dot.img,.card.psty.plight.tool-plane .pl-dot.yint{stroke:#fff}
+.pl-moves{display:flex;flex-direction:column;gap:.3em;padding:.4em .5em;border-radius:.5em;background:var(--mt-fill)}
+.pl-moves[hidden]{display:none}
+.pl-moves .mt-row{gap:.25em}
+.pl-mvout{display:flex;flex-direction:column;gap:.2em;font-size:.68em;line-height:1.28;font-variant-numeric:tabular-nums}
+.pl-mvout:empty{display:none}
+.pl-rule{display:block}
+.pl-rule .pl-ki{white-space:nowrap;margin-left:.45em}
+.pl-rule b{font-weight:700;opacity:.8}
+.pl-ki{color:var(--pl-i);font-weight:800}
+.pl-map{display:flex;flex-wrap:wrap;gap:.1em 1.1em;font-weight:700}
+.pl-map>div{display:flex;gap:.3em;white-space:nowrap}
+.pl-map>div.off>span:last-child{opacity:.55;text-decoration:line-through}
+.pl-arr{opacity:.6}
+.pl-same,.pl-off{margin:0;font-weight:600;opacity:.88}
+.pl-off{color:var(--mt-amber)}
+.pl-moves>.mt-go{align-self:flex-start}
+/* the side is never taller than the map and its controls (planePanel.js sets the cap): a long fact plus a move scrolls */
+.mt-plane>.mt-side{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pl-slide{flex-wrap:nowrap}
+.pl-slide .mt-sl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}   /* "3 right", "2 down" say it */
+.pl-pop{transform-box:fill-box;transform-origin:center;animation:plPop .35s cubic-bezier(.3,1.6,.6,1) both}
+@keyframes plPop{from{opacity:0;transform:scale(.2)}}
+@media (prefers-reduced-motion:reduce){.pl-pop{animation:none}}
+
+/* ---------- Number line zoom (js/nlzPanel.js, Dec 15) ----------
+   Pins amber (picked) or dim; landmarks teal with their names in rows; distances blue (sideways, as on Plane explorer). */
+.mt-nlz{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);--nz-l:#5EE6CF;--pl-x:#6FC3FF}
+@container (max-width:30em){.mt-nlz{grid-template-columns:minmax(0,1fr)}}
+.card.psty.plight.tool-nlz .mt-nlz{--nz-l:#0B7F72;--pl-x:#1D63B8}
+.mt-nlz>.mt-side{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.nz-svg{cursor:crosshair;touch-action:manipulation;background:rgba(8,27,69,.55);border-radius:.4em}
+.card.psty.plight.tool-nlz .nz-svg{background:rgba(255,255,255,.7)}
+.nz-svg:focus{outline:none}
+.nz-svg:focus-visible{outline:.14em solid #8CC8FF;outline-offset:.1em;border-radius:.3em}
+.nz-axis{stroke:currentColor;stroke-width:2.2;opacity:.85}
+.nz-arrow{fill:currentColor;opacity:.85}
+.nz-tk{stroke:currentColor;stroke-width:1;opacity:.42}
+.nz-tk.half{stroke-width:1.3;opacity:.62}
+.nz-tk.big{stroke-width:1.8;opacity:.9}
+.nz-tl{font-size:12px;font-weight:700;fill:currentColor;opacity:.92}
+.nz-scale,.nz-off{font-size:10.5px;font-weight:700;fill:currentColor;opacity:.72}
+.nz-lab{font-size:12px;font-weight:800;paint-order:stroke;stroke:var(--s-bg,#0E1A2E);stroke-width:3px;stroke-linejoin:round}
+.card.psty.plight.tool-nlz .nz-lab{stroke:#fff}
+.nz-lab.main{fill:var(--mt-amber)}.nz-lab.pin{fill:currentColor;opacity:.78}.nz-lab.goal{fill:var(--mt-green)}
+.nz-lab.land{fill:var(--nz-l)}.nz-lab.op,.nz-lab.d{fill:var(--pl-x)}
+.nz-dot.main,.nz-dot.goal{stroke:#0B1A3A;stroke-width:1.6}.nz-dot.main{fill:var(--mt-amber)}.nz-dot.goal{fill:var(--mt-green)}
+.card.psty.plight.tool-nlz .nz-dot.main,.card.psty.plight.tool-nlz .nz-dot.goal{stroke:#fff}
+.nz-dot.pin{fill:currentColor;opacity:.55}
+.nz-dot.op{fill:none;stroke:var(--pl-x);stroke-width:2;stroke-dasharray:3 2}
+.nz-land{cursor:pointer}
+.nz-mark{fill:var(--nz-l)}
+.nz-lead{stroke:var(--nz-l);stroke-width:1;stroke-dasharray:2 2;opacity:.6}
+.nz-hit{fill:transparent}.nz-hitl{stroke:transparent;stroke-width:9}
+.nz-land.on .nz-mark{stroke:currentColor;stroke-width:1.2}
+.nz-land.on .nz-lab{font-size:13.5px}
+.nz-land.on .nz-lead{opacity:1;stroke-dasharray:none;stroke-width:1.5}
+.nz-land:hover .nz-lab{text-decoration:underline}
+.nz-band.l{fill:var(--nz-l);opacity:.16}.nz-band.l2{fill:var(--nz-l);opacity:.5}.nz-band.a{fill:var(--mt-amber);opacity:.18}
+.nz-part{stroke:var(--mt-amber);stroke-width:1.6}
+.nz-seg{stroke:var(--mt-amber);stroke-width:5;stroke-linecap:round;opacity:.85}
+.nz-br{fill:none;stroke-width:1.8}.nz-br.d{stroke:var(--pl-x)}.nz-br.d.on{stroke-width:3}.nz-br.op{stroke-dasharray:4 3}
+.nz-br.miss{stroke:var(--mt-red);stroke-dasharray:4 3}
+.nz-band,.nz-part,.nz-seg,.nz-br,.nz-tk,.nz-tl,.nz-axis,.nz-arrow,.nz-scale,.nz-off,.nz-lab,.nz-dot.op{pointer-events:none}
+.nz-ka{color:var(--mt-amber)}.nz-kd{color:var(--pl-x)}
+.nz-big{font-size:1.4em}
+.nz-why{display:block;font-weight:600;font-size:.88em;opacity:.78;margin-top:.1em}
+.nz-view>button{min-width:2.4em}
+/* ---- Phase 3 (Dec 16): Plane explorer and Number line zoom hand off to each other and to the panels around them ---- */
+.pl-hand{gap:.3em;margin:.1em 0 .25em}
+.pl-hand .mt-b{flex:1 1 auto;font-size:.82em}
+.pl-zx{white-space:nowrap}
+.nz-back{white-space:nowrap}
+.mt-back{align-self:flex-start;justify-self:start;margin-top:.4em;white-space:nowrap}
+/* the distance carried from the plane: amber, like the plane's slanted side */
+.nz-land.cx .nz-lab.land{fill:var(--mt-amber)}.nz-land.cx .nz-mark{fill:var(--mt-amber)}.nz-land.cx .nz-lead{stroke:var(--mt-amber)}
+.nz-band.c{fill:var(--mt-amber);opacity:.16}.nz-band.c2{fill:var(--mt-amber);opacity:.45}

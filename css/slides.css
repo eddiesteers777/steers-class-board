@@ -134,6 +134,19 @@ body.board.idle .deckpen:not([aria-pressed="true"]){opacity:0}
 .sl .sltmgo,.sl .sltmrs,.sl .sltmh .tbtns button{font:600 .66em "Instrument Sans",system-ui,sans-serif;text-align:center;border-radius:2em;padding:.3em 1.1em;cursor:pointer;background:#3e9a6a;color:#fff;border:.12em solid #3e9a6a}
 .sl .sltmrs,.sl .sltmh .tbtns button.alt{background:transparent;color:inherit;border-color:currentColor}
 .sl .slnow{display:inline-block;background:#10358a;color:#fff;font-weight:700;border-left:.22em solid #f2b33d;border-radius:.4em;padding:.02em .45em;margin:.06em 0}
+/* Change a slide's words right on the board (Dec 1): tap the words, type, Done (js/boardApp.js slEditable) */
+.sledon .sle[data-ed="1"]{cursor:text}
+@media (hover:hover){.sledon .sle[data-ed="1"]:hover{outline:3px dashed rgba(242,179,61,.75);outline-offset:4px;border-radius:24px}}
+.sle.sleding{outline:5px solid #f2b33d!important;outline-offset:5px;border-radius:24px;z-index:3}
+.sle.sleding .sltxi{outline:none;cursor:text;min-height:1.2em;caret-color:#f2b33d}
+.sledbar,.slednote{position:absolute;left:50%;top:.6em;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:.5em;max-width:calc(100% - 1.2em);
+    padding:.4em .45em .4em .9em;border-radius:999px;background:rgba(8,27,69,.92);color:#f6f9fd;font-size:.9em;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
+.sledhint{flex:1 1 auto;min-width:0;line-height:1.25}
+.sledbar button,.slednote button{flex:none;border:0;border-radius:999px;padding:.45em 1.1em;font:inherit;font-weight:700;cursor:pointer;min-height:2.4em}
+.sledbar .sledok{background:#f2b33d;color:#2a1c00}
+.sledbar .sledno,.slednote button{background:rgba(185,211,238,.18);color:#f6f9fd}
+.slednote{padding:.5em .5em .5em 1em}
+.slednote{position:fixed;z-index:60;font-size:16px}
 /* Dec 7: a slide with its own background covers the whole board (js/boardApp.js slFullBg); the board's own background waits underneath */
 #slideFullBg{z-index:-1;opacity:1;filter:none;background-size:cover;background-position:center;background-repeat:no-repeat}
 body.slfull #stageBg{visibility:hidden}

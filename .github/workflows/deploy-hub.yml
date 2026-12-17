@@ -1,0 +1,48 @@
+name: Deploy student hub server
+
+# The Student hub's server (functions-hub/, Cloud Functions codebase "hub": student codes, sign-in, "my work").
+# Runs on every merge that changes it, or by hand (Actions > Deploy student hub server > Run workflow).
+# Dec 17: it also makes test corrections (functions-hub/fixAhead.js) with the teacher page's own scoring code, copied in
+# by tools/hub/share-scoring.mjs below, so it deploys again whenever that code changes too.
+# Needs the Blaze plan (Eddie, Dec 15 2026: on Blaze). No API key or secret. It never deploys functions/ (readNames,
+# checkWork), which stay parked behind the "Deploy functions" workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions-hub/**"
+      - ".github/workflows/deploy-hub.yml"
+      - "js/assignCore.js"
+      - "js/extTest.js"
+      - "js/carry.js"
+      - "js/vaultCore.js"
+      - "js/fresh*.js"
+      - "tools/hub/share-scoring.mjs"
+      - "tools/hub/fix-server.test.mjs"
+      - "tools/hub/carry-server.test.mjs"
+      - "tools/hub/work-done.test.mjs"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hub
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The teacher page's scoring code, for test corrections
+        run: node tools/hub/share-scoring.mjs && node tools/hub/share-scoring.mjs --check
+      - name: Tests
+        run: node tools/hub/hub.test.mjs && node tools/hub/fix-server.test.mjs && node tools/hub/carry-server.test.mjs && node tools/hub/work-done.test.mjs
+      - run: npm ci
+        working-directory: functions-hub
+      - run: npm install -g firebase-tools
+      - name: Student hub server
+        run: firebase deploy --only functions:hub --project steers-class-board --force
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}

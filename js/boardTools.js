@@ -9,15 +9,16 @@
 import { cleanStickers } from "./stickers.js?v=1";
 import { cleanSty } from "./panelStyle.js?v=3";
 import { cleanFinds } from "./findCore.js?v=2";
-import { cleanMt } from "./manipCore.js?v=23";
+import { cleanMt } from "./manipCore.js?v=30";
+import qrcode from "./vendor/qrcode.js?v=1";
 
-export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"]];
+export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["hush", "Hush Hollow"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"], ["hub", "Student link"], ["boss", "Class boss"]];
 /* Lesson panels (js/panels.js builds them) sit in the same panel system as the tools. */
 export const LESSON_PANELS = [["ptimer", "Timer"], ["target", "Learning target"], ["agenda", "Agenda"], ["period", "Period clock"]];
 /* More Find panels: they come from a Find panel's "New panel" button, never from the switches, so they are not in TOOL_LIST. */
 export const FIND_MORE = [["find2", "Find a problem 2"], ["find3", "Find a problem 3"], ["find4", "Find a problem 4"]];
 /* Math manipulatives (js/manipPanels.js, Eddie 2026-11-24): their own group in the panel switches. */
-export const MATH_LIST = [["balance", "Equation balance"], ["chance", "Chance lab"], ["line", "Line explorer"], ["xform", "Transformations"], ["pyth", "Pythagorean squares"], ["counters", "Integer counters"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"], ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"]];
+export const MATH_LIST = [["balance", "Equation balance"], ["chance", "Chance lab"], ["line", "Line explorer"], ["xform", "Transformations"], ["pyth", "Pythagorean squares"], ["counters", "Integer counters"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"], ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["sol", "3D solids"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"], ["tot", "This or That"], ["plane", "Plane explorer"], ["nlz", "Number line zoom"]];
 export const CALC_LIST = [["calc", "Basic calculator"], ["sci", "Scientific calculator"], ["graph", "Graphing calculator"]];
 export const PANEL_LIST = LESSON_PANELS.concat(CALC_LIST, TOOL_LIST, MATH_LIST, FIND_MORE);
 export const PERIOD_KEYS = ["1st", "2nd", "4th", "5th", "6th"];
@@ -40,9 +41,18 @@ export function defaultTools() {
         pick: { period: "", cur: -1, used: [] }, groups: { period: "", size: 3, order: [] }, absent: { day: "", periods: {} },
         palert: { on: true, at: [5, 1], sound: true },   // Period clock alerts: minutes before the end of class (0 = the bell)
         pin: {}, lock: {}, zo: [], sty: {}, slp: "",
-        find: {}, mt: {}, lns: { k: "", at: 0 } };   // mt: the math manipulatives, one entry per panel that was used (js/manipCore.js); find: the Find panel: which bank problem is up, and whether its answer and hints show (js/findPanel.js)   // panels shown on every screen, panels locked in place, the stacking order (back to front), each panel's own style (js/panelStyle.js); lns: a Send to students tapped on a screen that can't run live notes (the board), for the Remote to pick up (js/liveNotes.js)
+        find: {}, mt: {}, lns: { k: "", at: 0 },
+        ivt: { w: 120, r: 10, n: 0, nm: "rest" } };   // ivt: the Timer panel's intervals (work seconds, break seconds, rounds with 0 = keep going, the break's name)   // mt: the math manipulatives, one entry per panel that was used (js/manipCore.js); find: the Find panel: which bank problem is up, and whether its answer and hints show (js/findPanel.js)   // panels shown on every screen, panels locked in place, the stacking order (back to front), each panel's own style (js/panelStyle.js); lns: a Send to students tapped on a screen that can't run live notes (the board), for the Remote to pick up (js/liveNotes.js)
 }
 export const PALERT_MINS = [15, 10, 5, 2, 1, 0];
+/* Intervals on the Timer panel (Dec 9, Eddie: "intervals of any times like 2 mins working and 10 second"): work, then a break, round after round. */
+export const IV_NAMES = [["rest", "Rest"], ["switch", "Switch"], ["rotate", "Rotate"]];
+export const IV_PRESETS = [[120, 10], [240, 10], [45, 15], [300, 60]];
+export function cleanIvt(o) {
+    const d = { w: 120, r: 10, n: 0, nm: "rest" }; if (!o || typeof o !== "object") return d;
+    const sec = (v, lo, hi, def) => { const n = Math.round(+v); return Number.isFinite(n) && n >= lo && n <= hi ? n : def; };
+    return { w: sec(o.w, 5, 5400, d.w), r: sec(o.r, 0, 1800, d.r), n: sec(o.n, 0, 99, d.n), nm: IV_NAMES.some((x) => x[0] === o.nm) ? o.nm : d.nm };
+}
 export function mergeTools(d) {
     const t = defaultTools(); if (!d || typeof d !== "object") return t;
     if (d.on && typeof d.on === "object") { t.on = {}; PANEL_LIST.forEach(([k]) => { if (d.on[k]) t.on[k] = true; }); }
@@ -79,6 +89,7 @@ export function mergeTools(d) {
     t.find = cleanFinds(d.find);
     t.mt = cleanMt(d.mt);
     if (d.lns && typeof d.lns.k === "string" && /^[a-z0-9]{1,12}$/.test(d.lns.k) && Number.isFinite(+d.lns.at)) t.lns = { k: d.lns.k, at: Math.max(0, Math.floor(+d.lns.at)) };
+    t.ivt = cleanIvt(d.ivt);
     if (d.sw) t.sw = { running: !!d.sw.running, t0: +d.sw.t0 || 0, elapsed: +d.sw.elapsed || 0 };
     return t;
 }
@@ -185,6 +196,27 @@ export function buildWidget(k, api) {
             GOAL_TARGETS.forEach((n) => { const m = el("button", null, "Goal " + n); m.type = "button"; m.setAttribute("aria-pressed", String(tgt === n)); m.onclick = () => { T.goal.target = n; push(); }; ctl.appendChild(m); });
             const rs = el("button", null, "Reset " + period); rs.type = "button"; rs.onclick = () => { delete T.goal.pts[period]; push(); }; ctl.appendChild(rs);
             b.appendChild(ctl);
+        }
+        /* Dec 15 (Eddie picked "Class page QR on the board"): the period's student link (hub.html, js/hub.js) as a big QR,
+           so students scan once and land on their own work, with the class page one tap away. The links come from
+           Students > Codes (settings/hubLinks, written by the hub server); the period follows the board's period. */
+        else if (k === "hub") {
+            const period = S.period || "1st", url = api.hubLink ? api.hubLink(period) : "";
+            if (!url) { b.appendChild(el("p", "vsub", "No student link for " + period + " period yet. Open Students > Codes once to make the links.")); }
+            else {
+                const q = qrcode(0, "M"); q.addData(url); q.make();
+                const n = q.getModuleCount(), s = n + 4; let d = ""; for (let r = 0; r < n; r++) for (let cc = 0; cc < n; cc++) if (q.isDark(r, cc)) d += "M" + (cc + 2) + " " + (r + 2) + "h1v1h-1z";
+                const box = el("div", "hubqr"); box.style.cssText = "background:#fff;border-radius:14px;padding:8px;width:min(100%,320px);margin:4px auto 0";
+                box.innerHTML = '<svg viewBox="0 0 ' + s + " " + s + '" shape-rendering="crispEdges" role="img" aria-label="QR code for ' + period + ' period\'s student link" style="display:block;width:100%;height:auto"><rect width="' + s + '" height="' + s + '" fill="#fff"/><path fill="#081B45" d="' + d + '"/></svg>';
+                b.appendChild(box);
+                b.appendChild(el("p", "vname", "Scan for your work"));
+                b.appendChild(el("p", "vsub", period + " period · tap your name, type your code"));
+            }
+        }
+        /* Dec 16 (Eddie, phase 2 of the Student hub game): this week's class boss for the board's period. Right Fact Blitz
+           answers in the Student hub hit it; js/bossPanel.js draws it and plays the hits. */
+        else if (k === "boss") {
+            if (api.boss) api.boss(b, S.period || "1st"); else b.appendChild(el("p", "vsub", "The class boss shows on the board."));
         }
         else if (k === "pick" || k === "groups") {
             const st = k === "pick" ? T.pick : T.groups, period = st.period || S.period || "1st", names = (api.rosters()[period]) || [];

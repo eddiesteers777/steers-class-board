@@ -13,7 +13,7 @@ import * as CC from "./cardCore.js?v=2";
 import { LOOKS, CELEBRATIONS, cleanLook, calloutCss, previewCallout, previewCheer } from "./callout.js?v=5";
 import { perKey, kidKey, summary as profileSummary } from "./profileCore.js?v=2";
 import * as A from "./attendanceCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=77";
+import { shortNames } from "./vaultCore.js?v=79";
 
 const Q = new URLSearchParams(location.search), DEMO = Q.has("demo");
 const $ = (id) => document.getElementById(id);
@@ -67,7 +67,7 @@ function demoStore() {
     };
 }
 async function realStore() {
-    const s = await import("./boardStore.js?v=60");
+    const s = await import("./boardStore.js?v=63");
     const full = (p) => "teacher/" + s.rooms.uid() + "/" + p;
     return {
         ready: s.ready,

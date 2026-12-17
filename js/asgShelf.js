@@ -63,6 +63,7 @@ export function againCopy(d) {
     if (d.paper) c.paper = JSON.parse(JSON.stringify(d.paper));
     if (d.xc) c.xc = true;
     if (d.cat) c.cat = d.cat;
+    if (d.pick && typeof d.pick === "object") c.pick = JSON.parse(JSON.stringify(d.pick));   // Dec 10: the same picked students
     c.opts.lock = false;
     return Object.assign(c, { id: "", due: 0, late: [], status: "draft", again: d.id });
 }

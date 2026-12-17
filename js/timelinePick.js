@@ -5,12 +5,12 @@
    The tray (bottom of the page) keeps your picks in order with a live time estimate, and opens them in
    Assignments as a practice draft. The tray lives on this device only (it holds problem picks, no student data).
 ========================================== */
-import { STANDARDS } from "../data/standards.js?v=60";
-import { loadStdBank, LEVELS } from "./stdBank.js?v=7";
-import * as C from "./assignCore.js?v=27";
-import { mathText } from "./vaultCore.js?v=77";
-import * as Tr from "./timelineTray.js?v=17";
-import * as K from "./timelineLinks.js?v=2";
+import { STANDARDS } from "../data/standards.js?v=68";
+import { loadStdBank, LEVELS } from "./stdBank.js?v=9";
+import * as C from "./assignCore.js?v=51";
+import { mathText } from "./vaultCore.js?v=79";
+import * as Tr from "./timelineTray.js?v=26";
+import * as K from "./timelineLinks.js?v=3";
 import { isFoundational, stepOf } from "./foundBank.js?v=2";
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

@@ -13,10 +13,10 @@
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/progress.css?v=13">
-    <link rel="stylesheet" href="css/assign.css?v=21">
-    <link rel="stylesheet" href="css/fluency.css?v=4">
+    <link rel="stylesheet" href="css/assign.css?v=64">
+    <link rel="stylesheet" href="css/fluency.css?v=5">
     <link rel="stylesheet" href="css/skin.css?v=4">
-    <link rel="stylesheet" href="css/topbar.css?v=3">
+    <link rel="stylesheet" href="css/topbar.css?v=4">
     <meta name="theme-color" content="#081B45">
 </head>
 <body class="console page wideData">
@@ -25,14 +25,14 @@
         <span class="live" id="status" role="status">Connecting…</span>
         <a class="btn ghost" href="index.html" style="text-decoration:none">Home</a>
     </header>
-    <script src="js/topbar.js?v=3"></script>
+    <script src="js/topbar.js?v=7"></script>
     <main>
         <h1>Fact Blitz</h1>
         <p class="sub">A timed math facts game for Chromebooks: multiplication, division and integers. Open a speed check for a grade or a practice, and watch each student's fluency grow. Only you can see this page.</p>
         <nav class="pgViews tabs" id="views" role="tablist" aria-label="View">
             <button type="button" data-v="checks" role="tab">Checks</button>
             <button type="button" data-v="progress" role="tab">Progress</button>
-            <button type="button" data-v="extra" role="tab">Extra time</button>
+            <button type="button" data-v="extra" role="tab">Accommodations</button>
         </nav>
         <div id="out" aria-live="polite">
             <div class="pgSkel" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -40,9 +40,9 @@
     </main>
     <dialog id="dlg" class="asPrev"></dialog>
     <script type="module">
-        import { mountStudentsShell } from "./js/studentsShell.js?v=10";
+        import { mountStudentsShell } from "./js/studentsShell.js?v=21";
         mountStudentsShell("fluency.html");
-        import { mountFluency } from "./js/fluencyPage.js?v=13";
+        import { mountFluency } from "./js/fluencyPage.js?v=26";
         mountFluency();
     </script>
 </body>

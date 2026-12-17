@@ -16,7 +16,13 @@
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
-    <link rel="modulepreload" href="js/boardStore.js?v=60">
+    <link rel="modulepreload" href="js/boardStore.js?v=63">
+    <!-- Dec 17: the board code and its first imports load side by side, not one after another (keep these ?v= in step
+         with the imports in js/boardApp.js and the startApp import below) -->
+    <link rel="modulepreload" href="js/boardApp.js?v=316">
+    <link rel="modulepreload" href="js/boardTools.js?v=100">
+    <link rel="modulepreload" href="js/panels.js?v=74">
+    <link rel="modulepreload" href="data/weeks.js?v=64">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js">
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Patrick+Hand&display=swap" media="print" onload="this.media='all'">
@@ -26,28 +32,29 @@
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
     <link rel="stylesheet" href="css/steps.css?v=7">
     <link rel="stylesheet" href="css/boardnav.css?v=1">
-    <link rel="stylesheet" href="css/games.css?v=85">
+    <link rel="stylesheet" href="css/games.css?v=93">
     <link rel="stylesheet" href="css/buddy.css?v=2">
-    <link rel="stylesheet" href="css/wb.css?v=10">
-    <link rel="stylesheet" href="css/panels.css?v=8">
+    <link rel="stylesheet" href="css/wb.css?v=12">
+    <link rel="stylesheet" href="css/panels.css?v=9">
     <link rel="stylesheet" href="css/look.css?v=13">
     <link rel="stylesheet" href="css/boardglass.css?v=5">
-    <link rel="stylesheet" href="css/slides.css?v=5">
+    <link rel="stylesheet" href="css/slides.css?v=6">
     <link rel="stylesheet" href="css/seats.css?v=6">
     <link rel="stylesheet" href="css/bellplan.css?v=7">
     <link rel="stylesheet" href="css/ytmusic.css?v=3">
     <link rel="stylesheet" href="css/find.css?v=1">
-    <link rel="stylesheet" href="css/manip.css?v=25">
+    <link rel="stylesheet" href="css/manip.css?v=34">
     <link rel="stylesheet" href="css/livestatus.css?v=4">
     <meta name="theme-color" content="#081B45">
     <link rel="stylesheet" href="css/phone.css?v=12">
-    <link rel="stylesheet" href="css/attendance.css?v=1">
+    <link rel="stylesheet" href="css/attendance.css?v=4">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/glass.css?v=2">
-    <link rel="stylesheet" href="css/remotebar.css?v=3">
-    <link rel="stylesheet" href="css/railtabs.css?v=2">
+    <link rel="stylesheet" href="css/remotebar.css?v=8">
+    <link rel="stylesheet" href="css/railtabs.css?v=6">
     <link rel="stylesheet" href="css/spotlight.css?v=16">
     <link rel="stylesheet" href="css/lnpanel.css?v=7">
+    <link rel="stylesheet" href="css/topbar.css?v=4">
 </head>
 <body class="console">
     <header class="cbar">
@@ -59,6 +66,8 @@
         <button class="btn" id="boardBtn" type="button">Board view</button>
         <details class="menu acct"><summary>Menu</summary><div class="pop"><a href="index.html">Home</a><a href="studio.html">Board Builder</a><a href="link.html">Show on another screen</a><a href="rosters.html">Rosters</a><a href="seats.html">Seating charts</a><button id="signOut" type="button">Sign out</button></div></details>
     </header>
+    <!-- Dec 12: the Pages card on wide screens (≥1000px); on phones this page keeps its own Menu -->
+    <script src="js/topbar.js?v=7" data-wide-only></script>
     <div class="cbody">
         <nav class="rail" aria-label="Board controls">
             <p class="railh">Screens</p>
@@ -96,13 +105,16 @@
     <div class="spot" id="spotApp" hidden></div>
     <button id="exit" type="button">Show controls</button>
     <script type="module">
-        import { startApp } from "./js/boardApp.js?v=274";
+        import { startApp } from "./js/boardApp.js?v=316";
         startApp({ mode: "remote" });
-        import("./js/boardStore.js?v=60").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=58")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
-        import("./js/recorder.js?v=58").then((m) => m.mount());
+        import("./js/boardStore.js?v=63").then(async (store) => { if (await store.ready()) (await import("./js/tally.js?v=59")).mount({ store, period: () => document.getElementById("periodSel").value || "1st" }); }).catch(() => {});
+        // Dec 17 (Gemini audit): the recorder loads the first time Record a lesson is opened, not on every page load
+        { const rm = document.getElementById("recMenu"); if (rm) rm.addEventListener("toggle", function once() { if (!rm.open) return; rm.removeEventListener("toggle", once); import("./js/recorder.js?v=59").then((m) => m.mount()).catch(() => {}); }); }
     </script>
-    <script type="module" src="js/railSize.js?v=1"></script>
-    <script type="module" src="js/railTabs.js?v=2"></script>
+    <script type="module" src="js/railSize.js?v=2"></script>
+    <script type="module" src="js/railTabs.js?v=3"></script>
+    <!-- Dec 17: one side drawer at a time (Class tally, Live notes, game controls) -->
+    <script type="module" src="js/drawers.js?v=2"></script>
     <!-- Freeze this screen (Dec 2, 2026): a snowflake in Spotlight's top-right group, opens freeze.html (no database). -->
     <script type="module">import("./js/freeze.js?v=1").then((m) => m.mountSpotlight()).catch(() => {});</script>
     <script src="js/offline.js?v=1" defer></script>

@@ -32,3 +32,6 @@ assert.deepEqual(forClass(null, "8th", now), { today: [], soon: [], past: [] });
 assert.match(dueWords(now + 5 * H), /^Due Mon, Dec 7, 3:00\s?PM$/);
 assert.equal(dueWords(0), "No due date");
 console.log("pubasg: all checks passed");
+// Dec 10: work for students picked in the builder stays off the public list
+{ const { pubList: pl } = await import("../../js/pubAsg.js"); const l = pl([{ status: "open", cls: "7", title: "Quiz", type: "quiz", pick: 3 }, { status: "open", cls: "7", title: "All", type: "quiz" }]);
+  if (l.length !== 1 || l[0].t !== "All") throw new Error("picked work on the public list"); console.log("ok picked off the public list"); }

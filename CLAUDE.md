@@ -32,6 +32,12 @@ asks for it. Weekly Math Planning (agendas, guided notes, bellringers, homework,
 slides, parent messages, modified versions) stays in the Weekly Math Planning
 project, not here.
 
+## Gemini audits
+
+When Eddie pastes findings from a Gemini Notebook audit, follow `GEMINI_AUDIT.md` (Prompt 2): verify each finding
+against current main, fix only confirmed ones, branch-only, report as a table, ideas and new features under
+"Needs Eddie". It also says what the hourly Drive bundle Gemini reads does and doesn't include.
+
 ## What exists
 
 - Board + Remote: 11 fixed screens sharing one state doc
@@ -47,8 +53,8 @@ project, not here.
   8th: 30 standards (8.1–8.30).
 - Student data today: game results at `teacher/{uid}/games/results`, Class Data
   imports at `teacher/{uid}/data/i_*`, rosters at `teacher/{uid}/rosters/all`
-  (84 students, first name + last initial — the canonical key is
-  period + first name + last initial).
+  (84 students, FIRST NAME ONLY since Dec 16 — the canonical key is period + first
+  name; a first name that repeats in a period gets a name Eddie picks, e.g. "Lay").
 - Assignments DO exist (checked against the live repo Dec 4): `assign.html` builder
   (practice / quiz / test / corrections from the bank), `do.html` student page,
   Gradebook (`grades.html`). Fresh numbers (`js/fresh*.js`, Dec 4) are templates
@@ -78,11 +84,22 @@ positions. Part letter in its own field only.
 - **Week 6 (Nov 30) is not built yet** (no data/week6.js as of Dec 4).
 - **Vault Raid wrong set: FIXED and live Nov 28 (7b826f8, js/vaultPick.js).**
   Eddie to confirm on the Chromebook that 5th period opens on a 7th Grade set.
-- Queue: sign-in popup second-try bug, ~8-sec board first paint, DESIGN.md check.
+- Old queue, all done (checked Dec 10): sign-in popup first-try fix LIVE Dec 4
+  (QUEUE #147; Eddie to confirm on the Chromebook); board first paint fixed Dec 6
+  (slides kept on the device; `?signincheck` shows timings); DESIGN.md check done Dec 6.
+- Test → corrections audit (Dec 10): all 15 findings handled and LIVE except #14
+  (recommended leave). #15 Phase 1 (What went wrong? + real-work check) and Phase 2
+  (Send back, show more work) LIVE. Phase 3 (Claude reads a student's work)
+  LIVE Dec 10, but its paid button (functions checkWork) and readNames are PARKED:
+  Eddie will not turn on the Blaze plan (Dec 10). Don't ask again. The free way is
+  "Copy for Claude" in the Work replay (QUEUE #187). Scores on corrections live in each
+  student's own asg/{code}/r/{guest}, never the public doc (#10).
+- The deploy workflow runs `firebase deploy --only firestore:rules` on every push
+  to main: any firestore.rules change goes live with "push it" — say so first.
 - Bell times stored Nov 16 with gaps — do NOT clear the "1 of 18 changed,
   NOT re-checked" notice without Eddie's say-so.
-- YouTube / music panel (approved Nov 23, not built): paste a link or pick a
-  saved instrumental; full video panel OR minimised corner bar. Apple Music /
+- YouTube / music panel: LIVE since Nov 24 (player, saved library, Spotlight Music
+  button). Search waits on Eddie's YouTube Data API key (QUEUE #44). Apple Music /
   Spotify playback and Bluetooth / AirPlay mirroring cannot be built into a website.
 - Desmos Trial Key: personal non-commercial / 90-day internal trial only; selling
   AnchorBoard counts as commercial and needs a paid plan or written addendum first.

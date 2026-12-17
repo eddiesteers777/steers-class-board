@@ -7,16 +7,18 @@
    set the screen and the panels in one tap. All of it lives in S.tools
    inside the shared board state, so the board and the Remote always match.
 ========================================== */
-import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=89";
-import { meterEl, setVoice, camBody, tooLoud } from "./roomSense.js?v=1";
+import { buildWidget, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, WORK, cleanScene, PALERT_MINS, MAX_SCENES } from "./boardTools.js?v=100";
+import { setVoice, camBody, tooLoud } from "./roomSense.js?v=2";
+import { hushBody, hushChip } from "./hushHollow.js?v=1";
 import { MARKS, markUrl } from "./marks.js?v=2";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { isMine, mineList, mineSrc, onMine, addMine, removeMine, MY_MAX } from "./myPhotos.js?v=1";
 import { cleanStickers } from "./stickers.js?v=1";
-import { findBody, findChip, findTitle } from "./findPanel.js?v=16";
+import { findBody, findChip, findTitle } from "./findPanel.js?v=18";
 import { isFind, FIND_KEYS } from "./findCore.js?v=2";
-import { mtBody } from "./manipPanels.js?v=23";
-import { isMt, mtChip } from "./manipCore.js?v=23";
+import { mtBody } from "./manipPanels.js?v=31";
+import { isMt, mtChip } from "./manipCore.js?v=30";
+import { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, themeCols, gradOf } from "./lookData.js?v=1";
 export { MARKS, EFFECTS, FX_AMOUNTS };
 
 const LESSON = new Set(LESSON_PANELS.map((x) => x[0])), MATH = new Set(MATH_LIST.concat(CALC_LIST).map((x) => x[0]));
@@ -30,6 +32,7 @@ const IC = {
     period: '<rect x="3" y="5" width="18" height="15" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M12 13v3l2 1.2"/>',
     traffic: '<rect x="8" y="2.5" width="8" height="19" rx="4"/><circle cx="12" cy="7" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="17" r="1.4"/>',
     work: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>',
+    hush: '<path d="M3 19c3-1 5-1 9 0s6 1 9 0"/><circle cx="12" cy="12" r="4.5"/><path d="M9 8.5L8 5l3 2.4M15 8.5L16 5l-3 2.4"/><circle cx="10.4" cy="11.6" r=".5"/><circle cx="13.6" cy="11.6" r=".5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     stopwatch: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14l3-3M10 2.5h4M12 2.5v4M18.5 6.5L20 5"/>',
     text: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
@@ -40,6 +43,8 @@ const IC = {
     groups: '<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9" r="3"/><path d="M2.5 19a5.5 5.5 0 0111 0M11 19a5.5 5.5 0 0111 0"/>',
     layout: '<rect x="3" y="4" width="12" height="16" rx="2"/><rect x="17" y="4" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/>',
     slide: '<rect x="3" y="5" width="13" height="10" rx="2"/><path d="M7 19h13a1 1 0 0 0 1-1V9"/>',
+    boss: '<path d="M4 9l3.5 3L12 5l4.5 7L20 9l-1.8 9H5.8z"/><path d="M9 15h.01M15 15h.01"/>',
+    hub: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
     find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/>',
     cam: '<rect x="2.5" y="6" width="13.5" height="12" rx="2.5"/><path d="M16 10.5l5.5-3v9l-5.5-3z"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -57,9 +62,13 @@ const IC = {
     sys: '<path d="M3 3v18h18"/><path d="M5 18L20 6"/><path d="M5 8l15 9"/><circle cx="12.6" cy="12.4" r="1.8" fill="currentColor"/>',
     scat: '<path d="M3 3v18h18"/><path d="M6 17L20 7" stroke-dasharray="2 2.4"/><circle cx="7.5" cy="14" r="1.4" fill="currentColor"/><circle cx="11" cy="14.5" r="1.4" fill="currentColor"/><circle cx="12.5" cy="10.5" r="1.4" fill="currentColor"/><circle cx="16" cy="11" r="1.4" fill="currentColor"/><circle cx="18" cy="7" r="1.4" fill="currentColor"/>',
     vol: '<ellipse cx="8" cy="6" rx="5" ry="1.8"/><path d="M3 6v12a5 1.8 0 0 0 10 0V6"/><path d="M17.5 6l-4 12.2a4 1.6 0 0 0 8 0z"/>',
+    sol: '<path d="M12 2.5l8 4.5v10l-8 4.5-8-4.5V7z"/><path d="M4 7l8 4.5L20 7M12 11.5V21.5"/><path d="M3 15.5l18-6" stroke-dasharray="2 2"/>',
+    plane: '<path d="M12 3v18M3 12h18"/><path d="M7 7h.01M17 7h.01M7 17h.01" stroke-width="3" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="2.6" fill="currentColor"/>',
+    nlz: '<path d="M2 17h12M5 14.5v5M10 14.5v5"/><circle cx="16" cy="9" r="5"/><path d="M19.6 12.6L22 15"/><path d="M14 9h4M16 7v4"/>',
     circ: '<circle cx="9" cy="9" r="6"/><path d="M3 9h12"/><path d="M3 20h18" stroke-width="2.4"/>',
     ratio: '<path d="M3 8h17M3 16h17M6 5v6M11 5v6M16 5v6M6 13v6M11 13v6M16 13v6"/>',
     story: '<path d="M3 3v18h18"/><path d="M6 17l4-6h4l5 6"/>',
+    tot: '<rect x="2.5" y="5" width="8" height="14" rx="2"/><rect x="13.5" y="5" width="8" height="14" rx="2"/><path d="M5 15h3M16 12h3M16 15h3"/>',
     cmp: '<path d="M3 3v18h18"/><path d="M6 18L20 5"/><path d="M6 11l14 4" stroke-dasharray="2.4 2.2"/><circle cx="14.2" cy="13.3" r="1.7" fill="currentColor"/>',
     tape: '<rect x="2.5" y="5" width="19" height="6" rx="1"/><path d="M7.3 5v6M12 5v6M16.7 5v6"/><rect x="2.5" y="14" width="11" height="6" rx="1"/><path d="M7.3 14v6"/><path d="M2.5 11h9.5" stroke-width="3"/>',
     fn: '<rect x="6" y="7" width="12" height="10" rx="2"/><path d="M12 2v5M12 17v5M9 12h6"/><path d="M10 4.5L12 7l2-2.5"/>',
@@ -82,11 +91,12 @@ export const icon = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="current
 
 export const PANEL_INFO = {
     ptimer: "A countdown the whole room can see", target: "Today's learning target", agenda: "Today's plan, and where we are in it", period: "The time, and when class ends",
-    traffic: "Stop, slow down, go", work: "From silent to group work", clock: "Time and date", stopwatch: "Count up from zero", text: "Type a note for the room",
+    traffic: "Stop, slow down, go", work: "From silent to group work", hush: "Animals come out when the room is quiet", clock: "Time and date", stopwatch: "Count up from zero", text: "Type a note for the room",
     dice: "Roll one to three dice", score: "Points for teams or periods", goal: "Class points toward a reward", pick: "A random name, no repeats", groups: "Random groups from the roster",
     cam: "The camera, live, and recording to this device",
     slide: "One of this lesson's slides, as a panel you can move and size",
     find: "Search the problem bank by standard or topic and put one on the board",
+    hub: "The period's Student hub link as a QR code", boss: "This week's class boss: right Fact Blitz answers hit it",
     calc: "Plus, minus, times, divide and percent, with the order of operations", sci: "Powers, roots, trig in degrees or radians, logs, Ans and fraction answers",
     graph: "Type equations and see them graphed live, with sliders, zoom and tap-to-trace",
     balance: "x and unit tiles on a scale that tips until both sides match", chance: "Spinner, coin and dice, with a tally beside the expected results",
@@ -99,9 +109,13 @@ export const PANEL_INFO = {
     scat: "Data on a graph: the trend, outliers, your own trend line and a prediction",
     tape: "Bar models for percent and ratio problems, solved one step at a time",
     vol: "Cylinders, cones and spheres: volume or a missing size, in π or 3.14",
+    sol: "Turn a cube, prism, pyramid, cylinder, cone or sphere, slice it, and name the cross section",
+    plane: "A map of lettered pins: where each is, distance, slope and the line between two, a triangle from three, and flips, turns and slides",
+    nlz: "Tap the number line for the decimal, the fraction and the distance; zoom ×10 to squeeze √30, π or 1/3 between closer ticks",
     circ: "Roll a circle out to see C = πd, cut it into wedges to see A = πr², and solve circle problems",
     ratio: "A rate as a table, a double number line and a graph: the unit rate, and proportional or not",
     story: "A walk as a story, a walker and a distance-time graph: up, flat or down, linear or not, and match a story to its graph",
+    tot: "Students vote this or that on the way in; then the class reads the graph and answers probability questions",
     cmp: "Two functions shown different ways: which has the greater rate of change and starting value, and where they meet",
 };
 
@@ -169,7 +183,7 @@ export function panelOn(T, k, opts) {
     const fresh = !T.on[k]; T.on[k] = true; delete T.min[k]; T.order = T.order.filter((x) => x !== k).concat([k]);
     if (fresh && !(opts && opts.dock) && floatAt && !T.pos[k]) { const p = floatAt(k, T); if (p) T.pos[k] = p; }
 }
-export function panelOff(T, k) { delete T.on[k]; delete T.min[k]; delete T.pos[k]; T.order = T.order.filter((x) => x !== k); }
+export function panelOff(T, k) { delete T.on[k]; delete T.min[k]; delete T.pos[k]; T.order = T.order.filter((x) => x !== k); if (T.mt && T.mt[k]) delete T.mt[k].pl; }   // pl: a math panel standing in for Plane explorer stops when it is turned off
 export function panelToggle(T, k) {
     if (k === "find") {   // one switch for every Find panel: off turns them all off, on shows them all again (or opens the first)
         const open = FIND_KEYS.filter((x) => T.on[x]);
@@ -206,18 +220,28 @@ export function buildPanel(k, api) {
     if (MATH.has(k)) { const c = api.card(labelOf(k), "tool panel tool-mt tool-" + k); c.i.appendChild(mtBody(api, k)); return c.c; }
     if (isFind(k)) { const c = api.card(findTitle(k, api.S.tools) || labelOf(k), "tool panel tool-find"); c.i.appendChild(findBody(api, k)); return c.c; }
     if (k === "cam") { const c = api.card(labelOf(k), "tool tool-cam"); c.i.appendChild(camBody(api.el)); return c.c; }
-    if (k === "work") {   // the voice level, and the room's microphone against it (js/roomSense.js, this device only)
-        const w = buildWidget(k, api); setVoice(api.S.tools.work); const inn = w.querySelector(".in") || w; inn.appendChild(meterEl(api.el)); return w;
+    if (k === "hush") { const c = api.card(labelOf(k), "tool tool-hush"); c.i.appendChild(hushBody(api)); return c.c; }   // the room's microphone, this device only
+    if (k === "work") {   // the voice level; the room's mic moved to Hush Hollow (Dec 17), which uses this level as its limit
+        const w = buildWidget(k, api); setVoice(api.S.tools.work); const inn = w.querySelector(".in") || w;
+        if (!api.S.tools.on.hush) { const row = api.el("div", "minis setup"), b = api.el("button", null, "Listen with Hush Hollow"); b.type = "button"; b.title = "Animals come out while the room stays at this level";
+            b.onclick = (e) => { e.stopPropagation(); panelOn(api.S.tools, "hush"); api.push(); }; row.appendChild(b); inn.appendChild(row); }
+        return w;
     }
     if (!LESSON.has(k)) return buildWidget(k, api);
     const { S, el } = api, c = api.card(labelOf(k), "tool panel tool-" + k), b = c.i, d = api.day();
     if (k === "ptimer") {
         const v = api.freeView(), ring = el("div", "pring"); ring.dataset.ring = "free";
         ring.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="44"/><circle class="arc" cx="50" cy="50" r="44" pathLength="100"/></svg>';
+        if (v.iv) { const ln = el("p", "pphase", v.line); ln.dataset.ivline = "free"; b.appendChild(ln); }   // Intervals: "Work · Round 2 of 6"
         const t = el("p", "ptime", v.txt); ring.appendChild(t); b.appendChild(ring);
         const row = el("div", "minis"), go = el("button", "primary", v.running ? "Pause" : (v.elapsed ? "Resume" : "Start")), rs = el("button", null, "Reset"); go.type = rs.type = "button";
         go.dataset.go = "free"; go.onclick = () => api.timerGo(); rs.onclick = () => api.timerReset(); row.append(go, rs); b.appendChild(row);
-        const pr = el("div", "minis setup"); [1, 2, 3, 5, 10, 15].forEach((m) => { const x = el("button", null, m + " min"); x.type = "button"; x.setAttribute("aria-pressed", String(v.dur === m * 60)); x.onclick = () => { api.timerSet(m * 60); api.push(); }; pr.appendChild(x); });
+        const md = el("div", "minis setup pmodes"); md.setAttribute("role", "group"); md.setAttribute("aria-label", "Timer kind");
+        [[false, "Countdown"], [true, "Intervals"]].forEach(([on, n]) => { const x = el("button", null, n); x.type = "button"; x.setAttribute("aria-pressed", String(!!v.iv === on)); x.onclick = () => { if (!!v.iv !== on) { api.ivMode(on); api.push(); } }; md.appendChild(x); });
+        b.appendChild(md);
+        const pr = el("div", "minis setup");
+        if (v.iv) { const c = S.tools.ivt; api.IV_PRESETS.forEach(([w, r]) => { const x = el("button", null, api.ivTime(w) + " + " + api.ivTime(r)); x.type = "button"; x.title = "Work " + api.ivTime(w) + ", " + api.ivName(c.nm).toLowerCase() + " " + api.ivTime(r); x.setAttribute("aria-pressed", String(c.w === w && c.r === r)); x.onclick = () => { api.ivSet({ w, r }); api.push(); }; pr.appendChild(x); }); }
+        else [1, 2, 3, 5, 10, 15].forEach((m) => { const x = el("button", null, m + " min"); x.type = "button"; x.setAttribute("aria-pressed", String(v.dur === m * 60)); x.onclick = () => { api.timerSet(m * 60); api.push(); }; pr.appendChild(x); });
         b.appendChild(pr);
     } else if (k === "target") {
         const t = el("p", "ptarget"); t.appendChild(api.rich((d && d.lt) || (api.lesson() && api.lesson().weekLT) || "No learning target is loaded for this day.")); b.appendChild(t);
@@ -296,13 +320,15 @@ function periodTick(api, host) {
 /* ---------- live chips: what a minimized panel still shows ---------- */
 export function chipValue(k, api) {
     const T = api.S.tools, sec = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
-    if (k === "ptimer") { const v = api.freeView(); return { v: v.txt, tone: v.done ? "red" : v.hot ? "amber" : v.running ? "green" : "" }; }
+    if (k === "ptimer") { const v = api.freeView(); if (v.iv) return { v: v.done ? "Done" : (v.phase === "rest" ? api.ivName(T.ivt.nm) + " " : "") + v.txt, tone: v.done ? "red" : v.phase === "rest" || v.hot ? "amber" : v.running ? "green" : "" };
+        return { v: v.txt, tone: v.done ? "red" : v.hot ? "amber" : v.running ? "green" : "" }; }
     if (k === "stopwatch") return { v: sec(T.sw.running ? api.now() - T.sw.t0 : T.sw.elapsed), tone: T.sw.running ? "green" : "" };
     if (k === "clock") return { v: new Date(api.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) };
     if (k === "period") { const pi = periodInfo(api); return { v: pi.chip, tone: pi.hot ? "amber" : "" }; }
     if (k === "traffic") return { v: { red: "Stop", yellow: "Slow down", green: "Go" }[T.traffic], tone: T.traffic === "yellow" ? "amber" : T.traffic };
     if (k === "work") { const w = WORK.find((x) => x[0] === T.work) || WORK[0]; return tooLoud() ? { v: "Too loud!", tone: "red" } : { v: w[1], tone: "v-" + w[0] }; }
     if (k === "cam") return { v: "Camera" };
+    if (k === "hush") return hushChip();
     if (isFind(k)) return findChip(k, T);
     if (isMt(k)) return mtChip(k, T);
     if (k === "slide") { const l = api.slideList ? api.slideList() : [], i = Math.max(0, l.findIndex((x) => x.id === T.slp)); return { v: l.length ? "Slide " + (i + 1) + " of " + l.length : "No slides" }; }
@@ -314,6 +340,8 @@ export function chipValue(k, api) {
     if (k === "groups") { const n = T.groups.order.length; return { v: n ? Math.ceil(n / T.groups.size) + " groups" : "Not made" }; }
     if (k === "agenda") { const items = agendaItems(api), at = agendaAt(api, items); return { v: at >= 0 && items[at] ? String(items[at].t).replace(/[{}]/g, "").slice(0, 30) : items.length + (items.length === 1 ? " item" : " items") }; }
     if (k === "target") return { v: "I can…" };
+    if (k === "hub") return { v: (api.S.period || "1st") + " link" };
+    if (k === "boss") return { v: (api.S.period || "1st") + " boss" };
     return { v: "" };
 }
 export function chip(k, api, onOpen) {
@@ -353,8 +381,9 @@ export function tickPanels(api) {
     const v = api.freeView();
     document.querySelectorAll('[data-ring="free"]').forEach((r) => {
         r.querySelector(".ptime").textContent = v.txt; r.querySelector(".arc").style.strokeDashoffset = String(100 - v.frac * 100);
-        r.classList.toggle("hot", v.hot && !v.done); r.classList.toggle("done", v.done); r.classList.toggle("run", v.running);
+        r.classList.toggle("hot", v.hot && !v.done); r.classList.toggle("done", v.done); r.classList.toggle("run", v.running); r.classList.toggle("rest", v.phase === "rest");
     });
+    document.querySelectorAll('[data-ivline="free"]').forEach((p) => { if (v.line && p.textContent !== v.line) p.textContent = v.line; p.dataset.phase = v.phase || ""; });
     document.querySelectorAll('[data-go="free"]').forEach((g) => { g.textContent = v.running ? "Pause" : (v.elapsed ? "Resume" : "Start"); });
     document.querySelectorAll(".tool-period .in").forEach((h) => periodTick(api, h));
     document.querySelectorAll(".pchip").forEach((b) => { const c = chipValue(b.dataset.chip, api), pv = b.querySelector(".pcv"); if (pv.textContent !== c.v) pv.textContent = c.v; if (b.dataset.tone !== (c.tone || "")) b.dataset.tone = c.tone || ""; });
@@ -427,128 +456,16 @@ function refreshSheetNow() {
 const describe = (sc) => { const ks = Object.keys(sc.on || {}); return ks.length ? ks.map(labelOf).slice(0, 3).join(", ") + (ks.length > 3 ? " +" + (ks.length - 3) : "") : "No panels"; };
 
 /* ---------- Board look: colour scheme and background, shared like everything else ---------- */
-export const LOOK_THEMES = [
-    ["navy", "Navy", ["#173F86", "#0B2559", "#081B45"]], ["midnight", "Midnight", ["#1C2448", "#0D132E", "#05081A"]],
-    ["ocean", "Ocean", ["#11607C", "#0A3D5A", "#06243A"]], ["forest", "Forest", ["#1F5C47", "#123B2E", "#0A251C"]],
-    ["plum", "Plum", ["#4B2E75", "#2D1B4B", "#1A0F2E"]], ["slate", "Slate", ["#3B4659", "#242C3B", "#141A24"]],
-    ["crimson", "Crimson", ["#6E2533", "#42161F", "#260B12"]],
-    // Christmas
-    ["evergreen", "Evergreen", ["#1E6B43", "#0F4229", "#072617"]], ["cranberry", "Cranberry", ["#9A1F33", "#5E0F1E", "#320710"]],
-    ["winter", "Winter night", ["#2C4A8C", "#182A57", "#0A1433"]],
-    // Board Builder, Nov 21
-    ["royal", "Royal", ["#2E3AA8", "#1C2470", "#0F1440"]], ["teal", "Teal", ["#0F6B6B", "#0A4747", "#052A2A"]],
-    ["chalk", "Chalkboard", ["#33503F", "#243A2D", "#16261D"]], ["sunset", "Sunset", ["#8A3B2E", "#5A2233", "#2B1028"]],
-    ["harvest", "Harvest", ["#7A4A1E", "#4E2E14", "#2A180A"]], ["berry", "Berry", ["#7A2257", "#4B1438", "#2A0A1F"]],
-];
-export const LOOK_BGS = [["anchor", "Big logo"], ["plain", "Plain"], ["rings", "Rings"], ["grid", "Graph paper"], ["dots", "Dots"], ["glow", "Glow"],
-    ["snow", "Snowfall"], ["lights", "Christmas lights"], ["trees", "Snowy pines"], ["candy", "Candy cane"],
-    // Board Builder, Nov 21
-    ["axes", "Coordinate plane"], ["paper", "Notebook"], ["chalk", "Chalk dust"], ["shapes", "Shapes"], ["hex", "Honeycomb"],
-    ["waves", "Waves"], ["hills", "Hills"], ["space", "Space"], ["sunset", "Sunset glow"], ["bokeh", "Soft lights"], ["leaves", "Fall leaves"], ["confetti", "Confetti"]];
-/* Real photos (photos/*.webp, 2560 wide; the small tiles are photos/sm/*.webp). From Unsplash (and Soccer from Pexels), whose licences
-   let anyone use them free, commercially too, with no credit required; the photographer is still named on each tile and in photos/CREDITS.md.
-   Premier League grounds come from Wikimedia Commons (CC0, CC BY or CC BY-SA, all fine for commercial use): those need the credit, so the
-   6th field is the licence, shown under the photographer on the tile and listed with a link in photos/CREDITS.md.
-   A veil in the board's colours (css/look.css) keeps the lesson readable on top. [id, name, group key, photographer, source (Unsplash if none), licence (only when credit is required)]
-   Ids never change once saved (boards and saved looks keep them); a photo can move to another group freely. */
-export const PHOTO_SECTIONS = [
-    ["Places", [["mtn", "Mountains"], ["bch", "Beaches"], ["wtr", "Forests & water"], ["dsr", "Deserts & canyons"], ["cty", "Cities"], ["sky", "Night sky & space"]]],
-    ["Living things", [["ani", "Animals"], ["sea", "Ocean life"]]],
-    ["Seasons", [["fal", "Fall"], ["win", "Winter"], ["spr", "Spring"]]],
-    ["For class", [["mth", "Math in nature"], ["spt", "Sports"], ["scr", "Soccer"]]],
-];
+export { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, themeCols, gradOf };
 const PHOTO_GROUP = new Map(PHOTO_SECTIONS.flatMap((s) => s[1]));
-export const LOOK_PHOTOS = [
-    ["ph-mtn-lake", "Mountain lake", "mtn", "Tobias Keller"], ["ph-mtn-peak", "Alpine peak", "mtn", "Pietro De Grandi"], ["ph-mtn-ridge", "Wildflower ridge", "mtn", "Daniela Kokina"],
-    ["ph-mtn-dusk", "Ridges at dusk", "mtn", "Sven Pieren"], ["ph-mtn-snow", "Snowy valley", "mtn", "Kalen Emsley"], ["ph-mtn-mist", "Misty summit", "mtn", "v2osk"],
-    ["ph-bch-gold", "Golden shore", "bch", "Sean Oulashin"], ["ph-bch-palms", "Palm beach", "bch", "Matthew Brodeur"], ["ph-bch-sunset", "Beach sunset", "bch", "Cristofer Maximilian"],
-    ["ph-bch-waves", "Waves", "bch", "Mink Mingle"], ["ph-bch-cove", "Hidden cove", "bch", "Derek Thomson"],
-    ["ph-lnd-valley", "Valley river", "wtr", "Bailey Zindel"], ["ph-lnd-mist", "Misty forest", "wtr", "pine watt"], ["ph-lnd-cabin", "Lake cabin", "wtr", "Luca Bravo"],
-    ["ph-lnd-tree", "Lone tree", "wtr", "Ken Cheung"], ["ph-wtr-bridge", "Bridge falls", "wtr", "Blake Verdoorn"], ["ph-wtr-pool", "Falls pool", "wtr", "Jeffrey Workman"],
-    ["ph-wtr-basalt", "Hidden falls", "wtr", "MJ Tangonan"], ["ph-wtr-forest", "Forest falls", "wtr", "John Rodenn Castillo"], ["ph-wtr-cave", "Behind the falls", "wtr", "v2osk"],
-    ["ph-dsr-canyon", "Canyon country", "dsr", "K. Mitch Hodge"], ["ph-dsr-rocks", "Red rocks", "dsr", "Thomas Ten"], ["ph-dsr-wave", "Sandstone wave", "dsr", "Tyler Franta"],
-    ["ph-dsr-swirl", "Painted desert", "dsr", "John Fowler"], ["ph-dsr-river", "Canyon river", "dsr", "Megan Clark"], ["ph-dsr-slot", "Slot canyon", "dsr", "Nick Kelly"],
-    ["ph-cty-dawn", "Skyline at dawn", "cty", "Jonathan Roger"], ["ph-cty-bridge", "Bridge at night", "cty", "Luca Bravo"], ["ph-cty-lake", "Lakefront skyline", "cty", "Jeff Brown"],
-    ["ph-cty-pink", "Pink sky harbor", "cty", "Muzammil Soorma"], ["ph-cty-sunset", "Sunset towers", "cty", "Shea Rouda"], ["ph-cty-night", "Night reflections", "cty", "Pang Yuhao"],
-    ["ph-sky-aurora", "Northern lights", "sky", "Johny Goerend"], ["ph-sky-lagoon", "Aurora lagoon", "sky", "v2osk"], ["ph-sky-pines", "Aurora forest", "sky", "Vincent Guth"],
-    ["ph-sky-milky", "Milky Way", "sky", "Dns Dgn"], ["ph-sky-peaks", "Starry peaks", "sky", "Benjamin Voros"], ["ph-sky-orion", "Orion Nebula", "sky", "Bryan Goff"],
-    ["ph-sky-galaxy", "Galaxy", "sky", "Jeremy Thomas"], ["ph-sky-earth", "Planet Earth", "sky", "NASA"], ["ph-sky-lights", "Earth at night", "sky", "NASA"],
-    ["ph-sky-orbit", "From orbit", "sky", "NASA"],
-    ["ph-ani-fox", "Fox", "ani", "Ray Hennessy"], ["ph-ani-lion", "Lion and cub", "ani", "Zdeněk Macháček"], ["ph-ani-bear", "Polar bear", "ani", "Hans-Jurgen Mager"],
-    ["ph-ani-zebra", "Zebras", "ani", "sutirta budiman"], ["ph-ani-flamingo", "Flamingo", "ani", "Alejandro Contreras"], ["ph-ani-penguin", "Penguin", "ani", "Cornelius Ventures"],
-    ["ph-ani-king", "King penguin", "ani", "Ian Parker"], ["ph-ani-owl", "Little owl", "ani", "Zdeněk Macháček"], ["ph-ani-eagleowl", "Eagle owl", "ani", "Dirk van Wolferen"],
-    ["ph-ani-barnowl", "Barn owl", "ani", "Ronan Furuta"], ["ph-ani-elephants", "Elephants at dusk", "ani", "Mylon Ollila"], ["ph-ani-herd", "Elephant herd", "ani", "Matthew Spiteri"],
-    ["ph-ani-wolf", "Gray wolf", "ani", "Marc-Olivier Jodoin"],
-    ["ph-ani-turtle", "Sea turtle", "sea", "Wexor Tmg"], ["ph-sea-coral", "Coral garden", "sea", "qui nguyen"], ["ph-sea-sunlit", "Sunlit reef", "sea", "Hiroko Yoshii"],
-    ["ph-sea-reef", "Reef fish", "sea", "Shifaz Abdul Hakkim"], ["ph-sea-orange", "Orange fish", "sea", "Francesco Ungaro"], ["ph-sea-breach", "Whale breach", "sea", "Todd Cravens"],
-    ["ph-sea-humpback", "Humpback", "sea", "Gabriel Dizzi"], ["ph-sea-shark", "Whale shark", "sea", "Sebastian Pena Lambarri"], ["ph-sea-dolphin", "Dolphin", "sea", "Pagie Page"],
-    ["ph-lnd-autumn", "Autumn forest", "fal", "Johannes Plenio"], ["ph-fal-lake", "Autumn lake", "fal", "Ryan Liu"], ["ph-fal-larch", "Golden larches", "fal", "Federica Galli"],
-    ["ph-fal-path", "Golden path", "fal", "Lukasz Szmigiel"], ["ph-fal-aspen", "Aspen valley", "fal", "Thomas Morse"], ["ph-fal-stream", "Yellow woods", "fal", "Isakov Eldiiar"],
-    ["ph-win-cabin", "Snowy cabin", "win", "Ian Keefe"], ["ph-win-lake", "Frozen lake", "win", "Tim Stief"], ["ph-win-pines", "Snowy pines", "win", "Annie Spratt"],
-    ["ph-win-village", "Winter sunset", "win", "Michael Niessl"], ["ph-win-river", "Snowy creek", "win", "Pietro Donà"], ["ph-win-valley", "Winter valley", "win", "jms"],
-    ["ph-win-falls", "Icy falls", "win", "Alessio Zappatore"],
-    ["ph-lnd-flowers", "Lakeside flowers", "spr", "Mark Harpur"], ["ph-spr-water", "Cherry lake", "spr", "Mark Tegethoff"], ["ph-spr-mirror", "Blossom mirror", "spr", "Redd Francisco"],
-    ["ph-spr-path", "Blossom path", "spr", "Maud Bocquillod"], ["ph-spr-branch", "Cherry branches", "spr", "Nagy Arnold"],
-    ["ph-mth-hex", "Hexagon honeycomb", "mth", "Jonas Hensel"], ["ph-mth-honey", "Honey hexagons", "mth", "Cristina Marin"], ["ph-mth-nautilus", "Nautilus spiral", "mth", "Manila Kumari"],
-    ["ph-mth-sunflower", "Sunflower spirals", "mth", "Lisa Siefert"], ["ph-mth-fern", "Fern spiral", "mth", "FELIXFELIX FELIX"], ["ph-mth-stairs", "Spiral staircase", "mth", "Otto Freijser"],
-    ["ph-mth-succ", "Succulent spiral", "mth", "Christian Lambert"], ["ph-mth-ammonite", "Ammonite spiral", "mth", "David Clode"],
-    ["ph-spt-field", "Field at sunset", "spt", "Amina"], ["ph-spt-stadium", "Stadium", "spt", "Eliézer Fernandes"], ["ph-spt-ball", "Game ball", "spt", "Connor Coyne"],
-    ["ph-spt-goals", "Practice field", "spt", "Jonathan Adams"],
-    // Soccer, Dec 4: from Pexels (free to use, including commercially, no credit required); 5th field names the source
-    ["ph-scr-forest", "Field in the forest", "scr", "Sveta K", "Pexels"], ["ph-scr-aerial", "Field from above", "scr", "Chris Flaten", "Pexels"],
-    ["ph-scr-twin", "Twin fields", "scr", "Mario Ortiz", "Pexels"], ["ph-scr-night", "Stadium at night", "scr", "Jose David Cortes", "Pexels"],
-    ["ph-scr-sunrise", "Ball at sunrise", "scr", "Markus Spiske", "Pexels"], ["ph-scr-ball", "Down the line", "scr", "BOOM Photography", "Pexels"],
-    ["ph-scr-lines", "Pitch lines", "scr", "Jan van der Wolf", "Pexels"], ["ph-scr-snow", "Snowy goal", "scr", "Henrikas Mackevicius", "Pexels"],
-    ["ph-scr-bridge", "Stamford Bridge pitch", "scr", "Umberto Andrini"], ["ph-scr-seats", "Chelsea seats", "scr", "Virginia Marinova"],
-    ["ph-scr-crest", "Chelsea FC", "scr", "Pritam Laskar"], ["ph-scr-sign", "Stamford Bridge sign", "scr", "Call Me Fred"],
-    // Premier League grounds, 2026-27 clubs (Chelsea above). Wikimedia Commons; the licence shows under the photographer.
-    ["ph-scr-arsenal", "Arsenal, Emirates", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-villa", "Aston Villa, Villa Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
-    ["ph-scr-bournemouth", "Bournemouth, Vitality", "scr", "Mr Ignavy", "Wikimedia Commons", "CC BY-SA 2.0"], ["ph-scr-brentford", "Brentford, Gtech", "scr", "AndyScott", "Wikimedia Commons", "CC BY-SA 4.0"],
-    ["ph-scr-brighton", "Brighton, Amex", "scr", "Dominic Alves", "Wikimedia Commons", "CC BY 2.0"], ["ph-scr-coventry", "Coventry, CBS Arena", "scr", "Asj1977", "Wikimedia Commons", "CC0"],
-    ["ph-scr-palace", "Crystal Palace, Selhurst Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-everton", "Everton, Hill Dickinson", "scr", "Dgp4004", "Wikimedia Commons", "CC0"],
-    ["ph-scr-fulham", "Fulham, Craven Cottage", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-hull", "Hull City, MKM Stadium", "scr", "Mr Ignavy", "Wikimedia Commons", "CC BY-SA 2.0"],
-    ["ph-scr-ipswich", "Ipswich, Portman Road", "scr", "John Fielding", "Wikimedia Commons", "CC BY 2.0"], ["ph-scr-leeds", "Leeds, Elland Road", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
-    ["ph-scr-liverpool", "Liverpool, Anfield", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-mancity", "Man City, Etihad", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
-    ["ph-scr-manutd", "Man United, Old Trafford", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-newcastle", "Newcastle, St James' Park", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
-    ["ph-scr-nffc", "Forest, City Ground", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"], ["ph-scr-sunderland", "Sunderland, Stadium of Light", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
-    ["ph-scr-spurs", "Spurs, Tottenham Hotspur Stadium", "scr", "Arne Müseler", "Wikimedia Commons", "CC BY-SA 3.0 DE"],
-];
-/* A new photo every day: pd-all from every group, pd-<group> from one group. The same photo all day on every screen. */
-export const DAILY_PHOTOS = [["pd-all", "Photo of the day", ""]].concat(PHOTO_SECTIONS.flatMap((s) => s[1].map(([k, n]) => ["pd-" + k, n + ", a new one each day", k])));
 const isPhoto = (id) => LOOK_PHOTOS.some((x) => x[0] === id) || DAILY_PHOTOS.some((x) => x[0] === id) || isMine(id);
 /** Every background name, for labels: patterns, photos, daily photos and the teacher's own pictures. */
 export const bgName = (id) => { const f = LOOK_BGS.concat(LOOK_PHOTOS, DAILY_PHOTOS).find((x) => x[0] === id); if (f) return f[1]; const m = mineList().find((x) => x.id === id); return m ? m.name : isMine(id) ? "My picture" : id; };
-/** The photo a daily background shows on a given day (a fixed shuffle, so neighbouring days differ). */
-export function dailyPhoto(bg, when) {
-    const g = bg === "pd-all" ? "" : bg.slice(3), list = LOOK_PHOTOS.filter((x) => !g || x[2] === g);
-    if (!list.length) return "";
-    const order = list.map((x, i) => [x[0], ((i + 1) * 2654435761) % 4294967296]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
-    const d = when || new Date(), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
-    return order[((day % order.length) + order.length) % order.length];
-}
-/* One tap for a whole look: [id, name, colours, background, logo, effect, group]. */
-export const LOOK_PRESETS = [
-    ["math", "Math class", "navy", "axes", "pi", "math", "Every day"], ["chalkboard", "Chalkboard", "chalk", "chalk", "anchor", "none", "Every day"],
-    ["calm", "Test day calm", "slate", "plain", "anchor", "none", "Every day"], ["game", "Game day", "royal", "confetti", "star", "confetti", "Every day"],
-    ["space", "Outer space", "midnight", "space", "star", "sparkles", "Every day"], ["ocean", "Under the sea", "ocean", "waves", "rings", "bubbles", "Every day"],
-    ["fall", "Fall leaves", "sunset", "leaves", "anchor", "leaves", "Fall"], ["thanks", "Thanksgiving", "harvest", "leaves", "anchor", "turkeys", "Fall"],
-    ["xmas-lights", "Christmas lights", "evergreen", "lights", "ornament", "none", "Winter"], ["xmas-snow", "Snowy night", "winter", "snow", "snowflake", "snow", "Winter"],
-    ["xmas-pines", "Winter forest", "evergreen", "trees", "tree", "none", "Winter"], ["xmas-candy", "Candy cane", "cranberry", "candy", "star", "none", "Winter"],
-    ["snowmen", "Snow day", "winter", "hills", "snowflake", "snowmen", "Winter"], ["valentine", "Valentine's", "berry", "bokeh", "anchor", "hearts", "Spring"],
-    ["clover", "Lucky day", "forest", "hills", "anchor", "clovers", "Spring"], ["spring", "Spring", "teal", "hills", "anchor", "flowers", "Spring"],
-    ["p-day", "Photo of the day", "navy", "pd-all", "anchor", "none", "Photos"], ["p-winter", "Winter cabin", "winter", "ph-win-cabin", "snowflake", "snow", "Photos"],
-    ["p-aurora", "Northern lights", "midnight", "ph-sky-aurora", "star", "sparkles", "Photos"],
-    ["p-lake", "Mountain lake", "navy", "ph-mtn-lake", "anchor", "none", "Photos"], ["p-beach", "Beach sunset", "sunset", "ph-bch-sunset", "anchor", "none", "Photos"],
-    ["p-forest", "Misty forest", "forest", "ph-lnd-mist", "anchor", "none", "Photos"], ["p-city", "City at night", "midnight", "ph-cty-bridge", "star", "none", "Photos"],
-    ["p-fox", "Fox in the snow", "ocean", "ph-ani-fox", "anchor", "snow", "Photos"],
-];
 const presetOn = (L, p) => L.theme === p[2] && L.bg === p[3] && (L.mark || "anchor") === p[4] && (L.fx || "none") === p[5];
 export const presetLook = (p, fxn) => ({ theme: p[2], bg: p[3], mark: p[4], fx: p[5], fxn: fxn || 2 });
 const XMAS = new Set(["evergreen", "cranberry", "winter"]);
 export const defaultLook = () => ({ theme: "navy", bg: "anchor", mark: "anchor", fx: "none", fxn: 2 });
 export function cleanLook(o) { const d = defaultLook(); if (!o || typeof o !== "object") return d; if (LOOK_THEMES.some((t) => t[0] === o.theme)) d.theme = o.theme; if (LOOK_BGS.some((b) => b[0] === o.bg) || isPhoto(o.bg)) d.bg = o.bg; if (MARKS.some((m) => m[0] === o.mark)) d.mark = o.mark; if (EFFECTS.some((e) => e[0] === o.fx)) d.fx = o.fx; if ([1, 2, 3].includes(+o.fxn)) d.fxn = +o.fxn; return d; }
-export const themeCols = (id) => (LOOK_THEMES.find((x) => x[0] === id) || LOOK_THEMES[0])[2];
-export const gradOf = (id) => { const t = LOOK_THEMES.find((x) => x[0] === id) || LOOK_THEMES[0]; return "linear-gradient(135deg," + t[2][0] + " 0%," + t[2][1] + " 55%," + t[2][2] + " 100%)"; };
 let lookApplied = "", seal = "brand/logo.svg";
 /** The header logo for the current look (brand/logo.svg for Navy + Anchor). */
 export const lookSeal = () => seal;

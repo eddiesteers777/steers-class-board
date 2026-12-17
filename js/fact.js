@@ -17,9 +17,10 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as F from "./factCore.js?v=1";
-import * as M from "./factMemory.js?v=1";
+import * as F from "./factCore.js?v=3";
+import * as M from "./factMemory.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
+import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(firebaseConfig, "play");
@@ -128,6 +129,8 @@ function stop() { [unsubF, unsubMe, unsubS].forEach((u) => u && u()); unsubF = u
 function save() {
     const m = ST.me; if (!m) return Promise.resolve();
     clearTimeout(ST.saveT);
+    // Dec 15: times out of full screen ride on the latest run (fs, "leaves.seconds"), so the entry's fields and rules stay the same
+    { const fs = FG.value(), rs = m.runs || []; if (fs && rs.length) rs[rs.length - 1].fs = fs; }
     const data = { per: m.per, ni: m.ni, nm: m.nm || "", at: Date.now(), runs: (m.runs || []).slice(-F.MAX_RUNS) };
     ST.saved = "saving"; paintSaved();
     return setDoc(mineRef(), JSON.parse(JSON.stringify(data))).then(() => { ST.saved = "saved"; ST.savedAt = Date.now(); paintSaved(); }, (e) => {
@@ -196,7 +199,14 @@ function who() {
     w.hidden = false; w.textContent = ""; w.append(el("span", null, "Playing as "), el("b", null, ST.me.nm));
     if (ST.step === "home") { const n = btn("fbnot", "Not you?", () => { if (F.checksUsed(ST.me.runs) || (ST.me.runs || []).length) { ST.err = "This Chromebook already has runs as " + ST.me.nm + ". Ask your teacher if this isn't you."; draw(); return; } ST.me = null; ST.step = "name"; draw(); }); w.append(n); }
 }
+/** Dec 15: full screen once the code is open, unless the teacher turned it off (fs false) or closed it. */
+function gate() {
+    if (!ST.F || ST.F.fs === false || ST.F.status !== "open") { FG.off(); return; }
+    let ls = null; try { ls = window.localStorage; } catch (e) { ls = null; }
+    FG.arm({ key: "flu-" + ST.code, ls, save: () => (ST.me && (ST.me.runs || []).length ? save() : null) });
+}
 function draw() {
+    gate();
     document.body.dataset.step = ST.step; who();
     if (ST.step === "code") return drawCode();
     if (!ST.F) { const c = card(); c.append(el("p", "plead", "Loading…")); return; }
@@ -220,7 +230,10 @@ function logo() {
     return w;
 }
 function drawPer() {
-    const c = card("wide"); c.append(el("h1", null, ST.F.title || "Fact Blitz"), el("p", "plead", "Tap your class period."));
+    const c = card("wide"); c.append(el("h1", null, ST.F.title || "Fact Blitz"));
+    // Dec 16: a closed check no longer carries its name list (student data safety), so say it is closed instead of an empty list
+    if (ST.F.status !== "open" && !periods().length) { c.append(el("p", "plead", "Your teacher closed this one. Ask your teacher if you still need to do it.")); errLine(c); return; }
+    c.append(el("p", "plead", "Tap your class period."));
     const g = el("div", "pnames"); periods().forEach((p) => g.append(btn("pname", p + " period", () => { ST.per = p; ST.step = "name"; draw(); }))); c.append(g); errLine(c);
 }
 function drawName() {
@@ -341,6 +354,7 @@ function play() {
 function paintPlay() {
     const f = ST.deck[ST.di], q = document.querySelector(".fbq"), a = document.querySelector(".fbans"); if (!q || !a) return;
     q.textContent = F.showFact(f) + " =";
+    const n = q.textContent.length; q.classList.toggle("long", n > 10 && n <= 18); q.classList.toggle("xlong", n > 18);   // equations, powers of ten
     a.textContent = ST.typed ? ST.typed.replace("-", "−") : "";
     a.classList.toggle("empty", !ST.typed);
     const cb = document.querySelector(".fbcombo"), m = F.comboOf(ST.streak); cb.textContent = m > 1 ? "COMBO ×" + m : ST.streak >= 3 ? ST.streak + " IN A ROW" : ""; cb.dataset.m = m;

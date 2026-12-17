@@ -4,6 +4,7 @@
 // Needs: firebase emulators (firestore 8080, auth 9099), the repo at 127.0.0.1:5000, FIREBASE_SDK (firebase@12.1.0).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/fresh/assign-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
+import { goDo } from "../assign/goDo.mjs";
 import * as C from "../../js/assignCore.js";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
@@ -12,6 +13,14 @@ const EMU = "http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(def
 fs.mkdirSync(OUT, { recursive: true });
 const fails = [], logs = [];
 const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!ok) fails.push(msg); };
+
+// Dec 11 (panel Phase 2): a student's results open in the panel (js/asgPanel.js); this reads every question or skill in it
+async function panelAll(p) {
+    await p.waitForSelector(".spDlg[open]", { timeout: 10000 }).catch(() => {});
+    const n = await p.$$eval(".spDlg[open] .spRi", (x) => x.length).catch(() => 0), out = [];
+    for (let i = 0; i < Math.max(1, n); i++) { if (n) { await p.click(".spDlg[open] .spRi >> nth=" + i); await p.waitForTimeout(250); } out.push(await p.$eval(".spDlg[open]", (d) => ({ t: d.querySelector(".spDetail, .spBody").textContent, tries: d.querySelectorAll(".spDetail .spTry, .spBody .spTry").length, qs: [...d.querySelectorAll(".spDetail .spQText, .spBody .spQText")].map((x) => x.textContent), fig: !!d.querySelector(".spDetail svg.fig, .spDetail svg.fig-graph, .spBody svg.fig"), count: !!d.querySelector(".spDetail button.btn:not(.spWork)") && [...d.querySelectorAll(".spDetail button")].some((b) => b.textContent.trim() === "Count it") }))); }
+    return out;
+}
 const browser = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] });
 async function ctx(vp) {
     const c = await browser.newContext({ viewport: vp || { width: 1366, height: 900 } });
@@ -34,25 +43,28 @@ const uid = await t.evaluate(async (email) => {
     return cr.user.uid;
 }, email);
 await t.goto(BASE + "/assign.html?emu&pack=calera");
-await t.waitForSelector("#newBtn", { timeout: 30000 }); await t.waitForTimeout(1500);
-await t.click("#newBtn");
+await t.waitForSelector("#newBtn", { state: "attached", timeout: 30000 }); await t.waitForTimeout(1500);
+await t.evaluate(() => document.getElementById("newBtn").click()); await t.click(".asBTabs button:has-text('Overview')").catch(() => {});
 await t.selectOption(".asWho select", "7th");
 await t.waitForSelector(".asStd:has-text('7.4') .asFresh", { timeout: 20000 });
-check((await t.textContent(".asStd:has-text('7.4') .asFresh")).includes("22 problem types (2 with a graph or number line)"), "the builder marks 7.4 with fresh numbers (22 problem types, 2 with a picture: Phase 6a)");
+{ const ft = await t.textContent(".asStd:has-text('7.4') .asFresh"); check(/22 types/.test(ft) && /2 with pictures/.test(ft), "the builder marks 7.4 with fresh numbers (22 types, 2 with pictures: Phase 6a) — " + ft); }   // Dec 10 audit: the label was reworded
 // preview: fresh problems, a new one each time
 await t.click(".asStd:has-text('7.4') button:has-text('Preview')");
 const seen = new Set(); let freshSeen = 0;
-for (let j = 0; j < 8; j++) { await t.waitForSelector("#prev .asPrevQ"); const h = await t.textContent("#prev .asPrevH small"); if (h.includes("Fresh numbers")) freshSeen++; seen.add(await t.textContent("#prev .asPrevQ")); await t.click("#prev button:has-text('Another one')"); }
-check(freshSeen >= 2 && seen.size >= 7, "Preview shows fresh-number problems, a different one each time (" + freshSeen + " of 8 fresh)");
+for (let j = 0; j < 20 && (j < 8 || freshSeen < 2); j++) {   // Dec 10 audit: bank and fresh are mixed at random, so 8 draws sometimes held only 1 fresh (about 6%)
+    await t.waitForSelector("#prev .asPrevQ"); const h = await t.textContent("#prev .asPrevH small"); if (h.includes("Fresh numbers")) freshSeen++; seen.add(await t.textContent("#prev .asPrevQ")); await t.click("#prev button:has-text('Another one')"); }
+check(freshSeen >= 2 && seen.size >= 7, "Preview shows fresh-number problems, a different one each time (" + freshSeen + " fresh of " + seen.size + " different)");
 await t.screenshot({ path: OUT + "/fresh-1-preview.png" });
 await t.click("#prev button:has-text('Close')");
 await t.click(".asStd:has-text('7.4') button:has-text('Add')");
+{ const o = t.locator(".asSk >> nth=0 >> .asQOpen"); if (await o.count() && (await o.getAttribute("aria-expanded")) !== "true") await o.click(); }   // question rows start folded
 await t.waitForSelector(".asMix select");
 check((await t.$eval(".asMix select", (s) => s.value)) === "mix", "added as Bank + fresh numbers");
 await t.selectOption(".asMix select", "fresh");
-check((await t.textContent(".asSk small")).includes("fresh numbers only"), "switched to fresh numbers only");
+check((await t.$eval(".asMix select", (s) => s.value)) === "fresh", "switched to fresh numbers only");   // Dec 10 audit: checks the setting, not old wording
+{ await t.click(".asBTabs button:has-text('Overview')"); const work = t.locator("label:has-text('show their work') input"); await work.waitFor({ timeout: 10000 }); if (await work.isChecked()) await work.uncheck(); check(!(await work.isChecked()), "show work turned off for this test (it answers without the pad)"); }   // Show work is on for new assignments since Dec 8; this test answers without the pad
 await t.screenshot({ path: OUT + "/fresh-2-builder.png", fullPage: true });
-await t.click(".asFoot button:has-text('Assign it')");
+await t.click(".asFootBtns button:has-text('Assign it')");
 await t.waitForSelector(".asCode, text=/\\b[1-9]\\d{5}\\b/", { timeout: 20000 }).catch(() => {});
 await t.waitForTimeout(1500);
 const asg = await fetch(EMU + "/teacher/" + uid + "/asg/index", { headers: H }).then((r) => r.json());
@@ -66,7 +78,7 @@ check(skill.gen.length === 22 && skill.mix === "fresh" && pub.type === "practice
 // --- two students ---
 async function student(name) {
     const s = await ctx({ width: 1280, height: 800 });
-    await s.goto(BASE + "/do.html?emu&c=" + code);
+    await goDo(s, BASE, code);
     await s.waitForSelector(".pname", { timeout: 30000 }); await s.click(".pname:has-text('" + name + "')");
     await s.waitForSelector(".dskill", { timeout: 20000 }); await s.click(".dnext");
     await s.waitForSelector(".dq[data-i]");
@@ -92,7 +104,9 @@ check(await ava.$(".dsteps li") !== null, "worked steps shown after the miss");
 await ava.screenshot({ path: OUT + "/fresh-3-student-miss.png" });
 await ava.click(".prow .pbtn.go"); const r3 = await answer(ava, true); await ava.click(".prow .pbtn.go"); const r4 = await answer(ava, true);
 check(r3.ok && r4.ok && new Set([r1.i, r2.i, r3.i, r4.i]).size === 4, "four problems, four different fresh ones");
-await ava.waitForSelector("text=Skill done", { timeout: 10000 }); check(true, "3 right: skill done");
+// Dec 10 audit: "Required" is 4 right per skill by default since Dec 5 (this test still expected 3)
+await ava.click(".prow .pbtn.go"); const r5 = await answer(ava, true); check(r5.ok, "a fifth fresh problem, right");
+await ava.waitForSelector("text=Skill done", { timeout: 10000 }); check(true, "4 right: skill done");
 await ava.waitForTimeout(1500);
 // --- the teacher's results ---
 await t.waitForSelector(".asRow, .asResRow, tr", { timeout: 20000 }).catch(() => {});
@@ -100,11 +114,12 @@ await t.waitForTimeout(2500);
 const resText = await t.textContent("#out");
 check(/Ava R\./.test(resText) && /100%/.test(resText), "results: Ava at 100%");
 await t.screenshot({ path: OUT + "/fresh-4-results.png", fullPage: true });
-await t.click("text=Ava R.").catch(() => {});
-await t.waitForTimeout(800);
-const att = await t.$$eval(".asAttQ", (n) => n.map((x) => x.textContent));
-check(att.length === 4 && att[0].length > 3, "the teacher sees Ava's 4 attempts with the problems she saw (" + att.length + ")");
-check(!(await t.$(".asAtt button:has-text('Count it')")), "no Count it on a fresh problem (multiple choice, one right answer)");
+await t.click("button:has-text('Students')").catch(() => {}); await t.waitForTimeout(600);   // Dec 10 audit: the student table is its own tab now
+await t.click("tr:has(td.asNm:has-text('Ava R.'))").catch(() => {});
+const pa = await panelAll(t), nTries = pa.reduce((a, x) => a + x.tries, 0), qs = pa.flatMap((x) => x.qs);
+check(nTries === 5 && qs.length >= 4 && qs.every((q) => q.length > 3), "the teacher sees Ava's 5 attempts with the problems she saw (" + nTries + " tries, " + qs.length + " problems)");
+check(!pa.some((x) => x.count), "no Count it on a fresh problem (multiple choice, one right answer)");
+await t.screenshot({ path: OUT + "/fresh-5-panel.png" });
 check(logs.length === 0, "no page errors" + (logs.length ? ": " + logs.join(" | ") : ""));
 await browser.close();
 if (fails.length) { console.log(fails.length + " FAILED"); process.exit(1); }

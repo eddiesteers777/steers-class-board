@@ -2,23 +2,31 @@
    Anchor Board — Grades (grades.html). The teacher's gradebook: one period, one nine weeks at a time.
    Rules live in js/gradeCore.js. Scores come in from Assignments and Class Data, or are typed here.
    Reads: rosters/all, asg/index + asg/a_<id>, data/index + data/i_<id>.
+   Add scores also reads a gradebook file (PowerSchool Scoresheet, any Excel or CSV) in the browser only (js/gradeImport.js):
+   the file never leaves the page, and only scores under roster names are saved, as typed columns.
    Writes only its own documents: gb/setup, gb/items, gb/s_<id> (all private, under teacher/{uid}/).
    Nothing here is student-visible, and nothing goes on the board.
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=6";
-import { shortNames } from "./vaultCore.js?v=77";
-import { buildProgress, BAND_WORD } from "./progress.js?v=4";
+import * as G from "./gradeCore.js?v=10";
+import { shortNames } from "./vaultCore.js?v=79";
+import { buildProgress, BAND_WORD } from "./progress.js?v=6";
 import { lineChart } from "./charts.js?v=1";
-import { STANDARDS } from "../data/standards.js?v=60";
+import { STANDARDS } from "../data/standards.js?v=68";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
+import * as GI from "./gradeImport.js?v=1";
+import { icon } from "./icons.js";
+import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";   // Dec 16: the same Sort as Assignments, one choice for both pages
+import * as O from "./classOrder.js?v=1";   // Dec 16: the class order from the PowerSchool file
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const short = (t, n = 26) => (t && t.length > n ? t.slice(0, n - 1).trim() + "…" : t || "");
 const fmtDay = (d) => { const t = new Date(d + "T12:00:00"); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+// Dec 16 (Eddie: the order he picks on Assignments should be the order here too): one saved Sort for both pages
+const sortPick = (v) => { try { if (v === undefined) return okSort(localStorage.getItem("anchorboard-asg-rsort")); localStorage.setItem("anchorboard-asg-rsort", v); } catch (e) { return "roster"; } return v; };
 const remember = (k, v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-grades-" + k); localStorage.setItem("anchorboard-grades-" + k, v); } catch (e) { return null; } return null; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const ord = (n) => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
@@ -26,14 +34,14 @@ const TERMS = SCHOOL_YEAR.nineWeeks;
 
 export async function mountGrades() {
     const demo = new URLSearchParams(location.search).has("demo");
-    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=60");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
     const PER = demo ? [["1st", "8th"], ["2nd", "8th"], ["5th", "7th"], ["6th", "8th-acc"]] : (await import("../data/weeks.js?v=64")).PERIODS;
     const CLS = Object.fromEntries(PER);
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
 
-    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], term: +remember("term") || G.termOf(G.isoDay(), TERMS) || 1, view: "table", item: "", focus: "" };
+    const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], term: +remember("term") || G.termOf(G.isoDay(), TERMS) || 1, view: "table", item: "", focus: "", rs: sortPick() };
     if (!CLS[S.period]) S.period = PER[0][0];
-    const D = { rosters: null, setupRaw: null, items: null, skip: [], hand: new Map(), asgIndex: [], asg: new Map(), dataIndex: null, imports: new Map() };
+    const D = { rosters: null, order: undefined, setupRaw: null, items: null, skip: [], hand: new Map(), asgIndex: [], asg: new Map(), dataIndex: null, imports: new Map() };
 
     // ---------- controls ----------
     // a click that lands while the page is still loading only sets the view; the first draw after loading shows it
@@ -45,13 +53,14 @@ export async function mountGrades() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=1"); await seedDemo(store); }
+    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=2"); await seedDemo(store); }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading ----------
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => { D.rosters = {}; soon(); });
+    store.watch("rosters/order", (s) => { if (s.pending) return; D.order = (s.exists && s.data) || null; soon(); }, () => { D.order = null; soon(); });
     store.watch("gb/setup", (s) => { if (s.pending) return; D.setupRaw = (s.exists && s.data) || {}; soon(); }, () => { D.setupRaw = {}; soon(); });
     store.watch("gb/items", (s) => {
         if (s.pending) return; D.items = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); D.skip = (s.exists && s.data && s.data.skip) || [];
@@ -87,10 +96,23 @@ export async function mountGrades() {
     // ---------- the model for the period on screen ----------
     const setup = () => G.cleanSetup(D.setupRaw);
     const rosterOf = (p) => shortNames(((D.rosters || {})[p] || []).filter(Boolean));
+    /* Dec 16: students on screen in the order picked under Sort. Only the screen changes: the roster and every score stay put.
+       Dec 17 (Eddie: "the exact order that is on the roster page ... even after I edit it"): "Roster order" is the Rosters
+       page's order, the current one. The PowerSchool file's order (rosters/order, js/classOrder.js) is its own choice,
+       "PowerSchool order", listed only for a period that has one saved. */
+    const savedOrder = (p) => ((D.order && D.order.per) || {})[p] || null;
+    const rankFor = (roster) => O.rankOf(roster, sortNow(S.rs, O.hasOrder(D.order, S.period)) === "file" ? savedOrder(S.period) : null);
+    function sortBox() {
+        const l = el("label", "gbSortBy"), sel = el("select"); l.append(el("span", null, "Sort"), sel); l.title = "Order of the students";
+        const has = O.hasOrder(D.order, S.period), now = sortNow(S.rs, has);
+        sortsFor(has).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; o.selected = now === v; sel.append(o); });
+        sel.onchange = () => { S.rs = okSort(sel.value); sortPick(S.rs); draw(); };
+        return l;
+    }
     const ctx = () => ({ asg: new Map([...D.asg].filter(([, v]) => v)), imports: new Map([...D.imports].filter(([, v]) => v)), hand: D.hand });
     const catOf = (st, id) => st.cats.find((c) => c.id === id) || st.cats[0];
     const bandOf = (v, st) => { if (v == null) return ""; const L = G.letter(v, st.scale), i = st.scale.findIndex((x) => x[0] === L); return i <= 1 ? "ok" : i < st.scale.length - 1 ? "mid" : "no"; };
-    const ready = () => D.rosters && D.setupRaw && D.items && D.dataIndex && ![...D.asg.values()].some((x) => x === null);
+    const ready = () => D.rosters && D.order !== undefined && D.setupRaw && D.items && D.dataIndex && ![...D.asg.values()].some((x) => x === null);
     booted = true;
 
     function draw() {
@@ -134,7 +156,7 @@ export async function mountGrades() {
                 const c = el("div", "gbStartC"); c.append(el("span", "gbStartN", n), el("b", null, h), el("small", null, t)); how.append(c);
             });
             const who = el("section", "gbWho"); who.append(el("h3", null, S.period + " period · " + roster.length + (roster.length === 1 ? " student" : " students")));
-            const chips = el("div", "gbWhoL"); roster.forEach((nm) => chips.append(el("span", null, nm))); who.append(chips);
+            const chips = el("div", "gbWhoL"); O.orderOf(roster, savedOrder(S.period)).forEach((i) => chips.append(el("span", null, roster[i]))); who.append(chips);
             out.append(how, who);
             return;
         }
@@ -151,7 +173,7 @@ export async function mountGrades() {
         if (nCand) out.append(note(nCand + (nCand === 1 ? " new score set" : " new score sets") + " for " + S.period + " period " + (nCand === 1 ? "is" : "are") + " ready to bring in. ", "Add scores", () => { S.view = "add"; draw(); }));
         const bar = el("div", "gbBar2");
         bar.append(el("p", "gbHint", "Big number: the grade. Small: how much was done. Tap a name for the student, a column or score to enter or fix."));
-        const acts = el("div", "gbRow"); acts.append(btn("btn go", "New grade", () => newHand()), btn("btn ghost", "Export CSV", () => {
+        const acts = el("div", "gbRow"); acts.append(sortBox(), btn("btn go", "New grade", () => newHand()), btn("btn ghost", "Export CSV", () => {
             const blob = new Blob([G.tableCsv(T, st)], { type: "text/csv" }), a = el("a"); a.href = URL.createObjectURL(blob); a.download = "grades-" + S.period + "-period-" + ord(S.term) + "-nine-weeks-" + G.isoDay() + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         }));
         bar.append(acts); out.append(bar);
@@ -162,11 +184,13 @@ export async function mountGrades() {
             const th = el("th"), b = btn("gbCol" + (c.item.off ? " off" : ""), null, () => openItem(c.item.id));
             const cat = catOf(st, c.item.cat);
             b.append(el("b", "gbColT", c.item.title), el("small", null, cat.name + " · " + fmtDay(c.item.date)), el("small", null, (c.item.off ? "Not counted" : c.item.xc ? "Extra credit, up to +" + c.item.pts : "Out of " + c.item.pts) + " · avg " + G.pct(c.avg)));
+            const sc = G.scaleOf(c.item, S.period); if (sc) b.append(el("small", "gbScl", "Scaled: " + G.pct(sc.top) + " = 100%"));
             b.title = c.item.title + " (" + srcWord(c.item) + ")"; th.append(b); hr.append(th);
         });
         const thead = el("thead"); thead.append(hr); t.append(thead);
         const tb = el("tbody");
-        T.rows.forEach((r) => {
+        const rk = rankFor(roster);
+        sortRows(T.rows, S.rs, (r) => r.s, (r) => r.grade.v, (r) => rk(r.i)).forEach((r) => {
             const tr = el("tr"), nm = el("td", "gbNm"), nb = btn("gbName", r.s, () => openKid(r.i)); nm.append(nb);
             const tg = el("td", "gbTerm"); tg.dataset.v = bandOf(r.grade.v, st);
             tg.append(el("b", null, r.grade.v == null ? "–" : G.pct(r.grade.v)), el("small", null, r.grade.letter || (r.grade.missing ? r.grade.missing + " missing" : "no grade yet")));
@@ -187,10 +211,12 @@ export async function mountGrades() {
         else if (c.x === "ex") { b.append(el("b", null, "EX"), el("small", null, "excused")); label.push("excused"); }
         else if (c.f == null) { b.append(el("b", "gbMiss", "M"), el("small", null, "missing")); label.push("missing"); }
         else {
-            b.append(el("b", null, c.before != null ? G.pct(c.before) + " → " + G.pct(c.f) : G.pct(c.f)));
-            const sm = c.edited ? "typed in" : c.c != null ? G.pct(c.c) + " done" : item.src.k === "hand" ? round2(c.f * item.pts) + "/" + item.pts : "";
-            if (sm) b.append(el("small", null, sm));
-            label.push(G.pct(c.f) + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
+            const scaled = c.raw != null;   // Dec 15: the big number is the scaled score; the raw one stays in the small line
+            b.append(el("b", null, scaled ? G.pct(c.f) : c.before != null ? G.pct(c.before) + " → " + G.pct(c.f) : G.pct(c.f)));
+            const sm = scaled ? "was " + (c.before != null ? G.pct(c.before) + " → " : "") + G.pct(c.raw) : c.edited ? "typed in" : c.c != null ? G.pct(c.c) + " done" : item.src.k === "hand" ? round2(c.f * item.pts) + "/" + item.pts : "";
+            const bx = !c.edited && c.bx > 0 ? c.bx : 0;   // Dec 11: bonus points in this grade, so a 100% shows where it came from
+            if (sm || bx) b.append(el("small", null, (bx ? "+" + bx + " bonus" + (sm ? " · " : "") : "") + sm));
+            label.push(G.pct(c.f) + (scaled ? " scaled, raw score " + G.pct(c.raw) : "") + (bx ? " with " + bx + " bonus points" : "") + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
         }
         if (c && c.n) b.title = c.n;
         b.setAttribute("aria-label", item.title + ": " + label.join(", "));
@@ -205,6 +231,7 @@ export async function mountGrades() {
             G.weighted(st) ? "Weighted: each category is points earned over points possible, then the categories are averaged with your weights (" + st.cats.map((c) => c.name + " " + c.w + "%").join(", ") + "). A category with nothing graded yet shares its weight out to the others." : "Total points: every counted score's points added up, over every counted score's possible points. Set category weights on Setup to switch to a weighted average.",
             "Grade and complete stay apart. Grade is points earned. Complete is how much the student tried (Assignments only). Misses, tries and time never lower a grade.",
             "Test corrections show as before → after (70% → 85%). The after score is the one that counts.",
+            "Scaled columns: the top first-try score in that period becomes 100%, and every score (after corrections) is multiplied by the same number, never above 100%. The raw score shows under it. Turn it off on the column to go back.",
             "Blank means not turned in or not entered yet, and is left out. Missing " + (st.missing === "zero" ? "counts as 0 until a score arrives; the score then replaces it." : "is shown but left out of the grade.") + " Excused is always left out.",
             "A score typed here for a column from Assignments or Class Data replaces that one student's score there, and the cell says \"typed in\".",
             "Students are your roster lines (first name and last initial). This page is yours only; nothing here goes on the board or to students.",
@@ -219,6 +246,33 @@ export async function mountGrades() {
         const it = G.makeItem({ title: "New grade", date: G.isoDay(), cat: st.cats.some((c) => c.id === "hw") ? "hw" : st.cats[0].id, pts: 10, periods: [S.period], src: { k: "hand" } }, id);
         if (G.termOf(it.date, TERMS) !== S.term) { const t = TERMS.find((x) => x.n === S.term); if (t) it.date = t.end < it.date ? t.end : t.start; }
         D.items.push(it); D.hand.set(id, { sc: {} }); watchItem(it); saveItems(); openItem(id); setTimeout(() => { const f = $("gbTitle"); if (f) { f.focus(); f.select(); } }, 30);
+    }
+    /* Dec 15: scale this column to the top score, one period at a time (rules in G.scaleOf / G.topScore). */
+    function scaleCard(it, roster) {
+        const box = el("section", "gbCard gbScale"), per = S.period, on = G.scaleOf(it, per), now = G.topScore(it, per, roster, ctx());
+        box.append(el("h3", null, "Scale to the top score · " + per + " period"));
+        const set = (top) => { it.scl = Object.assign({}, it.scl || {}); if (top) it.scl[per] = { top: Math.round(top * 10000) / 10000, at: Date.now() }; else delete it.scl[per]; if (!Object.keys(it.scl).length) delete it.scl; saveItems(); draw(); };
+        const row = el("div", "gbRow");
+        if (it.xc) { box.append(el("p", "gbHint", "Extra credit is never scaled.")); return box; }
+        if (on) {
+            box.append(el("p", null, "On. " + G.pct(on.top) + " counts as 100%, so every score is multiplied by " + G.scaleBy(on.top) + " (never above 100%). Raw scores are kept and shown under each one."));
+            if (now && Math.abs(now.top - on.top) > 0.00005 && now.top < 1)
+                box.append(el("p", "gbNote", "The top first-try score in " + per + " period is now " + G.pct(now.top) + " (" + roster[now.i] + "). Scaling still uses " + G.pct(on.top) + " until you update it."));
+            if (now && now.top >= 1) box.append(el("p", "gbNote", roster[now.i] + " now has 100%, so scaling does nothing new. Undo it if you like."));
+            if (now && now.top < 1 && Math.abs(now.top - on.top) > 0.00005) row.append(btn("btn go", "Update to " + G.pct(now.top), () => set(now.top)));
+            row.append(btn("btn ghost", "Undo scaling", () => set(null)));
+        } else if (!now) {
+            box.append(el("p", "gbHint", "No scores in " + per + " period yet."));
+        } else if (now.top >= 1) {
+            box.append(el("p", "gbHint", "The top first-try score in " + per + " period is already 100% (" + roster[now.i] + "), so there is nothing to scale."));
+        } else if (now.top <= 0) {
+            box.append(el("p", "gbHint", "Every score in " + per + " period is 0, so there is nothing to scale."));
+        } else {
+            box.append(el("p", null, "The top first-try score in " + per + " period is " + G.pct(now.top) + " (" + roster[now.i] + "). Scaling makes that 100% and multiplies every score by " + G.scaleBy(now.top) + ", never above 100%."),
+                el("p", "gbHint", "Only this period changes. Raw scores stay saved, and Undo puts them back. Test corrections count first, then the scale. Missing stays 0."));
+            row.append(btn("btn go", "Scale " + per + " period", () => set(now.top)));
+        }
+        box.append(row); return box;
     }
     function itemView(out, st, it, roster) {
         const back = btn("btn ghost gbBack", "← Grade table", () => { S.view = "table"; draw(); }); out.append(back);
@@ -248,20 +302,23 @@ export async function mountGrades() {
             D.items = D.items.filter((x) => x.id !== it.id); saveItems(); if (it.src.k === "hand") store.save("gb/s_" + it.id, { sc: {}, removed: true, at: Date.now() }); S.view = "table"; draw();
         }));
         card.append(opts); out.append(card);
+        if ((it.periods || []).includes(S.period)) out.append(scaleCard(it, roster));
 
         // ---------- scores ----------
         const list = el("section", "gbCard gbScores"), lh = el("div", "gbListHead");
-        lh.append(el("h3", null, S.period + " period scores"), el("p", "gbHint", "Type points and press Enter to go down. Type m for missing, x for excused. 8/10 or 85% work too. Saves as you go."));
+        lh.append(el("div", "gbListTop"), el("p", "gbHint", "Type points and press Enter to go down. Type m for missing, x for excused. 8/10 or 85% work too. Saves as you go."));
+        lh.firstChild.append(el("h3", null, S.period + " period scores"), sortBox());
         list.append(lh);
         if (!(it.periods || []).includes(S.period)) { list.append(el("p", "pgWarn", "This column is not given to " + S.period + " period." + (it.src.k === "hand" ? " Tick " + S.period + " under Periods above to add it." : ""))); out.append(list); return; }
         const cells = G.cellsFor(it, S.period, roster, ctx());
-        const linked = G.cellsFor(Object.assign({}, it, { id: "\u0000" }), S.period, roster, ctx());   // what the source says, before anything typed here
+        const linked = G.cellsFor(Object.assign({}, it, { id: "\u0000", scl: null }), S.period, roster, ctx());   // what the source says, before anything typed here
         const hand = D.hand.get(it.id) || { sc: {} }; if (!hand.sc) hand.sc = {}; D.hand.set(it.id, hand);
         const inputs = [];
-        roster.forEach((s, i) => {
+        const rk = rankFor(roster), shownOrder = sortRows(roster.map((s, i) => ({ s, i })), S.rs, (x) => x.s, (x) => { const c = cells.get(x.i); return c && c.f != null ? c.f : null; }, (x) => rk(x.i));
+        shownOrder.forEach(({ s, i }) => {
             const k = G.keyOf(S.period, s), row = el("div", "gbEntry"), c = cells.get(i), l = linked.get(i);
             const nm = el("div", "gbENm"); nm.append(el("b", null, s));
-            if (l && l.f != null) nm.append(el("small", null, (it.src.k === "asg" ? "Assignment: " : "Class Data: ") + (l.before != null ? G.pct(l.before) + " → " : "") + G.pct(l.f) + (l.c != null ? " · " + G.pct(l.c) + " done" : "")));
+            if (l && l.f != null) nm.append(el("small", null, (it.src.k === "asg" ? "Assignment: " : "Class Data: ") + (l.before != null ? G.pct(l.before) + " → " : "") + G.pct(l.f) + (l.bx > 0 ? " · +" + l.bx + " bonus" : "") + (l.c != null ? " · " + G.pct(l.c) + " done" : "")));
             else if (it.src.k !== "hand") nm.append(el("small", null, it.src.k === "asg" ? "Not started" : "No score in the set"));
             const box = el("input", "gbIn"); box.inputMode = "decimal"; box.autocomplete = "off"; box.dataset.k = s; box.setAttribute("aria-label", "Points for " + s + " out of " + it.pts);
             const h = hand.sc[k] || {}; box.value = h.p != null ? h.p : ""; box.placeholder = l && l.f != null ? String(round2(l.f * it.pts)) : "";
@@ -300,6 +357,7 @@ export async function mountGrades() {
         const hand = el("section", "gbCard gbAddHand"); hand.append(el("div", null), btn("btn go", "New grade by hand", () => newHand()));
         hand.firstChild.append(el("b", null, "Paper quiz, homework check, anything else"), el("small", null, "A column you type scores into, for " + S.period + " period (add other periods inside)."));
         out.append(hand);
+        importCard(out, st);
         if (!cands.length) { out.append(el("p", "pgWarn", "Nothing new from Assignments or Class Data. When you assign something or import a set, it shows here.")); return; }
         const mine = cands.filter((c) => c.periods.includes(S.period)), other = cands.filter((c) => !c.periods.includes(S.period));
         // Dec 6 UX audit: two assignments with one title (one per period) read as a duplicate. Name the periods on the title.
@@ -322,6 +380,145 @@ export async function mountGrades() {
         };
         group("For " + S.period + " period", mine); group("Other periods", other);
         if (D.skip.length) out.append(note(D.skip.length + " skipped. ", "Show them again", () => { D.skip = []; saveItems(); draw(); }));
+    }
+
+    /* ---------- bring grades in from a gradebook file (PowerSchool or any other) ---------- */
+    // IMP = { file, sheets, sheet, read (GI.readGradeFile result), picks: { period: { fileIndex: rosterIndex } }, ch: [{ use, cat, pts, touched }] } | null
+    let IMP = null, impDone = "";
+    async function loadGradeFile(f) {
+        impDone = ""; IMP = { file: f.name, sheets: null, sheet: 0, read: null, picks: {}, ch: null, error: "" };
+        try {
+            if (/\.xls$/i.test(f.name)) IMP.error = "This is an old Excel file (.xls). Save it as .xlsx or CSV and load that.";
+            else if (/\.xlsx$/i.test(f.name)) {
+                const { readXlsx } = await import("./xlsxRead.js?v=57");
+                const sheets = (await readXlsx(f)).filter((x) => x.rows.length);
+                if (!sheets.length) IMP.error = "That file has no filled-in sheets.";
+                else { IMP.sheets = sheets; IMP.sheet = sheets.reduce((b, x, i) => (x.rows.length > sheets[b].rows.length ? i : b), 0); }
+            } else {
+                const { parseTable } = await import("./classData.js?v=59");
+                IMP.sheets = [{ name: f.name, rows: parseTable(await f.text()) }];
+            }
+        } catch (e) { IMP.error = "I could not read that file. Save it as CSV and try again."; }
+        if (IMP.sheets) readSheet();
+        draw();
+    }
+    function readSheet() {
+        IMP.read = GI.readGradeFile(IMP.sheets[IMP.sheet].rows); IMP.ch = null;
+        if (!IMP.read.ok) IMP.error = IMP.read.why; else IMP.error = "";
+    }
+    function importPlan(st, roster) {
+        const R = IMP.read, picks = IMP.picks[S.period] = IMP.picks[S.period] || {};
+        const m = GI.matchStudents(R.students, roster, picks), plan = GI.planImport(R, m.map, roster, S.period, D.items, D.hand);
+        if (!IMP.ch || IMP.ch.per !== S.period) {
+            const old = IMP.ch || [];
+            IMP.ch = plan.map((l, k) => ({ cat: (l.item && l.item.cat) || (old[k] && old[k].cat) || G.guessCat({ title: l.col.title }, st), pts: (l.item && l.item.pts) || (old[k] && old[k].pts) || l.col.pts }));
+            IMP.ch.per = S.period;
+        }
+        return { m, plan, picks };
+    }
+    // ticked unless the teacher changed it: new and changed grades yes; already the same, or a name already used by Assignments / Class Data, no
+    const useOf = (l, c) => l.status !== "same" && (c.use != null ? c.use : !l.linked);
+    function importCard(out, st) {
+        const card = el("section", "gbCard gbImp"), top = el("div", "gbImpTop"), ic = el("span", "gbImpIco"); ic.innerHTML = icon("upload");
+        const tt = el("div", "gbImpT"); top.append(ic, tt); card.append(top);
+        const pick = el("label", "btn " + (IMP ? "ghost" : "go") + " gbImpLoad"), inp = el("input"); inp.type = "file"; inp.hidden = true;
+        inp.accept = ".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        inp.onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadGradeFile(f); };
+        pick.append(document.createTextNode(IMP ? "Load another file" : "Load a file"), inp);
+        if (!IMP) {
+            tt.append(el("b", null, "From PowerSchool or another gradebook"), el("small", null, "An Excel or CSV file with one row per student. In PowerSchool: Reports, then Scoresheet Report, saved as Excel."));
+            top.append(pick); if (impDone) { const d = el("p", "gbImpOk gbImpDone", impDone + " "); d.append(btn("gbLink", "Open the gradebook", () => { impDone = ""; S.view = "table"; draw(); })); card.append(d); } out.append(card); return;
+        }
+        const R = IMP.read, ok = R && R.ok;
+        tt.append(el("b", null, "From PowerSchool or another gradebook"), el("small", null, IMP.file + (ok ? " · " + (R.layout === "ps-one" ? "one assignment" : R.cols.length + (R.cols.length === 1 ? " grade" : " grades")) + ", " + R.students.length + " students" : "")));
+        const acts = el("div", "gbRow"); acts.append(pick, btn("btn ghost", "Cancel", () => { IMP = null; draw(); })); top.append(acts);
+        if (IMP.sheets && IMP.sheets.length > 1) {
+            const f = el("label", "gbField gbImpSheet"); f.append(el("span", null, "Sheet"));
+            const sel = el("select"); IMP.sheets.forEach((x, i) => { const o = el("option", null, x.name + " (" + x.rows.length + " rows)"); o.value = i; sel.append(o); }); sel.value = IMP.sheet;
+            sel.onchange = () => { IMP.sheet = +sel.value; IMP.picks = {}; readSheet(); draw(); }; f.append(sel); card.append(f);
+        }
+        if (!ok) { card.append(el("p", "gbNote", IMP.error || "I could not read that file.")); out.append(card); return; }
+        const roster = rosterOf(S.period);
+        if (!roster.length) { card.append(el("p", "gbNote", "There is no roster for " + S.period + " period yet. Add it on the Rosters page, then load the file again.")); out.append(card); return; }
+        const { m, plan, picks } = importPlan(st, roster);
+
+        // step 1: names
+        const s1 = el("div", "gbImpStep"), h1 = el("h4"); h1.append(el("i", null, "1"), document.createTextNode("Names")); s1.append(h1);
+        const matched = m.map.filter((r) => r >= 0).length, left = Object.values(picks).filter((v) => +v === -1).length;
+        const okp = el("p", "gbImpOk"); okp.innerHTML = icon("checkCircle"); okp.append(document.createTextNode(matched + " of " + R.students.length + " names match your " + S.period + " period roster." + (left ? " " + left + " left out." : "")));
+        s1.append(okp);
+        m.misses.forEach((k) => {
+            const row = el("div", "gbImpFix"), ii = el("span", "gbImpI"); ii.innerHTML = icon("alertTriangle");
+            row.append(ii, el("span", "gbImpWho", "“" + R.students[k].name + "” isn't on your " + S.period + " period roster."));
+            const sel = el("select", "gbSel"); sel.setAttribute("aria-label", "Roster student for " + R.students[k].name);
+            const taken = new Set(m.map.filter((r) => r >= 0));   // a roster line another name already fills is not offered twice
+            [["", "Pick the student"], ...roster.map((r, i) => [String(i), r + (taken.has(i) ? " (already matched)" : "")]), ["-1", "Not in this class (leave out)"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; if (v !== "" && +v >= 0 && taken.has(+v)) o.disabled = true; sel.append(o); });
+            sel.onchange = () => { if (sel.value !== "") picks[k] = +sel.value; draw(); };
+            row.append(sel); s1.append(row);
+        });
+        if (m.misses.length) s1.append(el("p", "gbHint", "Scores for a name you haven't picked are not brought in."));
+        s1.append(orderRow(O.fileOrder(m.map, roster), roster));
+        card.append(s1);
+
+        // step 2: grades
+        const s2 = el("div", "gbImpStep"), h2 = el("h4"); h2.append(el("i", null, "2"), document.createTextNode("Grades to bring in")); s2.append(h2);
+        plan.forEach((l, k) => {
+            const c = IMP.ch[k], row = el("div", "gbImpRow"), cb = el("input"); cb.type = "checkbox"; cb.checked = useOf(l, c); cb.disabled = l.status === "same";
+            cb.setAttribute("aria-label", "Bring in " + l.col.title); cb.onchange = () => { c.use = cb.checked; draw(); };
+            const info = el("div", "gbImpInfo"), t = G.termOf(l.col.date || G.isoDay(), TERMS);
+            const when = l.col.date ? fmtDay(l.col.date) + (t && t !== S.term ? " (" + ord(t) + " nine weeks)" : "") : "No date in the file, so today";
+            const meta = el("small"); meta.append(document.createTextNode(when + " · out of "));
+            const pts = el("input", "gbImpPts"); pts.type = "number"; pts.min = "0.5"; pts.step = "any"; pts.value = c.pts; pts.setAttribute("aria-label", "Points possible for " + l.col.title);
+            pts.onchange = () => { const v = +pts.value; if (v > 0) c.pts = v; else pts.value = c.pts; };
+            meta.append(pts); if (l.col.ptsFrom === "guess" && !l.item) meta.append(el("em", null, " best guess from the top score"));
+            info.append(el("b", null, l.col.title), meta);
+            const cat = el("select", "gbSel"); cat.setAttribute("aria-label", "Category for " + l.col.title);
+            st.cats.forEach((x) => { const o = el("option", null, x.name); o.value = x.id; cat.append(o); }); cat.value = c.cat; cat.onchange = () => { c.cat = cat.value; };
+            const word = l.status === "same" ? "Already the same" : l.status === "new" ? (l.linked ? "Also in " + (l.linked.src.k === "asg" ? "Assignments" : "Class Data") : "New")
+                : l.change ? (l.change + l.add) + (l.change + l.add === 1 ? " score changes" : " scores change") : l.add + (l.add === 1 ? " new score" : " new scores");
+            const tag = el("span", "gbImpTag " + (l.status === "new" && l.linked ? "link" : l.status), word);
+            if (l.linked) tag.title = "A column with this name already comes from " + (l.linked.src.k === "asg" ? "Assignments" : "Class Data") + ". Tick it only if it is a different grade.";
+            row.append(cb, info, cat, tag); s2.append(row);
+        });
+        card.append(s2);
+        const choices = plan.map((l, k) => Object.assign({}, IMP.ch[k], { use: useOf(l, IMP.ch[k]) })), n = choices.filter((c) => c.use).length, ft = el("div", "gbImpFoot");
+        ft.append(el("small", null, "Names and student numbers in the file are never saved. Scores go in under each roster name, and loading the file again updates these columns instead of making copies. A blank in the file never erases a score."));
+        const go = btn("btn go", n ? "Bring in " + n + (n === 1 ? " grade" : " grades") : "Nothing ticked", async () => {
+            go.disabled = true; const res = GI.applyImport(plan, choices, S.period, D.items, D.hand, G.makeItem, newId, G.isoDay());
+            status("Saving…", "wait");
+            try {
+                for (const [id, doc] of res.docs) { dirty.set(id, 0); D.hand.set(id, doc); await store.save("gb/s_" + id, { sc: doc.sc, at: Date.now() }); }
+                D.items = res.items; await saveItems(); D.items.forEach(watchItem);
+                res.docs.forEach((d, id) => dirty.delete(id));
+                const parts = [res.made ? res.made + (res.made === 1 ? " new grade" : " new grades") : "", res.updated ? res.updated + (res.updated === 1 ? " grade updated" : " grades updated") : ""].filter(Boolean);
+                impDone = (parts.join(" and ") || "Nothing changed") + " for " + S.period + " period from " + IMP.file + ".";
+                IMP = null; status(demo ? "Sample data" : "Saved", "ok"); draw();
+            } catch (e) { res.docs.forEach((d, id) => dirty.delete(id)); go.disabled = false; status("Not saved (" + ((e && e.code) || "error") + "). Try again.", "bad"); }
+        });
+        go.disabled = !n; ft.append(go); card.append(ft);
+        out.append(card);
+    }
+
+    /* Dec 16 (Eddie): list the students in the PowerSchool file's order. Saves only roster names, in file order, in
+       rosters/order. The roster itself and every score stay where they are; Grades and Assignments only show that order.
+       Dec 17: that order is the Sort choice "PowerSchool order" (saving it picks it); "Roster order" stays the Rosters page. */
+    function orderRow(names, roster) {
+        const box = el("div", "gbImpOrder"), per = S.period, have = savedOrder(per);
+        const same = have && O.orderOf(roster, have).join() === O.orderOf(roster, names).join();
+        const save = async (list, done) => {
+            status("Saving…", "wait");
+            try { const doc = O.withPeriod(D.order, per, list); D.order = doc; await store.save("rosters/order", doc); if (list) { S.rs = "file"; sortPick(S.rs); } status(demo ? "Sample data" : "Saved", "ok"); impDone = ""; draw(); status(done, "ok"); }
+            catch (e) { status("Not saved (" + ((e && e.code) || "error") + "). Try again.", "bad"); }
+        };
+        if (names.length < 2) return box;
+        if (same) {
+            box.append(el("p", "gbImpOk", "This file's order is saved for " + per + " period. Pick \u201cPowerSchool order\u201d under Sort on Grades or Assignments to list the students that way. \u201cRoster order\u201d is always the order on the Rosters page."));
+            box.append(btn("gbLink", "Remove the saved PowerSchool order", () => save(null, per + " period: PowerSchool order removed")));
+        } else {
+            box.append(el("p", "gbHint", (have ? per + " period has a saved PowerSchool order from an earlier file. This file lists the students differently. " : "") + "\u201cRoster order\u201d is the order on the Rosters page; saving this file's order adds \u201cPowerSchool order\u201d under Sort."));
+            box.append(btn("btn ghost", "Use this file's order for " + per + " period", () => save(names, per + " period now shows in this file's order")));
+        }
+        return box;
     }
 
     /* ---------- setup ---------- */

@@ -25,11 +25,13 @@
    and after a check-in sends a fresh try, or Show Steps, to only the students who didn't get it
    (ci.to and stp.to: who it is for; each student's s doc says whether they are in it).
 ========================================== */
-import * as V from "./vaultCore.js?v=77";
+import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
-import * as PC from "./pushCore.js?v=13";
+import * as PC from "./pushCore.js?v=20";
 import qrcode from "./vendor/qrcode.js?v=1";
+import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
+import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -38,7 +40,13 @@ const clean = (o) => JSON.parse(JSON.stringify(o));
 
 const PAGE = (() => { try { let id = sessionStorage.getItem("focal-notes-host"); if (!id) { id = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("focal-notes-host", id); } return id; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
 const LEFT_OPEN = 24 * 3600 * 1000;   // a room untouched this long is closed the next time the Remote opens
-const HOST_STALE = 20000;
+/* Dec 17 (Gemini audit): games/notes is saved when something changed (dirty), checked every 8 s as before, and otherwise
+   only as a heartbeat every IDLE_BEAT so other Remotes can tell the host is still there (was: every 8 s, changed or not).
+   HOST_STALE grew to match; a Remote that isn't hosting also checks it each tick, so it takes over within HOST_STALE of
+   the host going quiet even when no new copy arrives (before, it waited for one). */
+const IDLE_BEAT = 45000;
+const HOST_STALE = 70000;
+let dirty = false;
 const SCREENS_ON = { notes: 1, bell: 1, blank: 1, fix: 1, slide: 1 };   // where the Live notes panel and the board's check-in ring appear
 
 let A = null;      // lent by the board app: { S, store, rosters, redraw, mode, signedIn, frames, day }
@@ -48,7 +56,8 @@ let note = "", busy = "", open = false, peek = "", panelSig = "", panelAt = 0, s
 let padWatch = null, padFor = "", PAD = null, PADS = {}, endArm = 0;   // padWatch: the board's listeners on the pads it shows (PADS, by student)
 const draft = { q: "", a: "", own: false, src: "", tool: "", al: [], id: "" };   // the check-in about to be sent (Remote only)
 let gOpen = null, cmp = [], stpCache = {}, lnsDone = (() => { try { return +sessionStorage.getItem("focal-notes-lns") || 0; } catch (e) { return 0; } })();
-const choice = { names: "roster", tell: "close", work: true };
+const choice = { names: "roster", tell: "close", work: true, fs: true };
+try { if (localStorage.getItem("anchorboard-notes-fs") === "0") choice.fs = false; } catch (e) { /* private window */ }   // Dec 15: remembered on this device
 
 export function mountNotes(api) { A = api; }
 /** Redraw the Remote panel and the board's check-in layer in place (the whiteboard itself is not rebuilt, so ink is never interrupted). */
@@ -99,10 +108,10 @@ function stopPlayers() { if (unsubP) { unsubP(); unsubP = null; } watchingCode =
 function saveSoon(now) {
     if (!hosting || !H) return;
     clearTimeout(saveTimer);
-    const go = () => { H.hb = Date.now(); lastSave = Date.now(); A.store().save("games/notes", clean(Object.assign({}, H, { codes: CODES }))).catch((e) => { note = "Could not save live notes (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
+    const go = () => { H.hb = Date.now(); lastSave = Date.now(); dirty = false; A.store().save("games/notes", clean(Object.assign({}, H, { codes: CODES }))).catch((e) => { dirty = true; note = "Could not save live notes (" + ((e && e.code) || "connection") + ")."; panelSig = ""; }); };
     if (now) go(); else saveTimer = setTimeout(go, Math.max(0, 1000 - (Date.now() - lastSave)));
 }
-function changed(now) { rev++; saveSoon(now); redraw(); }
+function changed(now) { rev++; dirty = true; saveSoon(now); redraw(); }
 
 /* ---------- what the board is showing, for the students' screens ---------- */
 /** The notes card (or bellringer problem) on the board right now, as plain text. */
@@ -215,7 +224,7 @@ function followBoard() {
     if (sig === nowSig) return;
     nowSig = sig; clearTimeout(nowTimer);
     nowTimer = setTimeout(() => {
-        if (!running()) return; H.now = nowOf(c);
+        if (!running()) return; H.now = nowOf(c); dirty = true;
         /* Dec 7: a problem Send on Next is about to send goes out with its check-in in one write. Sent alone first, students saw the notes card, then the check-in popped over it a second later. */
         if (autoTimer && autoFor && c && autoFor === lessonKey() + "|" + c.src) { nowHeld = true; return; }
         // Back on a fill-in card: students who already typed in it get their boxes back.
@@ -279,6 +288,8 @@ function handle(id, d, sends) {
         if (ni >= 0) H.taken = (H.taken || []).concat([ni]);
         sends.add("room");
     }
+    // Dec 15: times this student left full screen (js/fullGate.js). The Remote's panel only.
+    if (typeof d.fs === "string" && d.fs !== p.fs && FSC.parse(d.fs)) { p.fs = d.fs; panelSig = ""; }
     if (H.lad && H.lad.open && !H.lad.res[id]) { ladJoin(id); sends.add("room"); }
     const ci = H.ci;
     // An answer to the open check-in. A newer answer replaces an older one while it is open.
@@ -361,7 +372,7 @@ function roomDoc() {
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
+        fs: H.fs !== false, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
 }
 
 /* ---------- teacher moves ---------- */
@@ -387,7 +398,7 @@ async function openRoom() {
         CODES = Object.assign({}, CODES, { [per]: code });
         const d = A.day(), l = A.lesson();
         H = { v: 1, code, status: "open", per, title: (d && d.notes && d.notes.title) || (d && d.title) || (l && l.cls) || "Today's notes", mode: choice.names, names, taken: [],
-            tell: choice.tell, work: choice.work, players: {}, ci: null, past: [], now: null, show: null, board: "", host: PAGE, hb: Date.now(), at: Date.now() };
+            tell: choice.tell, work: choice.work, fs: choice.fs !== false, players: {}, ci: null, past: [], now: null, show: null, board: "", host: PAGE, hb: Date.now(), at: Date.now() };
         nowSig = ""; const c = boardCard(); H.now = nowOf(c); nowSig = nowSigOf(c);
         await A.store().rooms.save("rooms/" + code, roomDoc());
         hosting = true; loaded = true; await A.store().save("games/notes", clean(Object.assign({}, H, { codes: CODES }))); takeHost();
@@ -456,7 +467,7 @@ let acceptedP = null;
 async function attachAnswers(ci) {
     try {
         acceptedP = acceptedP || import("../data/stdbank/accepted.js?v=1").then((m) => m.default, () => ({}));
-        const [acc, items] = await Promise.all([acceptedP, import("./walkBank.js?v=16").then((m) => m.loadWalkItems())]);
+        const [acc, items] = await Promise.all([acceptedP, import("./walkBank.js?v=17").then((m) => m.loadWalkItems())]);
         const item = items.find((x) => x.id === ci.id); if (!item || !H || H.ci !== ci || ci.vote) return;   // a vote is judged by its choice
         if (String(item.a).trim() !== String(ci.a).trim() && !V.sameAnswer(item.a, ci.a)) return;
         ci.acc = (acc[item.id] || []).slice(0, 40);
@@ -495,7 +506,7 @@ function stepsFor(ci) {
     stpCache[n] = (async () => {
         let item = null, w = null;
         try {
-            const wb = await import("./walkBank.js?v=16");
+            const wb = await import("./walkBank.js?v=17");
             if (ci.id) { const items = await wb.loadWalkItems(); item = items.find((x) => x.id === ci.id) || null; }
             if (item) { w = wb.walkOf(item); if (w && w.ok && A.walkEdits) w = wb.withEdits(w, A.walkEdits(item.id)); }
             if (!(w && w.ok) && ci.a) { const wk = await import("./walk.js?v=15"); w = wk.walkFor({ id: "ln" + n, q: ci.q, a: ci.a, std: item ? item.std : "" }); }
@@ -621,7 +632,8 @@ export function tickNotes() {
     if (!A) return;
     if (isRemote() && open && Date.now() - panelAt > 1000) drawNotesPanel(true);
     if (!H) return;
-    if (hosting && running()) { followBoard(); pickUpRequest(); if (Date.now() - lastSave > 8000) saveSoon(true); }
+    if (hosting && running()) { followBoard(); pickUpRequest(); const since = Date.now() - lastSave; if ((dirty && since > 8000) || since > IDLE_BEAT) saveSoon(true); }
+    else if (isRemote() && running() && !hosting && document.visibilityState !== "hidden" && Date.now() - (+H.hb || 0) > HOST_STALE) takeHost();   // the host went quiet
     const c = document.getElementById("lnClock");
     if (c && H.lad && H.lad.open) { const s = Math.floor((Date.now() - H.lad.t0) / 1000); c.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
     else if (c && H.ci && H.ci.open) { const s = Math.floor((Date.now() - H.ci.t0) / 1000); c.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
@@ -1166,7 +1178,7 @@ let NX = null, nxAsk = false, NS = null, WB = null;
 function nextIx() {
     if (NX || nxAsk) return NX;
     nxAsk = true;
-    Promise.all([import("./walkBank.js?v=16"), import("./nextStep.js?v=1")]).then(async ([wb, ns]) => {
+    Promise.all([import("./walkBank.js?v=17"), import("./nextStep.js?v=2")]).then(async ([wb, ns]) => {
         const items = await wb.loadWalkItems();
         WB = wb; NS = ns; const m = new Map();
         items.forEach((it) => { let w = null; try { w = wb.walkOf(it); } catch (e) { w = null; } if (ns.nextStops(w).length) m.set(it.id, w); });
@@ -1467,6 +1479,10 @@ function setupPanel(p) {
     const nm = el("select"); [["roster", "Tap their name from my class list"], ["typed", "Type their name"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; nm.append(o); }); nm.value = choice.names; nm.onchange = () => { choice.names = nm.value; panelSig = ""; };
     p.append(row("Students", nm));
     if (choice.names === "roster") p.append(el("p", "gpnote", "Names show as first name and last initial (" + A.S.period + " period's list on the Rosters page)."));
+    // Dec 15 (Eddie): full screen for student activities (js/fullGate.js)
+    { const l = el("label", "gpchk"), i = el("input"); i.type = "checkbox"; i.checked = choice.fs !== false;
+      i.onchange = () => { choice.fs = i.checked; try { localStorage.setItem("anchorboard-notes-fs", i.checked ? "1" : "0"); } catch (e) { /* ok */ } };
+      l.append(i, el("span", null, "Students stay in full screen (a Chromebook covers the notes until they tap back in; holding Esc still gets out)")); p.append(l); }
     const go = btn("btn go", busy === "open" ? "Starting…" : "Start live notes for " + A.S.period + " period", openRoom); go.disabled = !!busy; p.append(go);
     if (CODES[A.S.period]) p.append(el("p", "gpnote", A.S.period + " period's class link: " + classLink(CODES[A.S.period])));
 }
@@ -1643,6 +1659,11 @@ function rosterRows(p) {
     const list = roster(); if (!list.length) { p.append(el("p", "gpnote", "No students have joined yet.")); return; }
     const box = el("div", "lnnames"); list.forEach((x) => { const s = btn("lnname", x.nm, () => { if (confirmFree === x.id) { confirmFree = ""; removePlayer(x.id); } else { confirmFree = x.id; panelSig = ""; drawNotesPanel(true); } }); if (confirmFree === x.id) { s.textContent = "Tap to free " + x.nm; s.classList.add("arm"); } box.append(s); });
     p.append(el("p", "gpnote", "Joined (tap a name twice to free it for another device):"), box);
+    // Dec 15: who left full screen, most first (js/fullGate.js). Changes nothing for the student.
+    { const out = list.map((x) => ({ x, f: FSC.parse(x.fs) })).filter((o) => o.f).sort((a, b) => b.f.n - a.f.n || b.f.s - a.f.s);
+      if (out.length) { const w = el("p", "gpnote lnwarn", "Left full screen: " + out.map((o) => o.x.nm + " " + o.f.n + "× (" + FSC.secs(o.f.s) + ")").join(", ")); w.title = "A web page can't lock full screen. This shows who stepped out of it. It changes nothing."; p.append(w); } }
+    // Dec 14: Student view. Opens the first name; the frame has a list to switch to anyone else.
+    { const sv = btn("btn ghost", "👀 Student view: watch a screen", () => openPeek("n", H.code, list[0].id, list)); sv.title = "See exactly what a student sees, live. Read only: nothing is saved."; p.append(sv); }
     if (H.mode === "roster") { const missing = H.names.filter((nm, i) => !(H.taken || []).includes(i)); if (missing.length) p.append(el("p", "gpnote", "Not in yet: " + missing.join(", "))); }
 }
 let confirmFree = "";

@@ -20,8 +20,9 @@ const words = (s) => String(s || "").replace(/[^A-Za-zÀ-ɏ'\- .,#0-9]/g, " ").r
 function parts(name) {
     let s = words(name); if (!s) return null;
     if (s.includes(",")) { const [l, f] = s.split(/,(.*)/s).map((x) => x.trim()); s = (f || "").split(" ")[0] + " " + l; }
-    const w = s.toLowerCase().split(" ").filter(Boolean);
-    return { f: w[0] || "", l: w.length > 1 ? w[w.length - 1].replace(/\.$/, "") : "" };
+    // Dec 10 audit: a suffix ("Jr.", "III") is not a last name; ls keeps every word after the first name (two last names)
+    const w = s.toLowerCase().split(" ").filter(Boolean).map((x) => x.replace(/\.$/, "")).filter((x, j, a) => !(j > 0 && j === a.length - 1 && /^(jr|sr|ii|iii|iv)$/.test(x)));
+    return { f: w[0] || "", l: w.length > 1 ? w[w.length - 1] : "", ls: w.slice(1) };
 }
 /** First name + last initial, the only form a name ever takes outside the roster. */
 export function shortName(name) {
@@ -44,7 +45,10 @@ export function matchRoster(name, roster) {
         const len = Math.min(q.l.length, p.l.length);
         if (len > bestLen) { best = i; bestLen = len; ties = 0; } else if (len === bestLen) ties++;
     });
-    return ties ? -1 : best;   // two equally good roster lines: don't guess
+    if (ties) return -1;   // two equally good roster lines: don't guess
+    // Dec 10 audit: "Maria Garcia Lopez" with Maria G. and Maria L. both on the roster could be either: don't guess
+    if (best >= 0 && p.ls.length > 1 && roster.some((r, i) => { if (i === best) return false; const q = parts(r); return q && q.f === p.f && q.l && p.ls.some((w) => w !== p.l && (w.startsWith(q.l) || q.l.startsWith(w))); })) return -1;
+    return best;
 }
 
 /** A standard code inside a category or column name: "AL 8.5b", "8.5", "Alg I.12". Only codes the class has. */

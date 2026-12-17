@@ -18,6 +18,7 @@ for (const [k, c] of Object.entries(wk.classes)) {
     c.topic = k === "8th" ? "Unit 4: Triangles and Equations" : ""; c.homework = k === "8th" ? "Packet, Mon to Wed" : "";
     c.fam = familyOf(weekCodes(c, { standards: PLAN[k] }), api, STANDARDS);
 }
+wk.classes["8th"].days[0].stds = ["8.11"];   // Dec 15: Monday's picked standard, as js/publish.js posts it
 const DOCS = { "pub/T": { weeks: [{ id: "week4", label: "Week 4", dates: "Nov 9–13", monday: "2026-11-09" }, { id: "week5", label: wk.label, dates: wk.dates, monday: wk.monday }] },
     "pub/T/weeks/week5": wk, "pub/T/cv/week5": { v: {} } };
 
@@ -35,7 +36,7 @@ async function open(vp, cls, date) {
     await pg.route(/fonts\.(googleapis|gstatic)|i\.ytimg/, (r) => r.abort());
     pg.on("pageerror", (e) => errs.push(e.message));
     await pg.goto(BASE + "/class.html?t=T&c=" + cls);
-    await pg.waitForSelector(".cp-strip");
+    await pg.waitForSelector(".cd-feed");
     return { pg, errs };
 }
 try {
@@ -53,13 +54,37 @@ try {
         });
         await check(name + ": the page never scrolls sideways", async () => assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)));
         if (OUT) await pg.screenshot({ path: path.join(OUT, "class-page-" + name + ".png"), fullPage: true });
-        await check(name + ": tapping Monday opens its catch-up steps", async () => {
-            await pg.click(".cp-dbtn[data-i='0']");
-            assert.match(await pg.textContent("#cp-dayview"), /Missed Monday\? Do these in order/);
-            assert.match(await pg.textContent("#cp-dayview"), /Try the bellringer/);
-            assert.equal(await pg.getAttribute(".cp-dbtn[data-i='0']", "aria-selected"), "true");
+        await check(name + ": I was absent on Monday opens its catch-up", async () => {   // Dec 15: the dashboard's absent catch-up
+            await pg.click("text=I was absent on…");
+            await pg.click(".cd-pick .cd-dchip >> nth=0");
+            const t = await pg.textContent(".cd-bundle");
+            assert.match(t, /Missed day · Mon, Nov 16/); assert.match(t, /Get your papers/); assert.match(t, /Bellringer sheet/); assert.match(t, /Practice/);
+            await pg.check(".cd-check input >> nth=0");
+            const saved = await pg.evaluate(() => JSON.parse(localStorage.getItem("anchorboard-class:T:8th")));
+            assert.deepEqual(saved.out, ["week5:0"]); assert.ok(Object.keys(saved.got).length === 1, "picked-up paper kept on the device");
+            await pg.click(".cd-bundle >> text=Practice with step hints");
+            await pg.waitForFunction(() => /Mon, Nov 16 lesson/.test(document.querySelector(".cd-prac .cp-eyebrow").textContent));
+            await pg.waitForSelector(".cd-prac .cd-choice");
+            await pg.click("text=Mark this day caught up");
+            assert.match(await pg.textContent(".cd-missed"), /✓ Mon, Nov 16/);
         });
-        if (OUT && name === "phone") await pg.locator(".cp-week").screenshot({ path: path.join(OUT, "class-page-missed-monday.png") });
+        if (OUT && name === "phone") await pg.locator(".cd-out").screenshot({ path: path.join(OUT, "class-page-missed-monday.png") });
+        await check(name + ": Mark done moves a card to Done", async () => {
+            await pg.click(".cd-item >> nth=0 >> text=Mark done");
+            await pg.click(".cd-seg >> text=Done");
+            assert.equal(await pg.locator(".cd-item").count(), 1);
+            await pg.click(".cd-seg >> text=All");
+        });
+        await check(name + ": practice gives a problem with choices and step hints", async () => {
+            await pg.waitForSelector(".cd-choice");
+            assert.equal(await pg.locator(".cd-choice").count(), 4);
+            await pg.click(".cp-hero button:text-is(\"Practice\")");   // today (Wednesday) has no picked standard: the week's, 8.11 and 8.25
+            await pg.waitForFunction(() => /This week/.test(document.querySelector(".cd-prac .cp-eyebrow").textContent));
+            await pg.click(".cd-prac .cd-seg >> text=8.25");   // a picture standard (js/freshAll.js): 8.25 has only picture templates
+            await pg.waitForSelector(".cd-q svg"); assert.equal(await pg.locator(".cd-choice").count(), 4);
+            await pg.click(".cd-prac >> text=Show step 1 hint");
+            assert.equal(await pg.locator(".cd-hints li").count(), 1);
+        });
         await check(name + ": a paper opens and closes", async () => {
             await pg.click(".cp-paperbtn >> nth=0"); await pg.waitForSelector("#paper:not([hidden]) .cp-sheet");
             await pg.keyboard.press("Escape"); assert.ok(await pg.isHidden("#paper"));

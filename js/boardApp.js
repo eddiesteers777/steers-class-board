@@ -12,30 +12,33 @@ import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 let WEEKS = ALL_WEEKS;
 let store = null; // the signed-in Firestore store, or a this-device-only store for the sub page
 import { trail } from "./signInTrail.js";
-import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST } from "./boardTools.js?v=89";
+import { tickTools, defaultTools, mergeTools, cleanScene, TOOL_LIST, PANEL_LIST, LESSON_PANELS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=100";
 import { FIND_KEYS } from "./findCore.js?v=2";
 import { setPhotoStore } from "./myPhotos.js?v=1";
-import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=59";
+import { setFloatDefault, buildPanel, tickPanels, chip, ordered, panelOn, panelOff, panelToggle, isOn, SCENES, sceneActive, applyScene, openSheet, refreshSheet, sheetOpen, icon as pIcon, labelOf, defaultLook, cleanLook, applyLook, lookPicker, lookSeal, gradOf, themeCols } from "./panels.js?v=74";
 import { cleanStickers, renderStickers } from "./stickers.js?v=1";
-import * as snd from "./sound.js?v=64";
-import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=4";
+import * as snd from "./sound.js?v=65";
+import { mountYt, cleanYt, cleanRecent } from "./ytMusic.js?v=6";
 import { createMathPad } from "./mathPad.js?v=2";
-import { wbIcon } from "./wbIcons.js?v=1";
-import { senseIdle } from "./roomSense.js?v=1";
-import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=45";
+import { newItem, geom } from "./mathTools.js?v=1";
+import { wbIcon } from "./wbIcons.js?v=4";
+import { KINDS as MARK_KINDS, MAX_KEYS as MARK_KEYS, cleanMarks, toggleMark, drawMarks, dropMarks, bindMarking } from "./boardMarks.js?v=1";
+import { senseIdle } from "./roomSense.js?v=2";
+import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=60";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
-import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=67";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=114";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=45";
-import { findItem, preloadFind } from "./findPanel.js?v=16";
+import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=135";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=59";
+import { findItem, preloadFind } from "./findPanel.js?v=18";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
 import { planLink, slideCard } from "./planLink.js?v=3";
 import { cleanBplan, cleanPlan, planTick, mountPlanFold } from "./bellPlan.js?v=6";
-import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=28";
+import { mountAttendance, syncAttendance, markOut } from "./attendanceRemote.js?v=39";
+import { mountCodes, syncCodes } from "./codesRemote.js?v=3";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { cleanChart, cleanPeriod, cleanView, seatCount, drawRoom } from "./seats.js?v=7";
-import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf } from "./slides.js?v=10";
-import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=12";
+import { DAILY as SL_DAILY, INDEX as SL_INDEX, MAX_DAILY as SL_MAX_DAILY, cleanDeck, cleanIndex, showList, revealSteps, indexHas, liveContext, lessonDate, textOf, sanitizeHtml } from "./slides.js?v=10";
+import { renderSlide, fitSlide, imageLoader, thumb, paintBg } from "./slideView.js?v=26";
 import { markSvg, ensureCss } from "./anchorLoader.js?v=3";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
 
@@ -98,7 +101,7 @@ function defaultWeek() {
 }
 const wd = new Date().getDay();
 /* Canvas-first whiteboard: where the lesson card sits (fractions of the paper), its size, and the extra pages per board. */
-function defaultWb() { return { card: { x: 0.06, y: 0.05, w: 1, hide: false }, pg: { k: "", n: 0 }, pages: {}, spot: {} }; }
+function defaultWb() { return { card: { x: 0.06, y: 0.05, w: 1, hide: false }, pg: { k: "", n: 0 }, pages: {}, spot: {}, mk: {} }; }
 /* Spotlight (the Board Builder's full-screen tab, js/spotlight.js): the look's own background, ink on top and panels over it.
    Each lesson keeps a short run of Spotlight screens in wb.spot["<week>_<class>_d<day>"] = { n: the screen showing, s: one saved
    panel layout per screen }. Each screen's drawing is its own ink doc, like a whiteboard page. */
@@ -126,6 +129,7 @@ function cleanWb(o) {
     if (o.pg && typeof o.pg.k === "string") d.pg = { k: o.pg.k.slice(0, 120), n: num(o.pg.n, 0, 11, 0) };
     if (o.pages && typeof o.pages === "object") Object.keys(o.pages).slice(-40).forEach((k) => { const n = Math.floor(+o.pages[k]); if (n > 1) d.pages[k.slice(0, 120)] = Math.min(12, n); });
     d.spot = cleanSpot(o.spot);
+    d.mk = cleanMarks(o.mk);   // board marks on the card's words (js/boardMarks.js)
     return d;
 }
 const S = { week: defaultWeek(), period: "1st", cls: "8th", day: (wd >= 1 && wd <= 5) ? wd - 1 : 0, screen: "today", prob: 0, show: false, note: 0, step: 0, slide: 0, sstep: 0,
@@ -139,6 +143,20 @@ let saveFailedAt = 0;
 // Board and Remote open in the same browser hear each other's changes at once through this channel,
 // without waiting for the server. Firestore still saves every change for reloads and other devices.
 let wantWeek = "", lateWeek = "", autoWeekUntil = 0;   // a ?week= the Remote was opened with, or the saved board week, that has not loaded yet
+let relay = null;   // the live link (js/boardRelay.js): every board/state change goes over it at once (Dec 17)
+const limitOn = () => !!(store && store.saveLimitHit && store.saveLimitHit());
+const LIMIT_STATUS = "Save limit used up for today. The board follows over the backup link.";
+const LIMIT_DOWN = "Save limit used up for today, and the backup link isn't connected. The board won't follow until one comes back.";
+/* Dec 17 (Gemini audit, item 1): the Realtime Database link carries each change to the board at once, and the Firestore
+   save of board/state waits FS_WAIT after the last change (never more than FS_MAX after the first), so a burst of taps
+   is one save instead of ten. Saves go out at once, as before, when the link is down or refused the last change, when
+   a TV is linked with a code (tv.html can't use the link), and when the tab is hidden or closed. */
+const FS_WAIT = 5000, FS_MAX = 15000;
+let relayBad = false;   // the link refused the last change (too big, or the database said no)
+let tvLinked = -1;      // screens linked with a code (teacher/{uid}/tv); -1 until known
+let lastAt = 0;         // the newest change time this tab has stamped
+const relayUp = () => !!(relay && relay.connected && relay.connected() && !relayBad);
+const slowSaves = () => relayUp() && tvLinked === 0;
 let tabs = null, heard = { by: "", at: 0 };   // a failed save stays on screen a few seconds, even when the connection itself is fine
 let mode = "remote", signedIn = false, sig = "", writeState = null;
 /* The Board Builder (studio.html) runs the Remote with a builder rail: stickers can be moved there, panels snap to a
@@ -148,24 +166,56 @@ let tvView = false;   // this page is a linked screen (tv.html): it shows the bo
 let presence = null, shown = { by: "", at: 0 };   // Live status check-ins (js/presence.js): which screens are on, and which change each one shows
 
 function writer(path) {
-    let busy = false, next = null;
-    const w = function (d) {
-        if (tvView) return;   // a linked screen only follows
-        d.by = PAGE; d.at = Date.now();
-        if (path === "board/state") { seen(d); quickSave(d); }   // this tab shows its own change at once
-        if (path === "board/state" && tabs) { try { tabs.postMessage(d); } catch (e) { /* the server copy still gets there */ } }
-        next = d; if (busy) return; busy = true;
+    const state = path === "board/state";
+    let busy = false, next = null, waitT = 0, firstAt = 0;
+    const run = () => {
+        clearTimeout(waitT); waitT = 0; firstAt = 0;
+        if (busy || !next) return;
+        const x = next; next = null; busy = true;
         (async function () {
-            while (next) { const x = next; next = null; try { await store.save(path, x); } catch (e) { saveFailedAt = Date.now(); setStatus("Could not save (" + ((e && e.code) || "connection") + "). The board did not change."); } }
+            try { await store.save(path, x); } catch (e) { saveFailedAt = Date.now(); setStatus("Could not save (" + ((e && e.code) || "connection") + "). The board did not change."); }
             busy = false;
+            if (next) later();   // changes made while that save was out
         })();
     };
+    // board/state waits while the live link carries it; everything else (and board/state without the link) saves at once
+    const later = () => {
+        if (!state || !slowSaves()) { run(); return; }
+        const t = Date.now(); if (!firstAt) firstAt = t;
+        clearTimeout(waitT); waitT = setTimeout(run, Math.max(0, Math.min(FS_WAIT, firstAt + FS_MAX - t)));
+    };
+    const w = function (d) {
+        if (tvView) return;   // a linked screen only follows
+        d.by = PAGE;
+        // board/state: the shared clock (now()), and always newer than anything this tab has shown, so a board whose own
+        // clock runs ahead can never make the Chromebook's next change look old to it (fromRelay drops at <= shown.at)
+        if (state) d.at = lastAt = Math.max(now(), shown.at + 1, lastAt + 1); else d.at = Date.now();
+        if (state) { seen(d); quickSave(d); }   // this tab shows its own change at once
+        if (state && tabs) { try { tabs.postMessage(d); } catch (e) { /* the server copy still gets there */ } }
+        if (state) sendRelay(d);
+        next = d; if (!busy) later();
+    };
     w.busy = () => busy || !!next;
+    w.flush = run;   // save a waiting change now (tab hidden or closing, the link dropped)
     return w;
 }
-function seen(d) { if (!d || !d.by || !d.at) return; shown = { by: d.by, at: +d.at || 0 }; if (presence) presence.saw(shown.by, shown.at); }
+/** Send one board state over the live link. If the link refuses it, save to Firestore now and say so when it matters. */
+function sendRelay(d) {
+    if (!relay) return;
+    relay.send(d).then((ok) => {
+        const was = relayBad; relayBad = !ok;
+        if (!ok && writeState && writeState.flush) writeState.flush();
+        if (!ok && limitOn()) setStatus(LIMIT_DOWN);
+        else if (was !== relayBad) refreshStatus();
+    }, () => {});
+}
+/** Re-draw a connection status that depends on the live link (it came up, dropped, or refused a change). */
+function refreshStatus() { const s = $("status"); if (s && ["Connected", LIMIT_STATUS, LIMIT_DOWN].includes(s.textContent)) setStatus("Connected"); }
+let shownStamp = "";   // the day (stamp) of the board state this tab shows
+function seen(d) { if (!d || !d.by || !d.at) return; shown = { by: d.by, at: +d.at || 0 }; if (d.stamp) shownStamp = d.stamp; if (presence) presence.saw(shown.by, shown.at); }
 function setStatus(t) {
-    const st = (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
+    if (t === "Connected" && limitOn()) t = relayUp() ? LIMIT_STATUS : LIMIT_DOWN;   // never claim the backup link when it isn't there
+    const st = t === LIMIT_STATUS ? "wait" : t === LIMIT_DOWN ? "bad" : (t === "Connected" || t === "This device only") ? "ok" : (t.startsWith("Connecting") || t.startsWith("Syncing") || t.startsWith("Still") ? "wait" : "bad");
     // data-long: a message to read (not just "Connected" or the first "Connecting…"); a phone gives it its own row
     const s = $("status"); if (s) { s.textContent = t; s.dataset.state = st; s.dataset.long = st === "ok" || t.startsWith("Connecting") || t.startsWith("Syncing") ? "" : "1"; }
     // The board view hides the header, so a lost connection shows as a small pill in the corner instead.
@@ -209,7 +259,7 @@ function dayBoard() {
 }
 let quietTimer = 0;
 function quiet() { clearTimeout(quietTimer); quietTimer = setTimeout(() => { if (writeState) writeState(JSON.parse(JSON.stringify(S))); }, 500); } // save typing without redrawing
-let ROSTERS = {};
+let ROSTERS = {}, HUBLINKS = {};
 let SEATS = cleanChart(null), seatsIn = false, seatLast = "";   // seating charts (seats.html), whether they have arrived, and the period last drawn
 let BELLS = null;   // today's bell times from Home (settings/bells), for the Period clock panel
 let BELL_DOC = null, BELL_ID = "regular";   // the whole bell-times doc, and which schedule today runs on
@@ -246,12 +296,19 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
         d.today = id === "regular" ? null : { date, id }; if (d.days) delete d.days[date];
         try { await store.save("settings/bells", d); return true; } catch (e) { return false; }
     } };
-const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },
+const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS,
+    // Dec 15: the Student link panel (js/boardTools.js "hub"): a period's hub.html link from settings/hubLinks
+    // Dec 16: the Class boss panel (js/bossPanel.js), loaded the first time it shows
+    boss: (body, per) => { import("./bossPanel.js?v=2").then((m) => m.mountBoss(body, BOSS_API, per)).catch(() => {}); },
+    hubLink: (p) => (HUBLINKS[p] && /^[A-Za-z0-9_-]{20,48}$/.test(HUBLINKS[p]) ? new URL("hub.html#" + HUBLINKS[p], location.href).href : ""),
+    // This or That (js/totPanel.js): the Remote, signed in, hosts its Chromebook room and reads Card check; a linked screen only shows it
+    store: () => store, tv: () => tvView, host: () => mode === "remote" && !studio && !tvView && signedIn && !!(store && store.rooms), cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },
     // panels (js/panels.js)
     day: () => D(), lesson: () => L(), rich, bells: () => BELLS, guest: () => mode === "sub", panelOk: (k) => panelOk(k), screenOk: (id) => screenOk(id),
     defaultPos: (k) => { const d = DEFAULT_POS[k] || [10, 30]; return { x: d[0], y: d[1], s: 1 }; }, bellSeconds: () => { const l = L(); return (l && l.bellSeconds) || 300; },
-    agendaKey: () => [S.week, S.period, S.day].join("|"), noteKind: () => { if (S.screen !== "notes") return ""; const fr = notesFrames(D()); const f = fr[Math.min(S.note, fr.length - 1)]; return (f && f.kind) || ""; }, freeView, timerGo: () => timerGo("free"), timerReset: () => { S.timers.free = Object.assign(blankTimer(), { dur: S.timers.free.dur || 300 }); push(); },
+    agendaKey: () => [S.week, S.period, S.day].join("|"), noteKind: () => { if (S.screen !== "notes") return ""; const fr = notesFrames(D()); const f = fr[Math.min(S.note, fr.length - 1)]; return (f && f.kind) || ""; }, freeView, timerGo: () => timerGo("free"), timerReset: () => { ivMode(!!S.timers.free.iv); push(); },
     timerSet: (sec) => { S.timers.free = Object.assign(blankTimer(), { dur: sec }); },
+    ivMode: (on) => ivMode(on), ivSet: (p) => ivSet(p), ivTime, ivName, IV_NAMES, IV_PRESETS,
     // the Slide panel (js/panels.js slidePanel): this lesson's slides, drawn to fit the panel
     slideList: () => slList(), slidesReady: () => !slOn || slLoaded(),
     // the Find panel (js/findPanel.js): Show Steps for a bank problem that has a worked example. The board itself only
@@ -260,15 +317,37 @@ const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS, cue: (n
         canSteps: (id) => mode !== "sub" && (!!WALKOK[id] || mode === "remote" || !!studio),
         showSteps: (id) => { S.walk = { id, step: 0 }; S.screen = "steps"; S.show = false; push(); },
         open: (k, from) => { if (!FIND_KEYS.includes(k)) return; const p = findSpot(from); panelOn(S.tools, k); if (p) S.tools.pos[k] = p; push(); } },   // "New panel": the next Find panel, beside the one it came from
+    // the math panels (js/manipPanels.js, Dec 16, Plane explorer Phase 3): one turns into another in its own spot ("Zoom
+    // into the x-axis", "Line explorer ↗", "Back to the plane"). One save each, which carries any change the panel made.
+    mt: { swap: (from, to) => mtSwap(from, to) },
     slideInto: (host, sl) => { host.textContent = ""; const r = renderSlide(sl, { step: revealSteps(sl), fresh: 0, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (host.clientWidth || 640) / 1600 }); r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); } };
-function toolSig() { const t = Object.assign({}, S.tools); delete t.text; t.goal = Object.assign({}, t.goal); delete t.goal.text; const f = S.timers.free; return JSON.stringify([t, S.period, Object.keys(ROSTERS).map((k) => k + ROSTERS[k].length), f.running, f.dur, f.t0, f.elapsed, S.week, S.cls, S.day, !!BELLS, S.tools.on.agenda ? [S.screen, S.screen === "notes" ? S.note : 0] : 0]); }
+function toolSig() { const t = Object.assign({}, S.tools); delete t.text; t.goal = Object.assign({}, t.goal); delete t.goal.text; const f = S.timers.free; return JSON.stringify([t, S.period, Object.keys(ROSTERS).map((k) => k + ROSTERS[k].length), f.running, f.dur, f.t0, f.elapsed, !!f.iv, S.week, S.cls, S.day, !!BELLS, S.tools.on.agenda ? [S.screen, S.screen === "notes" ? S.note : 0] : 0]); }
+/* The Class boss panel (js/bossPanel.js): the boss doc and the HP setting come from the store; sound plays where the
+   board's sound plays; the HP can be changed from the teacher's own signed-in screens (not a linked screen or a sub). */
+const BOSS_API = { store: () => (signedIn ? store : null), plays: () => playsHere(), edit: () => signedIn && !tvView && mode !== "sub", roster: (p) => (ROSTERS[p] || []).length };
 const panelOk = (k) => !(mode === "sub" && (k === "pick" || k === "groups" || (k === "cam" && !studio)));   // a sub never gets the camera (the Board Builder demo does)
 function screenOk(id) { if (!screenOrder().includes(id)) return false; if (id === "notes") return notesFrames(D()).length > 0; if (id === "speed") return isSpeedDay(); return true; }
 /* The free Timer, shared by the Timer screen and the Timer panel. */
 function freeView() {
     const t = S.timers.free, T = t.dur || 300, ms = t.running ? now() - t.t0 : t.elapsed, e = Math.max(0, Math.floor(ms / 1000)), r = Math.max(0, T - e);
+    if (t.iv) return ivView(e, t);
     return { txt: fmt(r), frac: r / T, hot: r > 0 && r <= Math.min(60, T / 4), done: r === 0 && e > 0, running: t.running, elapsed: t.elapsed, dur: T };
 }
+/* Intervals (Dec 9): the same free Timer, counting work then a break, round after round (S.tools.ivt). The ring and the
+   time show the part that is running; the line over it says which part and which round. */
+function ivName(k) { return (IV_NAMES.find((x) => x[0] === k) || IV_NAMES[0])[1]; }
+function ivTime(s) { return s < 60 ? "0:" + ("0" + s).slice(-2) : fmt(s); }
+function ivTotal() { const c = S.tools.ivt; return c.n ? c.n * (c.w + c.r) - c.r : Infinity; }   // the last round ends without a break
+function ivView(e, t) {
+    const c = S.tools.ivt, cyc = c.w + c.r, of = c.n ? " of " + c.n : "", base = { iv: true, running: t.running, elapsed: t.elapsed, dur: -1, hot: false };
+    if (e >= ivTotal()) return Object.assign(base, { txt: "0:00", frac: 0, done: true, phase: "done", line: c.n + (c.n === 1 ? " round" : " rounds") + " done" });
+    const x = e % cyc, n = Math.floor(e / cyc) + 1;
+    if (x < c.w) { const left = c.w - x; return Object.assign(base, { txt: ivTime(left), frac: left / c.w, done: false, hot: t.running && left <= 3, phase: "work", line: "Work \u00b7 Round " + n + of }); }
+    const left = cyc - x; return Object.assign(base, { txt: ivTime(left), frac: left / c.r, done: false, phase: "rest", line: ivName(c.nm) + " \u00b7 Round " + (n + 1) + " next" });
+}
+/* Countdown or Intervals: picking one stops the timer and keeps the other one's settings. */
+function ivMode(on) { const f = S.timers.free; S.timers.free = Object.assign(blankTimer(), { dur: f.dur || 300 }, on ? { iv: true } : {}); }
+function ivSet(p) { S.tools.ivt = Object.assign({}, S.tools.ivt, p); if (!S.timers.free.iv || ["w", "r", "n"].some((k) => k in p)) ivMode(true); }   // renaming the break keeps it running
 function timerGo(kind) {
     const t = S.timers[kind];
     if (t.running) { t.elapsed = now() - t.t0; t.running = false; }
@@ -348,7 +427,7 @@ function slWatch() {
     if (!slWatching || slUnsub) return;   // before sign-in: the device's copy only
     slUnsub = store.watch("slides/" + k, (snap) => { if (snap.pending || SL.key !== k) return; SLraw.lesson = snap.exists ? snap.data : {}; SL.lesson = cleanDeck(snap.exists ? snap.data : null); SL.ver++; slQuickSave(); slChanged(); }, () => { if (SL.key === k) { SL.lesson = cleanDeck(null); SL.ver++; slChanged(); } });
 }
-function slChanged() { if (!synced) return; if (S.screen === "deck") sig = ""; if (S.tools.on.slide) layerSig = ""; if (S.screen === "canvas" && spotPanels()) { push(); return; } render(); }
+function slChanged() { if (!synced) return; if (slEd) { slEdLater = true; return; } if (S.screen === "deck") sig = ""; if (S.tools.on.slide) layerSig = ""; if (S.screen === "canvas" && spotPanels()) { push(); return; } render(); }
 const slLoaded = () => slOn && SL.key === lessonKeyNow() && !!SL.lesson && !!SL.daily;
 const slList = () => (slLoaded() ? showList(SL.daily, SL.lesson) : []);
 /** Whether a lesson has slides to show: its own list once loaded, else the index. */
@@ -424,7 +503,90 @@ function drawDeck(st) {
     const pen = el("button", "deckpen"); pen.type = "button"; pen.setAttribute("aria-pressed", String(slPen)); pen.title = slPen ? "Stop drawing" : "Draw on this slide"; pen.setAttribute("aria-label", pen.title); pen.innerHTML = wbIcon("pen");
     pen.onclick = () => { slPen = !slPen; sig = ""; render(); }; box.appendChild(pen);
     box.appendChild(el("span", "deckcount", (dn.i + 1) + " / " + dn.list.length + (steps ? " \u00b7 " + (at < steps ? "more on Next" : "all shown") : "")));
+    slEditable(box, r, dn.s);
     bindCanvas(); sizeCanvas();
+}
+
+/* ---------- Change a slide's words right on the board (Dec 1, Eddie: "is there a way to make it where I can edit the text
+   on the main slides") ----------
+   Tap the words in a block (Bell Ringer, Agenda, Supplies, Reminders, Learning Target, This Week, a title...) and type.
+   Done (or a tap anywhere else) saves; Cancel or Escape puts the words back. The change is saved into that lesson's own
+   slides (slides/<week>|<class>|<day>), so other days, other classes and past weeks never change, and Slides shows it too.
+   A live field ({{agenda}}) becomes the words typed, for that lesson only. Every-day slides open every lesson, so they are
+   changed in Slides instead. A linked TV screen, the sub page and drawing never edit (the Board Builder sample, ?demo, edits its own copy). */
+let slEd = null, slEdLater = false, slEdUndo = null;
+const slCanEdit = () => signedIn && (mode !== "sub" || !!studio) && !tvView && !(store && store.isScreen && store.isScreen());
+/** Which pieces can be typed in: a text box or glass block with words (not the timer block, not a bare line or shape). */
+const slTextEl = (e) => e && e.k === "bx" && !e.tm && !!(e.html || e.hd);
+function slEditable(box, root, slide) {
+    if (!slCanEdit() || !slide) return;
+    box.classList.add("sledon");
+    root.querySelectorAll(".sle[data-id]").forEach((n) => { const e = slide.els.find((x) => x.id === n.dataset.id); if (slTextEl(e) && n.querySelector(".sltxi")) { n.dataset.ed = "1"; n.title = "Tap to change the words"; } });
+    box.addEventListener("click", (ev) => {
+        if (slEd || !root.isConnected || ((S.screen === "deck" && slPen) || spotDraw) || ev.target.closest("button,a,input,select,textarea,.sledbar,.slednote")) return;
+        let n = root.contains(ev.target) ? ev.target.closest('.sle[data-ed="1"]') : null;
+        // Spotlight keeps its (resting) drawing layer over the slide: a tap on the bare layer looks under it for the words
+        if (!n && (ev.target.tagName === "CANVAS" || ev.target.classList.contains("cv"))) n = (document.elementsFromPoint(ev.clientX, ev.clientY) || []).map((x) => x.closest && x.closest('.sle[data-ed="1"]')).find((x) => x && root.contains(x)) || null;
+        if (!n) return;
+        ev.stopPropagation(); slEdStart(box, n, slide);
+    });
+}
+function slEdStart(box, n, slide) {
+    if (slide.daily) { slEdNote(box, "This slide shows every day. Change it in Slides (Board Builder), or make a copy for this lesson there."); return; }
+    if (!slLoaded() || !SL.lesson || !SL.lesson.slides.some((x) => x.id === slide.id)) { slEdNote(box, "Still getting this lesson's slides. Try again in a moment."); return; }
+    const inner = n.querySelector(".sltxi"); if (!inner) return;
+    slEd = { box, n, inner, sid: slide.id, eid: n.dataset.id, key: SL.key, was: inner.innerHTML };
+    n.classList.add("sleding"); inner.contentEditable = "true"; inner.spellcheck = true;
+    const bar = el("div", "sledbar"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Changing the words");
+    bar.appendChild(el("span", "sledhint", "Type the new words. Saved for " + (FULL[S.day] || "this day") + ", " + ((L() && L().label) || S.cls) + " only."));
+    const ok = el("button", "sledok", "Done"), no = el("button", "sledno", "Cancel"); ok.type = no.type = "button";
+    [ok, no].forEach((b) => b.addEventListener("pointerdown", (e) => e.preventDefault()));   // keep the typing open until the tap lands
+    ok.onclick = (e) => { e.stopPropagation(); slEdEnd(true); }; no.onclick = (e) => { e.stopPropagation(); slEdEnd(false); };
+    bar.append(no, ok); box.appendChild(bar); slEd.bar = bar;
+    inner.addEventListener("keydown", (e) => {
+        e.stopPropagation();   // arrows, Space, "m", Ctrl+Z stay in the words, not the board
+        if (e.key === "Escape") { e.preventDefault(); slEdEnd(false); }
+        else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); slEdEnd(true); }
+    });
+    inner.addEventListener("blur", () => { setTimeout(() => { if (slEd && slEd.inner === inner && document.activeElement !== inner) slEdEnd(true); }, 120); });
+    inner.focus();
+    try { const r = document.createRange(); r.selectNodeContents(inner); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) { /* caret stays where the tap put it */ }
+}
+/** Finish typing: save (keep) or put the words back. */
+function slEdEnd(keep) {
+    const ed = slEd; if (!ed) return; slEd = null;
+    ed.inner.contentEditable = "false"; ed.n.classList.remove("sleding"); if (ed.bar) ed.bar.remove();
+    const html = sanitizeHtml(ed.inner.innerHTML).replace(/(<br>)+$/, ""), same = html === sanitizeHtml(ed.was);
+    if (keep && !same) slEdSave(ed, html);
+    if (!keep || same) { sig = ""; slLast = ""; }
+    if (slEdLater || !keep || same) { slEdLater = false; render(); }
+}
+function slEdSave(ed, html) {
+    if (ed.key !== SL.key || !SL.lesson) { slEdNote(ed.box, "The lesson changed before that saved. Nothing was changed."); return; }
+    const prev = SL.lesson, deck = cleanDeck(JSON.parse(JSON.stringify(prev))), s = deck.slides.find((x) => x.id === ed.sid), e = s && s.els.find((x) => x.id === ed.eid);
+    if (!e) return;
+    e.html = html;
+    slEdWrite(ed.key, deck, prev);
+    slEdUndo = { key: ed.key, deck: prev, until: Date.now() + 8000 };
+    slEdNote(ed.box, "Saved for " + (FULL[S.day] || "this day") + ", " + ((L() && L().label) || S.cls) + " only.", true);
+}
+function slEdWrite(key, deck, prev) {
+    const body = Object.assign(cleanDeck(deck), { at: Date.now(), by: "board" }); if (deck.nod) body.nod = true;
+    if (SL.key === key) { SL.lesson = cleanDeck(body); if (body.nod) SL.lesson.nod = true; SL.ver++; sig = ""; slLast = ""; render(); }
+    Promise.resolve(store.save("slides/" + key, body)).catch(() => {
+        if (SL.key === key && prev) { SL.lesson = prev; SL.ver++; sig = ""; render(); }
+        slEdNote(null, "That change did not save (no connection?). The words went back.");
+    });
+}
+/** A short note at the top of the slide; undo: an Undo button for the change just saved. */
+function slEdNote(box, text, undo) {
+    // on the page, not in the slide: the slide is drawn again when the save comes back
+    const st = (box && box.isConnected ? box : $("screenHost")); if (!st) return;
+    document.querySelectorAll(".slednote").forEach((x) => x.remove());
+    const r = st.getBoundingClientRect(), n = el("div", "slednote"); n.setAttribute("role", "status"); n.appendChild(el("span", null, text));
+    n.style.left = (r.left + r.width / 2) + "px"; n.style.top = (r.top + 10) + "px"; const host = document.body;
+    if (undo) { const u = el("button", null, "Undo"); u.type = "button"; u.onclick = (e) => { e.stopPropagation(); const x = slEdUndo; slEdUndo = null; n.remove(); if (x && Date.now() < x.until + 2000) slEdWrite(x.key, x.deck, null); }; n.appendChild(u); }
+    host.appendChild(n); setTimeout(() => n.remove(), undo ? 8000 : 5000);
 }
 /** The Remote: the open slide's notes for the teacher, under Next and Back (never on the board). */
 function deckNotes() {
@@ -639,10 +801,11 @@ function liveControls() {
     const box = el("div", "qlive"); box.id = "qLive";
     const card = (k, title) => { const c = el("section", "qcard"); c.dataset.k = k; const h = el("div", "qch"); const ic = el("span", "qti"); ic.innerHTML = pIcon(k); h.append(ic, el("b", null, title)); if (k !== "text") { const off = el("button", "qoff", "Take off board"); off.type = "button"; off.onclick = () => { panelToggle(S.tools, k); push(); }; h.appendChild(off); } c.appendChild(h); box.appendChild(c); return c; };
     {   // timer
-        const c = card("ptimer", "Timer"), big = el("p", "qtime"); big.id = "qTime"; c.appendChild(big);
+        const c = card("ptimer", "Timer"), big = el("p", "qtime"); big.id = "qTime"; const ph = el("p", "qphase"); ph.id = "qPhase"; ph.hidden = true; c.append(ph, big);
         const row = el("div", "qrow"), go = el("button", "qgo"), rs = el("button", null, "Reset"); go.id = "qTimerGo"; go.type = rs.type = "button";
         go.onclick = () => timerGo("free"); rs.onclick = () => toolApi.timerReset(); row.append(go, rs); c.appendChild(row);
-        const pr = el("div", "qrow qmins"); [1, 2, 3, 5, 10, 15].forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.dataset.sec = m * 60; b.onclick = () => { toolApi.timerSet(m * 60); push(); }; pr.appendChild(b); }); c.appendChild(pr);
+        const pr = el("div", "qrow qmins"); [1, 2, 3, 5, 10, 15].forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.dataset.sec = m * 60; b.onclick = () => { toolApi.timerSet(m * 60); push(); }; pr.appendChild(b); });
+        const ivb = el("button", "qiv", "Intervals"); ivb.type = "button"; ivb.id = "qIv"; ivb.onclick = () => { ivMode(!S.timers.free.iv); push(); }; pr.appendChild(ivb); c.appendChild(pr);
     }
     {   // traffic light
         const c = card("traffic", "Traffic light"), row = el("div", "qrow qlights");
@@ -682,7 +845,7 @@ function liveSync() {
     box.querySelectorAll(".qcard").forEach((c) => { const k = c.dataset.k; c.hidden = k === "text" ? !panelOk("text") : !(T.on[k] && panelOk(k)); });
     box.querySelectorAll(".qlights button").forEach((b) => pressed(b, T.traffic === b.dataset.v));
     box.querySelectorAll(".qwork button").forEach((b) => pressed(b, T.work === b.dataset.v));
-    box.querySelectorAll(".qmins button").forEach((b) => pressed(b, (S.timers.free.dur || 300) === +b.dataset.sec));
+    box.querySelectorAll(".qmins button").forEach((b) => pressed(b, b.id === "qIv" ? !!S.timers.free.iv : !S.timers.free.iv && (S.timers.free.dur || 300) === +b.dataset.sec));
     const st = T.pick, names = ROSTERS[st.period || S.period] || [], w = $("qWho");
     if (w) w.textContent = !names.length ? "No names saved for this period yet." : st.cur >= 0 && names[st.cur] ? names[st.cur] : "Ready";
     const ta = $("qMsg"); if (ta && document.activeElement !== ta && ta.value !== (T.text || "")) ta.value = T.text || "";
@@ -691,7 +854,8 @@ function liveSync() {
 }
 function quickTick() {
     const t = $("qTime"); if (!t || t.closest("[hidden]")) return;
-    const v = freeView(); t.textContent = v.txt; t.classList.toggle("hot", v.hot); t.classList.toggle("done", v.done);
+    const v = freeView(); t.textContent = v.txt; t.classList.toggle("hot", v.hot || v.phase === "rest"); t.classList.toggle("done", v.done);
+    const ph = $("qPhase"); if (ph) { ph.hidden = !v.iv; if (v.iv && ph.textContent !== v.line) ph.textContent = v.line; }
     const g = $("qTimerGo"); if (g) { const l = v.running ? "Pause" : (v.elapsed && !v.done ? "Resume" : "Start"); if (g.textContent !== l) g.textContent = l; }
 }
 function buildControls() {
@@ -809,10 +973,10 @@ function timerParts(kind, host) {
     const bar = el("div", "bar"); bar.id = "tbar"; bar.appendChild(el("i"));
     const tb = el("div", "tbtns"), go = el("button", null, "Start"), rs = el("button", "alt", "Reset"); go.id = "tgo"; go.type = rs.type = "button";
     go.onclick = () => timerGo(kind);
-    rs.onclick = () => { S.timers[kind] = Object.assign(blankTimer(), kind === "free" ? { dur: S.timers.free.dur || 300 } : {}); push(); };
+    rs.onclick = () => { if (kind === "free") ivMode(!!S.timers.free.iv); else S.timers[kind] = blankTimer(); push(); };
     tb.appendChild(go); tb.appendChild(rs);
     host.appendChild(c);
-    if (kind === "round" || kind === "check") { const r = el("p", "round"); r.id = "round"; if (kind === "check") r.textContent = "Go over each master problem"; host.appendChild(r); }
+    if (kind === "round" || kind === "check" || (kind === "free" && S.timers.free.iv)) { const r = el("p", "round"); r.id = "round"; if (kind === "check") r.textContent = "Go over each master problem"; host.appendChild(r); }
     host.appendChild(bar); host.appendChild(tb);
     host.dataset.kind = kind; host.id = "tcard";
 }
@@ -866,7 +1030,7 @@ function speedFixPanel(m) {
     no.onclick = () => { speedFix = null; sig = ""; render(); };
     b.appendChild(ok); b.appendChild(no); p.appendChild(b); return p;
 }
-function secsFor(kind) { if (kind === "check") return CHECK; if (kind === "free") return S.timers.free.dur || 300; const l = L(); return (l && l.bellSeconds) || 300; }
+function secsFor(kind) { if (kind === "check") return CHECK; if (kind === "free") return S.timers.free.iv ? ivTotal() : S.timers.free.dur || 300; const l = L(); return (l && l.bellSeconds) || 300; }
 const fmt = (r) => Math.floor(r / 60) + ":" + ("0" + (r % 60)).slice(-2);
 
 const unlockSound = () => snd.unlock();
@@ -886,13 +1050,13 @@ const ytWantsTap = () => !!yt && yt.wantsTap();
 /* Every timer, every quarter second, whatever screen is showing. */
 function soundTick() {
     const sec = (t) => Math.max(0, Math.floor((t.running ? now() - t.t0 : t.elapsed) / 1000));
-    ["bell", "free", "check"].forEach((k) => { const t = S.timers[k]; snd.watchTimer({ kind: k, running: t.running, secs: sec(t), total: secsFor(k) }); });
+    ["bell", "free", "check"].forEach((k) => { const t = S.timers[k], c = S.tools.ivt;
+        snd.watchTimer(k === "free" && t.iv ? { kind: k, running: t.running, secs: sec(t), round: { len: c.w, gap: c.r, n: c.n } } : { kind: k, running: t.running, secs: sec(t), total: secsFor(k) }); });
     const r = S.timers.round; snd.watchTimer({ kind: "round", running: r.running, secs: sec(r), round: { len: ROUND, gap: GAP } });
     // Vault Raid: the theme song follows the game, and each big moment has its own sound.
     const g = liveSound(); snd.gameSong(g.song); snd.gamePhase(g.phase); g.cues.forEach((c) => snd.cue(c));
     { const w = ytWantsTap(); if (w !== ytTapWas) { ytTapWas = w; soundControls(); } }
 }
-let musicGroup = "";   // which group of music styles the Sound menu is showing
 function soundPanel() {
     const rail = document.querySelector(".rail"), host = $("soundHost"); if ((!rail && !host) || $("soundMenu")) return;
     const box = el("details", "menu fold"); box.id = "soundMenu"; box.open = window.innerWidth > 860;
@@ -900,13 +1064,9 @@ function soundPanel() {
     const b = el("div", "sndbox"); box.appendChild(b);
     const toggle = (id, label) => { const x = el("button", "sndtog"); x.type = "button"; x.id = id; x.appendChild(el("span", null, label)); x.appendChild(el("i")); b.appendChild(x); return x; };
     const slider = (id, label) => { const w = el("label", "sndvol"); w.appendChild(el("span", null, label)); const r = el("input"); r.type = "range"; r.min = "0"; r.max = "100"; r.step = "5"; r.id = id; w.appendChild(r); b.appendChild(w); return r; };
-    toggle("sndMusic", "Music").onclick = () => { S.sound.music = !S.sound.music; snd.unlock(); if (yt) yt.unlock(); push(); };
-    { const yb = el("button", "btn ghost ytopen"); yb.id = "sndYt"; yb.type = "button"; yb.textContent = "YouTube music\u2026"; yb.onclick = () => { if (yt) yt.open(); }; b.appendChild(yb); }
-    // Music styles in groups: a row of group chips, then the styles in that group (js/genres.js has the list).
-    const grp = el("div", "seg sndgrp"); grp.id = "sndGroup"; grp.setAttribute("role", "group"); grp.setAttribute("aria-label", "Kind of music"); b.appendChild(grp);
-    const sty = el("div", "seg sndsty"); sty.id = "sndStyle"; sty.setAttribute("role", "group"); sty.setAttribute("aria-label", "Music style"); b.appendChild(sty);
-    const mv = slider("sndMv", "Music volume");
-    mv.oninput = () => { S.sound.mv = +mv.value / 100; soundSync(); quiet(); };
+    // Dec 12 (Eddie: "All 7", one place per job): music (on and off, YouTube, the built-in styles, its volume) lives in the
+    // Music button at the top of the page (js/ytMusic.js). This menu keeps the game song, the effects and where sound plays.
+    { const mb = el("button", "btn ghost ytopen"); mb.id = "sndYt"; mb.type = "button"; mb.textContent = "Music is in the Music button at the top"; mb.onclick = () => { if (yt) yt.open(); }; b.appendChild(mb); }
     toggle("sndGame", "Game theme song").onclick = () => { S.sound.game = !S.sound.game; snd.unlock(); push(); };
     toggle("sndFx", "Sound effects").onclick = () => { S.sound.fx = !S.sound.fx; snd.unlock(); push(); };
     const fv = slider("sndFv", "Effects volume");
@@ -984,17 +1144,11 @@ function soundControls() {
     if (!box) return;
     const so = S.sound, here = playsHere();
     const on = (id, v) => { const x = $(id); x.setAttribute("aria-pressed", String(v)); x.querySelector("i").textContent = v ? "On" : "Off"; };
-    on("sndMusic", so.music); on("sndFx", so.fx); on("sndGame", so.game);
-    const groups = snd.STYLE_GROUPS, mine = groups.find((g) => g[1].some((x) => x[0] === so.style));
-    if (!musicGroup || !groups.some((g) => g[0] === musicGroup)) musicGroup = mine ? mine[0] : groups[0][0];
-    if ($("sndGroup")) seg($("sndGroup"), groups.map((g) => [g[0], g[0] + (mine && mine[0] === g[0] ? " \u2022" : "")]), musicGroup, (v) => { musicGroup = v; soundControls(); });
-    const shown = (groups.find((g) => g[0] === musicGroup) || groups[0])[1];
-    seg($("sndStyle"), shown, so.style, (v) => { S.sound.style = v; S.sound.src = "gen"; S.sound.music = true; snd.unlock(); push(); });
-    [["sndMv", so.mv], ["sndFv", so.fxv]].forEach(([id, v]) => { const r = $(id); if (document.activeElement !== r) r.value = String(Math.round(v * 100)); });
+    on("sndFx", so.fx); on("sndGame", so.game);
+    [["sndFv", so.fxv]].forEach(([id, v]) => { const r = $(id); if (document.activeElement !== r) r.value = String(Math.round(v * 100)); });
     if ($("sndAt")) seg($("sndAt"), [["board", "The board"], ["here", "This device"]], so.at && so.at === DEVICE ? "here" : (so.at ? "other" : "board"), (v) => { S.sound.at = v === "here" ? DEVICE : ""; snd.unlock(); push(); });
     const ytOn = so.src === "yt" && !!so.yt;
     $("soundCount").textContent = so.music ? (ytOn ? "YouTube on" : "Music on") : "";
-    if ($("sndYt")) $("sndYt").textContent = ytOn ? "YouTube: " + (so.yt.t || "video") : "YouTube music\u2026";
     const q = $("musicBtn"); if (q) { q.textContent = so.music ? "Music on" : "Music off"; q.setAttribute("aria-pressed", String(so.music)); }
     let note;
     if (!so.music && !so.fx && !so.game) note = "Sound is off.";
@@ -1012,10 +1166,13 @@ function tick() {
         if (x < ROUND) { const rr = ROUND - x; txt = fmt(rr); hot = rr <= 30; frac = rr / ROUND; phase = "work" + n; }
         else { const g = ROUND + GAP - x; txt = fmt(g); hot = true; frac = (GAP - g) / GAP; phase = "rotate" + n; }
         const rl = $("round"); rl.textContent = x < ROUND ? "Round " + n + " · then rotate" : "Rotate now! Next partner"; rl.classList.toggle("hot", x >= ROUND);
+    } else if (kind === "free" && S.timers.free.iv) {
+        const v = freeView(); txt = v.done ? "Done!" : v.txt; hot = v.hot || v.done; frac = v.frac; phase = v.phase;
+        const rl = $("round"); if (rl) { rl.textContent = v.line; rl.classList.toggle("rest", v.phase === "rest"); }
     } else {
         const T = secsFor(kind), r = Math.max(0, T - e); txt = r > 0 ? fmt(r) : "Time!"; hot = r <= Math.min(60, T / 4); frac = r / T; phase = r > 0 ? "run" : "done";
     }
-    c.textContent = txt; c.classList.toggle("hot", hot); bar.classList.toggle("hot", hot); bar.firstChild.style.width = (frac * 100) + "%";
+    c.textContent = txt; c.classList.toggle("hot", hot); bar.classList.toggle("hot", hot); c.classList.toggle("rest", phase === "rest"); bar.classList.toggle("rest", phase === "rest"); bar.firstChild.style.width = (frac * 100) + "%";
     $("tgo").textContent = t.running ? "Pause" : (t.elapsed > 0 ? "Resume" : "Start");
 }
 
@@ -1028,15 +1185,17 @@ function skeleton() {
 }
 function render() {
     if (!synced) { const st = $("screenHost"); if (!st.querySelector(".skel")) { st.textContent = ""; st.appendChild(skeleton()); } return; }
-    slWatch(); syncGames(); syncLive(); syncNotes(); syncAttendance(); buildControls(); soundSync(); applyLook(S.look); renderLookFold(); renderEditLink(); drawStickers(); deckNotes();
+    slWatch(); syncGames(); syncLive(); syncNotes(); syncAttendance(); syncCodes(); buildControls(); soundSync(); applyLook(S.look); renderLookFold(); renderEditLink(); drawStickers(); deckNotes();
     if (studio && studio.render) studio.render();
     if (rspotOn && rspot) rspot.renderSpot();   // Spotlight opened from the Remote, as studio.render does in the Board Builder
     if (mode === "board") queueMicrotask(boardBar);   // the projected board: Spotlight's toolbar over a whiteboard, once the screen is drawn
     if (mode === "board") queueMicrotask(emptyNote);  // Dec 5: a note instead of a blank navy screen when nothing is showing
-    const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
+    queueMicrotask(marksSync);   // Dec 9: board marks on the card, once the screen is drawn
+    const l = L(), d = D(), ns = JSON.stringify([S.week, S.period, S.cls, S.day, S.screen, S.prob, S.show, S.note, S.step, S.timers.free.dur, S.timers.free.iv ? JSON.stringify(S.tools.ivt) : 0, S.speedMode, !!speedFix, signedIn, S.screen === "game" ? gameSig() : "", S.screen === "live" ? liveSig() : "", S.screen === "fix" ? JSON.stringify([S.fix, !!sdSet()]) : "", wbKind() ? JSON.stringify([S.wb.card.w, S.wb.card.hide, inkBase(), pageNow(), pageCount()]) : "", S.screen === "seats" ? seatSig() : "", S.screen === "steps" ? stepsSig() : "", S.screen === "deck" ? JSON.stringify([SL.ver, S.slide, S.sstep, slPen, S.look.mark, inkBase()]) : "", S.screen === "canvas" ? JSON.stringify([inkBase(), pageNow(), pageCount(), spotDraw, (spotDeck() || { s: [] }).s.map((x) => x.sl || "").join(","), (spotDeck() || { n: 0 }).n, SL.ver, S.sstep, walkIn, WALKOK]) : "", S.screen === "deck" ? JSON.stringify([walkIn, WALKOK]) : ""]);
     renderDock(); drawGamePanel(); drawLivePanel(); drawNotesPanel(); refreshSettings();
     if (sheetOpen()) refreshSheet();
     if (ns === sig) { if (S.screen === "steps") stepsSync(); renderLayer(); tick(); tickTools(toolApi); placeCard(); return; }
+    if (slEd) slEdEnd(true);   // the board moved on (Next, another lesson) while typing: keep what was typed
     sig = ns;
     if (S.screen !== "seats") seatLast = "";
     if (stepPlayer) { stepPlayer.destroy(); stepPlayer = null; stepFor = ""; }
@@ -1072,9 +1231,12 @@ function render() {
     } else if (S.screen === "timer") {
         st.appendChild(header("Timer", (d ? d.name + " · " : "") + ((d && d.date) || "")));
         const box = el("div", "bigtimer"); timerParts("free", box);
+        const iv = !!S.timers.free.iv, md = el("div", "presets tmodes"); md.setAttribute("role", "group"); md.setAttribute("aria-label", "Timer kind");
+        [[false, "Countdown"], [true, "Intervals"]].forEach(([on, n]) => { const b = el("button", null, n); b.type = "button"; b.setAttribute("aria-pressed", String(iv === on)); b.onclick = () => { if (iv !== on) { ivMode(on); push(); } }; md.appendChild(b); });
         const pr = el("div", "presets");
-        PRESETS.forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.setAttribute("aria-pressed", String((S.timers.free.dur || 300) === m * 60)); b.onclick = () => { S.timers.free = Object.assign(blankTimer(), { dur: m * 60 }); push(); }; pr.appendChild(b); });
-        box.appendChild(pr); st.appendChild(box);
+        if (iv) { const c = S.tools.ivt; IV_PRESETS.forEach(([w, r]) => { const b = el("button", null, ivTime(w) + " + " + ivTime(r)); b.type = "button"; b.setAttribute("aria-pressed", String(c.w === w && c.r === r)); b.onclick = () => { ivSet({ w, r }); push(); }; pr.appendChild(b); }); }
+        else PRESETS.forEach((m) => { const b = el("button", null, m + " min"); b.type = "button"; b.setAttribute("aria-pressed", String((S.timers.free.dur || 300) === m * 60)); b.onclick = () => { S.timers.free = Object.assign(blankTimer(), { dur: m * 60 }); push(); }; pr.appendChild(b); });
+        box.append(md, pr); st.appendChild(box);
     } else if (S.screen === "notes") {
         drawWb(st, "notes");
     } else if (S.screen === "game") {
@@ -1118,7 +1280,7 @@ function emptyNote() {
    Only walkthroughs the teacher has checked (walk.html, or "Looks right" here on the Remote) are ever shown on the board. */
 let walkMods = null, WALKITEMS = null, WALKOK = {}, WALKED = {}, walkIn = false, stepPlayer = null, stepFor = "", stepReady = false;
 function stepsLoad() {
-    if (!walkMods) walkMods = Promise.all([import("./walkBank.js?v=16"), import("./stepPlayer.js?v=8"), import("./walk.js?v=15")]).then(async ([wb, sp, wk]) => { WALKITEMS = await wb.loadWalkItems(); return { wb, sp, wk }; });
+    if (!walkMods) walkMods = Promise.all([import("./walkBank.js?v=17"), import("./stepPlayer.js?v=8"), import("./walk.js?v=15")]).then(async ([wb, sp, wk]) => { WALKITEMS = await wb.loadWalkItems(); return { wb, sp, wk }; });
     return walkMods;
 }
 /* Show Steps on a slide (Board Builder > Slides > Show Steps): the same player, inside the slide, one step per Next.
@@ -1315,6 +1477,7 @@ function drawWb(st, kind) {
     paperEl.appendChild(pagesBar());
     drawNotesOverlay(paperEl, kind);   // live notes: the check-in ring and join code (js/liveNotes.js)
     st.appendChild(wrap); bindCanvas(); sizeCanvas(); placeCard();
+    if (card && !S.wb.card.hide) liftable(card);   // drag the problem's words onto the whiteboard (Dec 10)
     const list = paperEl.querySelector(".nlines"); if (list) list.scrollTop = list.scrollHeight;
 }
 function cardShell(label, aria) {
@@ -1442,6 +1605,104 @@ function dragCard(c, handle) {
     const end = () => { if (!st0) return; const s0 = st0; st0 = null; c.classList.remove("dragging"); S.wb.card.x = Math.round(c.offsetLeft / s0.W * 1000) / 1000; S.wb.card.y = Math.round(c.offsetTop / s0.H * 1000) / 1000; push(); };
     handle.addEventListener("pointerup", end); handle.addEventListener("pointercancel", end);
 }
+/* ---------- Drag a problem onto the whiteboard (Dec 10) ----------
+   Like Magma Math: press the problem's words on the card and drag them onto the paper. They land as a Math text
+   item (js/mathTools.js), so they sit under the ink, save with the page, follow the Remote, and Move, Undo and Clear
+   work on them like any math tool. Only the words come over; a graph or table stays on the card.
+   The arrow button in the card's top row does the same without a drag: it sets the words beside the card. */
+const LIFT_FS = 0.026, LIFT_MIN_FS = 0.016, LIFT_WIDTH = 0.42, LIFT_WRAP = 34, LIFT_TOP = 0.09;   // LIFT_TOP: keeps the words under the Page buttons
+/** The card's words in Math text form: {a/b} fractions, ^{…} powers, √{…} roots. Pictures are left out. */
+function liftText(n) {
+    let s = "";
+    n.childNodes.forEach((c) => {
+        if (c.nodeType === 3) { s += c.nodeValue; return; }
+        if (c.nodeType !== 1) return;
+        const k = c.classList, tag = c.tagName.toUpperCase();
+        if (k.contains("fig") || /^(SVG|CANVAS|IMG|TABLE|BUTTON)$/.test(tag)) return;
+        if ((k.contains("frac") || k.contains("slfrac")) && c.children.length === 2) s += "{" + liftText(c.children[0]).trim() + "/" + liftText(c.children[1]).trim() + "}";
+        else if (tag === "SUP") s += "^{" + liftText(c).trim() + "}";
+        else if (k.contains("slroot")) { const r = c.querySelector(".slrad"); s += "√{" + (r ? liftText(r).trim() : "") + "}"; }
+        else if (k.contains("blank")) s += " ____ ";
+        else if (tag === "BR") s += "\n";
+        else s += liftText(c);
+    });
+    return s;
+}
+/** Break long words into lines of about LIFT_WRAP letters, never inside a {…}. */
+function liftWrap(str) {
+    const shown = (w) => w.replace(/[{}^]/g, "").length;
+    return String(str).split("\n").map((line) => {
+        const out = []; let cur = "";
+        line.split(/\s+/).filter(Boolean).forEach((w) => { if (cur && shown(cur) + 1 + shown(w) > LIFT_WRAP) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; });
+        if (cur) out.push(cur); return out.join("\n");
+    }).filter(Boolean).join("\n").slice(0, 400);
+}
+/** Put the words on the page as a Math text item. at: the drop point on the ink canvas (0-1), or null for beside the card. */
+function dropLift(text, at) {
+    if (!pad || !canvas || !text) return false;
+    const r = canvas.getBoundingClientRect(), W = canvas.width, H = canvas.height; if (r.width < 10 || W < 10) return false;
+    const ctx2 = canvas.getContext("2d"), it = newItem("text", { x: 0.5, y: 0.5 }); it.txt = text; it.fs = LIFT_FS;
+    let g = geom(it, W, H, ctx2);
+    if (g.w > W * LIFT_WIDTH) { it.fs = Math.max(LIFT_MIN_FS, Math.round(it.fs * W * LIFT_WIDTH / g.w * 10000) / 10000); g = geom(it, W, H, ctx2); }
+    const gw = g.w / W, gh = g.h / H, fit = (v, half, lo) => Math.min(Math.max(v, half + (lo || 0.01)), 1 - half - 0.01);
+    if (at) { it.x = fit(at[0], gw / 2); it.y = fit(at[1], gh / 2); }
+    else {   // beside the card: to its right if there's room, else to its left, else under it
+        const c = $("wbcard"), cr = c ? c.getBoundingClientRect() : null, gap = 0.025;
+        const L0 = cr ? (cr.left - r.left) / r.width : 0, R0 = cr ? (cr.right - r.left) / r.width : 0, T0 = cr ? (cr.top - r.top) / r.height : 0.1, B0 = cr ? (cr.bottom - r.top) / r.height : 0.1;
+        if (!cr) { it.x = 0.5; it.y = fit(0.2, gh / 2, LIFT_TOP); }
+        else if (1 - R0 >= gw + gap * 2) { it.x = R0 + gap + gw / 2; it.y = fit(T0 + gh / 2, gh / 2, LIFT_TOP); }
+        else if (L0 >= gw + gap * 2) { it.x = L0 - gap - gw / 2; it.y = fit(T0 + gh / 2, gh / 2, LIFT_TOP); }
+        else { it.x = fit(L0 + gw / 2, gw / 2); it.y = fit(B0 + gap + gh / 2, gh / 2); }
+    }
+    it.x = Math.round(it.x * 10000) / 10000; it.y = Math.round(it.y * 10000) / 10000;
+    snap(); pad.setItems(pad.items().concat([it])); saveInk();
+    if (!document.body.classList.contains("board")) {   // the Remote says how to move it; the board stays clean
+        const t = "The problem is on the whiteboard. Tap Move to slide it or make it bigger."; note(t);
+        setTimeout(() => { const n = $("inknote"); if (n && n.textContent === t) note(""); }, 5000);
+    }
+    return true;
+}
+function liftable(card) {
+    const q = card.querySelector(".wbq"); if (!q || tvView || !pad) return;
+    const words = () => liftWrap(liftText(q).replace(/[ \t]+/g, " ").trim());
+    if (!words()) return;
+    q.classList.add("lift"); q.title = "Drag the problem onto the whiteboard";
+    const top = card.querySelector(".wbctop"), first = top && top.querySelector(".wbcb");
+    if (top) {
+        const b = el("button", "wbcb wblift"); b.type = "button"; b.innerHTML = wbIcon("lift"); b.title = "Put the problem on the whiteboard"; b.setAttribute("aria-label", b.title);
+        b.onclick = () => dropLift(words(), null); top.insertBefore(b, first || null);
+    }
+    let st0 = null, ghost = null;
+    const spot = (e) => {   // where a drop would land: on the paper and off the card, or null
+        if (!canvas) return null; const r = canvas.getBoundingClientRect(), cr = card.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+        if (x >= cr.left && x <= cr.right && y >= cr.top && y <= cr.bottom) return null;
+        return [(x - r.left) / r.width, (y - r.top) / r.height];
+    };
+    const stop = () => { st0 = null; if (ghost) { ghost.remove(); ghost = null; } card.classList.remove("wbqgo"); };
+    q.addEventListener("pointerdown", (e) => {
+        if (e.button || marking() || (pad && pad.on)) return;
+        e.preventDefault(); st0 = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        try { q.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+    });
+    q.addEventListener("pointermove", (e) => {
+        if (!st0 || e.pointerId !== st0.id) return;
+        if (!ghost) {
+            if (Math.abs(e.clientX - st0.x) + Math.abs(e.clientY - st0.y) < 8) return;
+            ghost = el("div", "liftghost"); const cl = q.cloneNode(true); cl.removeAttribute("title"); cl.classList.remove("lift"); ghost.appendChild(cl);
+            const k = q.offsetWidth ? q.getBoundingClientRect().width / q.offsetWidth : 1;   // the Remote's board picture is drawn scaled down
+            ghost.style.fontSize = parseFloat(getComputedStyle(q).fontSize) * k + "px"; ghost.style.maxWidth = Math.max(120, Math.round(card.getBoundingClientRect().width * 0.95)) + "px";
+            document.body.appendChild(ghost); card.classList.add("wbqgo");
+        }
+        ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px"; ghost.classList.toggle("no", !spot(e));
+    });
+    q.addEventListener("pointerup", (e) => {
+        if (!st0 || e.pointerId !== st0.id) return; const was = !!ghost, at = was ? spot(e) : null; stop();
+        if (!was) return;
+        if (at) dropLift(words(), at); else if (!document.body.classList.contains("board")) note("Drop it on the whiteboard, beside the card.");
+    });
+    q.addEventListener("pointercancel", stop);
+}
 /* Pages: more room on the same problem. Each page is its own saved drawing. */
 function pagesBar() {
     const bar = el("div", "wbpages"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Pages");
@@ -1463,7 +1724,7 @@ function blanked(text, reveal) {
 }
 
 /* ---------- floating tools (shown over every screen) ---------- */
-const DEFAULT_POS = { calc: [62, 8], sci: [38, 6], graph: [4, 4], balance: [6, 6], chance: [10, 6], line: [8, 6], xform: [6, 4], pyth: [12, 6], counters: [14, 10], angle: [10, 5], fn: [10, 5], area: [10, 5], nl: [10, 5], sys: [10, 5], scat: [10, 5], tape: [10, 5], vol: [10, 5], circ: [10, 5], ratio: [10, 5], story: [10, 5], cmp: [10, 5], find: [44, 4], find2: [4, 30], find3: [36, 30], find4: [68, 30], slide: [2, 2], cam: [56, 34], pick: [34, 30], groups: [10, 24],  traffic: [2, 23], work: [10, 55], text: [48, 23], stopwatch: [72, 60], dice: [46, 60], clock: [20, 66], score: [28, 40], goal: [60, 30], ptimer: [66, 18], target: [24, 8], agenda: [4, 18], period: [66, 6] };
+const DEFAULT_POS = { calc: [62, 8], sci: [38, 6], graph: [4, 4], balance: [6, 6], chance: [10, 6], line: [8, 6], xform: [6, 4], pyth: [12, 6], counters: [14, 10], angle: [10, 5], fn: [10, 5], area: [10, 5], nl: [10, 5], sys: [10, 5], scat: [10, 5], tape: [10, 5], vol: [10, 5], sol: [10, 5], circ: [10, 5], ratio: [10, 5], story: [10, 5], cmp: [10, 5], tot: [6, 4], boss: [30, 8], plane: [10, 5], nlz: [10, 5], find: [44, 4], find2: [4, 30], find3: [36, 30], find4: [68, 30], slide: [2, 2], cam: [56, 34], hush: [40, 24], pick: [34, 30], groups: [10, 24],  traffic: [2, 23], work: [10, 55], text: [48, 23], stopwatch: [72, 60], dice: [46, 60], clock: [20, 66], score: [28, 40], goal: [60, 30], ptimer: [66, 18], target: [24, 8], agenda: [4, 18], period: [66, 6] };
 let topZ = 1;
 let layerSig = "", dragging = false;
 /** Where a new Find panel goes: beside the Find panel it was opened from (right, left, then below), clear of the other
@@ -1481,6 +1742,24 @@ function findSpot(from) {
     return { x: Math.round(hit[0] * 10) / 10, y: Math.round(hit[1] * 10) / 10, s: posOf(from).s || 1 };
 }
 function posOf(k) { const p = S.tools.pos[k]; if (p) return p; const d = DEFAULT_POS[k] || [10, 30]; return { x: d[0], y: d[1], s: 1 }; }
+/* A math panel turning into another (Dec 16, Plane explorer Phase 3): "to" takes "from"'s place: its spot (or its place
+   on the shelf), its place in the stacking order, Center stage on this device, shown on every screen, locked; and
+   "from"'s style when "to" has none of its own. "from"'s own state stays, so turning back finds it as it was. */
+const MATH_KEYS = new Set(MATH_LIST.map((x) => x[0]));
+function mtSwap(from, to) {
+    const T = S.tools; if (!MATH_KEYS.has(from) || !MATH_KEYS.has(to) || from === to || !T.on[from] || !panelOk(to)) return;
+    const pos = T.pos[from], at = T.order.indexOf(from), zo = zoAll(), stage = centered[from];
+    const pin = !!(T.pin || {})[from], lock = !!(T.lock || {})[from], sty = (T.sty || {})[from];
+    panelOff(T, from); delete centered[from]; if (T.pin) delete T.pin[from]; if (T.lock) delete T.lock[from];
+    delete T.pos[to]; panelOn(T, to, { dock: true });   // placed by hand: where "from" was
+    if (pos) T.pos[to] = Object.assign({}, pos);
+    if (stage) centered[to] = stage; else delete centered[to];
+    if (at >= 0) { T.order = T.order.filter((x) => x !== to); T.order.splice(Math.min(at, T.order.length), 0, to); }
+    T.zo = zo.filter((x) => x !== to).map((x) => (x === from ? to : x));
+    if (pin) (T.pin = T.pin || {})[to] = true; if (lock) (T.lock = T.lock || {})[to] = true;
+    if (sty && !(T.sty || {})[to]) (T.sty = T.sty || {})[to] = JSON.parse(JSON.stringify(sty));
+    push();
+}
 /* The Remote's rail: every panel as a switch. */
 function renderDock() {
     const dock = $("dock"); if (!dock) return; const T = S.tools;
@@ -1723,7 +2002,7 @@ function renderLayer() {
         layer.appendChild(w);
     });
     placed = now2;
-    senseIdle(T.on);   // a Webcam or Voice level panel taken off lets go of the camera or microphone
+    senseIdle(T.on);   // a Webcam or Hush Hollow panel taken off lets go of the camera or microphone
     if (typing) { const t = $(typingId); if (t) { t.focus(); try { t.setSelectionRange(caret, caret); } catch (e) { /* ok */ } } }
     tickTools(toolApi); tickPanels(toolApi);
     if ((shelfEm() + "|" + narrowWrap()) !== shelfApplied) fit();   // the shelf appeared, went away or changed width
@@ -1898,12 +2177,14 @@ const spotApi = {
         d.s.splice(gone, 1); d.n = Math.min(gone, d.s.length - 1); applyScene(S, d.s[d.n], Object.assign({}, toolApi, { push: () => {} })); push(); return true;
     },
     draw(on) { if (on === undefined) return spotDraw; spotDraw = !!on; const cv = $("cv"); if (cv && S.screen === "canvas") cv.classList.toggle("drawoff", !spotDraw); return spotDraw; },
-    tool: () => (pad && pad.on ? "move" : tool), setTool(k) { if (k === "move") { if (pad) pad.setOn(true); } else { tool = k; if (pad) pad.setOn(false); } retool(); },
+    tool: () => (pad && pad.on ? "move" : toolNow()), setTool(k) { if (k === "move") { if (pad) pad.setOn(true); retool(); } else setTool(k); },
+    /** Board marks: whether the Mark tool fits the screen up now, and which of the four marks is picked. */
+    markable: () => markable(), marks: () => MARK_KINDS.map(([k, l]) => [k, l, MARK_ICON[k]]), markKind: () => markKind, setMarkKind(i) { markKind = Math.max(0, Math.min(MARK_KINDS.length - 1, i)); retool(); },
     pens: () => penSet().map((k) => [k, inkColor(k), SPOT_PENS[k] ? SPOT_PENS[k][1] : k]), pen: () => { fixPen(); return pen; }, setPen(k) { pen = k; if (tool === "eraser") tool = "pen"; if (pad) pad.setOn(false); retool(); },
     size: () => size, setSize(n) { size = Math.max(0, Math.min(2, n)); retool(); },
     undo: () => undo(), math: () => { if (pad) pad.openMenu(); },
-    clear() { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); },
-    hasInk: () => strokes.length > 0 || padItems.length > 0,
+    clear() { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); clearMarks(); },
+    hasInk: () => strokes.length > 0 || padItems.length > 0 || !!(S.wb.mk && S.wb.mk[inkBase()]),
     // Slides in Spotlight: the lesson's slides (they arrive after sign-in), and screens that show them
     slides: () => slList().map((x) => ({ id: x.id, daily: !!x.daily, s: x })),
     slidesReady: () => !slOn || slLoaded(),
@@ -1940,6 +2221,7 @@ const lessonSpot = {
     /** The screen up has a whiteboard to draw on (a slide or Today does not). */
     canDraw: () => !!$("cv"),
     tool: spotApi.tool, setTool: spotApi.setTool, pens: spotApi.pens, pen: spotApi.pen, setPen: spotApi.setPen, size: spotApi.size, setSize: spotApi.setSize,
+    markable: spotApi.markable, marks: spotApi.marks, markKind: spotApi.markKind, setMarkKind: spotApi.setMarkKind,
     undo: spotApi.undo, math: spotApi.math, clear: spotApi.clear, hasInk: spotApi.hasInk,
     /** The whiteboard's paper (Plain, Grid, Dots, Lines): [name now, name next], and a tap moves to the next one. Not on Spotlight's own screens. */
     paper: () => { if (S.screen === "canvas") return null; const i = Math.max(0, PAPERS.findIndex((x) => x[0] === paper)); return [PAPERS[i][1], PAPERS[(i + 1) % PAPERS.length][1]]; },
@@ -1987,7 +2269,7 @@ async function setRemoteSpot(on) {
     }
     if (rspotOn || mode !== "remote" || studio || tvView || isPhone() || !$("spotApp") || !synced) return;
     unlockSound();   // opened by a tap: the one moment the browser lets this page start sound
-    try { if (!rspot) rspot = await import("./spotlight.js?v=62"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
+    try { if (!rspot) rspot = await import("./spotlight.js?v=77"); } catch (e) { return; }   // offline with no saved copy: the Remote stays as it is
     if (rspotOn || isPhone()) return;
     document.body.classList.remove("board");
     rspotOn = true; spotDraw = false;
@@ -2007,7 +2289,7 @@ function boardBar() {
     if (bbarOn) { if (rspot) rspot.renderSpot(); return; }
     if (!has || bbarLoading) return;
     bbarLoading = true;
-    import("./spotlight.js?v=62").then((m) => {
+    import("./spotlight.js?v=77").then((m) => {
         rspot = m; let h = $("spotApp"); if (!h) { h = el("div", "spot"); h.id = "spotApp"; h.hidden = true; document.body.appendChild(h); }
         bbarOn = true; m.openSpot(Object.assign(studioApi(), { onBoard: true }), h, null);
     }).catch(() => { bbarLoading = false; });
@@ -2022,6 +2304,7 @@ function drawSpot(st) {
         const steps = revealSteps(sl), at = Math.min(S.sstep, steps), was = slLast.split(":"), fresh = at && was[0] === sl.id && +was[1] === at - 1 ? at : 0; slLast = sl.id + ":" + at;
         const r = renderSlide(sl, { step: at, fresh, live: slLive(), img: slImg().src, logo: lookSeal(), look: themeCols(S.look.theme), scale: (st.clientWidth || 1280) / 1600, walk: slWalk });
         r.setAttribute("role", "img"); r.setAttribute("aria-label", "Slide"); host.appendChild(r); fitSlide(host, r); slTimer(r); slFullBg(sl, r);
+        if (studio || rspotOn) slEditable(box, r, sl);   // the projected board draws on its Spotlight screens: no typing there
     } else if (sc && sc.sl && slLoaded()) { const g = el("p", "spotgone", "This slide was deleted in Slides. The screen keeps its panels and drawing."); box.appendChild(g); }
     const cv = makeCv(); cv.classList.add("spotink");
     if ((studio || rspotOn) && !spotDraw) cv.classList.add("drawoff");
@@ -2045,7 +2328,7 @@ function makeCv() {
 function snap() { hist.push(JSON.stringify({ strokes, items: pad ? pad.items() : padItems })); if (hist.length > 60) hist.shift(); }
 function undo() {
     const last = hist.pop(); if (!last) return; const d = JSON.parse(last);
-    strokes = d.strokes || []; padItems = d.items || []; if (pad) pad.setItems(padItems); redraw(); saveInk();
+    strokes = d.strokes || []; padItems = d.items || []; if (pad) pad.setItems(padItems); redraw(); saveInk(); liveDrop();
 }
 function setPaper(p) { paper = p; const cv = $("cv"); if (cv) { PAPERS.forEach(([k]) => { if (k) cv.classList.remove("p-" + k); }); if (p) cv.classList.add("p-" + p); } }
 const PENS = { ink: "--pen-ink", blue: "--pen-blue", red: "--pen-red", green: "--pen-green" }, SIZES = [3, 6, 11];
@@ -2058,54 +2341,157 @@ function penSet() { return S.screen === "canvas" ? Object.keys(SPOT_PENS) : Obje
 function fixPen() { const set = penSet(); if (!set.includes(pen)) pen = set[0]; }
 /* The tool rail floats on the left of the paper: pen, highlighter, eraser, move; four inks and a size;
    then math tools, undo, paper and clear. Icons only, with names for screen readers and on hover. */
-let tool = "pen";   // "pen", "hi" (highlighter) or "eraser"
+let tool = "pen";   // "pen", "hi" (highlighter), "eraser" or "mark" (board marks on the card's words)
 function rail() {
     const t = el("div", "wbrail"); t.id = "tools"; t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Whiteboard tools");
     const moving = !!(pad && pad.on);
     const b = (name, label, on, fn, cls) => { const x = el("button", "rb" + (cls ? " " + cls : "")); x.type = "button"; x.innerHTML = wbIcon(name); x.title = label; x.setAttribute("aria-label", label); if (on != null) x.setAttribute("aria-pressed", String(on)); x.onclick = fn; t.appendChild(x); return x; };
-    const pick = (k) => () => { tool = k; if (pad) pad.setOn(false); retool(); };
-    b("pen", "Pen", !moving && tool === "pen", pick("pen"));
-    b("hi", "Highlighter", !moving && tool === "hi", pick("hi"));
-    b("eraser", "Eraser", !moving && tool === "eraser", pick("eraser"));
+    const pick = (k) => () => { setTool(k); };
+    const tl = toolNow();
+    b("pen", "Pen", !moving && tl === "pen", pick("pen"));
+    b("hi", "Highlighter", !moving && tl === "hi", pick("hi"));
+    b("eraser", "Eraser", !moving && tl === "eraser", pick("eraser"));
+    if (markable()) b("mark", "Mark words: circle, underline, box or highlight", !moving && tl === "mark", pick("mark"));
     b("move", "Move the math tools", moving, () => { if (pad) pad.setOn(!pad.on); retool(); });
     t.appendChild(el("i", "rsep"));
     const sw = el("div", "rsw");
     fixPen(); penSet().forEach((k) => { const x = el("button", "sw"); x.type = "button"; x.style.background = inkColor(k); x.title = SPOT_PENS[k] ? SPOT_PENS[k][1] : k === "ink" ? "Navy ink" : k[0].toUpperCase() + k.slice(1) + " ink"; x.setAttribute("aria-label", x.title); x.setAttribute("aria-pressed", String(pen === k)); x.onclick = () => { pen = k; if (tool === "eraser") tool = "pen"; if (pad) pad.setOn(false); retool(); }; sw.appendChild(x); });
     t.appendChild(sw);
+    if (!moving && tl === "mark") {   // the four marks take the line size's place: a mark sizes itself to the words
+        MARK_KINDS.forEach(([k, l], i) => b(MARK_ICON[k], l, markKind === i, () => { markKind = i; retool(); }));
+    } else {
     const sz = el("button", "rb size"); sz.type = "button"; sz.title = ["Thin", "Medium", "Thick"][size] + " line (tap to change)"; sz.setAttribute("aria-label", sz.title);
     const dot = el("i"); dot.style.width = dot.style.height = [0.35, 0.6, 0.9][size] + "em"; dot.style.background = tool === "hi" ? "#F2B33D" : pen === "ink" ? "#F4F7FB" : inkColor(pen); sz.appendChild(dot); sz.onclick = () => { size = (size + 1) % 3; retool(); }; t.appendChild(sz);
+    }
     t.appendChild(el("i", "rsep"));
     b("math", "Add a math tool", null, () => { if (pad) pad.openMenu(); }, "amber");
     b("undo", "Undo", null, undo);
     const pi = Math.max(0, PAPERS.findIndex((x) => x[0] === paper));
     b("paper", "Paper: " + PAPERS[pi][1] + " (tap for " + PAPERS[(pi + 1) % PAPERS.length][1].toLowerCase() + ")", null, () => { setPaper(PAPERS[(pi + 1) % PAPERS.length][0]); saveInk(); retool(); });
     const cl = b("trash", Date.now() - clearArm < 3000 ? "Tap again to clear this page" : "Clear this page", null, () => {
-        if (Date.now() - clearArm < 3000) { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); clearArm = 0; retool(); }
+        if (Date.now() - clearArm < 3000) { snap(); strokes = []; padItems = []; if (pad) pad.clear(); redraw(); saveInk(); liveDrop(); clearArm = 0; clearMarks(); retool(); }
         else { clearArm = Date.now(); retool(); setTimeout(() => { if (Date.now() - clearArm >= 2900) retool(); }, 3000); }
     }, Date.now() - clearArm < 3000 ? "armed" : "");
     void cl; return t;
 }
-function retool() { const old = $("tools"); if (old) old.parentNode.replaceChild(rail(), old); }
+function retool() { const old = $("tools"); if (old) old.parentNode.replaceChild(rail(), old); marksSync(); }
+/* ---------- Board marks (Dec 9, js/boardMarks.js) ----------
+   Mark is a drawing tool beside the pen: tap a word on the card (or drag across a few) to circle, underline, box or
+   highlight it in the chosen ink; tap a marked word to take the mark off. Marks live in S.wb.mk by the same key as the
+   page's drawing (inkBase), so each problem, notes frame and slide keeps its own, and the board follows the Remote. */
+const MARK_ICON = { circle: "mkCircle", underline: "mkUnder", box: "mkBox", highlight: "mkHi" };
+let markKind = 0;
+/** A card with words is up on a whiteboard this device can change. */
+const markable = () => !tvView && !S.wb.card.hide && (S.screen === "canvas" ? !!$("wbcard") : !!wbKind());   // Present: only while its slide shows a problem card
+const toolNow = () => (tool === "mark" && !markable() ? "pen" : tool);
+function setTool(k) {
+    tool = k; if (pad) pad.setOn(false);
+    if (k === "mark") { if (pen === "ink" && PENS.red) pen = "red"; note("Tap a word to mark it, or drag across a few. Tap a mark to take it off."); }
+    else note("");
+    retool();
+}
+const marking = () => toolNow() === "mark" && !(pad && pad.on) && !((document.body.classList.contains("spotmode") || bbarOn) && !spotDraw);
+const markColor = (k) => (k === "ink" || k === "white" ? (k === "white" ? "#F2B33D" : inkColor("ink")) : inkColor(k));
+function clearMarks() { const k = inkBase(); if (S.wb.mk && S.wb.mk[k]) { delete S.wb.mk[k]; push(); } }
+function marksSync() {
+    const card = $("wbcard"), on = !!card && marking();
+    document.body.classList.toggle("marking", on);
+    if (!card) { dropMarks(); return; }
+    if (!card.dataset.mb) {
+        card.dataset.mb = "1";
+        bindMarking(card, marking, (a, b) => {
+            const k = inkBase(), list = toggleMark(S.wb.mk[k], a, b, markKind, pen);
+            if (list.length) { delete S.wb.mk[k]; S.wb.mk[k] = list; } else delete S.wb.mk[k];
+            const ks = Object.keys(S.wb.mk); while (ks.length > MARK_KEYS) delete S.wb.mk[ks.shift()];
+            note(""); push();
+        });
+    }
+    drawMarks(card, S.wb.mk[inkBase()] || [], inkBase(), markColor);
+}
 function sizeCanvas() { fitPdf(); if (!canvas) return; const r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2); if (r.width < 2) return; canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); ctx = canvas.getContext("2d"); redraw(); if (pad) pad.resize(); }
-function drawStroke(s) {
+function drawStroke(s, going) {
     if (!ctx || !s.p || s.p.length < 2) return; const Wd = canvas.width, H = canvas.height, p = s.p;
     ctx.globalCompositeOperation = s.e ? "destination-out" : "source-over"; ctx.strokeStyle = s.h && (s.c === "ink" || s.c === "white" || (!PENS[s.c] && !SPOT_PENS[s.c])) ? "#F2B33D" : inkColor(s.c);
     ctx.globalAlpha = s.h ? 0.38 : 1;
     // Dec 8: smooth ink (js/inkSmooth.js); same saved points, same widths and colours.
     drawInk(ctx, { pts: () => boardPts(p, Wd, H), w: (s.e ? 5 : s.h ? 3.4 : 1) * (SIZES[s.w] || 6) * Wd / 1400, kind: s.e ? "eraser" : s.h ? "hi" : "pen",
-        done: s !== cur, color: ctx.strokeStyle, key: s, sig: Wd + "x" + H + "|" + p.length + "|" + s.c });
+        done: s !== cur && !going, color: ctx.strokeStyle, key: s, sig: Wd + "x" + H + "|" + p.length + "|" + s.c });
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
 }
-function redraw() { if (!ctx || !canvas) return; ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach(drawStroke); if (cur) drawStroke(cur); }
+function redraw() { if (!ctx || !canvas) return; ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach((x) => drawStroke(x)); live.forEach((l) => drawStroke(l.s, !l.d)); if (cur) drawStroke(cur); }
 function pt(e) { const r = canvas.getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 10000), Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 10000)]; }
 function bindCanvas() {
-    canvas.addEventListener("pointerdown", (e) => { if (e.button || (pad && pad.on)) return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } fixPen(); const p = pt(e); cur = { c: pen, w: size, e: tool === "eraser" ? 1 : 0, p: [p[0], p[1]] }; if (tool === "hi") cur.h = 1; redraw(); });
-    canvas.addEventListener("pointermove", (e) => { if (!cur) return; const p = pt(e), a = cur.p, n = a.length; if (Math.abs(p[0] - a[n - 2]) + Math.abs(p[1] - a[n - 1]) < 14) return; a.push(p[0], p[1]); redraw(); });
-    const end = () => { if (!cur) return; snap(); strokes.push(cur); cur = null; redraw(); saveInk(); };
+    canvas.addEventListener("pointerdown", (e) => { if (e.button || (pad && pad.on) || toolNow() === "mark") return; e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } fixPen(); const p = pt(e); cur = { c: pen, w: size, e: tool === "eraser" ? 1 : 0, p: [p[0], p[1]] }; if (tool === "hi") cur.h = 1; liveStart(); redraw(); });
+    canvas.addEventListener("pointermove", (e) => { if (!cur) return; const p = pt(e), a = cur.p, n = a.length; if (Math.abs(p[0] - a[n - 2]) + Math.abs(p[1] - a[n - 1]) < 14) return; a.push(p[0], p[1]); liveSoon(); redraw(); });
+    const end = () => { if (!cur) return; liveNow(1); snap(); strokes.push(cur); cur = null; redraw(); saveInkSoon(); };
     canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
 }
 function note(t) { const n = $("inknote"); if (n) n.textContent = t; }
+/* Dec 17 (Gemini audit, item 2): a stroke lifted saves at once if nothing was saved in the last INK_WAIT, and otherwise the
+   strokes of a burst (writing out an equation) go in one save INK_WAIT after the last save. Moving to another problem,
+   page or screen, clearing, and hiding or closing the tab save a waiting drawing first. Undo and drawing stay instant here. */
+const INK_WAIT = 2000;
+let inkT = 0, inkSavedAt = 0;
+function saveInkSoon() {
+    if (inkT) return;
+    const wait = inkSavedAt + INK_WAIT - Date.now();
+    if (wait <= 0) { saveInk(); return; }
+    inkT = setTimeout(() => { inkT = 0; saveInk(); }, wait);
+}
+function flushInk() { if (!inkT) return; clearTimeout(inkT); inkT = 0; saveInk(); }
+/* ---------- Live ink (Dec 17, Eddie: "Is it possible for it to show up instant as if I am standing at the board, rather than
+   the pen stroke showing up after I stop that stroke?") ----------
+   While the pen moves, the stroke so far goes over the live link (js/boardRelay.js, relay/{uid}/ink) every LIVE_EVERY ms,
+   and once more as the pen lifts. Every other board and Remote showing the same drawing (inkKey) draws it at once, on top
+   of the saved strokes. The saved Firestore copy (saveInk, unchanged) is still the drawing: when a copy saved after the
+   stroke finished arrives (or one that holds the same stroke), the live copy is dropped, so nothing is drawn twice.
+   Undo and Clear send "drop my live strokes". A stroke that stops arriving before the pen lifts is dropped after
+   LIVE_LOST ms. With the link down, or the other page on an older version, the stroke shows when the pen lifts, as before.
+   Linked TVs (tv.html) don't use the link. The math tools (js/mathPad.js) aren't sent live. */
+const LIVE_EVERY = 70, LIVE_LOST = 5000, LIVE_MAX = 200;
+const live = new Map();   // live strokes from other pages: "page|stroke" -> { s, d (pen lifted), by, at (their clock), t (heard, our clock) }
+let liveT = 0, liveLast = 0, liveId = "", liveTidyT = 0, inkSeenAt = 0;
+const liveOn = () => !!(relay && relay.sendInk && relay.connected() && inkKey && inkWrite && !tvView);
+function liveStart() { liveId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); liveLast = 0; liveSoon(); }
+function liveSoon() {
+    if (liveT || !liveOn()) return;
+    const wait = liveLast + LIVE_EVERY - Date.now();
+    if (wait <= 0) liveNow(); else liveT = setTimeout(() => { liveT = 0; liveNow(); }, wait);
+}
+function liveNow(done) {
+    if (liveT) { clearTimeout(liveT); liveT = 0; }
+    if (!cur || !liveId || !liveOn()) return;
+    liveLast = Date.now(); relay.sendInk({ k: inkKey, id: liveId, s: cur, d: done ? 1 : 0, at: liveLast });
+}
+function liveDrop() { if (liveOn()) relay.sendInk({ k: inkKey, x: 1, at: Date.now() }); }   // Undo, Clear: the saved copy is the drawing now
+/** A live-ink message from another page (js/boardRelay.js unpackInk). */
+function fromInk(m) {
+    if (!m || m.by === PAGE || !canvas || !inkKey || m.k !== inkKey) return;
+    if (m.x) { let n = 0; for (const [id, l] of live) if (l.by === m.by) { live.delete(id); n++; } if (n) redraw(); return; }
+    const id = m.by + "|" + m.id, had = live.get(id);
+    if (m.d && m.at <= inkSeenAt) { if (had) { live.delete(id); redraw(); } return; }   // the saved copy with it is here already
+    if (had && had.d) return;
+    live.delete(id); live.set(id, { s: m.s, d: m.d, by: m.by, at: m.at, t: Date.now() });
+    while (live.size > LIVE_MAX) live.delete(live.keys().next().value);
+    if (!m.d && !liveTidyT) liveTidyT = setTimeout(liveTidy, 1000);
+    redraw();
+}
+function liveTidy() {
+    liveTidyT = 0; let n = 0, going = 0; const now = Date.now();
+    for (const [id, l] of live) if (!l.d) { if (now - l.t > LIVE_LOST) { live.delete(id); n++; } else going++; }
+    if (n) redraw(); if (going) liveTidyT = setTimeout(liveTidy, 1000);
+}
+/** A saved copy of this drawing arrived: drop the live strokes it holds. */
+function liveSaved(dd) {
+    const at = +(dd && dd.at) || 0; if (at > inkSeenAt) inkSeenAt = at;
+    if (!live.size) return;
+    const sig = (x) => [x.c, x.w, x.e ? 1 : 0, x.h ? 1 : 0, x.p.length, x.p.slice(0, 4).join(), x.p.slice(-4).join()].join("|");
+    const saved = new Set(strokes.filter((x) => x && Array.isArray(x.p)).map(sig));
+    for (const [id, l] of live) if (l.d && (l.at <= at || saved.has(sig(l.s)))) live.delete(id);
+}
 function saveInk() {
+    if (inkT) { clearTimeout(inkT); inkT = 0; }   // a save now covers a waiting one
+    inkSavedAt = Date.now();
     if (pad) padItems = pad.items();
     if (!inkWrite) return; const body = { strokes, items: padItems, paper, at: Date.now() };
     if (canvas && canvas.width > 2 && canvas.height > 2) body.ar = +(canvas.width / canvas.height).toFixed(3);   // the page's shape, so a copy of it (Vault Raid's Send it back) isn't stretched
@@ -2117,15 +2503,15 @@ function pageCount() { if (S.screen === "canvas") { const d = spotDeck(); return
 function pageNow() { if (S.screen === "canvas") { const d = spotDeck(); return d ? d.n : 0; } const b = inkBase(); return S.wb.pg.k === b ? Math.min(S.wb.pg.n, pageCount() - 1) : 0; }
 function watchInk() {
     const key = canvas ? inkBase() + (pageNow() && S.screen !== "canvas" ? "_pg" + pageNow() : "") : "";
-    if (key === inkKey) return; inkKey = key; if (inkUnsub) { inkUnsub(); inkUnsub = null; } inkWrite = null; strokes = []; cur = null; hist = []; padItems = []; if (pad) pad.setItems([]); redraw();
+    if (key === inkKey) return; flushInk(); inkKey = key; if (inkUnsub) { inkUnsub(); inkUnsub = null; } inkWrite = null; strokes = []; cur = null; hist = []; padItems = []; live.clear(); inkSeenAt = 0; if (pad) pad.setItems([]); redraw();
     if (!key || !signedIn) return;
     inkWrite = writer("ink/" + key);
     inkUnsub = store.watch("ink/" + key, (sn) => {
-        if (key !== inkKey || sn.pending || cur || (inkWrite && inkWrite.busy()) || (pad && pad.busy())) return; const dd = sn.exists && sn.data;
+        if (key !== inkKey || sn.pending || cur || inkT || (inkWrite && inkWrite.busy()) || (pad && pad.busy())) return; const dd = sn.exists && sn.data;
         strokes = dd && Array.isArray(dd.strokes) ? JSON.parse(JSON.stringify(dd.strokes)) : [];
         padItems = dd && Array.isArray(dd.items) ? JSON.parse(JSON.stringify(dd.items)) : []; if (pad) pad.setItems(padItems);
         const pp = dd && PAPERS.some((x) => x[0] === dd.paper) ? dd.paper : ""; if (pp !== paper) { setPaper(pp); retool(); }
-        redraw(); }, () => note("Saved drawings are not available right now."));
+        liveSaved(dd); redraw(); }, () => note("Saved drawings are not available right now."));
 }
 
 /* ---------- Fix It Together: the speed dating error review ----------
@@ -2253,7 +2639,7 @@ function applyState(d) {
         S.sound = { fx: o.fx !== false, fxv: v(o.fxv, 0.7), music: !!o.music, mv: v(o.mv, 0.35), style: snd.STYLES.some((x) => x[0] === o.style) ? o.style : "focus", at: typeof o.at === "string" ? o.at.slice(0, 20) : "", game: o.game !== false,
             yt: cleanYt(o.yt), ytr: cleanRecent(o.ytr), ytl: o.ytl !== false };
         S.sound.src = o.src === "yt" && S.sound.yt ? "yt" : "gen"; }
-    ["bell", "round", "check", "free"].forEach((k) => { const t = d.timers && d.timers[k]; if (t) { S.timers[k] = { running: !!t.running, t0: +t.t0 || 0, elapsed: +t.elapsed || 0 }; if (k === "free") S.timers.free.dur = +t.dur || 300; } });
+    ["bell", "round", "check", "free"].forEach((k) => { const t = d.timers && d.timers[k]; if (t) { S.timers[k] = { running: !!t.running, t0: +t.t0 || 0, elapsed: +t.elapsed || 0 }; if (k === "free") { S.timers.free.dur = +t.dur || 300; if (t.iv) S.timers.free.iv = true; } } });
 }
 /* One-tap lesson flow: Weekly Agenda -> Today -> each bellringer problem and its answer -> the day's activity. */
 function isSpeedDay() { const d = D(); return !!d && /speed dating/i.test((d.agendaLine || "") + " " + (d.agenda || []).join(" ")); }
@@ -2380,7 +2766,7 @@ function tvChrome() {
     document.addEventListener("fullscreenchange", show); show();
     document.body.appendChild(b);
 }
-const HEAL_KEY = "anchorboard-healed", HEAL_WAIT = 3500;
+const HEAL_KEY = "anchorboard-healed", HEAL_WAIT = 6500;   // Dec 17 (Gemini audit, item 3): was 3.5 s; school Wi-Fi on a waking Chromebook often needs longer
 export async function startApp(opts) {
     mode = (opts && opts.mode) || "remote";
     studio = (opts && opts.studio) || null; document.body.classList.toggle("studio", !!studio);
@@ -2388,7 +2774,7 @@ export async function startApp(opts) {
     setFloatDefault((k, T) => { const p = toolApi.defaultPos(k); let n = 0; while (n < 8 && Object.keys(T.pos).some((o) => o !== k && Math.abs(T.pos[o].x - p.x) < 4 && Math.abs(T.pos[o].y - p.y) < 4)) { p.x = Math.min(80, p.x + 5); p.y = Math.min(70, p.y + 6); n++; } return p; });
     if (opts && Array.isArray(opts.weeks) && opts.weeks.length) WEEKS = opts.weeks;
     if (opts && Array.isArray(opts.periods) && opts.periods.length) PERIODS = opts.periods;
-    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=60");   // loads while the page sets up and draws
+    const storeP = (opts && opts.store) ? Promise.resolve(opts.store) : import("./boardStore.js?v=63");   // loads while the page sets up and draws
     const guest = mode === "sub";
     mountGames({ S, header, store: () => store, writer, now, beep: () => snd.cue("done"), unlockSound, rosters: () => ROSTERS, redraw: () => { sig = ""; render(); }, mode: () => mode, signedIn: () => signedIn });
     // Dec 1: no forced rebuild here. The game screen's own signature (liveSig) says when it changed, so a busy game
@@ -2419,11 +2805,13 @@ export async function startApp(opts) {
     soundPanel();
     yt = mountYt({ S, push, quiet, guest, store: () => store, playsHere, readOnly: () => tvView, slot: () => $("boardBtn"),
         periods: () => PERIODS.filter((p) => W().classes[p[1]]).map((p) => p[0]),
-        unlock: () => snd.unlock(), refresh: () => soundControls(), genName: () => { const x = snd.STYLES && snd.STYLES.find((t) => t[0] === S.sound.style); return x ? x[1] : ""; } });
+        unlock: () => snd.unlock(), refresh: () => soundControls(), genName: () => { const x = snd.STYLES && snd.STYLES.find((t) => t[0] === S.sound.style); return x ? x[1] : ""; },
+        styles: () => snd.STYLE_GROUPS });   // Dec 12: the built-in music styles are a tab of the Music panel
     snd.onDuck((secs) => yt.duck(secs));
     document.addEventListener("pointerdown", () => yt.unlock()); document.addEventListener("keydown", () => yt.unlock());
     phoneHeadReady = true; phoneHeader();
     if (mode === "remote" && !guest && !studio && !tvView && $("screens")) mountAttendance({ el, S, push: () => push(), mode: () => mode, signedIn: () => signedIn, store: () => store, rosters: () => ROSTERS, periods: () => PERIODS, today: () => localIso() }, $("screens"));   // Who's out (Remote only, Phase 2)
+    if (mode === "remote" && !guest && !studio && !tvView && $("screens")) mountCodes({ el, mode: () => mode, signedIn: () => signedIn, store: () => store }, $("screens"));   // Dec 11 (#1): codes to check (Remote only)
     if (!guest) planFold = mountPlanFold(planApi, $("planAnchor") || $("soundMenu") || $("toolsMenu"));
     $("flowNext").onclick = () => step(1); $("flowBack").onclick = () => step(-1);
     // The phone dock (Nov 28, Eddie: "8, 9, and 10 now"): on a phone, Back and Next sit pinned at the bottom of the screen
@@ -2444,7 +2832,7 @@ export async function startApp(opts) {
     }
     {   // Phone: swipe the board picture left for Next, right for Back (the picture shows the result at once)
         const w = $("wrap"); let sx = 0, sy = 0, st = 0, on = false;
-        w.addEventListener("pointerdown", (e) => { on = phoneMirror() && e.pointerType !== "mouse" && !e.target.closest("button,input,select,a,textarea,.stk,.float h3,.grip"); sx = e.clientX; sy = e.clientY; st = Date.now(); }, true);
+        w.addEventListener("pointerdown", (e) => { on = phoneMirror() && e.pointerType !== "mouse" && !e.target.closest("button,input,select,a,textarea,.stk,.float h3,.grip,.wbq.lift"); sx = e.clientX; sy = e.clientY; st = Date.now(); }, true);
         w.addEventListener("pointercancel", () => { on = false; }, true);
         w.addEventListener("pointerup", (e) => {
             if (!on) return; on = false;
@@ -2539,6 +2927,8 @@ export async function startApp(opts) {
             healT = setTimeout(async () => {
                 if (serverAt >= back || document.visibilityState === "hidden" || !navigator.onLine || refusedHere()) return;
                 if (store && signedIn && await store.reachable("board/state", 2500)) { serverAt = Date.now(); return; }
+                // one more chance before a full reload: wake the connection and ask again
+                if (store && signedIn) { if (store.kick) await store.kick(); if (serverAt >= back || document.visibilityState === "hidden") return; if (await store.reachable("board/state", 4000)) { serverAt = Date.now(); return; } }
                 if (serverAt >= back || document.visibilityState === "hidden" || !navigator.onLine) return;
                 try { if (Date.now() - (+sessionStorage.getItem(HEAL_KEY) || 0) < 60000) return; sessionStorage.setItem(HEAL_KEY, String(Date.now())); } catch (e) { return; }
                 trail("board-heal", why + ", no answer in " + Math.round((Date.now() - back) / 100) / 10 + " s, reloading");
@@ -2584,13 +2974,43 @@ export async function startApp(opts) {
         } catch (e) { tabs = null; }
     }
     writeState = writer("board/state");
+    // Dec 15 (Eddie: "why remote is not working"): the free daily save limit ran out, and the board stopped following.
+    // Dec 17: every board and Remote listens on the live link, and every change goes over it at once; the Firestore save
+    // of board/state follows a few seconds later (writer above). heardRelay: the newest change heard on the link.
+    if (!guest && !tvView && !studio && !(opts && opts.store)) {
+        let heardRelay = { by: "", at: 0 };
+        const fromRelay = (d, tries = 0) => {
+            if (!d || d.by === PAGE) return;
+            if (!synced) { if (tries < 40) setTimeout(() => fromRelay(d, tries + 1), 500); return; }   // wait for the first board state
+            const at = +d.at || 0;
+            if (d.by === heardRelay.by && at <= heardRelay.at) return;   // the same change again
+            if (at <= shown.at || at <= heard.at) return;   // an old copy (yesterday's, or one already shown)
+            heardRelay = { by: d.by, at };
+            heard = { by: d.by, at }; applyState(d); render(); seen(d); quickSave(d);
+        };
+        const onConn = (up) => { if (!up && writeState && writeState.flush) writeState.flush(); refreshStatus(); };   // the link dropped: save what is waiting now
+        import("./boardRelay.js?v=3").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn, fromInk)).then((r) => { relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
+        window.addEventListener("anchor:savelimit", (ev) => {
+            const on = !!(ev.detail && ev.detail.on);
+            if (on && relay && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S)));   // send where the board is now
+            refreshStatus();
+        });
+        // A TV linked with a code (tv.html) reads only Firestore, so while one is linked board/state saves at once.
+        Promise.all([import("./firebase.js"), import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js")])
+            .then(([f, F]) => F.onSnapshot(F.collection(f.db, "teacher/" + user.uid + "/tv"), (q) => { tvLinked = q.size; if (q.size && writeState && writeState.flush) writeState.flush(); }, () => { tvLinked = -1; }))
+            .catch(() => { tvLinked = -1; });
+    }
+    // Leaving the tab or closing it: save a waiting board state and drawing now.
+    { const flushAll = () => { if (writeState && writeState.flush) writeState.flush(); flushInk(); };
+        window.addEventListener("pagehide", flushAll);
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); }); }
     // Dec 2 (Eddie): the Remote showed plain slides while the board showed the whiteboard, because the Remote was still on
     // the version from before that morning's update. Every board, Remote and linked screen now reloads itself onto the live
     // version as soon as one is out (js/versionLock.js), so the two always draw a slide the same way.
-    if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=1").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
-    if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 20 s, and answer the Remote's "Check now"
-        import("./presence.js?v=7").then((m) => {
-            presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now,
+    if (!guest && !studio && !(opts && opts.store)) import("./versionLock.js?v=2").then((m) => m.lockVersion({ store, mine: m.versionOf(import.meta.url), write: !tvView, reload: true, idleFor: () => Date.now() - lastInput })).catch(() => {});
+    if (!guest && !tvView && !(opts && opts.store)) {   // Live status: check in every 2.5 min and soon after a change, and answer the Remote's "Check now"
+        import("./presence.js?v=8").then((m) => {
+            presence = m.startPresence({ uid: user.uid, page: PAGE, mode, now, latest: () => shown,
                 snap: () => ({ screen: S.screen, screenName: screenName(S.screen), period: S.period, day: DK[S.day] || "", week: S.week,
                     panels: PANEL_LIST.filter(([k]) => S.tools.on[k]).map((x) => x[1]), look: [S.look.theme, S.look.bg, S.look.fx].join(" "), conn: ($("status") || {}).textContent || "" }) });
             if (shown.at) presence.saw(shown.by, shown.at);
@@ -2611,8 +3031,8 @@ export async function startApp(opts) {
     if (!studio) import("./cardsBoard.js?v=1").then((m) => m.mountCardsBoard(store, $("stage"))).catch(() => {});
     store.watch("rosters/all", (snap) => { const p = (snap.exists && snap.data && snap.data.periods) || {}; ROSTERS = {}; Object.keys(p).forEach((k) => { if (Array.isArray(p[k])) ROSTERS[k] = p[k].map((n) => String(n).slice(0, 60)); }); renderLayer(); }, () => {});
     if (!guest) {
-        store.watch("walk/ok", (snap) => { if (snap.pending) return; import("./walkBank.js?v=16").then((wb) => { WALKOK = wb.cleanOk(snap.exists ? snap.data : null); walkIn = true; if (synced && ["steps", "deck", "canvas"].includes(S.screen)) render(); if (synced && FIND_KEYS.some((k) => S.tools.on[k])) { layerSig = ""; renderLayer(); } }); }, () => { walkIn = true; });
-        store.watch("walk/edits", (snap) => { if (snap.pending) return; import("./walkBank.js?v=16").then((wb) => { WALKED = wb.cleanEdits(snap.exists ? snap.data : null); if (synced && ["steps", "deck", "canvas"].includes(S.screen)) { sig = ""; render(); } }); }, () => {});
+        store.watch("walk/ok", (snap) => { if (snap.pending) return; import("./walkBank.js?v=17").then((wb) => { WALKOK = wb.cleanOk(snap.exists ? snap.data : null); walkIn = true; if (synced && ["steps", "deck", "canvas"].includes(S.screen)) render(); if (synced && FIND_KEYS.some((k) => S.tools.on[k])) { layerSig = ""; renderLayer(); } }); }, () => { walkIn = true; });
+        store.watch("walk/edits", (snap) => { if (snap.pending) return; import("./walkBank.js?v=17").then((wb) => { WALKED = wb.cleanEdits(snap.exists ? snap.data : null); if (synced && ["steps", "deck", "canvas"].includes(S.screen)) { sig = ""; render(); } }); }, () => {});
     } else walkIn = true;
     if (!guest) store.watch("seats/chart", (snap) => { if (snap.pending) return; SEATS = cleanChart(snap.exists ? snap.data : null); seatsIn = true; if (synced && S.screen === "seats") render(); }, () => { seatsIn = true; });
     else seatsIn = true;
@@ -2621,6 +3041,7 @@ export async function startApp(opts) {
         BELL_ID = schedFor(d, localIso()); BELLS = bellsOf(BELL_ID); layerSig = ""; renderLayer();
         if (planFold) { planFold.refresh(); planFold.editor(); }
     }, () => {});
+    if (!guest) store.watch("settings/hubLinks", (snap) => { if (snap.pending) return; const l = (snap.exists && snap.data && snap.data.links) || {}; HUBLINKS = l && typeof l === "object" ? l : {}; if (S.tools.on.hub) { layerSig = ""; renderLayer(); } }, () => {});
     if (!guest) store.watch("settings/timeline", (snap) => { if (snap.pending) return; PLAN = cleanPlan(snap.exists ? snap.data : null); if (planFold) { planFold.refresh(); planFold.editor(); } }, () => { PLAN = cleanPlan(null); });
     let skewAsked = false;
     const askSkew = () => { if (skewAsked) return; skewAsked = true; store.clockSkew().then((v) => { skew = v; tick(); }); };   // after the board state arrives, so it never delays it
@@ -2657,11 +3078,17 @@ export async function startApp(opts) {
         if ((snap.pending && !(snap.data && snap.data.by && snap.data.by !== PAGE)) || (writeState && writeState.busy())) return;
         // An older copy of a change this tab already heard over the channel must not wind it back.
         if (snap.data && heard.by && snap.data.by === heard.by && (+snap.data.at || 0) < heard.at) return;
+        // Dec 17: nor may an older saved copy from another page. Firestore is saved a few seconds after the live link, so a
+        // reconnect or a fresh tab can get a server copy older than a change this tab already shows from the live link.
+        // (Change times only go up across pages now: the writer stamps each change after anything the page has shown.)
+        // The first copy still runs the start-of-day and link checks below, on the newer board this tab shows.
+        const stale = !!(snap.exists && snap.data && shown.at && (+snap.data.at || 0) < shown.at);
+        if (stale && !first) { clearTimeout(slow); stateIn = true; arrived(); if (!guest && !snap.fromCache) live(); return; }
         if (!synced) mark("board-shown", ms() + (snap.fromCache ? " (saved copy)" : " (server)"));
         clearTimeout(slow);
         if (guest) setStatus("This device only"); else if (!snap.fromCache) live(); else if (!gotServer) setStatus(synced ? "Syncing\u2026" : "Connecting\u2026");
         if (earlyTap) { earlyTap = false; first = false; stateIn = true; arrived(); push(); return; }   // a tap made before sign-in finished wins over the copy it was made on
-        if (snap.exists) { applyState(snap.data); seen(snap.data); quickSave(snap.data); }
+        if (snap.exists && !stale) { applyState(snap.data); seen(snap.data); quickSave(snap.data); }
         stateIn = true; arrived();
         if (first && tvView) first = false;   // a linked screen shows the board exactly as it is
         if (first) {
@@ -2669,7 +3096,7 @@ export async function startApp(opts) {
             const q = new URLSearchParams(location.search), c = q.get("class"), dy = q.get("day"), di = DK.map((k) => k.toLowerCase()).indexOf((dy || "").toLowerCase());
             let changed = !snap.exists;
             // A board left on another day must not come back on that day tomorrow: on a new calendar day, start on the real day.
-            if (!guest && snap.exists && snap.data.stamp !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); changed = true; }
+            if (!guest && snap.exists && (stale ? shownStamp : snap.data.stamp) !== localIso()) { S.week = defaultWeek(); S.day = realDay(); S.screen = "today"; resetPos(); changed = true; }
             // That default was picked before private weeks loaded: for a few seconds, move to a newer one when it arrives.
             if (!guest && changed) autoWeekUntil = Date.now() + 120000;   // Dec 6 (audit: board stuck on Week 5): 15 s was too short when the saved weeks load slowly
             const pq = q.get("period"), sq = q.get("screen");

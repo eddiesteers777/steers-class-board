@@ -126,7 +126,7 @@ export function mountScans(ctx) {
         left.append(el("h2", "wk-title", x.title), el("p", "wk-meta", x.per + " period · " + ctx.fmtDate(x.date) + " · " + (x.status === "open" ? "Open: students can scan" : "Closed: students can't scan")));
         head.append(left);
         if (x.status === "open") {
-            const j = el("div", "sc-join"); j.append(el("small", null, "Students go to"), el("b", null, location.host + "/scan"), el("span", "sc-code", x.code));
+            const j = el("div", "sc-join"); j.append(el("small", null, "Students go to"), el("b", null, location.host + "/join"), el("span", "sc-code", x.code));
             const jb = el("div", "sc-joinbtns");
             jb.append(btn("btn ghost sm", "Show big", () => big(x)), btn("btn ghost sm", "Copy link", (e) => { try { navigator.clipboard.writeText(joinUrl(x.code)); e.target.textContent = "Copied"; } catch (er) { /* ok */ } }));
             j.append(jb); head.append(j);
@@ -173,7 +173,8 @@ export function mountScans(ctx) {
         draw();
     }
     async function setStatus(x, st) {
-        try { await rooms.save("scan/" + x.code, { status: st }, true); x.status = st; await saveList(); }
+        // Dec 16 (student data safety): the name list is on the public doc only while the scan is open
+        try { await rooms.save("scan/" + x.code, { status: st, names: { [x.per]: st === "open" ? ctx.roster(x.per) : [] } }, true); x.status = st; await saveList(); }
         catch (e) { S.err = "Couldn't change it (" + errOf(e) + ")."; }
         draw();
     }
@@ -207,7 +208,7 @@ export function mountScans(ctx) {
         S.busy = "file"; S.err = ""; draw();
         const say = (t) => { S.fileNote = t; const n = document.getElementById("scNote"); if (n) n.textContent = t; };
         try {
-            if (x.status === "open") { await rooms.save("scan/" + x.code, { status: "closed" }, true); x.status = "closed"; await saveList(); }
+            if (x.status === "open") { await rooms.save("scan/" + x.code, { status: "closed", names: { [x.per]: [] } }, true); x.status = "closed"; await saveList(); }
             const ents = [...(await currentEntries(x.code)).entries()].filter(([, e]) => e.n > 0);
             const set = await ctx.fileInto({ title: x.title, period: x.per, date: x.date, kind: x.kind || "graded" });
             let k = 0;
@@ -248,7 +249,7 @@ export function mountScans(ctx) {
         let d = ""; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += "M" + (c + 2) + " " + (r + 2) + "h1v1h-1z";
         const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%"); bg.setAttribute("fill", "#fff");
         const path = document.createElementNS(NS, "path"); path.setAttribute("d", d); path.setAttribute("fill", "#081B45"); svg.append(bg, path);
-        dlg.append(el("p", "sc-bigt", "Scan my paper: " + x.title), el("p", "sc-bigu", location.host + "/scan"), el("p", "sc-bigc", x.code), svg, btn("btn", "Close", () => dlg.close()));
+        dlg.append(el("p", "sc-bigt", "Scan my paper: " + x.title), el("p", "sc-bigu", location.host + "/join"), el("p", "sc-bigc", x.code), svg, btn("btn", "Close", () => dlg.close()));
         document.body.append(dlg); dlg.addEventListener("close", () => dlg.remove()); dlg.showModal();
     }
 

@@ -7,6 +7,9 @@
      Standards   Map (timeline) · Order (timeline cards) · List (standards.html)
      Materials   Question Bank · Worksheets · Library · Walkthroughs (Dec 2, audit fix 12: was a button on the Bank's header only)
    Class Pages moved out of Plan to Settings > Classes, school year and data (Home, index.html, and the phone Settings, js/topbar.js).
+   Dec 12 (Eddie: "All 7"): each Plan page now sits in this row. This Week adds Quick lesson (lesson.html, after the
+   three numbered steps; it has no week picker), Standards adds Plan one (std.html), Materials adds Question Maker
+   (maker.html). Class Pages has its own row under Classes in the Pages card. A new teacher's This Week is Quick lesson.
    The pages stay their own files, so old links and bookmarks keep working.
 
    Week picker protocol (This Week only):
@@ -17,7 +20,8 @@
 import { schoolWeeks, weekById, currentWeek } from "./planWeeks.js?v=1";
 import { scrollHint } from "./scrollHint.js?v=1";
 
-const CALERA_ONLY = ["plan.html", "review.html", "builder.html", "planner.html", "timeline.html", "bank.html", "walk.html"];
+const CALERA_ONLY = ["plan.html", "review.html", "builder.html", "planner.html", "timeline.html", "bank.html", "walk.html", "maker.html"];
+const WEEK_STEPS = ["plan.html", "review.html", "builder.html"];   // the pages the week picker drives
 const P = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>";
 const I = {
     week: P('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="M8.5 15l2 2 4-4"/>'),
@@ -30,10 +34,10 @@ const I = {
 };
 // [key, name, small line, [[sub key, label, href, file]]]
 const TABS = [
-    ["week", "This Week", "Plan, check, print", [["plan", "Plan", "plan.html", "plan.html"], ["check", "Check", "review.html", "review.html"], ["print", "Print", "review.html?step=print", "review.html"]]],
+    ["week", "This Week", "Plan, check, print, quick lesson", [["plan", "Plan", "plan.html", "plan.html"], ["check", "Check", "review.html", "review.html"], ["print", "Print", "review.html?step=print", "review.html"], ["quick", "Quick lesson", "lesson.html", "lesson.html"]]],
     ["cal", "Calendar", "Day, week, month, year", [["cal", "Calendar", "planner.html", "planner.html"]]],
-    ["std", "Standards", "Your year, unit by unit", [["map", "Map", "timeline.html?view=map", "timeline.html"], ["cards", "Order", "timeline.html?view=cards", "timeline.html"], ["list", "List", "standards.html", "standards.html"]]],
-    ["mat", "Materials", "Bank, worksheets, library", [["bank", "Question Bank", "bank.html", "bank.html"], ["ws", "Worksheets", "worksheets.html", "worksheets.html"], ["lib", "Library", "library.html", "library.html"], ["walk", "Walkthroughs", "walk.html", "walk.html"]]],
+    ["std", "Standards", "Your year, unit by unit", [["map", "Map", "timeline.html?view=map", "timeline.html"], ["cards", "Order", "timeline.html?view=cards", "timeline.html"], ["list", "List", "standards.html", "standards.html"], ["one", "Plan one", "std.html", "std.html"]]],
+    ["mat", "Materials", "Bank, maker, worksheets, library", [["bank", "Question Bank", "bank.html", "bank.html"], ["maker", "Question Maker", "maker.html", "maker.html"], ["ws", "Worksheets", "worksheets.html", "worksheets.html"], ["lib", "Library", "library.html", "library.html"], ["walk", "Walkthroughs", "walk.html", "walk.html"]]],
 ];
 const CSS = `
 .pn{max-width:1240px;margin:16px auto 4px;padding:0 18px;box-sizing:border-box}
@@ -106,22 +110,23 @@ export function mountPlanNav(here) {
         const tabs = TABS.map((t) => [t, t[3].filter((s) => keepIt(s[3]))]).filter((x) => x[1].length);
         let h = '<div class="pn-in"><div class="pn-tabs">';
         tabs.forEach(([t, subs]) => {
-            const href = link(subs[0][2], t[0] === "week" && wk ? wk.id : "");
+            const href = link(subs[0][2], t[0] === "week" && wk && WEEK_STEPS.includes(subs[0][3]) ? wk.id : "");
             h += '<a class="pn-t" href="' + href + '"' + (t === tab ? ' aria-current="page"' : "") + ">" + I[t[0]] + "<span><b>" + t[1] + "</b><small>" + t[2] + "</small></span></a>";
         });
         h += "</div>";
         const mine = tab && (tabs.find((x) => x[0] === tab) || [null, []])[1];
-        if (mine && (mine.length > 1 || tab[0] === "week")) {
+        if (mine && (mine.length > 1 || (tab[0] === "week" && WEEK_STEPS.includes(here)))) {
             const cur = subKey(), st = wk ? done(wk.id) : {};
             h += '<div class="pn-sub"><div class="pn-seg" role="group" aria-label="' + tab[1] + '">';
             mine.forEach((s, i) => {
-                const href = link(s[2], tab[0] === "week" && wk ? wk.id : "");
-                const tick = tab[0] === "week" && ((s[0] === "plan" && st.sent) || (s[0] === "check" && st.approved));
-                const num = tab[0] === "week" ? "<i" + (tick ? ' class="ok" aria-label="done">' + I.ok : ">" + (i + 1)) + "</i>" : "";
+                const step = tab[0] === "week" && WEEK_STEPS.includes(s[3]);   // Plan, Check and Print are numbered steps; Quick lesson isn't
+                const href = link(s[2], step && wk ? wk.id : "");
+                const tick = step && ((s[0] === "plan" && st.sent) || (s[0] === "check" && st.approved));
+                const num = step ? "<i" + (tick ? ' class="ok" aria-label="done">' + I.ok : ">" + (i + 1)) + "</i>" : "";
                 h += '<a href="' + href + '" data-sub="' + s[0] + '"' + (s[0] === cur ? ' aria-current="page"' : "") + ">" + num + s[1] + "</a>";
             });
             h += "</div>";
-            if (tab[0] === "week") h += '<div class="pn-wk" role="group" aria-label="Week"><button type="button" data-go="-1" aria-label="Previous school week">' + I.left + '</button><span id="pnWk" aria-live="polite"></span><button type="button" data-go="1" aria-label="Next school week">' + I.right + "</button></div>";
+            if (tab[0] === "week" && WEEK_STEPS.includes(here)) h += '<div class="pn-wk" role="group" aria-label="Week"><button type="button" data-go="-1" aria-label="Previous school week">' + I.left + '</button><span id="pnWk" aria-live="polite"></span><button type="button" data-go="1" aria-label="Next school week">' + I.right + "</button></div>";
             h += "</div>";
         }
         h += "</div>";
@@ -148,7 +153,7 @@ export function mountPlanNav(here) {
         if (typeof window.planWeekGo === "function") { if (window.planWeekGo(to) === false) return; wk = Object.assign({}, to); draw(); }
         else { const u = new URL(location.href); u.searchParams.set("week", to.id); location.href = u.href; }
     }
-    if (tab && tab[0] === "week") {
+    if (tab && tab[0] === "week" && WEEK_STEPS.includes(here)) {
         wk = weekById(qs.get("week")) || currentWeek();
         const shown = (d) => {
             d = d || {}; if (!d.id) return;

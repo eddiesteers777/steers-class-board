@@ -1,6 +1,7 @@
 name: Deploy functions
 
-# Run by hand (Actions > Deploy functions > Run workflow). Deploys functions/ (readNames: Claude
+# Run by hand (Actions > Deploy functions > Run workflow). Deploys functions/ (checkWork: Claude reads
+# a student's work for the teacher; readNames: Claude
 # reads the name box on scanned papers). It is not part of every push because it needs the Blaze
 # plan and the ANTHROPIC_API_KEY secret in Google Secret Manager first (see functions/index.js).
 on:
@@ -18,6 +19,6 @@ jobs:
         working-directory: functions
       - run: npm install -g firebase-tools
       - name: Functions
-        run: firebase deploy --only functions --project steers-class-board --force
+        run: firebase deploy --only functions:default --project steers-class-board --force
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}

@@ -1,0 +1,31 @@
+/* Student view frame (peek.html, Dec 14). Navy bar, the student page in a Chromebook or phone sized frame. */
+:root { --navy: #081B45; --navy2: #0B2559; --amber: #F2B33D; --sky: #B9D3EE; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; font-family: "Instrument Sans", system-ui, sans-serif; color: #fff;
+    background: radial-gradient(circle at 20% 0%, #173F86 0%, var(--navy2) 45%, var(--navy) 100%); }
+.pkbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 18px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.pkbrand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 260px; }
+.pkbrand img { width: 34px; height: 34px; }
+.pkbrand > span { display: flex; flex-direction: column; min-width: 0; }
+.pkbrand b { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 20px; font-weight: 750; letter-spacing: -.01em; }
+.pkbrand small { color: var(--sky); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pkctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pkseg { display: inline-flex; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 3px; }
+.pkseg button { font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; color: #fff; background: none; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; min-height: 36px; }
+.pkseg button[aria-pressed="true"] { background: var(--amber); color: var(--navy); }
+.pkbtn { font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; color: var(--navy); background: #fff; border: 0; border-radius: 999px; padding: 10px 14px; cursor: pointer; text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; }
+.pkbtn.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.3); }
+.pkbtn:focus-visible, .pkseg button:focus-visible, .pkwho select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.pkwho { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sky); }
+.pkwho select { font-family: inherit; font-size: 14px; font-weight: 600; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: var(--navy2); color: #fff; padding: 8px 10px; min-height: 36px; }
+.pkstage { flex: 1; position: relative; overflow: hidden; min-height: 200px; }
+.pkdev { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; background: #0a0f1f; border-radius: 18px; padding: 12px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.14); }
+.pkdev.ph { border-radius: 38px; padding: 14px; }
+.pkdev iframe { display: block; border: 0; background: #fff; border-radius: 8px; }
+.pkdev.ph iframe { border-radius: 26px; }
+.pknote { margin: 0; padding: 8px 18px 12px; text-align: center; font-size: 14px; color: var(--sky); }
+.pknote b { color: var(--amber); font-weight: 700; }
+@media (max-width: 700px) { .pkbar { padding: 8px 12px; gap: 8px; } .pkbrand small { white-space: normal; } }
+.pkwho[hidden] { display: none; }

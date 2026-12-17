@@ -89,8 +89,9 @@ console.log("bellringer 1 key:", key);
 await bell.click();
 for (const pg of kids) await pg.waitForSelector("#goBtn", { timeout: 20000 });
 await kids[0].screenshot({ path: OUT + "/kid-bellringer.png" });
+// the stroke goes clear of the problem card, which floats over the pad's top-left since Dec 5 (#234), as in whiteboard-e2e
 async function answer(pg, t) { const cv = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await cv.boundingBox();
-  await pg.mouse.move(bb.x + 60, bb.y + 60); await pg.mouse.down(); await pg.mouse.move(bb.x + 200, bb.y + 120, { steps: 8 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 600, bb.y + 300); await pg.mouse.down(); await pg.mouse.move(bb.x + 800, bb.y + 400, { steps: 8 }); await pg.mouse.up();
   await pg.locator("main input:visible").first().fill(t); await pg.click("#goBtn"); }
 await answer(kids[0], key.replace(/\$/g, "")); await answer(kids[1], "999");
 await sleep(3500);

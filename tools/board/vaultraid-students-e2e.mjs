@@ -119,7 +119,7 @@ async function answer(pg, right, tag) {
   const t = await pg.textContent(".pq");
   const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas");
   const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 300, bb.y + 180, { steps: 10 }); await pg.mouse.move(bb.x + 120, bb.y + 260, { steps: 10 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 500 + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 300, bb.y + 180, { steps: 10 }); await pg.mouse.move(bb.x + 500 + 120, bb.y + 260, { steps: 10 }); await pg.mouse.up();
   const inp = pg.locator(".pafield input:visible").first();
   await inp.fill(right ? solve(t) : "1");
   await pg.click("form.ans button.pbtn.go");
@@ -158,6 +158,8 @@ await kids[0].screenshot({ path: OUT + "/kid-after-hack.png" });
 // pause
 await A1.click("#livePanel button:has-text('Pause')").catch((e) => console.log("no pause", e.message)); await sleep(2000);
 { const pc = await kids[0].evaluate(() => !!document.querySelector(".ppause, #ppause, .pausecover")); console.log("A paused cover:", pc); assert.ok(pc, "Pause covers the students' screens"); }
+// Dec 14: a paused game is still running, so the Remote keeps checking in (every 8 seconds) while nobody answers
+{ const h0 = +(await room()).hb; await sleep(11000); const h1 = +(await room()).hb; console.log("check-in while paused:", h1 > h0 ? "yes" : "no"); assert.ok(h1 > h0, "the Remote checks in while the game is paused"); }
 await kids[0].screenshot({ path: OUT + "/kid-paused.png" });
 await A1.click("#livePanel button:has-text('Resume')").catch(() => A1.click("#livePanel button:has-text('Pause')").catch(() => {})); await sleep(1500);
 // end
@@ -181,7 +183,7 @@ await A1.click("#livePanel button:has-text('Start the exit ticket')"); await sle
 for (let i = 0; i < 3; i++) { const pg = kids[i]; if (!(await pg.$(".pq"))) { noQ.push("exit kid" + i); console.log("exit: kid" + i + " sees", await pg.evaluate(() => document.querySelector("h1")?.textContent)); const b = pg.locator("button:has-text('OK'), button:has-text('Back to questions'), button:has-text('Next question')"); if (await b.count()) await b.first().click(); await sleep(800); } }
 for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) { const pg = kids[i]; if (!(await pg.$(".pq"))) { console.log("exit q" + k + " kid" + i + " no question:", await pg.evaluate(() => document.querySelector("h1, .plead")?.textContent)); continue; }
   const t = await pg.textContent(".pq"); const inp = pg.locator(".pafield input:visible").first();
-  { const box = await pg.$("#padhost canvas:last-of-type"); const bb = await box.boundingBox(); await pg.mouse.move(bb.x + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 300, bb.y + 200, { steps: 10 }); await pg.mouse.up(); }
+  { const box = await pg.$("#padhost canvas:last-of-type"); const bb = await box.boundingBox(); await pg.mouse.move(bb.x + 500 + 100, bb.y + 100); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 300, bb.y + 200, { steps: 10 }); await pg.mouse.up(); }
   if (await inp.count()) await inp.fill(solve(t)); else await pg.locator(".pachoice").first().click();
   await pg.click("form.ans button.pbtn.go"); await sleep(1800);
   const er = await pg.evaluate(() => document.getElementById("pnote")?.textContent || ""); if (er) console.log("exit kid" + i + " q" + k + " note:", er); }
@@ -190,6 +192,10 @@ const ex = (await room()).exit; console.log("exit answers per kid:", Object.valu
 assert.deepEqual(Object.values(ex.res || {}).map((x) => x.length), [ex.qis.length, ex.qis.length, ex.qis.length], "every exit ticket answer counted");
 await shot("kid-exit-done");
 await A1.click("#livePanel button:has-text('Finish the exit ticket')").catch(() => {}); await sleep(1500);
+// Dec 14 (the free database's daily saves ran out): after Game over, with no exit ticket or send-back going, the Remote
+// stops saving the whole game every 8 seconds (about 450 saves an hour until Close the room)
+{ await sleep(3000); const h0 = (await room()).hb; await sleep(20000); const r2 = await room(); console.log("check-ins after Game over:", r2.hb === h0 ? "none in 20 s" : "still saving");
+  assert.equal(r2.status, "done", "still on Game over"); assert.equal(r2.hb, h0, "no check-in saves after Game over"); }
 // close
 await A1.click("#livePanel button:has-text('Close the room')"); await A1.click("#livePanel button:has-text('Tap again')").catch(() => {}); await sleep(4000);
 assert.deepEqual(noQ, [], "Send it back and the exit ticket open on the question for everyone");

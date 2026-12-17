@@ -92,7 +92,7 @@ async function answer(i, pick, tag) {
   await pg.waitForSelector(".pachoice", { timeout: 20000 });
   await sleep(1500);
   const box = await pg.$("#padhost canvas:last-of-type") || await pg.$("#padhost canvas"); const bb = await box.boundingBox();
-  await pg.mouse.move(bb.x + 100, bb.y + 100 + 20 * tag.length % 60); await pg.mouse.down(); await pg.mouse.move(bb.x + 320, bb.y + 190, { steps: 12 }); await pg.mouse.up();
+  await pg.mouse.move(bb.x + 500 + 100, bb.y + 100 + 20 * tag.length % 60); await pg.mouse.down(); await pg.mouse.move(bb.x + 500 + 320, bb.y + 190, { steps: 12 }); await pg.mouse.up();
   const before = await me(i);
   await pg.locator(".pachoice").nth(pick).click();
   await pg.click("form.ans button.pbtn.go");

@@ -1,0 +1,18 @@
+/* This or That on a Chromebook (vote.html). The page frame and name buttons come from css/play.css. */
+.vt-code{flex:1 1 180px;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:8px 16px;font-size:1.6rem;font-weight:700;letter-spacing:.08em;text-align:center;color:var(--ink);background:var(--paper)}
+.vt-nm{font-size:1.2rem;letter-spacing:0;text-align:left}
+.vt-err{color:var(--red);font-weight:600}
+.pcard.vt{text-align:center;max-width:900px}
+.vt-who{color:var(--mute);font-weight:600}
+.vt-row{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.vt-row[data-k="3"]{grid-template-columns:repeat(3,1fr)}
+.vt-row[data-k="4"]{grid-template-columns:repeat(2,1fr)}
+.vt-ch{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:190px;padding:18px 12px;border-radius:20px;border:3px solid var(--line);background:var(--paper);color:var(--ink);font-size:1.35rem;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+.vt-ch:hover:not(:disabled){border-color:var(--c);transform:translateY(-2px)}
+.vt-ch.on{border-color:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 12%,var(--paper))}
+.vt-ch:disabled{cursor:default}
+.vt-ch:disabled:not(.on){opacity:.55}
+.vt-ic{width:72px;height:72px;color:var(--c)}
+.vt-let{display:grid;place-items:center;border-radius:50%;background:var(--c);color:#14213d;font-size:2.2rem;font-weight:800;font-family:var(--display)}
+.vt-mine{position:absolute;top:10px;right:12px;font-size:.85rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--c);color:#14213d}
+@media (max-width:560px){.vt-row,.vt-row[data-k="3"]{grid-template-columns:1fr 1fr}.vt-ch{min-height:140px;font-size:1.1rem}.vt-ic{width:52px;height:52px}}

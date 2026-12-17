@@ -10,9 +10,11 @@
    numbers from the same runs, and a run is added to a profile only once (factCore.addRun checks its id).
    Rules live in js/factCore.js; the paths are described in js/fluencyPage.js and firestore.rules.
 ========================================== */
-import * as F from "./factCore.js?v=1";
+import * as F from "./factCore.js?v=3";
 import * as PC from "./profileCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=77";
+import { shortNames } from "./vaultCore.js?v=79";
+/** Dec 16 (student data safety): a check's public doc (flu/{code}) keeps its name list only while it is open. */
+const namesWhile = (st, names) => (st === "open" ? (names || {}) : Object.fromEntries(Object.keys(names || {}).map((p) => [p, []])));
 
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const one = (x) => (Math.round((+x || 0) * 10) / 10).toString();
@@ -22,6 +24,36 @@ const errCode = (e) => (e && e.code) || "connection";
  * opts: { store, rooms, periods: () => [["1st","8th"], …] | null (school period order, when known),
  *         onChange(), onIndex(ok, err), onErr(message) }
  */
+/** XP one run is worth on a profile (factCore.addRun's rule). */
+const runXp = (run) => { const sc = F.scoreRun(run); return sc.ok ? Math.min(F.XP_MAX_RUN, sc.r * F.XP_PER_RIGHT) : 0; };
+/**
+ * Dec 17 2026 one-time repair. Before the fix, a check's runs were added to a profile again on every sync once a
+ * student had more than 24 runs in a set, so fl[set].n (runs added) grew past the runs that really happened.
+ * When it did, rebuild the student's XP from what is on record: Vault Raid and team answers (topics), fixes, cracked
+ * locks, this week's Arcade XP (the Arcade began Dec 16) and the real runs of this check. Returns the fixed student,
+ * or null when nothing was added twice or the rebuilt XP is not lower. Whole-class games keep no record, so a few
+ * points from those can be left out for a repaired student.
+ */
+export function repairXp(kidIn, set, checkId, realRuns) {
+    const kid = kidIn && typeof kidIn === "object" ? JSON.parse(JSON.stringify(kidIn)) : null;
+    const rec = kid && kid.fl && kid.fl[set]; if (!rec) return null;
+    const h = Array.isArray(rec.h) ? rec.h.filter((x) => x && typeof x === "object") : [];
+    const other = h.filter((x) => !String(x.i || "").startsWith(checkId + ".")).length;
+    const realN = realRuns.length + other;
+    if (!((+rec.n || 0) > realN)) return null;
+    const topics = Object.values(kid.t && typeof kid.t === "object" ? kid.t : {});
+    const answers = topics.reduce((s, t) => s + PC.XP.right * Math.max(0, (+t.r || 0) - (+t.tr || 0)) + PC.XP.team * (+t.tr || 0) + PC.XP.try * (+t.a || 0), 0);
+    const locks = topics.filter((t) => t && t.m).length * PC.XP.lock;
+    const arcade = kid.ar && typeof kid.ar === "object" ? Math.max(0, +kid.ar.wx || 0) : 0;
+    const runs = realRuns.reduce((s, x) => s + runXp(x), 0);
+    // runs on this profile from other checks of this set (still in the history) keep their XP
+    const elsewhere = h.filter((x) => !String(x.i || "").startsWith(checkId + ".") && !String(x.i || "").startsWith("a")).reduce((s, x) => s + Math.min(F.XP_MAX_RUN, Math.round(+x.p || 0)), 0);
+    const xp = Math.floor(answers + PC.XP.fix * (+kid.fx || 0) + locks + arcade + runs + elsewhere);
+    if (!(xp < (+kid.xp || 0))) return null;
+    kid.xp = xp; rec.n = realN; kid.xpFix = (+kidIn.xp || 0) - xp;   // kept so the change can be seen later
+    return kid;
+}
+
 export function createKeeper(opts) {
     const { store, rooms } = opts;
     const changed = () => { if (opts.onChange) opts.onChange(); };
@@ -125,23 +157,47 @@ export function createKeeper(opts) {
                 }
                 await store.save("data/index", { imports, at: now });
             }
-            // 2. Profiles: every finished run, once each (factCore.addRun skips a run it already has)
+            // 2. Profiles: every finished run, once each. Dec 17 fix: the check itself remembers which runs it has
+            //    already put on a profile (d.pc), because a profile keeps only its last 24 runs per set: a run that
+            //    fell off that list used to be added again (and its XP with it) on every sync, forever.
+            const pc = countedOf(d), pcNext = JSON.parse(JSON.stringify(pc));
+            const legacy = !d.pc;   // a check from before the fix: all its finished runs were counted long ago
             for (const per of d.periods || []) {
-                const rs = rows.filter((r) => r.per === per && r.runs.some(finished)); if (!rs.length) continue;
+                const rs = rows.filter((r) => r.per === per && newRuns(pc, r, finished).length); if (!rs.length) continue;
+                if (legacy) {
+                    // Dec 17 one-time repair (Eddie picked "Fix it to the real number"): a student whose run count shows
+                    // runs added again gets XP rebuilt from their real records. Nobody else changes, and XP never goes up here.
+                    await rooms.tx("teacher/" + rooms.uid() + "/profiles/" + PC.perKey(per), (cur) => {
+                        if (!cur || !cur.kids) return null;
+                        const kids = Object.assign({}, cur.kids); let any = false;
+                        rs.forEach((r) => {
+                            const k = PC.kidKey(r.nm); if (!k || !kids[k]) return;
+                            const fixed = repairXp(kids[k], d.set, d.id, r.runs.filter(finished));
+                            if (fixed) { kids[k] = fixed; any = true; }
+                        });
+                        return any ? Object.assign({}, cur, { kids, at: Date.now() }) : null;
+                    });
+                    rs.forEach((r) => { pcNext[r.key] = (pcNext[r.key] || []).concat(newRuns(pc, r, finished).map((x) => x.id)); });
+                    continue;
+                }
+                let mark = {};
                 await rooms.tx("teacher/" + rooms.uid() + "/profiles/" + PC.perKey(per), (cur) => {
-                    const kids = Object.assign({}, (cur && cur.kids) || {}); let any = false;
+                    const kids = Object.assign({}, (cur && cur.kids) || {}); let any = false; mark = {};
                     rs.forEach((r) => {
                         const k = PC.kidKey(r.nm); if (!k) return;
-                        const kid = PC.cleanKid(kids[k], r.nm);
-                        r.runs.filter(finished).forEach((run) => {
+                        const kid = PC.cleanKid(kids[k], r.nm), fresh = newRuns(pc, r, finished);
+                        fresh.forEach((run) => {
                             const got = F.addRun(kid.fl, d.set, Object.assign({}, run, { id: d.id + "." + run.id }), dayS);
                             if (got.added) { kid.fl = got.fl; kid.xp += got.xp; any = true; }
                         });
+                        mark[r.key] = fresh.map((x) => x.id);
                         kids[k] = kid;
                     });
                     return any ? { v: 1, per: String(per).slice(0, 20), kids, at: Date.now() } : null;
                 });
+                Object.entries(mark).forEach(([key, ids]) => { pcNext[key] = (pcNext[key] || []).concat(ids); });
             }
+            d.pc = pcNext;
             // 3. a small summary on the check itself, for the list
             const done = rows.filter((r) => r.sc);
             d.res = { n: rows.length, played: rows.filter((r) => r.runs.length).length, done: done.length, avgR: done.length ? done.reduce((s, r) => s + r.sc.r, 0) / done.length : null, at: now };
@@ -149,6 +205,10 @@ export function createKeeper(opts) {
             D.synced.set(id, now); D.synced.set(id + "|sig", sig); changed();
         } catch (e) { if (opts.onErr) opts.onErr("Couldn't save the results yet (" + errCode(e) + "). They're safe in the check; it tries again on the next change."); }
     }
+    /** Which runs of this check are already on a profile: { "<period>|<name>": [run ids] } (d.pc, kept on the check). */
+    const countedOf = (d) => (d.pc && typeof d.pc === "object" ? d.pc : {});
+    /** A student's finished runs in this check that are not on their profile yet. */
+    const newRuns = (pc, r, finished) => { const had = new Set(pc[r.key] || []); return r.runs.filter((x) => finished(x) && x.id && !had.has(x.id)); };
     const getDoc = (p) => new Promise((res) => { let done = false, un = null; un = store.watch(p, (s) => { if (done || s.pending) return; done = true; res(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; res(null); } }); });
     // a run still going has no end yet: look again once its clock is over
     const tick = setInterval(() => { openList().forEach((x) => { if (D.defs.get(x.id)) syncSoon(x.id); }); }, 15000);
@@ -166,8 +226,8 @@ export function createKeeper(opts) {
     async function openCheck(dr) {
         const id = uidOf(), code = await newCode(), now = Date.now(), title = (dr.title || autoTitle(dr)).trim().slice(0, 80);
         const names = {}; dr.periods.forEach((p) => { names[p] = rosterOf(p); });
-        const d = { id, code, title, mode: dr.mode, set: dr.set, top: dr.top, secs: dr.secs, goal: dr.goal, tries: dr.tries, counts: dr.counts, periods: dr.periods.slice(), names, status: "open", at: now, opened: now, more: {} };
-        await rooms.save("flu/" + code, { owner: rooms.uid(), kind: "flu", title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, tries: d.tries, counts: d.counts, names, status: "open", at: now });
+        const d = { id, code, title, mode: dr.mode, set: dr.set, top: dr.top, secs: dr.secs, goal: dr.goal, tries: dr.tries, counts: dr.counts, fs: dr.fs !== false, periods: dr.periods.slice(), names, status: "open", at: now, opened: now, more: {}, pc: {} };
+        await rooms.save("flu/" + code, { owner: rooms.uid(), kind: "flu", title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, tries: d.tries, counts: d.counts, fs: d.fs !== false, names, status: "open", at: now });
         await store.save("flu/a_" + id, d);
         D.index = [{ id, title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, code, status: "open", periods: d.periods, at: now }].concat(D.index || []);
         await store.save("flu/index", { list: D.index, at: now });
@@ -177,7 +237,8 @@ export function createKeeper(opts) {
         return d;
     }
     async function setStatus(d, st) {
-        await rooms.save("flu/" + d.code, { status: st }, true);
+        // Dec 16 (student data safety): the name list is on the public doc only while the check is open
+        await rooms.save("flu/" + d.code, { status: st, names: namesWhile(st, d.names) }, true);
         d.status = st; await store.save("flu/a_" + d.id, JSON.parse(JSON.stringify(d)));
         D.index = (D.index || []).map((x) => (x.id === d.id ? Object.assign({}, x, { status: st }) : x)); await store.save("flu/index", { list: D.index, at: Date.now() });
         if (st === "closed") syncSoon(d.id, true); else watchEntries(d);

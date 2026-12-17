@@ -205,3 +205,10 @@ body.maker main.mk{max-width:1440px;margin:0 auto;padding:18px 20px 60px;width:1
 .mk-pq .fig{display:block;margin:.4em 0;width:min(100%,13em)!important;--fig-bg:#fff}
 .mk-pq .fig-nline,.mk-pq .fig-dots,.mk-pq .fig-box{width:min(100%,22em)!important}
 .mk-bkq .fig{display:block;max-width:8em;margin:.2em 0}
+/* Tick what I've taught (Dec 13) */
+.mk-frtaught{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0 0}
+.mk-frtaught .btn{min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.mk-frtaught .btn svg{width:18px;height:18px;flex:none}
+.mk-frtaught small{flex:1 1 220px;color:var(--c-mute,#5b6475);font-size:max(12px,.85rem)}
+/* Dec 13: the Fresh numbers rows sat against the dialog's left edge; line them up with the Class row */
+.mk-frtaught,.mk-frstds,.mk-frpics,.mk-frnote{padding-left:20px;padding-right:20px}

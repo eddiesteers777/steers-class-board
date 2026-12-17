@@ -41,14 +41,15 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
     event.waitUntil((async () => {
-        for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+        for (const key of await caches.keys()) if (key !== CACHE && !key.startsWith("anchorboard-es-")) await caches.delete(key);   // the Spanish model keeps its own cache (js/spanish.js)
         await self.clients.claim();
     })());
 });
 
 const sameSite = (url) => url.origin === self.location.origin;
 // Firebase's own sign-in pages (/__/auth/...) and anything private stay on the network.
-const skipPath = (url) => url.pathname.startsWith("/__/") || url.pathname === "/sw.js";
+// The Spanish model and engine (about 30 MB, js/spanish.js) are kept by that page code itself, so they are not saved twice.
+const skipPath = (url) => url.pathname.startsWith("/__/") || url.pathname === "/sw.js" || url.pathname.startsWith("/models/") || url.pathname.startsWith("/js/vendor/bergamot/");
 
 self.addEventListener("fetch", (event) => {
     const req = event.request;
