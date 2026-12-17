@@ -34,7 +34,7 @@ import * as A from "./arcadeCore.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=4";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=5";   // Dec 16: Fact Blitz as an Arcade game
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

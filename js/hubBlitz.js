@@ -109,15 +109,18 @@ export function makeBlitz(ctx) {
         raf = requestAnimationFrame(step);
     }
     const fact = () => B.deck[B.i % B.deck.length];
+    /* The answer checks itself once it is as long as the right one, the sign included. Dec 17 fix: typing 7 and then −/+
+       for −42 ÷ 6 showed "−7" and waited forever (only a digit checked), with no Enter to send it. Now −/+ checks a
+       finished answer too, and Enter (keyboard or the Check key) checks whatever is typed, like the Fact Blitz page. */
     function type(k) {
         if (!B || B.step !== "run" || !B.t0 || B.flash) return;
+        if (k === "go") { if (/\d/.test(B.typed)) check(); return; }
         let v = B.typed;
         if (k === "del") v = v.slice(0, -1);
         else if (k === "±") v = v.startsWith("-") ? v.slice(1) : "-" + v;
         else if (v.replace("-", "").length < 5) v += k;
         B.typed = v;
-        const f = fact(), need = F.answerLen(f);
-        if (k !== "del" && k !== "±" && v.length >= need) return check();
+        if (k !== "del" && /\d/.test(v) && v.length >= F.answerLen(fact())) return check();
         ctx.redraw();
     }
     function check() {
@@ -208,6 +211,8 @@ export function makeBlitz(ctx) {
             if (k === "±") b.setAttribute("aria-label", "Make it negative or positive");
             pad.append(b);
         });
+        const go = btn("ar-key fbz-go", "Check", () => type("go")); go.disabled = !/\d/.test(B.typed);
+        go.setAttribute("aria-label", "Check my answer (Enter)"); pad.append(go);
         const buddy = el("div", "fbz-buddy"); buddy.innerHTML = Buddy.svg(ctx.lk(), { size: 110 });
         side.append(pad, buddy);
         main.append(card, side); box.append(main);
@@ -240,6 +245,7 @@ export function makeBlitz(ctx) {
         if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); type(ev.key); }
         else if (ev.key === "-") { ev.preventDefault(); type("±"); }
         else if (ev.key === "Backspace") { ev.preventDefault(); type("del"); }
+        else if (ev.key === "Enter") { ev.preventDefault(); type("go"); }
     });
 
     return {
