@@ -127,23 +127,32 @@ export function createKeeper(opts) {
                 }
                 await store.save("data/index", { imports, at: now });
             }
-            // 2. Profiles: every finished run, once each (factCore.addRun skips a run it already has)
+            // 2. Profiles: every finished run, once each. Dec 17 fix: the check itself remembers which runs it has
+            //    already put on a profile (d.pc), because a profile keeps only its last 24 runs per set: a run that
+            //    fell off that list used to be added again (and its XP with it) on every sync, forever.
+            const pc = countedOf(d), pcNext = JSON.parse(JSON.stringify(pc));
+            const legacy = !d.pc;   // a check from before the fix: all its finished runs were counted long ago
             for (const per of d.periods || []) {
-                const rs = rows.filter((r) => r.per === per && r.runs.some(finished)); if (!rs.length) continue;
+                const rs = rows.filter((r) => r.per === per && newRuns(pc, r, finished).length); if (!rs.length) continue;
+                if (legacy) { rs.forEach((r) => { pcNext[r.key] = (pcNext[r.key] || []).concat(newRuns(pc, r, finished).map((x) => x.id)); }); continue; }
+                let mark = {};
                 await rooms.tx("teacher/" + rooms.uid() + "/profiles/" + PC.perKey(per), (cur) => {
-                    const kids = Object.assign({}, (cur && cur.kids) || {}); let any = false;
+                    const kids = Object.assign({}, (cur && cur.kids) || {}); let any = false; mark = {};
                     rs.forEach((r) => {
                         const k = PC.kidKey(r.nm); if (!k) return;
-                        const kid = PC.cleanKid(kids[k], r.nm);
-                        r.runs.filter(finished).forEach((run) => {
+                        const kid = PC.cleanKid(kids[k], r.nm), fresh = newRuns(pc, r, finished);
+                        fresh.forEach((run) => {
                             const got = F.addRun(kid.fl, d.set, Object.assign({}, run, { id: d.id + "." + run.id }), dayS);
                             if (got.added) { kid.fl = got.fl; kid.xp += got.xp; any = true; }
                         });
+                        mark[r.key] = fresh.map((x) => x.id);
                         kids[k] = kid;
                     });
                     return any ? { v: 1, per: String(per).slice(0, 20), kids, at: Date.now() } : null;
                 });
+                Object.entries(mark).forEach(([key, ids]) => { pcNext[key] = (pcNext[key] || []).concat(ids); });
             }
+            d.pc = pcNext;
             // 3. a small summary on the check itself, for the list
             const done = rows.filter((r) => r.sc);
             d.res = { n: rows.length, played: rows.filter((r) => r.runs.length).length, done: done.length, avgR: done.length ? done.reduce((s, r) => s + r.sc.r, 0) / done.length : null, at: now };
@@ -151,6 +160,10 @@ export function createKeeper(opts) {
             D.synced.set(id, now); D.synced.set(id + "|sig", sig); changed();
         } catch (e) { if (opts.onErr) opts.onErr("Couldn't save the results yet (" + errCode(e) + "). They're safe in the check; it tries again on the next change."); }
     }
+    /** Which runs of this check are already on a profile: { "<period>|<name>": [run ids] } (d.pc, kept on the check). */
+    const countedOf = (d) => (d.pc && typeof d.pc === "object" ? d.pc : {});
+    /** A student's finished runs in this check that are not on their profile yet. */
+    const newRuns = (pc, r, finished) => { const had = new Set(pc[r.key] || []); return r.runs.filter((x) => finished(x) && x.id && !had.has(x.id)); };
     const getDoc = (p) => new Promise((res) => { let done = false, un = null; un = store.watch(p, (s) => { if (done || s.pending) return; done = true; res(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; res(null); } }); });
     // a run still going has no end yet: look again once its clock is over
     const tick = setInterval(() => { openList().forEach((x) => { if (D.defs.get(x.id)) syncSoon(x.id); }); }, 15000);
@@ -168,7 +181,7 @@ export function createKeeper(opts) {
     async function openCheck(dr) {
         const id = uidOf(), code = await newCode(), now = Date.now(), title = (dr.title || autoTitle(dr)).trim().slice(0, 80);
         const names = {}; dr.periods.forEach((p) => { names[p] = rosterOf(p); });
-        const d = { id, code, title, mode: dr.mode, set: dr.set, top: dr.top, secs: dr.secs, goal: dr.goal, tries: dr.tries, counts: dr.counts, fs: dr.fs !== false, periods: dr.periods.slice(), names, status: "open", at: now, opened: now, more: {} };
+        const d = { id, code, title, mode: dr.mode, set: dr.set, top: dr.top, secs: dr.secs, goal: dr.goal, tries: dr.tries, counts: dr.counts, fs: dr.fs !== false, periods: dr.periods.slice(), names, status: "open", at: now, opened: now, more: {}, pc: {} };
         await rooms.save("flu/" + code, { owner: rooms.uid(), kind: "flu", title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, tries: d.tries, counts: d.counts, fs: d.fs !== false, names, status: "open", at: now });
         await store.save("flu/a_" + id, d);
         D.index = [{ id, title, mode: d.mode, set: d.set, top: d.top, secs: d.secs, goal: d.goal, code, status: "open", periods: d.periods, at: now }].concat(D.index || []);
