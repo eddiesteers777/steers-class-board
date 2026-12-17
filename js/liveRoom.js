@@ -2467,7 +2467,7 @@ function fbWatch() {
 }
 function fkEnsure() {
     if (FK || fkLoading) return; fkLoading = true;
-    Promise.all([import("./fluencyKeep.js?v=5"), import("./factCore.js?v=1")]).then(([m, f]) => {
+    Promise.all([import("./fluencyKeep.js?v=8"), import("./factCore.js?v=1")]).then(([m, f]) => {
         FX = f; fkLoading = false;
         FK = m.createKeeper({ store: A.store(), rooms: A.store().rooms, periods: () => null, onChange: fbChanged, onErr: (msg) => { note = msg; fbChanged(); } });
         fbChanged();
