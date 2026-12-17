@@ -120,6 +120,23 @@ export function makeHub(store, opts = {}) {
     const pathDocOf = (uid, per) => cached("teacher/" + uid + "/hubPaths/" + K.perKey(per), 30e3);
     /** The teacher's hub settings (hubTeach/{uid}): links, and which periods have the Arcade off. */
     const teachDocOf = (uid) => cached("hubTeach/" + uid, 20e3);
+    /* Dec 16: Fact Blitz of the day. The week's plan (Plan the Week saves it at teacher/{uid}/plans/<week>, with its Monday),
+       found by that Monday and kept here a minute, so a class opening the Arcade together costs one read. */
+    async function planOf(uid, day) {
+        const key = "plans@" + uid + "@" + K.mondayOfDay(day), c = cache.get(key), t = now();
+        if (c && t - c.at < 60e3) return c.data;
+        const list = await store.query("teacher/" + uid + "/plans", [["monday", K.mondayOfDay(day)]]).catch(() => []);
+        const data = list.map((x) => x.data).sort((a, b) => (+b.at || 0) - (+a.at || 0))[0] || null;
+        cache.set(key, { at: t, data }); if (cache.size > 500) cache.clear();
+        return data;
+    }
+    const dailyFor = async (uid, cls, day) => (cls ? K.dailyFrom(await planOf(uid, day), cls, day) : null);
+    /** Each period's class, from its student link (hubLinks/{link}.cls), for the grade boards. Cached 10 minutes. */
+    async function classesOf(tc) {
+        const links = tc && tc.links && typeof tc.links === "object" ? tc.links : {}, out = {};
+        await Promise.all(Object.entries(links).slice(0, 12).map(async ([per, k]) => { if (!K.okLink(k)) return; const l = await cached("hubLinks/" + k, 600e3).catch(() => null); if (l && l.cls) out[per] = String(l.cls).slice(0, 20); }));
+        return out;
+    }
     async function teacherOf(auth) {
         const tok = auth && auth.token;
         if (!auth || !tok || (tok.firebase && tok.firebase.sign_in_provider === "anonymous")) no("permission-denied", "Teacher sign-in needed.");
@@ -213,10 +230,11 @@ export function makeHub(store, opts = {}) {
             if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { ok: true, xp: 0, off: true };   // the teacher turned the Arcade off for this period: the rounds count for nothing
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm), day = K.dayUTC(now());
             if (!key) no("invalid-argument", "That couldn't be saved. Try again.");
+            const today = K.localDay(d.date, now()), daily = blitz.some((b) => b.dy) ? await dailyFor(x.uid, x.cls, today) : null;   // read the plan only for a run of the day
             const out = await store.tx(path, (cur) => {
                 const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
                 const kid = was && typeof was === "object" ? was : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
-                const r = K.arcadeApply(kid, runs, day, d.id, blitz);
+                const r = K.arcadeApply(kid, runs, day, d.id, blitz, daily, today);
                 if (r.again) return { data: null, out: { xp: 0, kid } };
                 kids[key] = r.kid;
                 return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid } };
@@ -246,7 +264,22 @@ export function makeHub(store, opts = {}) {
                 const a = allOn ? K.rankBoard(pers.flatMap((p, i) => K.blitzRows(others[i] && others[i].kids, K.rosterNames(periods, p), set, p)), me, "pm") : null;
                 if (m.count || (a && a.count)) fb[set] = { mine: m, all: a };
             });
-            return { wk, per: x.per, mine, all, fb };
+            // Dec 16 (Eddie: today's board first, all-time a tap away, with 7th and 8th grade): today's Fact Blitz of the
+            // day, all-time XP, and a board per grade when the teacher's classes are in more than one grade.
+            const today = K.localDay(d.date, now()), daily = await dailyFor(x.uid, x.cls, today);
+            const cls = allOn ? await classesOf(tc) : {}, gr = {};
+            if (allOn) { cls[x.per] = cls[x.per] || x.cls; pers.forEach((p, i) => { const g = K.gradeOf(cls[p]); if (g) (gr[g] = gr[g] || []).push(i); }); }
+            const grades = Object.keys(gr).map(Number).sort((a, b) => a - b), byGrade = grades.length > 1;
+            const three = (rowsOf, key) => {
+                const out = { mine: K.rankBoard(rowsOf(own && own.kids, ownNames, ""), me, key), all: allOn ? K.rankBoard(pers.flatMap((p, i) => rowsOf(others[i] && others[i].kids, K.rosterNames(periods, p), p)), me, key) : null };
+                if (byGrade) { out.gr = {}; grades.forEach((g) => { out.gr[g] = K.rankBoard(gr[g].flatMap((i) => rowsOf(others[i] && others[i].kids, K.rosterNames(periods, pers[i]), pers[i])), me, key); }); }
+                return out;
+            };
+            const mineToday = daily ? K.dailyMine(own && own.kids && own.kids[K.kidKey(x.nm)], daily, today) : null;
+            const day = daily ? Object.assign({ date: today, n: mineToday.n, b: mineToday.b }, daily, { board: three((k, n, p) => K.dailyRows(k, n, daily.set, today, p), "pm") }) : null;
+            const xp = three((k, n, p) => K.xpRows(k, n, p), "xp"), fbAll = {};
+            K.BLITZ_SETS.forEach((set) => { const b = three((k, n, p) => K.blitzRows(k, n, set, p), "pm"); if (b.mine.count || (b.all && b.all.count)) fbAll[set] = b; });
+            return { wk, per: x.per, mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(x.cls) };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));

@@ -20,6 +20,12 @@
    in the same one save (blitz). The server scores it from its log and adds it to the student's Fact Blitz record (fl),
    the one the teacher's Fact Blitz page uses. 1 XP per right answer inside the same 60 a day. No assignment is made.
 
+   Fact Blitz of the day (Dec 16, Eddie on a call): the set the teacher picked for this class on the week plan shows first
+   in the lobby, with its goal and how many tries count. The leaderboard opens on Today (that set, best counted try today,
+   this period, with All classes a tap away) and All-time is the other tab (total XP or a Fact Blitz set, with All classes
+   and, when the teacher's classes are in more than one grade, each grade). A run of the day saves as soon as it ends,
+   so it shows on today's board right away; other play still saves once, when they leave.
+
    makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
@@ -28,7 +34,7 @@ import * as A from "./arcadeCore.js?v=1";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
-import { makeBlitz, shortName } from "./hubBlitz.js?v=2";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=3";   // Dec 16: Fact Blitz as an Arcade game
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -94,13 +100,22 @@ export function makeArcade(ctx) {
         try {
             const r = await ctx.save(runs, id, !!keepalive, fb);
             pend = { runs: pend.runs.slice(runs.length), id: "", fb: pend.fb.slice(fb.length) }; keep();
+            const dd = B.data && B.data.daily;   // the tries just saved count now, before the board reads again
+            if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; dd.b = Math.max(+dd.b || 0, x.pm); } });
             state = "saved"; busy = false;
             B.at = 0;   // their new XP: the board reads again next time the lobby shows
             ctx.saved(r);
         } catch (e) { busy = false; state = "fail"; if (!keepalive) ctx.redraw(); }
     }
     const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpLeft: () => dayLeft() - pendingXp(), pending: () => pend.fb,
-        add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; } });
+        add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; },
+        daily, dailyDone: () => flush(false) });
+    /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
+    function daily() {
+        const d = B.data && B.data.daily; if (!d || !d.set) return null;
+        const used = (+d.n || 0) + pend.fb.filter((r) => r.dy && r.dd === d.date && r.set === d.set).length;
+        return { set: d.set, goal: +d.goal || 0, tries: +d.tries || 0, date: d.date, b: +d.b || 0, left: d.tries ? Math.max(0, d.tries - used) : 99 };
+    }
     function addRun(run) { if (run && run.n) { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); keep(); state = ""; } }
 
     /* ---------- the lobby ---------- */
@@ -110,6 +125,8 @@ export function makeArcade(ctx) {
         const h2 = el("h2"); h2.append(icon("pad", "ar-hic"), el("span", null, "Arcade"));
         ht.append(h2, el("p", null, "Games for what you're learning. Right on the first try earns XP toward new character pieces."));
         head.append(ht, statusChip()); box.append(head);
+        if (ctx.board) loadBoard();
+        const dl = daily(); if (dl) box.append(todayCard(dl));
 
         const left = dayLeft(), got = A.DAY_CAP - left + pendingXp(), f = meFacts(ctx.me()), nx = (f.unlocks || []).find((u) => u.need && u.need.xp);
         const meter = el("div", "ar-meter"), mt = el("div", "ar-mt");
@@ -120,7 +137,7 @@ export function makeArcade(ctx) {
         if (got >= A.DAY_CAP) meter.append(el("p", "ar-capped", "That's all the Arcade XP for today. Keep playing for practice and new bests."));
         box.append(meter);
 
-        const pickG = /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
+        const pickG = dl ? "" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
         GAMES.forEach((x) => {
             const c = el("article", "ar-cab" + (x.g === pickG ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART[x.g];
             if (x.g === pickG) c.append(el("span", "ar-ribbon", "Today's pick"));
@@ -136,9 +153,21 @@ export function makeArcade(ctx) {
         return box;
     }
 
+    /* Today's Fact Blitz, picked by the teacher on the week plan */
+    function todayCard(dl) {
+        const c = el("article", "ar-today"), t = el("div", "ar-todayt");
+        t.append(el("span", "ar-tag", "Today's Fact Blitz"), el("h3", null, shortName(dl.set)), el("p", null, dailyWords(dl)));
+        const f = el("div", "ar-todayf");
+        if (dl.b) { const b = el("span", "ar-best"); b.append(icon("star"), el("span", null, "Today: " + Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : ""))); f.append(b); }
+        const can = dl.left > 0, play = btn("ar-play", null, () => blitz.open(dl.set, can)); play.append(icon("play"), el("span", null, can ? "Play" : "Practice"));
+        play.setAttribute("aria-label", (can ? "Play" : "Practice") + " today's Fact Blitz, " + shortName(dl.set));
+        f.append(play); c.append(t, f); return c;
+    }
+
     /* Fact Blitz's cabinet: one-minute fact runs (js/hubBlitz.js) */
     function blitzCab() {
-        const c = el("article", "ar-cab ar-cabfb"), art = el("div", "ar-art"); art.innerHTML = ART.blitz;
+        const c = el("article", "ar-cab ar-cabfb" + (daily() ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART.blitz;
+        if (daily()) c.append(el("span", "ar-ribbon", "Today's pick"));
         const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Facts"), el("h3", null, "Fact Blitz"), el("p", null, "One minute. How many facts can you get right?"));
         const fl = (ctx.me() || {}).fl || {}, sets = Object.keys(fl).concat(pend.fb.map((r) => r.set)), top = sets.map((k) => [k, blitz.bestOf(k)]).sort((a, b) => b[1] - a[1])[0];
         const foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
@@ -148,7 +177,7 @@ export function makeArcade(ctx) {
     }
 
     /* ---------- the leaderboards ---------- */
-    const B = { data: null, at: 0, busy: false, err: "", game: "ar", scope: "mine" };
+    const B = { data: null, at: 0, busy: false, err: "", game: "xp", scope: "mine", tab: "", showMe: false };
     const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents", eq1: "Equations", fx: "Plug in", exr: "Exponents", p10: "Powers of ten" };
     async function loadBoard() {
         if (B.busy || (B.data && Date.now() - B.at < 60e3) || (B.err && Date.now() - B.at < 60e3)) return;
@@ -161,27 +190,44 @@ export function makeArcade(ctx) {
         loadBoard();
         const d = B.data, box = el("section", "ar-lb");
         if (d && d.off) return el("span");
-        const fb = (d && d.fb) || {}, games = ["ar"].concat(Object.keys(SHORT).filter((k) => fb[k]));
-        if (!games.includes(B.game)) B.game = "ar";
-        const isAr = B.game === "ar", pair = d ? (isAr ? { mine: d.mine, all: d.all } : fb[B.game]) : null;
-        if (pair && !pair.all) B.scope = "mine";
+        // Today: the day's Fact Blitz (when the teacher picked one). All-time: total XP or one Fact Blitz set.
+        const dl = d && d.daily && d.daily.board ? d.daily : null;
+        if (!B.tab && d) B.tab = dl ? "today" : "all";
+        if (B.tab === "today" && d && !dl) B.tab = "all";
+        const today = B.tab === "today";
+        const xp = d ? d.xp || { mine: d.mine, all: d.all } : null, fbAll = (d && (d.fbAll || d.fb)) || {};
+        const games = ["xp"].concat(Object.keys(SHORT).filter((k) => fbAll[k]));
+        if (!games.includes(B.game)) B.game = "xp";
+        const isXp = !today && B.game === "xp", trio = !d ? null : today ? dl.board : isXp ? xp : fbAll[B.game];
+        const grades = !today && d && Array.isArray(d.grades) && trio && trio.gr ? d.grades : [];
+        const scopes = [["mine", d && d.per ? d.per + " period" : "My class"]];
+        if (trio && trio.all) scopes.push(["all", "All classes"]);
+        grades.forEach((g) => scopes.push(["g" + g, ord(g) + " grade"]));
+        if (!scopes.some(([k]) => k === B.scope)) B.scope = "mine";
+
         const head = el("div", "ar-lbhead"), h = el("h3"); h.append(icon("cup", "ar-hic"), el("span", null, "Leaderboard"));
-        head.append(h, el("p", null, isAr ? "Arcade XP this week. A new board starts every Monday." : "Best right answers per minute in Fact Blitz " + SHORT[B.game] + "."));
+        head.append(h, el("p", null, today ? "Today's Fact Blitz, " + shortName(dl.set) + ". Best counted try today." : isXp ? "All the XP they've earned." : "Best right answers per minute in Fact Blitz " + SHORT[B.game] + "."));
         box.append(head);
-        if (games.length > 1) {
+        if (dl) {
+            const tb = el("div", "ar-lbtabs"); tb.setAttribute("role", "tablist"); tb.setAttribute("aria-label", "Which leaderboard");
+            [["today", "Today"], ["all", "All-time"]].forEach(([k, t]) => { const b = btn("ar-lbtab" + (B.tab === k ? " on" : ""), t, () => { B.tab = k; ctx.redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(B.tab === k)); tb.append(b); });
+            box.append(tb);
+        }
+        if (!today && games.length > 1) {
             const gp = el("div", "ar-lbgames"); gp.setAttribute("role", "group"); gp.setAttribute("aria-label", "Which game");
-            games.forEach((k) => { const b = btn("ar-lbgame" + (B.game === k ? " on" : ""), k === "ar" ? "Arcade XP" : SHORT[k], () => { B.game = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.game === k)); gp.append(b); });
+            games.forEach((k) => { const b = btn("ar-lbgame" + (B.game === k ? " on" : ""), k === "xp" ? "XP" : SHORT[k], () => { B.game = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.game === k)); gp.append(b); });
             box.append(gp);
         }
-        if (pair && pair.all) {
-            const sc = el("div", "ar-lbseg"); sc.setAttribute("role", "group"); sc.setAttribute("aria-label", "Whose scores");
-            [["mine", (d.per ? d.per + " period" : "My class")], ["all", "All classes"]].forEach(([k, t]) => { const b = btn(B.scope === k ? "on" : "", t, () => { B.scope = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.scope === k)); sc.append(b); });
+        if (scopes.length > 1) {
+            const sc = el("div", "ar-lbseg" + (scopes.length > 2 ? " wide" : "")); sc.setAttribute("role", "group"); sc.setAttribute("aria-label", "Whose scores");
+            scopes.forEach(([k, t]) => { const b = btn(B.scope === k ? "on" : "", t, () => { B.scope = k; ctx.redraw(); }); b.setAttribute("aria-pressed", String(B.scope === k)); sc.append(b); });
             box.append(sc);
         }
         if (!d) { box.append(B.err ? el("p", "ar-lbempty", B.err) : skeleton()); return box; }
-        const bd = pair[B.scope] || pair.mine, unit = isAr ? " XP" : " a min", val = (r) => (isAr ? r.wx : r.pm) + unit;
+        const bd = !trio ? null : B.scope[0] === "g" ? (trio.gr || {})[B.scope.slice(1)] : trio[B.scope] || trio.mine;
+        const val = (r) => (isXp ? (r.xp != null ? r.xp : r.wx) + " XP" : r.pm + " a min");
         if (!bd || !bd.top.length) {
-            box.append(el("p", "ar-lbempty", isAr ? "Nobody has Arcade XP yet this week. Play a round to be first." : "No Fact Blitz scores here yet."));
+            box.append(el("p", "ar-lbempty", today ? "Nobody has played today's Fact Blitz yet. Be the first." : isXp ? "Nobody has XP yet. Play a round to be first." : "No Fact Blitz scores here yet."));
         } else {
             const ol = el("ol", "ar-lbrows");
             const row = (r) => {
@@ -189,16 +235,21 @@ export function makeArcade(ctx) {
                 li.append(el("span", "ar-lbn", String(r.n)));
                 const nm = el("span", "ar-lbnm"); nm.append(el("span", null, r.nm));
                 if (r.me) nm.append(el("em", "ar-lbyou", "You"));
-                if (B.scope === "all" && r.per) nm.append(el("small", "ar-lbper", r.per));
+                if (B.scope !== "mine" && r.per) nm.append(el("small", "ar-lbper", r.per));
                 li.append(nm, el("b", "ar-lbv", val(r))); return li;
             };
             bd.top.forEach((r) => ol.append(row(r)));
             box.append(ol);
-            if (bd.you) { const y = el("ol", "ar-lbrows ar-lbyours"); y.append(row(bd.you)); box.append(el("p", "ar-lbgap", "Your place"), y); }
+            // Top 10 only. Their own place further down is there if they look for it (Eddie: not up front).
+            if (bd.you) {
+                if (B.showMe) { const y = el("ol", "ar-lbrows ar-lbyours"); y.append(row(bd.you)); box.append(y); }
+                else { const m = btn("ar-lbmine", "Find my place", () => { B.showMe = true; ctx.redraw(); }); box.append(m); }
+            }
         }
-        if (isAr && pendingXp() > 0) box.append(el("p", "ar-lbnote", "Your new XP shows here after it saves."));
+        if (isXp && pendingXp() > 0) box.append(el("p", "ar-lbnote", "Your new XP shows here after it saves."));
         return box;
     }
+    const ord = (g) => g + (g % 10 === 1 && g !== 11 ? "st" : g % 10 === 2 && g !== 12 ? "nd" : g % 10 === 3 && g !== 13 ? "rd" : "th");
     function skeleton() { const ol = el("ol", "ar-lbrows ar-lbsk"); for (let i = 0; i < 4; i++) ol.append(el("li", "ar-lbrow")); return ol; }
     function statusChip() {
         const xp = pendingXp(), c = el("span", "ar-chip");

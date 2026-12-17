@@ -30,7 +30,7 @@ import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
+import { makeArcade } from "./hubArcade.js?v=5";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
@@ -321,23 +321,26 @@ function arcade() {
         async save(runs, id, keepalive, fb) {   // fb: finished Fact Blitz runs (js/hubBlitz.js), sent with the same one save
             if (DEMO) return demoArcade(runs, fb);   // made-up page: nothing leaves this Chromebook
             const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
-            return call({ op: "arcade", s: sv.s, runs, id, blitz: (fb || []).map((x) => ({ set: x.set, id: x.id, lg: x.lg })) }, keepalive);
+            return call({ op: "arcade", s: sv.s, runs, id, date: localDay(), blitz: (fb || []).map((x) => Object.assign({ set: x.set, id: x.id, lg: x.lg }, x.dy ? { dy: 1 } : {})) }, keepalive);
         },
         saved(r) { if (r && r.me) S.me = r.me; celebrate("Nice playing"); if (S.step === "home") draw(); },
         async board() {   // Dec 16: the leaderboards, read when the Arcade opens (op board; writes nothing)
-            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=4"); return demoBoard(); }
+            if (DEMO) { const { demoBoard } = await import("./hubDemo.js?v=5"); return demoBoard(S.me, localDay()); }
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
-            return call({ op: "board", s: sv.s });
+            return call({ op: "board", s: sv.s, date: localDay() });   // their own day, for today's Fact Blitz
         },
         redraw: () => { if (S.step === "home") draw(); },
     });
     return S.arcade;
 }
+/** The day on this Chromebook's own clock (today's Fact Blitz is picked by the school day, not by UTC). */
+const localDay = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); };
 /** The sample page's pretend save: the same XP rules as the server (functions-hub/core.js arcadeApply). */
 function demoArcade(runs, fb) {
     const me = Object.assign({ xp: 0 }, S.me || {}), day = new Date().toISOString().slice(0, 10), ar = Object.assign({ d: "", dx: 0, g: {} }, me.ar || {});
     const fl = Object.assign({}, me.fl || {}); let fbRight = 0;
-    (fb || []).forEach((x) => { const r = Object.assign({ b: 0, n: 0, h: [] }, fl[x.set]); r.b = Math.max(+r.b || 0, x.pm); r.n++; fl[x.set] = r; fbRight += x.r || 0; });
+    (fb || []).forEach((x) => { const r = Object.assign({ b: 0, n: 0, h: [] }, fl[x.set]); r.b = Math.max(+r.b || 0, x.pm); r.n++; fl[x.set] = r; fbRight += x.r || 0;
+        if (x.dy) { const f = me.fd && me.fd.d === localDay() && me.fd.s === x.set ? me.fd : { d: localDay(), s: x.set, n: 0, b: 0 }; me.fd = { d: f.d, s: f.s, n: f.n + 1, b: Math.max(f.b, x.pm) }; } });
     me.fl = fl;
     if (ar.d !== day) { ar.d = day; ar.dx = 0; }
     let right = 0; ar.g = Object.assign({}, ar.g);
@@ -423,7 +426,7 @@ async function signOut() {
 }
 async function start() {
     if (DEMO) {
-        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=4");
+        const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=5");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
         if (q.get("view")) S.view = q.get("view");

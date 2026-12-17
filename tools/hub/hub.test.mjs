@@ -462,4 +462,67 @@ avaF = store.docs.get(profPath).kids["ava-r"];
 assert.equal(avaF.fl.exr.b, 12); assert.equal(avaF.fl.fx.b, 8); assert.equal(b6.xp, 20);
 ok("Fact Blitz second batch: equations, plug in, exponent rules and powers of ten answer and read the same on both sides, stray facts are refused, runs with negative answers save");
 
+// ---- Dec 16: Fact Blitz of the day (picked on Plan the Week) and the Today / All-time leaderboards ----
+assert.equal(K.gradeOf("8th"), 8); assert.equal(K.gradeOf("8th-acc"), 8); assert.equal(K.gradeOf("7th"), 7); assert.equal(K.gradeOf("Math 6"), 6); assert.equal(K.gradeOf("Algebra"), 0); assert.equal(K.gradeOf("Room 214"), 0);
+assert.deepEqual(K.cleanDaily({ set: "sq", goal: "25", tries: 1 }), { set: "sq", goal: 25, tries: 1 });
+assert.deepEqual(K.cleanDaily({ set: "sq", goal: 900, tries: 40 }), { set: "sq", goal: 120, tries: 5 });
+assert.deepEqual(K.cleanDaily({ set: "sq" }), { set: "sq", goal: 0, tries: 0 });
+assert.equal(K.cleanDaily({ set: "zz", goal: 5 }), null);
+clock += 864e5;
+const dToday = K.dayUTC(clock), dPrev = K.dayUTC(clock - 864e5), dFar = K.dayUTC(clock - 3 * 864e5);
+assert.equal(K.localDay(dPrev, clock), dPrev); assert.equal(K.localDay(dFar, clock), dToday); assert.equal(K.localDay("nonsense", clock), dToday);
+const mon = K.mondayOfDay(dToday), wkDays = [0, 1, 2, 3, 4].map((i) => new Date(Date.parse(mon + "T00:00:00Z") + i * 864e5).toISOString().slice(0, 10));
+const ti = wkDays.indexOf(dToday);
+const planDays = wkDays.map((date) => ({ date, school: true }));
+const dayPicks = [{}, {}, {}, {}, {}]; if (ti >= 0) dayPicks[ti] = { fb: { set: "sq", goal: 10, tries: 1 } };
+const planDoc = { id: "wk-test", monday: mon, days: planDays, classes: { "8th": { day: dayPicks }, "7th": { day: [{}, {}, {}, {}, {}] } }, at: 5 };
+store.docs.set("teacher/" + UID + "/plans/wk-test", planDoc);
+store.docs.set("teacher/" + UID + "/plans/wk-old", { id: "wk-old", monday: mon, days: planDays, classes: { "8th": { day: [0, 1, 2, 3, 4].map(() => ({ fb: { set: "mul" } })) } }, at: 1 });   // an older copy of the week: the newest wins
+if (ti >= 0) {   // a weekday
+    assert.deepEqual(K.dailyFrom(planDoc, "8th", dToday), { set: "sq", goal: 10, tries: 1 });
+    assert.equal(K.dailyFrom(planDoc, "7th", dToday), null);
+    assert.equal(K.dailyFrom(Object.assign({}, planDoc, { days: planDays.map((d, i) => (i === ti ? { date: d.date, school: false } : d)) }), "8th", dToday), null);   // a day off
+    let bd2 = await hub({ op: "board", s: sA, date: dToday });
+    assert.deepEqual([bd2.daily.set, bd2.daily.goal, bd2.daily.tries, bd2.daily.n, bd2.daily.date], ["sq", 10, 1, 0, dToday]);
+    assert.equal(bd2.daily.board.mine.count, 0);
+    // a run of the day counts once (1 try), the next one still saves as practice but not on today's board
+    const sq12 = F.factsOf("sq", 12).slice(1, 13);
+    const reads0 = store.reads.n;
+    const d1 = await hub({ op: "arcade", s: sA, id: "batchdy1", date: dToday, runs: [], blitz: [{ set: "sq", id: "rundy0001", dy: 1, lg: fbLog(sq12, 1500, 1) }] });
+    assert.ok(d1.ok); let avaD = store.docs.get(profPath).kids["ava-r"];
+    assert.deepEqual(avaD.fd, { d: dToday, s: "sq", n: 1, b: 11 });
+    await hub({ op: "arcade", s: sA, id: "batchdy2", date: dToday, runs: [], blitz: [{ set: "sq", id: "rundy0002", dy: 1, lg: fbLog(sq12, 1400) }] });
+    avaD = store.docs.get(profPath).kids["ava-r"];
+    assert.deepEqual(avaD.fd, { d: dToday, s: "sq", n: 1, b: 11 }); assert.equal(avaD.fl.sq.b, 40);   // practice still raises their all-time best
+    assert.ok(store.reads.n - reads0 <= 8, "the week's plan is read once and kept a minute");
+    // a run not from today's card, or of another set, never counts for the day
+    await hub({ op: "arcade", s: sA, id: "batchdy3", date: dToday, runs: [], blitz: [{ set: "mul", id: "rundy0003", dy: 1, lg: fbLog(F.factsOf("mul", 12).slice(0, 5), 1500) }] });
+    assert.deepEqual(store.docs.get(profPath).kids["ava-r"].fd, { d: dToday, s: "sq", n: 1, b: 11 });
+    assert.equal(K.slimKid(store.docs.get(profPath).kids["ava-r"]).fd.b, 11);
+    // the 5th period (7th grade) has a player too: today's board, all-time XP and the grade boards
+    store.docs.set("teacher/" + UID + "/profiles/5th", { v: 1, per: "5th", kids: {
+        "dan-m": { nm: "Dan M.", xp: 900, fd: { d: dToday, s: "sq", n: 1, b: 30 } },
+        "eve-h": { nm: "Eve H.", xp: 20, fd: { d: dPrev, s: "sq", n: 1, b: 50 } } } });   // yesterday's run: not on today's board
+    clock += 31e3;   // the boards keep each period's scores 30 seconds
+    bd2 = await hub({ op: "board", s: sA, date: dToday });
+    assert.deepEqual([bd2.daily.n, bd2.daily.b], [1, 11]);
+    assert.deepEqual(bd2.daily.board.mine.top.map((r) => [r.nm, r.pm, !!r.me]), [["Ava R.", 11, true]]);
+    assert.deepEqual(bd2.daily.board.all.top.map((r) => [r.nm, r.per, r.pm]), [["Dan M.", "5th", 30], ["Ava R.", "1st", 11]]);
+    assert.deepEqual(bd2.grades, [7, 8]); assert.equal(bd2.myGrade, 8);
+    assert.deepEqual(bd2.xp.gr[7].top.map((r) => r.nm), ["Dan M.", "Eve H."]); assert.deepEqual(bd2.xp.gr[8].top.map((r) => r.nm), ["Cara D.", "Ava R."]);
+    assert.deepEqual(bd2.xp.all.top.map((r) => [r.nm, r.per, r.xp]).slice(0, 2), [["Cara D.", "1st", 999], ["Dan M.", "5th", 900]]);
+    assert.ok(bd2.fbAll.sq.gr[8].top.length && bd2.mine && bd2.all && bd2.fb);   // the older fields stay for pages not yet refreshed
+    // all classes off: no all-classes or grade boards
+    await hub({ op: "tArcadeAll", on: false }, teacher);
+    bd2 = await hub({ op: "board", s: sA, date: dToday }); assert.equal(bd2.daily.board.all, null); assert.deepEqual(bd2.grades, []); assert.equal(bd2.xp.gr, undefined);
+    await hub({ op: "tArcadeAll", on: true }, teacher);
+    store.docs.delete("teacher/" + UID + "/profiles/5th");
+}
+// no plan that week: no day's pick, the boards still work
+store.docs.delete("teacher/" + UID + "/plans/wk-test"); store.docs.delete("teacher/" + UID + "/plans/wk-old");
+clock += 7 * 864e5;
+const bd3 = await hub({ op: "board", s: sA, date: K.dayUTC(clock) });
+assert.equal(bd3.daily, null); assert.ok(bd3.xp.mine.top.length);
+ok("Fact Blitz of the day: read from the week's plan by its Monday (newest copy), counted on the student's own day, only the tries the teacher allows count, practice still raises bests; Today and All-time boards with all classes and each grade");
+
 console.log("1.." + n);

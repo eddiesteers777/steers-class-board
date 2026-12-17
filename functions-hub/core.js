@@ -156,6 +156,7 @@ export function slimKid(k) {
     const out = { xp: num(k.xp), bank: num(k.bank), sp: num(k.sp), g: num(k.g, 1e5), ld: str(k.ld, 10), fx: num(k.fx), tr: num(k.tr),
         b: (Array.isArray(k.b) ? k.b : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20)),
         best: { c: num(k.best && k.best.c), acc: num(k.best && k.best.acc, 1), st: num(k.best && k.best.st, 1e4) },
+        fd: k.fd && typeof k.fd === "object" && typeof k.fd.d === "string" ? { d: str(k.fd.d, 10), s: str(k.fd.s, 6), n: num(k.fd.n, 99), b: num(k.fd.b, 1000) } : null,
         av: num(k.av, 64), lk: typeof k.lk === "string" && k.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(k.lk) ? k.lk : "", t: {}, fl: {}, ar: cleanAr(k.ar) };
     Object.entries(k.t && typeof k.t === "object" ? k.t : {}).slice(0, 80).forEach(([key, t]) => {
         if (!t || typeof t !== "object") return;
@@ -400,7 +401,70 @@ export function factInSet(f, set) {
 /** The runs as sent: known set, a run id, a log of facts from that set. */
 export function cleanBlitz(runs) {
     return (Array.isArray(runs) ? runs : []).slice(0, BLITZ.runsMax).filter((x) => x && typeof x === "object" && BLITZ_SETS.includes(x.set) && okBatch(x.id)).map((x) => ({
-        set: x.set, id: x.id, lg: (Array.isArray(x.lg) ? x.lg : []).slice(0, BLITZ.logMax).map((v) => String(v).slice(0, 24)) }));
+        set: x.set, id: x.id, lg: (Array.isArray(x.lg) ? x.lg : []).slice(0, BLITZ.logMax).map((v) => String(v).slice(0, 24)), dy: x.dy === 1 ? 1 : 0 }));
+}
+
+/* ---------- Fact Blitz of the day (Dec 16; Eddie, on a call: pick the day's Fact Blitz while planning the week, with a goal
+   and how many tries; "one good try a day"). The teacher picks it on Plan the Week, per class per day, saved in that
+   week's plan (teacher/{uid}/plans/<week>, classes[cls].day[i].fb = { set, goal, tries }). The hub reads that plan (found
+   by its Monday, cached) when the Arcade opens and when a run is saved: no new documents. A student's day is kept as
+   kids[key].fd = { d: day, s: set, n: tries used, b: best right a minute that day }. ---------- */
+export const DAILY = { goalMax: 120, triesMax: 5 };
+/** A pick as saved on the plan, cleaned: { set, goal (0 = none), tries (0 = any number) } or null. */
+export function cleanDaily(fb) {
+    if (!fb || typeof fb !== "object" || !BLITZ_SETS.includes(fb.set)) return null;
+    const whole = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
+    return { set: fb.set, goal: whole(fb.goal, DAILY.goalMax), tries: whole(fb.tries, DAILY.triesMax) };
+}
+/** "2026-12-16" -> the Monday of its week, "2026-12-14" (how Plan the Week names a week's plan). */
+export function mondayOfDay(day) { return weekOf(day); }
+/** The day's pick for a class in a week's plan, or null (no plan, a day off, nothing picked). */
+export function dailyFrom(plan, cls, day) {
+    if (!plan || typeof plan !== "object" || !Array.isArray(plan.days) || !plan.classes || typeof plan.classes !== "object") return null;
+    const i = plan.days.findIndex((d) => d && d.date === day); if (i < 0 || i > 4 || plan.days[i].school === false) return null;
+    const c = plan.classes[cls]; if (!c || typeof c !== "object" || !Array.isArray(c.day)) return null;
+    const d = c.day[i]; return d && typeof d === "object" ? cleanDaily(d.fb) : null;
+}
+/** The student's own day on the pick: tries used and today's best, read from kids[key].fd. */
+export function dailyMine(kid, daily, day) {
+    const f = kid && kid.fd && typeof kid.fd === "object" ? kid.fd : null;
+    const same = !!(daily && f && f.d === day && f.s === daily.set);
+    return { n: same ? Math.max(0, Math.floor(+f.n || 0)) : 0, b: same ? num(f.b, 1000) : 0 };
+}
+/** The day the student's Chromebook says it is, when it is within a day of the server's (UTC) day; else the server's. */
+export function localDay(day, t) {
+    const utc = dayUTC(t);
+    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return utc;
+    const gap = Math.abs(Date.parse(day + "T00:00:00Z") - Date.parse(utc + "T00:00:00Z"));
+    return gap <= 864e5 ? day : utc;
+}
+/** Today's board for the pick: who played today's set today, best right a minute that day. */
+export function dailyRows(kids, names, set, day, per) {
+    const on = new Set(names || []), out = [];
+    Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
+        if (!k || typeof k !== "object" || !on.has(k.nm)) return;
+        const f = k.fd && typeof k.fd === "object" ? k.fd : null; if (!f || f.d !== day || f.s !== set) return;
+        const pm = Math.round(num(f.b, 1000) * 10) / 10; if (!(pm > 0)) return;
+        const r = { nm: String(k.nm).slice(0, 40), pm }; if (per) r.per = per;
+        out.push(r);
+    });
+    return out;
+}
+/** All-time XP (the number their level comes from): everyone with some. */
+export function xpRows(kids, names, per) {
+    const on = new Set(names || []), out = [];
+    Object.values(kids && typeof kids === "object" ? kids : {}).forEach((k) => {
+        if (!k || typeof k !== "object" || !on.has(k.nm)) return;
+        const xp = Math.floor(num(k.xp, 1e7)); if (!(xp > 0)) return;
+        const r = { nm: String(k.nm).slice(0, 40), xp }; if (per) r.per = per;
+        out.push(r);
+    });
+    return out;
+}
+/** A class's grade from its name ("7th" -> 7, "8th-acc" -> 8, "Math 6" -> 6), or 0 when the name has no grade in it. */
+export function gradeOf(cls) {
+    const m = /(?:^|\D)(\d{1,2})(?:st|nd|rd|th)?(?!\d)/i.exec(String(cls || ""));
+    const g = m ? +m[1] : 0; return g >= 1 && g <= 12 ? g : 0;
 }
 /** Score a run from its log, as js/factCore.js scoreRun does for a one-minute run. */
 export function scoreBlitz(run) {
@@ -415,7 +479,7 @@ export function scoreBlitz(run) {
     return { ok: fits && n > 0, n, r, pm: Math.round((r / (BLITZ.secs / 60)) * 10) / 10, acc: n ? Math.round((r / n) * 100) / 100 : 0 };
 }
 /** Add the rounds (and Fact Blitz runs) to a student's record. Returns { kid, xp: added now, ar, fb: { set: pm } }. Never takes anything away. */
-export function arcadeApply(kidIn, runs, day, id, blitz) {
+export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     const kid = Object.assign({}, kidIn), ar = cleanAr(kid.ar);
     if (okBatch(id) && kidIn && kidIn.ar && kidIn.ar.lb === id) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
     if (ar.d !== day) { ar.d = day; ar.dx = 0; }
@@ -438,6 +502,11 @@ export function arcadeApply(kidIn, runs, day, id, blitz) {
             rec.h.sort((a, b) => String(a.d).localeCompare(String(b.d))); rec.h = rec.h.slice(-BLITZ.hist);
             rec.n = (+rec.n || 0) + 1; rec.b = Math.max(+rec.b || 0, sc.pm);
             fb[x.set] = Math.max(fb[x.set] || 0, sc.pm); fbRight += sc.r;
+            // Fact Blitz of the day: a run started from today's card, on today's set, while tries are left
+            if (x.dy && daily && daily.set === x.set && today) {
+                const mine = dailyMine(kid, daily, today);
+                if (!daily.tries || mine.n < daily.tries) kid.fd = { d: today, s: daily.set, n: mine.n + 1, b: Math.max(mine.b, sc.pm) };
+            }
         });
         kid.fl = fl;
     }

@@ -14,8 +14,14 @@
    and new ones are one list, their My stats card and the leaderboards show it, and no assignment is made.
    1 XP for each right answer, inside the Arcade's 60 a day.
 
-   makeBlitz(ctx) -> { view(), active(), stop() }
-   ctx: { me(), lk(), redraw(), add(run), xpLeft(), pending() -> [{ set, pm }] }
+   Fact Blitz of the day (Dec 16, Eddie on a call: pick the day's Fact Blitz on the week plan, with a goal and how many
+   tries count, "one good try a day"). ctx.daily() gives today's pick; a run started from it is marked dy and, while
+   tries are left, its score goes on today's leaderboard (the server counts the tries again). It shows first in the
+   set list, and the run's end says whether the goal was met.
+
+   makeBlitz(ctx) -> { view(), active(), stop(), open(set?, daily?) }
+   ctx: { me(), lk(), redraw(), add(run), xpLeft(), pending() -> [{ set, pm }],
+          daily() -> { set, goal, tries, left } | null, dailyDone(run) }
 ========================================== */
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
@@ -48,6 +54,11 @@ export const GROUPS = [
 const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all four", mix: "Mixed", sq: "Perfect squares", sqr: "Square roots", cu: "Perfect cubes", cur: "Cube roots", pct: "Fractions as percents", eq1: "One-step equations", fx: "Plug in a number", exr: "Exponent rules", p10: "Powers of ten" };
 export const shortName = (k) => SHORT[k] || F.setName(k);
 
+/** "Goal 20 · 1 try counts", "Your try is in", "2 of 3 tries left" ... for today's pick. */
+export function dailyWords(dl) {
+    const goal = dl.goal ? "Goal " + dl.goal + " a min" : "", tries = !dl.tries ? "Play as much as you like" : dl.left <= 0 ? (dl.tries === 1 ? "Your try is in" : "Your tries are in") : dl.tries === 1 ? "1 try counts" : dl.left + " of " + dl.tries + " tries left";
+    return [goal, tries].filter(Boolean).join(" · ");
+}
 export function makeBlitz(ctx) {
     let B = null, raf = 0;
     const one = (x) => Math.round(x * 10) / 10;
@@ -57,9 +68,9 @@ export function makeBlitz(ctx) {
     }
 
     /* ---------- a run ---------- */
-    function start(set) {
+    function start(set, dy) {
         const seed = (Date.now() % 2147483646) || 7;
-        B = { step: "run", tok: seed, set, deck: F.deck(set, 12, seed, 200), i: 0, lg: [], typed: "", streak: 0, top: 0, right: 0, t0: 0, shown: 0, flash: null, count: 3 };
+        B = { step: "run", tok: seed, set, dy: !!dy, deck: F.deck(set, 12, seed, 200), i: 0, lg: [], typed: "", streak: 0, top: 0, right: 0, t0: 0, shown: 0, flash: null, count: 3 };
         Cel.play("tap"); ctx.redraw(); countdown();
     }
     function countdown() {
@@ -106,8 +117,12 @@ export function makeBlitz(ctx) {
         if (!B || B.step !== "run") return;
         const sc = F.scoreRun({ s: SECS, b: SECS, lg: B.lg }), was = bestOf(B.set), pm = one(sc.pm);
         const xp = Math.max(0, Math.min(sc.r, ctx.xpLeft()));
-        if (sc.n) ctx.add({ set: B.set, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), lg: B.lg.slice(0, 200), pm, r: sc.r });
-        B = { step: "over", early: !!early, set: B.set, sc, pm, xp, best: sc.r > 0 && pm > was, was, top: B.top };
+        const dy = B.dy && sc.n > 0, dl = dy && ctx.daily ? ctx.daily() : null;
+        const run = { set: B.set, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), lg: B.lg.slice(0, 200), pm, r: sc.r };
+        if (dy) { run.dy = 1; run.dd = dl ? dl.date : ""; }
+        if (sc.n) ctx.add(run);
+        B = { step: "over", early: !!early, set: B.set, sc, pm, xp, best: sc.r > 0 && pm > was, was, top: B.top, dy, goal: dl ? dl.goal : 0 };
+        if (dy && ctx.dailyDone) ctx.dailyDone(run);   // today's board shows it right away
         Cel.play("win"); ctx.redraw();
         setTimeout(() => { const h = document.querySelector(".fbz-over"); if (h && B && B.best) Cel.confetti(h, 90); }, 50);
     }
@@ -129,7 +144,14 @@ export function makeBlitz(ctx) {
     function pick() {
         const box = el("section", "ar-game fbz");
         box.append(bar("One minute. Type the answer and it checks itself."));
-        const wrap = el("div", "fbz-pick");
+        const wrap = el("div", "fbz-pick"), dl = ctx.daily ? ctx.daily() : null;
+        if (dl) {   // today's pick, first
+            const s = F.SETS.find((x) => x[0] === dl.set), g = el("div", "fbz-group fbz-today"); g.append(el("h3", null, "Today's Fact Blitz"));
+            const row = el("div", "fbz-sets"), b = btn("fbz-set hot", null, () => start(dl.set, dl.left > 0));
+            b.append(el("span", "fbz-sym" + (s[2].replace(/\s/g, "").length > 2 ? " long" : ""), s[2]), el("b", null, shortName(dl.set)), el("small", null, dailyWords(dl)));
+            b.setAttribute("aria-label", "Today's Fact Blitz, " + shortName(dl.set) + ". " + dailyWords(dl) + ". Start a one-minute run");
+            row.append(b); g.append(row); wrap.append(g);
+        }
         GROUPS.forEach(([title, sets]) => {
             const g = el("div", "fbz-group"); g.append(el("h3", null, title));
             const row = el("div", "fbz-sets");
@@ -180,12 +202,18 @@ export function makeBlitz(ctx) {
         const sc = B.sc, c = el("div", "ar-over fbz-over"), ch = el("div", "ar-overchar");
         ch.innerHTML = Buddy.svg(ctx.lk(), { size: 160 }); setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: B && B.best ? "dance" : "cheer" }); }, 30);
         const t = el("div", "ar-overt");
-        t.append(el("p", "hb-kick", B.best ? (B.was ? "New best" : "First score") : "Run done"), el("h2", null, B.early ? sc.r + " right before you stopped" : sc.r + " right in one minute"));
+        const goalMet = B.dy && B.goal && B.pm >= B.goal;
+        // Dec 16 (Eddie, on a call): their own best comes first, not their place on a board
+        const kick = B.best ? (B.was ? "New best!" : "First score!") : B.was ? "Your best: " + one(B.was) + " a minute" : "Run done";
+        t.append(el("p", "hb-kick" + (B.best ? " fbz-pb" : ""), kick), el("h2", null, B.early ? sc.r + " right before you stopped" : sc.r + " right in one minute"));
         const facts = el("div", "ar-facts");
-        [["A minute", String(B.pm)], ["Right", Math.round(sc.acc * 100) + "%"], ["XP", "+" + B.xp]].forEach(([k, v]) => { const f = el("div", "ar-fact"); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
-        t.append(facts, el("p", "ar-overnote", sc.n ? (B.best && B.was ? "Your best was " + one(B.was) + " a minute. " : "") + "It saves when you leave the Arcade." : "No answers that time. Try again!"));
-        const b = el("div", "ar-overbtns"), set = B.set;
-        b.append(btn("pbtn ghost", "Pick facts", () => { B = { step: "pick" }; ctx.redraw(); }), btn("pbtn go", "Play again", () => start(set)));
+        [["Your best", String(one(Math.max(B.was, B.pm)))], ["This run", String(B.pm)], ["XP", "+" + B.xp]].forEach(([k, v], i) => { const f = el("div", "ar-fact" + (i === 0 && B.best ? " pb" : "")); f.append(el("b", null, v), el("span", null, k)); facts.append(f); });
+        const note = !sc.n ? "No answers that time. Try again!" : B.dy
+            ? (B.goal ? (goalMet ? "Goal met: today's goal was " + B.goal + " a minute. " : "Today's goal is " + B.goal + " a minute. ") : "") + "It's on today's leaderboard."
+            : (B.best && B.was ? "Up from " + one(B.was) + " a minute. " : "") + "It saves when you leave the Arcade.";
+        t.append(facts, el("p", "ar-overnote", note));
+        const b = el("div", "ar-overbtns"), set = B.set, dl = B.dy && ctx.daily ? ctx.daily() : null;
+        b.append(btn("pbtn ghost", "Pick facts", () => { B = { step: "pick" }; ctx.redraw(); }), btn("pbtn go", dl && dl.left > 0 ? "Try again" : B.dy ? "Practice" : "Play again", () => start(set, !!(dl && dl.left > 0))));
         t.append(b); c.append(ch, t); box.append(c);
         return box;
     }
@@ -198,7 +226,7 @@ export function makeBlitz(ctx) {
     });
 
     return {
-        open() { B = { step: "pick" }; ctx.redraw(); },
+        open(set, dy) { if (set) { start(set, dy); return; } B = { step: "pick" }; ctx.redraw(); },
         view: () => (!B ? null : B.step === "pick" ? pick() : B.step === "run" ? run() : over()),
         active: () => !!B,
         running: () => !!(B && B.step === "run"),
