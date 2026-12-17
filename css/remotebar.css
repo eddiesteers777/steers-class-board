@@ -107,3 +107,11 @@ body.phone.console .cbar details.acct>summary{min-height:48px;display:flex;align
   body.console:not(.phone):not(.board) header.cbar>.live{position:absolute;top:50%;left:calc(50% - 36px);transform:translateY(-50%)}
   body.console:not(.phone):not(.board) header.cbar>#liveStatusBtn{position:absolute;top:50%;left:calc(50% - 4px);transform:translateY(-50%)}
 }
+
+/* Dec 17 (Gemini audit, Eddie's list item 4): one light in the top bar, not two side by side. While the connection is fine,
+   the board badge (#liveStatusBtn, its light: green has your change, amber catching up) is the only light; the connection
+   dot (#status) shows beside it only when something is wrong (amber connecting, red off, or a message to read). It stays
+   in the page for screen readers. */
+body.console .cbar:has(#liveStatusBtn) .live.live[data-state="ok"]{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
+/* One drawer at a time (js/drawers.js): with the Class tally open, the game controls step aside until it closes. */
+body.drawer-tally #gamePanel{display:none!important}
