@@ -7,9 +7,9 @@
    Everything writes to the shared board state, so the projector follows.
 ========================================== */
 
-import { WORK, PALERT_MINS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=100";
+import { WORK, PALERT_MINS, MATH_LIST, CALC_LIST, IV_NAMES, IV_PRESETS } from "./boardTools.js?v=101";
 import { PANEL_COLORS, PANEL_FINISHES, PANEL_CORNERS, PANEL_PRESETS, MIN_SOLID, MATCH_BOARD, cleanSty, applySty, swatchBg, styToSave, styShown } from "./panelStyle.js?v=3";
-import { themeCols, panelOn } from "./panels.js?v=73";
+import { themeCols, panelOn } from "./panels.js?v=74";
 import { micSens, setMicSens, micState, micStart, micStop, camMirror, setCamMirror, camState, camStart, camStop, recStart, recStop } from "./roomSense.js?v=2";
 import { ANIMALS, HUSH_PACES, hushPace, setHushPace, hushReset } from "./hushHollow.js?v=1";
 

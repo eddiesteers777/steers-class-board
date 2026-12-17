@@ -27,11 +27,13 @@
 ========================================== */
 import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
-import * as PC from "./pushCore.js?v=20";
+import * as PC from "./pushCore.js?v=21";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only)
+import * as CM from "./classMapCore.js?v=2";   // Dec 16: the class map (Plane explorer / Number line zoom point check-ins)
+import { classMapBox } from "./classMap.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -299,7 +301,8 @@ function handle(id, d, sends) {
         if (ci && ci.open && !ci.ex && +a.q === ci.n && inCi(ci, id) && !(ci.work && !d.img)) {
             const y = CK.readText(a.t, ci.ch);   // Dec 7: a long tapped choice comes as "@c<n>" (js/choiceKey.js)
             const prev = ci.res[id] || {};
-            const ok = ci.vote && ci.ak >= 0 ? ci.ch.indexOf(y) === ci.ak : ci.a ? V.sameAnswer(y, ci.a, ci.al, ci.acc, ci.wr) : null;
+            // a number line point (Dec 16): right within one small tick of the number, or an answer the teacher counted
+            const ok = ci.vote && ci.ak >= 0 ? ci.ch.indexOf(y) === ci.ak : ci.nz ? CM.nzNear(ci.nz, y) || ci.al.includes(y) : ci.a ? V.sameAnswer(y, ci.a, ci.al, ci.acc, ci.wr) : null;
             ci.res[id] = { y, ok: prev.set ? prev.ok : ok, set: prev.set || 0, at: Date.now(), help: prev.help || 0, s: prev.s || 0 };
             if (ci.res[id].ok && ci.res[id].help) ci.res[id].help = 0;
         }
@@ -369,6 +372,7 @@ function roomDoc() {
     const ci = c0 ? { n: c0.n, q: c0.q, work: !!c0.work, tool: c0.tool || "", ts: c0.ts || "", ex: c0.ex ? 1 : 0, wb: c0.wb ? 1 : 0, tg: Array.isArray(c0.to) ? 1 : 0 } : null;
     if (ci && c0.vote && Array.isArray(c0.ch)) ci.ch = c0.ch;   // a quick vote: the choices to tap (the key stays here)
     if (ci && ci.ch && Array.isArray(c0.ws)) ci.ws = c0.ws;      // "what's the next line?": the work so far (never the move)
+    if (ci && c0.cm) ci.cm = c0.cm;                               // a point check-in: the Chromebooks open the blank copy with Send my point
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
@@ -444,9 +448,13 @@ function startCheck(o) {
     const al = (Array.isArray(o.al) ? o.al : fromDraft ? draft.al || [] : []).slice(0, 8);
     // A quick vote (Dec 3): 2 to 5 choices to tap, no work pad, and the board shows the votes live with no names.
     const ch = !wb && q && Array.isArray(o.ch) && o.ch.length >= 2 ? o.ch.slice(0, 5).map((c) => String(c).slice(0, 80)) : null;
-    H.ci = { n, q: q.slice(0, 400), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q && !ch ? H.work : false, tell: H.tell,
+    // A point check-in (Dec 16, Plane explorer Phase 4): Plane explorer or Number line zoom in Find it, sent with a blank
+    // copy. No work pad, and each student's result waits until it closes, so the class map shows first tries.
+    const cm = !wb && !ch && q && (o.cm === "pt" || o.cm === "nz") && (o.cm === "pt" ? tool === "plane" : tool === "nlz") ? o.cm : "";
+    H.ci = { n, q: q.slice(0, 400), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q && !ch && !cm ? H.work : false, tell: cm ? "close" : H.tell,
         t0: Date.now(), t1: 0, res: {}, tool, ts: ts || "", ex: q || wb ? 0 : 1, wb: wb ? 1 : 0, to: Array.isArray(o.to) ? o.to.slice(0, 60) : null, again: +o.again || 0, snt: o.snt ? 1 : 0 };
     if (ch) Object.assign(H.ci, { vote: 1, ch, ak: ch.indexOf(a) });
+    if (cm) { H.ci.cm = cm; if (cm === "nz" && o.nz && typeof o.nz === "object") H.ci.nz = { t: String(o.nz.t || "").slice(0, 12), m: Math.round(+o.nz.m) || 0 }; }
     // "What's the next line?" (Dec 3): a vote on a worked problem stopped partway. ws is the work so far (students see it),
     // mv and wy the move that comes next and why (the board shows the move once the right line is shown).
     if (ch && Array.isArray(o.ws) && o.ws.length) Object.assign(H.ci, { ws: o.ws.slice(0, 8).map((x) => String(x).slice(0, 80)), mv: String(o.mv || "").slice(0, 80), wy: String(o.wy || "").slice(0, 200) });
@@ -496,7 +504,7 @@ function closeCheck(quiet) {
 /** Try again: the same problem, sent only to the students who didn't get it. */
 function tryAgain(ci) {
     const ids = PC.notYet(ci, Object.keys(H.players)); if (!ids.length) return;
-    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt, wb: ci.wb });
+    startCheck({ q: ci.q, a: ci.a, al: ci.al, id: ci.id, tool: ci.tool, ts: ci.ts, to: ids, again: ci.n, snt: ci.snt, wb: ci.wb, cm: ci.cm, nz: ci.nz });
 }
 /* ---------- Show Steps for the students who didn't get it ---------- */
 /** The worked example for a check-in (js/walk.js, as the board's Show Steps builds it), or the bank's hint lines. Cached by check-in. */
@@ -532,6 +540,8 @@ export function canSend(k, T) { return PC.isTool(k) || (isFindKey(k) && !!(((T |
 /** What panel k sends, read from the shared board state: { q, a, al, id } or { tool, ts }. */
 async function payloadOf(k) {
     const T = A.S.tools;
+    // Plane explorer or Number line zoom in Find it, with a point showing: that point as a check-in (the class map)
+    const pt = k === "plane" || k === "nlz" ? CM.sendOf(k, T && T.mt && T.mt[k]) : null; if (pt) return pt;
     if (PC.isTool(k)) return { tool: k, ts: PC.toolStart(k, T) };
     if (isFindKey(k)) { const f = (T.find || {})[k]; const it = f && f.id && A.findItem ? await A.findItem(f.id) : null; return PC.fromFind(it); }
     return null;
@@ -552,7 +562,7 @@ export async function sendPanel(k) {
     if (isRemote() && (!H || hosting)) { await doSend(o, k); return; }
     if (H && running()) {
         A.S.tools.lns = { k, at: Date.now() }; if (A.push) A.push();
-        toast("Sending " + (o.tool && !o.q ? PC.TOOL_NAMES[o.tool] : "the problem") + " to students…");
+        toast("Sending " + (o.cm ? "\u201c" + o.q + "\u201d" : o.tool && !o.q ? PC.TOOL_NAMES[o.tool] : "the problem") + " to students…");
         return;
     }
     toast("Start Live notes on your Remote first, then tap Send again.");
@@ -565,7 +575,7 @@ async function doSend(o, k) {
     if (H.per !== A.S.period) { note = "Live notes are open for " + H.per + " period. Switch to it, or close it and start " + A.S.period + "."; open = true; panelSig = ""; drawNotesPanel(true); toast(note); return; }
     const name = o.tool ? PC.TOOL_NAMES[o.tool] : "";
     if (o.tool && !o.q && H.ci && H.ci.open && !H.ci.ex) { setTool(o.tool); toast(name + " added beside check-in " + H.ci.n + "."); }
-    else if (startCheck(Object.assign({ snt: 1 }, o))) toast(o.q ? "Problem sent to every Chromebook." : name + " sent to every Chromebook.");
+    else if (startCheck(Object.assign({ snt: 1 }, o))) toast(o.cm ? "\u201c" + o.q + "\u201d sent to every Chromebook." : o.q ? "Problem sent to every Chromebook." : name + " sent to every Chromebook.");
     open = true; panelSig = ""; drawNotesPanel(true);
     if (k) { const ob = document.getElementById("notesOpen"); if (ob) ob.setAttribute("aria-expanded", "true"); }
 }
@@ -834,6 +844,9 @@ function fillOne(layer) {
         if (H.gk && ci.ws && ci.mv) { const mv = el("p", "lnvmove"); mv.append(el("b", null, "The move: "), ci.mv); box.append(mv); }
         box.append(el("p", "lnsub", vs.in + " of " + vs.of + " voted" + (H.gk ? "" : ci.open ? " · You can change your vote until it closes." : ci.ws ? " · Which line comes next? Convince your partner." : " · Which one is right? Convince your partner.")));
         layer.append(box);
+    } else if (ci && ci.cm && H.board === "groups") {
+        // A point check-in (Dec 16): every tap on one plane, or stacked on one number line, with no names (js/classMap.js)
+        layer.append(classMapBox(ci, PC.forIds(ci, Object.keys(H.players)), !!H.gk, ciName(ci)));
     } else if (ci && H.board === "groups" && gs && gs.length) {
         // Every answer the class gave and how many gave it. No names, and the right one only when the teacher shows it.
         const box = el("section", "lngroupsb"); box.setAttribute("aria-label", "The class's answers");
@@ -862,7 +875,7 @@ function fillOne(layer) {
             box.append(el("p", "lnbig", "Use the whiteboard on your Chromebook"), el("p", "lnsub", ci.tool ? "The " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " is beside it." : "Draw and write on it. Tap Send when your teacher asks."));
         } else if (ci.open) {
             box.append(ring(c.of ? c.in / c.of : 0, c.in + "/" + c.of, "in"));
-            box.append(el("p", "lnbig", c.in === c.of && c.of ? "Everyone is in!" : ci.vote ? "Vote on your Chromebook" : "Solve it on your Chromebook"), el("p", "lnsub", ci.vote ? "Tap your answer, then how sure you are." : ci.tool ? "The " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " is beside the problem." : "Show your work, then submit."));
+            box.append(el("p", "lnbig", c.in === c.of && c.of ? "Everyone is in!" : ci.vote ? "Vote on your Chromebook" : ci.cm ? "Tap it on your Chromebook" : "Solve it on your Chromebook"), el("p", "lnsub", ci.vote ? "Tap your answer, then how sure you are." : ci.cm ? "Tap the " + (ci.cm === "nz" ? "number" : "point") + ", then Send my point." : ci.tool ? "The " + PC.TOOL_NAMES[ci.tool].toLowerCase() + " is beside the problem." : "Show your work, then submit."));
         } else if (ci.a || c.ok || c.no) {
             box.append(ring(c.in ? c.ok / c.in : 0, c.in ? Math.round(c.ok / c.in * 100) + "%" : "–", "got it"));
             box.append(el("p", "lnbig", c.ok + " of " + c.in + " got it"));

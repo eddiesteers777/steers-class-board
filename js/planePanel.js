@@ -15,7 +15,11 @@
    Phase 3 (Dec 16): Zoom into the x-axis drops the pins onto the axis and the plane turns into Number line zoom in the
    same spot (its "Back to the plane" turns it back, and the pins rise from the axis to where they were, on every screen).
    Two picked pins, or a right triangle, turn the plane into Line explorer or Pythagorean squares the same way, with the
-   same numbers, and their "Back to the plane" turns it back. None of these show on a student's own copy. */
+   same numbers, and their "Back to the plane" turns it back. None of these show on a student's own copy.
+   Phase 4 (Dec 16, the class map): a point check-in opens a blank copy on each Chromebook (state bl, js/classMapCore.js).
+   A tap places one amber point with no label and no coordinates anywhere (so nobody nudges it until a label reads
+   right); a tap elsewhere moves it. Each tap tells the student page where the point is (api.use), and the page's
+   Send my point sends it. Everything else on the panel is hidden there. */
 
 const R = 10, PX = 330, QUIET = 700, GLIDE = 380, NEAR = 0.3, SQUASH = 450, HAND_MS = 8000;
 const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,6 +46,7 @@ export function makePlane(k, ctx, P) {
     const later = () => { clearTimeout(saveT); saveT = setTimeout(() => { saveT = 0; save(); }, QUIET); };
     function tapAt(x, y) {
         const V = st(), r = P.planeTap(V, x, y);
+        if (V.bl) { cur = [x, y]; const a = ctx.api(); if (a && a.use) a.use(P.ptText(V.a)); p.say(""); draw(V); later(); return; }   // the blank copy: the student page sends it
         if (!r) { p.say("Tap Next point to get a point to find.", "amber"); return; }
         if (r === "full") p.say("The map holds 12 pins. Remove a pin to drop a new one.", "amber"); else p.say("");
         cur = [x, y]; draw(V); later();
@@ -140,6 +145,7 @@ export function makePlane(k, ctx, P) {
     const bReset = btn("Reset count", "", () => { flush(); const V = st(); V.hit = 0; V.tries = 0; saveNow(); }, "Start the class count again");
     tools.append(bUnpick, bRemove, bClear, bReset);
     p.main.append(svg, modes, findRow, lays, lf, tools);   // the map's own controls sit under it
+    const blindBox = h("p", "pl-blind"); blindBox.setAttribute("aria-live", "polite");   // Phase 4: the blank copy's one line
     /* hand-offs: the picked pins in another panel, beside this one */
     const handRow = h("div", "mt-row pl-hand");
     const bLineX = btn("Line explorer ↗", "", () => {
@@ -153,7 +159,7 @@ export function makePlane(k, ctx, P) {
         clearTimeout(saveT); saveT = 0; p.say(""); ctx.hand.pyth(r.a, r.b);   // the plane turns into Pythagorean squares with these legs
     }, "Open these legs in Pythagorean squares (Back to the plane returns)");
     handRow.append(bLineX, bPyth);
-    p.side.append(whereBox, big, facts, handRow, movesBox, p.note);   // the side: what is picked, and what can be done with it
+    p.side.append(blindBox, whereBox, big, facts, handRow, movesBox, p.note);   // the side: what is picked, and what can be done with it
     facts.addEventListener("click", (e) => {
         const t = e.target.closest(".pl-fb") || (e.target.closest("dt.pl-dtb") && e.target.closest("dt").nextElementSibling.querySelector(".pl-fb"));
         if (!t) return;
@@ -331,6 +337,7 @@ export function makePlane(k, ctx, P) {
                 if (pop && pop.has(pin.id)) c.classList.add("pl-pop");
             }
         }
+        if (V.m === "find" && V.bl && V.a) { const c = dot(V.a[0], V.a[1], "main pl-mine", "", 8); if (anim) c.classList.add("pl-pop"); }   // the blank copy: no label
         if (V.m === "find" && V.t && V.a) {
             const a = V.a, hit = a[0] === V.t[0] && a[1] === V.t[1];
             if (!hit) { s("line", { x1: X(a[0]), y1: Y(a[1]), x2: X(V.t[0]), y2: Y(V.t[1]), class: "pl-miss" }, lay); dot(V.t[0], V.t[1], "goal", P.ptText(V.t)); }
@@ -409,6 +416,16 @@ export function makePlane(k, ctx, P) {
     const built = {};
     const changed = (key, val) => { const j = JSON.stringify(val); if (built[key] === j) return false; built[key] = j; return true; };
     function side(V) {
+        const bl = V.m === "find" && !!V.bl;
+        p.root.classList.toggle("pl-bl", bl);
+        blindBox.hidden = !bl;
+        if (bl) {   // the blank copy: one line, and nothing else (no coordinates, no facts, no controls)
+            blindBox.textContent = V.a ? "Your point is placed. Tap another spot to move it, then tap Send my point." : "Tap the grid to place your point.";
+            [whereBox, big, facts, handRow, movesBox, modes, findRow, lays, lf, tools].forEach((e) => { e.hidden = true; });
+            svg.setAttribute("aria-label", "Coordinate plane from −10 to 10. " + (V.a ? "Your point is placed. " : "") + "Tap to place your point, or use the arrow keys and Enter.");
+            return;
+        }
+        [big, modes, lays, tools].forEach((e) => { e.hidden = false; });
         const r = P.planeRows(V), map = V.m === "map", ps = P.picked(V);
         const wp = P.planeWhere(V), mv = map && P.planeMoves(V);
         if (changed("where", wp)) { clear(whereBox); if (wp) parts(whereBox, wp); }

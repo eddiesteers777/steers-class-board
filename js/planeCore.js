@@ -259,10 +259,13 @@ export function cleanPlane(o) {
         mv: PL_MV.includes(o.mv) ? o.mv : null,
         sl: okSl ? pt(o.sl) : d.sl.slice(),
         ...(okHz(o.hz) ? { hz: Math.round(o.hz) } : {}),
+        ...(m === "find" && o.bl === 1 ? { bl: 1 } : {}),
     };
 }
 /** hz (Phase 3): when Number line zoom last turned back into this panel (ms), so the pins rise from the x-axis once on
-    every screen. Kept only when it is there, so a state from before Phase 3 cleans exactly as it did. */
+    every screen. Kept only when it is there, so a state from before Phase 3 cleans exactly as it did.
+    bl (Phase 4, the class map): a student's blank copy of a point check-in (js/classMapCore.js). Find it with nothing to
+    find: a tap places one unlabelled point (a), which the student sends. Only in Find it, and only when it is there. */
 const okHz = (v) => Number.isFinite(+v) && +v > 0 && +v < 1e14;
 /** Tap a fact: draw it on the grid, or tap it again to take it off. */
 export function planeShow(P, key) {
@@ -276,6 +279,7 @@ const pick = (P, id) => { P.sel.push(id); if (P.sel.length > 3) P.sel.shift(); }
 export function planeTap(P, x, y) {
     const q = [x, y];
     if (P.m === "find") {
+        if (P.bl) { P.a = q; return true; }   // a student's blank copy: the point moves, nothing is judged here
         if (!P.t) return false;
         P.a = q; P.tries++; if (q[0] === P.t[0] && q[1] === P.t[1]) P.hit++;
         return true;
@@ -289,7 +293,7 @@ export function planeTap(P, x, y) {
 }
 export function planeMode(P, m, rnd = Math.random) {
     if (P.m === m || (m !== "map" && m !== "find")) return false;
-    P.m = m; P.sh = null; P.a = null;
+    P.m = m; P.sh = null; P.a = null; delete P.bl;
     if (m === "find") P.t = findTarget(P.sn, rnd);
     return true;
 }

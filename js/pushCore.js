@@ -11,7 +11,7 @@
                         sent each. The right one first, then the rest, most common first.
      Follow-ups         after a check-in: try again for only the students who didn't get it, or Show Steps for them.
 ========================================== */
-import { MT_KEYS, cleanMt } from "./manipCore.js?v=30";
+import { MT_KEYS, cleanMt } from "./manipCore.js?v=31";
 
 /** The tools a teacher can send, in the order the picker lists them. */
 export const SEND_TOOLS = [
@@ -19,6 +19,7 @@ export const SEND_TOOLS = [
     ["balance", "Equation balance"], ["counters", "Integer counters"], ["line", "Line explorer"], ["xform", "Transformations"],
     ["pyth", "Pythagorean squares"], ["angle", "Angle explorer"], ["fn", "Function machine"], ["area", "Expression area model"],
     ["nl", "Rational number line"], ["sys", "Systems graph"], ["scat", "Scatter plot"], ["tape", "Tape diagram"], ["vol", "Volume shapes"], ["sol", "3D solids"], ["circ", "Circle lab"], ["ratio", "Ratio lab"], ["story", "Story graph"], ["cmp", "Compare functions"], ["chance", "Chance lab"],
+    ["plane", "Plane explorer"], ["nlz", "Number line zoom"],
 ];
 export const TOOL_NAMES = Object.fromEntries(SEND_TOOLS);
 export const isTool = (k) => typeof k === "string" && MT_KEYS.includes(k) && !!TOOL_NAMES[k];
@@ -47,6 +48,10 @@ export function toolStart(k, T) {
     if (k === "ratio") { clean.rv = false; clean.pk = ""; }   // each student finds the unit rate and makes the call themselves
     if (k === "story") { clean.pk = -1; if (clean.m !== "match") clean.hg = true; }   // each student picks the graph, or sketches it before Play draws it
     if (k === "cmp") clean.rv = [false, false, false];   // each student finds the answers themselves
+    // Plane explorer Phase 4 (Dec 16): sent on its own, the board's map to explore, never a point to find. In Find it the
+    // panel's Send is a point check-in instead (js/classMapCore.js sendOf), with a blank copy of its own.
+    if (k === "plane") { clean.m = "map"; clean.t = null; clean.a = null; clean.hit = 0; clean.tries = 0; delete clean.hz; delete clean.bl; }
+    if (k === "nlz") { clean.m = "map"; clean.t = null; clean.a = null; clean.got = false; clean.hit = 0; clean.tries = 0; delete clean.hz; delete clean.pl; delete clean.bl; }
     const s = JSON.stringify(clean);
     return s.length <= TS_MAX ? s : "";
 }

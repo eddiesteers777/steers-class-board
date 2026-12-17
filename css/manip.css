@@ -1366,3 +1366,9 @@ body.tot-cards .cdbxlayer{display:none!important}
 /* the distance carried from the plane: amber, like the plane's slanted side */
 .nz-land.cx .nz-lab.land{fill:var(--mt-amber)}.nz-land.cx .nz-mark{fill:var(--mt-amber)}.nz-land.cx .nz-lead{stroke:var(--mt-amber)}
 .nz-band.c{fill:var(--mt-amber);opacity:.16}.nz-band.c2{fill:var(--mt-amber);opacity:.45}
+/* Plane explorer Phase 4 (Dec 16, the class map): a student's blank copy of a point check-in (js/classMapCore.js). One
+   amber point with no label; the side is one line, big, and nothing else. */
+.pl-blind{margin:0;font-size:1.05em;font-weight:700;line-height:1.35;padding:.6em .75em;border-radius:.6em;background:var(--mt-fill)}
+.pl-dot.pl-mine,.nz-dot.pl-mine{fill:var(--mt-amber);stroke:#0B1A3A;stroke-width:2}
+.mt-svg.pl-svg,.mt-svg.nz-svg{cursor:crosshair}
+.pl-bl .mt-side{justify-content:flex-start}

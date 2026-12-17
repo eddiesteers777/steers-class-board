@@ -239,8 +239,11 @@ export function cleanNlz(o) {
     if (Number.isFinite(+o.hz) && +o.hz > 0 && +o.hz < 1e14) V.hz = Math.round(+o.hz);
     if (V.m === "map" && landsOf(V).some((L) => L.id === o.lm)) V.lm = o.lm;
     if (V.m === "find") {
-        if (findList(V.set).some((L) => L.id === o.t)) V.t = o.t;
-        if (V.t && okV(o.a)) { V.a = o.a; V.got = !!o.got; }
+        // bl (Phase 4, the class map): a student's blank copy of a point check-in (js/classMapCore.js). Nothing to find:
+        // a tap places one unlabelled point (a), which the student sends.
+        if (o.bl === 1) V.bl = 1;
+        else if (findList(V.set).some((L) => L.id === o.t)) V.t = o.t;
+        if ((V.t || V.bl) && okV(o.a)) { V.a = o.a; V.got = !!o.got && !V.bl; }
     }
     if (showKeys(V).includes(o.sh)) V.sh = o.sh;
     return V;
@@ -253,6 +256,7 @@ function pick(V, id) { V.sel = V.sel.filter((x) => x !== id); V.sel.push(id); if
     third pick drops the oldest). "full" with 8 pins. Find it: a guess (false when there is nothing to find). */
 export function nzTap(V, v) {
     if (V.m === "find") {
+        if (V.bl) { V.a = v; return true; }   // a student's blank copy: the point moves, nothing is judged here
         if (!V.t) return false;
         V.a = v; V.tries++;
         if (findHit(V) && !V.got) { V.hit++; V.got = true; }
@@ -301,7 +305,7 @@ export function nzSetLand(V, set, rnd = Math.random) {
 }
 export function nzMode(V, m, rnd = Math.random) {
     if (V.m === m || (m !== "map" && m !== "find")) return false;
-    V.m = m; V.sh = null; V.lm = null; V.a = null; V.got = false;
+    V.m = m; V.sh = null; V.lm = null; V.a = null; V.got = false; delete V.bl;
     if (m === "find") nzNext(V, rnd);
     return true;
 }

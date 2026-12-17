@@ -9,7 +9,7 @@
 import { cleanStickers } from "./stickers.js?v=1";
 import { cleanSty } from "./panelStyle.js?v=3";
 import { cleanFinds } from "./findCore.js?v=2";
-import { cleanMt } from "./manipCore.js?v=30";
+import { cleanMt } from "./manipCore.js?v=31";
 import qrcode from "./vendor/qrcode.js?v=1";
 
 export const TOOL_LIST = [["traffic", "Traffic light"], ["work", "Voice level"], ["hush", "Hush Hollow"], ["clock", "Clock"], ["stopwatch", "Stopwatch"], ["text", "Message"], ["dice", "Dice"], ["score", "Scoreboard"], ["goal", "Class goal"], ["pick", "Name picker"], ["groups", "Group maker"], ["cam", "Webcam"], ["slide", "Slide"], ["find", "Find a problem"], ["hub", "Student link"], ["boss", "Class boss"]];
