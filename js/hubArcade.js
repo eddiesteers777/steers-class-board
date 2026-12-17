@@ -4,13 +4,14 @@
 
    Two solo games that run on the student's own Chromebook (rules in js/arcadeCore.js): Slope Golf and Balance Bridge.
    Each finished round (or the holes done before they leave one) is kept in this browser. Everything kept is sent in one
-   call when they leave the Arcade (another tab, the page hidden, Not you?): op arcade in functions-hub. That is about
-   one to three saves per student a day, all on their own record (kids[their key].xp and .ar). Nothing is sent when it
+   call when they leave the Arcade (another tab, the page hidden, Not you?), and since Dec 17 also within a minute of a
+   finished round or run (at most one save a minute, so the leaderboards move while kids play): op arcade in functions-hub.
+   Before Dec 17 that was about one to three saves per student a day, all on their own record (kids[their key].xp and .ar). Nothing is sent when it
    would change nothing (no right answers left to earn XP today and no new best). Right answers on the first try earn
    XP (5 each up to 60 a day, then 1 each; checked again by the server); XP opens character pieces. No coins, no clocks.
 
    Leaderboards (Dec 16, Eddie: one "for everyone" across the teacher's classes and one "for just that class period"):
-   read once when the Arcade opens (op board, writes nothing), again at most once a minute. Two kinds: Arcade XP this
+   read when the Arcade opens (op board, writes nothing), then every 30 s while the board is on screen (Dec 17). Two kinds: Arcade XP this
    week (the daily cap keeps it fair; a new board every Monday) and each Fact Blitz set's best right per minute. Rows show
    the first name from the roster, the place, the score and (all classes) the period. The teacher can turn the
    all-classes board off on Students > Codes; a period with the Arcade off has no boards.
@@ -80,7 +81,19 @@ const ART = {
 
 export function makeArcade(ctx) {
     const PEND = ctx.key;
-    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false;
+    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false, lastSave = 0, saveT = 0;
+    /* Dec 17 (Eddie: "why the leaderboard isn't updating fast"): XP used to save only when a student left the Arcade, so
+       classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
+       minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
+    const SAVE_GAP = 60e3;
+    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined;
+    function saveSoon() {
+        if (saveT || ctx.demo) return;
+        saveT = setTimeout(function go() {
+            if (midPlay() || busy) { saveT = setTimeout(go, 4e3); return; }
+            saveT = 0; if (waiting()) flush(false);
+        }, Math.max(1500, lastSave + SAVE_GAP - Date.now()));
+    }
     function cleanPend(p) {
         const fb = p && Array.isArray(p.fb) ? p.fb.filter((x) => x && typeof x.set === "string" && Array.isArray(x.lg)).slice(-6) : [];
         return p && Array.isArray(p.runs) ? { runs: p.runs.slice(-20), id: typeof p.id === "string" ? p.id : "", fb } : { runs: [], id: "", fb };
@@ -117,13 +130,13 @@ export function makeArcade(ctx) {
             pend = { runs: pend.runs.slice(runs.length), id: "", fb: pend.fb.slice(fb.length) }; keep();
             const dd = B.data && B.data.daily;   // the tries just saved count now, before the board reads again
             if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; dd.b = Math.max(+dd.b || 0, x.pm); } });
-            state = "saved"; busy = false;
+            state = "saved"; busy = false; lastSave = Date.now();
             B.at = 0;   // their new XP: the board reads again next time the lobby shows
             ctx.saved(r);
         } catch (e) { busy = false; state = "fail"; if (!keepalive) ctx.redraw(); }
     }
     const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g, b + r).xp - xpFor(g, b).xp; }, pending: () => pend.fb,
-        add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; },
+        add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; saveSoon(); },
         daily, dailyDone: () => flush(false) });
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
     function daily() {
@@ -196,7 +209,7 @@ export function makeArcade(ctx) {
         card.append(back); box.append(card); return box;
     }
 
-    function addRun(run) { if (run && run.n) { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); keep(); state = ""; } }
+    function addRun(run) { if (run && run.n) { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); keep(); state = ""; saveSoon(); } }
 
     /* ---------- the lobby ---------- */
     function lobby() {
@@ -260,8 +273,9 @@ export function makeArcade(ctx) {
     /* ---------- the leaderboards ---------- */
     const B = { data: null, at: 0, busy: false, err: "", game: "xp", scope: "mine", tab: "", showMe: false };
     const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers + −", imd: "Integers × ÷", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents", eq1: "Equations", fx: "Plug in", exr: "Exponents", p10: "Powers of ten" };
+    const BOARD_GAP = 30e3;   // Dec 17: the board reads again every 30 s while it is on screen (was once a minute, only on a redraw)
     async function loadBoard() {
-        if (B.busy || (B.data && Date.now() - B.at < 60e3) || (B.err && Date.now() - B.at < 60e3)) return;
+        if (B.busy || (B.data && Date.now() - B.at < BOARD_GAP) || (B.err && Date.now() - B.at < 60e3)) return;
         B.busy = true; B.err = "";
         try { B.data = await ctx.board(); } catch (e) { B.err = "The leaderboard didn't load. It tries again in a minute."; }
         B.busy = false; B.at = Date.now();
@@ -269,6 +283,7 @@ export function makeArcade(ctx) {
     }
     function boardBox() {
         loadBoard();
+        if (!B.tick) B.tick = setTimeout(() => { B.tick = 0; if (document.visibilityState === "visible" && document.querySelector(".ar-lb") && !G) loadBoard(); }, BOARD_GAP + 500);
         const d = B.data, box = el("section", "ar-lb");
         if (d && d.off) return el("span");
         // Today: the day's Fact Blitz (when the teacher picked one). All-time: total XP or one Fact Blitz set.
