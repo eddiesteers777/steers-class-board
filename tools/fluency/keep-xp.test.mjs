@@ -1,7 +1,7 @@
 // Fact Blitz keeper never adds a run's XP twice (Dec 17 2026: one student reached 35,655 XP).
 // A profile keeps only the last 24 runs per set. Before the fix, a run that fell off that list was added again,
 // with its XP, every time a board, Remote or Fact Blitz page synced an open check. Run: node tools/fluency/keep-xp.test.mjs
-import { createKeeper } from "../../js/fluencyKeep.js";
+import { createKeeper, repairXp } from "../../js/fluencyKeep.js";
 let fails = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.log("FAIL", msg); } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,13 +29,14 @@ const runsOf = (count) => Array.from({ length: count }, (_, i) => ({ id: "r" + i
 const check = (extra) => Object.assign({ id: "chk1", code: "111111", title: "Practice", mode: "practice", set: "mul", top: 12, secs: 60, goal: 25, tries: 99,
     periods: ["2nd"], names: { "2nd": ["Kolin B."] }, status: "open", at: T0, opened: T0, more: {} }, extra);
 
-async function syncTimes(times, d, runs, startXp = 0) {
+async function syncTimes(times, d, runs, startXp = 0, startKid = null) {
     const docs = new Map(), entries = new Map();
     docs.set("rosters/all", { periods: { "2nd": ["Kolin B."] } });
     docs.set("flu/index", { list: [{ id: d.id, status: "open", code: d.code }] });
     docs.set("flu/setup", { xt: {} });
     docs.set("flu/a_" + d.id, d);
-    if (startXp) docs.set("teacher/T/profiles/2nd", { v: 1, per: "2nd", kids: { "kolin-b": { nm: "Kolin B.", xp: startXp, fl: {} } } });
+    if (startKid) docs.set("teacher/T/profiles/2nd", { v: 1, per: "2nd", kids: { "kolin-b": startKid } });
+    else if (startXp) docs.set("teacher/T/profiles/2nd", { v: 1, per: "2nd", kids: { "kolin-b": { nm: "Kolin B.", xp: startXp, fl: {} } } });
     entries.set("flu/" + d.code + "/p", [{ id: "g1", data: { nm: "Kolin B.", per: "2nd", ni: 0, runs } }]);
     let xp = 0;
     for (let i = 0; i < times; i++) {   // each loop is a fresh page (a new keeper), like the board reloading
@@ -68,6 +69,21 @@ async function syncTimes(times, d, runs, startXp = 0) {
     const runs = runsOf(26);
     const a = await syncTimes(3, d, runs.slice(0, 25));
     ok(a.xp === 250, "25 runs = 250 XP (got " + a.xp + ")");
+}
+// 4. The one-time repair (Eddie, Dec 17: "Fix it to the real number"): an old check whose runs were added again
+{
+    const runs = runsOf(25), d = check({});
+    const h = runs.slice(1).map((x) => ({ i: d.id + "." + x.id, d: "2026-12-04", p: 10, a: 1, c: 0, s: 60 }));
+    const kid = { nm: "Kolin B.", xp: 35655, fx: 0, t: { "s-8-1": { l: "8.1", a: 4, r: 3, tr: 0, h: "1011" }, "s-8-5": { l: "8.5", a: 17, r: 8, tr: 0, h: "1" } }, fl: { mul: { n: 2075, b: 10, h } } };
+    const r = await syncTimes(3, d, runs, 0, kid);
+    // answers 10 x 11 right + 21 tries = 131; 25 real runs x 10 = 250
+    ok(r.xp === 381, "inflated XP rebuilt to 131 + 250 = 381 (got " + r.xp + ")");
+    ok(r.kid.fl.mul.n === 25, "run count back to 25 (got " + r.kid.fl.mul.n + ")");
+    ok(r.kid.xpFix === 35655 - 381, "the change is kept on the profile");
+    // a student with nothing added twice is left alone, and XP is never raised
+    ok(repairXp({ xp: 50, t: {}, fl: { mul: { n: 25, h } } }, "mul", d.id, runs) === null, "not inflated: unchanged");
+    ok(repairXp({ xp: 100, t: {}, fl: { mul: { n: 30, h } } }, "mul", d.id, runs) === null, "rebuilt higher than now: unchanged");
+    ok(repairXp({ xp: 900, t: {}, ar: { wx: 60 }, fl: { mul: { n: 60, h: h.slice(0, 12).concat([{ i: "aX1", d: "2026-12-17", p: 9 }]) } } }, "mul", d.id, runs.slice(0, 12)).xp === 60 + 120, "Arcade XP kept, Arcade runs not counted twice");
 }
 console.log(fails ? fails + " of " + n + " checks failed" : "ALL " + n + " PASS");
 process.exit(fails ? 1 : 0);
