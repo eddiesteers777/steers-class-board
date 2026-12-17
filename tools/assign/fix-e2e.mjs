@@ -391,7 +391,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   await fins.nth(0).fill("10"); await fins.nth(1).fill("10"); await fins.nth(2).fill("0");
   await t.click(".asPaperFix button:has-text('Save my fix')"); await t.waitForTimeout(2500);
   const calId = await idOf("520520", 2), pub2 = await get("asg/520520"), r2 = await get("asg/520520/r/" + calId), d2 = await get("teacher/" + uid + "/asg/a_pap10");
-  ok("#10 paper: the teacher's fix is saved on the teacher's copy", JSON.stringify((d2.pov || {})["5th|#2"]) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(d2.pov));
+  ok("#10 paper: the teacher's fix is saved on the teacher's copy", JSON.stringify((d2.pov || {})["5th|cal t."]) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(d2.pov));
   ok("#10 paper: the fix is in Cal's own doc", JSON.stringify(r2 && r2.pov) === JSON.stringify({ t: 10, q: [10, 0] }), JSON.stringify(r2));
   ok("#10 paper: the public doc has no teacher fixes", JSON.stringify(pub2.paper.pov) === "{}", JSON.stringify(pub2.paper.pov));
   { // bonus Phase 2, the teacher's side: Ben's typed numbers and the builder's Bonus box

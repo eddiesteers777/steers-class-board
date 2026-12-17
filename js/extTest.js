@@ -157,6 +157,14 @@ export function extEntries(def) {
     });
     return out;
 }
+/** Dec 17 (Eddie, 4th period): paperKeys as the students stand now. ext: extEntries(def) after renumber (assignCore), so a
+    student whose name moved on the Rosters page keeps her paper copy, and the Chromebook entry of whoever moved into her
+    old spot still counts. paperKeys read the spots the rows were saved at, which a move makes someone else's. */
+export function paperKeysAt(def, ext) {
+    const out = new Set(); if (!hasPaperSome(def)) return out;
+    (ext || []).forEach((e) => { const d = e && e.data; if (d && d.per && Number.isInteger(+d.ni) && +d.ni >= 0) out.add(d.per + "|" + d.ni); });
+    return out;
+}
 /** A row id that came from another app (never a student's device: nothing is written back to it). */
 export const isExtId = (id) => String(id || "").startsWith("ext-");
 /** One period's summary: how many students, average % right, and who has blanks. */
