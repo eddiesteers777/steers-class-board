@@ -24,7 +24,7 @@
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
-import * as H from "./hubWords.js?v=2";
+import * as H from "./hubWords.js?v=3";
 import * as Me from "./hubMe.js?v=4";
 import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
