@@ -369,14 +369,14 @@ export function makeHub(store, opts = {}) {
         },
         /* Dec 16: the Arcade leaderboards, read when the student opens the Arcade (not on every page load). This period's
            board comes from the profiles document the page already reads; the all-classes board reads each of the teacher's
-           periods' profiles documents (cached here 30 s). Writes nothing. Periods with the Arcade off are left out. */
+           periods' profiles documents (cached here 10 s). Writes nothing. Periods with the Arcade off are left out. */
         async board(d) {
             const { x } = await sessionOf(d.s);
             const tc = await teachDocOf(x.uid).catch(() => null);
             if (!K.arcOn(tc, x.per)) return { off: true };
             const wk = K.weekOf(K.dayUTC(now())), me = { nm: x.nm, per: x.per };
             const r = await cached("teacher/" + x.uid + "/rosters/all", 60e3), periods = r && r.periods && typeof r.periods === "object" ? r.periods : {};
-            const docOf = (per) => cached("teacher/" + x.uid + "/profiles/" + K.perKey(per), 30e3);
+            const docOf = (per) => cached("teacher/" + x.uid + "/profiles/" + K.perKey(per), 10e3);   // Dec 17: 10 s (was 30) so new XP shows sooner
             const allOn = K.allBoardOn(tc), pers = allOn ? Object.keys(periods).filter((p) => K.okPer(p) && K.rosterNames(periods, p).length && K.arcOn(tc, p)).slice(0, 12) : [];
             const own = await docOf(x.per), others = await Promise.all(pers.map((p) => (p === x.per ? own : docOf(p))));
             const ownNames = K.rosterNames(periods, x.per);
