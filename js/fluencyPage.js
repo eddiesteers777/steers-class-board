@@ -16,7 +16,7 @@
 ========================================== */
 import * as F from "./factCore.js?v=3";
 import * as AC from "./accom.js?v=2";
-import { createKeeper } from "./fluencyKeep.js?v=7";
+import { createKeeper } from "./fluencyKeep.js?v=8";
 import * as PC from "./profileCore.js?v=2";
 import { shortNames } from "./vaultCore.js?v=79";
 import { lineChart, sparkline } from "./charts.js?v=1";
