@@ -512,5 +512,59 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     }
     const xp = Math.max(0, Math.min(right * ARCADE.xpRight + fbRight * BLITZ.xpRight, ARCADE.dayCap - ar.dx));
     ar.dx += xp; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
-    return { kid, xp, ar, fb };
+    return { kid, xp, ar, fb, hits: fbRight };   // hits: right Fact Blitz answers in new runs (the class boss, Dec 16)
 }
+
+/* ---------- The class boss (Dec 16; Eddie, phase 2: "one boss a week per period", the teacher sets its HP per class,
+   every right Fact Blitz answer is one hit, shown live only on the teacher's board, "if not beaten by Friday it heals a
+   bit and comes back Monday", "a real goal they can fall short of"). The teacher sets HP on the board's Class boss panel
+   (teacher/{uid}/settings/boss: { hp: { <period>: n } }; no number = no boss for that period). The hub server keeps each
+   period's boss at teacher/{uid}/boss/{period}: one small document, written in the same Arcade save that already
+   happens (only when that save has right Fact Blitz answers and the period has a boss). js/bossCore.js bossNow is the
+   same as bossNow here (the board shows the boss from it; tools/hub/hub.test.mjs checks they agree). ---------- */
+export const BOSS = { hpMin: 50, hpMax: 100000, heal: 0.2, feed: 8, kidDay: 120 };
+const whole = (v, lo, hi) => { const n = Math.floor(+v); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
+/** The HP the teacher set for a period, or 0 (no boss). */
+export function bossHpFor(cfg, per) {
+    const h = cfg && typeof cfg === "object" && cfg.hp && typeof cfg.hp === "object" ? Math.floor(+cfg.hp[per]) : 0;
+    return isFinite(h) && h >= BOSS.hpMin ? Math.min(BOSS.hpMax, h) : 0;
+}
+const weeksApart = (a, b) => Math.max(1, Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / (7 * 864e5)));
+const cleanFeed = (f) => (Array.isArray(f) ? f : []).filter((x) => Array.isArray(x) && typeof x[0] === "string").slice(-BOSS.feed).map((x) => [x[0].slice(0, 40), whole(x[1], 0, 9999), whole(x[2], 0, 9e15)]);
+/**
+ * The period's boss this week, from what was saved (b) and the HP the teacher set (hp). Pure.
+ * A new week: a beaten boss gives way to the next one at full HP; one still standing keeps its damage, minus a fifth
+ * of its HP for each week (it "heals a bit and comes back Monday"). healed: how much it healed this week.
+ * -> { w, lv (which boss, from 1), max, dmg, down (when it was beaten, ms, or 0), feed: [[name, hits, ms]], kd, healed } or null.
+ */
+export function bossNow(b, hp, wk) {
+    const H = Math.floor(+hp) || 0; if (!(H > 0) || typeof wk !== "string") return null;
+    const was = b && typeof b === "object" && typeof b.w === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.w) ? b : null;
+    if (!was) return { w: wk, lv: 1, max: H, dmg: 0, down: 0, feed: [], kd: {}, healed: 0 };
+    const lv = whole(was.lv, 1, 9999), max0 = whole(was.max, 1, BOSS.hpMax), dmg0 = whole(was.dmg, 0, max0), down = whole(was.down, 0, 9e15);
+    if (was.w >= wk) {   // this week (or a clock that ran ahead): as saved, with the HP the teacher has now while it still stands
+        const max = down ? max0 : H, dmg = down ? max0 : Math.min(dmg0, H - 1);
+        const kd = was.kd && typeof was.kd === "object" && !Array.isArray(was.kd) ? was.kd : {};
+        return { w: was.w, lv, max, dmg, down, feed: cleanFeed(was.feed), kd, healed: whole(was.healed, 0, BOSS.hpMax) };
+    }
+    if (down) return { w: wk, lv: lv + 1, max: H, dmg: 0, down: 0, feed: [], kd: {}, healed: 0 };
+    const heal = Math.min(dmg0, Math.round(max0 * BOSS.heal * weeksApart(was.w, wk)));
+    return { w: wk, lv, max: H, dmg: Math.max(0, Math.min(dmg0 - heal, H - 1)), down: 0, feed: [], kd: {}, healed: heal };
+}
+/**
+ * Hits from one student's save. Each student counts up to BOSS.kidDay hits a day, so one student can't beat it alone.
+ * -> { boss (to save), hit (the hits that counted) }. Pure.
+ */
+export function bossHit(b, hp, wk, day, nm, key, hits, t) {
+    const cur = bossNow(b, hp, wk); if (!cur) return { boss: null, hit: 0 };
+    const kd = {}; Object.entries(cur.kd).forEach(([k, v]) => { if (Array.isArray(v) && v[0] === day) kd[String(k).slice(0, 40)] = [day, whole(v[1], 0, BOSS.kidDay)]; });   // only today's counts are kept
+    const used = kd[key] ? kd[key][1] : 0, hit = cur.down ? 0 : Math.min(whole(hits, 0, 9999), BOSS.kidDay - used, cur.max - cur.dmg);
+    const out = Object.assign({}, cur, { kd });
+    if (hit > 0) {
+        kd[key] = [day, used + hit]; out.dmg = cur.dmg + hit;
+        out.feed = cur.feed.concat([[String(nm).slice(0, 40), hit, whole(t, 0, 9e15)]]).slice(-BOSS.feed);
+        if (out.dmg >= out.max) { out.dmg = out.max; out.down = whole(t, 1, 9e15); }
+    }
+    return { boss: Object.assign(out, { at: whole(t, 0, 9e15) }), hit };
+}
+

@@ -525,4 +525,64 @@ const bd3 = await hub({ op: "board", s: sA, date: K.dayUTC(clock) });
 assert.equal(bd3.daily, null); assert.ok(bd3.xp.mine.top.length);
 ok("Fact Blitz of the day: read from the week's plan by its Monday (newest copy), counted on the student's own day, only the tries the teacher allows count, practice still raises bests; Today and All-time boards with all classes and each grade");
 
+/* ---------- 42: the class boss (phase 2) ---------- */
+{
+    const BC = await import("../../js/bossCore.js");
+    // the board's copy of the rules is the same as the server's
+    const wks = ["2026-12-07", "2026-12-14", "2026-12-21", "2027-01-04"];
+    const docs = [null, undefined, {}, { w: "bad" },
+        { w: "2026-12-14", lv: 1, max: 1000, dmg: 300, down: 0, feed: [["Ava R.", 5, 9]], kd: {}, healed: 0 },
+        { w: "2026-12-14", lv: 2, max: 1000, dmg: 1000, down: 77, feed: [], kd: {}, healed: 0 },
+        { w: "2026-12-07", lv: 1, max: 1000, dmg: 900, down: 0, feed: [], kd: {}, healed: 0 },
+        { w: "2026-12-07", lv: 3, max: 500, dmg: 100, down: 0, feed: [["x", 1, 1]], kd: { a: ["2026-12-08", 4] }, healed: 0 }];
+    for (const d of docs) for (const w of wks) for (const hp of [0, 1000, 2500]) assert.deepEqual(BC.bossNow(d, hp, w), K.bossNow(d, hp, w), JSON.stringify([d, w, hp]));
+    for (const cfg of [null, {}, { hp: { "1st": 1000 } }, { hp: { "1st": 10 } }, { hp: { "1st": 1e9 } }, { hp: { "1st": "abc" } }]) assert.equal(BC.bossHpFor(cfg, "1st"), K.bossHpFor(cfg, "1st"));
+    ["2026-12-14", "2026-12-16", "2026-12-20", "2027-01-01"].forEach((d) => assert.equal(BC.weekOf(d), K.weekOf(d)));
+    // a new boss, hits, the daily cap per student, going down
+    let r = K.bossHit(null, 300, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 100, 10);
+    assert.deepEqual([r.hit, r.boss.dmg, r.boss.lv, r.boss.feed.length], [100, 100, 1, 1]);
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 50, 11);
+    assert.equal(r.hit, 20, "120 hits a student a day at most");
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-14", "Ava R.", "ava-r", 5, 12); assert.equal(r.hit, 0);
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Ava R.", "ava-r", 5, 13); assert.equal(r.hit, 5, "a new day, new hits");
+    assert.deepEqual(Object.keys(r.boss.kd), ["ava-r"]); assert.equal(r.boss.kd["ava-r"][0], "2026-12-15");
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Ben L.", "ben-l", 999, 14); assert.equal(r.hit, 120);
+    r = K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Cara D.", "cara-d", 999, 15);
+    assert.deepEqual([r.hit, r.boss.dmg, r.boss.down], [55, 300, 15], "the last hit only takes what is left, and it goes down");
+    assert.equal(K.bossHit(r.boss, 300, "2026-12-14", "2026-12-15", "Dan M.", "dan-m", 3, 16).hit, 0, "a beaten boss takes no more hits");
+    assert.equal(BC.phaseOf(r.boss), "down");
+    // beaten: next Monday, the next boss at full HP; not beaten: heals a fifth and comes back
+    const nx = K.bossNow(r.boss, 300, "2026-12-21"); assert.deepEqual([nx.lv, nx.dmg, nx.down, nx.feed.length], [2, 0, 0, 0]);
+    assert.equal(BC.bossOf(2).name, BC.BOSSES[1].name);
+    const stood = K.bossNow({ w: "2026-12-14", lv: 1, max: 1000, dmg: 700, down: 0, feed: [], kd: {} }, 1000, "2026-12-21");
+    assert.deepEqual([stood.lv, stood.dmg, stood.healed], [1, 500, 200]);
+    assert.deepEqual([BC.phaseOf({ max: 100, dmg: 40 }), BC.phaseOf({ max: 100, dmg: 50 }), BC.phaseOf({ max: 100, dmg: 85 })], ["fresh", "angry", "last"]);
+    assert.deepEqual(["2026-12-14", "2026-12-18", "2026-12-19"].map((d) => BC.daysLeft("2026-12-14", d)), [5, 1, 0]);
+    assert.equal(BC.suggestHp(28), 2800);
+    // through the server: no HP set, no boss doc; HP set, a Fact Blitz save hits it (one extra write)
+    const bossPath = "teacher/" + UID + "/boss/" + K.perKey("1st"), cfgPath = "teacher/" + UID + "/settings/boss";
+    store.docs.delete(bossPath); store.docs.delete(cfgPath);
+    const mulF = F.factsOf("mul", 12).slice(0, 10);
+    let sv = await hub({ op: "arcade", s: sA, id: "batchbs1", runs: [], blitz: [{ set: "mul", id: "runbs0001", lg: fbLog(mulF, 1500, 3) }] });
+    assert.equal(sv.boss, 0); assert.equal(store.docs.get(bossPath), undefined);
+    store.docs.set(cfgPath, { hp: { "1st": 500 } }); clock += 61e3;   // the HP is kept a minute on the server
+    sv = await hub({ op: "arcade", s: sA, id: "batchbs2", runs: [], blitz: [{ set: "mul", id: "runbs0002", lg: fbLog(mulF, 1500, 2) }] });
+    assert.equal(sv.boss, 8);
+    let bd = store.docs.get(bossPath);
+    assert.deepEqual([bd.max, bd.dmg, bd.lv, bd.feed.map((f) => [f[0], f[1]])], [500, 8, 1, [["Ava R.", 8]]]);
+    assert.equal(bd.w, K.weekOf(K.dayUTC(clock)));
+    // the same save sent again counts once
+    sv = await hub({ op: "arcade", s: sA, id: "batchbs2", runs: [], blitz: [{ set: "mul", id: "runbs0002", lg: fbLog(mulF, 1500, 2) }] });
+    assert.equal(sv.boss, 0); assert.equal(store.docs.get(bossPath).dmg, 8);
+    // a run with no right answers writes nothing to the boss
+    const w0 = store.writes ? store.writes.n : 0;
+    sv = await hub({ op: "arcade", s: sA, id: "batchbs3", runs: [], blitz: [{ set: "mul", id: "runbs0003", lg: fbLog(mulF.slice(0, 3), 1500, 3) }] });
+    assert.equal(sv.boss, 0); assert.equal(store.docs.get(bossPath).dmg, 8);
+    if (store.writes) assert.ok(store.writes.n - w0 <= 1);
+    // another period's boss is its own
+    assert.equal(store.docs.get("teacher/" + UID + "/boss/2nd"), undefined);
+    store.docs.delete(bossPath); store.docs.delete(cfgPath);
+}
+ok("class boss: the board's rules match the server's; right Fact Blitz answers hit this period's boss when the teacher set its HP, 120 a student a day, the last hit takes what is left, beaten bosses come back stronger, standing ones heal a fifth; a resent save counts once");
+
 console.log("1.." + n);

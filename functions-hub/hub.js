@@ -28,7 +28,8 @@
                                       path: their own steps (core.js cleanPath) or null when the teacher isn't sending them
        style {s, style}            -> { ok: true, style }   saves core.js cleanStyle(style); style null clears it
        look  {s, lk}               -> { ok: true, lk }   their character (core.js cleanLookFor: unearned pieces reset)
-       arcade {s, runs, id}        -> { ok: true, xp, me }   the Arcade rounds kept since the last save (core.js arcadeApply)
+       arcade {s, runs, id}        -> { ok: true, xp, me, boss }   the Arcade rounds kept since the last save (core.js arcadeApply);
+                                      boss: hits on the period's class boss (teacher/{uid}/boss/{period}, core.js bossHit)
        out   {s}                   -> { ok: 1 }
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
@@ -235,12 +236,24 @@ export function makeHub(store, opts = {}) {
                 const kids = Object.assign({}, (cur && cur.kids) || {}), was = kids[key];
                 const kid = was && typeof was === "object" ? was : { nm: x.nm, xp: 0, bank: 0, sp: 0, g: 0, ld: "", fx: 0, tr: 0, b: [], best: { c: 0, acc: 0, st: 0 }, t: {} };
                 const r = K.arcadeApply(kid, runs, day, d.id, blitz, daily, today);
-                if (r.again) return { data: null, out: { xp: 0, kid } };
+                if (r.again) return { data: null, out: { xp: 0, kid, hits: 0 } };
                 kids[key] = r.kid;
-                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid } };
+                return { data: Object.assign({ v: 1, per: String(x.per).slice(0, 20) }, cur || {}, { kids, at: now() }), out: { xp: r.xp, kid: r.kid, hits: r.hits || 0 } };
             });
             cache.delete(path);
-            return { ok: true, xp: out.xp, me: K.slimKid(out.kid) };
+            // Dec 16 (the class boss): right Fact Blitz answers hit this period's boss, when the teacher set one. Its own small
+            // document, so the board can watch it; a failure here never loses the save above.
+            let boss = 0;
+            if (out.hits > 0) {
+                try {
+                    const hp = K.bossHpFor(await cached("teacher/" + x.uid + "/settings/boss", 60e3), x.per);
+                    if (hp) boss = await store.tx("teacher/" + x.uid + "/boss/" + K.perKey(x.per), (cur) => {
+                        const r = K.bossHit(cur, hp, K.weekOf(day), day, x.nm, key, out.hits, now());
+                        return r.hit > 0 ? { data: r.boss, out: r.hit } : { data: null, out: 0 };
+                    });
+                } catch (e) { boss = 0; }
+            }
+            return { ok: true, xp: out.xp, me: K.slimKid(out.kid), boss };
         },
         /* Dec 16: the Arcade leaderboards, read when the student opens the Arcade (not on every page load). This period's
            board comes from the profiles document the page already reads; the all-classes board reads each of the teacher's

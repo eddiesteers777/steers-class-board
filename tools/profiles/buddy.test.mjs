@@ -37,6 +37,7 @@ const busy = B.stringify({ s: 3, h: 3, c: 2, e: 2, m: 1, t: 1, u: 4, b: 3, v: 6,
 for (const mv of Object.keys(B.MOVES)) {
     const m = B.MOVES[mv];
     for (let i = 0; i <= 12; i++) for (const yaw of [-30, 90, 180]) assert.ok(!bad(B.frame(busy, B.poseAt(mv, (m.dur * i) / 12, i * 0.4), { yaw })), mv + " " + i);
+    if (m.hold) continue;   // the boss's knocked-out pose stays down (js/bossPanel.js loops it)
     const end = B.poseAt(mv, m.dur + 0.01, 0); ["lSh", "rSh", "pos"].forEach((j) => end[j].forEach((v, n) => assert.ok(Math.abs(v - (B.poseAt("", 0, 0)[j][n])) < 1e-9, mv + " ends at rest")));
     assert.ok(B.svg(busy, { pose: mv }).startsWith("<svg"));
 }

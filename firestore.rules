@@ -41,7 +41,7 @@ service cloud.firestore {
       allow get: if signedIn() && request.auth.uid == me;   // the screen checks it is still linked
     }
     match /teacher/{uid}/{col}/{rest=**} {
-      allow read: if col in ['board', 'ink', 'rosters', 'seats', 'settings', 'walk', 'games', 'slides', 'slideimg', 'weekfiles', 'bgimg']
+      allow read: if col in ['board', 'ink', 'rosters', 'seats', 'settings', 'walk', 'games', 'slides', 'slideimg', 'weekfiles', 'bgimg', 'boss']
         && screenOf(uid);
     }
 
