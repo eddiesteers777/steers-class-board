@@ -165,8 +165,8 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=3").then((m) => {
-        m.mountArenaPlay({ ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom });
+    import("./arenaPlay.js?v=4").then((m) => {
+        m.mountArenaPlay({ ST, pickEntry, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
 }
@@ -270,6 +270,7 @@ async function join(code) {
         }
         const d = s.data();
         if (d.err) { ST.err = d.err; ST.step = "name"; ST.pick = null; ST.busy = false; draw(); return; }
+        if (ST.pick && ST.pick.tp && d.nm && !ST.tpGone) { ST.tpGone = true; writeMine({ tp: null }).catch(() => {}); }   // Dec 18: the teacher is in; the PIN leaves the join entry
         // Dec 1 audit: Send it back and the exit ticket open on their question, not behind an old screen (a cracked vault,
         // a hack result, their last answer's result with a Hack button).
         { const ph = d.status + (d.exit ? "x" : "") + (d.redo ? "r" : ""); if (ST.phase && ph !== ST.phase && (d.exit || d.redo)) { ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; ST.err = ""; if (d.hit) ST.seenHit = d.hit.at; } ST.phase = ph; }
@@ -1029,6 +1030,7 @@ function draw(force) {
     if (ST.roomGone) { card.append(el("h1", null, "The game is closed"), el("p", "plead", "Thanks for playing! Your teacher closed the game.")); return; }
     if (ST.step === "code") return codeStep(card);
     if (ST.step === "name") return nameStep(card);
+    if (ST.step === "teach") return teachStep(card);
     if (ST.step === "vault") return vaultStep(card, false);
     if (!m) { card.append(el("h1", null, "Joining…"), el("p", "plead", "Hang on a second.")); return; }
     if (m.status === "lobby") {
@@ -1132,7 +1134,24 @@ function nameStep(card) {
         f.append(inp, go); card.append(f); setTimeout(() => inp.focus(), 0);
     }
     note(card);
+    if (ST.be === "rt") card.append(btn("pbtn ghost pteachin", "Teacher sign-in", () => { ST.step = "teach"; ST.err = ""; draw(true); }));   // Dec 18
 }
+/* Dec 18 (Eddie: "a way for me as the teacher to join any game"): the teacher types their own PIN (Students > Codes).
+   The teacher's Remote asks the server whether it is right (js/teachJoin.js); the teacher then plays by their own game
+   name, and nothing they play is saved. Only in games on the live connection (the PIN goes in this device's own join
+   entry, which only the game's owner can read, and is taken out as soon as the game lets them in). */
+function teachStep(card) {
+    card.append(el("h1", null, "Teacher sign-in"), el("p", "plead", "Type your teacher PIN. You set it on Students > Codes."));
+    const f = el("form", "pform"), inp = el("input", "pcode");
+    inp.type = "password"; inp.inputMode = "numeric"; inp.autocomplete = "off"; inp.maxLength = 8; inp.placeholder = "PIN"; inp.setAttribute("aria-label", "Teacher PIN");
+    inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 8); };
+    const go = el("button", "pbtn go", "Next"); go.type = "submit";
+    f.onsubmit = (e) => { e.preventDefault(); const pin = inp.value; if (!/^\d{4,8}$/.test(pin)) { ST.err = "Your PIN is 4 to 8 numbers."; draw(true); return; }
+        ST.pick = { tp: pin, nm: "Teacher" }; ST.tpGone = false; ST.face = null; ST.step = "vault"; ST.err = ""; draw(true); };
+    f.append(inp, go); card.append(f, btn("pbtn ghost", "Back to names", () => { ST.step = "name"; ST.err = ""; draw(true); }));
+    note(card); setTimeout(() => inp.focus(), 0);
+}
+const pickEntry = (p) => (p.tp ? { tp: p.tp } : p.ni != null ? { ni: p.ni } : { nm: p.nm });
 function vaultStep(card, again) {
     if (!again && ST.pick) {
         // Their character, right after they pick their name: the one they used last time, or a mystery one they'll meet in the waiting room.
@@ -1147,7 +1166,7 @@ function vaultStep(card, again) {
         if (!V.validCode(ST.vault)) { ST.err = "Use 3 different digits."; draw(true); return; }
         ST.busy = true; ST.err = ""; draw(true);
         if (again) await send({ code: ST.vault, cn: Date.now() });
-        else await send(Object.assign(ST.pick.ni != null ? { ni: ST.pick.ni } : { nm: ST.pick.nm }, { code: ST.vault, cn: Date.now() }));
+        else await send(Object.assign(pickEntry(ST.pick), { code: ST.vault, cn: Date.now() }));
         ST.vault = ""; if (!again) { ST.step = "play"; ST.me = null; } ST.busy = false; draw(true);
     });
     ok.disabled = ST.busy || ST.vault.length !== V.CODE_LEN; card.append(ok);

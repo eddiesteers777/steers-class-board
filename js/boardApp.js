@@ -27,7 +27,7 @@ import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=60";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=139";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=140";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=58";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -299,7 +299,7 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
 const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS,
     // Dec 15: the Student link panel (js/boardTools.js "hub"): a period's hub.html link from settings/hubLinks
     // Dec 16: the Class boss panel (js/bossPanel.js), loaded the first time it shows
-    boss: (body, per) => { import("./bossPanel.js?v=2").then((m) => m.mountBoss(body, BOSS_API, per)).catch(() => {}); },
+    boss: (body, per) => { import("./bossPanel.js?v=3").then((m) => m.mountBoss(body, BOSS_API, per)).catch(() => {}); },
     hubLink: (p) => (HUBLINKS[p] && /^[A-Za-z0-9_-]{20,48}$/.test(HUBLINKS[p]) ? new URL("hub.html#" + HUBLINKS[p], location.href).href : ""),
     // This or That (js/totPanel.js): the Remote, signed in, hosts its Chromebook room and reads Card check; a linked screen only shows it
     store: () => store, tv: () => tvView, host: () => mode === "remote" && !studio && !tvView && signedIn && !!(store && store.rooms), cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },

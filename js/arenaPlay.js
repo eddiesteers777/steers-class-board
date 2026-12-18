@@ -121,7 +121,7 @@ function joinCard(wrap, R) {
     card.append(el("h1", null, AC.gameIcon(R.game) + " " + AC.gameName(R.game)), el("p", "plead", HOW[R.game] || ""), el("p", "pnote", (FMT[R.fmt] || "") + (R.fmt !== "ffa" && R.game === "drop" ? DUEL_DROP : "")));
     const go = btn("pbtn go", ST.busy ? "Joining…" : "Join the game", async () => {
         if (ST.busy) return; ST.busy = true; ST.err = ""; go.disabled = true; go.textContent = "Joining…";
-        await U.send(ST.pick.ni != null ? { ni: ST.pick.ni } : { nm: ST.pick.nm });
+        await U.send(U.pickEntry ? U.pickEntry(ST.pick) : ST.pick.ni != null ? { ni: ST.pick.ni } : { nm: ST.pick.nm });   // Dec 18: a Teacher sign-in sends its PIN
         ST.step = "play"; ST.me = null; ST.busy = false; U.redraw();
     });
     go.disabled = !!ST.busy;

@@ -35,7 +35,8 @@ import { setsFor, pickSet } from "./vaultPick.js?v=1";
 import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=4";
-import * as AL from "./arenaLive.js?v=3";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
+import * as TJ from "./teachJoin.js?v=1";   // Dec 18: Teacher sign-in (the teacher joins as a player with their own PIN)
+import * as AL from "./arenaLive.js?v=4";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
@@ -386,9 +387,15 @@ function feed(txt, kind, vs) { H.feed = (H.feed || []).concat([Object.assign({ t
 function handle(id, d, sends) {
     let p = P(id);
     if (!p) {
-        if (d.ni == null && !d.nm) return;
-        let nm = "", ni = -1, pk = "";
-        if (H.mode === "roster") {
+        let nm = "", ni = -1, pk = "", tc = false;
+        if (d.tp != null && d.ni == null && !d.nm) {   // Dec 18: Teacher sign-in. The hub server checks the PIN; nothing they play is saved.
+            if (Object.values(H.players).some((x) => x.tc)) { sendErr(id, "A teacher is already playing in this game."); return; }
+            const r = TJ.okPin(d.tp) ? TJ.check(id, d.tp, () => { if (hosting && H && PL[id] && !P(id)) { const s = new Set(); handle(id, PL[id], s); flush(s); } }) : { msg: "Your PIN is 4 to 8 numbers." };
+            if (!r) return;   // the server is checking it
+            if (!r.ok) { sendErr(id, r.msg); return; }
+            nm = TJ.nameFor(r.nm, H.players); tc = true;
+        } else if (d.ni == null && !d.nm) return;
+        else if (H.mode === "roster") {
             ni = Math.floor(+d.ni); nm = H.names[ni] || "";
             const holder = Object.keys(H.players).find((k) => H.players[k].ni === ni);
             if (!nm || holder) { sendErr(id, nm ? "That name is taken. Pick yours, or ask your teacher to free it." : "Pick your name from the list."); return; }
@@ -406,7 +413,7 @@ function handle(id, d, sends) {
             }
         }
         const kid = pk && PF ? PF[pk] : null, kAv = kid && Number.isInteger(kid.av) && kid.av < PC.avatarsOpen(kid.xp) ? kid.av : -1;
-        p = H.players[id] = Object.assign({ nm, ni, pk }, blankPlayer(), { av: kAv >= 0 ? kAv : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0))) });
+        p = H.players[id] = Object.assign({ nm, ni, pk }, tc ? { tc: 1 } : {}, blankPlayer(), { av: kAv >= 0 ? kAv : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0))) });
         if (ni >= 0) H.taken = (H.taken || []).concat([ni]);
         if (kid && Number.isInteger(kid.vs) && kid.vs < skOpen(p)) p.vs = kid.vs;   // the vault skin they picked last game
         p.lk = kid && Buddy.validLook(kid.lk) && kid.lk ? Buddy.cleanLook(kid.lk, lkMe(p)) : Buddy.seedLook(nm);   // their character's outfit
@@ -1236,12 +1243,14 @@ function startBonus() { if (!H || H.status !== "play" || bonusOn()) return; H.bo
 function tally(p, qi, typed, ok, a) {
     if (!Array.isArray(H.qst) || H.qst.length !== H.qs.length) H.qst = H.qs.map(() => ({ n: 0, ok: 0, w: [] }));
     const st = H.qst[qi]; if (!st) return;
+    if (!p.tc) {   // Dec 18: the teacher's answers stay out of the question report
     st.n++;
     if (ok) st.ok++;
     else {
         const y = String(typed || "").trim().slice(0, 40) || "(blank)", k = y.toLowerCase().replace(/\s+/g, "");
         const w = st.w.find((x) => x.y.toLowerCase().replace(/\s+/g, "") === k);
         if (w) w.n++; else if (st.w.length < 12) st.w.push({ y, n: 1 });
+    }
     }
     const t = Math.max(0, Math.min(900, Math.round((Date.now() - (+p.qt || Date.now())) / 1000)));   // seconds on this question before the first try
     // Dec 14 ("Check this kid" flags, js/guessFlags.js): what the student's page sent with the answer: w, their pad as
@@ -1382,7 +1391,7 @@ function endGame() {
 async function saveResults() {
     if (!H || H.saved) return;
     claim();
-    const order = ranked(); if (!order.length) return;
+    const order = ranked().filter((p) => !p.tc); if (!order.length) return;   // Dec 18: the teacher's own play is not saved
     if (!H.rid) H.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const d = new Date(), day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
     const right = order.reduce((n, p) => n + p.r, 0), tried = order.reduce((n, p) => n + p.n, 0), best = order[0].c;

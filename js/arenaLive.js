@@ -26,6 +26,7 @@ import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import * as FSC from "./fsCount.js?v=1";
 import * as AC from "./arenaCore.js?v=2";
+import * as TJ from "./teachJoin.js?v=1";   // Dec 18: Teacher sign-in
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -44,6 +45,7 @@ const A = () => L.A();
 let PT = null, ptLoaded = false, unsubPtr = null;              // the pointer (Firestore games/arena)
 let G = null, hosting = false, unsubP = null, listenFor = "";   // the whole game, on the Remote running it
 let SV = null, vFor = "", unsubV = null;                        // the board's scoreboard
+let PL0 = {};   // Dec 18: the join entries as last heard (a Teacher sign-in is admitted once the server answers)
 let PF = null;                                                  // the period's student profiles (levels, for pairs and teams)
 let note = "", busy = "", rev = 0, sel = "", endArm = 0, closeArm = 0, tab = "players", resuming = false, closing = false;
 let hbFor = "", unsubHb = null, hbSeen = 0, hbVal = "";          // another Remote's check-in, as this Remote last heard it
@@ -132,7 +134,7 @@ function listen() {
     listenFor = G.code;
     unsubP = L.RT().watchAll("rooms/" + G.code + "/p", (docs, changed) => {
         if (!hosting || !G) return;
-        const PL = {}; docs.forEach((d) => { PL[d.id] = d.data; });
+        const PL = {}; docs.forEach((d) => { PL[d.id] = d.data; }); PL0 = PL;
         const out = new Set();
         changed.forEach((id) => { if (PL[id]) handle(id, PL[id], out); });
         send(out);
@@ -230,10 +232,17 @@ function handle(id, d, out) {
     out.add(id);
 }
 function join(id, d, out) {
-    if (d.ni == null && !d.nm) return null;
+    const tch = d.tp != null && d.ni == null && !d.nm;
+    if (!tch && d.ni == null && !d.nm) return null;
     if (G.status === "done") { sendErr(id, "This game has ended."); return null; }
     let nm = "", ni = -1, pk = "";
-    if (G.mode === "roster") {
+    if (tch) {   // Dec 18: Teacher sign-in. The hub server checks the PIN; the teacher plays with no profile, so nothing is saved.
+        if (Object.values(G.players).some((x) => x.tc)) { sendErr(id, "A teacher is already playing in this game."); return null; }
+        const r = TJ.okPin(d.tp) ? TJ.check(id, d.tp, () => { if (hosting && G && PL0[id] && !P(id)) { const o = new Set(); handle(id, PL0[id], o); send(o); } }) : { msg: "Your PIN is 4 to 8 numbers." };
+        if (!r) return null;
+        if (!r.ok) { sendErr(id, r.msg); return null; }
+        nm = TJ.nameFor(r.nm, G.players);
+    } else if (G.mode === "roster") {
         ni = Math.floor(+d.ni); nm = G.names[ni] || "";
         const holder = Object.keys(G.players).find((k) => G.players[k].ni === ni);
         if (!nm || holder) { sendErr(id, nm ? "That name is taken. Pick yours, or ask your teacher to free it." : "Pick your name from the list."); return null; }
@@ -250,7 +259,7 @@ function join(id, d, out) {
         }
     }
     const kid = pk && PF ? PF[pk] : null, rg = { r: AC.seed() };
-    const p = G.players[id] = { nm, ni, pk, no: (G.no = (+G.no || 0) + 1), av: 0, sc: 0, r: 0, n: 0, st: 0, best: 0, lg: [], ord: order(), qn: 0, sa: 0, mn: 0, tk: 0, cd: 0, ms: 0,
+    const p = G.players[id] = { nm, ni, pk, ...(tch ? { tc: 1 } : {}), no: (G.no = (+G.no || 0) + 1), av: 0, sc: 0, r: 0, n: 0, st: 0, best: 0, lg: [], ord: order(), qn: 0, sa: 0, mn: 0, tk: 0, cd: 0, ms: 0,
         ko: 0, to: 0, gs: 0, gr: 0, ln: 0, lb: "", tm: 0, sn: 0, fb: null, ev: null, at: Date.now(), rg };
     p.av = kid && Number.isInteger(kid.av) && kid.av < PC.avatarsOpen(kid.xp) ? kid.av : Math.floor(Math.random() * Math.min(V.AVATARS.length, PC.avatarsOpen(kid ? kid.xp : 0)));
     if (!sh()) p.b = newBoard(rg);

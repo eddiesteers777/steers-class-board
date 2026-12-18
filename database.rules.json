@@ -76,6 +76,9 @@
             ".read": "auth != null && auth.uid === $who",
             ".write": "auth != null && auth.uid === $who && newData.exists() && (data.exists() || root.child('rooms').child($code).child('d').child('status').val() === 'lobby' || root.child('rooms').child($code).child('d').child('status').val() === 'play')",
             "at": { ".validate": "newData.isNumber()" },
+            "tp": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4,8}$/)"
+            },
             "ni": { ".validate": "newData.isNumber()" },
             "cn": { ".validate": "newData.isNumber()" },
             "iq": { ".validate": "newData.isNumber()" },
