@@ -135,6 +135,8 @@ console.log("scaling checks passed");
     assert.equal(G.applyReplacement(records, key, { quiz: 0.5, value: 0.6 }, "t"), records, "never lower");
     assert.deepEqual(G.undoReplacement(records, key), {});
     near(G.cellsFor(quiz, "1st", roster, c).get(0).f, 0.5, "original untouched");
+    const revisedTest = { ...withReplacement, asg: new Map([["t", { res: { rows: [{ per: "1st", ni: 0, nm: roster[0], s: 1, g: 0.6 }] } }]]) };
+    near(G.cellsFor(quiz, "1st", roster, revisedTest).get(0).f, 0.75, "a later test edit does not silently change the approved score");
     const changed = { ...c, hand: new Map([["q", { sc: { [key]: { p: 90 } } }]]), mastery: { q: records } };
     near(G.cellsFor(quiz, "1st", roster, changed).get(0).f, 0.9, "a higher source score wins");
     const lowerCorrection = { ...c, asg: new Map([["t", { skills: [{ std: "8.11" }], res: { rows: [{ per: "1st", ni: 0, nm: roster[0], s: 1, g: 0.8, fx: 0.6 }] } }]]) };

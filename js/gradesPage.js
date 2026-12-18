@@ -193,8 +193,9 @@ export async function mountGrades() {
             if (!candidates.length && !approved.length) return;
             const card = el("section", "gbCard gbMastery");
             card.append(el("h3", null, candidates.length ? candidates.length + (candidates.length === 1 ? " student scored" : " students scored") + " higher on " + t.title + " than " + q.title : "Approved replacements: " + t.title + " → " + q.title),
-                el("p", "gbHint", "Test score is before corrections and scaling. Approval saves that score; later score changes need a new approval. Update PowerSchool by hand. Missing and excused quizzes are excluded."));
+                el("p", "gbHint", "Test score is before corrections and scaling. Approval saves that score; if it changes, review the saved replacement and undo if needed. Update PowerSchool by hand. Missing and excused quizzes are excluded."));
             const counted = G.cellsFor(q, per, roster, context);
+            const testCells = G.cellsFor(Object.assign({}, t, { scl: null }), per, roster, Object.assign({}, context, { mastery: null }));
             const saveRecords = (change) => saveMastery((m) => {
                 const all = m.records || {};
                 return Object.assign({}, m, { records: Object.assign({}, all, { [q.id]: change(all[q.id] || {}) }) });
@@ -216,8 +217,11 @@ export async function mountGrades() {
                     saveRecords((old) => old[key] && old[key].test === record.test && old[key].value === record.value ? Object.assign({}, old, { [key]: Object.assign({}, old[key], { done }) }) : old);
                 };
                 label.append(check, el("span", null, "PowerSchool done"));
-                const cell = counted.get(roster.indexOf(name)), active = cell && cell.replaced != null && cell.f === record.value;
-                row.append(el("b", null, name), el("span", null, G.pct(record.value) + " (was " + G.pct(record.original) + ") · " + (active ? "approved" : "not currently applied; quiz score or status changed")), label,
+                const i = roster.indexOf(name), cell = counted.get(i), active = cell && cell.replaced != null && cell.f === record.value;
+                const tc = testCells.get(i), first = tc && !tc.x ? (tc.by === "asg" ? tc.first : tc.f) : null;
+                const changed = first == null || Math.min(1, first) !== record.value;
+                const warning = changed ? " · Test now " + (first == null ? "missing or excused" : G.pct(first)) + "; review this approval" : "";
+                row.append(el("b", null, name), el("span", null, G.pct(record.value) + " (was " + G.pct(record.original) + ") · " + (active ? "approved" : "not currently applied; quiz score or status changed") + warning), label,
                     btn("btn ghost", "Undo", () => saveRecords((old) => old[key] && old[key].test === record.test && old[key].value === record.value ? G.undoReplacement(old, key) : old)));
                 card.append(row);
             });
