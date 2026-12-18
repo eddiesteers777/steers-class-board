@@ -19,7 +19,7 @@ export const EMOTES = [["wave", "Wave"], ["dance", "Dance"], ["cheer", "Cheer"]]
 export const SAYS = ["Ready!", "Good luck!", "Here we go!"];
 const EMOTE_OK = new Set(EMOTES.map((x) => x[0])), SAY_OK = new Set(SAYS);
 const EMOTE_MS = 2400, SPEED = 30;                 // a quick line shows this long; walking speed in % of the room a second
-const X0 = 6, X1 = 94, Y0 = 26, Y1 = 90;           // where feet can stand (% of the room)
+const X0 = 6, X1 = 94, Y0 = 36, Y1 = 92;           // where feet can stand (% of the room)
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const r1 = (v) => Math.round(v * 10) / 10;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -55,7 +55,11 @@ export function mountBuddyLobby(opts = {}) {
     stage.setAttribute("role", "application");
     stage.setAttribute("aria-label", "Waiting room. Use the arrow keys or tap the floor to walk.");
     const layer = el("div", "bl-players"), tags = el("div", "bl-players bl-tags");   // names sit on their own layer so a character never hides one
-    stage.append(el("div", "bl-wall"), el("div", "bl-floor"), layer, tags);
+    // The scene: a night sky that moves slowly (stars, a glow, a skyline) over a tiled floor that runs toward the viewer.
+    const sky = el("div", "bl-wall"), floor = el("div", "bl-floor");
+    sky.append(el("i", "bl-stars"), el("i", "bl-stars bl-stars2"), el("i", "bl-glow"), el("i", "bl-moon"), el("i", "bl-city bl-city2"), el("i", "bl-city"));
+    floor.append(el("i", "bl-grid"), el("i", "bl-spot"));
+    stage.append(sky, floor, layer, tags);
     const bar = el("div", "bl-bar"), moves = el("div", "bl-moves"), says = el("div", "bl-says");
     EMOTES.forEach(([k, n]) => { const b = el("button", "bl-btn", n); b.type = "button"; b.onclick = () => act(k, ""); moves.append(b); });
     SAYS.forEach((t) => { const b = el("button", "bl-btn bl-say", t); b.type = "button"; b.onclick = () => act("", t); says.append(b); });
@@ -129,6 +133,7 @@ export function mountBuddyLobby(opts = {}) {
     function place(id) {
         const s = spots.get(id); if (!s || !s.node) return;
         s.node.style.left = s.tag.style.left = s.x + "%"; s.node.style.top = s.tag.style.top = s.y + "%"; s.node.style.zIndex = s.tag.style.zIndex = String(10 + Math.round(s.y));
+        s.node.style.setProperty("--s", (0.78 + 0.34 * clamp((s.y - Y0) / (Y1 - Y0), 0, 1)).toFixed(3));   // farther back looks smaller
         s.node.classList.toggle("walking", Math.hypot((s.v.tx ?? s.x) - s.x, (s.v.ty ?? s.y) - s.y) > 0.3);
     }
     /** Who shows: me, and everyone the teacher's list names who has a spot. */
