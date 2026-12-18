@@ -125,12 +125,12 @@ const ST = {
     skin: null, skinsSeen: null, skinFb: "", newSkin: -1, back: "q", lastBonus: null, lastStatus: "", endSnd: false,
 };
 let unsubRoom = null, unsubMe = null, sig = "";
-/* Dec 17: Live Arena (Block Drop, 2048 Merge, Safe Grid). A room of kind "arena" hands the screen to js/arenaPlay.js once a
+/* Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid). A room of kind "arena" hands the screen to js/arenaPlay.js once a
    name is picked; it loads only then, so Vault Raid's page is no heavier. Joining (the code, the name) stays here. */
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=1").then((m) => {
+    import("./arenaPlay.js?v=2").then((m) => {
         m.mountArenaPlay({ ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });

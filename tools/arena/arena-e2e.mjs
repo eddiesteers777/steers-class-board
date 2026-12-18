@@ -60,7 +60,7 @@ await R.goto(BASE + "/remote.html?emu&screen=live&period=1st&vset=vt1");
 await R.waitForSelector("#livePanel", { timeout: 30000 });
 await R.click("#livePanel .vrgamesw button:has-text('Live Arena')");
 await R.waitForSelector("#livePanel .argamesw", { timeout: 20000 });
-const gname = { drop: "Block Drop", merge: "2048 Merge", grid: "Safe Grid" }[GAME], fname = { ffa: "Free-for-All", duel: "1v1", teams: "Teams" }[FMT];
+const gname = { drop: "Block Drop", merge: "Number Merge", grid: "Safe Grid" }[GAME], fname = { ffa: "Free-for-All", duel: "1v1", teams: "Teams" }[FMT];
 await R.click("#livePanel .argamesw button:has-text('" + gname + "')");
 await R.click("#livePanel .arfmtsw button:has-text('" + fname + "')");
 await R.waitForSelector("#livePanel button:has-text('Open the room'):not([disabled])", { timeout: 30000 });

@@ -51,7 +51,7 @@
 .arduel.trio .ardh{flex-direction:column;align-items:flex-start;gap:0}
 .arduel.trio .ardh b{max-width:100%}
 .arvs{align-self:center;font-style:normal;color:var(--soft);font-weight:800;font-size:.85em}
-/* Teams: one card a team (a shared board for 2048 and Safe Grid) */
+/* Teams: one card a team (a shared board for Number Merge and Safe Grid) */
 .arteams{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));grid-auto-rows:minmax(0,1fr);gap:.8em}
 .arteam{min-height:0;min-width:0;background:var(--deep);border:.12em solid transparent;border-radius:.8em;padding:.6em .9em;display:flex;flex-direction:column;gap:.35em}
 .arteam.lead{border-color:var(--amber,#F2B33D)}
