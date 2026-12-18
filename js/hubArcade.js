@@ -27,6 +27,12 @@
    and, when the teacher's classes are in more than one grade, each grade). A run of the day saves as soon as it ends,
    so it shows on today's board right away; other play still saves once, when they leave.
 
+   Board games (Dec 17, Eddie: "Solve to Earn a Move"; js/hubBoards.js): a wide cabinet under the others opens Block Drop,
+   Number Merge and Safe Grid, played with Slope Golf, Balance Bridge or any Fact Blitz set. Every 12 questions become
+   one round in the same waiting list ({ g: "drop"|"merge"|"grid", p: what they practised, ... }). A fact question earns
+   1 XP (the Fact Blitz rate), a Slope Golf or Balance Bridge question 5. Phase 2: the server does not take board rounds
+   yet, so SENDS leaves them waiting in this browser (never sent, never thrown away) until Phase 3 adds them.
+
    makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
@@ -36,6 +42,7 @@ import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=6";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=1";   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -66,6 +73,12 @@ const today = () => new Date().toISOString().slice(0, 10);   // the server count
    Start, every Chromebook counts down to the same second (the server's clock, not this one's) and the one-minute run
    starts together. The run saves the moment it ends, so the class's hits land on the boss together. */
 const TG_POLL = 20e3, TG_WAIT = 3e3;
+/* The rounds the server takes (functions-hub/core.js ARCADE.games). Board rounds (drop, merge, grid) wait in this
+   browser until Phase 3 adds them there and here. */
+const SENDS = ["golf", "bridge"];
+const sendable = (r) => SENDS.includes(r.g);
+/** A board round practising facts earns at the Fact Blitz rate (1 a right answer); every other round at 5. */
+const factRound = (r) => !!r.p && !gameRate(r.p);
 
 const minus = (n) => String(n).replace("-", "−");
 
@@ -86,7 +99,7 @@ export function makeArcade(ctx) {
        classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
        minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
     const SAVE_GAP = 60e3;
-    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined;
+    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy();
     function saveSoon() {
         if (saveT || ctx.demo) return;
         saveT = setTimeout(function go() {
@@ -106,7 +119,7 @@ export function makeArcade(ctx) {
     const dayLeft = () => Math.max(0, A.DAY_CAP - usedToday().full);   // full-rate XP left today (Dec 17: after it, 1 XP a right answer)
     /** XP for right answers on top of what is saved today (Dec 17: full rate up to 60, then 1 a right answer). */
     const xpFor = (gameRights, blitzRights) => { const u = usedToday(); return A.arcadeXp(gameRights, blitzRights, u.full, u.slow); };
-    const pendRights = () => [pend.runs.reduce((s, r) => s + (+r.r || 0), 0), pend.fb.reduce((s, r) => s + (+r.r || 0), 0)];
+    const pendRights = () => [pend.runs.reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0), pend.fb.reduce((s, r) => s + (+r.r || 0), 0) + pend.runs.reduce((s, r) => s + (factRound(r) ? +r.r || 0 : 0), 0)];
     function pendingXp() { const [g, b] = pendRights(); return xpFor(g, b).xp; }
     /** Full-rate XP still left today once what is waiting saves. */
     const fullLeft = () => { const [g, b] = pendRights(); return Math.max(0, dayLeft() - xpFor(g, b).full); };
@@ -116,18 +129,24 @@ export function makeArcade(ctx) {
         pend.runs.filter((r) => r.g === g).forEach((r) => { out.b = Math.max(out.b, r.st); out.hi = Math.max(out.hi, r.hi); out.n++; });
         return out;
     }
-    const worthSaving = () => pend.fb.length || pend.runs.length && (pendingXp() > 0 || GAMES.some(({ g }) => { const s = (ar().g || {})[g] || {}; return pend.runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0))); }));
+    /** Would sending what the server takes change anything? (XP still to earn today, or a new best.) */
+    const worthSaving = () => {
+        if (pend.fb.length) return true;
+        const runs = pend.runs.filter(sendable); if (!runs.length) return false;
+        const u = usedToday(), xp = A.arcadeXp(runs.reduce((s, r) => s + (+r.r || 0), 0), 0, u.full, u.slow).xp;
+        return xp > 0 || GAMES.some(({ g }) => { const s = (ar().g || {})[g] || {}; return runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0))); });
+    };
 
     /** Sends everything kept, once. keep: the page is closing (fetch keepalive; the answer may never come). */
     async function flush(keepalive) {
-        if (busy || !waiting()) return;
-        if (!worthSaving()) { pend = { runs: [], id: "", fb: [] }; keep(); return; }   // nothing would change: no save
+        if (busy || !(pend.fb.length || pend.runs.some(sendable))) return;   // board rounds alone: nothing the server takes yet
+        if (!worthSaving()) { pend = { runs: pend.runs.filter((r) => !sendable(r)), id: "", fb: [] }; keep(); return; }   // nothing would change: no save (board rounds stay)
         if (!pend.id) { pend.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); keep(); }   // the server skips a batch it already has
-        const runs = pend.runs.slice(), fb = pend.fb.slice(), id = pend.id;
+        const runs = pend.runs.filter(sendable), fb = pend.fb.slice(), id = pend.id;
         busy = true; state = "saving"; if (!keepalive) ctx.redraw();
         try {
             const r = await ctx.save(runs, id, !!keepalive, fb);
-            pend = { runs: pend.runs.slice(runs.length), id: "", fb: pend.fb.slice(fb.length) }; keep();
+            pend = { runs: pend.runs.filter((r) => !runs.includes(r)), id: "", fb: pend.fb.slice(fb.length) }; keep();
             const dd = B.data && B.data.daily;   // the tries just saved count now, before the board reads again
             if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; dd.b = Math.max(+dd.b || 0, x.pm); } });
             state = "saved"; busy = false; lastSave = Date.now();
@@ -138,6 +157,10 @@ export function makeArcade(ctx) {
     const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g, b + r).xp - xpFor(g, b).xp; }, pending: () => pend.fb,
         add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; saveSoon(); },
         daily, dailyDone: () => flush(false) });
+    /* Dec 17: the board games. A round of 12 questions goes in the same waiting list as Slope Golf's rounds. */
+    const boards = makeBoards({ key: ctx.key, cls: ctx.cls, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun,
+        xpFor: (gr, fr) => { const [g, b] = pendRights(); return xpFor(g + gr, b + fr).xp - xpFor(g, b).xp; },
+        classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); } });
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
     function daily() {
         const d = B.data && B.data.daily; if (!d || !d.set) return null;
@@ -182,7 +205,7 @@ export function makeArcade(ctx) {
     const tgLocal = (at) => performance.now() + (at - (Date.now() + T.off));
     function tgSchedule() {
         clearTimeout(T.timer); T.timer = 0;
-        const fast = T.joined || T.armed, inLobby = !G && !blitz.active();
+        const fast = T.joined || T.armed, inLobby = !G && !blitz.active() && !boards.active();
         if (!tgOn() || !(fast || inLobby)) return;
         T.timer = setTimeout(() => { if (document.visibilityState === "visible") tgCheck(false); else tgSchedule(); }, fast ? TG_WAIT : TG_POLL);
     }
@@ -241,7 +264,7 @@ export function makeArcade(ctx) {
             const play = btn("ar-play", null, () => startGame(x.g)); play.append(icon("play"), el("span", null, "Play"));
             foot.append(bl, play); c.append(art, t, foot); cabs.append(c);
         });
-        cabs.append(blitzCab());
+        cabs.append(blitzCab(), boardsCab());
         box.append(cabs);
         if (ctx.board) box.append(boardBox());
         return box;
@@ -267,6 +290,16 @@ export function makeArcade(ctx) {
         const foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
         bl.append(icon("star"), el("span", null, top && top[1] ? "Best: " + Math.round(top[1] * 10) / 10 + " a min, " + shortName(top[0]) : "New"));
         const play = btn("ar-play", null, () => blitz.open()); play.append(icon("play"), el("span", null, "Play"));
+        foot.append(bl, play); c.append(art, t, foot); return c;
+    }
+
+    /* The board games' cabinet: wide, under the other three (js/hubBoards.js) */
+    function boardsCab() {
+        const c = el("article", "ar-cab ar-cabbd"), art = el("div", "ar-art"); art.innerHTML = cabArt();
+        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Board games · No clock"), el("h3", null, "Block Drop, Number Merge, Safe Grid"), el("p", null, "Practise Slope Golf, Balance Bridge or any Fact Blitz set. Every right answer earns a move on the board."));
+        const n = boards.saved(), foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
+        bl.append(icon("star"), el("span", null, n ? n + (n === 1 ? " board waiting for you" : " boards waiting for you") : "New"));
+        const play = btn("ar-play", null, () => boards.open()); play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play the board games");
         foot.append(bl, play); c.append(art, t, foot); return c;
     }
 
@@ -576,13 +609,14 @@ export function makeArcade(ctx) {
     });
 
     return {
-        view: () => (blitz.active() ? blitz.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
-        inGame: () => !!G || blitz.active() || T.joined,
+        view: () => (boards.active() ? boards.view() : blitz.active() ? blitz.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
+        inGame: () => !!G || blitz.active() || T.joined || boards.active(),
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
         leave(keepalive) {
             if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; }
             if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
+            if (!keepalive) boards.stop();   // a board game: the questions since its last round count; the board is kept
             if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
         },
