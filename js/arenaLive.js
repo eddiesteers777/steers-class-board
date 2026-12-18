@@ -64,6 +64,10 @@ export const arenaStageSig = () => (PT ? PT.code + PT.status + (PT.host || "") :
 export const arenaPanelSig = () => arenaStageSig() + "#" + rev + "#" + note + "#" + busy + "#" + sel + "#" + endArm + "#" + closeArm + "#" + tab + "#" + JSON.stringify(draft) + "#" + (L && L.rtOk());
 const running = (d) => !!d && (d.status === "lobby" || d.status === "play");
 function bump() { rev++; if (!L) return; A().redraw(); L.redrawPanel(false); }
+/** After students' answers and moves: only the game panel (it waits about 0.7 s between redraws). The board preview
+    follows the scoreboard (flushStage redraws it, at most once a second). Dec 18: a whole-Remote redraw on every answer
+    rebuilt the dock, the attendance list and the music panel each time and kept a slow Chromebook busy. */
+function soon() { rev++; if (L) L.redrawPanel(false); }
 function panel() { rev++; if (L) L.redrawPanel(true); }
 
 /* ---------- following the game ---------- */
@@ -186,7 +190,7 @@ function send(out) {
         out.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + G.code + "/s/" + id, data: view(id, ord) }); });
         L.RT().many(list).catch((e) => { note = "Could not reach the students' devices (" + why(e) + ")."; panel(); });
     }
-    saveHost(false); flushStage(false); bump();
+    saveHost(false); flushStage(false); soon();
 }
 function sendErr(id, msg) { L.RT().save("rooms/" + G.code + "/s/" + id, { n: Date.now(), err: msg, status: G.status }).catch(() => {}); }
 
@@ -683,6 +687,26 @@ function feedBox(d) {
     if (!(d.feed || []).length) fd.append(el("p", "vrf", "Rows, KOs and big moves show here."));
     return fd;
 }
+/** Every matchup fits on the board (Dec 18: a class of 25 on a 1920 x 1080 board cut off the last two rows). The cards'
+    text shrinks step by step, down to under half size; the cards move to three columns on their own once they fit.
+    The size found is used again at once on the next redraw (the board redraws about once a second), so it doesn't flicker. */
+let duelFit = { k: "", f: 1 };
+function fitDuels(cards, n) {
+    const key = n + "@" + window.innerWidth + "x" + window.innerHeight;
+    if (duelFit.k === key) cards.style.fontSize = duelFit.f + "em";
+    let busy = false;
+    const go = () => {
+        if (!cards.isConnected) { if (ro) ro.disconnect(); return; }
+        if (busy) return; busy = true;
+        const over = () => cards.scrollHeight > cards.clientHeight + 1;
+        let lo = 0.45, hi = 1, f = 1; cards.style.fontSize = "1em";
+        if (over()) { for (let i = 0; i < 7; i++) { f = (lo + hi) / 2; cards.style.fontSize = f + "em"; if (over()) hi = f; else lo = f; } f = lo; cards.style.fontSize = f + "em"; }
+        duelFit = { k: key, f };
+        busy = false;
+    };
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => requestAnimationFrame(go)) : null;
+    if (ro) ro.observe(cards); else requestAnimationFrame(go);
+}
 function playStage(body, d) {
     const grid = el("div", "arplay"), main = el("div", "armain"), side = el("div", "vrside");
     if (d.fmt === "duel") {
@@ -699,7 +723,7 @@ function playStage(body, d) {
             cards.append(card);
         });
         if (!(d.duels || []).length) cards.append(el("p", "vrwait", "Waiting for players."));
-        main.append(cards);
+        main.append(cards); fitDuels(cards, (d.duels || []).length);
     } else if (d.fmt === "teams") {
         const ts = d.teams || [], wall = el("div", "arteams n" + Math.min(4, ts.length) + (ts.some((t) => t.b) ? " boards" : ""));
         ts.forEach((t, i) => {

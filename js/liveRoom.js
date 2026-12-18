@@ -2026,7 +2026,7 @@ function dock(p, b) { const d = el("div", "vrdock"); d.append(b); p.append(d); r
 export function drawLivePanel(force) {
     if (!A) return;
     const show = isRemote() && onLive() && A.signedIn();
-    if (show) document.body.classList.add("gaming");
+    if (onLive()) document.body.classList.toggle("gaming", show);   // Dec 18: only a real change (js/games.js leaves it alone on this screen)
     if (!show) { const old = document.getElementById("livePanel"); if (old) old.hidden = true; panelSig = ""; return; }
     checkRt();
     const p = panelEl(); p.hidden = false;

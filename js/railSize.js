@@ -67,6 +67,9 @@ function mount() {
     /* days and Back/Next line up with the board */
     const fb = deck.querySelector(".flowbar"), stage = document.getElementById("stage");
     let shelfSeen = null, raf = 0;
+    // Dec 18: write a value only when it changes. --daysx is on the page itself, so each write made the browser recheck
+    // every element; during a live game this ran on every student answer.
+    const was = {}, setVar = (el, k, v) => { if (was[k] === v) return; was[k] = v; el.style.setProperty(k, v); };
     function align() { if (!raf) raf = requestAnimationFrame(doAlign); }
     function doAlign() {
         raf = 0;
@@ -77,13 +80,13 @@ function mount() {
         if (!s.width || !d.width) return;
         let right = s.right;
         if (shelf && !shelf.hidden) { const r = shelf.getBoundingClientRect(); if (r.width) right = Math.max(right, r.right); }
-        fb.style.setProperty("--fbl", Math.max(8, Math.round(s.left - d.left)) + "px");
-        fb.style.setProperty("--fbr", Math.max(8, Math.round(d.right - right)) + "px");
+        setVar(fb, "--fbl", Math.max(8, Math.round(s.left - d.left)) + "px");
+        setVar(fb, "--fbr", Math.max(8, Math.round(d.right - right)) + "px");
         // Dec 12 (Eddie: "the period selector right above Mon"): where the days start, measured from the top bar's left edge
         const bar = document.querySelector("header.cbar");
         const days = document.getElementById("days"), dr = days && days.getBoundingClientRect();
         const x = dr && dr.width ? dr.left : Math.max(d.left + 8, s.left);
-        if (bar) root.style.setProperty("--daysx", Math.round(x - bar.getBoundingClientRect().left) + "px");
+        if (bar) setVar(root, "--daysx", Math.round(x - bar.getBoundingClientRect().left) + "px");
     }
     const ro = window.ResizeObserver ? new ResizeObserver(align) : null;
     if (ro) { ro.observe(deck); if (stage) ro.observe(stage); }
