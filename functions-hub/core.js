@@ -794,6 +794,68 @@ export function tgJoin(doc, nm, t) {
     return Object.assign({}, doc, { in: s.nms.concat([nm]) });
 }
 
+/* ---------- Dec 18: kid rooms (Eddie: "Is there a way for kids to start a live game their self and play with other
+   students in that class period? 1v1 or group"). A student opens a room in the Arcade: 1v1 (2 players) or a group (up
+   to 6), and a Fact Blitz set. Classmates in the same period join with its 4-digit code. The host presses Start, every
+   Chromebook counts down to the same second, and a one-minute run starts on each. Each player's right answers post once
+   when the run ends (the server scores the log itself), and the room shows who got the most.
+   One server-only document per host, so a student has at most one room at a time:
+   hubRooms/{host's kidDocId} = { uid, per, code, host, cap, set, o: opened ms, at: start ms or 0, in: [names], sc: { name: right } }
+   A room in the lobby closes itself after 10 minutes. ---------- */
+export const ROOM = { life: 10 * 60e3, run: 60e3, tail: 45e3, lead: 8e3, caps: [2, 6], scoreMax: 200 };
+export const okCap = (n) => ROOM.caps.includes(n);
+const NO_ROOM = { st: "none", set: "", at: 0, o: 0, cap: 0, host: "", code: "", nms: [], sc: {} };
+/** Where a room stands at time t: none | lobby | count | run | done. */
+export function roomState(doc, t) {
+    const d = doc && typeof doc === "object" ? doc : {}, o = +d.o || 0, at = +d.at || 0, cap = okCap(d.cap) ? d.cap : 0;
+    const set = BLITZ_SETS.includes(d.set) ? d.set : "", host = okName(d.host) ? d.host : "", code = okCode(d.code) ? d.code : "";
+    if (!o || !set || !cap || !host || !code || t < o - 60e3 || t > o + ROOM.life + (at ? ROOM.run + ROOM.tail : 0)) return NO_ROOM;
+    const st = !at ? "lobby" : t < at ? "count" : t < at + ROOM.run ? "run" : t < at + ROOM.run + ROOM.tail ? "done" : "none";
+    if (st === "none") return NO_ROOM;
+    const nms = (Array.isArray(d.in) ? d.in : []).filter(okName).slice(0, cap), sc = {};
+    const raw = d.sc && typeof d.sc === "object" ? d.sc : {};
+    nms.forEach((n) => { const v = Math.floor(+raw[n]); if (Object.prototype.hasOwnProperty.call(raw, n) && isFinite(v) && v >= 0) sc[n] = Math.min(ROOM.scoreMax, v); });
+    return { st, set, at, o, cap, host, code, nms, sc };
+}
+/** A new room. -> the document to write */
+export function roomNew(uid, per, host, code, cap, set, t) {
+    return { uid, per, code, host, cap, set, o: t, at: 0, in: [host], sc: {} };
+}
+/** A classmate joins while the room waits in the lobby. -> { doc } (null = no change) or { why }. */
+export function roomJoin(doc, nm, t) {
+    const s = roomState(doc, t);
+    if (s.st === "none") return { why: "gone" };
+    if (s.nms.includes(nm)) return { doc: null };
+    if (s.st !== "lobby") return { why: "started" };
+    if (!okName(nm)) return { why: "gone" };
+    if (s.nms.length >= s.cap) return { why: "full" };
+    return { doc: Object.assign({}, doc, { in: s.nms.concat([nm]) }) };
+}
+/** Someone leaves the lobby: a player's name comes off; the host leaving closes the room. -> { doc } | { close } | {} */
+export function roomLeave(doc, nm, t) {
+    const s = roomState(doc, t);
+    if (s.st === "none" || !s.nms.includes(nm)) return {};
+    if (nm === s.host) return s.st === "lobby" || s.st === "done" ? { close: true } : {};
+    return s.st === "lobby" ? { doc: Object.assign({}, doc, { in: s.nms.filter((x) => x !== nm) }) } : {};
+}
+/** The host starts: needs 2 or more players. -> the new doc or null */
+export function roomStart(doc, nm, t) {
+    const s = roomState(doc, t);
+    if (s.st !== "lobby" || nm !== s.host || s.nms.length < 2) return null;
+    return Object.assign({}, doc, { at: t + ROOM.lead });
+}
+/** A player's right answers, once, after the run has ended (5 seconds' slack for a slow clock). -> the new doc or null */
+export function roomScore(doc, nm, right, t) {
+    const s = roomState(doc, t);
+    if (!(s.st === "run" || s.st === "done") || t < s.at + ROOM.run - 5e3 || !s.nms.includes(nm) || Object.prototype.hasOwnProperty.call(s.sc, nm)) return null;
+    const r = Math.max(0, Math.min(ROOM.scoreMax, Math.floor(+right || 0)));
+    return Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: r }) });
+}
+/** What a player's page sees: names in the room and, once the run ends, the right answers. */
+export function roomView(s, nm, t) {
+    return { st: s.st, set: s.set, at: s.at, cap: s.cap, code: s.code, host: s.host, nms: s.nms, sc: s.st === "done" || s.st === "run" ? s.sc : {}, in: s.nms.includes(nm), me: s.host === nm, now: t };
+}
+
 /* ---------- Dec 17: hub hours (Eddie: "a lock on all those features other than completing assignments ... at specific
    times of the day"; "the same across the board ... during the school day ... aligns with my planning calendar. So if
    they're out of school that day, we would lock all those features. I wouldn't want them not to appear").

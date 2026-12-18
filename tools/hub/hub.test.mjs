@@ -848,4 +848,76 @@ ok("more pets and Store-only extras: every pet and extra is drawn; extras cost m
 }
 ok("hours through the server: the teacher's switch (theirs only, checked), work says when it opens and closes, outside the window style, look, buy, wear, the Arcade save, the boards and Join are refused with nothing written; the Arcade gets 15 minutes' grace; a no-school day on the week plan locks all day; off opens everything");
 
+/* ---------- Dec 18: kid rooms (a student opens a 1v1 or group Fact Blitz room; classmates join with a code) ---------- */
+{
+    const t0 = clock, R = (o) => Object.assign({ uid: UID, per: "1st", code: "4321", host: "Ava R.", cap: 2, set: "mul", o: t0, at: 0, in: ["Ava R."], sc: {} }, o);
+    assert.equal(K.roomState(null, t0).st, "none");
+    assert.equal(K.roomState(R(), t0).st, "lobby");
+    assert.equal(K.roomState(R({ cap: 3 }), t0).st, "none");          // 2 or 6 only
+    assert.equal(K.roomState(R({ code: "12" }), t0).st, "none");
+    assert.equal(K.roomState(R(), t0 + K.ROOM.life + 1).st, "none");   // a waiting room closes itself after 10 minutes
+    const j = K.roomJoin(R(), "Ben L.", t0).doc; assert.deepEqual(j.in, ["Ava R.", "Ben L."]);
+    assert.deepEqual(K.roomJoin(j, "Cara D.", t0), { why: "full" });   // 1v1 holds 2
+    assert.deepEqual(K.roomJoin(j, "Ben L.", t0), { doc: null });      // already in
+    assert.equal(K.roomStart(R(), "Ava R.", t0), null);                 // needs 2 players
+    assert.equal(K.roomStart(j, "Ben L.", t0), null);                   // only the host starts
+    const go = K.roomStart(j, "Ava R.", t0); assert.equal(go.at, t0 + K.ROOM.lead);
+    assert.deepEqual(K.roomJoin(go, "Cara D.", t0 + 1e3), { why: "started" });
+    assert.deepEqual([K.roomState(go, t0 + 5e3).st, K.roomState(go, go.at + 10e3).st, K.roomState(go, go.at + 70e3).st, K.roomState(go, go.at + K.ROOM.run + K.ROOM.tail + 1).st], ["count", "run", "done", "none"]);
+    assert.equal(K.roomScore(go, "Ava R.", 20, go.at + 30e3), null);    // not before the run ends
+    const s1 = K.roomScore(go, "Ava R.", 20, go.at + 61e3); assert.deepEqual(s1.sc, { "Ava R.": 20 });
+    assert.equal(K.roomScore(s1, "Ava R.", 40, go.at + 62e3), null);    // once each
+    assert.equal(K.roomScore(s1, "Cara D.", 9, go.at + 62e3), null);    // only players in the room
+    assert.deepEqual(K.roomScore(s1, "Ben L.", 9999, go.at + 62e3).sc["Ben L."], K.ROOM.scoreMax);
+    assert.deepEqual(K.roomLeave(R(), "Ava R.", t0), { close: true });  // the host leaving closes it
+    assert.deepEqual(K.roomLeave(j, "Ben L.", t0).doc.in, ["Ava R."]);
+    assert.deepEqual(K.roomLeave(go, "Ben L.", go.at + 10e3), {});      // no leaving mid-run
+    assert.deepEqual(K.roomView(K.roomState(go, t0), "Ben L.", t0).sc, {});   // scores show only once the run starts
+}
+ok("kid rooms: 1v1 holds 2 and a group 6; only the host starts, with 2 or more; no joining after the start; each player's right answers post once, after the run; the host leaving closes the room; a waiting room closes itself after 10 minutes");
+{
+    const L1st = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["1st"], L5 = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["5th"];
+    const signIn = async (k, per, nm) => { await hub({ op: "tReset", per, nm }, teacher); return (await hub({ op: "enter", k, nm, code: "4680", again: "4680" })).s; };
+    const sA = await signIn(L1st, "1st", "Ava R."), sB = await signIn(L1st, "1st", "Ben L."), sC = await signIn(L1st, "1st", "Cara D."), sE = await signIn(L5, "5th", "Eve H.");
+    const path = "hubRooms/" + K.kidDocId(UID, "1st", "Ava R.");
+    await fails(hub({ op: "rOpen", s: sA, cap: 3, set: "mul" }), "invalid-argument");
+    let r = await hub({ op: "rOpen", s: sA, cap: 2, set: "mul" });
+    assert.deepEqual([r.st, r.cap, r.set, r.nms, r.me], ["lobby", 2, "mul", ["Ava R."], true]); assert.ok(K.okCode(r.code));
+    const code = r.code; assert.equal(store.docs.get(path).code, code);
+    assert.deepEqual(await hub({ op: "rJoin", s: sE, code }), { bad: "That code isn't open in your class right now." });   // another period can't find it
+    assert.deepEqual(await hub({ op: "rJoin", s: sB, code: "12" }), { bad: "Type the 4-digit code." });
+    r = await hub({ op: "rJoin", s: sB, code }); assert.deepEqual([r.nms, r.in, r.me], [["Ava R.", "Ben L."], true, false]);
+    assert.deepEqual(await hub({ op: "rJoin", s: sC, code }), { bad: "That room is full." });
+    r = await hub({ op: "room", k: L1st, code, nm: "Ben L." }); assert.deepEqual([r.st, r.in], ["lobby", true]);
+    assert.equal((await hub({ op: "room", k: L1st, code: "0000" })).st, "none");
+    r = await hub({ op: "rStart", s: sB }); assert.equal(r.st, "none");  // Ben has no room of his own to start
+    r = await hub({ op: "rStart", s: sA }); assert.equal(r.st, "count"); const at = r.at;
+    await fails(hub({ op: "rOpen", s: sA, cap: 6, set: "sq" }), "failed-precondition");   // not mid-game
+    clock = at + 61e3;
+    const deck = F.deck("mul", 12, 7, 30), lg = (k, w) => deck.slice(0, k).map((f, i) => F.logItem(f, i < w ? "0" : String(F.answerOf(f)), 1800));
+    r = await hub({ op: "rScore", s: sA, code, lg: lg(25, 3) }); assert.deepEqual(r.sc, { "Ava R.": 22 });
+    r = await hub({ op: "rScore", s: sA, code, lg: lg(30, 0) }); assert.equal(r.sc["Ava R."], 22);   // once
+    r = await hub({ op: "rScore", s: sB, code, lg: deck.slice(0, 20).map((f) => F.logItem(f, String(F.answerOf(f)), 20)) }); assert.equal(r.sc["Ben L."], 0);   // a faked log scores 0
+    r = await hub({ op: "room", k: L1st, code, nm: "Ava R." }); assert.equal(r.st, "done");
+    await hub({ op: "rLeave", s: sA, code }); assert.equal(store.docs.get(path), undefined);   // the host closes it
+
+    // a group room: up to 6; a player leaves the lobby; the host closes it from the lobby
+    r = await hub({ op: "rOpen", s: sA, cap: 6, set: "sq" }); const c2 = r.code;
+    await hub({ op: "rJoin", s: sB, code: c2 }); r = await hub({ op: "rJoin", s: sC, code: c2 }); assert.equal(r.nms.length, 3);
+    await hub({ op: "rLeave", s: sC, code: c2 }); assert.deepEqual(store.docs.get(path).in, ["Ava R.", "Ben L."]);
+    // the Arcade switch off for the period, then outside school hours: nothing opens or joins
+    store.docs.set("hubTeach/" + UID, Object.assign({}, store.docs.get("hubTeach/" + UID), { arcOff: { "1st": true } })); clock += 21e3;
+    await fails(hub({ op: "rJoin", s: sC, code: c2 }), "failed-precondition", /turned the Arcade off/);
+    await fails(hub({ op: "rOpen", s: sC, cap: 2, set: "sq" }), "failed-precondition");
+    const td = store.docs.get("hubTeach/" + UID); delete td.arcOff; store.docs.set("hubTeach/" + UID, td); clock += 21e3;
+    await hub({ op: "tHours", on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr: [] }, teacher);
+    clock += 21e3; const before = JSON.stringify(store.docs.get(path));
+    assert.equal((await hub({ op: "work", s: sC })).hrs.open, false);   // 10 PM
+    await fails(hub({ op: "rJoin", s: sC, code: c2 }), "failed-precondition");
+    assert.equal(JSON.stringify(store.docs.get(path)), before);
+    await hub({ op: "tHours", on: false, s: "08:00", e: "15:30", tz: "America/Chicago", yr: [] }, teacher); clock += 21e3;
+    await hub({ op: "rLeave", s: sA, code: c2 }); assert.equal(store.docs.get(path), undefined);
+}
+ok("kid rooms through the server: a code only finds rooms in the same period; 1v1 fills at 2; only the host's Start works; one room at a time, not changed mid-game; the server scores each log itself, once; leave and close; the Arcade switch and school hours stop opening and joining");
+
 console.log("1.." + n);

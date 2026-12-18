@@ -35,7 +35,7 @@ import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=11";
+import { makeArcade } from "./hubArcade.js?v=12";
 import { arcadeXp } from "./arcadeCore.js?v=2";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 import * as St from "./hubStore.js?v=2";           // Dec 17: tokens and the looks-only Store
@@ -418,6 +418,14 @@ function arcade() {
             const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
             return call({ op: "join", s: sv.s });
         },
+        /* Dec 18: rooms students start themselves (js/hubRooms.js). room is the waiting check: by the link, no session,
+           cached on the server like game. The rest need the session. */
+        async room(op, d) {
+            if (DEMO) return demoRoom(op, d || {});   // made-up page: a pretend classmate joins, plays and posts a score
+            if (op === "room") return call({ op: "room", k: link, nm: S.nm, code: d.code });
+            const sv = saved.get(); if (!sv) throw { message: "Sign in again." };
+            return call(Object.assign({}, d, { op, s: sv.s }));
+        },
         redraw: () => { if (S.step === "home") draw(); },
     });
     return S.arcade;
@@ -431,6 +439,25 @@ function demoGame(join) {
     if (q.get("tg") === "wait" || !demoTg) return { st: "lobby", set, at: 0, n, in: !!demoTg, now: t };
     const at = demoTg + 4e3 + 10e3;
     return { st: t < demoTg + 4e3 ? "lobby" : t < at ? "count" : t < at + 60e3 ? "run" : "done", set, at: t < demoTg + 4e3 ? 0 : at, n, in: true, now: t };
+}
+/** The sample page's pretend room (Dec 18): a classmate joins your room 3 seconds after it opens (a group gets two);
+    a code you join belongs to a pretend host who starts 5 seconds later. Pretend players post 18 and 24 right. */
+let demoR = null;
+function demoRoom(op, d) {
+    const t = Date.now(), view = () => {
+        const r = demoR; if (!r) return { st: "none", now: t };
+        if (r.mine) { const add = r.cap === 2 ? ["Jordan T."] : ["Jordan T.", "Riley M."]; r.nms = [S.nm].concat(add.filter((n, i) => t > r.o + 3e3 + i * 2e3)); }
+        else if (!r.at && t > r.o + 5e3) r.at = t + 8e3;
+        const st = !r.at ? "lobby" : t < r.at ? "count" : t < r.at + 60e3 ? "run" : t < r.at + 105e3 ? "done" : "none";
+        if (st === "done" || (st === "run" && t > r.at + 58e3)) r.nms.forEach((n, i) => { if (n !== S.nm && r.sc[n] == null) r.sc[n] = [18, 24][i % 2]; });
+        return { st, set: r.set, at: r.at, cap: r.cap, code: r.code, host: r.host, nms: r.nms.slice(), sc: st === "done" || st === "run" ? Object.assign({}, r.sc) : {}, in: true, me: !!r.mine, now: t };
+    };
+    if (op === "rOpen") demoR = { mine: true, code: "4827", cap: d.cap, set: d.set, o: t, at: 0, host: S.nm, nms: [S.nm], sc: {} };
+    else if (op === "rJoin") { if (d.code === "0000") return { bad: "That code isn't open in your class right now." }; demoR = { mine: false, code: d.code, cap: 6, set: "mul", o: t, at: 0, host: "Jordan T.", nms: ["Jordan T.", "Riley M.", S.nm], sc: {} }; }
+    else if (op === "rStart" && demoR && demoR.mine && demoR.nms.length >= 2) demoR.at = t + 8e3;
+    else if (op === "rScore" && demoR) demoR.sc[S.nm] = Math.max(0, +d.r || 0);
+    else if (op === "rLeave") { demoR = null; return { st: "none", now: t }; }
+    return view();
 }
 /** The day on this Chromebook's own clock (today's Fact Blitz is picked by the school day, not by UTC). */
 const localDay = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); };

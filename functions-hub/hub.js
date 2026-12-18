@@ -13,6 +13,7 @@
      hubKids/{uid_per_kid}   one student's code: { uid, per, nm, h (scrypt hash), s (salt), gen, fails, failAt, lock,
                              setAt, lastAt, resetAt }, and how they made their page look: st (core.js cleanStyle, or
                              null), stAt, and their tokens: tk (Dec 17, core.js cleanTk). Nothing else about the student.
+     hubRooms/{host's kidDocId} a student's own live game room (Dec 18, core.js ROOM): { uid, per, code, host, cap, set, o, at, in, sc }
      hubSess/{sha256 of it}  a Chromebook that is signed in: { uid, per, cls, nm, kid, gen, exp, at }. The page keeps
                              the session itself; only its hash is stored, so this collection can't be used to sign in.
    Read only: teacher/{uid}/hubPaths/{period} (My path: kids[their short name] only, cleaned by core.js cleanPath),
@@ -36,6 +37,9 @@
        game  {k, nm}               -> { st, set, at, n, in, now }   Start together (Dec 17): the class game open on the board
                                      for this link's period (core.js tgState); by the link, no session, both reads cached
        join  {s}                   -> the same, after adding their first name to its lobby (one small write)
+       rOpen {s, cap, set}         -> a room (Dec 18): { st, set, at, cap, code, host, nms, sc, in, me, now }   cap 2 (1v1) or 6 (group)
+       rJoin {s, code}             -> the same, or { bad }   room {k, code, nm} the waiting check (by the link, cached)
+       rStart {s}, rScore {s, code, lg}, rLeave {s, code}   the host's Start, their run's right answers once, leave or close
        buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy; an extra also needs its level); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
@@ -180,6 +184,21 @@ export function makeHub(store, opts = {}) {
     }
     /** Refuses a save outside the hours (the page locks these too; this is the real lock). */
     async function mustBeOpen(uid, grace) { const h = await hoursOf(uid, grace); if (!h.open) no("failed-precondition", K.closedWords(h)); return h; }
+    /* Dec 18 kid rooms: a room by its code in one period (one small query, cached for ms), and the checks before a room
+       opens, joins or starts: the period's Arcade is on and it is school hours. */
+    const roomCache = new Map();
+    async function roomOf(uid, per, code, ms) {
+        const key = uid + "|" + per + "|" + code, c = roomCache.get(key), t = now();
+        if (ms && c && t - c.at < ms) return c.r;
+        const list = await store.query("hubRooms", [["uid", uid], ["per", per], ["code", code]]);
+        const r = list.find((x) => K.roomState(x.data, t).st !== "none") || null;
+        roomCache.set(key, { at: t, r }); if (roomCache.size > 500) roomCache.clear();
+        return r;
+    }
+    async function roomOk(uid, per) {
+        if (!K.arcOn(await teachDocOf(uid), per)) no("failed-precondition", "Your teacher turned the Arcade off for your class.");
+        await mustBeOpen(uid);
+    }
     /* Dec 16: Fact Blitz of the day. The week's plan (Plan the Week saves it at teacher/{uid}/plans/<week>, with its Monday),
        found by that Monday and kept here a minute, so a class opening the Arcade together costs one read. */
     async function planOf(uid, day) {
@@ -365,6 +384,83 @@ export function makeHub(store, opts = {}) {
             });
             cache.delete(path);
             return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: g.nms.includes(x.nm), now: now() };
+        },
+        /* Dec 18 (Eddie: "Is there a way for kids to start a live game their self and play with other students in that
+           class period? 1v1 or group"): a student's own room (core.js ROOM). rOpen makes it (1 write), rJoin adds a
+           classmate by its code (1 small write), room is the waiting check by the class link with no session (a cached
+           read, like game), rStart is the host's Start (1 write), rScore posts their right answers once after the run
+           (1 write; the server scores the log itself), rLeave takes their name off, or closes the room for the host.
+           Only the same period's students can find a code; the Arcade switch and school hours apply. */
+        async rOpen(d) {
+            const { x } = await sessionOf(d.s);
+            await roomOk(x.uid, x.per);
+            if (!K.okCap(d.cap) || !K.BLITZ_SETS.includes(d.set)) no("invalid-argument", "Pick 1v1 or a group, and a Fact Blitz set.");
+            const path = "hubRooms/" + x.kid, t = now(), mine = K.roomState(await store.get(path), t);
+            if (mine.st === "count" || mine.st === "run") no("failed-precondition", "Finish the game you're in first.");
+            let code = "";
+            for (let i = 0; i < 6 && !code; i++) {
+                const c = String(randomBytes(2).readUInt16BE(0) % 9000 + 1000);
+                const taken = (await store.query("hubRooms", [["uid", x.uid], ["per", x.per], ["code", c]])).some((r) => r.id !== x.kid && K.roomState(r.data, t).st !== "none");
+                if (!taken) code = c;
+            }
+            if (!code) no("unavailable", "That didn't go through. Try again.");
+            if (mine.code) roomCache.delete(x.uid + "|" + x.per + "|" + mine.code);
+            const doc = K.roomNew(x.uid, x.per, x.nm, code, d.cap, d.set, t);
+            await store.set(path, doc);
+            return K.roomView(K.roomState(doc, t), x.nm, t);
+        },
+        async rJoin(d) {
+            const { x } = await sessionOf(d.s);
+            await roomOk(x.uid, x.per);
+            if (!K.okCode(d.code)) return { bad: "Type the 4-digit code." };
+            const r = await roomOf(x.uid, x.per, d.code, 0);
+            if (!r) return { bad: "That code isn't open in your class right now." };
+            const out = await store.tx("hubRooms/" + r.id, (cur) => {
+                const j = K.roomJoin(cur, x.nm, now());
+                return { data: j.doc || null, out: j.why ? { why: j.why } : { doc: j.doc || cur } };
+            });
+            roomCache.delete(x.uid + "|" + x.per + "|" + d.code);
+            if (out.why) return { bad: out.why === "full" ? "That room is full." : out.why === "started" ? "That game already started." : "That code isn't open in your class right now." };
+            return K.roomView(K.roomState(out.doc, now()), x.nm, now());
+        },
+        async room(d) {
+            if (!K.okLink(d.k)) no("invalid-argument", "This link isn't right.");
+            const l = await cached("hubLinks/" + d.k, 60e3);
+            if (!l || !K.okUid(l.uid) || !K.okPer(l.per) || !K.okCode(d.code)) return { st: "none", now: now() };
+            const r = await roomOf(l.uid, l.per, d.code, 2e3);
+            return r ? K.roomView(K.roomState(r.data, now()), K.okName(d.nm) ? d.nm : "", now()) : { st: "none", now: now() };
+        },
+        async rStart(d) {
+            const { x } = await sessionOf(d.s);
+            await roomOk(x.uid, x.per);
+            const path = "hubRooms/" + x.kid;
+            const doc = await store.tx(path, (cur) => { const nx = K.roomStart(cur, x.nm, now()); return { data: nx, out: nx || cur }; });
+            const s = K.roomState(doc, now());
+            if (s.code) roomCache.delete(x.uid + "|" + x.per + "|" + s.code);
+            return K.roomView(s, x.nm, now());
+        },
+        async rScore(d) {
+            const { x } = await sessionOf(d.s);
+            await mustBeOpen(x.uid, K.HOURS.grace);   // a run that ends just after the bell still counts, like the Arcade save
+            if (!K.okCode(d.code)) no("invalid-argument", "That room isn't right.");
+            const r = await roomOf(x.uid, x.per, d.code, 0);
+            if (!r) return { st: "none", now: now() };
+            const [run] = K.cleanBlitz([{ set: r.data.set, id: "room" + d.code, lg: d.lg }]), sc = run ? K.scoreBlitz(run) : { ok: false, r: 0 };
+            const right = sc.ok ? sc.r : 0;
+            const doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomScore(cur, x.nm, right, now()); return { data: nx, out: nx || cur }; });
+            roomCache.delete(x.uid + "|" + x.per + "|" + d.code);
+            return K.roomView(K.roomState(doc, now()), x.nm, now());
+        },
+        async rLeave(d) {
+            const { x } = await sessionOf(d.s);
+            if (!K.okCode(d.code)) return { st: "none", now: now() };
+            const r = await roomOf(x.uid, x.per, d.code, 0);
+            if (!r) return { st: "none", now: now() };
+            const path = "hubRooms/" + r.id, lv = K.roomLeave(r.data, x.nm, now());
+            if (lv.close) await store.del(path);
+            else if (lv.doc) await store.tx(path, (cur) => { const l2 = K.roomLeave(cur, x.nm, now()); return { data: l2.doc || null, out: null }; });
+            roomCache.delete(x.uid + "|" + x.per + "|" + d.code);
+            return { st: "none", now: now() };
         },
         /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
         async buy(d) {

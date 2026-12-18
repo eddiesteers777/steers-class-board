@@ -34,6 +34,7 @@
    as every other round (functions-hub/core.js cleanRuns / arcadeApply), and the server keeps each board's best.
 
    makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
+   Dec 18: ctx.room(op, data) turns on rooms students start themselves (js/hubRooms.js).
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
 ========================================== */
@@ -41,13 +42,16 @@ import * as A from "./arcadeCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=6";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=2";   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=7";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=3";
+import { makeRooms } from "./hubRooms.js?v=1";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const NS = "http://www.w3.org/2000/svg";
 const ICON = {
+    duel: '<circle cx="7" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 20a5 5 0 0 1 10 0M12 20a5 5 0 0 1 10 0"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
     pad: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 11v3M6 12.5h3M15.5 11.5h.01M18 13.5h.01"/>',
     back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
@@ -99,7 +103,7 @@ export function makeArcade(ctx) {
        classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
        minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
     const SAVE_GAP = 60e3;
-    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy();
+    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || !!(rooms && rooms.busy());
     function saveSoon() {
         if (saveT || ctx.demo) return;
         saveT = setTimeout(function go() {
@@ -161,6 +165,8 @@ export function makeArcade(ctx) {
     const boards = makeBoards({ key: ctx.key, cls: ctx.cls, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, best: (m) => best(m),
         xpFor: (gr, fr) => { const [g, b] = pendRights(); return xpFor(g + gr, b + fr).xp - xpFor(g, b).xp; },
         classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); } });
+    /* Dec 18: rooms students start themselves (js/hubRooms.js); only where the page can reach the server's room calls */
+    const rooms = typeof ctx.room === "function" ? makeRooms({ call: ctx.room, blitz, nm: ctx.nm, lk: ctx.lk, redraw: () => ctx.redraw(), el, btn, icon }) : null;
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
     function daily() {
         const d = B.data && B.data.daily; if (!d || !d.set) return null;
@@ -243,6 +249,7 @@ export function makeArcade(ctx) {
         head.append(ht, statusChip()); box.append(head);
         if (ctx.board) loadBoard();
         if (tgOn()) { if (!T.chk) tgCheck(false); else if (!T.timer || Date.now() - T.chk > TG_POLL + 2e3) tgSchedule(); box.append(tgCard()); }
+        if (rooms) box.append(rooms.card());
         const dl = daily(); if (dl) box.append(todayCard(dl));
 
         const u = usedToday(), got = u.full + u.slow + pendingXp(), fullGot = A.DAY_CAP - fullLeft(), f = meFacts(ctx.me()), nx = (f.unlocks || []).find((u) => u.need && u.need.xp);
@@ -609,12 +616,12 @@ export function makeArcade(ctx) {
     });
 
     return {
-        view: () => (boards.active() ? boards.view() : blitz.active() ? blitz.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
-        inGame: () => !!G || blitz.active() || T.joined || boards.active(),
+        view: () => (boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
+        inGame: () => !!G || blitz.active() || T.joined || boards.active() || !!(rooms && rooms.active()),
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
         leave(keepalive) {
-            if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; }
+            if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; if (rooms) rooms.leave(); }
             if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
             if (!keepalive) boards.stop();   // a board game: the questions since its last round count; the board is kept
             if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it

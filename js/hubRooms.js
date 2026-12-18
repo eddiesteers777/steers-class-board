@@ -1,0 +1,201 @@
+/* ==========================================
+   Anchor Board — Student hub Arcade: rooms students start themselves (Dec 18, 2026; Eddie: "Is there a way for kids to
+   start a live game their self and play with other students in that class period? 1v1 or group").
+
+   A student taps Start a room, picks 1v1 or a group (up to 6) and a Fact Blitz set, and gets a 4-digit code. Classmates in
+   the same class period tap Join with a code. The host presses Start, every Chromebook counts down to the same second
+   (the server's clock, as Start together does), and the one-minute run starts on each. When the minute ends each
+   player's run goes to the server once (it scores the log itself) and the room shows who got the most right.
+
+   Saves: opening 1, each join 1, Start 1, each player's result 1. So a 1v1 is about 5 small saves and a group of 6 about
+   13. While a room waits, each Chromebook checks it every 2.5 seconds by the class link (op room, cached on the server
+   for 2 seconds, so a room's checks share reads). The run's XP saves with the Arcade's usual save.
+   The rules are on the server (functions-hub/core.js ROOM); this page only shows what the server says.
+
+   makeRooms(ctx) -> { card(), view(), active(), busy(), leave() }
+   ctx: { call(op, data) (op rOpen | rJoin | room | rStart | rScore | rLeave), blitz (js/hubBlitz.js), nm, lk(), redraw(),
+          el, btn, icon }
+========================================== */
+import { GROUPS, shortName } from "./hubBlitz.js?v=7";
+import * as F from "./factCore.js?v=3";
+import * as Buddy from "./buddy.js?v=2";
+
+const POLL = 2500;
+
+export function makeRooms(ctx) {
+    const { el, btn, icon } = ctx;
+    /* step: "" (the Arcade lobby) | make | join | room | results */
+    const D = { step: "", cap: 2, set: "mul", typed: "", code: "", r: null, busy: false, msg: "", off: 0, timer: 0, armed: false, mine: null };
+
+    function take(r, t0) {
+        if (!r || typeof r !== "object") return;
+        const t1 = Date.now(); if (r.now) D.off = +r.now - (t0 + t1) / 2;
+        D.r = r;
+    }
+    async function call(op, data) {
+        D.busy = true; D.msg = ""; ctx.redraw();
+        const t0 = Date.now();
+        try {
+            const r = await ctx.call(op, data);
+            if (r && r.bad) { D.msg = r.bad; return null; }
+            take(r, t0); return r;
+        } catch (e) { D.msg = (e && e.message) || "That didn't go through. Try again."; return null; }
+        finally { D.busy = false; ctx.redraw(); }
+    }
+    const local = (at) => performance.now() + (at - (Date.now() + D.off));
+
+    /* ---------- following the room ---------- */
+    function schedule() {
+        clearTimeout(D.timer); D.timer = 0;
+        if (!(D.step === "room" || D.step === "results") || !D.code) return;
+        const r = D.r || {};
+        if (D.step === "results" && r.st !== "run" && r.st !== "done") return;
+        if (D.step === "results" && r.nms && r.nms.every((n) => Object.prototype.hasOwnProperty.call(r.sc || {}, n))) return;   // everyone's in
+        D.timer = setTimeout(check, POLL);
+    }
+    async function check() {
+        if (document.visibilityState !== "visible") { schedule(); return; }
+        const t0 = Date.now();
+        try { take(await ctx.call("room", { code: D.code }), t0); } catch (e) { /* try again next time */ }
+        follow(); ctx.redraw(); schedule();
+    }
+    function follow() {
+        const r = D.r || {};
+        if (D.step === "room") {
+            if (r.st === "none") { D.step = ""; D.msg = r.me || D.mine === "host" ? "" : "The room closed."; D.code = ""; ctx.redraw(); return; }
+            if (r.st !== "lobby" && !r.in) { D.step = ""; D.code = ""; D.msg = "That game started without you."; return; }
+            if ((r.st === "count" || r.st === "run") && r.at && !D.armed && r.at > Date.now() + D.off - 5e3) {
+                D.armed = true;
+                ctx.blitz.duel(r.set, local(r.at), done);
+            }
+        }
+    }
+    /** The minute is over: send the run once, then show the room's results. */
+    async function done(run) {
+        D.step = "results"; D.armed = false; D.mine = run;
+        const t0 = Date.now();
+        try { const r = await ctx.call("rScore", { code: D.code, lg: run.lg, r: run.r }); take(r, t0); } catch (e) { D.msg = "Your score didn't send. It still counts for your XP."; }
+        ctx.redraw(); schedule();
+    }
+
+    /* ---------- actions ---------- */
+    async function open() {
+        const r = await call("rOpen", { cap: D.cap, set: D.set });
+        if (r) { D.code = r.code; D.step = "room"; D.mine = "host"; schedule(); }
+    }
+    async function join() {
+        const code = D.typed.replace(/\D/g, "");
+        if (code.length !== 4) { D.msg = "Type the 4-digit code."; ctx.redraw(); return; }
+        const r = await call("rJoin", { code });
+        if (r) { D.code = code; D.step = "room"; D.mine = "guest"; follow(); schedule(); }
+    }
+    async function start() { const r = await call("rStart", {}); if (r) { follow(); schedule(); } }
+    async function leave(quiet) {
+        clearTimeout(D.timer); D.timer = 0;
+        const code = D.code; D.step = ""; D.code = ""; D.r = null; D.armed = false; D.typed = ""; if (!quiet) D.msg = "";
+        ctx.redraw();
+        if (code) { try { await ctx.call("rLeave", { code }); } catch (e) { /* the room closes itself */ } }
+    }
+
+    /* ---------- the screens ---------- */
+    function card() {
+        const c = el("article", "ar-tg ar-rm"), t = el("div", "ar-tgt");
+        t.append(el("span", "ar-tag", "Challenge"), el("h3", null, "Play a classmate"),
+            el("p", null, "Start a Fact Blitz room, 1v1 or a group of up to 6. Classmates in your class join with your code."));
+        if (D.msg && !D.step) t.append(el("p", "ar-tgmsg", D.msg));
+        const f = el("div", "ar-rmbtns");
+        const a = btn("ar-play", null, () => { D.step = "make"; D.msg = ""; ctx.redraw(); }); a.append(icon("plus"), el("span", null, "Start a room"));
+        const b = btn("ar-play ar-ghost", null, () => { D.step = "join"; D.msg = ""; D.typed = ""; ctx.redraw(); }); b.append(icon("users"), el("span", null, "Join with a code"));
+        f.append(a, b); c.append(t, f); return c;
+    }
+    function bar(title, sub, back) {
+        const b = el("div", "ar-gbar"), x = btn("ar-gx", null, back);
+        x.append(icon("back"), el("span", null, "Arcade")); x.setAttribute("aria-label", "Back to the Arcade");
+        const tt = el("div", "ar-gtitle"); tt.append(el("b", null, title), el("span", null, sub));
+        b.append(x, tt); return b;
+    }
+    function makeView() {
+        const box = el("section", "ar-game ar-rmx");
+        box.append(bar("Start a room", "Pick how many and what to practise", () => { D.step = ""; D.msg = ""; ctx.redraw(); }));
+        const w = el("div", "ar-rmmake");
+        const g1 = el("div", "fbz-group"); g1.append(el("h3", null, "Who plays"));
+        const sz = el("div", "ar-rmsize"); sz.setAttribute("role", "group"); sz.setAttribute("aria-label", "Room size");
+        [[2, "1v1", "You and one classmate"], [6, "Group", "Up to 6 players"]].forEach(([n, k, d]) => {
+            const b = btn("ar-rmopt" + (D.cap === n ? " on" : ""), null, () => { D.cap = n; ctx.redraw(); });
+            b.append(icon(n === 2 ? "duel" : "users"), el("b", null, k), el("small", null, d)); b.setAttribute("aria-pressed", String(D.cap === n)); sz.append(b);
+        });
+        g1.append(sz); w.append(g1);
+        GROUPS.forEach(([title, sets]) => {
+            const g = el("div", "fbz-group"); g.append(el("h3", null, title));
+            const row = el("div", "fbz-sets");
+            sets.forEach((k) => {
+                const s = F.SETS.find((x) => x[0] === k); if (!s) return;
+                const b = btn("fbz-set" + (D.set === k ? " hot" : ""), null, () => { D.set = k; ctx.redraw(); });
+                b.append(el("span", "fbz-sym" + (s[2].replace(/\s/g, "").length > 2 ? " long" : ""), s[2]), el("b", null, shortName(k)));
+                b.setAttribute("aria-pressed", String(D.set === k)); row.append(b);
+            });
+            g.append(row); w.append(g);
+        });
+        const foot = el("div", "ar-rmfoot");
+        if (D.msg) foot.append(el("p", "ar-tgmsg", D.msg));
+        const go = btn("pbtn go", D.busy ? "Opening…" : "Open the room", open); go.disabled = D.busy;
+        foot.append(go); w.append(foot); box.append(w); return box;
+    }
+    function joinView() {
+        const box = el("section", "ar-tgwait"), c = el("div", "ar-tgcard ar-rmcard");
+        c.append(el("span", "ar-tag", "Challenge"), el("h2", null, "Join a room"), el("p", null, "Type the code your classmate gives you."));
+        const inp = el("input", "ar-rmcode"); inp.type = "text"; inp.inputMode = "numeric"; inp.maxLength = 4; inp.autocomplete = "off"; inp.value = D.typed;
+        inp.setAttribute("aria-label", "Room code, 4 numbers"); inp.placeholder = "0000";
+        inp.oninput = () => { D.typed = inp.value.replace(/\D/g, "").slice(0, 4); inp.value = D.typed; };
+        inp.onkeydown = (e) => { if (e.key === "Enter") join(); };
+        setTimeout(() => { if (inp.isConnected && document.activeElement !== inp) inp.focus(); }, 30);
+        c.append(inp);
+        if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
+        const row = el("div", "ar-overbtns");
+        const j = btn("pbtn go", D.busy ? "Joining…" : "Join", join); j.disabled = D.busy;
+        row.append(btn("pbtn ghost", "Back", () => { D.step = ""; D.msg = ""; ctx.redraw(); }), j);
+        c.append(row); box.append(c); return box;
+    }
+    function roomView() {
+        const r = D.r || {}, box = el("section", "ar-tgwait"), c = el("div", "ar-tgcard ar-rmcard");
+        const counting = r.st === "count";
+        c.append(el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + shortName(r.set)));
+        if (r.me) { const code = el("div", "ar-rmbig"); code.append(el("small", null, "Room code"), el("b", null, r.code || D.code)); c.append(code, el("p", null, counting ? "Get ready!" : "Tell classmates in your class to tap Join with a code.")); }
+        else c.append(el("h2", null, counting ? "Get ready!" : "You're in!"), el("p", null, counting ? r.host + " pressed Start." : "Waiting for " + (r.host || "the host") + " to start. Keep this page open."));
+        const list = el("ul", "ar-rmlist"), cap = r.cap || D.cap;
+        (r.nms || []).forEach((n) => { const li = el("li", "ar-rmp" + (n === ctx.nm ? " mine" : "")); li.append(icon("user"), el("span", null, n + (n === ctx.nm ? " (you)" : ""))); if (n === r.host) li.append(el("em", null, "Host")); list.append(li); });
+        for (let i = (r.nms || []).length; i < cap; i++) { const li = el("li", "ar-rmp empty"); li.append(icon("user"), el("span", null, i === (r.nms || []).length ? "Waiting for a classmate…" : "Open spot")); list.append(li); if (cap > 2 && i >= (r.nms || []).length) break; }
+        c.append(list);
+        if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
+        const row = el("div", "ar-overbtns");
+        row.append(btn("pbtn ghost", r.me ? "Close room" : "Leave", () => leave()));
+        if (r.me && !counting) { const n = (r.nms || []).length, s = btn("pbtn go", D.busy ? "Starting…" : n < 2 ? "Start (needs 2)" : "Start", start); s.disabled = D.busy || n < 2; row.append(s); }
+        c.append(row); box.append(c); return box;
+    }
+    function resultsView() {
+        const r = D.r || {}, sc = r.sc || {}, box = el("section", "ar-tgwait"), c = el("div", "ar-tgcard ar-rmcard ar-rmres");
+        const rows = (r.nms || []).map((n) => ({ n, v: Object.prototype.hasOwnProperty.call(sc, n) ? sc[n] : null })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+        const all = rows.length && rows.every((x) => x.v != null), top = all ? rows[0].v : null, winners = all ? rows.filter((x) => x.v === top).map((x) => x.n) : [];
+        const head = !all ? "Waiting for everyone's score…" : winners.length > 1 ? "It's a tie!" : winners[0] === ctx.nm ? "You won!" : winners[0] + " won";
+        const ch = el("div", "ar-tgbuddy"); ch.innerHTML = Buddy.svg(ctx.lk(), { size: 120 });
+        setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: all && winners.includes(ctx.nm) ? "dance" : "cheer" }); }, 30);
+        c.append(ch, el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + shortName(r.set)), el("h2", null, head));
+        const ol = el("ol", "ar-rmlist ar-rmrank");
+        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "")), el("b", null, x.v == null ? "playing…" : x.v + " right")); ol.append(li); });
+        c.append(ol);
+        if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
+        c.append(el("p", "ar-overnote", "Your right answers earn XP like any Fact Blitz run."));
+        const row = el("div", "ar-overbtns");
+        row.append(btn("pbtn ghost", "Back to the Arcade", () => leave(true)));
+        if (D.mine && r.me) row.append(btn("pbtn go", "New room", () => { leave(true); D.step = "make"; ctx.redraw(); }));
+        c.append(row); box.append(c); return box;
+    }
+
+    return {
+        card,
+        view: () => (D.step === "make" ? makeView() : D.step === "join" ? joinView() : D.step === "room" ? roomView() : D.step === "results" ? resultsView() : null),
+        active: () => !!D.step,
+        busy: () => D.step === "room" || D.armed,
+        leave: () => { if (D.step === "room" && !D.armed) leave(true); else if (D.step && D.step !== "room") { clearTimeout(D.timer); D.step = ""; } },
+    };
+}
