@@ -368,13 +368,15 @@ const mineRef = () => doc(db, "asg", ST.code, "p", ST.uid);
 let typedCode = "";
 async function open(code, typed) {
     if (ST.code && ST.code !== code) sendWork();   // Dec 16: work waiting on the last assignment goes before this page moves on
+    dirty.forEach((q) => clearTimeout(saveRetries.get(q))); saveRetries.clear(); dirty.clear();
+    clearTimeout(kWait); kWait = 0;
     ST.err = ""; ST.busy = true; draw();
     if (typed) typedCode = code;
     try { ST.uid = await signInSoon(); }
     catch (e) { ST.busy = false; ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
     [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
     ST.acc = null; ST.accKey = ""; ST.meIn = false; ST.cy = ST.cyRaw = null; clockReset();
-    ST.code = code; ST.A = null; ST.me = null; ST.res = null; ST.resR = ST.resK = null; ST.rIn = ST.kIn = false; ST.kKey = "";
+    ST.code = code; ST.A = null; ST.me = null; ST.res = null; ST.resR = ST.resK = null; ST.rIn = ST.kIn = ST.rErr = false; ST.kKey = ""; ST.resRAt = ST.resKAt = 0; clearFixKeyWait(); ST.cyState = "";
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
     ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.repick = false;
@@ -402,7 +404,11 @@ async function open(code, typed) {
         if (PK.on && !ST.me) peekMe();   // Dec 16 (Eddie): Student view opens straight into the work, no code and no name
         if (!unsubF) unsubF = onSnapshot(doc(db, "asg", code, "f", ST.uid), (f) => { ST.notes = f.exists() ? (f.data().m || {}) : {}; ST.sb = f.exists() ? (f.data().sb || {}) : {}; ST.ck = f.exists() ? f.data().ck || "" : ""; ST.cyRaw = f.exists() ? f.data().cy || null : null; ST.cy = cyOf(ST.cyRaw); carryWork(); draw(); }, () => {});
         // Dec 9: corrections made ahead keep each student's own questions (with the key) in their r doc, like a test result
-        if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => { ST.resR = r.exists() ? r.data() : null; ST.rIn = true; resPick(); watchFixKey(); draw(); }, () => {});
+        if ((C.isTest(ST.A.type) || ST.A.type === "fix") && !unsubR) unsubR = onSnapshot(doc(db, "asg", code, "r", ST.uid), (r) => {
+            const data = r.exists() ? r.data() : null, at = resultAt(data);
+            if (at < ST.resRAt) return;
+            ST.resRAt = at; ST.resR = data; ST.rIn = true; ST.rErr = false; resPick(); watchFixKey(); draw();
+        }, () => { ST.rIn = true; ST.rErr = true; watchFixKey(); draw(); });
         draw();   // Dec 6: draw() itself keeps what the student had in the answer box (the teacher's live controls change this doc)
     }, async () => { await ready; if (tok !== openTok) return; ST.busy = false; ST.err = "Couldn't open that assignment. Check the code."; ST.code = ""; ST.step = "code"; stop(); draw(); });
     await ready; if (tok !== openTok || !unsubA) return;   // a newer code, or this one was not found (stop() ran)
@@ -422,13 +428,19 @@ function mustType() { return !PK.on && !!ST.A && C.isTest(ST.A.type) && ST.A.sta
 /** Dec 11: the passcode counts as given only once the student has answered (or turned in). Picking a name saves the
     entry before the passcode, so a reload used to skip the passcode. */
 function startedHere(m) { return !!m && (!!m.done || Object.keys(m.ans || {}).length > 0 || (m.lg || []).length > 0); }
-function stop() { [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.accKey = ""; ST.kKey = ""; }
+function stop() { clearFixKeyWait(); [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubA = unsubMe = unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.accKey = ""; ST.kKey = ""; }
 
 /** Write this student's entry (small: who they are plus their attempts).
     Dec 10 (test audit #8): an answer that changed goes up with the server's own time on it (st), so late credit doesn't
     depend on the Chromebook's clock. Only the answers that changed are sent (merge), so an answer saved on time is never
     stamped again later. k: the answer that just changed; full: replace every answer (the paper-score form). */
 const dirty = new Set();
+const saveRetries = new Map();
+function retrySave(k) {
+    clearTimeout(saveRetries.get(k)); saveRetries.set(k, setTimeout(() => {
+        saveRetries.delete(k); if (dirty.has(k)) save(k);
+    }, 4000));
+}
 function save(k, full) {
     const m = ST.me; if (!m) return Promise.resolve();
     if (k != null) dirty.add(String(k));
@@ -437,20 +449,23 @@ function save(k, full) {
     if (m.tm) data.tm = m.tm;   // Dec 11: the clock's pauses and breaks
     if (full) ["t0", "sv"].forEach((f) => { if (m[f] != null) data[f] = m[f]; });   // a whole new entry keeps when the clock started (firestore.rules)
     const send = full ? [] : [...dirty]; dirty.clear();
+    send.forEach((q) => clearTimeout(saveRetries.get(q)));
+    send.forEach((q) => saveRetries.delete(q));
     if (full) data.ans = m.ans || {};
     else if (send.length) data.ans = Object.fromEntries(send.filter((q) => (m.ans || {})[q]).map((q) => [q, Object.assign({}, m.ans[q], { st: serverTimestamp() })]));
     ST.saved = "saving";
-    return setDoc(mineRef(), data, full ? {} : { merge: true }).then(() => { ST.saved = "saved"; drawSaved();
+    return setDoc(mineRef(), data, full ? {} : { merge: true }).then(() => { ST.saved = dirty.size ? "saving" : "saved"; drawSaved();
         // Dec 11: the entry is on the server now (its own snapshot doesn't fire again for a write made here), so this
         // Chromebook can read its accommodations and start the clock
         if (!ST.meIn && ST.me === m) { ST.meIn = true; watchAcc(); watchFixKey(); if (ST.A && C.isTest(ST.A.type) && limMs()) startClock(); }
     }, (e) => {
-        send.forEach((q) => dirty.add(q));   // sent again with the next save
+        send.forEach((q) => { dirty.add(q); retrySave(q); });   // sent again in four seconds, or with the next answer
         ST.saved = "fail"; ST.err = /permission/.test((e && e.code) || "") ? (ST.A && ST.A.status !== "open" ? "This assignment is closed, so new answers can't be saved." : "Your answer couldn't be saved. Tell your teacher.") : "Not saved yet: check the Wi-Fi. Keep going; it will try again.";
-        draw();
+        drawSaved(); draw();
     });
 }
-function drawSaved() { const n = document.querySelector(".dsaved"); if (n) n.textContent = ST.saved === "saving" ? "Saving…" : ST.saved === "saved" ? "Saved" : ""; }
+function savedText() { return ST.saved === "fail" || dirty.size ? (ST.saved === "saving" ? "Saving…" : "Not saved yet") : ST.saved === "saved" ? "Saved" : ""; }
+function drawSaved() { const n = document.querySelector(".dsaved"); if (n) n.textContent = savedText(); }
 
 /* ---------- what this student has ---------- */
 const seed = () => C.seedOf(ST.code, ST.me.per, ST.me.ni >= 0 ? "#" + ST.me.ni : String(ST.me.nm || "").toLowerCase());
@@ -540,6 +555,8 @@ function drawInto(m) {
     if (ST.step === "type") return m.append(typeCard());
     if (ST.step === "name") return m.append(nameCard());
     if (ST.A.opts && ST.A.opts.pass && !ST.passOk && !(ST.me && ST.me.done)) return m.append(passCard());
+    if (ST.cyState === "loading") return m.append(holdPage("Checking your other Chromebooks…", "Keep this page open while your work comes over."));
+    if (ST.cyState === "error") return m.append(holdPage("Couldn't check your other Chromebooks.", "Your work may still be on another Chromebook. Check the Wi-Fi, then try again.", () => askCarry(ST.code, true)));
     const L = liveNow();
     if (L && L.st === "wait") return m.append(liveCard("Wait for your teacher", "Your teacher will start in a moment. Keep this page open."));
     if (L && L.st === "end") return m.append(liveCard("Class is over", "Your teacher ended this session. Your answers are saved."));
@@ -551,6 +568,10 @@ function drawInto(m) {
 }
 function card(cls) { return el("section", "pcard" + (cls ? " " + cls : "")); }
 function errLine() { return el("p", "pnote err", ST.err || ""); }
+function holdPage(title, text, retry) {
+    const c = card("wide"); c.append(el("h1", null, title), el("p", "plead", text));
+    if (retry) c.append(btn("pbtn", "Try again", retry)); return c;
+}
 
 function codeCard() {
     const c = card(); c.append(el("h1", null, "Your assignment"), el("p", "plead", "Type the code your teacher gave you."));
@@ -702,6 +723,7 @@ function homeCard() {
     // has made her corrections (results shared, and the page open once since she turned it in).
     // Dec 17: and if nothing is here, the server makes them (askFix) when her results are shared, with no page open
     if (!skills.length && C.fixAhead(A) && !ST.res) {
+        if (ST.rErr) return holdPage("Couldn't load your corrections.", "Check the Wi-Fi, then try again. Your corrections will not be changed.", retryFixKey);
         const looked = ST.rIn && (ST.kIn || !(ST.me && ST.me.ni >= 0)), a = looked && ST.meIn ? wantFix(ST.code) : null, st = a ? a.st : "";
         if (!looked || !a || st === "ok") c.append(head, el("p", "plead", looked ? "Getting your corrections ready…" : "Looking for your corrections…"), el("p", "plead", "Keep this page open. It only takes a moment."));
         else if (st === "wait") c.append(head, el("p", "plead", "Your corrections aren't ready yet."), el("p", "plead", "Your teacher hasn't shared your test results yet. Keep this page open: your corrections show up here as soon as they are."));
@@ -837,7 +859,7 @@ function workCard() {
     fm.onsubmit = (e) => { e.preventDefault(); check(sk, i, it); };
     // Dec 6 (glitch audit #3): "2 tries on this problem" read like 2 tries used. Say what's allowed, then what's left.
     f.dock.append(fm, el("p", "pnote dfnote", tries > 1 ? (used ? (tries - used) + (tries - used === 1 ? " try left on this problem." : " tries left on this problem.") : "You get " + tries + " tries on this problem.") : "You get one try on this problem."));
-    f.dock.append(errLine(), el("p", "pnote dsaved", ""));
+    f.dock.append(errLine(), el("p", "pnote dsaved", savedText()));
     setTimeout(() => { if (box) box.focus({ preventScroll: true }); }, 0);
     return c;
 }
@@ -886,7 +908,7 @@ function whyCard(sk) {
         ST.me.ans = Object.assign({}, ST.me.ans, { [key]: { c: w.c, t: String(w.t).trim().slice(0, C.WHY_MAX), at: Date.now() } });
         ST.why = null; { const d = drGet(); if (d.why) { delete d.why; drWrite(); } } ST.err = ""; ST.shownAt = Date.now(); save(key); draw(); window.scrollTo(0, 0);
     };
-    b.append(f, errLine(), el("p", "pnote dsaved", ""));
+    b.append(f, errLine(), el("p", "pnote dsaved", savedText()));
     return b;
 }
 /* Dec 6 (glitch audit #11): focusing the answer box (or Next problem) scrolled the page to it, cutting off the top of the
@@ -992,15 +1014,34 @@ function watchAcc() {
    entry on these corrections is that period and roster number can read (firestore.rules, like accommodations). This
    Chromebook reads it only when it has no r doc of its own, so the Chromebook she took the test on costs nothing extra. */
 function resPick() { ST.res = ST.resR || (ST.A && C.fixAhead(ST.A) ? ST.resK : null) || null; }
-let kTries = 0;
+const resultAt = (v) => {
+    const t = v && (v.updatedAt || v.at);
+    return t && typeof t.toMillis === "function" ? t.toMillis() : t && t.seconds != null ? t.seconds * 1000 + Math.floor((+t.nanoseconds || 0) / 1e6) : +t || 0;
+};
+let kTries = 0, kWait = 0;
+function clearFixKeyWait() { clearTimeout(kWait); kWait = 0; }
+function retryFixKey() {
+    clearFixKeyWait(); if (unsubK) unsubK(); unsubK = null; ST.kKey = ""; ST.kIn = false; ST.rErr = false; watchFixKey(); draw();
+}
 function watchFixKey() {
     const A = ST.A, m = ST.me; if (!A || !C.fixAhead(A) || !m || !ST.meIn || !ST.rIn || ST.resR || !(m.ni >= 0) || !m.per || !ST.code) return;
     const key = m.per + "|" + m.ni; if (ST.kKey === key) return;
-    if (unsubK) unsubK(); ST.kKey = key; ST.resK = null;
+    if (unsubK) unsubK(); ST.kKey = key; ST.resK = null; ST.resKAt = 0; ST.rErr = false; clearFixKeyWait();
+    kWait = setTimeout(() => {
+        if (ST.kKey !== key || ST.resR || ST.resK) return;
+        ST.rErr = true; ST.rIn = true; draw();
+    }, 10000);
     unsubK = onSnapshot(doc(db, "asg", ST.code, "k", key), (s) => {
-        const was = JSON.stringify(ST.res), first = !ST.kIn; ST.resK = s.exists() ? s.data() : null; ST.kIn = true; kTries = 0; resPick();
+        const data = s.exists() ? s.data() : null, at = resultAt(data);
+        if (at < ST.resKAt) return;
+        ST.resKAt = at;
+        const was = JSON.stringify(ST.res), first = !ST.kIn; ST.resK = data; ST.kIn = true; ST.rErr = false; kTries = 0;
+        if (data) clearFixKeyWait(); resPick();
         if (first || JSON.stringify(ST.res) !== was) draw();
-    }, () => { unsubK = null; ST.kKey = ""; if (++kTries <= 5) setTimeout(watchFixKey, 3000 * kTries); });   // the entry may not have reached the server yet
+    }, () => {
+        clearFixKeyWait(); unsubK = null; ST.kKey = ""; ST.rIn = ST.rErr = true; kTries++;
+        draw();
+    });
 }
 
 /* ---------- Dec 17 (Eddie: "make things super easy for kids to open it up and start right away ... happen automatically") ----------
@@ -1035,21 +1076,33 @@ async function askFix(code) {
    functions-hub/carryAhead.js) once her entry is on the server (first time on this code on this page) and when she comes
    back to the tab (at most every 20 s). The copy arrives through the notes listener already open (unsubF), so nothing
    else changes here. Never in Student view. */
-const CYA = new Map();   // key: code|guest -> time of the last ask
+const CYA = new Map(), CYA_BUSY = new Map();   // key: code|guest -> time of the last successful ask / current attempt
 /** again: she came back to the tab (asks at most every 20 s); otherwise only the first time on this code. */
 async function askCarry(code, again) {
     const A = ST.A, key = code + "|" + ST.uid;
     if (!code || code !== ST.code || !ST.uid || PK.on || !auth.currentUser || !A || !ST.me || !ST.meIn || C.isPaper(A) || A.status !== "open" || !(A.type === "fix" || C.isTest(A.type))) return;
-    const last = CYA.get(key); if (last && (!again || Date.now() - last < 20e3)) return; CYA.set(key, Date.now());
+    const last = CYA.get(key); if (CYA_BUSY.has(key) || (last && (!again || Date.now() - last < 20e3))) return;
+    const n = Symbol(key), first = !last; CYA_BUSY.set(key, n); if (first) { ST.cyState = "loading"; draw(); }
+    let timer = 0;
     try {
         const tok = await auth.currentUser.getIdToken();
-        await fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "carry", code } }) });
-    } catch (e) { /* no wifi or no server: the teacher's page still copies it when open, and the next visit asks again */ }
+        const sent = fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "carry", code } }) });
+        const timeout = new Promise((_, no) => { timer = setTimeout(() => no(new Error("carry timeout")), 10000); });
+        const r = await Promise.race([sent, timeout]); if (!r.ok) throw new Error("carry failed");
+        clearTimeout(timer); if (CYA_BUSY.get(key) !== n || ST.code !== code) return;
+        CYA.set(key, Date.now()); ST.cyState = "ok"; draw();
+    } catch (e) {
+        clearTimeout(timer); if (CYA_BUSY.get(key) !== n || ST.code !== code) return;
+        CYA.set(key, null); ST.cyState = first ? "error" : "ok"; draw();
+    } finally {
+        clearTimeout(timer); if (CYA_BUSY.get(key) === n) CYA_BUSY.delete(key);
+    }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && ST.code && ST.me) askCarry(ST.code, true); });
 /** Ask (once, then again only as above) and return the last answer, or null while there is none. */
 function wantFix(code) {
     if (!code || !ST.uid || PK.on) return null;
+    if (ST.rErr) return { st: "err" };
     const key = code + "|" + ST.uid, a = FX.asked.get(key), tries = FX.n.get(key) || 0, age = a ? Date.now() - a.at : 0;
     const again = !a || (a.st === "wait" || a.st === "err" ? age > 90e3 && tries < 7
         : a.st === "notdone" ? !!(ST.me && ST.me.done) && age > 5e3 && tries < 4
@@ -1269,7 +1322,7 @@ function testCard() {
     const fm = el("form", "pform ans dform"); fm.append(box.el);
     const last = ST.q >= paceN - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; fm.append(go);
     fm.onsubmit = (e) => { e.preventDefault(); if (keep(k, items[k], true)) { if (!last) ST.q++; draw(); } };
-    f.dock.append(fm, el("p", "pnote dsaved", ST.saved === "saved" ? "Saved" : ""), errLine());
+    f.dock.append(fm, el("p", "pnote dsaved", savedText()), errLine());
     setTimeout(() => { if (box) box.focus({ preventScroll: true }); }, 0);
     return c;
 }
@@ -1298,17 +1351,17 @@ function turnIn(k, i) {
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
     sendWork();   // Dec 16: her board work still waiting goes up first (nothing is sent once it is turned in)
     ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
-    window.addEventListener("beforeunload", holdPage);
+    window.addEventListener("beforeunload", holdLeave);
     const slow = setTimeout(() => { if (ST.turning) { ST.turning = "slow"; draw(); } }, 8000);
     save().then(() => {
-        clearTimeout(slow); window.removeEventListener("beforeunload", holdPage);
+        clearTimeout(slow); window.removeEventListener("beforeunload", holdLeave);
         if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Not turned in yet. " + (/Wi-Fi/.test(ST.err) ? "Check the Wi-Fi, then tap Turn in again." : ST.err); }
         else { drDrop(); if (ST.A && ST.A.fx) { FX.asked.delete(ST.code + "|" + ST.uid); askFix(ST.code); } }   // Dec 11: turned in, so nothing to put back; Dec 17: her corrections, now
         ST.turning = ""; draw();
     });
     draw();
 }
-function holdPage(e) { e.preventDefault(); e.returnValue = ""; return ""; }
+function holdLeave(e) { e.preventDefault(); e.returnValue = ""; return ""; }
 function sendingBody(c) {
     c.append(el("p", "plead", ST.turning === "slow" ? "Still turning it in…" : "Turning it in…"));
     c.append(el("p", "pnote", ST.turning === "slow" ? "The Wi-Fi is slow. Keep this page open and don't close the Chromebook until it says Turned in." : "Keep this page open."));
