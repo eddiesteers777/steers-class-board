@@ -57,7 +57,7 @@ const svg = (k, c) => '<svg' + (c ? ' class="' + c + '"' : "") + ' viewBox="0 0 
 const CSS = `
 .sxh{position:relative;overflow:hidden;background:var(--s-grad,linear-gradient(135deg,#173F86,#0B2559 55%,#081B45));color:#fff;border-radius:22px;padding:20px 24px;margin:4px 0 0;display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap;
   box-shadow:0 2px 6px rgba(var(--s-rgb,8,27,69),.18),0 24px 60px -24px rgba(var(--s-rgb,8,27,69),.65);border:1px solid rgba(255,255,255,.08)}
-.sxh::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(700px 260px at 75% -40px,rgba(255,255,255,.16),transparent 70%),linear-gradient(115deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 38%)}
+.sxh::before{content:"";position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;background:radial-gradient(700px 260px at 75% -40px,rgba(255,255,255,.16),transparent 70%),linear-gradient(115deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 38%)}
 .sxh>*{position:relative}
 .sxh .sxt{flex:1 1 240px;min-width:0}
 .sxh .sxk{margin:0 0 2px;color:#F2B33D;font-weight:700;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase}
@@ -199,7 +199,7 @@ export function mountStudentsShell(here) {
     [h1, intro, wkHero].forEach((e) => e && e.classList.add("sxhide"));
 
     // hero
-    const hero = document.createElement("section"); hero.className = "sxh";
+    const hero = document.createElement("section"); hero.className = "sxh asHead";
     hero.innerHTML = '<div class="sxt"><p class="sxk" id="sxKick">Your classes</p><h1>Students</h1></div><div class="sxc">' +
         '<div class="sxg sxpg" id="sxPer" hidden><button type="button" id="sxPerBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sxPerMenu"><span class="sxpgT"><span class="sxpgK">Period</span><b id="sxPerName"></b></span>' + svg("chev", "sxpgDown") + "</button></div>" +
         '<label class="sxg" id="sxFind">' + svg("search") + '<input id="sxFindIn" type="search" placeholder="Find a student" aria-label="Find a student" autocomplete="off"></label></div>';
