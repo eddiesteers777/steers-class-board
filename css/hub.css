@@ -664,3 +664,13 @@ body.hb-card-night :is(.hp-card,.hp-empty){background:#0E1D45;border:1px solid r
 .hb-pv svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .hb-pv span{font-weight:600}
 @media (max-width:600px){.hb-pv span{display:none}}
+/* Dec 18: Teacher sign-in (under the names, then a PIN pad with a Go key, then the Arcade marked Teacher) */
+.hb-teachin{display:flex;align-items:center;justify-content:center;gap:8px;margin:18px auto 0;min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--mute);font-weight:700;font-size:.95rem}
+.hb-teachin:hover{border-color:var(--blue);color:var(--navy);background:#fff}
+.hb-teachin svg,.hb-teachtag svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hb-pinslots{gap:12px;flex-wrap:wrap}
+.hb-gokey{background:var(--navy);border-color:var(--navy);color:#fff}
+.hb-gokey:hover:not(:disabled){background:var(--blue);border-color:var(--blue);color:#fff}
+.hb-teachtag{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px;border-radius:999px;background:rgba(127,216,190,.18);border:1px solid rgba(127,216,190,.45);color:#9BE7CF;font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
+.hb-teachhome .hb-hero{grid-template-columns:1fr}
+.hb-teachhome .hb-count{max-width:46ch}

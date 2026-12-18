@@ -44,7 +44,7 @@ import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=7";   // Dec 16: Fact Blitz as an Arcade game
 import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=3";
-import { makeRooms } from "./hubRooms.js?v=1";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=2";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -180,7 +180,7 @@ export function makeArcade(ctx) {
         if (!r) return;
         const t1 = Date.now();
         T.off = (+r.now || t1) - (t0 + t1) / 2;   // the server's clock minus this one's, half the trip counted
-        T.st = r.st || "none"; T.set = r.set || ""; T.at = +r.at || 0; T.n = +r.n || 0; T.in = !!r.in;
+        T.st = r.st || "none"; T.set = r.set || ""; T.at = +r.at || 0; T.n = +r.n || 0; T.in = !!r.in; T.tch = typeof r.tch === "string" ? r.tch : "";
     }
     async function tgCheck(join) {
         if (!tgOn() || T.busy) return;
@@ -207,6 +207,8 @@ export function makeArcade(ctx) {
             blitz.together(T.set, tgLocal(T.at), dy);
         }
     }
+    /** Students in the class game: the teacher, when signed in to play (Dec 18), is counted apart. */
+    const kids = () => Math.max(0, T.n - (T.tch ? 1 : 0));
     /** A time on the server's clock as this page's performance clock. */
     const tgLocal = (at) => performance.now() + (at - (Date.now() + T.off));
     function tgSchedule() {
@@ -219,7 +221,8 @@ export function makeArcade(ctx) {
         const c = el("article", "ar-tg" + (T.st === "lobby" || T.st === "count" ? " open" : "")), t = el("div", "ar-tgt");
         const open = T.st === "lobby" || T.st === "count";
         t.append(el("span", "ar-tag", "Class game"), el("h3", null, open ? "Fact Blitz with your class: " + shortName(T.set) : "Play with your class"),
-            el("p", null, open ? T.n + (T.n === 1 ? " student has" : " students have") + " joined. Everyone starts at the same time, and every right answer hits the class boss." : "When your teacher opens a class game on the board, join here and start together."));
+            el("p", null, open ? kids() + (kids() === 1 ? " student has" : " students have") + " joined. Everyone starts at the same time, and every right answer hits the class boss." : "When your teacher opens a class game on the board, join here and start together."));
+        if (open && T.tch && !ctx.teach) t.append(el("p", "ar-tgtch", T.tch + " is playing too."));   // Dec 18: Teacher sign-in
         if (T.msg) t.append(el("p", "ar-tgmsg", T.msg));
         const f = el("div", "ar-todayf"), b = btn("ar-play" + (open ? " ar-join" : ""), null, () => tgCheck(true));
         b.append(icon("users"), el("span", null, T.busy ? "Joining…" : "Join")); b.disabled = T.busy;
@@ -233,7 +236,7 @@ export function makeArcade(ctx) {
         card.append(ch, el("span", "ar-tag", "Class game"), el("h2", null, counting ? "Get ready!" : "You're in!"),
             el("p", "ar-tgset", shortName(T.set)),
             el("p", null, counting ? "Your teacher pressed Start." : "Waiting for your teacher to start. Keep this page open."),
-            el("p", "ar-tgcount", T.n + (T.n === 1 ? " student" : " students") + " in the lobby"));
+            el("p", "ar-tgcount", kids() + (kids() === 1 ? " student" : " students") + " in the lobby" + (T.tch && !ctx.teach ? ", and " + T.tch : "")));
         const back = btn("pbtn ghost", "Leave", () => { T.joined = false; T.msg = ""; ctx.redraw(); tgSchedule(); });
         card.append(back); box.append(card); return box;
     }

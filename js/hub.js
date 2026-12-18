@@ -25,6 +25,11 @@
    Store and Make it yours show with a lock outside the school-day window and all day on days with no school; My work,
    My path and My stats stay open. The server refuses those saves too (functions-hub core.js hoursNow), so the lock is real.
 
+   "Teacher sign-in" (Dec 18, Eddie: "a way for me as the teacher to join any game ... a sign in for each class at the
+   bottom that say teachers sign in and I create a pin"): under the names. The teacher types their own PIN (set on
+   Students > Codes, 4 to 8 numbers) and gets the Arcade only, marked Teacher in class games and rooms. Nothing they play
+   counts (no XP, leaderboards, tokens or boss hits); the server refuses work, looks and the Store for that sign-in.
+
    No Firebase on this page: it talks to one server function (functions-hub/, "hub") with plain fetch. The server
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
@@ -35,7 +40,7 @@ import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
 import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=12";
+import { makeArcade } from "./hubArcade.js?v=13";
 import { arcadeXp } from "./arcadeCore.js?v=2";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 import * as St from "./hubStore.js?v=2";           // Dec 17: tokens and the looks-only Store
@@ -56,6 +61,7 @@ const ICON = {
     sync: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/>',
     shirt: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>',
 };
 const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
@@ -106,7 +112,7 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 // Dec 17 (Eddie: "a preview of the student hub where I can open all the features but nothing saves"): hub.html?demo&preview,
 // opened from Students > Codes in the Student view frame. The sample page, a strip that says nothing saves, no hours lock.
 const PREVIEW = DEMO && new URLSearchParams(location.search).has("preview");
-const S = { arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
+const S = { teach: false, arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. keepalive: the page is closing. */
 async function call(data, keepalive) {
@@ -124,7 +130,7 @@ function draw() {
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
     const main = $("main"); main.replaceChildren();
     const me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
-    if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", "Not you?", signOut)); }
+    if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
     main.append(card);
 }
@@ -154,6 +160,9 @@ function namesCard() {
     S.names.forEach((nm) => g.append(btn("pname", nm, () => pickName(nm))));
     if (!S.names.length) c.append(el("p", "plead", "Your teacher hasn't added a class list yet."));
     c.append(g, msgLine());
+    if (!DEMO) {   // Dec 18: the teacher's own way in, to play in class games
+        const t = btn("hb-teachin", null, teachStart); t.append(svg("key"), el("span", null, "Teacher sign-in")); c.append(t);
+    }
     return c;
 }
 async function pickName(nm) {
@@ -167,6 +176,7 @@ async function pickName(nm) {
 }
 
 function codeCard() {
+    if (S.mode === "teach" || S.mode === "tlocked") return teachCard();
     const c = el("section", "pcard hb-card hb-codecard");
     const back = btn("hb-back", null, () => { S.step = "names"; S.msg = ""; S.typed = ""; S.first = ""; draw(); });
     back.append(svg("back"), el("span", null, "Not " + S.nm + "?"));
@@ -213,6 +223,7 @@ function lockTick() {
 }
 const key = (d) => { const b = btn("hb-key", d, () => typeKey(d)); b.disabled = S.busy; return b; };
 function typeKey(k) {
+    if (S.mode === "teach") return teachKey(k);
     if (S.step !== "code" || S.mode === "locked" || S.busy) return;
     if (k === "del") S.typed = S.typed.slice(0, -1);
     else if (S.typed.length < 4) S.typed += k;
@@ -240,10 +251,67 @@ async function sendCode() {
     } catch (e) { S.busy = false; S.typed = ""; S.msg = e.message; if (e.code === "not-found") { await loadNames(); S.step = "names"; } }
     draw();
 }
+/* ---------- Teacher sign-in (Dec 18) ---------- */
+function teachStart() { if (S.busy) return; Object.assign(S, { step: "code", mode: "teach", nm: "", typed: "", first: "", msg: "", lockMsg: "", until: 0 }); draw(); }
+function teachCard() {
+    const c = el("section", "pcard hb-card hb-codecard hb-teachcard");
+    const back = btn("hb-back", null, () => { S.step = "names"; S.mode = "code"; S.msg = ""; S.typed = ""; draw(); });
+    back.append(svg("back"), el("span", null, "Back to names"));
+    c.append(back, el("p", "hb-kick", titleLine()));
+    if (S.mode === "tlocked") {
+        const ic = el("div", "hb-lockic"); ic.append(svg("lock"));
+        c.append(ic, el("h1", null, "Teacher sign-in"), el("p", "plead hb-lockmsg", S.lockMsg), btn("pbtn ghost hb-lockagain", "Try again", teachStart));
+        return c;
+    }
+    c.append(el("h1", null, "Teacher sign-in"), el("p", "plead", "Type your teacher PIN. You set it on Students > Codes."));
+    const slots = el("div", "hb-slots hb-pinslots" + (S.shake ? " shake" : "")); slots.setAttribute("role", "status"); slots.setAttribute("aria-label", S.typed.length + " numbers typed");
+    for (let i = 0; i < Math.max(4, S.typed.length); i++) slots.append(el("i", i < S.typed.length ? "on" : ""));
+    c.append(slots, msgLine());
+    const pad = el("div", "hb-keys");
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9"].forEach((d) => pad.append(key(d)));
+    const del = btn("hb-key hb-del", null, () => teachKey("del")); del.append(svg("del")); del.setAttribute("aria-label", "Delete");
+    const go = btn("hb-key hb-gokey", null, sendTeach); go.append(svg("go")); go.setAttribute("aria-label", "Sign in"); go.disabled = S.busy || S.typed.length < 4;
+    pad.append(del, key("0"), go);
+    c.append(pad, el("p", "hb-help", "You play as yourself, marked Teacher. Nothing you play counts toward leaderboards, tokens or the class boss."));
+    S.shake = false;
+    return c;
+}
+function teachKey(k) {
+    if (S.busy) return;
+    if (k === "del") S.typed = S.typed.slice(0, -1);
+    else if (S.typed.length < 8) S.typed += k;
+    S.msg = ""; draw();
+}
+async function sendTeach() {
+    const pin = S.typed; if (pin.length < 4 || S.busy) return;
+    S.busy = true; draw();
+    try {
+        const r = await call({ op: "tEnter", k: link, pin });
+        S.busy = false; S.typed = "";
+        if (r.s) { saved.set({ s: r.s, nm: r.nm, at: Date.now(), t: 1 }); Object.assign(S, { uid: r.uid, cls: r.cls, per: r.per, mode: "code" }); await loadWork(); return; }
+        if (r.none) S.msg = "No teacher PIN is set yet. Set one on Students > Codes.";
+        else if (r.locked) { S.mode = "tlocked"; S.lockMsg = r.msg || "Too many wrong PIN tries. Try again later."; }
+        else { S.msg = "That PIN isn't right." + (r.left ? " " + r.left + (r.left === 1 ? " try" : " tries") + " left before a short lock." : ""); S.shake = true; }
+    } catch (e) { S.busy = false; S.typed = ""; S.msg = e.message; }
+    draw();
+}
+/** The teacher's page: the Arcade only (class games, rooms and solo games), marked Teacher. */
+function teachHome() {
+    S.view = "arcade";
+    if (arcade().inGame()) { const g = el("div", "hb-home ar-home"); g.append(arcade().view()); return g; }
+    const wrap = el("div", "hb-home hb-teachhome"), hero = el("section", "hb-hero"), words = el("div", "hb-herot");
+    const tag = el("span", "hb-teachtag"); tag.append(svg("key"), el("span", null, "Teacher"));
+    words.append(el("p", "hb-kick", titleLine()), el("h1", null, S.nm), tag,
+        el("p", "hb-count", "Join class games and rooms as a player. Nothing you play counts toward leaderboards, tokens or the class boss."));
+    hero.append(words); wrap.append(hero, arcade().view());
+    wrap.append(el("p", "hb-foot", "Signed in as the teacher on this device until tonight. Tap Sign out at the top when you're done."));
+    return wrap;
+}
 function msgLine() { const p = el("p", "pnote err hb-msg", S.msg || ""); p.setAttribute("role", "alert"); return p; }
 
 /* ---------- home: my work ---------- */
 function homeCard() {
+    if (S.teach) return teachHome();
     if (S.view === "arcade" && !S.arc) { S.view = "work"; if (S.arcade) S.arcade.leave(); }   // the teacher turned the Arcade off for this period
     if (S.view === "arcade" && arcade().inGame()) { const g = el("div", "hb-home ar-home"); g.append(arcade().view()); return g; }   // a game fills the page
     const wrap = el("div", "hb-home");
@@ -397,7 +465,7 @@ function arcade() {
     if (S.arcade && S.arcadeFor === S.nm) return S.arcade;
     S.arcadeFor = S.nm;
     S.arcade = makeArcade({
-        key: "anchorboard-hub-arcade:" + (DEMO ? "demo" : link) + ":" + S.nm, demo: DEMO, cls: S.cls, nm: S.nm,
+        key: "anchorboard-hub-arcade:" + (DEMO ? "demo" : link) + ":" + S.nm, demo: DEMO, cls: S.cls, nm: S.nm, teach: S.teach,
         me: () => S.me, lk: () => savedLk(),
         async save(runs, id, keepalive, fb) {   // fb: finished Fact Blitz runs (js/hubBlitz.js), sent with the same one save
             if (DEMO) return demoArcade(runs, fb);   // made-up page: nothing leaves this Chromebook
@@ -534,7 +602,7 @@ async function loadWork(shown) {
     if (shown) { const b = document.querySelector(".hb-sync"); if (b) b.classList.add("spin"); }
     try {
         const r = await call({ op: "work", s: sv.s });
-        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "", hrs: r.hrs || null });
+        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "", hrs: r.hrs || null });
         hoursTimer();
         if (!extrasOpen()) { if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); }   // the window just closed
         setStyle(r.style);
@@ -552,7 +620,7 @@ async function signOut() {
     if (S.arcade) { try { await S.arcade.leave(); } catch (e) { /* kept in this browser; sent next time they sign in here */ } }
     const sv = saved.get(); saved.drop();
     if (S.studio) S.studio.close(false, true);
-    Object.assign(S, { step: "load", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null, pvLk: "", pvBack: false, arcade: null, arcadeFor: "", tk: null }); if (S.store) S.store.close(); setStyle(null); draw();
+    Object.assign(S, { step: "load", teach: false, mode: "code", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null, pvLk: "", pvBack: false, arcade: null, arcadeFor: "", tk: null }); if (S.store) S.store.close(); setStyle(null); draw();
     if (sv) call({ op: "out", s: sv.s }).catch(() => {});
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
     draw();

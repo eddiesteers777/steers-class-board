@@ -163,7 +163,7 @@ export function makeRooms(ctx) {
         if (r.me) { const code = el("div", "ar-rmbig"); code.append(el("small", null, "Room code"), el("b", null, r.code || D.code)); c.append(code, el("p", null, counting ? "Get ready!" : "Tell classmates in your class to tap Join with a code.")); }
         else c.append(el("h2", null, counting ? "Get ready!" : "You're in!"), el("p", null, counting ? r.host + " pressed Start." : "Waiting for " + (r.host || "the host") + " to start. Keep this page open."));
         const list = el("ul", "ar-rmlist"), cap = r.cap || D.cap;
-        (r.nms || []).forEach((n) => { const li = el("li", "ar-rmp" + (n === ctx.nm ? " mine" : "")); li.append(icon("user"), el("span", null, n + (n === ctx.nm ? " (you)" : ""))); if (n === r.host) li.append(el("em", null, "Host")); list.append(li); });
+        (r.nms || []).forEach((n) => { const li = el("li", "ar-rmp" + (n === ctx.nm ? " mine" : "")); li.append(icon("user"), el("span", null, n + (n === ctx.nm ? " (you)" : ""))); if (n === r.host) li.append(el("em", null, "Host")); if (n && n === r.tch) li.append(el("em", "ar-rmtch", "Teacher")); list.append(li); });
         for (let i = (r.nms || []).length; i < cap; i++) { const li = el("li", "ar-rmp empty"); li.append(icon("user"), el("span", null, i === (r.nms || []).length ? "Waiting for a classmate…" : "Open spot")); list.append(li); if (cap > 2 && i >= (r.nms || []).length) break; }
         c.append(list);
         if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
@@ -181,7 +181,7 @@ export function makeRooms(ctx) {
         setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: all && winners.includes(ctx.nm) ? "dance" : "cheer" }); }, 30);
         c.append(ch, el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + shortName(r.set)), el("h2", null, head));
         const ol = el("ol", "ar-rmlist ar-rmrank");
-        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "")), el("b", null, x.v == null ? "playing…" : x.v + " right")); ol.append(li); });
+        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "") + (x.n === r.tch ? " · Teacher" : "")), el("b", null, x.v == null ? "playing…" : x.v + " right")); ol.append(li); });
         c.append(ol);
         if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
         c.append(el("p", "ar-overnote", "Your right answers earn XP like any Fact Blitz run."));

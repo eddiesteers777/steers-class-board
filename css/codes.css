@@ -123,3 +123,5 @@ html[data-mode="dark"] .cdRow.locked,html[data-mode="dark"] .cdSure,html[data-mo
 .cdHrsSave[hidden]{display:none}
 .cdHrsMsg{margin:4px 0 0;font-weight:700;color:var(--red,#B42318);min-height:0}
 .cdHrsMsg:empty{display:none}
+/* Dec 18: Teacher sign-in card (the hours card's layout, with three boxes) */
+.cdTp .cdHrsT input{min-width:8em}

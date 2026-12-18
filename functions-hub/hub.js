@@ -312,7 +312,7 @@ export function makeHub(store, opts = {}) {
             if (!r.ok) return r;
             if ((await namesOf(l.uid, l.per)).includes(r.nm)) no("failed-precondition", "A student in this class has the name " + r.nm + ". Change your game name on Students > Codes.");
             const s = randomBytes(24).toString("base64url"), t = now();
-            await store.set("hubSess/" + sha(s), { uid: l.uid, per: l.per, cls: l.cls || "", nm: r.nm, kid: K.teachDocId(l.uid, l.per), gen: r.gen, t: 1, exp: t + SESSION_DAYS * 864e5, at: t });
+            await store.set("hubSess/" + sha(s), { uid: l.uid, per: l.per, cls: l.cls || "", nm: r.nm, kid: K.teachDocId(l.uid, l.per), gen: r.gen, t: 1, exp: t + 12 * 36e5, at: t });   // a teacher sign-in lasts 12 hours (a shared Chromebook)
             return { s, nm: r.nm, per: l.per, cls: l.cls || "", uid: l.uid, t: 1 };
         },
         async work(d) {

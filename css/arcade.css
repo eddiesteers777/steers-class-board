@@ -538,3 +538,6 @@ body.ar-ingame .hb-home{max-width:1200px}
 .ar-rmrank .ar-rmp.win i{color:var(--amber)}
 .ar-rmres .ar-tgbuddy{width:110px}
 @media (max-width:760px){.ar-rmfoot{justify-items:stretch}.ar-rmbtns{width:100%;flex-direction:column}.ar-rmbtns .ar-play{width:100%;justify-content:center;white-space:nowrap}.ar-rmbig b{font-size:2.8rem}}
+/* Dec 18: Teacher sign-in. The teacher is marked as a player in class games and rooms. */
+.ar-rmp em.ar-rmtch{background:rgba(127,216,190,.18);color:#9BE7CF;margin-left:4px}
+.ar-tgt .ar-tgtch{margin-top:6px;color:#9BE7CF;font-weight:700}
