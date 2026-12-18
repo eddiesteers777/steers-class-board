@@ -47,7 +47,7 @@ export const keyOf = (per, name) => per + "|" + name;
 export function overlapStandards(a, b, ctx, per) {
     const codes = (it) => {
         const src = it.src || {}, d = src.k === "asg" ? ctx.asg && ctx.asg.get(src.id) : src.k === "data" ? ctx.imports && ctx.imports.get((src.ids || {})[per]) : null;
-        return new Set([it.std, d && d.std, ...((d && d.skills) || []).map((s) => s.std), ...((d && d.paper && d.paper.qs) || []).map((q) => q.std)].filter(Boolean).map((s) => String(s).trim().toUpperCase()));
+        return new Set([it.std, d && d.std, ...((d && d.skills) || []).map((s) => s.std), ...((d && d.paper && d.paper.qs) || []).map((q) => q.std)].filter(Boolean).flatMap((s) => String(s).toUpperCase().split(/[\s,;]+/).filter(Boolean)));
     };
     const right = codes(b); return [...codes(a)].filter((s) => right.has(s));
 }
@@ -58,7 +58,7 @@ export function replacementCandidates(quiz, test, per, roster, ctx) {
     const q = cellsFor(quiz, per, roster, Object.assign({}, ctx, { mastery: null }));
     const t = cellsFor(Object.assign({}, test, { scl: null }), per, roster, Object.assign({}, ctx, { mastery: null }));
     return roster.flatMap((name, i) => {
-        const a = q.get(i), b = t.get(i), score = b && (b.before != null ? b.before : b.f);
+        const a = q.get(i), b = t.get(i), score = b && (b.by === "asg" ? b.first : b.f);
         if (!a || a.x || a.f == null || !Number.isFinite(a.f) || !b || b.x || score == null || !Number.isFinite(score)) return [];
         const value = clamp01(score);
         return value > a.f ? [{ name, quiz: a.f, test: value, value }] : [];
@@ -129,7 +129,7 @@ export function cellsFor(item, per, roster, ctx) {
         rows.forEach((r, k) => {
             const i = spot[k]; if (i < 0 || !r.s) return;
             const cell = at(i), g = r.fx != null ? r.fx : r.g;
-            cell.f = clamp01(+g || 0); cell.c = r.c == null ? null : clamp01(+r.c); cell.before = r.fx != null && r.fx > r.g ? clamp01(+r.g) : null; cell.by = "asg"; cell.bx = +r.bx > 0 ? +r.bx : 0;   // Dec 11: bonus points in the grade
+            cell.f = clamp01(+g || 0); cell.first = r.g == null ? null : clamp01(+r.g || 0); cell.c = r.c == null ? null : clamp01(+r.c); cell.before = r.fx != null && r.fx > r.g ? clamp01(+r.g) : null; cell.by = "asg"; cell.bx = +r.bx > 0 ? +r.bx : 0;   // Dec 11: bonus points in the grade
         });
     } else if (src.k === "data") {
         const imp = ctx.imports && ctx.imports.get((src.ids || {})[per]);
@@ -147,7 +147,7 @@ export function cellsFor(item, per, roster, ctx) {
         const bar = k.indexOf("|"); if (bar < 0 || k.slice(0, bar) !== per || !h) return;
         const name = k.slice(bar + 1), i = roster.indexOf(name) >= 0 ? roster.indexOf(name) : matchRoster(name, roster); if (i < 0) return;
         const cell = at(i), p = h.p == null || h.p === "" ? null : +h.p;
-        if (p != null && isFinite(p)) { if (cell.by && cell.by !== "hand") cell.edited = true; cell.f = item.pts > 0 ? Math.max(0, p / item.pts) : null; cell.by = "hand"; cell.before = null; cell.bx = 0; }
+        if (p != null && isFinite(p)) { if (cell.by && cell.by !== "hand") cell.edited = true; cell.f = item.pts > 0 ? Math.max(0, p / item.pts) : null; cell.by = "hand"; cell.first = null; cell.before = null; cell.bx = 0; }
         if (h.x === "m" || h.x === "ex") cell.x = h.x;
         if (h.n) cell.n = String(h.n).slice(0, 200);
     });

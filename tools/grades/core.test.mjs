@@ -135,6 +135,13 @@ console.log("scaling checks passed");
     assert.equal(G.applyReplacement(records, key, { quiz: 0.5, value: 0.6 }, "t"), records, "never lower");
     assert.deepEqual(G.undoReplacement(records, key), {});
     near(G.cellsFor(quiz, "1st", roster, c).get(0).f, 0.5, "original untouched");
+    const changed = { ...c, hand: new Map([["q", { sc: { [key]: { p: 90 } } }]]), mastery: { q: records } };
+    near(G.cellsFor(quiz, "1st", roster, changed).get(0).f, 0.9, "a higher source score wins");
+    const lowerCorrection = { ...c, asg: new Map([["t", { skills: [{ std: "8.11" }], res: { rows: [{ per: "1st", ni: 0, nm: roster[0], s: 1, g: 0.8, fx: 0.6 }] } }]]) };
+    near(G.replacementCandidates(quiz, test, "1st", roster, lowerCorrection)[0].value, 0.8, "always use first score, even if correction is lower");
+    lowerCorrection.asg.get("t").res.rows[0].g = null;
+    assert.deepEqual(G.replacementCandidates(quiz, test, "1st", roster, lowerCorrection), [], "no known first score");
+    assert.deepEqual(G.overlapStandards({ std: "8.10, 8.11", src: { k: "hand" } }, test, c, "1st"), ["8.11"]);
 }
 
 // Dec 17 (Eddie: roster order = the Rosters page, even after an edit): a saved assignment row goes by its name, not by

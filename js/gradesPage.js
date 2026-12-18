@@ -4,12 +4,12 @@
    Reads: rosters/all, asg/index + asg/a_<id>, data/index + data/i_<id>.
    Add scores also reads a gradebook file (PowerSchool Scoresheet, any Excel or CSV) in the browser only (js/gradeImport.js):
    the file never leaves the page, and only scores under roster names are saved, as typed columns.
-   Writes only its own documents: gb/setup, gb/items, gb/s_<id> (all private, under teacher/{uid}/).
+   Writes only its own documents: gb/setup, gb/items, gb/s_<id>, gb/mastery (all private, under teacher/{uid}/).
    Nothing here is student-visible, and nothing goes on the board.
    ?demo: made-up students in this tab only (js/gradesDemo.js), nothing is saved.
 ========================================== */
 import { sharedPeriod, saveSharedPeriod } from "./studentsNav.js?v=8";
-import * as G from "./gradeCore.js?v=10";
+import * as G from "./gradeCore.js?v=11";
 import { shortNames } from "./vaultCore.js?v=79";
 import { buildProgress, BAND_WORD } from "./progress.js?v=6";
 import { lineChart } from "./charts.js?v=1";
@@ -41,7 +41,7 @@ export async function mountGrades() {
 
     const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], term: +remember("term") || G.termOf(G.isoDay(), TERMS) || 1, view: "table", item: "", focus: "", rs: sortPick() };
     if (!CLS[S.period]) S.period = PER[0][0];
-    const D = { rosters: null, order: undefined, setupRaw: null, items: null, skip: [], hand: new Map(), asgIndex: [], asg: new Map(), dataIndex: null, imports: new Map() };
+    const D = { rosters: null, order: undefined, setupRaw: null, items: null, skip: [], hand: new Map(), asgIndex: [], asg: new Map(), dataIndex: null, imports: new Map(), mastery: null };
 
     // ---------- controls ----------
     // a click that lands while the page is still loading only sets the view; the first draw after loading shows it
@@ -53,15 +53,16 @@ export async function mountGrades() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=2"); await seedDemo(store); }
+    if (demo) { const { seedDemo } = await import("./gradesDemo.js?v=3"); await seedDemo(store); }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading ----------
-    let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
+    let drawT = 0, held = false, masterySaving = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(draw, 60); };
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
     store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => { D.rosters = {}; soon(); });
     store.watch("rosters/order", (s) => { if (s.pending) return; D.order = (s.exists && s.data) || null; soon(); }, () => { D.order = null; soon(); });
     store.watch("gb/setup", (s) => { if (s.pending) return; D.setupRaw = (s.exists && s.data) || {}; soon(); }, () => { D.setupRaw = {}; soon(); });
+    store.watch("gb/mastery", (s) => { if (s.pending || masterySaving) return; D.mastery = (s.exists && s.data) || {}; soon(); }, () => { status("Could not load mastery replacements", "bad"); });
     store.watch("gb/items", (s) => {
         if (s.pending) return; D.items = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); D.skip = (s.exists && s.data && s.data.skip) || [];
         D.items.forEach(watchItem); status(demo ? "Sample data" : "Live", "ok"); soon();
@@ -84,6 +85,18 @@ export async function mountGrades() {
     // ---------- saving ----------
     const saveItems = () => store.save("gb/items", { list: D.items, skip: D.skip.slice(-500), at: Date.now() });
     const saveSetup = (s) => { D.setupRaw = s; return store.save("gb/setup", Object.assign({}, s, { at: Date.now() })); };
+    async function saveMastery(change) {
+        if (masterySaving) return;
+        masterySaving = true; status("Saving…", "wait");
+        try {
+            const update = (old) => Object.assign({}, change(old || {}), { at: Date.now() });
+            const next = demo ? update(D.mastery) : await store.rooms.tx("teacher/" + user.uid + "/gb/mastery", update);
+            if (demo) await store.save("gb/mastery", next);
+            D.mastery = next; status(demo ? "Sample data" : "Saved", "ok");
+        }
+        catch (e) { status("Not saved (" + ((e && e.code) || "error") + "). Try again.", "bad"); }
+        finally { masterySaving = false; draw(); }
+    }
     function handChanged(id) {
         clearTimeout(dirty.get(id)); status("Saving…", "wait");
         dirty.set(id, setTimeout(async () => {
@@ -109,10 +122,10 @@ export async function mountGrades() {
         sel.onchange = () => { S.rs = okSort(sel.value); sortPick(S.rs); draw(); };
         return l;
     }
-    const ctx = () => ({ asg: new Map([...D.asg].filter(([, v]) => v)), imports: new Map([...D.imports].filter(([, v]) => v)), hand: D.hand });
+    const ctx = () => ({ asg: new Map([...D.asg].filter(([, v]) => v)), imports: new Map([...D.imports].filter(([, v]) => v)), hand: D.hand, mastery: (D.mastery || {}).records || {} });
     const catOf = (st, id) => st.cats.find((c) => c.id === id) || st.cats[0];
     const bandOf = (v, st) => { if (v == null) return ""; const L = G.letter(v, st.scale), i = st.scale.findIndex((x) => x[0] === L); return i <= 1 ? "ok" : i < st.scale.length - 1 ? "mid" : "no"; };
-    const ready = () => D.rosters && D.order !== undefined && D.setupRaw && D.items && D.dataIndex && ![...D.asg.values()].some((x) => x === null);
+    const ready = () => D.rosters && D.order !== undefined && D.setupRaw && D.items && D.dataIndex && D.mastery && ![...D.asg.values()].some((x) => x === null);
     booted = true;
 
     function draw() {
@@ -140,6 +153,77 @@ export async function mountGrades() {
     function empty(h, p, label, fn, label2, fn2) { const box = el("div", "pgEmpty"); box.append(el("h2", null, h), el("p", null, p)); const row = el("div", "gbRow"); if (label) row.append(btn("btn go", label, fn)); if (label2) row.append(btn("btn ghost", label2, fn2)); box.append(row); return box; }
     const tile = (big, label, small) => { const t = el("div", "pgTile"); t.append(el("b", null, big), el("span", null, label)); if (small) t.append(el("small", null, small)); return t; };
     const termName = () => ord(S.term) + " nine weeks";
+
+    function masteryCards(out, roster) {
+        const per = S.period, model = D.mastery, links = model.links || [], records = model.records || {}, context = ctx();
+        const items = D.items.filter((it) => !it.off && !it.xc && (it.periods || []).includes(per));
+        const kind = (it) => {
+            if (it.masteryKind) return it.masteryKind;
+            const d = it.src.k === "asg" && context.asg.get(it.src.id);
+            if (d && d.type) return d.type;
+            return /\bquiz\b/i.test(it.title) ? "quiz" : /\b(test|exam)\b/i.test(it.title) ? "test" : "";
+        };
+        const quizzes = items.filter((it) => kind(it) === "quiz" && G.termOf(it.date, TERMS) === S.term), tests = items.filter((it) => kind(it) === "test");
+        const pairs = [];
+        quizzes.forEach((q) => tests.forEach((t) => {
+            const overlap = G.overlapStandards(q, t, context, S.period);
+            if (overlap.length && !links.some((l) => l.quiz === q.id && l.test === t.id)) pairs.push({ q, t, overlap });
+        }));
+        if (pairs.length) {
+            const card = el("section", "gbCard gbMastery");
+            card.append(el("h3", null, "Possible quiz and test links"), el("p", "gbHint", "These share standards. Confirm each pair before seeing replacement suggestions; confirming does not change grades."));
+            pairs.forEach(({ q, t, overlap }) => {
+                const row = el("div", "gbMasteryRow");
+                row.append(el("span", null, q.title + " → " + t.title + " · " + overlap.join(", ")),
+                    btn("btn ghost", "Confirm pair", () => saveMastery((m) => {
+                        const list = m.links || [];
+                        return Object.assign({}, m, { links: list.some((l) => l.quiz === q.id && l.test === t.id) ? list : [...list, { quiz: q.id, test: t.id }] });
+                    })));
+                card.append(row);
+            });
+            out.append(card);
+        }
+        links.forEach((link) => {
+            const q = D.items.find((it) => it.id === link.quiz && (it.periods || []).includes(per) && G.termOf(it.date, TERMS) === S.term);
+            const t = D.items.find((it) => it.id === link.test && (it.periods || []).includes(per));
+            if (!q || !t) return;
+            const current = records[q.id] || {}, candidates = (q.off || t.off ? [] : G.replacementCandidates(q, t, per, roster, context))
+                .filter((c) => !current[G.keyOf(per, c.name)] || current[G.keyOf(per, c.name)].value < c.value);
+            const approved = roster.map((name) => ({ name, record: current[G.keyOf(per, name)] })).filter((r) => r.record && r.record.test === t.id);
+            if (!candidates.length && !approved.length) return;
+            const card = el("section", "gbCard gbMastery");
+            card.append(el("h3", null, candidates.length ? candidates.length + (candidates.length === 1 ? " student scored" : " students scored") + " higher on " + t.title + " than " + q.title : "Approved replacements: " + t.title + " → " + q.title),
+                el("p", "gbHint", "Test score is before corrections and scaling. Approval saves that score; later score changes need a new approval. Update PowerSchool by hand. Missing and excused quizzes are excluded."));
+            const counted = G.cellsFor(q, per, roster, context);
+            const saveRecords = (change) => saveMastery((m) => {
+                const all = m.records || {};
+                return Object.assign({}, m, { records: Object.assign({}, all, { [q.id]: change(all[q.id] || {}) }) });
+            });
+            if (candidates.length) card.append(btn("btn go", "Approve all", () => {
+                saveRecords((old) => candidates.reduce((next, c) => G.applyReplacement(next, G.keyOf(per, c.name), c, t.id), old));
+            }));
+            candidates.forEach((c) => {
+                const row = el("div", "gbMasteryRow");
+                row.append(el("b", null, c.name), el("span", null, "Quiz " + G.pct(c.quiz) + " · Test " + G.pct(c.test) + " · Replacement " + G.pct(c.value)),
+                    btn("btn ghost", "Approve", () => saveRecords((old) => G.applyReplacement(old, G.keyOf(per, c.name), c, t.id))));
+                card.append(row);
+            });
+            approved.forEach(({ name, record }) => {
+                const key = G.keyOf(per, name), row = el("div", "gbMasteryRow"), label = el("label", "gbCheck"), check = el("input");
+                check.type = "checkbox"; check.checked = !!record.done;
+                check.onchange = () => {
+                    const done = check.checked;
+                    saveRecords((old) => old[key] && old[key].test === record.test && old[key].value === record.value ? Object.assign({}, old, { [key]: Object.assign({}, old[key], { done }) }) : old);
+                };
+                label.append(check, el("span", null, "PowerSchool done"));
+                const cell = counted.get(roster.indexOf(name)), active = cell && cell.replaced != null && cell.f === record.value;
+                row.append(el("b", null, name), el("span", null, G.pct(record.value) + " (was " + G.pct(record.original) + ") · " + (active ? "approved" : "not currently applied; quiz score or status changed")), label,
+                    btn("btn ghost", "Undo", () => saveRecords((old) => old[key] && old[key].test === record.test && old[key].value === record.value ? G.undoReplacement(old, key) : old)));
+                card.append(row);
+            });
+            out.append(card);
+        });
+    }
 
     /* ---------- the grade table ---------- */
     function tableView(out, st, roster, nCand) {
@@ -169,6 +253,7 @@ export async function mountGrades() {
             tile(String(under.length), "under " + Math.round(cMin * 100) + "%", under.length ? short(under.map((r) => r.s).join(", "), 60) : "Everyone with a grade is at C or above"),
             tile(String(blanks), "blank scores", "On columns you type in. Blank is left out, never a 0"));
         out.append(tiles);
+        masteryCards(out, roster);
         if (!G.weighted(st)) out.append(note("No category weights are set, so the grade is total points. Add your school's percentages to switch to a weighted average. ", "Set weights", () => { S.view = "setup"; draw(); }));
         if (nCand) out.append(note(nCand + (nCand === 1 ? " new score set" : " new score sets") + " for " + S.period + " period " + (nCand === 1 ? "is" : "are") + " ready to bring in. ", "Add scores", () => { S.view = "add"; draw(); }));
         const bar = el("div", "gbBar2");
@@ -212,11 +297,11 @@ export async function mountGrades() {
         else if (c.f == null) { b.append(el("b", "gbMiss", "M"), el("small", null, "missing")); label.push("missing"); }
         else {
             const scaled = c.raw != null;   // Dec 15: the big number is the scaled score; the raw one stays in the small line
-            b.append(el("b", null, scaled ? G.pct(c.f) : c.before != null ? G.pct(c.before) + " → " + G.pct(c.f) : G.pct(c.f)));
-            const sm = scaled ? "was " + (c.before != null ? G.pct(c.before) + " → " : "") + G.pct(c.raw) : c.edited ? "typed in" : c.c != null ? G.pct(c.c) + " done" : item.src.k === "hand" ? round2(c.f * item.pts) + "/" + item.pts : "";
+            b.append(el("b", null, c.replaced != null ? G.pct(c.f) : scaled ? G.pct(c.f) : c.before != null ? G.pct(c.before) + " → " + G.pct(c.f) : G.pct(c.f)));
+            const sm = c.replaced != null ? "was " + G.pct(c.replaced) + " · mastery" : scaled ? "was " + (c.before != null ? G.pct(c.before) + " → " : "") + G.pct(c.raw) : c.edited ? "typed in" : c.c != null ? G.pct(c.c) + " done" : item.src.k === "hand" ? round2(c.f * item.pts) + "/" + item.pts : "";
             const bx = !c.edited && c.bx > 0 ? c.bx : 0;   // Dec 11: bonus points in this grade, so a 100% shows where it came from
             if (sm || bx) b.append(el("small", null, (bx ? "+" + bx + " bonus" + (sm ? " · " : "") : "") + sm));
-            label.push(G.pct(c.f) + (scaled ? " scaled, raw score " + G.pct(c.raw) : "") + (bx ? " with " + bx + " bonus points" : "") + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
+            label.push(G.pct(c.f) + (c.replaced != null ? " mastery replacement, was " + G.pct(c.replaced) : scaled ? " scaled, raw score " + G.pct(c.raw) : "") + (bx ? " with " + bx + " bonus points" : "") + (c.before != null ? " after corrections, was " + G.pct(c.before) : "") + (c.c != null ? ", " + G.pct(c.c) + " done" : ""));
         }
         if (c && c.n) b.title = c.n;
         b.setAttribute("aria-label", item.title + ": " + label.join(", "));
@@ -284,6 +369,11 @@ export async function mountGrades() {
         title.onchange = () => { it.title = title.value.trim().slice(0, 80) || "Untitled"; saveItems(); h.textContent = it.title; };
         const date = field("Date", el("input")); date.type = "date"; date.value = it.date; date.onchange = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { it.date = date.value; saveItems(); const n = G.termOf(it.date, TERMS); if (n !== S.term) { S.term = n; $("term").value = n; remember("term", n); } } };
         const cat = field("Category", el("select")); st.cats.forEach((c) => { const o = el("option", null, c.name); o.value = c.id; cat.append(o); }); cat.value = catOf(st, it.cat).id; cat.onchange = () => { it.cat = cat.value; saveItems(); };
+        const kind = field("For mastery replacement", el("select"));
+        [["", "Use assignment type or name"], ["quiz", "Quiz"], ["test", "Test"], ["other", "Neither"]].forEach(([v, text]) => { const o = el("option", null, text); o.value = v; kind.append(o); });
+        kind.value = it.masteryKind || ""; kind.onchange = () => { it.masteryKind = kind.value; saveItems(); };
+        const std = field("Standards for matching (optional)", el("input")); std.value = it.std || ""; std.placeholder = "e.g. 8.11, 8.12"; std.maxLength = 160;
+        std.onchange = () => { it.std = std.value.trim().slice(0, 160); saveItems(); };
         const pts = field("Out of (points)", el("input")); pts.type = "number"; pts.min = "1"; pts.step = "any"; pts.inputMode = "decimal"; pts.value = it.pts;
         pts.onchange = () => { const v = +pts.value; if (v > 0) { it.pts = v; saveItems(); draw(); } else pts.value = it.pts; };
         card.append(grid);
