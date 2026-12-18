@@ -42,7 +42,7 @@ import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=6";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=1";   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=2";   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -296,7 +296,7 @@ export function makeArcade(ctx) {
     /* The board games' cabinet: wide, under the other three (js/hubBoards.js) */
     function boardsCab() {
         const c = el("article", "ar-cab ar-cabbd"), art = el("div", "ar-art"); art.innerHTML = cabArt();
-        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Board games · No clock"), el("h3", null, "Block Drop, Number Merge, Safe Grid"), el("p", null, "Practise Slope Golf, Balance Bridge or any Fact Blitz set. Every right answer earns a move on the board."));
+        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Board games · Earn your moves"), el("h3", null, "Block Drop, Number Merge, Safe Grid"), el("p", null, "Practise Slope Golf, Balance Bridge or any Fact Blitz set. Every right answer earns a move on the board."));
         const n = boards.saved(), foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
         bl.append(icon("star"), el("span", null, n ? n + (n === 1 ? " board waiting for you" : " boards waiting for you") : "New"));
         const play = btn("ar-play", null, () => boards.open()); play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play the board games");

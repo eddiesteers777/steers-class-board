@@ -7,8 +7,10 @@
 
    What to practise: Slope Golf, Balance Bridge or any Fact Blitz set, with the same questions and answer checks as
    those games (js/arcadeCore.js, js/factCore.js). How to play: Classic (that game as it plays now) or one of the three
-   boards. No clock anywhere. Three tries a question, like Slope Golf; after the third the answer shows and no move is
-   earned. Nothing moves on the board until the student moves it.
+   boards. No clock on the questions. Three tries a question, like Slope Golf; after the third the answer shows and no move is
+   earned. Dec 18: a Block Drop piece falls one row at a time on its own once it is out (AB.dropFall, about 13 s top to
+   bottom) and locks where it lands; it pauses while a fresh-grid or celebration card is up and when the tab is hidden.
+   The questions still have no clock. Number Merge and Safe Grid wait for the student as before.
 
    Each board is kept in this browser (one per board game) with the questions answered on it, so a student picks up
    where they left off, and a move they earned is never lost. Every 12 questions, and when they leave, the stretch
@@ -24,7 +26,7 @@
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=2";
-import * as AB from "./arcadeBoards.js?v=1";
+import * as AB from "./arcadeBoards.js?v=2";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
@@ -59,7 +61,7 @@ export const STRETCH = 12;   // questions in one Arcade round (functions-hub/cor
 const GAMES = [{ p: "golf", t: "Slope Golf", sym: "m" }, { p: "bridge", t: "Balance Bridge", sym: "x" }];
 export const MODES = [
     { m: "classic", t: "Classic", d: "The game the way it plays now.", perk: "" },
-    { m: "drop", t: "Block Drop", d: "Each right answer brings a piece. Fill a row to clear it.", perk: "Right on the 1st try: pick your piece from 2" },
+    { m: "drop", t: "Block Drop", d: "Each right answer brings a falling piece. Place it before it lands, and fill a row to clear it.", perk: "Right on the 1st try: pick your piece from 2" },
     { m: "merge", t: "Number Merge", d: "Each right answer earns a swipe. Equal tiles join.", perk: "Right on the 1st try: an Undo, save up to 3" },
     { m: "grid", t: "Safe Grid", d: "Each right answer opens a square. A number counts the mines touching it.", perk: "Right on the 1st try: a Safe Probe, save up to 3" },
 ];
@@ -93,7 +95,7 @@ const BEST_WORDS = {
     grid: (n) => "Best: " + n + " safe " + (n === 1 ? "square" : "squares") + " on one board",
 };
 const HINT = {
-    drop: "Keys: ← → slide, ↑ turn, ↓ step down, Space drops it.",
+    drop: "The piece falls on its own. Keys: ← → slide, ↑ turn, ↓ faster, Space drops it.",
     merge: "Keys: the arrows or W A S D. Or swipe the board.",
     grid: "Tap a square to open it. Flag mode (or F) marks a mine. Keys: the arrows and Space.",
 };
@@ -103,7 +105,7 @@ export function makeBoards(ctx) {
     const R = el("section", "ar-game ar-bd");   // one root, kept across redraws, so the board and Buddy's moves stay put
     const buddyEl = el("div", "bd-buddy"), bubbleEl = el("div", "bd-bubble");
     bubbleEl.setAttribute("aria-live", "polite");
-    let B = null, P = null, bubbleT = 0, overT = 0, sure = "";
+    let B = null, P = null, bubbleT = 0, overT = 0, sure = "", fallT = 0, fallKey = "";
 
     /* ---------- what they picked, what is kept ---------- */
     function pickOf() {
@@ -276,6 +278,24 @@ export function makeBoards(ctx) {
         t: () => act((b) => AB.dropTurn(b, 1)), tb: () => act((b) => AB.dropTurn(b, -1)),
         s: () => act((b) => AB.dropStep(b)), d: () => act((b) => AB.dropLand(b), true), pick: (i) => { if (act((b) => AB.dropPick(b, i))) say("Now drop it!", ""); },
     };
+    /* The piece falls on its own: one row each AB.DROP.fall ms while a piece is out. The clock starts over for each new
+       piece, and waits while a card is over the board or the tab is hidden. */
+    function fallTick() {
+        if (!B || B.step !== "play" || B.m !== "drop" || !B.b.cur || !R.isConnected) { keepFall(); return; }
+        if (B.over || document.hidden || document.querySelector(".cel")) return;   // paused
+        const nb = AB.dropFall(B.b);
+        act(() => nb, !nb.cur);
+    }
+    function keepFall() {
+        const on = !!(B && B.step === "play" && B.m === "drop" && B.b.cur && R.isConnected);
+        const key = on ? B.b.pieces + ":" + B.b.tops + ":" + B.b.cur.t : "";
+        if (key === fallKey && (!on || fallT)) return;
+        clearInterval(fallT); fallT = 0; fallKey = key;
+        if (on) {
+            fallT = setInterval(fallTick, AB.DROP.fall);
+            if (narrow()) { const bd = R.querySelector(".bd-board"); if (bd && bd.scrollIntoView) bd.scrollIntoView({ block: "start", behavior: "smooth" }); }   // a phone: the top of the grid, where the piece comes in
+        }
+    }
     const swipe = (d) => { if (!B.b.stuck) act((b) => AB.mergeSlide(b, d), true); };
     const undo = () => act((b) => AB.mergeUndo(b));
     function openSq(i) {
@@ -310,6 +330,7 @@ export function makeBoards(ctx) {
         if (!B) return null;
         R.replaceChildren();
         if (B.step === "pick") pickView(); else { playView(); B.fx = false; }
+        setTimeout(keepFall, 0);   // R is on the page by then
         return R;
     }
     function bar(backText, backLabel, onBack, title, sub, score) {
@@ -326,7 +347,7 @@ export function makeBoards(ctx) {
     /* the picker: what to practise, how to play */
     function pickView() {
         R.className = "ar-game ar-bd";
-        R.append(bar("Arcade", "Back to the Arcade", () => { B = null; ctx.redraw(); }, "Board games", "Solve to earn a move. No clock."));
+        R.append(bar("Arcade", "Back to the Arcade", () => { B = null; ctx.redraw(); }, "Board games", "Solve to earn a move."));
         const wrap = el("div", "bd-pick");
         const s1 = el("section", "bd-sec"); s1.append(el("h3", null, "1. What to practise"));
         const pill = (p, sym, t, big) => {
@@ -428,7 +449,7 @@ export function makeBoards(ctx) {
     }
     function turnLine() {
         const t = el("div", "bd-turn"), b = B.b;
-        t.append(el("span", null, B.m === "drop" ? (b.offer ? "Pick your piece, then drop it on the board" : "Place your piece on the board") : B.m === "merge" ? (b.stuck ? "No swipes left: take one back or start fresh" : "Swipe the board") : "Open a square on the board"), icon(narrow() ? "down" : "right"));
+        t.append(el("span", null, B.m === "drop" ? (b.offer ? "Pick your piece, then place it" : "Place your piece before it lands") : B.m === "merge" ? (b.stuck ? "No swipes left: take one back or start fresh" : "Swipe the board") : "Open a square on the board"), icon(narrow() ? "down" : "right"));
         return t;
     }
     function keypad() {
@@ -476,7 +497,7 @@ export function makeBoards(ctx) {
 
     function boardCard() {
         const c = el("div", "bd-card"), w = waiting(), b = B.b, head = el("div", "bd-bhead");
-        const state = w ? (B.m === "drop" ? (b.offer ? "Pick your piece" : "Your piece: place it") : B.m === "merge" ? "Your swipe" : "Your square: open one") : B.q.st === "shown" ? "Next question for a move" : "Answer to earn a move";
+        const state = w ? (B.m === "drop" ? (b.offer ? "Pick your piece" : "Your piece is falling") : B.m === "merge" ? "Your swipe" : "Your square: open one") : B.q.st === "shown" ? "Next question for a move" : "Answer to earn a move";
         head.append(el("span", "bd-state " + (w ? "go" : "wait"), state));
         const tools = el("div", "bd-tools");
         if (B.m === "merge") { const u = btn("bd-tool", null, undo); u.append(icon("undo"), el("span", null, "Undo (" + b.u + ")")); u.disabled = !(b.u > 0 && b.prev); u.setAttribute("aria-label", "Undo the last swipe. " + b.u + " saved. Key U"); tools.append(u); }
@@ -490,8 +511,10 @@ export function makeBoards(ctx) {
         board.setAttribute("role", "group"); board.setAttribute("aria-label", "Game board. " + HINT[B.m]);
         if (B.m === "drop") dropBoard(board); else if (B.m === "merge") mergeBoard(board); else gridBoard(board);
         overlay(board);
-        body.append(board, side()); c.append(body);
-        const ct = controls(); if (ct) c.append(ct);
+        const ct = controls();
+        // Dec 18: on a phone the piece falls, so Block Drop's buttons sit right under the grid (not under the scores)
+        if (ct && B.m === "drop" && narrow()) { ct.classList.add("under"); body.append(board, ct, side()); c.append(body); }
+        else { body.append(board, side()); c.append(body); if (ct) c.append(ct); }
         c.append(buddyEl, bubbleEl);
         return c;
     }
@@ -625,7 +648,7 @@ export function makeBoards(ctx) {
         /** In the middle of something (a question with a try used, a move to make, a board flash): no save just now. */
         busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed)))),
         /** Leaving the Arcade or the page: the questions since the last round count, and the board is kept. */
-        stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); B = null; },
+        stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); B = null; keepFall(); },
         /** The lobby line: boards kept in this browser. */
         saved: () => AB.KINDS.filter((m) => kept(m)).length,
     };

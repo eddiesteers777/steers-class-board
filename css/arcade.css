@@ -428,6 +428,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .bd-stats .bd-xprow dd{color:var(--amber)}
 .bd-keys-hint{font-size:.8rem;color:var(--light);line-height:1.45}
 .bd-ctrls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.bd-ctrls.under{width:100%}
 .bd-cbtn{display:grid;place-items:center;width:54px;height:48px;border-radius:14px;border:1px solid rgba(185,211,238,.4);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
 .bd-cbtn svg{width:22px;height:22px;stroke-width:2.6}
 .bd-cbtn:disabled{opacity:.35;cursor:default}

@@ -396,6 +396,32 @@ group("random play", () => {
     assert.deepEqual(play(), play());
 });
 
+group("Block Drop: the piece falls on its own and locks where it lands", () => {
+    assert.ok(B.DROP.fall >= 300 && B.DROP.fall <= 2000, "a steady, not frantic, pace");
+    let b = B.earn(B.newBoard("drop", 9), false);
+    const y0 = b.cur.y, t = b.cur.t, start = b;
+    const f = B.dropFall(b);
+    assert.equal(f.cur.y, y0 + 1, "one row down");
+    assert.equal(f.cur.t, t); assert.equal(f.pieces, 0, "still in play"); assert.equal(f.mv, 1, "the move is not used yet");
+    assert.deepEqual(b, start, "the board passed in is not changed");
+    // falling until it can't: the same as dropping it straight down
+    let n = 0; while (b.cur && n < 40) { b = B.dropFall(b); n++; }
+    const straight = B.dropLand(B.earn(B.newBoard("drop", 9), false));
+    assert.equal(b.cur, null, "it locked"); assert.deepEqual(b.g, straight.g, "it rests where Drop would put it");
+    assert.equal(b.pieces, 1); assert.equal(b.mv, 0, "landing uses the move");
+    assert.ok(n <= B.DROP.h + 1, "it reaches the floor in at most one tick a row");
+    // a slide on the way down changes where it lands
+    let s2 = B.earn(B.newBoard("drop", 9), false); s2 = B.dropFall(s2); s2 = B.dropShift(s2, -1); s2 = B.dropShift(s2, -1);
+    while (s2.cur) s2 = B.dropFall(s2);
+    assert.notDeepEqual(s2.g, straight.g);
+    // a full row still clears when the fall locks the piece
+    const rows = Array(16).fill("..........").map((r, y) => (y === 15 ? "IIII..IIII" : r));
+    let c = drop(rows, { t: "O", r: 0, x: 4, y: 13 });
+    c = B.dropFall(c); assert.equal(c.cur.y, 14);
+    c = B.dropFall(c); assert.equal(c.cur, null); assert.equal(c.last.rows, 1); assert.equal(c.pts, 10);
+    assert.equal(B.dropFall(c), c, "no piece out: nothing to do");
+});
+
 group("summary", () => {
     assert.deepEqual(B.summary({ ...B.newBoard("drop", 1), pieces: 12, best: 3, pts: 70, rows: 4 }), { k: "drop", moves: 12, best: 3, score: 70, total: 4 });
     assert.deepEqual(B.summary({ ...B.newBoard("merge", 1), slides: 30, best: 128, pts: 600, boards: 2 }), { k: "merge", moves: 30, best: 128, score: 600, total: 2 });

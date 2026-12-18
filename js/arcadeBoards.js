@@ -1,8 +1,9 @@
 /* ==========================================
    Anchor Board — Arcade board games, the rules only (no page). Dec 17 2026 (Eddie: "Yes" to Phase 1 of the board
    modes, with the recommended picks). Block Drop, Number Merge and Safe Grid are turn-based: the board waits while the
-   student solves a problem, and each right answer earns one move. Nothing moves on its own and there are no clocks
-   (accuracy, not speed).
+   student solves a problem, and each right answer earns one move. There is no clock on the questions (accuracy, not
+   speed). Dec 18 (Eddie: "The block should be slowly drop so there is some skill in placing the block"): once a Block
+   Drop piece is out, it falls one row at a time on its own (dropFall, DROP.fall ms a row) and locks where it lands.
 
    Pure and seeded, like js/vaultCore.js: every function takes a board and returns a new one (the board passed in is
    never changed). A board is plain data (JSON-safe, so the page can keep a game in progress in localStorage), and its
@@ -44,14 +45,15 @@ export function summary(b) {
 }
 
 /* ==========================================
-   Block Drop: a 10 × 16 grid. A right answer brings in one piece; the student slides and turns it as much as they
-   like, and dropping it uses the move. Full rows clear for points (1 row 10, 2 rows 30, 3 rows 60, 4 rows 100). A
+   Block Drop: a 10 × 16 grid. A right answer brings in one piece; it falls one row every DROP.fall ms on its own while
+   the student slides and turns it, and it locks when it can't fall further (or right away on Drop). Landing uses the
+   move. Full rows clear for points (1 row 10, 2 rows 30, 3 rows 60, 4 rows 100). A
    piece with no room at the top starts a fresh grid; points and rows so far are kept.
    b.g: the grid, one string per row, "." empty or the letter of the piece that filled it. b.cur: the piece in play
    { t, r, x, y } (r = quarter turns clockwise, x/y = top left of its box). b.offer: the 2 pieces to pick from.
    b.q: the pieces coming next; b.bag: what is left of the current shuffled set of all 7 (no long waits for one shape).
 ========================================== */
-export const DROP = { w: 10, h: 16, kinds: "IOTSZJL", pts: [0, 10, 30, 60, 100] };
+export const DROP = { w: 10, h: 16, kinds: "IOTSZJL", pts: [0, 10, 30, 60, 100], fall: 800 };   // fall: ms a row (about 13 s top to bottom)
 const SHAPES = {   // [box size, squares at no turn]
     I: [4, [[0, 1], [1, 1], [2, 1], [3, 1]]], O: [2, [[0, 0], [1, 0], [0, 1], [1, 1]]],
     T: [3, [[1, 0], [0, 1], [1, 1], [2, 1]]], S: [3, [[1, 0], [2, 0], [0, 1], [1, 1]]],
@@ -117,6 +119,13 @@ export function dropStep(b) {
     if (!b.cur) return b;
     const p = { ...b.cur, y: b.cur.y + 1 };
     return fits(b, p) ? { ...b, cur: p } : b;
+}
+/** The piece falls one row on its own (the page calls this every DROP.fall ms). Resting on something: it locks there,
+ *  exactly like Drop (rows clear and the move is used). */
+export function dropFall(b) {
+    if (!b.cur) return b;
+    const p = { ...b.cur, y: b.cur.y + 1 };
+    return fits(b, p) ? { ...b, cur: p } : dropLand(b);
 }
 /** Turn the piece a quarter clockwise (+1) or back (-1), stepping aside if it would hit something. Free. */
 export function dropTurn(b, dir = 1) {
