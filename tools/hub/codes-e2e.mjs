@@ -115,7 +115,7 @@ assert.ok(/hub\.html#/.test(url2) && url2 !== url);
 await assert.rejects(hub({ op: "names", k: link }), /turned off/);
 ok("Make a new link turns the old one off");
 
-await page.locator("#sxPerBtn").scrollIntoViewIfNeeded(); await page.waitForTimeout(400);   // the menu closes on scroll: let the page settle first (Dec 16: the Arcade card made the page taller)
+await page.evaluate(() => scrollTo(0, 0)); await page.locator("#sxPerBtn").scrollIntoViewIfNeeded(); await page.waitForTimeout(400);   // the menu closes on scroll: let the page settle first (Dec 16: the Arcade card made the page taller; Dec 17: so did School hours, so start from the top)
 await page.locator("#sxPerBtn").click();
 await page.locator(".sxpgOpt", { hasText: "2nd" }).click();
 await page.waitForFunction(() => /Gia P\./.test(document.querySelector(".cdList") ? document.querySelector(".cdList").textContent : ""));
@@ -157,6 +157,30 @@ await page.locator(".cdArcRow .cdSw").click();
 await page.waitForFunction(() => document.querySelector(".cdArcRow .cdSw").getAttribute("aria-checked") === "true");
 assert.equal(store.docs.get("hubTeach/" + UID).arcAllOff, false);
 ok("the all-classes leaderboard switch turns off and on, stays after a reload, and keeps the links");
+// Dec 17: School hours, off by default, one window for every period with the teacher's time zone
+const hsw = page.locator(".cdHrs > .cdSw");
+await page.waitForFunction(() => !document.querySelector(".cdHrs > .cdSw").disabled);
+assert.equal(await hsw.getAttribute("aria-checked"), "false");
+assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").textContent(), /^Off/);
+assert.equal(await page.locator(".cdHrsSave").isHidden(), true);
+await page.locator(".cdHrsT input").nth(0).fill("07:45"); await page.locator(".cdHrsT input").nth(1).fill("07:00");
+assert.match(await page.locator(".cdHrsMsg").textContent(), /before the closing time/);
+assert.equal(await page.locator(".cdHrsSave").isDisabled(), true);
+await page.locator(".cdHrsT input").nth(1).fill("15:15");
+await hsw.click();
+await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "true" && !document.querySelector(".cdHrs > .cdSw").disabled);
+assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").textContent(), /On for every period, 7:45 AM to 3:15 PM/);
+const hr = store.docs.get("hubTeach/" + UID).hrs;
+assert.deepEqual([hr.on, hr.s, hr.e, typeof hr.tz], [true, "07:45", "15:15", "string"]);
+assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);
+await shot("11-school-hours", ".cdHrs");
+await page.reload(); await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw") && document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "true" && !document.querySelector(".cdHrs > .cdSw").disabled);
+assert.equal(await page.locator(".cdHrsT input").nth(0).inputValue(), "07:45");
+await page.locator(".cdHrs > .cdSw").click();
+await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "false");
+assert.equal(store.docs.get("hubTeach/" + UID).hrs.on, false);
+assert.equal(await page.locator(".cdBtns a[href='peek.html?h=1']").count(), 1);
+ok("School hours: off by default; a closing time before the opening one can't be saved; on saves the times and the time zone for every period, stays after a reload, and turns off; Preview the hub opens the Student view frame");
 assert.deepEqual(errs, []);
 ok("no page errors");
 await browser.close(); server.close();

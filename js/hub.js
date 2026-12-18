@@ -20,6 +20,11 @@
    "My path" (Dec 16 2026 preview, js/hubPath.js): the student's own practice path, the step to do now and the next two;
    each step starts on its own when the one before is done. ?demo shows made-up work and a made-up path with no server.
 
+   "Hub hours" (Dec 17, Eddie: "a lock on all those features other than completing assignments ... at specific times of
+   the day ... I wouldn't want them not to appear"): when the teacher turns hours on (Students > Codes), the Arcade, the
+   Store and Make it yours show with a lock outside the school-day window and all day on days with no school; My work,
+   My path and My stats stay open. The server refuses those saves too (functions-hub core.js hoursNow), so the lock is real.
+
    No Firebase on this page: it talks to one server function (functions-hub/, "hub") with plain fetch. The server
    checks the code and keeps only a salted hash; this page keeps only the sign-in it gets back, in this browser.
 ========================================== */
@@ -49,9 +54,39 @@ const ICON = {
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13z"/><path d="M7.5 14.5c-2 0-3.5 1.6-3.5 3.6 0 1.3-.7 2.2-2 2.4 1 .9 2.4 1.5 4 1.5 2.6 0 4.6-2 4.6-4.6z"/>',
     sync: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     shirt: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>',
 };
 const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
+
+/* ---------- hub hours (Dec 17) ---------- */
+/** Are the extras open now? Open unless the teacher's hours say closed (?demo&closed / &noschool show them locked). */
+const extrasOpen = () => !S.hrs || S.hrs.open !== false;
+const hm = (s) => { const m = /^(\d{2}):(\d{2})$/.exec(s || ""); if (!m) return ""; const h = +m[1]; return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
+const noSchoolToday = () => !!S.hrs && /^(weekend|off|plan)$/.test(S.hrs.why || "");
+function hoursWords() {
+    if (noSchoolToday()) return "No school today, so the Arcade, Store and Make it yours are closed.";
+    return "The Arcade, Store and Make it yours open during school hours, " + hm(S.hrs.s) + " to " + hm(S.hrs.e) + ".";
+}
+/** A locked extra was tapped: the hours line in the hero gives a small nudge (one place for the reason, no pop-up). */
+function nudgeHours() {
+    S.hrsNote = Date.now(); const n = document.querySelector(".hb-hours");
+    if (n) { n.classList.remove("nudge"); void n.offsetWidth; n.classList.add("nudge"); n.focus({ preventScroll: false }); }
+}
+/** When the window opens or closes today, the page asks again (one call), so the lock changes without a reload. */
+let hrsTimer = 0;
+function hoursTimer() {
+    clearTimeout(hrsTimer);
+    const u = S.hrs && +S.hrs.until; if (!(u > 0) || DEMO) return;
+    hrsTimer = setTimeout(() => { if (S.step === "home") loadWork(); }, Math.max(1000, Math.min(u - Date.now() + 1500, 12 * 3600e3)));
+}
+function lockedView(what) {
+    const c = el("section", "hb-locked"), ic = el("div", "hb-lockedic"); ic.append(svg(noSchoolToday() ? "lock" : "clock"));
+    c.append(ic, el("b", null, what + " is closed right now"), el("span", null, hoursWords()), el("span", "hb-lockedok", "Your assignments are always open."));
+    c.append(btn("pbtn go hb-lockedgo", "Go to My work", () => { S.view = "work"; draw(); }));
+    return c;
+}
 
 // The backdrop (Eddie, Dec 16 2026: "more dynamic, like the public site, but not too busy"): the public site's
 // landscape photos under a navy veil, a new one each school day, with its slow rings and glows (css/hub.css .hb-sky).
@@ -68,7 +103,10 @@ const saved = { get() { try { const r = JSON.parse(localStorage.getItem(KEY) || 
     drop() { try { localStorage.removeItem(KEY); } catch (e) { /* ok */ } } };
 
 const DEMO = new URLSearchParams(location.search).has("demo");
-const S = { arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null };
+// Dec 17 (Eddie: "a preview of the student hub where I can open all the features but nothing saves"): hub.html?demo&preview,
+// opened from Students > Codes in the Student view frame. The sample page, a strip that says nothing saves, no hours lock.
+const PREVIEW = DEMO && new URLSearchParams(location.search).has("preview");
+const S = { arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. keepalive: the page is closing. */
 async function call(data, keepalive) {
@@ -86,7 +124,7 @@ function draw() {
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
     const main = $("main"); main.replaceChildren();
     const me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
-    if (S.step === "home") { me.append(el("b", null, S.nm), btn("hb-notme", "Not you?", signOut)); }
+    if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
     main.append(card);
 }
@@ -222,10 +260,21 @@ function homeCard() {
     if (S.made) words.append(el("p", "hb-made", "Your code is set. Use it every time you sign in."));
     const sync = btn("hb-sync", null, () => loadWork(true)); sync.append(svg("sync"), el("span", null, "Refresh")); sync.title = "Check for new work and stats";
     const tools = el("div", "hb-herobtns");
-    const mine = btn("hb-mine", null, () => openStudio()); mine.append(svg("brush"), el("span", null, "Make it yours")); mine.title = "Your character, colors, backgrounds, effects and stickers";
+    const open = extrasOpen();
+    const mine = btn("hb-mine" + (open ? "" : " locked"), null, () => (open ? openStudio() : nudgeHours())); mine.append(svg(open ? "brush" : "lock"), el("span", null, "Make it yours")); mine.title = open ? "Your character, colors, backgrounds, effects and stickers" : "Opens during school hours";
+    if (!open) mine.setAttribute("aria-disabled", "true");
     tools.append(sync, mine);
-    if (S.tk) tools.prepend(St.tokenBtn(S.tk.n, () => openStore()));   // Dec 17: tokens; it opens the Store
+    if (S.tk) {   // Dec 17: tokens; it opens the Store
+        const tb = St.tokenBtn(S.tk.n, () => (extrasOpen() ? openStore() : nudgeHours()));
+        if (!open) { tb.classList.add("locked"); tb.setAttribute("aria-disabled", "true"); tb.lastChild.textContent = "Store"; tb.append(svg("lock")); }
+        tools.prepend(tb);
+    }
     words.append(tools);
+    if (!open) {   // Dec 17: hub hours. The reason, once, where the locked buttons are.
+        const hl = el("p", "hb-hours" + (Date.now() - S.hrsNote < 1500 ? " nudge" : "")); hl.tabIndex = -1; hl.setAttribute("role", "status");
+        hl.append(svg(noSchoolToday() ? "lock" : "clock"), el("span", null, hoursWords() + " Your assignments are always open."));
+        words.append(hl);
+    }
     const layer = el("div", "hs-layer" + (S.pv && S.pv.opts.edit ? " editing" : ""));
     const look = S.pv ? S.pv.style : Hs.cleanLocal(S.style);
     Hs.drawStickers(layer, look.stk, S.pv ? S.pv.opts : {});
@@ -236,15 +285,17 @@ function homeCard() {
     // My path shows only while the teacher sends steps (the server sends path: null otherwise)
     // the Arcade shows unless the teacher turned it off for this period (Students > Codes; the server sends arc: false)
     const vtabs = [["work", "My work"]].concat(S.arc ? [["arcade", "Arcade"]] : [], S.path ? [["path", "My path"]] : [], [["stats", "My stats"]]);
+    const shut = !open && !(S.arcade && S.arcade.inGame());   // a game already going finishes; its save still counts just after closing
     if (S.view === "path" && !S.path) S.view = "work";
     if (vtabs.length > 2) views.classList.add(vtabs.length === 4 ? "four" : "three");
     vtabs.forEach(([k, label]) => {
-        const b = btn("hb-view", label, () => { if (S.view !== k) { const was = S.view; S.view = k; if (was === "arcade") arcade().leave(); draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
+        const b = btn("hb-view", label, () => { if (S.view !== k) { const was = S.view; S.view = k; if (was === "arcade" && S.arcade) S.arcade.leave(); draw(); if (k === "stats" && S.heroEl) Me.cheer(S.heroEl); } });
+        if (k === "arcade" && shut) { b.classList.add("locked"); b.prepend(svg("lock")); b.setAttribute("aria-label", "Arcade, closed right now"); }
         b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
     });
     wrap.append(views);
     if (S.view === "stats") { wrap.append(Me.meView(S.me, S.nm)); return finishHome(wrap); }
-    if (S.view === "arcade") { wrap.append(arcade().view()); return finishHome(wrap); }
+    if (S.view === "arcade") { wrap.append(shut ? lockedView("The Arcade") : arcade().view()); return finishHome(wrap); }
     if (S.view === "path") { wrap.append(Hp.pathView(S.path, { open: openStep, sample: DEMO })); return finishHome(wrap); }
 
     const todo = S.items.filter((x) => x.st !== "done"), done = S.items.filter((x) => x.st === "done");
@@ -267,7 +318,7 @@ function homeCard() {
 /* ---------- Make it yours (js/hubStyle.js), with their character first (js/hubLook.js) ---------- */
 const savedLk = () => Hl.lookOf(S.nm, S.me && S.me.lk);
 function openStudio(tab) {
-    if (S.studio) return;
+    if (S.studio || !extrasOpen()) return;
     S.studio = Hs.openStudio({
         style: S.style, tab,
         char: { lk: savedLk(), me: Hl.earnedOf(S.me) },
@@ -303,7 +354,7 @@ function gotTokens(tk) {
     if (S.store) S.store.redraw();
 }
 function openStore(tab) {
-    if (S.store || S.studio || !S.tk) return;
+    if (S.store || S.studio || !S.tk || !extrasOpen()) return;
     const send = async (data) => {
         if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=7"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
         const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
@@ -334,7 +385,7 @@ function showHeroLook() {
 }
 /** Tap the character to change it: opens Make it yours on the Character tab. */
 function heroBtn() {
-    const b = btn("hb-charbtn", null, () => { if (S.studio) return; openStudio("char"); });
+    const b = btn("hb-charbtn", null, () => { if (S.studio) return; if (!extrasOpen()) { nudgeHours(); return; } openStudio("char"); });
     b.setAttribute("aria-label", "Change my character"); b.title = "Change my character";
     const tag = el("span", "hb-dress"); tag.append(svg("shirt"));
     b.append(heroChar(), tag);
@@ -429,7 +480,7 @@ function itemCard(it) {
     if (s.bar != null) { const bar = el("span", "hb-bar"), fill = el("i"); fill.style.width = Math.round(s.bar * 100) + "%"; bar.append(fill); row.append(bar); }
     c.append(row);
     if (H.needsBoardCode(it)) { const n = el("p", "hb-note"); n.append(svg("board"), el("span", null, "You'll type the code from the board to start.")); c.append(n); }
-    const go = btn("pbtn " + (s.tone === "done" && !s.fix ? "ghost" : "go") + " hb-open", s.btn, () => openIt(s.fix ? { code: it.fx } : it));   // Dec 17: Start corrections opens the corrections
+    const go = btn("pbtn " + (s.tone === "done" && !s.fix ? "ghost" : "go") + " hb-open", s.btn, () => openIt(s.fix ? { code: it.fx } : it, go));   // Dec 17: Start corrections opens the corrections; go shows "Sample only" in the preview
     c.append(go);
     return c;
 }
@@ -438,8 +489,8 @@ function openStep(st) {
     if (st && st.c) return openIt({ code: st.c });
     if (DEMO) { const b = document.querySelector(".hp-go"); if (b) { b.textContent = "Sample only"; b.disabled = true; } }
 }
-function openIt(it) {
-    if (DEMO) return;   // sample page: nothing to open
+function openIt(it, b) {
+    if (DEMO) { if (b) { b.textContent = "Sample only"; b.disabled = true; } return; }   // sample page: nothing to open
     // do.html's one-tap start (Dec 11): it remembers the last name picked on this Chromebook
     try { localStorage.setItem("anchorboard-do-me", JSON.stringify({ per: S.per, nm: S.nm.slice(0, 24) })); } catch (e) { /* ok: they pick their name there */ }
     location.href = "do.html?c=" + encodeURIComponent(it.code);
@@ -456,11 +507,13 @@ async function loadWork(shown) {
     if (shown) { const b = document.querySelector(".hb-sync"); if (b) b.classList.add("spin"); }
     try {
         const r = await call({ op: "work", s: sv.s });
-        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "" });
+        Object.assign(S, { step: "home", nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "", hrs: r.hrs || null });
+        hoursTimer();
+        if (!extrasOpen()) { if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); }   // the window just closed
         setStyle(r.style);
         if (r.tk) gotTokens(r.tk);
         setTimeout(() => celebrate("While you were away"), 400);
-        if (S.arcade && !S.arcade.inGame() && S.view !== "arcade") S.arcade.retry();   // rounds kept from a page that closed before they were sent
+        if (S.arcade && !S.arcade.inGame() && S.view !== "arcade" && extrasOpen()) S.arcade.retry();   // rounds kept from a page that closed before they were sent
     } catch (e) {
         if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
@@ -482,7 +535,14 @@ async function start() {
         const q = new URLSearchParams(location.search), { demoHub, demoBefore } = await import("./hubDemo.js?v=7");
         Object.assign(S, demoHub(), { step: "home", at: Date.now() }); if (q.has("off")) S.path = null;   // ?demo&off: a teacher who isn't sending steps
         if (q.has("arcoff")) S.arc = false;   // ?demo&arcoff: a teacher who turned the Arcade off for this period
+        // Dec 17: ?demo&closed (after school hours) and ?demo&noschool (a day off) show the extras locked
+        if (q.has("closed")) S.hrs = { on: true, open: false, why: "after", s: "08:00", e: "15:30", until: 0 };
+        if (q.has("noschool")) S.hrs = { on: true, open: false, why: "off", s: "08:00", e: "15:30", until: 0 };
         if (q.get("view")) S.view = q.get("view");
+        if (PREVIEW) {   // one strip at the top; the rest is the student's page as it is
+            const pv = el("div", "hb-pv"); pv.setAttribute("role", "note"); pv.append(svg("eye"), el("b", null, "Teacher preview: nothing saves."), el("span", null, "A made-up student, so you can open everything."));
+            document.body.prepend(pv);
+        }
         // ?demo&away: shows the "While you were away" card, as if the student last looked before their latest lock
         try { localStorage.setItem(seenKey(), JSON.stringify(q.has("away") ? Cel.snap(demoBefore()) : Cel.snap(S.me))); } catch (e) { /* ok */ }
         draw(); if (q.has("away")) setTimeout(() => celebrate("While you were away"), 400);

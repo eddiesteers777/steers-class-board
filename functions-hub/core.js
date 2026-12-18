@@ -793,3 +793,74 @@ export function tgJoin(doc, nm, t) {
     if (!(s.st === "lobby" || s.st === "count") || !okName(nm) || s.nms.includes(nm) || s.nms.length >= TG.max) return null;
     return Object.assign({}, doc, { in: s.nms.concat([nm]) });
 }
+
+/* ---------- Dec 17: hub hours (Eddie: "a lock on all those features other than completing assignments ... at specific
+   times of the day"; "the same across the board ... during the school day ... aligns with my planning calendar. So if
+   they're out of school that day, we would lock all those features. I wouldn't want them not to appear").
+   One window for every period, set on Students > Codes, kept on hubTeach/{uid}.hrs:
+     { on, s: "08:00", e: "15:30", tz: "America/Chicago", yr: { first, last, off: [[a, b], ...] }, at }
+   yr is the school year the teacher's own pages use (js/schoolCal.js), sent by the Codes page; days off and teacher days
+   lock all day, and so do weekends, days outside the year and a day the week's plan marks as no school.
+   Outside the window the extras (Arcade, Store, Make it yours, a class game) show but are locked; assignments always work. */
+export const HOURS = { s: "08:00", e: "15:30", grace: 15 * 60e3, offMax: 80 };
+const okHm = (s) => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const okDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+export function okTz(tz) {
+    if (typeof tz !== "string" || !tz || tz.length > 40) return false;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (e) { return false; }
+}
+const hmMin = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+/** The teacher's year, cleaned: first and last student day and ranges with no students (most 80). null if unusable. */
+export function cleanYear(y) {
+    if (!y || typeof y !== "object" || !okDay(y.first) || !okDay(y.last) || y.first > y.last) return null;
+    const off = (Array.isArray(y.off) ? y.off : []).filter((r) => Array.isArray(r) && okDay(r[0]) && okDay(r[1]) && r[0] <= r[1])
+        .slice(0, HOURS.offMax).map((r) => [r[0], r[1]]);
+    return { first: y.first, last: y.last, off };
+}
+/** hubTeach.hrs cleaned, or a default that is off. Start must come before end. */
+export function cleanHours(h) {
+    const o = h && typeof h === "object" ? h : {};
+    const s = okHm(o.s) ? o.s : HOURS.s, e = okHm(o.e) ? o.e : HOURS.e;
+    const ok = hmMin(s) < hmMin(e);
+    return { on: o.on === true && ok && okTz(o.tz), s: ok ? s : HOURS.s, e: ok ? e : HOURS.e, tz: okTz(o.tz) ? o.tz : "", yr: cleanYear(o.yr) };
+}
+/** What the teacher's page shows and saves (no year list back: it has its own). */
+export const hoursSlim = (h) => { const c = cleanHours(h); return { on: c.on, s: c.s, e: c.e, tz: c.tz, yr: !!c.yr }; };
+/** The date, weekday (0 Sun) and minute of the day at t in the time zone. */
+export function zoned(t, tz) {
+    const f = new Intl.DateTimeFormat("en-US", { timeZone: tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" });
+    const p = {}; f.formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; });
+    const day = p.year + "-" + p.month + "-" + p.day, min = (+p.hour % 24) * 60 + +p.minute;
+    return { day, min, wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
+}
+/** Why there's no school that day ("weekend", "off", "plan"), or "" for a school day. plan: that week's saved plan. */
+export function noSchool(day, wd, yr, plan) {
+    if (wd === 0 || wd === 6) return "weekend";
+    if (yr && (day < yr.first || day > yr.last || yr.off.some((r) => day >= r[0] && day <= r[1]))) return "off";
+    if (plan && Array.isArray(plan.days)) { const d = plan.days.find((x) => x && x.date === day); if (d && d.school === false) return "plan"; }
+    return "";
+}
+/**
+ * Are the hub's extras open at t? -> { on, open, why, s, e, until }
+ *   on false: the teacher hasn't turned hours on (everything open, as before).
+ *   why: "" open | "before" | "after" | "weekend" | "off" | "plan" (no school that day).
+ *   until: when this changes today (ms), or 0 when it stays as it is for the rest of the day.
+ *   grace (ms): a game finished just after closing can still save (op arcade only).
+ */
+export function hoursNow(hrs, t, plan, grace = 0) {
+    const h = cleanHours(hrs);
+    if (!h.on) return { on: false, open: true, why: "", s: h.s, e: h.e, until: 0 };
+    const z = zoned(t, h.tz), base = { on: true, s: h.s, e: h.e };
+    const ns = noSchool(z.day, z.wd, h.yr, plan);
+    if (ns) return Object.assign(base, { open: false, why: ns, until: 0 });
+    const s = hmMin(h.s), e = hmMin(h.e), at = (m) => t + (m - z.min) * 60e3 - (t % 60e3);
+    if (z.min < s) return Object.assign(base, { open: false, why: "before", until: at(s) });
+    if (z.min >= e) return Object.assign(base, { open: grace > 0 && t < at(e) + grace, why: "after", until: 0 });
+    return Object.assign(base, { open: true, why: "", until: at(e) });
+}
+/** The day at t in the hours' time zone (for reading that week's plan). */
+export const hoursDay = (hrs, t) => zoned(t, cleanHours(hrs).tz).day;
+/** "8:00 AM" from "08:00". */
+export const hmWords = (hm) => { const m = hmMin(okHm(hm) ? hm : "00:00"), h = Math.floor(m / 60), h12 = h % 12 || 12; return h12 + ":" + String(m % 60).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+/** The server's one line when a locked extra is asked for anyway (the page shows its own words first). */
+export const closedWords = (h) => (h.why === "before" || h.why === "after" ? "This opens during school hours, " + hmWords(h.s) + " to " + hmWords(h.e) + ". Your assignments are always open." : "No school today, so this is closed. Your assignments are always open.");

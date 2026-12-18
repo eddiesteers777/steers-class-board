@@ -769,5 +769,83 @@ ok("class game through the server: the check reads by the link with no session a
     r = await hub({ op: "wear", s: sA, kind: "hn", id: null }); assert.equal(r.tk.on.hn, undefined);
 }
 ok("more pets and Store-only extras: every pet and extra is drawn; extras cost more than any pet and need a level, the crown the highest; the server checks the level from locks cracked before the price; a head and a hand extra are separate slots");
+/* ---------- Dec 17: hub hours. Outside the teacher's window, and all day with no school, the extras are closed ---------- */
+{
+    const yr = { first: "2026-08-06", last: "2027-05-21", off: [["2026-12-21", "2027-01-04"]] };
+    const hrs = { on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr };
+    const at = (s) => Date.parse(s);
+    assert.equal(K.hoursNow(null, at("2027-01-13T02:00:00Z")).open, true);                       // never turned on: open, as before
+    assert.equal(K.hoursNow(Object.assign({}, hrs, { on: false }), at("2027-01-13T02:00:00Z")).open, true);
+    let h = K.hoursNow(hrs, at("2027-01-13T13:14:00Z"));                                         // Wed 7:14 AM Chicago
+    assert.deepEqual([h.open, h.why, h.until], [false, "before", at("2027-01-13T14:00:00Z")]);
+    h = K.hoursNow(hrs, at("2027-01-13T14:05:00Z")); assert.deepEqual([h.open, h.until], [true, at("2027-01-13T21:30:00Z")]);
+    assert.deepEqual([K.hoursNow(hrs, at("2027-01-13T21:29:00Z")).open, K.hoursNow(hrs, at("2027-01-13T21:30:00Z")).why], [true, "after"]);
+    assert.equal(K.hoursNow(hrs, at("2027-01-13T21:35:00Z"), null, K.HOURS.grace).open, true);   // a game finished just after closing still saves
+    assert.equal(K.hoursNow(hrs, at("2027-01-16T16:00:00Z")).why, "weekend");
+    assert.equal(K.hoursNow(hrs, at("2026-12-22T16:00:00Z")).why, "off");                         // winter break on the school year
+    assert.equal(K.hoursNow(hrs, at("2027-06-02T16:00:00Z")).why, "off");                         // after the last day
+    assert.equal(K.hoursNow(hrs, at("2027-01-13T16:00:00Z"), { days: [{ date: "2027-01-13", school: false }] }).why, "plan");   // marked no school on the week plan
+    assert.equal(K.hoursNow(Object.assign({}, hrs, { yr: null }), at("2026-12-22T16:00:00Z")).open, true);   // no school year sent: only weekends and the week plan
+    assert.equal(K.hoursNow(hrs, at("2027-01-14T03:00:00Z")).why, "after");                        // 9 PM Wednesday in Chicago is still Wednesday there
+    assert.equal(K.cleanHours({ on: true, s: "15:30", e: "08:00", tz: "America/Chicago" }).on, false);
+    assert.equal(K.cleanHours({ on: true, s: "08:00", e: "15:30", tz: "Mars/Base" }).on, false);
+    assert.match(K.closedWords({ why: "after", s: "08:00", e: "15:30" }), /8:00 AM to 3:30 PM/); assert.match(K.closedWords({ why: "off" }), /No school today/);
+    ok("hours: before, during and after the window in the teacher's time zone; weekends, days off on the school year and no-school days on the week plan; 15 minutes' grace for a game's save");
+
+    // the teacher's switch: theirs only, a start before the end, a real time zone
+    const set = (o) => Object.assign({ op: "tHours", on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr }, o);
+    await fails(hub(set(), null), "permission-denied");
+    await fails(hub(set({ on: "yes" }), teacher), "invalid-argument");
+    await fails(hub(set({ s: "15:30", e: "08:00" }), teacher), "invalid-argument");
+    await fails(hub(set({ s: "8am" }), teacher), "invalid-argument");
+    await fails(hub(set({ tz: "Mars/Base" }), teacher), "invalid-argument");
+    let r = await hub(set({ yr: { first: "2026-08-06", last: "2027-05-21", off: [["2026-12-21", "2027-01-04"], ["bad"], "x"] } }), teacher);
+    assert.deepEqual(r.hrs, { on: true, s: "08:00", e: "15:30", tz: "America/Chicago", yr: true });
+    assert.deepEqual(store.docs.get("hubTeach/" + UID).hrs.yr.off, [["2026-12-21", "2027-01-04"]]);
+    assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).hrs, r.hrs);
+
+    // a school day before the window: assignments work, every extra is refused, nothing is written
+    const base = new Date(clock + 864e5); while (base.getUTCDay() !== 3) base.setTime(base.getTime() + 864e5);
+    const wed = base.toISOString().slice(0, 10), ct = (hm) => Date.parse(wed + "T" + hm + ":00-06:00");
+    assert.ok(wed > yr.first && wed < yr.last && wed < "2027-03-14", wed);   // standard time, in the school year
+    clock = ct("07:10");
+    const sH = (await hub({ op: "enter", k: L1st, nm: "Ava R.", code: "2580", again: "2580" })).s;
+    let w = await hub({ op: "work", s: sH });
+    assert.deepEqual([w.hrs.on, w.hrs.open, w.hrs.why, w.hrs.until], [true, false, "before", ct("08:00")]);
+    assert.ok(Array.isArray(w.items));
+    const prof0 = JSON.stringify(store.docs.get(profPath)), kids0 = JSON.stringify([...store.docs.entries()].filter(([k]) => k.startsWith("hubKids/")));
+    await fails(hub({ op: "style", s: sH, style: look }), "failed-precondition", /school hours, 8:00 AM to 3:30 PM/);
+    await fails(hub({ op: "look", s: sH, lk: "x" }), "failed-precondition");
+    await fails(hub({ op: "buy", s: sH, id: "ti-ninja" }), "failed-precondition");
+    await fails(hub({ op: "wear", s: sH, id: "ti-ninja" }), "failed-precondition");
+    await fails(hub({ op: "arcade", s: sH, id: "batchhr1", runs: [run("golf", 9, 7, 5, 6)] }), "failed-precondition");
+    assert.deepEqual(await hub({ op: "board", s: sH, date: wed }), { off: true, closed: true });
+    assert.equal((await hub({ op: "join", s: sH })).closed, true);
+    assert.equal(JSON.stringify(store.docs.get(profPath)), prof0, "nothing saved to the profile");
+    assert.equal(JSON.stringify([...store.docs.entries()].filter(([k]) => k.startsWith("hubKids/"))), kids0, "no tokens or looks saved");
+
+    // in the window: open; just after it the Arcade save still counts for 15 minutes, the Store does not
+    clock = ct("09:00"); w = await hub({ op: "work", s: sH }); assert.deepEqual([w.hrs.open, w.hrs.until], [true, ct("15:30")]);
+    assert.ok((await hub({ op: "style", s: sH, style: look })).style);
+    clock = ct("15:40");
+    assert.ok((await hub({ op: "arcade", s: sH, id: "batchhr2", runs: [run("golf", 9, 7, 5, 6)] })).ok);
+    await fails(hub({ op: "style", s: sH, style: look }), "failed-precondition");
+    clock = ct("15:50"); await fails(hub({ op: "arcade", s: sH, id: "batchhr3", runs: [run("golf", 9, 7, 5, 6)] }), "failed-precondition");
+
+    // the next day marked no school on the week plan: closed all day
+    const thu = new Date(Date.parse(wed + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
+    const pm = K.mondayOfDay(wed), pd = [0, 1, 2, 3, 4].map((i) => new Date(Date.parse(pm + "T00:00:00Z") + i * 864e5).toISOString().slice(0, 10));
+    store.docs.set("teacher/" + UID + "/plans/wk-hrs", { id: "wk-hrs", monday: pm, days: pd.map((date) => ({ date, school: date !== thu })), classes: {}, at: 9 });
+    clock = Date.parse(thu + "T10:00:00-06:00");
+    w = await hub({ op: "work", s: sH }); assert.deepEqual([w.hrs.open, w.hrs.why], [false, "plan"]);
+    await fails(hub({ op: "buy", s: sH, id: "ti-ninja" }), "failed-precondition", /No school today/);
+    store.docs.delete("teacher/" + UID + "/plans/wk-hrs");
+
+    // off again: everything open at any hour
+    r = await hub(set({ on: false }), teacher); assert.equal(r.hrs.on, false);
+    clock = Date.parse(thu + "T22:00:00-06:00"); w = await hub({ op: "work", s: sH }); assert.equal(w.hrs.open, true);
+    assert.ok((await hub({ op: "style", s: sH, style: look })).style);
+}
+ok("hours through the server: the teacher's switch (theirs only, checked), work says when it opens and closes, outside the window style, look, buy, wear, the Arcade save, the boards and Join are refused with nothing written; the Arcade gets 15 minutes' grace; a no-school day on the week plan locks all day; off opens everything");
 
 console.log("1.." + n);

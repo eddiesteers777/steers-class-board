@@ -5,6 +5,8 @@
      peek.html?a=CODE          the assignment's student page as a practice run (do.html?peek=1): nothing is saved
      peek.html?g=CODE&u=ID     one student's Vault Raid screen, live, read only (play.html?watch=ID)
      peek.html?n=CODE&u=ID     one student's Live notes screen, live, read only (follow.html?watch=ID)
+     peek.html?h=1             the Student hub as a made-up student (hub.html?demo&preview, Dec 17): everything opens, nothing
+                               is saved; "Hours" shows it open, after school, or on a day with no school
 ========================================== */
 import { KIDS_KEY } from "./peekOpen.js?v=1";
 
@@ -12,8 +14,9 @@ const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const SIZES = { cb: [1366, 768], ph: [390, 844] };   // a common Chromebook screen; a common phone
 const code6 = (v) => (/^[0-9]{6}$/.test(v || "") ? v : "");
-const kind = code6(qs.get("a")) ? "a" : code6(qs.get("g")) ? "g" : code6(qs.get("n")) ? "n" : "";
-const code = kind ? qs.get(kind) : "";
+const kind = qs.get("h") === "1" ? "h" : code6(qs.get("a")) ? "a" : code6(qs.get("g")) ? "g" : code6(qs.get("n")) ? "n" : "";
+const code = kind && kind !== "h" ? qs.get(kind) : "";
+let hrs = "";   // the hub preview: "" open, "closed" after school, "noschool" a day off
 let who = /^[A-Za-z0-9_-]{6,128}$/.test(qs.get("u") || "") ? qs.get("u") : "";
 let size = "cb"; try { size = localStorage.getItem("anchorboard-peek-size") === "ph" ? "ph" : "cb"; } catch (e) { /* ok */ }
 
@@ -28,12 +31,14 @@ try {
 const nameOf = (id) => (kids.find((x) => x.id === id) || {}).nm || "";
 
 function src() {
+    if (kind === "h") return "hub.html?demo&preview" + (hrs ? "&" + hrs : "");
     if (kind === "a") return "do.html?c=" + code + "&peek=1";
     if (kind === "g") return "play.html?code=" + code + "&watch=" + encodeURIComponent(who);
     if (kind === "n") return "follow.html?code=" + code + "&watch=" + encodeURIComponent(who);
     return "";
 }
 function words() {
+    if (kind === "h") return ["Student hub · teacher preview", "A made-up student, so you can open everything: the Arcade, the Store, Make it yours. <b>Nothing is saved</b> and the school-hours lock is skipped. Pick Hours to see what students see when it's locked."];
     const what = kind === "a" ? "Assignment " + code : kind === "g" ? "Vault Raid " + code : "Live notes " + code;
     if (kind === "a") return [what + " · practice run", "It opens as you, with no code or name to pick, so you can click through every question. <b>Nothing is saved</b>: no entry, no work, no score, and you won't show up on the Students list or the heat map."];
     const nm = nameOf(who);
@@ -41,7 +46,7 @@ function words() {
 }
 function load() {
     const f = $("pkFrame"), s = src();
-    if (!s || (kind !== "a" && !who)) { $("pkWhat").textContent = "Nothing to show"; $("pkNote").textContent = "Open Student view from an assignment, or from a student in Vault Raid or Live notes on the Remote."; f.removeAttribute("src"); return; }
+    if (!s || (kind !== "a" && kind !== "h" && !who)) { $("pkWhat").textContent = "Nothing to show"; $("pkNote").textContent = "Open Student view from an assignment, or from a student in Vault Raid or Live notes on the Remote."; f.removeAttribute("src"); return; }
     f.src = s; $("pkFull").href = s;
     const [a, b] = words(); $("pkWhat").textContent = a; $("pkNote").innerHTML = b;
     document.title = "Student view · " + a + " | Anchor Board";
@@ -62,7 +67,11 @@ if (kind !== "a" && kids.length) {
     sel.value = who || kids[0].id; who = sel.value;
     sel.addEventListener("change", () => { who = sel.value; try { history.replaceState(null, "", "peek.html?" + kind + "=" + code + "&u=" + encodeURIComponent(who)); } catch (e) { /* ok */ } load(); });
 }
-if (kind === "a") $("pkReload").textContent = "Start over";
+if (kind === "h") {
+    $("pkHrsBox").hidden = false;
+    $("pkHrs").addEventListener("change", (e) => { hrs = /^(closed|noschool)$/.test(e.target.value) ? e.target.value : ""; load(); });
+}
+if (kind === "a" || kind === "h") $("pkReload").textContent = "Start over";
 else { $("pkReload").textContent = "Refresh"; $("pkReload").title = "Load their screen again"; }
 addEventListener("resize", fit);
 fit(); load();
