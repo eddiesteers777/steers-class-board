@@ -83,6 +83,36 @@ export function lockWords(lock, now) {
     return "Too many wrong tries. Try again in " + (m >= 60 ? Math.round(m / 60) + (Math.round(m / 60) === 1 ? " hour" : " hours") : m + (m === 1 ? " minute" : " minutes")) + ".";
 }
 
+/* ---------- Dec 18: teacher sign-in (Eddie: "a way for me as the teacher to join any game ... a sign in for each class at
+   the bottom that say teachers sign in and I create a pin"). The teacher sets one PIN and the name students see on
+   Students > Codes (op tPin). It lives only on the server, hashed: hubTeach/{uid}.tp = { h, s, nm, gen, fails, failAt,
+   lock, setAt }. "Teacher sign-in" on any class page (op tEnter) and a Vault Raid or Live Arena join checked by the
+   teacher's own Remote (op tCheck) use the same PIN and the same wrong-try locks as a student's code. A teacher session
+   plays only: nothing it does counts toward leaderboards, XP, tokens or the class boss, and school hours never lock it. */
+export const okPin = (s) => typeof s === "string" && /^\d{4,8}$/.test(s);
+/** All one digit, or a straight run up or down (1234, 876543). */
+export function weakPin(s) {
+    if (!okPin(s)) return true;
+    const d = s.split("").map(Number);
+    if (d.every((x) => x === d[0])) return true;
+    return d.every((x, i) => i === 0 || x === d[i - 1] + 1) || d.every((x, i) => i === 0 || x === d[i - 1] - 1);
+}
+/** The name students see for the teacher in games ("Mr. Rivera", "Ms. K"): letters, spaces, periods, apostrophes and
+    hyphens, 2 to 20 characters. "" when it isn't one. */
+export function cleanTName(s) {
+    const t = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+    return t.length >= 2 && t.length <= 20 && /^[\p{L}][\p{L} .'-]*$/u.test(t) ? t : "";
+}
+/** What the Codes page sees: is a PIN set, the name, and a lock (ms, -1 = until the PIN is set again). */
+export function tpSlim(tp, now) {
+    const on = !!(tp && typeof tp.h === "string" && tp.h);
+    return { on, nm: on ? cleanTName(tp.nm) : "", lock: on && lockedNow(tp, now) ? tp.lock : 0, fails: on ? failsNow(tp, now) : 0 };
+}
+/** The teacher's session's kid-shaped id (its room is hubRooms/{this}). A student's never has "~" (kidKey). */
+export const teachDocId = (uid, per) => uid + "_" + perKey(per) + "_~teacher";
+/** Teacher words for a locked PIN. */
+export const tpLockWords = (lock, now) => (lock === -1 ? "Too many wrong tries. Set your PIN again on Students > Codes to unlock it." : lockWords(lock, now).replace(/^Too many/, "Too many wrong PIN"));
+
 /* ---------- one student's work ---------- */
 export const TYPE_WORD = { practice: "Practice", quiz: "Quiz", test: "Test", fix: "Test corrections" };
 const isTest = (t) => t === "quiz" || t === "test";
@@ -783,15 +813,16 @@ export function tgState(doc, t) {
     const d = doc && typeof doc === "object" ? doc : {}, o = +d.o || 0, at = +d.at || 0;
     const set = BLITZ_SETS.includes(d.set) ? d.set : "";
     const nms = Array.isArray(d.in) ? d.in.filter((x) => typeof x === "string").slice(0, TG.max) : [];
-    if (!o || !set || t < o - 60e3 || t > o + TG.life + (at ? TG.run + TG.tail : 0)) return { st: "none", set: "", at: 0, o: 0, nms: [] };
+    if (!o || !set || t < o - 60e3 || t > o + TG.life + (at ? TG.run + TG.tail : 0)) return { st: "none", set: "", at: 0, o: 0, nms: [], tch: "" };
     const st = !at ? "lobby" : t < at ? "count" : t < at + TG.run ? "run" : t < at + TG.run + TG.tail ? "done" : "none";
-    return st === "none" ? { st, set: "", at: 0, o: 0, nms: [] } : { st, set, at, o, nms };
+    const tch = okName(d.tch) && nms.includes(d.tch) ? d.tch : "";   // Dec 18: the teacher's name, when the teacher joined
+    return st === "none" ? { st, set: "", at: 0, o: 0, nms: [], tch: "" } : { st, set, at, o, nms, tch };
 }
 /** A student joins: their name is added while the lobby is open or counting down. -> the new doc, or null (no change). */
-export function tgJoin(doc, nm, t) {
+export function tgJoin(doc, nm, t, teach) {
     const s = tgState(doc, t);
     if (!(s.st === "lobby" || s.st === "count") || !okName(nm) || s.nms.includes(nm) || s.nms.length >= TG.max) return null;
-    return Object.assign({}, doc, { in: s.nms.concat([nm]) });
+    return Object.assign({}, doc, { in: s.nms.concat([nm]) }, teach ? { tch: nm } : {});   // teach: the teacher's session (Dec 18)
 }
 
 /* ---------- Dec 18: kid rooms (Eddie: "Is there a way for kids to start a live game their self and play with other
@@ -804,7 +835,7 @@ export function tgJoin(doc, nm, t) {
    A room in the lobby closes itself after 10 minutes. ---------- */
 export const ROOM = { life: 10 * 60e3, run: 60e3, tail: 45e3, lead: 8e3, caps: [2, 6], scoreMax: 200 };
 export const okCap = (n) => ROOM.caps.includes(n);
-const NO_ROOM = { st: "none", set: "", at: 0, o: 0, cap: 0, host: "", code: "", nms: [], sc: {} };
+const NO_ROOM = { st: "none", set: "", at: 0, o: 0, cap: 0, host: "", code: "", nms: [], sc: {}, tch: "" };
 /** Where a room stands at time t: none | lobby | count | run | done. */
 export function roomState(doc, t) {
     const d = doc && typeof doc === "object" ? doc : {}, o = +d.o || 0, at = +d.at || 0, cap = okCap(d.cap) ? d.cap : 0;
@@ -815,21 +846,22 @@ export function roomState(doc, t) {
     const nms = (Array.isArray(d.in) ? d.in : []).filter(okName).slice(0, cap), sc = {};
     const raw = d.sc && typeof d.sc === "object" ? d.sc : {};
     nms.forEach((n) => { const v = Math.floor(+raw[n]); if (Object.prototype.hasOwnProperty.call(raw, n) && isFinite(v) && v >= 0) sc[n] = Math.min(ROOM.scoreMax, v); });
-    return { st, set, at, o, cap, host, code, nms, sc };
+    const tch = okName(d.tch) && nms.includes(d.tch) ? d.tch : "";   // Dec 18: the teacher's name, when the teacher is in
+    return { st, set, at, o, cap, host, code, nms, sc, tch };
 }
 /** A new room. -> the document to write */
-export function roomNew(uid, per, host, code, cap, set, t) {
-    return { uid, per, code, host, cap, set, o: t, at: 0, in: [host], sc: {} };
+export function roomNew(uid, per, host, code, cap, set, t, teach) {
+    return Object.assign({ uid, per, code, host, cap, set, o: t, at: 0, in: [host], sc: {} }, teach ? { tch: host } : {});
 }
 /** A classmate joins while the room waits in the lobby. -> { doc } (null = no change) or { why }. */
-export function roomJoin(doc, nm, t) {
+export function roomJoin(doc, nm, t, teach) {
     const s = roomState(doc, t);
     if (s.st === "none") return { why: "gone" };
     if (s.nms.includes(nm)) return { doc: null };
     if (s.st !== "lobby") return { why: "started" };
     if (!okName(nm)) return { why: "gone" };
     if (s.nms.length >= s.cap) return { why: "full" };
-    return { doc: Object.assign({}, doc, { in: s.nms.concat([nm]) }) };
+    return { doc: Object.assign({}, doc, { in: s.nms.concat([nm]) }, teach ? { tch: nm } : {}) };
 }
 /** Someone leaves the lobby: a player's name comes off; the host leaving closes the room. -> { doc } | { close } | {} */
 export function roomLeave(doc, nm, t) {
@@ -853,7 +885,7 @@ export function roomScore(doc, nm, right, t) {
 }
 /** What a player's page sees: names in the room and, once the run ends, the right answers. */
 export function roomView(s, nm, t) {
-    return { st: s.st, set: s.set, at: s.at, cap: s.cap, code: s.code, host: s.host, nms: s.nms, sc: s.st === "done" || s.st === "run" ? s.sc : {}, in: s.nms.includes(nm), me: s.host === nm, now: t };
+    return { st: s.st, set: s.set, at: s.at, cap: s.cap, code: s.code, host: s.host, nms: s.nms, sc: s.st === "done" || s.st === "run" ? s.sc : {}, in: s.nms.includes(nm), me: s.host === nm, tch: s.tch || "", now: t };
 }
 
 /* ---------- Dec 17: hub hours (Eddie: "a lock on all those features other than completing assignments ... at specific

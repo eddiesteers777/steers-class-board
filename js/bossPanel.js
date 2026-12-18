@@ -326,7 +326,7 @@ function tgDraw(setting) {
     if (!fast && P.tgTimer) { clearInterval(P.tgTimer); P.tgTimer = 0; }
     if (!show) { P.tgSig = ""; return false; }
     const runLeft = g.st === "run" ? Math.max(0, Math.ceil((g.at + TG.run - t) / 1000)) : 0;
-    const sig = [g.st, g.set, g.nms.length, runLeft, P.tgPick, P.tgBusy, edit, g.st === "count" ? left : ""].join("|");
+    const sig = [g.st, g.set, g.nms.length, g.tch, runLeft, P.tgPick, P.tgBusy, edit, g.st === "count" ? left : ""].join("|");
     if (sig === P.tgSig) return true;
     P.tgSig = sig; box.innerHTML = "";
     const hd = (txt) => box.appendChild(mk("p", "bp-tghd", txt));
@@ -335,7 +335,7 @@ function tgDraw(setting) {
     const names = () => {
         const w = box.appendChild(mk("div", "bp-tgnames")), list = g.nms.slice(-14);
         if (!g.nms.length) { w.appendChild(mk("span", "bp-tgwait", "Waiting for the first student…")); return; }
-        list.forEach((nm, i) => w.appendChild(mk("span", "bp-tgnm" + (i === list.length - 1 && g.st === "lobby" ? " bp-tgnew" : ""), nm)));
+        list.forEach((nm, i) => { const c = w.appendChild(mk("span", "bp-tgnm" + (i === list.length - 1 && g.st === "lobby" ? " bp-tgnew" : "") + (nm === g.tch ? " bp-tgtch" : ""), nm)); if (nm === g.tch) c.appendChild(mk("b", "bp-tgtag", "Teacher")); });   // Dec 18: the teacher plays too
         if (g.nms.length > list.length) w.appendChild(mk("span", "bp-tgmore", "+" + (g.nms.length - list.length) + " more"));
     };
     if (g.st === "none") {   // the teacher picks a set
@@ -450,6 +450,7 @@ const CSS = `
 .bp-btn:disabled{opacity:.55;cursor:default}
 .bp-tgnames{display:flex;flex-wrap:wrap;gap:.25em;justify-content:center;max-height:3.4em;overflow:hidden}
 .bp-tgnm,.bp-tgmore,.bp-tgwait{font-size:.58em;padding:.15em .55em;border-radius:1em;background:rgba(255,255,255,.12);font-weight:700}
+.bp-tgtch{background:rgba(242,179,61,.22);box-shadow:inset 0 0 0 1px rgba(242,179,61,.6)}.bp-tgtag{margin-left:.4em;font-size:.72em;text-transform:uppercase;letter-spacing:.06em;color:var(--amber,#F2B33D)}
 .bp-tgwait{background:none;opacity:.8;font-weight:600}
 .bp-tgnew{animation:bpPop .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes bpPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}

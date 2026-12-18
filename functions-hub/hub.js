@@ -43,6 +43,10 @@
        buy   {s, id}               -> { ok, tk } or { bad, tk }   a Store look (core.js tkBuy; an extra also needs its level); wear {s, kind, id|null} the same
        work also returns tk: { n, e, own, on, h, got }   their tokens (hubKids/{kid}.tk), got: what just came in (core.js tkClaim)
        out   {s}                   -> { ok: 1 }
+       tEnter {k, pin}             -> { s, nm, per, cls, uid, t: 1 } or { none } / { bad, left } / { locked, until, msg }   Dec 18: "Teacher sign-in"
+                                     at the bottom of a class page. The session (hubSess .t = 1) plays games only: work is empty,
+                                     arcade saves nothing (no XP, boss hits or tokens), looks and the Store are refused, and the
+                                     Arcade switch and school hours never lock it. Its name in a class game or room is marked tch.
      Assignments page (do.html, the student's guest sign-in; fixAhead.js):
        fix   {code}                -> { st, fx?, n?, done? }   her test corrections made with the test (and her released
                                      test result), written to her Chromebooks and her k copy if missing (Dec 17)
@@ -50,6 +54,8 @@
                                      Chromebook's notes doc (f/{guest}.cy) as the teacher's page does (carryAhead.js, Dec 17)
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
+       tPin {pin, nm} | {pin: null} | {unlock: true}   the teacher's own PIN and game name (Dec 18); tCheck {pin} -> { ok, nm } | { bad, left } | { locked, until } | { none }
+         (the teacher's Remote checks a Vault Raid or Live Arena "Teacher sign-in" with it)
        tGive {per, nms, n, why} gives tokens (Dec 17). tHours {on, s, e, tz, yr} sets hub hours for every period (Dec 17). tUnlock clears wrong tries and the lock and keeps the code and every signed-in Chromebook; tReset clears the code too.
 ========================================== */
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
@@ -112,6 +118,11 @@ export function makeHub(store, opts = {}) {
         if (!K.okSess(s)) no("unauthenticated", "Sign in again.");
         const id = "hubSess/" + sha(s), x = await store.get(id);
         if (!x || !(+x.exp > now())) { if (x) await store.del(id); no("unauthenticated", "Sign in again."); }
+        if (x.t === 1) {   // Dec 18: a teacher session lasts while the same PIN is set (a new PIN signs every one out)
+            const tc = await cached("hubTeach/" + x.uid, 20e3), tp = tc && tc.tp;
+            if (!tp || !tp.h || (tp.gen || 0) !== (x.gen || 0)) { await store.del(id); no("unauthenticated", "Your PIN changed. Sign in again."); }
+            return { id, x, k: { t: 1 } };
+        }
         const k = await store.get("hubKids/" + x.kid);
         if (!k || !k.h || (k.gen || 0) !== (x.gen || 0)) { await store.del(id); no("unauthenticated", "Your teacher reset your code. Sign in again."); }
         return { id, x, k };
@@ -195,7 +206,8 @@ export function makeHub(store, opts = {}) {
         roomCache.set(key, { at: t, r }); if (roomCache.size > 500) roomCache.clear();
         return r;
     }
-    async function roomOk(uid, per) {
+    async function roomOk(uid, per, x) {
+        if (x && x.t === 1) return;   // Dec 18: the teacher plays whenever they like
         if (!K.arcOn(await teachDocOf(uid), per)) no("failed-precondition", "Your teacher turned the Arcade off for your class.");
         await mustBeOpen(uid);
     }
@@ -243,6 +255,22 @@ export function makeHub(store, opts = {}) {
     let carryMod = null;
     const loadCarry = async () => { const s = await load(); return s.CY ? s : Object.assign({}, s, { CY: await (carryMod || (carryMod = import("./shared/carry.js").catch((e) => { carryMod = null; throw e; }))) }); };
     const carryOp = makeCarry(store, { now, load: loadCarry, no });
+    /* Dec 18: the teacher's PIN (hubTeach/{uid}.tp). One transaction: a right PIN clears the wrong tries, a wrong one
+       counts toward the same locks as a student's code. -> { ok, nm, gen } | { none } | { bad, left } | { locked, until, msg } */
+    async function pinTry(uid, pin) {
+        if (!K.okPin(pin)) return { bad: "pin", left: K.LOCK_AT };
+        const t = now();
+        const out = await store.tx("hubTeach/" + uid, (cur) => {
+            const tp = cur && cur.tp;
+            if (!tp || !tp.h) return { data: null, out: { none: 1 } };
+            if (K.lockedNow(tp, t)) return { data: null, out: { locked: 1, until: tp.lock, msg: K.tpLockWords(tp.lock, t) } };
+            if (codeMatches(pin, tp)) return { data: (+tp.fails || 0) ? Object.assign({}, cur, { tp: Object.assign({}, tp, { fails: 0, failAt: 0, lock: 0 }) }) : null, out: { ok: 1, nm: K.cleanTName(tp.nm) || "Teacher", gen: tp.gen || 0 } };
+            const fails = K.failsNow(tp, t) + 1, lock = K.lockAfter(fails, t);
+            return { data: Object.assign({}, cur, { tp: Object.assign({}, tp, { fails, failAt: t, lock }) }), out: lock ? { locked: 1, until: lock, msg: K.tpLockWords(lock, t) } : { bad: "wrong", left: K.LOCK_AT - (fails % K.LOCK_AT) } };
+        });
+        cache.delete("hubTeach/" + uid);
+        return out;
+    }
     const OPS = {
         /* ---------- the student's page ---------- */
         fix: (d, auth) => fixOp(d, auth),   // Dec 17: from do.html (a guest sign-in), not the hub page
@@ -278,8 +306,19 @@ export function makeHub(store, opts = {}) {
             if (!out.ok) return out;
             return { s: await newSession(l, d.nm, out.gen), nm: d.nm, per: l.per, cls: l.cls || "", uid: l.uid, made: !!out.made };
         },
+        async tEnter(d) {
+            const l = await linkOf(d.k);
+            const r = await pinTry(l.uid, d.pin);
+            if (!r.ok) return r;
+            if ((await namesOf(l.uid, l.per)).includes(r.nm)) no("failed-precondition", "A student in this class has the name " + r.nm + ". Change your game name on Students > Codes.");
+            const s = randomBytes(24).toString("base64url"), t = now();
+            await store.set("hubSess/" + sha(s), { uid: l.uid, per: l.per, cls: l.cls || "", nm: r.nm, kid: K.teachDocId(l.uid, l.per), gen: r.gen, t: 1, exp: t + SESSION_DAYS * 864e5, at: t });
+            return { s, nm: r.nm, per: l.per, cls: l.cls || "", uid: l.uid, t: 1 };
+        },
         async work(d) {
             const { x, k } = await sessionOf(d.s), t = now();
+            if (x.t === 1) return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items: [], me: null, style: null, path: null, arc: true, tk: null, t: 1,
+                hrs: { on: false, open: true, why: "", s: "", e: "", until: 0 } };
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
             const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
@@ -290,6 +329,7 @@ export function makeHub(store, opts = {}) {
         },
         async style(d) {
             const { x } = await sessionOf(d.s);
+            if (x.t === 1) no("failed-precondition", "Teacher sign-in is for playing games. Looks and the Store are for students.");
             await mustBeOpen(x.uid);
             const st = d.style === null ? null : K.cleanStyle(d.style);
             if (d.style !== null && !st) no("invalid-argument", "That look couldn't be saved. Try again.");
@@ -302,6 +342,7 @@ export function makeHub(store, opts = {}) {
            just the look, the same shape js/profileCore.js makes. The next Vault Raid they join starts in this look. */
         async look(d) {
             const { x } = await sessionOf(d.s);
+            if (x.t === 1) no("failed-precondition", "Teacher sign-in is for playing games. Looks and the Store are for students.");
             await mustBeOpen(x.uid);
             if (!K.okLook(d.lk)) no("invalid-argument", "That look couldn't be saved. Try again.");
             const path = "teacher/" + x.uid + "/profiles/" + K.perKey(x.per), key = K.kidKey(x.nm);
@@ -321,6 +362,7 @@ export function makeHub(store, opts = {}) {
            profiles document (kids[their key].xp and .ar only). core.js arcadeApply caps the XP per day. */
         async arcade(d) {
             const { x } = await sessionOf(d.s);
+            if (x.t === 1) return { ok: true, xp: 0, t: 1 };   // Dec 18: the teacher's rounds count for nothing (no XP, boss hits, tokens or boards)
             const runs = K.cleanRuns(d.runs), blitz = K.cleanBlitz(d.blitz);   // Dec 16: Fact Blitz runs come in the same save
             if (!runs.length && !blitz.length) no("invalid-argument", "Nothing to save.");
             if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { ok: true, xp: 0, off: true };   // the teacher turned the Arcade off for this period: the rounds count for nothing
@@ -371,19 +413,19 @@ export function makeHub(store, opts = {}) {
             const l = await cached("hubLinks/" + d.k, 60e3);
             if (!l || !K.okUid(l.uid) || !K.okPer(l.per)) return { st: "none", now: now() };
             const g = K.tgState(await cached("teacher/" + l.uid + "/settings/go-" + K.perKey(l.per), 2e3), now());
-            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: K.okName(d.nm) && g.nms.includes(d.nm), now: now() };
+            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: !!d.nm && typeof d.nm === "string" && g.nms.includes(d.nm), tch: g.tch || "", now: now() };
         },
         async join(d) {
-            const { x } = await sessionOf(d.s);
-            if (!K.arcOn(await teachDocOf(x.uid), x.per)) return { st: "none", off: true, now: now() };
-            if (!(await hoursOf(x.uid)).open) return { st: "none", closed: true, now: now() };
+            const { x } = await sessionOf(d.s), teach = x.t === 1;
+            if (!teach && !K.arcOn(await teachDocOf(x.uid), x.per)) return { st: "none", off: true, now: now() };
+            if (!teach && !(await hoursOf(x.uid)).open) return { st: "none", closed: true, now: now() };
             const path = "teacher/" + x.uid + "/settings/go-" + K.perKey(x.per);
             const g = await store.tx(path, (cur) => {
-                const nx = K.tgJoin(cur, x.nm, now());
+                const nx = K.tgJoin(cur, x.nm, now(), teach);
                 return { data: nx, out: K.tgState(nx || cur, now()) };
             });
             cache.delete(path);
-            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: g.nms.includes(x.nm), now: now() };
+            return { st: g.st, set: g.set, at: g.at, n: g.nms.length, in: g.nms.includes(x.nm), tch: g.tch || "", now: now() };
         },
         /* Dec 18 (Eddie: "Is there a way for kids to start a live game their self and play with other students in that
            class period? 1v1 or group"): a student's own room (core.js ROOM). rOpen makes it (1 write), rJoin adds a
@@ -393,7 +435,7 @@ export function makeHub(store, opts = {}) {
            Only the same period's students can find a code; the Arcade switch and school hours apply. */
         async rOpen(d) {
             const { x } = await sessionOf(d.s);
-            await roomOk(x.uid, x.per);
+            await roomOk(x.uid, x.per, x);
             if (!K.okCap(d.cap) || !K.BLITZ_SETS.includes(d.set)) no("invalid-argument", "Pick 1v1 or a group, and a Fact Blitz set.");
             const path = "hubRooms/" + x.kid, t = now(), mine = K.roomState(await store.get(path), t);
             if (mine.st === "count" || mine.st === "run") no("failed-precondition", "Finish the game you're in first.");
@@ -405,18 +447,18 @@ export function makeHub(store, opts = {}) {
             }
             if (!code) no("unavailable", "That didn't go through. Try again.");
             if (mine.code) roomCache.delete(x.uid + "|" + x.per + "|" + mine.code);
-            const doc = K.roomNew(x.uid, x.per, x.nm, code, d.cap, d.set, t);
+            const doc = K.roomNew(x.uid, x.per, x.nm, code, d.cap, d.set, t, x.t === 1);
             await store.set(path, doc);
             return K.roomView(K.roomState(doc, t), x.nm, t);
         },
         async rJoin(d) {
             const { x } = await sessionOf(d.s);
-            await roomOk(x.uid, x.per);
+            await roomOk(x.uid, x.per, x);
             if (!K.okCode(d.code)) return { bad: "Type the 4-digit code." };
             const r = await roomOf(x.uid, x.per, d.code, 0);
             if (!r) return { bad: "That code isn't open in your class right now." };
             const out = await store.tx("hubRooms/" + r.id, (cur) => {
-                const j = K.roomJoin(cur, x.nm, now());
+                const j = K.roomJoin(cur, x.nm, now(), x.t === 1);
                 return { data: j.doc || null, out: j.why ? { why: j.why } : { doc: j.doc || cur } };
             });
             roomCache.delete(x.uid + "|" + x.per + "|" + d.code);
@@ -432,7 +474,7 @@ export function makeHub(store, opts = {}) {
         },
         async rStart(d) {
             const { x } = await sessionOf(d.s);
-            await roomOk(x.uid, x.per);
+            await roomOk(x.uid, x.per, x);
             const path = "hubRooms/" + x.kid;
             const doc = await store.tx(path, (cur) => { const nx = K.roomStart(cur, x.nm, now()); return { data: nx, out: nx || cur }; });
             const s = K.roomState(doc, now());
@@ -441,7 +483,7 @@ export function makeHub(store, opts = {}) {
         },
         async rScore(d) {
             const { x } = await sessionOf(d.s);
-            await mustBeOpen(x.uid, K.HOURS.grace);   // a run that ends just after the bell still counts, like the Arcade save
+            if (x.t !== 1) await mustBeOpen(x.uid, K.HOURS.grace);   // a run that ends just after the bell still counts, like the Arcade save
             if (!K.okCode(d.code)) no("invalid-argument", "That room isn't right.");
             const r = await roomOf(x.uid, x.per, d.code, 0);
             if (!r) return { st: "none", now: now() };
@@ -465,6 +507,7 @@ export function makeHub(store, opts = {}) {
         /* Dec 17 (the Store): buy one look with tokens (it goes on right away), or wear / take off one they own. */
         async buy(d) {
             const { x } = await sessionOf(d.s);
+            if (x.t === 1) no("failed-precondition", "Teacher sign-in is for playing games. Looks and the Store are for students.");
             await mustBeOpen(x.uid);
             let me = null;   // an extra needs a level: read their game record (one read, only for extras)
             if (K.storeLv(d.id)) { const p = await store.get("teacher/" + x.uid + "/profiles/" + K.perKey(x.per)); me = K.lookMe(p && p.kids && p.kids[K.kidKey(x.nm)]); }
@@ -476,6 +519,7 @@ export function makeHub(store, opts = {}) {
         },
         async wear(d) {
             const { x } = await sessionOf(d.s);
+            if (x.t === 1) no("failed-precondition", "Teacher sign-in is for playing games. Looks and the Store are for students.");
             await mustBeOpen(x.uid);
             return store.tx("hubKids/" + x.kid, (cur) => {
                 const r = K.tkWear(cur && cur.tk, d.kind, d.id == null ? null : d.id);
@@ -489,8 +533,8 @@ export function makeHub(store, opts = {}) {
         async board(d) {
             const { x } = await sessionOf(d.s);
             const tc = await teachDocOf(x.uid).catch(() => null);
-            if (!K.arcOn(tc, x.per)) return { off: true };
-            if (!(await hoursOf(x.uid)).open) return { off: true, closed: true };   // Dec 17: no board reads outside hub hours
+            if (x.t !== 1 && !K.arcOn(tc, x.per)) return { off: true };
+            if (x.t !== 1 && !(await hoursOf(x.uid)).open) return { off: true, closed: true };   // Dec 17: no board reads outside hub hours
             const wk = K.weekOf(K.dayUTC(now())), me = { nm: x.nm, per: x.per };
             const r = await cached("teacher/" + x.uid + "/rosters/all", 60e3), periods = r && r.periods && typeof r.periods === "object" ? r.periods : {};
             const docOf = (per) => cached("teacher/" + x.uid + "/profiles/" + K.perKey(per), 10e3);   // Dec 17: 10 s (was 30) so new XP shows sooner
@@ -541,7 +585,7 @@ export function makeHub(store, opts = {}) {
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
             const tc = grew ? await store.get("hubTeach/" + uid) : me;
-            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc), hrs: K.hoursSlim(tc && tc.hrs) };
+            return { links, arcOff: K.arcOffOf(tc), arcAll: K.allBoardOn(tc), hrs: K.hoursSlim(tc && tc.hrs), tp: K.tpSlim(tc && tc.tp, now()) };
         },
         async tNew(d, auth) {
             const uid = await teacherOf(auth);
@@ -585,6 +629,35 @@ export function makeHub(store, opts = {}) {
             await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { hrs }), out: 1 }));
             cache.delete("hubTeach/" + uid);
             return { hrs: K.hoursSlim(hrs) };
+        },
+        /* Dec 18: the teacher's PIN and game name (Students > Codes). pin null takes it away; unlock clears the wrong tries.
+           A new or removed PIN signs out every teacher session (gen). Only its salted hash is kept. */
+        async tPin(d, auth) {
+            const uid = await teacherOf(auth), t = now();
+            if (d.unlock === true) {
+                await store.tx("hubTeach/" + uid, (cur) => (cur && cur.tp && cur.tp.h ? { data: Object.assign({}, cur, { tp: Object.assign({}, cur.tp, { fails: 0, failAt: 0, lock: 0 }) }), out: 1 } : { data: null, out: 0 }));
+            } else if (d.pin === null) {
+                await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { tp: { gen: ((cur && cur.tp && cur.tp.gen) || 0) + 1, setAt: 0 } }), out: 1 }));
+            } else {
+                const nm = K.cleanTName(d.nm);
+                if (!nm) no("invalid-argument", "Type the name students see, like Mr. Rivera (letters, 2 to 20).");
+                if (d.pin === undefined || d.pin === "") {   // just a new name, same PIN
+                    const done = await store.tx("hubTeach/" + uid, (cur) => (cur && cur.tp && cur.tp.h ? { data: Object.assign({}, cur, { tp: Object.assign({}, cur.tp, { nm }) }), out: 1 } : { data: null, out: 0 }));
+                    if (!done) no("failed-precondition", "Set a PIN first.");
+                } else {
+                    if (!K.okPin(d.pin)) no("invalid-argument", "Your PIN is 4 to 8 numbers.");
+                    if (K.weakPin(d.pin)) no("invalid-argument", "That PIN is too easy to guess. Pick numbers that aren't all the same or in a row.");
+                    const salt = randomBytes(16).toString("hex");
+                    await store.tx("hubTeach/" + uid, (cur) => ({ data: Object.assign({}, cur || {}, { tp: { h: hashCode(d.pin, salt), s: salt, nm, gen: ((cur && cur.tp && cur.tp.gen) || 0) + 1, fails: 0, failAt: 0, lock: 0, setAt: t } }), out: 1 }));
+                }
+            }
+            cache.delete("hubTeach/" + uid);
+            return { tp: K.tpSlim((await store.get("hubTeach/" + uid) || {}).tp, now()) };
+        },
+        /* Dec 18: the teacher's Remote checks a "Teacher sign-in" typed on a Vault Raid or Live Arena device. Same PIN, same locks. */
+        async tCheck(d, auth) {
+            const uid = await teacherOf(auth), r = await pinTry(uid, d.pin);
+            return r.ok ? { ok: 1, nm: r.nm } : r;
         },
         async tKids(d, auth) {
             const uid = await teacherOf(auth);
@@ -641,7 +714,7 @@ export function makeHub(store, opts = {}) {
             for (const [c, count] of [["hubKids", (n) => { kids += n; }], ["hubSess", (n) => { sess += n; }]]) {
                 for (let round = 0; round < 20; round++) {
                     const page = await store.query(c, [["uid", uid]]); let n = 0;
-                    for (const x of page) if (!onList(x.data.per, x.data.nm)) { await store.del(c + "/" + x.id); n++; }
+                    for (const x of page) if (x.data.t !== 1 && !onList(x.data.per, x.data.nm)) { await store.del(c + "/" + x.id); n++; }   // Dec 18: a teacher session is not a roster name
                     count(n); if (page.length < 200 || !n) break;
                 }
             }

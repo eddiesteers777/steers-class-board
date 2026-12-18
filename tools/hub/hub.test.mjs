@@ -920,4 +920,76 @@ ok("kid rooms: 1v1 holds 2 and a group 6; only the host starts, with 2 or more; 
 }
 ok("kid rooms through the server: a code only finds rooms in the same period; 1v1 fills at 2; only the host's Start works; one room at a time, not changed mid-game; the server scores each log itself, once; leave and close; the Arcade switch and school hours stop opening and joining");
 
+/* ---------- Dec 18: Teacher sign-in (the teacher's own PIN on a class page, games only, nothing counts) ---------- */
+{
+    ["1234", "0000", "98765", "2468", "13579135"].forEach((p) => assert.equal(K.okPin(p), true, p));
+    ["123", "123456789", "12a4", "", null, 1234].forEach((p) => assert.equal(K.okPin(p), false, String(p)));
+    ["1111", "1234", "4321", "56789", "0123456"].forEach((p) => assert.equal(K.weakPin(p), true, p));
+    ["2580", "1357", "804512"].forEach((p) => assert.equal(K.weakPin(p), false, p));
+    assert.equal(K.cleanTName("  Mx.   Park "), "Mx. Park"); assert.equal(K.cleanTName("Ms. O'Neil-Ruiz"), "Ms. O'Neil-Ruiz");
+    ["", "A", "<b>", "1 Teacher", "x".repeat(21)].forEach((s) => assert.equal(K.cleanTName(s), "", s));
+    assert.equal(K.tgState({ o: clock, set: "mul", at: 0, in: ["Ava R.", "Mx. Park"], tch: "Mx. Park" }, clock).tch, "Mx. Park");
+    assert.equal(K.tgState({ o: clock, set: "mul", at: 0, in: ["Ava R."], tch: "Mx. Park" }, clock).tch, "");   // only a name in the game
+
+    const L1st = (await hub({ op: "tLinks", pers: [["1st", "8th"], ["5th", "7th"]] }, teacher)).links["1st"];
+    assert.deepEqual((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).tp, { on: false, nm: "", lock: 0, fails: 0 });
+    assert.deepEqual(await hub({ op: "tEnter", k: L1st, pin: "2580" }), { none: 1 });   // no PIN set yet
+    await fails(hub({ op: "tPin", pin: "1111", nm: "Mx. Park" }, teacher), "invalid-argument", /too easy/);
+    await fails(hub({ op: "tPin", pin: "2580", nm: "" }, teacher), "invalid-argument");
+    await fails(hub({ op: "tPin", pin: "2580", nm: "Mx. Park" }, { uid: "someoneElse" }), "permission-denied");
+    let r = await hub({ op: "tPin", pin: "258036", nm: "Mx. Park" }, teacher);
+    assert.deepEqual(r.tp, { on: true, nm: "Mx. Park", lock: 0, fails: 0 });
+    const tp = store.docs.get("hubTeach/" + UID).tp; assert.ok(tp.h && tp.s && !JSON.stringify(tp).includes("258036"), "only a salted hash is kept");
+
+    // sign in on a class page: a teacher session plays games only
+    r = await hub({ op: "tEnter", k: L1st, pin: "258036" }); assert.deepEqual([r.nm, r.per, r.t], ["Mx. Park", "1st", 1]);
+    const sT = r.s, sess = [...store.docs.entries()].find(([p, v]) => p.startsWith("hubSess/") && v.t === 1);
+    assert.equal(sess[1].kid, K.teachDocId(UID, "1st"));
+    const w = await hub({ op: "work", s: sT }); assert.deepEqual([w.t, w.items, w.arc, w.hrs.open], [1, [], true, true]);
+    await fails(hub({ op: "style", s: sT, st: {} }), "failed-precondition", /Teacher sign-in/);
+    await fails(hub({ op: "buy", s: sT, id: "cap1" }), "failed-precondition", /Teacher sign-in/);
+    const before = JSON.stringify([store.docs.get("teacher/" + UID + "/profiles/1st"), store.docs.get("teacher/" + UID + "/boss/" + K.perKey("1st"))]);
+    const deck = F.deck("mul", 12, 7, 30);
+    r = await hub({ op: "arcade", s: sT, runs: [{ g: "slope", id: "t1", r: 7, n: 8 }], blitz: [{ set: "mul", id: "tb1", lg: deck.slice(0, 20).map((f) => F.logItem(f, String(F.answerOf(f)), 1800)) }] });
+    assert.deepEqual(r, { ok: true, xp: 0, t: 1 });
+    assert.equal(JSON.stringify([store.docs.get("teacher/" + UID + "/profiles/1st"), store.docs.get("teacher/" + UID + "/boss/" + K.perKey("1st"))]), before, "no XP, boss hits or tokens");
+    assert.equal([...store.docs.keys()].filter((p) => p.startsWith("hubKids/") && p.includes("~teacher")).length, 0);
+
+    // Start together and kid rooms: the teacher joins as a player, marked, even with the Arcade off for the period
+    store.docs.set("hubTeach/" + UID, Object.assign({}, store.docs.get("hubTeach/" + UID), { arcOff: { "1st": true } })); clock += 21e3;
+    const go = "teacher/" + UID + "/settings/go-" + K.perKey("1st");
+    store.docs.set(go, { o: clock, set: "mul", at: 0, in: ["Ava R."] });
+    r = await hub({ op: "join", s: sT }); assert.deepEqual([r.st, r.n, r.in, r.tch], ["lobby", 2, true, "Mx. Park"]);
+    assert.equal(store.docs.get(go).tch, "Mx. Park");
+    clock += 3e3; assert.equal((await hub({ op: "game", k: L1st })).tch, "Mx. Park");
+    store.docs.delete(go);
+    r = await hub({ op: "rOpen", s: sT, cap: 2, set: "mul" }); assert.equal(r.tch, "Mx. Park");
+    await hub({ op: "rLeave", s: sT, code: r.code });
+    const td = store.docs.get("hubTeach/" + UID); delete td.arcOff; store.docs.set("hubTeach/" + UID, td); clock += 21e3;
+
+    // wrong PINs lock like a student's code; the Remote's check shares the lock; Students > Codes unlocks it
+    for (let i = 1; i < K.LOCK_AT; i++) assert.equal((await hub({ op: "tEnter", k: L1st, pin: "999999" })).left, K.LOCK_AT - i);
+    r = await hub({ op: "tEnter", k: L1st, pin: "999999" }); assert.ok(r.locked && /wrong PIN/.test(r.msg));
+    assert.ok((await hub({ op: "tEnter", k: L1st, pin: "258036" })).locked, "locked even with the right PIN");
+    assert.ok((await hub({ op: "tCheck", pin: "258036" }, teacher)).locked);
+    assert.equal((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).tp.fails, K.LOCK_AT);
+    await hub({ op: "tPin", unlock: true }, teacher);
+    assert.deepEqual(await hub({ op: "tCheck", pin: "258036" }, teacher), { ok: 1, nm: "Mx. Park" });
+    assert.equal((await hub({ op: "tCheck", pin: "111222" }, teacher)).bad, "wrong");
+
+    // a game name that matches a student in that class is refused; a name change keeps the PIN and the session
+    await hub({ op: "tPin", nm: "Ava R." }, teacher);
+    await fails(hub({ op: "tEnter", k: L1st, pin: "258036" }), "failed-precondition", /has the name/);
+    await hub({ op: "tPin", nm: "Mx. Park" }, teacher);
+    assert.equal((await hub({ op: "work", s: sT })).t, 1);
+    // tForget never signs the teacher out; a new PIN does
+    await hub({ op: "tForget" }, teacher); assert.equal((await hub({ op: "work", s: sT })).t, 1);
+    await hub({ op: "tPin", pin: "804512", nm: "Mx. Park" }, teacher); clock += 21e3;
+    await fails(hub({ op: "work", s: sT }), "unauthenticated");
+    await hub({ op: "tPin", pin: null }, teacher);
+    assert.deepEqual(await hub({ op: "tEnter", k: L1st, pin: "804512" }), { none: 1 });
+    assert.equal((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).tp.on, false);
+}
+ok("Teacher sign-in: the teacher's own PIN (4 to 8 numbers, not too easy, only its hash kept), set on Students > Codes; on a class page it opens a games-only session: no work, looks or Store, no XP, boss hits or tokens; it joins class games and rooms marked as the teacher, even with the Arcade off; wrong PINs lock like a code and the Remote's check shares the lock; a student's name is refused; a new PIN signs it out");
+
 console.log("1.." + n);
