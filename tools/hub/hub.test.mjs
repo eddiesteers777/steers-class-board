@@ -399,6 +399,41 @@ assert.equal(store.docs.get(profPath).kids["ava-r"].ar.wx, xpWk + wkR.xp);
 store.docs.delete("teacher/" + UID + "/profiles/5th");
 ok("leaderboards: this week's Arcade XP and Fact Blitz bests, ties share a place, top 10 plus your own place, names and periods only; off periods and the all-classes switch are kept");
 
+// ---- Dec 18: board games (Block Drop, Number Merge, Safe Grid) come in the same Arcade save ----
+{
+    const sC = (await hub({ op: "enter", k: L1st, nm: "Cara D.", code: "5791", again: "5791" })).s; assert.ok(sC);   // her code was reset above: a new one
+    const pre = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["cara-d"])), brd = (g, p, n, r, st, hi, bt) => ({ g, p, n, r, st, hi, bt });
+    const c1 = await hub({ op: "arcade", s: sC, id: "batchbd1", runs: [brd("drop", "mul", 12, 9, 5, 10, 3)] });
+    assert.equal(c1.xp, 9, "a board round practising facts: 1 XP a right answer, like Fact Blitz");
+    let cara = store.docs.get(profPath).kids["cara-d"];
+    assert.deepEqual(cara.ar.g, { drop: { b: 5, hi: 10, n: 1, r: 9, bt: 3 } });
+    assert.equal(cara.ar.dx, 9); assert.equal(cara.xp, pre.xp + 9);
+    assert.deepEqual(c1.me.ar.g.drop, cara.ar.g.drop, "the page gets the board best back");
+    assert.deepEqual(Object.assign({}, cara, { xp: pre.xp, ar: undefined }), Object.assign({}, pre, { ar: undefined }), "only XP and the Arcade record change (no coins, no topic locks)");
+    const c2 = await hub({ op: "arcade", s: sC, id: "batchbd2", runs: [brd("merge", "golf", 12, 4, 2, 6, 7), brd("grid", "bridge", 9, 3, 3, 5, 31), run("golf", 9, 1, 1, 2)] });
+    assert.equal(c2.xp, 40, "Slope Golf and Balance Bridge practice on a board: 5 a right answer (8 right)");
+    cara = store.docs.get(profPath).kids["cara-d"];
+    assert.deepEqual(cara.ar.g.merge, { b: 2, hi: 6, n: 1, r: 4, bt: 7 }); assert.deepEqual(cara.ar.g.grid, { b: 3, hi: 5, n: 1, r: 3, bt: 31 }); assert.deepEqual(cara.ar.g.golf, { b: 1, hi: 2, n: 1, r: 1 });
+    assert.equal(cara.ar.dx, 49);
+    // made-up board rounds: a board best past what the board can hold is trimmed; no practice or an unknown one is dropped
+    const c3 = await hub({ op: "arcade", s: sC, id: "batchbd3", runs: [brd("merge", "mul", 12, 2, 1, 2, 40), brd("grid", "sq", 12, 2, 2, 2, 200), brd("drop", "pinball", 12, 12, 12, 12, 9), { g: "drop", n: 12, r: 12, st: 12, hi: 12, bt: 9 }, brd("drop", "mul", 12, 1, 1, 1, -5), brd("drop", "mul", 40, 40, 40, 40, 400)] });
+    cara = store.docs.get(profPath).kids["cara-d"];
+    assert.equal(c3.xp, 17, "5 + 12 fact rights, 1 XP each: 11 fill the 60, the other 6 at the slower rate (also 1 each)"); assert.equal(cara.ar.dx, 60); assert.equal(cara.ar.ds, 6);
+    assert.equal(cara.ar.g.merge.bt, 17); assert.equal(cara.ar.g.grid.bt, 54); assert.equal(cara.ar.g.drop.bt, 99); assert.equal(cara.ar.g.drop.n, 3);
+    assert.ok(cara.ar.g.drop.b <= K.ARCADE.perRun && cara.ar.g.drop.hi <= K.ARCADE.perRun && cara.ar.g.drop.r === 9 + 1 + 12);
+    for (const bad of [[brd("drop", "pinball", 9, 9, 9, 9, 1)], [{ g: "grid", n: 9, r: 9, st: 9, hi: 9, bt: 4 }], [brd("merge", "", 9, 9, 9, 9, 4)]]) await fails(hub({ op: "arcade", s: sC, id: "batchbd4", runs: bad }), "invalid-argument");
+    // the class boss still counts Fact Blitz runs only; a beaten board best is a personal best (once a board a save)
+    const ap = K.arcadeApply({ nm: "Kai", xp: 0 }, K.cleanRuns([brd("drop", "mul", 12, 9, 5, 10, 3), brd("grid", "golf", 12, 2, 2, 2, 9)]), "2026-12-18", "batchbd5");
+    assert.equal(ap.hits, 0); assert.equal(ap.xp, 9 + 10);
+    const wasB = { ar: { g: { drop: { b: 5, hi: 10, n: 1, r: 9, bt: 3 }, grid: { b: 2, hi: 2, n: 1, r: 2, bt: 0 }, golf: { b: 4, hi: 4, n: 1, r: 4 } } } };
+    const nowB = { ar: { g: { drop: { b: 6, hi: 10, n: 2, r: 15, bt: 4 }, grid: { b: 2, hi: 2, n: 2, r: 4, bt: 20 }, merge: { b: 3, hi: 3, n: 1, r: 3, bt: 6 }, golf: { b: 4, hi: 4, n: 1, r: 4 } } } };
+    assert.equal(K.pbCount(wasB, nowB), 1, "Block Drop beat its best (best in a row and best board count once); a first board best is not a best yet");
+    assert.equal(K.pbCount({ ar: { g: { merge: { b: 3, hi: 3, n: 1, r: 3, bt: 6 } } } }, { ar: { g: { merge: { b: 3, hi: 3, n: 2, r: 5, bt: 7 } } } }), 1, "a bigger tile alone is a best");
+    assert.deepEqual(K.cleanAr({ g: { drop: { b: 1, hi: 1, n: 1, r: 1, bt: 500 }, golf: { b: 1, hi: 1, n: 1, r: 1, bt: 9 } } }).g, { drop: { b: 1, hi: 1, n: 1, r: 1, bt: 99 }, golf: { b: 1, hi: 1, n: 1, r: 1 } });
+    const doc = store.docs.get(profPath); store.docs.set(profPath, Object.assign({}, doc, { kids: Object.assign({}, doc.kids, { "cara-d": pre }) }));   // put Cara back for the tests below
+}
+ok("board games: Block Drop, Number Merge and Safe Grid rounds save in the same Arcade save; fact practice earns 1 XP a right answer and Slope Golf or Balance Bridge practice 5, inside the same daily rule; board bests kept and capped; made-up rounds trimmed or dropped; no boss hits; a beaten board best is a personal best");
+
 import * as A from "../../js/arcadeCore.js";
 assert.equal(A.XP_RIGHT, K.ARCADE.xpRight); assert.equal(A.DAY_CAP, K.ARCADE.dayCap); assert.ok(A.ROUND <= K.ARCADE.perRun);
 const rr = A.rng(11);

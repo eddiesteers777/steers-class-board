@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — Student hub, Arcade board games (Dec 17 2026, Phase 2). Eddie: three turn-based, no-timer Arcade
+   Anchor Board — Student hub, Arcade board games (Dec 17 2026, Phases 2 and 3). Eddie: three turn-based, no-timer Arcade
    modes, "Solve to Earn a Move", and "Yes" to the recommended picks: Block Drop, Number Merge and Safe Grid. Every right
    answer earns one move; right on the first try also earns a perk (Block Drop: pick your piece from the next 2; Number
    Merge: an Undo, saved up to 3; Safe Grid: a Safe Probe, saved up to 3). The rules are js/arcadeBoards.js (pure,
@@ -15,12 +15,13 @@
    becomes one Arcade round { g: board, p: practice, n, r (right on the first try), st (best in a row), hi (right),
    bt (best on one board) } in the Arcade's waiting list (js/hubArcade.js addRun). XP for right on the first try: 5 a
    Slope Golf or Balance Bridge question, 1 a fact, inside the Arcade's daily rule (js/arcadeCore.js arcadeXp).
-   Phase 2 (this): the server does not take board rounds yet, so they wait in this browser and are not sent.
-   Phase 3 adds them to op arcade (functions-hub/core.js ARCADE.games) and to js/hubArcade.js SENDS.
+   Dec 18 (Phase 3): those rounds go in the Arcade's one save with everything else (functions-hub/core.js cleanRuns,
+   arcadeApply), and the server keeps each board's best (bt; Number Merge sends its biggest tile as a power of 2, so
+   2048 is 11). Each mode card shows that best, so it follows the student to any Chromebook.
 
    makeBoards(ctx) -> { open(), view(), active(), busy(), stop(), saved() }
-   ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), xpFor(gameRights, factRights) (XP those right
-          answers earn on top of what is waiting), classic(practice) }
+   ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
+          xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=2";
 import * as AB from "./arcadeBoards.js?v=1";
@@ -82,6 +83,15 @@ const STATS = {
     grid: (b) => [["Safe squares", b.safe], ["Open on this board", b.here + " of " + (b.w * b.h - b.m)], ["Boards cleared", b.clears], ["Probes saved", b.p + " of " + AB.SAVE_MAX]],
 };
 const SCORE = { drop: (b) => [b.pts, "points"], merge: (b) => [b.pts, "points"], grid: (b) => [b.safe, "safe"] };
+/** A board's best as the server keeps it (Number Merge: the biggest tile as a power of 2), and in words. */
+const btOf = (m, best) => (m === "merge" ? AB.tilePower(best) : Math.floor(+best || 0));
+/** The best on this board, once a move was made on it (a fresh Number Merge board already shows a 2 or a 4). */
+const btHere = (b) => { const s = AB.summary(b); return s.moves > 0 ? btOf(b.k, s.best) : 0; };
+const BEST_WORDS = {
+    drop: (n) => "Best: " + n + (n === 1 ? " row" : " rows") + " on one grid",
+    merge: (n) => "Best tile: " + 2 ** n,
+    grid: (n) => "Best: " + n + " safe " + (n === 1 ? "square" : "squares") + " on one board",
+};
 const HINT = {
     drop: "Keys: ← → slide, ↑ turn, ↓ step down, Space drops it.",
     merge: "Keys: the arrows or W A S D. Or swipe the board.",
@@ -117,7 +127,7 @@ export function makeBoards(ctx) {
         ls.set(saveKey(B.m), { v: 1, b: B.b, n: B.n, seed: B.seed, p: B.p, run: B.run, qt, xp: B.xp });
     }
     const blankRun = () => ({ n: 0, r: 0, hi: 0, st: 0, cur: 0 });
-    const roundOf = (run, m, p, b) => ({ g: m, p, n: run.n, r: run.r, st: run.st, hi: run.hi, bt: AB.summary(b).best });
+    const roundOf = (run, m, p, b) => ({ g: m, p, n: run.n, r: run.r, st: run.st, hi: run.hi, bt: btHere(b) });
     /** The questions since the last round become one Arcade round (every 12, and when they leave). */
     function closeRun() {
         if (!B || B.step !== "play" || !B.run.n) return;
@@ -345,6 +355,10 @@ export function makeBoards(ctx) {
             if (x.perk) t.append(el("p", "bd-perk", x.perk));
             const k = x.m !== "classic" && kept(x.m);
             if (k) { const sc = SCORE[x.m](k.b); t.append(el("p", "bd-keptline", "Your board: " + sc[0] + " " + sc[1])); }
+            if (x.m !== "classic") {   // the best kept by the server (any Chromebook), or this board's if it is better
+                const bt = Math.max(ctx.best ? +ctx.best(x.m).bt || 0 : 0, k ? btHere(k.b) : 0);
+                if (bt > 0) t.append(el("p", "bd-bestline", BEST_WORDS[x.m](bt)));
+            }
             b.append(art, t); modes.append(b);
         });
         s2.append(modes); wrap.append(s2);

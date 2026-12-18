@@ -353,6 +353,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .bd-mt p{font-size:.85rem;color:var(--light);line-height:1.35;margin-top:3px}
 .bd-mt .bd-perk{color:#FFE3A6;font-weight:700;font-size:.8rem;margin-top:6px}
 .bd-mt .bd-keptline{color:#BFEBD3;font-weight:700;font-size:.8rem;margin-top:6px}
+.bd-mt .bd-bestline{color:#E6EEF8;font-weight:700;font-size:.8rem;margin-top:4px}
 .bd-go{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(185,211,238,.2)}
 .bd-go p{color:var(--light)}
 .bd-go p b{color:#fff}

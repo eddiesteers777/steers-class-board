@@ -1,14 +1,18 @@
-// Arcade board games (Dec 17 2026, Phase 2; js/hubBoards.js): Block Drop, Number Merge and Safe Grid in the Student
-// Hub's Arcade, played with Slope Golf, Balance Bridge or a Fact Blitz set. Runs the sample page (hub.html?demo, no
-// server, nothing leaves the browser) in Chromium: the picker, three tries a question, a move per right answer and the
-// perk on the 1st try, keys, buttons and swipes, the board kept in this browser, 12 questions making one round that
-// waits (Phase 2 sends no board rounds), Classic opening the games as they are, and phone and Chromebook sizes.
+// Arcade board games (Dec 17 2026, Phases 2 and 3; js/hubBoards.js): Block Drop, Number Merge and Safe Grid in the
+// Student Hub's Arcade, played with Slope Golf, Balance Bridge or a Fact Blitz set. Runs the sample page (hub.html?demo,
+// no server, nothing leaves the browser; its pretend save follows the server's rules) in Chromium: the picker, three
+// tries a question, a move per right answer and the perk on the 1st try, keys, buttons and swipes, the board kept in
+// this browser, 12 questions making one round, board rounds going out in the Arcade's one save (Phase 3) with the
+// right XP and the board's best, Classic opening the games as they are, and phone and Chromebook sizes.
 // node tools/hub/board-games-e2e.mjs [shots-dir]
 import assert from "node:assert/strict";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import * as K from "../../functions-hub/core.js";
+import { makeHub } from "../../functions-hub/hub.js";
+import { fakeStore, UID, seed } from "./fixture.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.."), SHOTS = process.argv[2] || "";
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -35,6 +39,9 @@ async function open(viewport, seedPend) {
     return { ctx, page };
 }
 const shot = async (page, name, full) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: !!full }); };
+/** XP can open a new character piece: its card comes up on the hub page; Escape closes it, like a student would. */
+async function closeCards(page) { for (let k = 0; k < 5 && await page.locator(".cel").count(); k++) { await page.keyboard.press("Escape"); await sleep(150); } }
+const xpPill = async (page) => +((await page.textContent(".hb-pill.xp")) || "").replace(/[^\d]/g, "");
 const pendOf = (page, nm) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), "anchorboard-hub-arcade:demo:" + nm);
 const store = (page, suffix) => page.evaluate((sfx) => { const k = Object.keys(localStorage).find((x) => x.endsWith(sfx)); return k ? { k, v: JSON.parse(localStorage.getItem(k)) } : null; }, suffix);
 /** The answer to the question on screen, worked out from the board kept in this browser and the games' own rules. */
@@ -179,25 +186,44 @@ let nm = "";
     await shot(page, "7-drop-later");
     ok("every 12 questions become one Arcade round { g: drop, p: mul, n: 12, r, st, hi, bt } in the waiting list");
 
-    // Phase 2: board rounds are not sent; leaving the Arcade keeps them
+    // Phase 3: leaving the Arcade sends the board rounds in the one save, at the Fact Blitz rate (facts: 1 XP a right answer)
+    const btSent = pend2.runs[1].bt;
     await page.click(".ar-gx"); await page.click(".ar-gx");
     await page.waitForSelector(".ar-lobby");
     assert.match(await page.textContent(".ar-cabbd .ar-best"), /1 board waiting for you/);
-    await page.click(".hb-view:has-text('My work')"); await sleep(300);
+    await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
     const pend3 = await pendOf(page, nm);
-    assert.equal(pend3.runs.length, 2, "Phase 2: the server does not take board rounds yet, so they wait in this browser");
-    ok("leaving the Arcade keeps the board rounds waiting (not sent, not thrown away), and the lobby says a board is waiting");
+    assert.equal(pend3.runs.length, 0, "the board rounds were sent");
+    const want = K.arcadeXp(0, 1 + 12, 15, 0).xp;   // the sample student starts at 260 XP with 15 today; 13 fact rights on the 1st try
+    assert.equal(want, 13); assert.equal(await xpPill(page), 260 + want);
+    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
+    await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    const bestTxt = (await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").allTextContents()).join("");
+    if (btSent > 0) assert.equal(bestTxt, "Best: " + btSent + (btSent === 1 ? " row" : " rows") + " on one grid"); else assert.equal(bestTxt, "");
+    ok("leaving the Arcade sends the board rounds in the one save: 13 fact rights earn " + want + " XP (1 each), and Block Drop's card shows the saved best");
     await ctx.close();
 }
 
-// ---- the save still sends Slope Golf rounds, and only those (seeded waiting list) ----
+// ---- one save takes Slope Golf and board rounds together, each at its own rate (seeded waiting list) ----
 {
-    const golf = { g: "golf", n: 9, r: 7, st: 4, hi: 8 }, board = { g: "merge", p: "eq1", n: 12, r: 6, st: 3, hi: 9, bt: 64 };
-    const { ctx, page } = await open({ width: 1366, height: 768 }, { ["anchorboard-hub-arcade:demo:" + nm]: { runs: [golf, board], id: "", fb: [] } });
-    await page.click(".hb-view:has-text('My work')"); await sleep(400);
+    const golf = { g: "golf", n: 9, r: 7, st: 4, hi: 8 }, merge = { g: "merge", p: "eq1", n: 12, r: 6, st: 3, hi: 9, bt: 6 }, grid = { g: "grid", p: "bridge", n: 12, r: 2, st: 2, hi: 5, bt: 23 };
+    const { ctx, page } = await open({ width: 1366, height: 768 }, { ["anchorboard-hub-arcade:demo:" + nm]: { runs: [golf, merge, grid], id: "", fb: [] } });
+    assert.match(await page.textContent(".ar-lobby"), new RegExp("\\+" + K.arcadeXp(7 + 2, 6, 15, 0).xp + " XP"), "the lobby counts board XP as waiting to save");
+    await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
     const left = await pendOf(page, nm);
-    assert.deepEqual(left.runs, [board], "the Slope Golf round was sent; the board round waits");
-    ok("leaving the Arcade still sends Slope Golf and Balance Bridge rounds as before; board rounds stay behind");
+    assert.deepEqual(left.runs, [], "all three rounds were sent in one save");
+    const xpAfter = await xpPill(page), want = K.arcadeXp(7 + 2, 6, 15, 0).xp;   // golf 7 and Balance Bridge practice 2 at 5 XP, one-step equations 6 at 1 XP
+    assert.equal(xpAfter, 260 + want, "XP " + xpAfter);
+    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd"); await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: 64");
+    assert.equal(await page.textContent(".bd-mode:has-text('Safe Grid') .bd-bestline"), "Best: 23 safe squares on one board");
+    assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
+    await shot(page, "2b-picker-bests");
+    // every practice the picker offers is one the server takes
+    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=6")).GROUPS.flatMap((g) => g[1]));
+    assert.equal(keys.length, 15); for (const k of keys.concat(["golf", "bridge"])) assert.ok(K.okPractice(k), k + " is taken by the server");
+    assert.equal(K.okPractice("pinball"), false);
+    ok("one save takes Slope Golf and board rounds together, each at its own rate (" + want + " XP); the mode cards show the saved bests; every practice on the picker is one the server takes");
     await ctx.close();
 }
 
@@ -368,6 +394,52 @@ let nm = "";
         await page.click(".ar-gx"); await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
     }
     ok("Number Merge, Safe Grid and Block Drop with Balance Bridge each fit a 1366 × 768 Chromebook screen");
+    await ctx.close();
+}
+
+// ---- the real page and the real server code (functions-hub/hub.js over a pretend network, the pretend class from fixture.mjs) ----
+{
+    const store = fakeStore(JSON.parse(JSON.stringify(seed))), hub = makeHub(store, { approved: async () => true }), sent = [];
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.route("https://us-central1-steers-class-board.cloudfunctions.net/hub", async (route) => {
+        const req = route.request();
+        if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" } });
+        const body = JSON.parse(req.postData() || "{}"); if (body.data.op === "arcade") sent.push(body.data);
+        let out; try { out = { result: await hub(body.data, null) }; } catch (e) { out = { error: { status: String(e.code || "internal").toUpperCase().replace(/-/g, "_"), message: e.message } }; }
+        await route.fulfill({ status: out.error ? 400 : 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(out) });
+    });
+    const page = await ctx.newPage(); page.on("pageerror", (e) => errs.push(e.message));
+    const link = (await hub({ op: "tLinks", pers: [["1st", "8th"]] }, { uid: UID, token: { email: "t@x.org", email_verified: true, firebase: { sign_in_provider: "google.com" } } })).links["1st"];
+    await page.goto(BASE + "/hub.html#" + link);
+    await page.locator(".pname", { hasText: "Ava R." }).click();
+    await page.waitForSelector("text=Make your code");
+    const keys = async (t) => { for (const d of t) await page.locator(".hb-key", { hasText: new RegExp("^" + d + "$") }).click(); };
+    await keys("2580"); await page.waitForSelector("text=Type your code again"); await keys("2580");
+    await page.waitForSelector(".hb-home"); await closeCards(page);
+    const profPath = "teacher/" + UID + "/profiles/1st", before = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
+    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
+    await page.click(".ar-cabbd .ar-play"); await pick(page, "Division", "Number Merge"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-mgrid");
+    for (let k = 0; k < 3; k++) {   // three right on the 1st try, a swipe after each
+        await factRight(page, "merge", "div"); await waitOverlay(page);
+        for (const dir of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) { if (!(await page.locator(".bd-next").count()) && await page.locator(".bd-q .ar-keys").count()) break; await page.keyboard.press(dir); await sleep(120); }
+    }
+    await page.click(".ar-gx"); await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
+    await page.click(".hb-view:has-text('My work')"); await sleep(800); await closeCards(page);
+    assert.equal(sent.length, 1, "one save"); assert.equal(sent[0].runs.length, 1);
+    assert.deepEqual(Object.keys(sent[0].runs[0]).sort(), ["bt", "g", "hi", "n", "p", "r", "st"]);
+    assert.deepEqual([sent[0].runs[0].g, sent[0].runs[0].p, sent[0].runs[0].n, sent[0].runs[0].r], ["merge", "div", 3, 3]);
+    const after = store.docs.get(profPath).kids["ava-r"];
+    const day = K.dayUTC(Date.now()), want = K.arcadeXp(0, 3, before.ar && before.ar.d === day ? before.ar.dx : 0, 0).xp;
+    assert.equal(want, 3); assert.equal(after.xp, before.xp + 3, "3 right Division facts: 3 XP");
+    assert.deepEqual(after.ar.g.merge, { b: 3, hi: 3, n: 1, r: 3, bt: sent[0].runs[0].bt });
+    assert.ok(sent[0].runs[0].bt >= 1 && sent[0].runs[0].bt <= 17, "the biggest tile as a power of 2 (a 2 is 1): " + sent[0].runs[0].bt);
+    assert.deepEqual(Object.assign({}, after, { xp: 0, ar: null }), Object.assign({}, before, { xp: 0, ar: null }), "nothing else on her record changed (coins, topic locks, Fact Blitz)");
+    const waitingNow = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), "anchorboard-hub-arcade:" + link + ":Ava R.");
+    assert.deepEqual(waitingNow.runs, [], "nothing left waiting");
+    await page.click(".hb-view:has-text('Arcade')"); await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: " + 2 ** sent[0].runs[0].bt);
+    ok("the real page and the real server: a Number Merge round with Division goes out in one save, earns 3 XP, keeps its best tile, and changes nothing else on her record");
     await ctx.close();
 }
 

@@ -391,9 +391,13 @@ function demoArcade(runs, fb) {
         if (x.dy) { const f = me.fd && me.fd.d === localDay() && me.fd.s === x.set ? me.fd : { d: localDay(), s: x.set, n: 0, b: 0 }; me.fd = { d: f.d, s: f.s, n: f.n + 1, b: Math.max(f.b, x.pm) }; } });
     me.fl = fl;
     if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
-    let right = 0; ar.g = Object.assign({}, ar.g);
-    runs.forEach((x) => { const g = Object.assign({ b: 0, hi: 0, n: 0, r: 0 }, ar.g[x.g]); g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; ar.g[x.g] = g; right += x.r; });
-    const got = arcadeXp(right, fbRight, ar.dx, ar.ds || 0), xp = got.xp; ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow;
+    let right = 0, factRight = 0; ar.g = Object.assign({}, ar.g);
+    runs.forEach((x) => {
+        const board = ["drop", "merge", "grid"].includes(x.g), g = Object.assign(board ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 }, ar.g[x.g]);
+        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; if (board) g.bt = Math.max(+g.bt || 0, +x.bt || 0); ar.g[x.g] = g;
+        if (board && !["golf", "bridge"].includes(x.p)) factRight += x.r; else right += x.r;   // Dec 18: a board practising facts earns 1 a right answer
+    });
+    const got = arcadeXp(right, fbRight + factRight, ar.dx, ar.ds || 0), xp = got.xp; ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow;
     return { ok: true, xp, me: Object.assign(me, { xp: (+me.xp || 0) + xp, ar }) };
 }
 /** Something new since they last looked (a level, a badge, a character piece): one card, once. */

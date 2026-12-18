@@ -307,12 +307,22 @@ export function cleanPath(raw, items) {
    holes finished. Right answers earn XP (never coins, so Vault Raid's shop is unchanged), at most ARCADE.dayCap a day
    (the UTC day), so XP from a faked result stays small. Each batch carries an id; the same id twice is saved once. XP only opens character pieces; the Arcade never touches topic
    locks (kid.t), so levels, badges, readiness and practice paths still come only from class. Stored on the student's
-   record as ar: { d: day, dx: XP that day, g: { <game>: { b: best in a row, hi: most holes, n: rounds, r: rights } } }. */
+   record as ar: { d: day, dx: XP that day, g: { <game>: { b: best in a row, hi: most holes, n: rounds, r: rights } } }.
+   Dec 18 (Eddie: "Yes" to Phase 3 of the board modes): Block Drop, Number Merge and Safe Grid rounds (js/hubBoards.js)
+   come in the same save. A board round is { g: "drop" | "merge" | "grid", p, n, r, st, hi, bt }: p is what the questions
+   practised (Slope Golf or Balance Bridge earn 5 XP a right answer, like those games; a Fact Blitz set earns 1, like
+   Fact Blitz) and bt is the best on one board (Block Drop: most rows on one grid; Number Merge: the biggest tile as a
+   power of 2, 2048 -> 11; Safe Grid: most safe squares on one board), capped at what the board can hold. Same daily
+   rule, same one save. */
 /** Dec 16 (Eddie: "Yes" to a switch so a teacher can turn the Arcade off for one period): hubTeach/{uid}.arcOff holds
     { <period>: true } for each period with the Arcade off. On unless the teacher turned it off. */
 export const arcOn = (teach, per) => !(teach && teach.arcOff && typeof teach.arcOff === "object" && teach.arcOff[per] === true);
 export const arcOffOf = (teach) => { const o = {}; const a = teach && teach.arcOff; if (a && typeof a === "object") Object.keys(a).forEach((p) => { if (a[p] === true && okPer(p)) o[p] = true; }); return o; };
-export const ARCADE = { games: ["golf", "bridge"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+export const ARCADE = { games: ["golf", "bridge", "drop", "merge", "grid"], xpRight: 5, dayCap: 60, slowCap: 1000, perRun: 12, runsMax: 20 };
+/** Dec 18: the board games and the most each board's best can be (rows on one 10 × 16 grid, kept to 99; a 4 × 4 merge
+    board's biggest tile is 2^17; an 8 × 8 Safe Grid has 54 safe squares). GAME_PRACTICE earns the full 5 a right answer. */
+export const BOARDS = { drop: 99, merge: 17, grid: 54 };
+export const GAME_PRACTICE = ["golf", "bridge"];
 export const dayUTC = (t) => new Date(t).toISOString().slice(0, 10);
 const int = (v, max) => { const n = Math.floor(+v); return isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
 /** The week a UTC day falls in, named by its Monday ("2026-12-14"). Leaderboards count Arcade XP from Monday. */
@@ -369,14 +379,23 @@ export function cleanAr(a) {
     out.d = typeof a.d === "string" && /^\d{4}-\d\d-\d\d$/.test(a.d) ? a.d : ""; out.dx = int(a.dx, ARCADE.dayCap); out.ds = int(a.ds, ARCADE.slowCap);
     if (typeof a.wk === "string" && /^\d{4}-\d\d-\d\d$/.test(a.wk)) { out.wk = a.wk; out.wx = int(a.wx, (ARCADE.dayCap + ARCADE.slowCap) * 7); }
     if (okBatch(a.lb)) out.lb = a.lb;
-    ARCADE.games.forEach((g) => { const x = a.g && a.g[g]; if (x && typeof x === "object") out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) }; });
+    ARCADE.games.forEach((g) => {
+        const x = a.g && a.g[g]; if (!x || typeof x !== "object") return;
+        out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) };
+        if (BOARDS[g]) out.g[g].bt = int(x.bt, BOARDS[g]);
+    });
     return out;
 }
-/** The rounds a page sent, made safe: known games only, rights never more than holes, at most runsMax rounds. */
+/** What a board round practised: Slope Golf, Balance Bridge or a Fact Blitz set (Dec 18). */
+export const okPractice = (p) => typeof p === "string" && (GAME_PRACTICE.includes(p) || BLITZ_SETS.includes(p));
+/** A board round practising facts earns at the Fact Blitz rate (1 a right answer); every other round at the full 5. */
+export const factRun = (x) => !!BOARDS[x.g] && !GAME_PRACTICE.includes(x.p);
+/** The rounds a page sent, made safe: known games only, rights never more than holes, at most runsMax rounds.
+    A board round also needs what it practised (p), and its board best (bt) is kept to what that board can hold. */
 export function cleanRuns(runs) {
-    return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g)).map((x) => {
+    return (Array.isArray(runs) ? runs : []).slice(0, ARCADE.runsMax).filter((x) => x && typeof x === "object" && ARCADE.games.includes(x.g) && (!BOARDS[x.g] || okPractice(x.p))).map((x) => {
         const n = int(x.n, ARCADE.perRun), r = Math.min(n, int(x.r, ARCADE.perRun)), st = Math.min(r, int(x.st, ARCADE.perRun)), hi = Math.min(n, int(x.hi, ARCADE.perRun));
-        return { g: x.g, n, r, st, hi };
+        return BOARDS[x.g] ? { g: x.g, p: x.p, n, r, st, hi, bt: int(x.bt, BOARDS[x.g]) } : { g: x.g, n, r, st, hi };
     }).filter((x) => x.n > 0);
 }
 /* ---------- Fact Blitz in the Arcade (Dec 16; Eddie: merge Fact Blitz into the Arcade so it doesn't add assignments) ----------
@@ -537,10 +556,12 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
     const wk = weekOf(day); if (ar.wk !== wk) { ar.wk = wk; ar.wx = 0; }
     if (okBatch(id)) ar.lb = id;
-    let right = 0, fbRight = 0;
+    let right = 0, fbRight = 0, factRight = 0;   // factRight: board rounds that practised facts (1 XP a right answer, Dec 18)
     runs.forEach((x) => {
-        const g = ar.g[x.g] || (ar.g[x.g] = { b: 0, hi: 0, n: 0, r: 0 });
-        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r; right += x.r;
+        const g = ar.g[x.g] || (ar.g[x.g] = BOARDS[x.g] ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 });
+        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n += 1; g.r += x.r;
+        if (BOARDS[x.g]) g.bt = Math.max(g.bt || 0, x.bt || 0);
+        if (factRun(x)) factRight += x.r; else right += x.r;
     });
     const fb = {};
     if (blitz && blitz.length) {
@@ -562,7 +583,7 @@ export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
         });
         kid.fl = fl;
     }
-    const got = arcadeXp(right, fbRight, ar.dx, ar.ds || 0), xp = got.xp;
+    const got = arcadeXp(right, fbRight + factRight, ar.dx, ar.ds || 0), xp = got.xp;   // the class boss still counts Fact Blitz runs only (hits)
     ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow; ar.wx = (ar.wx || 0) + xp; kid.xp = Math.max(0, Math.floor(+kid.xp || 0)) + xp; kid.ar = ar;
     return { kid, xp, ar, fb, hits: fbRight };   // hits: right Fact Blitz answers in new runs (the class boss, Dec 16)
 }
@@ -710,7 +731,7 @@ export function tkClaim(tkIn, items, wins, t) {
 /** How many personal bests an Arcade save set: a game or Fact Blitz set they had played before, beaten. Pure. */
 export function pbCount(was, now) {
     const a0 = cleanAr(was && was.ar), a1 = cleanAr(now && now.ar); let n = 0;
-    ARCADE.games.forEach((g) => { const x = a0.g[g], y = a1.g[g]; if (x && y && x.b > 0 && y.b > x.b) n++; });
+    ARCADE.games.forEach((g) => { const x = a0.g[g], y = a1.g[g]; if (x && y && ((x.b > 0 && y.b > x.b) || (x.bt > 0 && y.bt > x.bt))) n++; });   // a board: best in a row or best board, once a save
     const f0 = was && was.fl && typeof was.fl === "object" ? was.fl : {}, f1 = now && now.fl && typeof now.fl === "object" ? now.fl : {};
     Object.keys(f1).forEach((s) => { const b0 = +(f0[s] && f0[s].b) || 0, b1 = +(f1[s] && f1[s].b) || 0; if (b0 > 0 && b1 > b0) n++; });
     return n;

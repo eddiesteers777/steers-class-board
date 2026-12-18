@@ -30,8 +30,8 @@
    Board games (Dec 17, Eddie: "Solve to Earn a Move"; js/hubBoards.js): a wide cabinet under the others opens Block Drop,
    Number Merge and Safe Grid, played with Slope Golf, Balance Bridge or any Fact Blitz set. Every 12 questions become
    one round in the same waiting list ({ g: "drop"|"merge"|"grid", p: what they practised, ... }). A fact question earns
-   1 XP (the Fact Blitz rate), a Slope Golf or Balance Bridge question 5. Phase 2: the server does not take board rounds
-   yet, so SENDS leaves them waiting in this browser (never sent, never thrown away) until Phase 3 adds them.
+   1 XP (the Fact Blitz rate), a Slope Golf or Balance Bridge question 5. Dec 18 (Phase 3): they go in the same one save
+   as every other round (functions-hub/core.js cleanRuns / arcadeApply), and the server keeps each board's best.
 
    makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
@@ -73,9 +73,9 @@ const today = () => new Date().toISOString().slice(0, 10);   // the server count
    Start, every Chromebook counts down to the same second (the server's clock, not this one's) and the one-minute run
    starts together. The run saves the moment it ends, so the class's hits land on the boss together. */
 const TG_POLL = 20e3, TG_WAIT = 3e3;
-/* The rounds the server takes (functions-hub/core.js ARCADE.games). Board rounds (drop, merge, grid) wait in this
-   browser until Phase 3 adds them there and here. */
-const SENDS = ["golf", "bridge"];
+/* The rounds the server takes (functions-hub/core.js ARCADE.games; Dec 18: the board games too). Anything else in the
+   waiting list (an old or broken entry) is never sent. */
+const SENDS = ["golf", "bridge", "drop", "merge", "grid"];
 const sendable = (r) => SENDS.includes(r.g);
 /** A board round practising facts earns at the Fact Blitz rate (1 a right answer); every other round at 5. */
 const factRound = (r) => !!r.p && !gameRate(r.p);
@@ -125,22 +125,22 @@ export function makeArcade(ctx) {
     const fullLeft = () => { const [g, b] = pendRights(); return Math.max(0, dayLeft() - xpFor(g, b).full); };
     const waiting = () => pend.runs.length + pend.fb.length;
     function best(g) {
-        const s = (ar().g || {})[g] || {}, out = { b: +s.b || 0, hi: +s.hi || 0, n: +s.n || 0 };
-        pend.runs.filter((r) => r.g === g).forEach((r) => { out.b = Math.max(out.b, r.st); out.hi = Math.max(out.hi, r.hi); out.n++; });
+        const s = (ar().g || {})[g] || {}, out = { b: +s.b || 0, hi: +s.hi || 0, n: +s.n || 0, bt: +s.bt || 0 };
+        pend.runs.filter((r) => r.g === g).forEach((r) => { out.b = Math.max(out.b, r.st); out.hi = Math.max(out.hi, r.hi); out.bt = Math.max(out.bt, +r.bt || 0); out.n++; });
         return out;
     }
     /** Would sending what the server takes change anything? (XP still to earn today, or a new best.) */
     const worthSaving = () => {
         if (pend.fb.length) return true;
         const runs = pend.runs.filter(sendable); if (!runs.length) return false;
-        const u = usedToday(), xp = A.arcadeXp(runs.reduce((s, r) => s + (+r.r || 0), 0), 0, u.full, u.slow).xp;
-        return xp > 0 || GAMES.some(({ g }) => { const s = (ar().g || {})[g] || {}; return runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0))); });
+        const u = usedToday(), xp = A.arcadeXp(runs.reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0), runs.reduce((s, r) => s + (factRound(r) ? +r.r || 0 : 0), 0), u.full, u.slow).xp;
+        return xp > 0 || SENDS.some((g) => { const s = (ar().g || {})[g] || {}; return runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0) || (+r.bt || 0) > (+s.bt || 0))); });
     };
 
     /** Sends everything kept, once. keep: the page is closing (fetch keepalive; the answer may never come). */
     async function flush(keepalive) {
-        if (busy || !(pend.fb.length || pend.runs.some(sendable))) return;   // board rounds alone: nothing the server takes yet
-        if (!worthSaving()) { pend = { runs: pend.runs.filter((r) => !sendable(r)), id: "", fb: [] }; keep(); return; }   // nothing would change: no save (board rounds stay)
+        if (busy || !(pend.fb.length || pend.runs.some(sendable))) return;
+        if (!worthSaving()) { pend = { runs: [], id: "", fb: [] }; keep(); return; }   // nothing would change: no save
         if (!pend.id) { pend.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); keep(); }   // the server skips a batch it already has
         const runs = pend.runs.filter(sendable), fb = pend.fb.slice(), id = pend.id;
         busy = true; state = "saving"; if (!keepalive) ctx.redraw();
@@ -158,7 +158,7 @@ export function makeArcade(ctx) {
         add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; saveSoon(); },
         daily, dailyDone: () => flush(false) });
     /* Dec 17: the board games. A round of 12 questions goes in the same waiting list as Slope Golf's rounds. */
-    const boards = makeBoards({ key: ctx.key, cls: ctx.cls, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun,
+    const boards = makeBoards({ key: ctx.key, cls: ctx.cls, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, best: (m) => best(m),
         xpFor: (gr, fr) => { const [g, b] = pendRights(); return xpFor(g + gr, b + fr).xp - xpFor(g, b).xp; },
         classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); } });
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
