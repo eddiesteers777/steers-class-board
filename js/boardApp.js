@@ -27,7 +27,7 @@ import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=60";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=136";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=137";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=58";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -2989,7 +2989,7 @@ export async function startApp(opts) {
             heard = { by: d.by, at }; applyState(d); render(); seen(d); quickSave(d);
         };
         const onConn = (up) => { if (!up && writeState && writeState.flush) writeState.flush(); refreshStatus(); };   // the link dropped: save what is waiting now
-        import("./boardRelay.js?v=3").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn, fromInk)).then((r) => { relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
+        import("./boardRelay.js?v=4").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn, fromInk)).then((r) => { relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
         window.addEventListener("anchor:savelimit", (ev) => {
             const on = !!(ev.detail && ev.detail.on);
             if (on && relay && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S)));   // send where the board is now
