@@ -11,17 +11,18 @@
 
    Boards are short strings so a student's view stays small:
      Block Drop  DW x DH cells, row by row from the top: "." empty, "1"-"7" a piece's colour, "8" a garbage line.
-     2048 Merge  4 x 4 cells, each the tile's power of 2 in base 36: "0" empty, "1" = 2, "2" = 4 … "b" = 2048.
+     Number Merge  4 x 4 cells, each the tile's power of 2 in base 36: "0" empty, "1" = 2, "2" = 4 … "b" = 2048.
      Safe Grid   8 x 8 cells as the students see them: "." covered, "f" flag, "0"-"8" open, "x" a mine that was dug.
                  Where the mines are is a separate 64-character "0"/"1" string that only the referee keeps.
 ========================================== */
 
-export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "2048 Merge", "🔢"], ["grid", "Safe Grid", "💣"]];
+// Dec 18: "Number Merge" was "2048 Merge"; now the same name as the Student Hub Arcade (js/arcadeBoards.js).
+export const GAMES = [["drop", "Block Drop", "🧱"], ["merge", "Number Merge", "🔢"], ["grid", "Safe Grid", "💣"]];
 export const FORMATS = [["ffa", "Free-for-All"], ["duel", "1v1"], ["teams", "Teams"]];
 export const gameName = (g) => (GAMES.find((x) => x[0] === g) || GAMES[0])[1];
 export const gameIcon = (g) => (GAMES.find((x) => x[0] === g) || GAMES[0])[2];
 export const fmtName = (f) => (FORMATS.find((x) => x[0] === f) || FORMATS[0])[1];
-/** Shared boards: in Teams, 2048 Merge and Safe Grid give each team one board. Block Drop is always one board each. */
+/** Shared boards: in Teams, Number Merge and Safe Grid give each team one board. Block Drop is always one board each. */
 export const shared = (game, fmt) => fmt === "teams" && (game === "merge" || game === "grid");
 
 /** Moves a right answer earns. */
@@ -124,7 +125,7 @@ export const bag = (o) => shuffle(PIECES.split(""), o).join("");
 /** How tall the stack is, in rows (0 to DH). */
 export function height(b) { const i = b.search(/[^.]/); return i < 0 ? 0 : DH - Math.floor(i / DW); }
 
-/* ======================= 2048 Merge ======================= */
+/* ======================= Number Merge ======================= */
 export const MN = 4;
 export const tileOf = (e) => (e ? 2 ** e : 0);
 const expAt = (b, i) => parseInt(b[i], 36) || 0;

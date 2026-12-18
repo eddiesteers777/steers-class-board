@@ -25,7 +25,7 @@ import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import * as FSC from "./fsCount.js?v=1";
-import * as AC from "./arenaCore.js?v=1";
+import * as AC from "./arenaCore.js?v=2";
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -739,7 +739,7 @@ function doneStage(body, d) {
 }
 
 /* ---------- the Remote's panel ---------- */
-const SETUP_HOW = "Students join at " + "/join with the code and their name, no sign-in, and answer questions from your set. Right answers earn moves on their own live board: pieces in Block Drop, swipes in 2048 Merge, digs in Safe Grid. Answers are checked on this Remote and never sent to a student's device.";
+const SETUP_HOW = "Students join at " + "/join with the code and their name, no sign-in, and answer questions from your set. Right answers earn moves on their own live board: pieces in Block Drop, swipes in Number Merge, digs in Safe Grid. Answers are checked on this Remote and never sent to a student's device.";
 export function arenaPanel(p) {
     const ui = L.ui;
     if (note) p.append(el("p", "gpnote bad", note));

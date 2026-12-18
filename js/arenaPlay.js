@@ -3,12 +3,12 @@
    Dec 17 2026. js/play.js does the joining (the code, the name) and hands the screen to this file once a name is picked.
 
    The student answers a question; a right answer earns moves on their live board: a piece in Block Drop, swipes in
-   2048 Merge, digs in Safe Grid. Every answer and every move goes to the teacher's Remote, which checks it and sends
+   Number Merge, digs in Safe Grid. Every answer and every move goes to the teacher's Remote, which checks it and sends
    back the board (js/arenaLive.js). This page never sees the answers, the mines, or anyone else's entry.
    Moves show here at once (the Remote's board replaces the guess a moment later): rows drop, tiles slide.
    A miss shows the right answer to this student only. Nothing they do takes points away.
 ========================================== */
-import * as AC from "./arenaCore.js?v=1";
+import * as AC from "./arenaCore.js?v=2";
 import * as CK from "./choiceKey.js?v=1";
 
 let U = null;   // what js/play.js lends: { ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
@@ -211,7 +211,7 @@ function setGo(go, q, cool) {
 /* ---------- the board ---------- */
 /** The moves this student may still make: the Remote's count less the moves on their way to it. */
 const tokens = (m) => Math.max(0, (+m.tk || 0) - S.pend.reduce((a, x) => a + x.cost, 0));
-/** The board as it will be once the moves on their way are applied (a guess: new 2048 tiles and dug squares come from the Remote). */
+/** The board as it will be once the moves on their way are applied (a guess: new Number Merge tiles and dug squares come from the Remote). */
 function shown(m) {
     const b = m.me; if (!b) return null;
     let c = b.c, used = 0;

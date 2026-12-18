@@ -19,7 +19,7 @@
    The Remote and the board both run Fact Blitz's keeper while a check is up, so clocks (with extra time)
    and scores keep flowing as long as either one is open.
 
-   Dec 17: Live Arena is the third pick (js/arenaLive.js runs it: Block Drop, 2048 Merge, Safe Grid; Free-for-All, 1v1 or Teams).
+   Dec 17: Live Arena is the third pick (js/arenaLive.js runs it: Block Drop, Number Merge, Safe Grid; Free-for-All, 1v1 or Teams).
    It lives in the Realtime Database only, with a small pointer at teacher/{uid}/games/arena. This file lends it the set picker,
    the panel's pieces and the board's header, and hands it the panel, the stage and the sound while an arena room is open.
 ========================================== */
@@ -35,7 +35,7 @@ import { setsFor, pickSet } from "./vaultPick.js?v=1";
 import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=3";
-import * as AL from "./arenaLive.js?v=1";   // Dec 17: Live Arena (Block Drop, 2048 Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
+import * as AL from "./arenaLive.js?v=2";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";

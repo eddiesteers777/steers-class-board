@@ -1,4 +1,4 @@
-// Live Arena rules (js/arenaCore.js): Block Drop, 2048 Merge, Safe Grid, moves as text, pairs and teams.
+// Live Arena rules (js/arenaCore.js): Block Drop, Number Merge, Safe Grid, moves as text, pairs and teams.
 // Run: node tools/arena/core.test.mjs
 import assert from "node:assert/strict";
 import * as AC from "../../js/arenaCore.js";
@@ -71,7 +71,7 @@ t("garbage pushes up from the bottom with one gap, and tops out when it pushes b
 });
 t("a bag has each piece once", () => { const b = AC.bag(o()); assert.equal(b.length, 7); assert.equal([...b].sort().join(""), [...AC.PIECES].sort().join("")); });
 
-/* ---------- 2048 Merge ---------- */
+/* ---------- Number Merge ---------- */
 const mb = (rows) => rows.join("");
 t("swipes merge pairs once and score the new tile", () => {
     const b = mb(["1100", "0000", "0000", "0000"]);   // 2 2 . .
@@ -177,7 +177,11 @@ t("ranking: score, then right answers, then name", () => {
     const r = AC.ranked([{ nm: "B", sc: 5, r: 1 }, { nm: "A", sc: 5, r: 1 }, { nm: "C", sc: 9, r: 0 }, { nm: "D", sc: 5, r: 4 }]);
     assert.deepEqual(r.map((x) => x.nm), ["C", "D", "A", "B"]);
 });
-t("shared boards only in Teams for 2048 and Safe Grid", () => {
+t("game names match the Student Hub Arcade (Dec 18: 2048 Merge is now Number Merge)", () => {
+    assert.deepEqual(AC.GAMES.map((g) => g[1]), ["Block Drop", "Number Merge", "Safe Grid"]);
+    assert.equal(AC.gameName("merge"), "Number Merge");
+});
+t("shared boards only in Teams for Number Merge and Safe Grid", () => {
     assert.equal(AC.shared("merge", "teams"), true); assert.equal(AC.shared("grid", "teams"), true);
     assert.equal(AC.shared("drop", "teams"), false); assert.equal(AC.shared("merge", "duel"), false);
 });
