@@ -350,10 +350,10 @@ html[data-mode="dark"] .prow span.pnow{background:rgba(242,179,61,.14);color:#FF
 
 /* ---------- faint photo behind Home (js/homePhoto.js; Settings > Look > Home photo) ---------- */
 .hm-photo{position:fixed;inset:0;z-index:0;pointer-events:none;background:center/cover no-repeat;opacity:0;transition:opacity .4s}
-body.hm-ph .hm-photo{opacity:.2;filter:saturate(.75) blur(1.5px)}
-html[data-mode="dark"] body.hm-ph .hm-photo{opacity:.16;filter:saturate(.7) brightness(.8) blur(1.5px)}
+body.hm-ph .hm-photo{opacity:.26;filter:saturate(.75) blur(1.5px)}
+html[data-mode="dark"] body.hm-ph .hm-photo{opacity:.24;filter:saturate(.75) brightness(.9) blur(1.5px)}
 /* a wash in the teacher's own colors over the photo, so it reads as part of their scheme and text stays readable */
-body.hm-ph .hm-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--c-bg) 30%,transparent) 0%,color-mix(in srgb,var(--c-bg) 70%,transparent) 100%)}
+body.hm-ph .hm-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--c-bg) 12%,transparent) 0%,color-mix(in srgb,var(--c-bg) 45%,transparent) 100%)}
 body.hm-home main{position:relative;z-index:1}
 /* the cards turn to glass over the photo */
 body.hm-ph .hm-gt,body.hm-ph .hm-wk,body.hm-ph .prow,body.hm-ph .gridwrap,body.hm-ph .hm-flow{background:color-mix(in srgb,var(--c-surface) 80%,transparent)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
