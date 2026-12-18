@@ -458,7 +458,7 @@ export async function mountAssign() {
             // Dec 16: past due, still open, and someone saved answers without turning in: their corrections and results wait
             if (C.isTest(d.type) && !E.isExt(d) && d.status === "open" && d.due && +d.due < now && D.entries.has(d.id)) {
                 const st = scored(d).filter((r) => C.stuckOpen(d, r));
-                if (st.length) rows.push({ o: 0, at: m.at || 0, t: d.title, why: (st.length === 1 ? (!S.anon && st[0].nm || "1 student") + " saved answers but didn't turn in" : st.length + " students saved answers but didn't turn in") + ": their corrections wait", b: "See who", fn: () => { openCard(m); S.rv = "list"; draw(); } });
+                if (st.length) rows.push({ o: 0, at: m.at || 0, t: d.title, why: (st.length === 1 ? (!S.anon && st[0].nm || "1 student") + " saved answers but didn't turn in" : st.length + " students saved answers but didn't turn in") + ": their corrections wait", b: st.length > 1 ? "Count all in" : "See who", fn: () => { if (st.length > 1) countAllIn(d, st); else { openCard(m); S.rv = "list"; draw(); } }, go: st.length > 1 });
             }
             if (C.isTest(d.type) && !E.isExt(d) && C.shownOf(d) === "none" && (d.rel || "none") === "none" && (d.status === "closed" || (d.due && +d.due < now))) {
                 const n = D.entries.has(d.id) ? scored(d).filter((r) => r.done).length : d.res && d.res.done || 0;
@@ -469,10 +469,10 @@ export async function mountAssign() {
         rows.sort((a, b) => a.o - b.o || b.at - a.at);
         const box = el("section", "asNeeds"); box.setAttribute("aria-label", "Needs you");
         box.append(el("h2", null, "Needs you"));
-        rows.slice(0, 5).forEach((r) => { const row = el("div", "asNeedRow"), tx = el("div", "asNeedTx");
+        (S.needsAll ? rows : rows.slice(0, 5)).forEach((r) => { const row = el("div", "asNeedRow"), tx = el("div", "asNeedTx");
             tx.append(el("b", null, r.t), el("small", null, r.why));
             row.append(tx, btn(r.go ? "btn go sm" : "btn ghost sm", r.b, r.fn)); box.append(row); });
-        if (rows.length > 5) box.append(el("small", "asNeedMore", "And " + (rows.length - 5) + " more in the list below."));
+        if (rows.length > 5) { const foot = el("div", "asNeedsFoot"); foot.append(btn("btn ghost sm", S.needsAll ? "Show fewer" : "Show all (" + rows.length + ")", () => { S.needsAll = !S.needsAll; draw(); })); box.append(foot); }
         return box;
     }
     function openCard(m) {
@@ -524,6 +524,8 @@ export async function mountAssign() {
     // Dec 11: cards whose details are showing (the rest show chips, ring and title only); this device, the last 60
     const CARD_OPEN = new Set((() => { try { return JSON.parse(remember("cardOpen") || "[]"); } catch (e) { return []; } })());
     const saveCardOpen = () => { const a = [...CARD_OPEN].slice(-60); remember("cardOpen", JSON.stringify(a)); };
+    const CARD_SHUT = new Set((() => { try { return JSON.parse(remember("cardShut") || "[]"); } catch (e) { return []; } })());
+    const saveCardShut = () => remember("cardShut", JSON.stringify([...CARD_SHUT].slice(-60)));
     function card(g, m, old, inFold) {
         const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
         /* Dec 11 (Eddie picked mockup B): every card is the same shape. A coloured edge and a small label for the kind
@@ -557,11 +559,11 @@ export async function mountAssign() {
         c.append(bot);
         /* Dec 11: an open assignment's code sits in a footer with Copy link and Show code big, so the code is one tap
            away without opening it. The card itself stays one button; the footer is beside it, not inside it.
-           Dec 11 (Eddie: "minimized originally, then I can expand them"): a card shows only its chips, ring and title;
-           the arrow beside it shows the details (class, periods, due, results) and the code. Remembered on this device. */
-        const isOpen = CARD_OPEN.has(m.id), w = el("div", "asCardW" + (isOpen ? "" : " asMin"));
+           The arrow beside it shows or hides the details (class, periods, due, results) and the code. Remembered on this device. */
+        const isLiveOpen = m.status === "open" && !m.del && !m.arch;
+        const isOpen = isLiveOpen ? !CARD_SHUT.has(m.id) : CARD_OPEN.has(m.id), w = el("div", "asCardW" + (isOpen ? "" : " asMin"));
         w.append(c);
-        if (m.code && m.status === "open" && !m.del && !m.arch) {
+        if (m.code && isLiveOpen) {
             c.classList.add("asCardHasF");
             const f = el("div", "asCardF");
             f.append(el("span", "asCardCode", m.code));
@@ -569,7 +571,7 @@ export async function mountAssign() {
             f.append(cp, icoBtn("big", "Show code big", () => bigCode(d || m)), icoBtn("eye", "Student view: see it as a student does (nothing is saved)", () => openPeek("a", m.code)));
             w.append(f);
         }
-        const tg = btn("asCardTg", null, () => { const on = !CARD_OPEN.has(m.id); if (on) CARD_OPEN.add(m.id); else CARD_OPEN.delete(m.id); saveCardOpen(); w.classList.toggle("asMin", !on); label(on); });
+        const tg = btn("asCardTg", null, () => { const on = w.classList.contains("asMin"); if (isLiveOpen) { if (on) CARD_SHUT.delete(m.id); else CARD_SHUT.add(m.id); saveCardShut(); } else { if (on) CARD_OPEN.add(m.id); else CARD_OPEN.delete(m.id); saveCardOpen(); } w.classList.toggle("asMin", !on); label(on); });
         const label = (on) => { tg.title = on ? "Hide details" : "Show details"; tg.setAttribute("aria-label", (on ? "Hide details: " : "Show details: ") + m.title); tg.setAttribute("aria-expanded", String(on)); };
         tg.append(ico("down", 18)); label(isOpen); w.append(tg); g.append(w);
     }
@@ -835,7 +837,7 @@ export async function mountAssign() {
             }
             st.append(chk("Mix up the question order for each student", o.shuffle, (v) => { o.shuffle = v; }));
             // Dec 9 (Eddie): corrections made with the test; each student starts theirs when they turn the test in
-            if (!d.fixId) st.append(chk("Corrections ready: students start them when they turn it in (sent while this Assign page is open somewhere, like results)", !!o.fixAuto, (v) => { o.fixAuto = v; }));
+            if (!d.fixId) st.append(chk("Auto-corrections (test stays open for absent students; creates a linked corrections code right away)", !!o.fixAuto, (v) => { o.fixAuto = v; draw(); }));
             st.append(pick("Results shown", C.SHOWN, C.shownOf(d), (v) => { o.shown = v; draw(); }));
             if (C.shownOf(d) !== "none") st.append(pick("Solutions shown", C.SOLUTIONS, o.sol || "yes", (v) => { o.sol = v; }));
             const sv = C.shownOf(d);
@@ -870,12 +872,21 @@ export async function mountAssign() {
             panel.append(sec("", "Settings", st));
         } else if (S.btab === "qs") {
             if (grpNote) panel.append(grpNote);
+            if (test && d.status !== "draft" && !C.isPaper(d) && !E.isExt(d)) panel.append(el("p", "asNote", "Already assigned: avoid changing, removing or reordering existing questions because students' answers refer to them. You can add new questions or mark Bonus."));
             panel.append(sec("", C.isPaper(d) ? "The paper test's questions" : "", qBody));
         } else {
             panel.append(sec("", "Due date", due));
         }
         const grid = el("div", "asBGrid tab-" + S.btab + (bank ? "" : " solo")), left = el("div", "asBLeft"); left.append(tabs, panel); grid.append(left);
-        if (bank) { const right = el("aside", "asBRight"); right.setAttribute("aria-label", "Standards bank"); right.append(el("h2", "asBRightH", test ? "Add questions" : "Add skills"), bank); grid.append(right); }
+        if (bank) { const right = el("aside", "asBRight"), rh = el("div", "asBRightTop"); right.setAttribute("aria-label", "Standards bank"); rh.append(el("h2", "asBRightH", test ? "Add questions" : "Add skills")); if (!C.isPaper(d) && d.skills.length) rh.append(el("span", "asBRightCnt", d.skills.length + (test ? " Qs" : " skills") + " · ~" + C.estimateMins(d) + "m")); right.append(rh, bank); grid.append(right); }
+        if (S.btab !== "over") {
+            const strip = el("div", "asSetStrip"), addPill = (label, warn) => { const b = btn("asSetPill" + (warn ? " warn" : ""), label, () => { S.btab = "over"; draw(); }); b.title = "Change on Overview"; strip.append(b); };
+            addPill(clsLabel(d.cls) + " · " + (d.periods.length ? d.periods.join(", ") : "No periods"), !d.periods.length);
+            addPill(E.isPaper(d) ? "Paper" : E.isExt(d) ? E.appName(d) : "Anchor Board");
+            if (!E.isExt(d)) addPill("Show work: " + (o.work ? "On" : "Off"));
+            if (test && !E.isExt(d)) { const sv = C.shownOf(d); addPill("Results: " + (sv === "none" ? "Manual release" : sv === "done" ? "On turn-in" : C.SHOWN.find((x) => x.v === sv).label + (d.due ? "" : " (no due date)"))); addPill("Corrections: " + (o.fixAuto ? "Auto (test stays open)" : "Manual (closes test)")); }
+            wrap.append(strip);
+        }
         wrap.append(grid);
         // footer
         const est = el("p", "asEst"); est.textContent = C.isPaper(d) ? d.paper.qs.length + " questions · " + C.paperTotal(d) + " points" + (C.paperBonus(d) ? " + " + C.paperBonus(d) + " bonus" : "") + " · " + new Set(d.paper.qs.filter((q) => !q.bx).map((q) => q.std).filter(Boolean)).size + " standards" + (d.paper.qs.some((q) => !q.bx && !q.std) ? " · pick a standard for every question" : "") + (d.paper.qs.length && !C.paperTotal(d) ? " · make at least one a regular question" : "") : d.skills.length ? "About " + C.estimateMins(d) + " minutes · " + d.skills.length + (C.isTest(d.type) ? (d.skills.length === 1 ? " question" : " questions") : d.skills.length === 1 ? " skill" : " skills") + " · " + (() => { const n = d.skills.reduce((s, x) => s + (d.type === "practice" && x.mix === "fresh" ? 0 : x.pool.length), 0), fr = d.type === "practice" && d.skills.some((x) => C.freshOn(x)); return n ? n + " problems to draw from" + (fr ? ", plus fresh numbers" : "") : fr ? "fresh numbers, new every time" : "0 problems"; })() : "Add at least one skill.";
@@ -1395,6 +1406,7 @@ export async function mountAssign() {
         // the row: period, the next step, Run live, Edit, More
         const L0 = C.liveClean(d.live), live = d.code && d.status === "open" && !d.del && !d.arch, liveOn = live && !!L0;
         const act = el("div", "asActs asResActs");
+        if (C.isTest(d.type) && !E.isExt(d) && C.shownOf(d) !== "none") { const sv = C.shownOf(d); act.append(el("span", "asResAuto", sv === "done" ? "Auto-releasing on turn-in" : "Auto-releasing " + C.SHOWN.find((x) => x.v === sv).label.toLowerCase() + (d.due ? "" : " (no due date)"))); }
         if (pers.length > 1) { const pt = el("div", "tabs asPerSeg"); pt.setAttribute("aria-label", "Period"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); act.append(pt); }
         act.append(el("span", "asGrow"));
         const rb = btn("btn " + (S.room ? "go" : "ghost") + " asRoomBtn", null, () => {
@@ -2432,6 +2444,13 @@ export async function mountAssign() {
         if (!d || !r || !r.key) return;
         if (!confirm("Count " + (r.nm || "this student") + "'s saved answers as turned in? Their results and corrections go out now. The test stays open for everyone else.")) return;
         d.tin = C.setMark(d.tin, r, Date.now());   // Dec 17: by name
+        await saveDef(d); syncSoon(d.id, true); draw();
+    }
+    async function countAllIn(d, rows) {
+        if (!d || !rows || !rows.length) return;
+        if (!confirm("Count all " + rows.length + " students' saved answers as turned in? Their results and corrections go out now. The test stays open for everyone else.")) return;
+        const t = Date.now();
+        rows.forEach((r) => { if (r && r.key) d.tin = C.setMark(d.tin, r, t); });
         await saveDef(d); syncSoon(d.id, true); draw();
     }
     async function countIt(d, k, i, y) {

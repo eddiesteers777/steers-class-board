@@ -853,8 +853,13 @@ function needWhy(sk) {
     if (!realFix() || ST.A.status !== "open" || C.whyOf(ANS(), sk.kid)) return false;
     return !LG().some((x) => x && +x.k === sk.kid);
 }
+function whyDoneCount() {
+    const a = ANS();
+    return Object.keys(a).filter((k) => /^w\d+$/.test(k) && a[k] && a[k].c).length;
+}
 function whyCard(sk) {
     const b = el("div", "dwhy"), w = ST.why && ST.why.k === sk.kid ? ST.why : (ST.why = drWhy(sk.kid) || { k: sk.kid, c: "", t: "" });   // Dec 11: the words she had before she left
+    const needWords = whyDoneCount() < 2;
     b.append(el("p", "dkind", "Before you start"), el("h2", null, "What went wrong?"));
     let it = null; try { it = sk.pin != null && sk.pin >= 0 ? C.itemAt(sk, sk.pin) : null; } catch (e) { it = null; }
     if (it && it.q) { const q = el("div", "dwhyq"); q.append(el("small", null, "The problem you missed"), mathEl("p", "dqt", it.q)); b.append(q); }
@@ -868,7 +873,7 @@ function whyCard(sk) {
         r.onchange = () => { w.c = x.c; fs.querySelectorAll(".dwhyo").forEach((l) => l.classList.toggle("on", l === lab)); boxChanged(); };
         lab.append(r, el("span", null, x.t)); fs.append(lab);
     });
-    const tl = el("label", "dwhyt"); tl.append(el("span", null, "Next time I will…"));
+    const tl = el("label", "dwhyt"); tl.append(el("span", null, needWords ? "Next time I will…" : "Next time I will… (optional)"));
     const ti = el("input"); ti.type = "text"; ti.maxLength = C.WHY_MAX; ti.value = w.t; ti.placeholder = "e.g. check each sign before I combine terms"; ti.autocomplete = "off";
     ti.oninput = () => { w.t = ti.value; boxChanged(); }; tl.append(ti);
     const go = btn("pbtn go", "Save and try it again"); go.type = "submit";
@@ -876,7 +881,7 @@ function whyCard(sk) {
     f.onsubmit = (e) => {
         e.preventDefault();
         if (!C.WHY.some((x) => x.c === w.c)) { ST.err = "Pick what went wrong first."; draw(); return; }
-        if (!C.whyOk(w.c, w.t)) { ST.err = "Finish the sentence with at least " + C.WHY_MIN_WORDS + " words: what will you do differently?"; draw(); return; }
+        if (needWords && !C.whyOk(w.c, w.t)) { ST.err = "Finish the sentence with at least " + C.WHY_MIN_WORDS + " words: what will you do differently?"; draw(); return; }
         const key = C.whyKey(sk.kid);
         ST.me.ans = Object.assign({}, ST.me.ans, { [key]: { c: w.c, t: String(w.t).trim().slice(0, C.WHY_MAX), at: Date.now() } });
         ST.why = null; { const d = drGet(); if (d.why) { delete d.why; drWrite(); } } ST.err = ""; ST.shownAt = Date.now(); save(key); draw(); window.scrollTo(0, 0);
