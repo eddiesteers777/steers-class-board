@@ -57,6 +57,7 @@ export function flowSteps(w, s) {
     return out;
 }
 
+const MARKS = { done: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', part: '<svg viewBox="0 0 24 24"><path d="M7 12h10"/></svg>' };
 const NEXT = { plan: "plan the week and send it to Claude", built: "Claude builds the week, then it shows on Week Review", approved: "check the week and approve it", slides: "finish the slides", printed: "print the papers", posted: "post the parent messages" };
 /** The first step that is not done (what to do next), or null. */
 export const nextStep = (steps) => steps.find((x) => x.state !== "done") || null;
@@ -99,7 +100,8 @@ export function mountWeekFlow(store, host, published, today) {
         const ol = el("ol", "wf-steps");
         steps.forEach((x) => {
             const li = el("li", "wf-step wf-" + x.state + (nx && nx.k === x.k ? " wf-next" : ""));
-            const mark = el("span", "wf-mark", x.state === "done" ? "✓" : x.state === "part" ? "…" : ""); mark.setAttribute("aria-hidden", "true"); li.appendChild(mark);
+            // Dec 18 Home audit (fix 10): drawn icons, not typed marks (a check when done, a half-filled dot when partly done).
+            const mark = el("span", "wf-mark"); mark.setAttribute("aria-hidden", "true"); mark.innerHTML = MARKS[x.state] || ""; li.appendChild(mark);
             const tx = el("span", "wf-tx"); tx.appendChild(el("b", null, x.label)); tx.appendChild(el("small", null, x.note)); li.appendChild(tx);
             li.setAttribute("aria-label", x.label + ": " + (x.state === "done" ? "done" : x.state === "part" ? "partly done" : "not done") + ". " + x.note);
             ol.appendChild(li);

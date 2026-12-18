@@ -303,3 +303,69 @@ html[data-mode="dark"] .st .sk-s[aria-pressed="true"]{background:transparent}
 .hm-side .hm-slt small{display:none}
 /* Dec 6 UX audit: until sign-in is confirmed, Home hides Sign out and the Start buttons (index.html removes hm-wait). */
 body.hm-wait #signOutOpen,body.hm-wait .nowgo{visibility:hidden}
+
+/* ---------- Dec 18 Home audit fixes (Eddie: "Fix all 10") ---------- */
+/* 1. Big screens (Promethean): the page uses more of the width instead of a narrow column with empty sides. */
+@media (min-width:1600px){ body.hm-home main{max-width:1320px} }
+/* 8. One heading size for every section on Home, in a card or not. */
+body.hm-home .hm-needs h2,body.hm-home .hm-flow h2{font-family:var(--display);font-size:1.3rem;font-weight:700;letter-spacing:-.01em}
+/* 3. The week's units and standards, now above the week's lessons under "The week". */
+.hm-units{margin:0 0 12px}
+.hm-units .hm-week{display:block}
+.hm-unitsh{margin:0 0 8px;font-size:max(12px,.76rem);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--c-mute)}
+.hm-units .hm-nounit{margin:0 0 8px}
+/* 6. File links wrap instead of running past the edge of the card. */
+.pfiles a,.nowfacts a{white-space:normal;overflow-wrap:anywhere}
+/* 7. The tiles fill the row however many there are (two on a weekend, three on a school day). */
+.hm-glance{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+/* 9. The period in session: "Now" in place of a second Start button. */
+.prow span.pnow{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:var(--k-warn-bg,#FFF6DF);border:1.5px solid var(--amber,#F2B33D);color:var(--amber-ink,#3A2A00);font-weight:700;font-size:.86rem;line-height:1;white-space:nowrap}
+.prow span.pnow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--amber,#F2B33D)}
+html[data-mode="dark"] .prow span.pnow{background:rgba(242,179,61,.14);color:#FFD98A}
+/* 10. Drawn icons in place of typed marks. */
+.wf-step .wf-mark svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.st .bellrow .bx{display:inline-grid;place-items:center}
+.st .bellrow .bx svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+@media (max-width:760px){
+  /* 4. Phones: each period's Start (or Now) stays beside the period name, not alone on the last line. */
+  .prow .pwho{grid-column:1;grid-row:1}
+  .prow>.btn,.prow>.pnow{grid-column:2;grid-row:1;align-self:center}
+}
+@media (max-width:640px){
+  .hm-glance{grid-template-columns:1fr 1fr}
+  .hm-gt:only-child{grid-column:1/-1}
+  /* 5. Phones: the week stacks class by class, each day on its own line, instead of a wide table to scroll sideways. */
+  .gridwrap{overflow-x:visible}
+  .weekgrid{min-width:0}
+  .weekgrid,.weekgrid tbody,.weekgrid tr,.weekgrid th,.weekgrid td{display:block}
+  .weekgrid caption{display:block;padding:12px 14px 4px}
+  .weekgrid tr:first-of-type{display:none}
+  .weekgrid tr{border-top:1px solid var(--c-line);padding:4px 0 8px}
+  .weekgrid tr:nth-of-type(2){border-top:0}
+  .weekgrid th[scope=row]{border-top:0;padding:8px 14px 4px;white-space:normal}
+  .weekgrid td{border-top:0;padding:5px 14px;display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px}
+  .weekgrid td::before{content:attr(data-d);font-weight:700;font-size:.8rem;color:var(--c-mute);padding-top:1px}
+  .weekgrid td.today{margin:0 8px;padding:5px 6px;border-radius:9px}
+}
+
+/* ---------- faint photo behind Home (js/homePhoto.js; Settings > Look > Home photo) ---------- */
+.hm-photo{position:fixed;inset:0;z-index:0;pointer-events:none;background:center/cover no-repeat;opacity:0;transition:opacity .4s}
+body.hm-ph .hm-photo{opacity:.2;filter:saturate(.75) blur(1.5px)}
+html[data-mode="dark"] body.hm-ph .hm-photo{opacity:.16;filter:saturate(.7) brightness(.8) blur(1.5px)}
+/* a wash in the teacher's own colors over the photo, so it reads as part of their scheme and text stays readable */
+body.hm-ph .hm-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--c-bg) 30%,transparent) 0%,color-mix(in srgb,var(--c-bg) 70%,transparent) 100%)}
+body.hm-home main{position:relative;z-index:1}
+/* the cards turn to glass over the photo */
+body.hm-ph .hm-gt,body.hm-ph .hm-wk,body.hm-ph .prow,body.hm-ph .gridwrap,body.hm-ph .hm-flow{background:color-mix(in srgb,var(--c-surface) 80%,transparent)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+html body.hm-ph .hm-gt.accent{background:linear-gradient(160deg,color-mix(in srgb,var(--c-surface) 82%,transparent) 0%,color-mix(in srgb,var(--s-tint,#E6EEFB) 82%,transparent) 100%)!important}
+body.hm-ph .cbar.hb-bar{background:color-mix(in srgb,var(--c-surface) 72%,transparent)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@media (prefers-reduced-transparency:reduce){body.hm-ph .hm-photo{display:none}}
+/* the picker in Settings > Look */
+.hp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 6px}
+.hp-t{display:flex;flex-direction:column;gap:4px;padding:5px;border-radius:12px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:.74rem;font-weight:600;cursor:pointer;text-align:left;min-width:0}
+.hp-t i{display:grid;place-items:center;aspect-ratio:16/9;border-radius:8px;background:center/cover no-repeat rgba(255,255,255,.08)}
+.hp-t i svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;opacity:.75}
+.hp-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.hp-t:hover{background:rgba(255,255,255,.1)}
+.hp-t[aria-pressed="true"]{border-color:#F2B33D;box-shadow:0 0 0 1px #F2B33D}
+.hp-t:focus-visible{outline:2px solid #F2B33D;outline-offset:2px}
