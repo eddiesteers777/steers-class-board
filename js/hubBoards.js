@@ -264,7 +264,7 @@ export function makeBoards(ctx) {
     const drop = {
         l: () => act((b) => AB.dropShift(b, -1)), r: () => act((b) => AB.dropShift(b, 1)),
         t: () => act((b) => AB.dropTurn(b, 1)), tb: () => act((b) => AB.dropTurn(b, -1)),
-        s: () => act((b) => AB.dropStep(b)), d: () => act((b) => AB.dropLand(b), true), pick: (i) => act((b) => AB.dropPick(b, i)),
+        s: () => act((b) => AB.dropStep(b)), d: () => act((b) => AB.dropLand(b), true), pick: (i) => { if (act((b) => AB.dropPick(b, i))) say("Now drop it!", ""); },
     };
     const swipe = (d) => { if (!B.b.stuck) act((b) => AB.mergeSlide(b, d), true); };
     const undo = () => act((b) => AB.mergeUndo(b));
