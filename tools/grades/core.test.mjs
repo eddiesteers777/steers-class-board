@@ -119,6 +119,24 @@ console.log("grades core: all checks passed");
 }
 console.log("scaling checks passed");
 
+// Mastery replacements require an existing quiz score and the test's first, unscaled score.
+{
+    const quiz = { id: "q", pts: 100, std: "8.11", src: { k: "hand" }, scl: null };
+    const test = { id: "t", pts: 100, src: { k: "asg", id: "t" }, scl: { "1st": { top: 0.8 } } };
+    const c = { hand: new Map([["q", { sc: { "1st|Ava R.": { p: 50 }, "1st|Ben S.": { x: "m" }, "1st|Cora D.": { p: 20, x: "ex" }, "1st|Dev P.": { p: 90 } } }]]),
+        asg: new Map([["t", { skills: [{ std: "8.11" }], res: { rows: roster.map((nm, ni) => ({ per: "1st", ni, nm, s: 1, g: 0.75, fx: 0.95 })) } }]]) };
+    assert.deepEqual(G.overlapStandards(quiz, test, c, "1st"), ["8.11"]);
+    const candidates = G.replacementCandidates(quiz, test, "1st", roster, c);
+    assert.deepEqual(candidates, [{ name: "Ava R.", quiz: 0.5, test: 0.75, value: 0.75 }]);
+    const key = G.keyOf("1st", "Ava R."), records = G.applyReplacement({}, key, candidates[0], "t");
+    const withReplacement = { ...c, mastery: { q: records } };
+    near(G.cellsFor(quiz, "1st", roster, withReplacement).get(0).f, 0.75);
+    near(G.cellsFor(quiz, "1st", roster, withReplacement).get(0).replaced, 0.5);
+    assert.equal(G.applyReplacement(records, key, { quiz: 0.5, value: 0.6 }, "t"), records, "never lower");
+    assert.deepEqual(G.undoReplacement(records, key), {});
+    near(G.cellsFor(quiz, "1st", roster, c).get(0).f, 0.5, "original untouched");
+}
+
 // Dec 17 (Eddie: roster order = the Rosters page, even after an edit): a saved assignment row goes by its name, not by
 // the roster spot it was saved with, so moving names on the Rosters page never puts a score under the wrong student
 {
