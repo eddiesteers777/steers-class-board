@@ -368,12 +368,12 @@ const mineRef = () => doc(db, "asg", ST.code, "p", ST.uid);
 let typedCode = "";
 async function open(code, typed) {
     if (ST.code && ST.code !== code) sendWork();   // Dec 16: work waiting on the last assignment goes before this page moves on
-    dirty.forEach((q) => clearTimeout(saveRetries.get(q))); saveRetries.clear(); dirty.clear();
-    clearTimeout(kWait); kWait = 0;
     ST.err = ""; ST.busy = true; draw();
     if (typed) typedCode = code;
     try { ST.uid = await signInSoon(); }
     catch (e) { ST.busy = false; ST.err = (e && e.code) === "peek/signin" ? PK.SIGNIN_MSG : /operation-not-allowed|admin-restricted/.test((e && e.code) || "") ? "Student sign-in isn't turned on for this site yet. Tell your teacher." : "Couldn't connect. Check the Wi-Fi and try again."; draw(); return; }
+    if (ST.code !== code) { dirty.forEach((q) => clearTimeout(saveRetries.get(q))); saveRetries.clear(); dirty.clear(); }
+    clearFixKeyWait();
     [unsubA, unsubMe, unsubR, unsubF, unsubX, unsubAc, unsubK].forEach((u) => u && u()); unsubR = unsubF = unsubX = unsubAc = unsubK = null; ST.fxr = undefined; WK.clear(); wSize.clear(); IT.clear(); sentN.clear(); padKey = ""; boxKey = ""; ST.why = null; ST.pend = null; clearTimeout(drT); drT = 0;
     ST.acc = null; ST.accKey = ""; ST.meIn = false; ST.cy = ST.cyRaw = null; clockReset();
     ST.code = code; ST.A = null; ST.me = null; ST.res = null; ST.resR = ST.resK = null; ST.rIn = ST.kIn = ST.rErr = false; ST.kKey = ""; ST.resRAt = ST.resKAt = 0; clearFixKeyWait(); ST.cyState = "";
@@ -1018,15 +1018,15 @@ const resultAt = (v) => {
     const t = v && (v.updatedAt || v.at);
     return t && typeof t.toMillis === "function" ? t.toMillis() : t && t.seconds != null ? t.seconds * 1000 + Math.floor((+t.nanoseconds || 0) / 1e6) : +t || 0;
 };
-let kTries = 0, kWait = 0;
+let kWait = 0;
 function clearFixKeyWait() { clearTimeout(kWait); kWait = 0; }
 function retryFixKey() {
     clearFixKeyWait(); if (unsubK) unsubK(); unsubK = null; ST.kKey = ""; ST.kIn = false; ST.rErr = false; watchFixKey(); draw();
 }
 function watchFixKey() {
-    const A = ST.A, m = ST.me; if (!A || !C.fixAhead(A) || !m || !ST.meIn || !ST.rIn || ST.resR || !(m.ni >= 0) || !m.per || !ST.code) return;
+    const A = ST.A, m = ST.me; if (ST.rErr || !A || !C.fixAhead(A) || !m || !ST.meIn || !ST.rIn || ST.resR || !(m.ni >= 0) || !m.per || !ST.code) return;
     const key = m.per + "|" + m.ni; if (ST.kKey === key) return;
-    if (unsubK) unsubK(); ST.kKey = key; ST.resK = null; ST.resKAt = 0; ST.rErr = false; clearFixKeyWait();
+    if (unsubK) unsubK(); ST.kKey = key; ST.resK = null; ST.resKAt = 0; clearFixKeyWait();
     kWait = setTimeout(() => {
         if (ST.kKey !== key || ST.resR || ST.resK) return;
         ST.rErr = true; ST.rIn = true; draw();
@@ -1035,11 +1035,11 @@ function watchFixKey() {
         const data = s.exists() ? s.data() : null, at = resultAt(data);
         if (at < ST.resKAt) return;
         ST.resKAt = at;
-        const was = JSON.stringify(ST.res), first = !ST.kIn; ST.resK = data; ST.kIn = true; ST.rErr = false; kTries = 0;
+        const was = JSON.stringify(ST.res), first = !ST.kIn; ST.resK = data; ST.kIn = true; if (data) ST.rErr = false;
         if (data) clearFixKeyWait(); resPick();
         if (first || JSON.stringify(ST.res) !== was) draw();
     }, () => {
-        clearFixKeyWait(); unsubK = null; ST.kKey = ""; ST.rIn = ST.rErr = true; kTries++;
+        clearFixKeyWait(); unsubK = null; ST.kKey = ""; ST.rIn = ST.rErr = true;
         draw();
     });
 }
@@ -1085,9 +1085,11 @@ async function askCarry(code, again) {
     const n = Symbol(key), first = !last; CYA_BUSY.set(key, n); if (first) { ST.cyState = "loading"; draw(); }
     let timer = 0;
     try {
-        const tok = await auth.currentUser.getIdToken();
-        const sent = fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "carry", code } }) });
-        const timeout = new Promise((_, no) => { timer = setTimeout(() => no(new Error("carry timeout")), 10000); });
+        const timeout = new Promise((_, no) => { clearTimeout(timer); timer = setTimeout(() => no(new Error("carry timeout")), 10000); });
+        const sent = (async () => {
+            const tok = await auth.currentUser.getIdToken();
+            return fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "carry", code } }) });
+        })();
         const r = await Promise.race([sent, timeout]); if (!r.ok) throw new Error("carry failed");
         clearTimeout(timer); if (CYA_BUSY.get(key) !== n || ST.code !== code) return;
         CYA.set(key, Date.now()); ST.cyState = "ok"; draw();
