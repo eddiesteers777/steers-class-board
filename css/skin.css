@@ -135,7 +135,7 @@ body.console.page .cbar{position:sticky;top:0;z-index:18;background:var(--k-glas
 .hm-gt.accent{background:linear-gradient(160deg,#fff 0%,var(--s-tint) 100%)!important;border-color:var(--s-tint2)!important}
 
 /* hero cards (Home's Today card, Student Work): the scheme's gradient, a sheen across the top, glass buttons */
-.nowcard,.hm-side,.wk-hero,.tk-top{background:var(--s-grad)!important}
+.nowcard,.hm-side,.wk-hero,.tk-top,.sxh,.asHead{background:var(--s-grad)!important}
 .launch a.main{background:var(--s-grad);border-color:transparent!important}
 .nowcard,.wk-hero{box-shadow:0 2px 6px rgba(var(--s-rgb),.18),0 24px 60px -24px rgba(var(--s-rgb),.65)!important;border:1px solid rgba(255,255,255,.08)}
 .nowcard::before,.wk-hero::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
