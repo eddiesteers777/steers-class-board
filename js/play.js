@@ -22,7 +22,7 @@ import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=4";
+import * as RA from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
 PK.mark();
@@ -32,6 +32,7 @@ RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kep
 
 // Same project as js/firebase.js. A separate app name keeps a teacher signed in on this device signed in.
 const app = initializeApp(...PK.appArgs(firebaseConfig));
+RA.hdVoice(app);   // Dec 16: Google's HD read-aloud voice (functions-voice/), see js/readAloud.js
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (seen 2026-11-07 and in the
 // first live test, 2026-11-17: the first question took about 30 seconds). Those devices use plain requests.
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);

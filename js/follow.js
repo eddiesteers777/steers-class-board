@@ -30,13 +30,14 @@ import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=9";
 import * as PC from "./pushCore.js?v=21";
 import { toolDuo } from "./followDuo.js?v=1";
-import { mountReading, esLine } from "./readAloud.js?v=4";
+import { mountReading, esLine, hdVoice } from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
 PK.mark();
 mountReading({ speak: false });   // the Aa button: easy-read fonts, kept on this device
 
 const app = initializeApp(...PK.appArgs(firebaseConfig));
+hdVoice(app);   // Dec 16: Google's HD read-aloud voice (functions-voice/), see js/readAloud.js
 // iPhone and iPad Safari can stall Firestore's streaming connection with no error (see js/play.js).
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
 const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });

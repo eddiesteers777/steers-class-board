@@ -30,7 +30,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as C from "./assignCore.js?v=51";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
-import * as RA from "./readAloud.js?v=4";
+import * as RA from "./readAloud.js?v=5";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
 import { answerBox } from "./answerBox.js?v=12";
 import { createStudentPad } from "./studentPad.js?v=9";
@@ -44,6 +44,7 @@ import * as CY from "./carry.js?v=2";   // Dec 11: what she did on her other Chr
 
 // Same project and app name as the Vault Raid page, so a Chromebook is the same guest in both.
 const app = initializeApp(...PK.appArgs(firebaseConfig));
+RA.hdVoice(app);   // Dec 16: Google's HD read-aloud voice (functions-voice/), see js/readAloud.js
 const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
 const auth = getAuth(app), db = initializeFirestore(app, appleTouch ? { experimentalForceLongPolling: true } : { experimentalAutoDetectLongPolling: true });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {   // local testing with the emulators only
