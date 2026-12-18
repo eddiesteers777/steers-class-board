@@ -25,6 +25,22 @@
         <section class="pcard"><p class="plead">Loading…</p></section>
     </main>
     <noscript><p class="pnojs">This page needs JavaScript turned on.</p></noscript>
-    <script type="module" src="js/do.js?v=86"></script>
+    <script>
+        if (new URLSearchParams(location.search).get("peek") === "1") {
+            const state = window.peekStartup = { expired: false };
+            const timer = setTimeout(() => {
+                state.expired = true;
+                const card = document.createElement("section"), title = document.createElement("h1"),
+                    text = document.createElement("p"), retry = document.createElement("button");
+                card.className = "pcard wide"; title.textContent = "Couldn't open Student view.";
+                text.className = "plead"; text.textContent = "Check the Wi-Fi, then try again.";
+                retry.className = "pbtn"; retry.type = "button"; retry.textContent = "Try again";
+                retry.onclick = () => location.reload();
+                card.append(title, text, retry); document.getElementById("main").replaceChildren(card);
+            }, 10000);
+            state.ready = () => clearTimeout(timer);
+        }
+    </script>
+    <script type="module" src="js/do.js?v=87"></script>
 </body>
 </html>
