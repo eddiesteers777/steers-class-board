@@ -872,7 +872,7 @@ export async function mountAssign() {
             panel.append(sec("", "Settings", st));
         } else if (S.btab === "qs") {
             if (grpNote) panel.append(grpNote);
-            if (test && d.status !== "draft" && !C.isPaper(d) && !E.isExt(d)) panel.append(el("p", "asNote", "Already assigned: existing questions stay locked to match student answers. You can still add new questions or mark Bonus."));
+            if (test && d.status !== "draft" && !C.isPaper(d) && !E.isExt(d)) panel.append(el("p", "asNote", "Already assigned: avoid changing, removing or reordering existing questions because students' answers refer to them. You can add new questions or mark Bonus."));
             panel.append(sec("", C.isPaper(d) ? "The paper test's questions" : "", qBody));
         } else {
             panel.append(sec("", "Due date", due));
@@ -884,7 +884,7 @@ export async function mountAssign() {
             addPill(clsLabel(d.cls) + " · " + (d.periods.length ? d.periods.join(", ") : "No periods"), !d.periods.length);
             addPill(E.isPaper(d) ? "Paper" : E.isExt(d) ? E.appName(d) : "Anchor Board");
             if (!E.isExt(d)) addPill("Show work: " + (o.work ? "On" : "Off"));
-            if (test && !E.isExt(d)) { const sv = C.shownOf(d); addPill("Results: " + (sv === "none" ? "Manual release" : sv === "done" ? "On turn-in" : "At due time")); addPill("Corrections: " + (o.fixAuto ? "Auto (test stays open)" : "Manual (closes test)")); }
+            if (test && !E.isExt(d)) { const sv = C.shownOf(d); addPill("Results: " + (sv === "none" ? "Manual release" : sv === "done" ? "On turn-in" : C.SHOWN.find((x) => x.v === sv).label + (d.due ? "" : " (no due date)"))); addPill("Corrections: " + (o.fixAuto ? "Auto (test stays open)" : "Manual (closes test)")); }
             wrap.append(strip);
         }
         wrap.append(grid);
@@ -1406,7 +1406,7 @@ export async function mountAssign() {
         // the row: period, the next step, Run live, Edit, More
         const L0 = C.liveClean(d.live), live = d.code && d.status === "open" && !d.del && !d.arch, liveOn = live && !!L0;
         const act = el("div", "asActs asResActs");
-        if (C.isTest(d.type) && !E.isExt(d) && C.shownOf(d) !== "none") act.append(el("span", "asResAuto", C.shownOf(d) === "done" ? "Auto-releasing on turn-in" : "Auto-releasing at due time"));
+        if (C.isTest(d.type) && !E.isExt(d) && C.shownOf(d) !== "none") { const sv = C.shownOf(d); act.append(el("span", "asResAuto", sv === "done" ? "Auto-releasing on turn-in" : "Auto-releasing " + C.SHOWN.find((x) => x.v === sv).label.toLowerCase() + (d.due ? "" : " (no due date)"))); }
         if (pers.length > 1) { const pt = el("div", "tabs asPerSeg"); pt.setAttribute("aria-label", "Period"); pers.forEach((p) => { const b = btn(null, p + " period", () => { S.period = p; S.open = ""; draw(); }); b.setAttribute("aria-pressed", String(p === S.period)); pt.append(b); }); act.append(pt); }
         act.append(el("span", "asGrow"));
         const rb = btn("btn " + (S.room ? "go" : "ghost") + " asRoomBtn", null, () => {
