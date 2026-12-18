@@ -184,6 +184,8 @@ function send(out) {
         const ord = rankedIds(), list = [];
         if (out.has("room")) list.push({ path: "rooms/" + G.code, data: roomDoc() });
         out.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + G.code + "/s/" + id, data: view(id, ord) }); });
+        // Dec 18: the class waiting room shows only names on rooms/{code}/roster, and only this screen writes it (js/buddyLobby.js).
+        Object.keys(G.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; list.push({ path: "rooms/" + G.code + "/roster/" + id, data: p.nm }); } });
         L.RT().many(list).catch((e) => { note = "Could not reach the students' devices (" + why(e) + ")."; panel(); });
     }
     saveHost(false); flushStage(false); bump();
@@ -525,7 +527,7 @@ function removePlayer(id) {
     }
     if (sel === id) sel = "";
     const room = "rooms/" + G.code;
-    L.RT().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }]).catch(() => {});
+    L.RT().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room + "/roster/" + id, del: true }]).catch(() => {});
     send(out); panel();
 }
 /** 1v1: new opponents for everyone, as few repeats as can be helped. Scores and boards stay. */

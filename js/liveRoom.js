@@ -34,8 +34,8 @@ import { drawItems } from "./mathTools.js?v=1";
 import { setsFor, pickSet } from "./vaultPick.js?v=1";
 import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
-import { makeRoomsRt } from "./roomsRt.js?v=3";
-import * as AL from "./arenaLive.js?v=2";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
+import { makeRoomsRt } from "./roomsRt.js?v=4";
+import * as AL from "./arenaLive.js?v=3";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
@@ -1319,6 +1319,8 @@ function flush(sends) {
     if (teamsOn() && H.status === "play") { const tc = {}; teamScores().forEach((t) => { tc[t.t] = t.c; }); order.forEach((x) => { if ((H.players[x.id].tmc || 0) !== (tc[+x.tm || 0] || 0)) sends.add(x.id); }); }
     if (sends.has("room")) list.push({ path: "rooms/" + H.code, data: roomDoc(), merge: false });
     sends.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + H.code + "/s/" + id, data: view(id, order) }); });
+    // Dec 18: the class waiting room shows only names on rooms/{code}/roster, and only this screen writes it (js/buddyLobby.js).
+    if (H.be === "rt") Object.keys(H.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; list.push({ path: "rooms/" + H.code + "/roster/" + id, data: p.nm }); } });
     RM().many(list).catch((e) => { note = "Could not reach the students' devices (" + ((e && e.code) || "connection") + ")."; panelSig = ""; });
     changed(false);
 }
@@ -1482,7 +1484,7 @@ function removePlayer(id) {
     if (H.show && H.show.id === id) H.show = null; if (peek === id) peek = "";
     if (teamsOn() && H.status === "lobby" && !H.tmHand) { mixTeams(); flush(everyone()); }
     const room = "rooms/" + H.code;
-    RM().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }]).catch(() => {});
+    RM().many([{ path: room + "/s/" + id, del: true }, { path: room + "/p/" + id, del: true }, { path: room, data: roomDoc() }].concat(H.be === "rt" ? [{ path: room + "/roster/" + id, del: true }] : [])).catch(() => {});
     changed(true);
 }
 /* ---------- Answers: every first try to a question, grouped, and a close one counted right (Dec 10, Eddie: "see all the

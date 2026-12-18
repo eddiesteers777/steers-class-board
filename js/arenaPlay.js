@@ -11,7 +11,7 @@
 import * as AC from "./arenaCore.js?v=2";
 import * as CK from "./choiceKey.js?v=1";
 
-let U = null;   // what js/play.js lends: { ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
+let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
 export function mountArenaPlay(api) { U = api; }
 
 const S = {
@@ -132,6 +132,7 @@ function lobbyCard(wrap, m) {
     const { el } = U, card = el("section", "pcard arlobby"); wrap.append(card);
     const me = U.buddyEl(U.myLook(m), { size: 120, move: "wave", live: true }, "arme");
     card.append(me, el("h1", null, "You're in, " + m.nm + "!"), el("p", "plead", AC.gameIcon(m.game) + " " + AC.gameName(m.game) + " · " + AC.fmtName(m.fmt)));
+    const room = U.classRoom ? U.classRoom(m) : null; if (room) { card.classList.add("haslobby"); card.append(room); }
     if (m.fmt === "duel") {
         const o = (m.opp || []).map((x) => x.nm);
         card.append(el("p", "arvsline", o.length ? "Your match: " + m.nm + " vs " + o.join(" and ") : "Waiting for an opponent…"));

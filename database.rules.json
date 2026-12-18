@@ -49,6 +49,27 @@
           ".read": "auth != null",
           ".validate": "newData.hasChildren(['j']) && newData.child('j').isString() && newData.child('j').val().length <= 100000"
         },
+        "roster": {
+          ".read": "auth != null && (data.child(auth.uid).exists() || data.parent().child('d').child('owner').val() === auth.uid)",
+          "$who": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" }
+        },
+        "l": {
+          ".read": "auth != null && (data.parent().child('roster').child(auth.uid).exists() || data.parent().child('d').child('owner').val() === auth.uid)",
+          "$who": {
+            ".write": "auth != null && auth.uid === $who && (!newData.exists() || (root.child('rooms').child($code).child('roster').child($who).exists() && root.child('rooms').child($code).child('d').child('status').val() === 'lobby'))",
+            ".validate": "newData.hasChildren(['x', 'y', 'tx', 'ty'])",
+            "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "tx": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "ty": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "d": { ".validate": "newData.isNumber() && (newData.val() === 1 || newData.val() === -1)" },
+            "e": { ".validate": "newData.isString() && (newData.val() === '' || newData.val() === 'wave' || newData.val() === 'dance' || newData.val() === 'cheer')" },
+            "s": { ".validate": "newData.isString() && (newData.val() === '' || newData.val() === 'Ready!' || newData.val() === 'Good luck!' || newData.val() === 'Here we go!')" },
+            "ea": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "lk": { ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^([a-z][0-9a-z])*$/)" },
+            "$other": { ".validate": false }
+          }
+        },
         "p": {
           ".read": "auth != null && data.parent().child('d').child('owner').val() === auth.uid",
           "$who": {

@@ -17,6 +17,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
+import { mountBuddyLobby } from "./buddyLobby.js?v=1";   // Dec 18: the class waiting room (walk around before the game)
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
@@ -78,6 +79,40 @@ async function writeMine(data) {
 }
 
 const $ = (id) => document.getElementById(id);
+/* Dec 18 (Eddie: "Build the preview"): the class waiting room. Kids walk their characters around one room until the
+   teacher starts. Realtime Database rooms only; names come from rooms/{code}/roster (the Remote writes it), my spot is
+   rooms/{code}/l/{me} (one write per tap). Kept running across redraws; stopped when the waiting room ends. */
+let LB = null, LBk = "";
+function lobbyNet(code, uid) {
+    let leave = null;
+    return {
+        watch(kind, put, gone, fail) {
+            let un = [], stopped = false;
+            rtdb().then((d) => {
+                if (stopped || !d) return;
+                const r = RD.ref(d, "rooms/" + code + "/" + kind), up = (s) => put(s.key, s.val());
+                un = [RD.onChildAdded(r, up, () => fail()), RD.onChildChanged(r, up, () => {}), RD.onChildRemoved(r, (s) => gone(s.key), () => {})];
+            });
+            return () => { stopped = true; un.forEach((f) => f()); };
+        },
+        async put(spot) {
+            const d = await rtdb(), r = RD.ref(d, "rooms/" + code + "/l/" + uid);
+            if (!leave) { leave = RD.onDisconnect(r); leave.remove().catch(() => {}); }
+            return RD.set(r, spot);
+        },
+        async drop() { const d = await rtdb(); if (leave) leave.cancel().catch(() => {}); return RD.remove(RD.ref(d, "rooms/" + code + "/l/" + uid)); },
+    };
+}
+/** The waiting room's element, made once per game; null where it can't run (a Firestore game, Student view). */
+function classRoom(m, onLook) {
+    if (ST.be !== "rt" || PK.on || !ST.uid || !ST.code) return null;
+    const k = ST.code + "|" + ST.uid;
+    if (LB && LBk !== k) stopLobby();
+    if (!LB) { LBk = k; LB = mountBuddyLobby({ meId: ST.uid, myName: m.nm, look: myLook(m), net: lobbyNet(ST.code, ST.uid), onLook }); }
+    else LB.setLook(myLook(m));
+    return LB.el;
+}
+function stopLobby() { if (LB) { LB.stop(); LB = null; LBk = ""; } }
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
 const mathEl = (tag, cls, text) => { const e = el(tag, cls); e.append(withFigures(text, V.mathText)); return e; };   // Phase 6b: a graph or number line in a question is drawn
@@ -130,8 +165,8 @@ let unsubRoom = null, unsubMe = null, sig = "";
 let AP = null, apLoading = false;
 function loadArena() {
     if (AP || apLoading) return; apLoading = true;
-    import("./arenaPlay.js?v=2").then((m) => {
-        m.mountArenaPlay({ ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA });
+    import("./arenaPlay.js?v=3").then((m) => {
+        m.mountArenaPlay({ ST, $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook: (n) => Buddy.seedLook(n), gameGain, myResults, ordinal, medal, note, store, tickTime, redraw: () => draw(true), RA, classRoom });
         AP = m; draw(true);
     }, () => { apLoading = false; ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; ST.step = "code"; ST.code = ""; stopAll(); draw(true); });
 }
@@ -681,6 +716,7 @@ function waitingRoom(card, m) {
     peek.setAttribute("aria-label", "Show my secret code for 3 seconds"); hide(!((ST.peekUntil || 0) > Date.now()));
     code.append(el("small", null, "Your secret code"), digits, peek);
     head.append(me, hi, code); card.append(head);
+    const room = classRoom(m, () => { const st = $("wrstudio"); if (st) st.scrollIntoView({ behavior: "smooth", block: "start" }); }); if (room) card.append(room);
     if (pf) card.append(lockerCard(pf, m, "quest"));
     card.append(el("h2", "wrh", "Your character"), studio(m));
     card.append(el("h2", "wrh", "Your vault"), skinsGrid(m, true));
@@ -707,6 +743,7 @@ function setLook(lk) {
     showLook(document.querySelector(".wrme"), lk, { face: true, size: 88, live: true });
     showLook(document.querySelector("#stats .pstat .bdbox"), lk, { face: true, size: 22 });
     clearTimeout(lkTimer); lkTimer = setTimeout(() => pick({ lk: ST.picks.lk }), 500);
+    if (LB) LB.setLook(lk);
 }
 function studio(m) {
     const w = el("div", "wrstudio"); w.id = "wrstudio";
@@ -967,6 +1004,7 @@ function draw(force) {
     pauseCover(); callBanner();
     const m = ST.me;
     if (m && m.nm && ST.step !== "play") ST.step = "play";
+    if (LB && !(m && m.status === "lobby" && !m.need && !ST.roomGone)) stopLobby();
     if (ST.room && ST.room.kind === "arena" && !ST.roomGone && (ST.step === "vault" || ST.step === "play")) {
         sig = ""; lastScreen = "";
         if (AP) return AP.drawArena();

@@ -13,6 +13,8 @@
      rooms/{code}/s/{who}    { j: what the Remote sends that student, as JSON }     only the teacher writes it
      rooms/{code}/p/{who}    the student's own entry, field by field (the rules check each field), merged on write
      rooms/{code}/v          { j: the board's scoreboard as JSON }   Live Arena (js/arenaLive.js): any signed-in screen may read it
+     rooms/{code}/roster/{who}  the name the Remote accepted (Dec 18, the class waiting room, js/buddyLobby.js)   only the teacher writes it
+     rooms/{code}/l/{who}    where that student's character stands in the waiting room   the student writes it (js/play.js)
    database.rules.json has the rules. Nothing here runs unless firebaseConfig has a databaseURL and a test write works.
 ========================================== */
 import { app } from "./firebase.js";
@@ -35,7 +37,7 @@ export function rtdb() {
 }
 
 const parts = (path) => String(path).split("/");
-const isRoom = (path) => /^rooms\/[^/]+(\/(p|s)(\/[^/]+)?|\/v)?$/.test(String(path));
+const isRoom = (path) => /^rooms\/[^/]+(\/(p|s|roster)(\/[^/]+)?|\/v)?$/.test(String(path));
 /** "rooms/C" is the room document at rooms/C/d; collections and entries keep their path. */
 export const rtPath = (path) => { const p = parts(path); return p.length === 2 ? path + "/d" : path; };
 /** What the database holds for a document, from the page's data. */
@@ -43,6 +45,7 @@ export function encode(path, data, uid) {
     const p = parts(path);
     if (p.length === 2) return { j: JSON.stringify(data), owner: data.owner || uid || "", status: String(data.status || ""), at: Date.now() };
     if (p[2] === "s" || p[2] === "v") return { j: JSON.stringify(data) };
+    if (p[2] === "roster") return String(data || "").slice(0, 24);   // Dec 18: the waiting room's list of names (only the Remote writes it)
     return Object.assign({}, data);   // a student entry, field by field
 }
 /** The page's data from what the database holds. */
