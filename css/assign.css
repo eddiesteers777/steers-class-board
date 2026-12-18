@@ -1206,3 +1206,12 @@ html[data-mode="dark"] .asQsSeg button.on{background:#F2B33D;color:#1B1400}
 .asTvRow:first-of-type{border-top:0}
 .asTvCls{min-width:9em}
 .asTvRow .asShareUrl{flex:1 1 240px}
+.asSetStrip{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.asSetPill{font:inherit;font-size:.8rem;font-weight:600;line-height:1.2;padding:5px 11px;border-radius:999px;border:1.5px solid var(--c-line);background:var(--c-surface,#fff);color:var(--c-ink);cursor:pointer}
+.asSetPill:hover{border-color:#081B45;background:var(--k-sub,#F4F7FC)}
+.asSetPill.warn{border-color:#C9434B;background:var(--k-bad-bg,#FBEFF0);color:var(--k-bad-ink,#8E1B21)}
+.asBRightTop{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.asBRightTop .asBRightH{margin:0}
+.asBRightCnt{font-size:.82rem;font-weight:700;color:var(--c-mute)}
+.asNeedsFoot{padding:6px 0 4px}
+.asResAuto{display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;font-size:.82rem;font-weight:700;background:var(--k-ok-bg,#EAF7F0);color:var(--k-ok-ink,#0F6B40)}
