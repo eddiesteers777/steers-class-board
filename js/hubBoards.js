@@ -26,7 +26,7 @@
    ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
-import * as A from "./arcadeCore.js?v=2";
+import * as A from "./arcadeCore.js?v=3";
 import * as AB from "./arcadeBoards.js?v=3";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
@@ -69,6 +69,33 @@ export const MODES = [
 /** 5 XP a right answer for the two games, 1 for a fact (the Fact Blitz rate). */
 export const gameRate = (p) => p === "golf" || p === "bridge";
 const practiceName = (p) => (GAMES.find((x) => x.p === p) || {}).t || shortName(p);
+/* Slope Golf's typed slope (Dec 19, Eddie: "Just 1"): the box that shows what they typed, and the pad. Used here and by
+   the Arcade's own Slope Golf (js/hubArcade.js), so both look and work the same. */
+export function slopeShown(v) {
+    v = String(v || "");
+    const w = el("div", "ar-xval ar-slope"), b = el("b", "ar-slv");
+    w.append(el("span", null, "slope ="), b);
+    if (!v || v === "-") b.append(v ? "−?" : "?");
+    else if (!v.includes("/")) b.textContent = minus(v);
+    else {
+        const [n, d] = v.split("/"), neg = n.startsWith("-"), fr = el("span", "ar-slf");
+        fr.append(el("span", null, n.replace("-", "")), el("i"), el("span", d ? null : "ar-sld0", d || "?"));
+        if (neg) b.append(el("span", "ar-slsg", "−")); b.append(fr);
+    }
+    b.setAttribute("aria-label", "Slope " + (v ? v.replace("-", "negative ").replace("/", " over ") : "not typed yet"));
+    return w;
+}
+export function slopeKeys(type) {
+    const pad = el("div", "ar-keys ar-slkeys");
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "del", "/"].forEach((k) => {
+        const b = btn("ar-key" + (k === "/" ? " ar-keyfr" : ""), k === "del" || k === "/" ? null : k === "±" ? "−/+" : k, () => type(k));
+        if (k === "del") { b.append(icon("del")); b.setAttribute("aria-label", "Delete"); }
+        if (k === "±") b.setAttribute("aria-label", "Make it negative or positive");
+        if (k === "/") { b.append(el("b", null, "/"), el("span", null, "fraction bar")); b.setAttribute("aria-label", "Fraction bar"); }
+        pad.append(b);
+    });
+    return pad;
+}
 const okPractice = (p) => GAMES.some((x) => x.p === p) || F.isSet(p);
 
 const ART = {
@@ -159,7 +186,7 @@ export function makeBoards(ctx) {
     /* ---------- questions (the real Arcade and Fact Blitz rules) ---------- */
     function newQ() {
         const i = B.n, rand = A.rng(B.seed + i * 7919);
-        if (B.p === "golf") return { k: "golf", i, item: A.golfHole(i % A.ROUND, rand), tries: 0, st: "ask", guess: { rise: 1, run: 1 }, msg: null, shot: null };
+        if (B.p === "golf") return { k: "golf", i, item: A.golfHole(i % A.ROUND, rand), tries: 0, st: "ask", typed: "", msg: null, shot: null };
         if (B.p === "bridge") return { k: "bridge", i, item: A.bridgeEq(i % A.ROUND, rand), tries: 0, st: "ask", typed: "", msg: null };
         if (!B.deck) B.deck = F.deck(B.p, 12, B.seed, 200);
         return { k: "fact", i, item: B.deck[i % B.deck.length], tries: 0, st: "ask", typed: "", msg: null };
@@ -171,18 +198,14 @@ export function makeBoards(ctx) {
         if (narrow()) scrollTo(".bd-q");
     }
     function type(k) {
-        const q = B.q; if (!q || q.st !== "ask" || q.k === "golf" || q.k === "wait") return;
+        const q = B.q; if (!q || q.st !== "ask" || q.k === "wait") return;
+        if (q.k === "golf") { q.typed = A.typeSlope(q.typed, k); q.shot = null; Cel.play("tap"); renderQ(); return; }   // Dec 19: the slope is typed
+        if (k === "/") return;
         let v = q.typed;
         if (k === "del") v = v.slice(0, -1);
         else if (k === "±") v = v.startsWith("-") ? v.slice(1) : "-" + v;
         else if (v.replace("-", "").length < 6) v = (v === "0" ? "" : v === "-0" ? "-" : v) + k;
         q.typed = v; Cel.play("tap"); renderQ();
-    }
-    function nudge(which, d) {
-        const q = B.q; if (!q || q.k !== "golf" || q.st !== "ask") return;
-        const lim = which === "rise" ? [-8, 8] : [1, 11], v = q.guess[which] + d;
-        if (v < lim[0] || v > lim[1]) return;
-        q.guess[which] = v; q.shot = null; Cel.play("tap"); renderQ();
     }
     function check() {
         const q = B.q; if (!q || q.st !== "ask" || q.k === "wait") return;
@@ -197,7 +220,8 @@ export function makeBoards(ctx) {
             if (ok) lines = ["Both sides are " + minus(t.left) + " when x = " + minus(x) + "."];
             else { head = "It tipped, try again"; lines = ["With x = " + minus(x) + ": left side " + minus(t.left) + ", right side " + minus(t.right) + "."]; if (t.hint) lines.push("Try a " + t.hint + " x."); }
         } else {
-            const { rise, run } = q.guess, h = q.item, a = A.golfAnswer(h);
+            const sl = A.parseSlope(q.typed); if (!sl) return;
+            const { rise, run } = sl, h = q.item, a = A.golfAnswer(h);
             ok = A.golfIn(h, rise, run); q.shot = { ok, rise, run };
             if (ok) lines = ["Slope " + minus(rise) + "/" + run + (rise !== a.rise ? " is the same as " + minus(a.rise) + "/" + a.run : "") + ": " + (a.dy < 0 ? "down " : "up ") + Math.abs(a.dy) + ", across " + a.dx + " to the hole."];
             else {
@@ -211,7 +235,7 @@ export function makeBoards(ctx) {
         if (ok) return gotIt(q, lines);
         if (q.tries >= A.TRIES) return showAnswer(q);
         Cel.play("miss");
-        if (q.k !== "golf") q.typed = "";
+        q.typed = "";   // Dec 19: a missed Slope Golf shot stays drawn; the next slope is typed fresh
         lines.push("Try " + (q.tries + 1) + " of " + A.TRIES + ".");
         q.msg = { tone: "miss", head, lines }; persist(); renderQ();
     }
@@ -431,13 +455,12 @@ export function makeBoards(ctx) {
             if (asking) c.append(keypad());
         } else {
             const h = q.item, ask = el("p", "bd-ask");
-            ask.append("Ball at ", el("b", null, "(" + h.ball[0] + ", " + h.ball[1] + ")"), ", hole at ", el("b", null, "(" + h.hole[0] + ", " + h.hole[1] + ")"), ". Pick the slope.");
+            ask.append("Ball at ", el("b", null, "(" + h.ball[0] + ", " + h.ball[1] + ")"), ", hole at ", el("b", null, "(" + h.hole[0] + ", " + h.hole[1] + ")"), ". Type the slope.");
             c.append(ask, course(q));
             if (asking) {
-                const f = el("div", "ar-frac bd-frac");
-                f.append(el("span", "ar-fl", "rise"), stepper("rise", q.guess.rise, -8, 8), el("i", "ar-line"), stepper("run", q.guess.run, 1, 11), el("span", "ar-fl", "run"));
-                c.append(f, el("p", "ar-rule", "slope = rise ÷ run · keys: ↑ ↓ rise, ← → run"));
-                c.append(btn("pbtn go ar-act bd-check", "Take the shot", check));
+                c.append(slopeShown(q.typed || ""), el("p", "ar-rule", "slope = rise ÷ run · type it like 3/4 or −2/5"));
+                const go = btn("pbtn go ar-act bd-check", "Take the shot", check); go.disabled = !A.parseSlope(q.typed); go.setAttribute("aria-label", "Take the shot (Enter)");
+                const w = el("div", "bd-padwrap"); w.append(slopeKeys(type), go); c.append(w);
             }
         }
         if (q.msg) {
@@ -466,14 +489,6 @@ export function makeBoards(ctx) {
         const go = btn("pbtn go ar-act bd-check", "Check", check); go.disabled = !/\d/.test(B.q.typed); go.setAttribute("aria-label", "Check my answer (Enter)");
         const w = el("div", "bd-padwrap"); w.append(pad, go); return w;
     }
-    function stepper(which, val, lo, hi) {
-        const r = el("div", "ar-step-row");
-        const dn = btn("ar-sbtn", null, () => nudge(which, -1)), up = btn("ar-sbtn", null, () => nudge(which, 1));
-        dn.append(icon("minus")); up.append(icon("plus")); dn.setAttribute("aria-label", "Less " + which); up.setAttribute("aria-label", "More " + which);
-        dn.disabled = val <= lo; up.disabled = val >= hi;
-        const v = el("b", null, minus(val)); v.setAttribute("aria-label", which + " " + val);
-        r.append(dn, v, up); return r;
-    }
     /* Slope Golf's course, small enough for the question card */
     function course(q) {
         const W = A.GRID.w, H = A.GRID.h, u = 30, pad = 18, top = 44, X = (x) => pad + x * u, Y = (y) => top + (H - 1 - y) * u;
@@ -486,10 +501,7 @@ export function makeBoards(ctx) {
             const [a, b] = A.golfPath(h, q.shot.rise, q.shot.run), end = q.shot.ok ? [hx, hy] : b;
             s += '<path class="bd-shot' + (q.shot.ok ? " in" : "") + '" d="M' + X(a[0]) + " " + Y(a[1]) + "L" + X(end[0]) + " " + Y(end[1]) + '"/>';
         }
-        if (q.st === "ask" && !q.shot) {   // their step: run across, then rise
-            const ex = bx + q.guess.run, ey = by + q.guess.rise;
-            s += '<path class="bd-step" d="M' + X(bx) + " " + Y(by) + "H" + X(ex) + "V" + Y(ey) + '"/><circle class="bd-stepdot" cx="' + X(ex) + '" cy="' + Y(ey) + '" r="4.5"/>';
-        }
+        // Dec 19: nothing shows where a shot will land until they take it
         s += '<ellipse class="bd-hole" cx="' + X(hx) + '" cy="' + Y(hy) + '" rx="9" ry="4"/><path class="bd-pin" d="M' + X(hx) + " " + Y(hy) + "v-32l17 6-17 6" + '"/>';
         s += '<circle class="bd-ball" cx="' + X(bx) + '" cy="' + Y(by) + '" r="8"/>';
         // both labels sit under their point: the aiming line goes across and up or down from the ball, the flag goes up
@@ -613,11 +625,8 @@ export function makeBoards(ctx) {
         const tg = ev.target; if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
         if (document.querySelector(".cel")) return;   // a celebration card is open over the game
         const k = ev.key, lk = k.length === 1 ? k.toLowerCase() : k, q = B.q, hit = (fn) => { ev.preventDefault(); fn(); };
-        if (q.st === "ask" && q.k === "golf") {
-            if (k === "ArrowUp") return hit(() => nudge("rise", 1)); if (k === "ArrowDown") return hit(() => nudge("rise", -1));
-            if (k === "ArrowRight") return hit(() => nudge("run", 1)); if (k === "ArrowLeft") return hit(() => nudge("run", -1));
-            if (k === "Enter") return hit(check);
-        } else if (q.st === "ask" && q.k !== "wait") {
+        if (q.st === "ask" && q.k !== "wait") {
+            if (k === "/" && q.k === "golf") return hit(() => type("/"));
             if (/^[0-9]$/.test(k)) return hit(() => type(k));
             if (k === "-") return hit(() => type("±"));
             if (k === "Backspace") return hit(() => type("del"));

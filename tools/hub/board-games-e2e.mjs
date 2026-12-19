@@ -47,7 +47,7 @@ const store = (page, suffix) => page.evaluate((sfx) => { const k = Object.keys(l
 /** The answer to the question on screen, worked out from the board kept in this browser and the games' own rules. */
 const answerNow = (page, m, p) => page.evaluate(async ({ m, p }) => {
     const k = Object.keys(localStorage).find((x) => x.endsWith(":board:" + m)), s = JSON.parse(localStorage.getItem(k));
-    const A = await import("/js/arcadeCore.js?v=2"), F = await import("/js/factCore.js?v=3");
+    const A = await import("/js/arcadeCore.js?v=3"), F = await import("/js/factCore.js?v=3");
     const i = s.n, rand = A.rng(s.seed + i * 7919);
     if (p === "golf") return A.golfAnswer(A.golfHole(i % 9, rand));
     if (p === "bridge") { const e = A.bridgeEq(i % 9, rand); return { x: e.x, eq: A.sideText(e.L) + " = " + A.sideText(e.R) }; }
@@ -281,13 +281,13 @@ let nm = "";
     assert.equal(await page.locator(".bd-sgrid button").count(), 64);
     assert.equal(await page.locator(".bd-course").count(), 1, "Slope Golf's course in the question card");
     await shot(page, "10-grid-golf-ask");
+    // Dec 19: the slope is typed (keys or the pad), and nothing on the course shows where a shot lands before it's taken
     const aim = async (rise, run) => {
-        const cur = async () => [+(await page.locator(".ar-step-row b").nth(0).getAttribute("aria-label")).split(" ")[1], +(await page.locator(".ar-step-row b").nth(1).getAttribute("aria-label")).split(" ")[1]];
-        let [r0, u0] = await cur();
-        while (r0 !== rise) { await page.keyboard.press(rise > r0 ? "ArrowUp" : "ArrowDown"); [r0, u0] = await cur(); }
-        while (u0 !== run) { await page.keyboard.press(run > u0 ? "ArrowRight" : "ArrowLeft"); [r0, u0] = await cur(); }
+        assert.equal(await page.locator(".bd-step, .bd-stepdot").count(), 0, "no aiming line or dot before the shot");
+        await typeNum(page, rise); if (run !== 1) { await page.keyboard.press("/"); await typeNum(page, run); }
     };
     let g = await answerNow(page, "grid", "golf");
+    assert.equal(await page.locator(".bd-check").isDisabled(), true, "Take the shot waits for a slope");
     await aim(g.rise === 0 ? 1 : -g.rise, g.run); await page.keyboard.press("Enter");
     assert.match(await page.textContent(".ar-msg.miss"), /Your line went|flat/);
     assert.equal(await page.locator(".bd-shot:not(.in)").count(), 1, "the missed shot is drawn");
@@ -299,7 +299,7 @@ let nm = "";
     const opened = await page.locator(".bd-sgrid button.open").count();
     assert.ok(opened >= 1, "the first square is always safe");
     assert.equal(await qNum(page), 2);
-    ok("Slope Golf questions with Safe Grid: arrow keys aim (rise, run), a miss draws the shot, a right answer earns a square, a tap opens it");
+    ok("Slope Golf questions with Safe Grid: the slope is typed (no aiming dot), a miss draws the shot, a right answer earns a square, a tap opens it");
 
     // a flag (right click), then off again; flags are free
     const hidden = await page.evaluate(() => [...document.querySelectorAll(".bd-sgrid button")].findIndex((b) => !b.classList.contains("open")));

@@ -38,12 +38,12 @@
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
 ========================================== */
-import * as A from "./arcadeCore.js?v=2";
+import * as A from "./arcadeCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=7";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=4";
+import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=5";
 import { makeRooms } from "./hubRooms.js?v=2";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -403,7 +403,7 @@ export function makeArcade(ctx) {
     /* ---------- a game ---------- */
     function startGame(g) {
         const seed = Date.now() % 2147483646 || 7;
-        G = { g, rand: A.rng(seed), i: 0, holes: [], tries: 0, done: false, over: false, item: null, guess: g === "golf" ? { rise: 1, run: 1 } : { x: "" }, msg: null, shot: null };
+        G = { g, rand: A.rng(seed), i: 0, holes: [], tries: 0, done: false, over: false, item: null, guess: g === "golf" ? { s: "" } : { x: "" }, msg: null, shot: null };
         G.item = makeItem(); Cel.play("tap"); ctx.redraw();
     }
     const makeItem = () => (G.g === "golf" ? A.golfHole(G.i, G.rand) : A.bridgeEq(G.i, G.rand));
@@ -414,7 +414,7 @@ export function makeArcade(ctx) {
     function nextHole() {
         G.i++; G.tries = 0; G.done = false; G.msg = null; G.shot = null;
         if (G.i >= A.ROUND) { const r = A.roundResult(G.g, G.holes); G.xp = (() => { const [g, b] = pendRights(); return xpFor(g + r.r, b).xp - xpFor(g, b).xp; })(); G.over = true; endGame(false); Cel.play("win"); setTimeout(() => { const h = document.querySelector(".ar-over"); if (h) Cel.confetti(h, 90); }, 50); return; }
-        G.item = makeItem(); G.guess = G.g === "golf" ? { rise: 1, run: 1 } : { x: "" }; ctx.redraw();
+        G.item = makeItem(); G.guess = G.g === "golf" ? { s: "" } : { x: "" }; ctx.redraw();
     }
     function finishHole(ok) {
         G.done = true; G.holes.push({ ok, tries: G.tries });
@@ -482,19 +482,14 @@ export function makeArcade(ctx) {
         for (let x = 0; x <= GW; x += 2) s += '<text class="ar-tick" x="' + X(x) + '" y="' + (Y(0) + 22) + '" text-anchor="middle">' + x + "</text>";
         for (let y = 0; y <= GH; y += 2) s += '<text class="ar-tick" x="' + (X(0) - 14) + '" y="' + (Y(y) + 5) + '" text-anchor="middle">' + y + "</text>";
         s += '<path class="ar-ax" d="M' + X(0) + " " + Y(0) + "H" + X(GW) + "M" + X(0) + " " + Y(0) + "V" + Y(GH) + '"/>';
-        const [bx, by] = h.ball, [hx, hy] = h.hole, gu = G.guess;
+        const [bx, by] = h.ball, [hx, hy] = h.hole;
         if (G.tries >= A.TRIES - 1 && !G.done) {   // the guide before the last try: the steps from the ball to the hole
             s += '<path class="ar-guide" d="M' + X(bx) + " " + Y(by) + "H" + X(hx) + "V" + Y(hy) + '"/>';
             s += '<text class="ar-gtxt" x="' + (X(bx) + X(hx)) / 2 + '" y="' + (Y(by) + (hy >= by ? 20 : -10)) + '" text-anchor="middle">across ' + (hx - bx) + "</text>";
             s += '<text class="ar-gtxt" x="' + (X(hx) + 10) + '" y="' + (Y(by) + Y(hy)) / 2 + '">' + (hy >= by ? "up " : "down ") + Math.abs(hy - by) + "</text>";
         }
         if (G.shot) s += '<path class="ar-shot' + (G.shot.ok ? " in" : "") + '" d="M' + X(G.shot.p[0][0]) + " " + Y(G.shot.p[0][1]) + "L" + X(G.shot.ok ? hx : G.shot.p[1][0]) + " " + Y(G.shot.ok ? hy : G.shot.p[1][1]) + '"/>';   // a ball that drops stops at the hole
-        if (!G.done) {   // their step: run across, then rise
-            const ex = bx + gu.run, ey = by + gu.rise;
-            s += '<g class="ar-step"><path d="M' + X(bx) + " " + Y(by) + "H" + X(ex) + "V" + Y(ey) + '"/><circle cx="' + X(ex) + '" cy="' + Y(ey) + '" r="5"/>';
-            s += '<text x="' + (X(bx) + X(ex)) / 2 + '" y="' + (Y(by) + (gu.rise >= 0 ? 20 : -10)) + '" text-anchor="middle">run ' + gu.run + "</text>";
-            s += '<text x="' + (X(ex) + 9) + '" y="' + (Y(by) + Y(ey)) / 2 + '">rise ' + minus(gu.rise) + "</text></g>";
-        }
+        // Dec 19: nothing shows where a shot will land until they take it (students were moving a dot onto the flag)
         s += '<ellipse class="ar-hole" cx="' + X(hx) + '" cy="' + Y(hy) + '" rx="13" ry="5"/><path class="ar-pin" d="M' + X(hx) + " " + Y(hy) + "v-46l26 9-26 9" + '"/>';
         s += '<text class="ar-pt" x="' + (X(hx) + 16) + '" y="' + (Y(hy) + 22) + '">(' + hx + ", " + hy + ")</text>";
         s += '<text class="ar-pt" x="' + (X(bx) + 14) + '" y="' + (Y(by) + (by === 0 ? -14 : 24)) + '">(' + bx + ", " + by + ")</text>";
@@ -503,27 +498,21 @@ export function makeArcade(ctx) {
         b.innerHTML = s + "</svg>";
         return b;
     }
-    function stepper(label, val, min, max, set) {
-        const r = el("div", "ar-step-row"), dn = btn("ar-sbtn", null, () => { if (val > min) { set(val - 1); Cel.play("tap"); ctx.redraw(); } }), up = btn("ar-sbtn", null, () => { if (val < max) { set(val + 1); Cel.play("tap"); ctx.redraw(); } });
-        dn.append(icon("minus")); up.append(icon("plus")); dn.setAttribute("aria-label", "Less " + label); up.setAttribute("aria-label", "More " + label);
-        dn.disabled = G.done || val <= min; up.disabled = G.done || val >= max;
-        const v = el("b", null, minus(val)); v.setAttribute("aria-label", label + " " + val);
-        r.append(dn, v, up); return r;
-    }
     function golfSide() {
         const h = G.item, side = el("div", "ar-side");
-        const q = el("p", "ar-q"); q.append("The ball is at ", el("b", null, "(" + h.ball[0] + ", " + h.ball[1] + ")"), ". The hole is at ", el("b", null, "(" + h.hole[0] + ", " + h.hole[1] + ")"), ". Pick a slope that gets there.");
-        side.append(q);
-        const f = el("div", "ar-frac");
-        f.append(el("span", "ar-fl", "rise"), stepper("rise", G.guess.rise, -8, 8, (v) => { G.guess.rise = v; }), el("i", "ar-line"), stepper("run", G.guess.run, 1, 11, (v) => { G.guess.run = v; }), el("span", "ar-fl", "run"));
-        side.append(f, el("p", "ar-rule", "slope = rise ÷ run"));
-        if (!G.done) side.append(btn("pbtn go ar-act", "Take the shot", shoot));
-        else side.append(btn("pbtn go ar-act", G.i + 1 >= A.ROUND ? "See the round" : "Next hole", nextHole));
+        const q = el("p", "ar-q"); q.append("The ball is at ", el("b", null, "(" + h.ball[0] + ", " + h.ball[1] + ")"), ". The hole is at ", el("b", null, "(" + h.hole[0] + ", " + h.hole[1] + ")"), ". Type the slope that gets there.");
+        side.append(q, slopeShown(G.guess.s), el("p", "ar-rule", "slope = rise ÷ run · a fraction like 3/4 or −2/5"));
+        if (!G.done) {
+            side.append(slopeKeys(typeS));
+            const go = btn("pbtn go ar-act", "Take the shot", shoot); go.disabled = !A.parseSlope(G.guess.s); side.append(go);
+        } else side.append(btn("pbtn go ar-act", G.i + 1 >= A.ROUND ? "See the round" : "Next hole", nextHole));
         side.append(feedback(), streak());
         return side;
     }
+    function typeS(k) { if (G.done) return; G.guess.s = A.typeSlope(G.guess.s, k); Cel.play("tap"); ctx.redraw(); }
     function shoot() {
-        const h = G.item, { rise, run } = G.guess; G.tries++;
+        const sl = A.parseSlope(G.guess.s); if (!sl || G.done) return;
+        const h = G.item, { rise, run } = sl; G.tries++;
         const ok = A.golfIn(h, rise, run);
         G.shot = { ok, p: A.golfPath(h, rise, run) };
         const a = A.golfAnswer(h);
@@ -536,6 +525,7 @@ export function makeArcade(ctx) {
             lines.push(sign !== mine ? "The hole is " + (sign > 0 ? "up" : "down") + " from the ball." : rise / run > a.dy / a.dx === (sign > 0) ? "Too steep. Try a gentler slope." : "Not steep enough. Try a steeper slope.");
             if (G.tries === A.TRIES - 1) lines.push("Last try: the guide shows how far across and up to the hole.");
             G.msg = { tone: "miss", head: "Close, try again", lines };
+            G.guess.s = "";   // their missed shot stays drawn; they type the next slope fresh
         }
         ctx.redraw();
     }
@@ -610,6 +600,13 @@ export function makeArcade(ctx) {
 
     document.addEventListener("keydown", (ev) => {
         if (!G || G.over || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (G.g === "golf" && !G.done) {   // Dec 19: the slope is typed, keys too
+            if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); typeS(ev.key); }
+            else if (ev.key === "-") { ev.preventDefault(); typeS("±"); }
+            else if (ev.key === "/") { ev.preventDefault(); typeS("/"); }
+            else if (ev.key === "Backspace") { ev.preventDefault(); typeS("del"); }
+            else if (ev.key === "Enter" && A.parseSlope(G.guess.s)) { ev.preventDefault(); shoot(); }
+        }
         if (G.g === "bridge" && !G.done) {
             if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); typeX(ev.key); }
             else if (ev.key === "-") { ev.preventDefault(); typeX("±"); }

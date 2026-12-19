@@ -3,8 +3,10 @@
    games ... make it immersive and fun"). Played alone on the student's own Chromebook in the Student hub
    (js/hubArcade.js); nothing here saves anything. Tested by tools/hub/arcade.test.mjs.
 
-   Slope Golf: the ball and the hole sit on a grid; the student picks a rise and a run, and the ball rolls along that
-   slope. It drops in when the hole is on the line (6/8 counts as much as 3/4).
+   Slope Golf: the ball and the hole sit on a grid; the student types the slope (like 3/4, -2/5 or 2) and the ball rolls
+   along it. It drops in when the hole is on the line (6/8 counts as much as 3/4). Dec 19 (Eddie, "Just 1", after
+   students said they could win without knowing slope): no more rise/run buttons with a dot that showed where the shot
+   would land; nothing is drawn until they take the shot.
    Balance Bridge: an equation is a plank on a balance; the student types the x that makes both sides weigh the same.
    A wrong x tips the plank and shows both sides worked out, so they see which side is heavier.
 
@@ -42,6 +44,27 @@ export function golfIn(h, rise, run) {
     if (!(run > 0) || !Number.isInteger(rise) || !Number.isInteger(run)) return false;
     const dx = h.hole[0] - h.ball[0], dy = h.hole[1] - h.ball[1];
     return dy * run === rise * dx;
+}
+/** What a student typed as a slope: "3/4", "-3/4", "−6/8", "2" or "-2" (a whole number is over 1). Gives
+ *  { rise, run } with run positive, or null when it isn't a slope yet ("", "-", "3/", "3/0", "/4"). */
+export function parseSlope(t) {
+    const m = /^(-?)(\d{1,2})(?:\/(\d{1,2}))?$/.exec(String(t == null ? "" : t).replace(/[−–]/g, "-").replace(/\s+/g, ""));
+    if (!m) return null;
+    const run = m[3] === undefined ? 1 : +m[3];
+    if (!(run > 0)) return null;
+    return { rise: (m[1] ? -1 : 1) * +m[2], run };
+}
+/** One key on the slope pad: digits, "±" (negative or positive), "/" (the fraction bar, once, after a number), "del". */
+export function typeSlope(v, k) {
+    v = String(v || "");
+    if (k === "del") return v.slice(0, -1);
+    if (k === "±") return v.startsWith("-") ? v.slice(1) : "-" + v;
+    if (k === "/") return /\d$/.test(v) && !v.includes("/") ? v + "/" : v;
+    if (!/^\d$/.test(k)) return v;
+    const part = v.includes("/") ? v.split("/")[1] : v.replace("-", "");
+    if (part.length >= 2) return v;
+    if (part === "0") return v.slice(0, -1) + k;   // no leading zero
+    return v + k;
 }
 /** The slope in lowest terms, as words for the guide: { rise, run }. */
 export function golfAnswer(h) {
