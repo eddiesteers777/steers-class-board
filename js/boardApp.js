@@ -143,7 +143,7 @@ let saveFailedAt = 0;
 // Board and Remote open in the same browser hear each other's changes at once through this channel,
 // without waiting for the server. Firestore still saves every change for reloads and other devices.
 let wantWeek = "", lateWeek = "", autoWeekUntil = 0;   // a ?week= the Remote was opened with, or the saved board week, that has not loaded yet
-let relay = null;   // the live link (js/boardRelay.js): every board/state change goes over it at once (Dec 17)
+let relay = null, pageLeft = false;   // the live link (js/boardRelay.js): every board/state change goes over it at once (Dec 17)
 const limitOn = () => !!(store && store.saveLimitHit && store.saveLimitHit());
 const LIMIT_STATUS = "Save limit used up for today. The board follows over the backup link.";
 const LIMIT_DOWN = "Save limit used up for today, and the backup link isn't connected. The board won't follow until one comes back.";
@@ -2989,7 +2989,10 @@ export async function startApp(opts) {
             heard = { by: d.by, at }; applyState(d); render(); seen(d); quickSave(d);
         };
         const onConn = (up) => { if (!up && writeState && writeState.flush) writeState.flush(); refreshStatus(); };   // the link dropped: save what is waiting now
-        import("./boardRelay.js?v=5").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn, fromInk)).then((r) => { relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S))); }).catch(() => {});
+        import("./boardRelay.js?v=5").then((m) => m.startRelay(user.uid, PAGE, fromRelay, onConn, fromInk)).then((r) => {
+            if (pageLeft) { if (r) r.stop(); return; }
+            relay = r; refreshStatus(); if (r && limitOn() && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S)));
+        }).catch(() => {});
         window.addEventListener("anchor:savelimit", (ev) => {
             const on = !!(ev.detail && ev.detail.on);
             if (on && relay && stateIn && writeState) writeState(JSON.parse(JSON.stringify(S)));   // send where the board is now
@@ -3002,7 +3005,7 @@ export async function startApp(opts) {
     }
     // Leaving the tab or closing it: save a waiting board state and drawing now.
     { const flushAll = () => { if (writeState && writeState.flush) writeState.flush(); flushInk(); };
-        window.addEventListener("pagehide", flushAll);
+        window.addEventListener("pagehide", (event) => { flushAll(); if (!event.persisted) { pageLeft = true; if (relay) relay.stop(); } });
         document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); }); }
     // Dec 2 (Eddie): the Remote showed plain slides while the board showed the whiteboard, because the Remote was still on
     // the version from before that morning's update. Every board, Remote and linked screen now reloads itself onto the live
