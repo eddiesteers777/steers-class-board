@@ -100,17 +100,30 @@ export async function mountAssign() {
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     const S = { view: "list", id: "", period: "", draft: null, open: "", src: "bank", q: "", lv: [1, 2, 3], prev: null, table: remember("tper") || "", rv: ["list", "log", "stats", "launch", "fu"].includes(remember("rv")) ? remember("rv") : "heat", anon: false };
-    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), manSig: new Map(), cySig: new Map(), docSig: new Map(), work: new Map(), notes: new Map(), sb: new Map() };
+    const D = { rosters: {}, index: null, defs: new Map(), entries: new Map(), scoreCache: new Map(), sets: [], bank: null, synced: new Map(), relSig: new Map(), relT: new Map(), fixSig: new Map(), privSig: new Map(), manSig: new Map(), cySig: new Map(), docSig: new Map(), work: new Map(), notes: new Map(), sb: new Map() };
     /* Dec 6 (glitch audit #2): data arriving in the background (rosters, the list, an assignment) used to redraw the builder
        while the teacher was typing, which dropped the typing box and lost the rest of the title. Now that redraw waits until
        the teacher leaves the box. Taps and checkboxes still redraw at once. */
     /* Dec 11 (Eddie: "the Type box goes away before I pick"): an open dropdown counts as typing too, so a background redraw waits for it. */
     const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && (o.contains(a) || (panelM && panelM.has(a))) && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
     let dragOn = null, dragHeld = false;   // Dec 11: a card being dragged to a folder; redraws wait until it's dropped
-    let pointer = null, drawT = 0, held = false;
-    const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if (pointer !== null || ((S.view === "build" || S.view === "list") && typing())) { held = true; return; } if (dragOn) { dragHeld = true; return; } held = false; draw(); }, 60); };
+    let pointer = null, drawT = 0, cardRefreshT = 0, held = false, drawQueued = false;
+    const pendingCards = new Set();
+    const flushCardRefresh = () => {
+        clearTimeout(cardRefreshT); cardRefreshT = 0;
+        if (pointer !== null || (S.view === "list" && typing())) { held = true; return; }
+        const ids = [...pendingCards]; pendingCards.clear();
+        ids.forEach((id) => cardRefresh.get(id)?.());
+    };
+    const queueCardRefresh = (id) => {
+        if (!cardRefresh.has(id)) return;
+        pendingCards.add(id);
+        if (!cardRefreshT) cardRefreshT = setTimeout(flushCardRefresh, 60);
+    };
+    const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if (pointer !== null || ((S.view === "build" || S.view === "list") && typing())) { held = true; drawQueued = true; return; } if (dragOn) { dragHeld = true; return; } held = false; drawQueued = false; draw(); }, 60); };
+    const cardRefresh = new Map(), listWatchIds = new Set();
     const redrawFor = (id) => {
-        if (S.view === "list") return true;
+        if (S.view === "list") { queueCardRefresh(id); return false; }
         if (S.view === "results") return S.id === id;
         if (S.view === "build") return S.draft && S.draft.id === id;
         const m = (D.index || []).find((x) => x.id === id);
@@ -119,7 +132,7 @@ export async function mountAssign() {
         return false;
     };
     const redrawIfVisible = (id) => { if (redrawFor(id)) soon(); };
-    const releaseHeld = () => { if (held) setTimeout(() => { if (held && pointer === null && !typing()) soon(); }, 0); };
+    const releaseHeld = () => { if (held) setTimeout(() => { if (held && pointer === null && !typing()) { held = false; if (drawQueued) soon(); else flushCardRefresh(); } }, 0); };
     document.addEventListener("pointerdown", (e) => { if (e.isPrimary && $("out").contains(e.target)) pointer = e.pointerId; }, true);
     const releasePointer = (e) => { if (pointer !== null && (!e || e.pointerId === pointer)) { pointer = null; releaseHeld(); } };
     window.addEventListener("pointerup", releasePointer, true);
@@ -138,7 +151,7 @@ export async function mountAssign() {
     // Dec 16 (student data safety): once, take the names off codes that were closed before names left closed codes (js/namesSweep.js)
     if (!demo) setTimeout(() => { import("./namesSweep.js?v=1").then((m) => m.sweepOnce(rooms)).catch(() => {}); }, 4000);
     D.order = null; store.watch("rosters/order", (s) => { if (s.pending) return; D.order = (s.exists && s.data) || null; if (D.index != null) soon(); }, () => {});   // Dec 16: the class order from the PowerSchool file (js/classOrder.js)
-    store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; D.rosterIn = true; repairSweep(); if (D.raw) [...D.raw.keys()].forEach((id) => { refilter(id); syncSoon(id); }); soon(); }, () => {});   // Dec 16: renumber against the roster that just came in (and copy the moved names on)
+    store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; D.scoreCache.clear(); D.rosterIn = true; repairSweep(); if (D.raw) [...D.raw.keys()].forEach((id) => { refilter(id); syncSoon(id); }); soon(); }, () => {});   // Dec 16: renumber against the roster that just came in (and copy the moved names on)
     let pubT = 0, pubWas = null;   // the Class Page's open-assignments list (syncPub, Dec 6)
     store.watch("asg/tview", (s) => { if (s.pending) return; D.tview = (s.exists && s.data) || { c: {} }; if (S.tvOpen) soon(); syncTV(); }, () => { D.tview = { c: {} }; });   // Dec 15: teacher view links
     store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); repairSweep(); status(demo ? "Sample data" : "Live", "ok"); soon(); clearTimeout(pubT); pubT = setTimeout(syncPub, 1500); accSync(); }, (e) => status("Could not load (" + ((e && e.code) || "error") + ")", "bad"));
@@ -151,12 +164,42 @@ export async function mountAssign() {
     store.watch("games/index", (s) => { if (s.pending) return; D.sets = ((s.exists && s.data && s.data.sets) || []).filter((x) => x && x.id); }, () => {});
     loadStdBank().then((b) => { D.bank = b; D.bankFor = bankLookup(b); soon(); });
 
-    const unsubs = new Map();
+    const unsubs = new Map(), defUnsubs = new Map(), decUnsub = new Map();
+    const invalidateScore = (id) => {
+        D.scoreCache.delete(id);
+        (D.index || []).forEach((m) => { if (m && m.fixId === id) D.scoreCache.delete(m.id); });
+    };
     /** The full assignment (private copy), loaded once and kept in step. */
     function def(id) {
-        if (!D.defs.has(id)) { D.defs.set(id, null); store.watch("asg/a_" + id, (s) => { if (s.pending) return; if (s.exists) D.defs.set(id, s.data); refilter(id); redrawIfVisible(id); }, () => {}); }
+        if (!D.defs.has(id)) D.defs.set(id, null);
+        if (!defUnsubs.has(id)) {
+            const un = store.watch("asg/a_" + id, (s) => {
+                if (defUnsubs.get(id) !== un || s.pending) return;
+                if (s.exists) D.defs.set(id, s.data);
+                invalidateScore(id); refilter(id); redrawIfVisible(id);
+            }, () => {});
+            defUnsubs.set(id, un);
+        }
         return D.defs.get(id);
     }
+    function stopAssignmentWatches(id) {
+        [unsubs, defUnsubs, decUnsub].forEach((M) => { const un = M.get(id); if (un) { un(); M.delete(id); } });
+    }
+    function stopAllAssignmentWatches() {
+        new Set([...unsubs.keys(), ...defUnsubs.keys(), ...decUnsub.keys()]).forEach(stopAssignmentWatches);
+        listWatchIds.clear();
+        listObserver && listObserver.disconnect();
+    }
+    const listObserver = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            const id = entry.target.dataset.asgId;
+            if (!id || S.view !== "list") return;
+            if (entry.isIntersecting) {
+                listWatchIds.add(id);
+                const d = def(id); if (d) watchEntries(d);
+            } else if (listWatchIds.delete(id)) stopAssignmentWatches(id);
+        });
+    }, { rootMargin: "200px 0px" }) : null;
     /* ---------- Dec 14 (Eddie: the free database's 20,000 saves a day ran out before noon) ----------
        Each send below (a student's results, corrections list, second-Chromebook notes, the Student Progress copies)
        compares a fingerprint with the one last sent for that doc and skips it when nothing changed. The fingerprints were
@@ -197,8 +240,18 @@ export async function mountAssign() {
     /** Live student entries for an assignment with a code. */
     function watchEntries(d) {
         if (!d || !d.code || unsubs.has(d.id)) return;
-        unsubs.set(d.id, rooms.watchAll("asg/" + d.code + "/p", (list) => { D.raw.set(d.id, list); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id); }, () => {}));
-        if (!demo && SN.gated(d) && !decUnsub.has(d.id)) decUnsub.set(d.id, rooms.watch(CP + SN.decPath(d.id), (s) => { if (s.pending) return; D.dec.set(d.id, (s.exists && s.data) || {}); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id); }, () => { if (!D.dec.has(d.id)) { D.dec.set(d.id, {}); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id); } }));   // can't read the decisions: still check names, never stall
+        const un = rooms.watchAll("asg/" + d.code + "/p", (list) => { if (unsubs.get(d.id) !== un) return; D.raw.set(d.id, list); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id); }, () => {});
+        unsubs.set(d.id, un);
+        if (!demo && SN.gated(d) && !decUnsub.has(d.id)) {
+            const dec = rooms.watch(CP + SN.decPath(d.id), (s) => {
+                if (decUnsub.get(d.id) !== dec || s.pending) return;
+                D.dec.set(d.id, (s.exists && s.data) || {}); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id);
+            }, () => {
+                if (decUnsub.get(d.id) !== dec || D.dec.has(d.id)) return;
+                D.dec.set(d.id, {}); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id);
+            });
+            decUnsub.set(d.id, dec);
+        }   // can't read the decisions: still check names, never stall
     }
     /* ---------- Dec 11 (test audit #1, Option B): same name, two Chromebooks ----------
        On a quiz, test or corrections, a name picked on two Chromebooks counts on neither until the teacher taps
@@ -206,11 +259,12 @@ export async function mountAssign() {
        result, note, send-back and corrections list (all sent to a row's ids) skips a held Chromebook, and its answers
        aren't in any score. D.held lists the rest. Until the assignment's decisions have loaded, a quiz, test or
        corrections has no entries yet, so nothing is sent early. */
-    const CP = "teacher/" + user.uid + "/", decUnsub = new Map(), ckSent = new Map();
+    const CP = "teacher/" + user.uid + "/", ckSent = new Map();
     D.raw = new Map(); D.dec = new Map(); D.held = new Map();
     // Dec 16: entries follow the name the student picked when a name above them came off the roster (C.renumber)
     const rawOf = (d) => { const raw = D.raw.get(d.id); return raw ? C.renumber(raw, namesFor(d.periods || [], d)) : raw; };
     function refilter(id) {
+        invalidateScore(id);
         const d = D.defs.get(id);
         if (!D.raw.get(id)) return;
         if (!d) { D.entries.delete(id); return; }
@@ -259,6 +313,8 @@ export async function mountAssign() {
     // Dec 10: an assignment for students picked in the builder shows only their names, as a follow-up does
     const namesFor = (periods, d) => (d && C.isPick(d) ? C.pickNames(Object.assign({}, d, { periods }), Object.fromEntries((periods || []).map((p) => [p, shortOf(p)]))) : d && d.only ? namesOnly(D.rosters[d.only.per] || [], d.only) : d && d.grp ? C.followNames(d, Object.fromEntries(Object.keys(d.grp.who || {}).map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))]))) : Object.fromEntries(periods.map((p) => [p, V.shortNames((D.rosters[p] || []).filter(Boolean))])));
     function scored(d) {
+        const entryRef = D.entries.get(d.id), fixRef = d.fixId ? D.defs.get(d.fixId) : null, cached = D.scoreCache.get(d.id);
+        if (cached && cached.def === d && cached.entries === entryRef && cached.rosters === D.rosters && cached.fix === fixRef) return cached.rows;
         // Dec 10: plus results brought in from another app or scanned from paper; a student's saved paper copy
         // stands in for anything they answered on a device for this test
         // Dec 17 (Eddie, 4th period: scores stayed put when names moved): paper and imported results were read at the roster
@@ -268,6 +324,7 @@ export async function mountAssign() {
         const rows = C.joinEntries(dev.concat(ext), nmz, { test: C.isTest(d.type) });
         const out = C.scoreRows(d, rows);
         if (C.isTest(d.type) && d.fixId) { const f = D.defs.get(d.fixId), fr = f && f.res && f.res.rows || []; out.forEach((r) => { const x = fr.find((y) => y.key === r.key); if (x && x.after != null) r.withFix = Math.round(Math.max(r.grade, x.after) * 1e4) / 1e4; }); }   // rounded as the gradebook's fx (Dec 10 audit: 37% here, 38% there)
+        D.scoreCache.set(d.id, { def: d, entries: entryRef, rosters: D.rosters, fix: fixRef, rows: out });
         return out;
     }
 
@@ -281,6 +338,12 @@ export async function mountAssign() {
     function draw() {
         const out = $("out"), scr = S.view + "|" + (S.id || "") + "|" + (S.draft ? "d" : ""), same = scr === lastScreen;
         const lists = same ? [...out.querySelectorAll(".asStdList")].map((e) => e.scrollTop) : [], wy = window.scrollY;
+        if (!same) stopAllAssignmentWatches();
+        else if (S.view === "list") {
+            listObserver && listObserver.disconnect();
+            listWatchIds.forEach(stopAssignmentWatches); listWatchIds.clear();
+        }
+        cardRefresh.clear(); pendingCards.clear(); clearTimeout(cardRefreshT); cardRefreshT = 0;
         if (same) out.style.minHeight = out.offsetHeight + "px";   // the page keeps its height while it is rebuilt
         lastScreen = scr;
         if (panelM && !(S.view === "results" && S.id)) panelM.sync({ type: "" }, [], {});   // Dec 11: off the results, the student panel closes
@@ -297,7 +360,7 @@ export async function mountAssign() {
         $("newBtn").hidden = S.view !== "table" && S.view !== "last";   // Dec 11: the list has its own New assignment button
         // Dec 11: an assignment and the builder open as their own screen; the Students top and the views step aside
         document.body.classList.toggle("asDrill", S.view === "build" || (S.view === "results" && !!S.id));
-        const out = $("out"); out.textContent = "";
+        const out = $("out"); out.textContent = ""; cardRefresh.clear();
         if (D.index == null) { out.append(skel()); return; }
         privSweep(); whoSweep();
         if (S.view === "build" || (S.view === "results" && S.id) || S.view === "table" || S.view === "last") cfDrop();   // Dec 12: the class chips are for the list
@@ -549,7 +612,7 @@ export async function mountAssign() {
     const CARD_SHUT = new Set((() => { try { return JSON.parse(remember("cardShut") || "[]"); } catch (e) { return []; } })());
     const saveCardShut = () => remember("cardShut", JSON.stringify([...CARD_SHUT].slice(-60)));
     function card(g, m, old, inFold) {
-        const d = def(m.id); if (d && (d.status === "open" || (C.isTest(d.type) && C.nextRelease(d) > 0))) watchEntries(d);
+        const d = D.defs.get(m.id) || null;
         /* Dec 11 (Eddie picked mockup B): every card is the same shape. A coloured edge and a small label for the kind
            and status, the title (smaller, at most 2 lines), and along the bottom a progress strip where the ring was,
            with any tags (For 4 students, Extra credit, a folder...) beside it. No "9/23 started" text: hover shows the counts. */
@@ -584,6 +647,7 @@ export async function mountAssign() {
            The arrow beside it shows or hides the details (class, periods, due, results) and the code. Remembered on this device. */
         const isLiveOpen = m.status === "open" && !m.del && !m.arch;
         const isOpen = isLiveOpen ? !CARD_SHUT.has(m.id) : CARD_OPEN.has(m.id), w = el("div", "asCardW" + (isOpen ? "" : " asMin"));
+        w.dataset.asgId = m.id;
         w.append(c);
         if (m.code && isLiveOpen) {
             c.classList.add("asCardHasF");
@@ -596,6 +660,18 @@ export async function mountAssign() {
         const tg = btn("asCardTg", null, () => { const on = w.classList.contains("asMin"); if (isLiveOpen) { if (on) CARD_SHUT.delete(m.id); else CARD_SHUT.add(m.id); saveCardShut(); } else { if (on) CARD_OPEN.add(m.id); else CARD_OPEN.delete(m.id); saveCardOpen(); } w.classList.toggle("asMin", !on); label(on); });
         const label = (on) => { tg.title = on ? "Hide details" : "Show details"; tg.setAttribute("aria-label", (on ? "Hide details: " : "Show details: ") + m.title); tg.setAttribute("aria-expanded", String(on)); };
         tg.append(ico("down", 18)); label(isOpen); w.append(tg); g.append(w);
+        if (S.view === "list") {
+            cardRefresh.set(m.id, () => {
+                if (!w.isConnected) return;
+                const current = (D.index || []).find((x) => x.id === m.id);
+                if (!current) return;
+                const parent = w.parentNode;
+                card(parent, current, old, inFold);
+                const next = parent.lastElementChild;
+                if (next !== w) w.replaceWith(next);
+            });
+            if (listObserver) listObserver.observe(w);
+        }
     }
 
     /* Dec 11 (Eddie: "drag an assignment into a folder from All"): pick a card up and drop it on a folder.
@@ -2491,6 +2567,7 @@ export async function mountAssign() {
         else autoRelease(d);
     }
     async function saveDef(d) {
+        invalidateScore(d.id);
         try {
             // Dec 10 (#10): each student's own doc first. Audit #4: before the save, so the "reached them" marks (fix.pv) are saved too
             if (d.code && C.usesPriv(d) && d.status !== "draft") { await entriesReady(d); if (d.fixOf && D.defs.get(d.fixOf)) await entriesReady(D.defs.get(d.fixOf)); await privSend(d); }
