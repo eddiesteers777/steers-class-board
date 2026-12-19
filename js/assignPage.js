@@ -108,6 +108,16 @@ export async function mountAssign() {
     const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && (o.contains(a) || (panelM && panelM.has(a))) && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
     let dragOn = null, dragHeld = false;   // Dec 11: a card being dragged to a folder; redraws wait until it's dropped
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } if (dragOn) { dragHeld = true; return; } held = false; draw(); }, 60); };
+    const redrawFor = (id) => {
+        if (S.view === "list") return true;
+        if (S.view === "results") return S.id === id;
+        if (S.view === "build") return S.draft && S.draft.id === id;
+        const m = (D.index || []).find((x) => x.id === id);
+        if (S.view === "table") return !!m && m.status !== "draft" && (m.periods || []).includes(S.table);
+        if (S.view === "last") return !!m && m.status !== "draft" && (m.periods || []).includes(S.table) && (m.status === "open" || (m.at || 0) >= Date.now() - 30 * 864e5);
+        return false;
+    };
+    const redrawIfVisible = (id) => { if (redrawFor(id)) soon(); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
     // Dec 11: the standards on this week's Plan the Week, offered first in the builder (each teacher's own plan)
@@ -137,7 +147,7 @@ export async function mountAssign() {
     const unsubs = new Map();
     /** The full assignment (private copy), loaded once and kept in step. */
     function def(id) {
-        if (!D.defs.has(id)) { D.defs.set(id, null); store.watch("asg/a_" + id, (s) => { if (s.pending) return; if (s.exists) D.defs.set(id, s.data); refilter(id); soon(); }, () => {}); }
+        if (!D.defs.has(id)) { D.defs.set(id, null); store.watch("asg/a_" + id, (s) => { if (s.pending) return; if (s.exists) D.defs.set(id, s.data); refilter(id); redrawIfVisible(id); }, () => {}); }
         return D.defs.get(id);
     }
     /* ---------- Dec 14 (Eddie: the free database's 20,000 saves a day ran out before noon) ----------
@@ -180,8 +190,8 @@ export async function mountAssign() {
     /** Live student entries for an assignment with a code. */
     function watchEntries(d) {
         if (!d || !d.code || unsubs.has(d.id)) return;
-        unsubs.set(d.id, rooms.watchAll("asg/" + d.code + "/p", (list) => { D.raw.set(d.id, list); refilter(d.id); soon(); syncSoon(d.id); }, () => {}));
-        if (!demo && SN.gated(d) && !decUnsub.has(d.id)) decUnsub.set(d.id, rooms.watch(CP + SN.decPath(d.id), (s) => { if (s.pending) return; D.dec.set(d.id, (s.exists && s.data) || {}); refilter(d.id); soon(); syncSoon(d.id); }, () => { if (!D.dec.has(d.id)) { D.dec.set(d.id, {}); refilter(d.id); soon(); syncSoon(d.id); } }));   // can't read the decisions: still check names, never stall
+        unsubs.set(d.id, rooms.watchAll("asg/" + d.code + "/p", (list) => { D.raw.set(d.id, list); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id); }, () => {}));
+        if (!demo && SN.gated(d) && !decUnsub.has(d.id)) decUnsub.set(d.id, rooms.watch(CP + SN.decPath(d.id), (s) => { if (s.pending) return; D.dec.set(d.id, (s.exists && s.data) || {}); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id); }, () => { if (!D.dec.has(d.id)) { D.dec.set(d.id, {}); refilter(d.id); redrawIfVisible(d.id); syncSoon(d.id); } }));   // can't read the decisions: still check names, never stall
     }
     /* ---------- Dec 11 (test audit #1, Option B): same name, two Chromebooks ----------
        On a quiz, test or corrections, a name picked on two Chromebooks counts on neither until the teacher taps
@@ -2889,17 +2899,22 @@ export async function mountAssign() {
 
 /* ---------- ?demo: a this-tab copy of the student side, with made-up students ---------- */
 function demoRooms() {
-    const docs = new Map(), subs = new Set();
-    const fire = () => subs.forEach((f) => setTimeout(f, 0));
+    const docs = new Map(), subs = new Map();
+    const fire = (path) => subs.forEach((listeners, p) => {
+        if (path === p || path.startsWith(p + "/")) listeners.forEach((f) => setTimeout(f, 0));
+    });
     return {
         uid: () => "guest",
         get: async (p) => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : null),
-        save: async (p, d) => { docs.set(p, JSON.parse(JSON.stringify(d))); fire(); },
-        many: async (list) => { list.forEach((w) => { if (w.del) docs.delete(w.path); else docs.set(w.path, JSON.parse(JSON.stringify(w.data))); }); fire(); },
-        clear: async (p) => { [...docs.keys()].filter((k) => k.startsWith(p + "/")).forEach((k) => docs.delete(k)); fire(); },
-        del: async (p) => { docs.delete(p); fire(); },
-        watchAll(p, next) { const f = () => next([...docs.entries()].filter(([k]) => k.startsWith(p + "/") && !k.slice(p.length + 1).includes("/")).map(([k, v]) => ({ id: k.slice(p.length + 1), data: v })), []); subs.add(f); setTimeout(f, 0); return () => subs.delete(f); },
-        _set: (p, d) => docs.set(p, d),
+        save: async (p, d) => { docs.set(p, JSON.parse(JSON.stringify(d))); fire(p); },
+        many: async (list) => { list.forEach((w) => { if (w.del) docs.delete(w.path); else docs.set(w.path, JSON.parse(JSON.stringify(w.data))); fire(w.path); }); },
+        clear: async (p) => { [...docs.keys()].filter((k) => k.startsWith(p + "/")).forEach((k) => docs.delete(k)); fire(p); },
+        del: async (p) => { docs.delete(p); fire(p); },
+        watchAll(p, next) {
+            const f = () => next([...docs.entries()].filter(([k]) => k.startsWith(p + "/") && !k.slice(p.length + 1).includes("/")).map(([k, v]) => ({ id: k.slice(p.length + 1), data: v })), []);
+            if (!subs.has(p)) subs.set(p, new Set()); subs.get(p).add(f); setTimeout(f, 0); return () => subs.get(p).delete(f);
+        },
+        _set: (p, d) => { docs.set(p, d); fire(p); },
     };
 }
 async function seedDemo(store, rooms) {
