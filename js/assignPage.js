@@ -70,6 +70,11 @@ const remember = (k, v) => { try { if (v === undefined) return localStorage.getI
 const STD_HUES = ["#2F6FDB", "#1F9D61", "#D9622B", "#7C4DDB", "#0E8FA8", "#C8344C", "#B8860B", "#D1489A"];
 const stdHue = (code) => { let h = 0; for (const ch of String(code || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return STD_HUES[h % STD_HUES.length]; };
 const uidOf = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export function bankLookup(items) {
+    const byStd = new Map();
+    items.forEach((x) => { if (!byStd.has(x.std)) byStd.set(x.std, []); byStd.get(x.std).push(x); });
+    return (std, cls, levels) => (byStd.get(std) || []).filter((x) => inClass(x, cls) && (!levels || levels.includes(x.lvl)));
+}
 const fmtWhen = (ms) => { if (!ms) return ""; const d = new Date(ms); return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
 // Dec 5: always "how long ago" (it showed a date after a day); the date is in the cell's tooltip where it matters.
 const ago = (ms) => { if (!ms) return "–"; const m = Math.round((Date.now() - ms) / 60000), d = Math.floor(m / 1440);
@@ -127,7 +132,7 @@ export async function mountAssign() {
     store.watch("flu/acc", (s) => { if (s.pending) return; D.acc = (s.exists && s.data) || { s: {} }; soon(); accSync(); }, () => {});
     store.watch("flu/setup", (s) => { if (s.pending) return; D.setup = (s.exists && s.data) || { xt: {} }; soon(); accSync(); }, () => {});
     store.watch("games/index", (s) => { if (s.pending) return; D.sets = ((s.exists && s.data && s.data.sets) || []).filter((x) => x && x.id); }, () => {});
-    loadStdBank().then((b) => { D.bank = b; soon(); });
+    loadStdBank().then((b) => { D.bank = b; D.bankFor = bankLookup(b); soon(); });
 
     const unsubs = new Map();
     /** The full assignment (private copy), loaded once and kept in step. */
@@ -953,7 +958,7 @@ export async function mountAssign() {
         d.skills = stds.map((code) => {
             const have = (d.skills || []).find((sk) => sk.std === code); if (have) return have;
             const s0 = STD.find((x) => x.code === code) || { text: "" };
-            const pool = (D.bank || []).filter((x) => x.std === code && inClass(x, d.cls)).map(C.cleanItem), gen = templatesFor(code).map((t) => t.id);
+            const pool = (D.bankFor ? D.bankFor(code, d.cls) : []).map(C.cleanItem), gen = templatesFor(code).map((t) => t.id);
             return Object.assign({ k: "p" + uidOf(), w: 1, pin: -1, src: "bank:" + code, name: code + " " + short(s0.text.split(/[,;.:]/)[0], 70), std: code, pool }, gen.length ? { gen, mix: pool.length ? "mix" : "fresh" } : {});
         });
     }
@@ -1063,7 +1068,7 @@ export async function mountAssign() {
             else {
                 const STD = (STANDARDS[d.cls] || { standards: [] }).standards, q = S.q.trim().toLowerCase();
                 STD.filter((s) => !q || (s.code + " " + s.text + " " + (s.domain || "")).toLowerCase().includes(q)).forEach((s) => {
-                    const pool = D.bank.filter((x) => x.std === s.code && inClass(x, d.cls) && S.lv.includes(x.lvl));
+                    const pool = D.bankFor(s.code, d.cls, S.lv);
                     const gen = templatesFor(s.code, S.lv).map((t) => t.id);   // Dec 4: fresh numbers (tests too since Phase 2; the bank stays their default)
                     if (!pool.length && !gen.length) return;
                     const have = d.skills.some((x) => x.src === "bank:" + s.code);
@@ -1188,7 +1193,7 @@ export async function mountAssign() {
         problems are rebuilt from the bank at those levels, leaving out the ones its same-standard questions hold. */
     function levelPick(d, sk) {
         if (d.status !== "draft" || !D.bank || !/^bank:/.test(sk.src || "") || sk.pin >= 0 || (sk.mix === "fresh" && (sk.gen || []).length)) return null;
-        const all = D.bank.filter((x) => x.std === sk.std && inClass(x, d.cls)); if (!all.length) return null;
+        const all = D.bankFor(sk.std, d.cls); if (!all.length) return null;
         const have = [1, 2, 3].filter((n) => all.some((x) => x.lvl === n)); if (have.length < 2) return null;
         const on = Array.isArray(sk.lv) && sk.lv.length ? sk.lv : have.filter((n) => sk.pool.some((x) => x.lvl === n));
         const box = el("div", "asLv asQLv"); box.append(el("span", null, "Levels"));
