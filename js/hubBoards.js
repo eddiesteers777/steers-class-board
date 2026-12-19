@@ -1,8 +1,9 @@
 /* ==========================================
    Anchor Board — Student hub, Arcade board games (Dec 17 2026, Phases 2 and 3). Eddie: three turn-based, no-timer Arcade
    modes, "Solve to Earn a Move", and "Yes" to the recommended picks: Block Drop, Number Merge and Safe Grid. Every right
-   answer earns one move; right on the first try also earns a perk (Block Drop: pick your piece from the next 2; Number
-   Merge: an Undo, saved up to 3; Safe Grid: a Safe Probe, saved up to 3). The rules are js/arcadeBoards.js (pure,
+   answer earns one move; right on the first try also earns a perk (Number Merge: an Undo, saved up to 3; Safe Grid: a
+   Safe Probe, saved up to 3). Block Drop's pick of 2 pieces is gone since Dec 19 (Eddie: no choice of piece; the next
+   piece starts falling as soon as they answer). The rules are js/arcadeBoards.js (pure,
    seeded, tested in tools/hub/arcade-boards.test.mjs); this file is the screens.
 
    What to practise: Slope Golf, Balance Bridge or any Fact Blitz set, with the same questions and answer checks as
@@ -26,7 +27,7 @@
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=2";
-import * as AB from "./arcadeBoards.js?v=2";
+import * as AB from "./arcadeBoards.js?v=3";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
@@ -61,7 +62,7 @@ export const STRETCH = 12;   // questions in one Arcade round (functions-hub/cor
 const GAMES = [{ p: "golf", t: "Slope Golf", sym: "m" }, { p: "bridge", t: "Balance Bridge", sym: "x" }];
 export const MODES = [
     { m: "classic", t: "Classic", d: "The game the way it plays now.", perk: "" },
-    { m: "drop", t: "Block Drop", d: "Each right answer brings a falling piece. Place it before it lands, and fill a row to clear it.", perk: "Right on the 1st try: pick your piece from 2" },
+    { m: "drop", t: "Block Drop", d: "Each right answer brings a falling piece. Place it before it lands, and fill a row to clear it.", perk: "" },
     { m: "merge", t: "Number Merge", d: "Each right answer earns a swipe. Equal tiles join.", perk: "Right on the 1st try: an Undo, save up to 3" },
     { m: "grid", t: "Safe Grid", d: "Each right answer opens a square. A number counts the mines touching it.", perk: "Right on the 1st try: a Safe Probe, save up to 3" },
 ];
@@ -115,7 +116,9 @@ export function makeBoards(ctx) {
     const keepPick = () => ls.set(PICK, P);
     /** A kept board, checked: a broken one is left out (a fresh board starts). */
     function kept(m) {
-        const s = ls.get(saveKey(m)), b = s && s.b;
+        const s = ls.get(saveKey(m));
+        let b = s && s.b;
+        if (b && m === "drop" && b.offer && b.offer.length === 2) b = AB.dropPick(b, 0);   // a pick kept from before Dec 19: the first piece comes in
         if (!b || b.k !== m || typeof b.mv !== "number" || typeof b.s !== "number") return null;
         if (m === "drop" && !(Array.isArray(b.g) && b.g.length === AB.DROP.h && Array.isArray(b.q))) return null;
         if (m === "merge" && !(Array.isArray(b.t) && b.t.length === 16)) return null;
@@ -223,15 +226,15 @@ export function makeBoards(ctx) {
         } else B.run.cur = 0;
         B.run.n++; B.run.hi++; B.n = q.i + 1;
         q.st = "move"; q.xp = xp;
-        q.msg = { tone: "good", head: first ? "Right on the first try! You earned a move and a perk." : "Right! You earned a move.", lines };
+        q.msg = { tone: "good", head: B.m === "drop" ? (first ? "Right on the first try! Here comes your piece." : "Right! Here comes your piece.") : first ? "Right on the first try! You earned a move and a perk." : "Right! You earned a move.", lines };
         const prev = B.b; B.b = AB.earn(B.b, first); B.fx = true; after(prev);
         Cel.play("in");
-        say(first ? (B.m === "drop" ? "Pick your piece!" : B.m === "merge" ? "Undo saved!" : "Safe Probe saved!") : "Nice! Your move.", "cheer");
+        say(B.m === "drop" ? "Here it comes!" : first ? (B.m === "merge" ? "Undo saved!" : "Safe Probe saved!") : "Nice! Your move.", "cheer");
         if (B.run.n >= STRETCH) closeRun();
         persist();
         if (!waiting()) q.st = "shown";   // no move came of it (cannot happen today): never leave them stuck without a Next
         render();
-        if (narrow()) scrollTo(".bd-card");
+        if (narrow() && !(B.m === "drop" && B.b.cur)) scrollTo(".bd-card");   // a falling piece: keepFall already brought the top of the grid into view
     }
     function showAnswer(q) {
         Cel.play("miss");

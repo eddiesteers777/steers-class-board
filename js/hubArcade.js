@@ -43,7 +43,7 @@ import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=7";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=3";
+import { makeBoards, cabArt, gameRate } from "./hubBoards.js?v=4";
 import { makeRooms } from "./hubRooms.js?v=2";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

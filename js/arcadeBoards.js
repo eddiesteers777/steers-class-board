@@ -4,6 +4,8 @@
    student solves a problem, and each right answer earns one move. There is no clock on the questions (accuracy, not
    speed). Dec 18 (Eddie: "The block should be slowly drop so there is some skill in placing the block"): once a Block
    Drop piece is out, it falls one row at a time on its own (dropFall, DROP.fall ms a row) and locks where it lands.
+   Dec 19 (Eddie: "make the tile start moving as soon as they answer the question so they don't get a choice on what
+   tile they use each time"): every right answer sends the next piece in line straight in; Block Drop has no pick.
 
    Pure and seeded, like js/vaultCore.js: every function takes a board and returns a new one (the board passed in is
    never changed). A board is plain data (JSON-safe, so the page can keep a game in progress in localStorage), and its
@@ -11,8 +13,8 @@
    Nothing here saves anything or knows about XP. Tested by tools/hub/arcade-boards.test.mjs.
 
    earn(board, first) is a right answer. Every right answer earns one move; right on the 1st try also earns the perk
-   (Eddie's picks, Dec 17): Block Drop, pick 1 of the next 2 pieces; Number Merge, an Undo, saved up to 3; Safe Grid,
-   a Safe Probe, saved up to 3. Scores only go up (CLAUDE.md): a full grid, a stuck board or a mine starts a fresh
+   (Eddie's picks, Dec 17): Number Merge, an Undo, saved up to 3; Safe Grid, a Safe Probe, saved up to 3. Block Drop
+   has no perk since Dec 19 (the pick of 2 pieces is gone; dropPick only finishes a pick kept from before). Scores only go up (CLAUDE.md): a full grid, a stuck board or a mine starts a fresh
    board, and points, rows and bests are kept.
 ========================================== */
 export const KINDS = ["drop", "merge", "grid"];
@@ -33,7 +35,7 @@ export function newBoard(kind, seed) {
 }
 /** A right answer: one move, plus the perk when it was right on the 1st try. */
 export function earn(b, first) {
-    if (b.k === "drop") return dropEarn(b, first);
+    if (b.k === "drop") return dropEarn(b);
     const more = Math.min(SAVE_MAX, (b.k === "merge" ? b.u : b.p) + (first ? 1 : 0));
     return b.k === "merge" ? { ...b, mv: b.mv + 1, u: more, last: null } : { ...b, mv: b.mv + 1, p: more, last: null };
 }
@@ -96,13 +98,12 @@ function dropNew(seed) {
     return fill({ k: "drop", w: DROP.w, h: DROP.h, g: blankRows(DROP.w, DROP.h), s: seedOf(seed), bag: "", q: [], cur: null, offer: null, mv: 0,
         pts: 0, rows: 0, here: 0, best: 0, pieces: 0, tops: 0, last: null });
 }
-function dropEarn(b, first) {
+function dropEarn(b) {
     if (b.cur || b.offer) return b;   // a piece is already waiting to be dropped
-    if (first) { const f = fill(b); return fill({ ...f, offer: [f.q[0], f.q[1]], q: f.q.slice(2), mv: 1, last: null }); }
-    const t = b.q[0];
+    const t = b.q[0];   // the next piece in line, 1st try or not: no pick (Dec 19)
     return spawn(fill({ ...b, q: b.q.slice(1), last: null }), t);
 }
-/** 1st-try perk: take piece 0 or 1 of the offer; the other one comes next. */
+/** A pick of 2 kept from before Dec 19: take piece 0 or 1; the other one comes next. New boards never offer one. */
 export function dropPick(b, i) {
     if (!b.offer) return b;
     const t = b.offer[i ? 1 : 0], other = b.offer[i ? 0 : 1];

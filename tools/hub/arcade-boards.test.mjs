@@ -143,22 +143,19 @@ group("Block Drop: a full grid starts fresh, points and rows kept", () => {
     assert.deepEqual(b.last, { top: true });
 });
 
-group("Block Drop: 1st-try perk, pick 1 of the next 2 pieces", () => {
+group("Block Drop: no pick since Dec 19, the next piece in line comes in on any right answer", () => {
     let b = B.newBoard("drop", 11);
     const q = b.q.slice();
-    b = B.earn(b, true);
-    assert.deepEqual(b.offer, [q[0], q[1]]); assert.equal(b.cur, null); assert.equal(b.mv, 1);
-    assert.equal(B.earn(b, true), b, "no second offer while one is open");
-    assert.equal(B.dropLand(b), b, "nothing to drop until a piece is picked");
-    const pick1 = B.dropPick(b, 1);
-    assert.equal(pick1.cur.t, q[1]); assert.equal(pick1.q[0], q[0], "the other piece comes next");
-    assert.equal(pick1.offer, null);
-    const pick0 = B.dropPick(b, 0);
-    assert.equal(pick0.cur.t, q[0]); assert.equal(pick0.q[0], q[1]);
-    assert.ok(pick1.q.length >= 2);
-    // the next plain piece is the one not picked
-    const next = B.earn(B.dropLand(pick1), false);
-    assert.equal(next.cur.t, q[0]);
+    const one = B.earn(b, true), two = B.earn(b, false);
+    assert.equal(one.offer, null, "right on the 1st try: no pick of 2");
+    assert.equal(one.cur.t, q[0]); assert.equal(two.cur.t, q[0], "1st try or not, the same next piece");
+    assert.deepEqual(one, two, "the 1st try changes nothing on the board");
+    assert.equal(B.earn(one, true), one, "no second piece while one is out");
+    // a pick kept from before Dec 19 still finishes: the other piece comes next
+    const old = { ...b, offer: [q[0], q[1]], q: q.slice(2), mv: 1, cur: null };
+    const pick1 = B.dropPick(old, 1);
+    assert.equal(pick1.cur.t, q[1]); assert.equal(pick1.q[0], q[0]); assert.equal(pick1.offer, null);
+    assert.equal(B.dropPick(one, 0), one, "nothing to pick on a new board");
 });
 
 /* ---------- Number Merge ---------- */
