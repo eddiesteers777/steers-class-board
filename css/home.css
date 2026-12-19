@@ -348,20 +348,35 @@ html[data-mode="dark"] .prow span.pnow{background:rgba(242,179,61,.14);color:#FF
   .weekgrid td.today{margin:0 8px;padding:5px 6px;border-radius:9px}
 }
 
-/* ---------- faint photo behind Home (js/homePhoto.js; Settings > Look > Home photo) ---------- */
-.hm-photo{position:fixed;inset:0;z-index:0;pointer-events:none;background:center/cover no-repeat;opacity:0;transition:opacity .4s}
-body.hm-ph .hm-photo{opacity:.26;filter:saturate(.75) blur(1.5px)}
-html[data-mode="dark"] body.hm-ph .hm-photo{opacity:.24;filter:saturate(.75) brightness(.9) blur(1.5px)}
-/* a wash in the teacher's own colors over the photo, so it reads as part of their scheme and text stays readable */
-body.hm-ph .hm-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--c-bg) 12%,transparent) 0%,color-mix(in srgb,var(--c-bg) 45%,transparent) 100%)}
+/* ---------- the moving rings behind Home (js/homeBg.js; Settings > Look > Home background) ----------
+   The Student hub's rings (css/hub.css .hb-rings): they turn slowly, the amber arc draws in when the page opens, two glows drift.
+   Here on a light page, in the teacher's own scheme colors; Night uses the hub's own values. */
+.hm-bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;display:none}
+body.hm-bgon .hm-bg{display:block}
 body.hm-home main{position:relative;z-index:1}
-/* the cards turn to glass over the photo */
-body.hm-ph .hm-gt,body.hm-ph .hm-wk,body.hm-ph .prow,body.hm-ph .gridwrap,body.hm-ph .hm-flow{background:color-mix(in srgb,var(--c-surface) 80%,transparent)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
-html body.hm-ph .hm-gt.accent{background:linear-gradient(160deg,color-mix(in srgb,var(--c-surface) 82%,transparent) 0%,color-mix(in srgb,var(--s-tint,#E6EEFB) 82%,transparent) 100%)!important}
-body.hm-ph .cbar.hb-bar{background:color-mix(in srgb,var(--c-surface) 72%,transparent)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-@media (prefers-reduced-transparency:reduce){body.hm-ph .hm-photo{display:none}}
+.hm-rings{position:absolute;right:-24vmax;top:-26vmax;width:76vmax;height:76vmax;animation:hmturn 140s linear infinite}
+.hm-rings circle{fill:none;stroke:color-mix(in srgb,var(--s-acc,#1B4FBF) 16%,transparent)}
+.hm-rings .hm-arc{stroke:rgba(242,179,61,.6);stroke-linecap:round;animation:hmarc 2.4s cubic-bezier(.2,.7,.2,1) both .3s}
+.hm-rings-2{right:auto;top:auto;left:calc(var(--side-w,0px) - 6vmax);bottom:-28vmax;width:48vmax;height:48vmax;opacity:.75;animation:hmturn 200s linear infinite reverse}
+.hm-glow{position:absolute;width:52vmax;height:52vmax;border-radius:50%}
+.hm-glow.a{left:calc(var(--side-w,0px) - 12vmax);bottom:-24vmax;background:radial-gradient(circle,rgba(242,179,61,.16),transparent 65%);animation:hmfloat 34s ease-in-out infinite alternate}
+.hm-glow.b{left:38%;top:-22vmax;background:radial-gradient(circle,color-mix(in srgb,var(--s-sky,#7FAEDD) 34%,transparent),transparent 65%);animation:hmfloat 46s ease-in-out infinite alternate-reverse}
+@keyframes hmturn{to{transform:rotate(360deg)}}
+@keyframes hmarc{from{stroke-dasharray:0 1}}
+@keyframes hmfloat{from{transform:translate(0,0)}to{transform:translate(8vmax,-6vmax)}}
+@media (max-width:999px){.hm-rings-2,.hm-glow.a{left:-14vmax}}
+html[data-mode="dark"] .hm-rings circle{stroke:rgba(127,174,221,.1)}
+html[data-mode="dark"] .hm-rings .hm-arc{stroke:rgba(242,179,61,.32)}
+body.hm-bg-still .hm-bg *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.hm-bg *{animation:none!important}}
+/* the cards turn to glass, so the rings show softly through them */
+body.hm-bgon .hm-gt,body.hm-bgon .hm-wk,body.hm-bgon .prow,body.hm-bgon .gridwrap,body.hm-bgon .hm-flow{background:color-mix(in srgb,var(--c-surface) 84%,transparent)!important;-webkit-backdrop-filter:blur(12px) saturate(1.15);backdrop-filter:blur(12px) saturate(1.15)}
+html body.hm-bgon .hm-gt.accent{background:linear-gradient(160deg,color-mix(in srgb,var(--c-surface) 86%,transparent) 0%,color-mix(in srgb,var(--s-tint,#E6EEFB) 86%,transparent) 100%)!important}
+body.hm-bgon .cbar.hb-bar{background:color-mix(in srgb,var(--c-surface) 76%,transparent)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 /* the picker in Settings > Look */
 .hp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 6px}
+.hbg-t i svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-linecap:round;opacity:.85}
+.hbg-t[data-b="off"] i svg{width:22px;height:22px}
 .hp-t{display:flex;flex-direction:column;gap:4px;padding:5px;border-radius:12px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:.74rem;font-weight:600;cursor:pointer;text-align:left;min-width:0}
 .hp-t i{display:grid;place-items:center;aspect-ratio:16/9;border-radius:8px;background:center/cover no-repeat rgba(255,255,255,.08)}
 .hp-t i svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;opacity:.75}
