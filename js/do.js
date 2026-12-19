@@ -524,6 +524,7 @@ function gate() {
     } });
 }
 function draw() {
+    if (PK.on && window.peekStartup && window.peekStartup.expired) return;
     gate();
     if (drT) drKeep();   // Dec 11: what she just did, kept before the screen is rebuilt
     const kept = !ST.clear && box && box.el && box.el.isConnected ? { q: qOf(), s: box.state() } : null; ST.clear = false;
@@ -535,6 +536,7 @@ function draw() {
     document.body.classList.toggle("dfull", isFull()); document.body.classList.toggle("dnbody", !!document.querySelector("#main .dnb")); placeHdr();
     if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q && (hasBox(kept.s) || !hasBox(box.state()))) box.restore(kept.s);   // Dec 16: a blank box isn't put back over a saved answer that just came in
     drPos();
+    if (PK.on && window.peekStartup && !ST.busy && (ST.A || ST.err)) window.peekStartup.ready();
 }
 /** Dec 5: the teacher's live controls for this student's period, or null. */
 const liveNow = () => (ST.A && ST.me ? C.liveFor(ST.A, ST.me.per) : null);
@@ -723,6 +725,7 @@ function homeCard() {
     // has made her corrections (results shared, and the page open once since she turned it in).
     // Dec 17: and if nothing is here, the server makes them (askFix) when her results are shared, with no page open
     if (!skills.length && C.fixAhead(A) && !ST.res) {
+        if (PK.on) return holdPage("Student view can't show these corrections.", "Each student's corrections depend on their own test results. This practice view doesn't use a student's identity or results, and nothing is saved.");
         if (ST.rErr) return holdPage("Couldn't load your corrections.", "Check the Wi-Fi, then try again. Your corrections will not be changed.", retryFixKey);
         const looked = ST.rIn && (ST.kIn || !(ST.me && ST.me.ni >= 0)), a = looked && ST.meIn ? wantFix(ST.code) : null, st = a ? a.st : "";
         if (!looked || !a || st === "ok") c.append(head, el("p", "plead", looked ? "Getting your corrections ready…" : "Looking for your corrections…"), el("p", "plead", "Keep this page open. It only takes a moment."));
