@@ -107,6 +107,7 @@ export async function mountAssign() {
     /* Dec 11 (Eddie: "the Type box goes away before I pick"): an open dropdown counts as typing too, so a background redraw waits for it. */
     const typing = () => { const a = document.activeElement, o = $("out"); return !!(a && o && (o.contains(a) || (panelM && panelM.has(a))) && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range"].includes(a.type)))); };
     let dragOn = null, dragHeld = false;   // Dec 11: a card being dragged to a folder; redraws wait until it's dropped
+<<<<<<< HEAD
     let drawT = 0, held = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if ((S.view === "build" || S.view === "list") && typing()) { held = true; return; } if (dragOn) { dragHeld = true; return; } held = false; draw(); }, 60); };
     const redrawFor = (id) => {
         if (S.view === "list") return true;
@@ -119,6 +120,17 @@ export async function mountAssign() {
     };
     const redrawIfVisible = (id) => { if (redrawFor(id)) soon(); };
     document.addEventListener("focusout", () => { if (held) setTimeout(() => { if (held && !typing()) { held = false; draw(); } }, 0); });
+=======
+    let pointer = null, drawT = 0, held = false;
+    const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => { if (pointer !== null || ((S.view === "build" || S.view === "list") && typing())) { held = true; return; } if (dragOn) { dragHeld = true; return; } held = false; draw(); }, 60); };
+    const releaseHeld = () => { if (held) setTimeout(() => { if (held && pointer === null && !typing()) soon(); }, 0); };
+    document.addEventListener("pointerdown", (e) => { if (e.isPrimary && $("out").contains(e.target)) pointer = e.pointerId; }, true);
+    const releasePointer = (e) => { if (pointer !== null && (!e || e.pointerId === pointer)) { pointer = null; releaseHeld(); } };
+    window.addEventListener("pointerup", releasePointer, true);
+    window.addEventListener("pointercancel", releasePointer, true);
+    window.addEventListener("blur", () => releasePointer());
+    document.addEventListener("focusout", releaseHeld);
+>>>>>>> origin/main
     const once = (path, fn) => { let done = false, un = null; un = store.watch(path, (s) => { if (done || s.pending) return; done = true; fn(s.exists ? s.data : null); if (un) setTimeout(un, 0); }, () => { if (!done) { done = true; fn(null); } }); };
     // Dec 11: the standards on this week's Plan the Week, offered first in the builder (each teacher's own plan)
     D.wk = null; { let w = null; try { w = currentWeek(); } catch (e) { w = null; } if (w && w.id) once("plans/" + w.id, (x) => { D.wk = x && x.classes ? x.classes : null; if (S.view === "build") soon(); }); }
