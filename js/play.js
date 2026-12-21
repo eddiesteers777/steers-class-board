@@ -25,6 +25,7 @@ import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
+import * as MP from "./modePlay.js?v=1";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done) on this screen
 PK.mark();
 import { inkStats } from "./padWork.js?v=3";
 import { inkCode } from "./guessFlags.js?v=1";   // Dec 14: what was on the pad, as three numbers, for the teacher's "Check this kid" flags
@@ -241,7 +242,7 @@ async function join(code) {
         draw(); return;
     }
     if (unsubRoom) unsubRoom(); if (unsubMe) unsubMe();
-    ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false;
+    ST.code = code; ST.room = null; ST.me = null; ST.hadMe = false; ST.roomGone = false; MP.reset();
     ST.be = await whereIs(code);
     if (ST.code !== code) return;   // another code was typed meanwhile
     unsubRoom = listenTo("room", code, ST.uid, (s) => {
@@ -285,7 +286,7 @@ async function join(code) {
         // Dec 1 audit: Send it back and the exit ticket open on their question, not behind an old screen (a cracked vault,
         // a hack result, their last answer's result with a Hack button).
         { const ph = d.status + (d.exit ? "x" : "") + (d.redo ? "r" : ""); if (ST.phase && ph !== ST.phase && (d.exit || d.redo)) { ST.view = "q"; ST.sentQ = -1; ST.sentK = 0; ST.err = ""; if (d.hit) ST.seenHit = d.hit.at; } ST.phase = ph; }
-        ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d);
+        ST.me = d; ST.hadMe = true; ST.busy = false; ST.err = ""; remember(d); MP.onMe(d);
         if (ST.skinsSeen == null) ST.skinsSeen = V.skinsOpen(d.top);
         if (d.hit && d.hit.at > ST.seenHit && d.need) { ST.view = "hit"; }
         /* Student view (watching): the answer result is a screen the student's own page opens when its answer comes back.
@@ -727,12 +728,14 @@ function waitingRoom(card, m) {
     const hide = (on) => { digits.classList.toggle("hid", on); peek.textContent = on ? "Tap to see it" : "Hiding in 3 s"; peek.setAttribute("aria-pressed", String(!on)); };
     peek.setAttribute("aria-label", "Show my secret code for 3 seconds"); hide(!((ST.peekUntil || 0) > Date.now()));
     code.append(el("small", null, "Your secret code"), digits, peek);
-    head.append(me, hi, code); card.append(head);
+    const mode = MP.mode();
+    head.append(me, hi); if (!mode) head.append(code); card.append(head); if (mode) card.append(MP.howCard());
     const room = classRoom(m, () => { const st = $("wrstudio"); if (st) st.scrollIntoView({ behavior: "smooth", block: "start" }); }); if (room) card.append(room);
     if (pf) card.append(lockerCard(pf, m, "quest"));
     card.append(el("h2", "wrh", "Your character"), studio(m));
-    card.append(el("h2", "wrh", "Your vault"), skinsGrid(m, true));
+    if (!mode) card.append(el("h2", "wrh", "Your vault"), skinsGrid(m, true));
     if (pf) card.append(lockerCard(pf, m, "badges"));
+    if (mode) return;   // the rest is Vault Raid's: a starting power-up, the comeback tools and the practice vault
     card.append(el("h2", "wrh", "Pick a power-up for the game"));
     const pus = el("div", "wrpowers"); pus.setAttribute("role", "radiogroup"); pus.setAttribute("aria-label", "Power-ups");
     V.STARTERS.forEach(([k, n, d]) => { const b = btn("wrpower" + (k === pu ? " on" : ""), null, () => pick({ pu: k })); b.dataset.k = k; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(k === pu)); b.append(powerIcon(k), el("b", null, n), el("small", null, d)); pus.append(b); });
@@ -923,15 +926,16 @@ POWER_ICONS.box = '<rect x="18" y="44" width="84" height="60" rx="8" fill="#1035
 const powerIcon = (k) => svg(POWER_ICONS[k] || POWER_ICONS.box, "pwicon");
 /** What's helping right now: power-ups and the bonus round. */
 function effects(m) {
-    const list = [], now = Date.now(), bonus = Math.max(+m.bonus || 0, +(ST.room && ST.room.bonus) || 0);
+    const list = [], mode = MP.mode(), now = Date.now(), bonus = Math.max(+m.bonus || 0, +(ST.room && ST.room.bonus) || 0);
     if (bonus > now) list.push(["bonus", "Bonus round ×2 · " + Math.ceil((bonus - now) / 1000) + " s", "hot"]);
     if (m.dbl > 0) list.push(["double", "Double coins: " + m.dbl + " left", ""]);
     if (m.blk) list.push(["shield", "Shield ready", ""]);
     if (m.fw > now) list.push(["firewall", "Firewall on", ""]);
     if (m.ins) list.push(["insure", "Insured", ""]);
-    if (m.cb && m.status === "play" && !m.redo && !m.exit) list.push(["comeback", "Catch-up boost: +50% coins", ""]);
+    if (m.cb && (!mode || mode === "reef" || mode === "dive") && m.status === "play" && !m.redo && !m.exit) list.push(["comeback", mode ? "Catch-up boost: +50%" : "Catch-up boost: +50% coins", ""]);
+    if (mode && m.status === "play" && !m.redo && !m.exit) list.push(...MP.fx(m));
     const lock = Math.max(+m.lock || 0, +(ST.room && ST.room.lock) || 0);
-    if (lock > now) list.push(["lock", "Lockdown · no hacking · " + Math.ceil((lock - now) / 1000) + " s", "hot"]);
+    if (lock > now) list.push(["lock", (mode ? "Truce · no attacks on teams · " : "Lockdown · no hacking · ") + Math.ceil((lock - now) / 1000) + " s", "hot"]);
     if (m.mb) list.push(["box", "Mystery drop: next right answer opens a box", ""]);
     if (m.jam > now) list.push(["jam", "Hacks jammed · " + Math.ceil((m.jam - now) / 1000) + " s", "bad"]);
     if (m.fog > now) list.push(["fog", "Fogged · " + Math.ceil((m.fog - now) / 1000) + " s", "bad"]);
@@ -964,7 +968,9 @@ function stats() {
     chip("Name", m.nm); s.lastChild.lastChild.prepend(buddyEl(myLook(m), { face: true, size: 22 })); const fog = fogged(m); ST.fogOn = fog;
     if (m.pf) chip("Level", String(m.pf.lv), "lvl");
     if (m.tm) { chip("Team", m.tm.ic + " " + m.tm.nm + (m.status !== "lobby" ? " · " + m.tm.c : ""), "team"); const c = s.lastChild; c.title = m.tm.mates.length ? "With " + m.tm.mates.join(", ") : "Just you so far"; }
-    chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h), "hk"); s.lastChild.lastChild.prepend(keyIcon()); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : "");
+    const mode = MP.mode();
+    if (mode) { MP.chips(m, chip); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby" && MP.showPlace()) chip("Place", m.rank + " of " + m.players); }
+    else { chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h), "hk"); s.lastChild.lastChild.prepend(keyIcon()); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : ""); }
     const t = el("span", "pstat"); t.append(el("small", null, "Time"), el("b", null, "")); t.id = "ptime"; s.append(t); tickTime();
     if (!(ST.room && ST.room.snd === false)) {
         const on = store.get("mute") !== "1", b = btn("pstat pmute" + (on ? "" : " off"), null, () => { store.set("mute", on ? "1" : ""); stats(); if (!on) sfx("tap"); });
@@ -1024,7 +1030,11 @@ function draw(force) {
     }
     if (document.body.classList.contains("argame")) { document.body.classList.remove("argame"); const a = $("armain"); if (a) a.remove(); }
     const k = JSON.stringify([ST.step, ST.view, ST.err, ST.busy, ST.target, ST.guess, ST.vault, ST.sabK, ST.sentS, ST.sentM, ST.mg && ST.mg.cur, ST.mg && ST.mg.hist.length, ST.roomGone, ST.room && [ST.room.status, ST.step === "name" ? [ST.room.taken, ST.room.names && ST.room.names.length] : 0, ST.room.bonus, ST.room.rw ? ST.room.rw.k : 0], m && [m.status === "lobby" ? 0 : m.n, m.status, m.need, m.tm ? [m.tm.nm, m.tm.mates.join()] : 0, m.status !== "play" && m.pf ? [m.pf.lv, m.pf.xp, m.pf.coins, m.avo, m.sko, m.bsp, m.blk, !!m.pf.saved] : 0]]);
-    if (k === sig && !force) return;
+    const mg = MP.mode() ? JSON.stringify([ST.room && ST.room.g, ST.room && ST.room.lock, m && m.gs, m && m.ga]) : "";
+    if (k === sig && !force && mg === ST.mgSig) return;
+    ST.mgSig = mg;
+    if (mg && !force && MP.update()) { sig = k; stats(); return; }   // a classmate's move, or my own: the move panel updates in place
+    if (k === sig && !force) { if (ST.view === "q") { stats(); refreshTools(); const fx = $("pfx"); if (fx) fx.replaceWith(effects(m) || Object.assign(el("div", "pfx"), { id: "pfx" })); } return; }
     // Keep the pad (and anything typed) while the same question stays on screen.
     const cq = curQ(m), sameQ = !force && ST.step === "play" && ST.view === "q" && cq && document.getElementById("padhost") && +$("padhost").dataset.q === cq.n && !ST.roomGone;
     sig = k; document.body.classList.toggle("vrgame", !!(m && m.nm && m.status === "play" && ST.step === "play" && !ST.roomGone)); stats();
@@ -1042,7 +1052,7 @@ function draw(force) {
     if (ST.step === "code") return codeStep(card);
     if (ST.step === "name") return nameStep(card);
     if (ST.step === "teach") return teachStep(card);
-    if (ST.step === "vault") return vaultStep(card, false);
+    if (ST.step === "vault") return MP.mode() ? MP.join(card) : vaultStep(card, false);
     if (!m) { card.append(el("h1", null, "Joining…"), el("p", "plead", "Hang on a second.")); return; }
     if (m.status === "lobby") {
         if (m.need) return vaultStep(card, true);
@@ -1052,17 +1062,20 @@ function draw(force) {
     }
     if (m.status === "done") {
         card.classList.add("done");
-        const gd = el("div", "pdonefig"); gd.append(buddyEl(myLook(m), { size: 150, move: m.rank <= 3 ? "dance" : "cheer", loop: true }), medal(m.rank));
-        card.append(el("h1", null, "Game over!"), gd, el("p", "pbig", ordinal(m.rank) + " place"));
+        const mode = MP.mode(), gd = el("div", "pdonefig"); if (!mode) gd.append(buddyEl(myLook(m), { size: 150, move: m.rank <= 3 ? "dance" : "cheer", loop: true }), medal(m.rank));
+        if (!mode) card.append(el("h1", null, "Game over!"), gd, el("p", "pbig", ordinal(m.rank) + " place"));
         const tiles = el("div", "ptiles"), tile = (v, l) => { const t = el("div", "ptile"); t.append(el("b", null, String(v)), el("small", null, l)); tiles.append(t); };
-        if (m.tm) tile(m.tm.ic + " " + ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.c + " coins");
-        tile(m.c, "coins"); tile(m.r + " of " + m.of, "right"); if (m.best != null) tile(m.best, "best streak"); if (m.cr != null) tile(m.cr, m.cr === 1 ? "vault cracked" : "vaults cracked");
+        if (mode) MP.done(card, m, tile);
+        else { if (m.tm) tile(m.tm.ic + " " + ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.c + " coins"); tile(m.c, "coins"); }
+        tile(m.r + " of " + m.of, "right"); if (m.best != null) tile(m.best, "best streak"); if (m.cr != null && !mode) tile(m.cr, m.cr === 1 ? "vault cracked" : "vaults cracked");
         if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
-        card.append(tiles, el("p", "pnote", m.rank <= 3 ? "Top 3! Look at the board for the winners." : "Great work. Look at the board for the winners."));
+        const top3 = mode === "grab" ? !!m.tm && m.tm.rank === 1 : mode === "kraken" ? true : m.rank <= 3;   // who gets the confetti
+        card.append(tiles); if (mode) MP.doneExtra(card, m);
+        card.append(el("p", "pnote", mode === "kraken" ? "Great work, crew. Look at the board." : mode === "grab" ? "Great work. The final map is on the board." : m.rank <= 3 ? "Top 3! Look at the board for the winners." : "Great work. Look at the board for the winners."));
         if (m.pf) card.append(gameGain(m.pf));
         if (Array.isArray(m.res) && m.res.length) card.append(myResults(m.res));
-        if (!ST.endSnd) { ST.endSnd = true; setTimeout(() => sfx(m.rank <= 3 ? "win" : "start"), 80); }
-        if (m.rank <= 3) once("done", () => { confetti(160, 0.5, 0.35); setTimeout(() => confetti(90, 0.2, 0.5), 400); setTimeout(() => confetti(90, 0.8, 0.5), 700); });
+        if (!ST.endSnd) { ST.endSnd = true; setTimeout(() => sfx(top3 ? "win" : "start"), 80); }
+        if (top3) once("done", () => { confetti(160, 0.5, 0.35); setTimeout(() => confetti(90, 0.2, 0.5), 400); setTimeout(() => confetti(90, 0.8, 0.5), 700); });
         return;
     }
     if (ST.view === "hit" && m.hit) {
@@ -1072,6 +1085,7 @@ function draw(force) {
     }
     if (m.need) return vaultStep(card, true);
     if (ST.view === "fb") return fbView(card);
+    if (ST.view === "mode") { if (MP.mode() && !m.redo && !m.exit) return MP.view(card); ST.view = "q"; }
     if (ST.view === "targets") return targetsView(card);
     if (ST.view === "sab") return sabView(card);
     if (ST.view === "dj") return djView(card);
@@ -1163,6 +1177,7 @@ function teachStep(card) {
     note(card); setTimeout(() => inp.focus(), 0);
 }
 const pickEntry = (p) => (p.tp ? { tp: p.tp } : p.ni != null ? { ni: p.ni } : { nm: p.nm });
+MP.mountModePlay({ ST, btn, send, sfx, toast, confetti, once, buddyEl, myLook, pickEntry, ordinal, medal, redraw: () => draw(true) });
 function vaultStep(card, again) {
     if (!again && ST.pick) {
         // Their character, right after they pick their name: the one they used last time, or a mystery one they'll meet in the waiting room.
@@ -1193,6 +1208,7 @@ function keypad(value, set) {
 /** The Hack and Sabotage buttons over the question. Rebuilt in place (no pad reset) when hacks, a Lockdown, a Jam or the Sabotage switch change. */
 function qTools(m) {
     const ex = m.exit, w = el("span", "pqtools"); w.id = "pqtools";
+    if (MP.mode()) { const b = MP.tool(m); if (b) w.append(b); w.dataset.k = "m|" + (b ? b.dataset.t + b.className : ""); return w; }
     if (m.h > 0 && !ex && !m.redo) { const off = hackOff(m), hb = btn("pbtn hack", off || "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }); hb.disabled = !!off; w.append(hb); }
     if (m.sab && !ex && !m.redo && m.status === "play") w.append(btn("pbtn hack sab", "Sabotage", () => { ST.view = "sab"; ST.err = ""; draw(true); }));
     if (m.djon && !ex && !m.redo && m.status === "play") { const b = btn("pbtn hack dj", "🎧 DJ" + (m.dj > 0 ? " ×" + m.dj : ""), () => { ST.view = "dj"; ST.err = ""; draw(true); }); b.title = "Pick the song"; w.append(b); }
@@ -1213,11 +1229,11 @@ function hackOff(m) {
 const MEDAL = [null, ["🥉", "Bronze", "On-ramp", 0], ["🥈", "Silver", "On level", 5], ["🥇", "Gold", "Stretch", 10]];
 function medalView(card, m) {
     card.classList.add("center", "pmedals");
-    card.append(el("h1", null, "Pick your next question"), el("p", "plead", "Harder questions pay more. A miss costs nothing."));
+    card.append(el("h1", null, "Pick your next question"), el("p", "plead", MP.mode() === "dive" ? "Harder questions pay more." : "Harder questions pay more. A miss costs nothing."));
     const row = el("div", "pmedrow"), wait = ST.sentM && Date.now() - ST.sentM < 4000;
     m.mdp.forEach((lv) => {
         const md = MEDAL[lv], b = btn("pmedbtn m" + lv, null, () => { if (ST.sentM && Date.now() - ST.sentM < 4000) return; const n = ST.sentM = Date.now(); send({ sb: { n, to: "", k: "md:" + lv } }); draw(true); });
-        b.append(el("span", "pmedic", md[0]), el("b", null, md[1]), el("small", null, md[2]), el("span", "pmedc", (V.coinsFor(1) + md[3]) + " coins" + (m.st > 0 ? " + streak" : "")));
+        b.append(el("span", "pmedic", md[0]), el("b", null, md[1]), el("small", null, md[2]), el("span", "pmedc", (MP.mode() ? ["", ["3 troops", "4 troops", "5 troops"], ["Full power", "Power ×1.25", "Power ×1.5"], ["10 shells", "15 shells", "20 shells"], ["Next find", "Next find ×1.25", "Next find ×1.5"]][["", "grab", "kraken", "reef", "dive"].indexOf(MP.mode())][lv - 1] : (V.coinsFor(1) + md[3]) + " coins") + (m.st > 0 && MP.mode() !== "dive" ? " + streak" : "")));
         b.disabled = !!wait; row.append(b);
     });
     card.append(row);
@@ -1345,7 +1361,7 @@ function stepStrip(f) {
         : f.kind === "auto" ? "Step " + sp + " is on the right to keep you moving. Use it and keep going."
         : (sp === 1 ? "Not quite. Step 1 is on the right. Use it and keep going." : "Still not it. Step " + sp + " is on the right.");
     b.append(el("b", null, msg));
-    const full = V.coinsFor(1), now = +f.worth || full, m = el("span", "pstepcoins"); m.append(coinPic(), document.createTextNode(now + " coins if you get it now" + (f.hack && sp ? " + a hack" : "")));
+    const full = V.coinsFor(1), now = +f.worth || full, m = el("span", "pstepcoins"); m.append(coinPic(), document.createTextNode((MP.mode() ? "Half " + ({ grab: "troops", kraken: "power", reef: "shells", dive: "treasure" })[MP.mode()] : now + " coins") + " if you get it now" + (f.hack && sp ? " + a hack" : "")));
     const bar = el("i", "pstepmeter"), fill = el("i"); fill.style.width = Math.round(100 * now / full) + "%"; bar.append(fill); m.append(bar);
     b.append(m);
     if (sp && sp >= (f.sn || 0)) b.append(el("small", null, "That's the last step. One more miss shows the answer."));
@@ -1411,6 +1427,7 @@ function fbView(card) {
     const m = ST.me, f = m.fb || {}, key = "fb" + f.q + (f.t ? "_" + f.t : ""), fresh = celebrated !== key;
     if (f.step && !f.ok) { ST.view = "q"; return questionView(card); }   // step help stays on the question
     card.classList.add(f.ok ? "good" : "miss");
+    if (f.ok && MP.mode()) return MP.rightView(card, m, f, key, fresh);
     if (f.ok) {
         card.classList.add("pheist", "pwinmoment"); if (fresh) card.classList.add("pop");
         const pick = (list) => list[(f.q || 0) % list.length];
@@ -1443,9 +1460,9 @@ function fbView(card) {
         card.append(buddyEl(myLook(m), { size: 84, move: fresh ? "oops" : "", live: true }, "pfbbuddy miss"), el("h1", null, "Not quite. Try once more!"));
         const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y);
         if (f.hint) { const h = el("div", "phint"); h.append(el("small", null, "Hint"), mathEl("p", null, f.hint)); card.append(h); }
-        once(key, () => { sfx("miss"); });
+        once(key, () => { sfx("miss"); }); MP.missLine(card, f);
         const row = el("div", "prow");
-        row.append(btn("pbtn go", "Try again (half coins)", () => { ST.view = "q"; ST.sentQ = -1; draw(true); }));
+        row.append(btn("pbtn go", MP.mode() ? "Try again for half" : "Try again (half coins)", () => { ST.view = "q"; ST.sentQ = -1; draw(true); }));
         row.append(btn("pbtn ghost", "Skip it", () => { const q = m.q; if (!q) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" } }); ST.view = "q"; draw(true); }));
         card.append(row);
         return;
@@ -1455,6 +1472,7 @@ function fbView(card) {
         if (f.a) { const a = el("div", "pansbox"); a.append(el("small", null, "The answer was"), mathEl("p", null, f.a)); card.append(a); }
         if (f.allsteps && (f.sp || []).length) { card.append(stepsCard(f, false)); card.append(el("p", "pnote", "Look at how each step leads to the answer. You'll see this kind again.")); }
         if (!f.skip) { const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y); }
+        MP.missLine(card, f);
         card.append(el("p", "pnote", f.skip ? "Check how the answer works, then keep going." : MISS_WORDS[(f.q || 0) % MISS_WORDS.length]));
         once(key, () => { sfx("miss"); });
     }
@@ -1470,7 +1488,7 @@ function fbView(card) {
     const row = el("div", "prow");
     row.append(btn("pbtn go", f.redo ? "OK" : "Next question", () => { ST.view = "q"; draw(true); }));
     if (!pickNow && m.h > 0 && !m.redo && !m.exit && m.status === "play") row.append(btn("pbtn hack", "Hack a vault (" + m.h + ")", () => { ST.view = "targets"; draw(true); }));
-    if (!f.redo) row.append(btn("pbtn ghost", "Vault skins", () => { ST.back = "q"; ST.view = "skins"; draw(true); }));
+    if (!f.redo && !MP.mode()) row.append(btn("pbtn ghost", "Vault skins", () => { ST.back = "q"; ST.view = "skins"; draw(true); }));
     card.append(row);
 }
 /** Every vault skin: the unlocked ones to pick, the rest with the coins they need. */
@@ -1609,7 +1627,7 @@ function notices(d) {
     const first = !ST.noticed; ST.noticed = true;
     if (d.sbh && d.sbh.at > (ST.seenSbh || 0)) { ST.seenSbh = d.sbh.at; if (!first && SAB_HIT[d.sbh.k]) { toast(SAB_HIT[d.sbh.k](d.sbh.by), "bad"); sfx("hit"); } }
     if (d.djg && d.djg.at > (ST.seenDjg || 0)) { ST.seenDjg = d.djg.at; if (!first) { toast("🎧 Your teacher gave you a DJ Ticket! Tap 🎧 DJ to pick the song.", "good"); sfx("box"); } }
-    if (d.so && d.so.at > (ST.seenSo || 0)) { ST.seenSo = d.so.at; if (!first) { toast("★ Shout-out from your teacher! +" + d.so.v + " coins", "good"); sfx("box"); confetti(60, 0.5, 0.25); } }
+    if (d.so && d.so.at > (ST.seenSo || 0)) { ST.seenSo = d.so.at; if (!first) { toast("★ Shout-out from your teacher! +" + d.so.v + (MP.mode() ? "" : " coins"), "good"); sfx("box"); confetti(60, 0.5, 0.25); } }
     if (ST.sentS && d.sbr && d.sbr.n === ST.sentS) {
         ST.sentS = 0;
         if (d.sbr.ok) { ST.view = "q"; ST.err = ""; toast((SAB_DONE[d.sbr.k] || (() => "Done!"))(d.sbr), "good"); sfx("crack"); }
@@ -1618,7 +1636,7 @@ function notices(d) {
     if (ST.sentB && d.bkr && d.bkr.n === ST.sentB) { ST.sentB = 0; if (d.bkr.ok) { toast("Shield ready! It blocks the first crack on your vault.", "good"); sfx("box"); } else ST.err = d.bkr.why || "That didn't work."; }
     if (d.plk && d.plk.at > (ST.seenPlk || 0)) { ST.seenPlk = d.plk.at; if (!first) { toast("🔓 Lock cracked: " + d.plk.l + "! You're Level " + (d.pf ? d.pf.lv : "up") + ".", "good"); sfx("crack"); confetti(110, 0.5, 0.3, ["#F2B33D", "#FFE3A3", "#7FAEDD"]); } }
     const lock = +(d.lock || 0);
-    if (lock > Date.now() && lock !== ST.seenLock) { ST.seenLock = lock; if (!first) { toast("Lockdown! No hacking or sabotage for 60 seconds. Answer questions!"); sfx("bonus"); } }
+    if (lock > Date.now() && lock !== ST.seenLock) { ST.seenLock = lock; if (!first) { toast(MP.mode() ? "Truce! No attacks on teams for 60 seconds." : "Lockdown! No hacking or sabotage for 60 seconds. Answer questions!"); sfx("bonus"); } }
     if (ST.view === "sab" && (!d.sab || d.status !== "play")) ST.view = "q";
     if (ST.view === "dj" && (!d.djon || d.status !== "play")) ST.view = "q";
 }
