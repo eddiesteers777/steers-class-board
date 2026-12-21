@@ -706,39 +706,37 @@ div.gpset{cursor:default}
 .vrstep .vravatar{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--skd,transparent);border:.08em solid var(--skr,transparent)}
 /* The crack moment: a vault door that unlocks and swings open (built in liveRoom.vaultScene) */
 .vrcrack.vx{animation:crackin .35s var(--el,0s) ease-out both;gap:1em;overflow:hidden}
-.vxscene{position:relative;width:13em;height:13em;perspective:40em;flex:none}
+/* Dec 21: finished 3D pictures (art/raid, made by tools/raidart). Every square picture covers the same 2.6 units, so they line up. */
+.vxscene{position:relative;width:16.5em;height:16.5em;perspective:46em;flex:none}
+.vxscene img{display:block;user-select:none}
+.vxrays{position:absolute;inset:-9em;opacity:0;background:repeating-conic-gradient(from 4deg,rgba(255,214,122,.26) 0 9deg,rgba(255,214,122,0) 14deg 26deg,rgba(255,214,122,.26) 30deg);-webkit-mask:radial-gradient(circle,#000 24%,transparent 66%);mask:radial-gradient(circle,#000 24%,transparent 66%);animation:vxglow 1.2s calc(1.3s + var(--el,0s)) ease-out both,vxrays 40s linear infinite}
 .vxglow{position:absolute;inset:-4em;border-radius:50%;background:radial-gradient(circle,rgba(242,179,61,.6),transparent 62%);opacity:0;animation:vxglow 1.2s calc(1.25s + var(--el,0s)) ease-out both}
-.vxframe{position:absolute;inset:0;border-radius:1.4em;background:linear-gradient(145deg,#5E6B88,#2A3550 55%,#161D30);box-shadow:inset 0 0 0 .35em #3A4766,inset 0 .2em .6em rgba(255,255,255,.25),0 1.2em 2.5em rgba(0,0,0,.55);transform-style:preserve-3d}
-.vxhinge{position:absolute;left:-.35em;width:.9em;height:2.2em;border-radius:.3em;background:linear-gradient(90deg,#6B7690,#D7DEEA,#6B7690);box-shadow:0 .1em .25em rgba(0,0,0,.5)}
-.vxhinge.h0{top:2.4em}.vxhinge.h1{bottom:2.4em}.vxhinge.h2,.vxhinge.h3{display:none}
-.vxin{position:absolute;inset:1.15em;border-radius:50%;background:radial-gradient(circle at 50% 38%,#33415F,#0B1226 72%);box-shadow:inset 0 .7em 1.5em rgba(0,0,0,.85);overflow:hidden}
-.vxin svg{width:100%;height:100%;display:block}
-.vxdoor{position:absolute;inset:.9em;border-radius:50%;transform-origin:0 50%;transform-style:preserve-3d;animation:vxswing 1.15s calc(1.2s + var(--el,0s)) cubic-bezier(.35,1.2,.55,1) both}
-.vxedge{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 60% 40%,#6B7690,#2A3550 60%,#141B2E);transform:translateZ(-.8em);box-shadow:0 0 0 .12em #0B1226}
-.vxface{position:absolute;inset:0;border-radius:50%;box-sizing:border-box;border:.45em solid var(--skr,#7FAEDD);backface-visibility:hidden;
-  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.38),transparent 42%),repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.05) 0 .12em,rgba(0,0,0,.06) .12em .24em),radial-gradient(circle,var(--skd,#10358A) 0 55%,color-mix(in srgb,var(--skd,#10358A) 60%,#000) 100%);
-  box-shadow:inset 0 0 1.3em rgba(0,0,0,.55),inset 0 0 0 .12em rgba(255,255,255,.25),0 .5em 1.2em rgba(0,0,0,.55)}
-.vxring{position:absolute;border-radius:50%;border:.18em solid rgba(255,255,255,.22)}
-.vxring.r1{inset:1.25em}.vxring.r2{inset:2.5em;border-color:rgba(0,0,0,.28)}
-.vxrivet{position:absolute;left:50%;top:50%;width:.42em;height:.42em;margin:-.21em;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--c-surface,#fff),#8C97AE 60%,#3A4766);transform:rotate(var(--a)) translateY(-4.75em)}
-.vxbolt{position:absolute;left:50%;top:50%;width:.72em;height:1.5em;margin:-.75em -.36em;border-radius:.2em;background:linear-gradient(90deg,#7A859E,var(--k-sub,#EEF2F8),#7A859E);box-shadow:0 0 .25em rgba(0,0,0,.6);transform:rotate(var(--a)) translateY(-5.35em);animation:vxbolt .3s calc(.95s + var(--el,0s)) ease-in both}
-.vxwheel{position:absolute;left:50%;top:50%;width:5.4em;height:5.4em;margin:-2.7em;filter:drop-shadow(0 .25em .3em rgba(0,0,0,.6));animation:vxspin .85s calc(.15s + var(--el,0s)) cubic-bezier(.5,0,.4,1) both}
-.vxwheel svg{width:100%;height:100%;display:block}
-.vxdial{display:none}
-.vxcoins{position:absolute;left:50%;top:50%;width:0;height:0}
-.vxcoin{position:absolute;width:1.5em;height:1.5em;margin:-.75em;border-radius:50%;opacity:0;background:radial-gradient(circle at 35% 30%,var(--k-warn-bg,#FFF4D0),#F2B33D 45%,#A86F00);box-shadow:inset 0 0 0 .16em #FFD36E,0 .15em .3em rgba(0,0,0,.45);animation:vxcoin 1.4s calc(var(--d) + var(--el,0s)) cubic-bezier(.2,.7,.4,1) both}
+.vxframe{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 1em 1.6em rgba(0,0,0,.55))}
+.vxdark{position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle,rgba(4,10,26,.55),rgba(4,10,26,.92));animation:vxout .9s calc(1.25s + var(--el,0s)) ease-out both}
+.vxdoor{position:absolute;inset:0;transform-origin:11.5% 50%;transform-style:preserve-3d;animation:vxswing 1.15s calc(1.2s + var(--el,0s)) cubic-bezier(.35,1.2,.55,1) both}
+.vxface{position:absolute;inset:0;backface-visibility:hidden}
+.vxskin,.vxback{position:absolute;inset:0;width:100%;height:100%}
+.vxback{transform:translateZ(-1.12em) rotateY(180deg);backface-visibility:hidden}
+.vxedge{position:absolute;inset:11.7%;border-radius:50%;background:linear-gradient(160deg,#AEBBD3,#5A6884 45%,#2A3550);transform:translateZ(var(--z))}
+.vxbolt{position:absolute;left:47.75%;top:45%;width:4.5%;height:9%;transform:translateZ(-.5em) rotate(var(--a)) translateY(-6.55em);animation:vxbolt .3s calc(.95s + var(--el,0s)) ease-in both}
+.vxwheel{position:absolute;left:29.5%;top:29.5%;width:41%;height:41%;filter:drop-shadow(0 .3em .3em rgba(0,0,0,.55));animation:vxspin .85s calc(.15s + var(--el,0s)) cubic-bezier(.5,0,.4,1) both}
+.vxcoins{position:absolute;left:50%;top:50%;width:0;height:0;perspective:40em}
+.vxcoin{position:absolute;width:1.9em;height:1.9em;margin:-.95em;opacity:0;animation:vxcoin 1.4s calc(var(--d) + var(--el,0s)) cubic-bezier(.2,.7,.4,1) both}
 .vx p{animation:crackin .4s calc(1.7s + var(--el,0s)) ease-out both}
 .vx.block .vxdoor,.vx.block .vxbolt{animation:none}
 .vx.block .vxwheel{animation:vxjam 1s calc(.15s + var(--el,0s)) ease-in-out both}
 .vx.block .vxglow{background:radial-gradient(circle,rgba(127,178,255,.55),transparent 62%)}
 .vx.block .vxscene{animation:vxshake .4s calc(.55s + var(--el,0s)) ease-in-out both}
-.vxshield{position:absolute;left:50%;top:50%;width:7em;height:7em;margin:-3.5em;filter:drop-shadow(0 0 1em rgba(127,178,255,.85));animation:vxshield .6s calc(1.1s + var(--el,0s)) cubic-bezier(.3,1.6,.5,1) both}
-.vxshield svg{width:100%;height:100%;display:block}
+.vx.block .vxrays{display:none}
+.vx.block .vxdark{animation:none}
+.vxshield{position:absolute;left:50%;top:50%;width:9.6em;height:auto;margin:-5.5em 0 0 -4.8em;filter:drop-shadow(0 0 1.2em rgba(127,178,255,.9));animation:vxshield .6s calc(1.1s + var(--el,0s)) cubic-bezier(.3,1.6,.5,1) both}
+@keyframes vxrays{to{transform:rotate(360deg)}}
+@keyframes vxout{to{opacity:0}}
 @keyframes vxspin{to{transform:rotate(540deg)}}
-@keyframes vxbolt{to{transform:rotate(var(--a)) translateY(-4.15em)}}
+@keyframes vxbolt{to{transform:translateZ(-.5em) rotate(var(--a)) translateY(-5.1em)}}
 @keyframes vxswing{to{transform:rotateY(-108deg)}}
 @keyframes vxglow{to{opacity:1}}
-@keyframes vxcoin{0%{opacity:0;transform:translate(0,0) scale(.4)}12%{opacity:1}70%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1)}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 4em)) rotate(var(--r)) scale(.9)}}
+@keyframes vxcoin{0%{opacity:0;transform:translate(0,0) scale(.4)}12%{opacity:1}70%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate3d(.4,1,.2,var(--r)) scale(var(--s,1))}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 4em)) rotate3d(.4,1,.2,calc(var(--r) + 200deg)) scale(var(--s,1))}}
 @keyframes vxjam{0%{transform:rotate(0)}35%{transform:rotate(80deg)}45%{transform:rotate(64deg)}55%{transform:rotate(78deg)}65%{transform:rotate(68deg)}100%{transform:rotate(0)}}
 @keyframes vxshake{0%,100%{transform:none}25%{transform:translateX(-.3em)}75%{transform:translateX(.3em)}}
 @keyframes vxshield{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
@@ -867,8 +865,8 @@ div.gpset{cursor:default}
 .vrmore{font-size:.8em;color:var(--soft);text-align:center;margin-top:.2em}
 
 .vrsea{position:relative;min-height:0;border-radius:.8em;overflow:hidden;border:.13em solid var(--sky);
-  background:linear-gradient(180deg,#2C8FC4 0%,#17689E 22%,#0D467A 52%,#082C57 78%,#051B3A 100%)}
-.vrray{position:absolute;top:-10%;width:22%;height:85%;background:linear-gradient(180deg,rgba(220,245,255,.28),rgba(220,245,255,0));transform-origin:top center;filter:blur(.15em);animation:vrray 9s ease-in-out infinite alternate;pointer-events:none}
+  background:#0E4C86 url(../art/raid/sea.webp) center bottom/cover}
+.vrray{position:absolute;top:-10%;width:22%;height:85%;background:linear-gradient(180deg,rgba(220,245,255,.16),rgba(220,245,255,0));transform-origin:top center;filter:blur(.15em);animation:vrray 9s ease-in-out infinite alternate;pointer-events:none}
 .vrray.r0{left:12%}.vrray.r1{left:44%;width:16%}.vrray.r2{left:70%;width:26%}
 @keyframes vrray{from{transform:skewX(-16deg);opacity:.55}to{transform:skewX(12deg);opacity:1}}
 .vrbub{position:absolute;bottom:-1em;width:var(--bs,.5em);height:var(--bs,.5em);border-radius:50%;border:.08em solid rgba(220,245,255,.65);background:rgba(220,245,255,.12);animation:vrbub 8s linear infinite;pointer-events:none}
@@ -876,14 +874,14 @@ div.gpset{cursor:default}
 .vrmarks{position:absolute;left:.4em;top:0;bottom:0;width:3em;pointer-events:none}
 .vrmarks span{position:absolute;left:0;transform:translateY(-50%);font-size:.6em;font-weight:700;color:rgba(220,240,255,.6);border-top:.12em dashed rgba(220,240,255,.35);padding-top:.1em;width:4em}
 .vrfloor{position:absolute;left:0;right:0;bottom:0;height:24%}
-.vrfloor svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:55%}
-.vrweed{position:absolute;bottom:30%;width:.5em;height:var(--wh,2.6em);border-radius:.5em .5em 0 0;background:linear-gradient(180deg,#5FD48A,#1F7A47);transform-origin:bottom center;animation:vrweed 4.2s ease-in-out infinite alternate}
-@keyframes vrweed{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+.vrweed{position:absolute;bottom:-.5em;width:auto;transform:translateX(-50%);transform-origin:50% 100%;animation:vrweed 4.2s ease-in-out infinite alternate;pointer-events:none;filter:brightness(.8) saturate(.85)}
+.vrfish{position:absolute;left:0;width:calc(5.4em*var(--k,1));height:auto;opacity:.75;animation:vrfish 46s linear infinite;pointer-events:none}
+.vrfish.f1{opacity:.45;filter:saturate(.6) brightness(.8)}
+@keyframes vrfish{from{transform:translate(26em,0)}50%{transform:translate(9em,1.2em)}to{transform:translate(-7em,0)}}
+@keyframes vrweed{from{transform:translateX(-50%) rotate(-5deg)}to{transform:translateX(-50%) rotate(5deg)}}
 .vrchest{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:.6em}
-.vrchest svg{width:4.2em;height:auto;position:relative;z-index:1;flex:none}
-.vrchest .lid{transform-origin:6px 26px;transition:transform .8s cubic-bezier(.3,1.5,.5,1)}
-.vrchest.open .lid{transform:rotate(-28deg)}
-.vrglow{position:absolute;left:0;bottom:0;width:4.2em;height:4em;border-radius:50%;background:radial-gradient(circle,rgba(242,179,61,.55),rgba(242,179,61,0) 70%);filter:blur(.3em);z-index:0}
+.vrchest .vrbox{width:7.4em;height:auto;margin:0 -.7em -.3em -1.4em;position:relative;z-index:1;flex:none;filter:drop-shadow(0 .35em .4em rgba(40,24,4,.5))}
+.vrglow{position:absolute;left:-.4em;bottom:.4em;width:5.4em;height:5em;border-radius:50%;background:radial-gradient(circle,rgba(242,179,61,.55),rgba(242,179,61,0) 70%);filter:blur(.3em);z-index:0}
 .vrchest.open .vrglow{background:radial-gradient(circle,rgba(255,227,163,.95),rgba(242,179,61,0) 70%);transform:scale(1.7);animation:vrpulse 1.6s ease-in-out infinite alternate}
 @keyframes vrpulse{from{opacity:.7}to{opacity:1}}
 .vrgoal{background:rgba(5,20,48,.82);border:.08em solid rgba(242,179,61,.6);border-radius:.6em;padding:.3em .7em;min-width:11em;display:flex;flex-direction:column;gap:.2em;z-index:1}
@@ -893,16 +891,23 @@ div.gpset{cursor:default}
 .vrgoalbar i{display:block;height:100%;border-radius:1em;background:linear-gradient(90deg,#F2B33D,var(--k-warn-bg,#FFE3A3));transition:width .8s ease}
 .vrchest.open .vrgoal{border-color:var(--k-warn-line,#FFE3A3);box-shadow:0 0 1em rgba(242,179,61,.6)}
 .vrdiver{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.1em;z-index:2;will-change:top}
-.vrbob{position:relative;width:2.7em;animation:vrbob 3.2s ease-in-out infinite alternate}
+.vrbob{position:relative;width:var(--sub,4.1em);animation:vrbob 3.2s ease-in-out infinite alternate}
 @keyframes vrbob{from{transform:translateY(-.18em) rotate(-3deg)}to{transform:translateY(.18em) rotate(3deg)}}
-.vrbob svg{width:100%;height:auto;display:block;filter:drop-shadow(0 .15em .2em rgba(0,0,0,.35))}
-.vrport{position:absolute;left:46.9%;top:50%;transform:translate(-50%,-50%);font-size:.85em;line-height:1;font-weight:800;color:var(--s-acc2,#10358A)}
-.vrcrown{position:absolute;left:46%;top:-.75em;transform:translateX(-50%);font-size:1em;animation:vrcrown 1.4s ease-in-out infinite alternate}
-@keyframes vrcrown{from{transform:translateX(-50%) translateY(0)}to{transform:translateX(-50%) translateY(-.15em)}}
-.vrdiver.lead .vrbob svg{filter:drop-shadow(0 0 .45em rgba(242,179,61,.9))}
-.vrdiver.hot .vrbob::after{content:"";position:absolute;right:-.7em;top:35%;width:.9em;height:.9em;border-radius:50%;border:.1em solid rgba(220,245,255,.8);animation:vrtrail .9s linear infinite}
+.vrsub3{position:relative;display:block;width:100%;height:auto;filter:drop-shadow(0 .2em .25em rgba(2,14,34,.45))}
+/* The window sits at 40% across and 65.2% down every submarine picture, 35.6% of its width. */
+.vrport{position:absolute;left:40%;top:65.2%;transform:translate(-50%,-50%);font-size:.95em;line-height:1;font-weight:800;color:#10358A}
+.vrport.bdport{width:35.6%;height:auto;aspect-ratio:1;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:1em}
+.vrport.bdport svg{width:104%;height:104%;display:block}
+.vrglass{position:absolute;left:40%;top:65.2%;width:36.4%;height:auto;transform:translate(-50%,-50%);pointer-events:none}
+.vrprop{position:absolute;left:93.5%;top:62%;width:auto;height:46%;transform:translate(-50%,-50%);animation:vrprop .5s linear infinite}
+@keyframes vrprop{0%,100%{transform:translate(-50%,-50%) scaleY(1)}50%{transform:translate(-50%,-50%) scaleY(-1)}}
+.vrcrown{position:absolute;left:19%;top:4%;width:36%;height:auto;transform:rotate(-14deg);filter:drop-shadow(0 .1em .2em rgba(0,0,0,.4));animation:vrcrown 1.4s ease-in-out infinite alternate}
+@keyframes vrcrown{from{transform:rotate(-14deg)}to{transform:translateY(-.15em) rotate(-10deg)}}
+.vrdiver.lead .vrsub3{filter:drop-shadow(0 0 .5em rgba(255,205,96,.95))}
+.vrdiver.lead{z-index:3}
+.vrdiver.hot .vrbob::after{content:"";position:absolute;right:-.7em;top:52%;width:.9em;height:.9em;border-radius:50%;border:.1em solid rgba(220,245,255,.8);animation:vrtrail .9s linear infinite}
 @keyframes vrtrail{from{transform:translate(0,0) scale(.4);opacity:1}to{transform:translate(.8em,-.8em) scale(1);opacity:0}}
-.vrink{position:absolute;inset:-.4em;border-radius:50%;background:radial-gradient(circle,rgba(20,10,40,.85),rgba(20,10,40,0) 70%);pointer-events:none}
+.vrink{position:absolute;inset:20% -.2em -.2em;border-radius:50%;background:radial-gradient(circle,rgba(20,10,40,.85),rgba(20,10,40,0) 70%);pointer-events:none}
 .vrdiver.tagup{flex-direction:column-reverse}
 .vrtag{font-size:.62em;font-weight:700;color:#F4F7FB;background:rgba(5,20,48,.7);border-radius:1em;padding:.05em .55em;white-space:nowrap;max-width:7em;overflow:hidden;text-overflow:ellipsis}
 .vrdiver.lead .vrtag{background:rgba(242,179,61,.92);color:#3A2A00}
@@ -915,7 +920,7 @@ div.gpset{cursor:default}
 .vrplay.vrdive .vrclock{font-size:2.6em}
 .vrf.goal{color:#FFE3A3;font-weight:700}
 .vrf.dj{color:#BFE6FF}
-@media (prefers-reduced-motion:reduce){.vrray,.vrbub,.vrweed,.vrbob,.vrcrown,.vrhot,.vrdiver.hot .vrbob::after,.vrchest.open .vrglow{animation:none}.vrbub{display:none}}
+@media (prefers-reduced-motion:reduce){.vrray,.vrbub,.vrweed,.vrfish,.vrprop,.vxrays,.vrbob,.vrcrown,.vrhot,.vrdiver.hot .vrbob::after,.vrchest.open .vrglow{animation:none}.vrbub,.vrfish{display:none}}
 
 /* Remote: DJ and Class Treasure controls */
 .vrdjrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
@@ -933,8 +938,22 @@ div.gpset{cursor:default}
 .vrstep .vravatar.bdpod{width:auto;height:auto;border-radius:0;background:none;border:0;font-size:1em;margin:-3.4em 0 .1em}
 .vrstep .vravatar.bdpod svg{width:5.2em;height:6.5em;filter:drop-shadow(0 .25em .35em rgba(0,0,0,.35))}
 .vrstep.s1 .vravatar.bdpod svg{width:6.4em;height:8em}
-.vrport.bdport{width:1.9em;height:1.9em;border-radius:50%;overflow:hidden;display:grid;place-items:center}
-.vrport.bdport svg{width:100%;height:100%}
+.vrface{flex:none;width:1.45em;height:1.45em;border-radius:50%;overflow:hidden;background:#D7F1FF;box-shadow:0 0 0 .07em rgba(127,174,221,.9);margin-right:.15em}
+.vrface svg{width:100%;height:100%;display:block}
+/* Dec 21: the podium as a picture (art/raid/podium.webp); the words sit on the fronts of its steps, the characters on the tops. */
+.vrpod3{position:relative;display:block;width:34em;max-width:100%;aspect-ratio:1500/760;margin:4.6em 0 -2.4em;flex:none}
+.vrpodart{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vrpod3 .vrstep{position:absolute;inset:auto;top:var(--t);left:var(--x);width:25%;height:calc(79% - var(--t));min-height:0;transform:translateX(-50%);background:none;border:0;padding:0;display:block}
+.vrpod3 .vrstep.s1{--x:50%;--t:22.7%;--f:14%}.vrpod3 .vrstep.s2{--x:20.1%;--t:33.9%;--f:16%}.vrpod3 .vrstep.s3{--x:79.9%;--t:41.7%;--f:18%}
+.vrstepin{position:absolute;left:0;right:0;top:var(--f);bottom:3%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.12}
+.vrpod3 .vrstep.s1 .vrstepin b{color:var(--amber,#F2B33D)}
+.vrpod3 .vrstep.s1 .vrstepin span{font-size:1.9em}
+.vrpod3 .vravatar{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin:0;font-size:2em}
+.vrpod3 .vravatar.bdpod{width:8em;height:8em;margin:0 0 -.75em;font-size:1em;display:block}
+.vrpod3 .vrstep.s1 .vravatar.bdpod{width:9.4em;height:9.4em;margin-bottom:-.85em}
+.vrpod3 .bdstage{position:absolute;inset:0;display:grid;place-items:end center}
+.vrpod3 .vrstep .vravatar.bdpod .bdstage svg{width:auto;height:94%;filter:none}
+.vrpod3 .b3{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 /* ---------- Student Game: Fact Blitz (js/liveRoom.js, factPanel / drawFactStage) ---------- */
 /* (Dec 12: the game switch is a .vrseg now) */
 .vrpanel .gpcol{display:flex;flex-direction:column;gap:8px}
