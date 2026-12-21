@@ -40,11 +40,11 @@
 ========================================== */
 import * as A from "./arcadeCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=1";
-import { meFacts } from "./hubMe.js?v=4";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=8";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=6";
-import { makeRooms } from "./hubRooms.js?v=3";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import * as Cel from "./hubCelebrate.js?v=2";
+import { meFacts } from "./hubMe.js?v=5";
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=9";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=7";
+import { makeRooms } from "./hubRooms.js?v=4";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };

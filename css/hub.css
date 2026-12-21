@@ -675,3 +675,49 @@ body.hb-card-night :is(.hp-card,.hp-empty){background:#0E1D45;border:1px solid r
 .hb-teachtag{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px;border-radius:999px;background:rgba(127,216,190,.18);border:1px solid rgba(127,216,190,.45);color:#9BE7CF;font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
 .hb-teachhome .hb-hero{grid-template-columns:1fr}
 .hb-teachhome .hb-count{max-width:46ch}
+
+/* Dec 21: the character in real 3D (js/char3d.js, js/buddy3d.js). The drawing keeps its own rules above; .b3-on means 3D is showing.
+   On the hero it turns when dragged and a tap still opens Make it yours. */
+.b3{display:block;pointer-events:none;animation:b3in .35s ease}
+@keyframes b3in{from{opacity:0}}
+.b3-grab{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.b3-on.b3-grab{pointer-events:auto;cursor:grab}
+.b3-on.b3-turning{cursor:grabbing}
+.me-hero .b3{position:absolute;left:50%;bottom:-6px;width:300px;height:312px;transform:translateX(-50%);z-index:1}
+.me-hero.b3-on .me-plinth{display:none}
+.hb-charbtn:has(.b3-on) .hb-dress{right:auto;left:14px}
+.me-hero.b3-on .me-stage{height:230px}
+@media (max-width:560px){.hb-charbtn:has(.b3-on) .hb-dress{left:-2px}.me-hero .b3{width:168px;height:188px;bottom:-4px}.me-hero.b3-on .me-stage{height:132px}}
+.cel-char .b3{width:240px;height:190px;margin:0 auto}
+.cel-char.b3-on .cel-stage{display:none}
+.b3p{display:block}
+.hl-tile.locked .b3p{opacity:.45;filter:grayscale(.6)}
+.hl-pic .b3p{max-width:100%}
+
+.st-stage[hidden]{display:none}
+/* the dressing room: a big character on a platform beside the open Character tab or Store. The page behind goes quiet. */
+.dr{position:fixed;left:0;top:0;bottom:0;right:min(430px,100vw);z-index:58;overflow:hidden;opacity:0;transition:opacity .22s;
+  background:radial-gradient(ellipse 58% 20% at 50% 88%,rgba(127,174,221,.34),transparent 70%),radial-gradient(ellipse 66% 78% at 50% 46%,color-mix(in srgb,var(--amber) 16%,#2F5599),#0D1E48 62%,#060F2A)}
+.dr.in{opacity:1}
+.dr.out{pointer-events:none}
+.dr::before{content:"";position:absolute;left:50%;top:-12%;width:62%;height:112%;transform:translateX(-50%);background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.02) 78%,transparent);clip-path:polygon(41% 0,59% 0,100% 100%,0 100%);pointer-events:none}
+.dr-fig{position:absolute;inset:0;display:grid;place-items:center;outline:none}
+.dr-fig:focus-visible{box-shadow:inset 0 0 0 3px var(--amber)}
+.dr-fig .b3{position:absolute;left:50%;top:0;height:100%;width:min(100%,125vh);transform:translateX(-50%)}
+.dr-fig .st-aura{left:50%;bottom:auto;top:46%;width:min(56vh,600px);height:min(56vh,600px);transform:translate(-50%,-50%)}
+.dr-tag{position:absolute;left:28px;top:24px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none}
+.dr-tag > b{font-family:var(--display);font-size:2rem;line-height:1.1;color:#fff}
+.dr-tag > small{margin-top:4px;color:#FFD27A;font-weight:700;font-size:.95rem}
+.dr-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(8,20,52,.55);border:1px solid rgba(185,211,238,.25);color:#C8D8EE;font-weight:700;font-size:.88rem;white-space:nowrap;pointer-events:none;animation:drhint .4s ease 5s forwards}
+.dr-hint svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes drhint{to{opacity:0}}
+@media (max-width:760px){
+  .dr{right:0;bottom:62vh;bottom:62dvh}
+  .dr-fig .b3{width:100%}
+  .dr-fig .st-aura{width:26vh;height:26vh}
+  .dr-tag{left:16px;top:14px;max-width:38%}
+  .dr-tag > b{font-size:1.3rem}
+  .dr-tag .st-title{font-size:.68rem;padding:3px 8px 3px 6px}
+  .dr-hint{bottom:8px;left:10px;transform:none;padding:4px 10px;font-size:.76rem}
+}
+@media (prefers-reduced-motion:reduce){.b3,.dr{animation:none;transition:none}.dr-hint{animation:none}}

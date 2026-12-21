@@ -35,15 +35,15 @@
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=3";
-import * as Me from "./hubMe.js?v=4";
-import * as Hs from "./hubStyle.js?v=2";
-import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
-import { restyle, turnTo } from "./buddy.js?v=2";
+import * as Me from "./hubMe.js?v=5";
+import * as Hs from "./hubStyle.js?v=3";
+import * as Hl from "./hubLook.js?v=2";   // Dec 16: their character, changed in Make it yours
+import * as C3 from "./char3d.js?v=1";    // Dec 21: the character in real 3D, the drawing where a device can't
 import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=16";
+import { makeArcade } from "./hubArcade.js?v=17";
 import { arcadeXp } from "./arcadeCore.js?v=3";   // Dec 16: the Arcade (solo games, one batched save when they leave)
-import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
-import * as St from "./hubStore.js?v=2";           // Dec 17: tokens and the looks-only Store
+import * as Cel from "./hubCelebrate.js?v=2";      // Dec 16: level-up moments ("While you were away")
+import * as St from "./hubStore.js?v=3";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -395,11 +395,12 @@ function homeCard() {
 const savedLk = () => Hl.lookOf(S.nm, S.me && S.me.lk);
 function openStudio(tab) {
     if (S.studio || !extrasOpen()) return;
+    late3d();
     S.studio = Hs.openStudio({
         style: S.style, tab,
         char: { lk: savedLk(), me: Hl.earnedOf(S.me) },
         preview(style, opts) { S.pv = { style, opts }; if (S.step === "home") draw(); },
-        previewLook(lk, o) { S.pvLk = lk; S.pvBack = !!(o && o.back); showHeroLook(); },
+        previewLook(lk, o) { S.pvLk = lk; S.pvBack = !!(o && o.back); S.pvChar = !!(o && o.char); S.pvPart = (o && o.part) || "body"; showHeroLook(); studioRoom(); },
         async save(style, lk) {
             const out = { style: S.style, lk: null };
             if (DEMO) {   // made-up page: nothing leaves this Chromebook
@@ -418,9 +419,11 @@ function openStudio(tab) {
             }
             out.style = S.style; return out;
         },
-        onClose() { S.studio = null; S.pv = null; S.pvLk = ""; S.pvBack = false; Hs.applyStyle(S.style); if (S.step === "home") draw(); },
+        onClose() { S.studio = null; S.pv = null; S.pvLk = ""; S.pvBack = false; S.pvChar = false; C3.closeRoom(); Hs.applyStyle(S.style); if (S.step === "home") draw(); },
     });
 }
+/** The 3D can finish loading after Make it yours or the Store is already open: show it there too. */
+function late3d() { if (!C3.is3d()) C3.onReady(() => { if (S.studio) S.studio.redraw(); if (S.store) S.store.redraw(); }); }
 function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studio) Hs.applyStyle(S.style); }
 
 /* ---------- tokens and the Store (Dec 17, js/hubStore.js) ---------- */
@@ -431,6 +434,7 @@ function gotTokens(tk) {
 }
 function openStore(tab) {
     if (S.store || S.studio || !S.tk || !extrasOpen()) return;
+    late3d();
     const send = async (data) => {
         if (DEMO) { const { demoStore } = await import("./hubDemo.js?v=7"); return demoStore(S.tk, data, Me.meFacts(S.me).lv); }   // made-up page: nothing leaves this Chromebook
         const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
@@ -443,8 +447,15 @@ function openStore(tab) {
         buy: (id) => send({ op: "buy", id }),
         wear: (kind, id) => send({ op: "wear", kind, id }),
         changed(tk) { gotTokens(Object.assign({}, tk, { got: [] })); if (S.step === "home") draw(); },
-        onClose() { S.store = null; if (S.step === "home") draw(); },
+        room: (o) => C3.room(Object.assign({ lk: savedLk(), nm: S.nm, dress: St.dress }, o)),
+        onClose() { S.store = null; C3.closeRoom(); if (S.step === "home") draw(); },
     });
+}
+/** The dressing room: their character, big, beside the open Character tab (only where it's real 3D; js/char3d.js). */
+function studioRoom() {
+    if (!S.pvChar) { if (!S.store) C3.closeRoom(); return; }
+    const on = (S.tk && S.tk.on) || {};
+    C3.room({ lk: S.pvLk || savedLk(), on, nm: S.nm, title: St.titleTag(on), part: S.pvPart, yaw: S.pvBack ? Hl.BACK_YAW : null, dress: St.dress });
 }
 /** The character, made once per sign-in, so it keeps moving between taps; a new look is put on it in place. */
 function heroChar() {
@@ -455,9 +466,9 @@ function heroChar() {
 function showHeroLook() {
     const h = S.heroEl; if (!h) return;
     const lk = S.pvLk || savedLk(), back = !!(S.studio && S.pvBack);
-    if (S.heroShown !== lk) { S.heroShown = lk; restyle(h, lk); }
+    if (S.heroShown !== lk) { S.heroShown = lk; h._c3.look(lk); }
     St.dress(h, S.tk && S.tk.on);   // Dec 17: the aura and pet from the Store
-    if (S.heroBack !== back) { S.heroBack = back; turnTo(h, back ? Hl.BACK_YAW : undefined); }
+    if (S.heroBack !== back) { S.heroBack = back; h._c3.turn(back ? Hl.BACK_YAW : undefined); }
 }
 /** Tap the character to change it: opens Make it yours on the Character tab. */
 function heroBtn() {
@@ -633,6 +644,7 @@ async function signOut() {
     if (S.arcade) { try { await S.arcade.leave(); } catch (e) { /* kept in this browser; sent next time they sign in here */ } }
     const sv = saved.get(); saved.drop();
     if (S.studio) S.studio.close(false, true);
+    C3.closeRoom(); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop();
     Object.assign(S, { step: "load", teach: false, mode: "code", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null, pvLk: "", pvBack: false, arcade: null, arcadeFor: "", tk: null }); if (S.store) S.store.close(); setStyle(null); draw();
     if (sv) call({ op: "out", s: sv.s }).catch(() => {});
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }

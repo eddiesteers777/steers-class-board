@@ -15,7 +15,7 @@
 import { LOOK_THEMES, LOOK_BGS, PHOTO_SECTIONS, LOOK_PHOTOS, DAILY_PHOTOS, dailyPhoto, LOOK_PRESETS, gradOf } from "./lookData.js?v=1";
 import { EFFECTS, FX_AMOUNTS, applyEffect, effectSample } from "./effects.js?v=3";
 import { STICKER_SETS } from "./stickers.js?v=1";
-import * as Hl from "./hubLook.js?v=1";   // the Character tab (their Vault Raid character)
+import * as Hl from "./hubLook.js?v=2";   // the Character tab (their Vault Raid character)
 
 /* Same list as functions-hub/core.js KID_WORDS (tools/hub/hub-style.test.mjs checks they match). */
 export const KID_WORDS = ["Let's go!", "Math is my thing", "Keep going", "I've got this", "Level up", "Mistakes help me learn", "Never give up",
@@ -126,6 +126,7 @@ const PRESET_GROUPS = [...new Set(LOOK_PRESETS.map((p) => p[6]))];
 /**
  * Open the studio. ctx: { style (saved), preview(style, opts) (draws the page with it and edit marks),
  * char: { lk (their look now), me (Hl.earnedOf) } or none, previewLook(lk, { back }) (shows it on their character),
+ * With char: true the Character tab is open (the dressing room shows it, looking closer at part).
  * save(style, lk) → Promise of { style, lk } (lk null: the character didn't change), onClose(), tab }.
  * Every tap previews on the page at once; Save keeps it, Cancel puts it back.
  */
@@ -134,7 +135,7 @@ export function openStudio(ctx) {
     const ch = ctx.char ? { saved: ctx.char.lk, lk: ctx.char.lk, me: ctx.char.me, part: 0 } : null;
     const tabs0 = ch ? TABS : TABS.filter((t) => t[0] !== "char");
     const st = { tab: ctx.tab && tabs0.some((t) => t[0] === ctx.tab) ? ctx.tab : tabs0[0][0], group: "", sel: -1, set: SETS[0][0], busy: false, msg: "" };
-    const lookNow = () => ch && ctx.previewLook && ctx.previewLook(ch.lk, { back: st.tab === "char" && Hl.isBack(ch.part) });
+    const lookNow = () => ch && ctx.previewLook && ctx.previewLook(ch.lk, { back: st.tab === "char" && Hl.isBack(ch.part), char: st.tab === "char", part: Hl.PART_VIEW[ch.part] });
     const wrap = el("div", "hs-wrap"), panel = el("aside", "hs-panel"); panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Make it yours");
     wrap.append(panel); document.body.append(wrap); document.body.classList.add("hs-open");
     const preview = () => { applyStyle(cur); ctx.preview(cur, { edit: st.tab === "stk", sel: st.sel, onPick, onMove }); lookNow(); };
@@ -200,7 +201,7 @@ export function openStudio(ctx) {
     function charTab(box) {
         Hl.charTab(box, ch, { me: ch.me,
             pick(lk) { ch.lk = lk; lookNow(); draw(); },
-            part(i) { const turn = Hl.isBack(i) !== Hl.isBack(ch.part); ch.part = i; draw(); if (turn) lookNow(); } });
+            part(i) { ch.part = i; draw(); lookNow(); } });
     }
     function looks(box) {
         h(box, "Quick looks", "One tap sets the colors, background and effect together. Change any part after.");
@@ -298,5 +299,5 @@ export function openStudio(ctx) {
     draw(); preview();
     requestAnimationFrame(() => wrap.classList.add("in"));
     const f = panel.querySelector(".hs-tab"); if (f) f.focus();
-    return { close };
+    return { close, redraw: () => { if (!closed) { draw(); lookNow(); } } };
 }

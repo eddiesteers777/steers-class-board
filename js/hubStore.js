@@ -10,7 +10,8 @@
 ========================================== */
 import * as SC from "./storeCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=1";
+import * as Cel from "./hubCelebrate.js?v=2";
+import * as C3 from "./char3d.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn, title) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; if (title) { b.title = title; b.setAttribute("aria-label", title); } return b; };
@@ -34,7 +35,11 @@ export function dress(box, on) {
     const au = SC.auraClass(on && on.au), pe = on && SC.item(on.pe) ? on.pe : "";
     let a = box.querySelector(":scope > .st-aura"), p = box.querySelector(":scope > .st-pet");
     if (au) { if (!a) { a = el("div", "st-aura"); a.append(el("i"), el("i"), el("i")); box.prepend(a); } a.className = "st-aura " + au; } else if (a) a.remove();
-    if (pe) { if (!p || p.dataset.id !== pe) { if (p) p.remove(); p = el("div", "st-pet"); p.dataset.id = pe; p.innerHTML = SC.petSvg(pe); box.append(p); } } else if (p) p.remove();
+    if (pe && !(box._c3 && box._c3.is3d())) { if (!p || p.dataset.id !== pe) { if (p) p.remove(); p = el("div", "st-pet"); p.dataset.id = pe; p.innerHTML = SC.petSvg(pe); box.append(p); } } else if (p) p.remove();
+    if (box._c3) {   // a real 3D character wears its pet and extras itself (js/buddy3d.js)
+        box._c3.wear(on); const again = () => dress(box, on); box._c3.onUp = again; box._c3.onDown = again;
+        if (box._c3.is3d()) { box.querySelectorAll(":scope > .st-pet, .st-hd, .st-hn").forEach((x) => x.remove()); return; }
+    }
     const stage = box.querySelector(":scope > .me-stage, :scope > .st-char");
     if (!stage) return;
     ["hd", "hn"].forEach((k) => {
@@ -81,7 +86,7 @@ const EARN = [
 
 /**
  * The Store panel. ctx: { nm, lk, tk() -> { n, own, on, h }, buy(id) -> Promise<tk | { bad, tk }>, wear(kind, id|null) -> same,
- * changed(tk) (the page redraws its hero), onClose(), tab ("ti" | "au" | "pe" | "ex" | "earn"), lv() -> their level (locks cracked) }.
+ * room({ on, title, note }) (shows the big character beside the Store; false when this device stays with the drawing), changed(tk) (the page redraws its hero), onClose(), tab ("ti" | "au" | "pe" | "ex" | "earn"), lv() -> their level (locks cracked) }.
  */
 export function openStore(ctx) {
     const st = { tab: SC.TABS.some((t) => t[0] === ctx.tab) || ctx.tab === "earn" ? ctx.tab : "ti", try: null, sure: "", busy: "", msg: "" };
@@ -101,13 +106,15 @@ export function openStore(ctx) {
     // the stage: their character with what they wear, or what they are trying on
     const stage = el("div", "st-stage"), fig = el("div", "st-fig");
     const look = ctx.lk && Buddy.validLook(ctx.lk) ? ctx.lk : Buddy.seedLook(ctx.nm || "");
-    const ch = el("div", "st-char"); ch.innerHTML = Buddy.svg(look, { size: 150 }); fig.append(ch);
+    const ch = el("div", "st-char"); ch.innerHTML = Buddy.svg(look, { size: 150 }); fig.append(ch);   // stays a drawing: with 3D the dressing room (ctx.room) takes this stage's place
     const cap = el("div", "st-cap");
     stage.append(fig, cap);
     setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: "wave", delay: 0.2 }); }, 0);
     const shownOn = () => { const on = Object.assign({}, ctx.tk().on || {}); if (st.try) on[st.try[1]] = st.try[0]; return on; };
     function drawStage() {
-        const on = shownOn(); dress(fig, on);
+        const on = shownOn();
+        stage.hidden = !!(ctx.room && ctx.room({ on, title: titleTag(on), note: st.try ? (ctx.tk().own.includes(st.try[0]) ? "Yours" : "Trying on: " + st.try[3]) : "" })); if (stage.hidden) return;
+        dress(fig, on);
         cap.replaceChildren(el("b", null, ctx.nm || ""));
         const t = titleTag(on); if (t) cap.append(t);
         if (st.try) { const it = st.try; cap.append(el("small", "st-trying", ctx.tk().own.includes(it[0]) ? "Yours" : "Trying on: " + it[3])); }
@@ -119,7 +126,7 @@ export function openStore(ctx) {
             const r = await fn(); if (closed) return;
             if (r && r.bad) st.msg = r.bad === "short" ? "Not enough tokens yet." : r.bad === "owned" ? "You already have that one." : r.bad === "level" ? "Reach Level " + SC.levelOf(id) + " first." : "That couldn't be saved. Try again.";
             if (r && r.tk) ctx.changed(r.tk);
-            if (r && r.ok && st.sure) { Cel.play("win"); const c = fig.querySelector(".st-char"); if (c) Buddy.animate(c, { move: "cheer" }); }
+            if (r && r.ok && st.sure) { Cel.play("win"); const c = fig.querySelector(".st-char"); if (c) Buddy.animate(c, { move: "cheer" }); C3.roomPlay("cheer"); }
         } catch (e) { if (closed) return; st.msg = (e && e.message) || "That couldn't be saved. Try again."; }
         st.busy = ""; st.sure = ""; draw();
     }
@@ -131,8 +138,7 @@ export function openStore(ctx) {
         const pv = el("span", "st-pv");
         if (it[1] === "ti") { const p = el("span", "st-pvti"); p.append(icon("star"), el("span", null, it[3])); pv.append(p); }
         else if (it[1] === "au") { const a = el("span", "st-pvau"); dress(a, { au: it[0] }); a.append(el("span", "st-pvdot")); pv.append(a); }
-        else if (it[1] === "pe") pv.innerHTML = SC.petSvg(it[0], 58);
-        else pv.innerHTML = SC.extraSvg(it[0], 58);
+        else C3.picture(pv, it[0], 78, 70, { id: it[0] }, () => (it[1] === "pe" ? SC.petSvg(it[0], 58) : SC.extraSvg(it[0], 58)));
         look.append(pv, el("b", "st-nm", it[3]), el("small", "st-ab", it[4]));
         const need = it[5] || 0, myLv = ctx.lv ? +ctx.lv() || 0 : 0, lowLv = !own && need > myLv;
         if (need) { const lt = el("span", "st-lvtag" + (lowLv ? "" : " ok")); lt.append(icon(lowLv ? "lock" : "check"), el("span", null, "Level " + need)); look.append(lt); }

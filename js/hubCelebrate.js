@@ -11,6 +11,7 @@
 ========================================== */
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
+import * as C3 from "./char3d.js?v=1";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -96,7 +97,7 @@ export function show(opts) {
     const n = opts.news, wrap = el("div", "cel"); wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-modal", "true");
     const card = el("div", "cel-card"), burst = el("div", "cel-burst");
     const look = opts.lk && Buddy.validLook(opts.lk) ? opts.lk : Buddy.seedLook(opts.nm || "");
-    const ch = el("div", "cel-char"); ch.innerHTML = Buddy.svg(look, { size: 170 });
+    const ch = el("div", "cel-char"), chs = el("div", "cel-stage"); ch.append(chs); const c3 = C3.character(ch, chs, look, { size: 170, high: 130, up: 53, drag: true });
     const title = n.lv ? "Level " + n.lv + "!" : n.pieces.length ? "New gear!" : "New badge!";
     const why = n.lv && n.locks.length ? "You cracked the lock on " + n.locks.slice(0, 2).join(" and ") + "." : n.pieces.length ? (n.xp ? "Your " + n.xp.toLocaleString() + " new XP opened something to wear." : "You opened something new to wear.") : "";
     card.append(burst, ch, el("p", "hb-kick", opts.kick || "Nice work"), el("h2", null, title));
@@ -107,13 +108,13 @@ export function show(opts) {
     if (n.pieces.length > 3) list.append(el("p", "cel-more", "+" + (n.pieces.length - 3) + " more to try on"));
     if (list.childNodes.length) card.append(list);
     const btns = el("div", "cel-btns" + (n.pieces.length && opts.onTry ? "" : " one"));
-    const close = () => { wrap.remove(); document.removeEventListener("keydown", esc); if (opts.onClose) opts.onClose(); };
+    const close = () => { c3.stop(); wrap.remove(); document.removeEventListener("keydown", esc); if (opts.onClose) opts.onClose(); };
     const esc = (e) => { if (e.key === "Escape") close(); };
     const keep = btn("pbtn ghost", "Keep going", close);
     btns.append(keep);
     if (n.pieces.length && opts.onTry) btns.append(btn("pbtn go", "Try it on", () => { close(); opts.onTry(); }));
     card.append(btns); wrap.append(card); document.body.append(wrap);
     document.addEventListener("keydown", esc);
-    setTimeout(() => { const st = ch; if (st.isConnected) Buddy.animate(st, { move: "cheer" }); confetti(wrap); play("win"); (btns.lastChild || keep).focus(); }, 60);
+    setTimeout(() => { c3.onUp = () => c3.play("cheer"); if (ch.isConnected) c3.play("cheer"); confetti(wrap); play("win"); (btns.lastChild || keep).focus(); }, 60);
     return close;
 }
