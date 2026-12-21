@@ -12,13 +12,13 @@
    goes back to the drawing for good on that device (js/char3d.js remembers).
    Reduced motion: a still picture; dragging still turns it.
 ========================================== */
-import * as T from "./vendor/three.min.js?v=2";
+import * as T from "./vendor/three.min.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
-import { makeStage } from "./stage3d.js?v=1";
-import { makeKid, makeMats, makeCache, geo, setFrame } from "./kid3d.js?v=1";
-import { makeThing } from "./pets3d.js?v=1";
-import { rgb, dark, light, tint, lathe, ring, ell, plate, tube, merge, WORLD, TAU, smooth, clamp, turned } from "./shape3d.js?v=1";
-import { starPts, roundPts } from "./kid3d.js?v=1";
+import { makeStage } from "./stage3d.js?v=2";
+import { makeKid, makeMats, makeCache, geo, setFrame } from "./kid3d.js?v=2";
+import { makeThing } from "./pets3d.js?v=2";
+import { rgb, dark, light, tint, lathe, ring, ell, plate, tube, merge, WORLD, TAU, smooth, clamp, turned } from "./shape3d.js?v=2";
+import { starPts, roundPts } from "./kid3d.js?v=2";
 
 const HOME = -24;   // three-quarters: the way every character stands to begin with
 let S = null, mat = null, cache = null, lost = null, tier = 0, raf = 0;

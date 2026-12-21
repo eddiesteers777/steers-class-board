@@ -16,8 +16,8 @@ const chars = new Set(), when = [];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const mem = { get() { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } }, set(v) { try { localStorage.setItem(KEY, v); } catch { /* private window: decided again next time */ } } };
 
-/** Should this device try? Pure but for the canvas it tests with. */
-function can() {
+/** Should this device try? Pure but for the canvas it tests with. (The class waiting room asks too: js/buddyLobby.js.) */
+export function can() {
     const m = mem.get(); if (m === "force" || m === "on") return true; if (m === "off") return false;
     if (/^slow:/.test(m) && Date.now() - +m.slice(5) < REST_MS) return false;
     const n = navigator; if ((n.connection && n.connection.saveData) || (n.deviceMemory && n.deviceMemory < 2)) return false;
@@ -34,7 +34,7 @@ function boot() {
     if (st !== "idle") return; st = "loading";
     const go = async () => {
         if (!can()) { st = "off"; when.length = 0; return; }
-        try { const m = await import("./buddy3d.js?v=1"); m.start(gone); api = m; st = "on"; when.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); }
+        try { const m = await import("./buddy3d.js?v=2"); m.start(gone); api = m; st = "on"; when.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); }
         catch (e) { console.warn("3D character not loaded:", e); st = "off"; when.length = 0; }   // offline, or an old browser: the drawing stays
     };
     if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 600);

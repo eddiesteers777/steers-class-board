@@ -47,11 +47,19 @@ export const dark = (c, k) => mul(c, k);
 export const light = (c, t) => lerp(c, [1, 1, 1], t);
 
 /* ---------- surfaces: { p, n, c, i, t }: points, normals, colors, triangles and picture places ---------- */
+/* How finely shapes are made: 1 is the big character on the Student hub. A room with a whole class in it (js/crowd3d.js) makes
+   the same shapes with far fewer triangles. detail(k) sets it and gives back what it was. */
+let FINE = 1;
+export const detail = (k) => { const was = FINE; if (k > 0) FINE = Math.min(1, k); return was; };
+const fewer = (n, least) => (FINE === 1 || n <= least ? n : Math.max(least, Math.round(n * FINE)));
+/** n points, or fewer at a lower detail, but never below `least` (what it needs to keep its shape). */
+export const points = fewer;
 /**
  * A grid surface. fn(u, v) -> point; u goes round (0..1), v along (0..1). col: a color, or (u, v, point) -> color.
  * round: u joins up with itself. Faces out by default (away from its own middle); flip turns it over.
  */
-export function surf(nu, nv, fn, col, { round = true, flip = null } = {}) {
+export function surf(nu, nv, fn, col, { round = true, flip = null, keep = "" } = {}) {
+    if (FINE !== 1) { if (keep !== "all") nu = fewer(nu, FINE < 0.35 ? 5 : 6); if (!keep) nv = fewer(nv, FINE < 0.35 ? 3 : 4); }   // keep: "rows" or "all" of the grid means something
     const W = nu + 1, H = nv + 1, V = W * H, p = new Float32Array(V * 3), c = new Float32Array(V * 3), t = new Float32Array(V * 2), i = new Uint32Array(nu * nv * 6), fc = typeof col === "function";
     for (let j = 0, k = 0; j < H; j++) for (let q = 0; q < W; q++, k++) {
         const u = q / nu, v = j / nv, a = k * 3; let x;
@@ -103,6 +111,7 @@ export function curve(pts) {
 }
 /** A tube along a curve through pts. rad: a number, or t -> r or [side, front]. hint: which way is its front. caps: round the ends. */
 export function tube(pts, rad, col, { nu = 10, nv = 16, hint = [0, 0, 1], caps = true, loop = false } = {}) {
+    nv = fewer(nv, Array.isArray(pts) ? Math.max(FINE < 0.35 ? 3 : 4, 3 * pts.length - 5) : FINE < 0.35 ? 5 : 7);
     const f = Array.isArray(pts) ? curve(pts) : pts, R = typeof rad === "function" ? rad : () => rad;
     let H = hint;
     const st = [];
@@ -111,14 +120,14 @@ export function tube(pts, rad, col, { nu = 10, nv = 16, hint = [0, 0, 1], caps =
         if (typeof H !== "function") H = F[2];
         st.push([f(t), F]);
     }
-    const ends = caps && !loop ? 3 : 0, tot = nv + 2 * ends;
+    const ends = caps && !loop ? (FINE < 0.7 ? 1 : 3) : 0, tot = nv + 2 * ends;
     return surf(nu, tot, (u, v) => {
         const k = Math.round(v * tot); let j = k - ends, s = 1, o = 0;
         if (j < 0) { const q = (ends - k) / ends; s = Math.cos(q * Math.PI / 2); o = -Math.sin(q * Math.PI / 2); j = 0; }
         else if (j > nv) { const q = (j - nv) / ends; s = Math.cos(q * Math.PI / 2); o = Math.sin(q * Math.PI / 2); j = nv; }
         const r = R(j / nv), w = Array.isArray(r) ? r[0] : r, d = Array.isArray(r) ? r[1] : r, a = TAU * (u - 0.5);
         return at(st[j][0], st[j][1], w * s * Math.sin(a), Math.min(w, d) * o, d * s * Math.cos(a));
-    }, typeof col === "function" ? (u, v, q) => col(u, clamp((v * tot - ends) / nv, 0, 1), q) : col, { flip: false });
+    }, typeof col === "function" ? (u, v, q) => col(u, clamp((v * tot - ends) / nv, 0, 1), q) : col, { flip: false, keep: "rows" });
 }
 /** A turned shape: rows of [radius, y] from bottom to top, round the up axis. */
 export function lathe(o, rows, col, { nu = 24, F = WORLD, wav, rx = 1, rz = 1, soft = 0 } = {}) {
@@ -126,7 +135,7 @@ export function lathe(o, rows, col, { nu = 24, F = WORLD, wav, rx = 1, rz = 1, s
     return surf(nu, nv, (u, v) => {
         const r = f ? f(v) : rows[Math.round(v * n)], a = TAU * (u - 0.5), k = Math.max(0, r[0]) * (wav ? wav(a, v) : 1);
         return at(o, F, k * rx * Math.sin(a), r[1], k * rz * Math.cos(a));
-    }, col, { flip: false });
+    }, col, { flip: false, keep: soft ? "" : "rows" });
 }
 /** A ring (a band, a rim, a halo). */
 export function ring(o, F, R, r, col, { nu = 10, nv = 32, rx = 1, rz = 1, from = 0, to = 360 } = {}) {
@@ -140,7 +149,7 @@ export function plate(o, F, pts, th, col, { bevel = 0.35, ctr = [0, 0], bend } =
         const q = pts[Math.round(u * n) % n], r = rows[Math.round(v * (rows.length - 1))], x = ctr[0] + (q[0] - ctr[0]) * r[0], y = ctr[1] + (q[1] - ctr[1]) * r[0];
         const z = r[1] * th / 2 + (bend ? bend(x, y) : 0);
         return at(o, F, x, y, z);
-    }, col);
+    }, col, { keep: "all" });
 }
 /** Put a shape somewhere else: every point and normal through a frame at o. */
 export function place(g, o, F = WORLD, k = 1) {
