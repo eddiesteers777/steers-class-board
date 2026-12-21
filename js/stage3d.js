@@ -3,7 +3,7 @@
    upper left with soft shadows, a cool light behind that edges the hair and shoulders, sky and floor light, and a small
    painted room for shiny things to reflect. One renderer for every character on the page.
 ========================================== */
-import { rgb, mixN, smooth } from "./shape3d.js?v=1";
+import { rgb, mixN, smooth } from "./shape3d.js?v=2";
 
 /** The room shiny surfaces see: a soft window on the left, a strip on the right, a pale ceiling and a navy floor. */
 function room(T) {

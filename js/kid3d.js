@@ -8,7 +8,7 @@
    Generic for any teacher: no names, school or logo on the clothes.
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import * as G from "./shape3d.js?v=1";
+import * as G from "./shape3d.js?v=2";
 const { D2R, TAU, smooth, mixN, clamp, add, sub, mul, dot, cross, len, unit, lerp, at, WORLD, turned, frameOf, blendF, rgb, dark, light, tint, surf, ell, tube, lathe, ring, plate, place, merge } = G;
 
 /* ---------- the skeleton: the drawing's joints, with room for round arms and legs ---------- */
@@ -57,7 +57,7 @@ export function onFace(lx, ly, lift = 0) {
 /* ---------- face pictures: eyes and mouths painted big, then wrapped on the head ---------- */
 const INK = "#1B2238";
 const inkL = rgb(INK);
-function eyeArt(g, type, open, sx) {   // units: the head's own; +x is the viewer's right
+export function eyeArt(g, type, open, sx) {   // units: the head's own; +x is the viewer's right
     const lid = "#141A2C";
     g.lineCap = "round"; g.lineJoin = "round";
     if (type === 1 || (type === 5 && sx < 0)) { g.strokeStyle = lid; g.lineWidth = 1.45; g.beginPath(); g.moveTo(-3.5, 1.1); g.quadraticCurveTo(0, -4, 3.5, 1.1); g.stroke(); return; }
@@ -86,7 +86,7 @@ function eyeArt(g, type, open, sx) {   // units: the head's own; +x is the viewe
     else { g.ellipse(0, 0.1, w, h, 0, Math.PI * 1.12, Math.PI * 1.88); }
     g.stroke();
 }
-function mouthArt(g, k) {
+export function mouthArt(g, k) {
     g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#3A1F26";
     const line = (f) => { g.lineWidth = 1.05; g.beginPath(); f(); g.stroke(); };
     const tongue = (x, y, rx, ry) => { g.fillStyle = "#F0708A"; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); };
@@ -118,13 +118,13 @@ const table = (rows) => (x) => { for (let i = 1; i < rows.length; i++) if (x <= 
 function around(n) { const n0 = unit(n), f0 = unit(sub([0, 0, 1], mul(n0, n0[2]))), g0 = cross(n0, f0); return (phi, a) => add(mul(n0, Math.cos(a)), mul(add(mul(f0, Math.cos(phi)), mul(g0, Math.sin(phi))), Math.sin(a))); }
 /** A shell on the head from an axis out to an edge: hair, a cap, a beanie. out(phi, s) -> how far off the head. */
 function shell(n, th, out, col, { nu = 72, nv = 22, turn = 0.9 } = {}) {
-    const D = around(n);
+    const D = around(n); nv = G.points(nv, 7);
     return surf(nu, nv + 4, (u, v) => {
         const phi = TAU * (u - 0.5), row = Math.round(v * (nv + 4)), s = Math.min(1, row / nv), a = th(phi) * s, over = row - nv;
         const l = out(phi, s);
         if (over <= 0) return headPt(D(phi, a), l * (s > turn ? 0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - Math.pow((s - turn) / (1 - turn), 2))) : 1));
         return headPt(D(phi, a - over * 0.022), l * [0.28, 0, -0.5, -0.9][over - 1]);   // the edge rolls under
-    }, col, { flip: true });
+    }, col, { flip: true, keep: "rows" });
 }
 const ALONG = (e) => (d) => { let phi = Math.atan2(d[0], d[2]); return e(phi); };
 /** A lock of hair: a flat, pointed tube that lies on the head. */
@@ -317,7 +317,7 @@ export { starPts, roundPts };
    The body, clothes and putting it together (this part needs three.js, handed in as T).
 ========================================== */
 /** What each kind of surface is like: skin is soft, cloth is matte, shoes and frames shine, metal reflects. */
-const KINDS = {
+export const KINDS = {
     skin: { roughness: 0.62, rim: 0.34, rimC: "#FFD9C0" }, hair: { roughness: 0.46, rim: 0.4 }, cloth: { roughness: 0.82, rim: 0.3 }, felt: { roughness: 1, rim: 0.42 },
     gloss: { roughness: 0.28, rim: 0.2 }, metal: { roughness: 0.3, metalness: 0.55, rim: 0.35, env: 2.4 }, gem: { roughness: 0.08, metalness: 0.1, rim: 0.7, env: 1.6, flat: true, emit: 0.18 },
     glow: { basic: true }, glass: { roughness: 0.05, clear: 0.26, rim: 0.7, env: 1.6 }, visor: { roughness: 0.08, clear: 0.62, rim: 0.6, env: 1.5 }, lens: { roughness: 0.08, rim: 0.25, env: 1.4 },
@@ -342,6 +342,7 @@ export function makeMats(T) {
             m.customProgramCacheKey = () => "kid";
         }
         if (extra.decal) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
+        m.userData.kind = kind; m.userData.two = !!extra.two;
         return (mats[key] = m);
     };
 }
@@ -366,7 +367,7 @@ export const setFrame = (obj, o, F, k = 1) => { obj.matrix.set(F[0][0] * k, F[1]
 /** A tube that bends every frame: rows of rings, their colors fixed, their places worked out by ring(i). */
 class Bendy {
     constructor(T, mat, nu, rows, color) {
-        this.nu = nu; this.rows = rows; const W = nu + 1, n = W * rows;
+        this.nu = nu = G.points(nu, nu >= 90 ? 48 : 8); this.rows = rows; const W = nu + 1, n = W * rows;
         this.p = new Float32Array(n * 3); this.nr = new Float32Array(n * 3); const c = new Float32Array(n * 3), t = new Float32Array(n * 2), ix = [];
         this.sin = []; this.cos = [];
         for (let i = 0; i < W; i++) { const a = TAU * (i / nu - 0.5); this.sin.push(Math.sin(a)); this.cos.push(Math.cos(a)); }
@@ -444,17 +445,18 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
     root.matrixAutoUpdate = true;
     const skin = rgb(Buddy.SKINS[o.s] || Buddy.SKINS[0]), shirt = rgb((Buddy.COLORS[o.u] || Buddy.COLORS[0])[0]), pants = rgb((Buddy.COLORS[o.v] || Buddy.COLORS[0])[0]), shoe = rgb((Buddy.COLORS[o.w] || Buddy.COLORS[0])[0]);
     const mesh = (g, m, parent, shadow = true) => { const b = geo(T, g), x = new T.Mesh(b, m); own.push(b); x.castShadow = shadow; x.receiveShadow = shadow; x.frustumCulled = false; parent.add(x); return x; };
-    const part = () => { const g = new T.Group(); g.matrixAutoUpdate = false; root.add(g); return g; };
+    const part = (b) => { const g = new T.Group(); g.matrixAutoUpdate = false; g.userData.b = b; root.add(g); return g; };   // b: the joint it follows (js/crowd3d.js)
+    const tag = (x, d) => Object.assign(x.userData, d);
     /** A piece of the outfit, kept between looks: only what changed is worked out again. key: everything it depends on. */
     const slot = (key, parent, make) => {
         const it = cache.get(key, () => { const by = {}, hang = []; make((k, g) => { (by[k] = by[k] || []).push(g); }, hang); return { geos: Object.keys(by).map((k) => [k, geo(T, merge(by[k]))]), hang: hang.map((h) => ({ kind: h.kind, o: h.o, k: h.k, geo: geo(T, place(h.g, mul(h.o, -1))) })) }; }, (v) => { v.geos.forEach((x) => x[1].dispose()); v.hang.forEach((x) => x.geo.dispose()); });
         const show = (b, k, to) => { const x = new T.Mesh(b, mat(k)), solid = !KINDS[k].clear && !KINDS[k].basic; x.castShadow = x.receiveShadow = solid; x.frustumCulled = false; if (KINDS[k].clear) x.renderOrder = 5; to.add(x); return x; };
         it.geos.forEach(([k, b]) => show(b, k, parent));
-        return it.hang.map((h) => { const g = new T.Group(); g.matrixAutoUpdate = false; parent.add(g); show(h.geo, h.kind, g); return { g, h }; });
+        return it.hang.map((h) => { const g = new T.Group(); g.matrixAutoUpdate = false; g.userData.hang = { o: h.o, k: h.k }; parent.add(g); show(h.geo, h.kind, g); return { g, h }; });
     };
 
     /* the head */
-    const head = part(), noEars = HAIR[o.h] && HAIR[o.h].noEars ? 1 : 0, lineK = HAT_LINE[o.a] ? o.a : 0;
+    const head = part("head"), noEars = HAIR[o.h] && HAIR[o.h].noEars ? 1 : 0, lineK = HAT_LINE[o.a] ? o.a : 0;
     slot("skin" + o.s + noEars, head, (put) => headSkin(o, put));
     const hangs = [...slot(["hair", o.h, o.c, lineK, o.s, o.k].join(), head, (put, hang) => hairShapes(o, put, hang)), ...slot("hat" + o.a + "," + o.k, head, (put, hang) => hats(o, put, hang))];
     slot("glasses" + o.g, head, (put) => glasses(o, put));
@@ -467,7 +469,7 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
     const art = (key, half, draw) => cache.get("art" + key, () => { const c = canvas(256, 256), g = c.getContext("2d"); g.translate(128, 128); g.scale(128 / half, 128 / half); draw(g); return texture(T, c); }, (t) => t.dispose());
     const eyeMat = [1, -1].map(() => { const m = new T.MeshStandardMaterial({ roughness: 0.22, envMapIntensity: 1.1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); own.push(m); return m; });
     const mouthMat = new T.MeshStandardMaterial({ roughness: 0.6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); own.push(mouthMat);
-    [1, -1].forEach((sx, i) => face.push(patch(sx * 7.5, -1.9, 6.6, eyeMat[i]))); patch(0, -9.6, 5.4, mouthMat);
+    [1, -1].forEach((sx, i) => { const x = patch(sx * 7.5, -1.9, 6.6, eyeMat[i]); tag(x, { face: i + 1 }); face.push(x); }); tag(patch(0, -9.6, 5.4, mouthMat), { face: 3 });
     const eyeTex = (type, open, sx) => { const q = open > 0.8 ? 1 : open > 0.45 ? 0.62 : open > 0.2 ? 0.34 : 0; return art("e" + type + q + sx, 6.6, (g) => eyeArt(g, type, q, sx)); };
 
     /* the torso, hips and neck */
@@ -476,11 +478,11 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
     // [along the back (0 hips, 1 shoulders), half width, half depth, how far forward]
     const TOR = [[-0.2, 8.6, 6.4], [-0.255, 9.4, 7], [-0.262, 10.4, 8.05], [-0.23, 10.7, 8.3], [-0.1, 10.45, 8.05], [0.08, 9.75, 7.6, 0.2], [0.26, 9.4, 7.45, 0.3], [0.44, 9.5, 7.45, 0.35], [0.6, 9.85, 7.4, 0.3], [0.74, 10.2, 7.1, 0.1], [0.86, 10.15, 6.6], [0.95, 9.2, 5.9], [1.02, 7.6, 5.2], [1.08, 5.9, 4.7], [1.13, 4.7, 4.3], [1.15, 4.2, 4], [1.12, 3.6, 3.5]];
     const vOf = TOR.map((r) => 1 - clamp((r[0] + 0.262) / 1.41, 0, 1));
-    const torso = new Bendy(T, mat("cloth", { map: tex }), 40, TOR.length, () => white); own.push(torso.g); root.add(torso.mesh);
-    { const uv = torso.g.getAttribute("uv"); for (let j = 0; j < TOR.length; j++) for (let i = 0; i <= 40; i++) uv.setXY(j * 41 + i, i / 40, 1 - vOf[j]); }
+    const torso = new Bendy(T, mat("cloth", { map: tex }), 40, TOR.length, () => white); own.push(torso.g); root.add(torso.mesh); tag(torso.mesh, { shirt: tex, rows: TOR.map((r) => r[0]), limb: "body" });
+    { const uv = torso.g.getAttribute("uv"); for (let j = 0; j < TOR.length; j++) for (let i = 0, n = torso.nu; i <= n; i++) uv.setXY(j * (n + 1) + i, i / n, 1 - vOf[j]); }
     const hipsC = o.b === 3 ? null : pants, HIP = [[-8.6, 0.1, 0.1], [-8.2, 4.6, 3.8], [-7, 7.6, 6.2], [-4.6, 9.3, 7.4], [-1, 9.5, 7.5], [3, 8.8, 7]];
-    const hips = hipsC && new Bendy(T, mat("cloth"), 28, HIP.length, () => pants); if (hips) { own.push(hips.g); root.add(hips.mesh); }
-    const chest = part();
+    const hips = hipsC && new Bendy(T, mat("cloth"), 28, HIP.length, () => pants); if (hips) { own.push(hips.g); root.add(hips.mesh); tag(hips.mesh, { b: "pelvis" }); }
+    const chest = part("chest");
     slot(["chest", o.t, o.u, o.s].join(), chest, (put) => { const cb = { put };
     cb.put("skin", lathe([0, 1.5, 0], [[3.7, -2], [3.6, 2], [3.8, 6]], dark(skin, 0.86), { nu: 18 }));
     if (!bare && o.t !== 4) { if (o.t !== 1) cb.put("cloth", ring([0, 3.1, 0], turned(WORLD, [4, 0, 0]), 4.55, 0.95, o.t === 3 ? rgb(INKS(o.u)) : dark(shirt, 0.62), { nv: 30, nu: 8, rz: 0.95 })); }
@@ -502,9 +504,9 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
         ? [[1.7, 2.6, 0.5], [1.86, 2.9, 0.5], [1.89, 3.35, 0.74], [1.84, 3.7, 0.74], [1.68, 3.75, 0.74], [1.64, 3.55, 0.6], [1.6, 4.05, 1], [1.4, 4.35, 1], [1.12, 4.3, 1], [1, 4.05, 1], [0.86, 4.25, 1], [0.6, 4.4, 1], [0.3, 4.6, 1], [0.05, 4.5, 1], [-0.1, 4, 1], [-0.24, 3.1, 1], [-0.34, 1.8, 1], [-0.4, 0.1, 1]]
         : [[0.38, 3.6, 0.45], [0.56, 4.1, 0.5], [0.6, 4.75, 0.8], [0.57, 5, 0.8], [0.5, 5, 0.8], [0.46, 4.95, 1], [0.34, 4.95, 1], [0.16, 4.9, 1], [0.04, 4.6, 1], [-0.1, 4, 1], [-0.24, 3.1, 1], [-0.34, 1.8, 1], [-0.4, 0.1, 1]];
     const arms = ["l", "r"].map((s) => {
-        const sx = s === "l" ? 1 : -1, a = new Bendy(T, mat("skin"), 18, ARM.length, () => skin); own.push(a.g); root.add(a.mesh);
-        const sl = SLV && new Bendy(T, mat("cloth"), 24, SLV.length, (u, j) => (trim && j >= 2 && j <= 5 ? trim : dark(shirt, SLV[j][2]))); if (sl) { own.push(sl.g); root.add(sl.mesh); }
-        const h = part(); slot("hand" + sx + "," + o.s, h, (put) => handShape(sx, skin, put));
+        const sx = s === "l" ? 1 : -1, a = new Bendy(T, mat("skin"), 18, ARM.length, () => skin); own.push(a.g); root.add(a.mesh); tag(a.mesh, { limb: s + "Arm", rows: ARM.map((r) => r[0]) });
+        const sl = SLV && new Bendy(T, mat("cloth"), 24, SLV.length, (u, j) => (trim && j >= 2 && j <= 5 ? trim : dark(shirt, SLV[j][2]))); if (sl) { own.push(sl.g); root.add(sl.mesh); tag(sl.mesh, { limb: s + "Arm", rows: SLV.map((r) => r[0]) }); }
+        const h = part(s + "Fore"); slot("hand" + sx + "," + o.s, h, (put) => handShape(sx, skin, put));
         return { s, sx, a, sl, h };
     });
 
@@ -517,15 +519,15 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
         : [[end - 0.2, 4.6, 0.4], [end - 0.02, 5.2, 0.4], [end, 5.75, 0.72], [end - 0.03, 6, 0.72], [end - 0.1, 5.95, 0.72], [end - 0.12, 5.9, 1], [end - 0.25, 5.8, 1], [0.32, 5.5, 1], [0.15, 5.2, 1], [-0.05, 4.7, 1]];
     const pcol = (u, j) => { const k = PNT[j][2]; if (o.b === 2 && k === 1 && Math.abs(Math.abs(u - 0.5) - 0.25) < 0.045) return rgb("#F6F8FB"); if (o.b === 0 && k === 1 && Math.abs(Math.abs(u - 0.5) - 0.25) < 0.02) return dark(pants, 0.68); return k === 0.7 && o.b === 0 ? light(pants, 0.22) : dark(pants, k); };
     const legs = ["l", "r"].map((s) => {
-        const sx = s === "l" ? 1 : -1, showLeg = o.b === 1 || o.b === 3 || o.b === 4, a = showLeg ? new Bendy(T, mat("skin"), 18, LEG.length, () => skin) : null; if (a) { own.push(a.g); root.add(a.mesh); }
-        const pn = PNT && new Bendy(T, mat("cloth"), 40, PNT.length, pcol); if (pn) { own.push(pn.g); root.add(pn.mesh); }
-        const f = part(), flames = o.f === 4; slot(["shoe", sx, o.f, o.w, o.f === 3 ? o.s : ""].join(), f, (put) => shoeShape(o, sx, shoe, skin, put));
-        const fl = flames ? [new T.Group()] : []; if (fl.length) { fl[0].matrixAutoUpdate = false; f.add(fl[0]); mesh(flameShape(2.4, 9), mat("glow"), fl[0], false); }
-        let pocket = null; if (o.b === 4) { pocket = part(); mesh(merge([ell([sx * 5.8, -7, 0.4], [1.2, 3.1, 3.2], dark(pants, 0.82), { nu: 16, nv: 12, e: 0.5 }), ell([sx * 6, -4.7, 0.4], [1.35, 0.95, 3.5], dark(pants, 0.66), { nu: 14, nv: 8, e: 0.5 })]), mat("cloth"), pocket); }
+        const sx = s === "l" ? 1 : -1, showLeg = o.b === 1 || o.b === 3 || o.b === 4, a = showLeg ? new Bendy(T, mat("skin"), 18, LEG.length, () => skin) : null; if (a) { own.push(a.g); root.add(a.mesh); tag(a.mesh, { limb: s + "Leg", rows: LEG.map((r) => r[0]) }); }
+        const pn = PNT && new Bendy(T, mat("cloth"), 40, PNT.length, pcol); if (pn) { own.push(pn.g); root.add(pn.mesh); tag(pn.mesh, { limb: s + "Leg", rows: PNT.map((r) => r[0]) }); }
+        const f = part(s + "Foot"), flames = o.f === 4; slot(["shoe", sx, o.f, o.w, o.f === 3 ? o.s : ""].join(), f, (put) => shoeShape(o, sx, shoe, skin, put));
+        const fl = flames ? [new T.Group()] : []; if (fl.length) { fl[0].matrixAutoUpdate = false; fl[0].userData.fire = { on: s + "Foot", sx }; f.add(fl[0]); mesh(flameShape(2.4, 9), mat("glow"), fl[0], false); }
+        let pocket = null; if (o.b === 4) { pocket = part(s + "Thigh"); mesh(merge([ell([sx * 5.8, -7, 0.4], [1.2, 3.1, 3.2], dark(pants, 0.82), { nu: 16, nv: 12, e: 0.5 }), ell([sx * 6, -4.7, 0.4], [1.35, 0.95, 3.5], dark(pants, 0.66), { nu: 14, nv: 8, e: 0.5 })]), mat("cloth"), pocket); }
         return { s, sx, a, pn, f, fl, pocket };
     });
     const SK = [[-0.62, 12.4], [-1.02, 14.6], [-1.06, 15.4], [-1.03, 15.9], [-0.94, 15.6], [-0.7, 14.4], [-0.4, 12.4], [-0.1, 10.6], [0.18, 9.4]];
-    const skirt = o.b === 3 ? new Bendy(T, mat("cloth"), 96, SK.length, (u, j) => dark(pants, (j < 2 ? 0.35 : 1) * (0.62 + 0.38 * Math.pow(0.5 + 0.5 * Math.cos(TAU * u * 16), 0.6)))) : null; if (skirt) { own.push(skirt.g); root.add(skirt.mesh); }
+    const skirt = o.b === 3 ? new Bendy(T, mat("cloth"), 96, SK.length, (u, j) => dark(pants, (j < 2 ? 0.35 : 1) * (0.62 + 0.38 * Math.pow(0.5 + 0.5 * Math.cos(TAU * u * 16), 0.6)))) : null; if (skirt) { own.push(skirt.g); root.add(skirt.mesh); tag(skirt.mesh, { limb: "skirt", rows: SK.map((r) => r[0]) }); }
 
     /* the back */
     let bk = null; slot(["back", o.x, o.x === 1 ? o.u : ""].join(), chest, (put) => backItem(T, o, { mesh, mat, own, root, chestPut: put, chest, shapes: true }));
@@ -617,7 +619,7 @@ function backItem(T, o, { mesh, mat, own, root, chestPut, chest, shapes }) {
     }
     if (o.x === 2) {   // cape: a sheet that hangs from the shoulders and follows the body
         const NU = 20, NV = 14, red = rgb("#D93A44"), inn = rgb("#7E1530"), W = NU + 1, n = W * (NV + 1);
-        const build = (col, s) => { const g = new T.BufferGeometry(), p = new T.BufferAttribute(new Float32Array(n * 3), 3), nr = new T.BufferAttribute(new Float32Array(n * 3), 3), c = new Float32Array(n * 3), ix = []; for (let j = 0; j <= NV; j++) for (let i = 0; i < W; i++) { const k = j * W + i, f = 0.5 + 0.5 * Math.cos((i / NU) * TAU * 4), q = dark(col, 0.72 + 0.28 * f * 1); const e = j === NV || i === 0 || i === NU ? rgb("#F2B33D") : q; c[k * 3] = e[0]; c[k * 3 + 1] = e[1]; c[k * 3 + 2] = e[2]; if (j < NV && i < NU) { const a = k, b = k + 1, d = k + W, x = d + 1; if (s > 0) ix.push(a, b, d, b, x, d); else ix.push(a, d, b, b, d, x); } } g.setAttribute("position", p); g.setAttribute("normal", nr); g.setAttribute("color", new T.BufferAttribute(c, 3)); g.setAttribute("uv", new T.BufferAttribute(new Float32Array(n * 2), 2)); g.setIndex(ix); own.push(g); const m = new T.Mesh(g, mat("cloth")); m.frustumCulled = false; m.castShadow = s > 0; m.receiveShadow = true; root.add(m); return { p, nr, s }; };
+        const build = (col, s) => { const g = new T.BufferGeometry(), p = new T.BufferAttribute(new Float32Array(n * 3), 3), nr = new T.BufferAttribute(new Float32Array(n * 3), 3), c = new Float32Array(n * 3), ix = []; for (let j = 0; j <= NV; j++) for (let i = 0; i < W; i++) { const k = j * W + i, f = 0.5 + 0.5 * Math.cos((i / NU) * TAU * 4), q = dark(col, 0.72 + 0.28 * f * 1); const e = j === NV || i === 0 || i === NU ? rgb("#F2B33D") : q; c[k * 3] = e[0]; c[k * 3 + 1] = e[1]; c[k * 3 + 2] = e[2]; if (j < NV && i < NU) { const a = k, b = k + 1, d = k + W, x = d + 1; if (s > 0) ix.push(a, b, d, b, x, d); else ix.push(a, d, b, b, d, x); } } g.setAttribute("position", p); g.setAttribute("normal", nr); g.setAttribute("color", new T.BufferAttribute(c, 3)); g.setAttribute("uv", new T.BufferAttribute(new Float32Array(n * 2), 2)); g.setIndex(ix); own.push(g); const m = new T.Mesh(g, mat("cloth")); m.frustumCulled = false; m.castShadow = s > 0; m.receiveShadow = true; m.userData.limb = "cape"; m.userData.rows = Array.from({ length: NV + 1 }, (_, j) => j / NV); root.add(m); return { p, nr, s }; };
         for (const sx of [1, -1]) { chestPut("metal", ell([sx * 6.4, 0.9, 5.2], [1.75, 1.75, 1.1], rgb("#F3B62B"), { nu: 16, nv: 10, F: turned(WORLD, [-20, sx * 24, 0]) })); chestPut("cloth", tube([[sx * 6.6, 1.2, 5], [sx * 8.2, 2.2, 1], [sx * 7.8, 2, -4], [sx * 6, 1.6, -7]], [1.3, 0.8], red, { nu: 8, nv: 14, hint: [0, 1, 0] })); }
         chestPut("metal", tube([[-6, 0.5, 5.8], [0, -1.6, 8.1], [6, 0.5, 5.8]], 0.38, rgb("#F3B62B"), { nu: 6, nv: 16 }));
         if (shapes) return null;
@@ -646,7 +648,7 @@ function backItem(T, o, { mesh, mat, own, root, chestPut, chest, shapes }) {
             chestPut("gloss", lathe(add(c, [0, 13, 0]), [[4.15, 0], [3.8, 2.2], [2.3, 4.6], [0.8, 5.9], [0, 6.1]], red, { nu: 26, soft: 3 }));
             chestPut("metal", lathe(add(c, [0, -3.6, 0]), [[3.9, 0], [3.7, 0.1], [2.2, 3.7], [1.6, 3.8], [3.2, 0.2], [3.9, 0]].reverse(), dk, { nu: 24 }));
             chestPut("gloss", plate(add(c, [sx * 4.6, 2.4, 0]), WORLD, roundPts(sx > 0 ? [[-0.8, -3], [4, -5], [3.6, -1], [-0.8, 4]] : [[0.8, 4], [-3.6, -1], [-4, -5], [0.8, -3]], 0.2), 1, red));
-            if (!shapes) { const g = new T.Group(); g.matrixAutoUpdate = false; chest.add(g); mesh(flameShape(2.9, 11), mat("glow"), g, false); fl.push([g, add(c, [0, -2.6, 0]), sx]); }
+            if (!shapes) { const g = new T.Group(); g.matrixAutoUpdate = false; g.userData.fire = { on: "chest", sx, o: add(c, [0, -2.6, 0]) }; chest.add(g); mesh(flameShape(2.9, 11), mat("glow"), g, false); fl.push([g, add(c, [0, -2.6, 0]), sx]); }
             chestPut("cloth", tube([[sx * 5.6, -3, -8.2], [sx * 6.2, 2, -5], [sx * 6.3, 3, -0.4], [sx * 6.3, 0.6, 4.8], [sx * 6.5, -5, 8], [sx * 7, -11, 7.9], [sx * 8.8, -15, 3.6], [sx * 7.6, -15.6, -6]], [1.3, 0.62], dk, { nu: 8, nv: 36, hint: (t) => { const a = mixN(-1.3, 2.9, t); return t > 0.8 ? [sx, 0, 0.3] : [sx * 0.15, Math.cos(a), Math.sin(a) + 0.2]; } }));
         }
         chestPut("metal", ell([0, -9, -10.6], [4, 4.6, 2], dk, { nu: 18, nv: 14, e: 0.5, ey: 0.5 }));
@@ -656,7 +658,7 @@ function backItem(T, o, { mesh, mat, own, root, chestPut, chest, shapes }) {
         if (shapes) return null;
         const pearl = rgb("#EEF4FF"), blue = rgb("#8FB4E8"), gold = rgb("#F2B33D"), ws = [];
         for (const sx of [1, -1]) {
-            const g = new T.Group(); g.matrixAutoUpdate = false; chest.add(g); const sh = [], bone = G.curve([[0, 0, 0], [sx * 7, 6.4, -1.2], [sx * 15, 9.4, -2.4], [sx * 22.5, 8, -3]]);
+            const g = new T.Group(); g.matrixAutoUpdate = false; g.userData.wing = sx; chest.add(g); const sh = [], bone = G.curve([[0, 0, 0], [sx * 7, 6.4, -1.2], [sx * 15, 9.4, -2.4], [sx * 22.5, 8, -3]]);
             const feathers = (n, l0, l1, w, z, c0, c1, a0, a1) => { for (let i = 0; i < n; i++) { const t = (i + 0.6) / n, p = bone(t), l = mixN(l0, l1, Math.sin(t * 2.2)), a = mixN(a0, a1, t) * D2R, d = [sx * Math.sin(a), -Math.cos(a), 0], q = add(p, [0, 0, z + i * 0.05]); sh.push(tube([q, add(add(q, mul(d, l * 0.55)), [sx * 0.6, 0, -0.5]), add(q, mul(d, l))], (v) => { const k = Math.sin(Math.PI * Math.min(0.94, 0.16 + v * 0.8)); return [w * k, 0.5 * k + 0.1]; }, (u, v) => tint(c0, c1, smooth((v - 0.35) * 1.5)), { nu: 7, nv: 6, hint: [0, 0, -1] })); } };
             feathers(9, 12, 18.5, 2.3, 0.3, pearl, blue, -8, 62); feathers(8, 8, 12, 2.1, -0.6, light(pearl, 0.3), pearl, -4, 56); feathers(7, 4.5, 6.6, 1.9, -1.4, [1, 1, 1], light(pearl, 0.4), 0, 48);
             sh.push(tube((t) => add(bone(t), [0, 0.3, -1]), (t) => 1.7 - 0.7 * t, [1, 1, 1], { nu: 12, nv: 20 }));
