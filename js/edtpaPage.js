@@ -1,0 +1,235 @@
+/* ==========================================
+   Anchor Board — edTPA evidence (edtpa.html, Dec 21, 2026). Rules: js/edtpaCore.js.
+   Three parts: the lessons, one class test, three focus students. Each prints on its own.
+   Reads (never writes): rosters/all, the approved weeks and their plans, asg/index, the picked test and its corrections
+   (asg/a_<id>), and those students' answers, work and notes (asg/{code}/p, /w, /f).
+   Writes only edtpa/main: which lessons, papers, test, question types and students he picked.
+   No student name is printed: students print as A, B and C, and names in his notes print as [name].
+   ?demo: a made-up class in this tab only, nothing is saved.
+========================================== */
+import * as P from "./edtpaCore.js?v=1";
+import * as C from "./assignCore.js?v=51";
+import * as Sync from "./asgSync.js?v=36";
+import * as W from "./padWork.js?v=4";
+import { drawPaper } from "./padPaper.js?v=1";
+import { drawInk } from "./inkSmooth.js?v=1";
+import { STANDARDS } from "../data/standards.js?v=68";
+import { rich, DAYS } from "./weekSheets.js?v=69";
+import { papersFor } from "./weekPapers.js?v=9";
+import { printPapers } from "./weekPack.js?v=13";
+import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=59";
+import { isSchoolDay } from "./schoolCal.js?v=59";
+
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
+const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const when = (ms) => (ms ? new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+const kids = (n) => n + (n === 1 ? " student" : " students");
+const math = (tag, cls, text) => { const e = el(tag, cls); e.append(rich(text)); return e; };
+const remember = (v) => { try { if (v === undefined) return localStorage.getItem("anchorboard-edtpa-step"); localStorage.setItem("anchorboard-edtpa-step", v); } catch { /* storage off */ } return null; };
+const STEPS = [["les", "1. Lessons"], ["test", "2. Class test"], ["kids", "3. Focus students"]];
+
+export async function mountEdtpa() {
+    const demo = new URLSearchParams(location.search).has("demo");
+    if (!demo) await import("./caleraOnly.js?v=1");
+    const store = await import(demo ? "./localStore.js?v=57" : "./boardStore.js?v=63");
+    const { WEEKS: PUB, PERIODS: PER } = demo ? await import("./edtpaDemo.js?v=1") : await import("../data/weeks.js?v=64");
+    const CLS = Object.fromEntries(PER), status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
+    const user = await store.ready(); if (!user) { location.replace("login.html"); return; }
+    const rooms = demo ? await (await import("./edtpaDemo.js?v=1")).seed(store) : store.rooms;
+    $("who").textContent = demo ? "Sample class, nothing is saved" : "For teachers";
+
+    const D = { doc: null, rosters: {}, weeks: demo ? PUB : savedWeeks(PUB, user.uid), plans: {}, index: null, defs: new Map(), raw: new Map(), kid: new Map() };
+    let step = STEPS.some(([k]) => k === remember()) ? remember() : "les", older = false; const inks = new Set();   // inks: work pictures he checked for names, this visit only
+    // a redraw from loading data waits while a dropdown is open (it would close it)
+    let drawT = 0, openSel = false; const soon = () => { clearTimeout(drawT); drawT = setTimeout(() => (openSel ? soon() : draw()), openSel ? 300 : 40); };
+    document.addEventListener("pointerdown", (e) => { openSel = e.target.tagName === "SELECT"; }, true);
+    ["change", "focusout", "keydown"].forEach((t) => document.addEventListener(t, () => { openSel = false; }, true));
+
+    // ---------- saving ----------
+    let dirty = false, saveT = 0;
+    async function flush() { clearTimeout(saveT); if (!dirty) return; dirty = false;
+        try { await store.save("edtpa/main", Object.assign(JSON.parse(JSON.stringify(D.doc)), { at: Date.now() })); if (!dirty) status(demo ? "Sample data" : "Saved", "ok"); }
+        catch { dirty = true; status("Not saved. Check your wifi; it will try again.", "bad"); saveT = setTimeout(flush, 8000); } }
+    const touch = () => { dirty = true; if (!demo) status("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 900); draw(); };
+    addEventListener("pagehide", flush); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+
+    // ---------- loading ----------
+    store.watch("edtpa/main", (s) => { if (s.pending || dirty || (s.fromCache && !s.exists)) return; D.doc = P.cleanDoc(s.exists ? s.data : null); status(demo ? "Sample data" : "Live", "ok"); soon(); }, () => status("Could not load your picks", "bad"));
+    store.watch("rosters/all", (s) => { if (s.pending) return; D.rosters = (s.exists && s.data && s.data.periods) || {}; soon(); }, () => {});
+    store.watch("asg/index", (s) => { if (s.pending) return; D.index = ((s.exists && s.data && s.data.list) || []).filter((x) => x && x.id); soon(); }, () => { D.index = D.index || []; status("Could not load your tests", "bad"); soon(); });
+    const plansAsked = new Set(), askPlans = () => D.weeks.forEach((w) => { if (!w._private && !demo) return; if (plansAsked.has(w.id)) return; plansAsked.add(w.id); store.watch("plans/" + w.id, (s) => { if (s.pending) return; D.plans[w.id] = s.exists ? s.data : null; soon(); }, () => {}); });
+    if (!demo) watchPrivateWeeks(store, PUB, (list) => { D.weeks = list; askPlans(); soon(); }); askPlans();
+    const getDef = (id) => { if (!id) return null; if (!D.defs.has(id)) { D.defs.set(id, null); store.watch("asg/a_" + id, (s) => { if (s.pending || (s.fromCache && !s.exists)) return; const d = s.exists && s.data && s.data.skills ? s.data : false; D.defs.set(id, d); if (d && d.code) entries(d); soon(); }, () => { D.defs.set(id, false); soon(); }); } return D.defs.get(id); };
+    function entries(d) { if (D.raw.has(d.id)) return; D.raw.set(d.id, null); rooms.watchAll("asg/" + d.code + "/p", (l) => { D.raw.set(d.id, l); soon(); }, () => { D.raw.set(d.id, D.raw.get(d.id) || false); soon(); }); }
+    const rowsOf = (d) => { const raw = D.raw.get(d.id); if (!raw) return null; return Sync.scoreDef(d, C.renumber(raw, Sync.namesFor(D.rosters, d)), D.rosters); };
+    /** A student's own work and notes on one assignment, read once per visit (again when they add a device). */
+    function own(d, r) {
+        const id = d.id + "|" + r.key + "|" + r.ids.join(); if (D.kid.has(id)) return D.kid.get(id);
+        D.kid.set(id, null); const get = (x) => Promise.all(r.ids.filter((dev) => !String(dev).startsWith("ext-")).map((dev) => rooms.get("asg/" + d.code + "/" + x + "/" + dev)));
+        Promise.all([get("w"), get("f")]).then(([w, f]) => D.kid.set(id, { w: P.newest(w, "w"), m: P.newest(f, "m"), sb: P.newest(f, "sb") }), () => D.kid.set(id, false)).then(soon);
+        return null;
+    }
+
+    // ---------- what is picked ----------
+    const per = () => (CLS[D.doc.per] ? D.doc.per : (PER.find(([, c]) => c === "8th") || PER[0])[0]);
+    const lessons = () => P.lessonsOf(D.weeks, D.plans, CLS[per()], isSchoolDay);
+    const stdText = (code) => { const s = ((STANDARDS[CLS[per()]] || {}).standards || []).find((x) => x.code === code); return s ? s.text : ""; };
+    /** The picked test, scored. { none } nothing picked, { wait }, { err } or { d, rows, A }. */
+    function test() {
+        const list = P.testsFor(D.index, per()), id = list.some((m) => m.id === D.doc.asg) ? D.doc.asg : ""; if (!id) return { none: 1, list };
+        const d = getDef(id); if (d === null) return { wait: 1, list, id }; if (!d) return { err: 1, list, id };
+        const raw = D.raw.get(id); if (raw === null || raw === undefined) return { wait: 1, list, id }; if (raw === false) return { err: 1, list, id };
+        const rows = rowsOf(d); return { list, id, d, rows, A: P.analyze(d, rows, per(), D.doc.tags[id]) };
+    }
+    const say = (e, t, cls) => e.append(el("p", cls || "tpNote", t));
+    const card = (h, note) => { const c = el("section", "tpCard"); c.append(el("h2", null, h)); if (note) say(c, note); return c; };
+    function printRow(label, papers, title, off) {
+        const r = el("div", "tpRow"), b = btn("btn go", label, async () => { b.disabled = true; try { await printPapers(null, papers(), title); } finally { b.disabled = false; } });
+        b.disabled = !!off; b.dataset.k = "print"; r.append(b, el("span", "tpNote", off || "Pick Save as PDF in the print window.")); return r;
+    }
+
+    // ---------- 1. lessons ----------
+    /** Student papers for the picked lessons: day papers on by default, the week's shared papers and modified ones off. Never a key or a sub plan. */
+    function materials(L) {
+        const cid = CLS[per()], out = [], seen = new Set();
+        L.forEach((x) => { if (seen.has(x.week.id)) return; seen.add(x.week.id); const at = new Set(L.filter((y) => y.week.id === x.week.id).map((y) => y.i));
+            papersFor(x.week, cid).forEach((p) => { if (p.key || p.id.startsWith("sub") || p.id === "sudoku") return; const m = /^(\d) /.exec(p.pre), i = m ? +m[1] - 1 : -1; if (i >= 0 && !at.has(i)) return;
+                const id = x.week.id + "|" + p.id, set = D.doc.mats[id]; out.push({ id, p, i, week: x.week, on: set != null ? !!set : i >= 0 && !p.alt }); }); });
+        return out;
+    }
+    function drawLessons(out) {
+        const all = lessons(), run = P.checkRun(D.doc.seg, all), c = card("Pick your lessons", "3 to 5 lessons in a row that build toward one big idea.");
+        c.append(el("p", run.gap ? "tpWarn" : "tpNote", run.say));
+        const weeks = [...new Set(all.map((x) => x.week.id))].reverse(), keep = weeks.filter((w, j) => older || j < 3 || D.doc.seg.some((s) => s.startsWith(w + "|")));
+        if (!weeks.length) say(c, "No approved weeks for this class yet.");
+        keep.forEach((id) => { const l = all.filter((x) => x.week.id === id), w = el("div", "tpWk"), g = el("div", "tpDays"); w.append(el("b", null, l[0].label + (l[0].week.dates ? ", " + l[0].week.dates : "")), g);
+            l.forEach((x) => { const on = D.doc.seg.includes(x.id), b = btn("tpDay", null, () => { if (!on && D.doc.seg.length >= P.MAX_LESSONS) { status("5 lessons is the most edTPA takes.", "bad"); return; } D.doc.seg = on ? D.doc.seg.filter((y) => y !== x.id) : D.doc.seg.concat(x.id); touch(); });
+                b.dataset.k = x.id; b.setAttribute("aria-pressed", String(on)); b.append(el("b", null, DAYS[x.i].slice(0, 3) + " " + day(x.iso)), el("span", null, x.short)); g.append(b); }); c.append(w); });
+        if (weeks.length > keep.length) { const r = el("div", "tpRow"); r.append(btn("btn ghost", "Show older weeks", () => { older = true; draw(); })); c.append(r); }
+        out.append(c);
+        const L = all.filter((x) => D.doc.seg.includes(x.id)); if (!L.length) return;
+        const p = card("Your lesson packet", "What your plan says for each day, then the student papers you check. Keys never print here."), mats = materials(L);
+        L.forEach((x) => { const s = el("div", "tpLes"); s.append(el("b", null, DAYS[x.i] + ", " + day(x.iso) + ": " + x.short)); if (x.lt) s.append(math("p", null, x.lt));
+            s.append(el("p", "stds", x.stds.length ? (x.own ? "" : "Week's standards: ") + x.stds.join(", ") : "No standard picked in this plan."));
+            const m = mats.filter((y) => y.week.id === x.week.id && y.i === x.i); m.forEach((y) => s.append(check(y))); if (!m.length) say(s, "No student papers saved for this day."); p.append(s); });
+        const wk = mats.filter((y) => y.i < 0); if (wk.length) { const s = el("div", "tpLes"); s.append(el("b", null, "Papers for the whole week")); wk.forEach((y) => s.append(check(y, new Set(wk.map((z) => z.week.id)).size > 1))); p.append(s); }
+        say(p, "edTPA takes up to 5 extra pages of materials per lesson. Your lesson plans also need your teaching strategies and supports, which aren't saved here.");
+        p.append(printRow("Print the lesson packet", () => L.flatMap((x) => [{ id: "les", file: x.short, build: () => lessonSheet(x) }].concat(mats.filter((y) => y.on && y.week.id === x.week.id && y.i === x.i).map(paper))).concat(wk.filter((y) => y.on).map(paper)), "edTPA Lessons", run.ok ? "" : run.say)); out.append(p);
+    }
+    const paper = (y) => ({ id: y.p.id, file: y.p.file, build: () => y.p.build(y.week) });
+    function check(y, showWeek) { const l = el("label", "tpChk"), i = el("input"); i.type = "checkbox"; i.checked = y.on; i.dataset.k = "m" + y.id; i.onchange = () => { D.doc.mats[y.id] = i.checked ? 1 : 0; touch(); }; l.append(i, y.p.label + (showWeek ? ", " + y.week.label : "")); return l; }
+    const sheet = (title, sub) => { const s = el("section", "sheet"); s.append(el("h1", "sh-title", title)); if (sub) s.append(el("p", "sh-sub", sub)); return s; };
+    const list = (s, h, items) => { if (!items.length) return; s.append(el("h2", null, h)); const u = el("ul"); items.forEach((t) => u.append(math("li", null, t))); s.append(u); };
+    function lessonSheet(x) {
+        const s = sheet(x.short || "Lesson", DAYS[x.i] + ", " + day(x.iso));
+        if (x.lt) { s.append(el("h2", null, "Learning target"), math("p", null, x.lt)); }
+        list(s, x.own ? "Standards" : "Standards for the week", x.stds.map((c) => c + (stdText(c) ? ": " + stdText(c) : ""))); list(s, "Agenda", x.agenda); list(s, "Materials", x.supplies); return s;
+    }
+
+    // ---------- 2. the class test ----------
+    const pct = (v) => C.pct(v);
+    function testPick(c, T) {
+        const l = el("label", "field"), s = el("select"); s.dataset.k = "asg"; l.append(el("span", null, "Test or quiz"), s);
+        [["", T.list.length ? "Pick one" : "No online tests for this period yet"]].concat(T.list.map((m) => [m.id, m.title + ", " + when(m.opened || m.at)])).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); });
+        s.value = T.id || ""; s.onchange = () => { D.doc.asg = s.value; touch(); }; c.append(l);
+        if (T.wait) say(c, "Loading the results…"); if (T.err) say(c, "Couldn't load this test's results. Check your wifi and reload.", "tpWarn");
+    }
+    const wrongText = (q) => (q.versions > 1 ? "Students had different numbers on this one." : "");
+    function drawTest(out) {
+        const T = test(), c = card("Pick one whole-class test", D.index ? "A test or quiz the whole class took on AnchorBoard. Results are first tries, before corrections." : "Loading your tests…"); testPick(c, T); out.append(c); if (!T.A) return;
+        const A = T.A; if (!A.n) { say(c, "Nobody in " + per() + " period has finished this one yet."); return; }
+        if (A.open) say(c, kids(A.open) + " started but didn't turn it in, so they aren't counted.", "tpWarn");
+        const nums = el("div", "tpNums"), num = (t, v, s) => { const n = el("div", "tpNum"); n.append(el("p", null, t), el("strong", null, v), el("p", null, s)); nums.append(n); };
+        num("First try average", pct(A.avg), kids(A.n)); if (A.after) num("After corrections", pct(A.after.avg), "Same " + kids(A.n) + ", " + A.after.up + " raised their grade");
+        num("80% and up", String(A.band.top), "of " + kids(A.n)); num("50 to 79%", String(A.band.mid), "of " + kids(A.n)); num("Under 50%", String(A.band.low), "of " + kids(A.n));
+        c.append(el("h3", null, "Whole class"), nums);
+        const k = card("Results by type of thinking", "You decide what each question measures. edTPA wants one assessment that covers all three."), kn = el("div", "tpNums");
+        A.kinds.forEach((x) => { const n = el("div", "tpNum"); n.append(el("p", null, x.label), el("strong", null, pct(x.pct)), el("p", null, x.qs ? x.qs + (x.qs === 1 ? " question, " : " questions, ") + kids(A.n) : "No question marked yet")); kn.append(n); });
+        k.append(kn); if (A.untagged) say(k, A.untagged + (A.untagged === 1 ? " question isn't" : " questions aren't") + " marked yet.");
+        A.qs.forEach((q) => { const b = el("div", "tpQ"), h = el("div", "tpQh"), t = el("div", "tabs"); t.setAttribute("role", "group"); t.setAttribute("aria-label", "Question " + (q.k + 1) + " measures");
+            P.KINDS.forEach((x) => { const y = btn(null, x.label, () => { const o = Object.assign({}, D.doc.tags[T.id]); if (o[q.k] === x.v) delete o[q.k]; else o[q.k] = x.v; D.doc.tags[T.id] = o; touch(); }); y.dataset.k = "t" + q.k + x.v; y.setAttribute("aria-pressed", String(q.kind === x.v)); t.append(y); });
+            h.append(el("b", null, "Q" + (q.k + 1) + (q.std ? " · " + q.std : "") + (q.bonus ? " · bonus" : "") + " · " + q.right + " of " + q.n + " right"), t); b.append(h); if (q.item) b.append(math("p", "tpQt", q.item.q));
+            const bar = el("div", "tpBar"), i = el("i"); i.style.width = Math.round((q.pct || 0) * 100) + "%"; bar.append(i); b.append(bar); missed(b, q, 3); k.append(b); });
+        k.append(printRow("Print the test and results", () => [{ id: "t", file: "Test", build: () => blankSheet(T.d, A) }, { id: "r", file: "Results", build: () => resultSheet(T.d, A) }], "edTPA Assessment")); out.append(k);
+    }
+    /** Wrong answers for one question, most common first. */
+    function missed(b, q, max) {
+        const u = el("ul"), add = (n, t) => { const li = el("li", null, n + " "); li.append(t); u.append(li); };
+        q.wrong.slice(0, max).forEach((w) => add(w.n + (w.n === 1 ? " student answered" : " students answered"), rich(w.y)));
+        const rest = q.wrong.slice(max).reduce((s, w) => s + w.n, 0); if (rest) add(rest, "gave other wrong answers"); if (q.blank) add(q.blank, "left it blank"); if (q.unseen) add(q.unseen, "missed it on paper or in another app, so the answer isn't saved"); if (q.part) add(q.part, "got part credit");
+        if (u.children.length) b.append(u); if (wrongText(q)) say(b, wrongText(q));
+    }
+    const LET = "ABCDEFGH", choices = (s, it) => (it.ch || []).forEach((x, i) => s.append(math("p", null, LET[i] + ") " + x)));
+    function blankSheet(d, A) {
+        const s = sheet(d.title, "Blank assessment, " + C.testTotal(d.skills) + " points" + (C.bonusTotal(d.skills) ? " plus " + C.bonusTotal(d.skills) + " bonus" : ""));
+        A.qs.forEach((q) => { if (!q.item) return; const b = el("div", "tpPq"), p = el("p"); p.append(el("b", null, (q.k + 1) + ". "), rich(q.item.q), " (" + q.w + (q.w === 1 ? " point" : " points") + (q.bonus ? ", bonus" : "") + ")"); b.append(p); choices(b, q.item); if (wrongText(q)) b.append(el("p", "sh-sub", wrongText(q) + " This is one version.")); s.append(b); }); return s;
+    }
+    function table(s, head, rows) { const t = el("table", "tpT"), tr = (l, tag) => { const r = el("tr"); l.forEach((x) => { const c = el(tag); c.append(x instanceof Node ? x : String(x)); r.append(c); }); t.append(r); }; tr(head, "th"); rows.forEach((r) => tr(r, "td")); s.append(t); }
+    function resultSheet(d, A) {
+        const s = sheet("Class results: " + d.title, kids(A.n) + ". First tries, before corrections.");
+        table(s, ["First try average", "80% and up", "50 to 79%", "Under 50%"].concat(A.after ? ["After corrections"] : []), [[pct(A.avg), A.band.top, A.band.mid, A.band.low].concat(A.after ? [pct(A.after.avg) + " (" + A.after.up + " raised their grade)"] : [])]);
+        const K = A.kinds.filter((x) => x.qs); if (K.length) { s.append(el("h2", null, "By type of thinking")); table(s, ["Type", "Questions", "Average right"], K.map((x) => [x.label, A.qs.filter((q) => q.kind === x.v && !q.bonus).map((q) => q.k + 1).join(", "), pct(x.pct)])); }
+        s.append(el("h2", null, "By question")); table(s, ["#", "Standard", "Type", "Right", "Points", "What students who missed it did"], A.qs.map((q) => { const w = el("div"); missed(w, q, 4); return [q.k + 1, q.std || "–", (P.KINDS.find((x) => x.v === q.kind) || { label: "–" }).label, q.right + " of " + q.n + " (" + pct(q.pct) + ")", q.w + (q.bonus ? " bonus" : ""), w]; })); return s;
+    }
+
+    // ---------- 3. focus students ----------
+    function drawKids(out) {
+        const T = test(), c = card("Pick three students", "You choose who shows the patterns you saw. At least one needs an identified learning need; keep that detail out of AnchorBoard."); out.append(c);
+        if (!T.A) { testPick(c, T); return; }
+        const rows = T.rows.filter((r) => r.per === per() && C.finished(T.d, r)).sort((a, b) => a.nm.localeCompare(b.nm)), fk = T.id + "|" + per(), pick = D.doc.focus[fk] || ["", "", ""], w = el("div", "tpWho");
+        P.LETTERS.forEach((L, i) => { const l = el("label", "field"), s = el("select"); s.dataset.k = "f" + i; l.append(el("span", null, "Student " + L), s);
+            [["", "Pick a student"]].concat(rows.filter((r) => { const k = C.markKey(r); return k === pick[i] || !pick.includes(k); }).map((r) => [C.markKey(r), r.nm + ", " + pct(r.grade)])).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); });
+            s.value = pick[i]; s.onchange = () => { const n = pick.slice(); n[i] = s.value; D.doc.focus[fk] = n; touch(); }; w.append(l); });
+        c.append(w); say(c, T.d.title + ", first try scores. Names show here only. They print as Student A, B and C."); c.lastChild.style.marginTop = "12px";
+        const fixDef = T.d.fixId ? getDef(T.d.fixId) : false, fixRows = fixDef ? rowsOf(fixDef) : null, picked = P.LETTERS.map((L, i) => ({ L, row: rows.find((r) => C.markKey(r) === pick[i]) })).filter((x) => x.row), ready = [];
+        const names = (D.rosters[per()] || []).concat(rows.map((r) => r.nm)); let bad = false;
+        picked.forEach(({ L, row }) => {
+            const k = card("Student " + L + ": " + pct(row.grade) + " first try"), mine = own(T.d, row), fr = fixRows && fixRows.find((r) => C.markKey(r) === C.markKey(row) && r.started), fo = fr ? own(fixDef, fr) : null; out.append(k);
+            const fixWait = T.d.fixId && (fixDef === null || (fixDef && D.raw.get(fixDef.id) == null) || (fr && fo === null));
+            if (mine === null || fixWait) { say(k, "Loading their work…"); return; }
+            if (mine === false || fo === false || (fixDef && D.raw.get(fixDef.id) === false) || (T.d.fixId && fixDef === false)) { bad = true; say(k, "Couldn't load all of their work. Check your wifi and reload.", "tpWarn"); return; }
+            const S = P.studentWork(Object.assign({ def: T.d, row }, mine), fr ? Object.assign({ row: fr }, fo) : null), nf = S.reduce((n, q) => n + q.fb.length, 0);
+            say(k, nf ? nf + (nf === 1 ? " note" : " notes") + " you sent this student." : "You haven't sent this student a note on this test. edTPA needs the actual feedback you gave. Notes on paper aren't saved here.", nf ? "tpNote" : "tpWarn");
+            S.forEach((q) => k.append(question(q, names, L + "|" + fk + "|" + C.markKey(row), true))); ready.push({ L, row, S });
+        });
+        if (picked.length) out.append((() => { const p = card("Print their work", "Each student starts on a new page. A work picture prints only after you check it for a name."); p.append(printRow("Print the students' work", () => ready.map((x) => ({ id: x.L, file: "Student " + x.L, build: () => kidSheet(T.d, x, names, fk) })), "edTPA Focus Students", bad || ready.length < picked.length ? "Waiting for their work to load." : picked.length < 3 ? "Pick " + (3 - picked.length) + " more." : "")); return p; })());
+    }
+    /** One question of one student, on screen or on paper. Pictures need his check before they print. */
+    function question(q, names, tag, screen) {
+        const b = el("div", screen ? "tpQ" : "tpPq"), h = el("p", "tpQt"); h.append(el("b", null, "Q" + (q.k + 1) + (q.std ? " (" + q.std + ")" : "") + ": "), q.item ? rich(q.item.q) : ""); b.append(h);
+        const a = el("p"); a.append(el("b", null, q.ok ? "Right. " : q.y || q.unseen ? "Not right. " : "Left blank. ")); if (q.y) a.append("Their answer: ", rich(q.y), ". "); if (q.unseen) a.append("Their answer isn't saved. "); if (!q.ok && q.item) a.append("Correct answer: ", rich(String(q.item.a)), "."); b.append(a);
+        [["w", "Their work on the test", q.work], ["x", "Their work on the corrections", q.fixWork]].forEach(([id, label, e]) => { const src = e && ink(e); if (!src) return; const key = tag + "|" + q.k + id; if (!screen && !inks.has(key)) return;
+            b.append(el("p", null, label)); const im = el("img", "tpInk"); im.src = src; im.alt = label + ", question " + (q.k + 1); b.append(im);
+            if (screen) { const l = el("label", "tpChk"), i = el("input"); i.type = "checkbox"; i.checked = inks.has(key); i.dataset.k = "i" + key; i.onchange = () => { if (i.checked) inks.add(key); else inks.delete(key); }; l.append(i, "No name on it. Print this picture."); b.append(l); } });
+        q.fb.forEach((f) => { const t = P.scrub(f.t, names), n = el("div", screen ? "tpFb" : "tpPfb"); n.append(el("b", null, "My feedback: "), t); if (screen) n.append(el("small", null, f.where + (f.at ? ", " + when(f.at) : ""))); else n.append(" (" + f.where.toLowerCase() + (f.at ? ", " + when(f.at) : "") + ")"); b.append(n); });
+        if (q.why) b.append(el("p", null, "Student wrote after seeing it: " + q.why.c + ". Next time I will " + P.scrub(q.why.t, names).replace(/^next time i will\s*/i, "")));
+        if (q.fixed != null) b.append(el("p", null, q.fixed ? "Fixed it on corrections." : "Hasn't fixed it on corrections yet.")); return b;
+    }
+    function kidSheet(d, x, names, fk) { const s = sheet("Student " + x.L, d.title + ". " + pct(x.row.grade) + " on the first try."); x.S.forEach((q) => s.append(question(q, names, x.L + "|" + fk + "|" + C.markKey(x.row), false))); return s; }
+    const inkOf = new WeakMap();
+    /** The final pad as a picture, cropped to the ink (as on the Assignments page). "" when nothing was drawn. */
+    function ink(entry) {
+        if (inkOf.has(entry)) return inkOf.get(entry); const ops = W.decode(entry.o), ss = W.strokesAt(ops), pts = ss.filter((s) => !s.e).flatMap((s) => s.p); let url = "";
+        if (pts.length) {
+            const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), lo = (l) => l.reduce((a, b) => Math.min(a, b), Infinity), hi = (l) => l.reduce((a, b) => Math.max(a, b), 0), x0 = Math.max(0, lo(xs) - 24), y0 = Math.max(0, lo(ys) - 24), w = Math.max(200, hi(xs) + 24 - x0), h = Math.min(2400, Math.max(100, hi(ys) + 24 - y0));
+            const c = el("canvas"), g = c.getContext("2d"); c.width = w; c.height = h; g.lineCap = g.lineJoin = "round"; g.translate(-x0, -y0);
+            ss.forEach((s) => { g.globalCompositeOperation = s.e ? "destination-out" : "source-over"; g.globalAlpha = s.h ? 0.35 : 1; drawInk(g, { pts: s.p, w: s.w, kind: s.e ? "eraser" : s.h ? "hi" : "pen", color: s.c }); });
+            const o = el("canvas"), p = o.getContext("2d"); o.width = w; o.height = h; p.fillStyle = "#fff"; p.fillRect(0, 0, w, h); const pk = W.paperAt(ops); if (pk !== "grid") { p.save(); p.translate(-x0, -y0); drawPaper(p, pk, 2000, 2400, true); p.restore(); } p.drawImage(c, 0, 0); url = o.toDataURL("image/png");
+        }
+        inkOf.set(entry, url); return url;
+    }
+
+    // ---------- the page ----------
+    function draw() {
+        clearTimeout(drawT); if (!D.doc) return; const a = document.activeElement, had = a && a.dataset ? a.dataset.k : "", y = scrollY;
+        const pl = el("label", "field"), ps = el("select"); ps.dataset.k = "per"; pl.append(el("span", null, "Class"), ps); PER.forEach(([p, c]) => { const o = el("option", null, p + " period, " + ((STANDARDS[c] || {}).label || c)); o.value = p; ps.append(o); }); ps.value = per();
+        ps.onchange = () => { if (CLS[ps.value] !== CLS[per()]) { D.doc.seg = []; D.doc.mats = {}; } D.doc.per = ps.value; touch(); }; $("perPick").replaceChildren(pl);
+        const run = P.checkRun(D.doc.seg, lessons()), tm = P.testsFor(D.index, per()).find((m) => m.id === D.doc.asg), nf = ((tm && D.doc.focus[tm.id + "|" + per()]) || []).filter(Boolean).length, sub = { les: run.n ? run.n + (run.n === 1 ? " lesson picked" : " lessons picked") : "Pick 3 to 5", test: tm ? tm.title : "Pick one", kids: nf + " of 3 picked" };
+        $("steps").replaceChildren(...STEPS.map(([k, t]) => { const b = btn(null, null, () => { step = k; remember(k); draw(); scrollTo(0, 0); }); b.dataset.k = "s" + k; b.setAttribute("aria-pressed", String(k === step)); b.append(el("b", null, t), el("small", null, sub[k])); return b; }));
+        const out = el("div"); ({ les: drawLessons, test: drawTest, kids: drawKids })[step](out); $("out").replaceChildren(...out.childNodes);
+        if (had) { const n = [...document.querySelectorAll(".tp [data-k]")].find((x) => x.dataset.k === had); if (n) n.focus({ preventScroll: true }); } scrollTo(0, y);
+    }
+    draw();
+}
