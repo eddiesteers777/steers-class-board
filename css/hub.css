@@ -713,6 +713,7 @@ body.hb-card-night :is(.hp-card,.hp-empty){background:#0E1D45;border:1px solid r
 @keyframes drhint{to{opacity:0}}
 @media (max-width:760px){
   .dr{right:0;bottom:62vh;bottom:62dvh}
+  .dr::before,.dr-fig .b3,.dr-fig .st-aura{left:58%}   /* clear of the name and title */
   .dr-fig .b3{width:100%}
   .dr-fig .st-aura{width:26vh;height:26vh}
   .dr-tag{left:16px;top:14px;max-width:38%}
