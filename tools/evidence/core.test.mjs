@@ -1,4 +1,4 @@
-// My Evidence rules: node tools/evidence/core.test.mjs (no browser, no network). Made-up names and scores only.
+// STEM Evidence, score rules: node tools/evidence/core.test.mjs (no browser, no network). Made-up names and scores only.
 import * as E from "../../js/evidenceCore.js";
 import assert from "node:assert/strict";
 const roster = ["Ava R.", "Ben S.", "Cora D.", "Dev P.", "Eli T."];
@@ -27,6 +27,5 @@ assert.ok(!E.hasParens(s), s); assert.ok(/first try, before corrections/.test(s)
 assert.ok(/after corrections/.test(E.sentences({ per: "2nd", B, metaB: test, fixedB: 2, useFix: true }).join(" ")));
 assert.deepEqual(E.namesIn("I worked with Ava's group. Will you devote time?", { a: roster.concat(["Will H."]) }), ["Ava", "Will"]);
 assert.equal(E.toBrackets("a (b)"), "a [b]");
-const ind = E.INDICATORS[1], d = E.cleanDoc({ f: { desc: "x", bad: "no" }, rate: "Best" }, ind);
-assert.equal(d.f.bad, undefined); assert.equal(d.rate, ""); assert.equal(d.s.on, 1); assert.equal(E.filled(d, ind.form), 1);
+assert.match(E.oneLine({ map: F.map, meta: test, fixed: 2, unsure: 0 }), /3 students, first try, before corrections: 61\.7% average/);
 console.log("evidence core: ok");

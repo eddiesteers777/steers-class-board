@@ -1,5 +1,5 @@
 /* ==========================================
-   Anchor Board — My Evidence rules (evidence.html, Dec 21, 2026). Pure: no page, no network.
+   Anchor Board — STEM Evidence, score rules (evidence.html, Dec 21, 2026). Pure: no page, no network.
    Eddie: "create something on anchor board to make it easier for me to submit this for my STEM cert".
 
    Turns two saved Class Data sets into counts for a certificate write-up. Student names are used only to match one
@@ -8,44 +8,6 @@
    saves). They are kept apart here, so a write-up never calls a corrected grade a test result by accident.
 ========================================== */
 import { matchRoster, shortName, stdIn } from "./progress.js?v=6";
-
-/* The boxes. Portal boxes are the ones Eddie listed for the submission page; the form boxes follow the two
-   Collecting Evidence forms as he described them. The reflection questions' exact words are not in the site: he pastes
-   them from the form (never guessed here). p: a portal box (square brackets or commas, no parentheses). */
-const PORTAL = [
-    { id: "ctx", label: "Context", p: 1 },
-    { id: "ex1", label: "1st example", p: 1, hint: "Start by tying your rating to the rubric wording." },
-    { id: "ex2", label: "Additional examples", p: 1 },
-    { id: "sug", label: "Suggestions", p: 1 },
-    { id: "sug2", label: "Additional suggestions", p: 1 }
-];
-const REFLECT = [{ id: "r1", label: "Reflection question 1", ask: 1 }, { id: "r2", label: "Reflection question 2", ask: 1 }];
-export const INDICATORS = [
-    { id: "21", title: "Checking for Understanding", where: "Domain 2, Action 8", portal: PORTAL, form: [
-        { id: "before", label: "Before: assessment formats" },
-        { id: "during", label: "During: assessment formats" },
-        { id: "after", label: "After: assessment formats" }, ...REFLECT] },
-    { id: "22", title: "Utilizing Formative Assessment Data", where: "Domain 2, Action 8", portal: PORTAL, form: [
-        { id: "desc", label: "The formative assessment" },
-        { id: "yesF", label: "Mastery demonstrated: feedback" },
-        { id: "yesI", label: "Mastery demonstrated: resulting instruction" },
-        { id: "noF", label: "Mastery not demonstrated: feedback" },
-        { id: "noI", label: "Mastery not demonstrated: resulting instruction" }, ...REFLECT] }
-];
-export const LEVELS = ["Role Model", "Proficient", "Gaining Skill", "Novice"];
-export const fieldsOf = (ind) => ind.portal.concat(ind.form);
-
-const str = (x, n = 6000) => String(x == null ? "" : x).slice(0, n);
-/** A saved document (evidence/n{id}) made safe: known boxes only. */
-export function cleanDoc(raw, ind) {
-    const d = raw && typeof raw === "object" ? raw : {}, f = {}, q = {}, lv = {};
-    fieldsOf(ind).forEach((x) => { f[x.id] = str((d.f || {})[x.id]); if (x.ask) q[x.id] = str((d.q || {})[x.id], 600); });
-    LEVELS.forEach((l, i) => { lv[i] = str((d.lv || {})[i], 2000); });
-    const s = d.s || {};
-    return { v: 1, id: ind.id, f, q, lv, rate: LEVELS.includes(d.rate) ? d.rate : "", who: str(d.who, 120),
-        s: { per: str(s.per, 20), a: str(s.a, 80), b: str(s.b, 80), fix: s.fix ? 1 : 0, on: s.on === 0 ? 0 : 1 } };
-}
-export const filled = (doc, list) => list.filter((x) => doc.f[x.id].trim()).length;
 
 /* ---------- text checks ---------- */
 export const hasParens = (t) => /[()]/.test(t || "");
@@ -106,6 +68,11 @@ export function compare(A, B) {
 const day = (iso) => { const t = new Date(String(iso).slice(0, 10) + "T12:00:00"); return isNaN(t) ? "" : t.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 const st = (n) => n + (n === 1 ? " student" : " students");
 const line = (name, x) => name + ": " + pct1(x.avg) + " average, " + x.hi + " at 80% or higher, " + x.mid + " from 60% to 79%, " + x.lo + " below 60%.";
+/** One saved set in one sentence, with the number of students behind the average. x: { map, meta, fixed, unsure } (first tries) */
+export function oneLine(x) {
+    const b = bands([...x.map.values()]);
+    return line(toBrackets(x.meta.title) + ", " + st(b.n) + (x.unsure ? ", may include corrections" : x.fixed ? ", first try, before corrections" : ""), b);
+}
 /** Plain sentences for the write-up. No parentheses, no names. p: { per, A, B, metaA, metaB, codesA, codesB, fixedB, fixedA, useFix } */
 export function sentences(p) {
     const name = (m) => toBrackets(m.title) + ", " + day(m.date), out = [];

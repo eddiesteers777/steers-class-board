@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Evidence | Anchor Board</title>
+    <title>STEM Evidence | Anchor Board</title>
     <meta name="robots" content="noindex">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -12,7 +12,8 @@
     <link rel="stylesheet" href="css/board.css?v=57">
     <link rel="stylesheet" href="css/console.css?v=72">
     <link rel="stylesheet" href="css/theme-rings.css?v=2">
-    <link rel="stylesheet" href="css/evidence.css?v=1">
+    <link rel="stylesheet" href="css/seats.css?v=6">
+    <link rel="stylesheet" href="css/evidence.css?v=2">
     <link rel="stylesheet" href="css/skin.css?v=4">
     <link rel="stylesheet" href="css/topbar.css?v=4">
     <meta name="theme-color" content="#081B45">
@@ -25,14 +26,13 @@
     </header>
     <script src="js/topbar.js?v=7"></script>
     <main class="ev">
-        <h1>My Evidence</h1>
-        <p class="sub">Write up one certificate indicator at a time. Your scores come in as counts, never names. Copy each box into the portal and attach the evidence PDF. Nothing is sent from here.</p>
-        <div class="evTabs" id="inds" role="group" aria-label="Indicator"></div>
+        <h1>STEM Evidence</h1>
+        <p class="sub">Tap what happens while you teach, then add the rest after class. Everything is counts, labeled by where it came from.</p>
+        <div class="evTabs" id="tabs" role="group" aria-label="STEM Evidence"></div>
         <div id="out"><div class="evSkel" aria-hidden="true"><i></i><i></i><i></i></div></div>
     </main>
-    <section id="sheet" aria-hidden="true"></section>
     <script type="module">
-        import { mountEvidence } from "./js/evidencePage.js?v=1";
+        import { mountEvidence } from "./js/evidencePage.js?v=2";
         mountEvidence();
     </script>
 </body>
