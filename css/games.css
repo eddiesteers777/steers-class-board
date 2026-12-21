@@ -948,6 +948,7 @@ div.gpset{cursor:default}
 .vrstepin{position:absolute;left:0;right:0;top:var(--f);bottom:3%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.12}
 .vrpod3 .vrstep.s1 .vrstepin b{color:var(--amber,#F2B33D)}
 .vrpod3 .vrstep.s1 .vrstepin span{font-size:1.9em}
+.vrpod3 .vrstep.s3 .vrstepin{font-size:.88em}
 .vrpod3 .vravatar{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin:0;font-size:2em}
 .vrpod3 .vravatar.bdpod{width:8em;height:8em;margin:0 0 -.75em;font-size:1em;display:block}
 .vrpod3 .vrstep.s1 .vravatar.bdpod{width:9.4em;height:9.4em;margin-bottom:-.85em}
