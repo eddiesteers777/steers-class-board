@@ -34,6 +34,7 @@ export const COLLECTIONS = [
     ["gb", "Gradebook"],
     ["progress", "Student Progress"],
     ["seats", "Seating charts"],
+    ["edtpa", "edTPA picks (lessons, test, focus students)"],   // 2026-12-21
     ["walk", "Walkthrough edits"],
     ["screens", "Live status of your screens"],
     ["clock", "Clock checks (timers)"],
