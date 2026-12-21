@@ -1330,7 +1330,8 @@ function flush(sends) {
     sends.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + H.code + "/s/" + id, data: view(id, order) }); });
     // Dec 18: the class waiting room shows only names on rooms/{code}/roster, and only this screen writes it (js/buddyLobby.js).
     if (H.be === "rt") Object.keys(H.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; named.push(p); list.push({ path: "rooms/" + H.code + "/roster/" + id, data: p.nm }); } });
-    RM().many(list).catch((e) => { named.forEach((p) => { p.rn = ""; });   // Dec 21: not saved, so the next send tries those names again note = "Could not reach the students' devices (" + ((e && e.code) || "connection") + ")."; panelSig = ""; });
+    RM().many(list).catch((e) => { named.forEach((p) => { p.rn = ""; });   // Dec 21: not saved, so the next send tries those names again
+        note = "Could not reach the students' devices (" + ((e && e.code) || "connection") + ")."; panelSig = ""; });
     changed(false);
 }
 const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"); return s; };

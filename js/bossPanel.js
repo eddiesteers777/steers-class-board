@@ -207,7 +207,7 @@ function draw() {
     // the boss itself: redrawn only when a new boss comes
     const look = who.lk + (who.boss.tie || "");
     if (P.lv !== b.lv || P.down !== !!b.down || P.look !== look || !P.svg || !P.svg.isConnected) {
-        P.lv = b.lv; P.down = !!b.down; P.look = look; const w = q(".bp-who"); w.innerHTML = BD.svg(who.lk, { size: 260, boss: who.boss }); P.svg = w.querySelector("svg");
+        P.lv = b.lv; P.down = !!b.down; P.look = look; const w = q(".bp-who"); w.innerHTML = BD.svg(who.lk, { size: 260, boss: who.boss }); w.classList.toggle("bp-tall", !!(who.boss.horns || who.boss.crown)); P.svg = w.querySelector("svg");
         P.root.style.setProperty("--aura", who.boss.aura || "#8E6BE8");
         q(".bp-math").hidden = !who.boss.math;
         if (b.down) BD.animate(P.svg, { move: "ko", loop: true, gap: 0 }); else BD.animate(P.svg);
@@ -417,6 +417,8 @@ const CSS = `
 .bp-angry .bp-ring{animation-duration:1.6s}
 .bp-last .bp-ring{animation-duration:1s;border-color:#FF6B5E}
 .bp-down .bp-ring{display:none}
+/* Dec 21: a boss with horns fits; its horns were cut off by the top of the frame */
+.bp-who.bp-tall svg{transform:scale(1)}
 .bp-flash .bp-who svg{animation:bpFlash .32s ease-out}
 .bp-shake{animation:bpShake .32s linear}
 .bp-shake.bp-hard{animation:bpShake .45s linear}
