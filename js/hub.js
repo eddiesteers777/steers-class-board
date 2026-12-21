@@ -135,7 +135,11 @@ function draw() {
     const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
+    const inGame = document.body.classList.contains("ar-ingame"), was = S.gameUp; S.gameUp = inGame;
+    if (inGame && !was) S.lobbyY = window.scrollY;
     main.replaceChildren(card);   // Dec 21: swapped in once it is built; building it can draw the page again (an Arcade save), which used to show it twice
+    // Dec 21: a game opens at its top (it used to open as far down as the lobby was scrolled, with Back out of sight), and the lobby comes back where it was
+    if (inGame !== !!was) window.scrollTo(0, inGame ? 0 : S.step === "home" && S.view === "arcade" ? S.lobbyY || 0 : 0);
 }
 const titleLine = () => [S.per ? S.per + " period" : "", className(S.cls, S.lb)].filter(Boolean).join(" · ");
 /** The class as students know it. lb: the teacher's own name for it (Dec 21; a new teacher's classes have ids like "c1", which showed as "c1 Math"). */

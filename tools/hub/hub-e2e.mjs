@@ -125,6 +125,7 @@ await page.waitForSelector(".hb-tabs");
 
 // Make it yours: the Board Builder's looks, backgrounds, effects and stickers on her own page, saved with her code
 await page.locator(".hb-mine").click();
+await page.locator(".hs-tab", { hasText: "Quick looks" }).click();   // it opens on Character since Dec 16
 await page.waitForSelector(".hs-panel .hs-tile");
 await page.waitForTimeout(300);
 await shot("9a-studio-looks");
@@ -176,7 +177,7 @@ assert.equal(await page.evaluate(() => document.body.dataset.bg), "ph-sky-peaks"
 assert.equal(await page.locator(".hs-layer .hs-stk").count(), 3);
 assert.ok(await page.evaluate(() => document.body.classList.contains("hb-card-glass")));
 // Cancel puts it back
-await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tile");
+await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tab");
 await page.locator(".hs-tab", { hasText: "Background" }).click();
 await page.locator(".hs-tile", { hasText: "Graph paper" }).click();
 assert.equal(await page.evaluate(() => document.body.dataset.bg), "grid");
@@ -239,7 +240,7 @@ await page.locator(".hb-view", { hasText: "My stats" }).click();
 await page.waitForTimeout(300);
 await shot("8-phone-stats-empty");
 await page.locator(".hb-view", { hasText: "My work" }).click();
-await page.locator(".hb-mine").click(); await page.waitForSelector(".hs-panel .hs-tile");
+await page.locator(".hb-mine").click(); await page.locator(".hs-tab", { hasText: "Quick looks" }).click(); await page.waitForSelector(".hs-panel .hs-tile");
 await page.locator(".hs-tile", { hasText: "Under the sea" }).click();
 await page.waitForTimeout(400);
 await shot("10-phone-studio");

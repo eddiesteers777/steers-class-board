@@ -114,22 +114,18 @@ let nm = "";
     assert.equal(await qNum(page), 2);
     ok("a wrong answer says so and counts the try (3 tries); after the third the answer shows, no move is earned, and Enter brings the next question");
 
-    // right on the 1st try: a move, +XP, and the perk (pick 1 of 2 pieces)
+    // right on the 1st try: XP, and the next piece starts falling at once (Dec 19: no pick of 2 pieces)
     x = await factRight(page, "drop", "mul");
-    assert.match(await page.textContent(".ar-msg.good"), /Right on the first try! You earned a move and a perk\./);
+    assert.match(await page.textContent(".ar-msg.good"), /Right on the first try! Here comes your piece\./);
     assert.match(await page.textContent(".bd-xp"), /^\+\d+ XP$/);
-    assert.equal(await page.locator(".bd-offbtn").count(), 2, "pick your piece from 2");
-    assert.match(await page.textContent(".bd-turn"), /Pick your piece/);
-    await shot(page, "5-drop-offer");
-    const offer = await page.evaluate(() => [...document.querySelectorAll(".bd-offbtn .bd-mini")].map((m) => m.querySelector("i[class]").className));
-    await page.keyboard.press("2");
+    assert.equal(await page.locator(".bd-offbtn").count(), 0, "no pick");
+    await shot(page, "5-drop-piece");
     assert.equal(await cells(page, ".cur"), 4, "the piece is on the board");
-    assert.equal(await page.locator(".bd-dgrid i.cur." + offer[1]).count(), 4, "key 2 took the second piece");
     assert.equal(await page.locator(".bd-board.locked").count(), 0);
     const before = await page.evaluate(() => [...document.querySelectorAll(".bd-dgrid i")].findIndex((i) => i.classList.contains("cur")));
     await page.keyboard.press("ArrowLeft");
     const after = await page.evaluate(() => [...document.querySelectorAll(".bd-dgrid i")].findIndex((i) => i.classList.contains("cur")));
-    assert.equal(after, before - 1, "← slides it left one square");
+    assert.equal((after % 10) - (before % 10), -1, "← slides it left one square (it may have dropped a row)");
     assert.ok(await cells(page, ".gh") > 0, "the outline shows where it lands");
     await page.keyboard.press("ArrowUp");   // turn
     assert.equal(await qNum(page), 2, "sliding and turning are free: still the same question");
@@ -144,7 +140,7 @@ let nm = "";
     x = await answerNow(page, "drop", "mul");
     await typeNum(page, x.a + 1); await page.keyboard.press("Enter");
     await typeNum(page, x.a); await page.keyboard.press("Enter");
-    assert.match(await page.textContent(".ar-msg.good"), /^Right! You earned a move\./);
+    assert.match(await page.textContent(".ar-msg.good"), /^Right! Here comes your piece\./);
     assert.equal(await page.locator(".bd-xp").count(), 0, "no XP after a miss");
     assert.equal(await page.locator(".bd-offbtn").count(), 0, "no pick: the next piece comes straight in");
     assert.equal(await cells(page, ".cur"), 4);
@@ -220,7 +216,7 @@ let nm = "";
     assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
     await shot(page, "2b-picker-bests");
     // every practice the picker offers is one the server takes
-    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=6")).GROUPS.flatMap((g) => g[1]));
+    const keys = await page.evaluate(async () => (await import("/js/hubBlitz.js?v=8")).GROUPS.flatMap((g) => g[1]));
     assert.equal(keys.length, 15); for (const k of keys.concat(["golf", "bridge"])) assert.ok(K.okPractice(k), k + " is taken by the server");
     assert.equal(K.okPractice("pinball"), false);
     ok("one save takes Slope Golf and board rounds together, each at its own rate (" + want + " XP); the mode cards show the saved bests; every practice on the picker is one the server takes");
@@ -370,8 +366,7 @@ let nm = "";
     if (x.a < 0) await page.click(".ar-key[aria-label='Make it negative or positive']");
     assert.equal(await page.textContent(".bd-ans"), String(x.a).replace("-", "−"));
     await page.click(".bd-check");
-    assert.equal(await page.locator(".bd-offbtn").count(), 2);
-    await page.click(".bd-offbtn >> nth=0");
+    assert.equal(await cells(page, ".cur"), 4);   // Dec 19: the piece falls at once, no pick
     await sleep(500);
     const vis = await page.locator(".bd-dgrid").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
     assert.ok(vis, "the board is in view");

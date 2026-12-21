@@ -87,15 +87,15 @@ export function makeRooms(ctx) {
     /* ---------- actions ---------- */
     async function open() {
         const r = await call("rOpen", { cap: D.cap, set: D.set });
-        if (r) { D.code = r.code; D.step = "room"; D.mine = "host"; D.closed = false; schedule(); }
+        if (r) { D.code = r.code; D.step = "room"; D.mine = "host"; D.closed = false; ctx.redraw(); schedule(); }   // Dec 21: the code shows at once (it waited for the next check, 2.5 seconds)
     }
     async function join() {
         const code = D.typed.replace(/\D/g, "");
         if (code.length !== 4) { D.msg = "Type the 4-digit code."; ctx.redraw(); return; }
         const r = await call("rJoin", { code });
-        if (r) { D.code = code; D.step = "room"; D.mine = "guest"; D.closed = false; follow(); schedule(); }
+        if (r) { D.code = code; D.step = "room"; D.mine = "guest"; D.closed = false; follow(); ctx.redraw(); schedule(); }
     }
-    async function start() { const r = await call("rStart", {}); if (r) { follow(); schedule(); } }
+    async function start() { const r = await call("rStart", {}); if (r) { follow(); ctx.redraw(); schedule(); } }
     async function leave(quiet) {
         clearTimeout(D.timer); D.timer = 0;
         const code = D.code; D.step = ""; D.code = ""; D.r = null; D.armed = false; D.closed = false; D.typed = ""; if (!quiet) D.msg = "";

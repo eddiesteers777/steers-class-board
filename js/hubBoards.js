@@ -179,11 +179,11 @@ export function makeBoards(ctx) {
             xp: k ? k.xp : 0, flag: false, cursor: 27, over: null, q: null, deck: null };
         B.q = waiting() ? { k: "wait", st: "move", i: B.n } : newQ();
         if (k && k.qt && k.qt.i === B.q.i && B.q.k !== "wait") B.q.tries = Math.min(A.TRIES - 1, +k.qt.tries || 0);   // a reload does not reset the tries
-        persist(); Cel.play("tap"); render();
+        persist(); Cel.play("tap"); render(); window.scrollTo(0, 0);
     }
     /** Classic: the game as it plays now (Slope Golf, Balance Bridge or a Fact Blitz run). */
     function classic() { const p = P.p; B = null; ctx.classic(p); }
-    function toPicker() { closeRun(); persist(); clearTimeout(overT); B = { step: "pick" }; render(); }
+    function toPicker() { closeRun(); persist(); clearTimeout(overT); B = { step: "pick" }; render(); window.scrollTo(0, 0); }
 
     /* ---------- questions (the real Arcade and Fact Blitz rules) ---------- */
     function newQ() {

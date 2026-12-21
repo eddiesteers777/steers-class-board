@@ -161,7 +161,7 @@ ok("the all-classes leaderboard switch turns off and on, stays after a reload, a
 const hsw = page.locator(".cdHrs > .cdSw");
 await page.waitForFunction(() => !document.querySelector(".cdHrs > .cdSw").disabled);
 assert.equal(await hsw.getAttribute("aria-checked"), "false");
-assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").textContent(), /^Off/);
+assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").first().textContent(), /^Off/);
 assert.equal(await page.locator(".cdHrsSave").isHidden(), true);
 await page.locator(".cdHrsT input").nth(0).fill("07:45"); await page.locator(".cdHrsT input").nth(1).fill("07:00");
 assert.match(await page.locator(".cdHrsMsg").textContent(), /before the closing time/);
@@ -169,7 +169,7 @@ assert.equal(await page.locator(".cdHrsSave").isDisabled(), true);
 await page.locator(".cdHrsT input").nth(1).fill("15:15");
 await hsw.click();
 await page.waitForFunction(() => document.querySelector(".cdHrs > .cdSw").getAttribute("aria-checked") === "true" && !document.querySelector(".cdHrs > .cdSw").disabled);
-assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").textContent(), /On for every period, 7:45 AM to 3:15 PM/);
+assert.match(await page.locator(".cdHrs > .cdArcT .cdArcSt").first().textContent(), /On for every period, 7:45 AM to 3:15 PM/);
 const hr = store.docs.get("hubTeach/" + UID).hrs;
 assert.deepEqual([hr.on, hr.s, hr.e, typeof hr.tz], [true, "07:45", "15:15", "string"]);
 assert.ok(store.docs.get("hubTeach/" + UID).links["2nd"]);

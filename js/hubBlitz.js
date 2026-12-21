@@ -79,7 +79,7 @@ export function makeBlitz(ctx) {
     function start(set, dy, goAt) {
         const seed = (Date.now() % 2147483646) || 7, tg = goAt > 0;
         B = { step: "run", tok: seed, set, dy: !!dy, tg, duel: null, goAt: tg ? goAt : 0, deck: F.deck(set, 12, seed, 200), i: 0, lg: [], typed: "", streak: 0, top: 0, right: 0, t0: 0, shown: 0, flash: null, count: tg ? Math.max(1, Math.ceil((goAt - performance.now()) / 1000)) : 3 };
-        Cel.play("tap"); ctx.redraw(); if (tg) countTo(); else countdown();
+        Cel.play("tap"); ctx.redraw(); window.scrollTo(0, 0); if (tg) countTo(); else countdown();
     }
     // Start together: count down to the shared start second
     function countTo() {

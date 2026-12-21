@@ -156,7 +156,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 .ar-fact span{font-size:.8rem;color:var(--light);font-weight:700}
 .ar-overnote{color:var(--light);font-size:.92rem}
 .ar-overbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;max-width:460px}
-.ar-over .pbtn.ghost,.cel .pbtn.ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(185,211,238,.4)}
+.ar-over .pbtn.ghost,.ar-tgcard .pbtn.ghost,.cel .pbtn.ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(185,211,238,.4)}
 .cel-conf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 
 /* level-up card */
