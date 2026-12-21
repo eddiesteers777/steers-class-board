@@ -4,8 +4,8 @@
    and a fox, and the balloon, trophy, halo and royal crown. Each is made from formulas (js/shape3d.js).
    Our own designs: no known characters. Generic for any teacher.
 ========================================== */
-import * as G from "./shape3d.js?v=1";
-import { geo, setFrame, roundPts, starPts } from "./kid3d.js?v=1";
+import * as G from "./shape3d.js?v=2";
+import { geo, setFrame, roundPts, starPts } from "./kid3d.js?v=2";
 const { D2R, TAU, smooth, mixN, clamp, add, mul, unit, at, WORLD, turned, frameOf, rgb, dark, light, tint, surf, ell, tube, lathe, ring, plate, place, merge } = G;
 
 const INK = rgb("#161C30"), WHITE = [1, 1, 1], PINK = rgb("#FF8FB0"), GOLD = rgb("#F3B62B");

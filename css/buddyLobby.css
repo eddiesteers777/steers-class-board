@@ -55,3 +55,18 @@
 @media (max-width:560px){.bl-wrap{padding:10px;border-radius:16px}.bl-stage{height:290px}.bl-p{width:56px}.bl-char{width:44px;height:44px}.bl-char::after{width:30px;height:7px}.bl-name{font-size:.62rem;max-width:64px;padding:1px 6px}.bl-bub{font-size:.7rem}.bl-btn{padding:7px 11px;font-size:.84rem}}
 @media (prefers-reduced-motion:reduce){.bl-stars,.bl-glow,.bl-grid,.bl-spot{animation:none}.bl-p.walking .bl-char > svg{animation:none}.bl-tap{display:none}}
 .arpage > .pcard.haslobby{max-width:900px;width:100%}
+/* Dec 21: the room in real 3D (js/lobby3d.js). The scene draws the floor, sky and characters; names and lines stay page text on top, sharp at any size. */
+.bl-3d{position:absolute;inset:0;width:100%;height:100%;display:block;animation:bl-in .5s ease-out both}
+@keyframes bl-in{from{opacity:0}}
+.is3d .bl-stage{height:clamp(320px,54vh,640px);touch-action:pan-y}
+.is3d .bl-wall,.is3d .bl-floor,.is3d .bl-tap,.is3d .bl-char{display:none}
+.is3d .bl-p,.is3d .bl-tags .bl-name{left:0;top:0;width:auto;will-change:transform}
+.is3d .bl-name{max-width:130px}
+.is3d .bl-tags .bl-name.mine{z-index:999999!important}
+.is3d .bl-bub{margin:0;font-size:.95rem;position:relative}
+.is3d .bl-bub.on{padding:5px 13px}
+.is3d .bl-bub.on::after{content:"";position:absolute;left:50%;bottom:-5px;width:11px;height:11px;margin-left:-5.5px;transform:rotate(45deg);background:inherit;border-radius:2px}
+@media (max-width:560px){.is3d .bl-stage{height:clamp(320px,50vh,440px)}.is3d .bl-name{font-size:.68rem;max-width:84px}.is3d .bl-bub{font-size:.82rem}}
+@media (prefers-reduced-motion:reduce){.bl-3d{animation:none}}
+/* a big screen: a wider card, so the room has space */
+@media (min-width:1600px){.pcard.wroom,.arpage > .pcard.haslobby{max-width:1200px}}

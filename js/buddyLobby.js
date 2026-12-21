@@ -10,16 +10,23 @@
    The rules (database.rules.json, rooms/$code/l and roster) let only students on the list, and the room's teacher,
    read the room; each student writes only their own spot, and only while the game is in its waiting room.
 
+   Dec 21: the room is real 3D where the device can (js/lobby3d.js: a rooftop at night, the students' own 3D characters,
+   made light enough for a full class). It loads after this drawn room is up and takes its place; a slow Chromebook, one
+   with no 3D graphics, or one that loses them keeps (or goes back to) the drawing. Nothing about saves, names or rules
+   changed: both rooms run on the same spots, so classmates can be in either one together.
+
    This file draws and moves; the page hands it a `net` to talk to the database (js/play.js), so it can be tried
    without one (tools/arena pictures).
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
+import { can as can3d } from "./char3d.js?v=2";
 
 export const EMOTES = [["wave", "Wave"], ["dance", "Dance"], ["cheer", "Cheer"]];
 export const SAYS = ["Ready!", "Good luck!", "Here we go!"];
 const EMOTE_OK = new Set(EMOTES.map((x) => x[0])), SAY_OK = new Set(SAYS);
 const EMOTE_MS = 2400, SPEED = 30;                 // a quick line shows this long; walking speed in % of the room a second
 const X0 = 6, X1 = 94, Y0 = 36, Y1 = 92;           // where feet can stand (% of the room)
+const SLOW = "anchor-3d-room", REST_MS = 14 * 864e5;   // this device was too slow for the 3D room: keep the drawing for two weeks, then try again
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const r1 = (v) => Math.round(v * 10) / 10;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -73,7 +80,7 @@ export function mountBuddyLobby(opts = {}) {
     const me = { x: sx, y: sy, tx: sx, ty: sy, d: 1, e: "", s: "", ea: 0, lk: Buddy.validLook(opts.look) ? opts.look : Buddy.seedLook(opts.myName || "") };
     const roster = new Map();        // uid -> the name the teacher's Remote accepted
     const spots = new Map();         // uid -> { v (from the database), x, y (where this screen has them now), node, seenE }
-    const keys = new Set(); let stopped = false, raf = 0, last = 0, lastSig = "", stops = [];
+    const keys = new Set(); let stopped = false, raf = 0, last = 0, lastSig = "", stops = [], R3 = null;   // R3: the 3D room while it shows
 
     const mine = () => ({ x: r1(me.x), y: r1(me.y), tx: r1(me.tx), ty: r1(me.ty), d: me.d, e: me.e, s: me.s, ea: me.ea, lk: me.lk });
     function send(force) {
@@ -91,6 +98,7 @@ export function mountBuddyLobby(opts = {}) {
 
     stage.addEventListener("pointerdown", (ev) => {
         const r = stage.getBoundingClientRect(); if (!r.width) return;
+        if (R3) { const q = R3.pick(ev.clientX, ev.clientY); if (!q) return; walkTo(q.x, q.y); R3.tap(me.tx, me.ty); return; }
         walkTo(((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100);
         const dot = el("i", "bl-tap"); dot.style.left = ((ev.clientX - r.left) / r.width) * 100 + "%"; dot.style.top = ((ev.clientY - r.top) / r.height) * 100 + "%";
         stage.append(dot); setTimeout(() => dot.remove(), 600);
@@ -110,8 +118,8 @@ export function mountBuddyLobby(opts = {}) {
     function node(id) {
         const s = spots.get(id); if (s.node) return s.node;
         const n = el("div", "bl-p" + (id === meId ? " mine" : "")), bub = el("div", "bl-bub"), box = el("div", "bl-char");
-        box.innerHTML = Buddy.svg(s.v.lk || Buddy.seedLook(roster.get(id) || ""), { size: 64 }); box.setAttribute("aria-hidden", "true");
-        Buddy.animate(box, { live: true });
+        if (!R3) { box.innerHTML = Buddy.svg(s.v.lk || Buddy.seedLook(roster.get(id) || ""), { size: 64 }); Buddy.animate(box, { live: true }); }   // in 3D the character is in the scene; this holds only what they say
+        box.setAttribute("aria-hidden", "true");
         const tag = el("div", "bl-name"); tag.append(el("span", null, ""));
         if (id === meId) tag.classList.add("mine");
         n.append(bub, box); layer.append(n); tags.append(tag); s.node = n; s.tag = tag; return n;
@@ -128,11 +136,12 @@ export function mountBuddyLobby(opts = {}) {
         // Dec 21: timed from when it got here; the sender's clock may be off from this one, and their waves then never showed
         const fresh = Date.now() - (id === meId ? +v.ea || 0 : s.heard || 0) < EMOTE_MS, bub = n.querySelector(".bl-bub");
         bub.textContent = fresh ? v.s : ""; bub.classList.toggle("on", !!(fresh && v.s));
-        if (fresh && v.e && v.ea !== s.seenE) { s.seenE = v.ea; Buddy.emote(n.querySelector(".bl-char"), v.e); }
+        if (fresh && v.e && v.ea !== s.seenE) { s.seenE = v.ea; if (R3) R3.emote(id, v.e); else Buddy.emote(n.querySelector(".bl-char"), v.e); }
+        if (R3 && fresh && v.s && v.ea !== s.seenS) { s.seenS = v.ea; R3.say(id); }
         n.classList.toggle("left", v.d === -1);
     }
     function place(id) {
-        const s = spots.get(id); if (!s || !s.node) return;
+        const s = spots.get(id); if (!s || !s.node || R3) return;   // in 3D the scene says where names go (placed)
         s.node.style.left = s.tag.style.left = s.x + "%"; s.node.style.top = s.tag.style.top = s.y + "%"; s.node.style.zIndex = s.tag.style.zIndex = String(10 + Math.round(s.y));
         s.node.style.setProperty("--s", (0.78 + 0.34 * clamp((s.y - Y0) / (Y1 - Y0), 0, 1)).toFixed(3));   // farther back looks smaller
         s.node.classList.toggle("walking", Math.hypot((s.v.tx ?? s.x) - s.x, (s.v.ty ?? s.y) - s.y) > 0.3);
@@ -144,9 +153,9 @@ export function mountBuddyLobby(opts = {}) {
         let n = 0; spots.forEach((_, id) => { if (visible(id)) n++; });
         count.textContent = n === 1 ? "Just you so far" : n + " here";
     }
-    function frame(ts) {
-        raf = 0; if (stopped) return;
-        const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0; last = ts; let moving = false;
+    /** Move everyone one step along. True while anyone still has somewhere to go. */
+    function step(dt) {
+        let moving = false;
         spots.forEach((s, id) => {
             const v = id === meId ? me : s.v, dx = v.tx - s.x, dy = v.ty - s.y, dist = Math.hypot(dx, dy);
             if (dist > 0.05) {
@@ -156,9 +165,38 @@ export function mountBuddyLobby(opts = {}) {
             if (id === meId) { me.x = s.x; me.y = s.y; }
             if (visible(id)) place(id);
         });
-        if (moving) kick(); else last = 0;
+        return moving;
     }
-    function kick() { if (!raf && !stopped) raf = requestAnimationFrame(frame); }
+    function frame(ts) {
+        raf = 0; if (stopped || R3) return;
+        const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0; last = ts;
+        if (step(dt)) kick(); else last = 0;
+    }
+    function kick() { if (!raf && !stopped && !R3) raf = requestAnimationFrame(frame); }
+
+    /* ---------- the 3D room (js/lobby3d.js) ---------- */
+    /** The page's own colors, so the room follows them. */
+    const colors = () => { const c = getComputedStyle(document.documentElement), g = (k, d) => { const v = c.getPropertyValue(k).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : d; }; return { navy: g("--navy", "#081B45"), blue: g("--blue", "#10358A"), light: g("--light", "#B9D3EE"), amber: g("--amber", "#F2B33D") }; };
+    const mem = { get() { try { return +localStorage.getItem(SLOW) || 0; } catch (e) { return 0; } }, set(v) { try { localStorage.setItem(SLOW, v); } catch (e) { /* private window */ } } };
+    /** Take every character off (their names too); refresh() puts them back the way this room draws them now. */
+    const clear = () => { spots.forEach((s) => { if (s.node) { s.node.remove(); s.tag.remove(); s.node = null; } }); };
+    async function go3d() {
+        if (stopped || R3 || Date.now() - mem.get() < REST_MS || !can3d()) return;
+        let m; try { m = await import("./lobby3d.js?v=1"); } catch (e) { console.warn("3D room not loaded:", e); return; }   // offline or an old browser: the drawing stays
+        if (stopped || R3 || !stage.isConnected) return;
+        try {
+            const r = m.open3d(stage, { colors: colors(), meId, step,
+                people: () => { const a = []; spots.forEach((s, id) => { if (visible(id)) { const v = id === meId ? me : s.v; a.push({ id, x: s.x, y: s.y, tx: v.tx, ty: v.ty, lk: v.lk || Buddy.seedLook(roster.get(id) || "") }); } }); return a; },
+                placed(id, p) {
+                    const s = spots.get(id); if (!s || !s.node) return;
+                    s.tag.style.transform = "translate(-50%,0) translate(" + p.fx.toFixed(1) + "px," + (p.fy + 5).toFixed(1) + "px)"; s.node.style.transform = "translate(-50%,-100%) translate(" + p.hx.toFixed(1) + "px," + p.hy.toFixed(1) + "px)"; s.node.style.zIndex = s.tag.style.zIndex = String(clamp(200000 - p.z, 1, 900000) | 0);
+                },
+                gone(why) { if (why === "slow") mem.set(Date.now()); R3 = null; wrap.classList.remove("is3d"); clear(); refresh(); kick(); } });
+            R3 = r; if (raf) cancelAnimationFrame(raf); raf = 0; wrap.classList.add("is3d"); clear(); refresh();
+        } catch (e) { console.warn("3D room:", e); R3 = null; wrap.classList.remove("is3d"); clear(); refresh(); kick(); }
+    }
+    let boot = 0; const later = () => { if (!stopped) go3d(); };
+    boot = typeof requestIdleCallback === "function" ? requestIdleCallback(later, { timeout: 2500 }) : setTimeout(later, 600);
 
     spots.set(meId, { v: mine(), x: me.x, y: me.y, node: null, seenE: 0 });
     refresh(); kick();
@@ -176,9 +214,10 @@ export function mountBuddyLobby(opts = {}) {
     }
     return {
         el: wrap,
+        is3d: () => !!R3, room: () => R3,
         setLook(lk) { if (!Buddy.validLook(lk) || lk === me.lk) return; me.lk = lk; show(meId); send(false); },
         stop() {
-            if (stopped) return; stopped = true; if (raf) cancelAnimationFrame(raf);
+            if (stopped) return; stopped = true; if (raf) cancelAnimationFrame(raf); if (R3) R3.stop(); R3 = null;
             stops.forEach((f) => { try { if (f) f(); } catch (e) { /* gone */ } }); stops = [];
             if (net) Promise.resolve(net.drop()).catch(() => {});
             wrap.remove();
