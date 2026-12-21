@@ -1,0 +1,67 @@
+/* Anchor Board — My Evidence (evidence.html, Dec 21, 2026) */
+.ev{max-width:860px;margin:0 auto}
+.evTabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+.evTabs button{text-align:left;min-height:64px;padding:12px 16px;border-radius:16px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;cursor:pointer}
+.evTabs button b{display:block;font-size:1.05rem}
+.evTabs button small{display:block;font-size:.82rem;color:var(--c-mute);line-height:1.35}
+.evTabs button[aria-pressed="true"]{border-color:var(--s-acc,#1B4FBF);box-shadow:inset 0 0 0 1.5px var(--s-acc,#1B4FBF)}
+.evCard{background:var(--c-surface);border:1px solid var(--c-line);border-radius:18px;padding:22px 24px;margin:0 0 16px;box-shadow:0 8px 32px rgba(8,27,69,.08)}
+.evCard h2{margin:0 0 4px;font-size:1.25rem;line-height:1.3}
+.evCard .evNote{margin:0 0 14px;color:var(--c-mute);font-size:.92rem;line-height:1.5}
+.evPick{display:grid;grid-template-columns:minmax(110px,.6fr) 1fr 1fr;gap:12px;margin:0 0 12px}
+.evPick .field{min-width:0}
+.evPick select{width:100%;min-width:0;min-height:46px;font-size:16px;text-overflow:ellipsis}
+.evTry{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--k-warn-bg,#FFF8E6);color:var(--k-warn-ink,#5A4200);border:1px solid var(--k-warn-line,#F2D58A);font-size:.92rem;line-height:1.45}
+.evTry p{margin:0;flex:1 1 300px}
+.evTry .tabs button{min-height:44px}
+.evNums{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
+.evNum{border:1px solid var(--c-line);border-radius:14px;padding:14px 16px;background:var(--k-sub,#F6F9FD)}
+.evNum p{margin:0;font-size:.88rem;color:var(--c-mute);line-height:1.4}
+.evNum strong{display:block;font:700 2rem/1.15 "Bricolage Grotesque",sans-serif;color:var(--c-ink);margin:4px 0 8px}
+.evNum ul{list-style:none;margin:0;padding:0;font-size:.92rem;display:grid;gap:4px}
+.evNum li{display:flex;justify-content:space-between;gap:10px}
+.evNum li b{font-variant-numeric:tabular-nums}
+.evSay{margin:0 0 12px;padding:14px 16px;border-radius:14px;border:1px solid var(--c-line);line-height:1.55}
+.evRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.evRow .btn,.evBox .btn{min-height:44px}
+.evOn{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:.92rem;cursor:pointer}
+.evOn input{width:20px;height:20px}
+.evBox{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--c-line)}
+.evBox:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.evBox label,.evLab{display:block;font-weight:700;margin:0 0 4px}
+.evBox small{display:block;color:var(--c-mute);font-size:.86rem;margin:0 0 6px;line-height:1.45}
+.ev textarea,.ev input[type=text]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.5;color:var(--c-ink);background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:12px;padding:10px 12px}
+.ev textarea{min-height:104px;resize:vertical;field-sizing:content}
+.ev textarea.evAsk{min-height:48px;margin:0 0 8px;font-size:16px;background:var(--k-sub,#F6F9FD)}
+.ev textarea:focus-visible,.ev input[type=text]:focus-visible{outline:3px solid var(--s-acc,#1B4FBF);outline-offset:1px}
+.evFoot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0 0}
+.evFoot span{color:var(--c-mute);font-size:.86rem}
+.evWarn{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--k-warn-bg,#FFF8E6);color:var(--k-warn-ink,#5A4200);border:1px solid var(--k-warn-line,#F2D58A);font-size:.9rem;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.evWarn[hidden]{display:none}
+.evWarn .btn{min-height:44px}
+.evRates{display:grid;gap:10px}
+.evRate{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:start}
+.evRate button{min-height:48px;border-radius:12px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;font-weight:700;cursor:pointer;text-align:left;padding:10px 14px}
+.evRate button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.ev .evRate textarea{min-height:48px}
+.evSkel i{display:block;height:120px;border-radius:18px;background:var(--c-line);opacity:.5;margin:0 0 16px}
+#sheet{display:none}
+@media (max-width:640px){
+  .evCard{padding:16px}
+  .evPick,.evNums,.evRate{grid-template-columns:1fr}
+  .evTabs button{padding:10px 12px}
+}
+@media print{
+  @page{size:letter;margin:.75in}
+  html,body{background:#fff!important;color:#111!important}
+  body::before,body::after{display:none!important}
+  body>*:not(#sheet){display:none!important}
+  #sheet{display:block!important;font:11pt/1.45 Calibri,"Instrument Sans",Arial,sans-serif;color:#111}
+  #sheet h1{font:700 17pt/1.2 Calibri,Arial,sans-serif;color:#081B45;margin:0 0 2pt}
+  #sheet .m{margin:0 0 12pt;color:#444}
+  #sheet h2{font:700 12.5pt/1.3 Calibri,Arial,sans-serif;color:#081B45;margin:14pt 0 3pt;break-after:avoid}
+  #sheet p{margin:0 0 6pt;white-space:pre-wrap;orphans:3;widows:3}
+  #sheet .q{font-style:italic;color:#333;break-after:avoid}
+  #sheet table{border-collapse:collapse;width:100%;margin:4pt 0 8pt;break-inside:avoid}
+  #sheet th,#sheet td{border:1px solid #999;padding:4pt 6pt;text-align:left;font-size:10.5pt}
+}
