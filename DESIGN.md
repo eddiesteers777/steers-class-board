@@ -153,6 +153,9 @@ simpler, one less thing.
   edge to move. + Screen and Remove live in the ⋯ menu. The toolbar is a short class toolkit (Focus, Music, Timer, Name
   picker, Target, Traffic light by default); All tools opens the rest and Pin tools sets the toolkit (saved on the device).
   Focus dims the board except a circle the teacher drags (this screen only, not the projected board). `js/spotlight.js`.
+- **Vault Raid board pictures (Dec 21).** The Deep Dive sea, submarines, chest, vault and podium are finished 3D pictures in
+  `art/raid`, made by `tools/raidart` (see its README). The board only moves them with CSS. Change the art there and pack it
+  again; don't mix in drawn SVG pieces or live 3D during play.
 - **Never show the wrong thing while loading.** Show the shape of the screen (a skeleton) until
   the real state arrives. No spinners, and never a flash of another day or period.
 - **Never claim what the site cannot know.** No "current period" without bell times. If the

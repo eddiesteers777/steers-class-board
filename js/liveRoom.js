@@ -28,6 +28,7 @@ import * as CK from "./choiceKey.js?v=1";
 import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
+import * as C3 from "./char3d.js?v=2";   // Dec 21: the podium's characters in real 3D where the device can (the drawing where it can't)
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { drawItems } from "./mathTools.js?v=1";
@@ -1688,42 +1689,40 @@ function watchPad() {
 function padOf(id) { if (isRemote() && hosting) { const d = PL[id]; return d && d.img ? { img: d.img, iq: +d.iq || 0, it: +d.it || 0 } : null; } return id && H.show && H.show.id === id ? PAD : null; }
 const nameOn = (p, i) => (H.opts.board ? p.nm : "Player " + (i + 1));
 
+/* ---------- the board's pictures (Dec 21, Eddie: "make the images that shows on the board during a vault raid game better") ----------
+   3D pictures made ahead of time in Blender (tools/raidart) and saved in art/raid, so the board only moves finished pictures
+   around: no 3D work during a game. They load as soon as a game is on the board, so the first crack never waits for one. */
+const ART = "art/raid/";
+const skinKey = (vs) => V.skin(vs)[0];
+const pic = (cls, name) => { const i = el("img", cls); i.decoding = "sync"; i.alt = ""; i.draggable = false; i.src = ART + name + ".webp"; return i; };
+const WARM = [];   // kept, so the browser keeps them ready
+function warmArt() {
+    if (WARM.length) return;
+    ["sea", "kelp", "fish", "glass", "prop", "crown", "coin", "chest-closed", "chest-ajar", "chest-open", "vault-in", "door-back", "wheel", "bolt", "shield", "podium"]
+        .concat(V.SKINS.flatMap((k) => ["sub-" + k[0], "door-" + k[0]])).forEach((n) => { const i = new Image(); i.src = ART + n + ".webp"; WARM.push(i); });
+}
 /* ---------- the board's crack moment: a vault door that unlocks and swings open ----------
-   Built from layered HTML and CSS (no images): a steel frame, a thick round door in the
-   cracked student's skin, a spoked wheel that spins, locking bolts that pull back, the
-   door swinging on its hinge, and gold inside with coins flying out. A Shield block
-   jams the wheel instead. Redraws resume mid-animation (a negative delay). */
+   The wall and the lit gold room are one picture; the door in the cracked student's skin is another, on a hinge, with a
+   stack of steel discs behind it for its thickness. The wheel spins, the locking bolts pull back, the door swings and coins
+   fly out. A Shield block jams the wheel instead. Redraws resume mid-animation (a negative delay). */
 const CRACK_MS = 4600, crackSeen = {};
 function vaultScene(last, since) {
-    const block = last.k === "block", k = V.skin(last.vs)[3], o = el("div", "vrcrack vx" + (block ? " block" : ""));
-    o.style.setProperty("--el", (-since / 1000).toFixed(2) + "s"); o.style.setProperty("--skd", k.door); o.style.setProperty("--skr", k.ring);
-    const scene = el("div", "vxscene"), frame = el("div", "vxframe");
-    for (let i = 0; i < 4; i++) frame.append(el("i", "vxhinge h" + i));
-    const inside = el("div", "vxin");
-    inside.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="vxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7A0"/><stop offset=".5" stop-color="#F2B33D"/><stop offset="1" stop-color="#A86F00"/></linearGradient></defs>'
-        + '<rect x="30" y="98" width="140" height="6" rx="2" fill="#3A4A6B"/><rect x="30" y="150" width="140" height="6" rx="2" fill="#3A4A6B"/>'
-        + [[44, 76], [80, 76], [116, 76], [62, 60], [98, 60], [50, 128], [86, 128], [122, 128], [68, 112], [104, 112]].map(([x, y]) => '<path d="M' + x + " " + (y + 22) + "l6-18h22l6 18z" + '" fill="url(#vxg)" stroke="#8A5F00" stroke-width="1.2"/>').join("")
-        + '</svg>';
-    const door = el("div", "vxdoor"), face = el("div", "vxface"), edge = el("div", "vxedge");
-    for (let i = 0; i < 8; i++) { const b = el("i", "vxbolt"); b.style.setProperty("--a", (i * 45) + "deg"); face.append(b); }
-    for (let i = 0; i < 16; i++) { const r = el("i", "vxrivet"); r.style.setProperty("--a", (i * 22.5) + "deg"); face.append(r); }
-    const wheel = el("div", "vxwheel");
-    wheel.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="vxw" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#C9D3E3"/><stop offset="1" stop-color="#55627F"/></radialGradient></defs>'
-        + [0, 60, 120].map((a) => '<rect x="46" y="4" width="8" height="92" rx="4" fill="url(#vxw)" stroke="#2A3550" stroke-width="1.5" transform="rotate(' + a + ' 50 50)"/>').join("")
-        + [0, 60, 120, 180, 240, 300].map((a) => '<circle cx="50" cy="6" r="6" fill="url(#vxw)" stroke="#2A3550" stroke-width="1.5" transform="rotate(' + a + ' 50 50)"/>').join("")
-        + '<circle cx="50" cy="50" r="17" fill="url(#vxw)" stroke="#2A3550" stroke-width="2"/><circle cx="50" cy="50" r="6" fill="#2A3550"/></svg>';
-    face.append(el("i", "vxring r1"), el("i", "vxring r2"), wheel, el("i", "vxdial"));
-    door.append(edge, face);
-    frame.append(inside, door);
-    scene.append(el("i", "vxglow"), frame);
-    if (block) { const sh = el("div", "vxshield"); sh.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 8l44 16v32c0 30-20 50-44 58C36 106 16 86 16 56V24z" fill="#7FAEDD" stroke="#fff" stroke-width="4"/><path d="M60 22l30 11v23c0 21-13 35-30 42z" fill="#10358A"/></svg>'; scene.append(sh); }
+    const block = last.k === "block", o = el("div", "vrcrack vx" + (block ? " block" : ""));
+    o.style.setProperty("--el", (-since / 1000).toFixed(2) + "s");
+    const scene = el("div", "vxscene"), door = el("div", "vxdoor"), back = pic("vxback", "door-back");
+    for (let i = 0; i < 8; i++) { const b = pic("vxbolt", "bolt"); b.style.setProperty("--a", (i * 45 + 22.5) + "deg"); door.append(b); }
+    for (let i = 1; i < 8; i++) { const e = el("i", "vxedge"); e.style.setProperty("--z", (-i * 0.14).toFixed(2) + "em"); door.append(e); }
+    const face = el("div", "vxface"); face.append(pic("vxskin", "door-" + skinKey(last.vs)), pic("vxwheel", "wheel"));
+    door.append(back, face);
+    scene.append(el("i", "vxrays"), el("i", "vxglow"), pic("vxframe", "vault-in"), el("i", "vxdark"), door);
+    if (block) scene.append(pic("vxshield", "shield"));
     else {
         const coins = el("div", "vxcoins");
         for (let i = 0; i < 18; i++) {
-            const c = el("i", "vxcoin"), ang = -70 + (i * 140 / 17) + (i % 3) * 4, dist = 9 + (i % 4) * 2.6;
+            const c = pic("vxcoin", "coin"), ang = -70 + (i * 140 / 17) + (i % 3) * 4, dist = 10 + (i % 4) * 2.8;
             c.style.setProperty("--dx", (Math.sin(ang * Math.PI / 180) * dist).toFixed(2) + "em");
             c.style.setProperty("--dy", (-Math.cos(ang * Math.PI / 180) * dist * 0.75 - 2).toFixed(2) + "em");
-            c.style.setProperty("--d", (1.75 + (i % 6) * 0.06).toFixed(2) + "s"); c.style.setProperty("--r", (360 + i * 47) + "deg");
+            c.style.setProperty("--d", (1.75 + (i % 6) * 0.06).toFixed(2) + "s"); c.style.setProperty("--r", (540 + i * 47) + "deg"); c.style.setProperty("--s", (0.8 + (i % 5) * 0.13).toFixed(2));
             coins.append(c);
         }
         scene.append(coins);
@@ -1750,7 +1749,9 @@ function towerEl(order) {
         tower.rank[p.id] = i;
         const up = tower.up[p.id] && now - tower.up[p.id].at < 8000 ? tower.up[p.id].n : 0;
         const r = el("div", "vrrow" + (i === 0 ? " vrfirst" : "") + (up ? " vrclimb" : "")); r.dataset.id = p.id;
-        const nm = el("span", "vrname"); nm.append(el("span", "vrnmtxt", (H.opts.board ? V.avatar(p.av)[0] + " " : "") + boardName(p, i)));
+        const nm = el("span", "vrname"); const own = H.opts.board && p.lk;   // the same face as in their submarine's window
+        if (own) { const f = el("i", "vrface"); f.innerHTML = faceSvg(p.lk); nm.append(f); }
+        nm.append(el("span", "vrnmtxt", (H.opts.board && !own ? V.avatar(p.av)[0] + " " : "") + boardName(p, i)));
         if ((+p.st || 0) >= 3) { const f = el("i", "vrhot", "🔥"); f.title = p.st + " right in a row"; nm.append(f); }
         r.append(el("b", "vrrank", String(i + 1)), nm, el("b", "vrcoins", p.c + ""));
         if (up) r.append(el("span", "vrup", "↑" + up));
@@ -1787,24 +1788,28 @@ function seaEl(order) {
     for (let i = 0; i < 3; i++) { const r = loopAt(el("i", "vrray r" + i), 9000 + i * 2300, i * 1700); sea.append(r); }
     for (let i = 0; i < 12; i++) { const b = el("i", "vrbub"); b.style.left = ((i * 37) % 100) + "%"; b.style.setProperty("--bs", (0.35 + ((i * 7) % 5) * 0.12) + "em"); loopAt(b, 7000 + ((i * 1300) % 5000), i * 900); sea.append(b); }
     // Depth marks down the left side, in coins.
-    const marks = el("div", "vrmarks"); [0.25, 0.5, 0.75, 1].forEach((f) => { const m = el("span", null, Math.round(scale * f) + ""); m.style.top = (6 + 70 * f) + "%"; marks.append(m); }); sea.append(marks);
-    // The sea floor: sand, seaweed that sways, and the class's treasure chest.
-    const floor = el("div", "vrfloor");
-    floor.innerHTML = '<svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q 50 14 100 26 T 200 24 T 300 28 T 400 22 V60 H0z" fill="#C9A86A"/><path d="M0 40 Q 60 30 120 38 T 260 36 T 400 34 V60 H0z" fill="#B48F52"/></svg>';
-    [6, 14, 82, 92].forEach((x, i) => { const w = loopAt(el("i", "vrweed"), 4200 + i * 600, i * 800); w.style.left = x + "%"; w.style.setProperty("--wh", (2.4 + (i % 2) * 1.2) + "em"); floor.append(w); });
-    floor.append(treasureEl()); sea.append(floor);
+    const marks = el("div", "vrmarks"); [0.25, 0.5, 0.75, 1].forEach((f) => { const m = el("span", null, Math.round(scale * f) + ""); m.style.top = (11 + 57 * f) + "%"; marks.append(m); }); sea.append(marks);
+    // Fish drifting by, kelp that sways at the sides, and the class's treasure chest. (The reef and the wreck are the backdrop.)
+    [[46000, 0, 30, 1], [61000, 24000, 56, 0.72]].forEach(([ms, off, top, k], i) => { const f = loopAt(pic("vrfish f" + i, "fish"), ms, off); f.style.top = top + "%"; f.style.setProperty("--k", k); sea.append(f); });
+    [[-1, 7.6], [5, 5.4], [89, 6], [96, 8.2]].forEach(([x, h], i) => { const w = loopAt(pic("vrweed", "kelp"), 5200 + i * 700, i * 800); w.style.left = x + "%"; w.style.height = h + "em"; sea.append(w); });
+    const floor = el("div", "vrfloor"); floor.append(treasureEl()); sea.append(floor);
     // Divers: the top 8, each in a lane that never changes (by when they joined), as deep as their coins.
     const shown = order.slice(0, 8), lanes = shown.slice().sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
+    const deep = lanes.map((p) => 11 + 57 * Math.min(1, p.c / scale)), near = (a, b) => a != null && b != null && Math.abs(a - b) < 12;
+    // Side by side at about the same depth: every other one sits a little lower, so no one covers a neighbor's window.
+    const ys = deep.map((y, li) => y + (li % 2 === 0 && (near(y, deep[li - 1]) || near(y, deep[li + 1])) ? 9 : 0));
     lanes.forEach((p, li) => {
-        const i = shown.indexOf(p), y = 5 + 64 * Math.min(1, p.c / scale), x = shown.length === 1 ? 50 : 14 + li * (76 / (shown.length - 1));
-        const d = el("div", "vrdiver" + (i === 0 && p.c > 0 ? " lead" : "") + ((+p.st || 0) >= 3 ? " hot" : "") + ((+p.fog || 0) > now ? " inked" : "") + (li % 2 && !(i === 0 && p.c > 0) ? " tagup" : ""));
-        d.style.left = x + "%"; d.style.top = y + "%";
-        const k = V.skin(p.vs)[3], bob = loopAt(el("div", "vrbob"), 3200 + li * 260, li * 500);
-        bob.innerHTML = '<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M8 26c0-12 10-20 24-20s24 8 24 20-10 20-24 20S8 38 8 26z" fill="' + k.door + '" stroke="' + k.ring + '" stroke-width="3"/><rect x="28" y="0" width="7" height="9" rx="2" fill="' + k.ring + '"/><path d="M56 22l7-5v18l-7-5z" fill="' + k.ring + '"/><circle cx="30" cy="26" r="12" fill="#E8F6FF" stroke="' + k.ring + '" stroke-width="3"/></svg>';
+        const i = shown.indexOf(p), lead = i === 0 && p.c > 0, y = ys[li];
+        // The name goes above when a close neighbor is deeper, below when it's shallower, so names stay apart.
+        const by = [ys[li - 1], ys[li + 1]].filter((o) => o != null && Math.abs(o - y) < 26), up = !lead && by.reduce((n, o) => n + Math.sign(o - y), 0) > 0;
+        const x = shown.length === 1 ? 50 : 14 + li * (75 / (shown.length - 1));
+        const d = el("div", "vrdiver" + (lead ? " lead" : "") + ((+p.st || 0) >= 3 ? " hot" : "") + ((+p.fog || 0) > now ? " inked" : "") + (up ? " tagup" : ""));
+        d.style.left = x + "%"; d.style.top = y + "%"; if (shown.length < 5) d.style.setProperty("--sub", "5em"); else if (shown.length > 6) d.style.setProperty("--sub", "3.9em");
+        const bob = loopAt(el("div", "vrbob"), 3200 + li * 260, li * 500);
         const port = el("span", "vrport" + (H.opts.board && p.lk ? " bdport" : ""));
         if (H.opts.board && p.lk) port.innerHTML = faceSvg(p.lk); else port.textContent = H.opts.board ? V.avatar(p.av)[0] : String(i + 1);
-        bob.append(port);
-        if (i === 0 && p.c > 0) bob.append(el("span", "vrcrown", "👑"));
+        bob.append(pic("vrprop", "prop"), pic("vrsub3", "sub-" + skinKey(p.vs)), port, pic("vrglass", "glass"));
+        if (lead) bob.append(pic("vrcrown", "crown"));
         if ((+p.fog || 0) > now) bob.append(el("span", "vrink"));
         d.append(bob, el("span", "vrtag", H.opts.board ? p.nm : "#" + (i + 1)));
         const old = diveY[p.id]; diveY[p.id] = y;
@@ -1817,7 +1822,8 @@ function seaEl(order) {
 /** The class chest on the sea floor: the whole class's right answers toward the teacher's goal. */
 function treasureEl() {
     const g = V.classGoal(H.opts.goal, Object.keys(H.players).length), w = el("div", "vrchest" + (H.goalHit ? " open" : ""));
-    w.innerHTML = '<svg viewBox="0 0 80 60" aria-hidden="true"><g class="lid"><path d="M6 26c0-12 14-20 34-20s34 8 34 20z" fill="#8A5A1F" stroke="#5E3B10" stroke-width="3"/><rect x="34" y="16" width="12" height="10" rx="2" fill="#F2B33D"/></g><rect x="6" y="26" width="68" height="30" rx="4" fill="#A86E2A" stroke="#5E3B10" stroke-width="3"/><rect x="6" y="34" width="68" height="5" fill="#F2B33D"/><rect x="35" y="30" width="10" height="12" rx="2" fill="#F2B33D" stroke="#8A5F00" stroke-width="2"/></svg>';
+    // The lid lifts a little once the class is three quarters of the way there.
+    w.append(pic("vrbox", H.goalHit ? "chest-open" : g && (+H.tr || 0) >= g * 0.75 ? "chest-ajar" : "chest-closed"));
     w.prepend(el("i", "vrglow"));
     if (!g) return w;
     const n = +H.tr || 0, meter = el("div", "vrgoal"), bar = el("div", "vrgoalbar"), fill = el("i");
@@ -1867,7 +1873,7 @@ export function drawLiveStage(st) {
         const e = el("div", "empty"); e.append(el("b", null, "No student game is open."), document.createTextNode(isRemote() ? "Pick a question set in the panel beside the board to open one. Students join on their Chromebooks with a code." : "Open one from the Remote."));
         st.append(e); return;
     }
-    st.append(A.header("Vault Raid", H.title));
+    st.append(A.header("Vault Raid", H.title)); warmArt();
     const body = el("div", "gbody vr");
     if (H.status === "lobby") {
         // Dec 10 (Eddie's board photo: the third row of names was cut in half and the rest never showed): how to join
@@ -1939,8 +1945,7 @@ export function drawLiveStage(st) {
     } else {
         const order = ranked(), box = el("div", "gdone");
         box.append(el("p", "gwinlab", "Game over"));
-        if (order.length) { const pod = el("div", "vrpod"); order.slice(0, 3).forEach((p, i) => { const s = el("div", "vrstep s" + (i + 1)); const av = el("i", "vravatar" + (p.lk ? " bdpod" : ""), p.lk ? null : V.avatar(p.av)[0]), sk = V.skin(p.vs)[3]; if (p.lk) { av.innerHTML = Buddy.svg(p.lk, { size: 150 }); Buddy.animate(av, PODIUM_MOVES[i]); } av.style.setProperty("--skd", sk.door); av.style.setProperty("--skr", sk.ring); av.title = V.skin(p.vs)[1] + " vault";
-            s.append(el("b", null, ["1st", "2nd", "3rd"][i]), av, el("span", null, nameOn(p, i)), el("small", null, p.c + " coins"), el("small", "vrsteppct", pctOf(p.r, p.n) + "% right")); pod.append(s); }); box.append(pod); }
+        if (order.length) box.append(podiumEl(order));
         if (teamsOn() && order.length) { const ts = teamScores(), tl = el("div", "vrteamdone"); ts.forEach((t, i) => tl.append(el("span", "vrteam" + (i === 0 ? " win" : ""), (i === 0 ? "🏆 " : (i + 1) + ". ") + t.ic + " " + t.nm + " · " + t.c + " coins"))); box.append(tl); }
         if (order.length) { const all = order.reduce((a, p) => [a[0] + p.r, a[1] + p.n], [0, 0]); box.append(el("p", "vrclass", "Class: " + pctOf(all[0], all[1]) + "% right on " + all[1] + " answers")); }
         else box.append(el("p", "gwin", "No players"));
@@ -1953,6 +1958,29 @@ export function drawLiveStage(st) {
 // Podium characters celebrate in turn, round and round: 1st dances, then 2nd cheers, then 3rd, then a short breath.
 // (One moving at a time is easier to watch, and lighter for the board's computer.) Every turn is 7.5 s.
 const PODIUM_MOVES = [{ move: "dance", loop: true, gap: 5.1 }, { move: "cheer", loop: true, gap: 5.55, delay: 2.5 }, { move: "cheer", loop: true, gap: 5.55, delay: 4.6 }];
+/** The Game over podium. Kept between redraws (scores can still be edited, an exit ticket sent) so the characters never restart. */
+let POD = null;
+function podiumEl(order) {
+    const top = order.slice(0, 3), key = JSON.stringify([H.code, H.opts.board, top.map((p) => [p.id, p.nm, p.lk || "", p.av, p.vs || 0, p.c, p.r, p.n])]);
+    if (POD && POD.key === key) return POD.el;
+    if (POD) POD.stop();
+    const pod = el("div", "vrpod vrpod3"), kids = []; pod.append(pic("vrpodart", "podium"));
+    top.forEach((p, i) => {
+        const s = el("div", "vrstep s" + (i + 1)), txt = el("div", "vrstepin");
+        const av = el("i", "vravatar" + (p.lk ? " bdpod" : ""), p.lk ? null : V.avatar(p.av)[0]); av.title = V.skin(p.vs)[1] + " vault";
+        if (p.lk) {
+            const stage = el("span", "bdstage"); av.append(stage);
+            const c = C3.character(av, stage, p.lk, { size: 150, high: 128, up: 53 }); c.onUp = () => { if (POD) POD.start(); }; c.onDown = () => Buddy.animate(stage, PODIUM_MOVES[i]); kids.push([c, i]);
+            setTimeout(() => { if (!c.is3d()) Buddy.animate(stage, PODIUM_MOVES[i]); }, 0);
+        } else { const sk = V.skin(p.vs)[3]; av.style.setProperty("--skd", sk.door); av.style.setProperty("--skr", sk.ring); }
+        txt.append(el("b", null, ["1st", "2nd", "3rd"][i]), el("span", null, nameOn(p, i)), el("small", null, p.c + " coins"), el("small", "vrsteppct", pctOf(p.r, p.n) + "% right"));
+        s.append(av, txt); pod.append(s);
+    });
+    // In 3D the same turns, on one clock.
+    let clock = 0; const later = [], round = () => { kids.forEach(([c, i]) => { if (c.is3d()) later.push(setTimeout(() => c.play(PODIUM_MOVES[i].move), (PODIUM_MOVES[i].delay || 0) * 1000)); }); later.splice(0, Math.max(0, later.length - 6)); };
+    const me = POD = { key, el: pod, gone: 0, start() { if (clock) return; round(); clock = setInterval(() => { if (!pod.isConnected) { if (++me.gone > 1) me.stop(); return; } me.gone = 0; round(); }, 7500); }, stop() { clearInterval(clock); later.forEach(clearTimeout); kids.forEach(([c]) => c.stop()); if (POD === me) POD = null; } };
+    return pod;
+}
 
 /* ---------- the Remote's private panel ---------- */
 const hands = { down: false, at: 0 };
