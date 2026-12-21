@@ -56,7 +56,9 @@ function qrSvg(text, label) {
 
 export async function mountCodes(opts = {}) {
     const store = await import("./boardStore.js?v=63");
-    const PER = opts.periods || (await import("../data/weeks.js?v=64")).PERIODS;
+    const PER = opts.periods || (await import("../data/weeks.js?v=64")).PERIODS, WK = opts.periods ? [] : (await import("../data/weeks.js?v=64")).WEEKS;
+    /** The teacher's own name for a class ("Math 7"), for the student page (Dec 21; a new teacher's class ids are c1, c2). */
+    const labelOf = (c) => { const w = (WK || []).find((x) => x.classes && x.classes[c]); return w ? String(w.classes[c].label || "").slice(0, 40) : ""; };
     const status = (t, s) => { const n = $("status"); n.textContent = t; n.dataset.state = s || "wait"; };
     const S = { period: [sharedPeriod(""), remember("period")].find((p) => p && PER.some((x) => x[0] === p)) || PER[0][0], links: null, arcOff: null, arcAll: true, hrs: null, hrsEdit: null, hrsErr: "", tp: null, tpEdit: null, tpMsg: "", kids: new Map(), err: "", sure: "", pick: "", work: new Map(), busy: "", give: null };
 
@@ -81,7 +83,7 @@ export async function mountCodes(opts = {}) {
     };
 
     async function loadLinks() {
-        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.hrs = r.hrs || { on: false, s: "08:00", e: "15:30", yr: false }; S.tp = r.tp || { on: false, nm: "", lock: 0, fails: 0 }; S.err = ""; status("Live", "ok"); }
+        try { const r = await call({ op: "tLinks", pers: PER.map(([p, c]) => [p, c, labelOf(c)]) }); S.links = r.links || {}; S.arcOff = r.arcOff || {}; S.arcAll = r.arcAll !== false; S.hrs = r.hrs || { on: false, s: "08:00", e: "15:30", yr: false }; S.tp = r.tp || { on: false, nm: "", lock: 0, fails: 0 }; S.err = ""; status("Live", "ok"); }
         catch (e) { S.err = why(e); status("Not connected", "bad"); }
         draw();
     }
@@ -106,8 +108,8 @@ export async function mountCodes(opts = {}) {
     function linkCard() {
         const c = el("section", "cdLink"), url = linkOf(S.period), cls = (PER.find((x) => x[0] === S.period) || [])[1];
         const t = el("div", "cdLinkT");
-        t.append(el("p", "cdKick", S.period + " period" + (CLS_NAME[cls] ? " · " + CLS_NAME[cls] : "")), el("h2", null, "Student link"),
-            el("p", "cdSub", "Post this once on Schoology for " + S.period + " period. Students tap their name and type their own code. It never changes unless you make a new one. On the board: Panels > Student link shows it as a QR for whatever period is up."));
+        t.append(el("p", "cdKick", S.period + " period" + (CLS_NAME[cls] || labelOf(cls) ? " · " + (CLS_NAME[cls] || labelOf(cls)) : "")), el("h2", null, "Student link"),
+            el("p", "cdSub", "Post this once where your students find their work (Schoology, Google Classroom, Canvas) for " + S.period + " period. Students tap their name and type their own code. It never changes unless you make a new one. On the board: Panels > Student link shows it as a QR for whatever period is up."));
         const box = el("div", "cdUrl"); box.append(el("code", null, url || (S.err ? "Not available" : "Making the link…")));
         t.append(box);
         const row = el("div", "cdBtns");
@@ -120,8 +122,8 @@ export async function mountCodes(opts = {}) {
         pv.title = "See the hub as a made-up student. Everything opens and nothing saves.";
         row.append(copy, open, big, pv); t.append(row);
         if (S.sure === "link") {
-            const w = el("div", "cdSure"); w.append(el("span", null, "The old link stops working right away. Post the new one on Schoology after."));
-            w.append(btn("btn danger", "Make a new link", async () => { S.sure = ""; S.busy = "link"; draw(); try { S.links = (await call({ op: "tNew", per: S.period, cls })).links; } catch (e) { S.err = why(e); } S.busy = ""; draw(); }), btn("btn ghost", "Cancel", () => { S.sure = ""; draw(); }));
+            const w = el("div", "cdSure"); w.append(el("span", null, "The old link stops working right away. Post the new one after."));
+            w.append(btn("btn danger", "Make a new link", async () => { S.sure = ""; S.busy = "link"; draw(); try { S.links = (await call({ op: "tNew", per: S.period, cls, lb: labelOf(cls) })).links; } catch (e) { S.err = why(e); } S.busy = ""; draw(); }), btn("btn ghost", "Cancel", () => { S.sure = ""; draw(); }));
             t.append(w);
         } else t.append(btn("cdLinkNew", S.busy === "link" ? "Making a new link…" : "Link got shared outside class? Make a new link", () => { S.sure = "link"; draw(); }));
         c.append(t);

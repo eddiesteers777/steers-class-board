@@ -26,7 +26,7 @@ import * as F from "./acapFormats.js?v=4";
 import * as PC from "./profileCore.js?v=2";
 import * as FSC from "./fsCount.js?v=1";
 import * as AC from "./arenaCore.js?v=2";
-import * as TJ from "./teachJoin.js?v=1";   // Dec 18: Teacher sign-in
+import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in
 import { loadKids, credit as creditProfiles } from "./profiles.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -183,12 +183,13 @@ const everyone = () => { const s = new Set(Object.keys(G.players)); s.add("room"
 function send(out) {
     if (!G || !hosting) return;
     if (out.size) {
-        const ord = rankedIds(), list = [];
+        const ord = rankedIds(), list = [], named = [];
         if (out.has("room")) list.push({ path: "rooms/" + G.code, data: roomDoc() });
         out.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + G.code + "/s/" + id, data: view(id, ord) }); });
         // Dec 18: the class waiting room shows only names on rooms/{code}/roster, and only this screen writes it (js/buddyLobby.js).
-        Object.keys(G.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; list.push({ path: "rooms/" + G.code + "/roster/" + id, data: p.nm }); } });
-        L.RT().many(list).catch((e) => { note = "Could not reach the students' devices (" + why(e) + ")."; panel(); });
+        Object.keys(G.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; named.push(p); list.push({ path: "rooms/" + G.code + "/roster/" + id, data: p.nm }); } });
+        L.RT().many(list).catch((e) => { named.forEach((p) => { p.rn = ""; });   // Dec 21: not saved, so the next send tries those names again
+            note = "Could not reach the students' devices (" + why(e) + ")."; panel(); });
     }
     saveHost(false); flushStage(false); bump();
 }

@@ -1,17 +1,26 @@
 // Student hub tests: a pretend database (Map) and a pretend class (3 + 2 students, a practice, a test, a one-student
 // assignment, and lines that must not show: closed, draft, another app). Used by hub.test.mjs and hub-e2e.mjs.
 export const T = 1_800_000_000_000;
+/** Dec 21: what the real database refuses, so a test can't pass on something the live server can't save: a list
+    straight inside a list, and undefined. (The class boss's hits were never saved for exactly this reason.) */
+import { pack } from "../../functions-hub/store.js";
+const ok = (d, p) => realOk(pack(d), p);   // through the same packing as the live server
+export function realOk(v, at = "data", inList = false) {
+    if (v === undefined) throw new Error("Firestore can't save undefined at " + at);
+    if (Array.isArray(v)) { if (inList) throw new Error("Firestore can't save a list inside a list at " + at); v.forEach((x, i) => realOk(x, at + "[" + i + "]", true)); return; }
+    if (v && typeof v === "object") Object.keys(v).forEach((k) => realOk(v[k], at + "." + k));
+}
 export function fakeStore(seed) {
     const docs = new Map(Object.entries(seed)), reads = { n: 0 };
     const copy = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)));
     return {
         docs, reads,
         async get(p) { reads.n++; return copy(docs.get(p)); },
-        async set(p, d) { docs.set(p, copy(d)); },
-        async merge(p, d) { docs.set(p, Object.assign(copy(docs.get(p)) || {}, copy(d))); },
+        async set(p, d) { ok(d, p); docs.set(p, copy(d)); },
+        async merge(p, d) { ok(d, p); docs.set(p, Object.assign(copy(docs.get(p)) || {}, copy(d))); },
         async del(p) { docs.delete(p); },
         async query(c, f) { const out = []; docs.forEach((v, k) => { const rest = k.slice(c.length + 1); if (k.startsWith(c + "/") && !rest.includes("/") && f.every(([a, b]) => v[a] === b)) out.push({ id: rest, data: copy(v) }); }); reads.n += Math.max(1, out.length); return out; },
-        async tx(p, fn) { const { data, out } = fn(copy(docs.get(p))); if (data) docs.set(p, copy(data)); return out; },
+        async tx(p, fn) { const { data, out } = fn(copy(docs.get(p))); if (data) { ok(data, p); docs.set(p, copy(data)); } return out; },
     };
 }
 export const UID = "teacherUid123456";

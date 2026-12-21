@@ -23,7 +23,7 @@
    writes it three times a game (open, start, close); the hub server adds each name once.
 ========================================== */
 import * as BD from "./buddy.js?v=3";
-import { bossNow, bossHpFor, bossOf, teacherBoss, TEACHER_LOOK, TIES, cleanName, phaseOf, daysLeft, suggestHp, HP_CHOICES, dayUTC, weekOf, fmt } from "./bossCore.js?v=1";
+import { bossNow, bossHpFor, bossOf, teacherBoss, TEACHER_LOOK, TIES, cleanName, phaseOf, daysLeft, suggestHp, HP_CHOICES, dayUTC, weekOf, fmt } from "./bossCore.js?v=2";
 import { perKey } from "./profileCore.js?v=2";
 import { tgState, TG } from "./togetherCore.js?v=1";
 import { SETS as FB_SETS } from "./factCore.js?v=3";
@@ -85,7 +85,7 @@ export function mountBoss(body, api, per) {
 
 function watchPer(per) {
     if (P.un) { try { P.un(); } catch { /* gone */ } }
-    P.per = per; P.doc = null; P.docIn = false; P.seen = -1; P.lv = 0; P.down = false; P.phase = ""; P.shown = null; P.sig = "";
+    P.per = per; P.doc = null; P.docIn = false; P.seen = -1; P.lv = 0; P.down = false; P.phase = ""; P.shown = null; P.queue = 0; P.sig = "";
     const st = P.api.store();
     P.un = st ? st.watch("boss/" + perKey(per), (s) => { if (s.pending) return; P.doc = s.exists ? s.data : null; P.docIn = true; draw(); }, () => { P.docIn = true; draw(); }) : null;
     if (P.unTg) { try { P.unTg(); } catch { /* gone */ } }
@@ -173,7 +173,7 @@ function meSection(set) {
 
 function draw() {
     if (!P.root) return;
-    const hp = hpNow(), day = dayUTC(Date.now()), wk = weekOf(day), b = bossNow(P.doc, hp, wk), edit = P.api.edit();
+    const hp = hpNow(), day = dayUTC(clock()), wk = weekOf(day), b = bossNow(P.doc, hp, wk), edit = P.api.edit();
     const none = q(".bp-none"), set = q(".bp-set");
     // HP picker (the teacher's screens only)
     q(".bp-ctl").hidden = !edit && !P.api.plays();
@@ -225,8 +225,10 @@ function draw() {
     P.seen = Math.max(P.seen, newest);
     q(".bp-stage").className = "bp-stage bp-" + phase;
     feedList(feed, fresh.length);
-    if (!fresh.length) { P.shown = left; bar(b, left, false); }
-    fresh.forEach((x, i) => setTimeout(() => hitFx(x[0], x[1], b, i === fresh.length - 1 ? left : null), i * (reduce() ? 60 : 420)));
+    P.left = left;   // Dec 21: where the bar ends up, always the newest count; hits still playing from an earlier save can't leave it too high
+    if (!fresh.length && !P.queue) { P.shown = left; bar(b, left, false); }
+    const per0 = P.per; P.queue = (P.queue || 0) + fresh.length;
+    fresh.forEach((x, i) => setTimeout(() => { if (P.per === per0) hitFx(x[0], x[1], b, --P.queue <= 0); }, i * (reduce() ? 60 : 420)));
     const was = P.phase; P.phase = phase;
     if (was && was !== phase) setTimeout(() => turnFx(phase, b), fresh.length * (reduce() ? 60 : 420) + 250);
     else if (!was && b.down && P.svg) BD.animate(P.svg, { move: "ko", loop: true, gap: 0 });
@@ -249,11 +251,11 @@ function feedList(feed, nNew) {
 }
 
 function hitFx(nm, n, b, last) {
-    if (!P.root || !P.root.isConnected) { P.shown = last != null ? last : P.shown - n; return; }
-    P.shown = last != null ? last : Math.max(0, P.shown - n);
+    P.shown = last ? P.left : Math.max(P.left, P.shown - n);
+    if (!P.root || !P.root.isConnected) return;
     bar(b, P.shown, true);
     play(n >= 10 ? "big" : "hit");
-    if (P.svg && !(b.down && last != null)) BD.emote(P.svg, "hit");
+    if (P.svg && !(b.down && last)) BD.emote(P.svg, "hit");
     const st = q(".bp-stage"); st.classList.remove("bp-flash"); void st.offsetWidth; st.classList.add("bp-flash");
     if (reduce()) return;
     st.classList.remove("bp-shake", "bp-hard"); void st.offsetWidth; st.classList.add("bp-shake"); if (n >= 10) st.classList.add("bp-hard");
@@ -293,7 +295,10 @@ function confetti() {
 let tickN = 0;
 /* ---------- Start together (Dec 17) ---------- */
 const tgPath = () => "settings/go-" + perKey(P.per);
-const tgNow = () => tgState(P.tg, Date.now());
+/* Dec 21: the board's shared clock (js/boardApp.js now). Students' pages go by the server's clock, so a board PC a few
+   seconds off started class games early or late, and one a minute off never showed them. */
+const clock = () => (P.api && P.api.now ? P.api.now() : Date.now());
+const tgNow = () => tgState(P.tg, clock());
 const tgName = (k) => (FB_SETS.find((x) => x[0] === k) || [k, k])[1];
 function tgSetPick() { try { const k = localStorage.getItem(TG_SET_KEY); if (FB_SETS.some((x) => x[0] === k)) return k; } catch { /* fine */ } return "mul"; }
 async function tgWrite(fn) {
@@ -303,13 +308,13 @@ async function tgWrite(fn) {
     P.tgBusy = false; P.tgSig = ""; draw();
 }
 // Open: the whole document, fresh (no names from an earlier game). Start: only at, merged, so no name that just joined is lost.
-const tgOpen = () => { const set = tgSetPick(); P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: Date.now(), set, at: 0, in: [] })); };
-const tgStart = () => tgWrite((st) => (st.rooms && st.rooms.uid() ? st.rooms.save("teacher/" + st.rooms.uid() + "/" + tgPath(), { at: Date.now() + TG.lead }, true) : null));
+const tgOpen = () => { const set = tgSetPick(); P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: clock(), set, at: 0, in: [] })); };
+const tgStart = () => tgWrite((st) => (st.rooms && st.rooms.uid() ? st.rooms.save("teacher/" + st.rooms.uid() + "/" + tgPath(), { at: clock() + TG.lead }, true) : null));
 const tgClose = () => { P.tgPick = false; return tgWrite((st) => st.save(tgPath(), { o: 0 })); };
 const tbtn = (cls, txt, fn, ic) => { const b = mk("button", "bp-btn " + cls); b.type = "button"; b.innerHTML = (ic ? icon(ic) : "") + "<span></span>"; b.querySelector("span").textContent = txt; b.onclick = fn; b.disabled = P.tgBusy; return b; };
 /** Draws the class game where the feed goes. Returns whether it is showing. */
 function tgDraw(setting) {
-    const box = q(".bp-tg"), g = tgNow(), edit = P.api.edit(), t = Date.now();
+    const box = q(".bp-tg"), g = tgNow(), edit = P.api.edit(), t = clock();
     P.tgSt = g.st;
     const gb = q(".bp-game"); gb.hidden = !edit; gb.setAttribute("aria-expanded", String(P.tgPick || g.st !== "none"));
     const show = !setting && (g.st !== "none" || (edit && P.tgPick));

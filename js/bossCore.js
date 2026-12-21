@@ -63,7 +63,8 @@ export function bossHpFor(cfg, per) {
     return isFinite(h) && h >= BOSS.hpMin ? Math.min(BOSS.hpMax, h) : 0;
 }
 const weeksApart = (a, b) => Math.max(1, Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / (7 * 864e5)));
-const cleanFeed = (f) => (Array.isArray(f) ? f : []).filter((x) => Array.isArray(x) && typeof x[0] === "string").slice(-BOSS.feed).map((x) => [x[0].slice(0, 40), whole(x[1], 0, 9999), whole(x[2], 0, 9e15)]);
+// Dec 21: the database keeps each [name, hits, ms] as { "~": [...] } (functions-hub/store.js pack)
+const cleanFeed = (f) => (Array.isArray(f) ? f : []).map((x) => (x && !Array.isArray(x) && Array.isArray(x["~"]) ? x["~"] : x)).filter((x) => Array.isArray(x) && typeof x[0] === "string").slice(-BOSS.feed).map((x) => [x[0].slice(0, 40), whole(x[1], 0, 9999), whole(x[2], 0, 9e15)]);
 /** The period's boss this week (see functions-hub/core.js bossNow, the same). */
 export function bossNow(b, hp, wk) {
     const H = Math.floor(+hp) || 0; if (!(H > 0) || typeof wk !== "string") return null;

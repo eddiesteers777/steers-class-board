@@ -57,7 +57,7 @@ export function short(t, n = 64) {
 /** "Step 1 is ready", "4 steps done" etc. for the top card. */
 export function pathCount(path) {
     const n = ((path && path.done) || []).length;
-    return n === 0 ? "Your first step is ready." : n === 1 ? "1 step done. Keep it going." : n + " steps done. Keep it going.";
+    return n === 0 ? "Your first step is ready." : n === 1 ? "1 step done. Keep it going." : n >= 4 ? "You're on a roll. Keep it going." : n + " steps done. Keep it going.";
 }
 
 /** The "My path" view. opts.open(step) opens the step's practice (step.c, its join code). opts.sample: the made-up page, every Now step has a button. */
@@ -99,7 +99,7 @@ export function pathView(path, opts = {}) {
     });
     wrap.append(rail);
 
-    const done = (path.done || []).slice(-4).reverse();
+    const done = (path.done || []).slice(0, 4);   // Dec 21: the server already sends the newest first
     if (done.length) {
         const d = el("div", "hp-done"); d.append(el("h3", null, "Done lately"));
         const ul = el("ul");

@@ -35,8 +35,8 @@ import { setsFor, pickSet } from "./vaultPick.js?v=1";
 import { weekSets } from "./weekSets.js?v=3";
 import { morph } from "./morph.js?v=2";
 import { makeRoomsRt } from "./roomsRt.js?v=4";
-import * as TJ from "./teachJoin.js?v=1";   // Dec 18: Teacher sign-in (the teacher joins as a player with their own PIN)
-import * as AL from "./arenaLive.js?v=4";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
+import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in (the teacher joins as a player with their own PIN)
+import * as AL from "./arenaLive.js?v=5";   // Dec 17: Live Arena (Block Drop, Number Merge, Safe Grid), a third game beside Vault Raid and Fact Blitz
 import { PACK } from "../data/weeks.js?v=64";
 import { withFigures, stripFigures } from "./figures.js?v=4";
 import { drawInk, boardPts } from "./inkSmooth.js?v=1";
@@ -1321,7 +1321,7 @@ function results(p) {
 }
 function flush(sends) {
     if (!sends.size) return;
-    const order = ranked(), list = [];
+    const order = ranked(), list = [], named = [];
     // The catch-up badge follows the leaderboard: tell anyone whose boost just turned on or off.
     order.forEach((x, i) => { const on = comebackRank(i + 1, order) ? 1 : 0; if (on !== (H.players[x.id].cbv || 0)) sends.add(x.id); });
     // Teams: a teammate's coins change the team score on everyone's screen in that team.
@@ -1329,8 +1329,8 @@ function flush(sends) {
     if (sends.has("room")) list.push({ path: "rooms/" + H.code, data: roomDoc(), merge: false });
     sends.forEach((id) => { if (id !== "room" && P(id)) list.push({ path: "rooms/" + H.code + "/s/" + id, data: view(id, order) }); });
     // Dec 18: the class waiting room shows only names on rooms/{code}/roster, and only this screen writes it (js/buddyLobby.js).
-    if (H.be === "rt") Object.keys(H.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; list.push({ path: "rooms/" + H.code + "/roster/" + id, data: p.nm }); } });
-    RM().many(list).catch((e) => { note = "Could not reach the students' devices (" + ((e && e.code) || "connection") + ")."; panelSig = ""; });
+    if (H.be === "rt") Object.keys(H.players).forEach((id) => { const p = P(id); if (p.rn !== p.nm) { p.rn = p.nm; named.push(p); list.push({ path: "rooms/" + H.code + "/roster/" + id, data: p.nm }); } });
+    RM().many(list).catch((e) => { named.forEach((p) => { p.rn = ""; });   // Dec 21: not saved, so the next send tries those names again note = "Could not reach the students' devices (" + ((e && e.code) || "connection") + ")."; panelSig = ""; });
     changed(false);
 }
 const everyone = () => { const s = new Set(Object.keys(H.players)); s.add("room"); return s; };

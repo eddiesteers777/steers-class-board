@@ -43,6 +43,9 @@ const ICON = {
     on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
     off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>',
 };
+/** Dec 21: answers as the finger lands. A tap waits for the finger to lift, and the keypad is drawn again after every
+    answer, so with two fingers the second tap was lost. A press from the keyboard or a screen reader still clicks. */
+const fast = (b, fn) => { b.style.touchAction = "manipulation"; b.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); fn(); }; b.onclick = (e) => { if (e.detail === 0) fn(); }; return b; };
 const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
 const minus = (n) => String(n).replace("-", "−");
 
@@ -124,7 +127,8 @@ export function makeBlitz(ctx) {
         ctx.redraw();
     }
     function check() {
-        const f = fact(), now = performance.now(), ms = now - B.shown, ok = F.isRight(f, B.typed);
+        const f = fact(), now = performance.now(), ok = F.isRight(f, B.typed);
+        const ms = ok ? Math.max(150, now - B.shown) : now - B.shown;   // Dec 21: the server throws out a whole run with a right answer under 150 ms, so a quick key can't cost them the minute
         B.lg.push(F.logItem(f, B.typed, ms));
         if (ok) { B.right++; B.streak++; B.top = Math.max(B.top, B.streak); Cel.play(B.streak % 5 === 0 ? "in" : "tap"); next(); }
         else { B.streak = 0; Cel.play("miss"); B.flash = { f, a: F.answerOf(f) }; ctx.redraw(); const tok = B.tok; setTimeout(() => { if (B && B.step === "run" && B.tok === tok) { B.flash = null; next(); } }, 700); }
@@ -147,14 +151,16 @@ export function makeBlitz(ctx) {
         Cel.play("win"); ctx.redraw();
         setTimeout(() => { const h = document.querySelector(".fbz-over"); if (h && B && B.best) Cel.confetti(h, 90); }, 50);
     }
-    function stop() { cancelAnimationFrame(raf); if (B && B.step === "run" && B.t0 && B.lg.length) finish(true); B = null; }
+    function stop() { cancelAnimationFrame(raf); if (B && B.step === "run" && B.t0 && B.lg.length) finish(true); else quitDuel(); B = null; }
+    /** Leaving a room game before any answer: the room hears about it, so nobody waits on them (Dec 21). */
+    function quitDuel() { if (!(B && B.duel && B.step === "run")) return false; const cb = B.duel; B = null; cb(null); return true; }
 
     /* ---------- the screens ---------- */
     function bar(sub) {
         const b = el("div", "ar-gbar");
         const back = btn("ar-gx", null, () => {
             if (B && B.step === "run" && B.t0 && B.lg.length) { finish(true); return; }   // stopped early: what they answered still counts
-            cancelAnimationFrame(raf); B = B && B.step !== "pick" ? { step: "pick" } : null; ctx.redraw();
+            cancelAnimationFrame(raf); if (quitDuel()) { ctx.redraw(); return; } B = B && B.step !== "pick" ? { step: "pick" } : null; ctx.redraw();
         });
         back.append(icon("back"), el("span", null, B && B.step !== "pick" ? "Fact Blitz" : "Arcade")); back.setAttribute("aria-label", B && B.step !== "pick" ? "Back to Fact Blitz" : "Back to the Arcade");
         const tt = el("div", "ar-gtitle"); tt.append(el("b", null, B && B.set && B.step !== "pick" ? shortName(B.set) : "Fact Blitz"), el("span", null, sub));
@@ -207,12 +213,12 @@ export function makeBlitz(ctx) {
         card.append(q, el("p", "fbz-hint", B.flash ? "The answer is " + minus(B.flash.a) + ". Next one!" : "Type it. It checks itself."));
         const side = el("div", "ar-side fbz-side"), pad = el("div", "ar-keys");
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "±", "0", "del"].forEach((k) => {
-            const b = btn("ar-key", k === "del" ? null : k === "±" ? "−/+" : k, () => type(k));
+            const b = fast(btn("ar-key", k === "del" ? null : k === "±" ? "−/+" : k), () => type(k));
             if (k === "del") { b.append(icon("del")); b.setAttribute("aria-label", "Delete"); }
             if (k === "±") b.setAttribute("aria-label", "Make it negative or positive");
             pad.append(b);
         });
-        const go = btn("ar-key fbz-go", "Check", () => type("go")); go.disabled = !/\d/.test(B.typed);
+        const go = fast(btn("ar-key fbz-go", "Check"), () => { if (!go.disabled) type("go"); }); go.disabled = !/\d/.test(B.typed);
         go.setAttribute("aria-label", "Check my answer (Enter)"); pad.append(go);
         const buddy = el("div", "fbz-buddy"); buddy.innerHTML = Buddy.svg(ctx.lk(), { size: 110 });
         side.append(pad, buddy);
@@ -243,6 +249,7 @@ export function makeBlitz(ctx) {
 
     document.addEventListener("keydown", (ev) => {
         if (!B || B.step !== "run" || !B.t0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (ev.repeat && ev.key !== "Backspace") { ev.preventDefault(); return; }   // Dec 21: a held key is one press
         if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); type(ev.key); }
         else if (ev.key === "-") { ev.preventDefault(); type("±"); }
         else if (ev.key === "Backspace") { ev.preventDefault(); type("del"); }

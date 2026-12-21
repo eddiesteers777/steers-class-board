@@ -17,7 +17,7 @@ import * as V from "./vaultCore.js?v=79";
 import * as CK from "./choiceKey.js?v=1";
 import * as PC from "./profileCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { mountBuddyLobby } from "./buddyLobby.js?v=1";   // Dec 18: the class waiting room (walk around before the game)
+import { mountBuddyLobby } from "./buddyLobby.js?v=2";   // Dec 18: the class waiting room (walk around before the game)
 import { createMathPad } from "./mathPad.js?v=2";
 import { wbIcon } from "./wbIcons.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
@@ -85,7 +85,16 @@ const $ = (id) => document.getElementById(id);
    rooms/{code}/l/{me} (one write per tap). Kept running across redraws; stopped when the waiting room ends. */
 let LB = null, LBk = "";
 function lobbyNet(code, uid) {
-    let leave = null;
+    let leave = null, spot0 = null, un = null, was = false;
+    /** Dec 21: after a Wi-Fi drop the server has already taken my character off (onDisconnect) and forgotten to do it
+        again. When the link is back: ask it to again, and put me where I was. Before, I was gone until I tapped. */
+    function backOn(d, r) {
+        if (un) return;
+        un = RD.onValue(RD.ref(d, ".info/connected"), (s) => {
+            const on = s.val() === true; if (on && was && spot0) { leave = RD.onDisconnect(r); leave.remove().catch(() => {}); RD.set(r, spot0).catch(() => {}); }
+            if (on) was = true;
+        });
+    }
     return {
         watch(kind, put, gone, fail) {
             let un = [], stopped = false;
@@ -99,9 +108,10 @@ function lobbyNet(code, uid) {
         async put(spot) {
             const d = await rtdb(), r = RD.ref(d, "rooms/" + code + "/l/" + uid);
             if (!leave) { leave = RD.onDisconnect(r); leave.remove().catch(() => {}); }
+            spot0 = spot; backOn(d, r);
             return RD.set(r, spot);
         },
-        async drop() { const d = await rtdb(); if (leave) leave.cancel().catch(() => {}); return RD.remove(RD.ref(d, "rooms/" + code + "/l/" + uid)); },
+        async drop() { spot0 = null; if (un) { un(); un = null; } const d = await rtdb(); if (leave) leave.cancel().catch(() => {}); return RD.remove(RD.ref(d, "rooms/" + code + "/l/" + uid)); },
     };
 }
 /** The waiting room's element, made once per game; null where it can't run (a Firestore game, Student view). */

@@ -39,8 +39,8 @@ import * as Me from "./hubMe.js?v=4";
 import * as Hs from "./hubStyle.js?v=2";
 import * as Hl from "./hubLook.js?v=1";   // Dec 16: their character, changed in Make it yours
 import { restyle, turnTo } from "./buddy.js?v=2";
-import * as Hp from "./hubPath.js?v=1";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=15";
+import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
+import { makeArcade } from "./hubArcade.js?v=16";
 import { arcadeXp } from "./arcadeCore.js?v=3";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=1";      // Dec 16: level-up moments ("While you were away")
 import * as St from "./hubStore.js?v=2";           // Dec 17: tokens and the looks-only Store
@@ -85,7 +85,11 @@ let hrsTimer = 0;
 function hoursTimer() {
     clearTimeout(hrsTimer);
     const u = S.hrs && +S.hrs.until; if (!(u > 0) || DEMO) return;
-    hrsTimer = setTimeout(() => { if (S.step === "home") loadWork(); }, Math.max(1000, Math.min(u - Date.now() + 1500, 12 * 3600e3)));
+    // Dec 21: measured on the server's clock (S.skew). Before, a Chromebook whose clock ran ahead asked again every second
+    // until the bell. Spread over 20 seconds, so a class doesn't ask all at once, and never again within a minute.
+    const wait = u - (Date.now() + (S.skew || 0)) + 1500 + Math.random() * 20e3;
+    hrsTimer = setTimeout(() => { if (S.step === "home") loadWork(); }, Math.max(S.hrsLast === u ? 60e3 : 2000, Math.min(wait, 12 * 3600e3)));
+    S.hrsLast = u;
 }
 function lockedView(what) {
     const c = el("section", "hb-locked"), ic = el("div", "hb-lockedic"); ic.append(svg(noSchoolToday() ? "lock" : "clock"));
@@ -120,7 +124,7 @@ async function call(data, keepalive) {
     try { r = await fetch(FN, Object.assign({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) }, keepalive ? { keepalive: true } : {})); }
     catch (e) { throw { code: "net", message: "Can't reach Anchor Board. Check the wifi and try again." }; }
     let j = null; try { j = await r.json(); } catch (e) { j = null; }
-    if (j && j.error) throw { code: String(j.error.status || "").toLowerCase(), message: j.error.message || "Something went wrong." };
+    if (j && j.error) throw { code: String(j.error.status || "").toLowerCase().replace(/_/g, "-"), message: j.error.message || "Something went wrong." };
     if (!r.ok || !j || !("result" in j)) throw { code: "net", message: "Can't reach Anchor Board right now. Try again in a minute." };
     return j.result;
 }
@@ -128,18 +132,18 @@ async function call(data, keepalive) {
 /* ---------- drawing ---------- */
 function draw() {
     document.body.classList.toggle("ar-ingame", S.step === "home" && S.view === "arcade" && !!(S.arcade && S.arcade.inGame()));
-    const main = $("main"); main.replaceChildren();
-    const me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
+    const main = $("main"), me = $("me"); me.replaceChildren(); me.hidden = S.step !== "home";
     if (S.step === "home") { me.append(el("b", null, S.nm)); if (!PREVIEW) me.append(btn("hb-notme", S.teach ? "Sign out" : "Not you?", signOut)); }
     const card = S.step === "bad" ? badCard() : S.step === "load" ? loadCard() : S.step === "names" ? namesCard() : S.step === "code" ? codeCard() : S.step === "home" ? homeCard() : errCard();
-    main.append(card);
+    main.replaceChildren(card);   // Dec 21: swapped in once it is built; building it can draw the page again (an Arcade save), which used to show it twice
 }
-const titleLine = () => [S.per ? S.per + " period" : "", className(S.cls)].filter(Boolean).join(" · ");
-function className(c) { return { "7th": "7th Grade Math", "8th": "8th Grade Math", "8th-acc": "8th Grade Accelerated" }[c] || (c ? c + " Math" : ""); }
+const titleLine = () => [S.per ? S.per + " period" : "", className(S.cls, S.lb)].filter(Boolean).join(" · ");
+/** The class as students know it. lb: the teacher's own name for it (Dec 21; a new teacher's classes have ids like "c1", which showed as "c1 Math"). */
+function className(c, lb) { return { "7th": "7th Grade Math", "8th": "8th Grade Math", "8th-acc": "8th Grade Accelerated" }[c] || lb || (!c || /^c\d+$/.test(c) ? "" : /math/i.test(c) ? c : c + " Math"); }
 
 function badCard() {
     const c = el("section", "pcard hb-card");
-    c.append(el("h1", null, "This link isn't complete"), el("p", "plead", "Open the link again from Schoology, or scan the code on the board."));
+    c.append(el("h1", null, "This link isn't complete"), el("p", "plead", "Open the link again from where your teacher posted it, or scan the code on the board."));
     return c;
 }
 function loadCard() {
@@ -463,14 +467,16 @@ function heroBtn() {
 const seenKey = () => "anchorboard-hub-seen:" + (DEMO ? "demo" : link) + ":" + S.nm;
 function arcade() {
     if (S.arcade && S.arcadeFor === S.nm) return S.arcade;
-    S.arcadeFor = S.nm;
+    S.arcadeFor = S.nm; const nm = S.nm;
     S.arcade = makeArcade({
-        key: "anchorboard-hub-arcade:" + (DEMO ? "demo" : link) + ":" + S.nm, demo: DEMO, cls: S.cls, nm: S.nm, teach: S.teach,
+        key: "anchorboard-hub-arcade:" + (DEMO ? "demo" : link) + ":" + S.nm, demo: DEMO, cls: /^c\d+$/.test(S.cls) ? S.lb : S.cls, nm: S.nm, teach: S.teach,
         me: () => S.me, lk: () => savedLk(),
         async save(runs, id, keepalive, fb) {   // fb: finished Fact Blitz runs (js/hubBlitz.js), sent with the same one save
             if (DEMO) return demoArcade(runs, fb);   // made-up page: nothing leaves this Chromebook
             const sv = saved.get(); if (!sv) throw { message: "Sign in again to save." };
-            return call({ op: "arcade", s: sv.s, runs, id, date: localDay(), blitz: (fb || []).map((x) => Object.assign({ set: x.set, id: x.id, lg: x.lg }, x.dy ? { dy: 1 } : {})) }, keepalive);
+            if (sv.nm && sv.nm !== nm) throw { message: "Someone else signed in on this Chromebook." };   // Dec 21: another tab: these rounds stay kept for the student who played them
+            // dy: a try at today's Fact Blitz, only while it is still that day (a try kept from yesterday is not today's)
+            return call({ op: "arcade", s: sv.s, runs, id, date: localDay(), blitz: (fb || []).map((x) => Object.assign({ set: x.set, id: x.id, lg: x.lg }, x.dy && (!x.dd || x.dd === localDay()) ? { dy: 1 } : {})) }, keepalive);
         },
         saved(r) { if (r && r.me) S.me = r.me; if (r && r.tk) gotTokens(r.tk); celebrate("Nice playing"); if (S.step === "home") draw(); },
         async board() {   // Dec 16: the leaderboards, read when the Arcade opens (op board; writes nothing)
@@ -548,7 +554,7 @@ function demoArcade(runs, fb) {
 }
 /** Something new since they last looked (a level, a badge, a character piece): one card, once. */
 function celebrate(kick) {
-    if (!S.me || S.step !== "home" || S.studio) return;
+    if (!S.me || S.step !== "home" || S.studio || (S.arcade && S.arcade.playing())) return;   // Dec 21: never over a game in play; it shows the next time
     const news = Cel.checkIn(seenKey(), S.me);
     if (!news) return;
     Cel.show({ kick, news, nm: S.nm, lk: savedLk(), onTry: () => openStudio("char"), onClose: () => { if (S.heroEl) Me.cheer(S.heroEl); } });
@@ -594,7 +600,7 @@ function openIt(it, b) {
 /* ---------- loading ---------- */
 async function loadNames() {
     const r = await call({ op: "names", k: link });
-    S.names = r.names || []; S.per = r.per; S.cls = r.cls; S.uid = r.uid;
+    S.names = r.names || []; S.per = r.per; S.cls = r.cls; S.lb = r.lb || ""; S.uid = r.uid;
 }
 async function loadWork(shown) {
     if (DEMO) { draw(); return; }   // made-up page: nothing to fetch
@@ -602,13 +608,16 @@ async function loadWork(shown) {
     if (shown) { const b = document.querySelector(".hb-sync"); if (b) b.classList.add("spin"); }
     try {
         const r = await call({ op: "work", s: sv.s });
-        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "", hrs: r.hrs || null });
+        if (+r.now) S.skew = +r.now - Date.now();
+        Object.assign(S, { step: "home", teach: r.t === 1, nm: r.nm, per: r.per, cls: r.cls, lb: r.lb || "", uid: r.uid, items: r.items || [], me: r.me || null, path: r.path || null, arc: r.arc !== false, at: Date.now(), err: "", hrs: r.hrs || null });
         hoursTimer();
         if (!extrasOpen()) { if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); }   // the window just closed
         setStyle(r.style);
         if (r.tk) gotTokens(r.tk);
         setTimeout(() => celebrate("While you were away"), 400);
-        if (S.arcade && !S.arcade.inGame() && S.view !== "arcade" && extrasOpen()) S.arcade.retry();   // rounds kept from a page that closed before they were sent
+        // rounds kept from a page that closed before they were sent (Dec 21: on a fresh page too; before, they waited until
+        // the student opened the Arcade again and left it)
+        if (S.arc && !S.teach && extrasOpen() && S.view !== "arcade" && !(S.arcade && S.arcade.inGame())) arcade().retry();
     } catch (e) {
         if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
@@ -654,6 +663,7 @@ document.addEventListener("keydown", (e) => {
     if (S.step !== "code" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); typeKey(e.key); }
     else if (e.key === "Backspace") { e.preventDefault(); typeKey("del"); }
+    else if (e.key === "Enter" && S.mode === "teach") { e.preventDefault(); sendTeach(); }
 });
 // the page is going away (lid shut, tab closed, another app): send Arcade rounds now
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && S.arcade) S.arcade.leave(true); });

@@ -42,9 +42,9 @@ import * as A from "./arcadeCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
 import { meFacts } from "./hubMe.js?v=4";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=7";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=5";
-import { makeRooms } from "./hubRooms.js?v=2";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=8";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=6";
+import { makeRooms } from "./hubRooms.js?v=3";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -112,9 +112,17 @@ export function makeArcade(ctx) {
         }, Math.max(1500, lastSave + SAVE_GAP - Date.now()));
     }
     function cleanPend(p) {
-        const fb = p && Array.isArray(p.fb) ? p.fb.filter((x) => x && typeof x.set === "string" && Array.isArray(x.lg)).slice(-6) : [];
-        return p && Array.isArray(p.runs) ? { runs: p.runs.slice(-20), id: typeof p.id === "string" ? p.id : "", fb } : { runs: [], id: "", fb };
+        const runsOf = (o) => (o && Array.isArray(o.runs) ? o.runs.filter((r) => r && typeof r === "object") : []).slice(-20);
+        const fbOf = (o) => (o && Array.isArray(o.fb) ? o.fb : []).filter((x) => x && typeof x.set === "string" && Array.isArray(x.lg)).slice(-6);
+        const now = { runs: runsOf(p), fb: fbOf(p), out: null }, o = p && p.out;
+        if (o && typeof o.id === "string" && o.id) now.out = { id: o.id, runs: runsOf(o), fb: fbOf(o) };
+        else if (p && typeof p.id === "string" && p.id) return { runs: [], fb: [], out: { id: p.id, runs: now.runs, fb: now.fb } };   // kept by the page before Dec 21: it had been sent once already
+        return now;
     }
+    /* Dec 21 (bug check): what is being sent is its own bundle (out: its id, rounds and runs, never added to). The server
+       skips a bundle it already has, by its id. Before, a save whose answer never came back (lid shut, wifi drop) kept
+       its id while new rounds joined it, so the server skipped the new rounds too and the page then cleared them. */
+    const keptRuns = () => (pend.out ? pend.out.runs : []).concat(pend.runs), keptFb = () => (pend.out ? pend.out.fb : []).concat(pend.fb);
     const keep = () => ls.set(PEND, pend);
 
     /* ---------- what is saved, what is waiting ---------- */
@@ -123,42 +131,47 @@ export function makeArcade(ctx) {
     const dayLeft = () => Math.max(0, A.DAY_CAP - usedToday().full);   // full-rate XP left today (Dec 17: after it, 1 XP a right answer)
     /** XP for right answers on top of what is saved today (Dec 17: full rate up to 60, then 1 a right answer). */
     const xpFor = (gameRights, blitzRights) => { const u = usedToday(); return A.arcadeXp(gameRights, blitzRights, u.full, u.slow); };
-    const pendRights = () => [pend.runs.reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0), pend.fb.reduce((s, r) => s + (+r.r || 0), 0) + pend.runs.reduce((s, r) => s + (factRound(r) ? +r.r || 0 : 0), 0)];
+    const pendRights = () => [keptRuns().reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0), keptFb().reduce((s, r) => s + (+r.r || 0), 0) + keptRuns().reduce((s, r) => s + (factRound(r) ? +r.r || 0 : 0), 0)];
     function pendingXp() { const [g, b] = pendRights(); return xpFor(g, b).xp; }
     /** Full-rate XP still left today once what is waiting saves. */
     const fullLeft = () => { const [g, b] = pendRights(); return Math.max(0, dayLeft() - xpFor(g, b).full); };
-    const waiting = () => pend.runs.length + pend.fb.length;
+    const waiting = () => keptRuns().length + keptFb().length;
     function best(g) {
         const s = (ar().g || {})[g] || {}, out = { b: +s.b || 0, hi: +s.hi || 0, n: +s.n || 0, bt: +s.bt || 0 };
-        pend.runs.filter((r) => r.g === g).forEach((r) => { out.b = Math.max(out.b, r.st); out.hi = Math.max(out.hi, r.hi); out.bt = Math.max(out.bt, +r.bt || 0); out.n++; });
+        keptRuns().filter((r) => r.g === g).forEach((r) => { out.b = Math.max(out.b, r.st); out.hi = Math.max(out.hi, r.hi); out.bt = Math.max(out.bt, +r.bt || 0); out.n++; });
         return out;
     }
     /** Would sending what the server takes change anything? (XP still to earn today, or a new best.) */
     const worthSaving = () => {
-        if (pend.fb.length) return true;
-        const runs = pend.runs.filter(sendable); if (!runs.length) return false;
+        if (keptFb().length) return true;
+        const runs = keptRuns().filter(sendable); if (!runs.length) return false;
         const u = usedToday(), xp = A.arcadeXp(runs.reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0), runs.reduce((s, r) => s + (factRound(r) ? +r.r || 0 : 0), 0), u.full, u.slow).xp;
         return xp > 0 || SENDS.some((g) => { const s = (ar().g || {})[g] || {}; return runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0) || (+r.bt || 0) > (+s.bt || 0))); });
     };
 
     /** Sends everything kept, once. keep: the page is closing (fetch keepalive; the answer may never come). */
     async function flush(keepalive) {
-        if (busy || !(pend.fb.length || pend.runs.some(sendable))) return;
-        if (!worthSaving()) { pend = { runs: [], id: "", fb: [] }; keep(); return; }   // nothing would change: no save
-        if (!pend.id) { pend.id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); keep(); }   // the server skips a batch it already has
-        const runs = pend.runs.filter(sendable), fb = pend.fb.slice(), id = pend.id;
+        if (busy || !(keptFb().length || keptRuns().some(sendable))) return;
+        if (!worthSaving()) { pend = { runs: [], fb: [], out: null }; keep(); return; }   // nothing would change: no save
+        if (!pend.out) { pend = { runs: [], fb: [], out: { id: Math.random().toString(36).slice(2, 12) + Date.now().toString(36), runs: pend.runs.filter(sendable), fb: pend.fb } }; keep(); }
+        const { id, runs, fb } = pend.out;
         busy = true; state = "saving"; if (!keepalive) ctx.redraw();
         try {
             const r = await ctx.save(runs, id, !!keepalive, fb);
-            pend = { runs: pend.runs.filter((r) => !runs.includes(r)), id: "", fb: pend.fb.slice(fb.length) }; keep();
+            pend.out = null; keep();
             const dd = B.data && B.data.daily;   // the tries just saved count now, before the board reads again
             if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; dd.b = Math.max(+dd.b || 0, x.pm); } });
             state = "saved"; busy = false; lastSave = Date.now();
             B.at = 0;   // their new XP: the board reads again next time the lobby shows
             ctx.saved(r);
-        } catch (e) { busy = false; state = "fail"; if (!keepalive) ctx.redraw(); }
+            if (waiting()) { state = ""; if (keepalive) flush(true); else saveSoon(); }   // rounds finished while that one was on its way
+        } catch (e) {
+            busy = false; state = "fail";
+            if (e && e.code === "invalid-argument") { pend.out = null; keep(); }   // the server can never take this one: don't let it block the next rounds
+            lastSave = Date.now(); if (!keepalive) { ctx.redraw(); saveSoon(); }   // tries again in a minute
+        }
     }
-    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g, b + r).xp - xpFor(g, b).xp; }, pending: () => pend.fb,
+    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g, b + r).xp - xpFor(g, b).xp; }, pending: () => keptFb(),
         add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; saveSoon(); },
         daily, dailyDone: () => flush(false) });
     /* Dec 17: the board games. A round of 12 questions goes in the same waiting list as Slope Golf's rounds. */
@@ -170,7 +183,7 @@ export function makeArcade(ctx) {
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
     function daily() {
         const d = B.data && B.data.daily; if (!d || !d.set) return null;
-        const used = (+d.n || 0) + pend.fb.filter((r) => r.dy && r.dd === d.date && r.set === d.set).length;
+        const used = (+d.n || 0) + keptFb().filter((r) => r.dy && r.dd === d.date && r.set === d.set).length;
         return { set: d.set, goal: +d.goal || 0, tries: +d.tries || 0, date: d.date, b: +d.b || 0, left: d.tries ? Math.max(0, d.tries - used) : 99 };
     }
     /* ---------- Start together ---------- */
@@ -201,6 +214,7 @@ export function makeArcade(ctx) {
             return;
         }
         if (T.st === "none" || T.st === "done") { T.joined = false; T.msg = T.st === "none" ? "Your teacher closed the class game." : ""; return; }
+        if (T.st === "run" && T.at && T.at <= Date.now() + T.off - 5e3) { T.joined = false; T.msg = "That class game started without this Chromebook. Join the next one."; return; }   // Dec 21: before, they sat on "Waiting for your teacher" for the whole minute
         if ((T.st === "count" || T.st === "run") && T.at && T.at > Date.now() + T.off - 5e3) {   // a run that started over 5 seconds ago is missed
             const dl = daily(), dy = !!(dl && dl.set === T.set && dl.left > 0);
             T.joined = false; T.armed = true; G = null;
@@ -296,7 +310,7 @@ export function makeArcade(ctx) {
         const c = el("article", "ar-cab ar-cabfb" + (daily() ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART.blitz;
         if (daily()) c.append(el("span", "ar-ribbon", "Today's pick"));
         const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Facts"), el("h3", null, "Fact Blitz"), el("p", null, "One minute. How many facts can you get right?"));
-        const fl = (ctx.me() || {}).fl || {}, sets = Object.keys(fl).concat(pend.fb.map((r) => r.set)), top = sets.map((k) => [k, blitz.bestOf(k)]).sort((a, b) => b[1] - a[1])[0];
+        const fl = (ctx.me() || {}).fl || {}, sets = Object.keys(fl).concat(keptFb().map((r) => r.set)), top = sets.map((k) => [k, blitz.bestOf(k)]).sort((a, b) => b[1] - a[1])[0];
         const foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
         bl.append(icon("star"), el("span", null, top && top[1] ? "Best: " + Math.round(top[1] * 10) / 10 + " a min, " + shortName(top[0]) : "New"));
         const play = btn("ar-play", null, () => blitz.open()); play.append(icon("play"), el("span", null, "Play"));
@@ -393,7 +407,7 @@ export function makeArcade(ctx) {
     function statusChip() {
         const xp = pendingXp(), c = el("span", "ar-chip");
         if (state === "saving") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saving…")); }
-        else if (state === "fail") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Not saved yet. It tries again when you leave.")); }
+        else if (state === "fail") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Not saved yet. It tries again in a minute.")); }
         else if (waiting() && xp) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "+" + xp + " XP saves when you leave the Arcade")); }
         else if (waiting()) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saves when you leave the Arcade")); }
         else { c.classList.add("ok"); c.append(icon("check"), el("span", null, "Saved")); }
@@ -618,6 +632,7 @@ export function makeArcade(ctx) {
     return {
         view: () => (boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
         inGame: () => !!G || blitz.active() || T.joined || boards.active() || !!(rooms && rooms.active()),
+        playing: () => !!midPlay(),
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
         leave(keepalive) {

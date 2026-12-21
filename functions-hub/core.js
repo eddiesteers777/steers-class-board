@@ -549,6 +549,11 @@ export function xpRows(kids, names, per) {
     });
     return out;
 }
+/** The teacher's own name for a class, for the student page ("Math 7"). Dec 21. */
+export const cleanLb = (s) => (typeof s === "string" ? s.replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) : "");
+/** The words to read a class's grade from: its id, or the teacher's name for it when the id is a plain c1, c2 (a new
+ *  teacher's classes; before Dec 21 those read as 1st and 2nd grade on the leaderboards). */
+export const gradeWords = (cls, lb) => (/^c\d+$/.test(String(cls || "")) ? cleanLb(lb) : String(cls || ""));
 /** A class's grade from its name ("7th" -> 7, "8th-acc" -> 8, "Math 6" -> 6), or 0 when the name has no grade in it. */
 export function gradeOf(cls) {
     const m = /(?:^|\D)(\d{1,2})(?:st|nd|rd|th)?(?!\d)/i.exec(String(cls || ""));
@@ -564,7 +569,7 @@ export function scoreBlitz(run) {
     if (items.some((x) => !x)) return { ok: false, n: 0, r: 0, pm: 0, acc: 0 };
     const n = items.length, r = items.filter((x) => x.ok).length, total = items.reduce((t, x) => t + x.ms, 0);
     const fits = total <= BLITZ.secs * 1000 + 3000 && items.every((x) => x.ms >= 150 || !x.ok);
-    return { ok: fits && n > 0, n, r, pm: Math.round((r / (BLITZ.secs / 60)) * 10) / 10, acc: n ? Math.round((r / n) * 100) / 100 : 0 };
+    return { ok: fits && n > 0, n, r, total, pm: Math.round((r / (BLITZ.secs / 60)) * 10) / 10, acc: n ? Math.round((r / n) * 100) / 100 : 0 };
 }
 /** Dec 17 2026 (Eddie picked "Keep earning, slower after 60"): XP for a batch of Arcade right answers. Up to 60 XP a day
     at the full rate (5 a game right, 1 a Fact Blitz right); after that every right answer still earns 1 XP, up to a
@@ -863,11 +868,16 @@ export function roomJoin(doc, nm, t, teach) {
     if (s.nms.length >= s.cap) return { why: "full" };
     return { doc: Object.assign({}, doc, { in: s.nms.concat([nm]) }, teach ? { tch: nm } : {}) };
 }
-/** Someone leaves the lobby: a player's name comes off; the host leaving closes the room. -> { doc } | { close } | {} */
+/** Someone leaves. In the lobby a player's name comes off, and the host leaving closes the room. Once the count has
+ *  started, leaving with no score posted counts as 0, so nobody waits on them (Dec 21); a finished room is closed by its
+ *  host only when every score is in (before, the host's Back to the Arcade wiped it while classmates were still
+ *  posting). -> { doc } | { close } | {} */
 export function roomLeave(doc, nm, t) {
     const s = roomState(doc, t);
     if (s.st === "none" || !s.nms.includes(nm)) return {};
-    if (nm === s.host) return s.st === "lobby" || s.st === "done" ? { close: true } : {};
+    const has = (n) => Object.prototype.hasOwnProperty.call(s.sc, n);
+    if (s.st !== "lobby" && !has(nm)) return { doc: Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: 0 }) }) };
+    if (nm === s.host) return s.st === "lobby" || (s.st === "done" && s.nms.every(has)) ? { close: true } : {};
     return s.st === "lobby" ? { doc: Object.assign({}, doc, { in: s.nms.filter((x) => x !== nm) }) } : {};
 }
 /** The host starts: needs 2 or more players. -> the new doc or null */
@@ -876,10 +886,12 @@ export function roomStart(doc, nm, t) {
     if (s.st !== "lobby" || nm !== s.host || s.nms.length < 2) return null;
     return Object.assign({}, doc, { at: t + ROOM.lead });
 }
-/** A player's right answers, once, after the run has ended (5 seconds' slack for a slow clock). -> the new doc or null */
-export function roomScore(doc, nm, right, t) {
+/** A player's right answers, once, after the run has ended (5 seconds' slack for a slow clock). ms: the time their
+ *  answers took, added up; a player who stopped early posts right away, as long as that much time has passed (Dec 21;
+ *  before, their score was refused and everyone else waited). -> the new doc or null */
+export function roomScore(doc, nm, right, t, ms = ROOM.run) {
     const s = roomState(doc, t);
-    if (!(s.st === "run" || s.st === "done") || t < s.at + ROOM.run - 5e3 || !s.nms.includes(nm) || Object.prototype.hasOwnProperty.call(s.sc, nm)) return null;
+    if (!(s.st === "run" || s.st === "done") || t < s.at + Math.min(ROOM.run, Math.max(0, +ms || 0)) - 5e3 || !s.nms.includes(nm) || Object.prototype.hasOwnProperty.call(s.sc, nm)) return null;
     const r = Math.max(0, Math.min(ROOM.scoreMax, Math.floor(+right || 0)));
     return Object.assign({}, doc, { sc: Object.assign({}, s.sc, { [nm]: r }) });
 }

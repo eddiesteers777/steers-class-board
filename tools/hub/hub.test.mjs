@@ -70,7 +70,7 @@ const link = L1.links["1st"];
 await fails(hub({ op: "names", k: "nope" }), "invalid-argument");
 await fails(hub({ op: "names", k: "a".repeat(24) }), "not-found", /turned off/);
 const N = await hub({ op: "names", k: link });
-assert.deepEqual(N, { per: "1st", cls: "8th", uid: UID, names: ["Ava R.", "Ben L.", "Cara D."] });
+assert.deepEqual(N, { per: "1st", cls: "8th", lb: "", uid: UID, names: ["Ava R.", "Ben L.", "Cara D."] });
 ok("the link shows only that period's names (first name and last initial)");
 await fails(hub({ op: "who", k: link, nm: "Zed Q." }), "not-found");
 assert.deepEqual(await hub({ op: "who", k: link, nm: "Ava R." }), { state: "new" });
@@ -871,7 +871,12 @@ ok("hours through the server: the teacher's switch (theirs only, checked), work 
     assert.deepEqual(K.roomScore(s1, "Ben L.", 9999, go.at + 62e3).sc["Ben L."], K.ROOM.scoreMax);
     assert.deepEqual(K.roomLeave(R(), "Ava R.", t0), { close: true });  // the host leaving closes it
     assert.deepEqual(K.roomLeave(j, "Ben L.", t0).doc.in, ["Ava R."]);
-    assert.deepEqual(K.roomLeave(go, "Ben L.", go.at + 10e3), {});      // no leaving mid-run
+    assert.deepEqual(K.roomLeave(go, "Ben L.", go.at + 10e3).doc.sc, { "Ben L.": 0 });   // Dec 21: leaving mid-run counts as 0, so nobody waits on them
+    assert.deepEqual(K.roomLeave(go, "Ava R.", go.at - 2e3).doc.sc, { "Ava R.": 0 });    // the host too, during the count
+    assert.deepEqual(K.roomLeave(s1, "Ava R.", go.at + 62e3), {});       // the host can't wipe the room while a score is still coming
+    assert.deepEqual(K.roomLeave(K.roomScore(s1, "Ben L.", 9, go.at + 62e3), "Ava R.", go.at + 63e3), { close: true });
+    assert.deepEqual(K.roomScore(go, "Ben L.", 6, go.at + 12e3, 11e3).sc, { "Ben L.": 6 });   // stopped early: 11 seconds of answers, 12 have passed
+    assert.equal(K.roomScore(go, "Ben L.", 6, go.at + 2e3, 11e3), null);                      // more answers than time: not yet
     assert.deepEqual(K.roomView(K.roomState(go, t0), "Ben L.", t0).sc, {});   // scores show only once the run starts
 }
 ok("kid rooms: 1v1 holds 2 and a group 6; only the host starts, with 2 or more; no joining after the start; each player's right answers post once, after the run; the host leaving closes the room; a waiting room closes itself after 10 minutes");
@@ -991,5 +996,29 @@ ok("kid rooms through the server: a code only finds rooms in the same period; 1v
     assert.equal((await hub({ op: "tLinks", pers: [["1st", "8th"]] }, teacher)).tp.on, false);
 }
 ok("Teacher sign-in: the teacher's own PIN (4 to 8 numbers, not too easy, only its hash kept), set on Students > Codes; on a class page it opens a games-only session: no work, looks or Store, no XP, boss hits or tokens; it joins class games and rooms marked as the teacher, even with the Arcade off; wrong PINs lock like a code and the Remote's check shares the lock; a student's name is refused; a new PIN signs it out");
+
+/* ---------- Dec 21: what the live database can hold ---------- */
+{
+    const S = await import("../../functions-hub/store.js"), { realOk } = await import("./fixture.mjs");
+    const v = { a: [[1, "x"], [2, ["y", 3]]], b: { c: [{ d: [[5]] }] }, e: [], f: ["2026-12-14", 4], g: null };
+    assert.deepEqual(S.unpack(S.pack(v)), v); realOk(S.pack(v));
+    assert.throws(() => realOk({ feed: [["Ava R.", 5, 9]] }), /list inside a list/);
+    const Bc = await import("../../js/bossCore.js");
+    const hit = K.bossHit(null, 500, "2026-12-14", "2026-12-15", "Ava R.", "ava-r", 7, 99).boss;
+    assert.deepEqual(Bc.bossNow(S.pack(hit), 500, "2026-12-14").feed, [["Ava R.", 7, 99]]);   // the board reads the document as the database keeps it
+    // saves to one document take turns; a failed one doesn't stop the next
+    let live = 0, most = 0, val = null;
+    const db = { doc: (p) => p, runTransaction: async (fn) => { live++; most = Math.max(most, live); await new Promise((r) => setTimeout(r, 1)); try { return await fn({ get: async () => ({ exists: !!val, data: () => val }), set: (r, d) => { val = d; } }); } finally { live--; } } };
+    const st = S.makeStore(db), rs = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => st.tx("a/b", (c) => { if (i === 5) throw new Error("no"); return { data: { n: ((c && c.n) || 0) + 1 }, out: i }; })));
+    assert.deepEqual([most, val.n, rs.filter((r) => r.status === "rejected").length], [1, 19, 1]);
+}
+ok("the live database can hold every save: small lists inside lists are packed and come back the same, the board reads the boss as kept, and saves to one document take turns");
+/* ---------- Dec 21: a new teacher's classes (ids c1, c2) show by the teacher's own name ---------- */
+{
+    assert.deepEqual([K.gradeOf(K.gradeWords("c1", "")), K.gradeOf(K.gradeWords("c2", "Math 6")), K.gradeOf(K.gradeWords("8th-acc", "x")), K.gradeOf(K.gradeWords("c1", "Pre-Algebra"))], [0, 6, 8, 0]);
+    const L = await hub({ op: "tLinks", pers: [["1st", "8th", "8th Grade"], ["5th", "c2", " Math  6 <b>"]] }, teacher);
+    assert.equal((await hub({ op: "names", k: L.links["5th"] })).lb, "Math 6 b"); assert.equal((await hub({ op: "names", k: L.links["1st"] })).lb, "8th Grade");
+}
+ok("a class shows by the teacher's own name, and an id like c1 is never read as 1st grade");
 
 console.log("1.." + n);

@@ -125,7 +125,8 @@ export function mountBuddyLobby(opts = {}) {
         s.tag.firstChild.textContent = name + (id === meId ? " (you)" : "");
         const lk = v.lk || Buddy.seedLook(name), svg = n.querySelector("svg.bd");
         if (svg && svg.getAttribute("data-lk") !== lk) Buddy.restyle(svg, lk);
-        const fresh = Date.now() - (+v.ea || 0) < EMOTE_MS, bub = n.querySelector(".bl-bub");
+        // Dec 21: timed from when it got here; the sender's clock may be off from this one, and their waves then never showed
+        const fresh = Date.now() - (id === meId ? +v.ea || 0 : s.heard || 0) < EMOTE_MS, bub = n.querySelector(".bl-bub");
         bub.textContent = fresh ? v.s : ""; bub.classList.toggle("on", !!(fresh && v.s));
         if (fresh && v.e && v.ea !== s.seenE) { s.seenE = v.ea; Buddy.emote(n.querySelector(".bl-char"), v.e); }
         n.classList.toggle("left", v.d === -1);
@@ -168,7 +169,7 @@ export function mountBuddyLobby(opts = {}) {
             if (id === meId) return;
             const v = cleanSpot(raw); if (!v) return;
             const s = spots.get(id);
-            if (s) s.v = v; else spots.set(id, { v, x: v.x, y: v.y, node: null, seenE: v.ea });   // a line said before I came in doesn't replay
+            if (s) { if (v.ea !== s.v.ea) s.heard = Date.now(); s.v = v; } else spots.set(id, { v, x: v.x, y: v.y, node: null, seenE: v.ea });   // a line said before I came in doesn't replay
             refresh(); kick();
         }, (id) => { const s = spots.get(id); if (s && s.node) { s.node.remove(); s.tag.remove(); } spots.delete(id); refresh(); }, fail));
         send(true);

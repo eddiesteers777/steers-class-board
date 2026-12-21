@@ -27,7 +27,7 @@ import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=60";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=140";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=141";
 import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=58";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
@@ -299,7 +299,7 @@ const planApi = { S, el, now, push: () => push(), mode: () => mode, today: () =>
 const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS,
     // Dec 15: the Student link panel (js/boardTools.js "hub"): a period's hub.html link from settings/hubLinks
     // Dec 16: the Class boss panel (js/bossPanel.js), loaded the first time it shows
-    boss: (body, per) => { import("./bossPanel.js?v=3").then((m) => m.mountBoss(body, BOSS_API, per)).catch(() => {}); },
+    boss: (body, per) => { import("./bossPanel.js?v=4").then((m) => m.mountBoss(body, BOSS_API, per)).catch(() => {}); },
     hubLink: (p) => (HUBLINKS[p] && /^[A-Za-z0-9_-]{20,48}$/.test(HUBLINKS[p]) ? new URL("hub.html#" + HUBLINKS[p], location.href).href : ""),
     // This or That (js/totPanel.js): the Remote, signed in, hosts its Chromebook room and reads Card check; a linked screen only shows it
     store: () => store, tv: () => tvView, host: () => mode === "remote" && !studio && !tvView && signedIn && !!(store && store.rooms), cue: (n) => snd.cue(n), markOut: (per, i, out) => markOut(per, i, out), redraw: () => { layerSig = ""; renderLayer(); },
@@ -324,7 +324,7 @@ const toolApi = { S, el, push, quiet, now, card, rosters: () => ROSTERS,
 function toolSig() { const t = Object.assign({}, S.tools); delete t.text; t.goal = Object.assign({}, t.goal); delete t.goal.text; const f = S.timers.free; return JSON.stringify([t, S.period, Object.keys(ROSTERS).map((k) => k + ROSTERS[k].length), f.running, f.dur, f.t0, f.elapsed, !!f.iv, S.week, S.cls, S.day, !!BELLS, S.tools.on.agenda ? [S.screen, S.screen === "notes" ? S.note : 0] : 0]); }
 /* The Class boss panel (js/bossPanel.js): the boss doc and the HP setting come from the store; sound plays where the
    board's sound plays; the HP can be changed from the teacher's own signed-in screens (not a linked screen or a sub). */
-const BOSS_API = { store: () => (signedIn ? store : null), plays: () => playsHere(), edit: () => signedIn && !tvView && mode !== "sub", roster: (p) => (ROSTERS[p] || []).length };
+const BOSS_API = { now: () => now(), store: () => (signedIn ? store : null), plays: () => playsHere(), edit: () => signedIn && !tvView && mode !== "sub", roster: (p) => (ROSTERS[p] || []).length };
 const panelOk = (k) => !(mode === "sub" && (k === "pick" || k === "groups" || (k === "cam" && !studio)));   // a sub never gets the camera (the Board Builder demo does)
 function screenOk(id) { if (!screenOrder().includes(id)) return false; if (id === "notes") return notesFrames(D()).length > 0; if (id === "speed") return isSpeedDay(); return true; }
 /* The free Timer, shared by the Timer screen and the Timer panel. */

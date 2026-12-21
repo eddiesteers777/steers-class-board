@@ -16,7 +16,7 @@
    ctx: { call(op, data) (op rOpen | rJoin | room | rStart | rScore | rLeave), blitz (js/hubBlitz.js), nm, lk(), redraw(),
           el, btn, icon }
 ========================================== */
-import { GROUPS, shortName } from "./hubBlitz.js?v=7";
+import { GROUPS, shortName } from "./hubBlitz.js?v=8";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 
@@ -25,11 +25,14 @@ const POLL = 2500;
 export function makeRooms(ctx) {
     const { el, btn, icon } = ctx;
     /* step: "" (the Arcade lobby) | make | join | room | results */
-    const D = { step: "", cap: 2, set: "mul", typed: "", code: "", r: null, busy: false, msg: "", off: 0, timer: 0, armed: false, mine: null };
+    const D = { step: "", cap: 2, set: "mul", typed: "", code: "", r: null, closed: false, busy: false, msg: "", off: 0, timer: 0, armed: false, mine: null };
 
     function take(r, t0) {
         if (!r || typeof r !== "object") return;
         const t1 = Date.now(); if (r.now) D.off = +r.now - (t0 + t1) / 2;
+        // Dec 21: the server lets a finished room go. The results stay on the page as they last stood; a player with no
+        // score by then didn't finish. Before, the page went to an empty "Waiting for everyone's score".
+        if (D.step === "results" && r.st === "none" && D.r && (D.r.nms || []).length) { D.closed = true; return; }
         D.r = r;
     }
     async function call(op, data) {
@@ -47,7 +50,7 @@ export function makeRooms(ctx) {
     /* ---------- following the room ---------- */
     function schedule() {
         clearTimeout(D.timer); D.timer = 0;
-        if (!(D.step === "room" || D.step === "results") || !D.code) return;
+        if (!(D.step === "room" || D.step === "results") || !D.code || D.closed || D.armed) return;   // armed: the game is on, nothing to ask until it ends
         const r = D.r || {};
         if (D.step === "results" && r.st !== "run" && r.st !== "done") return;
         if (D.step === "results" && r.nms && r.nms.every((n) => Object.prototype.hasOwnProperty.call(r.sc || {}, n))) return;   // everyone's in
@@ -55,9 +58,11 @@ export function makeRooms(ctx) {
     }
     async function check() {
         if (document.visibilityState !== "visible") { schedule(); return; }
-        const t0 = Date.now();
-        try { take(await ctx.call("room", { code: D.code }), t0); } catch (e) { /* try again next time */ }
-        follow(); ctx.redraw(); schedule();
+        const t0 = Date.now(), look = () => JSON.stringify([D.step, D.r && [D.r.st, D.r.at, D.r.nms, D.r.sc, D.r.in, D.r.me, D.r.tch], D.closed, D.armed, D.msg]), was = look(), code = D.code;
+        let r = null; try { r = await ctx.call("room", { code }); } catch (e) { /* try again next time */ }
+        if (D.code !== code) return;   // they left while it was asking
+        if (r) take(r, t0);
+        follow(); if (look() !== was) ctx.redraw(); schedule();   // Dec 21: drawn only when something changed
     }
     function follow() {
         const r = D.r || {};
@@ -72,7 +77,8 @@ export function makeRooms(ctx) {
     }
     /** The minute is over: send the run once, then show the room's results. */
     async function done(run) {
-        D.step = "results"; D.armed = false; D.mine = run;
+        if (!run) { leave(true); return; }   // Dec 21: left before answering anything; the room counts it as 0 so nobody waits
+        D.step = "results"; D.armed = false; D.mine = run; D.closed = false;
         const t0 = Date.now();
         try { const r = await ctx.call("rScore", { code: D.code, lg: run.lg, r: run.r }); take(r, t0); } catch (e) { D.msg = "Your score didn't send. It still counts for your XP."; }
         ctx.redraw(); schedule();
@@ -81,18 +87,18 @@ export function makeRooms(ctx) {
     /* ---------- actions ---------- */
     async function open() {
         const r = await call("rOpen", { cap: D.cap, set: D.set });
-        if (r) { D.code = r.code; D.step = "room"; D.mine = "host"; schedule(); }
+        if (r) { D.code = r.code; D.step = "room"; D.mine = "host"; D.closed = false; schedule(); }
     }
     async function join() {
         const code = D.typed.replace(/\D/g, "");
         if (code.length !== 4) { D.msg = "Type the 4-digit code."; ctx.redraw(); return; }
         const r = await call("rJoin", { code });
-        if (r) { D.code = code; D.step = "room"; D.mine = "guest"; follow(); schedule(); }
+        if (r) { D.code = code; D.step = "room"; D.mine = "guest"; D.closed = false; follow(); schedule(); }
     }
     async function start() { const r = await call("rStart", {}); if (r) { follow(); schedule(); } }
     async function leave(quiet) {
         clearTimeout(D.timer); D.timer = 0;
-        const code = D.code; D.step = ""; D.code = ""; D.r = null; D.armed = false; D.typed = ""; if (!quiet) D.msg = "";
+        const code = D.code; D.step = ""; D.code = ""; D.r = null; D.armed = false; D.closed = false; D.typed = ""; if (!quiet) D.msg = "";
         ctx.redraw();
         if (code) { try { await ctx.call("rLeave", { code }); } catch (e) { /* the room closes itself */ } }
     }
@@ -175,13 +181,13 @@ export function makeRooms(ctx) {
     function resultsView() {
         const r = D.r || {}, sc = r.sc || {}, box = el("section", "ar-tgwait"), c = el("div", "ar-tgcard ar-rmcard ar-rmres");
         const rows = (r.nms || []).map((n) => ({ n, v: Object.prototype.hasOwnProperty.call(sc, n) ? sc[n] : null })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
-        const all = rows.length && rows.every((x) => x.v != null), top = all ? rows[0].v : null, winners = all ? rows.filter((x) => x.v === top).map((x) => x.n) : [];
-        const head = !all ? "Waiting for everyone's score…" : winners.length > 1 ? "It's a tie!" : winners[0] === ctx.nm ? "You won!" : winners[0] + " won";
+        const all = rows.length && (D.closed ? rows.some((x) => x.v != null) : rows.every((x) => x.v != null)), top = all ? rows[0].v : null, winners = all ? rows.filter((x) => x.v === top).map((x) => x.n) : [];
+        const head = !all ? (D.closed ? "Game over" : "Waiting for everyone's score…") : winners.length > 1 ? "It's a tie!" : winners[0] === ctx.nm ? "You won!" : winners[0] + " won";
         const ch = el("div", "ar-tgbuddy"); ch.innerHTML = Buddy.svg(ctx.lk(), { size: 120 });
         setTimeout(() => { if (ch.isConnected) Buddy.animate(ch, { move: all && winners.includes(ctx.nm) ? "dance" : "cheer" }); }, 30);
         c.append(ch, el("span", "ar-tag", (r.cap === 2 ? "1v1" : "Group") + " · " + shortName(r.set)), el("h2", null, head));
         const ol = el("ol", "ar-rmlist ar-rmrank");
-        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "") + (x.n === r.tch ? " · Teacher" : "")), el("b", null, x.v == null ? "playing…" : x.v + " right")); ol.append(li); });
+        rows.forEach((x, i) => { const li = el("li", "ar-rmp" + (x.n === ctx.nm ? " mine" : "") + (all && x.v === top ? " win" : "")); li.append(el("i", null, String(i + 1)), el("span", null, x.n + (x.n === ctx.nm ? " (you)" : "") + (x.n === r.tch ? " · Teacher" : "")), el("b", null, x.v == null ? (D.closed ? "didn't finish" : "playing…") : x.v + " right")); ol.append(li); });
         c.append(ol);
         if (D.msg) c.append(el("p", "ar-tgmsg", D.msg));
         c.append(el("p", "ar-overnote", "Your right answers earn XP like any Fact Blitz run."));

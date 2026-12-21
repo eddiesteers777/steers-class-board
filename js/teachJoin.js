@@ -26,8 +26,8 @@ async function ask(pin) {
         const j = await r.json().catch(() => null), x = j && j.result;
         if (!x) return { msg: "Couldn't check the PIN. Try again in a minute.", again: true };
         if (x.ok) return { ok: true, nm: String(x.nm || "Teacher").slice(0, 20) };
-        if (x.none) return { msg: "No teacher PIN is set. Set one on Students > Codes." };
-        if (x.locked) return { msg: x.msg || "Too many wrong PIN tries. Try again later." };
+        if (x.none) return { msg: "No teacher PIN is set. Set one on Students > Codes.", again: true };   // again (Dec 21): the answer changes once the PIN is set or the lock ends, so it isn't kept
+        if (x.locked) return { msg: x.msg || "Too many wrong PIN tries. Try again later.", again: true };
         return { msg: "That PIN isn't right." };
     } catch (e) { return { msg: "Couldn't check the PIN. Check the Wi-Fi and try again.", again: true }; }
 }

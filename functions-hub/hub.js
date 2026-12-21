@@ -225,7 +225,7 @@ export function makeHub(store, opts = {}) {
     /** Each period's class, from its student link (hubLinks/{link}.cls), for the grade boards. Cached 10 minutes. */
     async function classesOf(tc) {
         const links = tc && tc.links && typeof tc.links === "object" ? tc.links : {}, out = {};
-        await Promise.all(Object.entries(links).slice(0, 12).map(async ([per, k]) => { if (!K.okLink(k)) return; const l = await cached("hubLinks/" + k, 600e3).catch(() => null); if (l && l.cls) out[per] = String(l.cls).slice(0, 20); }));
+        await Promise.all(Object.entries(links).slice(0, 12).map(async ([per, k]) => { if (!K.okLink(k)) return; const l = await cached("hubLinks/" + k, 600e3).catch(() => null); if (l && l.cls) out[per] = K.gradeWords(l.cls, l.lb).slice(0, 40); }));
         return out;
     }
     async function teacherOf(auth) {
@@ -240,9 +240,11 @@ export function makeHub(store, opts = {}) {
         cache.delete("hubTeach/" + uid);
         await store.set("teacher/" + uid + "/settings/hubLinks", { links, at: now() });
     }
-    async function makeLink(uid, per, cls) {
+    /** The teacher's own name for this period's class (hubLinks/{link}.lb), through the teacher's links. Cached. */
+    async function labelOf(tc, per) { const k = tc && tc.links && tc.links[per], l = K.okLink(k) ? await cached("hubLinks/" + k, 600e3).catch(() => null) : null; return K.cleanLb(l && l.lb); }
+    async function makeLink(uid, per, cls, lb) {
         const k = randomBytes(18).toString("base64url");
-        await store.set("hubLinks/" + k, { uid, per, cls: K.okCls(cls) ? cls : "", at: now() });
+        await store.set("hubLinks/" + k, { uid, per, cls: K.okCls(cls) ? cls : "", lb: K.cleanLb(lb), at: now() });
         return k;
     }
 
@@ -277,7 +279,7 @@ export function makeHub(store, opts = {}) {
         carry: (d, auth) => carryOp(d, auth),   // Dec 17: from do.html, the copy of her other Chromebooks' work
         async names(d) {
             const l = await linkOf(d.k);
-            return { per: l.per, cls: l.cls || "", uid: l.uid, names: await namesOf(l.uid, l.per) };
+            return { per: l.per, cls: l.cls || "", lb: K.cleanLb(l.lb), uid: l.uid, names: await namesOf(l.uid, l.per) };
         },
         async who(d) {
             const l = await linkOf(d.k); await onRoster(l, d.nm);
@@ -317,14 +319,14 @@ export function makeHub(store, opts = {}) {
         },
         async work(d) {
             const { x, k } = await sessionOf(d.s), t = now();
-            if (x.t === 1) return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items: [], me: null, style: null, path: null, arc: true, tk: null, t: 1,
+            if (x.t === 1) return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items: [], me: null, style: null, path: null, arc: true, tk: null, t: 1, now: t, lb: await labelOf(await teachDocOf(x.uid).catch(() => null), x.per),
                 hrs: { on: false, open: true, why: "", s: "", e: "", until: 0 } };
             if (!(+k.lastAt > t - 3600e3)) await store.merge("hubKids/" + x.kid, { lastAt: t });
             const [items, me, pd, tc, bd] = await Promise.all([workOf(x.uid, x.per, x.nm), meOf(x.uid, x.per, x.nm).catch(() => null), pathDocOf(x.uid, x.per).catch(() => null), teachDocOf(x.uid).catch(() => null),
                 cached("teacher/" + x.uid + "/boss/" + K.perKey(x.per), 30e3).catch(() => null)]);
             const tk = await claimTokens(x, k, items, bd).catch(() => Object.assign(K.tkSlim(k.tk), { got: [] }));   // a failure here never stops the page
             const h = await hoursOf(x.uid).catch(() => K.hoursNow(null, t));   // Dec 17: hub hours (extras locked outside them)
-            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk,
+            return { nm: x.nm, per: x.per, cls: x.cls || "", uid: x.uid, items, me, style: K.cleanStyle(k.st), path: K.cleanPath(pd && pd.kids && pd.kids[x.nm], items), arc: K.arcOn(tc, x.per), tk, now: t, lb: await labelOf(tc, x.per),
                 hrs: { on: h.on, open: h.open, why: h.why, s: h.s, e: h.e, until: h.until } };
         },
         async style(d) {
@@ -439,6 +441,8 @@ export function makeHub(store, opts = {}) {
             if (!K.okCap(d.cap) || !K.BLITZ_SETS.includes(d.set)) no("invalid-argument", "Pick 1v1 or a group, and a Fact Blitz set.");
             const path = "hubRooms/" + x.kid, t = now(), mine = K.roomState(await store.get(path), t);
             if (mine.st === "count" || mine.st === "run") no("failed-precondition", "Finish the game you're in first.");
+            // Dec 21: classmates' scores land a second or two after the minute; a new room would wipe them
+            if (mine.st === "done" && t < mine.at + K.ROOM.run + 8e3 && mine.nms.some((n) => !Object.prototype.hasOwnProperty.call(mine.sc, n))) no("failed-precondition", "Your last game is still counting scores. Try again in a few seconds.");
             let code = "";
             for (let i = 0; i < 6 && !code; i++) {
                 const c = String(randomBytes(2).readUInt16BE(0) % 9000 + 1000);
@@ -487,9 +491,9 @@ export function makeHub(store, opts = {}) {
             if (!K.okCode(d.code)) no("invalid-argument", "That room isn't right.");
             const r = await roomOf(x.uid, x.per, d.code, 0);
             if (!r) return { st: "none", now: now() };
-            const [run] = K.cleanBlitz([{ set: r.data.set, id: "room" + d.code, lg: d.lg }]), sc = run ? K.scoreBlitz(run) : { ok: false, r: 0 };
-            const right = sc.ok ? sc.r : 0;
-            const doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomScore(cur, x.nm, right, now()); return { data: nx, out: nx || cur }; });
+            const [run] = K.cleanBlitz([{ set: r.data.set, id: "room" + d.code, lg: d.lg }]), sc = run ? K.scoreBlitz(run) : { ok: false, r: 0, total: 0 };
+            const right = sc.ok ? sc.r : 0, took = sc.ok ? sc.total : run ? K.ROOM.run : 0;
+            const doc = await store.tx("hubRooms/" + r.id, (cur) => { const nx = K.roomScore(cur, x.nm, right, now(), took); return { data: nx, out: nx || cur }; });
             roomCache.delete(x.uid + "|" + x.per + "|" + d.code);
             return K.roomView(K.roomState(doc, now()), x.nm, now());
         },
@@ -554,7 +558,7 @@ export function makeHub(store, opts = {}) {
             // day, all-time XP, and a board per grade when the teacher's classes are in more than one grade.
             const today = K.localDay(d.date, now()), daily = await dailyFor(x.uid, x.cls, today);
             const cls = allOn ? await classesOf(tc) : {}, gr = {};
-            if (allOn) { cls[x.per] = cls[x.per] || x.cls; pers.forEach((p, i) => { const g = K.gradeOf(cls[p]); if (g) (gr[g] = gr[g] || []).push(i); }); }
+            if (allOn) { cls[x.per] = cls[x.per] || K.gradeWords(x.cls, ""); pers.forEach((p, i) => { const g = K.gradeOf(cls[p]); if (g) (gr[g] = gr[g] || []).push(i); }); }
             const grades = Object.keys(gr).map(Number).sort((a, b) => a - b), byGrade = grades.length > 1;
             const three = (rowsOf, key) => {
                 const out = { mine: K.rankBoard(rowsOf(own && own.kids, ownNames, ""), me, key), all: allOn ? K.rankBoard(pers.flatMap((p, i) => rowsOf(others[i] && others[i].kids, K.rosterNames(periods, p), p)), me, key) : null };
@@ -565,7 +569,7 @@ export function makeHub(store, opts = {}) {
             const day = daily ? Object.assign({ date: today, n: mineToday.n, b: mineToday.b }, daily, { board: three((k, n, p) => K.dailyRows(k, n, daily.set, today, p), "pm") }) : null;
             const xp = three((k, n, p) => K.xpRows(k, n, p), "xp"), fbAll = {};
             K.BLITZ_SETS.forEach((set) => { const b = three((k, n, p) => K.blitzRows(k, n, set, p), "pm"); if (b.mine.count || (b.all && b.all.count)) fbAll[set] = b; });
-            return { wk, per: x.per, mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(x.cls) };
+            return { wk, per: x.per, mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(K.gradeWords(x.cls, await labelOf(tc, x.per))) };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
@@ -578,10 +582,11 @@ export function makeHub(store, opts = {}) {
             const pers = (Array.isArray(d.pers) ? d.pers : []).filter((p) => Array.isArray(p) && K.okPer(p[0])).slice(0, 12);
             const me = (await store.get("hubTeach/" + uid)) || {}, links = Object.assign({}, me.links || {});
             let grew = false;
-            for (const [per, cls] of pers) {
+            for (const [per, cls, lb0] of pers) {
+                const lb = K.cleanLb(lb0);
                 const k = links[per], l = K.okLink(k) ? await store.get("hubLinks/" + k) : null;
-                if (l && l.uid === uid && l.per === per) { if (K.okCls(cls) && l.cls !== cls) await store.merge("hubLinks/" + k, { cls }); continue; }
-                links[per] = await makeLink(uid, per, cls); grew = true;
+                if (l && l.uid === uid && l.per === per) { if (K.okCls(cls) && (l.cls !== cls || (lb && l.lb !== lb))) await store.merge("hubLinks/" + k, lb ? { cls, lb } : { cls }); continue; }
+                links[per] = await makeLink(uid, per, cls, lb); grew = true;
             }
             if (grew || !(await store.get("teacher/" + uid + "/settings/hubLinks"))) await saveLinks(uid, links);
             const tc = grew ? await store.get("hubTeach/" + uid) : me;
@@ -592,7 +597,7 @@ export function makeHub(store, opts = {}) {
             if (!K.okPer(d.per)) no("invalid-argument", "Pick a period.");
             const me = (await store.get("hubTeach/" + uid)) || {}, links = Object.assign({}, me.links || {}), old = links[d.per];
             if (K.okLink(old)) { const l = await store.get("hubLinks/" + old); if (l && l.uid === uid) await store.del("hubLinks/" + old); }
-            links[d.per] = await makeLink(uid, d.per, d.cls);
+            links[d.per] = await makeLink(uid, d.per, d.cls, d.lb);
             await saveLinks(uid, links);
             return { links };
         },

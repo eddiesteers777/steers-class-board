@@ -31,10 +31,12 @@ import * as AB from "./arcadeBoards.js?v=3";
 import * as F from "./factCore.js?v=3";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=1";
-import { GROUPS, shortName } from "./hubBlitz.js?v=7";
+import { GROUPS, shortName } from "./hubBlitz.js?v=8";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
+/** Dec 21: acts as the finger lands (js/hubBlitz.js fast); a keyboard or screen reader press still clicks. */
+const fast = (b, fn) => { b.style.touchAction = "manipulation"; b.onpointerdown = (e) => { if (e.button || b.disabled) return; e.preventDefault(); fn(); }; b.onclick = (e) => { if (e.detail === 0) fn(); }; return b; };
 const NS = "http://www.w3.org/2000/svg";
 const ICON = {
     back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
@@ -279,6 +281,7 @@ export function makeBoards(ctx) {
         const prev = B.b, nb = fn(prev);
         if (nb === prev) return false;
         B.b = nb; B.fx = true; after(prev); persist();
+        if (B.m === "drop" && prev.cur && nb.cur && prev.pieces === nb.pieces && !B.over && dropPaint()) { if (used) Cel.play("tap"); return true; }
         if (used) Cel.play("tap");
         if (used && B.q.st === "move" && !waiting()) { B.q = newQ(); persist(); render(); if (narrow()) scrollTo(".bd-q"); return true; }
         render(); return true;
@@ -559,9 +562,18 @@ export function makeBoards(ctx) {
             d.append(row); o.append(d); board.append(o);
         }
     }
+    /** Dec 21: the same piece moved. Only the squares are painted; the buttons and the rest of the page stay put. Before,
+        everything was drawn again on every fall, so a tap that was still down as the piece dropped a row was lost. */
+    function dropPaint() {
+        const g = R.isConnected && R.querySelector(".bd-dgrid"), v = AB.dropView(B.b).join("");
+        if (!g || g.children.length !== v.length) return false;
+        for (let i = 0; i < v.length; i++) { const c = cellCls(v[i]), x = g.children[i]; if (x.className !== c) x.className = c; }
+        B.fx = false; return true;
+    }
+    const cellCls = (ch) => (ch === ":" ? "gh" : ch !== "." ? "p" + ch.toUpperCase() + (ch === ch.toLowerCase() ? " cur" : "") : "");
     function dropBoard(board) {
         const g = el("div", "bd-dgrid"), v = AB.dropView(B.b);
-        v.join("").split("").forEach((ch) => { const i = el("i"); if (ch === ":") i.className = "gh"; else if (ch !== ".") i.className = "p" + ch.toUpperCase() + (ch === ch.toLowerCase() ? " cur" : ""); g.append(i); });
+        v.join("").split("").forEach((ch) => { const i = el("i"); i.className = cellCls(ch); g.append(i); });
         board.append(g);
     }
     function mini(t) {
@@ -609,8 +621,8 @@ export function makeBoards(ctx) {
         const b = (ic, fn, label, cls) => { const x = btn("bd-cbtn" + (cls ? " " + cls : ""), null, fn); if (ic) x.append(icon(ic)); x.setAttribute("aria-label", label); c.append(x); return x; };
         if (B.m === "drop") {
             const off = !B.b.cur || !!B.over;
-            [b("left", drop.l, "Slide left"), b("turn", drop.t, "Turn"), b("right", drop.r, "Slide right"), b("down", drop.s, "Step down")].forEach((x) => (x.disabled = off));
-            const d = btn("pbtn go bd-dropbtn", "Drop", drop.d); d.disabled = off; d.setAttribute("aria-label", "Drop the piece (Space)"); c.append(d);
+            [["left", drop.l, "Slide left"], ["turn", drop.t, "Turn"], ["right", drop.r, "Slide right"], ["down", drop.s, "Step down"]].forEach(([ic, fn, label]) => { const x = fast(b(ic, null, label), fn); x.disabled = off; });
+            const d = fast(btn("pbtn go bd-dropbtn", "Drop"), drop.d); d.disabled = off; d.setAttribute("aria-label", "Drop the piece (Space)"); c.append(d);
         } else {
             const pad = el("div", "bd-pad"), off = !(B.b.mv > 0) || B.b.stuck || !!B.over;
             [["up", "U", "u"], ["left", "L", "l"], ["down", "D", "d"], ["right", "R", "r"]].forEach(([ic, d, k]) => { const x = btn("bd-cbtn " + k, null, () => swipe(d)); x.append(icon(ic)); x.disabled = off; x.setAttribute("aria-label", "Swipe " + { U: "up", L: "left", D: "down", R: "right" }[d]); pad.append(x); });
@@ -624,6 +636,7 @@ export function makeBoards(ctx) {
         if (!B || B.step !== "play" || ev.ctrlKey || ev.metaKey || ev.altKey || !R.isConnected) return;
         const tg = ev.target; if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
         if (document.querySelector(".cel")) return;   // a celebration card is open over the game
+        if (ev.repeat && (ev.key === " " || ev.key === "Enter")) { ev.preventDefault(); return; }   // Dec 21: a held Space drops one piece, not the next one too
         const k = ev.key, lk = k.length === 1 ? k.toLowerCase() : k, q = B.q, hit = (fn) => { ev.preventDefault(); fn(); };
         if (q.st === "ask" && q.k !== "wait") {
             if (k === "/" && q.k === "golf") return hit(() => type("/"));
