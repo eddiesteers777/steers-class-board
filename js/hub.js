@@ -40,8 +40,8 @@ import * as Hs from "./hubStyle.js?v=4";
 import * as Hl from "./hubLook.js?v=3";   // Dec 16: their character, changed in Make it yours
 import * as C3 from "./char3d.js?v=3";    // Dec 21: the character in real 3D, the drawing where a device can't
 import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=23";
-import { climbApply } from "./climbCore.js?v=1";
+import { makeArcade } from "./hubArcade.js?v=24";
+import { climbApply } from "./climbCore.js?v=2";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=3";      // Dec 16: level-up moments ("While you were away")
 import * as St from "./hubStore.js?v=4";           // Dec 17: tokens and the looks-only Store
@@ -568,7 +568,7 @@ function demoArcade(runs, fb) {
     let right = 0, factRight = 0; ar.g = Object.assign({}, ar.g);
     runs.forEach((x) => {
         const board = ["drop", "merge", "grid"].includes(x.g), g = Object.assign(board ? { b: 0, hi: 0, n: 0, r: 0, bt: 0 } : { b: 0, hi: 0, n: 0, r: 0 }, ar.g[x.g]);
-        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; if (x.g === "climb") { const c = climbApply(me.cl, x.q, day); me.cl = c.cl; g.ft = (+g.ft || 0) + c.ft; } if (board) g.bt = Math.max(+g.bt || 0, +x.bt || 0); ar.g[x.g] = g;
+        g.b = Math.max(g.b, x.st); g.hi = Math.max(g.hi, x.hi); g.n++; g.r += x.r; if (Array.isArray(x.q)) { const c = climbApply(me.cl, x.q, day); me.cl = c.cl; if (x.g === "climb") g.ft = (+g.ft || 0) + c.ft; if (x.g === "depth") g.ft = Math.max(+g.ft || 0, +x.ft || 0); } if (board) g.bt = Math.max(+g.bt || 0, +x.bt || 0); ar.g[x.g] = g;
         if (board && !["golf", "bridge"].includes(x.p)) factRight += x.r; else right += x.r;   // Dec 18: a board practising facts earns 1 a right answer
     });
     const got = arcadeXp(right, fbRight + factRight, ar.dx, ar.ds || 0), xp = got.xp; ar.dx += got.full; ar.ds = (ar.ds || 0) + got.slow;

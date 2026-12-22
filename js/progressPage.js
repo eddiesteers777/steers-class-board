@@ -32,7 +32,7 @@ import { cleanItem as C_clean } from "./assignCore.js?v=52";
 import * as AP from "./acapPrior.js?v=1";
 import * as SC from "./screeners.js?v=1";
 import * as CC from "./cardCore.js?v=3";
-import { climbOf, climbClassView, climbKidView } from "./climbView.js?v=2";   // Dec 22: The Climb's practice by standard, kept apart from scores
+import { climbOf, climbClassView, climbKidView } from "./climbView.js?v=3";   // Dec 22: The Climb's practice by standard, kept apart from scores
 import * as PC from "./pathCore.js?v=2";   // Dec 14: practice paths (the board, teacher only)
 import * as PS from "./pathSend.js?v=3";   // Dec 16 preview: steps that reach the Student hub (off until the teacher turns it on)
 import { needsOf, floorOf, floorName, inClass } from "./timelineLinks.js?v=2";   // Dec 9: Card check answers saved to Class Tracker (cards/{day}), kept apart from scores
@@ -66,7 +66,7 @@ export async function mountProgress() {
 
     const user = await store.ready();
     if (!user) { location.replace("login.html"); return; }
-    if (demo) { const { seedDemo } = await import("./progressDemo.js?v=4"); await seedDemo(store); }
+    if (demo) { const { seedDemo } = await import("./progressDemo.js?v=5"); await seedDemo(store); }
     $("who").textContent = demo ? "Sample students, nothing is saved" : "For teachers";
 
     // ---------- loading (each document once; the page reads, never writes) ----------
