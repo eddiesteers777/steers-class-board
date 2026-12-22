@@ -10,7 +10,7 @@
    No student name is printed: students print as A, B and C, and names in his notes print as [name].
    ?demo: a made-up class in this tab only, nothing is saved.
 ========================================== */
-import * as P from "./edtpaCore.js?v=4";
+import * as P from "./edtpaCore.js?v=5";
 import * as C from "./assignCore.js?v=51";
 import * as Sync from "./asgSync.js?v=36";
 import * as W from "./padWork.js?v=4";
@@ -81,7 +81,7 @@ export async function mountEdtpa() {
 
     // ---------- what is picked ----------
     const per = () => (CLS[D.doc.per] ? D.doc.per : (PER.find(([, c]) => c === "8th") || PER[0])[0]);
-    const lessons = () => P.lessonsOf(D.weeks, D.plans, CLS[per()], isSchoolDay);
+    const lessons = () => P.lessonsOf(D.weeks, D.plans, CLS[per()], isSchoolDay, D.doc.les);
     const stdText = (code) => { const s = ((STANDARDS[CLS[per()]] || {}).standards || []).find((x) => x.code === code); return s ? s.text : ""; };
     /** The picked test, scored. { none } nothing picked, { wait }, { err } or { d, rows, A }. */
     function test() {
@@ -118,19 +118,27 @@ export async function mountEdtpa() {
         out.append(c);
         const L = all.filter((x) => D.doc.seg.includes(x.id)); if (!L.length) return;
         const p = card("Your lesson packet", "What your plan says for each day, then the student papers you check. Keys never print here."), mats = materials(L);
-        L.forEach((x) => { const s = el("div", "tpLes"); s.append(el("b", null, DAYS[x.i] + ", " + day(x.iso) + ": " + x.short)); if (x.lt) s.append(math("p", null, x.lt));
+        L.forEach((x) => { const s = el("div", "tpLes"); s.append(el("b", null, DAYS[x.i] + ", " + day(x.iso) + ": " + x.title)); if (x.lt) s.append(math("p", null, x.lt));
             s.append(el("p", "stds", x.stds.length ? (x.own ? "" : "Week's standards: ") + x.stds.join(", ") : "No standard picked in this plan."));
+            s.append(fixLesson(x));
             const m = mats.filter((y) => y.week.id === x.week.id && y.i === x.i); m.forEach((y) => s.append(check(y))); if (!m.length) say(s, "No student papers saved for this day."); p.append(s); });
         const wk = mats.filter((y) => y.i < 0); if (wk.length) { const s = el("div", "tpLes"); s.append(el("b", null, "Papers for the whole week")); wk.forEach((y) => s.append(check(y, new Set(wk.map((z) => z.week.id)).size > 1))); p.append(s); }
         say(p, "edTPA takes up to 5 extra pages of materials per lesson. Your lesson plans also need your teaching strategies and supports, which aren't saved here.");
-        p.append(printRow("Print the lesson packet", () => L.flatMap((x) => [{ id: "les", file: x.short, build: () => lessonSheet(x) }].concat(mats.filter((y) => y.on && y.week.id === x.week.id && y.i === x.i).map(paper))).concat(wk.filter((y) => y.on).map(paper)), "edTPA Lessons", run.ok ? "" : run.say)); out.append(p);
+        p.append(printRow("Print the lesson packet", () => L.flatMap((x) => [{ id: "les", file: x.title, build: () => lessonSheet(x) }].concat(mats.filter((y) => y.on && y.week.id === x.week.id && y.i === x.i).map(paper))).concat(wk.filter((y) => y.on).map(paper)), "edTPA Lessons", run.ok ? "" : run.say)); out.append(p);
+    }
+    const fixing = new Set();   // lessons whose title and target are open to retype, this visit only
+    /** Retype a day's title or learning target for the packet. The saved week and the board stay as they are. */
+    function fixLesson(x) {
+        const w = el("div"), open = fixing.has(x.id), b = btn("btn ghost", open ? "Done" : "Change title or target", () => { if (open) fixing.delete(x.id); else fixing.add(x.id); draw(); }); b.dataset.k = "fx" + x.id;
+        if (open) { say(w, "This changes your edTPA packet only, not the board or your saved week. Clear a box to go back to the plan."); [["t", "Title", x.title, 120], ["lt", "Learning target", x.lt, 300]].forEach(([k, label, val, max]) => { const l = el("label", "field tpFix"), i = el("textarea"); i.rows = k === "t" ? 1 : 2; i.maxLength = max; i.value = val; i.dataset.k = "f" + k + x.id; i.oninput = () => { const o = Object.assign({ t: "", lt: "" }, D.doc.les[x.id]); o[k] = i.value.trim() === x.plan[k] ? "" : i.value; D.doc.les[x.id] = o; quiet(); }; l.append(el("span", null, label), i); w.append(l); }); }
+        const r = el("div", "tpRow"); r.append(b); w.append(r); return w;
     }
     const paper = (y) => ({ id: y.p.id, file: y.p.file, build: () => y.p.build(y.week) });
     function check(y, showWeek) { const l = el("label", "tpChk"), i = el("input"); i.type = "checkbox"; i.checked = y.on; i.dataset.k = "m" + y.id; i.onchange = () => { D.doc.mats[y.id] = i.checked ? 1 : 0; touch(); }; l.append(i, y.p.label + (showWeek ? ", " + y.week.label : "")); return l; }
     const sheet = (title, sub) => { const s = el("section", "sheet"); s.append(el("h1", "sh-title", title)); if (sub) s.append(el("p", "sh-sub", sub)); return s; };
     const list = (s, h, items) => { if (!items.length) return; s.append(el("h2", null, h)); const u = el("ul"); items.forEach((t) => u.append(math("li", null, t))); s.append(u); };
     function lessonSheet(x) {
-        const s = sheet(x.short || "Lesson", DAYS[x.i] + ", " + day(x.iso));
+        const s = sheet(x.title, DAYS[x.i] + ", " + day(x.iso));
         if (x.lt) { s.append(el("h2", null, "Learning target"), math("p", null, x.lt)); }
         list(s, x.own ? "Standards" : "Standards for the week", x.stds.map((c) => c + (stdText(c) ? ": " + stdText(c) : ""))); list(s, "Agenda", x.agenda); list(s, "Materials", x.supplies); return s;
     }
@@ -318,7 +326,7 @@ export async function mountEdtpa() {
         const row = el("div"); let pr = () => {};
         D.doc.clips.forEach((c0, j) => {
             const id = c0.id, b = el("div", "tpLes"), t = el("div", "tpClip"), len = el("p", "tpNote"), l = el("label", "field"), s = el("select"); s.dataset.k = "cl" + id; b.append(el("b", null, "Clip " + (j + 1)));
-            [["", L.length ? "Pick a lesson" : "Pick your lessons in part 1"]].concat(L.map((x) => [x.id, DAYS[x.i].slice(0, 3) + " " + day(x.iso) + ", " + x.short])).forEach(([val, tx]) => { const o = el("option", null, tx); o.value = val; s.append(o); }); s.value = L.some((x) => x.id === c0.les) ? c0.les : ""; s.onchange = () => { clip(id).les = s.value; touch(); }; l.append(el("span", null, "Lesson"), s);
+            [["", L.length ? "Pick a lesson" : "Pick your lessons in part 1"]].concat(L.map((x) => [x.id, DAYS[x.i].slice(0, 3) + " " + day(x.iso) + ", " + x.title])).forEach(([val, tx]) => { const o = el("option", null, tx); o.value = val; s.append(o); }); s.value = L.some((x) => x.id === c0.les) ? c0.les : ""; s.onchange = () => { clip(id).les = s.value; touch(); }; l.append(el("span", null, "Lesson"), s);
             const show = () => { const z = P.clipLen(clip(id)); len.textContent = z.n ? "Length " + P.clockOf(z.n) + "." : z.say; len.hidden = !len.textContent; sum(); };
             t.append(l, text("Starts at", c0.a, "ca" + id, 10, (x) => { clip(id).a = x; show(); }, "12:30"), text("Ends at", c0.b, "cb" + id, 10, (x) => { clip(id).b = x; show(); }, "19:45")); b.append(t, len);
             c0.n.forEach((n0, q) => { const r = el("div", "tpNoteRow"), w = el("p", "tpWarn", "That looks like a student's name. It prints as [name]."); w.hidden = !hasName(n0.x);
@@ -332,7 +340,7 @@ export async function mountEdtpa() {
     }
     function clipSheet(L, names) {
         const s = sheet("Clip log", ""), t = P.clipsTotal(D.doc.clips); if (t.all) s.append(el("p", null, "Total " + P.clockOf(t.n)));
-        D.doc.clips.forEach((c, j) => { const x = L.find((y) => y.id === c.les), z = P.clipLen(c), n = P.notesInOrder(c); s.append(el("h2", null, "Clip " + (j + 1)), el("p", null, [x ? DAYS[x.i] + ", " + day(x.iso) + ": " + x.short : "", z.n ? P.clockOf(P.secsOf(c.a)) + " to " + P.clockOf(P.secsOf(c.b)) + ", " + P.clockOf(z.n) + " long" : ""].filter(Boolean).join(". ")));
+        D.doc.clips.forEach((c, j) => { const x = L.find((y) => y.id === c.les), z = P.clipLen(c), n = P.notesInOrder(c); s.append(el("h2", null, "Clip " + (j + 1)), el("p", null, [x ? DAYS[x.i] + ", " + day(x.iso) + ": " + x.title : "", z.n ? P.clockOf(P.secsOf(c.a)) + " to " + P.clockOf(P.secsOf(c.b)) + ", " + P.clockOf(z.n) + " long" : ""].filter(Boolean).join(". ")));
             if (n.length) table(s, ["Time", "What happens"], n.map((y) => [P.secsOf(y.t) != null ? P.clockOf(P.secsOf(y.t)) : y.t || "–", P.scrub(y.x, names)])); }); return s;
     }
 
