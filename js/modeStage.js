@@ -5,9 +5,9 @@
    Looping motion runs on the Web Animations clock, which keeps its place while the board redraws around it.
    C is liveRoom's modeCtx(): { k, H, G, order, teams, TEAMS, names, el, pic, face, skin, clock, tower, feed, join, code, … }.
 ========================================== */
-import * as MC from "./modeCore.js?v=2";
+import * as MC from "./modeCore.js?v=3";
 import { LANDS, ISLES } from "./islandMap.js?v=1";
-import { islandMap, img, el, src, move, calm } from "./modeArt.js?v=2";
+import { islandMap, img, el, src, move, calm } from "./modeArt.js?v=3";
 
 const NEED = { grab: ["isles", "isles-deco"], kraken: ["storm", "kraken", "ship", "arm"], reef: ["reef", ...MC.CREATURES.map((c) => "cr-" + c[0])], dive: ["trench", ...MC.FINDS.map((f) => f[1])] };
 const warmed = {};

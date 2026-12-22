@@ -54,6 +54,10 @@ t("kraken: hits, shield, the ship going under, a win, and the next one", () => {
     G.hull = 40; p.gs.mv = 1; p.gs.pw = 1; assert.equal(M.act("kraken", G, p, "f", o).v, 5, "a badly hurt ship fires at half"); G.hull = 100;
     G.hp = 4; p.gs.mv = 1; p.gs.pw = 1; const was = q.c, k = M.act("kraken", G, p, "f", o); assert.equal(k.kill, 1); assert.equal(G.lv, 2); assert.equal(G.kd, 1); assert.equal(M.crewLead(G), 0); assert.equal(q.c, was + 10); assert(G.hp === G.mx && G.mx > 0);
 });
+t("kraken: a hit goes by the answers since the last one, so a class that slows down gets a gentler Kraken", () => {
+    const G = M.newState("kraken", { now: NOW, n: 10 }), p = P("kraken"), hit = () => M.tick("kraken", G, { now: G.nx, n: 10 }); for (let i = 0; i < 9; i++) M.right("kraken", G, p, { plus: 10, st: 1, n: 10, now: NOW });
+    hit(); assert.equal(G.rs, 0, "the count starts again after a hit"); const busy = G.dm; G.hull = 100; hit(); G.hull = 100; hit(); assert.equal(G.big, 0); assert(G.dm < busy / 2, G.dm + " after no answers, " + busy + " after nine");
+});
 t("reef: the first right answer buys something, shells, prices, kinds, and spending never lowers the score", () => {
     const p = P("reef"); M.right("reef", {}, p, { plus: 10 }); assert.equal(p.gs.w, 10); assert.match(M.act("reef", {}, p, "b", { arg: "1" }).why, /15 more/);
     const c = p.c; assert.equal(M.act("reef", {}, p, "b", { arg: "0" }).ok, 1); assert.equal(p.c, c); assert.equal(p.gs.w, 0); assert.equal(M.priceOf(p.gs, 0), 15);
