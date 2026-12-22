@@ -10,7 +10,7 @@
    No student name is printed: students print as A, B and C, and names in his notes print as [name].
    ?demo: a made-up class in this tab only, nothing is saved.
 ========================================== */
-import * as P from "./edtpaCore.js?v=3";
+import * as P from "./edtpaCore.js?v=4";
 import * as C from "./assignCore.js?v=51";
 import * as Sync from "./asgSync.js?v=36";
 import * as W from "./padWork.js?v=4";
@@ -136,10 +136,10 @@ export async function mountEdtpa() {
     }
 
     // ---------- 2. the class test ----------
-    const pct = (v) => C.pct(v);
+    const pct = (v) => C.pct(v), name = (m) => [m.title, when(m.opened || m.at), P.fewOf(m, D.rosters)].filter(Boolean).join(", ");
     function testPick(c, T) {
         const l = el("label", "field"), s = el("select"); s.dataset.k = "asg"; l.append(el("span", null, "Test or quiz"), s);
-        [["", T.list.length ? "Pick one" : "No online tests for this period yet"]].concat(T.list.map((m) => [m.id, m.title + ", " + when(m.opened || m.at)])).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); });
+        [["", T.list.length ? "Pick one" : "No online tests for this period yet"]].concat(T.list.map((m) => [m.id, name(m)])).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); });
         s.value = T.id || ""; s.onchange = () => { D.doc.asg = s.value; touch(); }; c.append(l);
         if (T.wait) say(c, "Loading the results…"); if (T.err) say(c, "Couldn't load this test's results. Check your wifi and reload.", "tpWarn");
     }
@@ -164,7 +164,7 @@ export async function mountEdtpa() {
     /** Wrong answers for one question, most common first. */
     function missed(b, q, max) {
         const u = el("ul"), add = (n, t) => { const li = el("li", null, n + " "); li.append(t); u.append(li); };
-        q.wrong.slice(0, max).forEach((w) => add(w.n + (w.n === 1 ? " student answered" : " students answered"), rich(w.y)));
+        q.wrong.slice(0, max).forEach((w) => { const t = el("span"); t.append(rich(w.y)); if (q.versions > 1 && w.item) t.append(". Correct: ", rich(String(w.item.a)), ". Their question: ", rich(w.item.q)); add(w.n + (w.n === 1 ? " student answered" : " students answered"), t); });
         const rest = q.wrong.slice(max).reduce((s, w) => s + w.n, 0); if (rest) add(rest, "gave other wrong answers"); if (q.blank) add(q.blank, "left it blank"); if (q.unseen) add(q.unseen, "missed it on paper or in another app, so the answer isn't saved"); if (q.part) add(q.part, "got part credit");
         if (u.children.length) b.append(u); if (wrongText(q)) say(b, wrongText(q));
     }
@@ -247,7 +247,7 @@ export async function mountEdtpa() {
         const T = test(), c = card("How did they do after reteaching?", "The same students on the same standards, first try both times."); out.append(c); if (!T.A) { testPick(c, T); return; }
         say(c, "First test: " + T.d.title + ", " + when(T.d.opened || T.d.at) + ".");
         const later = P.laterTests(D.index, per(), T.d), id = later.some((m) => m.id === D.doc.again[T.id]) ? D.doc.again[T.id] : "", l = el("label", "field"), s = el("select"); s.dataset.k = "again"; l.append(el("span", null, "Test or quiz after you retaught"), s);
-        [["", later.length ? "Pick one" : "No later online tests for this period yet"]].concat(later.map((m) => [m.id, m.title + ", " + when(m.opened || m.at)])).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); }); s.value = id; s.onchange = () => { D.doc.again[T.id] = s.value; touch(); }; c.append(l);
+        [["", later.length ? "Pick one" : "No later online tests for this period yet"]].concat(later.map((m) => [m.id, name(m)])).forEach(([v, t]) => { const o = el("option", null, t); o.value = v; s.append(o); }); s.value = id; s.onchange = () => { D.doc.again[T.id] = s.value; touch(); }; c.append(l);
         const d2 = id ? getDef(id) : null, raw = d2 ? D.raw.get(id) : null, rows = d2 && raw ? rowsOf(d2) : null, K = rows ? P.compare(T.d, T.rows, d2, rows, per()) : null, wait = id && !K && d2 !== false && raw !== false;
         if (wait) say(c, "Loading the results…"); else if (id && !K) say(c, "Couldn't load that test. Check your wifi and reload.", "tpWarn");
         if (K && !K.stds.length) say(c, "These two tests don't share a standard, so there's nothing to compare.", "tpWarn"); else if (K && !K.n) say(c, "No student has finished both yet.", "tpWarn");

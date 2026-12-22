@@ -52,4 +52,9 @@ assert.deepEqual([[cl("0:00", "2:59")], [cl("0:00", "3:00")], [cl("0:00", "8:00"
 assert.deepEqual(P.notesInOrder(cl("", "", [{ t: "?", x: "z" }, { t: "2:00", x: "b" }, { t: "1:00", x: "a" }, { t: "", x: " " }])).map((x) => x.x), ["a", "b", "z"]);
 assert.equal(P.permCounts({ sent: 20, yes: 15, no: 2 }, 20).out, 3); assert.match(P.permCounts({ sent: 5, yes: 5, no: 1 }, 5).say, /More forms/); assert.match(P.permCounts({ sent: 5 }, 8).say, /3 of 8/); assert.equal(P.permCounts(undefined, 0).say, "");
 const d3 = P.cleanDoc({ perm: { "2nd": { sent: "7", yes: -1, who: "Bo" } }, clips: [{ id: "a", n: [{ t: "1:00", x: "hi " }] }, null, {}] }); assert.deepEqual(d3.perm, { "2nd": { sent: 7, yes: 0, no: 0 } }); assert.equal(d3.clips.length, 2); assert.equal(d3.clips[0].n[0].x, "hi ");
+// students with different numbers: a worded answer is counted together, a number stays beside its own question
+const two = { q: "f(x) = 2x, f(3)?", a: "6" }, tri = { q: "f(x) = 3x, f(3)?", a: "9" }, dv = { id: "V", type: "test", status: "closed", periods: ["2nd"], opts: {}, skills: [{ k: "v", std: "8.14", w: 1, pool: [two, tri] }] };
+const ev = (ni, nm, i, y) => ({ id: "v" + ni, data: { per: "2nd", ni, nm, done: true, sub: 5, ans: { 0: { i, y, at: 1 } } } }), wr = (l) => P.analyze(dv, C.scoreRows(dv, C.joinEntries(l, ros), ros["2nd"] && { test: true }), "2nd").qs[0].wrong;
+assert.deepEqual(wr([ev(0, "Al", 0, "Linear: goes up"), ev(1, "Bo", 1, "linear: goes up")]).map((w) => [w.n, w.item]), [[2, null]]); assert.deepEqual(wr([ev(0, "Al", 0, "5"), ev(1, "Bo", 1, "5")]).map((w) => [w.n, w.item.a]).sort(), [[1, "6"], [1, "9"]]);
+assert.deepEqual([P.fewOf({ periods: ["2nd"], pick: 1 }, ros), P.fewOf({ periods: ["2nd"], pick: 3 }, ros), P.fewOf({ periods: ["2nd"] }, ros)], ["1 student", "", ""]);
 console.log("edTPA rules: ok");
