@@ -25,6 +25,8 @@
         .ta .ic svg { width:19px; height:19px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
         .ta .add { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
         .ta .add textarea { flex:1 1 300px; min-height:50px; max-height:180px; resize:vertical; font:inherit; font-size:16px; padding:12px 14px; border:1px solid var(--k-line2,#C8D1E2); border-radius:14px; background:var(--c-surface,#fff); color:var(--c-ink); }
+        .ta .pl { display:flex; flex-direction:column; justify-content:center; gap:3px; font-size:13px; color:var(--c-mute,#55627F); }
+        .ta .pl select, .ta li select { font:inherit; font-size:15px; min-height:42px; padding:0 10px; border:1px solid var(--k-line2,#C8D1E2); border-radius:12px; background:var(--c-surface,#fff); color:var(--c-ink); }
         .ta .add .btn { flex:0 0 auto; min-height:50px; }
         .ta .msg { min-height:1.2em; font-size:14px; margin:10px 0 0; color:var(--c-mute,#55627F); }
         .ta .msg:empty { min-height:0; margin:0; }
@@ -71,6 +73,7 @@
             <p class="sub">Type the Google email they sign in with. Paste several at once if you like. Anchor Board doesn't email them, so tell them they're in.</p>
             <div class="add">
                 <textarea id="addBox" rows="1" placeholder="teacher@school.org" aria-label="Teacher emails" autocomplete="off" spellcheck="false"></textarea>
+                <label class="pl"><span>What they can use</span><select id="addPlan"><option value="">Full Anchor Board</option><option value="games">Games Free only</option><option value="plus">Games Plus only</option></select></label>
                 <button class="btn go" id="addGo" type="button">Let in</button>
             </div>
             <p class="msg" id="addMsg" role="status" aria-live="polite"></p>
@@ -88,7 +91,7 @@
     </template>
     <script type="module">
         import { waitForUser } from "./js/auth.js";
-        import { checkAccess, listApproved, approve, removeApproved, listWaitlist } from "./js/access.js?v=2";
+        import { checkAccess, listApproved, approve, removeApproved, listWaitlist } from "./js/access.js?v=3";
         import { splitEmails, waitlistRows } from "./js/accessRules.js?v=1";
         const $ = (id) => document.getElementById(id);
         const status = (t, ok) => { const s = $("status"); s.textContent = t; s.dataset.state = ok ? "ok" : (/Could not/.test(t) ? "bad" : "wait"); };
@@ -123,7 +126,16 @@
                             try { await removeApproved(r.email); approved = approved.filter((x) => x.email !== r.email); say("addMsg", r.email + " was removed.", "ok"); draw(); }
                             catch (e) { b.disabled = false; say("addMsg", "Could not remove " + r.email + " (" + ((e && e.code) || "connection") + "). Try again.", "bad"); }
                         };
-                        li.append(t, b); ul.append(li);
+                        // Dec 21: what they can use (js/plans.js). The change counts from their next page.
+                        const pl = el("select"); [["", "Full Anchor Board"], ["games", "Games Free"], ["plus", "Games Plus"]].forEach(([v, n]) => { const o = el("option", null, n); o.value = v; pl.append(o); });
+                        pl.value = r.plan || ""; pl.setAttribute("aria-label", "What " + r.email + " can use");
+                        pl.onchange = async () => {
+                            const was = r.plan || ""; pl.disabled = true;
+                            try { await approve(r.email, r.from, r.note, pl.value); r.plan = pl.value; say("addMsg", r.email + " now has " + pl.selectedOptions[0].textContent + ".", "ok"); }
+                            catch (e) { pl.value = was; say("addMsg", "Could not change " + r.email + " (" + ((e && e.code) || "connection") + "). Try again.", "bad"); }
+                            pl.disabled = false;
+                        };
+                        li.append(t, pl, b); ul.append(li);
                     });
                     $("inCt").textContent = String(approved.length + 1);
                     const wl = $("wl"); wl.textContent = "";
@@ -141,7 +153,7 @@
                             const b = el("button", "btn go", "Let in"); b.type = "button";
                             b.onclick = async () => {
                                 b.disabled = true;
-                                try { const e = await approve(w.email, "waitlist", w.name ? "Joined as " + w.name : ""); approved.unshift({ email: e, at: Date.now(), from: "waitlist" }); say("addMsg", e + " is in. Let them know they can sign in.", "ok"); draw(); }
+                                try { const e = await approve(w.email, "waitlist", w.name ? "Joined as " + w.name : ""); approved.unshift({ email: e, at: Date.now(), from: "waitlist", note: w.name ? "Joined as " + w.name : "", plan: "" }); say("addMsg", e + " is in. Let them know they can sign in.", "ok"); draw(); }
                                 catch (e) { b.disabled = false; say("addMsg", "Could not let in " + w.email + " (" + ((e && e.code) || "connection") + "). Try again.", "bad"); }
                             };
                             li.append(b);
@@ -155,7 +167,7 @@
                     if (!good.length) { say("addMsg", bad.length ? "That doesn't look like an email address." : "Type a teacher's email first.", "bad"); return; }
                     $("addGo").disabled = true;
                     const done = [], failed = [];
-                    for (const e of fresh) { try { await approve(e, "added"); done.push(e); approved.unshift({ email: e, at: Date.now(), from: "added" }); } catch { failed.push(e); } }
+                    for (const e of fresh) { try { const plan = $("addPlan").value; await approve(e, "added", "", plan); done.push(e); approved.unshift({ email: e, at: Date.now(), from: "added", note: "", plan }); } catch { failed.push(e); } }
                     $("addGo").disabled = false; draw();
                     const parts = [];
                     if (done.length) parts.push((done.length === 1 ? done[0] + " is" : done.length + " teachers are") + " in. Let them know they can sign in.");

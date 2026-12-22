@@ -91,7 +91,7 @@ async function decide(uid) {
     if (!r.save && found && !trusted(saved)) {
         // Nothing saved and nothing found: ask the approved list whether this is a new teacher the owner let in.
         let access = "unknown";
-        try { const [{ checkAccess }, { auth }] = await Promise.all([import("./access.js?v=2"), import("./firebase.js")]); access = await checkAccess(auth.currentUser); } catch { /* unsure: nothing changes */ }
+        try { const [{ checkAccess }, { auth }] = await Promise.all([import("./access.js?v=3"), import("./firebase.js")]); access = await checkAccess(auth.currentUser); } catch { /* unsure: nothing changes */ }
         r = inferPack(saved, found, access);
     }
     if (r.save) await setDoc(ref, r.pack === "starter" ? { pack: "starter", how: NEW_TEACHER_HOW, at: serverTimestamp() } : { pack: "calera", how: "existing account", at: serverTimestamp() });
@@ -121,6 +121,8 @@ let pending = null;
 /** Resolves "calera" or "starter" for whoever is on this page. Never rejects. "starter" only after the server confirms an explicit choice. */
 export function myPack() {
     if (pending) return pending;
+    // The games side (gamehome.html, gamehost.html) has no classes or weeks of its own: always the plain pack, nothing read, saved or remembered.
+    if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-games")) return (pending = Promise.resolve("starter"));
     pending = (async () => {
         let user = null;
         try { user = await withTimeout(waitForUser(), 6000); } catch { log("fallback", FALLBACK, "sign-in not restored in 6 s"); return FALLBACK; }

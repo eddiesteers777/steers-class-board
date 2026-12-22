@@ -17,8 +17,16 @@ service cloud.firestore {
     function siteOwner() { return verified() && hashing.sha256(myEmail()).toHexString().lower() in [
         'f7765647c872fc9185968a516a7f6cefb0d9cd969eafa480429a37b9f3243e08'
     ]; }
-    function approved() { return siteOwner() || (verified() && exists(/databases/$(database)/documents/access/$(myEmail()))); }
-    function teacher() { return google() && approved(); }
+    // Plans (Dec 21, 2026; js/plans.js). access/{email} can hold a plan, which only the site owner writes:
+    //   no plan          the full Anchor Board (every teacher let in before plans, and the owner): nothing changes for them
+    //   'games'          Games Free: the games side only (gamehome.html, gamehost.html)
+    //   'plus'           Games Plus: the games side with everything on
+    // A games account gets its own question sets (and, on Plus, its reports) and nothing else here. Its live games are in the
+    // Realtime Database (database.rules.json, js/gameStore.js), so a game never saves to Firestore: Eddie, Dec 21, "no saves at all".
+    function onList() { return verified() && exists(/databases/$(database)/documents/access/$(myEmail())); }
+    function myPlan() { return get(/databases/$(database)/documents/access/$(myEmail())).data.get('plan', ''); }
+    function teacher() { return google() && (siteOwner() || (onList() && myPlan() == '')); }
+    function gamesTeacher() { return google() && !siteOwner() && onList() && myPlan() in ['games', 'plus']; }
 
     // Teacher-only school site. Each teacher account can read and write
     // ONLY its own documents under teacher/{uid}/...:
@@ -29,6 +37,15 @@ service cloud.firestore {
     // never see or change the teacher's board.
     match /teacher/{uid}/{doc=**} {
       allow read, write: if teacher() && request.auth.uid == uid;
+    }
+    // A games account (see Plans above). Free: 10 question sets (js/plans.js) and no saved reports.
+    match /teacher/{uid}/games/{id} {
+      function mine() { return request.auth.uid == uid && gamesTeacher(); }
+      function gamesDoc(d) { return id.matches('^s_[A-Za-z0-9_-]{1,40}$')
+        || (id == 'index' && d.sets is list && (myPlan() == 'plus' || d.sets.size() <= 10 || (resource != null && d.sets.size() <= resource.data.sets.size())))   // a teacher who came down from Plus can still edit and remove
+        || (id == 'results' && myPlan() == 'plus'); }
+      allow read, delete: if mine();
+      allow create, update: if mine() && gamesDoc(request.resource.data);
     }
 
     // Other screens (tv.html, link.html): a TV, Chromebook or computer the teacher linked shows the board, read only.
@@ -372,7 +389,8 @@ service cloud.firestore {
       allow list, delete: if siteOwner();
       allow create, update: if siteOwner()
         && email.matches('^[^@ A-Z]+@[^@ A-Z]+[.][^@ A-Z]+$') && email.size() <= 120
-        && request.resource.data.keys().hasOnly(['email', 'at', 'from', 'note'])
+        && request.resource.data.keys().hasOnly(['email', 'at', 'from', 'note', 'plan'])
+        && (!('plan' in request.resource.data) || request.resource.data.plan in ['games', 'plus'])
         && request.resource.data.email == email
         && request.resource.data.at == request.time
         && request.resource.data.from in ['added', 'waitlist']

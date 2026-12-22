@@ -24,19 +24,32 @@
         "$other": { ".validate": false }
       }
     },
+    "gameHosts": {
+      ".read": false,
+      "$email": { ".write": "auth != null && auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1'", ".validate": "newData.val() === 'games' || newData.val() === 'plus'" }
+    },
+    "live": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || (auth.token.email != null && auth.token.email_verified === true && root.child('gameHosts').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+        "$doc": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || (auth.token.email != null && auth.token.email_verified === true && root.child('gameHosts').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
+          ".validate": "($doc === 'room' || $doc === 'cmd') && newData.hasChildren(['j', 'at']) && newData.child('j').isString() && newData.child('j').val().length <= 900000 && newData.child('at').isNumber()"
+        }
+      }
+    },
     "probe": {
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || root.child('hosts').child(auth.uid).val() === true)",
+        ".write": "auth != null && auth.uid === $uid && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || root.child('hosts').child(auth.uid).val() === true || (auth.token.email != null && auth.token.email_verified === true && root.child('gameHosts').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
         ".validate": "newData.isNumber()"
       }
     },
     "rooms": {
       "$code": {
         ".validate": "$code.matches(/^[1-9][0-9]{5}$/)",
-        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || root.child('hosts').child(auth.uid).val() === true) && (!data.child('d').exists() || data.child('d').child('owner').val() === auth.uid)",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || root.child('hosts').child(auth.uid).val() === true || (auth.token.email != null && auth.token.email_verified === true && root.child('gameHosts').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) && (!data.child('d').exists() || data.child('d').child('owner').val() === auth.uid)",
         "d": {
           ".read": "auth != null",
-          ".validate": "newData.hasChildren(['j', 'owner', 'status']) && newData.child('owner').val() === auth.uid && newData.child('j').isString() && newData.child('j').val().length <= 300000 && newData.child('status').isString()"
+          ".validate": "newData.hasChildren(['j', 'owner', 'status']) && newData.child('owner').val() === auth.uid && newData.child('j').isString() && (auth.uid === 'qjry6kjyhdWXAlnpXHtYglOY4Cy1' || auth.token.email == null || root.child('gameHosts').child(auth.token.email.toLowerCase().replace('.', ',')).val() !== 'games' || (!newData.child('j').val().contains('\"gk\":') || newData.child('j').val().contains('\"gk\":\"kraken\"'))) && newData.child('j').val().length <= 300000 && newData.child('status').isString()"
         },
         "s": {
           ".read": "auth != null && data.parent().child('d').child('owner').val() === auth.uid",

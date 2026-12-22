@@ -43,7 +43,7 @@ export async function ready(opts) {
    again in the background. "Can't tell" (offline, slow) is asked again, less and less often, never answered with a
    listener the rules might refuse. */
 async function accessOk(user) {
-    const A = await import("./access.js?v=2");
+    const A = await import("./access.js?v=3");
     const ok = (a) => a === "owner" || a === "approved";
     if (ok(A.rememberedAccess(user.uid))) {
         A.checkAccess(user).then((a) => { if (a === "waiting") showNoAccess("not-approved"); }).catch(() => {});
