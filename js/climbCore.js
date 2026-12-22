@@ -10,6 +10,8 @@
    A student's record is cl: { <standard>: { lv, up, dn, n, r, h, d, top } }: level, right in a row, misses in a row,
    questions, rights, the last 12 ("1011"), the last day, and the day they got two in a row at level 3. It is practice:
    Student Progress shows it by itself, and it never touches a grade, a readiness square or a topic lock.
+   Depth Finder and Spot the Slip (js/diveCore.js, js/slipCore.js, Dec 22) play by the same rules with their own problems,
+   a shorter or longer round (len) and their own records in cl: "Depth Finder", and "Slip 8.11" for a standard (pre).
    climbStep, cleanCl, cleanClimbLog and climbApply are copied in functions-hub/core.js (the server counts them itself);
    tools/hub/climb.test.mjs checks that the copies agree.
 ========================================== */
@@ -88,31 +90,31 @@ const need = (r) => (!r || !r.n ? 1 : [...r.h.slice(-4)].filter((x) => x === "0"
 
 /**
  * A new climb. o: { now, old: standards; cl: their record; miss: templates missed at the end of the last climb;
- * seed; bank: { templatesFor, build, template } (js/freshAll.js) }. null when no standard has problems.
+ * seed; len: questions (10); pre: put before a standard in the record; bank: { templatesFor, build, template } (js/freshAll.js) }. null when no standard has problems.
  */
 export function newClimb(o) {
     const has = (s) => o.bank.templatesFor(s).length > 0, uniq = (l) => [...new Set(l || [])].filter(okStd).filter(has);
-    const rand = rng(o.seed), cl = cleanCl(o.cl), by = (l) => shuffled(l, rand).sort((a, b) => need(cl[a]) - need(cl[b]));
+    const pre = o.pre || "", rand = rng(o.seed), cl = cleanCl(o.cl), by = (l) => shuffled(l, rand).sort((a, b) => need(cl[pre + a]) - need(cl[pre + b])), len = Math.min(CLIMB.len, o.len || CLIMB.len);
     let now = by(uniq(o.now)), old = by(uniq(o.old).filter((s) => !now.includes(s)));
     if (!now.length) { now = old; old = []; }
     if (!now.length) return null;
     let i = 0, j = 0;
-    const plan = [...PLAN].map((k) => (k === "o" && old.length ? { std: old[j++ % old.length] } : { std: now[i++ % now.length] }));
+    const plan = [...PLAN.slice(0, len)].map((k) => (k === "o" && old.length ? { std: old[j++ % old.length] } : { std: now[i++ % now.length] }));
     // what they still missed last time comes back early, in place of a planned question
     const allowed = new Set(now.concat(old));
     (o.miss || []).map((id) => o.bank.template(id)).filter((t) => t && allowed.has(t.std)).slice(0, 2).forEach((t, k) => { plan[1 + k * 2] = { std: t.std, t: t.id, back: true }; });
-    return next({ seed: o.seed, plan, i: 0, cl, log: [], used: [], miss: {}, ft: 0, camps: 0, item: null, now });
+    return next({ seed: o.seed, len, pre, plan, i: 0, cl, log: [], used: [], miss: {}, ft: 0, camps: 0, item: null, now });
     function next(c) { return Object.assign(c, { item: makeItem(c, o.bank) }); }
 }
 function makeItem(c, bank) {
-    const s = c.plan[c.i], rand = rng(c.seed + 7919 * (c.i + 1)), lv = c.cl[s.std] ? c.cl[s.std].lv : 1;
+    const s = c.plan[c.i], rand = rng(c.seed + 7919 * (c.i + 1)), rec = c.cl[c.pre + s.std], lv = rec ? rec.lv : 1;
     // a kind not seen yet at their level; then one seen once that they got right; then the nearest level; then any
     const all = shuffled(bank.templatesFor(s.std), rand), times = (t) => c.used.filter((x) => x === t.id).length, far = (t) => Math.abs(t.lvl - lv) + (t.lvl > lv ? 0.5 : 0);
     const rank = (t) => (times(t) === 0 ? far(t) : t.lvl === lv && times(t) === 1 && !c.miss[t.id] ? 0.2 : 10 + times(t));
     const order = s.t ? [bank.template(s.t)] : all.sort((a, b) => rank(a) - rank(b));
     for (const t of order) for (let k = 0; k < 4; k++) {
         const p = t && bank.build(t.id, c.seed + "-" + c.i + "-" + k);
-        if (p && Array.isArray(p.ch) && p.ch.includes(p.a)) return Object.assign({}, p, { back: !!s.back, how: answerKind(p) });
+        if (p && Array.isArray(p.ch) && p.ch.includes(p.a)) return Object.assign({}, p, { back: !!s.back, how: p.how || answerKind(p) });
     }
     return null;
 }
@@ -120,26 +122,26 @@ function makeItem(c, bank) {
 export const climbRight = (item, given) => (item.how.typed ? sameNum(readNum(given), item.how.num) : given === item.a);
 /** Answer the question on screen. Returns the climb after it (the same object is never changed): last tells what happened. */
 export function climbAnswer(c, given, day) {
-    const it = c.item, ok = climbRight(it, given), was = c.cl[it.std] ? c.cl[it.std].lv : 1, hadTop = !!(c.cl[it.std] || {}).top;
-    const rec = climbStep(c.cl[it.std], it.lvl, ok ? 1 : 0, day), miss = Object.assign({}, c.miss), plan = c.plan.slice();
+    const it = c.item, key = c.pre + it.std, ok = climbRight(it, given), was = c.cl[key] ? c.cl[key].lv : 1, hadTop = !!(c.cl[key] || {}).top;
+    const rec = climbStep(c.cl[key], it.lvl, ok ? 1 : 0, day), miss = Object.assign({}, c.miss), plan = c.plan.slice();
     if (ok) delete miss[it.t];
     else if (it.back) miss[it.t] = it.std;   // missed again: next climb, not over and over in this one
-    else { miss[it.t] = it.std; if (c.i + 2 < CLIMB.len) plan[c.i + 2] = { std: it.std, t: it.t, back: true }; else if (c.i + 1 < CLIMB.len && !plan[c.i + 1].back) plan[c.i + 1] = { std: it.std, t: it.t, back: true }; }
+    else { miss[it.t] = it.std; if (c.i + 2 < c.len) plan[c.i + 2] = { std: it.std, t: it.t, back: true }; else if (c.i + 1 < c.len && !plan[c.i + 1].back) plan[c.i + 1] = { std: it.std, t: it.t, back: true }; }
     const ft = ok ? it.lvl * CLIMB.ft : 0;
-    return Object.assign({}, c, { cl: Object.assign({}, c.cl, { [it.std]: rec }), plan, miss, used: c.used.concat([it.t]), log: c.log.concat([[it.std, it.lvl, ok ? 1 : 0]]), ft: c.ft + ft, camps: c.camps + (ok ? 1 : 0),
+    return Object.assign({}, c, { cl: Object.assign({}, c.cl, { [key]: rec }), plan, miss, used: c.used.concat([it.t]), log: c.log.concat([[key, it.lvl, ok ? 1 : 0]]), ft: c.ft + ft, camps: c.camps + (ok ? 1 : 0),
         last: { ok, ft, up: rec.lv > was ? rec.lv : 0, top: !!rec.top && !hadTop, given } });
 }
 /** The next question, or null when the climb is done. */
 export function climbNext(c, bank) {
-    if (c.i + 1 >= CLIMB.len) return null;
+    if (c.i + 1 >= c.len) return null;
     const n = Object.assign({}, c, { i: c.i + 1, last: null }); n.item = makeItem(n, bank);
     return n.item ? n : null;
 }
 /** The round the Arcade keeps and sends. */
-export function climbRound(c) {
+export function climbRound(c, g = "climb") {
     let st = 0, cur = 0; c.log.forEach((x) => { cur = x[2] ? cur + 1 : 0; st = Math.max(st, cur); });
     const r = c.log.filter((x) => x[2]).length;
-    return { g: "climb", n: c.log.length, r, st, hi: r, q: c.log.map((x) => x.slice()) };
+    return { g, n: c.log.length, r, st, hi: r, q: c.log.map((x) => x.slice()) };
 }
 
 /* ---------- how high ---------- */

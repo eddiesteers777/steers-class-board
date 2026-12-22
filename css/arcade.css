@@ -610,3 +610,28 @@ body.ar-ingame .hb-home{max-width:1200px}
 @media (max-width:980px){.cl-stage{grid-template-columns:minmax(0,1fr)}.cl-hill{max-width:260px;margin:0 auto;width:100%}.cl-keys{grid-template-columns:repeat(3,1fr)}.cl-side{text-align:center}}
 @media (max-width:520px){.cl-ch{grid-template-columns:minmax(0,1fr)}.cl-text{font-size:1.16rem}.cl-over h2{font-size:1.5rem}}
 @media (prefers-reduced-motion:reduce){.cl-hill .cl-buddy{transition:none}}
+
+/* Dec 22: Depth Finder and Spot the Slip (js/hubHunt.js) */
+.hn-cab .ar-art svg{stroke:none}
+.hn-ask{margin:0;color:var(--light);font-weight:600;font-size:1.02rem}
+.dv-ex{font-family:var(--display);font-size:2rem;text-align:center}
+.dv-side{padding:10px}
+.dv-sea{border-radius:16px;overflow:hidden}
+.dv-sea svg{display:block;width:100%;height:auto;max-height:66vh;stroke:none;font-family:var(--display)}
+.dv-dr{stroke:none}
+.sl-stage{grid-template-columns:minmax(0,820px);justify-content:center}
+.sl-lines{display:grid;gap:7px}
+.sl-line{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:7px 14px;border-radius:13px;border:1.5px solid rgba(185,211,238,.35);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-weight:700;font-size:1.18rem;text-align:left;cursor:pointer}
+.sl-line i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:rgba(185,211,238,.2);font-style:normal;font-size:.85rem;color:var(--light)}
+.sl-line em{margin-left:auto;font-style:normal;font-size:.85rem;font-weight:600;color:var(--light)}
+.sl-line:not(:disabled):hover{background:rgba(255,255,255,.12)}
+.sl-line:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.sl-line[aria-pressed="true"]:not(:disabled){border-color:var(--amber);background:rgba(242,179,61,.18)}
+.sl-line:disabled{cursor:default}
+.sl-line.slip{border-color:var(--amber);background:rgba(242,179,61,.16)}
+.sl-line.mine{border-style:dashed}
+.sl-none{justify-content:center;min-height:46px;font-size:1rem}
+.sl-fix{display:grid;gap:9px}
+.sl-good{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:4px}
+.sl-good b{font-size:1rem}
+@media (max-width:980px){.sl-stage{grid-template-columns:minmax(0,1fr)}.dv-side{order:-1;padding:6px}.dv-sea svg{max-height:25vh}.dv-ex{font-size:1.6rem}}

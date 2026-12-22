@@ -44,8 +44,9 @@ import * as Cel from "./hubCelebrate.js?v=3";
 import { meFacts } from "./hubMe.js?v=6";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 16: Fact Blitz as an Arcade game
 import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=10";
-import { makeClimb } from "./hubClimb.js?v=1";   // Dec 22: The Climb, fresh questions on the class's standards
-import { climbApply } from "./climbCore.js?v=1";
+import { makeClimb } from "./hubClimb.js?v=2";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeHunt } from "./hubHunt.js?v=1";   // Dec 22: Depth Finder (integers) and Spot the Slip (find the mistake)
+import { climbApply } from "./climbCore.js?v=2";
 import { makeRooms } from "./hubRooms.js?v=6";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -81,7 +82,8 @@ const today = () => new Date().toISOString().slice(0, 10);   // the server count
 const TG_POLL = 20e3, TG_WAIT = 3e3;
 /* The rounds the server takes (functions-hub/core.js ARCADE.games; Dec 18: the board games too). Anything else in the
    waiting list (an old or broken entry) is never sent. */
-const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb"];
+const SENDS = ["golf", "bridge", "drop", "merge", "grid", "climb", "dive", "slip"];
+const LOGGED = ["climb", "dive", "slip"];   // these keep a record by standard
 const sendable = (r) => SENDS.includes(r.g);
 /** A board round practising facts earns at the Fact Blitz rate (1 a right answer); every other round at 5. */
 const factRound = (r) => !!r.p && !gameRate(r.p);
@@ -105,7 +107,7 @@ export function makeArcade(ctx) {
        classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
        minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
     const SAVE_GAP = 60e3;
-    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || !!(rooms && rooms.busy());
+    const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || climb.busy() || dive.busy() || slip.busy() || !!(rooms && rooms.busy());
     function saveSoon() {
         if (saveT || ctx.demo || over) return;
         saveT = setTimeout(function go() {
@@ -151,7 +153,7 @@ export function makeArcade(ctx) {
     const worthSaving = () => {
         if (keptFb().length) return true;
         const runs = keptRuns().filter(sendable); if (!runs.length) return false;
-        if (runs.some((r) => r.g === "climb")) return true;   // Dec 22: results by standard, with or without XP
+        if (runs.some((r) => LOGGED.includes(r.g))) return true;   // Dec 22: results by standard, with or without XP
         const u = usedToday(), xp = A.arcadeXp(gameRights(runs), factRights(runs), u.full, u.slow).xp;
         return xp > 0 || SENDS.some((g) => { const s = (ar().g || {})[g] || {}; return runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0) || (+r.bt || 0) > (+s.bt || 0))); });
     };
@@ -192,9 +194,10 @@ export function makeArcade(ctx) {
         xpFor: (gr, fr, p) => { const [g, b] = pendRights(); return xpFor(g + gr, b + A.factXp(fr, cold(p))).xp - xpFor(g, b).xp; },
         classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); } });
     /* Dec 22: The Climb. Its record by standard (cl) and height (ar.g.climb.ft) come from the server; climbs still waiting to save are added on. */
-    const climbNow = () => keptRuns().filter((r) => r.g === "climb" && Array.isArray(r.q)).reduce((t, r) => { const x = climbApply(t.cl, r.q, today()); return { cl: x.cl, ft: t.ft + x.ft }; }, { cl: (ctx.me() || {}).cl || {}, ft: +((ar().g || {}).climb || {}).ft || 0 });
-    const climb = makeClimb({ key: ctx.key, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, cl: () => climbNow().cl, ft: () => climbNow().ft, stds: () => (B.data && !B.data.off ? B.data.climb : null),
-        xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g + r, b).xp - xpFor(g, b).xp; } });
+    const climbNow = () => keptRuns().filter((r) => LOGGED.includes(r.g) && Array.isArray(r.q)).reduce((t, r) => { const x = climbApply(t.cl, r.q, today()); return { cl: x.cl, ft: t.ft + (r.g === "climb" ? x.ft : 0) }; }, { cl: (ctx.me() || {}).cl || {}, ft: +((ar().g || {}).climb || {}).ft || 0 });
+    const stdCtx = { key: ctx.key, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, cl: () => climbNow().cl, ft: () => climbNow().ft, stds: () => (B.data && !B.data.off ? B.data.climb : null),
+        xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g + r, b).xp - xpFor(g, b).xp; } };
+    const climb = makeClimb(stdCtx), dive = makeHunt(stdCtx, "dive"), slip = makeHunt(stdCtx, "slip");
     /* Dec 18: rooms students start themselves (js/hubRooms.js); only where the page can reach the server's room calls */
     const rooms = typeof ctx.room === "function" ? makeRooms({ call: ctx.room, blitz, nm: ctx.nm, lk: ctx.lk, redraw: () => ctx.redraw(), el, btn, icon }) : null;
     /** Today's pick (from the leaderboard read) and how many counted tries are left, the ones waiting to save included. */
@@ -244,7 +247,7 @@ export function makeArcade(ctx) {
     const tgLocal = (at) => performance.now() + (at - (Date.now() + T.off));
     function tgSchedule() {
         clearTimeout(T.timer); T.timer = 0;
-        const fast = T.joined || T.armed, inLobby = !G && !blitz.active() && !boards.active() && !climb.active();
+        const fast = T.joined || T.armed, inLobby = !G && !blitz.active() && !boards.active() && !climb.active() && !dive.active() && !slip.active();
         if (over || !tgOn() || !(fast || inLobby)) return;
         T.timer = setTimeout(() => { if (document.visibilityState === "visible") tgCheck(false); else tgSchedule(); }, fast ? TG_WAIT : TG_POLL);
     }
@@ -297,6 +300,7 @@ export function makeArcade(ctx) {
 
         const pickG = dl || (B.data && B.data.climb) ? "" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge", cabs = el("div", "ar-cabs");
         const cc = climb.card(!dl, best("climb")); if (cc) cabs.append(cc);
+        [dive, slip].forEach((x, i) => { const c = x.card(best(i ? "slip" : "dive")); if (c) cabs.append(c); });
         GAMES.forEach((x) => {
             const c = el("article", "ar-cab" + (x.g === pickG ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART[x.g];
             if (x.g === pickG) c.append(el("span", "ar-ribbon", "Today's pick"));
@@ -646,15 +650,15 @@ export function makeArcade(ctx) {
     });
 
     const api = {
-        view: () => (climb.active() ? climb.view() : boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
-        inGame: () => !!G || blitz.active() || T.joined || boards.active() || climb.active() || !!(rooms && rooms.active()),
+        view: () => (climb.active() ? climb.view() : dive.active() ? dive.view() : slip.active() ? slip.view() : boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
+        inGame: () => !!G || blitz.active() || T.joined || boards.active() || climb.active() || dive.active() || slip.active() || !!(rooms && rooms.active()),
         playing: () => !!midPlay(),
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
         leave(keepalive) {
             if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; if (rooms) rooms.leave(); }
             if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
-            if (!keepalive) climb.stop();   // The Climb: the questions done so far count
+            if (!keepalive) { climb.stop(); dive.stop(); slip.stop(); }   // The Climb: the questions done so far count
             if (!keepalive) boards.stop();   // a board game: the questions since its last round count; the board is kept
             if (!keepalive) { if (G && !G.over && G.holes.length && !G.saved) { addRun(A.roundResult(G.g, G.holes)); G.saved = true; } G = null; }   // a round half done counts when they leave it
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
