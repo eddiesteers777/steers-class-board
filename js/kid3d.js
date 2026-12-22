@@ -379,7 +379,8 @@ class Bendy {
         this.mesh = new T.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
     }
     /** ringAt(j) -> { c, X, Z, w, d, e, f } : center, side and front axes, half widths, squareness, extra(i) -> how much further out. Rows go from the bottom up. */
-    set(ringAt) {
+    /** fix(p, k, j): optional, nudges point k (row j) before the shading is worked out, so a layer can stay inside or outside another. */
+    set(ringAt, fix) {
         const { nu, rows, p, nr, sin, cos } = this, W = nu + 1;
         for (let j = 0; j < rows; j++) {
             const r = ringAt(j), e = r.e || 1;
@@ -387,6 +388,7 @@ class Bendy {
                 let s = sin[i], c = cos[i]; if (e !== 1) { s = spow(s, e); c = spow(c, e); }
                 const f = r.f ? r.f(i / nu) : 1, x = s * r.w * f, z = c * r.d * f, k = (j * W + i) * 3;
                 p[k] = r.c[0] + r.X[0] * x + r.Z[0] * z; p[k + 1] = r.c[1] + r.X[1] * x + r.Z[1] * z; p[k + 2] = r.c[2] + r.X[2] * x + r.Z[2] * z;
+                if (fix) fix(p, k, j);
             }
         }
         for (let j = 0; j < rows; j++) for (let i = 0; i < W; i++) {
@@ -535,27 +537,156 @@ export function makeKid(T, mat, look, { hold = false, cache = makeCache() } = {}
     let bk = null; slot(["back", o.x, o.x === 1 ? o.u : ""].join(), chest, (put) => backItem(T, o, { mesh, mat, own, root, chestPut: put, chest, shapes: true }));
     bk = backItem(T, o, { mesh, mat, own, root, chestPut: () => {}, chest });
 
+    /* Dec 22 (Eddie: clothes glitch into the character, standing or moving). Each piece is its own tube on its own joint, so
+       a twist, a bend or the idle sway used to push one through another: shorts through the shirt's hem, a forearm into the
+       chest. Now the shirt's rings are kept each frame (TR) and the layers keep their order against them: what's worn under
+       the shirt stays just inside it, arms and sleeves stay just outside it, and a hand that would go into the chest moves
+       the arm out instead. The same idea games use (a body that clothes can't pass, and arms that keep clear of it). */
+    const E = 0.88, LO = 2, HI = TOR.length - 2;   // the shirt's roundness; rows 0-1 are the hem's fold and the last the neck's
+    const TR = TOR.map(() => ({ c: [0, 0, 0], X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1], w: 1, d: 1 }));
+    const ringFor = (j, pelvis, up, R, S) => { const r = TOR[j], F = blendF(R, S, smooth(r[0] * 1.8 + 0.15)), c = add(pelvis, mul(up, r[0])); return { c: at(c, F, 0, 0, r[3] || 0), X: F[0], Y: F[1], Z: F[2], w: r[1] * bulk, d: r[2] * bulk, e: E }; };
+    /** Where q is against the shirt: x, z across it, the shirt's ring there, and rho (1 on the shirt, under 1 inside). null above or below it. */
+    const HS = { x: 0, z: 0, X: [0, 0, 0], Z: [0, 0, 0], w: 0, d: 0, rho: 0 };   // reused: this runs for thousands of points a frame
+    function vsShirt(q) {
+        // which two rings it's between, by each ring's own plane (the hem follows the hips, the chest the spine, so they tilt apart)
+        const q0 = q[0], q1 = q[1], q2 = q[2], side = (j) => { const a = TR[j]; return (q0 - a.c[0]) * a.Y[0] + (q1 - a.c[1]) * a.Y[1] + (q2 - a.c[2]) * a.Y[2]; };
+        const lo = side(LO); let j = LO, t = 0;
+        if (lo < 0) { if (lo < -2.5) return null; }   // a little below the hem still counts, so nothing pokes out right under it
+        else { let d0 = lo, d1 = side(j + 1); while (d1 >= 0 && j < HI - 1) { j++; d0 = d1; d1 = side(j + 1); } if (d1 >= 0) return null; t = d0 / (d0 - d1); }
+        const a = TR[j], b = TR[j + 1], u = 1 - t, X = HS.X, Z = HS.Z;
+        let xl = 0, zl = 0, x = 0, z = 0;
+        for (let i = 0; i < 3; i++) { X[i] = a.X[i] * u + b.X[i] * t; Z[i] = a.Z[i] * u + b.Z[i] * t; xl += X[i] * X[i]; zl += Z[i] * Z[i]; }
+        xl = Math.sqrt(xl) || 1; zl = Math.sqrt(zl) || 1;
+        for (let i = 0; i < 3; i++) { X[i] /= xl; Z[i] /= zl; const o = q[i] - (a.c[i] * u + b.c[i] * t); x += o * X[i]; z += o * Z[i]; }
+        const w = a.w * u + b.w * t, d = a.d * u + b.d * t;
+        const sx = Math.abs(x) / w, sz = Math.abs(z) / d, big = Math.max(sx, sz);
+        HS.x = x; HS.z = z; HS.w = w; HS.d = d; HS.rho = big > 1.6 ? big : Math.pow(Math.pow(sx, 2 / E) + Math.pow(sz, 2 / E), E / 2);   // well clear: no one needs the exact number
+        return HS;
+    }
+    const nudge = (p, k, h, to) => { const f = to / h.rho - 1; for (let i = 0; i < 3; i++) p[k + i] += f * (h.x * h.X[i] + h.z * h.Z[i]); };
+    /** Keep points under the shirt, m units in. soft: how far out (as rho) things are left alone, with a smooth squeeze in between
+        that never changes the order of the points (so nothing folds or tears); a knee raised in front stays where it is. */
+    const inside = (m, rows, soft = 0) => (p, k, j) => {
+        if (rows && !rows(j)) return; const h = vsShirt([p[k], p[k + 1], p[k + 2]]); if (!h) return;
+        const lim = 1 - m / Math.min(h.w, h.d); if (h.rho <= lim) return;
+        if (!soft) return nudge(p, k, h, lim);
+        if (h.rho >= soft) return; const u = (h.rho - lim) / (soft - lim); nudge(p, k, h, lim + (soft - lim) * u * u * (2 - u));
+    };
+    /** Keep points out of the shirt, m units clear. */
+    const outside = (m, rows) => (p, k, j) => {
+        if (rows && !rows(j)) return; const h = vsShirt([p[k], p[k + 1], p[k + 2]]); if (!h || h.rho < 0.05) return;
+        const lim = 1 + m / Math.min(h.w, h.d); if (h.rho < lim) nudge(p, k, h, lim);
+    };
+    const fixHips = inside(0.65), fixArm = outside(0.2, (j) => ARM[j][0] >= 0.5), fixSleeve = SLV && outside(0.45, (j) => SLV[j][0] >= 0.5);
+    const skirtIn = inside(0.3, (j) => j >= 6), fixPants = PNT && inside(0.6, (j) => PNT[j][0] <= 0.62, 1.4), fixLeg = inside(1.1, (j) => LEG[j][0] <= 0.62, 1.4);
+    const handIn = (k) => { const h = vsShirt(at(k.wr, k.W, 0, -2.8, 0.2)); return h && h.rho < 1 + 3 / Math.min(h.w, h.d); };
+
+    /* Long hair and braids fall onto the body. They used to be one stiff piece turned with the head, so every look round (the
+       idle sway too) swept the curtain through the shoulders and arms, and a bow pushed it into the back. Now the top keeps to
+       the head, the ends keep to the body's turn, and the hair is pushed off the shoulders, arms and back (the way game hair
+       collides with a few round shapes on the body). Done to a copy of the hair's points, per character. */
+    const ARMR = SLV ? Math.max(...SLV.map((r) => r[1])) + 0.6 : 4.4;
+    const offArm = (q, A, Bp, r) => { const ab = sub(Bp, A), t = clamp(dot(sub(q, A), ab) / (dot(ab, ab) || 1), 0, 1), c = add(A, mul(ab, t)), v = sub(q, c), l = len(v); return l < r && l > 1e-4 ? add(c, mul(v, r / l)) : q; };
+    /** A thigh coming forward (a crouch, a kneel) lifts what's over it: the skirt lies on the thigh, and the shirt lies on both. */
+    let cur = null;
+    const THIGH = o.b === 3 ? 5.7 : Math.max(5.2, ...(PNT || []).filter((r) => r[0] <= 0.45).map((r) => r[1])), T0 = o.b === 3 ? 0.3 : 0.12;
+    const offThighs = (p, k, r) => { let q = [p[k], p[k + 1], p[k + 2]]; for (const s of ["l", "r"]) { const a = cur[s]; q = offArm(q, lerp(a.hp, a.kn, T0), a.kn, r); } p[k] = q[0]; p[k + 1] = q[1]; p[k + 2] = q[2]; };
+    const fixSkirt = (p, k, j) => { skirtIn(p, k, j); offThighs(p, k, THIGH); };
+    const drape = (p, k, j) => { if (TOR[j][0] < 0.3) offThighs(p, k, THIGH + 0.6); };
+    /** Which way each lock goes round an arm: the front ones in front of it, the rest behind or outside it. So a lock never ends up on both sides. */
+    function locks(m) {
+        const p = m.userData.base, ix = m.geometry.index.array, n = p.length / 3, up = Int32Array.from({ length: n }, (_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+        for (let i = 0; i < ix.length; i += 3) { const a = find(ix[i]); up[find(ix[i + 1])] = a; up[find(ix[i + 2])] = a; }
+        const c = {}; for (let i = 0; i < n; i++) { const e = c[find(i)] || (c[find(i)] = { x: 0, y: 0, z: 0, n: 0 }); e.x += p[i * 3]; e.y += p[i * 3 + 1]; e.z += p[i * 3 + 2]; e.n++; }
+        Object.values(c).forEach((e) => { e.x /= e.n; e.y /= e.n; e.z /= e.n; });
+        return Array.from({ length: n }, (_, i) => c[find(i)]);
+    }
+    /** The way one lock goes round one length of arm (D: down the arm, IN: toward the middle of the body). One answer for the whole lock, and it turns smoothly as the arm swings. */
+    function roundArm(c, D, IN, front) {
+        const S = TA.S; let n = S[2];
+        if (!front) { n = sub(c, TA.o); n = unit(sub(n, mul(S[1], dot(n, S[1])))); const m = smooth((dot(D, n) - 0.4) / 0.35); if (m > 0) n = lerp(n, mul(S[2], -1), m); }   // an arm held out: behind it, not round its end
+        const k = smooth((Math.abs(dot(D, n)) - 0.55) / 0.35); if (k > 0) n = lerp(sub(n, mul(D, dot(n, D))), IN, k);   // an arm pointing right at the lock: inside it
+        n = sub(n, mul(D, dot(n, D))); return mul(n, 1 / Math.max(len(n), 0.05));
+    }
+    /** Moves q out past a length of arm along n, smoothly and without changing the order of the points along the way. */
+    function pastArm(q, A, D, L, r, n) {
+        const ax = q[0] - A[0], ay = q[1] - A[1], az = q[2] - A[2], t = clamp(ax * D[0] + ay * D[1] + az * D[2], 0, L), vx = ax - D[0] * t, vy = ay - D[1] * t, vz = az - D[2] * t, d2 = vx * vx + vy * vy + vz * vz;
+        if (d2 > 9 * r * r) return;
+        const h = vx * n[0] + vy * n[1] + vz * n[2], w = Math.sqrt(Math.max(0, d2 - h * h)); if (w > 2 * r) return;
+        const e = w < 0.8 * r ? Math.sqrt(r * r - w * w) : 0.6 * r - 1.33 * (w - 0.8 * r), x = (h - e) / 1.2; if (x > 6) return;
+        const f = e + 1.2 * Math.log(1 + Math.exp(x)) - h; q[0] += n[0] * f; q[1] += n[1] * f; q[2] += n[2] * f;
+    }
+    let beat = 0; const TA = { o: [0, 0, 0], S: WORLD }, stiff = o.h === 8, FORER = (long ? 4.5 : 3.4) + 0.6;
+    function hairFall(g, h, b, swing, t) {
+        const m = g.children[0]; if (!m) return;
+        if (!m.userData.base) { const gg = m.geometry.clone(); own.push(gg); m.geometry = gg; m.userData.base = Float32Array.from(gg.getAttribute("position").array); m.userData.nb = Float32Array.from(gg.getAttribute("normal").array); }
+        setFrame(g, h.o, WORLD);   // points are kept from where it hangs, like the stiff pieces (js/crowd3d.js counts on that)
+        TA.o = b.pelvis; TA.S = b.S;
+        const lk = m.userData.lk || (m.userData.lk = locks(m)), { N, S } = b, toHead = (F) => F.map((v) => [dot(v, N[0]), dot(v, N[1]), dot(v, N[2])]);
+        const Fh = turned(WORLD, swing), Fb = turned(toHead(S), [swing[0] * 0.6, 0, swing[2] * 0.6]);
+        const pa = m.geometry.getAttribute("position"), na = m.geometry.getAttribute("normal"), P0 = m.userData.base, N0 = m.userData.nb, p = pa.array, nr = na.array, o = h.o;
+        const toRoot = (x) => add(b.head, add(add(mul(N[0], x[0]), mul(N[1], x[1])), mul(N[2], x[2]))), back = (q) => { const v = sub(q, b.head); return [dot(v, N[0]), dot(v, N[1]), dot(v, N[2])]; };
+        const Wt = m.userData.w || (m.userData.w = Float32Array.from({ length: p.length / 3 }, (_, i) => 0.85 * smooth((-6 - (P0[i * 3 + 1] + o[1])) / 22)));
+        const rot = (F, x, y, z, w, out) => { const u = 1 - w; for (let c = 0; c < 3; c++) out[c] = u * (F.h[0][c] * x + F.h[1][c] * y + F.h[2][c] * z) + w * (F.b[0][c] * x + F.b[1][c] * y + F.b[2][c] * z); return out; };
+        const now = ++beat, SEG = []; for (const [s, sx] of [["l", -1], ["r", 1]]) for (const [A, B, r] of [[b[s].sh, b[s].el, ARMR], [b[s].el, b[s].wr, FORER]]) { const u = sub(B, A), L = len(u); SEG.push({ A, D: mul(u, 1 / L), L, r, IN: mul(S[0], sx) }); }
+        // what the arms push aside eases over in a few frames, so a lock never snaps from one side to the other; a still or a jump in time goes straight there
+        const off = m.userData.off || (m.userData.off = new Float32Array(p.length)), dt = t - (m.userData.t == null ? t : m.userData.t), ease = dt > 0 && dt < 0.25 ? 1 - Math.exp(-14 * dt) : 1, most = ease < 1 ? 130 * dt : 1e9; m.userData.t = t;
+        const FF = { h: Fh, b: Fb }, v = [0, 0, 0], nv = [0, 0, 0];
+        for (let i = 0, n = 0; i < p.length; i += 3, n++) {
+            const w = Wt[n]; rot(FF, P0[i], P0[i + 1], P0[i + 2], w, v);
+            let hp = [o[0] + v[0], o[1] + v[1], o[2] + v[2]];
+            if (w > 0.02) {   // the top stays on the head; lower down, keep it off the body
+                const e = lk[n], bead = stiff ? 3 : 0; let q0 = toRoot(hp), q = q0;
+                if (stiff) { if (e.f === now) { p[i] = hp[0] - o[0] + e.d[0]; p[i + 1] = hp[1] - o[1] + e.d[1]; p[i + 2] = hp[2] - o[2] + e.d[2]; q = null; } else { rot(FF, e.x, e.y, e.z, w, v); q0 = q = toRoot([o[0] + v[0], o[1] + v[1], o[2] + v[2]]); } }   // a braid's beads move whole
+                if (q) {
+                    const hs = vsShirt(q); if (hs) { const lim = 1 + (1 + bead) / Math.min(hs.w, hs.d); if (hs.rho < lim) { const f = lim / Math.max(hs.rho, 0.05) - 1; q = [q[0] + f * (hs.X[0] * hs.x + hs.Z[0] * hs.z), q[1] + f * (hs.X[1] * hs.x + hs.Z[1] * hs.z), q[2] + f * (hs.X[2] * hs.x + hs.Z[2] * hs.z)]; } }
+                    if (e.s !== now) { e.s = now; const c = rot(FF, e.x, e.y, e.z, 0.6, [0, 0, 0]), at = toRoot([o[0] + c[0], o[1] + c[1], o[2] + c[2]]); e.n = SEG.map((a) => roundArm(at, a.D, a.IN, !stiff && e.z + o[2] > 4)); }
+                    const a0 = q[0], a1 = q[1], a2 = q[2]; q = [a0, a1, a2]; for (let k = 0; k < 4; k++) pastArm(q, SEG[k].A, SEG[k].D, SEG[k].L, SEG[k].r + bead, e.n[k]);
+                    let x = q[0] - a0 - off[i], y = q[1] - a1 - off[i + 1], z = q[2] - a2 - off[i + 2]; const go = Math.min(ease, most / (Math.hypot(x, y, z) || 1));
+                    off[i] += x * go; off[i + 1] += y * go; off[i + 2] += z * go; q = [a0 + off[i], a1 + off[i + 1], a2 + off[i + 2]];
+                    const g1 = back(q), g0 = back(q0), k = smooth(w / 0.12), d = [(g1[0] - g0[0]) * k, (g1[1] - g0[1]) * k, (g1[2] - g0[2]) * k];
+                    if (stiff) { e.f = now; e.d = d; }
+                    hp = [hp[0] + d[0], hp[1] + d[1], hp[2] + d[2]];
+                } else hp = [p[i] + o[0], p[i + 1] + o[1], p[i + 2] + o[2]];
+            }
+            p[i] = hp[0] - o[0]; p[i + 1] = hp[1] - o[1]; p[i + 2] = hp[2] - o[2];
+            rot(FF, N0[i], N0[i + 1], N0[i + 2], w, nv); const l = Math.hypot(nv[0], nv[1], nv[2]) || 1;
+            nr[i] = nv[0] / l; nr[i + 1] = nv[1] / l; nr[i + 2] = nv[2] / l;
+        }
+        pa.needsUpdate = na.needsUpdate = true;
+    }
+
     const Z3 = [0, 0, 0];
     function pose(P, t = 0, lag = Z3) {
         if (hold) { P = Object.assign({}, P); const w = clamp(1 - Math.abs(P.rSh[2] + 4) / 60, 0, 1); P.rSh = add(P.rSh, [-26 * w, 0, -16 * w]); P.rEl = add(P.rEl, [-58 * w, 0, 0]); }
-        const b = bones(P), { pelvis, chest: ch, S, R, N } = b, up = sub(ch, pelvis);
-        setFrame(head, b.head, N); setFrame(chest, ch, S);
+        let b = bones(P);
+        const { pelvis, chest: ch, S, R, N } = b, up = sub(ch, pelvis);
+        for (let j = 0; j < TOR.length; j++) Object.assign(TR[j], ringFor(j, pelvis, up, R, S));
+        // a hand that would end up inside the chest swings the arm forward and out until it's clear
+        for (const [s, sx] of [["l", 1], ["r", -1]]) {
+            let n = 0; while (n < 6 && handIn(b[s])) { if (!n) P = Object.assign({}, P); n++; P[s + "Sh"] = add(P[s + "Sh"], [-6, 0, sx * 6]); b = bones(P); }
+        }
+        cur = b; setFrame(head, b.head, N); setFrame(chest, ch, S);
         // squash and stretch
         const q = P.sq || 0; root.scale.set(1 - q * 0.5, 1 + q, 1 - q * 0.5);
-        torso.set((j) => { const r = TOR[j], F = blendF(R, S, smooth(r[0] * 1.8 + 0.15)), c = add(pelvis, mul(up, r[0])); return { c: at(c, F, 0, 0, r[3] || 0), X: F[0], Z: F[2], w: r[1] * bulk, d: r[2] * bulk, e: 0.88 }; });
-        if (hips) hips.set((j) => ({ c: at(pelvis, R, 0, HIP[j][0], 0), X: R[0], Z: R[2], w: HIP[j][1], d: HIP[j][2], e: 0.92 }));
+        torso.set((j) => TR[j], drape);
+        if (hips) hips.set((j) => ({ c: at(pelvis, R, 0, HIP[j][0], 0), X: R[0], Z: R[2], w: HIP[j][1], d: HIP[j][2], e: 0.92 }), fixHips);
         for (const a of arms) {
             const k = b[a.s]; const put = (tb) => (j) => { const r = tb[j], [c, X, Z] = limb(k.sh, k.el, k.wr, k.U, k.W, r[0]); return { c, X, Z, w: r[1], d: r[1] }; };
-            a.a.set(put(ARM)); if (a.sl) a.sl.set(put(SLV)); setFrame(a.h, k.wr, k.W);
+            a.a.set(put(ARM), fixArm); if (a.sl) a.sl.set(put(SLV), fixSleeve); setFrame(a.h, k.wr, k.W);
         }
         for (const l of legs) {
             const k = b[l.s]; const put = (tb) => (j) => { const r = tb[j], [c, X, Z] = limb(k.hp, k.kn, k.an, k.T, k.L, r[0], 0.4); return { c, X, Z, w: r[1], d: r[1] }; };
-            if (l.a) l.a.set(put(LEG)); if (l.pn) l.pn.set(put(PNT)); setFrame(l.f, k.an, k.F); if (l.pocket) setFrame(l.pocket, k.hp, k.T);
+            if (l.a) l.a.set(put(LEG), skirt ? null : fixLeg); if (l.pn) l.pn.set(put(PNT), fixPants); setFrame(l.f, k.an, k.F); if (l.pocket) setFrame(l.pocket, k.hp, k.T);
             l.fl.forEach((g) => setFrame(g, [0, -1.6, -6.4], frameOf([0, -0.05, -1], [0, 1, 0]), 0.75 + 0.3 * Math.sin(t * 31 + l.sx) + 0.15 * Math.sin(t * 53)));
         }
-        if (skirt) skirt.set((j) => { const r = SK[j], down = smooth(-r[0]), c = add(at(pelvis, R, 0, r[0] * 12.4, 0), mul(lag, 0.6 * down)); return { c, X: R[0], Z: R[2], w: r[1], d: r[1] * 0.82, f: (u) => 1 + 0.055 * down * Math.cos(TAU * u * 16) + 0.02 * down * Math.sin(TAU * u * 3 + t * 2) }; });
+        if (skirt) skirt.set((j) => { const r = SK[j], down = smooth(-r[0]), c = add(at(pelvis, R, 0, r[0] * 12.4, 0), mul(lag, 0.6 * down)); return { c, X: R[0], Z: R[2], w: r[1], d: r[1] * 0.82, f: (u) => 1 + 0.055 * down * Math.cos(TAU * u * 16) + 0.02 * down * Math.sin(TAU * u * 3 + t * 2) }; }, fixSkirt);
         // hair, tassels: swing from where they hang
-        for (const { g, h } of hangs) { const L = [dot(lag, N[0]), dot(lag, N[1]), dot(lag, N[2])], sway = Math.sin(t * 1.7 + h.o[0]) * 1.2; setFrame(g, h.o, turned(WORLD, [(-L[2] * 2.2 - P.neck[0] * 0.5) * h.k, 0, (L[0] * 2.2 + sway - P.neck[2] * 0.6) * h.k])); }
+        for (const { g, h } of hangs) {
+            const L = [dot(lag, N[0]), dot(lag, N[1]), dot(lag, N[2])], sway = Math.sin(t * 1.7 + h.o[0]) * 1.2, swing = [(-L[2] * 2.2 - P.neck[0] * 0.5) * h.k, 0, (L[0] * 2.2 + sway - P.neck[2] * 0.6) * h.k];
+            if (h.k < 2) hairFall(g, h, b, swing, t);   // and the ties on braids; a cap's tassel just swings
+            else setFrame(g, h.o, turned(WORLD, swing));
+        }
         for (const w of brows) { const [p, F] = onFace(w.sx * 7.4, 5.5 + 1.5 * (P.brow || 0), 0.35), z = (P.worried ? -14 : (P.eyes >= 0 ? P.eyes : o.e) === 4 ? 14 : 0) * w.sx; setFrame(w.g, p, turned(F, [0, 0, z - w.sx * 3])); }
         const et = P.eyes >= 0 ? P.eyes : o.e, op = 1 - (P.blink || 0);
         [1, -1].forEach((sx, i) => { const m = eyeTex(et, op, sx); if (eyeMat[i].map !== m) { const first = !eyeMat[i].map; eyeMat[i].map = m; if (first) eyeMat[i].needsUpdate = true; }  });
