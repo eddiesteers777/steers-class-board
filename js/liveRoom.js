@@ -2723,7 +2723,7 @@ function factPanel(p) {
     const on = FB && FK ? FK.def(FB.id) : null, x = on || FB, closed = !!(on && on.status !== "open");
     if (FB) hero(p, closed ? "factdone" : "fact", closed ? "Closed" : "On the board", { right: "Code " + FB.code, title: x.mode === "check" ? "Speed check" : "Practice", sub: fbLine(x) });
     else {
-        const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students go to " + location.host + "/join on their Chromebooks, type the code and pick their name. No sign-in. Each run is timed and stops on its own. Answers check themselves as they type. A Speed check's score goes to the Gradebook (Add scores) and Student Progress, and every run goes on the student's profile."));
+        const how = el("details", "vrhow"); how.append(el("summary", null, "How it works"), el("p", null, "Students go to " + location.host + "/join on their Chromebooks, type the code and pick their name. No sign-in. Each run is timed and stops on its own. Times tables check themselves as they type; integer and equation sets need ENTER. A Speed check's score goes to the Gradebook (Add scores) and Student Progress, and every run goes on the student's profile."));
         hero(p, "fact", "Not open yet", { title: "Fact Blitz", sub: "Timed math facts. A code and a name. No sign-in.", main: how });
     }
     if (!FK || !FK.D.index || !FK.D.rosters) { p.append(el("p", "gpnote", "Getting your Fact Blitz checks…")); return; }
@@ -2775,6 +2775,6 @@ function drawFactStage(st) {
     who.append(head);
     if (c) { const bars = el("div", "fbstats"); [[c.playing, "playing now"], [c.done, "finished"]].forEach(([v, l]) => { const s = el("div"); s.append(el("b", null, String(v)), el("span", null, l)); bars.append(s); }); who.append(bars); }
     who.append(el("p", "fbkind", (x.mode === "check" ? "Speed check" : "Practice") + " · " + fbFacts(x)),
-        el("p", "vrrule", "Pick your name and press Start. Type each answer: it checks itself. Your clock stops on its own."));
+        el("p", "vrrule", "Pick your name and press Start. Type each answer. Integer and equation sets need ENTER after each one. Your clock stops on its own."));
     join.append(how, who); body.append(join); st.append(body);
 }
