@@ -5,7 +5,7 @@
    test corrections are left out of the lists. The page never says a reteach happened: the teacher does.
    Writes nothing itself; Save hands counts to the page. Rules: js/evidenceCore.js.
 ========================================== */
-import * as E from "./evidenceCore.js?v=3";
+import * as E from "./evidenceCore.js?v=4";
 import { STANDARDS } from "../data/standards.js?v=68";
 
 export function makeResults(X, scores) {

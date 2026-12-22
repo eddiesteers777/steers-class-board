@@ -12,7 +12,7 @@
    A roster name the saved order doesn't have (a student added later) goes after the ordered ones, in roster order.
    No page, no network: tested in Node (tools/grades/order.test.mjs).
 ========================================== */
-import { matchRoster } from "./progress.js?v=6";
+import { matchRoster } from "./progress.js?v=7";
 
 /** Roster spots (indexes into names) in class order. names: the period's roster names; saved: names in file order. */
 export function orderOf(names, saved) {

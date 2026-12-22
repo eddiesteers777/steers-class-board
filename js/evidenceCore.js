@@ -7,7 +7,7 @@
    A test with corrections has two scores: the first try, and the grade after corrections (which is what Class Data
    saves). They are kept apart here, so a write-up never calls a corrected grade a test result by accident.
 ========================================== */
-import { matchRoster, shortName, stdIn } from "./progress.js?v=6";
+import { matchRoster, shortName, stdIn } from "./progress.js?v=7";
 
 /* ---------- text checks ---------- */
 export const hasParens = (t) => /[()]/.test(t || "");

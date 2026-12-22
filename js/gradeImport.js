@@ -17,7 +17,7 @@
    Names: a file's names are used only to find the roster line. Full names and student numbers are never saved:
    scores go in gb/s_<id> under "<period>|<roster name>" (first name + last initial), as typed scores do.
 ========================================== */
-import { matchRoster } from "./progress.js?v=6";
+import { matchRoster } from "./progress.js?v=7";
 
 const T = (c) => String(c == null ? "" : c).replace(/\s+/g, " ").trim();
 const NAME = /^(student( full)?|(full |student )?name|learner|pupil|student name|last\s*,\s*first( name)?|lastfirst)$/i;

@@ -4,7 +4,7 @@
    (data/i_<id>) with their assignment (asg/a_<id>, for first tries). Writes nothing itself: "Save to my evidence"
    hands the counts to the page. Rules: js/evidenceCore.js. No student name is shown or saved.
 ========================================== */
-import * as E from "./evidenceCore.js?v=3";
+import * as E from "./evidenceCore.js?v=4";
 import { STANDARDS } from "../data/standards.js?v=68";
 
 export function makeScores(X) {
