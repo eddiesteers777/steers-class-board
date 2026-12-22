@@ -38,13 +38,13 @@
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
           redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
 ========================================== */
-import * as A from "./arcadeCore.js?v=3";
+import * as A from "./arcadeCore.js?v=4";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
 import { meFacts } from "./hubMe.js?v=6";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=10";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=8";
-import { makeRooms } from "./hubRooms.js?v=5";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 16: Fact Blitz as an Arcade game
+import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=9";
+import { makeRooms } from "./hubRooms.js?v=6";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -131,7 +131,11 @@ export function makeArcade(ctx) {
     const dayLeft = () => Math.max(0, A.DAY_CAP - usedToday().full);   // full-rate XP left today (Dec 17: after it, 1 XP a right answer)
     /** XP for right answers on top of what is saved today (Dec 17: full rate up to 60, then 1 a right answer). */
     const xpFor = (gameRights, blitzRights) => { const u = usedToday(); return A.arcadeXp(gameRights, blitzRights, u.full, u.slow); };
-    const pendRights = () => [keptRuns().reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0), keptFb().reduce((s, r) => s + (+r.r || 0), 0) + keptRuns().reduce((s, r) => s + (factRound(r) ? +r.r || 0 : 0), 0)];
+    /** Dec 21: a set they know cold earns half (js/arcadeCore.js); today's Fact Blitz always earns full. */
+    const cold = (set) => A.knowsCold(((ctx.me() || {}).fl || {})[set]);
+    const gameRights = (runs) => runs.reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0);
+    const factRights = (runs) => runs.reduce((s, r) => s + (factRound(r) ? A.factXp(r.r, cold(r.p)) : 0), 0);
+    const pendRights = () => [gameRights(keptRuns()), keptFb().reduce((s, r) => s + A.factXp(r.r, !r.dy && cold(r.set)), 0) + factRights(keptRuns())];
     function pendingXp() { const [g, b] = pendRights(); return xpFor(g, b).xp; }
     /** Full-rate XP still left today once what is waiting saves. */
     const fullLeft = () => { const [g, b] = pendRights(); return Math.max(0, dayLeft() - xpFor(g, b).full); };
@@ -145,7 +149,7 @@ export function makeArcade(ctx) {
     const worthSaving = () => {
         if (keptFb().length) return true;
         const runs = keptRuns().filter(sendable); if (!runs.length) return false;
-        const u = usedToday(), xp = A.arcadeXp(runs.reduce((s, r) => s + (factRound(r) ? 0 : +r.r || 0), 0), runs.reduce((s, r) => s + (factRound(r) ? +r.r || 0 : 0), 0), u.full, u.slow).xp;
+        const u = usedToday(), xp = A.arcadeXp(gameRights(runs), factRights(runs), u.full, u.slow).xp;
         return xp > 0 || SENDS.some((g) => { const s = (ar().g || {})[g] || {}; return runs.some((r) => r.g === g && (r.st > (+s.b || 0) || r.hi > (+s.hi || 0) || (+r.bt || 0) > (+s.bt || 0))); });
     };
 
@@ -161,7 +165,7 @@ export function makeArcade(ctx) {
             if (over) { busy = false; return; }   // they signed out meanwhile: this answer isn't for whoever is here now (the rounds stay kept, and the server counts a batch once)
             pend.out = null; keep();
             const dd = B.data && B.data.daily;   // the tries just saved count now, before the board reads again
-            if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; dd.b = Math.max(+dd.b || 0, x.pm); } });
+            if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; if (x.ok !== 0) dd.b = Math.max(+dd.b || 0, x.pm); } });
             state = "saved"; busy = false; lastSave = Date.now();
             B.at = 0;   // their new XP: the board reads again next time the lobby shows
             ctx.saved(r);
@@ -176,12 +180,13 @@ export function makeArcade(ctx) {
             lastSave = Date.now(); if (!keepalive) { ctx.redraw(); saveSoon(); }   // tries again in a minute
         }
     }
-    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g, b + r).xp - xpFor(g, b).xp; }, pending: () => keptFb(),
+    const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), memKey: ctx.key + ":mem", cold,
+        xpFor: (r, set, dy) => { const [g, b] = pendRights(); return xpFor(g, b + A.factXp(r, !dy && cold(set))).xp - xpFor(g, b).xp; }, pending: () => keptFb(),
         add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; saveSoon(); },
         daily, dailyDone: () => flush(false) });
     /* Dec 17: the board games. A round of 12 questions goes in the same waiting list as Slope Golf's rounds. */
     const boards = makeBoards({ key: ctx.key, cls: ctx.cls, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, best: (m) => best(m),
-        xpFor: (gr, fr) => { const [g, b] = pendRights(); return xpFor(g + gr, b + fr).xp - xpFor(g, b).xp; },
+        xpFor: (gr, fr, p) => { const [g, b] = pendRights(); return xpFor(g + gr, b + A.factXp(fr, cold(p))).xp - xpFor(g, b).xp; },
         classic: (p) => { if (p === "golf" || p === "bridge") startGame(p); else blitz.open(p); } });
     /* Dec 18: rooms students start themselves (js/hubRooms.js); only where the page can reach the server's room calls */
     const rooms = typeof ctx.room === "function" ? makeRooms({ call: ctx.room, blitz, nm: ctx.nm, lk: ctx.lk, redraw: () => ctx.redraw(), el, btn, icon }) : null;
@@ -325,7 +330,7 @@ export function makeArcade(ctx) {
     /* The board games' cabinet: wide, under the other three (js/hubBoards.js) */
     function boardsCab() {
         const c = el("article", "ar-cab ar-cabbd"), art = el("div", "ar-art"); art.innerHTML = cabArt();
-        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Board games · Earn your moves"), el("h3", null, "Block Drop, Number Merge, Safe Grid"), el("p", null, "Practise Slope Golf, Balance Bridge or any Fact Blitz set. Every right answer earns a move on the board."));
+        const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Board games · Earn your moves"), el("h3", null, "Block Drop, Number Merge, Safe Grid"), el("p", null, "Practise Slope Golf, Balance Bridge or any Fact Blitz set. Every right answer earns moves on the board."));
         const n = boards.saved(), foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
         bl.append(icon("star"), el("span", null, n ? n + (n === 1 ? " board waiting for you" : " boards waiting for you") : "New"));
         const play = btn("ar-play", null, () => boards.open()); play.append(icon("play"), el("span", null, "Play")); play.setAttribute("aria-label", "Play the board games");
@@ -364,7 +369,7 @@ export function makeArcade(ctx) {
         if (!scopes.some(([k]) => k === B.scope)) B.scope = "mine";
 
         const head = el("div", "ar-lbhead"), h = el("h3"); h.append(icon("cup", "ar-hic"), el("span", null, "Leaderboard"));
-        head.append(h, el("p", null, today ? "Today's Fact Blitz, " + shortName(dl.set) + ". Best counted try today." : isXp ? "All the XP they've earned." : "Best right answers per minute in Fact Blitz " + SHORT[B.game] + "."));
+        head.append(h, el("p", null, today ? "Today's Fact Blitz, " + shortName(dl.set) + ". Best counted try today, with 80% right or better." : isXp ? "All the XP they've earned." : "Best right answers per minute in Fact Blitz " + SHORT[B.game] + ". Runs with 80% right or better."));
         box.append(head);
         if (dl) {
             const tb = el("div", "ar-lbtabs"); tb.setAttribute("role", "tablist"); tb.setAttribute("aria-label", "Which leaderboard");
@@ -385,7 +390,7 @@ export function makeArcade(ctx) {
         const bd = !trio ? null : B.scope[0] === "g" ? (trio.gr || {})[B.scope.slice(1)] : trio[B.scope] || trio.mine;
         const val = (r) => (isXp ? (r.xp != null ? r.xp : r.wx) + " XP" : r.pm + " a min");
         if (!bd || !bd.top.length) {
-            box.append(el("p", "ar-lbempty", today ? "Nobody has played today's Fact Blitz yet. Be the first." : isXp ? "Nobody has XP yet. Play a round to be first." : "No Fact Blitz scores here yet."));
+            box.append(el("p", "ar-lbempty", today ? "Nobody is on today's board yet. Be the first." : isXp ? "Nobody has XP yet. Play a round to be first." : "No Fact Blitz scores here yet."));
         } else {
             const ol = el("ol", "ar-lbrows");
             const row = (r) => {
@@ -540,9 +545,7 @@ export function makeArcade(ctx) {
         else if (G.tries >= A.TRIES) { Cel.play("miss"); finishHole(false); G.msg = { tone: "show", head: "Here's the slope", lines: [(a.dy < 0 ? "Down " : "Up ") + Math.abs(a.dy) + ", across " + a.dx + ", so the slope is " + minus(a.dy) + "/" + a.dx + (a.dx !== a.run ? " = " + minus(a.rise) + "/" + a.run : "") + "."] }; }
         else {
             Cel.play("miss");
-            const lines = [(rise === 0 ? "Your line went flat." : "Your line went " + (rise > 0 ? "up " : "down ") + Math.abs(rise) + " for every " + run + " across.")];
-            const sign = Math.sign(a.dy), mine = Math.sign(rise);
-            lines.push(sign !== mine ? "The hole is " + (sign > 0 ? "up" : "down") + " from the ball." : rise / run > a.dy / a.dx === (sign > 0) ? "Too steep. Try a gentler slope." : "Not steep enough. Try a steeper slope.");
+            const lines = A.golfMiss(h, rise, run);
             if (G.tries === A.TRIES - 1) lines.push("Last try: the guide shows how far across and up to the hole.");
             G.msg = { tone: "miss", head: "Close, try again", lines };
             G.guess.s = "";   // their missed shot stays drawn; they type the next slope fresh
@@ -610,8 +613,7 @@ export function makeArcade(ctx) {
             Cel.play("miss");
             const heavy = t.tip < 0 ? "left" : "right";
             const lines = ["Left side is " + minus(t.left) + ". Right side is " + minus(t.right) + ". The " + heavy + " side is heavier."];
-            if (t.hint) lines.push("Try a " + t.hint + " x.");
-            if (G.tries === A.TRIES - 1) lines.push("Last try: undo what's done to x, one step at a time.");
+            lines.push(A.bridgeHint(e, G.tries));   // Dec 21: the next step, not "bigger" or "smaller"
             G.msg = { tone: "miss", head: "It tipped, try again", lines };
             G.guess.x = "";
         }
