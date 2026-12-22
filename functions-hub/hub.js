@@ -55,6 +55,8 @@
                                      test result), written to her Chromebooks and her k copy if missing (Dec 17)
        carry {code}                -> { st, n?, sent? }   her other Chromebooks' work on this code, copied into this
                                      Chromebook's notes doc (f/{guest}.cy) as the teacher's page does (carryAhead.js, Dec 17)
+       twork {code}                -> { st, w? }   on corrections: her own pad work from the test, for the questions in her
+                                     corrections only (testWork.js, Dec 22). Nothing is written.
      Teacher's Student codes page (teacher Google sign-in, on the early access list):
        tLinks {pers}, tNew {per, cls}, tKids {per}, tUnlock {per, nm}, tReset {per, nm}, tWork {per, nm}, tForget {}
        tDive {per, std | null}     -> { dive }   give a period a Depth Finder dive on one standard, or take it back (Dec 22); tLinks returns
@@ -70,6 +72,7 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import * as K from "./core.js";
 import { makeFix } from "./fixAhead.js";   // Dec 17: test corrections made by the server (op fix)
+import { makeTestWork } from "./testWork.js";   // Dec 22: her own test work on her corrections (op twork)
 import { makeCarry } from "./carryAhead.js";   // Dec 17: her work follows her to another Chromebook (op carry)
 import { makeRosterMove, newGen } from "./rosterMove.js";   // Dec 22: a record stays with its student when the class list changes
 import * as W from "./workDone.js";   // Dec 17: how far a student is on test corrections (To do / Done)
@@ -278,6 +281,7 @@ export function makeHub(store, opts = {}) {
     // Dec 17: the copy of her other Chromebooks' work (js/carry.js, copied into ./shared with the scoring code)
     let carryMod = null;
     const loadCarry = async () => { const s = await load(); return s.CY ? s : Object.assign({}, s, { CY: await (carryMod || (carryMod = import("./shared/carry.js").catch((e) => { carryMod = null; throw e; }))) }); };
+    const tworkOp = makeTestWork(store, { now, cached, load, no });
     const carryOp = makeCarry(store, { now, load: loadCarry, no });
     /* Dec 18: the teacher's PIN (hubTeach/{uid}.tp). One transaction: a right PIN clears the wrong tries, a wrong one
        counts toward the same locks as a student's code. -> { ok, nm, gen } | { none } | { bad, left } | { locked, until, msg } */
@@ -300,6 +304,7 @@ export function makeHub(store, opts = {}) {
         /* ---------- the student's page ---------- */
         fix: (d, auth) => fixOp(d, auth),   // Dec 17: from do.html (a guest sign-in), not the hub page
         carry: (d, auth) => carryOp(d, auth),   // Dec 17: from do.html, the copy of her other Chromebooks' work
+        twork: (d, auth) => tworkOp(d, auth),   // Dec 22: from do.html, the pad work she did on the test her corrections came from
         async names(d) {
             const l = await linkOf(d.k);
             return { per: l.per, cls: l.cls || "", lb: K.cleanLb(l.lb), uid: l.uid, names: await namesOf(l.uid, l.per) };

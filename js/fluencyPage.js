@@ -374,7 +374,7 @@ export async function mountFluency() {
     // Send open quizzes and tests their accommodations (on this page's changes; the Assignments page also does it)
     let syncT = 0;
     const accSync = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
-        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=52"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
+        try { const [C, idx] = await Promise.all([import("./assignCore.js?v=53"), new Promise((res) => { let un = null, done = false; un = store.watch("asg/index", (s) => { if (done || s.pending) return; done = true; res((s.exists && s.data && s.data.list) || []); setTimeout(() => un && un(), 0); }, () => { done = true; res([]); }); })]);
             await AC.syncAll({ C, store, rooms, index: idx }); } catch (e) { /* the next change, or the Assignments page, sends it */ }
     }, 800); };
     function drawExtra(out) {

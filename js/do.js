@@ -27,14 +27,15 @@ PK.mark();
 if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as V from "./vaultCore.js?v=80";
-import * as C from "./assignCore.js?v=52";
+import * as C from "./assignCore.js?v=53";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=5";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
-import { answerBox } from "./answerBox.js?v=13";
+import { answerBox } from "./answerBox.js?v=14";
 import { createStudentPad } from "./studentPad.js?v=10";
 import * as W from "./padWork.js?v=5";
+import { workCanvas } from "./workPic.js?v=1";   // Dec 22: her own test work, shown on her corrections
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
 import { calcBox } from "./stuCalc.js?v=2";
 import * as TT from "./testTools.js?v=1";   // Dec 15: multiplication chart and formula sheet
@@ -231,7 +232,13 @@ drPrune();
     a.title = "Your work can't stay saved inside this page. Open it in a full tab."; a.addEventListener("click", () => { try { a.href = location.href; } catch (e) { /* ok */ } });
     bar.insertBefore(a, document.getElementById("who"));
 })();
-const workOn = () => !!(ST.A && ST.A.opts && ST.A.opts.work);
+/** Dec 22: does this question need work on the pad before it saves? (the teacher can turn that off for one question) */
+const workOn = (sk) => C.needsWork(ST.A, sk);
+/* Dec 22 (phase 3 of the student screens audit): questions flagged to come back to, and answer choices crossed out. Both
+   are kept in this Chromebook's draft (nothing goes to the database), so a reload keeps them and turning in clears them. */
+const flagsOf = () => { const f = drGet().fl; return f && typeof f === "object" ? f : {}; };
+function setFlag(k, on) { const d = drGet(), f = Object.assign({}, flagsOf()); if (on) f[k] = 1; else delete f[k]; d.fl = f; drWrite(); }
+const crossFor = (key) => ({ out: (drGet().x || {})[key] || [], change: (list) => { const d = drGet(), x = Object.assign({}, d.x || {}); if (list.length) x[key] = list; else delete x[key]; d.x = x; drWrite(); } });
 /* Dec 5: the assignment's calculator, if the teacher turned one on (Basic or Scientific). Kept open across problems. */
 const calcSt = { open: false, line: "", ans: 0, out: "" };
 // Dec 11: a student with the Calculator accommodation gets the basic one on a quiz or test that has none
@@ -256,6 +263,8 @@ const ICO = {
     done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 014.8 1c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17.3h.01"/>',
+    flag: '<path d="M6 21V4"/><path d="M6 4.5h11l-2.5 4 2.5 4H6"/>',
+    pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
     fold: '<path d="M6 15l6-6 6 6"/>', open: '<path d="M6 9l6 6 6-6"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0112 5c5.5 0 9 7 9 7a16 16 0 01-3.2 4.1M6.6 6.6A16 16 0 003 12s3.5 7 9 7a9.6 9.6 0 004.3-1"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/>',
@@ -278,7 +287,7 @@ function qPicker(nav, n, paceN) {
     { const t = el("span"); t.append(el("i", "dqword", "Question "), (at + 1) + " of " + n); mid.append(t); mid.setAttribute("aria-label", "Question " + (at + 1) + " of " + n + ", see all questions"); } mid.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>');
     mid.setAttribute("aria-haspopup", "true");
     const pop = el("div", "dqgrid"), left = [...nav.children].filter((b) => !b.classList.contains("has")).length;
-    pop.append(el("p", "dqlegend", left ? left + " left · blue = answered" : "All answered · tap one to check it"), nav);
+    pop.append(el("p", "dqlegend", (left ? left + " left · blue = answered" : "All answered · tap one to check it") + " · flag = come back to it"), nav);
     w.append(prev, mid, next, pop);
     const paintQ = () => { pop.hidden = !ST.qOpen; mid.setAttribute("aria-expanded", String(!!ST.qOpen)); w.classList.toggle("open", !!ST.qOpen); if (ST.qOpen) { const on = nav.querySelector(".dnq.on") || nav.firstChild; if (on) on.focus({ preventScroll: true }); } };
     paintQ(); return w;
@@ -379,7 +388,7 @@ async function open(code, typed) {
     ST.code = code; ST.A = null; ST.me = null; ST.res = null; ST.resR = ST.resK = null; ST.rIn = ST.kIn = ST.rErr = false; ST.kKey = ""; ST.resRAt = ST.resKAt = 0; clearFixKeyWait(); ST.cyState = "";
     // Dec 10 audit: each assignment starts clean. The "Go to your corrections" link opened corrections with the test's
     // step still "home" and no entry, so the page drew a skill list with no student and went blank.
-    ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.repick = false;
+    ST.step = "code"; ST.view = "home"; ST.k = -1; ST.fb = null; ST.ex = false; ST.q = 0; ST.paperEdit = false; ST.turning = ""; ST.ck = ""; ST.repick = false; ST.review = false; ST.tw = false;
     // Dec 12 (speed): their entry, their saved work and the assignment are asked for at the same time. They were asked
     // one after another, and each wait is a trip to the server (about 0.2 s on busy school wifi). The assignment is
     // still drawn only once their entry is in, so someone coming back lands on their work, not the name list.
@@ -539,8 +548,8 @@ function draw() {
     { const pb = document.querySelector(".pbar"); if (pb) hdrKids.forEach((x) => pb.append(x)); }   // Dec 15: name and Aa back home before the test bar is rebuilt
     const m = main(); m.textContent = "";
     // The card slides in when the screen changes, not every time an answer is checked or saved.
-    const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done)].join("|"), still = key === lastView; lastView = key;
-    drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
+    const key = [ST.step, ST.view, ST.k, ST.q, !!ST.A, !!(ST.me && ST.me.done), !!ST.review].join("|"), still = key === lastView; lastView = key;
+    drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill"); if (!still) document.querySelectorAll(".dtwbig").forEach((x) => x.remove());
     document.body.classList.toggle("dfull", isFull()); document.body.classList.toggle("dnbody", !!document.querySelector("#main .dnb")); placeHdr();
     if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q && (hasBox(kept.s) || !hasBox(box.state()))) box.restore(kept.s);   // Dec 16: a blank box isn't put back over a saved answer that just came in
     drawSaved(); if (ASK && ST.me && ST.me.done) ASK(false);   // Dec 22: turned in while "Turn it in?" was up (the clock)
@@ -843,10 +852,14 @@ function workCard() {
     const qc = el("div", "dq"); qc.dataset.i = i; qc.append(qHead("Problem " + (s.served + (s.cur || ST.fb ? 0 : 1)), it)); { const fb = foldBtn(f); if (fb) qc.firstChild.append(fb); }
     qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); f.q.append(qc);
     const note = (ST.notes || {})[W.keyOf(sk.kid, i)]; if (note && note.t) f.q.append(noteBox(note));
-    padFor(W.keyOf(sk.kid, i)); boardPad(f, workOn() ? "Show your thinking here (needed before you check)" : "Show your thinking here");
+    padFor(W.keyOf(sk.kid, i)); boardPad(f, workOn(sk) ? "Show your thinking here (needed before you check)" : "Show your thinking here");
 
+    // Dec 22: on the problem she missed, her own work from the test is one tap away (and stays there next to the worked steps)
+    const mineTw = i === sk.pin && twOps(sk).length > 0, twB = () => { const b = iBtn("pbtn ghost dftool dtwTg", "pen", ST.tw ? "Hide my test work" : "My test work", () => { ST.tw = !ST.tw; draw(); }); b.setAttribute("aria-expanded", String(!!ST.tw)); return b; };
+    if (mineTw && ST.tw) f.q.append(twBox(sk));
     if (ST.fb && ST.fb.kind !== "again") {
         f.q.append(feedback(ST.fb, it));
+        if (mineTw) { const t = el("div", "dftools"); t.append(twB()); f.q.append(t); }
         const after = stateOf(sk);
         const row = el("div", "prow");
         if (after.mastered && !sbWaiting(sk)) { row.append(btn("pbtn go", ST.fb.redo ? "Back to skills" : "Skill done! Back to skills", home)); burst(); }   // #15 P2: a redo that isn't done yet goes on
@@ -858,11 +871,12 @@ function workCard() {
     if (ST.fb && ST.fb.kind === "again") f.q.append(feedback(ST.fb, it));
     const tools = el("div", "dftools");
     toolsInto(tools);
+    if (mineTw) tools.append(twB());
     const held = solsHeld();
     if (o.example && !held) tools.append(iBtn("pbtn ghost dftool", "bulb", ST.ex ? "Hide the example" : "See an example", () => { ST.ex = !ST.ex; draw(); }));
     if (o.stuck && !held) tools.append(iBtn("pbtn ghost dftool", "help", "Still stuck?", () => stuck(sk, i)));
     if (tools.childNodes.length) f.q.append(tools);
-    box = answerBox(it.b || C.boxOf(it), it.ch && it.ch.length >= 2 ? it.ch : null);
+    box = answerBox(it.b || C.boxOf(it), it.ch && it.ch.length >= 2 ? it.ch : null, crossFor(W.keyOf(sk.kid, i)));
     fitChoices(box);
     boxKey = W.keyOf(sk.kid, i); { const d = drBox(boxKey); if (d) box.restore(d.b); }   // Dec 11: the answer she had before she left
     box.el.addEventListener("input", boxChanged); box.el.addEventListener("click", boxChanged);
@@ -897,10 +911,11 @@ function whyCard(sk) {
     b.append(el("p", "dkind", "Before you start"), el("h2", null, "What went wrong?"));
     let it = null; try { it = sk.pin != null && sk.pin >= 0 ? C.itemAt(sk, sk.pin) : null; } catch (e) { it = null; }
     if (it && it.q) { const q = el("div", "dwhyq"); q.append(el("small", null, "The problem you missed"), mathEl("p", "dqt", it.q)); b.append(q); }
+    const past = el("div", "dwhyp"); { const q = b.querySelector(".dwhyq"); if (q) past.append(q); }   // the missed problem and, beside it, her own work
     const ya = el("p", "dwhyy");
     if (sk.ty) { ya.append("Your answer on the test: "); const v = el("b"); v.append(V.mathText(sk.ty)); ya.append(v); }
     else ya.textContent = sk.ty === "" ? "You left this one blank on the test." : "Look back at your test to see what you wrote.";
-    b.append(ya);
+    { const l = el("div", "dwhyl"); l.append(...past.childNodes, ya); past.append(l, twBox(sk)); b.append(past); }
     const f = el("form", "dwhyf"), fs = el("fieldset", "dwhyc"); fs.append(el("legend", null, "Pick the one that fits best."));
     C.WHY.forEach((x) => {
         const lab = el("label", "dwhyo" + (w.c === x.c ? " on" : "")), r = el("input"); r.type = "radio"; r.name = "why"; r.value = x.c; r.checked = w.c === x.c;
@@ -928,6 +943,53 @@ function whyCard(sk) {
 function keepTop(c) {
     const q = c.querySelector(".dq") || c; if (!q.isConnected) return;
     const top = q.getBoundingClientRect().top; if (top < 70 || top > window.innerHeight - 120) q.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
+}
+/* ---------- Dec 22 (phase 3 of the student screens audit): her own test work on her corrections ----------
+   "What went wrong?" asked a student to explain a mistake she couldn't see. The work she did on the test is saved
+   (asg/{test code}/w/{guest}); this shows it beside the problem. On the Chromebook she took the test on, her own saved
+   work is read (one read). On any other one the hub server finds it (op twork, functions-hub/testWork.js), only for the
+   questions in her own corrections. Read once a visit; nothing is written. Not for paper tests or in Student view. */
+const TW = new Map();   // code|guest -> { st: "load" | "ok" | "err", w: { problem key: ops } }
+const twKey = (sk) => W.keyOf(sk.kid, sk.pin);
+function wantTw() {
+    const key = ST.code + "|" + ST.uid, had = TW.get(key); if (had && !(had.st === "err" && Date.now() - had.at > 30e3)) return had;
+    if (PK.on || !realFix() || !ST.meIn || !ST.uid || !mySkills().length) return { st: "off", w: {} };
+    const t = { st: "load", w: {} }, code = ST.code, uid = ST.uid; TW.set(key, t);
+    (async () => {
+        let raw = null; const tc = local.get("tc-" + code);
+        if (C.validCode(tc)) { const s = await getDoc(doc(db, "asg", tc, "w", uid)).catch(() => null); const d = s && s.exists() ? s.data() : null, m = ST.me;
+            if (d && m && m.ni >= 0 && d.per === m.per && +d.ni === +m.ni) raw = d.w || {}; }   // hers, not a classmate's who used this Chromebook before her
+        if (!raw) {
+            const tok = await auth.currentUser.getIdToken(), r = await fetch(HUB_FN(firebaseConfig.projectId), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ data: { op: "twork", code } }) });
+            const j = await r.json(); if (!j || !j.result || j.result.st !== "ok") throw new Error("no test work"); raw = j.result.w || {};
+        }
+        Object.entries(raw).forEach(([k, v]) => { const ops = W.decode(v && v.o); if (ops.length) t.w[k] = ops; });
+        t.st = "ok";
+    })().catch(() => { t.st = "err"; t.at = Date.now(); }).then(() => {
+        if (ST.code !== code) return;
+        document.querySelectorAll(".dtw").forEach((b) => b._fill && b._fill());
+        if (ST.view === "work" && document.querySelector("#main .dfocus")) draw();   // the "My test work" button (never while she types on "What went wrong?")
+    });
+    return t;
+}
+const twOps = (sk) => wantTw().w[twKey(sk)] || [];
+/** Her test work for one question, as a picture; tap it to see it big. Empty (and hidden) when there is nothing to show. */
+function twBox(sk) {
+    const b = el("div", "dtw");
+    b._fill = () => {
+        b.textContent = ""; const t = wantTw(), cv = t.w[twKey(sk)] ? workCanvas(t.w[twKey(sk)]) : null; b.hidden = t.st === "off" || t.st === "err";
+        b.append(el("small", null, "Your work on the test"));
+        if (!cv) { b.append(el("p", null, t.st === "load" ? "Getting your test work…" : "No pen work was saved for this one.")); return; }
+        const p = btn("dtwp", null, () => bigWork(cv)); p.setAttribute("aria-label", "Your work on the test. Make it bigger."); p.append(cv); b.append(p);
+    };
+    b._fill(); return b;
+}
+function bigWork(cv) {
+    const w = el("div", "dbrk dtwbig"), b = el("div", "dtwb"), c2 = document.createElement("canvas"), from = document.activeElement; c2.width = cv.width; c2.height = cv.height; c2.getContext("2d").drawImage(cv, 0, 0);
+    const end = () => { w.remove(); if (from && from.isConnected) from.focus({ preventScroll: true }); }, x = btn("pbtn go", "Close", end);
+    w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", "Your work on the test");
+    w.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(); } else if (e.key === "Tab") e.preventDefault(); }); w.addEventListener("click", (e) => { if (e.target === w) end(); });
+    b.append(c2, x); w.append(b); document.body.append(w); x.focus();
 }
 function noteBox(n) { const b = el("div", "dnote"); b.append(el("b", null, "Your teacher says"), el("p", null, n.t)); return b; }
 function feedback(fb, it) {
@@ -957,13 +1019,13 @@ function log(entry) { ST.me.lg = (ST.me.lg || []).concat([Object.assign({ at: Da
 /** Dec 14 ("Check this kid" flags, js/guessFlags.js, teacher's page only): the question's length in words, which choice was
     picked out of how many shown, what was on the pad ("marks.scribbles.strokes") and whether work was required. Nothing
     here changes a score or what the student sees. */
-function signsOf(it, y, padIsThis) {
+function signsOf(it, y, padIsThis, need) {
     const out = {}; if (!it) return out;
     out.wd = Math.min(999, GF.wordsIn(it.q));
     const ch = it.ch && it.ch.length >= 2 ? it.ch : null, pc = ch ? GF.choiceAt(y, ch) : -1;
     if (pc >= 0) { out.pc = pc; out.nc = ch.length; }
     if (padIsThis) { try { const k = pad.ink(), w = GF.inkCode(W.inkStats(k.strokes, k.texts)); if (w) out.w = w; } catch (e) { /* no pad numbers */ } }
-    if (workOn()) out.nw = 1;
+    if (need) out.nw = 1;
     return out;
 }
 function check(sk, i, it) {
@@ -971,16 +1033,16 @@ function check(sk, i, it) {
     const y = String(r.t || "").trim(); if (!y) { ST.err = "Type an answer first."; draw(); return; }
     // Dec 10 (#15): corrections need real work (steps on separate lines, not a scribble); see W.inkCheck
     let wk = null;
-    if (workOn() && realFix()) {
+    if (workOn(sk) && realFix()) {
         const key = W.keyOf(sk.kid, i), ink = pad.ink(), seen = (ST.wkBlock || {})[key] || 0;
         wk = W.inkCheck(ink.strokes, ink.texts, seen);
         if (!wk.ok) { if (wk.why === "oneLine") ST.wkBlock = Object.assign({}, ST.wkBlock, { [key]: seen + 1 }); ST.err = wk.msg; draw(); return; }
-    } else if (workOn() && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
+    } else if (workOn(sk) && !pad.shown() && !W.shown(pad.work())) { ST.err = "Show your thinking on the pad first, then check."; draw(); return; }
     ST.err = ""; const t = Math.round((Date.now() - ST.shownAt) / 1000), ok = C.isRight(it, y);
     const before = stateOf(sk), had = before.cur ? before.cur.tries.length : 0, wasBack = sbWaiting(sk);
     pad.mark(had + 1); saveWork(W.keyOf(sk.kid, i)); drClearBox(W.keyOf(sk.kid, i));
     // wr / wm: lines and marks of work on the pad when they checked; wv: let through on one line (the safety valve)
-    log(Object.assign({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) }, wk ? { wr: wk.rows, wm: wk.marks } : {}, wk && wk.valve ? { wv: 1 } : {}, signsOf(it, y, true)));
+    log(Object.assign({ k: sk.kid, i, y: y.slice(0, C.ANS_MAX), o: ok ? 1 : 0, t: Math.min(900, t) }, wk ? { wr: wk.rows, wm: wk.marks } : {}, wk && wk.valve ? { wv: 1 } : {}, signsOf(it, y, true, workOn(sk))));
     ST.shownAt = Date.now();
     const after = stateOf(sk);
     ST.clear = true;   // a checked answer doesn't come back in the box
@@ -1301,7 +1363,8 @@ function testCard() {
     if (ST.q >= n) ST.q = 0;
     const L = liveNow(), paceN = L && L.pace ? Math.min(n, L.pace) : n;
     if (ST.q >= paceN) ST.q = Math.max(0, paceN - 1);
-    const k = order[ST.q], sk = A.skills[k], ans = ANS();   // Dec 16: with her answers from her other Chromebooks
+    if (ST.review) return reviewCard(order, n, paceN);   // Dec 22: the last look before Turn in
+    const k = order[ST.q], sk = A.skills[k], ans = ANS(), fl = flagsOf();   // Dec 16: with her answers from her other Chromebooks
     // Dec 11: 3 choices (accommodation): the wrong choices the teacher's page picked for this student are taken away
     let it = view[k].it; const drop = accOn("c3") && ST.acc.drop ? ST.acc.drop[k] : null;
     if (it && Array.isArray(drop) && drop.length && it.ch && it.ch.length > 2) { const ch = it.ch.filter((t) => !drop.includes(String(t))); if (ch.length >= 2) it = Object.assign({}, it, { ch }); }
@@ -1312,16 +1375,16 @@ function testCard() {
     titled(f.bar);
     const nav = el("div", "dnav"); nav.setAttribute("aria-label", "Questions");
     // Dec 10 (test audit #11): moving to another question keeps the show-work rule (keep(..., "work"))
-    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { ST.qOpen = false; if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "")); if (j === ST.q) b.setAttribute("aria-current", "step"); nav.append(b); });
+    order.forEach((kk, j) => { const b = btn("dnq" + (j === ST.q ? " on" : "") + (ans[kk] && ans[kk].y ? " has" : "") + (fl[kk] ? " flag" : "") + (j >= paceN ? " held" : ""), String(j + 1), () => { ST.qOpen = false; if (j >= paceN) { ST.err = "Wait here. Your teacher will let you go on."; draw(); return; } if (!keep(k, items[k], "work")) return; ST.q = j; draw(); }); b.setAttribute("aria-label", "Question " + (j + 1) + (ans[kk] && ans[kk].y ? ", answered" : "") + (fl[kk] ? ", flagged" : "")); if (j === ST.q) b.setAttribute("aria-current", "step"); nav.append(b); });
     // Dec 15 (Eddie picked C, "more space to work problems out"): one slim bar. "Question 8 of 26" with back and next; tap it
     // for every number in a grid (blue = answered, amber = this one). The page's own top bar (name, Aa) moves into this bar.
     f.bar.append(qPicker(nav, n, paceN), el("div", "dfhdr"));
     const left = order.filter((kk) => !(ans[kk] && ans[kk].y)).length;
     if (limMs()) { f.bar.append(clockEl()); startClock(); setTimeout(() => { paintMenu(); if (!CK.menu) paintTip(); }, 0); }   // Dec 11: the time limit
-    const tb = iBtn("pbtn ghost dfturn", "done", "Turn in", () => turnIn(k, items[k])); if (left) tb.append(el("small", null, left + " blank")); { const w = el("div", "dturn"); w.append(tb); f.bar.append(w); }
+    const tb = iBtn("pbtn ghost dfturn", "done", "Turn in", () => toReview(k, items[k])); if (left) tb.append(el("small", null, left + " blank")); { const w = el("div", "dturn"); w.append(tb); f.bar.append(w); }
     { const pl = heldLine(); if (pl) f.q.append(pl); }   // Dec 11 (#1)
     // Dec 11: a bonus question says so in its heading
-    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + (sk.bx ? " · Bonus · +" + (+sk.w || 1) + (+sk.w === 1 ? " point" : " points") : (+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); { const fb = foldBtn(f); if (fb) qc.firstChild.append(fb); }
+    const qc = el("div", "dq"); qc.dataset.k = k; qc.dataset.i = items[k]; qc.append(qHead("Question " + (ST.q + 1) + " of " + n + (sk.bx ? " · Bonus · +" + (+sk.w || 1) + (+sk.w === 1 ? " point" : " points") : (+sk.w || 1) !== 1 ? " · " + sk.w + " points" : ""), it)); { qc.firstChild.append(flagBtn(k, nav.children[ST.q])); const fb = foldBtn(f); if (fb) qc.firstChild.append(fb); }
     if (it) qc.append(mathEl("p", "dqt", it.q), RA.esLine(it.q, (t) => mathEl("p", null, t))); f.q.append(qc);
     if (!it) return c;
     { const tools = el("div", "dftools"); toolsInto(tools); if (tools.childNodes.length) f.q.append(tools); }
@@ -1329,15 +1392,16 @@ function testCard() {
     // Dec 10 (test audit #7): turned it in on another Chromebook? Their corrections open here too (same name).
     // Dec 22: only where a student who already turned it in would land, a test with nothing on it yet (it sat on every question).
     if (A.fx && ST.q === 0 && left === n) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => goFix(A.fx))); f.q.append(p); }
-    padFor(W.keyOf(k, items[k])); boardPad(f, workOn() ? "Show your thinking here (needed before you save)" : "Show your thinking here");
-    box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
+    padFor(W.keyOf(k, items[k])); boardPad(f, workOn(sk) ? "Show your thinking here (needed before you save)" : "Show your thinking here");
+    box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null, crossFor(W.keyOf(k, items[k])));
     fitChoices(box);
     if (ans[k] && ans[k].y) box.fill(ans[k].y);
     boxKey = W.keyOf(k, items[k]); { const d = drBox(boxKey); if (d && (d.at || 0) > ((ans[k] && ans[k].at) || 0)) box.restore(d.b); }   // Dec 11: typed but not saved before she left
     box.el.addEventListener("input", boxChanged); box.el.addEventListener("click", boxChanged);
     const fm = el("form", "pform ans dform"); fm.append(box.el);
-    const last = ST.q >= paceN - 1, go = btn("pbtn go", last ? "Save" : "Save and next"); go.type = "submit"; fm.append(go);
-    fm.onsubmit = (e) => { e.preventDefault(); if (keep(k, items[k], true)) { if (!last) ST.q++; draw(); } };
+    const last = ST.q >= paceN - 1, look = last && n > 1 && paceN === n, go = btn("pbtn go", look ? "Save and review" : last ? "Save" : "Save and next");   // Dec 22: the last question goes on to the review page
+     go.type = "submit"; fm.append(go);
+    fm.onsubmit = (e) => { e.preventDefault(); if (keep(k, items[k], true)) { if (look) return openReview(); if (!last) ST.q++; draw(); } };
     f.dock.append(fm, el("p", "pnote dsaved", savedText()), errLine());
     setTimeout(() => { if (box) box.focus({ preventScroll: true }); }, 0);
     return c;
@@ -1351,19 +1415,57 @@ function keep(k, i, loud) {
     const wk = W.keyOf(k, i), dirtyWork = padKey === wk && pad.work().length > (sentN.get(wk) || 0);   // Dec 11: sentN, as the auto-save
     if (dirtyWork) { if (batchWork()) queueWork(wk); else saveWork(wk); }   // Dec 16: on a quiz or test it waits for the next batch
     if ((cur && cur.y) === y || (!cur && !y)) { if (y) drClearBox(wk); return true; }
-    if (loud && y && workOn() && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
+    if (loud && y && workOn(ST.A.skills[k]) && !W.shown(padKey === wk ? pad.work() : WK.get(wk))) { ST.err = "Show your thinking on the pad first, then save."; draw(); return false; }
     // Dec 14 ("Check this kid" flags, teacher's page only): s, seconds this question was on screen before its first answer;
     // qc, answers changed again within a few seconds; plus signsOf (words, choice picked, pad numbers)
     const now = Date.now(), onMs = ((ST.qSec || {})[k] || 0) + (ST.vis && ST.vis.k === k ? now - ST.vis.at : 0);
     const s = cur && cur.s != null ? cur.s : Math.min(900, Math.round(onMs / 1000));
     const qc = (+(cur && cur.qc) || 0) + (cur && cur.y && cur.y !== y && now - (+cur.at || 0) < GF.RULES.flipMs ? 1 : 0);
     const sh = ST.shownIt && ST.shownIt.k === k ? ST.shownIt.it : null;
-    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: Object.assign({ i, y, at: now, s }, qc ? { qc } : {}, signsOf(sh, y, padKey === wk)) }); ST.err = ""; save(k); drClearBox(wk); return true;
+    ST.me.ans = Object.assign({}, ST.me.ans, { [k]: Object.assign({ i, y, at: now, s }, qc ? { qc } : {}, signsOf(sh, y, padKey === wk, workOn(ST.A.skills[k]))) }); ST.err = ""; save(k); drClearBox(wk); return true;
 }
-async function turnIn(k, i) {
-    if (!keep(k, i, "turn")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too, and a half-filled box stops it
+/* ---------- Dec 22 (phase 3 of the student screens audit): the review page ----------
+   Turn in (and Save on the last question) opens one page with every question: answered, blank or flagged. Tap one to go to
+   it. Only this page turns the test in. It shows no answers, so a screen a neighbor can see gives nothing away. */
+function flagBtn(k, chip) {
+    const b = iBtn("dqflag", "flag", "Flag", () => { setFlag(k, !flagsOf()[k]); paint(); });
+    const paint = () => { const on = !!flagsOf()[k]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.lastChild.textContent = on ? "Flagged" : "Flag"; b.title = on ? "Take the flag off" : "Flag this question to come back to it";
+        if (chip) { chip.classList.toggle("flag", on); chip.setAttribute("aria-label", chip.getAttribute("aria-label").replace(/, flagged$/, "") + (on ? ", flagged" : "")); } };
+    paint(); return b;
+}
+function openReview() {
+    ST.review = true; ST.err = ""; ST.qOpen = false;
+    if (ST.vis) { ST.qSec = ST.qSec || {}; ST.qSec[ST.vis.k] = (ST.qSec[ST.vis.k] || 0) + (Date.now() - ST.vis.at); ST.vis = null; }   // no question is on screen
+    draw(); window.scrollTo(0, 0); const h = document.querySelector("#main .drv h1"); if (h) h.focus({ preventScroll: true });
+}
+function toReview(k, i) { if (keep(k, i, "turn")) openReview(); }   // Dec 10 (test audit #11): the show-work rule holds for Turn in too, and a half-filled box stops it
+function reviewCard(order, n, paceN) {
+    const c = card("wide drv"), ans = ANS(), fl = flagsOf(), has = (kk) => !!(ans[kk] && ans[kk].y), items = C.testView(ST.A, ST.me.per, ST.me.ni >= 0 ? ST.me.ni : -1, seed()).map((v) => v.i);
+    const done = order.filter(has).length, flagged = order.filter((kk) => fl[kk]).length, blank = n - done; box = null; boxKey = "";
+    const go = (j) => { ST.review = false; ST.q = j; ST.err = ""; draw(); window.scrollTo(0, 0); };
+    const head = el("div", "drvh"), ht = el("div"), h1 = el("h1", null, "Check your " + C.TYPES[ST.A.type].word); h1.tabIndex = -1; ht.append(el("p", "dkind", ST.A.title), h1); head.append(ht);
+    if (limMs()) { head.append(clockEl()); startClock(); }
+    c.append(head);
+    { const pl = heldLine(); if (pl) c.append(pl); }
+    const sum = el("div", "drvs"), pill = (cls, num, word) => { const p = el("span", "drvp " + cls); p.append(el("b", null, String(num)), " " + word); sum.append(p); };
+    pill("has", done, "answered"); pill("blank", blank, "blank"); pill("flag", flagged, "flagged"); c.append(sum);
+    c.append(el("p", "plead", blank || flagged ? "Tap a question to go back to it." : "Every question has an answer. Tap one to check it again, or turn it in."));
+    const list = el("div", "drvg"); list.setAttribute("role", "group"); list.setAttribute("aria-label", "Questions");
+    order.forEach((kk, j) => {
+        const held = j >= paceN, half = !has(kk) && !!drBox(W.keyOf(kk, items[kk])), word = held ? "Not open yet" : has(kk) ? "Answered" : half ? "Not finished" : "Blank";
+        const b = btn("drvq" + (has(kk) ? " has" : " blank") + (fl[kk] ? " flag" : ""), null, () => go(j)); b.disabled = held;
+        b.append(el("b", null, String(j + 1)), el("small", null, word)); if (fl[kk]) b.insertAdjacentHTML("beforeend", ico("flag"));
+        b.setAttribute("aria-label", "Question " + (j + 1) + ", " + word.toLowerCase() + (fl[kk] ? ", flagged" : "")); list.append(b);
+    });
+    c.append(list);
+    const row = el("div", "drvr"); row.append(iBtn("pbtn ghost", "back", "Keep working", () => go(ST.q)), iBtn("pbtn go dfturn drvgo", "done", "Turn it in", turnIn));
+    c.append(row, el("p", "pnote", "You can't change your answers after you turn it in."), errLine());
+    return c;
+}
+async function turnIn() {
     const n = ST.A.skills.length, left = n - Object.values(ANS()).filter((a) => a && a.y).length;
-    if (!await ask(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank" : "Turn it in?", (left ? "Turn it in anyway? " : "") + "You can't change it after.", "Turn it in", "Keep working")) return;
+    // Dec 22: the review page is the "are you sure"; blanks are asked about once more
+    if (left && !await ask("You left " + left + (left === 1 ? " question" : " questions") + " blank", "Turn it in anyway? You can't change it after.", "Turn it in", "Keep working")) return;
     if (!ST.me || ST.me.done || ST.turning || !ST.A || ST.A.status !== "open") return;   // the clock, or the teacher, got there first
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
     sendWork();   // Dec 16: her board work still waiting goes up first (nothing is sent once it is turned in)
@@ -1373,7 +1475,7 @@ async function turnIn(k, i) {
     save().then(() => {
         clearTimeout(slow); window.removeEventListener("beforeunload", holdLeave);
         if (ST.saved === "fail") { ST.me.done = false; delete ST.me.sub; ST.err = "Not turned in yet. " + (/Wi-Fi/.test(ST.err) ? "Check the Wi-Fi, then tap Turn in again." : ST.err); }
-        else { drDrop(); if (ST.A && ST.A.fx) { FX.asked.delete(ST.code + "|" + ST.uid); askFix(ST.code); } }   // Dec 11: turned in, so nothing to put back; Dec 17: her corrections, now
+        else { ST.review = false; drDrop(); if (ST.A && ST.A.fx) { FX.asked.delete(ST.code + "|" + ST.uid); askFix(ST.code); } }   // Dec 11: turned in, so nothing to put back; Dec 17: her corrections, now
         ST.turning = ""; draw();
     });
     draw();
@@ -1444,6 +1546,7 @@ async function goFix(fx) {
 }
 function fixStart(c) {
     const fx = ST.A.fx;
+    if (ST.me.done && !(ST.cy && (ST.cy.w || []).length)) local.set("tc-" + fx, ST.code);   // Dec 22: all her test work is on this Chromebook's own entry, so corrections can read it with no server
     // Dec 17: nothing here yet? The server makes her result and corrections when they're due (no page of the teacher's open)
     const a = ST.turning ? null : !ST.res || !ST.fxr ? wantFix(ST.code) : fixAns();
     // Dec 10 (test audit #2): corrections show which questions were missed, so they wait for the test results

@@ -84,7 +84,7 @@ return { testE, fixE, def };
 const BUILT = new Set();
 // students
 async function student(name, code) { const s = await ctx({ width: 1280, height: 800 }, name); await goDo(s, BASE, code); await s.waitForSelector(".pname", { timeout: 30000 }).catch(async (e) => { console.log("DBG body: " + (await s.textContent("body")).replace(/\s+/g, " ").slice(0, 400) + " | " + logs.slice(-5).join(" | ")); throw e; }); await s.click(".pname:has-text('" + name + "')"); await s.waitForTimeout(1200); await sameStudent(uid); return s; }
-async function goTo(s, k) { const n = (await s.$$(".dnq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await pickQ(s, j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
+async function goTo(s, k) { const n = (await s.$$(".dnq, .drvq")).length; for (let j = 0; j < Math.max(n, 1); j++) { if (n) await pickQ(s, j); await s.waitForSelector(".dq[data-k]"); if (+(await s.getAttribute(".dq", "data-k")) === k) return; } throw new Error("question " + k + " not found"); }
 async function answer(s, it, right) {
   const want = right ? it.a : (it.ch || []).find((c) => c !== it.a);
   // a mixed-number or fraction key like "−1{1/4}" goes in the whole / top / bottom boxes (Dec 10: the plain fill typed it as text)
@@ -101,7 +101,7 @@ async function answer(s, it, right) {
 async function take(s, def, rights, turn) {
   await s.waitForSelector(".dq[data-k]", { timeout: 20000 });
   for (let k = 0; k < rights.length; k++) { if (rights[k] == null) continue; await goTo(s, k); const i = +(await s.getAttribute(".dq", "data-i")); await answer(s, C.itemAt(def.skills[k], i), rights[k]); }
-  if (turn) { await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }); }
+  if (turn) { await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }); }
 }
 // Dec 10 (#15): pen helpers. A line of handwriting-like glyphs (short strokes about 30 px tall), a scribble, nothing else.
 async function pen(s, pts) { await s.mouse.move(pts[0][0], pts[0][1]); await s.mouse.down(); for (const [x, y] of pts.slice(1)) await s.mouse.move(x, y, { steps: 3 }); await s.mouse.up(); }
@@ -252,18 +252,18 @@ const cal = await student("Cal T.", T2.testE.code); await cal.waitForSelector(".
   const i = +(await cal.getAttribute(".dq", "data-i")), it = C.itemAt(T2.def.skills[0], i), want = (it.ch || []).find((c) => c !== it.a);
   const frac = !(await cal.$$(".pachoice")).length && await cal.$(".dform input[aria-label='Top number (numerator)']:visible");
   if (frac) {   // Dec 10 audit: a half-filled fraction stops Turn in (it was dropped and the test turned in with it blank)
-    await cal.fill(".dform input[aria-label='Top number (numerator)']", "999"); await cal.click(".dturn .pbtn"); await cal.waitForTimeout(800);
+    await cal.fill(".dform input[aria-label='Top number (numerator)']", "999"); await cal.click(".dfturn"); await cal.waitForTimeout(800);
     const h = await txt(cal, "body"); ok("audit: Turn in with a half-filled fraction asks for both boxes", /top and the bottom/i.test(h) && !/Turning it in|Turned in/.test(h), h.slice(0, 160));
     await cal.fill(".dform input[aria-label='Bottom number (denominator)']", "7");
   } else if ((await cal.$$(".pachoice")).length) await cal.click(".pachoice >> nth=" + it.ch.indexOf(want)); else await cal.fill(".dform input", "999999");
-  await cal.click(".dturn .pbtn"); await cal.waitForTimeout(800);
+  await cal.click(".dfturn"); await cal.waitForTimeout(800);
   const e = await txt(cal, "body"); ok("#11 Turn in asks for work first", /Show your thinking on the pad first/.test(e) && !/Turning it in|Turned in/.test(e), e.slice(0, 160));
   const cv = await board(cal); const bx = await cv.boundingBox(); await cal.mouse.move(bx.x + bx.width / 2, bx.y + 60); await cal.mouse.down(); for (let z = 1; z <= 12; z++) await cal.mouse.move(bx.x + bx.width / 2 + z * 15, bx.y + 60 + (z % 3) * 12); await cal.mouse.up(); await cal.waitForTimeout(300);
   await cal.click(".dform button[type=submit]"); await cal.waitForTimeout(600);
 }
 // turn in while offline: pending, then slow, then goes through when back online
 await cal.context().setOffline(true);
-await cal.click(".dturn .pbtn"); await cal.waitForTimeout(1000);
+await cal.click(".dfturn"); await cal.waitForTimeout(1000);
 const p1 = await txt(cal, "body"); ok("#5 pending text while sending", /Turning it in/.test(p1) && !/Turned in\./.test(p1), p1.slice(0, 120));
 await cal.waitForTimeout(8500);
 const p2 = await txt(cal, "body"); ok("#5 slow text after 8 s", /Still turning it in/.test(p2), p2.slice(0, 160));

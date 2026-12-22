@@ -75,7 +75,7 @@ async function take(name) {
         for (let b = 0; b < BURSTS; b++) { await burst(s, b); await sleep(THINK); }
         await s.click(".pachoice >> nth=" + it.ch.indexOf(it.a)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(700);
     }
-    await s.click(".dturn .pbtn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }).catch(() => {});
+    await s.click(".dfturn"); await s.waitForSelector("text=Turned in", { timeout: 15000 }).catch(() => {});
     await s.waitForTimeout(1500);
     const w = await writes(s); await s.close(); return w;
 }
