@@ -1,4 +1,4 @@
-// Depth Finder and Spot the Slip in the Student Hub (Dec 22 2026; js/hubHunt.js) on the sample page (hub.html?demo, no
+// Signal Finder and Spot the Slip in the Student Hub (Dec 22 2026; js/hubHunt.js) on the sample page (hub.html?demo, no
 // server), played with the right answers and with wrong ones, on Chromebook and phone sizes. node tools/hub/hunt-e2e.mjs [shots-dir]
 import assert from "node:assert/strict";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
@@ -27,7 +27,7 @@ async function keepRound(page) { const src = fs.readFileSync(path.join(ROOT, "js
     ["newClimb", "climbNext"].forEach((f) => { assert.ok(body.includes("export function " + f + "(")); body = body.replace("export function " + f + "(", "export function " + f + "(...a) { const c = " + f + "0(...a); if (c) globalThis.__c = c; return c; }\nfunction " + f + "0("); });
     await page.route(/climbCore\.js/, (r) => r.fulfill({ contentType: "text/javascript", body })); }
 async function dive(viewport, tag, wrongAt) {
-    const { ctx, page } = await open(viewport); await page.locator(".hn-cab-dive").scrollIntoViewIfNeeded(); await shot(page, tag + "-lobby"); await page.click(".hn-cab-dive .ar-play"); await page.waitForSelector(".dv-ex");
+    const { ctx, page } = await open(viewport); await page.locator(".hn-cab-signal").scrollIntoViewIfNeeded(); await shot(page, tag + "-lobby"); await page.click(".hn-cab-signal .ar-play"); await page.waitForSelector(".dv-ex");
     assert.equal(await page.locator(".bd-check:disabled").count(), 1); let right = 0; const lv = [];
     for (let i = 0; i < 10; i++) {
         const a = await diveAnswer(page), miss = wrongAt.includes(i); lv.push(+(await page.textContent(".cl-lv")).slice(-1));
@@ -39,12 +39,12 @@ async function dive(viewport, tag, wrongAt) {
         if (miss || i === 7) await shot(page, tag + (miss ? "-2miss" : "-3right")); await page.click(".bd-next");
     }
     assert.ok(lv.includes(3), "it got harder: " + lv); await page.waitForSelector(".cl-over"); assert.match(await page.textContent(".cl-over"), new RegExp("You found " + right + " of 10")); await shot(page, tag + "-4end");
-    await page.click(".pbtn.ghost"); await page.waitForSelector(".hn-cab-dive"); assert.match(await page.textContent(".hn-cab-dive .ar-best"), new RegExp("Best: " + right + " of 10"));
-    ok("Depth Finder at " + viewport.width + " wide: right answers find the signal, the wrong sign shows where the drone went, levels go up (" + lv.join("") + ")"); return { ctx, page, right };
+    await page.click(".pbtn.ghost"); await page.waitForSelector(".hn-cab-signal"); assert.match(await page.textContent(".hn-cab-signal .ar-best"), new RegExp("Best: " + right + " of 10"));
+    ok("Signal Finder at " + viewport.width + " wide: right answers find the signal, the wrong sign shows where the drone went, levels go up (" + lv.join("") + ")"); return { ctx, page, right };
 }
-{ const { ctx, page, right } = await dive({ width: 1366, height: 768 }, "dive", [3]);
+{ const { ctx, page, right } = await dive({ width: 1366, height: 768 }, "signal", [3]);
     await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await page.waitForTimeout(400); assert.equal(+(await page.textContent(".hb-pill.xp")).replace(/\D/g, ""), 260 + right * 5); ok("it saves: 5 XP a right answer"); await ctx.close(); }
-{ const { ctx } = await dive({ width: 390, height: 844 }, "dive-phone", [1]); await ctx.close(); }
+{ const { ctx } = await dive({ width: 390, height: 844 }, "signal-phone", [1]); await ctx.close(); }
 async function slip(viewport, tag) {
     const { ctx, page } = await open(viewport, true);
     await page.click(".hn-cab-slip .ar-play"); await page.waitForSelector(".sl-line"); let right = 0; const seen = [];

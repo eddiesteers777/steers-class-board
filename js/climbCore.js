@@ -10,8 +10,8 @@
    A student's record is cl: { <standard>: { lv, up, dn, n, r, h, d, top } }: level, right in a row, misses in a row,
    questions, rights, the last 12 ("1011"), the last day, and the day they got two in a row at level 3. It is practice:
    Student Progress shows it by itself, and it never touches a grade, a readiness square or a topic lock.
-   Depth Finder and Spot the Slip (js/diveCore.js, js/slipCore.js, Dec 22) play by the same rules with their own problems,
-   a shorter or longer round (len) and their own records in cl: "Depth Finder", and "Slip 8.11" for a standard (pre).
+   Signal Finder and Spot the Slip (js/signalCore.js, js/slipCore.js, Dec 22) play by the same rules with their own problems,
+   a shorter or longer round (len) and their own records in cl: "Signal Finder", and "Slip 8.11" for a standard (pre).
    climbStep, cleanCl, cleanClimbLog and climbApply are copied in functions-hub/core.js (the server counts them itself);
    tools/hub/climb.test.mjs checks that the copies agree.
 ========================================== */

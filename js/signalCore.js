@@ -1,14 +1,14 @@
 /* ==========================================
-   Anchor Board — Depth Finder, the problems (no page). Dec 22 2026 (Eddie: "Next", phase 3 of the games audit; integers
+   Anchor Board — Signal Finder, the problems (no page). Dec 22 2026 (Eddie: "Next", phase 3 of the games audit; integers
    were the weakest spot in the scores). A drone on a number line up and down: 0 is the water, above is positive, below is
    negative. The student works out where a signal is and types it; the drone goes where the answer says, so a sign mistake
-   can be seen. The game's rounds, levels and record are js/climbCore.js (cl["Depth Finder"]).
+   can be seen. The game's rounds, levels and record are js/climbCore.js (cl["Signal Finder"]).
 
    A problem: { q, a, how, from: where the drone waits (null at level 3's plain ones), legs: [the right path, stop by stop],
    land(n): where an answer of n puts the drone, st: [steps] }. Every stop is within ±MAX.
 ========================================== */
 import { stream } from "./freshCore.js?v=2";
-export const SKILL = "Depth Finder", MAX = 20;
+export const SKILL = "Signal Finder", MAX = 20;
 const N = (n) => String(n).replace("-", "−"), P = (n) => (n < 0 ? "(" + N(n) + ")" : N(n));
 const go = (by) => (by > 0 ? "up " + by : "down " + -by);
 const KINDS = [
@@ -43,7 +43,7 @@ function two(a, op, b) {
     st.push((op === "+" ? "Adding " : "Subtracting ") + N(b) + " goes " + go(by) + ", to " + N(e) + ".");
     return { q: N(a) + " " + op + " " + P(b), a: e, from: a, legs: [a, e], land: (n) => n, st };
 }
-export const TEMPLATES = KINDS.map((k) => ({ id: "dive." + k.id, std: SKILL, lvl: k.lvl, name: k.name, make: k.make }));
+export const TEMPLATES = KINDS.map((k) => ({ id: "signal." + k.id, std: SKILL, lvl: k.lvl, name: k.name, make: k.make }));
 export const template = (id) => TEMPLATES.find((t) => t.id === id) || null;
 export const templatesFor = (std) => (std === SKILL ? TEMPLATES : []);
 export function build(id, seed) {
