@@ -45,4 +45,11 @@ assert.deepEqual(P.reteachNotes({ "2026-12-02": { ev: { a: log({ reteach: "Signs
 // key words: whole words and plain plurals, symbols with spaces ignored, never a tapped choice or a bare number
 assert.deepEqual(["function", "input", "put", "f(x)", "rate of change", "non-linear functions", "linear functions"].map((w) => P.usesWord(["Functions have one Input", "F( x ) is it", "a non-linear function"], w)), [true, true, false, true, false, true, false]);
 assert.deepEqual(P.typedText({ type: "test", opts: {}, skills: [sk("mc", ["slope", "b"], "b"), sk("own", null, "x"), sk("num", null, "4")] }, { ans: { 0: { i: 0, y: "slope" }, 1: { i: 0, y: "the slope is 2" }, 2: { i: 0, y: "x = 4" } }, parts: [{ y: "slope" }, { y: "the slope is 2" }, { y: "x = 4" }] }, { ans: { w0: { c: "sign", t: "check the rate" } } }), ["check the rate", "the slope is 2"]);
+// video: counts only, times as typed, 1 or 2 clips and 3 to 15 minutes
+assert.deepEqual(["12:30", "1:02:30", "12", "12:75", "abc", "", "75:10", "1:75:10"].map(P.secsOf), [750, 3750, 720, null, null, null, 4510, null]); assert.deepEqual([P.clockOf(750), P.clockOf(3750)], ["12:30", "1:02:30"]);
+const cl = (a, b, n = []) => ({ a, b, n }); assert.deepEqual([P.clipLen(cl("1:00", "4:00")).n, P.clipLen(cl("4:00", "1:00")).n, P.clipLen(cl("x", "")).say], [180, null, "Write times like 12:30."]);
+assert.deepEqual([[cl("0:00", "2:59")], [cl("0:00", "3:00")], [cl("0:00", "8:00"), cl("0:00", "7:00")], [cl("0:00", "8:00"), cl("0:00", "7:01")], [cl("0:00", "8:00"), cl("", "")], []].map((l) => P.clipsTotal(l).ok), [false, true, true, false, false, false]);
+assert.deepEqual(P.notesInOrder(cl("", "", [{ t: "?", x: "z" }, { t: "2:00", x: "b" }, { t: "1:00", x: "a" }, { t: "", x: " " }])).map((x) => x.x), ["a", "b", "z"]);
+assert.equal(P.permCounts({ sent: 20, yes: 15, no: 2 }, 20).out, 3); assert.match(P.permCounts({ sent: 5, yes: 5, no: 1 }, 5).say, /More forms/); assert.match(P.permCounts({ sent: 5 }, 8).say, /3 of 8/); assert.equal(P.permCounts(undefined, 0).say, "");
+const d3 = P.cleanDoc({ perm: { "2nd": { sent: "7", yes: -1, who: "Bo" } }, clips: [{ id: "a", n: [{ t: "1:00", x: "hi " }] }, null, {}] }); assert.deepEqual(d3.perm, { "2nd": { sent: 7, yes: 0, no: 0 } }); assert.equal(d3.clips.length, 2); assert.equal(d3.clips[0].n[0].x, "hi ");
 console.log("edTPA rules: ok");

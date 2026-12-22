@@ -15,13 +15,14 @@ export const KINDS = [{ v: "c", label: "Concept" }, { v: "p", label: "Procedure"
 export const LETTERS = ["A", "B", "C"];
 const str = (x, n) => String(x == null ? "" : x).slice(0, n), obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
 
-export const MAX_WORDS = 12;
+export const MAX_WORDS = 12, MAX_CLIPS = 2, MAX_NOTES = 40, PERM = ["sent", "yes", "no"];
 /** Key words: trimmed, no repeats (capitals don't count), at most MAX_WORDS. */
 export function cleanWords(l) { const seen = new Set(); return (Array.isArray(l) ? l : []).map((x) => str(x, 40).replace(/\s+/g, " ").trim()).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, MAX_WORDS); }
 /** The saved document (teacher/{uid}/edtpa/main) made safe. seg: "week7|0"; tags: { asgId: { question: kind } };
     focus: { "asgId|period": [student key x3] }; mats: { "week7|notes0": 0 | 1 } (only what he changed).
     again: { asgId: the later test }; words: the key words he picked; used: { "asgId|period": { student key: [words he
-    marked as used] } }. */
+    marked as used] } };
+    perm: { period: { sent, yes, no } } counts only; clips: up to 2 { id, les, a, b (as typed), n: [{ t, x }] }. */
 export function cleanDoc(raw) {
     const d = obj(raw), tags = {}, focus = {}, mats = {}, again = {}, used = {}, words = cleanWords(d.words);
     Object.entries(obj(d.tags)).forEach(([id, t]) => { const o = {}; Object.entries(obj(t)).forEach(([k, v]) => { if (/^\d+$/.test(k) && KINDS.some((x) => x.v === v)) o[k] = v; }); tags[id] = o; });
@@ -29,7 +30,9 @@ export function cleanDoc(raw) {
     Object.entries(obj(d.mats)).forEach(([k, v]) => { mats[str(k, 60)] = v ? 1 : 0; });
     Object.entries(obj(d.again)).forEach(([k, v]) => { if (v && typeof v === "string") again[k] = str(v, 60); });
     Object.entries(obj(d.used)).forEach(([k, o]) => { used[k] = {}; Object.entries(obj(o)).forEach(([who, l]) => { used[k][who] = cleanWords(l); }); });
-    return { v: 1, per: str(d.per, 12), seg: [...new Set((Array.isArray(d.seg) ? d.seg : []).map((x) => str(x, 40)))].filter((x) => /^[\w-]+\|[0-4]$/.test(x)).slice(0, MAX_LESSONS), asg: str(d.asg, 60), tags, focus, mats, again, words, used };
+    const perm = {}; Object.entries(obj(d.perm)).forEach(([p, o]) => { perm[str(p, 12)] = Object.fromEntries(PERM.map((k) => [k, Math.max(0, Math.min(99, Math.round(+obj(o)[k]) || 0))])); });
+    const clips = (Array.isArray(d.clips) ? d.clips : []).slice(0, MAX_CLIPS).map((c, i) => ({ id: str(obj(c).id || "c" + i, 20), les: str(obj(c).les, 40), a: str(obj(c).a, 10), b: str(obj(c).b, 10), n: (Array.isArray(obj(c).n) ? c.n : []).slice(0, MAX_NOTES).map((x) => ({ t: str(obj(x).t, 10), x: str(obj(x).x, 400) })) }));
+    return { v: 1, per: str(d.per, 12), seg: [...new Set((Array.isArray(d.seg) ? d.seg : []).map((x) => str(x, 40)))].filter((x) => /^[\w-]+\|[0-4]$/.test(x)).slice(0, MAX_LESSONS), asg: str(d.asg, 60), tags, focus, mats, again, words, used, perm, clips };
 }
 
 /* ---------- 1. lessons ---------- */
@@ -158,3 +161,27 @@ export function usesWord(texts, word) {
     if (!/^[\p{L}][\p{L}\s'’-]*$/u.test(w)) { const flat = w.replace(/\s/g, ""); return texts.some((t) => t.toLowerCase().replace(/\s/g, "").includes(flat)); }
     const stem = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/s$/, ""), re = new RegExp("(?<![\\p{L}-])" + stem + "(?:s|es)?(?![\\p{L}-])", "iu"); return texts.some((t) => re.test(norm(t)));
 }
+
+/* ---------- 6. video ---------- */
+/** Permission forms for one period, counts only. size: students on the class list. */
+export function permCounts(p, size) {
+    const o = Object.assign({ sent: 0, yes: 0, no: 0 }, p), back = o.yes + o.no, sent = Math.max(o.sent, 0);
+    return { sent, yes: o.yes, no: o.no, out: Math.max(0, sent - back), say: back > sent ? "More forms are back than you sent. Check the counts." : size && sent > size ? "You sent more forms than there are students on this class list." : size && sent < size ? (size - sent) + " of " + size + " students haven't been sent a form." : "" };
+}
+/** A time in the recording, in seconds: "12:30", "1:02:30", or 12 for 12 minutes. null when it can't be read. */
+export function secsOf(t) {
+    const s = String(t || "").trim(); if (/^\d{1,3}$/.test(s)) return +s * 60; const m = /^(?:(\d{1,2}):)?(\d{1,3}):(\d{2})$/.exec(s); if (!m || +m[3] > 59 || (m[1] && +m[2] > 59)) return null; return (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3];
+}
+export const clockOf = (n) => { const h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), s = ("0" + (n % 60)).slice(-2); return h ? h + ":" + ("0" + m).slice(-2) + ":" + s : m + ":" + s; };
+/** One clip's length in seconds, or null, and what's wrong with its times. */
+export function clipLen(c) {
+    const a = secsOf(c.a), b = secsOf(c.b); if (a == null || b == null) return { n: null, say: (c.a.trim() && a == null) || (c.b.trim() && b == null) ? "Write times like 12:30." : "" };
+    return b > a ? { n: b - a, say: "" } : { n: null, say: "The end has to come after the start." };
+}
+/** All clips against the handbook: 1 or 2 clips, 3 to 15 minutes in all. */
+export function clipsTotal(clips) {
+    const l = (clips || []).map((c) => clipLen(c).n), n = l.reduce((s, x) => s + (x || 0), 0), all = l.length > 0 && l.every((x) => x != null);
+    return { n, all, ok: all && n >= 180 && n <= 900, say: !l.length ? "" : !all ? "Add a start and an end for each clip." : n < 180 ? "That's under 3 minutes. edTPA takes 3 to 15 minutes in all." : n > 900 ? "That's over 15 minutes. edTPA takes 3 to 15 minutes in all." : "That fits edTPA's 3 to 15 minutes." };
+}
+/** Notes in the order they happen; a note whose time can't be read goes last. */
+export const notesInOrder = (c) => (c.n || []).filter((x) => x.x.trim() || x.t.trim()).map((x, i) => [x, secsOf(x.t), i]).sort((a, b) => (a[1] == null ? 1e9 : a[1]) - (b[1] == null ? 1e9 : b[1]) || a[2] - b[2]).map(([x]) => x);
