@@ -1,0 +1,211 @@
+/* ==========================================
+   Anchor Board — the Arcade Hall's page (Dec 22 2026, QUEUE 328): everything around the 3D. The header, the prompt, the panel beside
+   whatever you walked up to, the Game list, Comfort, the walking pad, and the moment a machine's screen turns into the real game.
+
+   js/hubArcade.js loads this file (and css/hall.css) only when a student taps Walk around. It lies over the normal Arcade page, which
+   stays underneath and works as always, so the leaderboard, the class game and the saves are the page's own. Nothing in here saves
+   or fetches: where you walk, what you look at, which board you pick and the Comfort settings are forgotten when the page closes.
+
+   makeHall(o) -> { sync(playing, xp), close() }
+   o: { nm, per, ready() (the scores have loaded, or won't), facts(id) -> { tag, d, facts: [[name, words]], go: [[button, fn]] },
+        climb() (does this class have The Climb?), pick() (today's machine), board() -> { d, err }, waiting() -> words about XP still to save, or "",
+        tg() -> { open, t, n, msg, busy }, join(), left(why) } why: "" they left, "lost" or "slow" the 3D stopped, "load" it never started
+   sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
+========================================== */
+import { layout, stop, STOPS, isCab } from "./hallStops.js?v=1";
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
+const FONTS = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap", OPENING = 440;
+const comfort = { look: 1, wide: 66, jump: null };   // kept only while this page is open
+const WHERE = { climb: "Skill games", blitz: "Skill games", golf: "Skill games", bridge: "Skill games", drop: "Board games", merge: "Board games", grid: "Board games" };
+
+export function makeHall(o) {
+    const body = document.body, root = el("div", "hl"), stage = el("div", "hl-stage"), blinkEl = el("div", "hl-blink"), skip = el("p", "hl-skip"), ui = el("div", "hl-ui"), top = el("div", "hl-top"), tools = el("div", "hl-tools"), tip = el("ul", "hl-tip hl-pop off"), pad = el("div", "hl-pad"), nub = el("i"),
+        prompt = btn("hl-prompt hl-pop off", null, () => { if (hall && hall.near) hall.visit(hall.near.id); }), panel = el("section", "hl-panel hl-pop off"), sheetEl = el("section", "hl-sheet hl-pop off"), note = el("div", "hl-note hl-pop off"), wait = el("div", "hl-wait"), live = el("p", "hl-sr");
+    root.setAttribute("role", "region"); root.setAttribute("aria-label", "Arcade hall"); stage.tabIndex = 0; stage.setAttribute("role", "application"); stage.setAttribute("aria-label", "Arcade hall. Walk with the arrow keys. Press E to step up to something. The Game list button opens every game without walking.");
+    skip.setAttribute("aria-hidden", "true"); pad.setAttribute("aria-hidden", "true"); pad.append(nub); live.setAttribute("aria-live", "polite"); note.setAttribute("role", "status"); tip.setAttribute("aria-label", "How to get around"); panel.setAttribute("aria-labelledby", "hl-ptitle"); sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-labelledby", "hl-stitle");
+    [prompt, panel, sheetEl, note].forEach((e) => { e.inert = true; });
+    const pkey = el("kbd", null, "E"), pw = el("span"), pname = el("b"), pverb = el("span"); pkey.setAttribute("aria-hidden", "true"); pw.append(pname, pverb); prompt.append(pkey, pw);
+    const brand = el("div", "hl-brand"), logo = el("img"), bw = el("div"); logo.src = "brand/logo.svg"; logo.alt = ""; bw.append(el("h1", null, "Arcade hall"), el("span", null, [o.nm, o.per ? o.per + " period" : ""].filter(Boolean).join(", "))); brand.append(logo, bw);
+    const sheetBtn = (cls, words, k) => { const b = btn(cls, words, () => sheet(k, b)); b.dataset.sheet = k; b.setAttribute("aria-expanded", "false"); return b; };
+    tools.append(btn("hl-tool", "Leave", () => leave("")), sheetBtn("hl-tool", "Comfort", "comfort"), sheetBtn("hl-tool first", "Game list", "list")); tools.firstChild.setAttribute("aria-label", "Leave the hall. Back to the Arcade page"); top.append(brand, tools);
+    ui.append(top, note, tip, pad, prompt, panel, sheetEl); root.append(stage, blinkEl, el("div", "hl-vig"), skip, ui, el("div", "hl-beam"), wait, live);
+
+    let hall = null, board = null, seenBoard = "", dead = false, away = false;
+    const say = (t) => { live.textContent = ""; setTimeout(() => { live.textContent = t; }, 40); }, tall = matchMedia("(max-aspect-ratio:1/1)"), less = matchMedia("(prefers-reduced-motion: reduce)"), touch = () => root.classList.contains("touch"), ends = [];
+    const on = (t, name, fn, how) => { t.addEventListener(name, fn, how); ends.push(() => t.removeEventListener(name, fn, how)); };
+    /** Bring something in, or send it off. Off means gone for the eye, the pointer, the Tab key and a screen reader. */
+    const show = (e, yes) => { e.classList.toggle("off", !yes); e.inert = !yes; }, rest = () => stage.focus({ preventScroll: true });
+    /** Less motion: asked for by the device, or by the student under Comfort. */
+    const calm = () => root.classList.toggle("calm", less.matches || !!(hall && hall.set.jump)); on(less, "change", calm); calm();
+
+    /* ---------- what is going on. going: the game a push is on its way to. won: XP just earned here. later: something picked while the view
+       was still backing out, done as soon as it lands ---------- */
+    let going = null, won = null, later = null, began = -1e9, last = null;
+    const now = () => performance.now(), backing = () => !!hall && hall.inside === "out", after = (fn) => { later = fn; };
+
+    /* ---------- the panel beside whatever you walked up to ---------- */
+    const acts = (list) => { const f = el("div", "hl-row"); list.forEach(([cls, t, fn]) => f.append(btn(cls, t, fn))); f.append(btn("hl-ghost", "Step back", () => hall && hall.back())); return f; };
+    function boardParts() {
+        const t = el("h2"), d = el("p", "hl-d"), mine = el("div", "hl-mine"), hint = el("p", "hl-hint"), groups = [["Which board", () => board.picks(), () => board.pick, (k) => board.set(k)], ["Whose scores", () => board.whos(), () => board.who, (k) => board.set(null, k)]].map(([name, list, now2, pick]) => {
+            const w = el("div", "hl-chips"), h = el("h3", null, name); w.setAttribute("role", "group"); w.setAttribute("aria-label", name); let was = "";
+            return { h, w, sync() {   // the buttons stay the same ones, so the keyboard's place is never lost
+                const all = board.open ? list() : [], key = all.join("|"), held = w.contains(document.activeElement); h.hidden = w.hidden = !all.length; if (key !== was) { was = key; w.replaceChildren(...all.map(([k, words]) => { const b = btn("hl-chip", words, () => { pick(k); changed(); }); b.dataset.k = k; return b; })); }
+                for (const b of w.children) { const yes = b.dataset.k === now2(); b.classList.toggle("on", yes); b.setAttribute("aria-pressed", String(yes)); if (yes) { if (held) b.focus({ preventScroll: true }); if (w.scrollWidth > w.clientWidth) w.scrollTo({ left: b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2, behavior: root.classList.contains("calm") ? "auto" : "smooth" }); } }
+            } };
+        });
+        panel.append(el("p", "hl-tag", "Scores"), t, d); groups.forEach((g) => panel.append(g.h, g.w)); panel.append(mine, hint, acts([])); let mineWas = "";
+        panel.sync = () => {
+            t.textContent = board.title(); d.textContent = board.about(); groups.forEach((g) => g.sync());
+            const y = board.yours(), k = y ? (board.showMe ? "me " + y.n + board.val(y) : "ask") : ""; if (k !== mineWas) { mineWas = k; mine.replaceChildren(...(!k ? [] : k === "ask" ? [btn("hl-ghost", "Find my place", () => { board.showMe = true; panel.sync(); say("You are number " + y.n + " with " + board.val(y) + "."); })] : [el("b", null, "You're number " + y.n), el("span", null, board.val(y))])); }   // top 10 up front; their own place only if they look for it, as on the page
+            const w = o.waiting(); hint.textContent = (w && board.isXp() ? "Your new XP shows here after it saves. " : "") + (touch() || !board.open ? "" : "Arrow keys work too: left and right change the board, up and down change whose scores."); hint.hidden = !hint.textContent;
+        }; panel.sync(); return t;
+    }
+    function changed() { hall.flip(); panel.sync && panel.sync(); say(board.words()); }
+    /** Every game, as buttons. In the drawer, and in the panel at the Game list stand. */
+    function gameList(into, close) {
+        for (const name of ["Skill games", "Board games"]) {
+            const ul = el("ul", "hl-list"); STOPS.filter((s) => isCab(s) && WHERE[s.id] === name).forEach((s) => {
+                const i = o.facts(s.id), li = el("li"), n = el("b", null, s.t), r = el("span", "hl-acts"); li.style.setProperty("--c", s.c); n.append(el("small", null, i.tag + (s.id === o.pick() ? ", today's pick" : "")));
+                r.append(btn("hl-walk", "Walk there", () => { close(); walkTo(s.id); }), btn("hl-play", "Play", () => openGame(s.id, 0))); r.querySelectorAll("button").forEach((b) => b.setAttribute("aria-label", b.textContent + ": " + s.t)); li.append(n, r); ul.append(li); });
+            if (ul.firstChild) into.append(el("h3", null, name), ul);
+        }
+    }
+    /** Put a stop's words in the panel (or, right after a game, what it earned). */
+    function fill(id) {
+        const key = id + (won ? " won " + won.xp : ""); if (panel.dataset.key === key) return; panel.dataset.key = key; const s = stop(id); let t; panel.style.setProperty("--c", s.c); panel.className = panel.className.replace(/ (is|won)\S*/g, "") + " is-" + id + (won ? " won" : ""); panel.sync = null; panel.replaceChildren();
+        if (won) { t = el("h2", null, "+" + won.xp + " XP"); const k = won.k; panel.append(el("p", "hl-tag", s.t), t, el("p", "hl-d", "One ticket for every XP you earned. " + (o.waiting() || "It's in your total.")), acts([["hl-main", "Play again", () => openGame(id, k)]])); }
+        else if (id === "board") t = boardParts();
+        else if (id === "list") { t = el("h2", null, "Game list"); panel.append(el("p", "hl-tag", "Every machine"), t); gameList(panel, () => {}); panel.append(acts([])); }
+        else {
+            const i = o.facts(id); t = el("h2", null, s.t); panel.append(el("p", "hl-tag", i.tag), t, el("p", "hl-d", i.d)); if (i.facts.length) { const dl = el("dl"); i.facts.forEach(([a, b]) => { const r = el("div"); r.append(el("dt", null, a), el("dd", null, b)); dl.append(r); }); panel.append(dl); }
+            panel.append(acts(i.go.map(([words], k) => [k ? "hl-ghost" : "hl-main", words, () => openGame(id, k)])));
+        }
+        t.id = "hl-ptitle"; panel.scrollTop = 0;
+    }
+    const aim = () => { const b = panel.querySelector(".hl-main, .hl-chip.on, .hl-play, .hl-ghost"); if (!b) return; b.focus({ preventScroll: true }); if (b.closest(".hl-list")) return; const r = b.getBoundingClientRect(), p = panel.getBoundingClientRect(); if (r.bottom > p.bottom - 6) panel.scrollTop += r.bottom - p.bottom + 12; };
+    /** Words about a game can change while you play it (a new best, a try used), so they are read again each time you step up. */
+    const stale = () => { panel.dataset.key = ""; };
+    function showPanel(id) { fill(id); if (panel.sync) panel.sync(); show(panel, true); if (!open) aim(); say(won ? "You earned " + won.xp + " XP." : stop(id).t + ". " + (id === "board" ? board.words() : id === "list" ? "" : o.facts(id).d)); }
+
+    /* ---------- into a game and back ---------- */
+    let tvEnd = 0; const tvStop = () => { clearTimeout(tvEnd); for (const e of [root, body]) e.classList.remove("hl-tvin", "hl-tvout"); void root.offsetWidth; }, tv = (name) => { tvStop(); if (root.classList.contains("calm")) return; for (const e of [root, body]) e.classList.add(name); tvEnd = setTimeout(tvStop, OPENING + 60); };
+    /** Go to a machine: walk up if need be, move into its screen, open its game. Safe to ask twice, from anywhere, at any moment. */
+    function openGame(id, k) {
+        if (dead || away || !hall || hall.inside === "in") return; closeSheet(); if (backing()) { after(() => openGame(id, k)); return; }
+        won = null; stale(); show(panel, false); show(prompt, false); rest(); going = { id, k }; say((hall.dock === id ? "Opening " : "Walking to ") + stop(id).t + "."); hall.dive(id, () => start(id, k));
+    }
+    /** The screen fills the view: the real game takes over. It draws the page, and the page calls sync(true). */
+    function start(id, k) {
+        going = null; last = { id, k }; const go = o.facts(id).go; (go[k] || go[0])[1](); if (dead || away || !hall) return;
+        hall.surface(0, () => landed(id));   // nothing opened: back out again
+    }
+    function landed(id) { if (dead || !hall) return; const go = later; later = null; if (go) { setTimeout(go, 0); return; } hall.refit(); showPanel(id); }
+    /** A game has the page: out of its way, with the clock stopped. */
+    function hide() {
+        away = true; later = null; closeSheet(); show(panel, false); show(prompt, false); body.classList.remove("hl-on"); root.classList.add("away"); root.inert = true; tv("hl-tvin"); if (!hall) return;
+        if (hall.inside === "in") { const p = hall.P; hall.place(p.x, p.z, p.yaw, 0); root.classList.remove("docked", "diving"); going = null; } else hall.refit(); hall.sleep(true);
+    }
+    /** The game is over, or they left it: the hall comes back where it was. xp: paid out in tickets. */
+    function back(xp) {
+        away = false; body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; tv("hl-tvout"); fresh(); if (!hall) return;
+        hall.sleep(false); const id = hall.dock, cab = id && isCab(stop(id)) && hall.inside === "on"; stale(); hall.frame(0, 0.001, true);   // the window may have changed while the hall slept: measure again before the view pulls out
+        won = xp > 0 && cab ? { id, k: last && last.id === id ? last.k : 0, xp } : null; rest();
+        if (cab) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
+        if (xp > 0) toast("+" + xp + " XP"); if (id && !hall.busy) landed(id);
+    }
+    /** The page has drawn itself again. */
+    function sync(playing, xp) { if (dead) return; if (playing && !away) hide(); else if (!playing && away) back(xp); else if (!playing) fresh(); }
+    /** New scores, or a class game that opened or closed. */
+    function fresh() {
+        const { d, err } = o.board(); if (board) { const k = JSON.stringify(d || null) + err; if (k !== seenBoard) { seenBoard = k; board.take(d, err); if (hall) hall.flip(true); if (panel.sync && hall && hall.dock === "board") panel.sync(); } }
+        const g = o.tg(); if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open) toast(g.msg); }   // "Your teacher closed the class game", once
+        if (toasting) return; const k = g.open ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; noteWas = k; if (!k) { show(note, false); return; }
+        const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", null, g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) b.focus({ preventScroll: true });
+    }
+    let toasting = 0, noteWas = "", msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
+
+    /* ---------- the drawer: every game without walking, and Comfort ---------- */
+    let open = "", from = null; const opener = (k) => tools.querySelector('[data-sheet="' + k + '"]');
+    function closeSheet(again) { if (!open) return; open = ""; show(sheetEl, false); root.classList.remove("sheeted"); tools.querySelectorAll("[data-sheet]").forEach((b) => b.setAttribute("aria-expanded", "false")); if (again) { if (hall && hall.dock && !hall.busy && !panel.inert) aim(); else if (from && from.offsetParent) from.focus({ preventScroll: true }); else rest(); } }
+    function sheet(k, b) {
+        if (!hall) return; if (open === k) { closeSheet(true); return; } open = k; from = b || opener(k); tools.querySelectorAll("[data-sheet]").forEach((x) => x.setAttribute("aria-expanded", String(x === from))); sheetEl.replaceChildren();
+        const h = el("div", "hl-shead"), t = el("h2", null, k === "list" ? "Game list" : "Comfort"); t.id = "hl-stitle"; h.append(t, btn("hl-x", "Close", () => closeSheet(true))); sheetEl.append(h);
+        if (k === "list") { sheetEl.append(el("p", "hl-d", "No walking needed. Play any game from here, or have the hall walk you there.")); gameList(sheetEl, () => closeSheet()); const s = stop("board"), li = el("li"), n = el("b", null, board.name()), r = el("span", "hl-acts"), ul = el("ul", "hl-list"); li.style.setProperty("--c", s.c); r.append(btn("hl-walk", "Walk there", () => { closeSheet(); walkTo("board"); })); r.firstChild.setAttribute("aria-label", "Walk there: " + board.name()); li.append(n, r); ul.append(li); sheetEl.append(el("h3", null, "Scores"), ul); }
+        else comfortParts();
+        root.classList.add("sheeted"); show(sheetEl, true); sheetEl.scrollTop = 0; h.lastChild.focus({ preventScroll: true });
+    }
+    function comfortParts() {
+        const range = (name, lo, hi, st, key, words) => { const w = el("label", "hl-rng"), i = el("input"), v = el("output"), put = () => { v.textContent = words(+i.value); i.setAttribute("aria-valuetext", words(+i.value)); i.style.setProperty("--p", ((i.value - lo) / (hi - lo)) * 100 + "%"); }; w.htmlFor = i.id = "hl-c-" + key; i.type = "range"; i.min = lo; i.max = hi; i.step = st; i.value = hall.set[key]; put(); i.oninput = () => { hall.set[key] = comfort[key] = +i.value; put(); }; w.append(el("span", null, name), v, i); sheetEl.append(w); };
+        range("Look speed", 0.4, 1.8, 0.2, "look", (v) => Math.round(v * 100) + "%"); range("How wide you see", 54, 82, 2, "wide", (v) => v + "\u00B0");
+        const c = el("label", "hl-chk"), i = el("input"); i.type = "checkbox"; i.id = "hl-c-jump"; i.setAttribute("role", "switch"); i.checked = hall.set.jump; i.onchange = () => { hall.set.jump = comfort.jump = i.checked; calm(); }; c.append(el("span", null, "Jump straight to things instead of gliding"), i); sheetEl.append(c);
+        if (!touch()) { const k = el("dl", "hl-keys"); [[["Arrow keys"], "walk and turn"], [["A", "D"], "step to the side"], [["E"], "step up to something"], [["Esc"], "step back"]].forEach(([a, b]) => { const dt = el("dt"); a.forEach((x) => dt.append(el("kbd", null, x))); k.append(dt, el("dd", null, b)); }); sheetEl.append(el("h3", null, "Keys"), k); }
+        sheetEl.append(el("p", "hl-hint", "The view never bobs or shakes. If this Chromebook is set to reduce motion, jumping starts on."));
+    }
+    function walkTo(id) { if (!hall) return; if (backing()) { after(() => walkTo(id)); return; } if (hall.dock === id && !hall.busy) { show(panel, true); aim(); return; } won = null; stale(); rest(); say("Walking to " + stop(id).t + "."); hall.visit(id); }
+
+    /* ---------- Escape goes back one step, wherever you are. The second half of a double tap or a held key never counts ---------- */
+    const soon = () => now() - began < 420;
+    on(window, "keydown", (e) => {
+        if (away || dead) return; if (e.repeat && (e.code === "Enter" || e.code === "Space") && e.target.closest && e.target.closest("button")) { e.preventDefault(); return; }
+        if (!hall) { if (e.code === "Escape") leave(""); return; }
+        if (hall.inside === "in") { if (e.code !== "Tab" && soon()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+        if (e.code === "Escape" && open) { e.stopImmediatePropagation(); closeSheet(true); }
+    }, true);
+    for (const box of [sheetEl, panel]) box.addEventListener("keydown", (e) => {   // these keys scroll the drawer, they don't walk behind it. Set by hand, so a slow device scrolls at once
+        if (box === panel ? hall && hall.dock !== "list" : false) return; if (e.code === "Escape") return; if (box === sheetEl) e.stopPropagation(); const page = box.clientHeight * 0.85, by = { ArrowDown: 56, ArrowUp: -56, PageDown: page, PageUp: -page, End: 1e5, Home: -1e5 }[e.code];
+        if (by && e.target.tagName !== "INPUT" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); box.scrollTop += by; }
+    });
+    stage.addEventListener("pointerdown", (e) => { if (hall && hall.inside === "in" && soon()) e.stopPropagation(); else if (open && hall) { e.stopPropagation(); closeSheet(); rest(); } }, true);
+
+    /* ---------- the walking pad for touch, and how to get around ---------- */
+    let pid = null; const letGo = () => { pid = null; nub.style.transform = ""; if (hall) hall.stick(0, 0); }, padMove = (e) => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } nub.style.transform = "translate(" + x * R * 0.55 + "px," + y * R * 0.55 + "px)"; const z = (v) => (Math.abs(v) < 0.14 ? 0 : v); if (hall) hall.stick(z(x), z(y)); };
+    pad.addEventListener("pointerdown", (e) => { if (pid !== null) return; pid = e.pointerId; try { pad.setPointerCapture(pid); } catch { /* fine */ } padMove(e); moved(); }); pad.addEventListener("pointermove", (e) => { if (e.pointerId === pid) padMove(e); }); ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => pad.addEventListener(n, (e) => { if (e.pointerId === pid) letGo(); })); on(window, "blur", letGo);
+    let started = false; const moved = () => { if (started || !hall) return; started = true; setTimeout(() => show(tip, false), 2600); };
+    function hands(t) {
+        root.classList.toggle("touch", t); skip.textContent = t ? "Tap to skip" : "Press any key to skip";
+        tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); tip.inert = false;
+    }
+    hands(matchMedia("(pointer: coarse)").matches); on(window, "pointerdown", (e) => { if (e.pointerType === "touch" && !touch()) hands(true); }, true);   // a Chromebook with a touch screen gets the pad at the first touch
+    on(window, "keydown", () => { if (!away) moved(); }); stage.addEventListener("pointerdown", moved);
+
+    /* ---------- how much of the window is left for what you walked up to: measured from the real panel, so nothing is ever behind it ---------- */
+    const head = () => ui.style.setProperty("--hd", Math.ceil(tools.getBoundingClientRect().bottom) + "px"); if (typeof ResizeObserver === "function") { const r = new ResizeObserver(head); r.observe(top); ends.push(() => r.disconnect()); } on(window, "resize", head);
+    let room = null; const free = () => {
+        const W = innerWidth, H = innerHeight; if (away && room) return room; const y = tools.getBoundingClientRect().bottom + 10; if (hall && hall.dock) fill(hall.dock);
+        if (tall.matches) { const p = panel.offsetHeight / H; return (room = { w: 0.96, h: Math.max(0.24, 1 - p - y / H - 0.01), x: 0, y: p - y / H }); }
+        const w = panel.offsetWidth + 40; return (room = { w: ((W - w) / W) * 0.94, h: Math.max(0.3, 1 - (y + 16) / H), x: -w / W, y: -(y - 16) / H });
+    };
+
+    /* ---------- opening the doors, and closing them ---------- */
+    const bar = el("i"), words = el("p", null, "Opening the hall"); words.setAttribute("role", "status"); { const pic = el("img"), t = el("div", "hl-bar"); pic.src = "brand/logo.svg"; pic.alt = ""; t.append(bar); wait.append(pic, words, t, btn("hl-ghost", "Never mind", () => leave(""))); }
+    const step = (k) => { bar.style.width = Math.round(k * 100) + "%"; };
+    const VERB = { board: "Change the board", list: "See every game" };
+    async function openDoors() {
+        step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=1"), import("./hallBoard.js?v=1"), o.ready()]); if (dead) return; step(0.2);
+        const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
+        await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
+        layout({ climb: !!o.climb() }); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const games = STOPS.filter(isCab).map((s) => ({ id: s.id, t: s.t, c: s.c }));
+        const h = await openHall(stage, { data: { pick: o.pick(), games }, board, free, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL,
+            near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || "Step up and play"; show(prompt, true); say(pname.textContent + " is in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
+            diving(yes) { root.classList.toggle("diving", yes); if (yes) { began = now(); show(panel, false); rest(); say("Opening " + stop(hall.dock).t + ". " + (touch() ? "Tap" : "Press any key") + " to skip ahead."); } },
+            leaving() { stale(); root.classList.add("docked"); show(tip, false); show(prompt, false); started = true; letGo(); if (!hall.busy) return; if (ui.contains(document.activeElement) && !open) rest(); show(panel, false); },   // jumping: you are already there, and the panel is up
+            docked(id) { hall.refit(); showPanel(id); }, undocked() { going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); },
+            dockKey(e, id) { if (id !== "board" || panel.inert || open || !board.open) return false; const m = { ArrowLeft: () => board.turn(-1), ArrowRight: () => board.turn(1), ArrowUp: () => board.people(-1), ArrowDown: () => board.people(1) }[e.code]; if (!m) return false; m(); changed(); return true; },
+            blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
+        if (dead) { h.stop(); return; } hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; h.set.look = comfort.look; h.set.wide = comfort.wide;
+        calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
+    }
+    /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
+    function fall(why) { const g = going, was = away; leave(why); if (g && !was) { const go = o.facts(g.id).go; (go[g.k] || go[0])[1](); } }
+    function close() {
+        if (dead) return; dead = true; tvStop(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) hall.stop(); hall = null; root.remove(); body.classList.remove("hl-on");
+    }
+    function leave(why) { if (dead) return; close(); o.left(why || ""); }
+
+    ui.inert = true; body.append(root); body.classList.add("hl-on"); head(); wait.querySelector("button").focus({ preventScroll: true });
+    openDoors().catch((e) => { if (dead) return; console.warn("The hall didn't open:", e); leave("load"); });
+    return { sync, close };
+}

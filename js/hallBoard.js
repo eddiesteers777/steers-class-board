@@ -1,32 +1,45 @@
-/* The big leaderboard: the same boards, the same switches and the same rules as the hub's Leaderboard card (js/hubArcade.js boardBox). */
+/* Anchor Board — the Arcade Hall's big leaderboard (Dec 22 2026): the same boards, the same switches and the same rules as the Arcade page's
+   Leaderboard card (js/hubArcade.js boardBox), painted on the big screen. It reads nothing itself: the page hands it what it already loaded. */
 import { fits } from "./hallSigns.js?v=1";
 export const SHORT = { mul: "Multiplication", div: "Division", ias: "Integers\u00A0+\u00A0\u2212", imd: "Integers\u00A0\u00D7\u00A0\u00F7", int: "Integers, all", mix: "Mixed", sq: "Squares", sqr: "Square roots", cu: "Cubes", cur: "Cube roots", pct: "Percents", eq1: "Equations", fx: "Plug in", exr: "Exponents", p10: "Powers of ten" };
 const ord = (g) => g + (g % 10 === 1 && g !== 11 ? "st" : g % 10 === 2 && g !== 12 ? "nd" : g % 10 === 3 && g !== 13 ? "rd" : "th");
-export function makeBoard(d) {
-    const S = { pick: "today", who: "mine" }, dl = d && d.daily && d.daily.board ? d.daily : null, fb = d.fbAll || d.fb || {}, xp = d.xp || { mine: d.mine, all: d.all };
-    const picks = (dl ? [["today", "Today"]] : []).concat([["xp", "Total XP"]], Object.keys(SHORT).filter((k) => fb[k]).map((k) => [k, SHORT[k]]));
-    if (!dl) S.pick = "xp";
+/** data: what the Arcade page's leaderboard read (or null while it loads, or { off } when the class has no boards). err: words when it didn't load. */
+export function makeBoard(data, error) {
+    const S = { pick: "", who: "mine" }; let d, dl, fb, xp, picks, err;
     const trio = () => (S.pick === "today" ? dl.board : S.pick === "xp" ? xp : fb[S.pick]) || {};
-    const whos = () => { const t = trio(), out = [["mine", d.per ? d.per + " period" : "My class"]]; if (t.all) out.push(["all", "All classes"]); if (S.pick !== "today" && t.gr) (d.grades || []).forEach((g) => out.push(["g" + g, ord(g) + " grade"])); return out; };
+    const whos = () => { if (!me.open) return []; const t = trio(), out = [["mine", d.per ? d.per + " period" : "My class"]]; if (t.all) out.push(["all", "All classes"]); if (S.pick !== "today" && t.gr) (d.grades || []).forEach((g) => out.push(["g" + g, ord(g) + " grade"])); return out; };
     const fix = () => { if (!whos().some(([k]) => k === S.who)) S.who = "mine"; };
     const step = (list, now, by) => { const i = list.findIndex(([k]) => k === now); return list[(i + by + list.length) % list.length][0]; };
-    const xpOf = (r) => (r.xp != null ? r.xp : r.wx || 0);
+    const xpOf = (r) => (r.xp != null ? r.xp : r.wx || 0), bd = () => { const t = trio(); return S.who[0] === "g" ? (t.gr || {})[S.who.slice(1)] : t[S.who] || t.mine; };
     const mineToo = () => S.who[0] !== "g" || S.who === "g" + d.myGrade;   // could this student be on the board that is showing?
-    return {
+    const me = {
+        showMe: false,
+        /** New scores: the same board stays up, if it is still there. */
+        take(x, e) {
+            d = x || {}; err = e || ""; me.open = !!x && !x.off; dl = d.daily && d.daily.board ? d.daily : null; fb = d.fbAll || d.fb || {}; xp = d.xp || { mine: d.mine, all: d.all };
+            picks = !me.open ? [] : (dl ? [["today", "Today"]] : []).concat([["xp", "Total XP"]], Object.keys(SHORT).filter((k) => fb[k]).map((k) => [k, SHORT[k]])); if (!picks.some(([k]) => k === S.pick)) S.pick = dl ? "today" : "xp"; fix();
+        },
         picks: () => picks, whos, get pick() { return S.pick; }, get who() { return S.who; },
         set(pick, who) { if (pick) S.pick = pick; if (who) S.who = who; fix(); },
         turn(by) { S.pick = step(picks, S.pick, by); fix(); }, people(by) { S.who = step(whos(), S.who, by); },
-        /** The rows, each with its place on this board. The same score shares a place, as the hub's server counts them. */
-        rows() { const t = trio(), b = S.who[0] === "g" ? (t.gr || {})[S.who.slice(1)] : t[S.who] || t.mine; let place = 0, last = null; return ((b && b.top) || []).map((r, i) => { const v = S.pick === "xp" ? xpOf(r) : r.pm; if (v !== last) { place = i + 1; last = v; } return Object.assign({}, r, { n: place }); }); },
-        title: () => (S.pick === "today" ? "Today's Fact Blitz" : S.pick === "xp" ? "Total Arcade XP" : "Fact Blitz: " + SHORT[S.pick]),
-        note: () => (S.pick === "today" ? SHORT[dl.set] + "  \u00B7  goal " + dl.goal + " a minute" : S.pick === "xp" ? "All the XP they've earned" : "Best right answers a minute"),
-        val: (r) => (S.pick === "xp" ? xpOf(r).toLocaleString("en-US") + " XP" : r.pm + " a min"), whoName: () => whos().find(([k]) => k === S.who)[1],
+        /** The rows, each with its place as the hub's server counts them (without one, the same score shares a place). */
+        rows() { let place = 0, last = null; return ((me.open && bd() && bd().top) || []).map((r, i) => { const v = S.pick === "xp" ? xpOf(r) : r.pm; if (v !== last) { place = i + 1; last = v; } return Object.assign({}, r, { n: r.n || place }); }); },
+        /** Their own row when it is past the ones showing. Shown only if they look for it. */
+        yours: () => (me.open && bd() && bd().you) || null, isXp: () => S.pick === "xp",
+        /** What the big screen is called: with no scores to show it is a welcome sign. */
+        name: () => (d.off ? "Welcome sign" : "Leaderboard"),
+        title: () => (!me.open ? (d.off ? "Welcome to the Arcade" : "Leaderboard") : S.pick === "today" ? "Today's Fact Blitz" : S.pick === "xp" ? "Total Arcade XP" : "Fact Blitz: " + SHORT[S.pick]),
+        note: () => (!me.open ? "" : S.pick === "today" ? SHORT[dl.set] + (dl.goal ? "  \u00B7  goal " + dl.goal + " a minute" : "") : S.pick === "xp" ? "All the XP they've earned" : "Best right answers a minute"),
+        /** The same, in the page's own words, for the panel beside it. */
+        about: () => (!me.open ? me.none() : S.pick === "today" ? SHORT[dl.set] + ". Best counted try today, with 80% right or better." : S.pick === "xp" ? "All the XP they've earned." : "Best right answers per minute. Runs with 80% right or better."),
+        val: (r) => (S.pick === "xp" ? xpOf(r).toLocaleString("en-US") + " XP" : r.pm + " a min"), whoName: () => (whos().find(([k]) => k === S.who) || ["", ""])[1],
         /** What to say when nobody is on it yet, in the hub's words. */
-        none: () => (S.pick === "today" ? "Nobody is on today's board yet. Be the first." : S.pick === "xp" ? "Nobody has XP yet. Play a round to be first." : "No Fact Blitz scores here yet."),
+        none: () => (!me.open ? (d.off ? "Walk up to a machine and play." : err || "Getting the scores.") : S.pick === "today" ? "Nobody is on today's board yet. Be the first." : S.pick === "xp" ? "Nobody has XP yet. Play a round to be first." : "No Fact Blitz scores here yet."),
         /** An open place for the student, on a short board they aren't on. Never shown when the list is full: a place past 10 is theirs to look up. */
-        spot() { const r = this.rows(); return r.length && r.length < 5 && mineToo() && !r.some((q) => q.me) ? (S.pick === "today" ? "Your spot is open. Play today's set to try for it." : S.pick === "xp" ? "Your spot is open. Play a round to earn XP." : "Your spot is open. Play this set to try for it.") : ""; },
-        words() { const r = this.rows(); return this.title() + ", " + this.whoName() + ". " + (r.length ? r.map((q) => q.n + ", " + q.nm + (q.me ? " (you)" : "") + ", " + this.val(q)).join(". ") : this.none()); },
+        spot() { const r = me.rows(); return r.length && r.length < 5 && mineToo() && !me.yours() && !r.some((q) => q.me) ? (S.pick === "today" ? "Your spot is open. Play today's set to try for it." : S.pick === "xp" ? "Your spot is open. Play a round to earn XP." : "Your spot is open. Play this set to try for it.") : ""; },
+        words() { if (!me.open) return me.title() + ". " + me.none(); const r = me.rows(); return me.title() + ", " + me.whoName() + ". " + (r.length ? r.map((q) => q.n + ", " + q.nm + (q.me ? " (you)" : "") + ", " + me.val(q)).join(". ") : me.none()); },
     };
+    me.take(data, error); return me;
 }
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', AM = "#F2B33D", LT = "#B9D3EE", INK = "#1B1300", TAU = Math.PI * 2;
 export const BW = 1200, BH = 680;
@@ -38,6 +51,7 @@ const pill = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundR
 export function paintBoard(g, B, k = 1) {
     const W = BW, H = BH, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1A4796"); bg.addColorStop(0.45, "#0D2A63"); bg.addColorStop(1, "#071738"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.strokeStyle = "rgba(185,211,238,.08)"; g.lineWidth = 28; for (const r of [170, 250, 330]) { g.beginPath(); g.arc(W - 70, 30, r, 0, TAU); g.stroke(); }
+    if (!B.open) { g.font = "800 92px " + FT; g.fillStyle = "#fff"; mid(g, fits(g, B.title(), W - 160, 92, 800, FT), W / 2, H / 2 - 40, "center"); g.font = "600 42px " + FB; g.fillStyle = LT; mid(g, B.none(), W / 2, H / 2 + 60, "center"); return; }   // still loading, or no boards for this class
     // whose scores, top right; which board, top left
     g.font = "700 34px " + FB; const who = B.whoName(), w = g.measureText(who).width + 56, wx = W - 44 - w; pill(g, wx, 40, w, 64, 32, LT); g.fillStyle = "#081B45"; mid(g, who, wx + w / 2, 72, "center");
     const tt = fits(g, B.title(), wx - 44 - 40, 70, 800, FT); g.fillStyle = "#fff"; mid(g, tt, 44, 62, "left"); g.font = "600 32px " + FB; g.fillStyle = LT; mid(g, B.note(), 46, 118, "left");
