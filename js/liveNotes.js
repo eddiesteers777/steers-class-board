@@ -25,9 +25,9 @@
    and after a check-in sends a fresh try, or Show Steps, to only the students who didn't get it
    (ci.to and stp.to: who it is for; each student's s doc says whether they are in it).
 ========================================== */
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
-import * as PC from "./pushCore.js?v=22";
+import * as PC from "./pushCore.js?v=23";
 import qrcode from "./vendor/qrcode.js?v=1";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (watch one student's screen, read only)
 import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js?v=2";
@@ -126,25 +126,25 @@ function boardCard() {
     if (lk && lk.kind === "notes") {
         const fr = A.frames(), f = fr[lk.i]; if (!f) return null;
         const q = f.blanks ? String(f.q).replace(/\[([^\]]+)\]/g, "_____") : f.q;
-        return withBlanks({ src: "n" + lk.i, k: f.kind, q: String(q || "").slice(0, 400), l: f.open ? f.lines.slice(0, 12).map((x) => String(x.m || "").slice(0, 200)) : [], a: "", ans: keyOf(f), bid: f.bid || "" }, f, false);
+        return withBlanks({ src: "n" + lk.i, k: f.kind, q: String(q || "").slice(0, 600), l: f.open ? f.lines.slice(0, 12).map((x) => String(x.m || "").slice(0, 200)) : [], a: "", ans: keyOf(f), bid: f.bid || "" }, f, false);
     }
     if (lk && lk.kind === "slide" && lk.sc) {   // a problem slide that plays as the whiteboard with its own words
         const sc = lk.sc;
-        return { src: "s" + lk.id, k: sc.sub ? sc.title + " · " + sc.sub : sc.title, q: String(sc.q || "").slice(0, 400), l: [], a: "", ans: sc.a || "", bid: "", t: sc.title };
+        return { src: "s" + lk.id, k: sc.sub ? sc.title + " · " + sc.sub : sc.title, q: String(sc.q || "").slice(0, 600), l: [], a: "", ans: sc.a || "", bid: "", t: sc.title };
     }
     if (lk && lk.kind === "bell") {
         const d = A.day(), p = ((d && d.problems) || [])[lk.i]; if (!p) return null;
-        return { src: "b" + lk.i, k: "Bellringer · Problem " + (lk.i + 1), q: String(p.q || "").slice(0, 400), l: [], a: "", ans: String(p.a || ""), bid: p.bankId || "" };
+        return { src: "b" + lk.i, k: "Bellringer · Problem " + (lk.i + 1), q: String(p.q || "").slice(0, 600), l: [], a: "", ans: String(p.a || ""), bid: p.bankId || "" };
     }
     if (S.screen === "notes") {
         const fr = A.frames(); if (!fr.length) return null;
         const i = Math.min(S.note, fr.length - 1), f = fr[i], shown = f.open ? f.lines.length : Math.min(S.step, f.lines.length);
         const q = f.blanks ? (S.show ? String(f.q).replace(/\[([^\]]+)\]/g, "$1") : String(f.q).replace(/\[([^\]]+)\]/g, "_____")) : f.q;
-        return withBlanks({ src: "n" + i, k: f.kind, q: String(q || "").slice(0, 400), l: f.lines.slice(0, shown).map((x) => String(x.m || "").slice(0, 200)), a: S.show && f.ans && !f.blanks ? String(f.ans).slice(0, 200) : "", ans: keyOf(f), bid: f.bid || "" }, f, S.show);
+        return withBlanks({ src: "n" + i, k: f.kind, q: String(q || "").slice(0, 600), l: f.lines.slice(0, shown).map((x) => String(x.m || "").slice(0, 200)), a: S.show && f.ans && !f.blanks ? String(f.ans).slice(0, 200) : "", ans: keyOf(f), bid: f.bid || "" }, f, S.show);
     }
     if (S.screen === "bell") {
         const d = A.day(), ps = (d && d.problems) || [], p = ps[Math.min(S.prob, ps.length - 1)]; if (!p) return null;
-        return { src: "b" + S.prob, k: "Bellringer · Problem " + (Math.min(S.prob, ps.length - 1) + 1), q: String(p.q || "").slice(0, 400), l: [], a: S.show ? String(p.a || "").slice(0, 200) : "", ans: String(p.a || ""), bid: p.bankId || "" };
+        return { src: "b" + S.prob, k: "Bellringer · Problem " + (Math.min(S.prob, ps.length - 1) + 1), q: String(p.q || "").slice(0, 600), l: [], a: S.show ? String(p.a || "").slice(0, 200) : "", ans: String(p.a || ""), bid: p.bankId || "" };
     }
     return null;
 }
@@ -189,7 +189,7 @@ export function fillMark(typed, word) {
 function dayProblems() {
     const d = A.day && A.day(); if (!d) return [];
     const out = [], strip = (t) => String(t || "").replace(/\[\[[\s\S]*?\]\]/g, " ").replace(/\s{2,}/g, " ").trim();
-    const add = (g, k, q, a, bid) => { q = strip(q); if (q) out.push({ g, k, q: q.slice(0, 400), a: String(a || "").slice(0, 200), id: String(bid || "").slice(0, 40) }); };
+    const add = (g, k, q, a, bid) => { q = strip(q); if (q) out.push({ g, k, q: q.slice(0, 600), a: String(a || "").slice(0, 200), id: String(bid || "").slice(0, 40) }); };
     ((d.problems) || []).forEach((p, i) => add("Bellringer", "Bellringer " + (i + 1), p.q, p.a, p.bankId));
     (A.frames() || []).forEach((f) => { if (isProblemFrame(f)) add("Guided notes", f.kind, f.q, keyOf(f), f.bid); });
     ((d.notes && d.notes.exit) || []).forEach((p, i, a) => add("Exit ticket", "Exit ticket " + (i + 1) + " of " + a.length, p.q, p.a, p.bankId));
@@ -302,10 +302,20 @@ function handle(id, d, sends) {
         if (ci && ci.open && !ci.ex && +a.q === ci.n && inCi(ci, id) && !(ci.work && !d.img)) {
             const y = CK.readText(a.t, ci.ch);   // Dec 7: a long tapped choice comes as "@c<n>" (js/choiceKey.js)
             const prev = ci.res[id] || {};
-            // a number line point (Dec 16): right within one small tick of the number, or an answer the teacher counted
-            const ok = ci.vote && ci.ak >= 0 ? ci.ch.indexOf(y) === ci.ak : ci.nz ? CM.nzNear(ci.nz, y) || ci.al.includes(y) : ci.a ? V.sameAnswer(y, ci.a, ci.al, ci.acc, ci.wr) : null;
+            const ok = judge(ci, y);
             ci.res[id] = { y, ok: prev.set ? prev.ok : ok, set: prev.set || 0, at: Date.now(), help: prev.help || 0, s: prev.s || 0 };
             if (ci.res[id].ok && ci.res[id].help) ci.res[id].help = 0;
+        } else {
+            /* Dec 22: an answer for a check-in that just closed. w "uf" is work the student hadn't submitted when the class
+               moved on (js/follow.js handIn): kept beside the check-in as not finished, never counted as sent, right or
+               wrong, until the teacher marks it. Without w, their Submit crossed with the close: it counts as usual. */
+            const old = H.past.find((x) => x.n === +a.q && !x.open), was = old && old.res[id];
+            if (old && !old.ex && inCi(old, id) && !(was && !was.none)) {
+                const y = CK.readText(a.t, old.ch), img = !!d.img && +d.iq === old.n;
+                if (a.w === "uf") { if (y || img) old.res[id] = { y: "", ok: null, set: 0, at: Date.now(), help: 0, none: 1, uf: 1, uy: y }; }
+                else if (!old.work || img) old.res[id] = { y, ok: judge(old, y), set: 0, at: Date.now(), help: 0, s: 0 };
+                panelSig = "";
+            }
         }
     }
     // "I'm stuck" on or off.
@@ -340,6 +350,8 @@ function handle(id, d, sends) {
     }
     sends.add(id);
 }
+/** Right, not yet, or null (no key). A number line point (Dec 16): right within one small tick of the number, or an answer the teacher counted. */
+const judge = (ci, y) => (ci.vote && ci.ak >= 0 ? ci.ch.indexOf(y) === ci.ak : ci.nz ? CM.nzNear(ci.nz, y) || ci.al.includes(y) : ci.a ? V.sameAnswer(y, ci.a, ci.al, ci.acc, ci.wr) : null);
 /** What a check-in is called on the Remote and the board. */
 const ciName = (ci) => ci.wb ? (ci.again ? "Whiteboard again" : "Whiteboard") : (ci.again ? "Try again · " : "Check-in ") + ci.n;
 /** The kind of a check-in or an Up next problem: 0 a problem to solve, 1 a quick vote on the answer, 2 a vote on the next line. */
@@ -377,7 +389,7 @@ function roomDoc() {
     const stp = H.stp ? { n: H.stp.n, q: H.stp.q, w: H.stp.w || null, h: H.stp.h || [] } : null;
     // status "play" is what the room rules let students write to, as in Vault Raid.
     return { owner: A.store().rooms.uid(), kind: "notes", status: "play", title: H.title, per: H.per, mode: H.mode, names: H.mode === "roster" ? H.names : [], taken: H.taken || [],
-        fs: H.fs !== false, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
+        fs: H.fs !== false, sid: H.at || 0, now: H.now || null, ci, stp, lad: H.lad && H.lad.open ? { n: H.lad.n, std: H.lad.std, t: H.lad.t } : null, at: Date.now() };
 }
 
 /* ---------- teacher moves ---------- */
@@ -460,7 +472,7 @@ function startCheck(o) {
     // A point check-in (Dec 16, Plane explorer Phase 4): Plane explorer or Number line zoom in Find it, sent with a blank
     // copy. No work pad, and each student's result waits until it closes, so the class map shows first tries.
     const cm = !wb && !ch && q && (o.cm === "pt" || o.cm === "nz") && (o.cm === "pt" ? tool === "plane" : tool === "nlz") ? o.cm : "";
-    H.ci = { n, q: q.slice(0, 400), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q && !ch && !cm ? H.work : false, tell: cm ? "close" : H.tell,
+    H.ci = { n, q: q.slice(0, 600), a, al, id: String(o.id != null ? o.id : fromDraft ? draft.id || "" : "").slice(0, 40), src: fromDraft ? draft.src : "", open: true, work: q && !ch && !cm ? H.work : false, tell: cm ? "close" : H.tell,
         t0: Date.now(), t1: 0, res: {}, tool, ts: ts || "", ex: q || wb ? 0 : 1, wb: wb ? 1 : 0, to: Array.isArray(o.to) ? o.to.slice(0, 60) : null, again: +o.again || 0, snt: o.snt ? 1 : 0 };
     if (ch) Object.assign(H.ci, { vote: 1, ch, ak: ch.indexOf(a) });
     if (cm) { H.ci.cm = cm; if (cm === "nz" && o.nz && typeof o.nz === "object") H.ci.nz = { t: String(o.nz.t || "").slice(0, 12), m: Math.round(+o.nz.m) || 0 }; }
@@ -598,7 +610,8 @@ function pickUpRequest() {
 }
 function mark(id, ok) {
     const ci = H.ci; if (!ci) return;
-    const r = ci.res[id]; if (!r || r.none) return;
+    const r = ci.res[id]; if (r && r.uf) { r.y = r.uy || ""; delete r.none; delete r.uf; delete r.uy; }   // the teacher marked unfinished work: it counts now
+    if (!r || r.none) return;
     r.ok = ok; r.set = 1; if (ok) r.help = 0;
     if (ok && r.y && ci.a && !ci.al.includes(r.y)) {   // "Count it" also counts the same answer from everyone else
         ci.al = ci.al.concat([r.y]).slice(-8);
@@ -1621,12 +1634,13 @@ function results(p, ci, live) {
         const x = P(id), r = ci.res[id], pad = padOf(id), has = r && !r.none;
         const st = !has ? (r && r.help && ci.open ? "help" : "wait") : r.help && ci.open ? "help" : r.ok === true ? "ok" : r.ok === false ? "no" : "mid";
         const b = btn("lntile " + st + (H.show && H.show.id === id ? " on" : "") + (cmp.includes(id) ? " cmp" : ""), null, () => { peek = peek === id ? "" : id; panelSig = ""; drawNotesPanel(true); });
-        if (pad && pad.img && +pad.iq === ci.n) { const im = el("img"); im.src = pad.img; im.alt = ""; b.append(im); } else b.append(el("span", "lnnone", has ? (ci.vote ? "Voted" : "No work") : ci.open ? (ci.vote ? "Voting…" : "Working…") : "Didn't send"));
+        if (pad && pad.img && +pad.iq === ci.n) { const im = el("img"); im.src = pad.img; im.alt = ""; b.append(im); } else b.append(el("span", "lnnone", has ? (ci.vote ? "Voted" : "No work") : ci.open ? (ci.vote ? "Voting…" : "Working…") : r && r.uf ? "Not finished" : "Didn't send"));
         const mk = st === "ok" ? "✓ " : st === "no" ? "✗ " : st === "help" ? "! " : st === "mid" ? "? " : "";
         const lab = el("small", "lntn", mk + x.nm); b.append(lab);
         if (has && r.y && ci.vote) { const i = ci.ch.indexOf(r.y); b.append(el("span", "lnty", (i >= 0 ? LETTERS[i] : r.y) + (r.s ? " · " + SURE[r.s] : ""))); }
         else if (has && r.y) { const y = el("span", "lnty"); y.append(V.mathText(r.y)); b.append(y); }
-        b.setAttribute("aria-label", x.nm + ": " + ({ ok: "got it", no: "not yet", help: "stuck", mid: "sent, to check", wait: ci.open ? "working" : "didn't send" })[st] + (has && r.y ? ", answered " + r.y : ""));
+        else if (r && r.uf) { b.append(el("span", "lnty lnuf", r.uy ? "Not finished: " + r.uy : "Not finished")); }
+        b.setAttribute("aria-label", x.nm + ": " + (r && r.uf ? "not finished" : ({ ok: "got it", no: "not yet", help: "stuck", mid: "sent, to check", wait: ci.open ? "working" : "didn't send" })[st]) + (has && r.y ? ", answered " + r.y : ""));
         grid.append(b);
     });
     p.append(grid);
@@ -1668,10 +1682,11 @@ function followUps(p, ci) {
 function peekBox(p, ci, id) {
     const x = P(id), r = ci.res[id], pad = padOf(id), big = el("div", "vrpeek lnsheet");
     const top = el("div", "lnsheettop"), who = el("b", null, x.nm); if (r && r.y) { const y = el("span", "lnty"); y.append(V.mathText(r.y)); who.append(" answered ", y); }
+    else if (r && r.uf) who.append(r.uy ? " had " + r.uy + " (not finished)" : " (not finished)");
     const shut = btn("lnx", null, () => { peek = ""; panelSig = ""; drawNotesPanel(true); }); shut.append(icon("x")); shut.setAttribute("aria-label", "Close " + x.nm + "'s work"); top.append(who, shut); big.append(top);
     if (pad && pad.img && +pad.iq === ci.n) { const im = el("img"); im.src = pad.img; im.alt = x.nm + "'s work"; big.append(im); } else big.append(el("p", "gpnote", "No work for this check-in."));
     const row = el("div", "gpbtns lnsheetbtns");
-    if (r && !r.none) { row.append(btn("gpok", "Mark right", () => mark(id, true)), btn("gpno", "Mark not yet", () => mark(id, false))); }
+    if (r && (!r.none || r.uf)) { row.append(btn("gpok", "Mark right", () => mark(id, true)), btn("gpno", "Mark not yet", () => mark(id, false))); }
     if (pad && pad.img) row.append(btn("btn go", "Show on board", () => setBoard("work", id, false)), btn("btn ghost", "Show with name", () => setBoard("work", id, true)));
     if (pad && pad.img && +pad.iq === ci.n) row.append(btn("btn ghost", cmp.includes(id) ? "Don't compare" : "Compare", () => { cmp = cmp.includes(id) ? cmp.filter((z) => z !== id) : cmp.concat([id]).slice(-2); panelSig = ""; drawNotesPanel(true); }));
     if (H.board === "work" && H.show && H.show.id === id) row.append(btn("btn ghost", "Take it off the board", () => setBoard("ring", null)));
@@ -1705,7 +1720,7 @@ function pastList(p) {
 function copyResults(only) {
     const list = only ? [only] : H.past, ids = roster();
     const head = ["Student"].concat(list.map((ci) => ci.wb ? "Whiteboard " + ci.n : "Check-in " + ci.n)).join("\t");
-    const rows = ids.map((x) => [x.nm].concat(list.map((ci) => { const r = ci.res[x.id]; return !r || r.none ? "" : (r.ok === true ? "right" : r.ok === false ? "not yet" : "sent") + (r.y ? " (" + r.y + ")" : ""); })).join("\t"));
+    const rows = ids.map((x) => [x.nm].concat(list.map((ci) => { const r = ci.res[x.id]; return r && r.uf ? "not finished" + (r.uy ? " (" + r.uy + ")" : "") : !r || r.none ? "" : (r.ok === true ? "right" : r.ok === false ? "not yet" : "sent") + (r.y ? " (" + r.y + ")" : ""); })).join("\t"));
     const txt = [head].concat(rows).join("\n");
     try { navigator.clipboard.writeText(txt); note = "Copied. Paste it into a spreadsheet."; } catch (e) { note = "Could not copy on this device."; }
     panelSig = ""; drawNotesPanel(true);

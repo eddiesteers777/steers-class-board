@@ -8,6 +8,7 @@
 // FIREBASE_SDK (firebase@12.1.0 folder, trailing slash), PLAYWRIGHT (path to the playwright package).
 // Run: node tools/peek/peek-e2e.mjs <shots dir>
 import fs from "node:fs"; import { createRequire } from "node:module";
+import { okAsk, quietHub } from "../assign/goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
@@ -33,7 +34,7 @@ async function newCtx(vp, scale) {
 function watch(p, tag) {
     p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-    p.on("dialog", (d) => d.accept()); return p;
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p); return p;
 }
 const shot = (p, n) => p.screenshot({ path: OUT + "/" + n + ".png" });
 

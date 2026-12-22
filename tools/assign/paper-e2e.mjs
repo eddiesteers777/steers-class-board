@@ -4,7 +4,7 @@
 // Run: node tools/assign/paper-e2e.mjs <shots dir>
 import fs from "node:fs"; import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const C = await import("../../js/assignCore.js"); const W = await import("../../js/padWork.js"); const { goDo } = await import("./goDo.mjs");
+const C = await import("../../js/assignCore.js"); const W = await import("../../js/padWork.js"); const { goDo, okAsk, quietHub } = await import("./goDo.mjs");
 const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
 const BASE = "http://127.0.0.1:5000", FB = process.env.FIREBASE_SDK, OUT = process.argv[2] || "/tmp/peek-e2e";
 const EMU = "http://127.0.0.1:8080/v1/projects/steers-class-board/databases/(default)/documents", H = { Authorization: "Bearer owner", "Content-Type": "application/json" };
@@ -28,7 +28,7 @@ async function newCtx(vp, scale) {
 function watch(p, tag) {
     p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-    p.on("dialog", (d) => d.accept()); return p;
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p); return p;
 }
 const shot = (p, n) => p.screenshot({ path: OUT + "/" + n + ".png" });
 

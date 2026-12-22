@@ -61,7 +61,7 @@ export function toQuestion(p, bank) {
         if (asksWhich(q) || !typeable(a)) return null;   // "Which relation is NOT a function?" with no choices can't be played
         a = typed(a);
     }
-    const out = { q: shown(q).slice(0, 400), a: a.slice(0, 200) };
+    const out = { q: shown(q).slice(0, 600), a: a.slice(0, 200) };
     if (ch) out.ch = ch;
     const al = [];
     if (!ch && bank && Array.isArray(bank.also)) bank.also.forEach((t) => { const v = typed(t); if (v && v !== out.a && !al.includes(v) && al.length < 4) al.push(v); });

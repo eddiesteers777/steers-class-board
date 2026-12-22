@@ -4,7 +4,7 @@
    Shown apart, like card checks: it never changes a score, group, target, readiness square or grade.
 ========================================== */
 import { cleanCl } from "./climbCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=79";
+import { shortNames } from "./vaultCore.js?v=80";
 import { kidKey } from "./profileCore.js?v=2";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const pct = (r, n) => Math.round((100 * r) / n) + "%";

@@ -11,7 +11,7 @@
    makeDepth(ctx) -> { card(best), view(), active(), busy(), stop() }
    ctx: { key, lk(), stds(), add(run), xpFor(rights), redraw() }
 ========================================== */
-import { el, btn, icon } from "./hubClimb.js?v=3";
+import { el, btn, icon } from "./hubClimb.js?v=4";
 
 /* Standards with prompts (js/depthCore.js DEPTH_STDS; tools/hub/depth.test.mjs checks the list), so the Arcade can tell without loading them. */
 export const DEPTH_STDS = ["7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.21", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.9", "8.11", "8.12", "8.13", "8.14", "8.16", "8.17", "8.25", "8.26", "8.27", "8.28", "Alg I.5", "Alg I.8", "Alg I.9", "Alg I.11", "Alg I.17"];

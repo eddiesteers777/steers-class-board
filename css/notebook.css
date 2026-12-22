@@ -16,6 +16,8 @@
   /* the bar's pieces float over the paper's top edge as navy pills; the space between them is paper you can draw on */
   .dnb .dfbar{position:absolute;z-index:30;left:10px;right:10px;top:10px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
     -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;gap:10px}
+  /* Dec 22: a test's slim bar set position:relative over this, so the bar was a screen wide, moved 10px right, and Turn in touched the edge */
+  body.dslim .dnb .dfbar{position:absolute}
   .dnb .dfbar>*{pointer-events:auto}
   .dnb .dftitle,.dnb .dfbar>.dback,.dnb .dfbar>.dtt,.dnb .dfbar>.dprog{background:rgba(8,27,69,.92);border-radius:14px;padding:6px 14px;box-shadow:0 8px 22px rgba(8,27,69,.22)}
   .dnb .dfbar>.dtt{flex:0 1 auto;display:flex;flex-direction:column}

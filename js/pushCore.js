@@ -68,7 +68,7 @@ export const bankText = (t) => String(t == null ? "" : t).replace(/§/g, "$");
 export function fromFind(item) {
     if (!item || !item.q) return null;
     const al = (Array.isArray(item.also) ? item.also : []).filter((x) => typeof x === "string" && x.trim()).map((x) => bankText(x).slice(0, 80)).slice(0, 8);
-    return { q: bankText(item.q).slice(0, 400), a: bankText(item.a || "").slice(0, 200), al, id: String(item.id || "").slice(0, 40), std: String(item.std || "") };
+    return { q: bankText(item.q).slice(0, 600), a: bankText(item.a || "").slice(0, 200), al, id: String(item.id || "").slice(0, 40), std: String(item.std || "") };
 }
 
 /** Who a check-in is for: everyone joined, or only the students it was sent to. */
@@ -99,7 +99,7 @@ export function notYet(ci, ids) {
 /** A walkthrough cut down to what a student's Show Steps needs (js/stepPlayer.js reads steps and cols). */
 export function slimWalk(w) {
     if (!w || !w.ok || !Array.isArray(w.steps) || !w.steps.length) return null;
-    const out = { ok: true, q: String(w.q || "").slice(0, 400), a: String(w.a || "").slice(0, 200), steps: w.steps, cols: w.cols || 3 };
+    const out = { ok: true, q: String(w.q || "").slice(0, 600), a: String(w.a || "").slice(0, 200), steps: w.steps, cols: w.cols || 3 };
     return JSON.stringify(out).length <= 24000 ? out : null;
 }
 /** The bank's hint lines, for a problem with no worked example: up to four short lines, never the answer itself. */

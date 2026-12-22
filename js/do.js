@@ -26,13 +26,13 @@ PK.mark();
    a scaled frame. In Student view only, the paper is drawn as a plain layer; students' Chromebooks keep the fast one. */
 if (PK.on) { const st = document.createElement("style"); st.textContent = "body.peek .pgrow>.padstage{will-change:auto}"; document.head.append(st); }
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
-import * as V from "./vaultCore.js?v=79";
-import * as C from "./assignCore.js?v=51";
+import * as V from "./vaultCore.js?v=80";
+import * as C from "./assignCore.js?v=52";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks
 import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=5";
 RA.mountReading();   // the Aa button: easy-read fonts and read-aloud speed, kept on this device
-import { answerBox } from "./answerBox.js?v=12";
+import { answerBox } from "./answerBox.js?v=13";
 import { createStudentPad } from "./studentPad.js?v=9";
 import * as W from "./padWork.js?v=4";
 import * as GF from "./guessFlags.js?v=1";   // Dec 14: a few numbers per answer for the teacher's "Check this kid" flags
@@ -194,7 +194,7 @@ function padChanged() {
     clearTimeout(drT); drT = setTimeout(drKeep, 400);
     if (ST.A && ST.A.type === "fix") { clearTimeout(svT); svT = setTimeout(sendWork, 4000); } else if (!svT) svT = setTimeout(sendWork, batchWork() ? TEST_GAP : WORK_GAP);
 }
-function boxChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); }
+function boxChanged() { clearTimeout(drT); drT = setTimeout(drKeep, 400); drawSaved(); }
 /** The open problem's board work to her saved work, if there's more than what's saved. */
 function sendWork() {
     clearTimeout(svT); svT = 0;
@@ -464,7 +464,15 @@ function save(k, full) {
         drawSaved(); draw();
     });
 }
-function savedText() { return ST.saved === "fail" || dirty.size ? (ST.saved === "saving" ? "Saving…" : "Not saved yet") : ST.saved === "saved" ? "Saved" : ""; }
+/* Dec 22 (student screens audit): a test said "Saved" while the answer in the box had not been sent, and on a blank
+   question. This is the open question's own state: nothing there yet, changed since the last save, or the same as saved. */
+function boxNow() {
+    if (!ST.A || !C.isTest(ST.A.type) || !ST.me || ST.me.done || !box || !ST.shownIt) return "same";
+    const r = box.read(), y = r.err ? "" : String(r.t || "").trim().slice(0, C.ANS_MAX), c = ANS()[ST.shownIt.k], was = (c && c.y) || "";
+    if (r.err && !r.blank) return "new";
+    return y === was ? (y ? "same" : "none") : "new";
+}
+function savedText() { const b = boxNow(); if (b === "new") return "Not saved yet"; if (b === "none" && ST.saved === "saved" && !dirty.size) return ""; return ST.saved === "fail" || dirty.size ? (ST.saved === "saving" ? "Saving…" : "Not saved yet") : ST.saved === "saved" ? "Saved" : ""; }
 function drawSaved() { const n = document.querySelector(".dsaved"); if (n) n.textContent = savedText(); }
 
 /* ---------- what this student has ---------- */
@@ -535,6 +543,7 @@ function draw() {
     drawInto(m); if (still && m.firstChild) m.firstChild.classList.add("dstill");
     document.body.classList.toggle("dfull", isFull()); document.body.classList.toggle("dnbody", !!document.querySelector("#main .dnb")); placeHdr();
     if (kept && kept.q && box && box.el.isConnected && qOf() === kept.q && (hasBox(kept.s) || !hasBox(box.state()))) box.restore(kept.s);   // Dec 16: a blank box isn't put back over a saved answer that just came in
+    drawSaved(); if (ASK && ST.me && ST.me.done) ASK(false);   // Dec 22: turned in while "Turn it in?" was up (the clock)
     drPos();
     if (PK.on && window.peekStartup && !ST.busy && (ST.A || ST.err)) window.peekStartup.ready();
 }
@@ -980,8 +989,9 @@ function check(sk, i, it) {
     else ST.fb = { kind: "out", i };
     save(); draw();
 }
-function stuck(sk, i) {
-    if (!confirm("See how this one is solved? This problem won't count, and you'll get a new one.")) return;
+async function stuck(sk, i) {
+    if (!await ask("See how this one is solved?", "This problem won't count, and you'll get a new one.", "Show me", "Keep trying")) return;
+    if (ST.view !== "work" || !ST.A || ST.A.status !== "open") return;   // the page moved on while the question was up
     log({ k: sk.kid, i, y: "", o: 3, t: Math.min(900, Math.round((Date.now() - ST.shownAt) / 1000)) });
     saveWork(W.keyOf(sk.kid, i)); drClearBox(W.keyOf(sk.kid, i));
     ST.fb = { kind: "stuck", i }; ST.clear = true; save(); draw();
@@ -1317,7 +1327,8 @@ function testCard() {
     { const tools = el("div", "dftools"); toolsInto(tools); if (tools.childNodes.length) f.q.append(tools); }
     if (paceN < n) f.q.append(el("p", "pnote dheld", "Your teacher is pacing the class: questions 1 to " + paceN + " for now."));
     // Dec 10 (test audit #7): turned it in on another Chromebook? Their corrections open here too (same name).
-    if (A.fx) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => goFix(A.fx))); f.q.append(p); }
+    // Dec 22: only where a student who already turned it in would land, a test with nothing on it yet (it sat on every question).
+    if (A.fx && ST.q === 0 && left === n) { const p = el("p", "pnote dother"); p.append("Turned this in on another Chromebook? ", btn("plink", "Go to your corrections", () => goFix(A.fx))); f.q.append(p); }
     padFor(W.keyOf(k, items[k])); boardPad(f, workOn() ? "Show your thinking here (needed before you save)" : "Show your thinking here");
     box = answerBox(it.b || "", it.ch && it.ch.length >= 2 ? it.ch : null);
     fitChoices(box);
@@ -1349,10 +1360,11 @@ function keep(k, i, loud) {
     const sh = ST.shownIt && ST.shownIt.k === k ? ST.shownIt.it : null;
     ST.me.ans = Object.assign({}, ST.me.ans, { [k]: Object.assign({ i, y, at: now, s }, qc ? { qc } : {}, signsOf(sh, y, padKey === wk)) }); ST.err = ""; save(k); drClearBox(wk); return true;
 }
-function turnIn(k, i) {
+async function turnIn(k, i) {
     if (!keep(k, i, "turn")) return;   // Dec 10 (test audit #11): the show-work rule holds for Turn in too, and a half-filled box stops it
     const n = ST.A.skills.length, left = n - Object.values(ANS()).filter((a) => a && a.y).length;
-    if (!confirm(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank. Turn it in anyway? You can't change it after." : "Turn it in? You can't change it after.")) return;
+    if (!await ask(left ? "You left " + left + (left === 1 ? " question" : " questions") + " blank" : "Turn it in?", (left ? "Turn it in anyway? " : "") + "You can't change it after.", "Turn it in", "Keep working")) return;
+    if (!ST.me || ST.me.done || ST.turning || !ST.A || ST.A.status !== "open") return;   // the clock, or the teacher, got there first
     // Dec 10 (test audit #5): don't say "Turned in" until the save is confirmed. A failed save takes it back.
     sendWork();   // Dec 16: her board work still waiting goes up first (nothing is sent once it is turned in)
     ST.me.done = true; ST.me.sub = Date.now(); ST.turning = "send"; ST.err = "";
@@ -1365,6 +1377,24 @@ function turnIn(k, i) {
         ST.turning = ""; draw();
     });
     draw();
+}
+/* Dec 22 (student screens audit): the browser's own confirm box makes Chrome leave full screen, so tapping Cancel on
+   "Turn it in?" put up the "You left full screen" cover and counted as a leave. This asks on the page instead. */
+let ASK = null;   // the open question's answer function
+function ask(title, text, yes, no) {
+    if (ASK) ASK(false);
+    return new Promise((done) => {
+        const w = el("div", "dbrk dask"), b = el("div", "dbrkbox"), from = document.activeElement;
+        w.setAttribute("role", "alertdialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "daskT"); w.setAttribute("aria-describedby", "daskP");
+        const h = el("h2", null, title), p = el("p", null, text); h.id = "daskT"; p.id = "daskP";
+        const go = btn("pbtn go", yes, () => end(true)), back = btn("pbtn ghost", no, () => end(false)), row = el("div", "daskrow"); row.append(back, go);
+        b.append(h, p, row); w.append(b);
+        const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(false); } else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === back ? go : back).focus(); } };
+        const stay = (e) => { if (!w.contains(e.target) && !(e.target.closest && e.target.closest(".fgCover"))) back.focus(); };   // a redraw behind it can't take the keys
+        const end = (v) => { if (ASK !== end) return; ASK = null; document.removeEventListener("focusin", stay, true); w.remove(); if (!v && from && from.isConnected && from.focus) from.focus({ preventScroll: true }); done(v); };
+        ASK = end; w.addEventListener("keydown", key); document.addEventListener("focusin", stay, true);
+        document.body.append(w); back.focus();
+    });
 }
 function holdLeave(e) { e.preventDefault(); e.returnValue = ""; return ""; }
 function sendingBody(c) {

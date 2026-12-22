@@ -401,7 +401,7 @@ export function cleanEl(o) {
         const s = cleanSticker({ t: o.t, v: o.v, c: o.c }); if (!s) return null; e.t = s.t; e.v = s.v; if (s.t === "w") e.c = s.c;
     } else if (k === "wk") {
         e.wid = typeof o.wid === "string" && /^[\w.-]{1,40}$/.test(o.wid) ? o.wid : ""; if (!e.wid) return null;
-        e.n = int(o.n, 1, 30, 1); e.q = str(o.q, 400); e.std = str(o.std, 20);
+        e.n = int(o.n, 1, 30, 1); e.q = str(o.q, 600); e.std = str(o.std, 20);
     }
     return e;
 }

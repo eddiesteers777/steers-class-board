@@ -3,7 +3,7 @@
    Every name and score here is invented. It goes only into the page's this-tab store
    (js/localStore.js) and is never saved anywhere.
 ========================================== */
-import { shortNames } from "./vaultCore.js?v=79";
+import { shortNames } from "./vaultCore.js?v=80";
 import { kidKey } from "./profileCore.js?v=2";
 const NAMES = ["Avery B.", "Jordan C.", "Riley D.", "Mason E.", "Harper F.", "Logan G.", "Quinn H.", "Parker J.", "Rowan K.", "Skyler L.", "Emerson M.", "Reese N.", "Dakota P.", "Finley S.", "Kendall T.", "Sawyer W."];
 let seed = 7;

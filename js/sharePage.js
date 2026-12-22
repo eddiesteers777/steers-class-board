@@ -7,7 +7,7 @@
 import { db } from "./firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { tokenFrom } from "./shareToken.js?v=2";
-import { questionList, howItWorks } from "./shareView.js?v=1";
+import { questionList, howItWorks } from "./shareView.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
