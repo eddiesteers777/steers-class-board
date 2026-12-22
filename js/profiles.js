@@ -4,7 +4,7 @@
    Profiles live at teacher/{uid}/profiles/{period}, teacher-only (the existing teacher/{uid} rule).
    A game credits them once, after it ends, in one transaction, so two screens can't overwrite each other.
 ========================================== */
-import * as PC from "./profileCore.js?v=3";
+import * as PC from "./profileCore.js?v=4";
 
 /** rooms: the board store's `rooms` (full paths). Resolves { <kid key>: KID } for one period, {} when there is none yet. */
 export async function loadKids(rooms, per) {
@@ -26,6 +26,7 @@ export async function credit(rooms, per, gains, day = PC.dayOf()) {
         const kids = Object.assign({}, (cur && cur.kids) || {});
         list.forEach((g) => {
             const k = PC.kidKey(g.nm); if (!k) return;
+            const o = PC.oldKidKey(g.nm); if (!kids[k] && o && o !== k && kids[o] && kids[o].nm === g.nm) { kids[k] = kids[o]; delete kids[o]; }   // Dec 22: a name in another alphabet, saved under the key it shared
             const r = PC.applyGain(kids[k], g, day);
             kids[k] = r.kid; res[g.nm] = { locks: r.locks, badges: r.badges, levelUp: r.levelUp, sum: PC.summary(r.kid) };
         });

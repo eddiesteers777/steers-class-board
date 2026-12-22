@@ -18,7 +18,7 @@
 ========================================== */
 
 export const normName = (s) => String(s || "").toLowerCase().replace(/[.]/g, "").replace(/\s+/g, " ").trim();
-export const kidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+export const kidKey = (nm) => normName(nm).replace(/(?:(?![\u0370-\u{10FFFF}])[^a-z0-9à-ɏ]|[^a-z0-9à-ɏ\p{L}\p{M}\p{N}])+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);   // Dec 22: letters of every alphabet count (functions-hub/core.js); Latin names keep the same key
 const tidy = (s) => String(s || "").replace(/\s+/g, " ").trim();
 
 /** The first name in a saved short name ("Ava R." -> "Ava", "JaMauri H." -> "JaMauri", "Ava" -> "Ava"). */

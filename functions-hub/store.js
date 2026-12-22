@@ -2,7 +2,8 @@
    Anchor Board — Student hub server: the database as hub.js sees it (Dec 17: moved out of index.js so the emulator
    test, tools/assign/fixserver-e2e.mjs, runs the server with exactly this code).
    store: { get(path), set(path, data), merge(path, data), del(path), query(collection, [[field, value]...]),
-            tx(path, fn(current) => ({ data, out })) }   data null = leave the document as it is
+            tx(path, fn(current) => ({ data, out })),   data null = leave the document as it is
+            many(fn({ get, query, set, del })) }   several documents, all or nothing (Dec 22); every read before the first write
 ========================================== */
 
 /* Dec 21 (bug check): the database can't hold a list straight inside a list, and refuses the whole save. The class
@@ -45,5 +46,11 @@ export function makeStore(db) {
             if (data) t.set(ref, pack(data));
             return out;
         }, { maxAttempts: 12 })),
+        many: (fn) => db.runTransaction((t) => fn({
+            async get(p) { const s = await t.get(db.doc(p)); return s.exists ? unpack(s.data()) : null; },
+            async query(c, filters) { let q = db.collection(c); filters.forEach(([f, v]) => { q = q.where(f, "==", v); }); return (await t.get(q.limit(200))).docs.map((x) => ({ id: x.id, data: unpack(x.data()) })); },
+            set: (p, d) => { t.set(db.doc(p), pack(d)); },
+            del: (p) => { t.delete(db.doc(p)); },
+        }), { maxAttempts: 12 }),
     };
 }

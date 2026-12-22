@@ -56,7 +56,9 @@ const EQ_STDS = new Set(["7.9", "7.21", "8.4", "8.9", "8.11", "8.12", "8.14", "a
 /** How a name compares: lower case, no dots, single spaces ("Ava R." and "ava r" are the same). */
 export const normName = (s) => String(s || "").toLowerCase().replace(/[.]/g, "").replace(/\s+/g, " ").trim();
 /** The profile key for a short name ("Ava R." -> "ava-r"). Stable across games; the period is the document. */
-export const kidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+export const kidKey = (nm) => normName(nm).replace(/(?:(?![\u0370-\u{10FFFF}])[^a-z0-9à-ɏ]|[^a-z0-9à-ɏ\p{L}\p{M}\p{N}])+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);   // Dec 22: letters of every alphabet count (functions-hub/core.js); Latin names keep the same key
+/** The key from before Dec 22, to find a record saved under it. */
+export const oldKidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 /** A period label as a document id ("1st" stays "1st"; anything odd becomes safe). */
 export const perKey = (per) => String(per || "").trim().replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 20) || "class";
 /**

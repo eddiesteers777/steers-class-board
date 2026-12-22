@@ -36,7 +36,15 @@ export function shortNames(list) {
     return out.map((n) => { const k = n.toLowerCase(), c = (count.get(k) || 0) + 1; count.set(k, c); return c > 1 ? n + " " + c : n; });
 }
 export const normName = (s) => String(s || "").toLowerCase().replace(/[.]/g, "").replace(/\s+/g, " ").trim();
-export const kidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+/* Dec 22: letters of every alphabet count. Before, a name in Cyrillic, Arabic, Chinese and so on had no letters left, so
+   every such student in a period had the same key: one code, one set of tokens. Names in Latin letters keep the exact key
+   they had. oldKidKey is the key from before, to find a record saved under it (hub.js adopt). */
+export const kidKey = (nm) => normName(nm).replace(/(?:(?![\u0370-\u{10FFFF}])[^a-z0-9à-ɏ]|[^a-z0-9à-ɏ\p{L}\p{M}\p{N}])+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+export const oldKidKey = (nm) => normName(nm).replace(/[^a-z0-9à-ɏ]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+/** A student's game record in a period's profiles, also when it was saved under the key from before Dec 22. */
+export const kidIn = (kids, nm) => { const c = kids && typeof kids === "object" ? kids : {}, k = kidKey(nm), o = oldKidKey(nm); return c[k] || (o && o !== k && c[o] && c[o].nm === nm ? c[o] : undefined); };
+/** A copy of a period's records with this student's under their own key (moved there from the old one if need be). */
+export const withKid = (kids, nm) => { const c = Object.assign({}, kids), k = kidKey(nm), o = oldKidKey(nm); if (!c[k] && o && o !== k && c[o] && c[o].nm === nm) { c[k] = c[o]; delete c[o]; } return c; };
 export const perKey = (per) => String(per || "").trim().replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 20) || "class";
 /** The server-only document for one student's code. */
 export const kidDocId = (uid, per, nm) => uid + "_" + perKey(per) + "_" + kidKey(nm);
@@ -125,6 +133,11 @@ export function openFor(index, per) {
 }
 /** Is this student on the assignment's own list for the period (one-student and group assignments list only some)? */
 export const onList = (pub, per, nm) => !!pub && Array.isArray((pub.names || {})[per]) && pub.names[per].includes(nm);
+/** Dec 22: names this student had before in this period (hubKids.was, from a change on the Rosters page): [{ n, at }]. */
+export const cleanWas = (w) => (Array.isArray(w) ? w : []).filter((x) => x && okName(x.n) && +x.at > 0).slice(-4).map((x) => ({ n: x.n, at: +x.at }));
+/** Is this entry the student's own? Work under an old name counts up to the day the name changed; a new student who took
+    over a name that had left (from) doesn't get the last one's work. An entry with no time counts. */
+export const ownEntry = (data, until, from) => { const at = +(data && data.at) || 0; return !at || ((!until || at <= until) && (!from || at >= from)); };
 
 /** How much of a practice is complete (0 to 1), the same rule as the teacher's Complete column (assignCore skillState):
     each skill counts up to its Required, a capped skill counts in full. */
