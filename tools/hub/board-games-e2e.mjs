@@ -35,7 +35,7 @@ async function open(viewport, seedPend) {
     page.on("pageerror", (e) => errs.push(e.message));
     if (seedPend) await page.addInitScript((p) => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); Object.keys(p).forEach((k) => localStorage.setItem(k, JSON.stringify(p[k]))); } }, seedPend);
     await page.goto(BASE + "/hub.html?demo&view=arcade");
-    await page.waitForSelector(".ar-cabbd");
+    await page.waitForSelector(".ar-cabbd:not(.cl-cab)");
     return { ctx, page };
 }
 const shot = async (page, name, full) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: !!full }); };
@@ -73,10 +73,10 @@ async function waitOverlay(page) { for (let k = 0; k < 40 && await page.locator(
 let nm = "";
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    assert.match(await page.textContent(".ar-cabbd"), /Block Drop, Number Merge, Safe Grid/);
-    assert.match(await page.textContent(".ar-cabbd .ar-best"), /New/);
-    await page.locator(".ar-cabbd").scrollIntoViewIfNeeded(); await shot(page, "1-lobby");
-    await page.click(".ar-cabbd .ar-play");
+    assert.match(await page.textContent(".ar-cabbd:not(.cl-cab)"), /Block Drop, Number Merge, Safe Grid/);
+    assert.match(await page.textContent(".ar-cabbd:not(.cl-cab) .ar-best"), /New/);
+    await page.locator(".ar-cabbd:not(.cl-cab)").scrollIntoViewIfNeeded(); await shot(page, "1-lobby");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play");
     await page.waitForSelector(".bd-pick");
     assert.equal(await page.locator(".bd-pill").count(), 2 + 15, "Slope Golf, Balance Bridge and all 15 Fact Blitz sets");
     assert.deepEqual(await page.locator(".bd-mode h4").allTextContents(), ["Classic", "Block Drop", "Number Merge", "Safe Grid"]);
@@ -212,14 +212,14 @@ let nm = "";
     const btSent = pend2.runs[pendBefore].bt;
     await page.click(".ar-gx"); await page.click(".ar-gx");
     await page.waitForSelector(".ar-lobby");
-    assert.match(await page.textContent(".ar-cabbd .ar-best"), /1 board waiting for you/);
+    assert.match(await page.textContent(".ar-cabbd:not(.cl-cab) .ar-best"), /1 board waiting for you/);
     await page.click(".hb-view:has-text('My work')"); await page.waitForSelector(".hb-pill.xp"); await sleep(400); await closeCards(page);
     const pend3 = await pendOf(page, nm);
     assert.equal(pend3.runs.length, 0, "the board rounds were sent");
     const want = K.arcadeXp(0, 1 + 2 + 12, 15, 0).xp;   // the sample student starts at 260 XP with 15 today; 15 fact rights on the 1st try
     assert.equal(want, 15); assert.equal(await xpPill(page), 260 + want);
-    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
-    await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd:not(.cl-cab)");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await page.waitForSelector(".bd-pick");
     const bestTxt = (await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").allTextContents()).join("");
     if (btSent > 0) assert.equal(bestTxt, "Best: " + btSent + (btSent === 1 ? " row" : " rows") + " on one grid"); else assert.equal(bestTxt, "");
     ok("leaving the Arcade sends the board rounds in the one save: 15 fact rights earn " + want + " XP (1 each), and Block Drop's card shows the saved best");
@@ -236,7 +236,7 @@ let nm = "";
     assert.deepEqual(left.runs, [], "all three rounds were sent in one save");
     const xpAfter = await xpPill(page), want = K.arcadeXp(7 + 2, 6, 15, 0).xp;   // golf 7 and Balance Bridge practice 2 at 5 XP, one-step equations 6 at 1 XP
     assert.equal(xpAfter, 260 + want, "XP " + xpAfter);
-    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd"); await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd:not(.cl-cab)"); await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await page.waitForSelector(".bd-pick");
     assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: 64");
     assert.equal(await page.textContent(".bd-mode:has-text('Safe Grid') .bd-bestline"), "Best: 23 safe squares on one board");
     assert.equal(await page.locator(".bd-mode:has-text('Block Drop') .bd-bestline").count(), 0, "no best before a first Block Drop round");
@@ -252,7 +252,7 @@ let nm = "";
 // ---- Number Merge with Balance Bridge ----
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Balance Bridge", "Number Merge"); await page.click(".bd-playbtn");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await pick(page, "Balance Bridge", "Number Merge"); await page.click(".bd-playbtn");
     await page.waitForSelector(".bd-mgrid");
     const tiles = () => page.evaluate(() => [...document.querySelectorAll(".bd-mgrid i")].map((i) => +i.textContent || 0));
     assert.equal((await tiles()).filter(Boolean).length, 2, "a new board starts with 2 tiles");
@@ -324,7 +324,7 @@ let nm = "";
 // ---- Safe Grid with Slope Golf ----
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Slope Golf", "Safe Grid"); await page.click(".bd-playbtn");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await pick(page, "Slope Golf", "Safe Grid"); await page.click(".bd-playbtn");
     await page.waitForSelector(".bd-sgrid");
     assert.equal(await page.locator(".bd-sgrid button").count(), 64);
     assert.equal(await page.locator(".bd-course").count(), 1, "Slope Golf's course in the question card");
@@ -392,13 +392,13 @@ let nm = "";
 // ---- Classic opens the games as they are ----
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Slope Golf", "Classic");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await pick(page, "Slope Golf", "Classic");
     assert.match(await page.textContent(".bd-playbtn"), /Play Classic/);
     await page.click(".bd-playbtn");
     await page.waitForSelector(".ar-game.ar-golf");
     assert.match(await page.textContent(".ar-gtitle"), /Slope Golf.*Hole 1 of 9/);
     await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Perfect squares", "Classic"); await page.click(".bd-playbtn");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await pick(page, "Perfect squares", "Classic"); await page.click(".bd-playbtn");
     await page.waitForSelector(".fbz-count, .fbz-q");
     assert.match(await page.textContent(".ar-gtitle b"), /Perfect squares/);
     ok("Classic with Slope Golf opens today's Slope Golf round; Classic with a Fact Blitz set starts that one-minute Fact Blitz run");
@@ -408,7 +408,7 @@ let nm = "";
 // ---- a phone: no sideways scroll, the board comes into view after a right answer ----
 {
     const { ctx, page } = await open({ width: 400, height: 860 });
-    await page.click(".ar-cabbd .ar-play");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play");
     let sw = await page.evaluate(() => document.scrollingElement.scrollWidth);
     assert.ok(sw <= 400, "picker: no sideways scroll (" + sw + ")");
     await shot(page, "12-phone-picker", true);
@@ -435,7 +435,7 @@ let nm = "";
 {
     const { ctx, page } = await open({ width: 1366, height: 768 });
     for (const [pr, mode, sel] of [["Division", "Number Merge", ".bd-mgrid"], ["One-step equations", "Safe Grid", ".bd-sgrid"], ["Balance Bridge", "Block Drop", ".bd-dgrid"]]) {
-        await page.click(".ar-cabbd .ar-play"); await pick(page, pr, mode); await page.click(".bd-playbtn"); await page.waitForSelector(sel);
+        await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await pick(page, pr, mode); await page.click(".bd-playbtn"); await page.waitForSelector(sel);
         const fit = await page.evaluate(() => ({ sh: document.scrollingElement.scrollHeight, ih: innerHeight }));
         assert.ok(fit.sh <= fit.ih + 2, mode + " with " + pr + " fits a Chromebook screen: " + JSON.stringify(fit));
         await page.click(".ar-gx"); await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
@@ -465,8 +465,8 @@ let nm = "";
     await keys("2580"); await page.waitForSelector("text=Type your code again"); await keys("2580");
     await page.waitForSelector(".hb-home"); await closeCards(page);
     const profPath = "teacher/" + UID + "/profiles/1st", before = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
-    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
-    await page.click(".ar-cabbd .ar-play"); await pick(page, "Division", "Number Merge"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-mgrid");
+    await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd:not(.cl-cab)");
+    await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await pick(page, "Division", "Number Merge"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-mgrid");
     for (let k = 0; k < 3; k++) {   // three right on the 1st try, 3 slides after each
         await factRight(page, "merge", "div"); await waitOverlay(page);
         for (const dir of Array(4).fill(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]).flat()) { if (!(await page.locator(".bd-next").count()) && await page.locator(".bd-q .ar-keys").count()) break; await page.keyboard.press(dir); await sleep(120); }
@@ -484,7 +484,7 @@ let nm = "";
     assert.deepEqual(Object.assign({}, after, { xp: 0, ar: null }), Object.assign({}, before, { xp: 0, ar: null }), "nothing else on her record changed (coins, topic locks, Fact Blitz)");
     const waitingNow = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), "anchorboard-hub-arcade:" + link + ":Ava R.");
     assert.deepEqual(waitingNow.runs, [], "nothing left waiting");
-    await page.click(".hb-view:has-text('Arcade')"); await page.click(".ar-cabbd .ar-play"); await page.waitForSelector(".bd-pick");
+    await page.click(".hb-view:has-text('Arcade')"); await page.click(".ar-cabbd:not(.cl-cab) .ar-play"); await page.waitForSelector(".bd-pick");
     assert.equal(await page.textContent(".bd-mode:has-text('Number Merge') .bd-bestline"), "Best tile: " + 2 ** sent[0].runs[0].bt);
     ok("the real page and the real server: a Number Merge round with Division goes out in one save, earns 3 XP, keeps its best tile, and changes nothing else on her record");
     await ctx.close();

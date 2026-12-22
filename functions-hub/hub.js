@@ -588,7 +588,8 @@ export function makeHub(store, opts = {}) {
             const day = daily ? Object.assign({ date: today, n: mineToday.n, b: mineToday.b }, daily, { board: three((k, n, p) => K.dailyRows(k, n, daily.set, today, p), "pm") }) : null;
             const xp = three((k, n, p) => K.xpRows(k, n, p), "xp"), fbAll = {};
             K.BLITZ_SETS.forEach((set) => { const b = three((k, n, p) => K.blitzRows(k, n, set, p), "pm"); if (b.mine.count || (b.all && b.all.count)) fbAll[set] = b; });
-            return { wk, per: x.per, mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(K.gradeWords(x.cls, await labelOf(tc, x.per))) };
+            const climb = K.climbStds(await cached("teacher/" + x.uid + "/standards/progress", 300e3).catch(() => null), x.cls);   // Dec 22 (The Climb): one shared read every 5 minutes
+            return { wk, per: x.per, climb, mine, all, fb, daily: day, xp, fbAll, grades: byGrade ? grades : [], myGrade: K.gradeOf(K.gradeWords(x.cls, await labelOf(tc, x.per))) };
         },
         async out(d) {
             if (K.okSess(d.s)) await store.del("hubSess/" + sha(d.s));
