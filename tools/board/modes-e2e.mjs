@@ -99,7 +99,7 @@ async function botTurn(b) {
   if (!v.q) return;
   const gs = v.gs || {}, mv = (k, to) => say(b, { sb: { n: Date.now(), to: String(to || ""), k: "gm:" + k } });
   if (MODE === "grab" && gs.tr >= 3) { const g = (await pub()).g, m = CORE.readMap(g), can = CORE.reach(m, v.tmi).filter((i) => CORE.odds(gs.tr, m.n[i]) > 0.5), mine = CORE.landsOf(m, v.tmi).filter((i) => m.n[i] < 8); const l = can.length ? can[Math.floor(Math.random() * can.length)] : mine[0]; if (l != null) { await mv("a", l + ":" + gs.tr); await sleep(400); } }
-  if (MODE === "kraken" && gs.mv) { const g = (await pub()).g; await mv(g.big && g.sh < g.dm ? "s" : g.hull < 60 ? "r" : "f"); await sleep(400); }
+  if (MODE === "kraken" && gs.mv) { const g = (await pub()).g; await mv(process.env.FIRE ? "f" : g.big && g.sh < g.dm ? "s" : g.hull < 60 ? "r" : "f"); await sleep(400); }
   if (MODE === "reef") { const i = [7, 6, 5, 4, 3, 2, 1, 0].find((i) => gs.it[i] < 5 && CORE.priceOf(gs, i) <= gs.w); if (i != null) { await mv("b", i); await sleep(400); } }
   if (MODE === "dive" && gs.h && gs.d >= 2 + (b.ni % 6)) { await mv("u"); await sleep(400); }
   const m = /What is (\d+) \+ (\d+)/.exec(v.q.t); if (!m) return; b.tries = b.last === v.q.n ? (b.tries || 0) + 1 : 0; b.last = v.q.n;
