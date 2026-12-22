@@ -4,7 +4,7 @@
    add detail and can wait until after class. The running capture is kept on this device, so a reload or a locked
    phone picks up where it was. Every tap is "Entered by me". Rules: js/captureCore.js.
 ========================================== */
-import * as K from "./captureCore.js?v=1";
+import * as K from "./captureCore.js?v=2";
 import { drawRoom, nameParts, seatList } from "./seats.js?v=7";
 import { isOut } from "./attendanceCore.js?v=2";
 

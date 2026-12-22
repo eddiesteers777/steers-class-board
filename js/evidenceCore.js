@@ -89,3 +89,51 @@ export function sentences(p) {
         (oa.length ? " Only the first one covered " + oa.join(", ") + "." : "") + (ob.length ? " Only the second one covered " + ob.join(", ") + "." : ""));
     return out;
 }
+
+/* ---------- wrong answers and results after a reteach (Phase 2) ----------
+   det: a saved game or assignment detail (progress/g_<id>, js/liveRoom.js and js/assignCore.js). Its log keeps every answer as
+   "question:result:seconds:steps", result 1 = right the first time, 2 = right after another try, 0 = wrong. Only a student's
+   first meeting with a question counts, so everything here is a first try. Questions left blank are not in the log. */
+export const isCorrections = (m) => /^test corrections/i.test((m && m.title) || "") || (m && m.kind) === "fix";
+function firstLog(det, roster) {
+    const out = new Map();
+    ((det && det.st) || []).forEach((s) => {
+        const k = keyOf(s.s, roster); if (k === "~" || out.has(k)) return; const m = new Map();
+        (s.lg || []).forEach((x) => { const [i, r] = String(x).split(":").map(Number); if (det.qs && det.qs[i] && !m.has(i)) m.set(i, r === 1 ? 1 : 0); }); if (m.size) out.set(k, m);
+    });
+    return out;
+}
+const stdOfQ = (q, all) => stdIn(q.std || q.c, all);
+/** One saved game or assignment as counts: students, first tries by standard (lowest first), and the most missed questions with their wrong answers. */
+export function patterns(det, roster, order) {
+    const all = new Set(order), log = firstLog(det, roster), by = new Map(), qs = ((det && det.qs) || []).map((q, i) => ({ i, q: String(q.q || ""), a: String(q.a || ""), std: stdOfQ(q, all), n: 0, right: 0, wrong: (q.w || []).filter((w) => w && String(w.y).trim()).map((w) => ({ y: String(w.y), n: +w.n || 0 })) }));
+    log.forEach((m, k) => m.forEach((ok, i) => { const q = qs[i], s = q.std || "Other", g = by.get(s) || { std: s, kids: new Set(), qs: new Set(), n: 0, right: 0 }; q.n++; q.right += ok; g.n++; g.right += ok; g.kids.add(k); g.qs.add(i); by.set(s, g); }));
+    return { n: log.size, stds: [...by.values()].map((g) => ({ std: g.std, n: g.n, right: g.right, kids: g.kids.size, qs: g.qs.size, pct: g.right / g.n })).sort((a, b) => a.pct - b.pct || b.n - a.n),
+        missed: qs.filter((q) => q.n - q.right >= 2 && q.wrong.length).sort((a, b) => (b.n - b.right) - (a.n - a.right) || a.right / a.n - b.right / b.n).slice(0, 6) };
+}
+/** The same students on the standards picked, before and after. stds: codes; an empty list means every standard both have. */
+export function afterReteach(A, B, roster, order, stds) {
+    const all = new Set(order), has = (d) => new Set((d.qs || []).map((q) => stdOfQ(q, all)).filter(Boolean)), a = firstLog(A, roster), b = firstLog(B, roster), hb = has(B), shared = order.filter((c) => has(A).has(c) && hb.has(c)), use = stds && stds.length ? shared.filter((c) => stds.includes(c)) : shared;
+    const score = (d, m) => { const l = [...m].filter(([i]) => use.includes(stdOfQ(d.qs[i], all))).map(([, ok]) => ok); return l.length ? { v: mean(l), n: l.length } : null; };
+    const pairs = [...a.keys()].filter((k) => b.has(k)).map((k) => [score(A, a.get(k)), score(B, b.get(k))]).filter(([x, y]) => x && y), d = pairs.map(([x, y]) => y.v - x.v), sum = (i) => pairs.reduce((n, x) => n + x[i].n, 0);
+    return { shared, use, n: pairs.length, a: mean(pairs.map((x) => x[0].v)), b: mean(pairs.map((x) => x[1].v)), qa: sum(0), qb: sum(1), up: d.filter((x) => x > 1e-9).length, same: d.filter((x) => Math.abs(x) <= 1e-9).length, down: d.filter((x) => x < -1e-9).length };
+}
+const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trim() + "…" : t);
+export const given = (w) => toBrackets(w.y) + (w.y.length >= 40 ? "…" : "") + ", " + w.n + (w.n === 1 ? " time" : " times");   // saved wrong answers are cut at 40 characters
+/** Sentences for the log. missed: the questions the teacher kept. */
+export function patternLines(meta, per, P, missed) {
+    const out = [per + " period, " + toBrackets(meta.title) + ", " + day(meta.date) + ". " + st(P.n) + ", first tries on the questions they answered."];
+    P.stds.filter((s) => s.std !== "Other").forEach((s) => out.push(s.std + ": " + s.right + " of " + s.n + " answers right, " + Math.round(s.pct * 100) + "%, from " + st(s.kids) + "."));
+    missed.forEach((q) => out.push("Missed by " + (q.n - q.right) + " of " + q.n + ": " + toBrackets(cut(q.q, 160)) + " Answer: " + toBrackets(q.a) + ". Common wrong answers: " + q.wrong.map(given).join("; ") + "."));
+    return out;
+}
+/** taught: { day, what } once the teacher says the reteach happened, or null. */
+export function reteachLines(per, mA, mB, R, taught) {
+    const nm = (m) => toBrackets(m.title) + ", " + day(m.date), out = [per + " period. " + st(R.n) + " answered questions on " + R.use.join(", ") + " both times."];
+    if (!R.n) return out;
+    out.push("Before: " + nm(mA) + ", " + pct1(R.a) + " average on first tries, " + R.qa + " answers in all.");
+    out.push(taught ? "I retaught this" + (taught.day ? " on " + day(taught.day) : "") + (taught.what ? ": " + toBrackets(taught.what).trim().replace(/[.\s]+$/, "") : "") + "." : "No reteach is confirmed between these two.");
+    out.push("After: " + nm(mB) + ", " + pct1(R.b) + " average on first tries, " + R.qb + " answers in all.");
+    out.push(R.up + " of " + R.n + " scored higher the second time" + (R.same ? ", " + R.same + " scored the same" : "") + (R.down ? ", " + R.down + " scored lower" : "") + ".", "The questions were different, so this is not an exact measure of growth.");
+    return out;
+}

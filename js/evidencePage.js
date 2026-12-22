@@ -1,26 +1,27 @@
 /* ==========================================
    Anchor Board — STEM Evidence (evidence.html, Dec 21, 2026). Eddie: "I just want it to produce the appropriate stuff
    for all the things I need". This file: loading, saving and the four tabs. The tabs: js/evidenceCapture.js (live
-   capture), js/evidenceLog.js (After class and Log), js/evidenceScores.js. Rules: js/captureCore.js, js/evidenceCore.js.
+   capture), js/evidenceLog.js (After class and Log), js/evidenceResults.js and js/evidenceScores.js (Results). Rules: js/captureCore.js, js/evidenceCore.js.
    Reads: rosters/all, seats/chart, settings/bells, today's attendance, the approved weeks and their plan, saved scores.
    Writes only evidence/{day}, one entry at a time (merged). No student name is saved unless the teacher types one,
    and the page warns when a typed word matches the rosters. No audio, video or pictures.
    ?demo: made-up names and scores in this tab only, nothing is saved.
 ========================================== */
-import * as K from "./captureCore.js?v=1";
-import { namesIn } from "./evidenceCore.js?v=2";
+import * as K from "./captureCore.js?v=2";
+import { namesIn } from "./evidenceCore.js?v=3";
 import { cleanChart } from "./seats.js?v=7";
 import { STANDARDS } from "../data/standards.js?v=68";
-import { makeScores } from "./evidenceScores.js?v=1";
-import { makeCapture } from "./evidenceCapture.js?v=1";
-import { makeAfter, makeLog } from "./evidenceLog.js?v=1";
+import { makeScores } from "./evidenceScores.js?v=2";
+import { makeResults } from "./evidenceResults.js?v=1";
+import { makeCapture } from "./evidenceCapture.js?v=2";
+import { makeAfter, makeLog } from "./evidenceLog.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
 const fmtDay = (d, o) => { const t = new Date(String(d).slice(0, 10) + "T12:00:00"); return isNaN(t) ? "" : t.toLocaleDateString("en-US", o || { month: "short", day: "numeric" }); };
 const kept = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } return null; };
-const TABS = [["capture", "Capture"], ["after", "After class"], ["log", "Log"], ["scores", "Scores"]];
+const TABS = [["capture", "Capture"], ["after", "After class"], ["log", "Log"], ["results", "Results"]];
 
 export async function mountEvidence() {
     const demo = new URLSearchParams(location.search).has("demo");
@@ -117,7 +118,7 @@ export async function mountEvidence() {
         now: () => K.periodAt(K.bellsOn(D.bells, today()), PER.map(([p]) => p)), per: () => X.now() || X.lastPer || PER[0][0], lastPer: "",
         listen: (f) => { subs.add(f); return () => subs.delete(f); } };
     X.scores = makeScores(X);
-    const views = { capture: makeCapture(X), after: makeAfter(X), log: makeLog(X), scores: X.scores };
+    const views = { capture: makeCapture(X), after: makeAfter(X), log: makeLog(X), results: makeResults(X, X.scores) };
     let tab = "", stop = null;
     X.go = (t, o) => {
         if (!views[t]) t = "capture"; if (stop) stop(); tab = t; history.replaceState(null, "", location.pathname + location.search + "#" + t);
@@ -150,6 +151,10 @@ function seed(store) {
     for (let i = 0; i < 6; i++) { items.push({ id: "d" + i, k: "pair", x: 130 + (i % 3) * 270, y: 210 + Math.floor(i / 3) * 150, r: 0 }); seats["d" + i + ":0"] = N[i * 2]; seats["d" + i + ":1"] = N[i * 2 + 1]; }
     store.save("rosters/all", { periods: { "1st": N, "2nd": N, "5th": N.slice(0, 9) } });
     store.save("seats/chart", { periods: { "1st": { items, seats }, "2nd": { items, seats } } });
+    const Q = [["Is {(1, 2), (2, 4)} a function?", "Yes", "8.13", ["No"]], ["Find f(3) when f(x) = 2x - 1.", "5", "8.14", ["6", "7"]], ["Find g(-2) when g(x) = x² + 1.", "5", "8.14", ["-3"]], ["Is y = x² linear?", "No", "8.15", ["Yes"]]];
+    const D = (id, game, title, date, right) => { const qs = Q.map(([q, a, std, w]) => ({ q, a, std, n: 0, ok: 0, w: w.map((y) => ({ y, n: 0 })) })), st = S.map((s, i) => ({ s, lg: Q.map((x, j) => { const ok = (i * 3 + j * 5) % 8 < right[j]; qs[j].n++; if (ok) qs[j].ok++; else qs[j].w[i % qs[j].w.length].n++; return j + ":" + (ok ? 1 : 0) + ":9:0"; }) })); qs.forEach((x) => { x.w = x.w.filter((w) => w.n); }); store.save("progress/g_" + id, { id, game, title, date, period: "2nd", setId: id === "t1" ? "t1" : "", qs, st }); return { id, title, date, period: "2nd", n: S.length }; };
+    const ago = (n) => { const t = new Date(); t.setDate(t.getDate() - n); return K.isoOf(t); };
+    store.save("progress/index", { games: [D("v1", "Vault Raid", "Unit Review", ago(4), [6, 2, 3, 5]), D("t1", "Assignment", "Test: Unit Test", today, [7, 6, 5, 6]), { id: "fx", title: "Test corrections: Unit Test corrections", date: today, period: "2nd", n: 8 }] });
     store.save("data/i_v1", { id: "v1", title: "Vault Raid: Unit Review", date: "2026-12-10", source: "Vault Raid", period: "2nd", items: ["All questions", "AL 8.13", "AL 8.4"], rows: S.map((s, i) => ({ s, v: [a[i], a[i], a[i]] })) });
     store.save("data/i_t1", { id: "t1", title: "Test: Unit Test", date: today, source: "Assignment", kind: "test", asg: "t1", period: "2nd", items: ["Grade", "8.13 (1)"], istd: ["", "8.13"], rows: S.map((s, i) => ({ s, v: [(1 + g[i]) / 2, 1] })) });
     store.save("asg/a_t1", { id: "t1", type: "test", res: { rows: S.map((nm, ni) => ({ per: "2nd", ni, nm, s: 1, g: g[ni], fx: (1 + g[ni]) / 2 })) } });

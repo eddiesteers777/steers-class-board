@@ -5,7 +5,7 @@
    Log: one week at a time, with every entry's label. Editing a capture's topic or standard changes its taps too.
    Rules: js/captureCore.js.
 ========================================== */
-import * as K from "./captureCore.js?v=1";
+import * as K from "./captureCore.js?v=2";
 
 const addDays = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return K.isoOf(t); };
 const mondayOf = (d) => addDays(d, -((new Date(d + "T12:00:00").getDay() + 6) % 7));
@@ -30,6 +30,7 @@ export function makeAfter(X) {
     function found() {
         const list = X.day(S.day) || [], out = [], runs = list.filter((e) => e.k === "run" && e.p === S.per);
         runs.forEach((r) => { const n = list.filter((e) => e.run === r.id && e.k !== "run").length; out.push({ src: "me", in: 1, t: "Live capture at " + X.time(r.at) + ", " + n + (n === 1 ? " tap" : " taps") + ". Already in your log." }); });
+        list.filter((e) => e.k === "live" && e.p === S.per).forEach((e) => out.push({ src: "app", in: 1, t: "Live notes at " + X.time(e.at) + ", " + K.liveLines(e)[0].replace(/\.$/, "") + ". Already in your log." }));
         const sc = X.scores.onDay(S.per, S.day), wait = sc.some((x) => x.wait); sc.forEach((x) => { if (!x.wait) out.push({ src: x.src, t: x.t, sets: x.sets }); });
         X.plan(S.per, S.day).items.forEach((t) => out.push({ src: "plan", t })); return { out, wait };
     }
@@ -85,7 +86,7 @@ export function makeAfter(X) {
 
 export function makeLog(X) {
     const { el, btn, chip } = X, S = { mon: "", kind: "", src: "", open: new Set(), edit: "", gone: null }; let root = null;
-    const KINDS = [["", "Everything"], ["run", "Live capture"], ["log", "After class"], ["score", "Scores"]];
+    const KINDS = [["", "Everything"], ["run", "Live capture"], ["log", "After class"], ["live", "Live notes"], ["results", "Results"]];
     function editor(day, e, extra) {
         const w = el("div", "evEdit"), v = { topic: e.topic, std: e.std, t: e.t || "" }; w.append(X.about(e.p, day, () => v, (o) => Object.assign(v, o)));
         if (e.k !== "run") { const l = el("label", "evLab", "Note"), t = el("textarea"), warn = X.nameWarn(); t.id = "ed" + e.id; l.htmlFor = t.id; t.value = v.t; t.rows = 1; t.oninput = () => { v.t = t.value; warn.check(t.value); X.grow(t); }; warn.check(t.value); if (e.src !== "app") w.append(l, t, warn); }
@@ -93,13 +94,16 @@ export function makeLog(X) {
     }
     const kill = (day, list) => { S.gone = { day, list: list.map((e) => Object.assign({}, e)) }; list.forEach((e) => X.put(day, e.id, K.removed(e))); paint(); };
     function item(day, e, kids) {
-        const c = el("article", "evItem"), h = el("div", "evHead"), sub = [e.topic, e.std].filter(Boolean).join(" · "); h.append(el("b", null, e.p + " period, " + K.KIND[e.k].toLowerCase()), el("span", null, X.time(e.at) + (e.k === "run" && e.end ? " to " + X.time(e.end) : "")), X.badge(e.src)); c.append(h, el("p", "evSub", sub || "No topic or standard yet"));
+        const c = el("article", "evItem"), h = el("div", "evHead"), sub = [e.topic, e.std].filter(Boolean).join(" · "); h.append(el("b", null, e.p + " period, " + K.KIND[e.k].toLowerCase()), el("span", null, X.time(e.at) + ((e.k === "run" || e.k === "live") && e.end ? " to " + X.time(e.end) : "")), X.badge(e.src)); c.append(h, el("p", "evSub", sub || "No topic or standard yet"));
         if (e.k === "run") {
             const lines = K.runLines(e, kids), ul = el("ul", "evSum"); lines.forEach((l) => ul.append(el("li", null, l.t))); kids.filter((x) => x.k === "note").forEach((x) => ul.append(el("li", null, "Note: " + x.t))); c.append(ul.children.length ? ul : el("p", "evNote", "Nothing was tapped."));
         } else if (e.k === "log") {
             const dl = el("dl", "evQA"); K.ASK.forEach((a) => { const v = String((e.f || {})[a.id] || "").trim(); if (v) dl.append(el("dt", null, a.label), el("dd", null, v)); }); c.append(dl);
             (e.pre || []).forEach((p) => { const r = el("div", "evFound flat"), t = el("div"); t.append(X.badge(p.src), el("p", null, p.t + (p.was === "plan" ? ", planned, and I confirmed it happened" : ""))); r.append(t); c.append(r); });
-        } else c.append(el("p", null, K.lineOf(e)));
+        } else {
+            const l = e.k === "live" ? K.liveLines(e) : K.lineOf(e).split("\n"); if (l.length > 1) { const ul = el("ul", "evSum"); l.forEach((t) => ul.append(el("li", null, t))); c.append(ul); } else c.append(el("p", null, l[0]));
+            (e.pre || []).forEach((p) => { const r = el("div", "evFound flat"), t = el("div"); t.append(X.badge(p.src), el("p", null, p.t)); r.append(t); c.append(r); });
+        }
         const r = el("div", "evRow"), key = day + e.id;
         if (e.k === "log") r.append(btn("btn ghost", "Edit", () => X.go("after", { per: e.p, day })));
         else r.append(btn("btn ghost", "Edit", () => { S.edit = S.edit === key ? "" : key; paint(); }));
@@ -119,7 +123,7 @@ export function makeLog(X) {
         for (let i = 6; i >= 0; i--) {
             const day = addDays(S.mon, i); if (day > today) continue; const all = X.day(day); if (all === null) { loading = true; continue; }
             const runs = new Set(all.filter((e) => e.k === "run").map((e) => e.id)), top = all.filter((e) => e.k === "run" || !e.run || !runs.has(e.run)).filter((e) => e.k !== "log" || K.hasLog(e) || (e.pre || []).length);
-            const show = top.filter((e) => (!S.kind || e.k === S.kind) && (!S.src || e.src === S.src || (e.pre || []).some((p) => p.src === S.src))); if (!show.length) continue;
+            const show = top.filter((e) => (!S.kind || e.k === S.kind || (S.kind === "results" && ["score", "wrong", "again"].includes(e.k))) && (!S.src || e.src === S.src || (e.pre || []).some((p) => p.src === S.src))); if (!show.length) continue;
             const d = el("section", "evDay"); d.append(el("h2", null, X.fmtDay(day, { weekday: "long", month: "long", day: "numeric" }))); show.reverse().forEach((e) => { n++; d.append(item(day, e, e.k === "run" ? all.filter((x) => x.run === e.id && x.k !== "run") : null)); }); root.append(d);
         }
         if (loading && !n) { const k = el("div", "evSkel"); k.append(el("i"), el("i")); root.append(k); }

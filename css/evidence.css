@@ -123,12 +123,27 @@
 .evTaps li>p{margin:0;flex:1 1 200px}
 .evEdit{margin:12px 0 0;padding:14px;border-radius:14px;background:var(--k-sub,#F6F9FD);flex:1 1 100%}
 .evEdit .evRow{margin:12px 0 0}
+/* results */
+.evPick.two{grid-template-columns:minmax(110px,.5fr) 1.6fr}
+.evTable{width:100%;border-collapse:collapse;margin:0 0 16px;font-variant-numeric:tabular-nums}
+.evTable th,.evTable td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--c-line)}
+.evTable th{font-size:.86rem;color:var(--c-mute)}
+.evCard h3{margin:4px 0 6px;font-size:1.05rem}
+.evMiss{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--c-line)}
+.evMiss>div{flex:1 1 300px;min-width:0}
+.evMiss p{margin:0 0 4px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.evMiss small{color:var(--c-mute);font-size:.88rem}
+.evMiss ul{margin:6px 0 0;padding:0 0 0 20px;line-height:1.5}
+.evMiss+.evRow,.evNote+.evRow{margin-top:12px}
+.evTry.reteach{margin:12px 0}
+.evChips+.evNums{margin-top:12px}
+.evAbout+.evSay{margin-top:14px}
 @media (min-width:900px){.evTools:has(>:nth-child(2)){grid-template-columns:1fr 1fr;align-items:start}.evRun .ev{max-width:1320px}.evTools:has(>[data-tool="seat"]:nth-child(n)):has(>:nth-child(2)){grid-template-columns:320px 1fr}.evTools>[data-tool="seat"]:not(:only-child){grid-column:2;grid-row:1/span 4}.evTools:has(>[data-tool="seat"])>:not([data-tool="seat"]){grid-column:1}.evTools:has(>[data-tool="seat"])>:not([data-tool="seat"]) .evGrid{grid-template-columns:1fr}.evGrid.three{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1600px){.ev{max-width:1320px}.evBig{min-height:130px;font-size:1.5rem}.evChip{min-height:52px;font-size:1.05rem}.evTime b{font-size:2.8rem}}
 @media (max-width:640px){
   .evCard{padding:16px}
   .evItem{padding:14px 16px}
-  .evPick,.evNums,.evForm{grid-template-columns:1fr}
+  .evPick,.evPick.two,.evNums,.evForm{grid-template-columns:1fr}
   .evTabs button{font-size:.92rem}
   .evGrid.three{grid-template-columns:1fr}
   .evGrid.three .evBig{min-height:64px}

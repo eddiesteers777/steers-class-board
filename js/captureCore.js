@@ -26,7 +26,7 @@ export const TOOLS = [
     { id: "resp", label: "Response + follow-up" },
     { id: "exp", label: "Explanation" }
 ];
-export const KIND = Object.assign(Object.fromEntries(TOOLS.map((t) => [t.id, t.label])), { run: "Live capture", note: "Note", log: "After class", score: "Scores" });
+export const KIND = Object.assign(Object.fromEntries(TOOLS.map((t) => [t.id, t.label])), { run: "Live capture", note: "Note", log: "After class", score: "Scores", wrong: "Wrong answers", again: "After a reteach", live: "Live notes" });
 export const HOW = ["Asked a question", "Gave a hint", "Showed an example", "Used a visual or tool", "Paired them up", "Gave them time", "Retaught it"];
 export const FORMAT = [["pairs", "In pairs"], ["groups", "In groups"], ["class", "Whole class"]];
 export const GROUP = [["roles", "Roles being used"], ["collab", "Working together"], ["conflict", "Conflict I helped with"]];
@@ -164,4 +164,20 @@ export function planned(week, plan, cls, day) {
     const seen = [...new Set((d.problems || []).map((p) => p && p.std).filter(Boolean))], stds = mine.length ? mine.map(String) : seen.length === 1 ? seen : [];
     const items = [d.agendaLine || d.title].filter(Boolean).map(String); if ((d.problems || []).length) items.push("Bellringer, " + plural(d.problems.length, "problem"));
     return { topic: str((d.notes && d.notes.title) || d.title || d.short || d.agendaLine, 200), stds, offer: [...new Set(stds.concat(seen))], items };
+}
+
+/* ---------- Live notes (js/liveNotes.js), counts only ----------
+   When a session closes, its students' names and answers are deleted. This keeps the check-ins as counts. */
+/** { day, id, entry } to merge into evidence/{day}, or null when no student answered. H: the session, counts(ci): js/liveNotes.js. */
+export function liveEntry(H, counts) {
+    const l = ((H && H.past) || []).concat(H && H.ci && !(H.past || []).some((x) => x.n === H.ci.n) ? [H.ci] : []).filter((c) => c && !c.ex);
+    const cks = l.map((c) => { const x = counts(c); return { n: c.n, q: str(c.q, 160), std: (/^(.+)-\d+$/.exec(c.id || "") || [])[1] || "", of: x.of, in: x.in, ok: x.ok, no: x.no, again: +c.again || 0, wb: c.wb ? 1 : 0 }; }).filter((x) => x.in > 0);
+    if (!cks.length || !num(+H.at) || !H.per) return null; const at = +H.at;
+    return { day: isoOf(new Date(at)), id: "live_" + at.toString(36), entry: { k: "live", at, end: Math.max(at, ...l.map((c) => +c.t1 || 0)), p: H.per, topic: str(H.title, 200), std: [...new Set(cks.map((x) => x.std).filter(Boolean))].join(", "), src: "app", cks, t: "" } };
+}
+/** A saved Live notes session in plain sentences. */
+export function liveLines(e) {
+    const l = e.cks || [], first = l.filter((x) => !x.again), marked = (x) => x.ok + x.no, out = [plural(first.length, "check-in") + (l.length > first.length ? ", and " + plural(l.length - first.length, "second try", "second tries") + " for students who missed one" : "") + "."];
+    l.forEach((x) => out.push((x.again ? "Second try, " : "") + (x.wb || !x.q ? "Blank whiteboard" : x.q.replace(/\(/g, "[").replace(/\)/g, "]")) + ": " + x.in + " of " + x.of + " answered" + (marked(x) ? ", " + x.ok + " of " + marked(x) + " right, " + Math.round((x.ok / marked(x)) * 100) + "%" : ", not marked right or wrong") + "."));
+    return out;
 }
