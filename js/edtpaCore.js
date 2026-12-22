@@ -22,6 +22,7 @@ export function cleanWords(l) { const seen = new Set(); return (Array.isArray(l)
     focus: { "asgId|period": [student key x3] }; mats: { "week7|notes0": 0 | 1 } (only what he changed).
     again: { asgId: the later test }; words: the key words he picked; used: { "asgId|period": { student key: [words he
     marked as used] } };
+    les: { "week7|0": { t, lt } } a title or learning target he retyped for the packet (the saved week never changes);
     perm: { period: { sent, yes, no } } counts only; clips: up to 2 { id, les, a, b (as typed), n: [{ t, x }] }. */
 export function cleanDoc(raw) {
     const d = obj(raw), tags = {}, focus = {}, mats = {}, again = {}, used = {}, words = cleanWords(d.words);
@@ -30,14 +31,16 @@ export function cleanDoc(raw) {
     Object.entries(obj(d.mats)).forEach(([k, v]) => { mats[str(k, 60)] = v ? 1 : 0; });
     Object.entries(obj(d.again)).forEach(([k, v]) => { if (v && typeof v === "string") again[k] = str(v, 60); });
     Object.entries(obj(d.used)).forEach(([k, o]) => { used[k] = {}; Object.entries(obj(o)).forEach(([who, l]) => { used[k][who] = cleanWords(l); }); });
+    const les = {}; Object.entries(obj(d.les)).forEach(([k, o]) => { les[str(k, 40)] = { t: str(obj(o).t, 120), lt: str(obj(o).lt, 300) }; });
     const perm = {}; Object.entries(obj(d.perm)).forEach(([p, o]) => { perm[str(p, 12)] = Object.fromEntries(PERM.map((k) => [k, Math.max(0, Math.min(99, Math.round(+obj(o)[k]) || 0))])); });
     const clips = (Array.isArray(d.clips) ? d.clips : []).slice(0, MAX_CLIPS).map((c, i) => ({ id: str(obj(c).id || "c" + i, 20), les: str(obj(c).les, 40), a: str(obj(c).a, 10), b: str(obj(c).b, 10), n: (Array.isArray(obj(c).n) ? c.n : []).slice(0, MAX_NOTES).map((x) => ({ t: str(obj(x).t, 10), x: str(obj(x).x, 400) })) }));
-    return { v: 1, per: str(d.per, 12), seg: [...new Set((Array.isArray(d.seg) ? d.seg : []).map((x) => str(x, 40)))].filter((x) => /^[\w-]+\|[0-4]$/.test(x)).slice(0, MAX_LESSONS), asg: str(d.asg, 60), tags, focus, mats, again, words, used, perm, clips };
+    return { v: 1, per: str(d.per, 12), seg: [...new Set((Array.isArray(d.seg) ? d.seg : []).map((x) => str(x, 40)))].filter((x) => /^[\w-]+\|[0-4]$/.test(x)).slice(0, MAX_LESSONS), asg: str(d.asg, 60), tags, focus, mats, again, words, used, les, perm, clips };
 }
 
 /* ---------- 1. lessons ---------- */
-/** Every school day of a class's weeks, oldest first. plans: { weekId: plan doc }; schoolDay(iso) -> bool. */
-export function lessonsOf(weeks, plans, cid, schoolDay) {
+/** Every school day of a class's weeks, oldest first. plans: { weekId: plan doc }; schoolDay(iso) -> bool; fix: his own
+    titles and targets (cleanDoc's les), used over the plan's when they aren't blank. */
+export function lessonsOf(weeks, plans, cid, schoolDay, fix) {
     const out = [];
     (weeks || []).forEach((w) => {
         const c = w && w.classes && w.classes[cid], m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((w && w.monday) || ""); if (!c || !m) return;
@@ -46,7 +49,9 @@ export function lessonsOf(weeks, plans, cid, schoolDay) {
             const t = new Date(+m[1], +m[2] - 1, +m[3] + i, 12), iso = t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2);
             if (!d || (schoolDay && !schoolDay(iso))) return;
             const pd = (pc.day || [])[i] || {}, own = Array.isArray(pd.stds) ? pd.stds : pd.std ? [pd.std] : [];
-            out.push({ id: w.id + "|" + i, week: w, i, iso, label: w.label || w.id, short: d.short || d.agendaLine || (d.agenda || [])[0] || "", lt: d.lt || "", agenda: d.agenda || [], supplies: d.supplies || [],
+            const my = obj(obj(fix)[w.id + "|" + i]);
+            out.push({ id: w.id + "|" + i, week: w, i, iso, label: w.label || w.id, short: d.short || d.agendaLine || (d.agenda || [])[0] || "", lt: (my.lt || "").trim() || d.lt || "",
+                title: (my.t || "").trim() || d.agendaLine || (d.notes || {}).title || d.short || (d.agenda || [])[0] || "Lesson", plan: { t: d.agendaLine || (d.notes || {}).title || d.short || (d.agenda || [])[0] || "Lesson", lt: d.lt || "" }, agenda: (d.agenda || []).map((a) => ((my.t || "").trim() && a && String(d.agendaLine || "").startsWith(a) ? my.t.trim() : a)), supplies: d.supplies || [],
                 stds: own.length ? own : pc.standards || [], own: own.length > 0 });
         });
     });
