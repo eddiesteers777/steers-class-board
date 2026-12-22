@@ -156,6 +156,10 @@ simpler, one less thing.
 - **Vault Raid board pictures (Dec 21).** The Deep Dive sea, submarines, chest, vault and podium are finished 3D pictures in
   `art/raid`, made by `tools/raidart` (see its README). The board only moves them with CSS. Change the art there and pack it
   again; don't mix in drawn SVG pieces or live 3D during play.
+- **Student game modes (Dec 21).** Island Grab, Kraken, Reef Builder and Deep or Done share one frame: the scene fills the
+  left, the clock and standings sit on the right, the news runs under the scene (`js/modeStage.js`, `css/modes.css`). The
+  scene is kept between redraws and updated in place. Pictures are in `art/modes`, made by `tools/raidart/modes`. Scores
+  only go up, no student can lose points to another, and the student's move panel never rebuilds under their finger.
 - **Never show the wrong thing while loading.** Show the shape of the screen (a skeleton) until
   the real state arrives. No spinners, and never a flash of another day or period.
 - **Never claim what the site cannot know.** No "current period" without bell times. If the
