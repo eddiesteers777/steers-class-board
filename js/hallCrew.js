@@ -8,8 +8,8 @@
    step: once before each picture. P: the camera. hide: put the pet away. lead: { on, k, len, at(k, out) }: it goes ahead on that path and ends
    at sit. sit: { x, z } where it waits beside a stop, or null. Otherwise it stays ahead of the student and to the left, on the open floor.
    hit: how far along a ray (p, unit d) a tap means the pet, or Infinity. info: { id ("light": the lantern), x, z, hidden, sign }, or null.
-   Six draws in all, whatever the pet: a pet is one shape whose parts move on the graphics chip (like js/crowd3d.js), then its reflection, the
-   character and its reflection, the soft shadows, and the sign. */
+   Eight draws at most, whatever the pet: a pet is one shape whose parts move on the graphics chip (like js/crowd3d.js), then its reflection, the
+   character and its reflection, the soft shadows, and the sign; you.hd and you.hn (a crown, a balloon...) are one more shape and its reflection. */
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
 import { geo, KINDS, setFrame } from "./kid3d.js?v=4";

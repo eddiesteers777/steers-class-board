@@ -29,7 +29,7 @@ export function makeHall(o) {
     const body = document.body, root = el("div", "hl"), stage = el("div", "hl-stage"), blinkEl = el("div", "hl-blink"), skip = el("p", "hl-skip"), ui = el("div", "hl-ui"), top = el("div", "hl-top"), tools = el("div", "hl-tools"), tip = el("ul", "hl-tip hl-pop off"), pad = el("div", "hl-pad"), nub = el("i"),
         prompt = btn("hl-prompt hl-pop off", null, () => { if (hall && hall.near) hall.visit(hall.near.id); }), panel = el("section", "hl-panel hl-pop off"), sheetEl = el("section", "hl-sheet hl-pop off"), note = el("div", "hl-note hl-pop off"), wait = el("div", "hl-wait"), live = el("p", "hl-sr");
     root.setAttribute("role", "region"); root.setAttribute("aria-label", "Arcade hall"); stage.tabIndex = 0; stage.setAttribute("role", "application"); stage.setAttribute("aria-label", "Arcade hall. Walk with the arrow keys. Press E to step up to something. The Game list button opens every game without walking.");
-    skip.setAttribute("aria-hidden", "true"); pad.setAttribute("aria-hidden", "true"); pad.append(nub); live.setAttribute("aria-live", "polite"); note.setAttribute("role", "status"); tip.setAttribute("aria-label", "How to get around"); panel.setAttribute("aria-labelledby", "hl-ptitle"); sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-labelledby", "hl-stitle");
+    skip.setAttribute("aria-hidden", "true"); pad.setAttribute("aria-hidden", "true"); pad.append(nub); live.setAttribute("aria-live", "polite"); tip.setAttribute("aria-label", "How to get around"); panel.setAttribute("aria-labelledby", "hl-ptitle"); sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-labelledby", "hl-stitle");
     [prompt, panel, sheetEl, note].forEach((e) => { e.inert = true; });
     const pkey = el("kbd", null, "E"), pw = el("span"), pname = el("b"), pverb = el("span"); pkey.setAttribute("aria-hidden", "true"); pw.append(pname, pverb); prompt.append(pkey, pw);
     const brand = el("div", "hl-brand"), logo = el("img"), bw = el("div"); logo.src = "brand/logo.svg"; logo.alt = ""; bw.append(el("h1", null, "Arcade hall"), el("span", null, [o.nm, o.per ? o.per + " period" : ""].filter(Boolean).join(", "))); brand.append(logo, bw);
@@ -38,7 +38,7 @@ export function makeHall(o) {
     ui.append(top, note, tip, pad, prompt, panel, sheetEl); root.append(stage, blinkEl, el("div", "hl-vig"), skip, ui, el("div", "hl-beam"), wait, live);
 
     let hall = null, board = null, seenBoard = "", dead = false, away = false;
-    const say = (t) => { live.textContent = ""; setTimeout(() => { live.textContent = t; }, 40); }, tall = matchMedia("(max-aspect-ratio:1/1)"), less = matchMedia("(prefers-reduced-motion: reduce)"), touch = () => root.classList.contains("touch"), ends = [];
+    let saying = 0; const say = (t) => { clearTimeout(saying); live.textContent = ""; saying = setTimeout(() => { live.textContent = t; }, 40); }, tall = matchMedia("(max-aspect-ratio:1/1)"), less = matchMedia("(prefers-reduced-motion: reduce)"), touch = () => root.classList.contains("touch"), ends = [];
     const on = (t, name, fn, how) => { t.addEventListener(name, fn, how); ends.push(() => t.removeEventListener(name, fn, how)); };
     /** Bring something in, or send it off. Off means gone for the eye, the pointer, the Tab key and a screen reader. */
     const show = (e, yes) => { e.classList.toggle("off", !yes); e.inert = !yes; }, rest = () => stage.focus({ preventScroll: true });
@@ -153,10 +153,10 @@ export function makeHall(o) {
         if (hall && hall.near && hall.near.id === "class") pverb.textContent = brief("class", you, g);
         if (hall && at && at !== "board" && !panel.inert && panel.sync) panel.sync();
         if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open && !gate) toast(g.msg); }   // "Your teacher closed the class game", once
-        if (toasting) return; const k = g.open && !gate ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; noteWas = k; if (!k) { show(note, false); return; }
+        if (toasting) return; const k = g.open && !gate ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; const words = k && g.t + "|" + g.msg; noteWas = k; if (!k) { show(note, false); noteSaid = ""; return; } if (words !== noteSaid) { noteSaid = words; say(gameWords()); }   // read out once, not each time someone joins
         const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", g.msg ? "" : "n", g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) joining = true; if (joining && !g.busy) { joining = false; if (held || document.activeElement === body) b.focus({ preventScroll: true }); }   // a greyed-out Join can't keep the keyboard: it gets it back
     }
-    let toasting = 0, joining = false, lit = false, noteWas = "", msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
+    let toasting = 0, joining = false, lit = false, noteWas = "", noteSaid = "", gameWords = () => { const g = o.tg(); return g.t + ". " + (g.msg || g.n); }, msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
 
     /* ---------- the drawer: every game without walking, and Comfort ---------- */
     let open = "", from = null; const opener = (k) => tools.querySelector('[data-sheet="' + k + '"]');
@@ -237,7 +237,7 @@ export function makeHall(o) {
                 if (panel.inert || open || won) return; if (id === "board") { if (board.open) { [() => board.turn(-1), () => board.turn(1), () => board.people(-1), () => board.people(1)][k](); changed(); } return; } const b = panel.querySelector(".hl-main"); if (b) b.click(); },
             soon, blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
         if (dead) { h.stop(); return; } hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; h.set.look = comfort.look; h.set.wide = comfort.wide;
-        youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (o.at && STOPS.some((s) => s.id === o.at)) { hall.visit(o.at, { fast: true }); return; } if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
+        youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (o.at && STOPS.some((s) => s.id === o.at)) { hall.visit(o.at, { fast: true }); return; } if (!started) show(tip, true); rest(); say((noteSaid ? gameWords() + " " : "") + "You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
     }
     /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
     function fall(why) { const g = going, was = away; leave(why); if (g && !was) run(g.id, g.k); }
