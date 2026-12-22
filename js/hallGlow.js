@@ -64,7 +64,7 @@ export function makeGlow(T, o) {
         else if (s.kind === "gate") { foot(s, 0, 0, 0, 0, 76, 26, 0.85); foot(s, 60, 50, 0, 0, 9, 12, 0.7); }   // the round steps, and the small sign beside them
         else if (s.kind === "podium") { foot(s, 0, 0, 0, 0, 46, 40, 0.85); foot(s, 0, -39, 46, 8, 2, 28, 0.8); }   // the round steps, and the arch behind them
         else if (s.kind === "store") foot(s, 0, -3, 71, 33, 1, 42, 0.92);
-        else if (s.kind === "case") foot(s, 0, -1, 69, 20, 1, 42, 0.92);
+        else if (s.kind === "case") foot(s, 0, 7, 67, 19, 1, 42, 0.92);   // it stands 6 out from its spot (js/hallYours.js)
         else if (s.kind === "show") { foot(s, 0, -3, 62, 1, 0, 34, 0.42); for (const q of [1, -1]) foot(s, q * 44, -3, 0, 0, 13, 14, 0.85); }   // the display is up in the air: only its two feet stand in the dark
         else foot(s, 0, 0, 38, 11, 4, 32, 0.92);
     });
