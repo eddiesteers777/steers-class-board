@@ -115,3 +115,13 @@ body.phone.console .cbar details.acct>summary{min-height:48px;display:flex;align
 body.console .cbar:has(#liveStatusBtn) .live.live[data-state="ok"]{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
 /* One drawer at a time (js/drawers.js): with the Class tally open, either game's controls step aside until it closes. */
 body.drawer-tally #gamePanel,body.drawer-tally #livePanel{display:none!important}
+
+/* Dec 21: with more than one week loaded the Week picker shows, and the board badge (pinned to the middle) sat on top of it and
+   took its clicks. With the Week picker there, the badge and dot line up after it instead. On a narrower window the Period
+   picker joins the row too, since pinned over Mon it covered the Week picker. */
+@media (min-width:1000px){
+  body.console:not(.phone):not(.board) header.cbar:has(#weekField:not([hidden]))>:is(#liveStatusBtn,.live){position:relative;top:auto;left:auto;transform:none;order:3}
+}
+@media (min-width:1000px) and (max-width:1359px){
+  body.console:not(.phone):not(.board) header.cbar:has(#weekField:not([hidden]))>.field:not(#weekField){position:relative;top:auto;left:auto;transform:none;max-width:none}
+}
