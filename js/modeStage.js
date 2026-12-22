@@ -5,9 +5,9 @@
    Looping motion runs on the Web Animations clock, which keeps its place while the board redraws around it.
    C is liveRoom's modeCtx(): { k, H, G, order, teams, TEAMS, names, el, pic, face, skin, clock, tower, feed, join, code, … }.
 ========================================== */
-import * as MC from "./modeCore.js?v=1";
+import * as MC from "./modeCore.js?v=2";
 import { LANDS, ISLES } from "./islandMap.js?v=1";
-import { islandMap, img, el, src, move, calm } from "./modeArt.js?v=1";
+import { islandMap, img, el, src, move, calm } from "./modeArt.js?v=2";
 
 const NEED = { grab: ["isles", "isles-deco"], kraken: ["storm", "kraken", "ship", "arm"], reef: ["reef", ...MC.CREATURES.map((c) => "cr-" + c[0])], dive: ["trench", ...MC.FINDS.map((f) => f[1])] };
 const warmed = {};
@@ -89,7 +89,7 @@ function grabScene(C) {
 function crewBoard(C) {
     const w = el("div", "vrlead mdcrew"), G = C.G; w.append(el("p", "vrlab", "The crew"));
     [["💥", "Cannon damage", Math.round(G.sf)], ["🛡️", "Shield raised", Math.round(G.ss)], ["🔨", "Ship repaired", Math.round(G.sr)]].forEach(([ic, t, v]) => { const r = el("div", "mdcrewrow"); r.append(el("i", null, ic), el("span", null, t), el("b", null, String(v))); w.append(r); });
-    const b = el("div", "mdbeat"); b.append(el("b", null, String(G.kd)), el("span", null, G.kd === 1 ? "Kraken beaten" : "Krakens beaten")); w.append(b); return w;
+    const b = el("div", "mdbeat vs"), side = (n, t, c) => { const s = el("div", c); s.append(el("b", null, String(n)), el("span", null, t)); return s; }; b.append(side(+G.kd || 0, "Crew", "us"), el("i", null, "–"), side(+G.sunk || 0, "Kraken", "them")); w.append(b); return w;
 }
 const bar = (cls, name) => { const w = el("div", "mdbar " + cls), f = el("i"), s = el("i", "mdbarshade"), t = el("div", "mdbartx"), n = el("b", null, name), v = el("span"); t.append(n, v); w.append(s, f, t); return { el: w, set(p, text) { f.style.width = s.style.width = Math.max(0, Math.min(100, p)) + "%"; v.textContent = text; }, name(x) { n.textContent = x; } }; };
 function krakenScene() {
@@ -116,11 +116,11 @@ function krakenScene() {
             if (h.big) move(w, [0, -0.5, 0.45, -0.3, 0].map((x) => ({ transform: "translate(" + x + "em," + x / 2 + "em)" })), { duration: 420 });
             if (h.ab > 0) { move(dome, [{ opacity: 1, transform: "scale(1.12)" }, { opacity: 0, transform: "scale(1)" }], { duration: 900 }); num("Blocked " + Math.round(h.ab), "blk", 25, 40); }
             if (h.dm > 0) num("-" + Math.round(h.dm), "hurt", 25, 52, 160);
-            if (h.sunk) shout("The ship went under! Pull it back up!", "bad"); else if (h.big) shout(h.dm > 0 ? "SLAM!" : "The shield held!", h.dm > 0 ? "bad" : "good");
+            if (h.sunk) shout("The ship sank! Point for the Kraken", "bad"); else if (h.big) shout(h.dm > 0 ? "SLAM!" : "The shield held!", h.dm > 0 ? "bad" : "good");
         }, 640);
     }
     function clock(G, paused) {
-        const s = Math.max(0, Math.ceil((G.nx - (paused || Date.now())) / 1000)); sec.textContent = s; nt.textContent = G.big ? "BIG SLAM in" : "Next hit in"; next.classList.toggle("big", !!G.big); next.classList.toggle("soon", s <= 5);
+        const s = Math.max(0, Math.ceil((G.nx - (paused || Date.now())) / 1000)); sec.textContent = s; nt.textContent = G.big ? "SLAM in" : "Next hit in"; next.classList.toggle("big", !!G.big); next.classList.toggle("soon", s <= 5);
         body.classList.toggle("mad", !!G.big && s <= 8);
     }
     return {
@@ -131,7 +131,7 @@ function krakenScene() {
             if (lv && G.lv > lv) { shout(MC.KRAKENS[(lv - 1) % MC.KRAKENS.length] + " is beaten!", "good"); move(boss, [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(70%) rotate(9deg)", opacity: 1, offset: 0.4 }, { transform: "translateY(75%)", opacity: 0, offset: 0.55 }, { transform: "translateY(0)", opacity: 1 }], { duration: 3600, easing: "ease-in-out" }); }
             lv = G.lv; boss.style.setProperty("--hue", ((G.lv - 1) % 6) * 47 + "deg"); arms.forEach((a) => a.style.setProperty("--hue", ((G.lv - 1) % 6) * 47 + "deg"));
             hp.name(MC.KRAKENS[(G.lv - 1) % MC.KRAKENS.length] + (G.lv > 1 ? " · level " + G.lv : "")); hp.set(100 * G.hp / G.mx, Math.max(0, Math.ceil(G.hp)) + " / " + G.mx); hu.set(G.hull, Math.round(G.hull) + "%"); sh.set(100 * G.sh / 60, G.sh > 0 ? "blocks " + Math.round(G.sh) : "down");
-            hu.el.classList.toggle("low", G.hull < 35); dome.style.opacity = Math.min(0.75, G.sh / 45); hull.style.filter = G.hull < 35 ? "sepia(.5) brightness(.75)" : ""; clock(G, +C.H.paused || 0);
+            hu.el.classList.toggle("low", G.hull < MC.HURT); hu.name(G.hull < MC.HURT ? "Hurt! Half power" : "Ship"); dome.style.opacity = Math.min(0.75, G.sh / 45); hull.style.filter = G.hull < MC.HURT ? "sepia(.5) brightness(.75)" : ""; clock(G, +C.H.paused || 0);
         },
     };
 }
@@ -212,7 +212,7 @@ export function doneStage(C) {
     }
     if (C.k === "kraken") {
         const G = C.G, w = el("div", "mdend kr"), art = el("div", "mdendart"), side = el("div", "mdendside"), b = img("mdkr", "kraken"), s = img("mdhull", "ship"); art.append(img("mdbg", "storm"), b, s);
-        const h = el("div", "mdwin"); h.append(el("i", null, G.kd ? "🏆" : "⚓"), el("b", null, G.kd ? "The class beat " + G.kd + (G.kd === 1 ? " Kraken!" : " Krakens!") : "The ship made it home!"), el("span", null, G.kd ? "Next up was " + MC.KRAKENS[(G.lv - 1) % MC.KRAKENS.length] + ", with " + Math.max(0, Math.ceil(G.hp)) + " of " + G.mx + " left" : "The Kraken had " + Math.max(0, Math.ceil(G.hp)) + " of " + G.mx + " left")); side.append(h);
+        const h = el("div", "mdwin"); const w8 = MC.crewLead(G); h.append(el("i", null, w8 > 0 ? "🏆" : w8 < 0 ? "🐙" : "⚓"), el("b", null, w8 > 0 ? "The crew wins!" : w8 < 0 ? "The Kraken wins!" : "It's a tie!"), el("span", null, "Crew " + (+G.kd || 0) + ", Kraken " + (+G.sunk || 0) + ". " + (w8 < 0 ? "Shield the big slams and repair early next time." : G.kd ? "Next up was " + MC.KRAKENS[(G.lv - 1) % MC.KRAKENS.length] + ", with " + Math.max(0, Math.ceil(G.hp)) + " of " + G.mx + " left." : "The Kraken had " + Math.max(0, Math.ceil(G.hp)) + " of " + G.mx + " left."))); side.append(h);
         const top = (k) => C.order.filter((p) => p.gs && p.gs[k] > 0).sort((x, y) => y.gs[k] - x.gs[k])[0], l = el("div", "mdhonor");
         [["f", "💥", "Top gunner", "shots"], ["s", "🛡️", "Shield captain", "shields raised"], ["r", "🔨", "Ship's carpenter", "repairs"]].forEach(([k, ic, t, u]) => { const p = top(k); if (!p) return; const r = el("div", "mdteam"); r.style.setProperty("--tc", "#1F66E5"); const tx = el("span"); tx.append(el("b", null, C.names ? p.nm : t), el("small", null, C.names ? t : "")); r.append(el("i", null, ic), tx, el("strong", null, String(p.gs[k])), el("em", null, u)); l.append(r); });
         side.append(l); w.append(art, side); return w;

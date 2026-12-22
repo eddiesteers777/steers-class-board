@@ -25,7 +25,7 @@ import { withFigures } from "./figures.js?v=4";
 import * as RA from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
 import * as PK from "./peek.js?v=1";   // Dec 14: Student view (watch one student's screen, read only), see js/peek.js
-import * as MP from "./modePlay.js?v=1";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done) on this screen
+import * as MP from "./modePlay.js?v=2";   // Dec 21: the other game modes (Island Grab, Kraken, Reef Builder, Deep or Done) on this screen
 PK.mark();
 import { inkStats } from "./padWork.js?v=3";
 import { inkCode } from "./guessFlags.js?v=1";   // Dec 14: what was on the pad, as three numbers, for the teacher's "Check this kid" flags
@@ -969,7 +969,7 @@ function stats() {
     if (m.pf) chip("Level", String(m.pf.lv), "lvl");
     if (m.tm) { chip("Team", m.tm.ic + " " + m.tm.nm + (m.status !== "lobby" ? " · " + m.tm.c : ""), "team"); const c = s.lastChild; c.title = m.tm.mates.length ? "With " + m.tm.mates.join(", ") : "Just you so far"; }
     const mode = MP.mode();
-    if (mode) { MP.chips(m, chip); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby" && MP.showPlace()) chip("Place", m.rank + " of " + m.players); }
+    if (mode) { MP.chips(m, chip); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby" && MP.showPlace(m)) chip("Place", m.rank + " of " + m.players); }
     else { chip("Coins", fog ? "???" : String(m.c), "coin" + (fog ? " fog" : was != null && m.c > was ? " up" : was != null && m.c < was ? " down" : "")); chip("Hacks", String(m.h), "hk"); s.lastChild.lastChild.prepend(keyIcon()); if (m.status === "play" && !m.exit) streakChip(s, m); if (m.status !== "lobby") chip("Place", fog ? "???" : m.rank + " of " + m.players, fog ? "fog" : ""); }
     const t = el("span", "pstat"); t.append(el("small", null, "Time"), el("b", null, "")); t.id = "ptime"; s.append(t); tickTime();
     if (!(ST.room && ST.room.snd === false)) {
@@ -1069,9 +1069,9 @@ function draw(force) {
         else { if (m.tm) tile(m.tm.ic + " " + ordinal(m.tm.rank), m.tm.nm + " · " + m.tm.c + " coins"); tile(m.c, "coins"); }
         tile(m.r + " of " + m.of, "right"); if (m.best != null) tile(m.best, "best streak"); if (m.cr != null && !mode) tile(m.cr, m.cr === 1 ? "vault cracked" : "vaults cracked");
         if (m.of) tile(Math.round(100 * m.r / m.of) + "%", "correct");
-        const top3 = mode === "grab" ? !!m.tm && m.tm.rank === 1 : mode === "kraken" ? true : m.rank <= 3;   // who gets the confetti
+        const top3 = mode === "grab" ? !!m.tm && m.tm.rank === 1 : mode === "kraken" ? MP.crewWon() : m.rank <= 3;   // who gets the confetti
         card.append(tiles); if (mode) MP.doneExtra(card, m);
-        card.append(el("p", "pnote", mode === "kraken" ? "Great work, crew. Look at the board." : mode === "grab" ? "Great work. The final map is on the board." : m.rank <= 3 ? "Top 3! Look at the board for the winners." : "Great work. Look at the board for the winners."));
+        card.append(el("p", "pnote", mode === "kraken" ? "Great work, crew. Look at the board." : mode === "grab" ? "Great work. The final map is on the board." : m.rank <= 3 ? "Top 3! Look at the board for the winners." : mode ? "Great work today." : "Great work. Look at the board for the winners."));
         if (m.pf) card.append(gameGain(m.pf));
         if (Array.isArray(m.res) && m.res.length) card.append(myResults(m.res));
         if (!ST.endSnd) { ST.endSnd = true; setTimeout(() => sfx(top3 ? "win" : "start"), 80); }
@@ -1361,8 +1361,8 @@ function stepStrip(f) {
         : f.kind === "auto" ? "Step " + sp + " is on the right to keep you moving. Use it and keep going."
         : (sp === 1 ? "Not quite. Step 1 is on the right. Use it and keep going." : "Still not it. Step " + sp + " is on the right.");
     b.append(el("b", null, msg));
-    const full = V.coinsFor(1), now = +f.worth || full, m = el("span", "pstepcoins"); m.append(coinPic(), document.createTextNode((MP.mode() ? "Half " + ({ grab: "troops", kraken: "power", reef: "shells", dive: "treasure" })[MP.mode()] : now + " coins") + " if you get it now" + (f.hack && sp ? " + a hack" : "")));
-    const bar = el("i", "pstepmeter"), fill = el("i"); fill.style.width = Math.round(100 * now / full) + "%"; bar.append(fill); m.append(bar);
+    const full = V.coinsFor(1), now = +f.worth || full, m = el("span", "pstepcoins"); m.append(coinPic(), document.createTextNode((MP.mode() ? (f.full ? "Full " : "Half ") + ({ grab: "troops", kraken: "power", reef: "shells", dive: "treasure" })[MP.mode()] : now + " coins") + " if you get it now" + (f.hack && sp ? " + a hack" : "")));
+    const bar = el("i", "pstepmeter"), fill = el("i"); fill.style.width = (MP.mode() ? (f.full ? 100 : 50) : Math.round(100 * now / full)) + "%"; bar.append(fill); m.append(bar);
     b.append(m);
     if (sp && sp >= (f.sn || 0)) b.append(el("small", null, "That's the last step. One more miss shows the answer."));
     return b;
@@ -1393,7 +1393,7 @@ function stepsCard(f, slim) {
 /** What a right answer is worth now, as a bar that shrinks with each step. */
 function stepMeter(f) {
     const full = V.coinsFor(1), now = +f.worth || full, w = el("div", "pmeter");
-    const bar = el("div", "pmbar"), fill = el("i"); fill.style.width = Math.round(100 * now / full) + "%"; bar.append(fill);
+    const bar = el("div", "pmbar"), fill = el("i"); fill.style.width = (MP.mode() ? (f.full ? 100 : 50) : Math.round(100 * now / full)) + "%"; bar.append(fill);
     const lbl = el("p", "pmlbl"); lbl.append(coinPic(), el("b", null, now + " coins"), document.createTextNode(" if you get it now"));
     w.append(lbl, bar);
     const sp = (f.sp || []).length, next = sp < (f.sn || 0) ? Math.max(2, Math.round(full * V.STEP_PAY[Math.min(sp + 1, V.STEP_PAY.length - 1)])) : 0;
@@ -1455,14 +1455,14 @@ function fbView(card) {
             card.append(nb);
         }
     } else if (f.retry) {
-        // First miss: a hint and one more try for half coins. The answer stays hidden.
+        // First miss: a hint and one more try for half coins (in a mode, a fix after a real try pays in full). The answer stays hidden.
         if (fresh) card.classList.add("shake");
         card.append(buddyEl(myLook(m), { size: 84, move: fresh ? "oops" : "", live: true }, "pfbbuddy miss"), el("h1", null, "Not quite. Try once more!"));
         const y = el("p", "plead"); y.append(document.createTextNode("You wrote ")); if (f.y) y.append(V.mathText(f.y)); else y.append(document.createTextNode("nothing")); if (!/[.?!]\s*$/.test(f.y || "")) y.append(document.createTextNode(".")); /* Dec 7: no ".." after an answer that ends with a period */ card.append(y);
         if (f.hint) { const h = el("div", "phint"); h.append(el("small", null, "Hint"), mathEl("p", null, f.hint)); card.append(h); }
         once(key, () => { sfx("miss"); }); MP.missLine(card, f);
         const row = el("div", "prow");
-        row.append(btn("pbtn go", MP.mode() ? "Try again for half" : "Try again (half coins)", () => { ST.view = "q"; ST.sentQ = -1; draw(true); }));
+        row.append(btn("pbtn go", MP.mode() ? (f.full ? "Fix it" : "Try again for half") : "Try again (half coins)", () => { ST.view = "q"; ST.sentQ = -1; draw(true); }));
         row.append(btn("pbtn ghost", "Skip it", () => { const q = m.q; if (!q) return; ST.sentQ = q.n; send({ a: { n: Date.now(), q: q.n, t: "" } }); ST.view = "q"; draw(true); }));
         card.append(row);
         return;

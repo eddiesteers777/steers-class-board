@@ -279,3 +279,12 @@
   .mdmoves,.mdchoose{gap:8px}.mdhowtop img{width:104px}
 }
 @media (prefers-reduced-motion:reduce){.mdmapw .imland.can{animation:none}.mdbar>i,.mdmeter i,.imland,.immark rect{transition:none}}
+
+/* Dec 21 audit fixes: crew against Kraken, effort dots, and what went well at the end */
+.mdbeat.vs{justify-content:space-between}.mdbeat.vs>i{font-style:normal;opacity:.6;font-weight:800}
+.mdbeat.vs div{display:flex;align-items:center;gap:.45em;font-weight:700}.mdbeat.vs .them b{color:#FFA39B}
+.mdtally{position:absolute;right:10px;top:40px;margin:0;background:rgba(8,16,40,.8);color:#fff;border-radius:10px;padding:3px 10px;font-size:.85rem;font-weight:700}
+.mdef b,b.mdef{letter-spacing:.12em}
+.mdgrow{display:grid;gap:8px;margin:14px 0 4px;text-align:left}
+.mdgrow>div{display:flex;gap:12px;align-items:center;background:#EEF6F0;border-radius:14px;padding:10px 14px;color:#0E1B3A}
+.mdgrow i{font-style:normal;font-size:1.6rem;line-height:1}.mdgrow span{display:grid;gap:1px}.mdgrow b{font-size:1.02rem}.mdgrow small{color:#46536E;font-size:.9rem}

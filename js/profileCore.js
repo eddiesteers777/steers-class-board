@@ -210,6 +210,7 @@ export function applyGain(kidIn, gain, day = dayOf()) {
     if (Number.isInteger(gain.vs) && gain.vs >= 0) kid.vs = gain.vs;
     if (typeof gain.lk === "string" && gain.lk.length <= 40 && /^([a-z][0-9a-z])*$/.test(gain.lk)) kid.lk = gain.lk;   // their character's outfit (js/buddy.js)
     kid.best.c = Math.max(+kid.best.c || 0, +gain.best.c || 0); kid.best.acc = Math.max(+kid.best.acc || 0, +gain.best.acc || 0); kid.best.st = Math.max(+kid.best.st || 0, +gain.best.st || 0);
+    if (gain.best.m) { const m = (kid.best.m = Object.assign({}, kid.best.m)); Object.entries(gain.best.m).forEach(([k, v]) => { m[k] = Math.max(+m[k] || 0, +v || 0); }); }   // the student game's modes: best score by mode and length
     const lv = levelOf(kid), has = new Set(kid.b), earned = [];
     const give = (k, ok) => { if (ok && !has.has(k)) { has.add(k); earned.push(k); } };
     give("lock1", lv >= 1);
