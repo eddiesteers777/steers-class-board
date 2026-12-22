@@ -75,7 +75,7 @@ for (let j = 0; j < 2; j++) {
   await ava1.waitForSelector(".dq[data-k]"); const k = +(await ava1.getAttribute(".dq", "data-k")), i = +(await ava1.getAttribute(".dq", "data-i"));
   await answer(ava1, C.itemAt(def.skills[k], i), k === 1);
 }
-await ava1.click(".dturn .pbtn"); await ava1.waitForTimeout(1500);
+await ava1.click(".dfturn"); await ava1.waitForTimeout(1500);
 for (let n = 0; n < 3 && !/Turned in/.test(await txt(ava1, "body")); n++) {   // a confirm step (blank answers, show work) asks once more
   const more = ava1.locator("button:has-text('Turn it in'), button:has-text('Turn in anyway'), button:has-text('Yes, turn it in'), button:has-text('Turn in')").last();
   if (await more.count()) await more.click().catch(() => {}); await ava1.waitForTimeout(1500); }

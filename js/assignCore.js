@@ -225,11 +225,14 @@ export function estimateMins(def) {
     each student's own missed questions (with the key) go to asg/{code}/r/{guest} once the teacher's page has graded
     their test, so a period still taking the test never has the answers. */
 export const fixAhead = (def) => !!(def && def.type === "fix" && def.fix && def.fix.auto);
+/** Dec 22 (phase 3 of the student screens audit): Show work is on for the assignment, and the teacher can turn it off for
+    one question (nk: 1), like "Is √50 rational?". Works on the teacher's copy and on what a student's page gets. */
+export const needsWork = (def, sk) => !!(def && def.opts && def.opts.work) && !(sk && sk.nk);
 /** One skill as a student's device sees it. keyed: with the answers, steps and fresh-number templates. */
 function skillPub(def, sk, keyed) {
     const o = Object.assign({}, DEFAULTS, def.opts || {});
     const item = (x) => { const it = { q: x.q, ch: x.ch && x.ch.length >= 2 ? x.ch : [], b: boxOf(x) }; if (keyed) { it.a = x.a; it.al = x.al || []; it.st = stepsOf(x); } return it; };
-    return { k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item), ...(isTest(def.type) && isBonus(sk) ? { bx: 1 } : {}),
+    return { k: sk.k, name: clip(sk.name, 80), std: sk.std || "", need: sk.need || o.need, w: sk.w || 1, pin: sk.pin != null && sk.pin >= 0 ? sk.pin : -1, pool: (sk.pool || []).map(item), ...(isTest(def.type) && isBonus(sk) ? { bx: 1 } : {}), ...(sk.nk ? { nk: 1 } : {}),
         gen: keyed && ((def.type === "practice" && sk.mix !== "bank") || def.type === "fix") ? (sk.gen || []).slice(0, 40) : [], mix: sk.mix === "fresh" ? "fresh" : "mix" };
 }
 /** A student's own corrections, for corrections made ahead: the questions they missed (their exact problem first),

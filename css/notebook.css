@@ -56,9 +56,10 @@
 }
 /* a short screen (a Chromebook zoomed in): a slimmer rail so every tool fits */
 @media (min-width:700px) and (max-height:820px){
-  .dnb .padbar .pbt{width:36px;height:34px}
-  .dnb .padbar .pbink{width:22px;height:22px}
-  .dnb .padbar .pbsize{height:24px}
+  .dnb .padbar .pbt{width:36px;height:32px}
+  .dnb .padbar .pbink{width:22px;height:22px;margin:1px 0}
+  .dnb .padbar .pbsize{height:22px}
+  .dnb .padbar .pbsep{margin:2px 6px}
 }
 /* Student view's own tag sits bottom left, clear of the answer dock */
 @media (min-width:700px){body.dnbody .peektag{left:80px;transform:none}}

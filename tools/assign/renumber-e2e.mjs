@@ -74,7 +74,7 @@ async function take(nm, missK) {
     await s.waitForSelector(".dq[data-k]", { timeout: 15000 });
     for (let j = 0; j < 2; j++) { await pickQ(s, j); await s.waitForTimeout(300); const k = +(await s.getAttribute(".dq[data-k]", "data-k")), it = its[k];
         const want = k === missK ? it.ch.find((c) => c !== it.a) : it.a; await s.click(".pachoice >> nth=" + it.ch.indexOf(want)); await s.click(".dform button[type=submit]"); await s.waitForTimeout(500); }
-    await s.click(".dturn .pbtn"); await s.waitForTimeout(800);
+    await s.click(".dfturn"); await s.waitForTimeout(800);
     const b = s.locator("button:has-text('Turn it in'), button:has-text('Yes, turn it in')"); if (await b.count()) await b.first().click();
     const P = await until(async () => { const L = await list("asg/" + acode + "/p"); const c = L.find((x) => x.data.nm === nm); return c && c.data.done ? c : null; });
     check(!!P, nm + " turned in (picked spot " + (P && P.data.ni) + ")");

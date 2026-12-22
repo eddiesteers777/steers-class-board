@@ -11,11 +11,11 @@
    tests go out without the key: this page checks them.
    ?demo: made-up students in this tab only, nothing is saved.
 ========================================== */
-import * as C from "./assignCore.js?v=52";
+import * as C from "./assignCore.js?v=53";
 import { templatesFor } from "./freshAll.js?v=4";   // Phase 6a: text and picture templates
 import { withFigures, stripFigures } from "./figures.js?v=4";
-import { namesOnly, indexEntry } from "./acapAssign.js?v=29";
-import { sendToProgress } from "./asgSync.js?v=37";
+import { namesOnly, indexEntry } from "./acapAssign.js?v=30";
+import { sendToProgress } from "./asgSync.js?v=38";
 import { pubList, pubKey } from "./pubAsg.js?v=3";
 import { shelf, termOfAsg, termNow, archCount, delCount, canAgain, againCopy, cleanFolders, foldersIn, sections } from "./asgShelf.js?v=5";
 import { SCHOOL_YEAR } from "./schoolCal.js?v=59";
@@ -29,6 +29,7 @@ import { drawPaper, PAPER_LABELS } from "./padPaper.js?v=1";
 import { workPrompt } from "./workAsk.js?v=1";   // Dec 10: "Copy for Claude" (free)
 import * as St from "./asgStats.js?v=2";
 import { drawInk } from "./inkSmooth.js?v=1";
+import { workCanvas } from "./workPic.js?v=1";   // Dec 22: the same picture students see on their corrections
 import * as Like from "./assignLike.js?v=1";
 import * as CY from "./carry.js?v=2";   // Dec 11: a student's corrections follow her to any Chromebook
 import * as E from "./extTest.js?v=5";   // Dec 10: a test given in another app (Magma Math and the like)
@@ -38,7 +39,7 @@ import { matchRoster } from "./progress.js?v=6";
 import * as SN from "./sameName.js?v=2";   // Dec 11 (test audit #1): a name picked on two Chromebooks waits for the teacher
 import { ico } from "./asgIcons.js?v=2";
 import { openPeek } from "./peekOpen.js?v=1";   // Dec 14: Student view (a practice run of the student page that saves nothing)
-import * as SH from "./shareAsg.js?v=4";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
+import * as SH from "./shareAsg.js?v=5";   // Dec 15 (Eddie): a view-only link for another teacher, no sign-in
 import * as AC from "./accom.js?v=2";   // Dec 11 (Eddie): test accommodations, sent to each open quiz or test
 import { okSort, sortsFor, sortNow, sortRows } from "./asgSort.js?v=3";
 import { rankOf as classRank, hasOrder } from "./classOrder.js?v=1";   // Dec 16: the PowerSchool file's order (Dec 17: its own Sort choice)
@@ -864,7 +865,7 @@ export async function mountAssign() {
         // Dec 15 (Eddie): full screen on every assignment unless turned off here (js/fullGate.js)
         if (!C.isPaper(d) && !E.isExt(d)) st.append(chk("Students stay in full screen (a Chromebook covers the work if they leave until they tap back in; you see who left)", o.fs !== false, (v) => { o.fs = v; }));
         // Dec 5 (spec 3.4 and 3.5): Show work, on for new assignments like Magma's
-        if (!E.isExt(d)) st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it)", o.work, (v) => { o.work = v; }));
+        if (!E.isExt(d)) st.append(chk("Students show their work on the pad before they " + (test ? "save an answer" : "check") + " (you can replay it" + (d.type === "fix" ? ")" : "; turn it off for one " + (test ? "question on the Questions tab)" : "skill on the Skills tab)")), o.work, (v) => { o.work = v; }));
         /* Dec 9 (Eddie, "next" after the compact question list): the builder in three tabs, as on DeltaMath's
            Create Test page: Overview (kind, who, settings), Questions, Due dates. The bank stays on the right. */
         const qWord = test || d.type === "fix" ? "Questions" : "Skills";
@@ -890,7 +891,7 @@ export async function mountAssign() {
             const strip = el("div", "asSetStrip"), addPill = (label, warn) => { const b = btn("asSetPill" + (warn ? " warn" : ""), label, () => { S.btab = "over"; draw(); }); b.title = "Change on Overview"; strip.append(b); };
             addPill(clsLabel(d.cls) + " · " + (d.periods.length ? d.periods.join(", ") : "No periods"), !d.periods.length);
             addPill(E.isPaper(d) ? "Paper" : E.isExt(d) ? E.appName(d) : "Anchor Board");
-            if (!E.isExt(d)) addPill("Show work: " + (o.work ? "On" : "Off"));
+            if (!E.isExt(d)) { const wn = d.skills.filter((x) => C.needsWork(d, x)).length; addPill("Show work: " + (!o.work ? "Off" : C.isPaper(d) || wn === d.skills.length ? "On" : wn + " of " + d.skills.length)); }
             if (test && !E.isExt(d)) { const sv = C.shownOf(d); addPill("Results: " + (sv === "none" ? "Manual release" : sv === "done" ? "On turn-in" : C.SHOWN.find((x) => x.v === sv).label + (d.due ? "" : " (no due date)"))); addPill("Corrections: " + (o.fixAuto ? "Auto (test stays open)" : "Manual (closes test)")); }
             wrap.append(strip);
         }
@@ -1128,6 +1129,7 @@ export async function mountAssign() {
                 const txt = el("span", "asQTxt"), tags = el("span", "asQTags");
                 if (!testQ) tags.append(el("span", "asQTag", "Need " + (sk.need || d.opts.need) + ((sk.w || 1) !== 1 ? " · weight " + sk.w : "")), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : (sk.gen || []).length && sk.mix === "fresh" ? "Fresh numbers" : sk.pool.length + " problems" + ((sk.gen || []).length && sk.mix !== "bank" && sk.pin < 0 ? " + fresh numbers" : "")));
                 else tags.append(C.isTest(d.type) && C.isBonus(sk) ? el("span", "asQTag asQBonus", "+" + (sk.w || 1) + " bonus") : el("span", "asQTag", (sk.w || 1) + " pts"), el("span", "asQTag" + (fresh ? " fr" : ""), sk.pin >= 0 ? "1 problem for everyone" : fresh ? "✦ Fresh numbers" : "Bank · " + sk.pool.length + (lvs ? " · " + lvs : "")));
+                if (d.opts.work && sk.nk) tags.append(el("span", "asQTag asQNk", "Work optional"));
                 if (repeat) tags.append(el("span", "asQTag warn", "may repeat"));
                 txt.append(el("span", "asQName", skillName(d, sk)), tags);
                 open.append(el("b", "asQNum", (testQ ? "Q" : "") + (k + 1)), txt);
@@ -1177,6 +1179,11 @@ export async function mountAssign() {
                 bc.onchange = () => { if (bc.checked) sk.bx = 1; else delete sk.bx; draw(); }; bl.append(bc, el("span", null, "Bonus")); bl.title = "A right answer adds these points; a wrong or blank one costs nothing. The score stops at 100%."; ctl.append(bl);
             }
             else ctl.append(mini("Weight", sk.w || 1, 1, 5, (v) => { sk.w = v; }));
+            // Dec 22: Show work can be off for one question (nothing to draw on "Is √50 rational?")
+            if (d.opts.work) {
+                const wl = el("label", "asMini asBonus asNeedW"), wc = el("input"); wc.type = "checkbox"; wc.checked = C.needsWork(d, sk);
+                wc.onchange = () => { if (wc.checked) delete sk.nk; else sk.nk = 1; draw(); }; wl.append(wc, el("span", null, "Must show work")); wl.title = "On: students have to write on the pad before this one saves. Off: the pad is there, but they can answer without it."; ctl.append(wl);
+            }
             if (k > 0) { const up = btn("btn ghost sm", "↑", () => { d.skills.splice(k - 1, 0, d.skills.splice(k, 1)[0]); draw(); }); up.setAttribute("aria-label", "Move up"); ctl.append(up); }
             if (k < d.skills.length - 1) { const dn = btn("btn ghost sm", "↓", () => { d.skills.splice(k + 1, 0, d.skills.splice(k, 1)[0]); draw(); }); dn.setAttribute("aria-label", "Move down"); ctl.append(dn); }
             if (testQ) { const lb = btn("btn ghost sm asLikeB", "+ Like this", () => likeThis(d, k)); lb.title = "One more question like this: same standard, points and settings, a different problem"; lb.setAttribute("aria-label", "Add another question like " + sk.name); ctl.append(lb); }
@@ -1185,6 +1192,13 @@ export async function mountAssign() {
             if (repeat) r.append(el("small", "asWarn", "Not enough " + (sk.std || "") + " bank problems to give each question its own: a student could see one twice. Try Fresh numbers on one."));
             qList.append(r);
         });
+        if (d.opts.work && d.skills.length > 1) {   // Dec 22: which questions need work shown, all at once
+            const wn = d.skills.filter((x) => C.needsWork(d, x)).length, row = el("div", "asWkAll");
+            row.append(el("span", null, "Must show work on " + (wn === d.skills.length ? "all " + wn : wn + " of " + d.skills.length) + (testQ ? " questions" : " skills")));
+            if (wn < d.skills.length) row.append(btn("btn ghost sm", "All", () => { d.skills.forEach((x) => { delete x.nk; }); draw(); }));
+            if (wn) row.append(btn("btn ghost sm", "None", () => { d.skills.forEach((x) => { x.nk = 1; }); draw(); }));
+            inn.append(row);
+        }
         inn.append(qList);
         if (testQ && d.skills.length && !C.testTotal(d.skills)) inn.append(el("p", "asWarn", "Every question is a bonus question. Make at least one a regular question."));
         if (testQ && d.skills.length) { const tot = el("p", "asQTot"); const bxT = C.bonusTotal(d.skills); tot.append(el("b", null, "Total points: " + C.testTotal(d.skills) + (bxT ? " + " + bxT + " bonus" : "")), document.createTextNode(" · About " + C.estimateMins(d) + " minutes · " + d.skills.length + (d.skills.length === 1 ? " question" : " questions"))); inn.append(tot); }
@@ -2370,20 +2384,6 @@ export async function mountAssign() {
             callWork = httpsCallable(getFunctions(app, "us-central1"), "checkWork", { timeout: 130000 });
         }
         return (await callWork(data)).data;
-    }
-    /** The final pad on white, cropped to the ink (erasing applied), at most 1000 px wide. Null when there is no ink. */
-    function workCanvas(ops) {
-        const ss = W.strokesAt(ops), pts = ss.filter((s2) => !s2.e).flatMap((s2) => s2.p);
-        if (!pts.length) return null;
-        const pad = 24, x0 = Math.max(0, Math.min(...pts.map((p) => p[0])) - pad), y0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - pad);
-        const w = Math.max(200, Math.max(...pts.map((p) => p[0])) + pad - x0), h = Math.min(2400, Math.max(120, Math.max(...pts.map((p) => p[1])) + pad - y0));
-        const ink = document.createElement("canvas"); ink.width = w; ink.height = h; const g = ink.getContext("2d"); g.lineCap = g.lineJoin = "round"; g.translate(-x0, -y0);
-        ss.forEach((s2) => { g.globalCompositeOperation = s2.e ? "destination-out" : "source-over"; g.globalAlpha = s2.h ? 0.35 : 1; drawInk(g, { pts: s2.p, w: s2.w, kind: s2.e ? "eraser" : s2.h ? "hi" : "pen", color: s2.c }); });
-        const k = Math.min(1, 1000 / w), out = document.createElement("canvas"); out.width = Math.round(w * k); out.height = Math.round(h * k);
-        const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height);
-        const pk = W.paperAt(ops); if (pk !== "grid") { o.save(); o.scale(k, k); o.translate(-x0, -y0); drawPaper(o, pk, 2000, 2400, true); o.restore(); }   // Dec 16: the paper the student picked
-        o.drawImage(ink, 0, 0, out.width, out.height);
-        return out;
     }
     const workJpeg = (ops) => { const c = workCanvas(ops); return c ? c.toDataURL("image/jpeg", 0.8) : null; };
     const CK_SAYS = { yes: ["g", "Matches: the work leads to their answer"], partly: ["o", "Partly: some steps are missing"], no: ["r", "Doesn't match: the work doesn't lead to their answer"], unreadable: ["e", "Couldn't read the writing"] };

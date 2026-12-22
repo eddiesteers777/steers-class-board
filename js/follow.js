@@ -28,7 +28,7 @@ import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator 
 import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=10";
-import { answerBox } from "./answerBox.js?v=13";   // Dec 22: the same answer boxes as a test (fraction, exponent, one box per number …)
+import { answerBox } from "./answerBox.js?v=14";   // Dec 22: the same answer boxes as a test (fraction, exponent, one box per number …)
 import * as W from "./padWork.js?v=5";   // the pad's work, packed small for the draft kept on this device
 import * as PC from "./pushCore.js?v=23";
 import { toolDuo } from "./followDuo.js?v=1";

@@ -6,8 +6,8 @@
 
    io = { save(path, data) -> Promise, get(path) -> Promise<data | null> } (paths under teacher/{uid}).
 ========================================== */
-import * as C from "./assignCore.js?v=52";
-import { namesOnly } from "./acapAssign.js?v=29";
+import * as C from "./assignCore.js?v=53";
+import { namesOnly } from "./acapAssign.js?v=30";
 import { shortNames } from "./vaultCore.js?v=80";
 import * as E from "./extTest.js?v=5";
 import * as SN from "./sameName.js?v=2";
