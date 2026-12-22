@@ -394,7 +394,6 @@ group("random play", () => {
 });
 
 group("Block Drop: the piece falls on its own and locks where it lands", () => {
-    assert.ok(B.DROP.fall >= 300 && B.DROP.fall <= 2000, "a steady, not frantic, pace");
     let b = B.earn(B.newBoard("drop", 9), false);
     const y0 = b.cur.y, t = b.cur.t, start = b;
     const f = B.dropFall(b);
@@ -417,6 +416,32 @@ group("Block Drop: the piece falls on its own and locks where it lands", () => {
     c = B.dropFall(c); assert.equal(c.cur.y, 14);
     c = B.dropFall(c); assert.equal(c.cur, null); assert.equal(c.last.rows, 1); assert.equal(c.pts, 10);
     assert.equal(B.dropFall(c), c, "no piece out: nothing to do");
+});
+
+group("Number Merge: each slide has a countdown, shorter at each level; at 0 a tile drops in", () => {
+    const M = (t, more) => ({ ...B.newBoard("merge", 5), t: t.concat(Array(16 - t.length).fill(0)), top: Math.max(...t), best: Math.max(...t), mv: 3, ...more });
+    assert.deepEqual([2, 16, 32, 64, 128, 256, 512, 2048].map((v) => B.mergeLevel(M([v]))), [1, 1, 2, 3, 4, 5, 6, 6]);
+    assert.equal(B.mergeMs(M([2])), 7500, "the first slide of a set has a little longer"); assert.equal(B.mergeMs(M([2], { mv: 2 })), 6000); assert.equal(B.mergeMs(M([512], { mv: 1 })), 2500);
+    const b = M([2, 4, 8], { u: 1 }), l = B.mergeLate(b);
+    assert.equal(l.mv, 2, "the slide is used up"); assert.deepEqual(l.t.slice(0, 3), [2, 4, 8], "nothing slid");
+    assert.equal(l.t.filter(Boolean).length, 4, "one new tile"); assert.ok(l.last.late); assert.equal(l.pts, b.pts); assert.equal(l.slides, b.slides);
+    assert.deepEqual(B.mergeUndo(l).t, b.t, "an Undo takes it back"); assert.equal(B.mergeUndo(l).mv, 3);
+    const none = M([2], { mv: 0 }); assert.equal(B.mergeLate(none), none, "no slide waiting: nothing to do");
+    const full = [2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 4, 2, 8, 0], s = B.mergeLate(M(full)); assert.ok(s.t[15] > 0); assert.equal(s.stuck, !B.canSlide(s.t));
+});
+
+group("Block Drop: a level every 2 rows cleared on a grid, and each level falls faster", () => {
+    const at = (here) => ({ ...B.newBoard("drop", 1), here });
+    assert.deepEqual([0, 1, 2, 3, 4, 17, 18, 60].map((h) => B.dropLevel(at(h))), [1, 1, 2, 2, 3, 9, 10, 10]);
+    for (let i = 1; i < B.DROP.falls.length; i++) assert.ok(B.DROP.falls[i] < B.DROP.falls[i - 1], "level " + (i + 1) + " is faster");
+    assert.equal(B.dropMs(at(0)), 700); assert.equal(B.dropMs(at(60)), 150, "the top speed holds");
+    // clearing the 2nd row moves up a level; a grid that fills up starts over at level 1 and keeps the rows
+    const rows = Array(16).fill("..........").map((r, y) => (y === 15 ? "IIII..IIII" : r));
+    const c = B.dropLand({ ...drop(rows, { t: "O", r: 0, x: 4, y: 0 }), here: 1, rows: 1 });
+    assert.equal(c.here, 2); assert.equal(B.dropLevel(c), 2);
+    const f = B.earn({ ...c, g: Array(16).fill("I.IIIIIIII") }, true);
+    assert.ok(f.last.top); assert.equal(B.dropLevel(f), 1); assert.equal(f.rows, 2);
+    assert.equal(B.dropLevel({ ...c, here: undefined }), 1, "an odd kept board still plays");
 });
 
 group("summary", () => {
