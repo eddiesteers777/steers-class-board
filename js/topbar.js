@@ -164,6 +164,8 @@
         if (open && stOpen) closeSettings(false);
         if (open && body.classList.contains("tb-wide")) {   // under the Pages button, wherever the page's header puts it
             var r = lines.getBoundingClientRect(), top = Math.round(r.bottom + 14);
+            // Dec 21: the Class Tracker and Card check keep their period tabs in the header, so the card starts below the whole header there
+            if (host !== old) top = Math.round(Math.max(top, old.getBoundingClientRect().bottom + 10));
             side.style.top = top + "px"; side.style.left = Math.round(Math.max(12, r.left)) + "px"; side.style.maxHeight = "calc(100dvh - " + (top + 16) + "px)";
         } else if (open) side.style.top = side.style.left = side.style.maxHeight = "";
         body.classList.toggle("tb-drawer", open); sideScrim.hidden = !open; side.inert = !open;
