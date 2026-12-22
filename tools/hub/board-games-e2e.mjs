@@ -237,10 +237,18 @@ let nm = "";
     await typeNum(page, x.x); await page.keyboard.press("Enter");
     assert.match(await page.textContent(".ar-msg.good"), /Both sides are/);
     assert.match(await page.textContent(".bd-tool"), /Undo \(0\)/, "right on the 2nd try: no Undo earned");
-    const swipeOne = async (how) => { for (const d of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) { const q0 = await qNum(page); await how(d); if (await qNum(page) !== q0) return d; } return ""; };
-    assert.ok(await swipeOne((d) => page.keyboard.press(d)), "an arrow key swipes the board");
-    assert.equal(await qNum(page), 2);
-    ok("Balance Bridge questions with Number Merge: a miss gives the bridge hint, a right answer earns a swipe, an arrow key uses it");
+    // one slide that moves a tile: the tiles change
+    const swipeOne = async (how) => { for (const d of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) { const was = String(await tiles()); await how(d); if (String(await tiles()) !== was) return d; } return ""; };
+    const state = () => page.textContent(".bd-state");
+    // Dec 21 (Eddie): a right answer earns 3 slides, and the next question waits until all 3 are used
+    assert.match(await page.textContent(".ar-msg.good"), /You earned 3 slides/); assert.equal(await state(), "3 slides left");
+    for (const left of ["2 slides left", "1 slide left"]) {
+        assert.ok(await swipeOne((d) => page.keyboard.press(d)), "an arrow key slides the board");
+        assert.equal(await state(), left); assert.match(await page.textContent(".bd-turn"), new RegExp(left)); assert.equal(await qNum(page), 1, "still their turn: no question yet");
+    }
+    assert.ok(await swipeOne((d) => page.keyboard.press(d))); assert.equal(await state(), "Answer to earn 3 slides");
+    assert.equal(await qNum(page), 2, "the 3rd slide brings the next question");
+    ok("Balance Bridge questions with Number Merge: a miss gives the bridge hint, a right answer earns 3 slides, and the next question comes after the 3rd");
 
     x = await answerNow(page, "merge", "bridge");
     await typeNum(page, x.x); await page.keyboard.press("Enter");
@@ -251,14 +259,15 @@ let nm = "";
     // swipe with the mouse (a drag on the board), trying each way until one moves a tile
     const box = await page.locator(".bd-mgrid").boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
     const drag = async (d) => { const v = { ArrowLeft: [-120, 0], ArrowRight: [120, 0], ArrowUp: [0, -120], ArrowDown: [0, 120] }[d]; await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + v[0], cy + v[1], { steps: 4 }); await page.mouse.up(); };
-    assert.ok(await swipeOne(drag), "a drag swipes the board");
-    assert.notDeepEqual(await tiles(), t0);
+    assert.ok(await swipeOne(drag), "a drag slides the board"); assert.equal(await state(), "2 slides left");
+    assert.ok(await swipeOne(drag)); const t2 = await tiles();
+    assert.ok(await swipeOne(drag)); assert.notDeepEqual(await tiles(), t0);
     assert.equal(await qNum(page), 3);
     assert.equal(await page.locator(".bd-tool:not([disabled])").count(), 1, "Undo is ready");
     await page.keyboard.press("u");
-    assert.deepEqual(await tiles(), t0, "U takes the swipe back");
+    assert.deepEqual(await tiles(), t2, "U takes the last slide back");
     assert.match(await page.textContent(".bd-tool"), /Undo \(0\)/);
-    assert.match(await page.textContent(".bd-state"), /Your swipe/, "and gives the move back");
+    assert.match(await page.textContent(".bd-state"), /1 slide left/, "and gives the slide back");
     const t1 = await tiles();
     for (const k of ["l", "r", "u", "d"]) { if (!(await page.locator(".bd-pad ." + k + ":not([disabled])").count())) break; await page.click(".bd-pad ." + k); }
     assert.notDeepEqual(await tiles(), t1, "the pad swiped the board");
@@ -415,9 +424,9 @@ let nm = "";
     const profPath = "teacher/" + UID + "/profiles/1st", before = JSON.parse(JSON.stringify(store.docs.get(profPath).kids["ava-r"]));
     await page.click(".hb-view:has-text('Arcade')"); await page.waitForSelector(".ar-cabbd");
     await page.click(".ar-cabbd .ar-play"); await pick(page, "Division", "Number Merge"); await page.click(".bd-playbtn"); await page.waitForSelector(".bd-mgrid");
-    for (let k = 0; k < 3; k++) {   // three right on the 1st try, a swipe after each
+    for (let k = 0; k < 3; k++) {   // three right on the 1st try, 3 slides after each
         await factRight(page, "merge", "div"); await waitOverlay(page);
-        for (const dir of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) { if (!(await page.locator(".bd-next").count()) && await page.locator(".bd-q .ar-keys").count()) break; await page.keyboard.press(dir); await sleep(120); }
+        for (const dir of Array(4).fill(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]).flat()) { if (!(await page.locator(".bd-next").count()) && await page.locator(".bd-q .ar-keys").count()) break; await page.keyboard.press(dir); await sleep(120); }
     }
     await page.click(".ar-gx"); await page.click(".ar-gx"); await page.waitForSelector(".ar-lobby");
     await page.click(".hb-view:has-text('My work')"); await sleep(800); await closeCards(page);
