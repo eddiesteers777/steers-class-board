@@ -6,7 +6,7 @@
    changes, the other follows. Lesson content comes from data/weeks.js.
 ========================================== */
 import { parseFigure, figureEl } from "./figures.js?v=4";
-import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS } from "../data/weeks.js?v=64";
+import { WEEKS as ALL_WEEKS, PERIODS as PACK_PERIODS, PACK } from "../data/weeks.js?v=64";
 import { watchPrivateWeeks, savedWeeks } from "./weeksLive.js?v=60";
 // The public demo page passes its own sample week and periods (opts.weeks, opts.periods).
 let WEEKS = ALL_WEEKS;
@@ -27,8 +27,8 @@ import { senseIdle } from "./roomSense.js?v=2";
 import { openSettings, closeSettings, refreshSettings, psOpen } from "./panelSettings.js?v=60";
 import { applySty, styShown, MATCH_BOARD } from "./panelStyle.js?v=3";
 import { mountGames, syncGames, gameSig, drawStage as drawGame, drawPanel as drawGamePanel, tickGames, gameFlow, gameFlowLabel } from "./games.js?v=68";
-import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=143";
-import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=58";
+import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, goReview, reviewBody, liveSound } from "./liveRoom.js?v=147";
+import { mountNotes, syncNotes, drawNotesOverlay, drawNotesPanel, tickNotes, sendPanel, canSend, mountStageLayer } from "./liveNotes.js?v=59";
 import { findItem, preloadFind } from "./findPanel.js?v=17";
 import { cleanPdf, pageUrl } from "./pdfNotes.js?v=1";
 import { notesFrames } from "./notesFrames.js?v=3";
@@ -2780,7 +2780,7 @@ export async function startApp(opts) {
     // Dec 1: no forced rebuild here. The game screen's own signature (liveSig) says when it changed, so a busy game
     // doesn't rebuild the whole board on every answer (the scene stuttered and the music skipped).
     mountLive({ S, header, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, weeks: () => WEEKS, periods: () => PERIODS, today: localIso });
-    mountNotes({ S, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, frames: () => notesFrames(D()), day: D, lesson: L, push, findItem, findBank: preloadFind, walkEdits: (id) => WALKED[id] || null, deckLink });
+    mountNotes({ calera: PACK === "calera", S, store: () => store, rosters: () => ROSTERS, redraw: () => render(), mode: () => mode, signedIn: () => signedIn, frames: () => notesFrames(D()), day: D, lesson: L, push, findItem, findBank: preloadFind, walkEdits: (id) => WALKED[id] || null, deckLink });
     document.body.classList.toggle("board", mode === "board");
     { const bg = el("div", "stagebg"); bg.id = "stageBg"; bg.setAttribute("aria-hidden", "true"); $("stage").prepend(bg); }   // the board's background pattern (Board look)
     { const sl = el("div", "stickerlayer"); sl.id = "stickerLayer"; const tl = $("toolLayer"); if (tl) tl.before(sl); else $("stage").appendChild(sl); }   // stickers: over the lesson, under the panels

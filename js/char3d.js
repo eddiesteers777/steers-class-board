@@ -4,15 +4,15 @@
 
    Pages use this small file; js/buddy3d.js and three.js (about 180 KB together, compressed) load after the page is up, and only for a signed-in
    student's own character. The drawing (js/buddy.js) shows first and stays if there's no 3D graphics, if Data Saver is on
-   or if this device proved too slow (remembered for two weeks, then tried again).
+   or if this device proved too slow (remembered for three days, then tried again).
    character(): a character in a box. room(): the dressing room, a big one to turn round while they dress up or shop.
    picture(): a small still picture for a tile. localStorage "anchor-3d": "off" never, "on" skips the first check, "force" also never gives up for being slow (previews).
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
 
-const KEY = "anchor-3d", REST_MS = 14 * 864e5;
+const KEY = "anchor-3d", REST_MS = 3 * 864e5;
 let api = null, st = "idle";           // idle, loading, on, off
-const chars = new Set(), when = [];
+const chars = new Set(), when = [], ends = [];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const mem = { get() { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } }, set(v) { try { localStorage.setItem(KEY, v); } catch { /* private window: decided again next time */ } } };
 
@@ -34,13 +34,15 @@ function boot() {
     if (st !== "idle") return; st = "loading";
     const go = async () => {
         if (!can()) { st = "off"; when.length = 0; return; }
-        try { const m = await import("./buddy3d.js?v=2"); m.start(gone); api = m; st = "on"; when.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); }
+        try { const m = await import("./buddy3d.js?v=3"); m.start(gone); api = m; st = "on"; when.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } }); }
         catch (e) { console.warn("3D character not loaded:", e); st = "off"; when.length = 0; }   // offline, or an old browser: the drawing stays
     };
     if (typeof requestIdleCallback === "function") requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 600);
 }
+/** Run fn if the 3D ever stops while the page is open (Dec 22: a panel that was showing 3D pictures draws itself again). */
+export function onGone(fn) { ends.push(fn); }
 /** The 3D stopped (too slow, or the graphics were taken away): every character goes back to the drawing. */
-function gone(why) { st = "off"; api = null; if (why === "slow") mem.set("slow:" + Date.now()); seen.clear(); chars.forEach((c) => c.back()); if (R) R.lost(); }
+function gone(why) { st = "off"; api = null; if (why === "slow") mem.set("slow:" + Date.now()); seen.clear(); chars.forEach((c) => c.back()); if (R) R.lost(); setTimeout(() => ends.forEach((f) => { try { f(); } catch (e) { console.error(e); } }), 0); }
 
 const accent = () => { const c = getComputedStyle(document.body).getPropertyValue("--amber").trim(); return /^#[0-9a-f]{6}$/i.test(c) ? c : "#F2B33D"; };
 

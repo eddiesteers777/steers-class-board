@@ -11,7 +11,7 @@
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
 import * as G from "./shape3d.js?v=2";
-import { makeKid, makeCache, bones, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=2";
+import { makeKid, makeCache, bones, KINDS, eyeArt, mouthArt } from "./kid3d.js?v=3";
 const { D2R, TAU, smooth, clamp, add, sub, mul, dot, at, WORLD, turned, frameOf, blendF, rgb } = G;
 
 const JOINTS = 20;

@@ -176,15 +176,15 @@ export default [
  },
  {
   "c": "Review",
-  "q": "A jacket costs §60 before tax. If sales tax is 8%, how much is the sales tax?",
-  "a": "§4.80",
+  "q": "A jacket costs $60 before tax. If sales tax is 8%, how much is the sales tax?",
+  "a": "$4.80",
   "al": [],
   "h": "",
   "ch": [
-   "§0.48",
-   "§4.80",
-   "§6.48",
-   "§64.80"
+   "$0.48",
+   "$4.80",
+   "$6.48",
+   "$64.80"
   ],
   "st": []
  },

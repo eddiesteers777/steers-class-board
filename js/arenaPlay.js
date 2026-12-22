@@ -17,6 +17,8 @@ export function mountArenaPlay(api) { U = api; }
 
 let WK = null, WKmod = null, WKload = null;   // Dec 21: Wickwood (js/wickPlay.js), loaded only for that game
 function stopWick() { if (WK) { WK.stop(); WK = null; } document.body.classList.remove("wkon"); }
+/** Dec 22: js/play.js took the game off the page (the name was freed, or the room closed): stop it, and give the page its scrolling back. */
+export function leaveArena() { stopWick(); S.screen = ""; }
 /** Wickwood fills the screen and runs itself; this only starts it, hands it news and stops it. */
 function wickLayout(wrap, m) {
     wrap.classList.add("arplaying"); document.body.classList.add("wkon");
@@ -155,7 +157,7 @@ function lobbyCard(wrap, m) {
     const how = el("div", "arhow"); how.append(el("b", null, "How to play"), el("p", null, HOW[m.game]), el("p", null, (m.game === "wick" && m.fmt === "ffa" ? FMT.wick : FMT[m.fmt]) + (m.fmt !== "ffa" && m.game === "drop" ? DUEL_DROP : "")));
     if (m.game === "merge" && m.fmt === "teams") how.append(el("p", null, "Your team shares one board: every right answer on your team earns swipes for it."));
     if (m.game === "grid" && m.fmt === "teams") how.append(el("p", null, "Your team shares one grid: every right answer on your team earns digs for it."));
-    how.append(el("p", "pnote", m.game === "wick" ? "A miss never costs points. You'll see that question again later." : "Two misses in a row means a short wait. A miss never costs points."));
+    how.append(el("p", "pnote", m.game === "wick" ? "A miss never costs points. Read the answer: you'll see that question again. Two misses in a row means a longer look." : "Two misses in a row means a short wait. A miss never costs points."));
     card.append(how, el("p", "pnote", "The game starts when your teacher says go."));
 }
 

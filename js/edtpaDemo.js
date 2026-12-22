@@ -32,10 +32,16 @@ export async function seed(store) {
     docs.set("asg/222222/p/g0", { per: "2nd", ni: 0, nm: NAMES[0], at: at + day, lg: [{ k: 2, i: 0, y: "10", o: 1, t: 60, at: at + day }], ans: { w2: { c: "sign", t: "square the negative before I add" } } });
     docs.set("asg/222222/f/g0", { sb: { 1: { t: "Show the step where you put 4 in for x.", at: at + day, off: 0 } } }); docs.set("asg/222222/w/g0", { w: { "2_0": ink } });
     const fix = { id: "f1", title: "Functions Test corrections", type: "fix", cls: "8th", periods: ["2nd"], code: "222222", status: "open", opened: at, at, due: 0, opts: { fixNeed: 1, back: 0.5 }, skills, fix: { who } };
+    // some typed reflections, a later quiz on two of the same standards, and two after-class logs
+    [[2, "2nd", 1, "check that each input has one output"], [5, "2nd", 0, "look for an input that repeats before I say it is a function"]].forEach(([ni, per, k, t]) => docs.set("asg/222222/p/g" + ni, { per, ni, nm: NAMES[ni], at: at + day, lg: [], ans: { ["w" + k]: { c: "sign", t } } }));
+    const again = { id: "t2", title: "Functions Quiz 2", type: "quiz", cls: "8th", periods: ["2nd"], code: "333333", status: "closed", opened: at + 12 * day, at: at + 12 * day, due: 0, opts: { shuffle: false }, skills: skills.slice(0, 3) };
+    NAMES.slice(0, 7).forEach((nm, ni) => { const ans = {}; Q.slice(0, 3).forEach(([, , ch, a], k) => { const ok = PICKS[ni][k] === "1" || ni % 3 !== 1; ans[k] = { i: 0, y: ok && !(ni === 3 && k === 1) ? ch[a] : ch[(a + 1) % 3], at }; }); docs.set("asg/333333/p/g" + ni, { per: "2nd", ni, nm, ans, done: true, sub: at + 12 * day, at }); });
+    await store.save("asg/a_t2", again);
+    await store.save("evidence/2026-11-20", { day: "2026-11-20", v: 1, ev: { log_2nd: { k: "log", at, p: "2nd", src: "me", topic: "Functions", std: "8.14", f: { reteach: "Squaring a negative number. Avery and two others came to the board.", when: "Next day", who: "Small group" } } } });
     test.res = { rows };
     await store.save("rosters/all", { periods: { "1st": [], "2nd": NAMES } });
     await store.save("asg/a_t1", test); await store.save("asg/a_f1", fix);
-    await store.save("asg/index", { list: [test, fix].map((d) => ({ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: d.status, opened: at, at })) });
+    await store.save("asg/index", { list: [test, fix, again].map((d) => ({ id: d.id, title: d.title, type: d.type, cls: d.cls, periods: d.periods, code: d.code, status: d.status, opened: d.opened, at: d.at })) });
     await store.save("plans/week5", { classes: { "8th": { standards: ["8.25"], day: [{ stds: ["8.25"] }] } } });
     return { get: async (p) => docs.get(p) || null, watchAll: (p, next) => { setTimeout(() => next([...docs].filter(([k]) => k.startsWith(p + "/")).map(([k, data]) => ({ id: k.slice(p.length + 1), data }))), 0); return () => {}; } };
 }

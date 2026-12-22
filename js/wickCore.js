@@ -1,7 +1,6 @@
 /* ==========================================
    Anchor Board — Wickwood, the rules only (no page, no database). Dec 21 2026.
-   Eddie: "how possible would it be to create 2D games like gimkit", "Build a preview", and "design this without it using a
-   lot of saves though". Theme, names, map and rules are Anchor Board's own.
+   A walk-around class game that saves very little. Theme, names, map and rules are Anchor Board's own.
 
    The lights of Wickwood have gone out. Students answer questions at spark stones to earn sparks, walk into the dark to
    gather glow (one spark each), carry it to the Beacon, and spend what they delivered on upgrades at the Workshop. The
@@ -33,21 +32,30 @@ export const UPS = {
     b: { n: "Boots", at: [195, 235, 275, 320], cost: [8, 30, 90], say: (v, i) => ["Walking pace", "20% faster", "40% faster", "65% faster"][i] },
 };
 export const UP_KEYS = ["l", "p", "j", "b"];
-export const STREAK = 3, STREAK_SP = 1;          // from the 3rd right answer in a row, one more spark
+export const STREAKS = [[10, 3], [6, 2], [3, 1]];   // right answers in a row: 3 or more add a spark each, 6 or more add two, 10 or more add three
+export const bonusOf = (st) => (STREAKS.find((x) => st >= x[0]) || [0, 0])[1];
+export const AGAIN_SP = 1, AGAIN_N = 3;         // a question they missed (its answer was shown) pays this the next AGAIN_N times they get it, and doesn't build a streak
 export const GOLD = 0.07, GOLD_X = 4;            // one find in 14 or so is golden: worth 4
 export const LAMPS = 20;
 export const BACK = 3;                           // a missed question comes back after 3 others
+export const LOOK_S = 8, COOL_S = 15;            // the wait to read the answer after a miss, and after two misses in a row (js/arenaCore.js COOL_S, the same as the other games)
 export const TEXT_MAX = 80;
 export const EVENTS_MAX = 400, LIST_MAX = 6000;  // most a single save can hold (database.rules.json has the same length)
 
 const shuffled = (n, o) => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd(o) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /** A student at the start. nq: how many questions the set has. */
 export function fresh(nq, seed) {
-    const s = { nq, r32: seed >>> 0, up: { l: 1, p: 1, j: 1, b: 1 }, sp: 0, held: 0, load: 0, bag: [0, 0, 0, 0], gd: 0, co: 0, sc: 0, st: 0, best: 0, r: 0, n: 0, tot: [0, 0, 0, 0], z: 0, dr: 0, en: 0, dk: [] };
+    const s = { nq, r32: seed >>> 0, up: { l: 1, p: 1, j: 1, b: 1 }, sp: 0, held: 0, load: 0, bag: [0, 0, 0, 0], gd: 0, co: 0, sc: 0, st: 0, ms: [], best: 0, r: 0, n: 0, tot: [0, 0, 0, 0], z: 0, dr: 0, en: 0, dk: [] };
     deal(s); return s;
 }
 const rngOf = (s) => ({ get r() { return s.r32; }, set r(v) { s.r32 = v; } });
-function deal(s) { s.dk = shuffled(s.nq, rngOf(s)); }
+/** Every question once more, in a new order. last: the one just answered, never first again (unless it's the only one). */
+function deal(s, last) { s.dk = shuffled(s.nq, rngOf(s)); if (s.dk.length > 1 && s.dk[0] === last) s.dk.push(s.dk.shift()); }
+/** A missed question goes back in line, always with BACK others in front of it (near the end of the line, others are added). */
+function putBack(s, x) {
+    if (s.dk.length < BACK) { const have = new Set(s.dk); have.add(x); shuffled(s.nq, rngOf(s)).forEach((q) => { if (s.dk.length < BACK && !have.has(q)) s.dk.push(q); }); }
+    s.dk.splice(Math.min(BACK, s.dk.length), 0, x);
+}
 export const level = (s, k) => Math.max(1, Math.min(4, +(s.up && s.up[k]) || 1));
 export const has = (s, k) => UPS[k].at[level(s, k) - 1];
 export const priceOf = (s, k) => (level(s, k) < 4 ? UPS[k].cost[level(s, k) - 1] : 0);
@@ -68,16 +76,16 @@ export function apply(s, ev, qs) {
     if (!Array.isArray(ev)) return null;
     const [k, x, y] = ev;
     if (k === "a") {
-        const q = qs[x]; if (!q || x !== s.dk[0]) return null;
+        const q = Number.isInteger(x) ? qs[x] : null; if (!q || x !== s.dk[0] || (y != null && typeof y === "object")) return null;
         const typed = CK.readText(String(y == null ? "" : y).slice(0, TEXT_MAX), q.ch), ok = V.checkAnswer(q, typed);
-        s.en++; s.n++; s.dk.shift(); let add = 0;
-        if (ok) { s.r++; s.st++; s.best = Math.max(s.best, s.st); add = has(s, "j") + (s.st >= STREAK ? STREAK_SP : 0); s.sp += add; }
-        else { s.st = 0; s.dk.splice(Math.min(BACK, s.dk.length), 0, x); }
-        if (!s.dk.length) deal(s);
-        return { k, ok, q: x, add, typed };
+        s.en++; s.n++; s.dk.shift(); let add = 0; const again = (s.ms || (s.ms = [])).indexOf(x), shown = s.ms.filter((q) => q === x).length === AGAIN_N;   // shown: they missed it the last time
+        if (ok) { s.r++; if (again < 0) s.st++; s.best = Math.max(s.best, s.st); add = again >= 0 ? AGAIN_SP : has(s, "j") + bonusOf(s.st); s.sp += add; if (again >= 0) s.ms.splice(again, 1); }
+        else { s.st = 0; for (let i = s.ms.filter((q) => q === x).length; i < AGAIN_N; i++) s.ms.push(x); putBack(s, x); }
+        if (!s.dk.length) deal(s, x);
+        return { k, ok, q: x, add, typed, again: again >= 0, shown };
     }
     if (k === "g") {
-        const n = Math.floor(+y), a = AREAS[x]; if (!a || !(n > 0) || n > 40 || x + 1 > level(s, "l") || s.sp < n || room(s) < n) return null;
+        const n = Number.isInteger(y) ? y : 0, a = Number.isInteger(x) ? AREAS[x] : null; if (!a || !(n > 0) || n > 40 || x + 1 > level(s, "l") || s.sp < n || room(s) < n) return null;
         let gain = 0, gold = 0; const o = rngOf(s);
         for (let i = 0; i < n; i++) { const g = rnd(o) < GOLD; if (g) gold++; gain += a.v * (g ? GOLD_X : 1); }
         s.en++; s.sp -= n; s.held += n; s.load += gain; s.bag[x] += n; s.gd += gold; s.z = x; return { k, n, gain, gold };
@@ -87,15 +95,21 @@ export function apply(s, ev, qs) {
         const n = s.held, gain = s.load; s.en++; s.dr++; s.sc += gain; s.co += gain; s.bag.forEach((v, i) => { s.tot[i] += v; }); s.bag = [0, 0, 0, 0]; s.gd = 0; s.held = 0; s.load = 0; return { k, n, gain };
     }
     if (k === "b") {
-        if (!UPS[x] || !canBuy(s, x)) return null;
+        if (!UP_KEYS.includes(x) || !canBuy(s, x)) return null;
         s.en++; s.co -= priceOf(s, x); s.up[x] = level(s, x) + 1; return { k, up: x, lv: s.up[x] };
     }
     return null;
 }
 
 /* ---------- the list a save carries ---------- */
-/** The saved text: [n, events]; n counts every event since the start, so a list sent twice is only counted once. */
-export const pack = (n, list) => { const l = list.slice(-EVENTS_MAX); return { n, d: JSON.stringify(l) }; };
+/** The saved text: { n, d: events }. from: how many events the Remote already has; n counts every event up to the last one in
+    here, so a list sent twice is only counted once. A list too long for one save (the Remote was away a long time) sends its
+    oldest part first; the rest follows once that part is in. */
+export function pack(from, list) {
+    let l = list.slice(0, EVENTS_MAX), d = JSON.stringify(l);
+    while (d.length > LIST_MAX && l.length > 1) { l = l.slice(0, Math.max(1, Math.floor(l.length * Math.min(0.95, LIST_MAX / d.length)))); d = JSON.stringify(l); }
+    return { n: from + l.length, d };
+}
 export function unpack(t) {
     if (!t || !(+t.n > 0) || typeof t.d !== "string" || t.d.length > LIST_MAX) return null;
     try { const l = JSON.parse(t.d); return Array.isArray(l) && l.length && l.length <= Math.min(EVENTS_MAX, +t.n) ? { from: +t.n - l.length, list: l } : null; } catch (e) { return null; }
@@ -107,9 +121,15 @@ export function catchUp(s, t, qs, each) {
     return true;
 }
 
+/** The most answers a student can have given after this many seconds of play. Far more than anyone reads and types (about one
+    every 2 seconds from the first to the last), so only a made-up list goes over it. */
+export const answersBy = (secs) => 15 + Math.floor(Math.max(0, secs) / 2);
+/** How many answers a save would bring a student to. */
+export const answersIn = (s, t) => { const u = unpack(t); return u ? s.n + u.list.slice(Math.max(0, s.en - u.from)).filter((e) => Array.isArray(e) && e[0] === "a").length : 0; };
+
 /* ---------- questions for a student's page ----------
    To check an answer without a save, the page needs the key. It travels scrambled, so it can't be read by looking at the
-   page or its traffic; someone who takes this file apart could still work it out (the Remote re-checks points, not honesty). */
+   page or its traffic; a student who takes this file apart could still work it out (the Remote re-checks points, not honesty). */
 const mix = (t, k) => { let r = (k >>> 0) || 1; const b = new TextEncoder().encode(t), out = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; out[i] = b[i] ^ ((r >>> 16) & 255); } return out; };
 const b64 = (u) => { let s = ""; u.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); };
 const un64 = (s) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
@@ -120,7 +140,9 @@ export function show(p, i) {
 }
 
 /* ---------- the class ---------- */
-/** How much glow lights the whole valley: about what a class brings in four fifths of the game (tools/arena/wick-sim.mjs). */
+/** How much glow lights the whole valley: about what a mixed class brings in four fifths of the game (tools/arena/wick-sim.mjs). */
 export function goalFor(players, mins) { const m = Math.max(3, Math.min(30, +mins || 10)); return Math.max(20, Math.round((Math.max(1, players) * PER_KID(m)) / 10) * 10); }
-export const PER_KID = (m) => 1.65 * Math.pow(m, 2.03);
+export const PER_KID = (m) => 1.3 * Math.pow(m, 2.03);
+/** A student who comes in late adds only what they can bring in the minutes left. */
+export const lateShare = (left) => Math.round(PER_KID(Math.max(0, Math.min(30, left))));
 export const litOf = (total, goal) => Math.max(0, Math.min(LAMPS, Math.floor((LAMPS * total) / Math.max(1, goal) + 1e-9)));

@@ -6,7 +6,7 @@
    The pictures are made a few at a time, between frames, so the game never waits for them.
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import { can as can3d } from "./char3d.js?v=2";
+import { can as can3d } from "./char3d.js?v=3";
 
 const EL = (42 * Math.PI) / 180, WIDE = 92, TALL = 112, FOOT = 92;   // a picture's size and where the feet are, in map steps
 const WAYS = [0, 45, 90, 135, 180];                                  // toward us, then turning to the right, to away
@@ -15,7 +15,7 @@ let T = null, K = null, loading = null;
 /** The 3D pieces, loaded once. Null when this device can't. */
 function engine() {
     if (loading) return loading;
-    loading = !can3d() ? Promise.resolve(null) : Promise.all([import("./vendor/three.min.js?v=3"), import("./stage3d.js?v=2"), import("./crowd3d.js?v=1")]).then(([t, s, c]) => {
+    loading = !can3d() ? Promise.resolve(null) : Promise.all([import("./vendor/three.min.js?v=3"), import("./stage3d.js?v=2"), import("./crowd3d.js?v=2")]).then(([t, s, c]) => {
         T = t; const cv = document.createElement("canvas"), S = s.makeStage(T, cv, { shadows: false }), cam = new T.PerspectiveCamera(20, 1, 1, 3000);
         cam.updateProjectionMatrix = () => { cam.projectionMatrix.makeOrthographic(-WIDE / 2, WIDE / 2, FOOT, FOOT - TALL, 1, 3000, 2000, false); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); };
         cam.position.set(0, Math.sin(EL) * 900, Math.cos(EL) * 900); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
@@ -48,8 +48,12 @@ export function makeKids() {
             if (++e.n >= WAYS.length * (STEPS + 1)) { e.done = true; e.body.dispose(); e.body = null; todo.shift(); }
         } while (todo.length && performance.now() < end);
     }
+    let swept = 0;
+    /** Pictures nobody has used for a while (a student changed their look, or left) give their memory back. */
+    function sweep(now) { if (now - swept < 10000) return; swept = now; all.forEach((e, k) => { if (e.used && now - e.used > 30000 && (e.done || e.flat)) { if (e.sheet) { e.sheet.width = e.sheet.height = 0; } all.delete(k); } }); }
     /** Draw one: feet at (x, y) on g, k: canvas pixels per map step. yaw: which way they face (radians, 0 toward us, right is positive). p: steps walked, go: walking. */
     function draw(g, e, x, y, k, yaw, p, go) {
+        const now = performance.now(); e.used = now; sweep(now); if (!e.has && !e.img && ok) drawn(e);   // the flat character stands in until the 3D one is ready, so nobody is only a name
         if (e.has && e.has[0]) {
             let a = (((yaw * 180) / Math.PI) % 360 + 540) % 360 - 180, flip = a < 0, w = Math.round(Math.abs(a) / 45); if (!e.has[w]) w = e.has[2] ? 2 : 0;
             const st = go ? 1 + (Math.floor((((p % 1) + 1) % 1) * STEPS) % STEPS) : 0, s = st < e.has[w] ? st : 0, W = WIDE * k, H = TALL * k;

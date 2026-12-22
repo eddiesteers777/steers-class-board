@@ -38,6 +38,7 @@ export const COLLECTIONS = [
     ["walk", "Walkthrough edits"],
     ["screens", "Live status of your screens"],
     ["clock", "Clock checks (timers)"],
+    ["evidence", "STEM Evidence (captures, class log and checklist)"],   // 2026-12-21
     ["keys", "Saved keys (YouTube search)"]   // 2026-11-24, js/ytMusic.js
 ];
 
@@ -89,6 +90,15 @@ export async function deleteEverything(onProgress = () => {}) {
             onProgress("Closed student game room " + code);
         } catch { /* a room another teacher reused, or already gone */ }
     }
+    // Observer links (STEM Evidence, js/observeCore.js) live outside the teacher's folder; evidence/observe lists them.
+    try {
+        const l = await getDoc(doc(db, `teacher/${uid}/evidence/observe`));
+        for (const [t, x] of Object.entries((l.exists() && l.data().items) || {})) {
+            if (!x || x.x || !/^[A-Za-z0-9]{24}$/.test(t)) continue;
+            const r = await getDoc(doc(db, `observe/${t}`)); if (!r.exists() || r.data().owner !== uid) continue;
+            const kids = await docsIn(`observe/${t}/o`); await deleteAll(kids); await deleteAll([`observe/${t}`]); n += kids.length + 1; onProgress("Turned off an observer link");
+        }
+    } catch { /* already gone */ }
     for (const [id, label] of COLLECTIONS) {
         const paths = await docsIn(`teacher/${uid}/${id}`);
         if (paths.length) { onProgress("Deleting " + label.toLowerCase() + " (" + paths.length + ")"); await deleteAll(paths); n += paths.length; }

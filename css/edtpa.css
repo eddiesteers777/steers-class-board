@@ -4,8 +4,8 @@
 .tpTop h1{margin:0}
 .tpTop .sub{margin:4px 0 0;max-width:56ch}
 .tp select{min-height:46px;font-size:16px;max-width:100%;text-overflow:ellipsis}
-.tpTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 16px}
-.tpTabs button{text-align:left;min-height:64px;padding:12px 16px;border-radius:16px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;cursor:pointer}
+.tpTabs{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0 0 16px}
+.tpTabs button{text-align:left;min-width:0;min-height:64px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;cursor:pointer}
 .tpTabs b{display:block;font-size:1.05rem}
 .tpTabs small{display:block;font-size:.84rem;color:var(--c-mute);line-height:1.35}
 .tpTabs button[aria-pressed="true"]{border-color:var(--s-acc,#1B4FBF);box-shadow:inset 0 0 0 1.5px var(--s-acc,#1B4FBF)}
@@ -27,6 +27,25 @@
 .tpLes .stds{font-size:.9rem;color:var(--c-mute)}
 .tpChk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;line-height:1.35}
 .tpChk input{width:20px;height:20px;flex:none}
+.tpWords{display:flex;flex-wrap:wrap;gap:8px}
+.tpWord{min-height:44px;padding:8px 16px;border-radius:22px;border:1.5px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);font:inherit;cursor:pointer}
+.tpWord[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.tpQh+.tpNote{margin-top:8px}
+.tpWord:disabled{cursor:default}
+.tpAdd{display:flex;gap:10px;align-items:flex-end;margin:18px 0 0;max-width:460px}
+.tpAdd .field{flex:1;min-width:0}
+.tp input[type=text],.tp input[type=number]{padding:0 14px;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface);color:var(--c-ink);font-family:inherit;min-height:46px;width:100%;font-size:16px;box-sizing:border-box}
+.tpAdd .btn{min-height:46px}
+.tpClip{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:8px 0}
+.tpClip .field,.tpClip select{min-width:0;width:100%}
+.tpNoteRow{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:end;margin:10px 0}
+.tpNoteRow .field{min-width:0}
+.tpNoteRow .btn{min-height:46px}
+.tpWarn[hidden],.tpNote[hidden]{display:none}
+.tpFix{display:block;margin:0 0 10px}
+.tpFix textarea{width:100%;box-sizing:border-box;min-height:46px;padding:10px 14px;font:inherit;font-size:16px;line-height:1.45;border:1.5px solid var(--c-line);border-radius:12px;background:var(--c-surface);color:var(--c-ink);resize:vertical}
+.tp textarea:focus-visible{outline:3px solid var(--s-acc,#1B4FBF);outline-offset:2px}
+.tpLes .tpRow{margin:8px 0 4px}
 .tpRow{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin:16px 0 0}
 .tpRow .btn{min-height:46px}
 .tpRow .tpNote{margin:0}
@@ -56,7 +75,9 @@
 #packPrint .tpPfb{border-left:3pt solid #1F3864;padding-left:6pt;margin:3pt 0}
 @media (max-width:700px){
   .tpCard{padding:16px}
-  .tpTabs{gap:6px}
+  .tpTabs{gap:6px;grid-template-columns:repeat(3,1fr)}
+  
+  
   .tpTabs button{padding:10px}
   .tpTabs small{display:none}
   .tpTabs button{min-height:48px;text-align:center}
@@ -65,5 +86,9 @@
   .tpNum{padding:10px 12px}
   .tpNum strong{font-size:1.45rem}
   .tpDay{min-height:52px}
+  .tpClip{grid-template-columns:1fr 1fr}
+  .tpClip .field:first-child{grid-column:1/-1}
+  .tpNoteRow{grid-template-columns:90px 1fr}
+  .tpNoteRow .btn{grid-column:1/-1;justify-self:start}
 }
 @media print{@page{size:letter;margin:.7in}}

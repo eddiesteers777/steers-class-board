@@ -10,6 +10,7 @@
 import * as M from "./wickMap.js?v=1";
 import { ART } from "./wickArt.js?v=1";
 
+const TALL = new Set(["oak", "teal", "plum", "pine", "frost", "bigcap", "spire", "crag", "ruin"]);
 export const FINDS = ["cap", "gem", "lily", "star"];
 const GLOW = ["#6CFFC2", "#8FD2FF", "#FFB3DC", "#FFD45E"], D = 4;   // D: the dark is drawn this many times smaller
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t;
@@ -24,7 +25,7 @@ const calmNow = () => typeof matchMedia === "function" && matchMedia("(prefers-r
 export function makeWorld({ art: A, kids, canvas, font = "\"Instrument Sans\",system-ui,sans-serif" }) {
     const g = canvas.getContext("2d", { alpha: false }), dark = document.createElement("canvas"), dg = dark.getContext("2d", { alpha: false }), calm = calmNow();
     const L = { warm: soft("#FFD9A0", 128, 0.18), cool: soft("#8FB8FF"), own: soft("#FFF0D0", 128, 0.3), find: GLOW.map((c) => soft(c)), shine: soft("#FFE2A0", 64), blue: soft("#8FD8FF", 64), gold: soft("#FFC93C", 64), night: soft("#0A1330", 128, 0.35), puff: soft("#1A2550", 128, 0.1) };
-    const tags = new Map(), slid = new Map(); let W = 0, H = 0, dpr = 1, tier = 0, slow = 0, last = 0;
+    const tags = new Map(); let names = []; let W = 0, H = 0, dpr = 1, tier = 0, slow = 0, last = 0, good = 0, ups = 0; const thin = new Map(), shown = new Map();
     const lampLit = new Float32Array(M.LAMPS.length);
     /** A name on a pill, drawn once and kept. */
     function tag(text, mine, px) {
@@ -39,7 +40,7 @@ export function makeWorld({ art: A, kids, canvas, font = "\"Instrument Sans\",sy
      * One picture. v: {
      *   cam: { x, y, z }        the middle of the screen in map steps, and how many screen pixels one step is
      *   t, dt                   seconds
-     *   people: [{ lk, px, x, y, yaw, p, go, name, mine, big, light, carry, hop }]
+     *   people: [{ lk, px, x, y, yaw, p, go, name, mine, big, light, carry, hop, pri }]   pri: whose name goes first where it's crowded
      *   finds: [{ a (area), x, y, gold, at (when it appeared), got (0-1 while being picked up) }]
      *   lit                     how many lamps the class has lit
      *   dawn                    0 to 1: how much of the night has gone
@@ -52,7 +53,7 @@ export function makeWorld({ art: A, kids, canvas, font = "\"Instrument Sans\",sy
      */
     function draw(v) {
         size(); const now = performance.now(), gap = now - last; last = now;
-        if (gap < 400) { slow += gap > 45 ? 1 : gap < 28 ? -1.5 : -0.2; slow = clamp(slow, 0, 80); if (slow > 60 && tier < 2) { tier++; slow = 0; } }
+        if (gap < 400) { slow += gap > 45 ? 1 : gap < 28 ? -1.5 : -0.2; slow = clamp(slow, 0, 80); if (slow > 60 && tier < 2) { tier++; slow = 0; good = 0; } good = gap < 28 ? good + 1 : 0; if (tier && good > 1200 && ups < 2) { tier--; ups++; good = 0; } }   // sharper again after 20 good seconds, twice at most
         const K = v.cam.z * dpr, ox = W / 2 - v.cam.x * K, oy = H / 2 - v.cam.y * K, X = (x) => x * K + ox, Y = (y) => y * K + oy, t = calm ? 0 : v.t, see = (x, y, m) => { const a = X(x), b = Y(y), q = m * K; return a > -q && b > -q * 0.4 && a < W + q && b < H + q; };
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.imageSmoothingEnabled = true; g.fillStyle = "#2F6B4A"; g.fillRect(0, 0, W, H);
         { const x0 = Math.max(0, -ox / K), y0 = Math.max(0, -oy / K), x1 = Math.min(M.W, (W - ox) / K), y1 = Math.min(M.H, (H - oy) / K), sx = A.ground.width / M.W, sy = A.ground.height / M.H; if (x1 > x0 && y1 > y0) g.drawImage(A.ground, x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy, X(x0), Y(y0), (x1 - x0) * K, (y1 - y0) * K); }
@@ -60,7 +61,9 @@ export function makeWorld({ art: A, kids, canvas, font = "\"Instrument Sans\",sy
         // back to front
         const ppl = v.people.filter((p) => see(p.x, p.y, 120)).sort((a, b) => a.y - b.y); let n = 0;
         const person = (p) => { const x = X(p.x), y = Y(p.y), q = K * (p.big || 1); g.globalAlpha = 0.3; g.fillStyle = "#050B1E"; g.beginPath(); g.ellipse(x, y, 19 * q, 11 * q, 0, 0, 7); g.fill(); g.globalAlpha = 1; if (p.mine) { g.strokeStyle = "#F2B33D"; g.lineWidth = 2.5 * q; g.beginPath(); g.ellipse(x, y, 25 * q, 15.5 * q, 0, 0, 7); g.stroke(); } kids.draw(g, kids.get(p.lk, p.px), x, y - (p.hop || 0) * q, q, p.yaw, p.p, p.go); };
-        for (const o of M.PROPS) { while (n < ppl.length && ppl[n].y <= o.y) person(ppl[n++]); if (!see(o.x, o.y, 230)) continue; if (o.k === "lamp") { const i = lampAt.get(o.x + "," + o.y); thing(lampLit[i] > 0.5 ? "lampon" : "lamp", X(o.x), Y(o.y), o.s, false, K); } else thing(o.k, X(o.x), Y(o.y), o.s, o.f, K); }
+        // a tree in front of someone turns see-through, so nobody disappears behind it (most of all, me)
+        const cover = (o) => { if (!TALL.has(o.k)) return 1; const a = ART[o.k], wd = (a[2] / a[6]) * o.s * 0.42, hi = (a[5] / a[6]) * o.s; let w = 1; for (const p of ppl) { const q = p.big || 1, dy = o.y - p.y; if (dy > 0 && dy < hi - 8 && Math.abs(p.x - (o.x + (o.f ? -1 : 1) * (a[2] / 2 - a[4]) / a[6] * o.s)) < wd + 10 * q) { w = Math.min(w, p.mine ? 0.32 : 0.5); if (p.mine) break; } } const was = thin.get(o) ?? 1, now = Math.abs(w - was) < 0.02 ? w : was + (w - was) * 0.16; thin.set(o, now); return now; };
+        for (const o of M.PROPS) { while (n < ppl.length && ppl[n].y <= o.y) person(ppl[n++]); if (!see(o.x, o.y, 230)) continue; if (o.k === "lamp") { const i = lampAt.get(o.x + "," + o.y); thing(lampLit[i] > 0.5 ? "lampon" : "lamp", X(o.x), Y(o.y), o.s, false, K); } else { const c = cover(o); if (c < 0.99) g.globalAlpha = c; thing(o.k, X(o.x), Y(o.y), o.s, o.f, K); if (c < 0.99) g.globalAlpha = 1; } }
         while (n < ppl.length) person(ppl[n++]);
         // the dark: every light, small, then laid over everything
         const w = Math.max(2, Math.ceil(W / D)), h = Math.max(2, Math.ceil(H / D)); if (dark.width !== w || dark.height !== h) { dark.width = w; dark.height = h; }
@@ -88,14 +91,21 @@ export function makeWorld({ art: A, kids, canvas, font = "\"Instrument Sans\",sy
             g.globalAlpha = 1; { const c = tag("Needs Lantern " + (i + 1), false, Math.round(clamp(15 * v.cam.z, 13, 26) * dpr)); g.drawImage(c, Math.round(X(z.x) - c.width / 2), Math.round(Y(z.y) - c.height / 2)); }
         });
         if (v.mark) { const a = clamp(v.mark.a, 0, 1); g.globalAlpha = a; g.strokeStyle = "#F2B33D"; g.lineWidth = 2.5 * dpr; g.beginPath(); g.ellipse(X(v.mark.x), Y(v.mark.y), (10 + 14 * (1 - a)) * K, (7 + 9 * (1 - a)) * K, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
-        if (v.point) { const b = 7 * Math.sin(v.t * 4), x = X(v.point.x), y = Y(v.point.y - (v.point.up || 90)) - b * dpr, s = 12 * dpr; if (x > 0 && x < W && y > 0 && y < H) { g.fillStyle = "#F2B33D"; g.strokeStyle = "rgba(8,20,54,.9)"; g.lineWidth = 3 * dpr; g.lineJoin = "round"; g.beginPath(); g.moveTo(x - s, y - s); g.lineTo(x + s, y - s); g.lineTo(x, y + s * 0.5); g.closePath(); g.stroke(); g.fill(); } }
+        if (v.point) { const b = calm ? 0 : 7 * Math.sin(v.t * 4), x = X(v.point.x), y = Y(v.point.y - (v.point.up || 90)) - b * dpr, s = 12 * dpr; if (x > 0 && x < W && y > 0 && y < H) { g.fillStyle = "#F2B33D"; g.strokeStyle = "rgba(8,20,54,.9)"; g.lineWidth = 3 * dpr; g.lineJoin = "round"; g.beginPath(); g.moveTo(x - s, y - s); g.lineTo(x + s, y - s); g.lineTo(x, y + s * 0.5); g.closePath(); g.stroke(); g.fill(); } }
         if (v.named) { const px = Math.round(clamp(v.tag || 12, 9, 40) * dpr); const put = [];
-            // a name that would sit on another one slides under it (eased, so names don't jump as people pass)
-            for (const p of ppl.filter((x) => x.mine).concat(ppl.filter((x) => !x.mine))) if (p.name) { const c = tag(p.name, p.mine, px), x = X(p.x) - c.width / 2, y = Y(p.y) + 12 * K * (p.big || 1); if (x > W || y > H || x < -c.width || y < -c.height) continue; let d = 0; if (!p.mine) for (let n = 0; n < 4 && put.some((o) => Math.abs(o.x + o.c.width / 2 - x - c.width / 2) < (o.c.width + c.width) / 2 && Math.abs(o.to - y - d) < c.height * 0.95); n++) d += c.height; const was = slid.get(p.name) || 0, now = Math.abs(d - was) < 1 ? d : was + (d - was) * 0.14; slid.set(p.name, now); put.push({ c, x, to: y + d, y: y + now }); }
-            put.reverse().forEach((o) => g.drawImage(o.c, Math.round(o.x), Math.round(o.y))); }
+            /* Names never sit on each other. Mine first, then whoever has just dropped off or leads, then whoever was already
+               showing; each goes under its own student, or one line lower. A name with no room waits (it fades) until there is. */
+            const list = ppl.filter((x) => x.name).sort((a, b) => (b.mine ? 99 : 0) - (a.mine ? 99 : 0) || (b.pri || 0) - (a.pri || 0) || (shown.get(b.name) || 0) - (shown.get(a.name) || 0) || Math.hypot(a.x - v.cam.x, a.y - v.cam.y) - Math.hypot(b.x - v.cam.x, b.y - v.cam.y)), gapX = 4 * dpr;
+            for (const p of list) {
+                const c = tag(p.name, p.mine, px), x = X(p.x) - c.width / 2, y = Y(p.y) + 12 * K * (p.big || 1); if (x > W || y > H || x < -c.width || y < -c.height) { shown.delete(p.name); continue; }
+                const free = (d) => !put.some((o) => x < o.x + o.c.width + gapX && o.x < x + c.width + gapX && Math.abs(o.to - y - d) < c.height + dpr); let d = 0, fits = p.mine || free(0); if (!fits && free(c.height + 2 * dpr)) { d = c.height + 2 * dpr; fits = true; }
+                const a = clamp((shown.get(p.name) || 0) + (fits ? 0.12 : -0.2), 0, 1); if (a > 0) shown.set(p.name, a); else shown.delete(p.name); if (!fits) continue;
+                put.push({ c, x, to: y + d, y: y + d, a: p.mine ? 1 : a });
+            }
+            put.reverse().forEach((o) => { g.globalAlpha = o.a; g.drawImage(o.c, Math.round(o.x), Math.round(o.y)); }); g.globalAlpha = 1; names = put; }
     }
     const lampAt = new Map(M.LAMPS.map(([x, y], i) => [x + "," + y, i]));
-    return { draw, get tier() { return tier; }, setTier(n) { tier = n; }, lampsNow: (n) => { for (let i = 0; i < lampLit.length; i++) lampLit[i] = i < n ? 1 : 0; }, toMap(cam, px, py) { const r = canvas.getBoundingClientRect(); return { x: cam.x + (px - r.left - r.width / 2) / cam.z, y: cam.y + (py - r.top - r.height / 2) / cam.z }; } };
+    return { draw, get tier() { return tier; }, /** The names drawn last, as boxes (for tests). */ names: () => names.map((o) => ({ x: o.x, y: o.y, w: o.c.width, h: o.c.height, a: o.a })), setTier(n) { tier = n; }, lampsNow: (n) => { for (let i = 0; i < lampLit.length; i++) lampLit[i] = i < n ? 1 : 0; }, toMap(cam, px, py) { const r = canvas.getBoundingClientRect(); return { x: cam.x + (px - r.left - r.width / 2) / cam.z, y: cam.y + (py - r.top - r.height / 2) / cam.z }; } };
 }
 
 /* ---------- classmates ----------

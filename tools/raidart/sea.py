@@ -55,8 +55,11 @@ def ship(loc, rot, s):
         c = cyl((x, 0, h / 2), .09, h, w, (0, tl, 0), .01, 16, e, .05); cyl((x + tl * h * .3, 0, h * .72), .045, 1.7, w, (math.pi / 2, 0, .5), .01, 12, e)
     curve([[(2.7, 0, .3, 1), (3.5, 0, .75, .8), (4.3, 0, 1.05, .5)]], .08, w, False, e)
     for k in range(4): curve([[(-1.0, 0, 2.6, 1), (-2.0 - k * .25, (-1) ** k * .5, .3, 1)]], .012, w, False, e)
-def backdrop():
-    s = reset(1200, 1200, 72, False, .12); n = s.world.node_tree; n.nodes.clear(); o = n.nodes.new("ShaderNodeOutputWorld"); b = n.nodes.new("ShaderNodeBackground"); b.inputs[1].default_value = 1
+def reef():
+    """The same sea, wide and closer to the floor (Reef Builder's board)."""
+    backdrop(True)
+def backdrop(wide=False):
+    s = reset(1600 if wide else 1200, 900 if wide else 1200, 72, False, .12); n = s.world.node_tree; n.nodes.clear(); o = n.nodes.new("ShaderNodeOutputWorld"); b = n.nodes.new("ShaderNodeBackground"); b.inputs[1].default_value = 1
     lp = n.nodes.new("ShaderNodeLightPath"); mx = n.nodes.new("ShaderNodeMixRGB"); mx.inputs[1].default_value = rgb("#4B9CC8"); t = n.nodes.new("ShaderNodeTexCoord"); x = n.nodes.new("ShaderNodeSeparateXYZ"); r = n.nodes.new("ShaderNodeValToRGB"); e = r.color_ramp
     for q, (p, c) in enumerate(((.5, "#0A3A6E"), (.56, "#0F5590"), (.68, "#1C7DB6"), (.8, "#43B0DA"), (.92, "#A6E6F5"))):
         el = e.elements[q] if q < 2 else e.elements.new(p); el.position = p; el.color = rgb(c)
@@ -85,16 +88,16 @@ def backdrop():
     star = M("star", "#FF7A3C", rough=.6, bump=.5, bscale=30)
     for x_, y_, a in ((1.75, -.1, .3), (-1.7, .25, 1.1)): o_ = prism([(math.cos(i * TAU / 10 + a) * (.2 if i % 2 == 0 else .075), math.sin(i * TAU / 10 + a) * (.2 if i % 2 == 0 else .075)) for i in range(10)], .07, star, P(x_, y_, .05), (math.pi / 2 - .15, 0, 0), .025)
     for i in range(70): x_, y_ = rnd.uniform(-4, 4), rnd.uniform(-.6, 9); rock(P(x_, y_, .01), rnd.uniform(.02, .07), st, i + 50, .6) if i < 26 else None
-    camera((0, -8.6, 2.9), (0, 6, 4.35), lens=41); shoot("sea-raw")
-    post()
-def post():
+    camera((0, -8.6, 2.9), (0, 6, 2.75 if wide else 4.35), lens=33 if wide else 41); shoot("reef-raw" if wide else "sea-raw")
+    post("reef" if wide else "sea")
+def post(n="sea"):
     """Light from the surface: soft shafts, a bright ceiling, a touch of dark at the edges."""
     from PIL import Image, ImageDraw, ImageFilter, ImageChops
-    im = Image.open(os.path.join(OUT, "sea-raw.png")).convert("RGB"); W, H = im.size; q = 4; w, h = W // q, H // q; sh = Image.new("L", (w, h), 0); rnd = random.Random(5)
+    im = Image.open(os.path.join(OUT, n + "-raw.png")).convert("RGB"); W, H = im.size; q = 4; w, h = W // q, H // q; sh = Image.new("L", (w, h), 0); rnd = random.Random(5)
     for i in range(15):
         a = rnd.uniform(-.55, .5); x0 = w * (.5 + a * .62); wd = w * rnd.uniform(.012, .05); L_ = h * rnd.uniform(.6, .98); lay = Image.new("L", (w, h), 0); ImageDraw.Draw(lay).polygon([(x0 - wd / 2, -9), (x0 + wd / 2, -9), (x0 + a * L_ * .75 + wd * 2, L_), (x0 + a * L_ * .75 - wd * 2, L_)], fill=rnd.randint(26, 62)); sh = ImageChops.screen(sh, lay.filter(ImageFilter.GaussianBlur(3 + wd * .12)))
     fade = Image.linear_gradient("L").transpose(Image.FLIP_TOP_BOTTOM).resize((w, h)); sh = ImageChops.multiply(sh, fade).resize((W, H), Image.BICUBIC); im = ImageChops.screen(im, Image.composite(Image.new("RGB", (W, H), (190, 238, 250)), Image.new("RGB", (W, H)), sh))
-    v = Image.radial_gradient("L").resize((W, H)).point(lambda p: max(0, p - 130)); im = Image.composite(Image.new("RGB", (W, H), (3, 20, 48)), im, v); im.save(os.path.join(OUT, "sea.png"))
+    v = Image.radial_gradient("L").resize((W, H)).point(lambda p: max(0, p - 130)); im = Image.composite(Image.new("RGB", (W, H), (3, 20, 48)), im, v); im.save(os.path.join(OUT, n + ".png"))
 def kelp():
     reset(200, 700, 80); studio(.8, "#D8FFF0", "#0E4A5A"); area((-3, -5, 6), (0, 0, 3), 330, 3, "#F4FFE0"); area((3, 3, 4), (0, 0, 3), 400, 3, "#7FE0FF"); m = mat("kelp", "#2FA45C", 0, .4, .4, var=.2, bscale=2); rnd = random.Random(3)
     X = lambda z: .13 * math.sin(z * 1.25); curve([[(X(z), 0, z, 1 - z / 8) for z in [i * .3 for i in range(21)]]], .055, m, False)
