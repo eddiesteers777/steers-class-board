@@ -17,7 +17,7 @@ import { layout, stop, STOPS, isCab } from "./hallStops.js?v=1";
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
 const FONTS = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap", OPENING = 440;
-const comfort = { look: 1, wide: 66, jump: null };   // kept only while this page is open
+const comfort = { look: 1, wide: 66, jump: null, tier: 0 };   // kept only while this page is open. tier: how plain this Chromebook needed the picture, so the next visit starts there
 const WHERE = { climb: "Skill games", blitz: "Skill games", golf: "Skill games", bridge: "Skill games", drop: "Board games", merge: "Board games", grid: "Board games" };
 
 export function makeHall(o) {
@@ -52,23 +52,25 @@ export function makeHall(o) {
             const w = el("div", "hl-chips"), h = el("h3", null, name); w.setAttribute("role", "group"); w.setAttribute("aria-label", name); let was = "";
             return { h, w, sync() {   // the buttons stay the same ones, so the keyboard's place is never lost
                 const all = board.open ? list() : [], key = all.join("|"), held = w.contains(document.activeElement); h.hidden = w.hidden = !all.length; if (key !== was) { was = key; w.replaceChildren(...all.map(([k, words]) => { const b = btn("hl-chip", words, () => { pick(k); changed(); }); b.dataset.k = k; return b; })); }
-                for (const b of w.children) { const yes = b.dataset.k === now2(); b.classList.toggle("on", yes); b.setAttribute("aria-pressed", String(yes)); if (yes) { if (held) b.focus({ preventScroll: true }); if (w.scrollWidth > w.clientWidth) w.scrollTo({ left: b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2, behavior: root.classList.contains("calm") ? "auto" : "smooth" }); } }
+                for (const b of w.children) { const yes = b.dataset.k === now2(); b.classList.toggle("on", yes); b.setAttribute("aria-pressed", String(yes)); if (yes) { if (held) { b.focus({ preventScroll: true }); inView(b); } if (w.scrollWidth > w.clientWidth) w.scrollTo({ left: b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2, behavior: root.classList.contains("calm") ? "auto" : "smooth" }); } }
             } };
         });
         panel.append(el("p", "hl-tag", "Scores"), t, d); groups.forEach((g) => panel.append(g.h, g.w)); panel.append(mine, hint, acts([])); let mineWas = "";
         panel.sync = () => {
             t.textContent = board.title(); d.textContent = board.about(); groups.forEach((g) => g.sync());
-            const y = board.yours(), k = y ? (board.showMe ? "me " + y.n + board.val(y) : "ask") : ""; if (k !== mineWas) { mineWas = k; mine.replaceChildren(...(!k ? [] : k === "ask" ? [btn("hl-ghost", "Find my place", () => { board.showMe = true; panel.sync(); say("You are number " + y.n + " with " + board.val(y) + "."); })] : [el("b", null, "You're number " + y.n), el("span", null, board.val(y))])); }   // top 10 up front; their own place only if they look for it, as on the page
+            const y = board.yours(), k = y ? (board.showMe ? "me " + y.n + board.val(y) : "ask") : ""; if (k !== mineWas) { mineWas = k; mine.replaceChildren(...(!k ? [] : k === "ask" ? [btn("hl-ghost", "Find my place", () => { board.showMe = true; panel.sync(); mine.tabIndex = -1; mine.focus({ preventScroll: true }); say("You are number " + y.n + " with " + board.val(y) + "."); })] : [el("b", null, "You're number " + y.n), el("span", null, board.val(y))])); }   // top 10 up front; their own place only if they look for it, as on the page
             const w = o.waiting(); hint.textContent = (w && board.isXp() ? "Your new XP shows here after it saves. " : "") + (touch() || !board.open ? "" : "Arrow keys work too: left and right change the board, up and down change whose scores."); hint.hidden = !hint.textContent;
         }; panel.sync(); return t;
     }
+    /** Keep a button in the part of the panel you can see, above the row that stays at the bottom. */
+    function inView(b) { const r = b.getBoundingClientRect(), p = panel.getBoundingClientRect(), y = Math.min(p.bottom, panel.lastChild.getBoundingClientRect().top); if (r.bottom > y - 6) panel.scrollTop += r.bottom - y + 10; else if (r.top < p.top + 12) panel.scrollTop -= p.top + 16 - r.top; }
     function changed() { hall.flip(); panel.sync && panel.sync(); say(board.words()); }
     /** Every game, as buttons. In the drawer, and in the panel at the Game list stand. */
     function gameList(into, close) {
         for (const name of ["Skill games", "Board games"]) {
             const ul = el("ul", "hl-list"); STOPS.filter((s) => isCab(s) && WHERE[s.id] === name).forEach((s) => {
                 const i = o.facts(s.id), li = el("li"), n = el("b", null, s.t), r = el("span", "hl-acts"); li.style.setProperty("--c", s.c); n.append(el("small", null, i.tag + (s.id === o.pick() ? ", today's pick" : "")));
-                r.append(btn("hl-walk", "Walk there", () => { close(); walkTo(s.id); }), btn("hl-play", "Play", () => openGame(s.id, 0))); r.querySelectorAll("button").forEach((b) => b.setAttribute("aria-label", b.textContent + ": " + s.t)); li.append(n, r); ul.append(li); });
+                r.append(btn("hl-walk", "Walk there", () => { close(); walkTo(s.id); }), btn("hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0))); r.querySelectorAll("button").forEach((b) => b.setAttribute("aria-label", b.textContent + ": " + s.t)); li.append(n, r); ul.append(li); });
             if (ul.firstChild) into.append(el("h3", null, name), ul);
         }
     }
@@ -109,7 +111,7 @@ export function makeHall(o) {
     }
     /** The game is over, or they left it: the hall comes back where it was. xp: paid out in tickets. */
     function back(xp) {
-        away = false; body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; tv("hl-tvout"); fresh(); if (!hall) return;
+        began = now(); away = false; body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; tv("hl-tvout"); fresh(); if (!hall) return;
         hall.sleep(false); const id = hall.dock, cab = id && isCab(stop(id)) && hall.inside === "on"; stale(); hall.frame(0, 0.001, true);   // the window may have changed while the hall slept: measure again before the view pulls out
         won = xp > 0 && cab ? { id, k: last && last.id === id ? last.k : 0, xp } : null; rest();
         if (cab) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
@@ -122,7 +124,7 @@ export function makeHall(o) {
         const { d, err } = o.board(); if (board) { const k = JSON.stringify(d || null) + err; if (k !== seenBoard) { seenBoard = k; board.take(d, err); if (hall) hall.flip(true); if (panel.sync && hall && hall.dock === "board") panel.sync(); } }
         const g = o.tg(); if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open) toast(g.msg); }   // "Your teacher closed the class game", once
         if (toasting) return; const k = g.open ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; noteWas = k; if (!k) { show(note, false); return; }
-        const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", null, g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) b.focus({ preventScroll: true });
+        const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", g.msg ? "" : "n", g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) b.focus({ preventScroll: true });
     }
     let toasting = 0, noteWas = "", msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
 
@@ -157,7 +159,10 @@ export function makeHall(o) {
         if (box === panel ? hall && hall.dock !== "list" : false) return; if (e.code === "Escape") return; if (box === sheetEl) e.stopPropagation(); const page = box.clientHeight * 0.85, by = { ArrowDown: 56, ArrowUp: -56, PageDown: page, PageUp: -page, End: 1e5, Home: -1e5 }[e.code];
         if (by && e.target.tagName !== "INPUT" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); box.scrollTop += by; }
     });
-    stage.addEventListener("pointerdown", (e) => { if (hall && hall.inside === "in" && soon()) e.stopPropagation(); else if (open && hall) { e.stopPropagation(); closeSheet(); rest(); } }, true);
+    let poked = -1e9; stage.addEventListener("pointerdown", (e) => { poked = now(); if (hall && soon()) e.stopPropagation(); else if (open && hall) { e.stopPropagation(); closeSheet(); rest(); } }, true);
+
+    stage.addEventListener("mousedown", (e) => { if (hall && hall.dock && !panel.inert && !open) e.preventDefault(); });   // a click on the picture leaves the keyboard on the panel's button
+    panel.addEventListener("click", (e) => { if (e.detail && now() - poked < 420) { e.preventDefault(); e.stopPropagation(); } }, true);   // jumping: the panel can come up under the second click of a double click
 
     /* ---------- the walking pad for touch, and how to get around ---------- */
     let pid = null; const letGo = () => { pid = null; nub.style.transform = ""; if (hall) hall.stick(0, 0); }, padMove = (e) => { const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } nub.style.transform = "translate(" + x * R * 0.55 + "px," + y * R * 0.55 + "px)"; const z = (v) => (Math.abs(v) < 0.14 ? 0 : v); if (hall) hall.stick(z(x), z(y)); };
@@ -168,7 +173,7 @@ export function makeHall(o) {
         tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); tip.inert = false;
     }
     hands(matchMedia("(pointer: coarse)").matches); on(window, "pointerdown", (e) => { if (e.pointerType === "touch" && !touch()) hands(true); }, true);   // a Chromebook with a touch screen gets the pad at the first touch
-    on(window, "keydown", () => { if (!away) moved(); }); stage.addEventListener("pointerdown", moved);
+    on(window, "keydown", (e) => { if (away) return; moved(); if (touch() && !matchMedia("(pointer: coarse)").matches && /^(Arrow|Key[WASDE]$)/.test(e.code)) hands(false); });   // back on the keys: their hints come back too stage.addEventListener("pointerdown", moved);
 
     /* ---------- how much of the window is left for what you walked up to: measured from the real panel, so nothing is ever behind it ---------- */
     const head = () => ui.style.setProperty("--hd", Math.ceil(tools.getBoundingClientRect().bottom) + "px"); if (typeof ResizeObserver === "function") { const r = new ResizeObserver(head); r.observe(top); ends.push(() => r.disconnect()); } on(window, "resize", head);
@@ -188,12 +193,14 @@ export function makeHall(o) {
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
         layout({ climb: !!o.climb() }); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const games = STOPS.filter(isCab).map((s) => ({ id: s.id, t: s.t, c: s.c }));
-        const h = await openHall(stage, { data: { pick: o.pick(), games }, board, free, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL,
+        const h = await openHall(stage, { data: { pick: o.pick(), games }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL,
             near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || "Step up and play"; show(prompt, true); say(pname.textContent + " is in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
             diving(yes) { root.classList.toggle("diving", yes); if (yes) { began = now(); show(panel, false); rest(); say("Opening " + stop(hall.dock).t + ". " + (touch() ? "Tap" : "Press any key") + " to skip ahead."); } },
             leaving() { stale(); root.classList.add("docked"); show(tip, false); show(prompt, false); started = true; letGo(); if (!hall.busy) return; if (ui.contains(document.activeElement) && !open) rest(); show(panel, false); },   // jumping: you are already there, and the panel is up
-            docked(id) { if (won && won.id !== id) won = null; hall.refit(); showPanel(id); }, undocked() { going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); },
+            docked(id) { began = now(); if (won && won.id !== id) won = null; hall.refit(); showPanel(id); }, undocked() { began = now(); going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); },
             dockKey(e, id) { if (id !== "board" || panel.inert || open || !board.open) return false; const m = { ArrowLeft: () => board.turn(-1), ArrowRight: () => board.turn(1), ArrowUp: () => board.people(-1), ArrowDown: () => board.people(1) }[e.code]; if (!m) return false; m(); changed(); return true; },
+            pressed(id, k) {   // the machine's own GO, and the desk's four buttons
+                if (panel.inert || open || won) return; if (id === "board") { if (board.open) { [() => board.turn(-1), () => board.turn(1), () => board.people(-1), () => board.people(1)][k](); changed(); } return; } const b = panel.querySelector(".hl-main"); if (b) b.click(); },
             blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
         if (dead) { h.stop(); return; } hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; h.set.look = comfort.look; h.set.wide = comfort.wide;
         calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
@@ -201,9 +208,12 @@ export function makeHall(o) {
     /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
     function fall(why) { const g = going, was = away; leave(why); if (g && !was) { const go = o.facts(g.id).go; (go[g.k] || go[0])[1](); } }
     function close() {
-        if (dead) return; dead = true; tvStop(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) hall.stop(); hall = null; root.remove(); body.classList.remove("hl-on");
+        if (dead) return; dead = true; tvStop(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) { comfort.tier = hall.info().tier; hall.stop(); } hall = null; root.remove(); body.classList.remove("hl-on");
     }
-    function leave(why) { if (dead) return; close(); o.left(why || ""); }
+    function leave(why) {
+        if (dead) return; close(); if (!why) { const c = el("div"); c.style.cssText = "position:fixed;inset:0;z-index:55"; body.append(c); setTimeout(() => c.remove(), 420); }   // the second click of a double click on Leave lands on nothing
+        o.left(why || "");
+    }
 
     ui.inert = true; body.append(root); body.classList.add("hl-on"); head(); wait.querySelector("button").focus({ preventScroll: true });
     openDoors().catch((e) => { if (dead) return; console.warn("The hall didn't open:", e); leave("load"); });

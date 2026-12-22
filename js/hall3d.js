@@ -7,7 +7,8 @@
    nothing behind.
    o: { data: { pick (the machine under the spotlight), games }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
         progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
-        near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), blink(), gone("lost" | "slow") }
+        near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), pressed(id, k) (a click on the machine
+        in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), blink(), gone("lost" | "slow") }
    Where you are: dock is the stop you stepped up to (or are walking up to), inside is "" out in the hall, "in" moving into a screen, "on" the page
    has it, "out" coming back. Every call below is safe at any moment. Whatever was asked last wins: a walk or a push that is called off never
    runs what it was going to run, and one that arrives runs it once. gone("lost") comes after the hall has stopped itself; gone("slow") comes once,
@@ -193,7 +194,8 @@ async function build(box, o, way) {
         if (asleep || typing(e) || e.metaKey || e.ctrlKey || e.altKey || (e.target.type === "range" && /^Arrow/.test(e.code))) return; const k = KEY[e.code];
         if (inside) { if (inside === "in" && !e.repeat && e.code !== "Tab") { e.preventDefault(); api.hurry(); } return; }
         if (dock) { if (o.dockKey && o.dockKey(e, dock)) { e.preventDefault(); return; } if (e.code === "Escape" || k === "b") { e.preventDefault(); if (!e.repeat) api.back(); } return; }   // a key still held from walking up here is not a step back
-        if (k) { e.preventDefault(); if (go && (e.repeat || !halt())) return; keys.add(k); } else if ((e.code === "KeyE" || e.code === "Enter" || e.code === "Space") && near && !(e.target.closest && e.target.closest("button,a,input"))) { e.preventDefault(); if (!e.repeat) api.visit(near.id); }
+        if (k) { e.preventDefault(); if (go && (e.repeat || !halt())) return; keys.add(k); } else if (near && (e.code === "KeyE" || ((e.code === "Enter" || e.code === "Space") && !(e.target.closest && e.target.closest("button,a,input"))))) {   // E is only ever this. Enter and Space belong to a button that has the focus
+            e.preventDefault(); if (!e.repeat) api.visit(near.id); }
     }, up = (e) => { keys.delete(KEY[e.code]); }, blur = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
     /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
@@ -205,13 +207,19 @@ async function build(box, o, way) {
         for (const q of AT) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; } } }
         const fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
     }
+    /** At a stop: what a click there means. 0 for the machine itself, 0 to 3 for the desk's four buttons, -1 for nothing. */
+    function press(cx, cy) {
+        if (!dock || go || inside) return -1; if (dock !== "board") { const h = isCab(stop(dock)) && hit(cx, cy); return h && h.s && h.s.id === dock ? 0 : -1; } if (o.board.off) return -1;
+        const r = cv.getBoundingClientRect(), s = stop(dock), at = [-33.5, -14.5, 14.5, 33.5].map((x) => { V.set(s.x + x, 82.5, s.z + 34.7).project(cam); return Math.hypot(r.left + ((V.x + 1) / 2) * r.width - cx, r.top + ((1 - V.y) / 2) * r.height - cy); }), k = at.indexOf(Math.min(...at));
+        const gap = (19 / (Math.hypot(cam.position.x - s.x, cam.position.y - 82.5, cam.position.z - s.z - 34.7) * Math.tan((cam.fov * Math.PI) / 360) * 2)) * r.height; return at[k] <= Math.max(16, gap / 2) ? k : -1;   // js/hallThings.js puts them 19 apart
+    }
     cv.addEventListener("pointerdown", (e) => { if (inside === "in") { api.hurry(); return; } if (e.button || inside || (drag && e.pointerId !== drag.id)) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0 }; try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } });
     cv.addEventListener("pointermove", (e) => {
         if (!drag) { tap.x = e.clientX; tap.y = e.clientY; tap.on = e.pointerType === "mouse"; return; } if (e.pointerId !== drag.id) return;
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy)); if (drag.far < 7 || dock || (go && !halt())) return; cv.style.cursor = "grabbing"; P.yaw += dx * 0.0042 * set.look; P.pitch = clamp(P.pitch + dy * 0.0034 * set.look, -0.62, 0.62);
     });
     const release = (e) => {
-        if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (dock) return; cv.style.cursor = "grab"; if (d.far >= 7 || e.type !== "pointerup" || inside) return; const h = hit(e.clientX, e.clientY); if (!h) return; if (h.s) { api.visit(h.s.id); return; }
+        if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (dock) { const k = d.far < 7 && e.type === "pointerup" ? press(e.clientX, e.clientY) : -1; if (k >= 0 && o.pressed) o.pressed(dock, k); return; } cv.style.cursor = "grab"; if (d.far >= 7 || e.type !== "pointerup" || inside) return; const h = hit(e.clientX, e.clientY); if (!h) return; if (h.s) { api.visit(h.s.id); return; }
         const p = land.stand(h.x, h.z), y = Math.atan2(-(p.x - P.x), -(p.z - P.z)); if (Math.hypot(p.x - P.x, p.z - P.z) < 14) return; if (go && !land.open(P.x, P.z)) return; travel({ x: p.x, z: p.z, yaw: turnTo(P.yaw, y), pitch: P.pitch * 0.4 }); mark = go && { x: p.x, z: p.z, a: 0 };
     };
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) cv.addEventListener(n, release); cv.addEventListener("pointerleave", () => { tap.on = false; });
@@ -245,7 +253,7 @@ async function build(box, o, way) {
     cam.near = 5; cam.far = 3400; cam.rotation.order = "YXZ";
     function aim() { const e = cam.projectionMatrix.elements; cam.fov = P.fov || wideOf(); cam.aspect = aspect(); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); cam.updateProjectionMatrix(); e[8] = -P.sx; e[9] = -P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); }
     function draw(dt, quiet) {
-        if (!W) return; t += dt; aim(); glow.at(dock || ""); glow.step(dt); if (tap.on && !drag && !dock) { const h = hit(tap.x, tap.y); cv.style.cursor = h && h.s ? "pointer" : "grab"; tap.on = false; }
+        if (!W) return; t += dt; aim(); glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && h.s ? "pointer" : "grab"; } tap.on = false; }
         // the tiles under you light up, like the waiting room
         tiles.spot(tiles.at(P.x, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
         // squash, stretch, settle; and the little sculpture on top goes along with it
@@ -263,12 +271,15 @@ async function build(box, o, way) {
     function size() { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const k = Math.min(SHARP[tier], devicePixelRatio || 1, Math.sqrt(DOTS[tier] / (w * h))); if (W !== w || H !== h || px !== k) { const moved = W && (W !== w || H !== h); W = w; H = h; px = k; ren.setSize(Math.round(w * k), Math.round(h * k), false); if (moved) api.refit(); } }
 
     /* ---------- the clock, and keeping up: too slow for a while and the shine goes, then some sharpness, then the shadows ---------- */
-    let n = 0, sum = 0, bad = 0, since = 0, told = false, acc = 0, lastDraw = 0, slips = 0, shade = true;
+    let n = 0, sum = 0, bad = 0, since = 0, strikes = 0, fine = 0, told = false, acc = 0, lastDraw = 0, slips = 0, shade = true;
     function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; }
-    /** gap: how long the last picture took, in ms. Two seconds or so of mostly slow ones is a step down; one hiccup never is. */
+    /** gap: how long the last picture took, in ms. Two seconds or so of mostly slow ones is a step down; one hiccup never is. Four slow spells with no
+        good stretch between them is too slow. Good stretches take spells back, so a few in a long visit (another tab loading) don't add up, as in
+        js/buddy3d.js. What was put away stays away: bringing it back would freeze the picture again. */
     function pace(gap, ts) {
         if (o.force || told) return; if (!since) since = ts; if (ts - since < 2500 || gap > 1500) return; n++; sum += gap; if (gap > 42) bad++; if (n < 40 && (n < 12 || sum < 2500)) return;
-        const slow = bad > n * 0.5; n = sum = bad = 0; if (!slow) return; if (tier < 3) { tier++; since = ts - 1200; settle(); } else { told = true; if (o.gone) o.gone("slow"); }
+        const slow = bad > n * 0.5; n = sum = bad = 0; if (!slow) { if (strikes && ++fine > 2) { fine = 0; strikes--; } return; }
+        fine = 0; since = ts - 1200; if (++strikes > 3) { told = true; if (o.gone) o.gone("slow"); } else if (tier < 3) { tier++; settle(); }
     }
     const moving = () => { if (go || dock || drag || inside || keys.size || stick.x || stick.y || P.vx || P.vz || P.fov || F.busy || tickets.busy || party.busy) return true; for (const q of screens) if (q.bt < 1.6) return true; return false; };
     function tick(ts) {

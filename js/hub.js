@@ -433,7 +433,7 @@ function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studi
 /* ---------- tokens and the Store (Dec 17, js/hubStore.js) ---------- */
 function gotTokens(tk) {
     S.tk = { n: +tk.n || 0, e: +tk.e || 0, own: tk.own || [], on: tk.on || {}, h: tk.h || [] };
-    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, () => openStore("earn")), 900);
+    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, () => { if (S.arcade) S.arcade.shut(); openStore("earn"); }), 900);
     if (S.store) S.store.redraw();
 }
 function openStore(tab) {

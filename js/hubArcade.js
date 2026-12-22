@@ -293,7 +293,7 @@ export function makeArcade(ctx) {
         try {
             const css = new Promise((ok, no) => { if (document.querySelector("link[data-hall]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/hall.css?v=1"; l.dataset.hall = "1"; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); });
             const [m] = await Promise.all([import("./hallPage.js?v=1"), css]); hallBusy = false;
-            if (over || !document.querySelector(".ar-lobby")) return;   // they went somewhere else while it loaded
+            if (over) return; if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) { ctx.redraw(); return; }   // they went somewhere else, or opened Make it yours or the Store, while it loaded
             hallY = window.scrollY; earned = 0; hall = m.makeHall(hallCtx);
         } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
     }
@@ -316,7 +316,7 @@ export function makeArcade(ctx) {
         },
         left(why) {
             hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return;
-            ctx.redraw(); if (api.inGame()) return; window.scrollTo(0, hallY); const b = document.querySelector(".ar-walk"); if (b) b.focus({ preventScroll: true }); if (ctx.news) ctx.news();
+            ctx.redraw(); if (api.inGame()) return; window.scrollTo(0, hallY); const b = document.querySelector(".ar-walk"); if (b) b.focus({ preventScroll: true }); if (ctx.news) setTimeout(() => { if (!over && !api.inGame()) ctx.news(); }, 0);   // not over a game that is opening right now (the 3D stopped on the way in)
         },
     };
     const closeHall = () => { if (!hall) return; const h = hall; hall = null; earned = 0; h.close(); };

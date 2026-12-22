@@ -193,9 +193,9 @@ function blitz(c) {
     return show(c, ["FACT", "BLITZ"], art, (g, u, dt, n) => {
         const i = min(F.length - 1, floor(u / T)), v = u - i * T, [a, b] = F[(i + n * 3) % F.length], typed = floor((v - 0.5) / 0.13), ok = v - 0.5 - b.length * 0.13, right = i + (ok > 0 ? 1 : 0), sec = 60 - floor(u);
         ask(g, a, 56, 15 - (v < 0.16 ? (1 - v / 0.16) * 10 : 0), 3, WHITE, 0.5); const t = "=" + b, w = wide(t, 3); if (ok > 0) sparks(g, 56, 61, ok, GREEN, 14, 46); if (typed >= 0) big(g, t.slice(0, typed + 1), 56 - w / 2, 49, 3, ok > 0 ? MINT : LEMON, 0, 3, ok > 0 ? () => -3 * sin(c01(ok / 0.25) * PI) : null); else if (v % 0.5 < 0.32) px(g, 48, 70, 15, 3, AMBER);
-        // a ring of time, how many are right, and the goal
+        // a ring of time, and how many are right
         soft(g, 126, 38, 24, 5, p.dim); arc(g, 126, 38, 24, 5, 0, 1 - u / 60, c); big(g, String(sec), 126.5, 30, 2, WHITE, 0.5); say(g, "RIGHT", 126, 71, DIM); big(g, String(right), 126.5, 83 - (ok > 0 ? 4 * sin(c01(ok / 0.3) * PI) : 0), 3, MINT, 0.5);
-        for (let k = 0; k < 20; k++) { const x = 11 + (k % 10) * 9, y = 91 + floor(k / 10) * 8; px(g, x, y, 7, 6, k < right ? (k === right - 1 && ok > 0 && ok < 0.3 ? "#fff" : AMBER) : p.dim); } thin(g, "GOAL 20", 11, 81, c);
+        for (let k = 0; k < 20; k++) { const x = 11 + (k % 10) * 9, y = 91 + floor(k / 10) * 8; px(g, x, y, 7, 6, k < right ? (k === right - 1 && ok > 0 && ok < 0.3 ? "#fff" : AMBER) : p.dim); }
     }, T * 8, 13.6);
 }
 
