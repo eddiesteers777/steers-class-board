@@ -53,8 +53,8 @@ export function makeFull() {
 
 /* ---------- loading: the game and its styles, once ---------- */
 let loading = null;
-function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=1", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
-function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=1"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
+function css() { return new Promise((done, fail) => { const href = new URL("../css/depth.css?v=2", import.meta.url).href, was = document.querySelector('link[href="' + href + '"]'); if (was && was.sheet) { done(); return; } if (was) was.remove(); const l = el("link"); l.rel = "stylesheet"; l.onload = () => done(); l.onerror = () => { l.remove(); fail(new Error("css")); }; l.href = href; document.head.append(l); }); }
+function load() { return (loading = loading || Promise.all([import("./depthDive.js?v=2"), import("./freshAll.js?v=4").catch(() => null), css()]).then(([m, bank]) => ({ startDive: m.startDive, bank })).catch((e) => { loading = null; throw e; })); }
 
 const SHELL = "position:fixed;inset:0;z-index:59;overflow:hidden;outline:0;color:#fff;background:linear-gradient(#8FD3E8,#2A9DBE 45%,#0C4F86);display:grid;place-items:center";
 /** Everything behind the dive is put away. Returns the undo. */

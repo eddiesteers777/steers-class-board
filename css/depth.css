@@ -432,7 +432,7 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 .sl-rope{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;stroke:none}
 .dive .sl-rope path{fill:none;stroke:#F2B33D;stroke-width:3}
 .sl .padzoom{display:none}
-[data-slate="small"][data-wide="1"] .sl-open,[data-slate="big"] .sl-open{display:none}
+[data-slate] .sl-open{display:none}
 [data-slate="small"][data-wide="1"] .dv-count{bottom:auto;top:66px;transform-origin:100% 0;transform:scale(.32)}
 .dive[data-slate="small"][data-wide="1"] .dv-ask .dv-words,.dive[data-slate="small"][data-wide="1"] .dv-ask.haspic .dv-words{width:calc(50vw - clamp(96px,9.4vw,190px) - var(--pad) - 26px);max-width:none}
 [data-slate="small"][data-wide="1"] .dv-cho{grid-template-columns:minmax(0,1fr)}
@@ -527,6 +527,9 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 [data-wide=""] .dv-quick i{width:46px}
 [data-wide=""] .dv-quick{font-size:.84rem;gap:6px}
 [data-wide=""] .dv-k{width:100%;flex-wrap:wrap;gap:0 10px}
+.dv-k.by{padding-right:112px;min-height:44px}.sl-card .dv-k.by{padding-right:0;min-height:0}[data-wide=""] .sl-card:has(.dv-pic) .dv-k>b{display:none}
+/* four answers on a phone: Work it out and Dive stay in reach under them */
+.dv-line .sl-open{order:-1}[data-wide=""] .dv-cho~.dv-line{position:sticky;bottom:0;padding:8px 0 2px;margin-top:4px;background:linear-gradient(180deg,rgba(var(--w,3,11,30),0),rgba(var(--w,3,11,30),.94) 30%)}[data-wide=""] .dv-cho~.dv-line .sl-open{min-height:56px}[data-wide=""] .dv-cho~.dv-line .dv-go{flex:1;min-width:0;min-height:56px}
 [data-wide=""] .dv-tip{display:none}
 [data-wide=""] .dv-fix{font-size:1.2rem}
 [data-wide=""] .dv-ch{min-height:50px;padding:6px 10px 6px 7px;gap:9px;border-radius:17px;font-size:1.06rem}
@@ -557,6 +560,6 @@ html.dive-on body>*:not(.dive):not(.cel){visibility:hidden}
 [data-wide="1"] .dv-new{margin-top:12px}
 }
 /* a short phone: the words on the launch start below the sub, not on it */
-@media (max-height:700px){[data-wide=""] .dv-launch .dv-lead{font-size:1.02rem;line-height:1.32}[data-wide=""] .dv-launch .dv-go{min-height:52px;font-size:1.2rem}[data-wide=""] .dv-launch .dv-row{gap:0;margin-top:10px}[data-wide=""] .dv-launch .dv-words{left:14px;right:14px;bottom:calc(6px + env(safe-area-inset-bottom))}
+@media (max-height:700px){[data-wide=""] .dv-words:has(.dv-note.say) .dv-k{display:none}[data-wide=""] .dv-ask:has(.dv-pic) .dv-words .dv-k>b,[data-wide=""] .dv-ask:has(.dv-pic) .dv-pre:empty{display:none}.dive[data-wide=""]:not([data-slate]) .dv-ask .dv-pic.side svg.fig{width:22vh!important}.dive[data-wide=""]:not([data-slate]) .dv-ask:has(.dv-note.say) .dv-pic.side svg.fig{width:17vh!important}[data-wide="1"] .dv-launch .dv-words{top:60%}[data-wide=""] .dv-launch .dv-lead{font-size:1.02rem;line-height:1.32}[data-wide=""] .dv-launch .dv-go{min-height:52px;font-size:1.2rem}[data-wide=""] .dv-launch .dv-row{gap:0;margin-top:10px}[data-wide=""] .dv-launch .dv-words{left:14px;right:14px;bottom:calc(6px + env(safe-area-inset-bottom))}
 [data-wide="1"] .dv-pow{margin-top:10px}[data-wide="1"] .dv-pre{min-height:42px}[data-wide="1"] .dv-in,[data-wide="1"] .dv-line .dv-go{height:56px;min-height:56px}}
 @media (prefers-reduced-motion:reduce){.dive *,.dive *::before{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}

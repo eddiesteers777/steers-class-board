@@ -56,7 +56,7 @@ export function makeSlate(o) {
         load: () => load().catch(() => {}), size: () => at, open, close, has: () => !!pad && pad.has(),
         /** A prompt is up: its button, and where its parts go. */
         ask(parts) {
-            A = parts; at = ""; delete root.dataset.slate; box = rope = null; A.open = btn("sl-open", "pen", "Work it out", () => open()); A.open.classList.toggle("has", !!pad && pad.has()); A.open.dataset.i = 4; A.open.style.setProperty("--i", 4); (o.wide() || !A.pad ? A.s : A.foot).append(A.open);
+            A = parts; at = ""; delete root.dataset.slate; box = rope = null; A.open = btn("sl-open", "pen", "Work it out", () => open()); A.open.classList.toggle("has", !!pad && pad.has()); A.open.dataset.i = 4; A.open.style.setProperty("--i", 4); (o.wide() ? A.s : A.foot).append(A.open);
             if (A.input) A.input.addEventListener("pointerdown", () => { if (at === "small" && A.pad) close(); else if (at === "big" && A.pad) A.s.classList.toggle("keys"); });   // a finger types with our keys, not the tablet's
         },
         /** The next prompt gets a clean slate. The paper they picked stays. */

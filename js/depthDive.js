@@ -17,10 +17,10 @@
    reading adds a little depth; that clock only runs on the prompt itself, and stops while they work it out on the slate
    (js/depthSlate.js: a small one hung from the sub, and Bigger). A dive can be on one standard, with its own best.
 ========================================== */
-import * as D from "./depthCore.js?v=1";
+import * as D from "./depthCore.js?v=2";
 import { topicOf } from "./findCore.js?v=2";
 import * as Buddy from "./buddy.js?v=2";
-import { makeSea } from "./depthSea.js?v=1";
+import { makeSea } from "./depthSea.js?v=2";
 import { LIFE, draw as drawLife } from "./depthLife.js?v=1";
 import { makeSound } from "./depthSound.js?v=1";
 import { makeSlate } from "./depthSlate.js?v=1";
@@ -142,7 +142,7 @@ export function startDive(root, o) {
     }
 
     /** Words taller than the window scroll; the rest stay centered and never clip a glow. */
-    const tall = () => { const w = scene && st === "ask" && scene.querySelector(".dv-words"); if (!w) return; w.classList.remove("tall"); if (isWide() ? w.scrollHeight > w.clientHeight + 2 : w.offsetTop < 54) w.classList.add("tall"); };
+    const tall = () => { const w = scene && st === "ask" && scene.querySelector(".dv-words"), k = w && w.querySelector(".dv-k"); if (!w) return; w.classList.remove("tall"); if (k) { k.classList.remove("by"); if (!isWide() && at && k.offsetTop < 104) k.classList.add("by"); }   /* a long prompt on a small phone starts up beside the depth */ if (isWide() ? w.scrollHeight > w.clientHeight + 2 : w.offsetTop < 54) w.classList.add("tall"); };
     const slate = makeSlate({ root, touch, btn, wide: () => isWide(), tight: () => isWide() && root.dataset.pic === "1" && root.clientWidth < 1180, sub: () => (sea && sea.where ? sea.where("sub") : null), moved: () => { if (dead) return; vw = root.clientWidth; tall(); aim(500); const i = scene && scene.querySelector(".dv-in"); if (i && !touch) i.focus({ preventScroll: true }); } });
 
     /* ---------- the words ---------- */
@@ -238,7 +238,7 @@ export function startDive(root, o) {
     function notYet() {
         const n = scene.querySelector(".dv-note"), i = scene.querySelector(".dv-in"), cantRead = j.ok === null, solo = !!d.plan[d.i].solo, left = D.triesOf(d.plan[d.i]) - d.tries; n.className = "dv-note say" + (cantRead ? "" : " miss"); n.style.marginBottom = "6px"; n.replaceChildren(math("b", null, pretty(j.why)));
         if (!cantRead) n.append(el("span", null, (at ? "You stay at " + FT(at) + ". " : "") + left + (solo ? " more try, for half the depth." : left === 1 ? " try left." : " tries left."))); if (d.best || d.tries || blur > 1) n.append(wayOn()); void n.offsetWidth; n.classList.add("in");
-        say(n.textContent); if (!cantRead) { snd.miss(); tell("miss"); } if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } aim(400);
+        say(n.textContent); if (!cantRead) { snd.miss(); tell("miss"); } if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } tall(); aim(400);
     }
     /* The same answer again is a slip of the Enter key, or a second go left as it was: it is pointed out, and costs nothing. */
     const plainText = (t) => D.tidy(t).replace(/\s+/g, "").toLowerCase();
