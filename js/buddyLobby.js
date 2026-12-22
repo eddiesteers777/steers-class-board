@@ -19,14 +19,14 @@
    without one (tools/arena pictures).
 ========================================== */
 import * as Buddy from "./buddy.js?v=2";
-import { can as can3d } from "./char3d.js?v=2";
+import { can as can3d } from "./char3d.js?v=3";
 
 export const EMOTES = [["wave", "Wave"], ["dance", "Dance"], ["cheer", "Cheer"]];
 export const SAYS = ["Ready!", "Good luck!", "Here we go!"];
 const EMOTE_OK = new Set(EMOTES.map((x) => x[0])), SAY_OK = new Set(SAYS);
 const EMOTE_MS = 2400, SPEED = 30;                 // a quick line shows this long; walking speed in % of the room a second
 const X0 = 6, X1 = 94, Y0 = 36, Y1 = 92;           // where feet can stand (% of the room)
-const SLOW = "anchor-3d-room", REST_MS = 14 * 864e5;   // this device was too slow for the 3D room: keep the drawing for two weeks, then try again
+const SLOW = "anchor-3d-room", REST_MS = 3 * 864e5, SEND_MS = 800;   // this device was too slow for the 3D room: keep the drawing for three days, then try again. SEND_MS: at most one save this often
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const r1 = (v) => Math.round(v * 10) / 10;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -83,11 +83,15 @@ export function mountBuddyLobby(opts = {}) {
     const keys = new Set(); let stopped = false, raf = 0, last = 0, lastSig = "", stops = [], R3 = null;   // R3: the 3D room while it shows
 
     const mine = () => ({ x: r1(me.x), y: r1(me.y), tx: r1(me.tx), ty: r1(me.ty), d: me.d, e: me.e, s: me.s, ea: me.ea, lk: me.lk });
+    let sentAt = 0, sendT = 0, must = false;
     function send(force) {
         if (stopped || !net) return;
+        must = must || !!force; const wait = sentAt + SEND_MS - Date.now();   // Dec 22: a burst of taps is one save (where they end up), not one a tap
+        if (wait > 0 && wait <= SEND_MS) { if (!sendT) sendT = setTimeout(() => { sendT = 0; send(false); }, wait); return; }
+        force = must; must = false;
         const p = mine(), k = JSON.stringify([p.tx, p.ty, p.d, p.e, p.s, p.ea, p.lk]);
         if (!force && k === lastSig) return;
-        lastSig = k; Promise.resolve(net.put(p)).catch(() => {});
+        lastSig = k; sentAt = Date.now(); Promise.resolve(net.put(p)).catch(() => {});
     }
     function act(e, s) {
         me.e = EMOTE_OK.has(e) ? e : ""; me.s = SAY_OK.has(s) ? s : ""; me.ea = Date.now();
@@ -182,7 +186,7 @@ export function mountBuddyLobby(opts = {}) {
     const clear = () => { spots.forEach((s) => { if (s.node) { s.node.remove(); s.tag.remove(); s.node = null; } }); };
     async function go3d() {
         if (stopped || R3 || Date.now() - mem.get() < REST_MS || !can3d()) return;
-        let m; try { m = await import("./lobby3d.js?v=1"); } catch (e) { console.warn("3D room not loaded:", e); return; }   // offline or an old browser: the drawing stays
+        let m; try { m = await import("./lobby3d.js?v=2"); } catch (e) { console.warn("3D room not loaded:", e); return; }   // offline or an old browser: the drawing stays
         if (stopped || R3 || !stage.isConnected) return;
         try {
             const r = m.open3d(stage, { colors: colors(), meId, step,
@@ -217,7 +221,7 @@ export function mountBuddyLobby(opts = {}) {
         is3d: () => !!R3, room: () => R3,
         setLook(lk) { if (!Buddy.validLook(lk) || lk === me.lk) return; me.lk = lk; show(meId); send(false); },
         stop() {
-            if (stopped) return; stopped = true; if (raf) cancelAnimationFrame(raf); if (R3) R3.stop(); R3 = null;
+            if (stopped) return; stopped = true; clearTimeout(sendT); if (raf) cancelAnimationFrame(raf); if (R3) R3.stop(); R3 = null;
             stops.forEach((f) => { try { if (f) f(); } catch (e) { /* gone */ } }); stops = [];
             if (net) Promise.resolve(net.drop()).catch(() => {});
             wrap.remove();

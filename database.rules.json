@@ -110,6 +110,12 @@
               "d": { ".validate": "newData.isString() && newData.val().length <= 48 && newData.val().matches(/^[0-9A-Za-z_-]*$/)" },
               "$x": { ".validate": false }
             },
+            "tl": {
+              ".validate": "newData.hasChildren(['n', 'd'])",
+              "n": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20000" },
+              "d": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 6000" },
+              "$x": { ".validate": false }
+            },
             "a": {
               "n": { ".validate": "newData.isNumber()" },
               "q": { ".validate": "newData.isNumber()" },

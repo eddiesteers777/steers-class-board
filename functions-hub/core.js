@@ -421,12 +421,14 @@ export function rankBoard(rows, me, key = "wx") {
 /** Whether the teacher shows the all-classes board (on unless turned off on Students > Codes). */
 export const allBoardOn = (teach) => !(teach && teach.arcAllOff === true);
 export const okBatch = (s) => typeof s === "string" && /^[a-z0-9]{6,24}$/.test(s);
+export const BATCHES = 10;   // Dec 22: how many saved batches a student's record remembers (ls), so one sent again later, from another Chromebook, isn't counted twice
 export function cleanAr(a) {
     const out = { d: "", dx: 0, g: {} };
     if (!a || typeof a !== "object") return out;
     out.d = typeof a.d === "string" && /^\d{4}-\d\d-\d\d$/.test(a.d) ? a.d : ""; out.dx = int(a.dx, ARCADE.dayCap); out.ds = int(a.ds, ARCADE.slowCap);
     if (typeof a.wk === "string" && /^\d{4}-\d\d-\d\d$/.test(a.wk)) { out.wk = a.wk; out.wx = int(a.wx, (ARCADE.dayCap + ARCADE.slowCap) * 7); }
     if (okBatch(a.lb)) out.lb = a.lb;
+    if (Array.isArray(a.ls)) { const l = a.ls.filter(okBatch).slice(-BATCHES); if (l.length) out.ls = l; }
     ARCADE.games.forEach((g) => {
         const x = a.g && a.g[g]; if (!x || typeof x !== "object") return;
         out.g[g] = { b: int(x.b, 99), hi: int(x.hi, 99), n: int(x.n, 1e6), r: int(x.r, 1e7) };
@@ -571,7 +573,8 @@ export function xpRows(kids, names, per) {
 export const cleanLb = (s) => (typeof s === "string" ? s.replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) : "");
 /** The words to read a class's grade from: its id, or the teacher's name for it when the id is a plain c1, c2 (a new
  *  teacher's classes; before Dec 21 those read as 1st and 2nd grade on the leaderboards). */
-export const gradeWords = (cls, lb) => (/^c\d+$/.test(String(cls || "")) ? cleanLb(lb) : String(cls || ""));
+export const gradeWords = (cls, lb) => (/^c\d+$/.test(String(cls || "")) ? cleanLb(lb).replace(NOT_GRADE, " ") : String(cls || ""));
+const NOT_GRADE = /\b(?:period|per|block|hour|hr|section|sec|room|rm)\.?\s*#?\d+\b|\b(?:algebra|alg|integrated(?: math)?)\.?\s*#?[1-3]\b|\b\d+(?:st|nd|rd|th)[\s-]*(?:period|per|block|hour|hr)\b(?!\.?\s*#?\d+\b)/gi;   // Dec 22: "Period 2 Math 7" is 7th grade, not 2nd
 /** A class's grade from its name ("7th" -> 7, "8th-acc" -> 8, "Math 6" -> 6), or 0 when the name has no grade in it. */
 export function gradeOf(cls) {
     const m = /(?:^|\D)(\d{1,2})(?:st|nd|rd|th)?(?!\d)/i.exec(String(cls || ""));
@@ -605,10 +608,10 @@ export function arcadeXp(gameRights, blitzRights, full, slow) {
 /** Add the rounds (and Fact Blitz runs) to a student's record. Returns { kid, xp: added now, ar, fb: { set: pm } }. Never takes anything away. */
 export function arcadeApply(kidIn, runs, day, id, blitz, daily, today) {
     const kid = Object.assign({}, kidIn), ar = cleanAr(kid.ar);
-    if (okBatch(id) && kidIn && kidIn.ar && kidIn.ar.lb === id) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
+    if (okBatch(id) && kidIn && kidIn.ar && (kidIn.ar.lb === id || (Array.isArray(kidIn.ar.ls) && kidIn.ar.ls.includes(id)))) return { kid: kidIn, xp: 0, ar: cleanAr(kidIn.ar), again: true };   // the same batch sent twice (a page that closed mid-save)
     if (ar.d !== day) { ar.d = day; ar.dx = 0; ar.ds = 0; }
     const wk = weekOf(day); if (ar.wk !== wk) { ar.wk = wk; ar.wx = 0; }
-    if (okBatch(id)) ar.lb = id;
+    if (okBatch(id)) { ar.ls = (ar.ls || (ar.lb ? [ar.lb] : [])).concat([id]).slice(-BATCHES); ar.lb = id; }
     const was = kid.fl && typeof kid.fl === "object" ? kid.fl : {}, cold = (set) => knowsCold(was[set]);   // as it was before this save, the same as the page counts it
     let right = 0, fbRight = 0, fbXp = 0, factRight = 0;   // factRight: board rounds that practised facts (1 XP a right answer, Dec 18)
     runs.forEach((x) => {

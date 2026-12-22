@@ -35,15 +35,15 @@
 ========================================== */
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import * as H from "./hubWords.js?v=3";
-import * as Me from "./hubMe.js?v=5";
-import * as Hs from "./hubStyle.js?v=3";
-import * as Hl from "./hubLook.js?v=2";   // Dec 16: their character, changed in Make it yours
-import * as C3 from "./char3d.js?v=1";    // Dec 21: the character in real 3D, the drawing where a device can't
+import * as Me from "./hubMe.js?v=6";
+import * as Hs from "./hubStyle.js?v=4";
+import * as Hl from "./hubLook.js?v=3";   // Dec 16: their character, changed in Make it yours
+import * as C3 from "./char3d.js?v=3";    // Dec 21: the character in real 3D, the drawing where a device can't
 import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=18";
+import { makeArcade } from "./hubArcade.js?v=19";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
-import * as Cel from "./hubCelebrate.js?v=2";      // Dec 16: level-up moments ("While you were away")
-import * as St from "./hubStore.js?v=3";           // Dec 17: tokens and the looks-only Store
+import * as Cel from "./hubCelebrate.js?v=3";      // Dec 16: level-up moments ("While you were away")
+import * as St from "./hubStore.js?v=4";           // Dec 17: tokens and the looks-only Store
 
 const FN = H.HUB_FN(firebaseConfig.projectId);
 const $ = (id) => document.getElementById(id);
@@ -422,6 +422,7 @@ function openStudio(tab) {
         onClose() { S.studio = null; S.pv = null; S.pvLk = ""; S.pvBack = false; S.pvChar = false; C3.closeRoom(); Hs.applyStyle(S.style); if (S.step === "home") draw(); },
     });
 }
+C3.onGone(() => { if (S.studio) S.studio.redraw(); if (S.store) S.store.redraw(); });   // Dec 22: 3D stopped with a panel open: its pictures are drawn again
 /** The 3D can finish loading after Make it yours or the Store is already open: show it there too. */
 function late3d() { if (!C3.is3d()) C3.onReady(() => { if (S.studio) S.studio.redraw(); if (S.store) S.store.redraw(); }); }
 function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studio) Hs.applyStyle(S.style); }
@@ -482,6 +483,7 @@ function heroBtn() {
 const seenKey = () => "anchorboard-hub-seen:" + (DEMO ? "demo" : link) + ":" + S.nm;
 function arcade() {
     if (S.arcade && S.arcadeFor === S.nm) return S.arcade;
+    if (S.arcade) S.arcade.stop();   // the one before was another student's
     S.arcadeFor = S.nm; const nm = S.nm;
     S.arcade = makeArcade({
         key: "anchorboard-hub-arcade:" + (DEMO ? "demo" : link) + ":" + S.nm, demo: DEMO, cls: /^c\d+$/.test(S.cls) ? S.lb : S.cls, nm: S.nm, teach: S.teach,
@@ -516,6 +518,7 @@ function arcade() {
             return call(Object.assign({}, d, { op, s: sv.s }));
         },
         redraw: () => { if (S.step === "home") draw(); },
+        signedOut() { S.arcade = null; S.arcadeFor = ""; loadWork(); },   // Dec 22: their code was reset: the server says so again and the page goes back to the names
     });
     return S.arcade;
 }
@@ -634,14 +637,14 @@ async function loadWork(shown) {
         // the student opened the Arcade again and left it)
         if (S.arc && !S.teach && extrasOpen() && S.view !== "arcade" && !(S.arcade && S.arcade.inGame())) arcade().retry();
     } catch (e) {
-        if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
+        if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop(); S.heroEl = null; setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
     }
     draw();
 }
 async function signOut() {
     if (DEMO) return;
-    if (S.arcade) { try { await S.arcade.leave(); } catch (e) { /* kept in this browser; sent next time they sign in here */ } }
+    const arc = S.arcade; if (arc) { try { await arc.leave(); } catch (e) { /* kept in this browser; sent next time they sign in here */ } arc.stop(); }   // Dec 22: stop: or it sent the same round again beside the next sign-in's own Arcade
     const sv = saved.get(); saved.drop();
     if (S.studio) S.studio.close(false, true);
     C3.closeRoom(); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop();

@@ -40,11 +40,11 @@
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
 import * as Buddy from "./buddy.js?v=2";
-import * as Cel from "./hubCelebrate.js?v=2";
-import { meFacts } from "./hubMe.js?v=5";
-import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=10";   // Dec 16: Fact Blitz as an Arcade game
+import * as Cel from "./hubCelebrate.js?v=3";
+import { meFacts } from "./hubMe.js?v=6";
+import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 16: Fact Blitz as an Arcade game
 import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=9";
-import { makeRooms } from "./hubRooms.js?v=5";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
+import { makeRooms } from "./hubRooms.js?v=6";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -98,14 +98,14 @@ const ART = {
 
 export function makeArcade(ctx) {
     const PEND = ctx.key;
-    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false, lastSave = 0, saveT = 0;
+    let pend = cleanPend(ls.get(PEND)), state = "", G = null, busy = false, lastSave = 0, saveT = 0, over = false;
     /* Dec 17 (Eddie: "why the leaderboard isn't updating fast"): XP used to save only when a student left the Arcade, so
        classmates' boards never saw it while they kept playing. Now a finished round or Fact Blitz run saves within a
        minute (SAVE_GAP), waiting for a moment between holes so nothing jumps while they answer. */
     const SAVE_GAP = 60e3;
     const midPlay = () => (G && !G.over && !G.done) || blitz.active() || T.joined || boards.busy() || !!(rooms && rooms.busy());
     function saveSoon() {
-        if (saveT || ctx.demo) return;
+        if (saveT || ctx.demo || over) return;
         saveT = setTimeout(function go() {
             if (midPlay() || busy) { saveT = setTimeout(go, 4e3); return; }
             saveT = 0; if (waiting()) flush(false);
@@ -155,13 +155,14 @@ export function makeArcade(ctx) {
 
     /** Sends everything kept, once. keep: the page is closing (fetch keepalive; the answer may never come). */
     async function flush(keepalive) {
-        if (busy || !(keptFb().length || keptRuns().some(sendable))) return;
+        if (over || busy || !(keptFb().length || keptRuns().some(sendable))) return;
         if (!worthSaving()) { pend = { runs: [], fb: [], out: null }; keep(); return; }   // nothing would change: no save
         if (!pend.out) { pend = { runs: [], fb: [], out: { id: Math.random().toString(36).slice(2, 12) + Date.now().toString(36), runs: pend.runs.filter(sendable), fb: pend.fb } }; keep(); }
         const { id, runs, fb } = pend.out;
         busy = true; state = "saving"; if (!keepalive) ctx.redraw();
         try {
             const r = await ctx.save(runs, id, !!keepalive, fb);
+            if (over) { busy = false; return; }   // they signed out meanwhile: this answer isn't for whoever is here now (the rounds stay kept, and the server counts a batch once)
             pend.out = null; keep();
             const dd = B.data && B.data.daily;   // the tries just saved count now, before the board reads again
             if (dd) fb.forEach((x) => { if (x.dy && x.dd === dd.date && x.set === dd.set && (!dd.tries || dd.n < dd.tries)) { dd.n = (+dd.n || 0) + 1; if (x.ok !== 0) dd.b = Math.max(+dd.b || 0, x.pm); } });
@@ -170,7 +171,11 @@ export function makeArcade(ctx) {
             ctx.saved(r);
             if (waiting()) { state = ""; if (keepalive) flush(true); else saveSoon(); }   // rounds finished while that one was on its way
         } catch (e) {
-            busy = false; state = "fail";
+            busy = false; if (over) return; state = "fail"; const code = (e && e.code) || "";
+            /* Dec 22: two answers that asking again can't change. Signed out (the teacher reset the code): back to the
+               names, with the rounds kept here. Closed (school hours, or the Arcade is off): kept until next time. */
+            if (code === "unauthenticated" && !keepalive && ctx.signedOut) { over = true; api.leave(); api.stop(); ctx.signedOut(); return; }
+            if (code === "failed-precondition") { state = "held"; lastSave = Date.now(); if (!keepalive) ctx.redraw(); return; }
             if (e && e.code === "invalid-argument") { pend.out = null; keep(); }   // the server can never take this one: don't let it block the next rounds
             lastSave = Date.now(); if (!keepalive) { ctx.redraw(); saveSoon(); }   // tries again in a minute
         }
@@ -201,11 +206,11 @@ export function makeArcade(ctx) {
         T.st = r.st || "none"; T.set = r.set || ""; T.at = +r.at || 0; T.n = +r.n || 0; T.in = !!r.in; T.tch = typeof r.tch === "string" ? r.tch : "";
     }
     async function tgCheck(join) {
-        if (!tgOn() || T.busy) return;
+        if (!tgOn() || T.busy || over) return;
         T.busy = true; T.chk = Date.now(); const was = T.st + T.at + T.n + T.in, t0 = Date.now();
         try { tgTake(await ctx.game(!!join), t0); if (join) T.msg = T.in ? "" : T.st === "none" ? "Your teacher hasn't opened a class game yet." : "That class game is full or already going."; }
         catch (e) { if (join) T.msg = (e && e.message) || "That didn't go through. Try again."; }
-        T.busy = false;
+        T.busy = false; if (over) return;
         if (join && T.in) T.joined = true;
         if (T.joined || T.armed) tgFollow();
         if (join || was !== T.st + T.at + T.n + T.in) ctx.redraw();
@@ -233,7 +238,7 @@ export function makeArcade(ctx) {
     function tgSchedule() {
         clearTimeout(T.timer); T.timer = 0;
         const fast = T.joined || T.armed, inLobby = !G && !blitz.active() && !boards.active();
-        if (!tgOn() || !(fast || inLobby)) return;
+        if (over || !tgOn() || !(fast || inLobby)) return;
         T.timer = setTimeout(() => { if (document.visibilityState === "visible") tgCheck(false); else tgSchedule(); }, fast ? TG_WAIT : TG_POLL);
     }
     function tgCard() {
@@ -413,6 +418,7 @@ export function makeArcade(ctx) {
         const xp = pendingXp(), c = el("span", "ar-chip");
         if (state === "saving") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saving…")); }
         else if (state === "fail") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Not saved yet. It tries again in a minute.")); }
+        else if (state === "held") { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Kept on this Chromebook. It saves next time the hub is open.")); }
         else if (waiting() && xp) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "+" + xp + " XP saves when you leave the Arcade")); }
         else if (waiting()) { c.classList.add("wait"); c.append(icon("cloud"), el("span", null, "Saves when you leave the Arcade")); }
         else { c.classList.add("ok"); c.append(icon("check"), el("span", null, "Saved")); }
@@ -631,7 +637,7 @@ export function makeArcade(ctx) {
         }
     });
 
-    return {
+    const api = {
         view: () => (boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
         inGame: () => !!G || blitz.active() || T.joined || boards.active() || !!(rooms && rooms.active()),
         playing: () => !!midPlay(),
@@ -645,5 +651,8 @@ export function makeArcade(ctx) {
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
         },
         retry: () => flush(false),
+        /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
+        stop() { over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
     };
+    return api;
 }

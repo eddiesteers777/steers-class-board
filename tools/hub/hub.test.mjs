@@ -297,7 +297,7 @@ const a1 = await hub({ op: "arcade", s: sA, id: "batch01", runs: [run("golf", 9,
 assert.equal(a1.ok, true); assert.equal(a1.xp, 35);
 let avaA = store.docs.get(profPath).kids["ava-r"];
 assert.equal(avaA.xp, avaPre.xp + 35);
-assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, ds: 0, lb: "batch01", wk: K.weekOf(K.dayUTC(clock)), wx: 35, g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
+assert.deepEqual(avaA.ar, { d: K.dayUTC(clock), dx: 35, ds: 0, lb: "batch01", ls: ["batch01"], wk: K.weekOf(K.dayUTC(clock)), wx: 35, g: { golf: { b: 5, hi: 6, n: 1, r: 7 } } });
 assert.deepEqual(Object.assign({}, avaA, { xp: avaPre.xp, ar: undefined }), Object.assign({}, avaPre, { ar: undefined }));
 assert.deepEqual(a1.me.ar, avaA.ar);
 assert.equal(a1.me.xp, avaA.xp);
@@ -1062,5 +1062,23 @@ ok("the live database can hold every save: small lists inside lists are packed a
     assert.equal((await hub({ op: "names", k: L.links["5th"] })).lb, "Math 6 b"); assert.equal((await hub({ op: "names", k: L.links["1st"] })).lb, "8th Grade");
 }
 ok("a class shows by the teacher's own name, and an id like c1 is never read as 1st grade");
+
+/* ---------- Dec 22 audit ---------- */
+{
+    const day = "2026-12-22", R = K.cleanRuns([{ g: "golf", n: 5, r: 5, st: 5, hi: 5 }]); let kid = { nm: "Kai", xp: 100 };
+    const save = (id) => { const o = K.arcadeApply(kid, R, day, id); kid = o.kid; return o; };
+    assert.equal(save("batchaa1").xp, 25); assert.equal(save("batchbb2").xp, 25);
+    const late = save("batchaa1"); assert.equal(late.xp, 0); assert.equal(late.again, true); assert.equal(kid.xp, 150); assert.equal(kid.ar.g.golf.n, 2);
+    for (let i = 0; i < 14; i++) save("batchzz" + (10 + i)); assert.equal(kid.ar.ls.length, K.BATCHES); assert.equal(kid.ar.ls.at(-1), "batchzz23");
+    // a record saved before Dec 22 has only its last batch
+    kid = { nm: "Kai", xp: 100, ar: { d: day, dx: 25, ds: 0, lb: "batchold", wk: K.weekOf(day), wx: 25, g: { golf: { b: 5, hi: 5, n: 1, r: 5 } } } };
+    assert.equal(save("batchold").xp, 0); assert.ok(save("batchnew").xp > 0); assert.equal(save("batchold").xp, 0); assert.deepEqual(kid.ar.ls, ["batchold", "batchnew"]);
+}
+ok("a batch of Arcade rounds sent again later, after another batch from another Chromebook, still counts once");
+{
+    const g = (lb) => K.gradeOf(K.gradeWords("c1", lb));
+    assert.deepEqual(["Period 2 Math 7", "7th Grade Period 3", "3rd Period Math 8", "Block 4 - Grade 6", "Room 12 8th", "Per. 5", "Math 7", "Algebra 1 Period 6", "8th Algebra 1", "Algebra 1", "Math 7 Block A", "Math 6 Per. A", "Pre-Algebra 8", "Integrated Math 8", "3rd Period 7th Grade", "4th Block 8th Grade", "Class 7"].map(g), [7, 7, 8, 6, 8, 0, 7, 0, 8, 0, 7, 6, 8, 8, 7, 8, 7]);
+}
+ok("a period, block or room number in a class name is never read as the grade");
 
 console.log("1.." + n);
