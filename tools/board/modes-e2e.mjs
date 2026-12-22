@@ -77,21 +77,27 @@ const A1 = await ctx.newPage(); watch(A1, "remote");
 await A1.goto(BASE + "/remote.html?emu&screen=live&period=1st&class=8th&vset=vt1");
 await A1.waitForSelector("text=Open the room", { timeout: 30000 });
 await A1.click(".mdcard:has-text('" + NAME + "')"); await sleep(600); await A1.screenshot({ path: OUT + "/remote-setup.png" });
+// MORE=1 also checks: saving to Class Data, Pause (the Kraken's clock waits), the exit ticket, and a follow-up in the same mode.
+const MORE = !!process.env.MORE;
+if (MORE) await A1.evaluate(() => { const l = [...document.querySelectorAll("label.gpchk")].find((x) => /Save each student/.test(x.textContent)), i = l.querySelector("input"); i.checked = true; i.dispatchEvent(new Event("change", { bubbles: true })); });
 await A1.click("text=Open the room"); await A1.waitForSelector("text=Start the game", { timeout: 30000 });
 let G = await room(); const code = G.code; assert.equal(G.gmk, MODE, "the room is this mode");
 if (MODE === "grab") assert.equal(G.opts.teams, true, "Island Grab plays in teams"); assert.equal(G.opts.sab, false);
 
 /* the class: bots write their own entries, as a student page does */
 const bots = names.slice(2).map((nm, i) => ({ id: "bot" + i, ni: i + 2, nm }));
-const say = (b, data) => patch("rooms/" + code + "/p/" + b.id, Object.assign({ at: Date.now() }, data));
+// RT=1 is how live games run (the Realtime Database); without it, Firestore rooms, the fallback.
+const rt = async (path) => { const j = await (await fetch(RTDB + "/" + path + ".json" + NS, { headers: { Authorization: "Bearer owner" } })).json(); return j && j.j ? JSON.parse(j.j) : null; };
+const mine = (b) => (process.env.RT ? rt("rooms/" + code + "/s/" + b.id) : get("rooms/" + code + "/s/" + b.id)), pub = () => (process.env.RT ? rt("rooms/" + code + "/d") : get("rooms/" + code));
+const say = async (b, data) => { const d = Object.assign({ at: Date.now() }, data); if (!process.env.RT) return patch("rooms/" + code + "/p/" + b.id, d); const r = await fetch(RTDB + "/rooms/" + code + "/p/" + b.id + ".json" + NS, { method: "PATCH", headers: { Authorization: "Bearer owner" }, body: JSON.stringify(d) }); if (!r.ok) throw new Error("rt patch " + r.status); };
 await Promise.all(bots.map((b) => say(b, { ni: b.ni })));
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 let botErr = 0, botsOn = true, CORE = null; CORE = await import("../../js/modeCore.js");
 async function botTurn(b) {
-  const v = await get("rooms/" + code + "/s/" + b.id); if (!v || v.status !== "play" || !v.q) return;
+  const v = await mine(b); if (!v || v.status !== "play" || !v.q) return;
   const gs = v.gs || {}, mv = (k, to) => say(b, { sb: { n: Date.now(), to: String(to || ""), k: "gm:" + k } });
-  if (MODE === "grab" && gs.tr >= 3) { const g = (await get("rooms/" + code)).g, m = CORE.readMap(g), can = CORE.reach(m, v.tmi).filter((i) => CORE.odds(gs.tr, m.n[i]) > 0.5), mine = CORE.landsOf(m, v.tmi).filter((i) => m.n[i] < 8); const l = can.length ? can[Math.floor(Math.random() * can.length)] : mine[0]; if (l != null) { await mv("a", l + ":" + gs.tr); await sleep(400); } }
-  if (MODE === "kraken" && gs.mv) { const g = (await get("rooms/" + code)).g; await mv(g.big && g.sh < g.dm ? "s" : g.hull < 60 ? "r" : "f"); await sleep(400); }
+  if (MODE === "grab" && gs.tr >= 3) { const g = (await pub()).g, m = CORE.readMap(g), can = CORE.reach(m, v.tmi).filter((i) => CORE.odds(gs.tr, m.n[i]) > 0.5), mine = CORE.landsOf(m, v.tmi).filter((i) => m.n[i] < 8); const l = can.length ? can[Math.floor(Math.random() * can.length)] : mine[0]; if (l != null) { await mv("a", l + ":" + gs.tr); await sleep(400); } }
+  if (MODE === "kraken" && gs.mv) { const g = (await pub()).g; await mv(g.big && g.sh < g.dm ? "s" : g.hull < 60 ? "r" : "f"); await sleep(400); }
   if (MODE === "reef") { const i = [7, 6, 5, 4, 3, 2, 1, 0].find((i) => gs.it[i] < 5 && CORE.priceOf(gs, i) <= gs.w); if (i != null) { await mv("b", i); await sleep(400); } }
   if (MODE === "dive" && gs.h && gs.d >= 2 + (b.ni % 6)) { await mv("u"); await sleep(400); }
   const m = /What is (\d+) \+ (\d+)/.exec(v.q.t); if (!m) return; b.tries = b.last === v.q.n ? (b.tries || 0) + 1 : 0; b.last = v.q.n;
@@ -136,6 +142,10 @@ if (MODE !== "reef") { const c0 = p.c; p = await moveOn(K, 0); assert.ok(p.ga &&
 await K.locator(".mdnext, .mddown").first().click(); await answer(K, true); await K.waitForSelector("#mdplay"); await sleep(900);
 if (MODE === "reef") { p = await moveOn(K, 0); assert.ok(p.gs.it.reduce((a, b) => a + b, 0) >= 1, "bought a creature"); }
 if (MODE === "dive") { await K.click(".mddown"); await answer(K, true); await K.waitForSelector("#mdplay"); await sleep(1500); await K.screenshot({ path: OUT + "/kid-deep.png" }); p = await me(0, (x) => x.gs.d === 2); assert.equal(p.gs.d, 2); const h = p.gs.h, c = p.c; await K.click(".mddown"); await answer(K, false); await sleep(2500); await K.screenshot({ path: OUT + "/kid-miss.png" }); p = await me(0, (x) => x.n - x.r >= 1); assert.ok(p.gs.air === 0 && (p.gs.d === 0 ? p.c === c + Math.floor(h / 2) : p.gs.h === h), "a miss sends the sub up with half (or the air tank saves it)"); }
+if (MORE) {
+  await A1.bringToFront(); await A1.click(".vrpausebtn"); await sleep(3500); G = await room(); assert.ok(G.paused, "paused"); const nx = G.gm.nx; assert.ok(await K.$("#ppause"), "the pause cover shows");
+  const f0 = G.gm.sf; await sleep(1500); assert.equal((await room()).gm.sf, f0, "no moves while paused"); await A1.click(".vrpausebtn"); await sleep(3500); G = await room(); if (nx) assert.ok(G.gm.nx > nx + 3000, "the Kraken's clock waited");
+}
 /* the phone */
 await answer(kids[1], true); await kids[1].waitForSelector("#mdplay"); await sleep(1300); await kids[1].screenshot({ path: OUT + "/phone-right.png" }); if (MODE !== "reef") await moveOn(kids[1], 1); await kids[1].locator(".mdnext, .mddown").first().click(); await sleep(700); await kids[1].screenshot({ path: OUT + "/phone-question.png" });
 const wide = await kids[1].evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(wide <= 1, "no sideways scroll on a phone: " + wide);
@@ -155,6 +165,16 @@ G = await room(); assert.equal(G.status, "done", "the game ended"); await board.
 await K.bringToFront(); await K.screenshot({ path: OUT + "/kid-done.png", fullPage: true }); await kids[1].screenshot({ path: OUT + "/phone-done.png" }); await A1.bringToFront(); await A1.screenshot({ path: OUT + "/remote-done.png" });
 assert.equal(JSON.stringify(G).includes("[["), false, "no lists inside lists in the saved game");
 const res = await get("teacher/" + uid + "/games/results"); const row = ((res && (res.list || res.results || res.games)) || []).slice(-1)[0] || Object.values(res || {}).flat().find((x) => x && x.game); console.log("saved:", row ? row.game + " / mode " + row.mode + " / win " + JSON.stringify(row.win) : JSON.stringify(res).slice(0, 200));
+if (MORE) {
+  await sleep(3000); const r2 = await get("teacher/" + uid + "/games/results"), one = JSON.stringify(r2); console.log("results:", one.slice(0, 260)); assert.ok(one.includes('"game":"' + NAME + '"') && one.includes('"kind":"vault"') && one.includes('"mode":"' + MODE + '"'), "the result is saved under the mode's name");
+  const ix = JSON.stringify(await get("teacher/" + uid + "/data/index")); assert.ok(ix.includes(NAME + ": Bot Review") && ix.includes('"source":"Vault Raid"'), "Class Data has the game");
+  // The exit ticket comes after the game, as in Vault Raid.
+  await A1.click("#livePanel button:has-text('Exit ticket')"); await sleep(1200); await A1.click("#livePanel button:has-text('Start the exit ticket')"); await sleep(3000);
+  assert.ok(await K.$(".pq"), "the exit ticket opens on its question"); assert.equal(await K.locator(".mdtool").count(), 0, "no game button in an exit ticket"); await board.bringToFront(); await sleep(1500); await board.screenshot({ path: OUT + "/board-exit.png" }); await A1.bringToFront();
+  await A1.click("#livePanel button:has-text('Finish the exit ticket')"); await sleep(2500);
+  await A1.click("button.vrfubtn"); await sleep(1200); await A1.click("button:has-text('Start the follow-up')"); await sleep(4000); G = await room(); assert.equal(G.status, "lobby"); assert.equal(G.gmk, MODE, "the follow-up is the same mode"); assert.ok(await K.$(".mdhowto"), "back in the waiting room");
+  await A1.click("text=Start the game"); await sleep(4000); G = await room(); assert.ok(G.gm && G.gm.t0 === G.t0, "a fresh game"); await answer(K, true); await K.waitForSelector("#mdplay"); console.log("follow-up ok");
+}
 const errs = logs.filter((l) => !/favicon|404|Permissions policy|Failed to load resource|WebSocket|9000/.test(l)); console.log("errors:", errs.slice(0, 20).join("\n"));
 assert.equal(errs.filter((l) => /PAGEERROR|permission/i.test(l)).length, 0, "no page errors or refused writes");
 console.log(MODE + " e2e passed", JSON.stringify(CORE.shared(MODE, G.gm)).slice(0, 220));

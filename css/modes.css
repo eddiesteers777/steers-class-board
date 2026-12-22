@@ -116,7 +116,7 @@
 .mdsand{top:auto;height:100%}
 .mdcr{position:absolute}
 .mdcr img{width:100%;display:block;filter:drop-shadow(0 .3em .35em rgba(2,22,50,.4))}
-.mdcrtag{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);background:rgba(242,179,61,.95);color:#3A2A00;font-weight:800;font-size:.8em;border-radius:2em;padding:.1em .7em;white-space:nowrap}
+.mdcrtag{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);background:rgba(242,179,61,.95);color:#3A2A00;font-weight:800;font-size:.8em;border-radius:2em;padding:.1em .7em;white-space:nowrap}.mdcrtag.edge{left:auto;right:0;transform:none}
 .mdsum{position:absolute;left:1em;top:.8em;background:rgba(5,20,48,.78);color:#fff;border-radius:2em;padding:.25em 1.1em;display:flex;align-items:baseline;gap:.5em}
 .mdsum b{font:800 1.6em/1.1 "Bricolage Grotesque","Instrument Sans",sans-serif;color:#FFD36B}
 .mdsum span{font-size:.85em;font-weight:600}
@@ -152,6 +152,7 @@
 .mdwin span{font-size:.85em;opacity:.92}
 .mdwin small{grid-column:1/3;font-size:.7em;opacity:.85}
 .mdend .mdteams{padding:0;overflow:visible}
+.mdendside.full{gap:.35em}.mdendside.full .mdwin{padding:.35em .7em}.mdendside.full .mdwin i{font-size:2.1em}.mdendside.full .mdwin b{font-size:1.2em}.mdendside.full .mdwin span{font-size:.75em}.mdendside.full .mdteams{gap:.18em}.mdendside.full .mdteam{padding:.02em .6em .02em .4em}
 .mdhonor{display:flex;flex-direction:column;gap:.4em}
 .mdendart{position:relative;height:100%;min-height:0;border-radius:.9em;overflow:hidden;border:.13em solid var(--sky,#7FAEDD)}
 .mdendart .mdkr{position:absolute;right:3%;top:5%;width:50%;filter:grayscale(.35) brightness(.8);transform:rotate(9deg);-webkit-mask:linear-gradient(#000 60%,transparent 90%);mask:linear-gradient(#000 60%,transparent 90%)}

@@ -152,7 +152,7 @@ function reefScene() {
             loop(e, left ? [{ left: "104%" }, { left: "-24%" }] : [{ left: "-24%" }, { left: "104%" }], ms, first ? (seed * 97 + n * 9000) % ms : ms * 0.1, { easing: "linear", direction: "normal" }); if (calm()) e.style.left = (seed % 80) + "%";
             loop(p, [{ transform: "translateY(-.5em) rotate(-2deg)" }, { transform: "translateY(.5em) rotate(2deg)" }], 1900 + seed * 2, seed * 5); water.append(e);
         }
-        if (tag) { e.append(el("span", "mdcrtag", tag)); setTimeout(() => { const t = e.querySelector(".mdcrtag"); if (t) t.remove(); }, 9000); }
+        if (tag) { e.append(el("span", "mdcrtag" + (how >= 2 && parseFloat(e.style.left) > 72 ? " edge" : ""), tag)); setTimeout(() => { const t = e.querySelector(".mdcrtag"); if (t) t.remove(); }, 9000); }
         if (!first) move(p, [{ scale: "0" }, { scale: "1.25", offset: 0.7 }, { scale: getComputedStyle(p).scale === "-1 1" ? "-1 1" : "1" }], { duration: 700, easing: "ease-out" });
         return e;
     }
@@ -207,7 +207,7 @@ export function doneStage(C) {
             h.append(el("i", null, T.ic), el("b", null, "The " + T.nm + " win!"), el("span", null, C.names ? T.ids.map((id) => C.H.players[id].nm).join(", ") : T.ids.length + " players")); if (tie) h.append(el("small", null, "Tied on land. The " + T.nm + " answered more questions right."));
             side.append(h);
         }
-        const l = el("div", "mdteams" + (C.teams.length > 5 ? " tight" : C.teams.length > 3 ? " snug" : "")); C.teams.slice(0, 8).forEach((t, i) => { const r = el("div", "mdteam" + (i === 0 ? " lead" : "")); r.style.setProperty("--tc", MC.TEAM_COLORS[t.t]); const tx = el("span"), isl = MC.islesOf(C.G, t.t).length; tx.append(el("b", null, t.nm), el("small", null, MC.landsOf(C.G, t.t).length + " lands" + (isl ? " · " + isl + (isl === 1 ? " whole island" : " whole islands") : ""))); r.append(el("i", null, t.ic), tx, el("strong", null, String(t.c))); l.append(r); }); side.append(l);
+        if (C.teams.length > 5) side.classList.add("full"); const l = el("div", "mdteams" + (C.teams.length > 5 ? " tight" : C.teams.length > 3 ? " snug" : "")); C.teams.slice(0, 8).forEach((t, i) => { const r = el("div", "mdteam" + (i === 0 ? " lead" : "")); r.style.setProperty("--tc", MC.TEAM_COLORS[t.t]); const tx = el("span"), isl = MC.islesOf(C.G, t.t).length; tx.append(el("b", null, t.nm), el("small", null, MC.landsOf(C.G, t.t).length + " lands" + (isl ? " · " + isl + (isl === 1 ? " whole island" : " whole islands") : ""))); r.append(el("i", null, t.ic), tx, el("strong", null, String(t.c))); l.append(r); }); side.append(l);
         const box = el("div", "mdgrab"); box.append(m.el); w.append(box, side); DONE = { key, el: w }; return w;
     }
     if (C.k === "kraken") {
