@@ -54,12 +54,12 @@ function home() {
     const parts = [top];
     if (previewing()) { const p = el("p", "ghnote"); p.append("You are looking at this page as a " + PLAN.nm + " account. "); p.append(link("", "Back to your own", "gamehome.html?" + EMU + "as=full")); parts.push(p); }
     const g = el("section"); g.append(el("h2", null, "The games"), modeCards((k) => can("mode:" + k)));
-    if (PLAN.k === "games") g.append(el("p", "sub", "Your plan has " + MODES.filter((m) => can("mode:" + m.k)).map((m) => m.nm).join(" and ") + ", up to " + PLAN.cap + " players. Games Plus adds every game, exit tickets, follow-up games and the standards bank. It isn't for sale yet."));
+    if (PLAN.k === "games") g.append(el("p", "sub", "Your plan has " + MODES.filter((m) => can("mode:" + m.k)).map((m) => m.nm).join(" and ") + ", up to " + PLAN.cap + " players and " + PLAN.sets + " question sets. Games Plus adds every game, exit tickets, follow-up games, saved reports and the standards bank. It isn't for sale yet."));
     parts.push(g, setsBox(), resultsBox());
     main.replaceChildren(...parts);
 }
 function setsBox() {
-    const s = el("section"), h = el("div", "ghhead"); s.id = "sets"; h.append(el("h2", null, "Your question sets"), btn("btn ghost", "New set", () => openEditor())); s.append(h);
+    const s = el("section"), h = el("div", "ghhead"); s.id = "sets"; h.append(el("h2", null, "Your question sets" + (PLAN.sets && INDEX ? " (" + INDEX.length + " of " + PLAN.sets + ")" : "")), btn("btn ghost", "New set", () => openEditor())); s.append(h);
     if (!INDEX) { s.append(el("p", "sub", "Getting your sets…")); return s; }
     if (!INDEX.length) { s.append(el("p", "sub", "No sets yet. Type questions in, or paste them from a spreadsheet or another game site.")); return s; }
     const l = el("div", "ghlist");
@@ -82,6 +82,7 @@ async function remove(m) {
 }
 function resultsBox() {
     const s = el("section"); s.id = "results"; s.append(el("h2", null, "Results"));
+    if (!can("results")) { s.append(el("p", "sub", "Your report shows when a game ends. Download it before you close the room. Games Plus keeps them here.")); return s; }
     const list = (RESULTS || []).filter((r) => r.kind === "vault").sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, PLAN.results);
     if (!list.length) { s.append(el("p", "sub", RESULTS ? "No saved reports yet. When a game ends, tap Save this report." : "Getting your results…")); return s; }
     const l = el("div", "ghlist");
@@ -96,14 +97,16 @@ function resultsBox() {
         l.append(d);
     });
     s.append(l);
-    if (PLAN.k === "games") s.append(el("p", "sub", "Your plan keeps the last saved report. The next one replaces it."));
     return s;
 }
 
 /* ---------- the set editor ---------- */
+/** Games Free keeps a few sets (js/plans.js); the rules hold the same number. */
+const fullUp = () => !!PLAN.sets && !!INDEX && INDEX.length >= PLAN.sets;
 const newRow = (c) => ({ c: c || "", q: "", a: "", w: [] });
 async function openEditor(m, copy) {
     if (busy) return;
+    if ((!m || copy) && fullUp()) { say("Your plan keeps " + PLAN.sets + " sets. Remove one to add another.", "bad"); return; }
     let doc = null;
     if (m) {
         busy = true; say("Opening…");
@@ -213,5 +216,5 @@ else {
         if (snap.pending) return; INDEX = ((snap.exists && snap.data && snap.data.sets) || []).filter((x) => x && x.id); if (first) say("Live", "ok"); if (!ed) home();
         if (first) { first = false; if (q.has("new")) openEditor(); else if (q.get("edit")) { const m = INDEX.find((x) => x.id === q.get("edit")); if (m) openEditor(m); } else if (location.hash === "#results") $("results").scrollIntoView(); }
     }, (e) => say("Could not load your sets" + why(e), "bad"));
-    store.watch("games/results", (snap) => { if (snap.pending) return; RESULTS = ((snap.exists && snap.data && snap.data.list) || []).filter((r) => r && r.id); if (!ed && INDEX) home(); }, () => { RESULTS = []; if (!ed && INDEX) home(); });
+    if (can("results")) store.watch("games/results", (snap) => { if (snap.pending) return; RESULTS = ((snap.exists && snap.data && snap.data.list) || []).filter((r) => r && r.id); if (!ed && INDEX) home(); }, () => { RESULTS = []; if (!ed && INDEX) home(); });
 }

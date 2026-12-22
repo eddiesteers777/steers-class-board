@@ -4,11 +4,13 @@
    is js/liveRoom.js, the one the Remote and the board use, on a page with only the game on it.
      gamehost.html         the teacher's screen: the class screen's picture and the private panel (the referee, as the Remote is)
      gamehost.html?show    the class screen for a projector or TV. It only shows the game, and plays its sounds.
-   Students join at /join as always. One game at a time for each account, the same one the Remote would run.
+   Students join at /join as always. One game at a time for each account. For a games account it is kept in the
+   Realtime Database, so playing saves nothing to Firestore (js/gameStore.js); a full account runs the same game as its Remote.
 ========================================== */
 import { mountLive, syncLive, liveSig, drawLiveStage, drawLivePanel, tickLive, liveReview, reviewBody, liveSound } from "./liveRoom.js?v=145";
 import { GAME_NAME } from "./modeCore.js?v=2";
 import * as store from "./boardStore.js?v=63";
+import { gameStore } from "./gameStore.js?v=1";
 import * as snd from "./sound.js?v=65";
 import { waitForUser } from "./auth.js";
 import { myAccountPlan } from "./gamePlan.js?v=1";
@@ -58,8 +60,9 @@ if (!user) location.replace("login.html");
 else {
     const plan = await myAccountPlan(await waitForUser());
     const chip = $("plan"); chip.textContent = plan.nm; chip.hidden = SHOW;
-    mountLive({ S, header, store: () => store, rosters: () => ({}), redraw: () => render(), mode: () => (SHOW ? "board" : "remote"), signedIn: () => true,
-        weeks: () => [], periods: () => [], today: () => "", can: (what) => planCan(plan, what), cap: plan.cap, keep: plan.k === "full" ? 1500 : plan.results });
+    const data = plan.k === "full" ? store : gameStore(store, SHOW);
+    mountLive({ S, header, store: () => data, rosters: () => ({}), redraw: () => render(), mode: () => (SHOW ? "board" : "remote"), signedIn: () => true,
+        weeks: () => [], periods: () => [], today: () => "", can: (what) => planCan(plan, what), cap: plan.cap, keep: plan.k === "full" ? 1500 : plan.results, rtOnly: plan.k !== "full" });
     $("status").textContent = "Live"; $("status").dataset.state = "ok";
     fit(); render();
     setInterval(() => { tickLive(); if (SHOW) { const g = liveSound(); snd.gameSong(g.song); snd.gamePhase(g.phase); g.cues.forEach((c) => snd.cue(c)); } }, 250);

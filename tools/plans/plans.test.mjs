@@ -10,9 +10,11 @@ for (const m of MODES) { assert.ok(P.planCan(P.PLANS.full, "mode:" + m.k)); asse
 for (const f of ["bank", "exit", "followup", "board"]) assert.ok(!P.planCan(P.PLANS.games, f), f);
 assert.ok(!P.planCan(P.PLANS.plus, "board")); assert.ok(P.planCan(P.PLANS.plus, "exit"));
 assert.equal(P.previewPlan(P.PLANS.full, "games").k, "games"); assert.equal(P.previewPlan(P.PLANS.games, "plus").k, "games", "nobody moves up"); assert.equal(P.previewPlan(P.PLANS.full, "x").k, "full");
-// the rules' free modes are the same as the page's
-const rules = fs.readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8"), free = /d\.get\('gk', ''\) in \[([^\]]*)\]/.exec(rules)[1].split(",").map((x) => x.trim().replace(/'/g, "") || "vault");
-assert.deepEqual(free.sort(), P.FREE_MODES.slice().sort());
+// the rules hold the same free modes and set count as the page
+const db = fs.readFileSync(new URL("../../database.rules.json", import.meta.url), "utf8"), named = [...new Set([...db.matchAll(/contains\('\\"gk\\":\\"(\w+)\\"'\)/g)].map((m) => m[1]))];
+assert.deepEqual(["vault", ...named].sort(), P.FREE_MODES.slice().sort());
+const rules = fs.readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8"); assert.equal(+/d\.sets\.size\(\) <= (\d+)/.exec(rules)[1], P.PLANS.games.sets);
+assert.ok(!P.planCan(P.PLANS.games, "results")); assert.ok(P.planCan(P.PLANS.plus, "results"));
 // pages
 for (const p of ["/gamehome.html", "/gamehost.html", "/play.html", "/login.html", "/site/index.html"]) assert.ok(P.gamesPageOk(p), p);
 for (const p of ["/", "/index.html", "/remote.html", "/board.html", "/grades.html", "/games.html", "/access.html"]) assert.ok(!P.gamesPageOk(p), p);

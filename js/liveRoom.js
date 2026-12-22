@@ -1419,6 +1419,7 @@ async function openRoom() {
         const medUse = med && (!isMode || new Set(qs.map((q) => +q.lv || 2)).size > 1);   // a set with only one level has nothing to pick from
         const roster = (A.rosters()[A.S.period] || []).filter(Boolean), names = typed ? [] : V.shortNames(roster);
         if (!typed && !names.length) throw new Error("There is no class list for " + A.S.period + " period. Add one on the Rosters page, or let students type a name.");
+        if (A.rtOnly && !rtOk) { rtOk = await RTA().ready(); if (!rtOk) throw new Error("Live games can't be reached right now. Check the connection and try again."); }   // Dec 21: never in Firestore for a games account
         let code = "";
         const be = rtOk ? "rt" : "fs", R0 = be === "rt" ? RTA() : A.store().rooms;
         for (let i = 0; i < 6 && !code; i++) { const c = V.newRoomCode(); try { if (!(await R0.get("rooms/" + c))) code = c; } catch (e) { code = c; } }
@@ -1426,7 +1427,7 @@ async function openRoom() {
         keepSet(A.S.period, meta.id);   // the set a game was played with is this period's pick next time
         const gmk = choice.gm && choice.gm !== "vault" && MC.modeOf(choice.gm).k === choice.gm ? choice.gm : "";
         H = { v: 1, ...(gmk ? { gmk, gm: null } : {}), code, status: "lobby", title: set.title || meta.title || "Review", setId: meta.id, per: A.S.period, qs, qset: inSet, mode: typed ? "typed" : choice.names, names, taken: [],
-            opts: { mins: choice.mins, board: choice.board, save: choice.save, live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: SOLO ? false : choice.prof, med: medUse, teams: !!choice.teams, fs: choice.fs !== false, ...(gmk ? { sab: false, dj: false, teams: gmk === "grab", goal: 0 } : {}) }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
+            opts: { mins: choice.mins, board: choice.board, save: choice.save && can("results"), live: choice.live, work: choice.work, retry: choice.retry, steps: choice.steps, slow: choice.slow, snd: choice.snd, comeback: choice.comeback, sab: choice.sab, dj: choice.dj, goal: choice.goal, prof: SOLO ? false : choice.prof, med: medUse, teams: !!choice.teams, fs: choice.fs !== false, ...(gmk ? { sab: false, dj: false, teams: gmk === "grab", goal: 0 } : {}) }, paused: 0, exit: null, heat: { on: false, names: false }, redo: null, players: {}, qst: qs.map(() => ({ n: 0, ok: 0, w: [] })), review: null, feed: [], show: null, ends: 0, t0: 0, rid: "", saved: false,
             host: PAGE, hb: Date.now(), at: Date.now(), be };
         await RM().save("rooms/" + code, roomDoc());
         if (H.opts.prof !== false) { try { PF = await loadKids(A.store().rooms, H.per); } catch (e) { PF = {}; } pfFor = code; }
@@ -1459,7 +1460,7 @@ function endGame() {
     saveProfiles();
 }
 async function saveResults() {
-    if (!H || H.saved) return;
+    if (!H || H.saved || !can("results")) return;
     claim();
     const order = ranked().filter((p) => !p.tc); if (!order.length) return;   // Dec 18: the teacher's own play is not saved
     if (!H.rid) H.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -2248,18 +2249,27 @@ function buildPanel(p) {
     foot.append(close, el("p", "gpnote", H.status === "done" ? "Closing the room deletes the names, answers and work from this game." : "Closing the room ends the game for everyone and deletes the names, answers and work."));
     p.append(foot);
 }
+/** The report as a spreadsheet file, for a plan that doesn't keep reports: nothing is saved online. */
+function downloadReport() {
+    const cell = (v) => { let t = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };   // a typed name can't become a formula
+    const rows = [[gameNm(), H.title, new Date().toLocaleDateString("en-US")], [], ["Player", "Score", "Right", "Answered"]]
+        .concat(ranked().map((p) => [p.nm, p.c, p.r, p.n]), [[], ["Missed question", "Answer", "Right", "Answered"]], missedList().map((x) => [x.q.q, x.q.a, x.ok, x.n]));
+    const a = el("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = (H.title || "Game").replace(/[^\w -]+/g, "").trim().slice(0, 40).replace(/ +/g, "-") + "-report.csv"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 /** Saved or not: Class Data and the student profiles, as two chips. */
 function saveRow(p) {
     const n = Object.keys(H.players).length; if (!n && !H.saved) return;
     const row = el("div", "vrsaved");
     if (H.saved) { const a = el("a", "vrsv ok", SOLO ? "✓ Report saved" : "✓ Saved to Class Data"); a.href = SOLO ? "gamehome.html#results" : "data.html#games"; row.append(a); }
+    else if (!can("results")) row.append(btn("vrsv", "Download this report", downloadReport));
     else row.append(btn("vrsv", busy ? "Saving…" : SOLO ? "Save this report" : "Save to Class Data", saveResults));
     if (profOn()) {
         if (H.pfSaved) { const a = el("a", "vrsv ok", "✓ Profiles saved"); a.href = "profiles.html"; a.title = "Added to student profiles: levels, XP, banked coins and topic locks"; row.append(a); }
         else row.append(btn("vrsv", H.pfBusy ? "Saving…" : "Save to profiles", saveProfiles));
     }
     p.append(row);
-    if (!H.saved) p.append(el("p", "gpnote", (SOLO ? "Not saved. " : "Not saved to Class Data. ") + "This report stays only until you close the room."));
+    if (!H.saved) p.append(el("p", "gpnote", can("results") ? (SOLO ? "Not saved. " : "Not saved to Class Data. ") + "This report stays only until you close the room." : "This report goes away when you close the room. Download it to keep it."));
 }
 /** Game over, before the tabs: what to do next. While a missed question is on the board, its controls. */
 function nextSteps(p) {
@@ -2347,7 +2357,7 @@ function reportPanel(p) {
 /** The 14 options folded under More options, and the line that says what's on. */
 const ALL_OPTS = [["board", "names on the board"], ["work", "show work"], ["slow", "slow guessing"], ["snd", "sounds"], ["comeback", "catch-up boost"], ["retry", "second chance"], ["steps", "steps"], ["dj", "DJ Tickets"], ["goal", "Class Treasure"], ["sab", "sabotages"], ["live", "live work"], ["prof", "profiles"], ["fs", "full screen"], ["save", "Class Data"]];
 function moreLine() {
-    const MORE_OPTS = SOLO ? ALL_OPTS.filter(([k]) => k !== "prof").map(([k, t]) => [k, k === "save" ? "saved report" : t]) : ALL_OPTS;
+    const MORE_OPTS = SOLO ? ALL_OPTS.filter(([k]) => k !== "prof" && (k !== "save" || can("results"))).map(([k, t]) => [k, k === "save" ? "saved report" : t]) : ALL_OPTS;
     const isOn = ([k]) => (k === "goal" ? String(choice.goal) !== "0" : !!choice[k]), on = MORE_OPTS.filter(isOn).map((x) => x[1]), off = MORE_OPTS.filter((x) => !isOn(x)).map((x) => x[1]);
     const and = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
     const head = on.length + " of " + MORE_OPTS.length + " on";
@@ -2439,7 +2449,7 @@ function setupRest(p) {
         check("See their work live as they draw", choice.live, (v) => { choice.live = v; }, "Off: you see each student's work when they answer. On: it updates every few seconds, which uses more of the free daily allowance."),
         sec("After the game"),
         SOLO ? null : check("Add to student profiles", choice.prof, (v) => { choice.prof = v; }, "On: at Game over each roster student's XP, banked coins and topic locks are added to their profile (Students > Profiles). First name and last initial only, in your private account. Students never write to it."),
-        SOLO ? check("Save this game's report", choice.save, (v) => { choice.save = v; }, "Off by default. On: the names students typed, their scores and the missed questions are kept in your private account when the game ends. Ask for first names only.") :
+        !can("results") ? null : SOLO ? check("Save this game's report", choice.save, (v) => { choice.save = v; }, "Off by default. On: the names students typed, their scores and the missed questions are kept in your private account when the game ends. Ask for first names only.") :
         check("Save each student's result to Class Data", choice.save, (v) => { choice.save = v; }, "Off by default. Names, coins and right answers are kept in your private account. Leave off until the district says student data can be stored.")].filter(Boolean));
     p.append(more);
     const go = btn("btn go vrbig", busy === "open" ? "Opening…" : "Open the room", openRoom); go.disabled = !!busy; dock(p, go);

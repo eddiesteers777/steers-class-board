@@ -21,14 +21,12 @@ service cloud.firestore {
     //   no plan          the full Anchor Board (every teacher let in before plans, and the owner): nothing changes for them
     //   'games'          Games Free: the games side only (gamehome.html, gamehost.html)
     //   'plus'           Games Plus: the games side with everything on
-    // A games account gets its own games, its own settings and its live rooms, and nothing else on the site.
+    // A games account gets its own question sets (and, on Plus, its reports) and nothing else here. Its live games are in the
+    // Realtime Database (database.rules.json, js/gameStore.js), so a game never saves to Firestore: Eddie, Dec 21, "no saves at all".
     function onList() { return verified() && exists(/databases/$(database)/documents/access/$(myEmail())); }
     function myPlan() { return get(/databases/$(database)/documents/access/$(myEmail())).data.get('plan', ''); }
     function teacher() { return google() && (siteOwner() || (onList() && myPlan() == '')); }
     function gamesTeacher() { return google() && !siteOwner() && onList() && myPlan() in ['games', 'plus']; }
-    function anyTeacher() { return teacher() || gamesTeacher(); }
-    // Games Free opens rooms in its two games only (gk: the game mode, js/modeCore.js; none is Vault Raid). Keep FREE_MODES in js/plans.js the same.
-    function modeOk(d) { return teacher() || myPlan() == 'plus' || d.get('gk', '') in ['', 'kraken']; }
 
     // Teacher-only school site. Each teacher account can read and write
     // ONLY its own documents under teacher/{uid}/...:
@@ -40,12 +38,14 @@ service cloud.firestore {
     match /teacher/{uid}/{doc=**} {
       allow read, write: if teacher() && request.auth.uid == uid;
     }
-    // A games account (see Plans above): its profile, question sets, live game, results and settings.
-    match /teacher/{uid} {
-      allow read, write: if request.auth.uid == uid && gamesTeacher();
-    }
-    match /teacher/{uid}/{col}/{id} {
-      allow read, write: if col in ['games', 'settings'] && request.auth.uid == uid && gamesTeacher();
+    // A games account (see Plans above). Free: 10 question sets (js/plans.js) and no saved reports.
+    match /teacher/{uid}/games/{id} {
+      function mine() { return request.auth.uid == uid && gamesTeacher(); }
+      function gamesDoc(d) { return id.matches('^s_[A-Za-z0-9_-]{1,40}$')
+        || (id == 'index' && d.sets is list && (myPlan() == 'plus' || d.sets.size() <= 10 || (resource != null && d.sets.size() <= resource.data.sets.size())))   // a teacher who came down from Plus can still edit and remove
+        || (id == 'results' && myPlan() == 'plus'); }
+      allow read, delete: if mine();
+      allow create, update: if mine() && gamesDoc(request.resource.data);
     }
 
     // Other screens (tv.html, link.html): a TV, Chromebook or computer the teacher linked shows the board, read only.
@@ -84,15 +84,15 @@ service cloud.firestore {
     // The teacher who opened the room can read everything in it and delete it.
     match /rooms/{code} {
       function room() { return get(/databases/$(database)/documents/rooms/$(code)).data; }
-      function owner() { return anyTeacher() && room().owner == request.auth.uid; }
+      function owner() { return teacher() && room().owner == request.auth.uid; }
 
       allow get: if signedIn();
       allow list: if false;
-      allow create: if anyTeacher() && code.matches('^[1-9][0-9]{5}$')
-        && request.resource.data.owner == request.auth.uid && modeOk(request.resource.data);
-      allow update: if anyTeacher() && resource.data.owner == request.auth.uid
-        && request.resource.data.owner == request.auth.uid && modeOk(request.resource.data);
-      allow delete: if anyTeacher() && resource.data.owner == request.auth.uid;
+      allow create: if teacher() && code.matches('^[1-9][0-9]{5}$')
+        && request.resource.data.owner == request.auth.uid;
+      allow update: if teacher() && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == request.auth.uid;
+      allow delete: if teacher() && resource.data.owner == request.auth.uid;
 
       match /p/{who} {
         allow get: if signedIn() && (request.auth.uid == who || owner() || screenOf(room().owner));   // a linked screen shows the work pad the board shows

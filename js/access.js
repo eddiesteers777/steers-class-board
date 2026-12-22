@@ -84,10 +84,18 @@ export async function approve(email, from = "added", note = "", plan = "") {
     const data = { email: e, at: serverTimestamp(), from: from === "waitlist" ? "waitlist" : "added" };
     const n = String(note || "").trim().slice(0, 80); if (n) data.note = n;
     if (plan === "games" || plan === "plus") data.plan = plan;
+    await gameHost(e, data.plan || null);
     await setDoc(doc(db, "access", e), data);
     return e;
 }
-export async function removeApproved(email) { await deleteDoc(doc(db, "access", cleanEmail(email) || String(email))); }
+export async function removeApproved(email) { const e = cleanEmail(email) || String(email); await deleteDoc(doc(db, "access", e)); await gameHost(e, null); }
+/** A games account runs its live games in the Realtime Database (js/gameStore.js), whose rules can't read access/{email}, so the plan is noted there too. */
+async function gameHost(email, plan) {
+    const k = email.replace(/\./g, ","); if (/[#$[\]/]/.test(k)) { if (plan) throw new Error("this address can't be used for a games account"); return; }
+    const { rtdb } = await import("./roomsRt.js?v=4"), d = await rtdb(); if (!d) { if (plan) throw new Error("no live game database"); return; }
+    const R = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js"), p = R.set(R.ref(d, "gameHosts/" + k), plan);
+    if (plan) await withTimeout(p, 8000); else await withTimeout(p, 8000).catch(() => {});   // a full account never needed the note
+}
 
 export async function listWaitlist() {
     const q = await getDocsFromServer(collection(db, "waitlist"));

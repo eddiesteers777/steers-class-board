@@ -7,16 +7,18 @@
    The plan is one field on the account's early-access entry, access/{email}.plan, which only the site owner can write
    (firestore.rules). No field at all means the full Anchor Board, so every teacher let in before plans keeps everything.
      full    the whole site, every game (the owner, and every account with no plan)
-     games   Games Free: the games side only, two games, 40 players, the last game's report
+     games   Games Free: the games side only, two games, 40 players, 10 question sets, reports to download but not kept
      plus    Games Plus: the games side with everything on
    Nothing is sold yet. The rules hold the line on which games a Free account can open and what it can save;
-   the player limit and the extras below are held by the game page. Keep FREE_MODES the same as modeOk() in firestore.rules.
+   the player limit and the extras below are held by the game page. Keep FREE_MODES the same as the rooms rule in
+   database.rules.json, and the 10 sets the same as gamesDoc() in firestore.rules.
+   Eddie, Dec 21: free games with "no saves at all". Live games on this side never save to Firestore (js/gameStore.js).
 ========================================== */
 export const FREE_MODES = ["vault", "kraken"];
 export const PLANS = {
-    full: { k: "full", nm: "Anchor Board", cap: 0, results: 60 },
-    plus: { k: "plus", nm: "Games Plus", cap: 0, results: 60 },
-    games: { k: "games", nm: "Games Free", cap: 40, results: 1 },
+    full: { k: "full", nm: "Anchor Board", cap: 0, results: 60, sets: 0 },
+    plus: { k: "plus", nm: "Games Plus", cap: 0, results: 60, sets: 0 },
+    games: { k: "games", nm: "Games Free", cap: 40, results: 0, sets: 10 },
 };
 /** The plan an access entry holds. entry: the document's data (or null); owner: the site owner. */
 export function planOf(entry, owner) {
@@ -25,7 +27,7 @@ export function planOf(entry, owner) {
     if (!k) return PLANS.full;
     return k === "plus" ? PLANS.plus : PLANS.games;   // a plan this page doesn't know is never the full site
 }
-/** What a plan can do: "mode:<key>", "bank" (standards bank problems, Bronze / Silver / Gold), "exit" (exit tickets), "followup", "board" (the rest of Anchor Board). */
+/** What a plan can do: "mode:<key>", "bank" (standards bank problems, Bronze / Silver / Gold), "exit" (exit tickets), "results" (saved reports), "followup", "board" (the rest of Anchor Board). */
 export function planCan(plan, what) {
     const k = plan && plan.k;
     if (what === "board") return k === "full";
