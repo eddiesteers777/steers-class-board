@@ -42,7 +42,7 @@ export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
 /** How long the slow push into a machine's screen takes, in seconds; into anything else; and through the class game's gate, where a game may be about to start. */
 const SLOW = 3.1, PUSH = { gate: 1.5 }, slowOf = (s) => (isCab(s) ? SLOW : PUSH[s.kind] || 2.2);
 /** What the push ends on, for a stop that isn't a machine: how wide and tall it is, its middle, and how far out from the stop it is. */
-const INTO = { gate: [66, 66, 78, 3], show: [118, 90, 106.5, 1], store: [128, 66, 112, -14], case: [128, 66, 112, -14], podium: [58, 62, 84, 6] };
+const INTO = { gate: [66, 66, 78, 3], show: [118, 90, 106.5, 1], store: [128, 66, 112, -14], case: [128, 66, 112, -14], podium: [96, 100, 92, 6] };
 /** How sharp the picture is at each step down (0 is the best): at most this many dots a pixel, and this many dots in all. */
 const SHARP = [2, 1.5, 1, 0.75], DOTS = [22e5, 12e5, 8e5, 5e5];
 
@@ -163,7 +163,7 @@ async function build(box, o, way) {
     /** What a machine's screen shows. m: "" its own demo, "ready" for the push in, "won" n XP. */
     function mode(id, m, n = 0) { for (const q of screens) { const me = q.s.id === id; if (!me && !q.mode) continue; q.mode = me ? m : ""; q.m0 = t; q.n = n; q.wait = 9; } }
     /** Your pet on the way to something: lead is how far along you are (js/hallCrew.js), and where it sits down when you get there. */
-    let sit = null; const lead = { on: false, k: 0, len: 0, at: null }, seatBy = (s) => { const [a, b] = facing(s.yaw); return { x: s.x + a * 44 - b * 52, z: s.z + b * 44 + a * 52 }; };
+    let left = "", sit = null; const lead = { on: false, k: 0, len: 0, at: null }, seatBy = (s) => { const [a, b] = facing(s.yaw); return { x: s.x + a * 44 - b * 52, z: s.z + b * 44 + a * 52 }; };
     const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     const api = {
@@ -171,11 +171,11 @@ async function build(box, o, way) {
         /** Walk up to a stop (from anywhere) and face it. how: { fast (no walking), then (instead of telling the page), lead (your pet goes first, and sits down beside it) }. */
         visit(id, how = {}) {
             const s = STOPS.find((q) => q.id === id); if (dead || !s || inside === "in" || inside === "on") return; landed(); if (dock === id && !go && stand === "spot") { if (how.then) how.then(); return; }
-            dock = id; sit = how.lead ? seatBy(s) : null; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); travel(spotOf(s), () => { if (how.then) how.then(); else if (o.docked) o.docked(id); }, { jump: how.fast || set.jump, pull: how.lead ? 205 : 330, begun() { if (o.leaving) o.leaving(id); } }); if (id === "me" && go) { const g = go.done; go.done = () => { crew.play("wave"); g(); }; }
+            dock = id; left = ""; sit = how.lead ? seatBy(s) : null; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); travel(spotOf(s), () => { if (how.then) how.then(); else if (o.docked) o.docked(id); }, { jump: how.fast || set.jump, pull: how.lead ? 205 : 330, begun() { if (o.leaving) o.leaving(id); } }); if (id === "me" && go) { const g = go.done; go.done = () => { crew.play("wave"); g(); }; }
         },
         /** Step away from a stop, or give up walking to one. */
         back() {
-            if (dead || !dock || inside === "in" || inside === "on") return; landed(); if (!dock) return; const s = stop(dock), [a, b] = facing(s.yaw), on = !!go, p = isCab(s) ? { x: s.x + a * 140, z: s.z + b * 140 } : { x: P.x + a * 46, z: P.z + b * 46 }; go = null; undock();
+            if (dead || !dock || inside === "in" || inside === "on") return; landed(); if (!dock) return; const s = stop(dock), [a, b] = facing(s.yaw), on = !!go, p = isCab(s) ? { x: s.x + a * 140, z: s.z + b * 140 } : { x: P.x + a * 46, z: P.z + b * 46 }; go = null; left = on ? "" : s.id; undock();
             if (!on) { const q = land.stand(p.x, p.z); travel({ x: q.x, z: q.z, yaw: P.yaw }); }
         },
         /** The slow push into a machine's screen, or into whatever a stop shows, then cb. Walks there first if you are somewhere else. False when it isn't here, or there is nothing to go into. */
@@ -207,7 +207,7 @@ async function build(box, o, way) {
         /** Stroll to a place on the floor. */
         walk(x, z) { if (dead || inside === "in" || inside === "on") return; landed(); if (dock) undock(); const p = land.stand(x, z); travel({ x: p.x, z: p.z, yaw: Math.atan2(-(p.x - P.x), -(p.z - P.z)) }, null, { pull: 190 }); },
         /** Be somewhere at once: out in the hall, at no stop. */
-        place(x, z, yaw, pitch = 0) { const p = land.stand(x, z); go = null; dock = null; sit = null; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
+        place(x, z, yaw, pitch = 0) { const p = land.stand(x, z); go = null; dock = null; sit = null; left = ""; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
         /** What is going on in here (tests). */
         info: () => ({ pet: crew.info(), eye: [P.x, P.y, P.z], tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
         /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
@@ -262,7 +262,7 @@ async function build(box, o, way) {
 
     /* ---------- one moment ---------- */
     /** How good a place this is to step up from: small is best, -1 is not close enough or not in front of you. */
-    const reach = (q) => { const d = Math.hypot(q.tx - P.x, q.tz - P.z); if (d >= q.near) return -1; const w = Math.atan2(P.x - q.s.x, P.z - q.s.z) - P.yaw, ang = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); return ang < 0.95 ? d + ang * 60 : -1; };
+    const reach = (q) => { const mine = q.s.id === left, d = Math.hypot(q.tx - P.x, q.tz - P.z); if (d >= q.near && !mine) return -1; const w = Math.atan2(P.x - q.s.x, P.z - q.s.z) - P.yaw, ang = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); return ang < 0.95 ? (mine ? 0 : d + ang * 60) : -1; };   // the one they just stepped back from comes first, until they walk
     function step(dt) {
         if (go) {
             if (go.wait > 0) go.wait -= dt * go.fast; else go.k = Math.min(1, go.k + (dt * go.fast) / go.dur);
@@ -273,7 +273,7 @@ async function build(box, o, way) {
             if (k >= 1) { const g = go; go = null; mark = null; P.fov = B.fov; if (g.done) g.done(); if (dead) return; }
         } else if (!dock) {
             const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0) - stick.y, r = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0), tr = (keys.has("tl") ? 1 : 0) - (keys.has("tr") ? 1 : 0) - stick.x * 0.85; P.yaw += tr * TURN * dt * (0.55 + 0.45 * set.look);
-            const l = Math.max(1, Math.hypot(f, r)), wx = ((-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) / l) * WALK, wz = ((-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) / l) * WALK, e = 1 - Math.exp(-11 * dt); P.vx += (wx - P.vx) * e; P.vz += (wz - P.vz) * e; if (Math.hypot(P.vx, P.vz) < 1) P.vx = P.vz = 0; else land.slide(P, P.vx * dt, P.vz * dt);
+            const l = Math.max(1, Math.hypot(f, r)), wx = ((-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) / l) * WALK, wz = ((-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) / l) * WALK, e = 1 - Math.exp(-11 * dt); P.vx += (wx - P.vx) * e; P.vz += (wz - P.vz) * e; if (Math.hypot(P.vx, P.vz) < 1) P.vx = P.vz = 0; else { left = ""; land.slide(P, P.vx * dt, P.vz * dt); }
             if (P.fov || P.sx || P.sy || P.y !== EYE) {   // a walk back from a stop that was cut short: the rest of the way to standing up straight
                 const q = set.jump ? 1 : 1 - Math.exp(-7 * dt), w = wideOf(); P.y += (EYE - P.y) * q; P.fov = (P.fov || w) + (w - (P.fov || w)) * q; P.sx -= P.sx * q; P.sy -= P.sy * q; if (Math.abs(EYE - P.y) + Math.abs(w - P.fov) + (Math.abs(P.sx) + Math.abs(P.sy)) * 50 < 0.05) { P.y = EYE; P.fov = P.sx = P.sy = 0; }
             }

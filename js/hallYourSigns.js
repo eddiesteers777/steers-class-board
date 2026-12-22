@@ -89,7 +89,7 @@ export const locks = (S) => { const got = Math.max(0, Math.floor(+(S && S.lv) ||
 const nth = (n) => many(n) + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 function head(g, w, h, you) {
     const { got } = locks(you.stats); g.fillStyle = down(g, h, [[0, "#1F55AE"], [1, "#0F2E69"]]); g.fillRect(0, 0, w, h); rings(g, w - 90, h / 2, [120, 180, 240], 22, 0.12); pic(g, "cup", 96, h / 2 + 2, 112, AM); font(g, 800, 118, FT); mid(g, "My stats", 176, h / 2, "#FFFFFF", "left");
-    if (got > 4) { mid(g, fits(g, many(got) + " cups", 300, 70, 800, FT), w - 44, h / 2 - 34, AM, "right"); font(g, 600, 37); mid(g, "one for each", w - 44, h / 2 + 38, "#DCEBFF", "right"); return; }
+    if (got > 4) { mid(g, fits(g, many(got) + " cups", 300, 70, 800, FT), w - 44, h / 2 - 34, AM, "right"); mid(g, fits(g, "one for each", 270, 37, 600), w - 44, h / 2 + 38, "#DCEBFF", "right"); return; }
     font(g, 600, 39); (got ? ["One cup for", "every lock", "you crack"] : ["Crack a lock", "to win your", "first cup"]).forEach((t, i) => mid(g, t, w - 44, h / 2 - 50 + i * 50, "#DCEBFF", "right"));
 }
 /** The four numbers on the trophy case's front edge. Someone who hasn't played yet gets a kind word, not a row of zeros. */

@@ -163,6 +163,6 @@ body.hl-tvin>#main{animation:hl-unfold .28s .13s cubic-bezier(.16,.84,.3,1) both
 .hl-panel .hl-chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:3px 16px;scrollbar-width:none}.hl-chip{flex:none}.hl-panel .hl-hint{display:none}
 .hl-sheet{--from:translateY(40px);left:0;right:0;bottom:0;top:auto;margin:0 auto;width:min(100%,40rem);max-height:calc(100% - var(--hd,56px) - 12px);border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:calc(20px + var(--sb))}
 .hl.touch .hl-prompt{--from:translateY(10px);left:152px;right:16px;width:auto;transform:none;max-width:22rem;bottom:calc(50px + var(--sb));padding:9px 14px 9px 16px}.hl.touch .hl-prompt b{font-size:1.125rem}.hl.calm.touch .hl-prompt.off{transform:none}
-.hl-tip{left:16px;max-width:calc(100% - 32px)}.hl.touch .hl-tip{bottom:calc(160px + var(--sb))}}
+.hl-tip{left:16px;max-width:calc(100% - 32px)}.hl.touch .hl-tip{left:152px;right:16px;width:auto;bottom:calc(20px + var(--sb));flex-wrap:wrap;row-gap:10px}.hl.touch .hl-tip li{flex:1 1 42%;align-content:start}.hl.touch .hl-tip li:nth-child(odd){border-left:0}}   /* two rows beside the pad: across the middle it covered the pet it tells them about */
 @media(max-width:36em){.hl .hl-tip{padding-inline:2px}.hl-tip li{padding:0 10px;flex:1 1 auto;font-size:.875rem}.hl-tip kbd{font-size:.875rem;padding-inline:6px}}
 .hl.touch .hl-prompt kbd{display:none}.hl.touch .hl-prompt{padding-left:18px}

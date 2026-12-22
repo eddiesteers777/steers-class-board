@@ -187,11 +187,11 @@ job(async ({ page, clean }) => {
 /* ---------- shapes only what a student can see: js/hall3d.js EYES must hold every place the view goes ---------- */
 job(async ({ page, clean }) => {
     const seen = []; for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) { const { ctx, p } = await page({ viewport }); seen.push(await p.evaluate(async () => {
-        const h = await open(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], go = () => { let k = 0; do { h.step ? h.step(0.05) : h.frame(0, 0.05, true); h.info().eye.forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); }); } while ((h.busy || h.inside === "in" || h.inside === "out") && k++ < 400); };
-        for (const s of STOPS) { h.visit(s.id, { fast: true }); go(); if (s.kind !== "board" && s.kind !== "list") { h.dive(s.id, () => {}); go(); h.surface(s.kind === "cab" ? 5 : 0); go(); } h.back(); go(); }
-        for (const [x, z] of [[-274, -436], [274, -436], [-274, 446], [274, 446]]) { h.place(x, z, 0); go(); } h.stop(); return [lo, hi]; })); clean("everywhere"); await ctx.close(); }
+        const seenBad = [], h = await open(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], go = () => { let k = 0; do { h.step ? h.step(0.05) : h.frame(0, 0.05, true); h.info().eye.forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); }); } while ((h.busy || h.inside === "in" || h.inside === "out") && k++ < 400); };
+        for (const s of STOPS) { h.visit(s.id, { fast: true }); go(); if (s.kind !== "board" && s.kind !== "list") { h.dive(s.id, () => {}); go(); h.surface(s.kind === "cab" ? 5 : 0); go(); } h.back(); go(); const near = h.info().near; if (near !== s.id) seenBad.push(s.id + " then " + near); }
+        for (const [x, z] of [[-274, -436], [274, -436], [-274, 446], [274, 446]]) { h.place(x, z, 0); go(); } h.stop(); if (seenBad.length) throw new Error("step back, and another place is offered: " + seenBad.join(", ")); return [lo, hi]; })); clean("everywhere"); await ctx.close(); }
     for (const [lo, hi] of seen) { assert.ok(lo[0] >= -284 && hi[0] <= 284 && lo[1] >= 50 && hi[1] <= 190 && lo[2] >= -446 && hi[2] <= 456, JSON.stringify(seen)); }
-    ok("the view never leaves the part of the hall its shapes are cut for: " + JSON.stringify(seen.map((q) => q.map((v) => v.map(Math.round)))));
+    ok("every stop offers itself again after stepping back; the view never leaves the part of the hall its shapes are cut for: " + JSON.stringify(seen.map((q) => q.map((v) => v.map(Math.round)))));
 });
 let bad = 0; await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const f = jobs.shift(), b = await browser(); try { await f(b); b.clean("anything at all"); } catch (e) { bad++; console.log("NOT OK - " + (e.stack || e).slice(0, 2500)); } await b.close(); } })); server.close();
 console.log(bad ? bad + " FAILED" : n + " checks passed in " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); process.exit(bad ? 1 : 0);

@@ -84,7 +84,7 @@ export function makeCrew(T, x) {
     let crowd = null, kid = null, look = null, worn = null; const act = { m: "", at: 0, next: 6, n: 0, turn: 0, wait: 1, seen: false, met: false };
     function dressKid(v) {
         if (kid) { scene.remove(kid.twin); kid.b.dispose(); } crowd = crowd || makeCrowd(T); const b = crowd.body(v, 0.4), m = b.mesh, how = m.material, was = how.onBeforeCompile; m.castShadow = false; m.position.set(me.x, me.y, me.z); m.rotation.y = me.yaw * D2R; scene.add(m);   // the hall's shadows are drawn once, so a cast one would stay behind when it moves
-        how.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("outgoingLight*=uFade;", "outgoingLight*=uFade*vec3(1.42,1.17,.85);"); }; how.customProgramCacheKey = () => "crowd-warm"; b.uni.uGlow.value.setRGB(0.42, 0.3, 0.14);   // lit by the arch's warm bulbs, not the blue night: this is them, in their own colors
+        how.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("outgoingLight*=uFade;", "outgoingLight=mix(outgoingLight*vec3(1.42,1.17,.85),diffuseColor.rgb*1.05,.4)*uFade;"); }; how.customProgramCacheKey = () => "crowd-warm"; b.uni.uGlow.value.setRGB(0.2, 0.14, 0.07);   // lit by the arch's warm bulbs, not the blue night: this is them, in their own colors
         const twin = mirror(m); twin.position.set(me.x, -me.y, me.z); twin.rotation.y = me.yaw * D2R; twin.visible = shiny; kid = { b, twin }; soft.flat(1, me.x, me.y + 0.7, me.z, 46, 40, 0.8);
     }
     /** What they wear on their head (hd: a crown, a halo) and hold (hn: a balloon, a trophy), as one more shape. Where: as in js/buddy3d.js. */

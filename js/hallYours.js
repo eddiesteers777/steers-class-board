@@ -94,8 +94,8 @@ export function furnishYours(T, x) {
         }
         for (const q of [1, -1]) aw.quad([q * 76, yF, 41], [q * 76, yF - 4, -4], [q * 76, 169, -4], [q * 76, 165.5, 18.5], [navy, mul(navy, 0.5), mul(navy, 0.7), navy], U([q, 0, 0])); K.sign(aw);
         // the till, with what you have on its little screen, and a bell
-        const t = flat(), tx = 61; block(t, tx - 9.6, 45.6, 6, tx + 9.6, 49.4, 26, mul(tint(C.nv, C.bl, 0.5), 0.9)); t.prism([[8, 49.4], [8, 57.4], [10.6, 58], [24.4, 50.6], [24.4, 49.4]], tx - 8.6, tx + 8.6, (y) => mul(tint(C.nv, C.bl, 0.8), 0.6 + 0.4 * smooth((y - 49) / 11))); K.put("gloss", t); const tn = unit([0, 13.8, 7.4]), TF = [[1, 0, 0], cross(tn, [1, 0, 0]), tn]; K.sign(face(16.2, 12.6, 1.1, Q.till, white, 3), [tx, 54.62, 17.65], TF); K.put("metal", tube([[tx - 5, 47.5, 26.3], [tx + 5, 47.5, 26.3]], 0.5, steel, { nu: 5, nv: 1 }));
-        K.put("metal", lathe([18, 45.6, 20], [[6, 0], [6, 0.8], [5, 1.2], [5, 1.6], [4.6, 3.6], [2.6, 5.6], [0.8, 6], [0.8, 7.2], [0, 7.6]], (u, v) => (v < 0.2 ? navy : C.am), { nu: 18 }));
+        const t = flat(), tx = 64.5; block(t, tx - 9.6, 45.6, 6, tx + 9.6, 49.4, 26, mul(tint(C.nv, C.bl, 0.5), 0.9)); t.prism([[8, 49.4], [8, 57.4], [10.6, 58], [24.4, 50.6], [24.4, 49.4]], tx - 8.6, tx + 8.6, (y) => mul(tint(C.nv, C.bl, 0.8), 0.6 + 0.4 * smooth((y - 49) / 11))); K.put("gloss", t); const tn = unit([0, 13.8, 7.4]), TF = [[1, 0, 0], cross(tn, [1, 0, 0]), tn]; K.sign(face(16.2, 12.6, 1.1, Q.till, white, 3), [tx, 54.62, 17.65], TF); K.put("metal", tube([[tx - 5, 47.5, 26.3], [tx + 5, 47.5, 26.3]], 0.5, steel, { nu: 5, nv: 1 }));
+        K.put("metal", lathe([0, 45.6, 20], [[6, 0], [6, 0.8], [5, 1.2], [5, 1.6], [4.6, 3.6], [2.6, 5.6], [0.8, 6], [0.8, 7.2], [0, 7.6]], (u, v) => (v < 0.2 ? navy : C.am), { nu: 18 }));
         wide(K, [-48, -24, 0, 24, 48], 9, 26);
     }
 

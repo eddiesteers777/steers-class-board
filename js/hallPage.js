@@ -78,23 +78,25 @@ export function makeHall(o) {
     function gameList(into, close) {
         const row = (s, small, buttons) => { const li = el("li"), n = el("b", null, s.t), r = el("span", "hl-acts"); li.style.setProperty("--c", s.c); if (small) n.append(el("small", null, small)); buttons.forEach(([cls, words, fn]) => { const b = btn(cls, words, fn); b.setAttribute("aria-label", words + ": " + s.t); r.append(b); }); li.append(n, r); return li; }, walk = (id) => ["hl-walk", "Walk there", () => { close(); walkTo(id); }];
         const part = (name, rows) => { if (!rows.length) return; const ul = el("ul", "hl-list"); ul.append(...rows); into.append(el("h3", null, name), ul); return ul; };
-        const n = nextUp(you); if (n) part("Do next", [row({ t: n.t, c: "#F2B33D" }, n.when, [["hl-walk", "Follow " + guide(you), () => { close(); follow(); }], ["hl-play go", n.go, () => openGame(n.id, n.open)]])]).classList.add("next");
+        const n = nextUp(you); if (n) part("Do next", [row({ t: n.t, c: "#F2B33D" }, n.when, (STOPS.some((s) => s.id === n.id) ? [["hl-walk", "Follow " + guide(you), () => { close(); follow(); }]] : []).concat([["hl-play go", n.go, () => openGame(n.id, n.open)]]))]).classList.add("next");   // its display went up only if there was one when the hall opened
         for (const name of ["Skill games", "Board games"]) part(name, STOPS.filter((s) => isGame(s) && WHERE[s.id] === name).map((s) => { const i = o.facts(s.id); return row(s, i.tag + (s.id === o.pick() ? ", today's pick" : ""), [walk(s.id), ["hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0)]]); }));
         part("More games", (o.more ? o.more() : []).map((g) => row({ t: g.t, c: "#2FA9C6" }, g.tag, [["hl-play", "Play", () => { if (dead || away || !hall || hall.inside) return; const go = () => { if (!dead && !away && hall && !hall.inside) g.go(); }; close(); if (backing()) after(go); else go(); }]])));   // no machine to walk to: they open on the page, and the hall comes back after
         const OPEN = { work: ["view", "work"], path: ["view", "path"], stats: ["view", "stats"], store: ["store"], me: ["studio"] };
         for (const [name, ids] of PLACES) part(name, STOPS.filter((s) => ids.includes(s.id)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map((s) => row(s, brief(s.id, you, o.tg()), [walk(s.id)].concat(
             s.id === "class" ? (o.tg().open ? [["hl-play", "Join", () => { close(); o.join(); }]] : []) : s.id === "duel" ? [["hl-play", "Start", () => openGame("duel", ["room", "make"])], ["hl-play", "Join", () => openGame("duel", ["room", "join"])]] : [["hl-play", "Open", () => openGame(s.id, OPEN[s.id])]]))));
     }
+    /** What the Game list says about them and the class right now: when it changes while the list is up, the list is made again. */
+    const listKey = () => JSON.stringify([nextUp(you), PLACES.map(([, ids]) => ids.map((x) => brief(x, you, o.tg())))]);
     /** Put a stop's words in the panel (or, right after a game, what it earned). */
     function fill(id) {
         const key = id + (won ? " won " + won.xp : ""); if (panel.dataset.key === key) return; panel.dataset.key = key; const s = stop(id); let t; panel.style.setProperty("--c", s.c); panel.className = panel.className.replace(/ (is|won)\S*/g, "") + " is-" + id + (won ? " won" : ""); panel.sync = null; panel.replaceChildren();
         if (won) { t = el("h2", null, "+" + won.xp + " XP"); const k = won.k; panel.append(el("p", "hl-tag", s.t), t, el("p", "hl-d", (won.xp > 60 ? "More XP than this machine has tickets for. " : "One ticket for every XP you earned. ") + (o.waiting() || "It's in your total.")), acts([["hl-main", "Play again", () => openGame(id, k)]])); }
         else if (id === "board") t = boardParts();
-        else if (id === "list") { t = el("h2", null, "Game list"); panel.append(el("p", "hl-tag", "Everything in the hall"), t); gameList(panel, () => {}); panel.append(acts([])); }
+        else if (id === "list") { t = el("h2", null, "Game list"); panel.append(el("p", "hl-tag", "Everything in the hall"), t); gameList(panel, () => {}); panel.append(acts([])); const was = listKey(); panel.sync = () => { if (listKey() === was) return; const held = panel.contains(document.activeElement); stale(); fill("list"); if (held) aim(); }; }
         else {
             const i = about(id), d = el("p", "hl-d"), dl = el("dl"); t = el("h2", null, s.t); panel.append(el("p", "hl-tag", i.tag), t, d, dl); let row = null, was = "", goWas = null;
             const put = (i) => {   // the same panel, with the words as they are now
-                const k = JSON.stringify([i.d, i.facts]), g = i.go.map(([w]) => w).join("|"); if (k !== was) { was = k; d.textContent = i.d; dl.hidden = !i.facts.length; dl.replaceChildren(...i.facts.map(([a, b]) => { const r = el("div"); r.append(el("dt", null, a), el("dd", null, b)); return r; })); }
+                const k = JSON.stringify([i.d, i.facts]), g = i.go.map(([w, q]) => w + (Array.isArray(q) ? q : "")).join("|"); if (k !== was) { was = k; d.textContent = i.d; dl.hidden = !i.facts.length; dl.replaceChildren(...i.facts.map(([a, b]) => { const r = el("div"); r.append(el("dt", null, a), el("dd", null, b)); return r; })); }
                 if (g === goWas) return; const held = !!row && row.contains(document.activeElement), next = acts(i.go.map(([words, what], k) => [k ? "hl-ghost" : "hl-main", words, () => (id === "class" ? o.tg().busy || o.join() : openGame(id, isGame(s) ? k : what))])); goWas = g; if (row) row.replaceWith(next); else panel.append(next); row = next; if (held) aim();
             };
             put(i); if (!isGame(s)) panel.sync = () => put(about(id));
@@ -110,7 +112,7 @@ export function makeHall(o) {
     let tvEnd = 0; const tvStop = () => { clearTimeout(tvEnd); for (const e of [root, body]) e.classList.remove("hl-tvin", "hl-tvout"); void root.offsetWidth; }, tv = (name) => { tvStop(); if (root.classList.contains("calm")) return; for (const e of [root, body]) e.classList.add(name); tvEnd = setTimeout(tvStop, OPENING + 60); };
     /** Go to a stop: walk up if need be, move into its screen, open what it is for. k: which of its buttons, or what to open. Safe to ask twice, from anywhere, at any moment. */
     function openGame(id, k) {
-        if (dead || away || !hall || hall.inside === "in") return; closeSheet(); if (backing()) { after(() => openGame(id, k)); return; }
+        if (dead || away || !hall || hall.inside === "in") return; closeSheet(); if (!STOPS.some((s) => s.id === id)) { run(id, k); return; } if (backing()) { after(() => openGame(id, k)); return; }
         won = null; stale(); show(panel, false); show(prompt, false); rest(); going = { id, k }; say((hall.dock === id ? "Opening " : "Walking to ") + stop(id).t + "."); hall.dive(id, () => start(id, k));
     }
     /** The screen fills the view: the real game takes over. It draws the page, and the page calls sync(true). */
@@ -127,7 +129,7 @@ export function makeHall(o) {
         const n = nextUp(you); if (!hall || (n && !STOPS.some((s) => s.id === n.id))) return; if (!n) { toast("You're all caught up."); return; }
         if (backing()) { after(follow); return; } if (hall.dock === n.id) { walkTo(n.id); return; } won = null; stale(); rest(); const g = guide(you); say(g[0].toUpperCase() + g.slice(1) + " is leading you to " + stop(n.id).t + "."); hall.visit(n.id, { lead: true });
     }
-    function landed(id) { if (dead || !hall) return; const go = later; later = null; if (go) { setTimeout(go, 0); return; } hall.refit(); showPanel(id); }
+    function landed(id) { if (dead || !hall) return; const go = later; later = null; if (go) { setTimeout(go, 0); return; } fresh(); hall.refit(); showPanel(id); }
     /** A game has the page: out of its way, with the clock stopped. */
     function hide() {
         away = true; later = null; closeSheet(); show(panel, false); show(prompt, false); body.classList.remove("hl-on"); root.classList.add("away"); root.inert = true; tv("hl-tvin"); if (!hall) return;
@@ -152,7 +154,7 @@ export function makeHall(o) {
         you = o.you(); const y = paintOf(you), yk = JSON.stringify(y); if (yk !== youWas) { youWas = yk; if (hall) hall.mine(y); }
         const g = o.tg(), at = hall && hall.dock, gate = at === "class" && !hall.inside; if (hall && g.open !== lit) { lit = g.open; hall.gate(lit); if (gate && !panel.inert) say(lit ? "The gate is open. " + about("class").d : "The class game closed."); }
         if (hall && hall.near && hall.near.id === "class") pverb.textContent = brief("class", you, g);
-        if (hall && at && at !== "board" && !panel.inert && panel.sync) panel.sync();
+        if (hall && at && at !== "board" && !panel.inert && panel.sync) panel.sync(); if (open === "list") relist();
         if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open && !gate) toast(g.msg); }   // "Your teacher closed the class game", once
         if (toasting) return; const k = g.open && !gate ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; const words = k && g.t + "|" + g.msg; noteWas = k; if (!k) { show(note, false); noteSaid = ""; return; } if (words !== noteSaid) { noteSaid = words; say(gameWords()); }   // read out once, not each time someone joins
         const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", g.msg ? "" : "n", g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) joining = true; if (joining && !g.busy) { joining = false; if (held || document.activeElement === body) b.focus({ preventScroll: true }); }   // a greyed-out Join can't keep the keyboard: it gets it back
@@ -160,12 +162,12 @@ export function makeHall(o) {
     let toasting = 0, joining = false, lit = false, noteWas = "", noteSaid = "", gameWords = () => { const g = o.tg(); return g.t + ". " + (g.msg || g.n); }, msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
 
     /* ---------- the drawer: every game without walking, and Comfort ---------- */
-    let open = "", from = null; const opener = (k) => tools.querySelector('[data-sheet="' + k + '"]');
+    let open = "", from = null, listWas = "", relist = () => {}; const opener = (k) => tools.querySelector('[data-sheet="' + k + '"]');
     function closeSheet(again) { if (!open) return; open = ""; show(sheetEl, false); root.classList.remove("sheeted"); tools.querySelectorAll("[data-sheet]").forEach((b) => b.setAttribute("aria-expanded", "false")); if (again) { if (hall && hall.dock && !hall.busy && !panel.inert) aim(); else if (from && from.offsetParent) from.focus({ preventScroll: true }); else rest(); } }
     function sheet(k, b) {
         if (!hall) return; if (open === k) { closeSheet(true); return; } open = k; from = b || opener(k); tools.querySelectorAll("[data-sheet]").forEach((x) => x.setAttribute("aria-expanded", String(x === from))); sheetEl.replaceChildren();
         const h = el("div", "hl-shead"), t = el("h2", null, k === "list" ? "Game list" : "Comfort"); t.id = "hl-stitle"; h.append(t, btn("hl-x", "Close", () => closeSheet(true))); sheetEl.append(h);
-        if (k === "list") { sheetEl.append(el("p", "hl-d", "No walking needed. Open anything from here, or have the hall walk you there.")); gameList(sheetEl, () => closeSheet()); const s = stop("board"), li = el("li"), n = el("b", null, board.name()), r = el("span", "hl-acts"), ul = el("ul", "hl-list"); li.style.setProperty("--c", s.c); r.append(btn("hl-walk", "Walk there", () => { closeSheet(); walkTo("board"); })); r.firstChild.setAttribute("aria-label", "Walk there: " + board.name()); li.append(n, r); ul.append(li); sheetEl.append(el("h3", null, "Scores"), ul); }
+        if (k === "list") { sheetEl.append(el("p", "hl-d", "No walking needed. Open anything from here, or have the hall walk you there.")); const box = el("div", "hl-games"), fillBox = () => { listWas = listKey(); box.replaceChildren(); gameList(box, () => closeSheet()); }; fillBox(); sheetEl.append(box); relist = () => { if (listKey() === listWas) return; const f = document.activeElement, was = box.contains(f) ? f.getAttribute("aria-label") : null, y = sheetEl.scrollTop; fillBox(); sheetEl.scrollTop = y; if (was != null) ([...box.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === was) || h.lastChild).focus({ preventScroll: true }); }; const s = stop("board"), li = el("li"), n = el("b", null, board.name()), r = el("span", "hl-acts"), ul = el("ul", "hl-list"); li.style.setProperty("--c", s.c); r.append(btn("hl-walk", "Walk there", () => { closeSheet(); walkTo("board"); })); r.firstChild.setAttribute("aria-label", "Walk there: " + board.name()); li.append(n, r); ul.append(li); sheetEl.append(el("h3", null, "Scores"), ul); }
         else comfortParts();
         root.classList.add("sheeted"); show(sheetEl, true); sheetEl.scrollTop = 0; h.lastChild.focus({ preventScroll: true });
     }
@@ -232,7 +234,7 @@ export function makeHall(o) {
             near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || brief(s.id, you, o.tg()) || "Step up and play"; show(prompt, true); say(pname.textContent + " is in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
             diving(yes) { root.classList.toggle("diving", yes); if (yes) { began = now(); show(panel, false); rest(); say("Opening " + stop(hall.dock).t + ". " + (touch() ? "Tap" : "Press any key") + " to skip ahead."); } },
             leaving() { stale(); root.classList.add("docked"); show(tip, false); show(prompt, false); started = true; letGo(); shifted = now(); if (!hall.busy) { poked = shifted; return; } if (ui.contains(document.activeElement) && !open) rest(); show(panel, false); },   // jumping: you are already there, and the panel is up
-            docked(id) { began = now(); if (won && won.id !== id) won = null; if (id === "class") fresh(); hall.refit(); showPanel(id); }, undocked() { began = now(); going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); fresh(); }, petted: follow, used: (e) => e === used,
+            docked(id) { began = now(); if (won && won.id !== id) won = null; fresh(); hall.refit(); showPanel(id); }, undocked() { began = now(); going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); fresh(); }, petted: follow, used: (e) => e === used,
             dockKey(e, id) { if (id !== "board" || panel.inert || open || !board.open) return false; const m = { ArrowLeft: () => board.turn(-1), ArrowRight: () => board.turn(1), ArrowUp: () => board.people(-1), ArrowDown: () => board.people(1) }[e.code]; if (!m) return false; m(); changed(); return true; },
             pressed(id, k) {   // the machine's own GO, and the desk's four buttons
                 if (panel.inert || open || won) return; if (id === "board") { if (board.open) { [() => board.turn(-1), () => board.turn(1), () => board.people(-1), () => board.people(1)][k](); changed(); } return; } const b = panel.querySelector(".hl-main"); if (b) b.click(); },

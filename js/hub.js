@@ -501,7 +501,7 @@ function hallOpen([k, v]) {
     const it = k === "item" ? S.items.find((x) => x.code === v && x.st !== "done") : k === "step" && v ? ((S.path && S.path.steps) || []).find((x) => x.c === v) : null;
     if (it && !DEMO) { if (k === "item") openIt(it); else openStep(it); return "leaving"; }
     S.view = k === "view" ? v : k === "step" ? "path" : "work"; S.hallAt = S.view; if (S.view === "work") S.tab = "todo"; S.arcade.leave(); draw(); window.scrollTo(0, 0); if (S.view === "stats" && S.heroEl) Me.cheer(S.heroEl);
-    const b = document.querySelector(".hb-hallback"); if (b) b.focus({ preventScroll: true }); return "";
+    const b = document.querySelector(".hb-hallback"); if (b) b.focus({ preventScroll: true }); setTimeout(() => celebrate("Nice playing"), 0); return "";   // a level-up card that waited while they walked
 }
 /** On My work, My path or My stats after coming from the hall: back to where they stood. */
 function hallBack() {
@@ -668,7 +668,7 @@ async function loadWork(shown) {
         // the student opened the Arcade again and left it)
         if (S.arc && !S.teach && extrasOpen() && S.view !== "arcade" && !(S.arcade && S.arcade.inGame())) arcade().retry();
     } catch (e) {
-        if (e.code === "unauthenticated") { saved.drop(); if (S.studio) S.studio.close(false, true); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop(); S.heroEl = null; setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
+        if (e.code === "unauthenticated") { S.hallAt = ""; saved.drop(); if (S.studio) S.studio.close(false, true); if (S.store) S.store.close(); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop(); S.heroEl = null; setStyle(null); S.msg = e.message; try { await loadNames(); S.step = "names"; } catch (x) { S.step = "err"; S.err = x.message; } }
         else if (S.step !== "home") { S.step = "err"; S.err = e.message; }
     }
     draw();
