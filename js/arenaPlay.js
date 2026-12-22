@@ -9,7 +9,7 @@
    A miss shows the right answer to this student only. Nothing they do takes points away.
 ========================================== */
 import * as AC from "./arenaCore.js?v=3";
-import * as WC from "./wickCore.js?v=1";
+import * as WC from "./wickCore.js?v=2";
 import * as CK from "./choiceKey.js?v=1";
 
 let U = null;   // what js/play.js lends: { ST, classRoom (Dec 18: the class waiting room), $, el, btn, mathEl, answerBox, send, sfx, toast, confetti, once, buddyEl, myLook, seedLook, gameGain, myResults, ordinal, medal, note, store, tickTime, redraw, RA }
@@ -24,7 +24,7 @@ function wickLayout(wrap, m) {
     wrap.classList.add("arplaying"); document.body.classList.add("wkon");
     if (WKmod) { if (!m.wk) return; stopWick(); document.body.classList.add("wkon"); WK = WKmod.mountWick(U, m); wrap.append(WK.el); return; }
     wrap.append(U.el("section", "pcard")); wrap.lastChild.append(U.el("h1", null, "Loading the valley…"));
-    if (!WKload) WKload = import("./wickPlay.js?v=1").then((x) => { WKmod = x; S.screen = ""; U.redraw(); }, () => { WKload = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); });
+    if (!WKload) WKload = import("./wickPlay.js?v=2").then((x) => { WKmod = x; S.screen = ""; U.redraw(); }, () => { WKload = null; U.ST.err = "Couldn't load the game. Check the Wi-Fi, then reload the page."; U.toast(U.ST.err, "bad"); });
 }
 
 const S = {

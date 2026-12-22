@@ -233,3 +233,8 @@ body.tmode .lntoolhost.big{flex:1;min-height:0}
 .lnpointv .lntoolcard .in{overflow:visible}
 .lnpointv .mt-svg.pl-svg{width:min(100%,calc(100dvh - 180px));min-width:240px;height:auto;margin:0 auto}
 .lnpointv .mt-svg.nz-svg{max-height:calc(100dvh - 200px)}
+
+/* Dec 22: unsent work handed in when the teacher moves on (js/follow.js handIn) */
+.lnkept{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100vw - 24px);padding:10px 18px;border-radius:14px;
+  background:#0B2559;color:#fff;font-weight:600;font-size:.98rem;line-height:1.35;text-align:center;box-shadow:0 12px 34px rgba(2,8,26,.4)}
+.lnspare{position:fixed!important;left:-4000px;top:0;width:1300px;height:640px;visibility:hidden;pointer-events:none}

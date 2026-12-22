@@ -25,10 +25,11 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebas
 import { firebaseConfig } from "./firebaseConfig.js?v=1";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { initializeFirestore, doc, onSnapshot, setDoc, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
 import { createStudentPad } from "./studentPad.js?v=9";
-import * as PC from "./pushCore.js?v=22";
+import * as W from "./padWork.js?v=4";   // the pad's work, packed small for the draft kept on this device
+import * as PC from "./pushCore.js?v=23";
 import { toolDuo } from "./followDuo.js?v=1";
 import { mountReading, esLine, hdVoice } from "./readAloud.js?v=5";
 import * as FG from "./fullGate.js?v=1";   // Dec 15 (Eddie): full screen for student activities, see js/fullGate.js
@@ -65,7 +66,68 @@ const ST = {
     seenNew: "", sentImg: null,
 };
 let unsubRoom = null, unsubMe = null, sig = "";
-const pad = createStudentPad();
+const pad = createStudentPad({ change: () => draftSoon() });
+
+/* ---------- unsent work (Dec 22, student screens audit) ----------
+   A reload cleared the typed answer and the drawing, and so did the teacher moving on (Send on Next), with nothing sent.
+   Now the open problem's answer and board work are kept on this device as the student works, and put back after a reload.
+   When the teacher closes the check-in or sends the next one first, what the student had goes to the teacher once, marked
+   not finished (a.w "uf"); the Remote never counts it right or wrong. One draft at a time, and only for this student, this
+   session and today. The own-pace ladder keeps its draft too, but only for a reload: nothing there is sent on its own. */
+const UNFINISHED = "uf";
+let drT = 0;
+const today = () => new Date().toDateString();
+const sidOf = (r) => String((r && r.sid) || "");
+const whoNow = () => ST.code + "|" + ((ST.me && ST.me.nm) || "");
+function draftRead() { try { const d = JSON.parse(store.get("draft") || "null"); return d && typeof d === "object" ? d : null; } catch (e) { return null; } }
+const draftDrop = () => { clearTimeout(drT); drT = 0; store.set("draft", ""); };
+const sentAlready = (n) => !!(ST.me && ST.me.got && ST.me.got.q === n);
+function draftSoon() { clearTimeout(drT); drT = setTimeout(draftKeep, 400); }
+function draftKeep() {
+    clearTimeout(drT); drT = 0;
+    const n = ST.padFor; if (PK.on || !n || !ST.room || !ST.me || !ST.me.nm) return;
+    if (sentAlready(n) && ST.editing !== n) return;   // it's in: nothing left to lose
+    const y = String((typeof n === "string" ? ST.ladAns : ST.answer) || ""), o = pad.work(), it = pad.items();
+    if (!y.trim() && !o.length && !it.length) { store.set("draft", ""); return; }
+    store.set("draft", JSON.stringify({ who: whoNow(), sid: sidOf(ST.room), day: today(), n, y, o: o.length ? W.encode(o).o : "", it, had: sentAlready(n) ? 1 : 0 }));
+}
+const draftMine = (d) => !!d && d.who === whoNow() && d.sid === sidOf(ST.room) && d.day === today();
+/** Put this problem's unsent work back on the pad. Returns the typed answer. */
+function draftBack(n) {
+    const d = PK.on ? null : draftRead(); if (!draftMine(d) || d.n !== n) return "";
+    try { const ops = d.o ? W.decode(d.o) : []; if (ops.length) pad.load(ops, W.strokesAt(ops)); if (Array.isArray(d.it) && d.it.length) pad.setItems(d.it); } catch (e) { /* the answer still comes back */ }
+    return String(d.y || "");
+}
+/** The teacher moved on: hand in what was there, once. Runs before the page redraws, so the pad still holds the work. */
+function handIn() {
+    const r = ST.room; if (PK.on || !r || !ST.me || !ST.me.nm) return;
+    if (drT) draftKeep();
+    const d = draftRead(); if (!d || d.who !== whoNow()) return;
+    if (!draftMine(d)) { draftDrop(); return; }   // yesterday's, or a session that has ended
+    if (typeof d.n !== "number") { if (!r.lad) draftDrop(); return; }
+    if (r.ci && r.ci.n === d.n) return;           // still open
+    if (ST.sentQ === d.n) { draftDrop(); return; }   // their own Submit is already on its way
+    draftDrop(); if (d.had) return;                // changing an answer the teacher already has: that one stands
+    const go = (img) => {
+        if (!String(d.y).trim() && !img) return; const now = Date.now();
+        setDoc(doc(db, "rooms", ST.code, "p", ST.uid), Object.assign({ at: now, a: { n: now, q: d.n, t: String(d.y).trim().slice(0, 80), w: UNFINISHED } }, img ? { img, iq: d.n, it: now } : {}), { merge: true }).then(() => {
+            logNote(d.n, { y: String(d.y).trim(), uf: 1 }); keptNote();
+        }, () => {});
+    };
+    if (ST.padFor === d.n && $("padhost")) { let img = ""; try { img = pad.shown() ? pad.image() : ""; } catch (e) { img = ""; } go(img); return; }
+    // The page was reloaded after the teacher moved on: draw the kept work on a spare pad, off the screen, for its picture.
+    if (!d.o && !(Array.isArray(d.it) && d.it.length)) { go(""); return; }
+    const host = el("div", "wbpaper ppaper lnspare"), sp = createStudentPad(); host.setAttribute("aria-hidden", "true"); document.body.append(host);
+    try { sp.mount(host); const ops = d.o ? W.decode(d.o) : []; if (ops.length) sp.load(ops, W.strokesAt(ops)); if (d.it && d.it.length) sp.setItems(d.it); } catch (e) { host.remove(); go(""); return; }
+    setTimeout(() => { let img = ""; try { img = sp.shown() ? sp.image() : ""; } catch (e) { img = ""; } host.remove(); go(img); }, 150);
+}
+function keptNote() {
+    const old = document.querySelector(".lnkept"); if (old) old.remove();
+    const b = el("div", "lnkept", "Your teacher moved on. What you had was sent, marked not finished."); b.setAttribute("role", "status");
+    document.body.append(b); setTimeout(() => b.remove(), 6000);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) draftKeep(); });
+window.addEventListener("pagehide", () => draftKeep());
 
 /* ---------- Today: this period's check-ins, on this tab only ---------- */
 let LOG = [];
@@ -123,7 +185,7 @@ async function join(code) {
         if (d.err) { ST.err = d.err; ST.joining = false; ST.busy = false; draw(true); return; }
         ST.me = d; ST.hadMe = true; ST.joining = false; ST.busy = false; ST.err = "";
         ST.help = !!d.help;
-        if (d.got && d.got.q === ST.sentQ) { ST.sentQ = 0; ST.editing = 0; }
+        if (d.got && d.got.q === ST.sentQ) { ST.sentQ = 0; ST.editing = 0; draftDrop(); }
         if (d.got && d.got.q) logNote(d.got.q, { y: d.got.y || "" });
         if (d.fb && d.fb.q) logNote(d.fb.q, { ok: d.fb.ok === true ? 1 : d.fb.ok === false ? -1 : 0, y: d.fb.y || "", a: d.fb.a || "" });
         draw();
@@ -191,7 +253,7 @@ function gate() {
     FG.arm({ key: "ln-" + ST.code + "-" + new Date().toDateString().replace(/ /g, ""), ls: PK.ls, save: (v) => (ST.me && v ? setDoc(doc(db, "rooms", ST.code, "p", ST.uid), { fs: v }, { merge: true }).catch(() => {}) : null) });
 }
 function draw(force) {
-    gate();
+    gate(); handIn();
     const r = ST.room, m = ST.me, ph = phase(), ci = mineCi();
     /* Only what this screen shows. Classmates joining (taken) and the teacher's Next (now) used to rebuild every page: a blink, a jump to the top, and a fresh tool. */
     const nameSt = ph === "name" || ph === "joining";
@@ -373,7 +435,8 @@ function todayList(card) {
         const line = (label, v, cls) => { const p = el("p", "lntirow " + (cls || "")); p.append(el("small", null, label)); p.append(v ? mathEl("b", null, v) : el("b", null, "—")); body.append(p); };
         line("You answered", x.y || "", x.ok === -1 ? "no" : x.ok === 1 ? "yes" : "");
         if (x.ok === -1 && x.a) line("The answer", x.a, "key");
-        if (!x.y) body.append(el("p", "pnote", "You didn't send this one."));
+        if (x.uf) body.append(el("p", "pnote", "Your teacher moved on before you submitted. What you had was sent."));
+        else if (!x.y) body.append(el("p", "pnote", "You didn't send this one."));
         d.append(body); list.append(d);
     });
     wrap.append(list); card.append(wrap);
@@ -420,7 +483,7 @@ function castVote(ci, c) {
 }
 const goLabel = (ci) => ci.wb ? "Send to my teacher" : "Submit";
 function checkView(card, ci) {
-    if (ST.padFor !== ci.n) { pad.clear(); ST.padFor = ci.n; ST.answer = ""; ST.help = false; }
+    if (ST.padFor !== ci.n) { pad.clear(); ST.padFor = ci.n; ST.help = false; ST.answer = draftBack(ci.n); }
     card.classList.add("qview"); document.body.classList.add("qmode");
     const qc = el("div", "pqcard"), left = el("div", "pqleft"), top = el("div", "pqtop");
     top.append(el("span", "pchip lnchip", ci.wb ? "Whiteboard" : "Check-in " + ci.n));
@@ -430,7 +493,7 @@ function checkView(card, ci) {
     if (!ci.wb && ci.q) left.append(esLine(ci.q, (t) => mathEl("p", null, t)));   // Aa > Español: the problem in Spanish too
     const right = el("div", "pqright");
     const f = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = ci.wb ? "Answer or note (optional)" : "Your answer"; inp.setAttribute("aria-label", ci.wb ? "Answer or note" : "Your answer"); inp.value = ST.answer;
-    inp.oninput = () => { ST.answer = inp.value; };
+    inp.oninput = () => { ST.answer = inp.value; draftSoon(); };
     const go = el("button", "pbtn go", ST.sentQ === ci.n ? "Sending…" : goLabel(ci)); go.type = "submit"; go.id = "goBtn"; go.disabled = ST.sentQ === ci.n;
     f.onsubmit = (e) => {
         e.preventDefault(); const t = inp.value.trim(), say = (msg) => { ST.err = msg; const n = $("pnote"); if (n) n.textContent = msg; };
@@ -471,7 +534,7 @@ function foldBtn(qc) {
 const RUNGS = ["On-ramp", "On level", "Stretch"];
 function ladView(card, lad, ld) {
     const key = lad.n + ":" + ld.k;
-    if (ST.padFor !== "L" + key) { pad.clear(); ST.padFor = "L" + key; ST.ladAns = ""; }
+    if (ST.padFor !== "L" + key) { pad.clear(); ST.padFor = "L" + key; ST.ladAns = draftBack(ST.padFor); }
     if (ST.ladBusy && (ST.ladBusy.key !== key || ST.ladBusy.tries !== ld.tries)) ST.ladBusy = null;
     const busy = !!ST.ladBusy;
     card.classList.add("qview", "lnlad"); document.body.classList.add("qmode");
@@ -493,7 +556,7 @@ function ladView(card, lad, ld) {
     if (ld.q) left.append(esLine(ld.q, (t) => mathEl("p", null, t)));
     const right = el("div", "pqright");
     const form = el("form", "pform ans"), inp = el("input", "ptext"); inp.maxLength = 80; inp.autocomplete = "off"; inp.placeholder = "Your answer"; inp.setAttribute("aria-label", "Your answer");
-    inp.value = ST.ladAns || ""; inp.oninput = () => { ST.ladAns = inp.value; };
+    inp.value = ST.ladAns || ""; inp.oninput = () => { ST.ladAns = inp.value; draftSoon(); };
     const go = el("button", "pbtn go", busy ? "Checking…" : ld.tries ? "Check again" : "Check"); go.type = "submit"; go.disabled = busy || !ld.q;
     form.onsubmit = (e) => {
         e.preventDefault(); const t = inp.value.trim();
@@ -519,7 +582,7 @@ function mathKeys(inp) {
         b.onclick = () => {
             const a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, z = inp.selectionEnd != null ? inp.selectionEnd : a;
             const nv = (inp.value.slice(0, a) + v + inp.value.slice(z)).slice(0, inp.maxLength > 0 ? inp.maxLength : 80);
-            inp.value = nv; ST.answer = nv; const at = Math.min(a + v.length, nv.length);
+            inp.value = nv; inp.dispatchEvent(new Event("input")); const at = Math.min(a + v.length, nv.length);
             try { inp.setSelectionRange(at, at); } catch (e) { /* ok */ }
             inp.focus();
         };
@@ -535,7 +598,7 @@ function loadManip() {
     return manip;
 }
 /** "Use as my answer" in a tool: the guess goes into the check-in's answer box, for the student to submit. */
-function useAnswer(t) { const i = document.querySelector(".pform.ans .ptext"); if (!i) return; i.value = String(t).slice(0, 80); ST.answer = i.value; i.focus(); }
+function useAnswer(t) { const i = document.querySelector(".pform.ans .ptext"); if (!i) return; i.value = String(t).slice(0, 80); i.dispatchEvent(new Event("input")); i.focus(); }
 /** Put tool k in host. The student's copy hides the answer until they guess it (predict, then check). */
 function mountTool(host, k, ts, key, use) {
     if (TOOL && TOOL.key === key) { host.append(TOOL.box); return; }

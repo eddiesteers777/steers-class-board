@@ -20,13 +20,13 @@
    starts, ends, closes or moves to another Remote: a handful of saves a game, so the board knows a game is up.
    Closing the room deletes rooms/{code} and everything under it.
 ========================================== */
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
-import * as F from "./acapFormats.js?v=4";
+import * as F from "./acapFormats.js?v=5";
 import * as PC from "./profileCore.js?v=3";
 import * as FSC from "./fsCount.js?v=1";
 import * as AC from "./arenaCore.js?v=3";
-import * as WC from "./wickCore.js?v=1";   // Dec 21: Wickwood
+import * as WC from "./wickCore.js?v=2";   // Dec 21: Wickwood
 import * as Buddy from "./buddy.js?v=2";
 import { rtdb } from "./roomsRt.js?v=4";   // Dec 22: only to hear whether this Remote is connected (Wickwood's last scores)
 import * as TJ from "./teachJoin.js?v=2";   // Dec 18: Teacher sign-in

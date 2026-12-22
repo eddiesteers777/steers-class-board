@@ -6,7 +6,7 @@
 // PLAYWRIGHT (path to the playwright package).
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/fix-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
-import { goDo, pickQ } from "./goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -22,7 +22,7 @@ async function ctx(vp, tag) {
   await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
   const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-  p.on("dialog", (d) => d.accept()); return p;
+  p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p); return p;
 }
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
 const get = async (path) => { const j = await fetch(EMU + "/" + path, { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };
@@ -282,7 +282,7 @@ await cal.screenshot({ path: OUT + "/cal-wait.png", fullPage: true });
   await back.addInitScript(() => { const real = Date.now.bind(Date), off = -2 * 864e5; Date.now = () => real() + off; });
   await back.route(/gstatic\.com\/firebasejs\/12\.1\.0\/(.*)$/, (r) => { const f = r.request().url().split("/").pop(); r.fulfill({ path: FB + f, contentType: "text/javascript" }); });
   await back.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
-  const cb = await back.newPage(); cb.on("pageerror", (e) => logs.push("clock pageerror: " + e.message)); cb.on("dialog", (d) => d.accept());
+  const cb = await back.newPage(); cb.on("pageerror", (e) => logs.push("clock pageerror: " + e.message)); cb.on("dialog", (d) => d.accept()); okAsk(cb); quietHub(cb);
   await goDo(cb, BASE, T1.testE.code); await cb.waitForSelector(".pname", { timeout: 30000 }); await cb.click(".pname:has-text('Cal T.')");
   await cb.waitForSelector(".dq[data-k]", { timeout: 20000 });
   const k = +(await cb.getAttribute(".dq", "data-k")), i = +(await cb.getAttribute(".dq", "data-i"));

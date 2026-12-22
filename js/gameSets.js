@@ -14,21 +14,21 @@ export function fromDoc(doc) {
         const ch = Array.isArray(k.ch) ? k.ch.map((x) => s(x, 200)).filter(Boolean) : [];
         // An ACAP format (select all, order the steps) has letters for its answer: it is kept whole and not edited here.
         const locked = k.fm === "ms" || k.fm === "ord";
-        out.push({ c: s(c.n, 60), q: s(k.q, 400), a: s(k.a, 200), w: locked ? [] : ch.filter((x) => x !== s(k.a, 200)).slice(0, 4), locked, keep: k });
+        out.push({ c: s(c.n, 60), q: s(k.q, 600), a: s(k.a, 200), w: locked ? [] : ch.filter((x) => x !== s(k.a, 200)).slice(0, 4), locked, keep: k });
     }));
     return out;
 }
 /** Why a question can't be saved yet: "" when it is fine. A row with nothing in it is just left out. */
 export function problem(x) {
     if (blankRow(x)) return "";
-    if (!s(x.q, 400)) return "Type the question.";
+    if (!s(x.q, 600)) return "Type the question.";
     if (!s(x.a, 200)) return "Type the answer.";
     const w = (x.w || []).map((t) => s(t, 200).toLowerCase()).filter(Boolean);
     if (w.includes(s(x.a, 200).toLowerCase())) return "A wrong choice is the same as the answer.";
     if (new Set(w).size < w.length) return "Two wrong choices are the same.";
     return "";
 }
-export const blankRow = (x) => !s(x.q, 400) && !s(x.a, 200) && !(x.w || []).some((t) => s(t, 200));
+export const blankRow = (x) => !s(x.q, 600) && !s(x.a, 200) && !(x.w || []).some((t) => s(t, 200));
 
 /** Where the right choice sits: spread evenly over the set, and the same every time the set is saved. */
 function place(right, wrong, i) { const l = wrong.slice(); l.splice((i * 7 + 2) % (l.length + 1), 0, right); return l; }
@@ -38,8 +38,8 @@ export function toDoc({ id, title, per, final }, rows) {
     rows.filter((x) => !blankRow(x) && !problem(x)).slice(0, SET_MAX).forEach((x, i) => {
         const n = s(x.c, 60) || "Questions", key = n.toLowerCase();
         if (!by.has(key)) { by.set(key, { n, clues: [] }); cats.push(by.get(key)); }
-        const c = by.get(key), old = x.keep || {}, k = { p: 100 * (c.clues.length + 1), q: s(x.q, 400), a: s(x.a, 200) };
-        const same = s(old.q, 400) === k.q && s(old.a, 200) === k.a;
+        const c = by.get(key), old = x.keep || {}, k = { p: 100 * (c.clues.length + 1), q: s(x.q, 600), a: s(x.a, 200) };
+        const same = s(old.q, 600) === k.q && s(old.a, 200) === k.a;
         if (same) ["al", "h", "st", "fm"].forEach((f) => { if (old[f] != null) k[f] = old[f]; });   // hints, steps and other right answers belong to the old wording
         if (x.locked) { if (old.ch) k.ch = old.ch; if (old.fm) k.fm = old.fm; }
         else {
@@ -63,7 +63,7 @@ export function fromBank(x) {
     if (!ch && / = /.test(a) && !/^[a-z]\s*=/i.test(a) && !a.includes(",") && !a.includes("(")) { const p = a.split(/\s+=\s+/).map((t) => t.trim()).filter(Boolean); a = p[0]; al = p.slice(1, 4); }
     if (ch && !ch.includes(a)) { const k = "ABCDE".indexOf(a.toUpperCase()); if (a.length === 1 && k >= 0 && ch[k]) a = ch[k]; }
     if (!ch && Array.isArray(x.also)) x.also.forEach((t) => { const v = plain(t); if (v && v !== a && !al.includes(v) && al.length < 4) al.push(v); });
-    const q = shown(x.q).slice(0, 400).trim(), keep = { q, a: a.slice(0, 200) };
+    const q = shown(x.q).slice(0, 600).trim(), keep = { q, a: a.slice(0, 200) };
     if (al.length) keep.al = al;
     if (Array.isArray(x.steps) && x.steps.length) keep.st = x.steps.slice(0, 4).map((t) => String(t).replace(/§/g, "$").slice(0, 200));
     if (ch) keep.ch = ch;

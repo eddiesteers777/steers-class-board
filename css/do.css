@@ -551,3 +551,30 @@ body.dslim .dfocus .dfdock .dform>.pbtn{min-height:42px}
 .ddone .ddonen{margin:2px 0 0;font-weight:700;color:var(--navy)}
 .pcard.dfin>.pnote{font-size:1rem}
 .dhead .dftitle .ddue.late{color:var(--red)}
+
+/* ---------- Dec 22 (student screens audit) ---------- */
+/* the page's own "Turn it in?" (js/do.js ask) */
+.dask{z-index:60}
+.dask .dbrkbox{background-color:rgba(12,28,66,.94)}
+.daskrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+.daskrow .pbtn{flex:1 1 150px}
+.daskrow .pbtn:focus-visible{outline:3px solid #8CC8FF;outline-offset:3px}
+/* Turn in keeps its own width, so it can't run past the edge of the screen */
+.dfbar>.dturn{flex:none}
+@media (min-width:1280px){
+  /* a Chromebook: all the choices show; on a narrower screen, where they'd cover the question, the list still scrolls */
+  .dfocus .dfdock .pachoices.mc{max-height:min(56vh,460px);max-height:min(56dvh,460px)}
+}
+@media (max-width:699px){
+  /* room to work on a phone: long choices scroll in their own list ("More choices"), so the pad keeps its height */
+  body.dfull .pcard.dfocus{grid-template-rows:auto auto minmax(170px,1fr) auto}
+  body.dfull .dfocus .dfdock .pachoices.mc{max-height:30vh;max-height:30dvh;overflow-y:auto;overscroll-behavior:contain}
+  body.dfull .dfocus .dfboard{container-type:size}
+}
+/* a short pad: the pen bar is one slim row (medium line; the sizes come back when the pad is taller) */
+@container (max-height:290px){
+  .dfpad .padbar{flex-wrap:nowrap;justify-content:space-between;gap:0;padding:3px 5px;bottom:6px;border-radius:14px}
+  .dfpad .padbar .pbsizes,.dfpad .padbar .pbsep{display:none}
+  .dfpad .padbar .pbt{flex:1 1 0;width:auto;min-width:0;max-width:40px;height:36px;padding:0}
+  .dfpad .padbar .pbink{flex:none;width:18px;height:18px;margin:0 3px}
+}

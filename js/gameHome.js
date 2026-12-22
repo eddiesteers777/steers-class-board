@@ -7,8 +7,8 @@
    here opens on the Remote and one made in the Question Maker opens here. Plans: js/plans.js. Nothing is sold yet.
 ========================================== */
 import { GAME_NAME, MODES } from "./modeCore.js?v=2";
-import { mathText } from "./vaultCore.js?v=79";
-import * as GS from "./gameSets.js?v=1";
+import { mathText } from "./vaultCore.js?v=80";
+import * as GS from "./gameSets.js?v=2";
 import { planCan } from "./plans.js?v=1";
 import { myAccountPlan, previewing } from "./gamePlan.js?v=1";
 import * as store from "./boardStore.js?v=63";

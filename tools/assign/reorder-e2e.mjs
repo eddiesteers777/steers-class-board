@@ -9,7 +9,7 @@
 // the old code (which saves the wrong pairings), then opens the Assignments list on BASE (the fix) and checks that the
 // one-time re-send puts every saved result back on its own student, without opening the test.
 import fs from "node:fs"; import { createRequire } from "node:module"; import { execSync } from "node:child_process";
-import { goDo, pickQ } from "./goDo.mjs";
+import { goDo, pickQ, okAsk, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || execSync("npm root -g").toString().trim() + "/playwright");
 const BASE = "http://127.0.0.1:5000", OLD = process.env.OLD_BASE || "", A0 = OLD || BASE, SUB = "bx" + Date.now(), FB = process.env.FIREBASE_SDK || "./node_modules/firebase/", OUT = process.argv[2] || "./shots";
@@ -24,7 +24,7 @@ async function ctx(vp) {
     await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
     await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
     const p = await c.newPage(); p.on("console", (m) => { if (m.type() === "error" && !/PERMISSION_DENIED|permission|Failed to load resource|WebSocket|unload/i.test(m.text())) logs.push(m.text()); }); p.on("pageerror", (e) => logs.push("PAGEERROR: " + e.message));
-    p.on("dialog", (d) => d.accept());
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p);
     return p;
 }
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : v.timestampValue ?? null));

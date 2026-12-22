@@ -13,7 +13,7 @@
    Scores only go up (CLAUDE.md): points are all the glow ever delivered; upgrades spend coins, never points.
    Tested by tools/arena/wick.test.mjs.
 ========================================== */
-import * as V from "./vaultCore.js?v=79";
+import * as V from "./vaultCore.js?v=80";
 import * as CK from "./choiceKey.js?v=1";
 import { rnd } from "./arenaCore.js?v=3";
 

@@ -44,7 +44,7 @@ import * as Cel from "./hubCelebrate.js?v=3";
 import { meFacts } from "./hubMe.js?v=6";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 16: Fact Blitz as an Arcade game
 import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=10";
-import { makeClimb } from "./hubClimb.js?v=1";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeClimb } from "./hubClimb.js?v=2";   // Dec 22: The Climb, fresh questions on the class's standards
 import { climbApply } from "./climbCore.js?v=1";
 import { makeRooms } from "./hubRooms.js?v=6";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 

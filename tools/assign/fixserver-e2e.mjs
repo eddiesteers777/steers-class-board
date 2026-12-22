@@ -10,7 +10,7 @@
 // folder), PLAYWRIGHT (or PW_SHIM), and functions-hub/node_modules (cd functions-hub && npm ci). Pictures go to <dir>.
 // Run: firebase emulators:exec --only firestore,auth --project steers-class-board "node tools/assign/fixserver-e2e.mjs <dir>"
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { execFileSync } from "node:child_process";
-import { goDo } from "./goDo.mjs";
+import { goDo, okAsk } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const C = await import("../../js/assignCore.js");
@@ -51,7 +51,7 @@ async function ctx(vp, tag) {
   await c.route(/\/__t\.html/, (r) => r.fulfill({ body: "<!doctype html><title>t</title>", contentType: "text/html" }));
   const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|permission/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-  p.on("dialog", (d) => d.accept()); return p;
+  p.on("dialog", (d) => d.accept()); okAsk(p); return p;
 }
 const unv = (v) => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.doubleValue ?? v.booleanValue ?? (v.nullValue !== undefined ? null : v.arrayValue ? (v.arrayValue.values || []).map(unv) : v.mapValue ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, unv(x)])) : null));
 const get = async (path) => { const j = await fetch(EMU + "/" + path.replace(/\|/g, "%7C"), { headers: H }).then((r) => r.json()); return j.fields ? unv({ mapValue: { fields: j.fields } }) : null; };

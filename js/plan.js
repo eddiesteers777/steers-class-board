@@ -18,7 +18,7 @@ import { watchEvidence, classEvidence, evidenceForBrief, weekStandards } from ".
 import { openBankPicker, bankFor } from "./bankPick.js?v=7";
 import { rich } from "./weekSheets.js?v=69";
 import { loadStdBank } from "./stdBank.js?v=9";
-import { bellWeek } from "./acapFormats.js?v=4";
+import { bellWeek } from "./acapFormats.js?v=5";
 import { icon } from "./icons.js";
 import { SETS as BLITZ_SETS } from "./factCore.js?v=3";
 const bellMsg = {};   // the last "Fill every day" result, per class

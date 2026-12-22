@@ -11,6 +11,7 @@
 // Needs what tools/assign/testcode-e2e.mjs needs. Run:
 // firebase emulators:exec --only firestore,auth,database --project steers-class-board "node tools/assign/accom-e2e.mjs <dir>"
 import fs from "node:fs"; import { createRequire } from "node:module";
+import { okAsk, quietHub } from "./goDo.mjs";
 const require = createRequire(import.meta.url);
 const C = await import("../../js/assignCore.js");
 const { chromium } = require(process.env.PLAYWRIGHT);
@@ -27,7 +28,7 @@ async function ctx(vp, tag) {
     await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: "", contentType: "text/css" }));
     const p = await c.newPage(); p.on("pageerror", (e) => logs.push(tag + " pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|permission|PERMISSION/i.test(m.text())) logs.push(tag + " console: " + m.text().slice(0, 200)); });
-    p.on("dialog", (d) => d.accept());
+    p.on("dialog", (d) => d.accept()); okAsk(p); quietHub(p);
     return p;
 }
 const txt = async (p, s) => ((await p.textContent(s).catch(() => "")) || "").replace(/\s+/g, " ").trim();

@@ -11,7 +11,7 @@
    The Name Picker's own "Who is out" list taps through here too (markOut), so there is one list, not two.
 ========================================== */
 import * as A from "./attendanceCore.js?v=2";
-import { shortNames } from "./vaultCore.js?v=79";
+import { shortNames } from "./vaultCore.js?v=80";
 import { PERIOD_KEYS } from "./boardTools.js?v=102";
 import { kidKey } from "./profileCore.js?v=2";
 
