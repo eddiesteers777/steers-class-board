@@ -1,9 +1,8 @@
-/* Confetti: one draw, asleep when there is none. makeParty(T, o) -> { burst([x, y, z], { n, colors, up, wide }), step(dt), busy, end() }. o: { scene, C, calm }.
+/* Confetti: one draw, asleep when there is none. makeParty(T, o) -> { burst([x, y, z], { n, colors, up, wide }), step(dt), busy, end() }. o: { scene, calm }.
    Little squares, strips and rings of paper. Each one tumbles, slips sideways on the air like real paper, lies down on the floor and fades. */
 import * as G from "./shape3d.js?v=2";
-import { STOPS, facing } from "./hallStops.js?v=1";
-import { X, Z } from "./hallStops.js?v=1";
-const { rgb, clamp } = G, MOST = 90, N = 18, FALL = 400;   // N: numbers kept for each piece
+import { STOPS, facing, isCab, X, Z } from "./hallStops.js?v=1";
+const { clamp } = G, MOST = 90, N = 18, FALL = 400;   // N: numbers kept for each piece
 
 export function makeParty(T, o) {
     const { scene, calm } = o, g = new T.BufferGeometry(), tone = new T.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), kind = new T.InstancedBufferAttribute(new Float32Array(MOST), 1); tone.usage = 35048;
@@ -35,13 +34,13 @@ export function makeParty(T, o) {
     }
     const done = () => { x.instanceMatrix.needsUpdate = tone.needsUpdate = true; };
     return {
-        burst(at, { n = 80, colors, up = 200, wide = 150 } = {}) {
-            if (calm) return; const list = colors && colors.length ? colors : [rgb("#F2B33D"), rgb("#B9D3EE"), [1, 1, 1]], R = Math.random; cab = null; let ax = 0, az = 0; const lift = at[1] < 110 ? 1.7 : 1;   // from low down it goes up higher, so it opens where you are looking
-            for (const s of STOPS) if ((s.kind === "cab" || s.kind === "duel") && Math.hypot(s.x - at[0], s.z - at[2]) < 40) { const [a, b] = facing(s.yaw); cab = { x: s.x, z: s.z, a, b, w: (s.wide || 64) / 2 }; ax = a; az = b; }
+        burst(at, { n, colors, up, wide }) {
+            if (calm) return; const R = Math.random; cab = null; let ax = 0, az = 0;
+            for (const s of STOPS) if (isCab(s) && Math.hypot(s.x - at[0], s.z - at[2]) < 40) { const [a, b] = facing(s.yaw); cab = { x: s.x, z: s.z, a, b, w: 32 }; ax = a; az = b; }
             for (let c = Math.min(Math.round(n * 1.25), MOST); c > 0; c--) {
                 const i = next, k = i * N; next = (next + 1) % MOST; if (!(D[k + 9] >= 0 && D[k + 10])) live++;
-                const t = R() * Math.PI * 2, r = Math.sqrt(R()), go = 0.62 + 0.75 * R(), out = wide * (0.25 + 0.95 * r) * go, ring = R() < 0.24, big = 1.02 + 0.55 * R(), q = list[(c + (R() < 0.3 ? 1 : 0)) % list.length];
-                D[k] = at[0] + Math.cos(t) * r * 7; D[k + 1] = at[1] + R() * 5; D[k + 2] = at[2] + Math.sin(t) * r * 7; D[k + 3] = Math.cos(t) * out + ax * wide * 0.45; D[k + 4] = up * lift * go * (0.95 - 0.55 * r); D[k + 5] = Math.sin(t) * out + az * wide * 0.45;
+                const t = R() * Math.PI * 2, r = Math.sqrt(R()), go = 0.62 + 0.75 * R(), out = wide * (0.25 + 0.95 * r) * go, ring = R() < 0.24, big = 1.02 + 0.55 * R(), q = colors[(c + (R() < 0.3 ? 1 : 0)) % colors.length];
+                D[k] = at[0] + Math.cos(t) * r * 7; D[k + 1] = at[1] + R() * 5; D[k + 2] = at[2] + Math.sin(t) * r * 7; D[k + 3] = Math.cos(t) * out + ax * wide * 0.45; D[k + 4] = up * go * (0.95 - 0.55 * r); D[k + 5] = Math.sin(t) * out + az * wide * 0.45;
                 D[k + 6] = R() * 6.28; D[k + 7] = R() * 6.28; D[k + 8] = (R() - 0.5) * 0.9; D[k + 9] = 0; D[k + 10] = (ring ? 4.4 : R() < 0.35 ? 1.9 : 3.3) * big; D[k + 11] = (ring ? 4.4 : D[k + 10] < 2.6 ? 7.4 : 4.6) * big; D[k + 12] = (R() < 0.5 ? -1 : 1) * (5.5 + 8 * R()); D[k + 13] = 27 + 20 * R(); D[k + 14] = 0; D[k + 15] = 2 + 1.3 * R(); D[k + 16] = (R() - 0.5) * 2.4;
                 tone.array[i * 4] = q[0]; tone.array[i * 4 + 1] = q[1]; tone.array[i * 4 + 2] = q[2]; kind.array[i] = ring ? 1 : 0; show(i, 1);
             }

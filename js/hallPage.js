@@ -75,7 +75,7 @@ export function makeHall(o) {
     /** Put a stop's words in the panel (or, right after a game, what it earned). */
     function fill(id) {
         const key = id + (won ? " won " + won.xp : ""); if (panel.dataset.key === key) return; panel.dataset.key = key; const s = stop(id); let t; panel.style.setProperty("--c", s.c); panel.className = panel.className.replace(/ (is|won)\S*/g, "") + " is-" + id + (won ? " won" : ""); panel.sync = null; panel.replaceChildren();
-        if (won) { t = el("h2", null, "+" + won.xp + " XP"); const k = won.k; panel.append(el("p", "hl-tag", s.t), t, el("p", "hl-d", "One ticket for every XP you earned. " + (o.waiting() || "It's in your total.")), acts([["hl-main", "Play again", () => openGame(id, k)]])); }
+        if (won) { t = el("h2", null, "+" + won.xp + " XP"); const k = won.k; panel.append(el("p", "hl-tag", s.t), t, el("p", "hl-d", (won.xp > 60 ? "More XP than this machine has tickets for. " : "One ticket for every XP you earned. ") + (o.waiting() || "It's in your total.")), acts([["hl-main", "Play again", () => openGame(id, k)]])); }
         else if (id === "board") t = boardParts();
         else if (id === "list") { t = el("h2", null, "Game list"); panel.append(el("p", "hl-tag", "Every machine"), t); gameList(panel, () => {}); panel.append(acts([])); }
         else {

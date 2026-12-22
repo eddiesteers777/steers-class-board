@@ -1,5 +1,6 @@
 /* Paper tickets that feed out of a cabinet, one for every XP a game earned. makeTickets(T, o) -> { print(stop, n), step(dt), clear(),
-   fed (how many are out, may be a fraction), busy, stop (the stop they came out of), end() }. o: { scene, mats, C, calm, on: { tick(i, n), done(n) } }.
+   fed (the XP counted out so far, may be a fraction), busy, stop (the stop they came out of), end() }. o: { scene, calm, floor (the tiles' material: is
+   it shiny right now?), done(stop) (the last one is out) }. clear() takes them away; one that is cleared before it finishes never calls done.
    One long strip, one draw: its soft shadow, its shine in the floor, then the paper itself. Its shape is worked out again only while it feeds. */
 import * as G from "./shape3d.js?v=2";
 import { SLOT } from "./hallCabs.js?v=1";
@@ -7,12 +8,12 @@ import { facing } from "./hallStops.js?v=1";
 const { D2R, TAU, smooth, clamp, mixN } = G;
 
 /* One ticket is W wide and LEN long, bent in CUT places. FLAT: up to this many lie
-   on the floor in one piece, more than that fold into a pile. MOST: more than this and the rest is not drawn. */
+   on the floor in one piece, more than that fold into a pile. MOST: the biggest pile drawn; past that the count still goes all the way up. */
 const W = Math.min(12.6, SLOT.w - 2), LEN = 5.5, CUT = 5, DS = LEN / CUT, MOST = 60, FLAT = 19, SH = 100;
 const Y0 = 1.15, THICK = 0.44, OUT = -7 * D2R, STEEP = -73 * D2R, ROUND = 10.5;   // OUT..STEEP: how it leaves the slot and hangs. ROUND: the bend onto the floor
 
 export function makeTickets(T, o) {
-    const { scene, calm, on } = o, NV = SH * 4 + 16 + (MOST * CUT + 2) * 4, NI = ((SH - 1) * 3 + 9 + MOST * CUT * 2) * 6;
+    const { scene, calm } = o, NV = SH * 4 + 16 + (MOST * CUT + 2) * 4, NI = ((SH - 1) * 3 + 9 + MOST * CUT * 2) * 6;
     const at = (n) => { const a = new T.BufferAttribute(new Float32Array(NV * n), n); a.usage = 35048; return a; }, pos = at(3), nor = at(3), uv = at(2), col = at(4), idx = new T.BufferAttribute(new Uint16Array(NI), 1), g = new T.BufferGeometry();
     g.setAttribute("position", pos); g.setAttribute("normal", nor); g.setAttribute("uv", uv); g.setAttribute("color", col); g.setIndex(idx);
 
@@ -27,15 +28,15 @@ export function makeTickets(T, o) {
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float shine;").replace("#include <begin_vertex>", "#include <begin_vertex>\nif(transformed.y<0.){vec3 e=cameraPosition,q=e+(transformed-e)*((e.y-.74)/(e.y-transformed.y));float f=1.-normalize(e-q).y;vColor.a*=shine*mix(.06,.4,f*f);transformed=q;}");
         s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "vec4 pic=texture2D(map,vec2(gl_FrontFacing?.002+vMapUv.x*.496:.998-vMapUv.x*.496,vMapUv.y));if(pic.a<.3)discard;diffuseColor*=pic;").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=diffuseColor.rgb*vec3(.27,.235,.19);");
     }; m.customProgramCacheKey = () => "ticket";
-    const x = new T.Mesh(g, m); x.frustumCulled = false; x.receiveShadow = true; x.renderOrder = 4.5; scene.add(x); let tile;
-    x.onBeforeRender = () => { if (tile === undefined) tile = scene.children.find((q) => q.isInstancedMesh && q.material.customProgramCacheKey && q.material.customProgramCacheKey() === "hall-tile") || null; shine.value = tile && tile.visible && tile.material.opacity < 1 ? 1 : 0; };
+    const x = new T.Mesh(g, m); x.frustumCulled = false; x.receiveShadow = true; x.renderOrder = 4.5; scene.add(x);
+    x.onBeforeRender = () => { shine.value = o.floor.opacity < 1 ? 1 : 0; };
     g.setDrawRange(0, 3); x.onAfterRender = () => { if (!n) x.visible = false; };   // drawn once with nothing on it, so the first ticket never waits for the graphics card
 
     /* ---------- where every bend of the strip is: a walk from the slot to the loose end ---------- */
     const J = MOST * CUT + 2, P = new Float32Array(J * 3), D = new Float32Array(J * 2), K = new Float32Array(J), pile = { x: 0, z: 0, a: 0, b: 1, top: 0, on: 0 }, sway = Array.from({ length: 40 }, (_, k) => [Math.sin(k * 2.4 + 0.6) * 0.55, Math.sin(k * 4.1 + 1.3) * 0.5]);
-    let n = 0, f = 0, busy = false, tug = 0, gone = 0, st = null, told = 0, rate = 11, qp = 0, sp = 0, FOLD = 3 * LEN, a0 = 0, b0 = 1, live = 0, side = 1;
-    /** Which way the strip heads on the floor, q along it: out and to one side (side: 1 your right, -1 your left, so it never slides behind the next machine). */
-    const lane = (q) => (29 + 35 * smooth(q / 32) - 30 * smooth((q - 28) / 34)) * D2R * side;
+    let n = 0, xp = 0, f = 0, busy = false, tug = 0, gone = 0, st = null, rate = 11, qp = 0, sp = 0, FOLD = 3 * LEN, a0 = 0, b0 = 1, live = 0;
+    /** Which way the strip heads on the floor, q along it: out and a little to your right. The nearest thing it could reach is still far away (tools/hub/hall/core-e2e.mjs measures it). */
+    const lane = (q) => (29 + 35 * smooth(q / 32) - 30 * smooth((q - 28) / 34)) * D2R;
     /** Small waves in the paper lying down: q along the floor, a from the loose end. */
     const wave = (q, a) => { const c = 0.5 - 0.5 * Math.cos((TAU * a) / 24.5 + 0.9); return (2.1 + 0.7 * Math.sin(a * 0.11)) * c * Math.sqrt(c) * smooth(q / 13) * smooth((a - 6) / 12); };
     const curl = (a) => { const k = 1 - a / (LEN * 2); return k > 0 ? 4 * k * k : 0; };
@@ -104,18 +105,18 @@ export function makeTickets(T, o) {
     return {
         /** Feed n tickets out of the machine standing at a stop. */
         print(s, k) {
-            n = clamp(Math.round(k) || 0, 0, MOST); if (!n) { busy = false; x.visible = false; f = 0; return; } st = s; [a0, b0] = facing(s.yaw); side = s.x * b0 > 150 ? -1 : 1; told = 0; tug = 0; gone = 0; f = 0; busy = true; rate = clamp(Math.max(11, n / 2.4), 1, n / 0.35);
+            xp = Math.max(0, Math.round(k) || 0); n = Math.min(xp, MOST); if (!n) { busy = false; x.visible = false; f = 0; return; } st = s; [a0, b0] = facing(s.yaw); tug = 0; gone = 0; f = 0; busy = true; rate = clamp(Math.max(11, n / 2.4), 1, n / 0.35);
             ink(s.c); plan(); qp = 0; if (n > FLAT) nest();
             m.opacity = 1; x.visible = true; if (calm) { f = n; for (let i = 0; i < 4; i++) solve(n * LEN); lay(n * LEN); } else lay(0);
         },
         step(dt) {
             if (gone) { gone = Math.max(0, gone - dt / 0.35); m.opacity = gone; if (!gone) { x.visible = false; n = 0; } return; } if (!busy) return;
-            if (calm) { busy = false; on.done(n); return; }
-            if (f < n) { f = Math.min(n, f + dt * rate); while (told < n && f >= told + 0.5) on.tick(++told, n); lay((f - 0.09 * Math.sin(TAU * f)) * LEN); return; }   // each ticket goes through with a small pull, like a little motor
-            tug = Math.min(1, tug + dt / 0.42); lay(n * LEN - 0.62 * LEN * Math.sin(Math.PI * tug) * Math.exp(-2.4 * tug)); if (tug >= 1) { busy = false; on.done(n); }
+            if (calm) { busy = false; o.done(st); return; }
+            if (f < n) { f = Math.min(n, f + dt * rate); lay((f - 0.09 * Math.sin(TAU * f)) * LEN); return; }   // each ticket goes through with a small pull, like a little motor
+            tug = Math.min(1, tug + dt / 0.42); lay(n * LEN - 0.62 * LEN * Math.sin(Math.PI * tug) * Math.exp(-2.4 * tug)); if (tug >= 1) { busy = false; o.done(st); }
         },
         clear() { if (!n || gone) return; busy = false; f = 0; if (calm) { x.visible = false; n = 0; } else gone = 1; },
-        get fed() { return f; }, get busy() { return busy; }, get stop() { return st; }, end() { scene.remove(x); g.dispose(); m.dispose(); tex.dispose(); },
+        get fed() { return n ? (f * xp) / n : 0; }, get busy() { return busy; }, get stop() { return st; }, end() { scene.remove(x); g.dispose(); m.dispose(); tex.dispose(); },
     };
 }
 

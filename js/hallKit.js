@@ -1,4 +1,5 @@
-/* Small helpers on top of js/shape3d.js: flat-sided shapes, a picture sheet for signs, old-TV screens, soft glows. */
+/* Small helpers for the Arcade Hall, on top of js/shape3d.js: flat-sided shapes (flat), a picture sheet for signs (sheet), soft round lights
+   (halos), and the floor as a map: where you can walk and a way round what you can't (ground). */
 import * as T from "./vendor/three.min.js?v=3";
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=4";
@@ -7,7 +8,7 @@ const { sub, cross, unit, dot } = G;
 /** A shape made of flat pieces: { p, n, c, t, i } like js/shape3d.js. */
 export function flat() {
     const P = [], N = [], C = [], U = [], I = [];
-    const tri = (a, b, c, n, cols, uvs) => { const k = P.length / 3; [a, b, c].forEach((v, j) => { P.push(...v); N.push(...n); C.push(...cols[j]); U.push(...(uvs ? uvs[j] : [0, 0])); }); I.push(k, k + 1, k + 2); };
+    const tri = (a, b, c, n, cols) => { const k = P.length / 3; [a, b, c].forEach((v, j) => { P.push(...v); N.push(...n); C.push(...cols[j]); U.push(0, 0); }); I.push(k, k + 1, k + 2); };
     const three = (c) => (Array.isArray(c[0]) ? c : [c, c, c, c]);
     const me = {
         /** Corners seen from the front, going round from the bottom left. out: which way it should face. */
@@ -27,16 +28,10 @@ export function flat() {
         prism(pts, x0, x1, col, edge = col) {
             const A = area(pts), q = A > 0 ? pts : pts.slice().reverse();
             for (let k = 0; k < q.length; k++) { const a = q[k], b = q[(k + 1) % q.length], out = [0, -(b[0] - a[0]), b[1] - a[1]]; me.quad([x0, a[1], a[0]], [x1, a[1], a[0]], [x1, b[1], b[0]], [x0, b[1], b[0]], [edge(a[1]), edge(a[1]), edge(b[1]), edge(b[1])], { out }); }
-            me.side(q, x0, -1, col); return me.side(q, x1, 1, col);
-        },
-        /** One flat side of that outline at x, facing dir. uv: a place on the picture sheet. */
-        side(pts, x, dir, col, uv) {
-            const A = area(pts), q = A > 0 ? pts : pts.slice().reverse(), zs = q.map((v) => v[0]), ys = q.map((v) => v[1]), z0 = Math.min(...zs), z1 = Math.max(...zs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-            ears(q).forEach((t) => { const o = dir < 0 ? t : [t[0], t[2], t[1]]; tri(...o.map((k) => [x, q[k][1], q[k][0]]), [dir, 0, 0], o.map((k) => col(q[k][1])), uv ? o.map((k) => { const s = (q[k][0] - z0) / (z1 - z0), u = dir > 0 ? 1 - s : s, v = (q[k][1] - y0) / (y1 - y0); return [uv.u0 + (uv.u1 - uv.u0) * u, uv.v0 + (uv.v1 - uv.v0) * v]; }) : null); });
+            for (const [x, dir] of [[x0, -1], [x1, 1]]) ears(q).forEach((t) => { const o = dir < 0 ? t : [t[0], t[2], t[1]]; tri(...o.map((k) => [x, q[k][1], q[k][0]]), [dir, 0, 0], o.map((k) => col(q[k][1]))); });   // its two flat sides
             return me;
         },
         done: () => ({ p: new Float32Array(P), n: new Float32Array(N), c: new Float32Array(C), t: new Float32Array(U), i: new Uint32Array(I) }),
-        get size() { return I.length; },
     };
     return me;
 }
@@ -53,17 +48,47 @@ function ears(p) {   // cut an outline (going round the left way) into triangles
 
 /** One big picture with every sign, poster and piece of side art on it, so they all draw at once. */
 export function sheet(S = 2048) {
-    const c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"); let x = 4, y = 4, row = 0, tex = null;
+    const c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"), jobs = []; let x = 4, y = 4, row = 0, tex = null;
     return {
         canvas: c,
-        /** Room for a w x h picture; draw(g, w, h) paints it. Returns where it is. */
+        /** Room for a w x h picture; draw(g, w, h) paints it when work() gets to it. Returns where it is. */
         put(w, h, draw) {
             if (x + w + 4 > S) { x = 4; y += row + 8; row = 0; } if (y + h + 4 > S) throw new Error("the picture sheet is full");
-            g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(g, w, h); g.restore();
-            const r = { u0: x / S, u1: (x + w) / S, v1: 1 - y / S, v0: 1 - (y + h) / S, used: (y + h) / S }; x += w + 8; row = Math.max(row, h); return r;
+            const r = { u0: x / S, u1: (x + w) / S, v1: 1 - y / S, v0: 1 - (y + h) / S }; jobs.push([x, y, w, h, draw]); x += w + 8; row = Math.max(row, h); return r;
         },
+        /** Paint what is waiting, for about ms milliseconds. True when all of it is done. */
+        work(ms = Infinity) { const t = performance.now(); while (jobs.length && performance.now() - t < ms) { const [a, b, w, h, draw] = jobs.shift(); g.save(); g.beginPath(); g.rect(a, b, w, h); g.clip(); g.translate(a, b); draw(g, w, h); g.restore(); } return !jobs.length; },
         tex() { if (!tex) { tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; } return tex; },
         end() { if (tex) tex.dispose(); },
+    };
+}
+
+/**
+ * The floor as a map. solids: [x, z, how round] for everything you can't walk through. All of it stands along a wall, so the middle is
+ * always open. x1, z0, z1: how far the floor goes (x from -x1). me: the room a student takes.
+ * -> open(x, z): could you stand there? stand(x, z): the nearest place you could. slide(p, dx, dz): walk p that far, along the edge of
+ * whatever is in the way. way(ax, az, bx, bz) -> { len, at(k, p) }: a smooth path round everything; at() puts p where you are at 0 to 1.
+ */
+export function ground(solids, { x1, z0, z1, me }) {
+    const Q = solids.map(([x, z, r]) => { const s = x1 - Math.abs(x), n = z - z0, e = z1 - z; return { x, z, R: r + me, long: s <= Math.min(n, e), s: s <= Math.min(n, e) ? -Math.sign(x) : n < e ? 1 : -1 }; }), box = (p) => { p.x = G.clamp(p.x, -x1, x1); p.z = G.clamp(p.z, z0, z1); };   // long: it stands at one of the long walls. s: which way is away from its wall
+    const open = (x, z, slack = 0.3) => { if (Math.abs(x) > x1 + slack || z < z0 - slack || z > z1 + slack) return false; for (let i = 0; i < Q.length; i++) if (Math.hypot(x - Q[i].x, z - Q[i].z) < Q[i].R - slack) return false; return true; };
+    /** Push p straight out of what it is touching. False if there is no room there at all. */
+    function out(p) {
+        for (let n = 0; n < 6; n++) { let hit = false; box(p); for (let i = 0; i < Q.length; i++) { const q = Q[i], dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d >= q.R - 0.01) continue; hit = true; const k = q.R / Math.max(d, 0.01); p.x = q.x + dx * k; p.z = q.z + dz * k; } if (!hit) return true; }
+        return open(p.x, p.z);
+    }
+    /** Keep p on the open side of everything, room more units away from it. */
+    function inner(p, room) { for (let i = 0; i < Q.length; i++) { const q = Q[i], R = q.R + room, d = q.long ? p.z - q.z : p.x - q.x; if (Math.abs(d) >= R) continue; const h = Math.sqrt(R * R - d * d); if (q.long) p.x = q.s * Math.max(q.s * p.x, q.s * q.x + h); else p.z = q.s * Math.max(q.s * p.z, q.s * q.z + h); } box(p); }
+    return {
+        open, slide(p, dx, dz) { const n = Math.min(600, Math.max(1, Math.ceil(Math.hypot(dx, dz) / 5))); for (let i = 0; i < n; i++) { const x = p.x, z = p.z; p.x += dx / n; p.z += dz / n; if (!out(p)) { p.x = x; p.z = z; return; } } },
+        stand(x, z) { for (let k = 0; k <= 1; k += 0.05) { const p = { x: x * (1 - k), z: z * (1 - k) }; box(p); if (out(p)) return p; } return { x: 0, z: 0 }; },
+        way(ax, az, bx, bz) {
+            const n = G.clamp(Math.ceil(Math.hypot(bx - ax, bz - az) / 24), 2, 48), P = Array.from({ length: n + 1 }, (_, i) => ({ x: ax + ((bx - ax) * i) / n, z: az + ((bz - az) * i) / n }));   // a rubber band from here to there, pulled tight round the corners
+            for (let k = 0; k < 120; k++) { let moved = 0; for (let i = 1; i < n; i++) { const p = P[i], x = p.x, z = p.z; p.x = (x + (P[i - 1].x + P[i + 1].x) / 2) / 2; p.z = (z + (P[i - 1].z + P[i + 1].z) / 2) / 2; inner(p, 9); moved = Math.max(moved, Math.abs(p.x - x) + Math.abs(p.z - z)); } if (moved < 0.02) break; }
+            let len = 0; for (let i = 1; i <= n; i++) len += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+            const mid = (a, b, c, d, f) => 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
+            return { len, at(k, p) { const u = G.clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(u)), a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n, i + 2)]; p.x = mid(a.x, b.x, c.x, d.x, u - i); p.z = mid(a.z, b.z, c.z, d.z, u - i); } };
+        },
     };
 }
 
@@ -74,14 +99,5 @@ export function halos(n) {
         vertexShader: "varying vec2 p;varying vec3 q;void main(){p=uv*2.-1.;q=instanceColor;vec4 c=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);c.xy+=position.xy*instanceMatrix[0][0];gl_Position=projectionMatrix*c;}",
         fragmentShader: `varying vec2 p;varying vec3 q;void main(){float r=length(p);if(r>1.)discard;float a=pow(1.-r,2.4);gl_FragColor=vec4(q*a,1.);${FRAG_END}` }), x = new T.InstancedMesh(g, m, n), M = new T.Matrix4(), c = new T.Color(); x.frustumCulled = false; x.renderOrder = 7;
     for (let i = 0; i < n; i++) { M.makeScale(0, 0, 0); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(0, 0, 0)); }
-    return { x, put(i, a, b, d, s, v) { M.set(s, 0, 0, a, 0, s, 0, b, 0, 0, s, d, 0, 0, 0, 1); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(v[0], v[1], v[2])); }, done() { x.instanceMatrix.needsUpdate = true; x.instanceColor.needsUpdate = true; }, end() { g.dispose(); m.dispose(); } };
-}
-/** Every mesh of a js/pets3d.js thing as plain shapes at a place, so it costs no extra draws: put(kind, shape). */
-export function bake(thing, o, F, k, put) {
-    thing.root.updateMatrixWorld(true);
-    thing.root.traverse((m) => {
-        if (!m.isMesh) return; const a = m.geometry.attributes, e = m.matrixWorld.elements, n = a.position.count, p = new Float32Array(n * 3), q = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i), nx = a.normal.getX(i), ny = a.normal.getY(i), nz = a.normal.getZ(i); for (let r = 0; r < 3; r++) { p[i * 3 + r] = e[r] * x + e[4 + r] * y + e[8 + r] * z + e[12 + r]; q[i * 3 + r] = e[r] * nx + e[4 + r] * ny + e[8 + r] * nz; } }
-        put(m.material.userData.kind || "gloss", G.place({ p, n: q, c: new Float32Array(a.color.array), t: new Float32Array(a.uv.array), i: new Uint32Array(m.geometry.index.array) }, o, F, k));
-    });
+    return { x, put(i, a, b, d, s, v) { M.set(s, 0, 0, a, 0, s, 0, b, 0, 0, s, d, 0, 0, 0, 1); x.setMatrixAt(i, M); x.setColorAt(i, c.setRGB(v[0], v[1], v[2])); }, done() { x.instanceMatrix.needsUpdate = true; x.instanceColor.needsUpdate = true; }, end() { g.dispose(); m.dispose(); x.dispose(); } };
 }

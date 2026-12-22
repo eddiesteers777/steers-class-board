@@ -96,10 +96,10 @@ export function makePlaces(T, o) {
     }
 
     /** Put it all together, once: a few big shapes, and the light painted onto them. */
-    function build() {
-        night = hold(dome()); hold(skyline(T, C, 1, 77)); hold(skyline(T, C, 0, 1234)); const walls = hall(), twins = [];
+    async function build(rest = () => {}) {   // rest: let the page breathe between the heavy steps
+        night = hold(dome()); await rest(); hold(skyline(T, C, 1, 77)); hold(skyline(T, C, 0, 1234)); await rest(); const walls = hall(), twins = [];
         const show = (g, mat, twin) => { const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); if (twin) twins.push(m); own.push(() => { scene.remove(m); g.dispose(); }); return m; };
-        for (const k in by) { const s = merge(by[k]); const flatly = k === "glow" || k === "mat"; if (!flatly) shade(s, walls, lamps); show(geo(T, s), mats(k === "mat" ? "glow" : k), k !== "metal" && k !== "mat").receiveShadow = !flatly; }   // mat: the carpet and the lamps' bright undersides, painted and left out of the shine; nobody misses the pipes in it either
+        for (const k in by) { await rest(); const s = merge(by[k]); const flatly = k === "glow" || k === "mat"; if (!flatly) shade(s, walls, lamps); show(geo(T, s), mats(k === "mat" ? "glow" : k), k !== "metal" && k !== "mat").receiveShadow = !flatly; }   // mat: the carpet and the lamps' bright undersides, painted and left out of the shine; nobody misses the pipes in it either
         if (art.length) show(geo(T, merge(art)), paint, true); const hl = hold(halos(bulbs.length)); bulbs.forEach((b, i) => hl.put(i, ...b)); hl.done(); ren.shadowMap.needsUpdate = true; mirrorAll(twins, own);
     }
 
