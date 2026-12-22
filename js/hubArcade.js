@@ -205,6 +205,9 @@ export function makeArcade(ctx) {
     /* Dec 22: The Climb. Its record by standard (cl) and height (ar.g.climb.ft) come from the server; climbs still waiting to save are added on. */
     const climbNow = () => keptRuns().filter((r) => LOGGED.includes(r.g) && Array.isArray(r.q)).reduce((t, r) => { const x = climbApply(t.cl, r.q, today()); return { cl: x.cl, ft: t.ft + (r.g === "climb" ? x.ft : 0) }; }, { cl: (ctx.me() || {}).cl || {}, ft: +((ar().g || {}).climb || {}).ft || 0 });
     const stdCtx = { key: ctx.key, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, cl: () => climbNow().cl, ft: () => climbNow().ft, stds: () => (B.data && !B.data.off ? B.data.climb : null),
+        /* Depth Finder (Dec 22, round 2): their best on each standard, dives waiting to save included, and the dive their teacher gave the class ({ std, done }: a full one since then). */
+        dives: () => { const by = {}, had = ((ar().g || {}).depth || {}).by || {}; Object.keys(had).forEach((s) => { by[s] = +had[s].ft || 0; }); keptRuns().forEach((r) => { if (r.g === "depth" && r.std) by[r.std] = Math.max(by[r.std] || 0, +r.ft || 0); }); return by; },
+        given: () => { const g = B.data && !B.data.off ? B.data.dive : null; if (!g || !g.s) return null; const b = (((ar().g || {}).depth || {}).by || {})[g.s]; return { std: g.s, done: !!(b && b.d && b.d >= new Date(+g.at || 0).toISOString().slice(0, 10)) || keptRuns().some((r) => r.g === "depth" && r.std === g.s && r.n >= 7) }; },
         xpFor: (r) => { const [g, b] = pendRights(); return xpFor(g + r, b).xp - xpFor(g, b).xp; } };
     const climb = makeClimb(stdCtx), signal = makeHunt(stdCtx, "signal"), slip = makeHunt(stdCtx, "slip"), depth = makeDepth(stdCtx);
     /* Dec 18: rooms students start themselves (js/hubRooms.js); only where the page can reach the server's room calls */

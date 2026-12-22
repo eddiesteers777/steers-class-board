@@ -587,7 +587,7 @@ const AGAIN = 75, ways = [];
    They come from the site's own fresh questions (js/freshAll.js), the ones The Climb asks, so any standard with those can be
    dived. The level sets the depth. A number is typed, and gets a second try worth half; a pick from four gets one try. */
 export const ONE = { 1: 50, 2: 75, 3: 100 };
-const given = (t) => String(t == null ? "" : t).replace(/^\s*[a-z](\([^)]*\))?\s*=\s*/i, "").replace(/[$()]/g, " ").replace(/\s*(%|°?\s*[a-z]([a-z .]*[a-z.])?(\^?[23]|[²³])?)\s*$/i, "").replace(/\s+/g, " ").trim();   // "x = 5", "f(2) = 5", "$5" and "5 cm³" are all 5
+export const given = (t) => String(t == null ? "" : t).replace(/^\s*[a-z](\([^)]*\))?\s*=\s*/i, "").replace(/[$()]/g, " ").replace(/\s*(%|°?\s*[a-z]([a-z .]*[a-z.])?(\^?[23]|[²³])?)\s*$/i, "").replace(/\s+/g, " ").trim();   // "x = 5", "f(2) = 5", "$5" and "5 cm³" are all 5
 function judgeOne(p, text) {
     if (!String(text == null ? "" : text).trim()) return cant(p.how.typed ? "Type an answer first." : "Pick an answer first."); const n = p.how.typed ? readNum(given(text)) : null;
     if (p.how.typed && !n) return cant("Type one number, like −3, 2.5 or 3/4."); if (p.how.typed ? !sameNum(n, p.how.num) : text !== p.a) return why(p.how.typed ? "That's not it yet." : "");

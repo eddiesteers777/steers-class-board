@@ -29,8 +29,8 @@
 .cdArcIc svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cdArcT{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .cdArc h2,.cdHrs h2{margin:0;font-family:var(--display,"Bricolage Grotesque",sans-serif);font-size:1.25rem;color:var(--c-ink)}
-.cdArcRow{flex-basis:100%;display:flex;align-items:center;gap:18px;padding:14px 0 0 70px;border-top:1px solid var(--c-line)}
-.cdArcRow h3{margin:0;font-size:1.02rem;color:var(--c-ink)}
+.cdArcRow,.cdDiveRow{flex-basis:100%;display:flex;align-items:center;gap:18px;padding:14px 0 0 70px;border-top:1px solid var(--c-line)}
+.cdArcRow h3,.cdDiveRow h3{margin:0;font-size:1.02rem;color:var(--c-ink)}
 .cdArcSt{margin:2px 0 0;font-weight:700;color:var(--c-mute)}
 .cdArcSt.on{color:var(--green,#1F7A45)}
 .cdSw{flex:none;position:relative;width:56px;height:32px;border-radius:999px;border:none;background:#C9D1DE;padding:0;cursor:pointer;transition:background .18s}
@@ -83,7 +83,7 @@
   .cdArc,.cdHrs{padding:16px;gap:12px;align-items:flex-start}
   .cdArcIc{width:42px;height:42px}
   .cdSw{margin-top:4px}
-  .cdArcRow{padding-left:0;align-items:flex-start}
+  .cdArcRow,.cdDiveRow{padding-left:0;align-items:flex-start}
   .cdList{grid-template-columns:1fr}
 }
 html[data-mode="dark"] .cdRow.locked,html[data-mode="dark"] .cdSure,html[data-mode="dark"] .cdErr{background:rgba(180,35,42,.14);color:#FFD9D5}
@@ -117,11 +117,15 @@ html[data-mode="dark"] .cdRow.locked,html[data-mode="dark"] .cdSure,html[data-mo
 .cdHrsTimes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .cdHrsDays{margin:6px 0 0}
 .cdHrsT{display:flex;flex-direction:column;gap:4px;font-size:.86rem;font-weight:700;color:var(--c-mute)}
-.cdHrsT input{font:inherit;font-size:1rem;font-weight:700;color:var(--c-ink);background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:12px;padding:8px 10px;min-height:44px;min-width:9.5em}
-.cdHrsT input:focus-visible{outline:3px solid #7FAEDD;outline-offset:2px}
+.cdHrsT input,.cdHrsT select{font:inherit;font-size:1rem;font-weight:700;color:var(--c-ink);background:var(--c-surface);border:1.5px solid var(--c-line);border-radius:12px;padding:8px 10px;min-height:44px;min-width:9.5em}
+.cdHrsT input:focus-visible,.cdHrsT select:focus-visible{outline:3px solid #7FAEDD;outline-offset:2px}
 .cdHrsSave{min-height:44px}
 .cdHrsSave[hidden]{display:none}
 .cdHrsMsg{margin:4px 0 0;font-weight:700;color:var(--red,#B42318);min-height:0}
 .cdHrsMsg:empty{display:none}
 /* Dec 18: Teacher sign-in card (the hours card's layout, with three boxes) */
 .cdTp .cdHrsT input{min-width:8em}
+.cdDiveRow .cdArcT{flex:1;min-width:0}
+.cdDiveRow .cdHrsTimes{margin-top:10px}
+.cdDiveRow .cdHrsT{min-width:0}
+.cdDiveRow select{width:min(26em,72vw)}
