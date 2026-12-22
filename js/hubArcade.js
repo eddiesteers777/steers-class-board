@@ -33,19 +33,26 @@
    1 XP (the Fact Blitz rate), a Slope Golf or Balance Bridge question 5. Dec 18 (Phase 3): they go in the same one save
    as every other round (functions-hub/core.js cleanRuns / arcadeApply), and the server keeps each board's best.
 
-   makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp() }
+   The Arcade Hall (Dec 22, Eddie: "immersive ... students can walk around and select different games ... in first person (I
+   don't want this to cause saves needed)"): Walk around, at the top of the lobby, opens a 3D hall over this page
+   (js/hallPage.js, loaded only then, and only where the 3D character runs). Its machines open the same games, and this page
+   stays underneath: the leaderboard reads, the class game and the one save are the same as without it. Tickets show the XP
+   a game just earned (earned, from the same pendingXp).
+
+   makeArcade(ctx) -> { view(), leave(keep), inGame(), pendingXp(), shut() }
    Dec 18: ctx.room(op, data) turns on rooms students start themselves (js/hubRooms.js).
    ctx: { key (this browser's storage key), demo, cls, nm, me(), lk(), save(runs, id, keep, fb) -> { xp, me }, saved(r),
-          redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per }
+          redraw(), openChar(), board() -> { per, mine, all, fb } | { off }, per, news() (show a level-up that waited while they were in the hall) }
 ========================================== */
 import * as A from "./arcadeCore.js?v=4";
 import * as Buddy from "./buddy.js?v=2";
 import * as Cel from "./hubCelebrate.js?v=3";
 import { meFacts } from "./hubMe.js?v=6";
 import { makeBlitz, shortName, dailyWords } from "./hubBlitz.js?v=11";   // Dec 16: Fact Blitz as an Arcade game
-import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=10";
-import { makeClimb } from "./hubClimb.js?v=2";   // Dec 22: The Climb, fresh questions on the class's standards
+import { makeBoards, cabArt, gameRate, slopeShown, slopeKeys } from "./hubBoards.js?v=11";
+import { makeClimb } from "./hubClimb.js?v=3";   // Dec 22: The Climb, fresh questions on the class's standards
 import { climbApply } from "./climbCore.js?v=1";
+import * as C3 from "./char3d.js?v=3";   // Dec 22: is 3D running on this Chromebook? (the Arcade Hall)
 import { makeRooms } from "./hubRooms.js?v=6";   // Dec 18: rooms students start themselves (1v1 or a group, their period)   // Dec 17: Block Drop, Number Merge, Safe Grid
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -67,6 +74,7 @@ const ICON = {
     minus: '<path d="M5 12h14"/>',
     del: '<path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/>',
     cup: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4"/>',
+    walk: '<path d="M4 21V5.5L14 3v18M4 21H2.5M14 21h7.5M14 6h5v15"/><path d="M10.8 11.6v1.6"/>',
     gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 7.8 4.2 9 8 12 8zM12 8s1.5-5 4.2-3.8S15 8 12 8z"/>',
 };
 const icon = (k, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); s.innerHTML = ICON[k]; return s; };
@@ -185,7 +193,7 @@ export function makeArcade(ctx) {
     }
     const blitz = makeBlitz({ me: ctx.me, lk: ctx.lk, redraw: () => ctx.redraw(), memKey: ctx.key + ":mem", cold,
         xpFor: (r, set, dy) => { const [g, b] = pendRights(); return xpFor(g, b + A.factXp(r, !dy && cold(set))).xp - xpFor(g, b).xp; }, pending: () => keptFb(),
-        add(run) { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); keep(); state = ""; saveSoon(); },
+        add(run) { paid(() => { pend.fb.push(run); if (pend.fb.length > 6) pend.fb = pend.fb.slice(-6); }); keep(); state = ""; saveSoon(); },
         daily, dailyDone: () => flush(false) });
     /* Dec 17: the board games. A round of 12 questions goes in the same waiting list as Slope Golf's rounds. */
     const boards = makeBoards({ key: ctx.key, cls: ctx.cls, lk: ctx.lk, redraw: () => ctx.redraw(), add: addRun, best: (m) => best(m),
@@ -214,7 +222,7 @@ export function makeArcade(ctx) {
     }
     async function tgCheck(join) {
         if (!tgOn() || T.busy || over) return;
-        T.busy = true; T.chk = Date.now(); const was = T.st + T.at + T.n + T.in, t0 = Date.now();
+        T.busy = true; T.join = !!join; T.chk = Date.now(); const was = T.st + T.at + T.n + T.in, t0 = Date.now();
         try { tgTake(await ctx.game(!!join), t0); if (join) T.msg = T.in ? "" : T.st === "none" ? "Your teacher hasn't opened a class game yet." : "That class game is full or already going."; }
         catch (e) { if (join) T.msg = (e && e.message) || "That didn't go through. Try again."; }
         T.busy = false; if (over) return;
@@ -272,7 +280,46 @@ export function makeArcade(ctx) {
         card.append(back); box.append(card); return box;
     }
 
-    function addRun(run) { if (run && run.n) { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); keep(); state = ""; saveSoon(); } }
+    function addRun(run) { if (run && run.n) { paid(() => { pend.runs.push(run); if (pend.runs.length > 20) pend.runs = pend.runs.slice(-20); }); keep(); state = ""; saveSoon(); } }
+
+    /* ---------- the Arcade Hall (Dec 22): a 3D way in, over this page. Nothing here saves or reads ---------- */
+    const HALL_REST = "anchor-3d-hall", REST_MS = 3 * 864e5;   // this Chromebook was too slow for the hall: only this page for three days, then try again
+    let hall = null, hallBusy = false, hallMsg = "", hallY = 0, earned = 0, asked3d = false;
+    /** XP a finished round is worth, kept for the hall's tickets (what the page shows as waiting, before and after). */
+    function paid(add) { const was = pendingXp(); add(); if (hall) earned += Math.max(0, pendingXp() - was); }
+    const hallOk = () => { if (C3.is3d()) { const m = ls.get(HALL_REST); return !(typeof m === "number" && Date.now() - m < REST_MS); } if (!asked3d) { asked3d = true; C3.onReady(() => { if (!over && document.querySelector(".ar-lobby")) ctx.redraw(); }); } return false; };
+    async function walkAround() {
+        if (hall || hallBusy) return; hallBusy = true; hallMsg = ""; ctx.redraw();
+        try {
+            const css = new Promise((ok, no) => { if (document.querySelector("link[data-hall]")) { ok(); return; } const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/hall.css?v=1"; l.dataset.hall = "1"; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("no styles")); }; document.head.append(l); });
+            const [m] = await Promise.all([import("./hallPage.js?v=1"), css]); hallBusy = false;
+            if (over) return; ctx.redraw(); if (!document.querySelector(".ar-lobby") || document.querySelector(".hs-wrap, .cel")) return;   // they went somewhere else, or opened Make it yours or the Store, while it loaded
+            hallY = window.scrollY; earned = 0; hall = m.makeHall(hallCtx);
+        } catch (e) { hallBusy = false; hallMsg = "The hall didn't load. Check the wifi and try again."; if (!over) ctx.redraw(); }
+    }
+    const HALL_LEFT = { "": "", lost: "The 3D stopped on this Chromebook, so here's the page. Every game is here.", slow: "The hall runs slowly on this Chromebook, so it's put away for now. Every game is on this page.", load: "The hall didn't open on this Chromebook. Every game is on this page." };
+    const pickNow = () => (daily() ? "blitz" : climb.words(best("climb")) ? "climb" : /8|alg/i.test(String(ctx.cls || "")) ? "golf" : "bridge");
+    const hallCtx = {
+        nm: ctx.nm, get per() { return (B.data && B.data.per) || ctx.per || ""; }, pick: pickNow, climb: () => !!climb.words(best("climb")), join: () => tgCheck(true),
+        /** The scores are here, or won't be soon: which machines stand in the hall depends on what the class is learning. */
+        async ready() { if (!ctx.board) return; for (let i = 0; i < 40 && !over && (B.busy || !(B.data || B.err)); i++) await new Promise((r) => setTimeout(r, 100)); },
+        board: () => ({ d: ctx.board ? B.data : { off: true }, err: B.err }),
+        waiting: () => (state === "held" ? "It's kept on this Chromebook and saves next time the hub is open." : state === "fail" ? "Not saved yet. It tries again in a minute." : waiting() && pendingXp() ? "It saves by itself." : ""),
+        tg: () => { const open = T.st === "lobby" || T.st === "count"; return { open: open && !T.joined, t: "Fact Blitz with your class: " + shortName(T.set), n: kids() + (kids() === 1 ? " student has" : " students have") + " joined. Everyone starts together.", msg: T.msg, busy: T.busy && T.join }; },
+        /** What a machine says and opens. The words are the page's own. */
+        facts(id) {
+            const g = GAMES.find((x) => x.g === id), b = best(id);
+            if (g) return { tag: g.tag, d: g.d, facts: [["Your best", b.n ? b.b + " in a row" : "New"]], go: [["Play", () => startGame(id)]] };
+            if (id === "climb") { const w = climb.words(b) || { tag: "", d: "", best: "" }; return { tag: w.tag, d: w.d, facts: [["Your best", w.best || "New"]], go: [["Climb", () => climb.open()]] }; }
+            if (id === "blitz") { const dl = daily(), can = dl && dl.left > 0; return { tag: "Facts", d: "One minute. How many facts can you get right?", facts: (dl ? [["Today's pick", shortName(dl.set)], ["Today", dl.b ? Math.round(dl.b * 10) / 10 + " a min" + (dl.goal && dl.b >= dl.goal ? ", goal met" : "") : dailyWords(dl)]] : []).concat([["Your best", blitzBest() || "New"]]), go: dl ? [[can ? "Play today's set" : "Practice today's set", () => blitz.open(dl.set, can)], ["Pick another set", () => blitz.open()]] : [["Play", () => blitz.open()]] }; }
+            const w = boards.words(id); return { tag: "Board game", d: w.d, facts: [["Practice with", w.p + ". You can change it."]].concat(w.yours ? [["Your board", w.yours]] : [], [["Your best", w.best || "New"]]), go: [[w.yours ? "Keep playing" : "Play", () => boards.open(id)]] };
+        },
+        left(why) {
+            hall = null; earned = 0; hallMsg = HALL_LEFT[why] || ""; if (why === "slow") ls.set(HALL_REST, Date.now()); if (over) return;
+            ctx.redraw(); if (api.inGame()) return; window.scrollTo(0, hallY); const b = document.querySelector(".ar-walk"); if (b) b.focus({ preventScroll: true }); if (ctx.news) setTimeout(() => { if (!over && !api.inGame()) ctx.news(); }, 0);   // not over a game that is opening right now (the 3D stopped on the way in)
+        },
+    };
+    const closeHall = () => { if (!hall) return; const h = hall; hall = null; earned = 0; h.close(); };
 
     /* ---------- the lobby ---------- */
     function lobby() {
@@ -280,7 +327,9 @@ export function makeArcade(ctx) {
         const head = el("div", "ar-head"), ht = el("div");
         const h2 = el("h2"); h2.append(icon("pad", "ar-hic"), el("span", null, "Arcade"));
         ht.append(h2, el("p", null, "Games for what you're learning. Right on the first try earns XP toward new character pieces."));
-        head.append(ht, statusChip()); box.append(head);
+        const side = el("div", "ar-headr"); side.append(statusChip()); head.append(ht, side); box.append(head);
+        if (hallOk()) { const w = btn("ar-walk", null, walkAround); w.append(icon("walk"), el("span", null, hallBusy ? "Opening\u2026" : "Walk around")); w.disabled = hallBusy; w.setAttribute("aria-label", hallBusy ? "Opening the hall" : "Walk around the Arcade in 3D"); side.append(w); }   // Dec 22: the Arcade Hall
+        if (hallMsg) { const p = el("p", "ar-hallmsg", hallMsg); p.setAttribute("role", "status"); box.append(p); }
         if (ctx.board) loadBoard();
         if (tgOn()) { if (!T.chk) tgCheck(false); else if (!T.timer || Date.now() - T.chk > TG_POLL + 2e3) tgSchedule(); box.append(tgCard()); }
         if (rooms) box.append(rooms.card());
@@ -323,14 +372,18 @@ export function makeArcade(ctx) {
         f.append(play); c.append(t, f); return c;
     }
 
+    /** Their best Fact Blitz set, in words. */
+    function blitzBest() {
+        const fl = (ctx.me() || {}).fl || {}, sets = Object.keys(fl).concat(keptFb().map((r) => r.set)), top = sets.map((k) => [k, blitz.bestOf(k)]).sort((a, b) => b[1] - a[1])[0];
+        return top && top[1] ? Math.round(top[1] * 10) / 10 + " a min, " + shortName(top[0]) : "";
+    }
     /* Fact Blitz's cabinet: one-minute fact runs (js/hubBlitz.js) */
     function blitzCab() {
         const c = el("article", "ar-cab ar-cabfb" + (daily() ? " hot" : "")), art = el("div", "ar-art"); art.innerHTML = ART.blitz;
         if (daily()) c.append(el("span", "ar-ribbon", "Today's pick"));
         const t = el("div", "ar-cabt"); t.append(el("span", "ar-tag", "Facts"), el("h3", null, "Fact Blitz"), el("p", null, "One minute. How many facts can you get right?"));
-        const fl = (ctx.me() || {}).fl || {}, sets = Object.keys(fl).concat(keptFb().map((r) => r.set)), top = sets.map((k) => [k, blitz.bestOf(k)]).sort((a, b) => b[1] - a[1])[0];
-        const foot = el("div", "ar-cabf"), bl = el("span", "ar-best");
-        bl.append(icon("star"), el("span", null, top && top[1] ? "Best: " + Math.round(top[1] * 10) / 10 + " a min, " + shortName(top[0]) : "New"));
+        const foot = el("div", "ar-cabf"), bl = el("span", "ar-best"), top = blitzBest();
+        bl.append(icon("star"), el("span", null, top ? "Best: " + top : "New"));
         const play = btn("ar-play", null, () => blitz.open()); play.append(icon("play"), el("span", null, "Play"));
         foot.append(bl, play); c.append(art, t, foot); return c;
     }
@@ -645,13 +698,15 @@ export function makeArcade(ctx) {
         }
     });
 
+    const pageNow = () => (climb.active() ? climb.view() : boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby());
     const api = {
-        view: () => (climb.active() ? climb.view() : boards.active() ? boards.view() : blitz.active() ? blitz.view() : rooms && rooms.active() ? rooms.view() : T.joined ? tgWaitView() : G ? gameView() : lobby()),
+        view: () => { const v = pageNow(); if (hall) { const p = api.inGame(), xp = earned; if (!p) earned = 0; hall.sync(p, xp); } return v; },   // a game opened from the hall has the page; when it is over the hall comes back with what it earned
         inGame: () => !!G || blitz.active() || T.joined || boards.active() || climb.active() || !!(rooms && rooms.active()),
-        playing: () => !!midPlay(),
+        playing: () => !!midPlay() || !!(hall && !api.inGame()),   // walking the hall too: a level-up card waits until they are back on the page
         pendingXp,
         /** Leaving the Arcade (another tab, sign out), or keepalive when the page is hidden: send what is kept. */
         leave(keepalive) {
+            if (!keepalive) closeHall();
             if (!keepalive) { clearTimeout(T.timer); T.timer = 0; T.joined = false; T.armed = false; if (rooms) rooms.leave(); }
             if (!keepalive) blitz.stop();   // a Fact Blitz run cut short counts what was answered
             if (!keepalive) climb.stop();   // The Climb: the questions done so far count
@@ -660,8 +715,10 @@ export function makeArcade(ctx) {
             return flush(keepalive);   // page hidden: only finished rounds go; the game keeps going if they come back
         },
         retry: () => flush(false),
+        /** The Arcade is off the page (school hours ended): the hall goes too. */
+        shut: closeHall,
         /** Dec 22: this student is done here (signed out, or someone else signed in). Nothing more is sent from this one; what is kept waits for their next visit. */
-        stop() { over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
+        stop() { closeHall(); over = true; clearTimeout(saveT); saveT = 0; clearTimeout(T.timer); T.timer = 0; G = null; },
     };
     return api;
 }

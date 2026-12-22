@@ -67,7 +67,8 @@ function city(C, far, seed) {
 }
 
 /* ---------- the floor: tiles that light up ---------- */
-function floor(C) {
+/** Dec 22: the Arcade Hall walks on the same floor (js/hall3d.js), so its size can be given. */
+export function floor(C, { COLS = 13, ROWS = 9, FZ = 60 } = {}) {
     const h = TILE / 2, q = 2.6, P = [], N = [], I = [], quad = (a, b, c, d, n) => { const k = P.length / 3; [a, b, c, d].forEach((v) => { P.push(...v); N.push(...n); }); I.push(k, k + 1, k + 2, k, k + 2, k + 3); }, i = h - q;
     quad([-i, 0, i], [i, 0, i], [i, 0, -i], [-i, 0, -i], [0, 1, 0]);
     for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const p = (r, s) => [a * r + b * s * r, r === h ? -1.4 : 0, b * r - a * s * r]; quad(p(h, -1), p(h, 1), p(i, 1), p(i, -1), [a * 0.62, 0.78, b * 0.62]); }

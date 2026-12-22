@@ -22,7 +22,7 @@
    arcadeApply), and the server keeps each board's best (bt; Number Merge sends its biggest tile as a power of 2, so
    2048 is 11). Each mode card shows that best, so it follows the student to any Chromebook.
 
-   makeBoards(ctx) -> { open(), view(), active(), busy(), stop(), saved() }
+   makeBoards(ctx) -> { open(board?), words(board), view(), active(), busy(), stop(), saved() }
    ctx: { key (this browser's storage key), cls, lk(), redraw(), add(run), best(board) (saved + waiting: { b, hi, n, bt }),
           xpFor(gameRights, factRights) (XP those right answers earn on top of what is waiting), classic(practice) }
 ========================================== */
@@ -693,14 +693,16 @@ export function makeBoards(ctx) {
     });
 
     return {
-        /** From the Arcade's lobby: the picker. */
-        open() { P = pickOf(); sure = ""; B = { step: "pick" }; Cel.play("tap"); ctx.redraw(); },
+        /** From the Arcade's lobby: the picker. m: with that board already picked (Dec 22: its own machine in the Arcade Hall, js/hallPage.js). */
+        open(m) { P = pickOf(); if (m && MODES.some((x) => x.m === m)) { P.m = m; keepPick(); } sure = ""; B = { step: "pick" }; Cel.play("tap"); ctx.redraw(); },
         view,
         active: () => !!B,
         /** In the middle of something (a question with a try used, a move to make, a board flash): no save just now. */
         busy: () => !!(B && B.step === "play" && (B.over || waiting() || (B.q.st === "ask" && (B.q.tries || B.q.typed)))),
         /** Leaving the Arcade or the page: the questions since the last round count, and the board is kept. */
         stop() { if (B && B.step === "play") { closeRun(); persist(); } clearTimeout(overT); B = null; keepFall(); keepSlide(); },
+        /** One board in words, for its machine in the Arcade Hall: what it is, the board waiting for them, their best, what they last practised. */
+        words(m) { const x = MODES.find((q) => q.m === m), k = kept(m), sc = k && SCORE[m](k.b), bt = Math.max(ctx.best ? +ctx.best(m).bt || 0 : 0, k ? btHere(k.b) : 0); return { d: x.d, perk: x.perk, yours: sc ? sc[0] + " " + sc[1] : "", best: bt > 0 ? BEST_WORDS[m](bt).replace(/^Best( tile)?: /, (a, t) => (t ? "Tile " : "")) : "", p: practiceName(pickOf().p) }; },
         /** The lobby line: boards kept in this browser. */
         saved: () => AB.KINDS.filter((m) => kept(m)).length,
     };

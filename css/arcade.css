@@ -9,6 +9,13 @@
 .ar-head h2{display:flex;align-items:center;gap:8px;font-family:var(--display);font-size:1.5rem;color:#fff}
 .ar-hic{width:26px;height:26px;color:var(--amber)}
 .ar-head p{color:var(--light);font-size:.92rem;margin-top:2px}
+/* Dec 22: Walk around opens the 3D Arcade Hall (js/hallPage.js) */
+.ar-headr{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px}
+.ar-walk{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 18px 4px 14px;border-radius:99px;border:1px solid rgba(185,211,238,.5);background:rgba(255,255,255,.1);color:#fff;font-weight:800;font-size:.95rem;white-space:nowrap;cursor:pointer}
+.ar-walk svg{width:20px;height:20px;flex:none;color:var(--amber)}
+.ar-walk:disabled{opacity:.75;cursor:default}
+@media(hover:hover){.ar-walk:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:#fff}}
+.ar-hallmsg{margin:-2px 0 12px;padding:10px 14px;border-radius:14px;background:rgba(185,211,238,.12);border:1px solid rgba(185,211,238,.3);font-size:.92rem;font-weight:600}
 .ar-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;font-size:.8rem;font-weight:800;line-height:1.25;max-width:260px}
 .ar-chip svg{width:15px;height:15px;flex:none;stroke-width:2.4}
 .ar-chip.ok{background:rgba(31,157,97,.2);border:1px solid rgba(31,157,97,.5);color:#BFEBD3;white-space:nowrap}
@@ -233,7 +240,7 @@ body.ar-ingame .hb-home{max-width:1200px}
 @media (max-width:760px){
   .hb-views.four{gap:2px;padding:4px}
   .hb-views.four .hb-view{font-size:.86rem;min-height:46px;padding:0 2px}
-  .ar-head{flex-direction:column}
+  .ar-head{flex-direction:column}.ar-headr{justify-content:flex-start}
   .ar-chip{max-width:none}
   .ar-gmain{grid-template-columns:1fr}
   .ar-cabs{grid-template-columns:1fr}
