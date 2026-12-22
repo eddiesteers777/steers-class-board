@@ -38,6 +38,7 @@ export const COLLECTIONS = [
     ["walk", "Walkthrough edits"],
     ["screens", "Live status of your screens"],
     ["clock", "Clock checks (timers)"],
+    ["evidence", "STEM Evidence (captures and class log)"],   // 2026-12-21
     ["keys", "Saved keys (YouTube search)"]   // 2026-11-24, js/ytMusic.js
 ];
 
