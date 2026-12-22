@@ -1,0 +1,101 @@
+/* ==========================================
+   Anchor Board — the Remote alone (remote.html), loaded last. Dec 22, 2026: the launch audit of the Remote.
+   Shared looks stay in console.css, phone.css, remotebar.css and railtabs.css; only the Remote's own layout is here.
+========================================== */
+
+/* ---------- on a phone: the dots menu sits in the top bar, so Period and Week share the second row and fit ---------- */
+body.phone.console .tb-bar>details.acct{order:4;flex:none;margin:0}
+body.phone.console .tb-bar>.hb-acts{order:5;margin-left:0}
+body.phone.console .tb-bar>.tb-live{order:3}
+body.phone.console .tb-bar>details.acct>summary.phmenu{position:relative;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:13px;font-size:0;line-height:0;list-style:none;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14)}
+body.phone.console .tb-bar>details.acct>summary.phmenu::after{all:unset;position:absolute;inset:0;margin:auto;content:"";width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:-7px 0 0 currentColor,7px 0 0 currentColor}
+body.phone.console .tb-bar>details.acct>.pop{right:0;left:auto;background:#0E1E44!important;border:1px solid rgba(255,255,255,.18)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}   /* solid: the lesson showed through its words */
+/* Pages, Settings and Sign out are in the bar beside it: the menu keeps only what belongs to this phone */
+body.phone.console .tb-bar>details.acct>.pop>:is(a,#signOut,.phdup){display:none}
+body.phone.console .tb-bar>#tbPages{order:1}
+/* the board badge in the top bar */
+body.phone.console .tb-live{flex:1 1 0;justify-content:flex-end;gap:6px;order:3}
+body.phone.console .tb-live .lsbtn{flex:0 1 auto;min-height:44px}
+body.phone.console .tb-live:has(#liveStatusBtn) .live[data-state="ok"]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.phone.console .tb-live .live[data-long="1"]{flex:0 1 auto;margin:0;order:0;font-size:.82rem;padding:6px 10px;white-space:nowrap}
+body.phone.console .tb-live:has(.live[data-long="1"]) .lsbtn{display:none}   /* the message says more than the badge */
+body.phone.console header.cbar:not(.tb-bar) .field select{text-overflow:ellipsis}
+
+/* ---------- a phone on its side: one bar, the board on the left, the controls on the right ---------- */
+@media (orientation:landscape) and (max-height:500px){
+  body.phone.console:not(.board):not(.spotmode):not(.tb-drawer):not(.tbs-open) header.cbar:not(.tb-bar){z-index:19}
+  body.phone.console:not(.board):not(.spotmode) header.cbar:not(.tb-bar){position:absolute!important;top:8px;left:76px;right:auto;width:min(46vw,420px);margin:0!important;padding:8px 0!important;
+    background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  body.phone.console:not(.board):not(.spotmode) header.cbar:not(.tb-bar) .field{margin:0}
+  body.phone.console:not(.board):not(.spotmode) header.cbar:not(.tb-bar) .field select{height:44px}
+  body.phone.console:not(.board):not(.spotmode) header.cbar:not(.tb-bar)::before{display:none}
+  body.phone.console:not(.board):not(.spotmode) .cbody{flex-direction:row;align-items:flex-start}
+  body.phone.console:not(.board):not(.spotmode) .deck{order:0;flex:0 0 46%;width:46%;box-shadow:none!important}
+  body.phone.console:not(.board):not(.spotmode) .rail{order:1;flex:1 1 0;min-width:0}
+  body.phone.console:not(.board):not(.spotmode) .swipetip{display:none}
+}
+
+/* ---------- an upright tablet: the board on top, the controls under it with the room that is left ---------- */
+@media (min-width:740px) and (max-width:860px){
+  body.console:not(.phone):not(.board):not(.spotmode) .deck{order:-1;flex:none}
+  body.console:not(.phone):not(.board):not(.spotmode) .wrap{flex:none;height:auto;aspect-ratio:16/9}
+  body.console:not(.phone):not(.board):not(.spotmode) .rail{flex:1 1 0;min-height:0;max-height:none;gap:6px 10px;padding:12px;align-content:flex-start}
+  body.console:not(.phone):not(.board):not(.spotmode) .rail>.seg.scr{flex:1 1 100%;gap:6px}
+  body.console:not(.phone):not(.board):not(.spotmode) .rail>.seg.scr button{flex:1 1 22%;min-height:48px;justify-content:center;text-align:center;border-radius:12px}
+  body.console:not(.phone):not(.board):not(.spotmode) .rail>:is(details.fold,.btn,.seatfirst){flex:1 1 100%;margin:0}
+  body.console:not(.phone):not(.board):not(.spotmode) .rail>details.fold>summary{min-height:44px}
+}
+@media (min-width:740px) and (max-width:999px){   /* the badge as its picture and light alone: the row is full */
+  body.console:not(.phone):not(.board) header.cbar #liveStatusBtn{flex:none;padding-right:3px;gap:0}
+  body.console:not(.phone):not(.board) header.cbar #liveStatusBtn #lsBtnText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+
+/* ---------- touch: every control a finger can hit (44px, DESIGN.md) ---------- */
+@media (any-pointer:coarse){
+  body.console:not(.board) header.cbar .field select,body.console:not(.board) header.cbar .btn{min-height:44px}
+  body.console:not(.board) .seg.days button{min-height:44px}
+  body.console:not(.board) .rail :is(summary,.toolchips .more){min-height:44px;box-sizing:border-box}
+  body.console:not(.board) :is(.rail .seg.scr button,.rail .btn,.flowbar .flow button,.nottoday button,#liveStatusBtn){min-height:44px}
+  body.console:not(.board) :is(.nottoday .ntx,#liveStatusBtn){min-width:44px}
+  body.console:not(.board) header.cbar .ytpill button{min-width:44px;min-height:44px}
+}
+
+/* ---------- colours ---------- */
+/* the picked period in Who's out: white on light blue was 2:1 */
+html[data-mode="dark"] body.console .outper button[aria-pressed="true"]{color:#081B45}
+/* green means live: a switched-off bell timeline is not */
+body.console .fold .count[data-off]{color:var(--c-mute);background:color-mix(in srgb,var(--c-ink) 10%,transparent)}
+
+/* ---------- the rail on a computer ---------- */
+@media (min-width:861px){
+  /* the tab strip starts at the very top of the panel, with nothing of the list showing above it */
+  body.console:not(.phone):not(.board):not(.railmin) .rail{padding-top:0;scroll-padding-top:84px}
+  body.console:not(.phone):not(.board):not(.railmin) .rail>.railtabs{margin-top:0;border-radius:19px 19px 0 0}
+  /* its words stop before the arrow */
+  body.console:not(.phone):not(.board) .rail>a.tallyfull{padding-right:32px!important;line-height:1.25}
+  body.console:not(.phone):not(.board) .outper button{flex:1 1 0;padding:0 6px;min-width:42px}
+}
+
+/* the "not today" note: beside the days on a computer, one short line on a phone */
+body.console:not(.phone):not(.board) .flowbar .nottoday{flex:0 1 auto;min-width:0;margin:0;flex-wrap:nowrap}
+@media (min-width:1200px){body.console:not(.phone):not(.board):not(.gaming) .flowbar{flex-wrap:nowrap}}
+body.console:not(.phone):not(.board) .flowbar .nottoday span{min-width:0;line-height:1.25}
+body.phone.console:not(.board) .nottoday{align-items:center;flex-wrap:nowrap}
+body.phone.console:not(.board) .nottoday span{flex:1 1 0;min-width:0}
+
+/* ---------- the first load: the shape of the screen, then the controls in place (DESIGN.md: a skeleton, no spinner) ---------- */
+@media (min-width:1000px){body.console:not(.phone):not(.board) header.cbar:not(.tb-bar){min-height:66px;box-sizing:border-box}}
+body.boot .rail{position:relative;overflow:hidden}
+body.boot .rail>*,body.boot .flowbar>*,body.boot header.cbar:not(.tb-bar)>*{visibility:hidden}
+body.boot .rail::after{content:"";position:absolute;inset:12px;border-radius:12px;opacity:.5;
+  background:repeating-linear-gradient(180deg,color-mix(in srgb,var(--gs-ice,#fff) 9%,transparent) 0 46px,transparent 46px 56px)}
+body.boot.phone.mirror .wrap{height:calc((100vw - 40px)*.5625 + 8px)}
+body.boot.phone .flowbar{min-height:104px;box-sizing:border-box}
+body.boot.phone .rail{min-height:60vh}
+@media (orientation:landscape) and (max-height:500px){body.boot.phone.mirror .wrap{height:calc((46vw - 23px)*.5625 + 8px)}}
+@media (min-width:1200px){body.console:not(.phone):not(.board) .flowbar>:is(.flowtop,.days,.flow){flex:none;flex-wrap:nowrap}}
+@media (min-width:1200px){body.console:not(.phone):not(.board):not(.gaming) .flowbar{min-height:74px;box-sizing:border-box}}
+
+/* ---------- the full-screen board on a phone: its three buttons on one row, music under them (it covered Show controls) ---------- */
+body.phone.console.board #fsBtn{width:44px;padding:0;justify-content:center;font-size:0;gap:0}
+body.phone.console.board .ytpill:not(.inbar){top:66px;left:14px;transform:none}
