@@ -2,6 +2,9 @@
    Anchor Board — the Arcade Hall (Dec 22 2026, QUEUE 328): what stands in the hall and where, and how big the hall is.
    Eddie: "immersive ... students can walk around and select different games and walk around in first person (I don't want this to
    cause saves needed though) almost like a single player lobby". Phase 1: the seven games, the leaderboard and the Game list.
+   Phase 2: the class game's gate and Play a classmate on either side of the leaderboard, and the student's own things by the doors: My work
+   and My path on the right, Make it yours on the left, the Store and My stats on either side of the way in. Nothing from Phase 1 moved
+   (the Game list came 8 out from the wall, so My work never covers its edge).
 
    Nothing in the hall's files (js/hall*.js) saves or fetches. js/hallPage.js is the page around it; js/hubArcade.js opens it.
    A student stands 97 units tall; their eyes are at 94. x runs left to right, z from the leaderboard (-476) to the door (476).
@@ -9,6 +12,9 @@
 export const X = 308, Z = 476, TOP = 300, EYE = 94, WALK = 235, TURN = 1.9;
 
 /* yaw: which way it faces (0 is south, toward the door). at: where you stand. fit: how much of it fills the view (w, h, its middle).
+   view, win: stand this many degrees off to the side, up close, or further back while it pays out. wide: a machine's width when it isn't 64.
+   duo: a machine for two, not one of the seven games. kind: cab (a machine), gate, board, wall (the Game list), show (a lit display on a
+   stand), podium, store, case.
    Skill games stand on the left (x under 0), board games on the right. The Game list faces the door, just past the last machine, so
    you can read all of it from where you come in. */
 const ALL = [
@@ -19,25 +25,44 @@ const ALL = [
     { id: "drop", kind: "cab", t: "Block Drop", c: "#FF6B5E", x: 246, z: 24, yaw: -66 },
     { id: "merge", kind: "cab", t: "Number Merge", c: "#A98BFF", x: 246, z: -112, yaw: -66 },
     { id: "grid", kind: "cab", t: "Safe Grid", c: "#3FD6C8", x: 246, z: -248, yaw: -66 },
-    { id: "list", kind: "wall", t: "Game list", c: "#F2B33D", x: 263, z: 118, yaw: -8, at: 118, fit: [84, 170, 85] },
+    { id: "list", kind: "wall", t: "Game list", c: "#F2B33D", x: 255, z: 118, yaw: -8, at: 118, fit: [84, 170, 85] },
     { id: "board", kind: "board", t: "Leaderboard", c: "#F2B33D", x: 0, z: -462, yaw: 0, at: 262, fit: [318, 210, 168] },
+    { id: "class", kind: "gate", t: "Play with your class", c: "#7FC4FF", x: -222, z: -432, yaw: 0, view: 22, at: 150, fit: [176, 238, 108] },
+    { id: "duel", kind: "cab", duo: 1, wide: 104, win: -30, t: "Play a classmate", c: "#FF7FB0", x: 222, z: -418, yaw: -12 },
+    { id: "work", kind: "show", t: "My work", c: "#7FC4FF", x: 290, z: 214, yaw: -90, at: 150, fit: [138, 120, 104] },
+    { id: "path", kind: "show", t: "My path", c: "#46D08A", x: 290, z: 358, yaw: -90, at: 150, fit: [138, 120, 104] },
+    { id: "stats", kind: "case", t: "My stats", c: "#F2B33D", x: 168, z: 452, yaw: 180, at: 160, fit: [160, 196, 110] },
+    { id: "me", kind: "podium", t: "Make it yours", c: "#A98BFF", x: -244, z: 272, yaw: 80, at: 170, fit: [110, 134, 66] },
+    { id: "store", kind: "store", t: "Store", c: "#F2B33D", x: -168, z: 430, yaw: 180, at: 150, fit: [160, 160, 104] },
 ];
 /** What is standing in the hall right now. layout() fills it before the hall opens; every hall file reads this one list. */
 export const STOPS = [];
 /** What only makes the room feel lived in, and is never a stop: { k: "bench" (w wide, back: it has a back to lean on) or "plant" (tall), x, z, yaw }. */
 export const DRESS = [];
-/** The neon math signs by the doors: [sign, x, y, z, color]. Each wall has a pair that undo each other. */
-export const MATH = [["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"], ["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]];
-/** climb: false when the class has no standards marked, so The Climb has nothing to ask (the Arcade page leaves it out too). A bench and a plant take its place. */
-export function layout({ climb = true } = {}) {
-    STOPS.splice(0, STOPS.length, ...ALL.filter((s) => s.id !== "climb" || climb)); const both = (d) => [-1, 1].map((k) => ({ ...d, x: k * d.x, yaw: d.yaw || 0 }));
-    DRESS.splice(0, DRESS.length, ...both({ k: "bench", x: 162, z: Z - 21, yaw: 180, w: 108, back: 1 }), ...both({ k: "plant", x: 278, z: Z - 34, tall: 70 }), ...both({ k: "bench", x: 250, z: 24 - Z, w: 88 }), ...both({ k: "plant", x: 193, z: 28 - Z, tall: 62 }));
-    if (!climb) DRESS.push({ k: "bench", x: 21 - X, z: 228, yaw: 90, w: 108, back: 1 }, { k: "plant", x: 30 - X, z: 100, yaw: 0, tall: 74 }); return STOPS;
+/** The neon math signs by the doors: [sign, x, y, z, color]. Each wall has a pair that undo each other. layout() leaves out a pair that something stands in front of. */
+export const MATH = [];
+/** Where a poster can hang: [yaw, x, z, the stops that would cover it]. They keep their order: each place has its own picture (js/hallSigns.js posters). */
+export const POSTERS = [[90, 3.4 - X, -44], [90, 3.4 - X, -180], [-90, X - 3.4, -44], [-90, X - 3.4, -180], [90, 3.4 - X, 92], [-90, X - 3.4, 228, "work"], [180, 162, Z - 3.4, "stats"], [180, -162, Z - 3.4, "store"], [90, 3.4 - X, 228, "me"]];
+/**
+ * What stands in the hall for this student. has: { climb (false: the class has no standards marked, so The Climb has nothing to ask; a bench and a
+ * plant take its place), class, duel, work, path, stats, me, store (each true when that student has it) }. What isn't there leaves the wall as it was.
+ */
+export function layout(has = {}) {
+    const here = (id) => (id === "climb" ? has.climb !== false : ["class", "duel", "work", "path", "stats", "me", "store"].includes(id) ? !!has[id] : true), left = has.me || has.store, right = has.path;
+    STOPS.splice(0, STOPS.length, ...ALL.filter((s) => here(s.id))); const add = (when, d) => { if (when) DRESS.push({ yaw: 0, ...d }); }; DRESS.length = 0;
+    for (const k of [-1, 1]) {
+        add(!has[k < 0 ? "store" : "stats"], { k: "bench", x: k * 162, z: Z - 21, yaw: 180, w: 108, back: 1 }); add(true, { k: "plant", x: k * 278, z: Z - 34, tall: 70 });
+        add(!has[k < 0 ? "class" : "duel"], { k: "bench", x: k * 250, z: 24 - Z, w: 88 }); add(!has[k < 0 ? "class" : "duel"], { k: "plant", x: k * 193, z: 28 - Z, tall: 62 });
+    }
+    add(!here("climb"), { k: "bench", x: 21 - X, z: has.me ? 160 : 228, yaw: 90, w: 108, back: 1 }); add(!here("climb"), { k: "plant", x: 30 - X, z: 86, tall: 74 });
+    MATH.splice(0, MATH.length, ...(left ? [] : [["+", -X, 130, 395, "#F2B33D"], ["\u2212", -X, 130, 333, "#7FC4FF"]]), ...(right ? [] : [["\u00D7", X, 130, 333, "#F2B33D"], ["\u00F7", X, 130, 395, "#7FC4FF"]])); return STOPS;
 }
 layout();
 export const stop = (id) => ALL.find((s) => s.id === id);
 export const isCab = (s) => s.kind === "cab";
+/** The seven games (and not the machine for two). */
+export const isGame = (s) => isCab(s) && !s.duo;
 export const facing = (yaw) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)];
 /** The machines on one side (-1 left, 1 right), and the middle of their row: the neon words hang over it. */
-export const row = (k) => STOPS.filter((s) => isCab(s) && s.x * k > 0);
+export const row = (k) => STOPS.filter((s) => isCab(s) && !s.duo && s.x * k > 0);
 export const midRow = (k) => { const L = row(k); return L.reduce((a, s) => a + s.z, 0) / L.length; };

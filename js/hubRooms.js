@@ -12,7 +12,7 @@
    for 2 seconds, so a room's checks share reads). The run's XP saves with the Arcade's usual save.
    The rules are on the server (functions-hub/core.js ROOM); this page only shows what the server says.
 
-   makeRooms(ctx) -> { card(), view(), active(), busy(), leave() }
+   makeRooms(ctx) -> { card(), view(), active(), busy(), leave(), open("make" | "join"), note() }
    ctx: { call(op, data) (op rOpen | rJoin | room | rStart | rScore | rLeave), blitz (js/hubBlitz.js), nm, lk(), redraw(),
           el, btn, icon }
 ========================================== */
@@ -201,6 +201,8 @@ export function makeRooms(ctx) {
         card,
         view: () => (D.step === "make" ? makeView() : D.step === "join" ? joinView() : D.step === "room" ? roomView() : D.step === "results" ? resultsView() : null),
         active: () => !!D.step,
+        /** Dec 22: straight to "make" or "join" (the 3D hall's machine for two). note: what the card would say, "The room closed." */
+        open(step) { if (D.step) return; D.step = step; D.msg = ""; D.typed = ""; ctx.redraw(); }, note: () => (D.step ? "" : D.msg),
         busy: () => D.step === "room" || D.armed,
         leave: () => { if (D.step === "room" && !D.armed) leave(true); else if (D.step && D.step !== "room") { clearTimeout(D.timer); D.step = ""; } },
     };

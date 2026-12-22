@@ -130,7 +130,7 @@ function props(C) {
 }
 const soft = (stops) => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), a = g.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([o, v]) => a.addColorStop(o, v)); g.fillStyle = a; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); };
 /** The light inside the gate: a slow whirl in the page's colors. */
-function whirl(C, [x, y, z]) {
+export function whirl(C, [x, y, z]) {
     const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, k: { value: 1 }, b: { value: C.blue }, c: { value: C.light }, d: { value: C.amber } }, vertexShader: "varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
         fragmentShader: `varying vec2 p;uniform float t,k;uniform vec3 b,c,d;void main(){float r=length(p),a=atan(p.y,p.x);if(r>1.)discard;float s=sin(a*3.+r*9.-t*1.3),q=sin(a*5.-r*14.+t*1.9);float w=smoothstep(.1,1.,s*.5+.5),v=smoothstep(.55,1.,q*.5+.5);
 vec3 o=mix(b*1.3,c,w*.55*(1.-r*.4));o+=d*(.55*v*r+1.1*exp(-r*r*9.)*(.75+.25*sin(t*2.)));o+=c*.5*smoothstep(.75,1.,r);gl_FragColor=vec4(o*k,.95);

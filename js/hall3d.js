@@ -5,11 +5,13 @@
 
    openHall(box, o) -> the hall, or an error: 3D won't start, the graphics were taken away while it opened, or quit() turned true. An error leaves
    nothing behind.
-   o: { data: { pick (the machine under the spotlight), games }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
+   o: { data: { pick (the machine under the spotlight), games, open (is a class game open?), you }, board (js/hallBoard.js), free() (the part of the window the page leaves clear),
+        you: what is this student's own, or null (the teacher): { work: [{ t, ty, due, go }], n (how many are to do), path: [{ t, n }] | null, stats: { lv, xp,
+        coins, games }, tokens (null: no Store), look (their character), pet (js/pets3d.js id, or "": a small light leads them instead), sign (what it carries: "2 to do") }
         progress(0..1), quit() (true: the student left while it was opening), tier, force, manual (tests),
         near(stop | null), leaving(id), docked(id), undocked(), diving(on), dockKey(e, id), pressed(id, k) (a click on the machine
         in front of you, k 0; or on the leaderboard's desk, k 0 to 3: board back, board on, people up, people down), soon(e) (this click is the second half of a double
-        click that brought you here: it may start a look round, never a step), blink(), gone("lost" | "slow") }
+        click that brought you here: it may start a look round, never a step), petted() (a tap on their pet), used(e) (this key press already did something on the page), blink(), gone("lost" | "slow") }
    Where you are: dock is the stop you stepped up to (or are walking up to), inside is "" out in the hall, "in" moving into a screen, "on" the page
    has it, "out" coming back. Every call below is safe at any moment. Whatever was asked last wins: a walk or a push that is called off never
    runs what it was going to run, and one that arrives runs it once. gone("lost") comes after the hall has stopped itself; gone("slow") comes once,
@@ -19,25 +21,28 @@ import * as T from "./vendor/three.min.js?v=3";
 import * as G from "./shape3d.js?v=2";
 import { makeStage } from "./stage3d.js?v=2";
 import { makeMats, geo } from "./kid3d.js?v=4";
-import { floor } from "./lobby3d.js?v=3";
-import { flat, sheet, ground } from "./hallKit.js?v=1";
+import { floor } from "./lobby3d.js?v=4";
+import { flat, sheet, ground } from "./hallKit.js?v=2";
 import { tv } from "./hallTube.js?v=1";
-import { STOPS, stop, facing, isCab, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=1";
-import { cabinet, topper } from "./hallCabs.js?v=1";
-import { furnish } from "./hallThings.js?v=1";
-import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=1";
-import { cabArts } from "./hallArt.js?v=1";
-import { posters } from "./hallSigns.js?v=1";
-import { makePlaces } from "./hallPlace.js?v=1";
-import { makeRig } from "./hallRig.js?v=1";
-import { makeGlow } from "./hallGlow.js?v=1";
-import { makeTickets } from "./hallTickets.js?v=1";
-import { makeParty } from "./hallParty.js?v=1";
+import { STOPS, stop, facing, isCab, X, Z, TOP, EYE, WALK, TURN } from "./hallStops.js?v=2";
+import { cabinet, topper } from "./hallCabs.js?v=2";
+import { furnish } from "./hallThings.js?v=2";
+import { MAKERS, ready, won, at as atCab, W as SW, H as SH } from "./hallScreens.js?v=2";
+import { cabArts } from "./hallArt.js?v=2";
+import { posters } from "./hallSigns.js?v=2";
+import { makePlaces } from "./hallPlace.js?v=2";
+import { makeRig } from "./hallRig.js?v=2";
+import { makeGlow } from "./hallGlow.js?v=2";
+import { makeTickets } from "./hallTickets.js?v=2";
+import { makeParty } from "./hallParty.js?v=2";
+import { makeCrew } from "./hallCrew.js?v=2";
 const { rgb, ring, WORLD, mul, merge, D2R, smooth, clamp, mixN } = G;
 
 export const HOME = { x: 0, z: 392, yaw: 0, pitch: 0.01 };
-/** How long the slow push into a screen takes, in seconds. */
-const SLOW = 3.1;
+/** How long the slow push into a machine's screen takes, in seconds; into anything else; and through the class game's gate, where a game may be about to start. */
+const SLOW = 3.1, PUSH = { gate: 1.5 }, slowOf = (s) => (isCab(s) ? SLOW : PUSH[s.kind] || 2.2);
+/** What the push ends on, for a stop that isn't a machine: how wide and tall it is, its middle, and how far out from the stop it is. */
+const INTO = { gate: [66, 66, 78, 3], show: [118, 90, 106.5, 1], store: [128, 66, 112, -14], case: [128, 66, 112, -14], podium: [58, 62, 84, 6] };
 /** How sharp the picture is at each step down (0 is the best): at most this many dots a pixel, and this many dots in all. */
 const SHARP = [2, 1.5, 1, 0.75], DOTS = [22e5, 12e5, 8e5, 5e5];
 
@@ -63,7 +68,7 @@ async function build(box, o, way) {
         const was = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : ""; m.onBeforeCompile = (s, r) => { if (was) was.call(m, s, r); s.uniforms.bn = { value: BN }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 bn[2];").replace("#include <begin_vertex>", "#include <begin_vertex>\nfor(int i=0;i<2;i++){vec2 bq=transformed.xz-bn[i].xy;if(dot(bq,bq)<bn[i].z){transformed.y*=1.+bn[i].w;transformed.xz=bn[i].xy+bq*(1.-bn[i].w*.6);}}"); }; m.customProgramCacheKey = () => key + "-bn" + m.type; return m; };
 
     /* ---------- the picture sheets, the cabinets, the furniture ---------- */
-    await breathe(0.02); const sh = sheet(2048), csh = sheet(2048), ns = sheet(1024), solid = {}, put = (k, g) => (solid[k] = solid[k] || []).push(g), cabSolid = {}, cabPut = (k, g) => (cabSolid[k] = cabSolid[k] || []).push(g), signs = [], cabSigns = [], glowSigns = [], out = { sign: (g) => cabSigns.push(g) }, screens = [];
+    await breathe(0.02); const sh = sheet(2048), csh = sheet(2048), ns = sheet(1024), ys = sheet(2048), yours = [], solid = {}, put = (k, g) => (solid[k] = solid[k] || []).push(g), cabSolid = {}, cabPut = (k, g) => (cabSolid[k] = cabSolid[k] || []).push(g), signs = [], cabSigns = [], glowSigns = [], out = { sign: (g) => cabSigns.push(g) }, screens = [];
     const CABS = STOPS.filter(isCab), arts = cabArts(csh, CABS), N = CABS.length; await ink(csh, 0.02, 0.16);
     for (const [i, s] of CABS.entries()) {
         await breathe(0.16 + (0.3 * i) / N); const c = cabinet(s, arts[s.id], cabPut, out), tg = geo(T, topper(s.id, s.c)), top = new T.Mesh(tg, mats("gloss")); top.position.set(c.o[0] + facing(s.yaw)[0] * -8, 145, c.o[2] + facing(s.yaw)[1] * -8); top.frustumCulled = false; scene.add(top); ends.push(() => tg.dispose());
@@ -75,9 +80,9 @@ async function build(box, o, way) {
     /** A knock or a hop: the cabinet squashes, stretches and settles. */
     const bump = (id, a) => { const q = scrOf(id); if (!q || calm) return; q.amp = a; q.bt = 0; };
 
-    await breathe(0.46); const F = furnish(T, { scene, mats, C, sh, ns, put, signs, glowSigns, board: o.board, data: o.data, calm, ends }), { lbX } = F; await breathe(0.5);
-    const posterRects = posters(sh); await ink(sh, 0.5, 0.6); await ink(ns, 0.6, 0.62);
-    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { paint.dispose(); cabPaint.dispose(); lit.dispose(); sh.end(); csh.end(); ns.end(); });
+    await breathe(0.46); const F = furnish(T, { scene, mats, C, sh, ns, ys, put, signs, yours, glowSigns, board: o.board, data: o.data, calm, ends }), { lbX } = F; await breathe(0.5);
+    const posterRects = posters(sh); await ink(sh, 0.5, 0.57); await ink(ys, 0.57, 0.6); await ink(ns, 0.6, 0.62);
+    const paint = new T.MeshBasicMaterial({ map: sh.tex(), vertexColors: true, toneMapped: false }), yPaint = new T.MeshBasicMaterial({ map: ys.tex(), vertexColors: true, toneMapped: false }), cabPaint = bouncy(new T.MeshBasicMaterial({ map: csh.tex(), vertexColors: true, toneMapped: false })), lit = new T.MeshBasicMaterial({ map: ns.tex(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); ends.push(() => { paint.dispose(); yPaint.dispose(); cabPaint.dispose(); lit.dispose(); sh.end(); csh.end(); ns.end(); ys.end(); });
 
     /* ---------- the floor and its shine ---------- */
     const tiles = add(floor(C, { COLS: 11, ROWS: 17, FZ: 0 })), fm = tiles.x.material, was = fm.onBeforeCompile; fm.onBeforeCompile = (s) => { was(s); s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.);diffuseColor.a=opacity<1.?mix(.93,.62,fz):1.;\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "hall-tile";
@@ -87,11 +92,11 @@ async function build(box, o, way) {
     /* ---------- join the still things into a few big shapes ---------- */
     const stills = [], cabMats = {}, join = async (set, how, at) => { for (const k of Object.keys(set)) { await breathe(at); const g = geo(T, merge(set[k])), m = new T.Mesh(g, how(k)); m.castShadow = k !== "glow"; m.receiveShadow = k !== "glow"; m.frustumCulled = false; scene.add(m); stills.push(m); ends.push(() => g.dispose()); } };
     await join(solid, (k) => mats(k), 0.64); await join(cabSolid, (k) => cabMats[k] || (cabMats[k] = bouncy(mats(k, { cab: 1 }))), 0.68);
-    for (const [list, mat, late] of [[signs, paint, 0], [cabSigns, cabPaint, 0], [glowSigns, lit, 5]]) { const g = geo(T, merge(list)), m = new T.Mesh(g, mat); m.frustumCulled = false; if (late) m.renderOrder = late; scene.add(m); stills.push(m); ends.push(() => g.dispose()); }
+    for (const [list, mat, late] of [[signs, paint, 0], [yours, yPaint, 0], [cabSigns, cabPaint, 0], [glowSigns, lit, 5]]) { if (!list.length) continue; const g = geo(T, merge(list)), m = new T.Mesh(g, mat); m.frustumCulled = false; if (late) m.renderOrder = late; scene.add(m); stills.push(m); ends.push(() => g.dispose()); }
     screens.forEach((s) => stills.push(s.mesh)); stills.push(lbX); mirrorAll(stills, []);
 
     /* ---------- light, tickets, confetti, the room ---------- */
-    await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN }); ends.push(() => glow.end());
+    await breathe(0.72); const glow = makeGlow(T, { scene, C, calm, pick: o.data.pick, bn: BN, open: !!o.data.open }); ends.push(() => glow.end());
     const party = makeParty(T, { scene, calm }), tickets = makeTickets(T, { scene, calm, floor: fm, done(s) { const [a, b] = facing(s.yaw); bump(s.id, 0.04); glow.flash(s.id, 1); party.burst([s.x + a * 10, 150, s.z + b * 10], { n: 60, colors: [rgb(s.c), C.am, [1, 1, 1]], up: 170, wide: 130 }); } }); ends.push(() => { tickets.end(); party.end(); });
     await breathe(0.75); ren.shadowMap.autoUpdate = false; const places = makePlaces(T, { scene, ren, C, mats, paint, posterRects, mirrorAll, calm }); ends.push(() => places.end()); await places.build(() => breathe(0.76)); await breathe(0.78); const rig = makeRig(T, { S, scene, ren, C }); rig.look();
     // a ring on the floor where a tap sends you
@@ -100,9 +105,12 @@ async function build(box, o, way) {
     /* ---------- what you can't walk through: the machines, the corner between one and the next, the leaderboard's desk, the furniture ---------- */
     const SOLID = [...F.solid]; for (const s of STOPS) {
         if (s.kind === "board") for (const k of [-36, 0, 36]) SOLID.push([k, s.z + 38, 34]);
+        else if (s.wide) { const [a, b] = facing(s.yaw), w = s.wide / 2 - 24; for (const k of [-w, 0, w]) SOLID.push([s.x + b * k, s.z - a * k, 44]); }
         else if (isCab(s)) { SOLID.push([s.x, s.z, 46]); const q = STOPS.find((w) => w.x * s.x > 0 && w.z > s.z && w.z - s.z < 150); if (q) SOLID.push([Math.sign(s.x) * (X - 26), (s.z + q.z) / 2, 36]); }
     }
     const land = ground(SOLID, { x1: X - 34, z0: 40 - Z, z1: Z - 30, me: 16 });
+    // the student's character on its stand, and the pet (or the small light) that knows what is due
+    const you = o.data.you || null, crew = makeCrew(T, { scene, mats, calm, land, me: F.me, home: { x: -84, z: 200 }, C }); ends.push(() => crew.end()); if (you) crew.dress(you);
 
     /* ---------- where you are ---------- */
     const P = { x: HOME.x, z: HOME.z, y: EYE, yaw: HOME.yaw, pitch: HOME.pitch, vx: 0, vz: 0, fov: 0, sx: 0, sy: 0 }, keys = new Set(), stick = { x: 0, y: 0 }, set = { look: 1, wide: 66, jump: calm };   // fov 0: as wide as the student likes it
@@ -111,15 +119,16 @@ async function build(box, o, way) {
     /** Where to stand for a stop, and how to look at it so it fills the space the page leaves free (stepping back if it has to). At a machine that is
         everything from the front of its buttons to the top of its name. */
     function spotOf(s) {
-        const [a, b] = facing(s.yaw), q = room(), wide = q.w * aspect(); let d, y, up = 0, k;   // k: how much there is to see, up and down
-        if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, 34 / (d - 31) / wide); } while (k > tanD(74) && d < 560); }
-        else { const out = s.kind === "wall" ? 8 : 0, need = Math.max(s.fit[1] / q.h, s.fit[0] / wide) / 2; y = s.fit[2]; d = clamp(need / tanD(74) + out, s.at, 560); k = need / (d - out); }
+        const [a, b] = facing(s.yaw + (s.view || 0)), q = room(), wide = q.w * aspect(), half = (s.wide || 64) / 2 + 2; let d, y, up = 0, k;   // k: how much there is to see, up and down
+        if (isCab(s)) { y = 106; d = 88; do { d += 4; const top = Math.atan((142 - y) / (d - 10)), low = Math.atan((y - 71) / (d - 31)); up = (top - low) / 2; k = Math.max(Math.tan((top + low) / 2) / q.h, half / (d - 31) / wide); } while (k > tanD(74) && d < 560); }
+        else { const out = s.kind === "board" ? 0 : 8, need = Math.max(s.fit[1] / q.h, (s.fit[0] + (sit ? 44 : 0)) / wide) / 2; y = s.fit[2]; d = clamp(need / tanD(74) + out, s.at, 560); k = need / (d - out); }
         return { x: s.x + a * d, z: s.z + b * d, y, yaw: Math.atan2(a, b), pitch: up, fov: clamp((2 * Math.atan(k)) / D2R, 20, 88), sx: q.x, sy: q.y };
     }
     /** Back far enough to see the whole machine and the floor in front of it. */
-    function winOf(s) { const [a, b] = facing(s.yaw), q = room(), w = 104, h = 196, need = Math.max(h / q.h, w / q.w / aspect()), d = clamp(need / 2 / tanD(56), 222, 340); return { x: s.x + a * d, z: s.z + b * d, y: 112, yaw: Math.atan2(a, b), pitch: Math.atan2(56 - 112, d - 20), fov: clamp((2 * Math.atan(need / 2 / Math.hypot(d - 20, 56))) / D2R, 24, 74), sx: q.x, sy: q.y }; }
-    /** Right up against a machine's screen, square on, so its picture fills the whole view. */
+    function winOf(s) { const [a, b] = facing(s.yaw + (s.win || 0)), q = room(), w = (s.wide || 64) + 40, h = 196, need = Math.max(h / q.h, w / q.w / aspect()), d = clamp(need / 2 / tanD(56), 222, 340); return { x: s.x + a * d, z: s.z + b * d, y: 112, yaw: Math.atan2(a, b), pitch: Math.atan2(56 - 112, d - 20), fov: clamp((2 * Math.atan(need / 2 / Math.hypot(d - 20, 56))) / D2R, 24, 74), sx: q.x, sy: q.y }; }
+    /** Right up against a machine's screen (or what a stop shows), square on, so its picture fills the whole view. */
     function intoOf(s) {
+        if (!isCab(s)) { const [w, h, y, f] = INTO[s.kind], [a, b] = facing(s.yaw), d = Math.max(16, Math.min(h, w / aspect()) / 2 / tanD(36)); return { x: s.x + a * (f + d), z: s.z + b * (f + d), y, yaw: Math.atan2(a, b), pitch: 0, fov: 36, sx: 0, sy: 0 }; }
         const F = 36, q = scrOf(s.id).quad, c = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4), e = [0, 1, 2].map((k) => q[1][k] - q[0][k]), u = [0, 1, 2].map((k) => q[3][k] - q[0][k]), w = Math.hypot(...e), h = Math.hypot(...u);
         const n = [(e[1] * u[2] - e[2] * u[1]) / w / h, (e[2] * u[0] - e[0] * u[2]) / w / h, (e[0] * u[1] - e[1] * u[0]) / w / h], d = Math.min(h * 0.93, (w * 0.93) / aspect()) / 2 / tanD(F);
         return { x: c[0] + n[0] * d, y: c[1] + n[1] * d, z: c[2] + n[2] * d, yaw: Math.atan2(n[0], n[2]), pitch: -Math.asin(clamp(n[1], -1, 1)), fov: F, sx: 0, sy: 0 };
@@ -139,28 +148,30 @@ async function build(box, o, way) {
     const halt = () => { if (!go || dock || !land.open(P.x, P.z)) return false; go = null; mark = null; return true; };
     /** Something new was asked while the view was still backing out of a screen: call that finished, right where it is. */
     const landed = () => { if (inside !== "out") return; const g = go; go = null; if (g && g.done) g.done(); else inside = ""; };
-    const setNear = (s) => { if (s === near) return; near = s; if (o.near) o.near(s); }, setLow = (k) => { if (low === k) return; low = k; rig.dim(smooth(k)); };
+    const setNear = (s) => { if (s === near) return; near = s; if (o.near) o.near(s); }, setLow = (k) => { if (low === k) return; low = k; rig.dim(smooth(k) * (dock && stop(dock).kind === "podium" ? 0.3 : 1)); };   // their own character stays in the light
     /** What a machine's screen shows. m: "" its own demo, "ready" for the push in, "won" n XP. */
     function mode(id, m, n = 0) { for (const q of screens) { const me = q.s.id === id; if (!me && !q.mode) continue; q.mode = me ? m : ""; q.m0 = t; q.n = n; q.wait = 9; } }
-    const undock = () => { dock = null; mode("", ""); if (o.undocked) o.undocked(); };
+    /** Your pet on the way to something: lead is how far along you are (js/hallCrew.js), and where it sits down when you get there. */
+    let sit = null; const lead = { on: false, k: 0, len: 0, at: null }, seatBy = (s) => { const [a, b] = facing(s.yaw); return { x: s.x + a * 44 - b * 52, z: s.z + b * 44 + a * 52 }; };
+    const undock = () => { dock = null; sit = null; mode("", ""); if (o.undocked) o.undocked(); };
 
     const api = {
         el: canvas, P, set, STOPS, tickets,
-        /** Walk up to a stop (from anywhere) and face it. how: { fast (no walking), then (instead of telling the page) }. */
+        /** Walk up to a stop (from anywhere) and face it. how: { fast (no walking), then (instead of telling the page), lead (your pet goes first, and sits down beside it) }. */
         visit(id, how = {}) {
             const s = STOPS.find((q) => q.id === id); if (dead || !s || inside === "in" || inside === "on") return; landed(); if (dock === id && !go && stand === "spot") { if (how.then) how.then(); return; }
-            dock = id; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); travel(spotOf(s), () => { if (how.then) how.then(); else if (o.docked) o.docked(id); }, { jump: how.fast || set.jump, begun() { if (o.leaving) o.leaving(id); } });
+            dock = id; sit = how.lead ? seatBy(s) : null; stand = "spot"; mark = null; cv.style.cursor = ""; mode("", ""); setNear(null); travel(spotOf(s), () => { if (how.then) how.then(); else if (o.docked) o.docked(id); }, { jump: how.fast || set.jump, pull: how.lead ? 205 : 330, begun() { if (o.leaving) o.leaving(id); } }); if (id === "me" && go) { const g = go.done; go.done = () => { crew.play("wave"); g(); }; }
         },
         /** Step away from a stop, or give up walking to one. */
         back() {
             if (dead || !dock || inside === "in" || inside === "on") return; landed(); if (!dock) return; const s = stop(dock), [a, b] = facing(s.yaw), on = !!go, p = isCab(s) ? { x: s.x + a * 140, z: s.z + b * 140 } : { x: P.x + a * 46, z: P.z + b * 46 }; go = null; undock();
             if (!on) { const q = land.stand(p.x, p.z); travel({ x: q.x, z: q.z, yaw: P.yaw }); }
         },
-        /** The slow push into a machine's screen, then cb. Walks there first if you are somewhere else. False when there is no such machine. */
+        /** The slow push into a machine's screen, or into whatever a stop shows, then cb. Walks there first if you are somewhere else. False when it isn't here, or there is nothing to go into. */
         dive(id, cb) {
-            if (dead || !scrOf(id) || inside === "in" || inside === "on") return false; landed(); if (dock !== id) { api.visit(id, { then: () => api.dive(id, cb) }); return true; } if (go) { go.done = () => api.dive(id, cb); return true; }
+            const s = STOPS.find((q) => q.id === id); if (dead || !s || !(scrOf(id) || INTO[s.kind]) || inside === "in" || inside === "on") return false; landed(); if (dock !== id) { api.visit(id, { then: () => api.dive(id, cb) }); return true; } if (go) { go.done = () => api.dive(id, cb); return true; }
             tickets.clear(); stand = "spot"; if (set.jump) { inside = "on"; setLow(1); cb(); return true; } inside = "in"; if (o.diving) o.diving(true); mode(id, "ready"); bump(id, -0.05); glow.flash(id, 1);
-            glide(intoOf(stop(id)), SLOW, () => { inside = "on"; cb(); }, { wait: calm ? 0 : 0.32, into: true }); return true;
+            glide(intoOf(s), slowOf(s), () => { inside = "on"; cb(); }, { wait: calm ? 0 : 0.32, into: true }); return true;
         },
         /** Any key or tap during the push: finish it now. */
         hurry() { if (inside !== "in" || !go || go.fast === 6) return; go.fast = 6; const q = scrOf(dock); if (q && q.mode === "ready") q.m0 = Math.min(q.m0, t - (SLOW + 0.3) * 0.72); },
@@ -172,6 +183,10 @@ async function build(box, o, way) {
         },
         /** The window or the page's panel changed size: look at the stop again so it fits (on the way there: change where that ends). */
         refit() { if (dead || !dock) return; const s = stop(dock), to = viewOf(s); if (!go) { snap(to); return; } go.to = full(to); if (inside === "out" && go.k < 0.1) go.from = full(intoOf(s)); },
+        /** Something of the student's changed: their work, their path, their numbers, their tokens, their character or their pet. Only what is different is made again. */
+        mine(v) { if (dead || !you || !v) return; F.mine(v); ys.work(); crew.dress(v); },
+        /** A class game opened on the board, or closed: the gate lights up, or goes quiet. */
+        gate(on) { if (dead) return; glow.gate(on); F.gate(on); ys.work(); },
         /** The leaderboard turns over to what is picked now. quiet: new scores for the same board, painted in place. */
         flip(quiet) { if (dead) return; if (quiet) F.paintLb(); else F.flipLb(); }, get dock() { return dock; }, get near() { return near; }, get busy() { return !!go; }, get inside() { return inside; },
         /** The walking pad: x to turn, y to walk, each -1 to 1. */
@@ -181,9 +196,11 @@ async function build(box, o, way) {
         /** Stroll to a place on the floor. */
         walk(x, z) { if (dead || inside === "in" || inside === "on") return; landed(); if (dock) undock(); const p = land.stand(x, z); travel({ x: p.x, z: p.z, yaw: Math.atan2(-(p.x - P.x), -(p.z - P.z)) }, null, { pull: 190 }); },
         /** Be somewhere at once: out in the hall, at no stop. */
-        place(x, z, yaw, pitch = 0) { const p = land.stand(x, z); go = null; dock = null; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
+        place(x, z, yaw, pitch = 0) { const p = land.stand(x, z); go = null; dock = null; sit = null; mark = null; inside = ""; stand = "spot"; mode("", ""); setLow(0); snap({ x: p.x, z: p.z, yaw, pitch }); },
         /** What is going on in here (tests). */
-        info: () => ({ tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        info: () => ({ pet: crew.info(), tier, shadows: shade, confetti: party.busy, hops: screens.filter((q) => q.amp && q.bt < 1.4).length, calls: ren.info.render.calls, tris: ren.info.render.triangles, px, W, H, dock, near: near && near.id, inside, fed: tickets.fed, awake: screens.filter((q) => q.awake).map((q) => q.s.id), geos: ren.info.memory.geometries, texs: ren.info.memory.textures, progs: ren.info.programs.length }),
+        /** What a tap at this place on the page would mean (tests): "pet", a stop's id, or "floor". */
+        under(x, y) { const h = hit(x, y); return !h ? "" : h.pet ? "pet" : h.s ? h.s.id : "floor"; },
         /** One moment by hand (tests). quiet: move everything on, draw nothing. */
         frame(ts = 1000, dt = 0.033, quiet = false) { if (dead) return; size(); step(dt); if (!dead) draw(dt, quiet); }, tierTo(k) { tier = k; settle(); }, stop: stopAll,
     };
@@ -192,7 +209,7 @@ async function build(box, o, way) {
     const KEY = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "tl", ArrowRight: "tr", KeyA: "l", KeyD: "r" }, cv = canvas;
     const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !["range", "checkbox"].includes(e.target.type);
     const down = (e) => {
-        if (asleep || typing(e) || e.metaKey || e.ctrlKey || e.altKey || (e.target.type === "range" && /^Arrow/.test(e.code))) return; const k = KEY[e.code];
+        if (asleep || (o.used && o.used(e)) || typing(e) || e.metaKey || e.ctrlKey || e.altKey || (e.target.type === "range" && /^Arrow/.test(e.code))) return; const k = KEY[e.code];
         if (inside) { if (inside === "in" && !e.repeat && e.code !== "Tab") { e.preventDefault(); api.hurry(); } return; }
         if (dock) { if (o.dockKey && o.dockKey(e, dock)) { e.preventDefault(); return; } if (e.code === "Escape" || k === "b") { e.preventDefault(); if (!e.repeat) api.back(); } return; }   // a key still held from walking up here is not a step back
         if (k) { e.preventDefault(); if (go && (e.repeat || !halt())) return; keys.add(k); } else if (near && (e.code === "KeyE" || ((e.code === "Enter" || e.code === "Space") && !(e.target.closest && e.target.closest("button,a,input"))))) {   // E is only ever this. Enter and Space belong to a button that has the focus
@@ -200,17 +217,19 @@ async function build(box, o, way) {
     }, up = (e) => { keys.delete(KEY[e.code]); }, blur = () => { keys.clear(); stick.x = stick.y = 0; drag = null; };
     addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); ends.push(() => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); });
     /* Each stop's own numbers, worked out once. a, b: which way it faces. tx, tz: the place in front of it, and near: how close to that is close enough. */
-    const AT = STOPS.map((s) => { const [a, b] = facing(s.yaw), big = s.kind === "board", d = big ? 120 : 60; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near: big ? 170 : 96, hit: { cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170] }[s.kind] }; });
-    const V = new T.Vector3(), HIT = { s: null, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
-    /** What is under the pointer: a stop (s), or a place on the floor (x, z). */
+    const BOX = { cab: [40, 0, 168], board: [160, 40, 276], wall: [42, 0, 170], gate: [74, 0, 150], show: [68, 40, 162], store: [76, 0, 182], case: [76, 0, 208], podium: [48, 0, 140] }, FRONT = { board: [120, 170], gate: [84, 120], store: [92, 124], case: [84, 120], podium: [72, 100] };   // how far each side, from, up to; and where you would stand, and how close to that is close enough
+    const AT = STOPS.map((s) => { const [a, b] = facing(s.yaw), [d, near] = FRONT[s.kind] || [60, 96], hit = BOX[s.kind]; return { s, a, b, tx: s.x + a * d, tz: s.z + b * d, near, hit: s.wide ? [s.wide / 2 + 6, hit[1], hit[2]] : hit }; });
+    const V = new T.Vector3(), HIT = { s: null, pet: false, x: 0, z: 0, k: 0, side: 0 }, tap = { x: 0, y: 0, on: false };   // tap: where the mouse is now, looked up once a picture
+    /** What is under the pointer: their pet (pet), a stop (s), or a place on the floor (x, z). */
     function hit(cx, cy) {
-        const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.k = Infinity;
+        const r = cv.getBoundingClientRect(), p = cam.position; if (!r.width || !r.height) return null; V.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2, 0.5).unproject(cam).sub(p).normalize(); HIT.s = null; HIT.pet = false; HIT.k = Infinity;
         for (const q of AT) { const nd = V.x * q.a + V.z * q.b; if (nd > -0.05) continue; for (let off = 0; off < 25; off += 24) { const k = ((q.s.x + q.a * off - p.x) * q.a + (q.s.z + q.b * off - p.z) * q.b) / nd; if (k <= 0 || k >= HIT.k) continue; const y = p.y + V.y * k, side = (p.x + V.x * k - q.s.x) * q.b - (p.z + V.z * k - q.s.z) * q.a; if (y >= q.hit[1] && y <= q.hit[2] && Math.abs(side) <= q.hit[0]) { HIT.k = k; HIT.s = q.s; HIT.side = Math.abs(side); } } }
+        const pk = crew.hit(p, V); if (pk < HIT.k) { HIT.s = null; HIT.pet = true; HIT.k = pk; return HIT; }
         const fk = V.y < -0.02 ? -p.y / V.y : Infinity; if (HIT.s && HIT.k < fk + 30) return HIT; if (fk >= 1400) return null; HIT.s = null; HIT.x = p.x + V.x * fk; HIT.z = p.z + V.z * fk; return HIT;
     }
     /** At a stop: what a click there means. 0 for the machine itself, 0 to 3 for the desk's four buttons, -1 for nothing. */
     function press(cx, cy) {
-        if (!dock || go || inside) return -1; if (dock !== "board") { const h = isCab(stop(dock)) && hit(cx, cy); return h && h.s && h.s.id === dock && h.side <= 30 ? 0 : -1; }   // the machine itself, not the air beside it
+        if (!dock || go || inside) return -1; if (dock !== "board") { const s = stop(dock), h = s.kind !== "wall" && hit(cx, cy); return h && h.s && h.s.id === dock && h.side <= (isCab(s) ? (s.wide || 64) / 2 - 2 : 62) ? 0 : -1; }   // the thing itself, not the air beside it
         if (o.board.off) return -1;
         const r = cv.getBoundingClientRect(), s = stop(dock), at = [-33.5, -14.5, 14.5, 33.5].map((x) => { V.set(s.x + x, 82.5, s.z + 34.7).project(cam); return Math.hypot(r.left + ((V.x + 1) / 2) * r.width - cx, r.top + ((1 - V.y) / 2) * r.height - cy); }), k = at.indexOf(Math.min(...at));
         const gap = (19 / (Math.hypot(cam.position.x - s.x, cam.position.y - 82.5, cam.position.z - s.z - 34.7) * Math.tan((cam.fov * Math.PI) / 360) * 2)) * r.height; return at[k] <= Math.max(16, gap / 2) ? k : -1;   // js/hallThings.js puts them 19 apart
@@ -224,7 +243,7 @@ async function build(box, o, way) {
        any sooner would get the end of the same tap. */
     let onIt = false; cv.addEventListener("click", (e) => { const k = onIt ? press(e.clientX, e.clientY) : -1; onIt = false; if (k >= 0 && o.pressed) o.pressed(dock, k); });
     const release = (e) => {
-        if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (dock) { onIt = d.at === dock && !d.look && d.far < 7 && e.type === "pointerup"; return; } cv.style.cursor = "grab"; if (d.look || d.far >= 7 || e.type !== "pointerup" || inside) return; const h = hit(e.clientX, e.clientY); if (!h) return; if (h.s) { api.visit(h.s.id); return; }
+        if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (dock) { onIt = d.at === dock && !d.look && d.far < 7 && e.type === "pointerup"; return; } cv.style.cursor = "grab"; if (d.look || d.far >= 7 || e.type !== "pointerup" || inside) return; const h = hit(e.clientX, e.clientY); if (!h) return; if (h.pet) { if (o.petted) o.petted(); return; } if (h.s) { api.visit(h.s.id); return; }
         const p = land.stand(h.x, h.z), y = Math.atan2(-(p.x - P.x), -(p.z - P.z)); if (Math.hypot(p.x - P.x, p.z - P.z) < 14) return; if (go && !land.open(P.x, P.z)) return; travel({ x: p.x, z: p.z, yaw: turnTo(P.yaw, y), pitch: P.pitch * 0.4 }); mark = go && { x: p.x, z: p.z, a: 0 };
     };
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) cv.addEventListener(n, release); cv.addEventListener("pointerleave", () => { tap.on = false; });
@@ -258,12 +277,13 @@ async function build(box, o, way) {
     cam.near = 5; cam.far = 3400; cam.rotation.order = "YXZ";
     function aim() { const e = cam.projectionMatrix.elements; cam.fov = P.fov || wideOf(); cam.aspect = aspect(); cam.position.set(P.x, P.y, P.z); cam.rotation.set(P.pitch, P.yaw, 0); cam.updateProjectionMatrix(); e[8] = -P.sx; e[9] = -P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); }
     function draw(dt, quiet) {
-        if (!W) return; t += dt; aim(); glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && h.s ? "pointer" : "grab"; } tap.on = false; }
+        if (!W) return; t += dt; aim(); glow.at(dock || ""); glow.step(dt); if (tap.on && !drag) { if (dock) cv.style.cursor = press(tap.x, tap.y) >= 0 ? "pointer" : ""; else { const h = hit(tap.x, tap.y); cv.style.cursor = h && (h.s || h.pet) ? "pointer" : "grab"; } tap.on = false; }
         // the tiles under you light up, like the waiting room
         tiles.spot(tiles.at(P.x, P.z), C.am, 0.5); tiles.tick(dt, t, calm); places.tick(t);
+        lead.on = !!(go && go.way && sit); if (lead.on) { lead.k = go.k; lead.len = go.way.len; lead.at = go.way.at; } crew.step(dt, t, P, aspect(), !!inside || (!!dock && !sit), lead, sit);
         // squash, stretch, settle; and the little sculpture on top goes along with it
         BN.fill(0); let slot = 0; for (const q of screens) {
-            q.bt += dt; const a = q.bt < 1.4 ? q.amp * Math.exp(-4.6 * q.bt) * Math.sin(17 * q.bt) : 0; if (Math.abs(a) > 0.0006 && slot < 8) { BN[slot] = q.s.x; BN[slot + 1] = q.s.z; BN[slot + 2] = 2900; BN[slot + 3] = a; slot += 4; }
+            q.bt += dt; const a = q.bt < 1.4 ? q.amp * Math.exp(-4.6 * q.bt) * Math.sin(17 * q.bt) : 0; if (Math.abs(a) > 0.0006 && slot < 8) { BN[slot] = q.s.x; BN[slot + 1] = q.s.z; BN[slot + 2] = q.s.wide ? 5200 : 2900; BN[slot + 3] = a; slot += 4; }
             const want = q.mode === "ready" ? 1.12 : q.awake ? 1.06 : 0.8; q.lit += (want - q.lit) * (1 - Math.exp(-8 * dt)); q.m.uniforms.k.value = q.lit; q.spin += calm ? 0 : dt * (q.awake ? 1.7 : 0.55); q.top.rotation.y = calm ? 0.5 : q.spin; const h = q.bt < 1.6 ? q.amp * 5 * Math.exp(-3.4 * q.bt) * Math.sin(12 * q.bt) : 0; q.top.position.y = 145 * (1 + a) + (calm ? 0 : (q.awake ? 2.2 : 0.8) * Math.sin(t * 1.9 + q.s.x)) + Math.max(0, h * 42); q.top.scale.set(1 - h * 0.5, 1 + h, 1 - h * 0.5);
         }
         // the nearest cabinets keep playing; far ones take turns, one picture a frame. With less motion only the one you are at plays
@@ -277,7 +297,7 @@ async function build(box, o, way) {
 
     /* ---------- the clock, and keeping up: too slow for a while and the shine goes, then some sharpness, then the shadows ---------- */
     let n = 0, sum = 0, bad = 0, since = 0, strikes = 0, fine = 0, told = false, acc = 0, lastDraw = 0, slips = 0, shade = true;
-    function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; }
+    function settle() { const on = tier === 0; twins.forEach((q) => { q.visible = on; }); crew.shine(on); tiles.see(on); under.visible = on; if (shade !== tier < 3) { shade = tier < 3; S.setShadows(shade); ren.shadowMap.needsUpdate = shade; } px = 0; }
     /** gap: how long the last picture took, in ms. Two seconds or so of mostly slow ones is a step down; one hiccup never is. Four slow spells with no
         good stretch between them is too slow. Good stretches take spells back, so a few in a long visit (another tab loading) don't add up, as in
         js/buddy3d.js. What was put away stays away: bringing it back would freeze the picture again. */
@@ -286,7 +306,7 @@ async function build(box, o, way) {
         const slow = bad > n * 0.5; n = sum = bad = 0; if (!slow) { if (strikes && ++fine > 2) { fine = 0; strikes--; } return; }
         fine = 0; since = ts - 1200; if (++strikes > 3) { told = true; if (o.gone) o.gone("slow"); } else if (tier < 3) { tier++; settle(); }
     }
-    const moving = () => { if (go || dock || drag || inside || keys.size || stick.x || stick.y || P.vx || P.vz || P.fov || F.busy || tickets.busy || party.busy) return true; for (const q of screens) if (q.bt < 1.6) return true; return false; };
+    const moving = () => { if (go || dock || drag || inside || keys.size || stick.x || stick.y || P.vx || P.vz || P.fov || F.busy || crew.busy || tickets.busy || party.busy) return true; for (const q of screens) if (q.bt < 1.6) return true; return false; };
     function tick(ts) {
         raf = requestAnimationFrame(tick); if (document.hidden) { last = 0; return; } const gap = last ? ts - last : 16, dt = Math.min(0.1, gap / 1000); last = ts;
         try { size(); step(dt); if (dead || asleep) return; acc += dt; const live = moving(); if (!live && ts - lastDraw < 31) return; draw(acc); acc = 0; lastDraw = ts; slips = 0; if (live) pace(gap, ts); }

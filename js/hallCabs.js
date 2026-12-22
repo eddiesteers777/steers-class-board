@@ -1,10 +1,10 @@
 /* The Arcade Hall's machine itself and the little sculpture on top. cabinet(s, art, solid, out) -> { quad (the screen's 4 corners: bottom left,
    bottom right, top right, top left), top, F, o, mid }. topper(id, color) -> the sculpture, made at 0. SLOT: where tickets come out, on a
-   cabinet standing at 0 facing +z.
+   cabinet standing at 0 facing +z. s.wide: how wide a machine is when it isn't 64 (the one for two players: two sticks, two sets of buttons).
    Everything goes into solid(kind, shape) and out.sign(shape), so a machine costs no draws of its own. All the soft shading is baked: into
    the colors here for the solid parts, and into the paint (js/hallArt.js) for the painted ones. */
 import * as G from "./shape3d.js?v=2";
-import { controls, DECK } from "./hallArt.js?v=1";
+import { controls, DECK } from "./hallArt.js?v=2";
 const { rgb, tint, light, dark, ell, tube, lathe, ring, place, turned, WORLD, mul, unit, add, sub, cross, D2R, TAU, smooth, clamp, mixN } = G;
 export const SLOT = { y: 33, z: 25.4, w: 15 };
 
@@ -48,7 +48,7 @@ const DECKF = [[1, 0, 0], [0, 0.969, 0.247], [0, -0.247, 0.969]], FRONTF = [[1, 
 /* ---------- a cabinet, standing at 0 facing +z: 142 tall (a student is 97) ---------- */
 /** put(kind, shape) for solid parts, sign(flat) for painted parts. Returns the screen's corners. */
 export function cabinet(s, art, solid, out) {
-    const h = 32, T = 3.2, hi = h - T, c = rgb(s.c), navy = rgb("#0D1F4A"), ink = rgb("#081230"), black = rgb("#04070F"), steel = rgb("#C9D8EA"), hot = light(c, 0.55), F = turned(WORLD, [0, s.yaw, 0]), o = [s.x, 0, s.z], bags = {}, on = (k) => bags[k] || (bags[k] = bag()), put = (k, g) => solid(k, place(g, o, F)), paint = bag(), full = [1, 1, 1];
+    const h = (s.wide || 64) / 2, T = 3.2, hi = h - T, c = rgb(s.c), navy = rgb("#0D1F4A"), ink = rgb("#081230"), black = rgb("#04070F"), steel = rgb("#C9D8EA"), hot = light(c, 0.55), F = turned(WORLD, [0, s.yaw, 0]), o = [s.x, 0, s.z], bags = {}, on = (k) => bags[k] || (bags[k] = bag()), put = (k, g) => solid(k, place(g, o, F)), paint = bag(), full = [1, 1, 1];
     const shell = tint(ink, navy, 0.5), lift = (m, l, n) => l.map((p) => m(p, n)), glowOn = (y) => Math.exp(-(((y - 96) / 19) ** 2));   // how much of the screen's light lands at this height
 
     /* the two side panels: the painted face, the lit edge, and the inside cheeks beside the screen and the deck */
@@ -81,10 +81,11 @@ export function cabinet(s, art, solid, out) {
     paint.face([[-hi + 2.6, 2.4], [hi - 2.6, 2.4], [hi - 2.6, 17.3], [-hi + 2.6, 17.3]].map((p) => onSign(p, -1.7)), full, art.top);
     on("glow").face([[-hi + 3, 118.75, 10], [hi - 3, 118.75, 10], [hi - 3, 119.15, 11.6], [-hi + 3, 119.15, 11.6]], hot);
     // speaker holes on the slope under the sign, darkest up against the screen
-    const glassTop = onGlass([0, 19.9], 4.5); paint.face([[-hi, glassTop[1], glassTop[2]], [hi, glassTop[1], glassTop[2]], [hi, 119.9, 12.75], [-hi, 119.9, 12.75]], [0.5, 0.5, 1.25, 1.25].map((k) => mul(tint(full, c, 0.62), k)), art.holes);
+    const glassTop = onGlass([0, 19.9], 4.5), slope = (x0, x1, u0, u1) => paint.face([[x0, glassTop[1], glassTop[2]], [x1, glassTop[1], glassTop[2]], [x1, 119.9, 12.75], [x0, 119.9, 12.75]], [0.5, 0.5, 1.25, 1.25].map((k) => mul(tint(full, c, 0.62), k)), { ...art.holes, u0, u1 }), { u0: su, u1: sv } = art.holes;
+    if (!s.wide) slope(-hi, hi, su, sv); else { const m = (su + sv) / 2, a = 14.4, b = hi - a * 3; slope(-hi, -hi + b, su, su); slope(-hi + b, a, su, sv); slope(a, a * 3, su, m); slope(a * 3, hi, su, su); }   // a wide one has three speakers from the same picture of two, and its plain edge at both ends
 
     /* the bezel: a flat face, a small raised lip, then a deep wall down to the glass that picks up the picture's light */
-    const w = 24.6, H = 17.6, wall = (p, j) => [mul(ink, 0.55), tint(ink, c, 0.09), tint(ink, c, 0.34), tint(ink, c, 0.12), tint(ink, c, 0.62)][j];
+    const w = s.wide ? hi - 4.2 : 24.6, H = 17.6, wall = (p, j) => [mul(ink, 0.55), tint(ink, c, 0.09), tint(ink, c, 0.34), tint(ink, c, 0.12), tint(ink, c, 0.62)][j];
     on("gloss").loft([lift(onGlass, box(-hi, -22.3, hi, 19.9, 0, 3), 4.5), lift(onGlass, box(-w - 2.5, -18.9, w + 2.5, 19.2, 4, 3), 4.5), lift(onGlass, box(-w - 2, -18.5, w + 2, 18.8, 3.6, 3), 5), lift(onGlass, box(-w - 1.5, -18.1, w + 1.5, 18.4, 3.2, 3), 4.4), lift(onGlass, box(-w + 0.35, -H + 0.35, w - 0.35, H - 0.3, 2, 3), 0.25)], wall);
     paint.face([[-hi + 2.6, -22.1], [hi - 2.6, -22.1], [hi - 2.6, -19.1], [-hi + 2.6, -19.1]].map((p) => onGlass(p, 4.62)), full, art.strip);
 
@@ -93,14 +94,14 @@ export function cabinet(s, art, solid, out) {
     const mid = onDeck([0, DECK.z1], -2.9), R = 2.9; put("gloss", G.surf(3, 8, (u, v) => { const a = (75.7 - v * 182) * D2R; return [[-hi, -hi + 4, hi - 4, hi][Math.round(u * 3)], mid[1] + R * Math.sin(a), mid[2] + R * Math.cos(a)]; }, (u, v) => mul(tint(tint(ink, c, 0.5), c, 0.35 * (1 - v)), (1.05 - 0.95 * smooth(v * 1.15)) * (u === 0 || u === 1 ? 0.45 : 1)), { round: false, flip: true }));
     skin([[nose(60), 60], [mid[2] - 0.9, mid[1] - 2.6]], [mul(ink, 0.16), mul(ink, 0.3)]);
 
-    // the stick: a ring, a dust washer, a shaft and a ball. Buttons: a collar, a plunger and a lit, dished top.
+    // a stick: a ring, a dust washer, a shaft and a ball. Buttons: a collar, a plunger and a lit, dished top.
     const L = controls(s), cap = (x, z, r, m, col, y) => { const a = art.caps[m], n = 12, v = [], t = []; for (let k = 0; k < n; k++) { const q = (TAU * k) / n, X = Math.cos(q), Y = Math.sin(q); v.push(onDeck([x + r * X, z - r * Y], y)); t.push([mixN(a.u0, a.u1, 0.5 + X / 2), mixN(a.v0, a.v1, 0.5 + Y / 2)]); } paint.face(v, col, t); };
-    { const { x, z, c: k } = L.stick, b = onDeck([x, z], 0), kc = rgb(k); put("gloss", lathe(b, [[4.9, 0], [4.7, 0.5], [3.9, 0.7], [3.7, 0.35], [2.2, 1.5], [1.5, 1.8], [0, 1.9]], (u, v) => (v < 0.3 ? tint(ink, kc, 0.3) : v < 0.55 ? black : mul(ink, 0.8)), { nu: 16, F: DECKF })); put("metal", lathe(b, [[1.5, 1.7], [1.05, 2.6], [0.85, 8]], steel, { nu: 8, F: DECKF })); put("gloss", ell(onDeck([x, z], 9.4), [3, 3, 3], (u, v) => mul(kc, 0.62 + 0.42 * v), { nu: 14, nv: 9, F: DECKF })); }
+    L.sticks.forEach(({ x, z, c: k }) => { const b = onDeck([x, z], 0), kc = rgb(k); put("gloss", lathe(b, [[4.9, 0], [4.7, 0.5], [3.9, 0.7], [3.7, 0.35], [2.2, 1.5], [1.5, 1.8], [0, 1.9]], (u, v) => (v < 0.3 ? tint(ink, kc, 0.3) : v < 0.55 ? black : mul(ink, 0.8)), { nu: 16, F: DECKF })); put("metal", lathe(b, [[1.5, 1.7], [1.05, 2.6], [0.85, 8]], steel, { nu: 8, F: DECKF })); put("gloss", ell(onDeck([x, z], 9.4), [3, 3, 3], (u, v) => mul(kc, 0.62 + 0.42 * v), { nu: 14, nv: 9, F: DECKF })); });
     const button = (x, z, r, m, col, n) => { const b = onDeck([x, z], 0), k = rgb(col); put("gloss", lathe(b, [[3.3 * r, 0], [3.2 * r, 0.8], [2.75 * r, 1.05], [2.45 * r, 0.6], [2.4 * r, 1.7], [2.05 * r, 2]], (u, v) => (v < 0.5 ? mul(ink, 0.5) : v < 0.7 ? mul(k, 0.16) : mul(k, 0.7)), { nu: n, F: DECKF })); cap(x, z, 2.12 * r, m, mul(k, 1.06), 1.82); };
-    L.buttons.forEach((b) => button(b.x, b.z, b.r, b.m, b.c, b.r > 1.25 ? 18 : 12)); if (L.start) button(L.start.x, L.start.z, 0.62, L.start.m, "#F2B33D", 10);
+    L.buttons.forEach((b) => button(b.x, b.z, b.r, b.m, b.c, b.r > 1.25 ? 18 : 12)); L.starts.forEach((b) => button(b.x, b.z, 0.62, b.m, b.c, 10));
 
     /* the front: a coin door, the ticket slot, cooling slots and a kick plate */
-    paint.face([[-hi, 8], [hi, 8], [hi, 60], [-hi, 60]].map((p) => onFront(p, 0)), full, art.front);
+    const board = (x0, x1, at) => paint.face([[x0, 8], [x1, 8], [x1, 60], [x0, 60]].map((p) => onFront(p, 0)), full, at); if (!s.wide) board(-hi, hi, art.front); else { board(-hi, 0, art.front); board(0, hi, { ...art.front, u0: art.front.u1, u1: art.front.u0 }); }   // a wide one: its left half, and the same turned over
     const rim = (x0, y0, x1, y1, t, b, k, col) => on(k).loft([lift(onFront, box(x0, y0, x1, y1), 0), lift(onFront, box(x0 + b * 0.4, y0 + b * 0.4, x1 - b * 0.4, y1 - b * 0.4), t), lift(onFront, box(x0 + b * 1.6, y0 + b * 1.6, x1 - b * 1.6, y1 - b * 1.6), t), lift(onFront, box(x0 + b * 2, y0 + b * 2, x1 - b * 2, y1 - b * 2), t - 1)], [mul(col, 0.35), col, col, mul(col, 0.3)]);
     const slab = (x0, y0, x1, y1, t, b, k, lo, up) => { const a = box(x0 + b, y0 + b, x1 - b, y1 - b); on(k).loft([lift(onFront, box(x0, y0, x1, y1), 0), lift(onFront, a, t)], [mul(lo, 0.5), up]); on(k).face(lift(onFront, a, t), [lo, lo, up, up]); };
     const stud = (x, y, n, r = 0.75) => { const m = onFront([x, y], n + 0.42); for (let k = 0; k < 6; k++) { const a = (TAU * k) / 6, b = (TAU * (k + 1)) / 6; on("metal").face([onFront([x + r * Math.cos(a), y + r * Math.sin(a)], n), onFront([x + r * Math.cos(b), y + r * Math.sin(b)], n), m], steel); } };
@@ -113,7 +114,7 @@ export function cabinet(s, art, solid, out) {
     const lip = (y0, y1, n, k) => on("metal").face([[-half - 0.5, y0], [half + 0.5, y0], [half + 0.2, y1], [-half - 0.2, y1]].map((p, j) => onFront(p, j < 2 ? 0.9 : n)), [dark(k, 0.45), dark(k, 0.45), k, k]); lip(sy - 1.7, sy - 0.45, 1.45, steel); on("metal").face([[-half - 0.2, sy - 0.45, 1.45], [half + 0.2, sy - 0.45, 1.45], [half, sy - 0.4, 0.95], [-half, sy - 0.4, 0.95]].map(([x, y, n]) => onFront([x, y], n)), steel);
     paint.face([[-6.6, 35.3], [6.6, 35.3], [6.6, 37.7], [-6.6, 37.7]].map((p) => onFront(p, 1)), full, art.tick); for (const x of [-9.3, 9.3]) stud(x, 36.5, 0.9, 0.6);
     for (let k = 0; k < 4; k++) { const y = 19 + k * 2.3; on("cloth").face([[-14, y], [14, y], [14, y + 1.5], [-14, y + 1.5]].map((p) => onFront(p, 0.08)), [0, 0, 0]).face([onFront([-14.4, y + 0.35], 1.1), onFront([14.4, y + 0.35], 1.1), onFront([14.4, y + 1.7], 0.1), onFront([-14.4, y + 1.7], 0.1)], [tint(ink, c, 0.26), tint(ink, c, 0.26), tint(ink, c, 0.08), tint(ink, c, 0.08)]); }
-    slab(-hi + 0.4, 8.2, hi - 0.4, 15.6, 0.7, 0.5, "metal", dark(steel, 0.12), dark(steel, 0.4)); for (const x of [-1, 1]) stud(x * (hi - 3), 13.6, 0.7);
+    slab(-hi + 0.4, 8.2, hi - 0.4, 15.6, 0.7, 0.5, "metal", dark(steel, 0.12), dark(steel, 0.4)); for (const x of s.wide ? [-1, -0.34, 0.34, 1] : [-1, 1]) stud(x * (hi - 3), 13.6, 0.7);
 
     /* a stand for the sculpture on top */
     put("gloss", lathe([0, 140, -8], [[14.4, 0], [14.2, 0.9], [12.6, 1.4], [11.6, 1.4], [11.2, 0.9], [0, 0.9]], (u, v) => (v > 0.75 ? tint(ink, c, 0.5) : tint(ink, c, 0.2)), { nu: 20 })); put("glow", lathe([0, 140, -8], [[13, 1.5], [12.2, 1.55]], hot, { nu: 20 }));
@@ -163,6 +164,15 @@ export function topper(id, col) {
     } else if (id === "grid") {
         chunk(0, 13, 0, 13.6, 13.6, 1.7, 0.8, ink); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = (i - 1) * 8.7, y = 13 + (j - 1) * 8.7, open = (i === 1 && j === 1) || (i === 0 && j === 1) || (i === 1 && j === 0); if (open) { for (const s of [1, -1]) b.face([[x - s * 3.8, y - 3.8, s * 1.8], [x + s * 3.8, y - 3.8, s * 1.8], [x + s * 3.8, y + 3.8, s * 1.8], [x - s * 3.8, y + 3.8, s * 1.8]], tint(ink, c, 0.16)); } else chunk(x, y, 0, 3.9, 3.9, 3.5, 0.8, c); }
         for (const [x, y, k] of [[0, 13, white], [0, 4.3, amber], [-8.7, 13, amber]]) digit(1, x, y, 1.9, 0.8, k); pole(0, 26.4, 41); pennant(0, 41.2, amber, 0, 12, 9);
+    } else if (id === "duel") {   // two players, one high five. Player one (blue) has a cap, player two a bun and a hair band
+        for (const s of [1, -1]) {
+            const k = s > 0 ? sky : c, X = s * 10.4, one = s > 0, cream = mul(white, 1.05); add(lathe([X, 0, 0], [[0, -1], [6.6, -1], [7, 1], [6.2, 8], [4.6, 13], [2, 14.6], [0, 14.8]], (u, v) => mul(k, 0.55 + 0.5 * v), { nu: 14, rz: 0.72 })); add(ell([X, 20.4, 0], [6, 6, 5.8], light(k, 0.2), { nu: 14, nv: 9 }));
+            for (const f of [1, -1]) { for (const q of [1, -1]) add(ell([X + q * 2.1 - s * 0.7, 20.6, f * 5.3], [0.85, 1.25, 0.7], ink, { nu: 6, nv: 4 })); add(tube([[X - 1.9 - s * 0.7, 18.2, f * 5.5], [X - s * 0.7, 17.4, f * 5.6], [X + 1.9 - s * 0.7, 18.2, f * 5.5]], 0.36, ink, { nu: 4, nv: 4 })); }   // a face on both sides, so there is always one to see as they turn
+            if (one) { add(lathe([X, 21.6, 0], [[6.35, 0], [6.4, 1], [5.5, 3.6], [3.1, 5.4], [0, 6]], cream, { nu: 14 })); add(lathe([X, 21.3, 0], [[0, 0], [6.9, 0], [6.9, 0.9], [6.3, 1]], amber, { nu: 14 })); add(ell([X - 5.8, 22, 0], [4.6, 0.75, 4.4], amber, { nu: 12, nv: 5 })); add(ell([X, 27.7, 0], [0.95, 0.7, 0.95], amber, { nu: 6, nv: 4 })); }
+            else { add(ell([X, 28, 0], [3.4, 3.2, 3.4], c, { nu: 12, nv: 7 })); add(ring([X, 22.9, 0], WORLD, 5.5, 0.75, cream, { nu: 6, nv: 20 })); for (const f of [1, -1]) add(ell([X + 3, 23.3, f * 4.6], [1.35, 1.35, 1], amber, { nu: 8, nv: 5 })); }
+            add(tube([[X - s * 5, 12, 0], [X - s * 8.4, 17, 1.4], [s * 1.3, 25.6, 1.4]], 1.75, k, { nu: 6, nv: 5 })); add(tube([[X + s * 5, 12, 0], [X + s * 8.4, 7.6, 0.6], [X + s * 5.8, 4, 2.2]], 1.6, k, { nu: 6, nv: 5 }));
+        }
+        const p = Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? 2.3 : 4.6, a = (i / 16) * TAU; return [-r * Math.sin(a), 31 + r * Math.cos(a)]; }); add(G.plate([0, 0, 0], WORLD, p, 1.8, amber, { bevel: 0.2, ctr: [0, 31] }));   // the clap
     } else {   // The Climb: a snowy peak cut in flat faces, a path winding up it, a flag on top
         const n = 12, rock = [rgb("#2E55B4"), rgb("#4C78D4"), rgb("#3D68C8")], snow = [[1.75, 1.6, 1.5], [2.1, 1.95, 1.8], [2.1, 1.95, 1.8]];   // over 1, so the snow stays white in the blue light
         // each ring: [height on a ridge, in a gully, how wide on a ridge, in a gully]. The third one is the edge of the snow, which runs down the gullies.

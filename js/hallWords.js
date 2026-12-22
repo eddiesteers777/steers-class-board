@@ -1,0 +1,56 @@
+/* ==========================================
+   Anchor Board — the Arcade Hall's words for the places that aren't games (Dec 22 2026, QUEUE 328, Phase 2): the class game's gate, Play a classmate,
+   My work, My path, My stats, the Store and Make it yours; and what is due next, which is where a student's pet leads. No page and no
+   database: tools/hub/hall-words.test.mjs runs these in node. js/hallPage.js shows them.
+
+   you: what js/hub.js hallYou() gives, or null for the teacher:
+     { work: [{ id, t, ty, due, late, go (the button's words), code (it needs the code from the board) }] still to do, soonest due first,
+       path: null (their teacher isn't sending steps) | { hold (on hold), steps: [{ id, t, n, why, go, ready }] },
+       stats: { lv, xp, coins, games, next: { t, pct } | null }, tokens: number | null (no Store yet), look, pet }
+   place(id, you, tg) -> { tag, d, facts: [[name, words]], go: [[button, what to open]] }. What to open: ["item", id], ["step", id], ["view", "work" | "path" |
+     "stats"], ["store"], ["studio"], ["join"], ["room", "make" | "join"].
+========================================== */
+const many = (n) => (+n || 0).toLocaleString("en-US"), some = (n, one, more) => many(n) + " " + (n === 1 ? one : more);
+
+/** The places, in the order the drawer lists them. */
+export const PLACES = [["With your class", ["class", "duel"]], ["Your things", ["work", "path", "stats", "store", "me"]]];
+
+/** What this student could do next: the assignment due soonest, or their path's next step when nothing is assigned. null: all caught up. */
+export function nextUp(you) {
+    if (!you) return null; const w = you.work && you.work[0], s = you.path && !you.path.hold && you.path.steps[0];
+    if (w) return { id: "work", t: w.t, when: w.due, go: w.go, open: ["item", w.id] };
+    return s && s.ready ? { id: "path", t: s.t, when: "Your next step", go: s.go, open: ["step", s.id] } : null;
+}
+/** What the pet carries: "2 to do", "Next step", or nothing. */
+export const signOf = (you) => { const n = nextUp(you); return !n ? "" : n.id === "path" ? "Next step" : many(you.work.length) + " to do"; };
+/** What the 3D needs to paint their places (js/hall3d.js "you"). */
+export const paintOf = (you) => you && { work: you.work.slice(0, 2).map(({ t, ty, due, go }) => ({ t, ty, due, go })), n: you.work.length, path: you.path && you.path.steps.map(({ t, n }) => ({ t, n })), stats: { lv: you.stats.lv, xp: you.stats.xp, coins: you.stats.coins, games: you.stats.games }, tokens: you.tokens, look: you.look, pet: you.pet, sign: signOf(you) };
+/** "your pet", or the small light that leads a student who has none. */
+export const guide = (you) => (you && you.pet ? "your pet" : "the light");
+
+/** A few words for a place: under its name in the drawer, and on the "step up" prompt. */
+export function brief(id, you, tg) {
+    if (id === "class") return tg && tg.open ? "Game open. Step up to join" : "No game right now"; if (id === "duel") return "Start a room or join one"; if (!you) return "";
+    if (id === "work") return you.work.length ? some(you.work.length, "thing to do", "things to do") : "All caught up"; if (id === "path") return you.path && you.path.hold ? "On hold" : you.path && you.path.steps.length ? "See your next step" : "Nothing right now";
+    return id === "store" ? "You have " + some(you.tokens, "token", "tokens") : id === "stats" ? "See how you're doing" : id === "me" ? "Change your character" : "";
+}
+
+export function place(id, you, tg = {}) {
+    if (id === "class") return { tag: "Class game", d: tg.msg || (tg.open ? tg.t + ". Everyone starts at the same time, and every right answer hits the class boss." : "When your teacher opens a class game on the board, this gate lights up and you can join from here."), facts: tg.open ? [["In the lobby", some(tg.kids, "student", "students")]] : [], go: tg.open ? [[tg.busy ? "Joining\u2026" : "Join", ["join"]]] : [] };
+    if (id === "duel") return { tag: "Challenge", d: "Start a Fact Blitz room, 1v1 or a group of up to 6. Classmates in your class join with your code.", facts: [], go: [["Start a room", ["room", "make"]], ["Join with a code", ["room", "join"]]] };
+    if (!you) return { tag: "", d: "", facts: [], go: [] };
+    if (id === "work") {
+        const L = you.work, late = L.filter((x) => x.late).length, code = L[0] && L[0].code;
+        return { tag: "Your assignments", d: !L.length ? "You're all caught up. New work shows up here." : some(L.length, "thing", "things") + " to do" + (late ? ", " + many(late) + " past due" : "") + "." + (code ? " The first one needs the code from the board." : ""), facts: L.slice(0, 3).map((x, i) => [(i ? "" : "Next. ") + x.due, x.t]), go: (L.length ? [[L[0].go, ["item", L[0].id]]] : []).concat([["Open My work", ["view", "work"]]]) };
+    }
+    if (id === "path") {
+        const p = you.path, s = p && !p.hold ? p.steps : [];
+        return { tag: "One step at a time", d: p && p.hold ? "Your path is on hold. Your teacher paused it for now." : !s.length ? "Nothing on your path right now. When there's a next skill for you, it shows up here." : s[0].why + (s[0].ready ? "" : " It's getting ready for you."), facts: s.slice(0, 3).map((x) => [x.n, x.t]), go: (s[0] && s[0].ready ? [[s[0].go, ["step", s[0].id]]] : []).concat([["Open My path", ["view", "path"]]]) };
+    }
+    if (id === "stats") {
+        const s = you.stats, n = s.next; return { tag: "How you're doing", d: s.lv || s.xp || s.games ? "Locks you've cracked and what opens next." : "Play Vault Raid or an Arcade game and your numbers start here.",
+            facts: [["Locks cracked", many(s.lv)], ["XP", many(s.xp)], ["Coins to spend", many(s.coins)], ["Games played", many(s.games)]].concat(n ? [["Next lock, " + n.pct + "% there", n.t]] : []), go: [["Open My stats", ["view", "stats"]]] };
+    }
+    if (id === "store") return { tag: "Tokens", d: "Titles, auras, pets and extras for your character." + (you.pet ? "" : " A pet from the Store leads you to what's due next."), facts: [["You have", some(you.tokens, "token", "tokens")]], go: [["Open the Store", ["store"]]] };
+    return { tag: "Your character", d: "Change hair, clothes, colors and more. This is you in the hall.", facts: [], go: [["Make it yours", ["studio"]]] };
+}

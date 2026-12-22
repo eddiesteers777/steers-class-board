@@ -54,10 +54,12 @@ export function sheet(S = 2048) {
         /** Room for a w x h picture; draw(g, w, h) paints it when work() gets to it. Returns where it is. */
         put(w, h, draw) {
             if (x + w + 4 > S) { x = 4; y += row + 8; row = 0; } if (y + h + 4 > S) throw new Error("the picture sheet is full");
-            const r = { u0: x / S, u1: (x + w) / S, v1: 1 - y / S, v0: 1 - (y + h) / S }; jobs.push([x, y, w, h, draw]); x += w + 8; row = Math.max(row, h); return r;
+            const r = { u0: x / S, u1: (x + w) / S, v1: 1 - y / S, v0: 1 - (y + h) / S, box: [x, y, w, h] }; jobs.push([x, y, w, h, draw]); x += w + 8; row = Math.max(row, h); return r;
         },
         /** Paint what is waiting, for about ms milliseconds. True when all of it is done. */
         work(ms = Infinity) { const t = performance.now(); while (jobs.length && performance.now() - t < ms) { const [a, b, w, h, draw] = jobs.shift(); g.save(); g.beginPath(); g.rect(a, b, w, h); g.clip(); g.translate(a, b); draw(g, w, h); g.restore(); } return !jobs.length; },
+        /** Paint a picture that is already there again (r: what put() gave back). It shows once work() has got to it. */
+        again(r, draw) { g.clearRect(...r.box); jobs.push([...r.box, draw]); if (tex) tex.needsUpdate = true; },
         tex() { if (!tex) { tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; } return tex; },
         end() { if (tex) tex.dispose(); },
     };

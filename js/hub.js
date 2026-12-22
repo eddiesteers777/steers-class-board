@@ -40,7 +40,7 @@ import * as Hs from "./hubStyle.js?v=4";
 import * as Hl from "./hubLook.js?v=3";   // Dec 16: their character, changed in Make it yours
 import * as C3 from "./char3d.js?v=3";    // Dec 21: the character in real 3D, the drawing where a device can't
 import * as Hp from "./hubPath.js?v=2";   // Dec 16 preview: "My path" (each student's next practice steps)
-import { makeArcade } from "./hubArcade.js?v=22";
+import { makeArcade } from "./hubArcade.js?v=23";
 import { climbApply } from "./climbCore.js?v=1";
 import { arcadeXp } from "./arcadeCore.js?v=4";   // Dec 16: the Arcade (solo games, one batched save when they leave)
 import * as Cel from "./hubCelebrate.js?v=3";      // Dec 16: level-up moments ("While you were away")
@@ -63,6 +63,7 @@ const ICON = {
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/>',
+    walk: '<circle cx="13" cy="4" r="2"/><path d="M13 8.5 9.5 12l3 3v6M9.5 12 7 20M13 8.5l2 3.5 3.5 1"/>',
     shirt: '<path d="M8 3.5 4 5.8 2.5 10l3.3 1.4V20.5h12.4v-9.1l3.3-1.4L20 5.8l-4-2.3a4 4 0 0 1-8 0z"/>',
 };
 const svg = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICON[k]; return s; };
@@ -117,7 +118,7 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 // Dec 17 (Eddie: "a preview of the student hub where I can open all the features but nothing saves"): hub.html?demo&preview,
 // opened from Students > Codes in the Student view frame. The sample page, a strip that says nothing saves, no hours lock.
 const PREVIEW = DEMO && new URLSearchParams(location.search).has("preview");
-const S = { teach: false, arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
+const S = { teach: false, arc: true, arcade: null, arcadeFor: "", path: null, step: "load", names: [], per: "", cls: "", uid: "", nm: "", mode: "code", first: "", typed: "", msg: "", lockMsg: "", until: 0, busy: false, items: [], tab: "todo", at: 0, err: "", me: null, view: "work", hallAt: "", heroEl: null, heroLk: null, style: null, pv: null, studio: null, pvLk: "", pvBack: false, tk: null, store: null, hrs: null, hrsNote: 0 };
 
 /** One request to the server. Throws { code, message }; code "net" when it can't be reached. keepalive: the page is closing. */
 async function call(data, keepalive) {
@@ -371,7 +372,7 @@ function homeCard() {
         if (k === "arcade" && shut) { b.classList.add("locked"); b.prepend(svg("lock")); b.setAttribute("aria-label", "Arcade, closed right now"); }
         b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(S.view === k)); views.append(b);
     });
-    wrap.append(views);
+    wrap.append(views); if (S.view === "arcade") S.hallAt = ""; const hb = hallBack(); if (hb) wrap.append(hb);
     if (S.view === "stats") { wrap.append(Me.meView(S.me, S.nm)); return finishHome(wrap); }
     if (S.view === "arcade" && shut && S.arcade) S.arcade.shut();   // Dec 22: the 3D hall closes with the Arcade
     if (S.view === "arcade") { wrap.append(shut ? lockedView("The Arcade") : arcade().view()); return finishHome(wrap); }
@@ -433,7 +434,7 @@ function setStyle(st) { S.style = st || null; myStyle.set(S.style); if (!S.studi
 /* ---------- tokens and the Store (Dec 17, js/hubStore.js) ---------- */
 function gotTokens(tk) {
     S.tk = { n: +tk.n || 0, e: +tk.e || 0, own: tk.own || [], on: tk.on || {}, h: tk.h || [] };
-    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, () => { if (S.arcade && document.body.classList.contains("hl-on")) S.arcade.shut(); openStore("earn"); }), 900);
+    if (tk.got && tk.got.length) setTimeout(() => St.toast(tk.got, () => { openStore("earn"); if (S.store && document.body.classList.contains("hl-on")) draw(); }), 900);   // Dec 22: in the 3D hall the page draws, so the hall makes way and comes back after
     if (S.store) S.store.redraw();
 }
 function openStore(tab) {
@@ -482,6 +483,31 @@ function heroBtn() {
     b.append(heroChar(), tag);
     return b;
 }
+/* ---------- the student's own things in the 3D hall (Dec 22, js/hallWords.js): everything here is already on the page, nothing is fetched or saved ---------- */
+function hallYou() {
+    if (S.teach) return null;   // Teacher sign-in has the Arcade only
+    const f = Me.meFacts(S.me), n = f.next, p = S.path, on = (S.tk && S.tk.on) || {};
+    return {
+        work: S.items.filter((x) => x.st !== "done").map((it) => { const w = H.statusWords(it), d = H.dueWords(it.due); return { id: it.code, t: it.t, ty: it.ty, due: d.text || w.text, late: d.late, go: w.btn, code: H.needsBoardCode(it) }; }),
+        path: !p ? null : { hold: !!p.paused, steps: p.paused ? [] : (p.steps || []).slice(0, 3).map((s, i) => { const w = Hp.stepWords(s); return { id: s.c || "", t: w.title, n: i ? (i === 1 ? "Next" : "After that") : "Now: " + w.label.toLowerCase() + (s.k === "back" && s.for ? " for " + s.for : ""), why: w.why, go: s.st === "go" ? "Keep going" : "Start", ready: s.st !== "done" && !!(s.c || DEMO) }; }) },
+        stats: { lv: f.lv, xp: f.xp, coins: f.coins, games: f.games, next: n ? { t: n.l || n.k, pct: n.pct } : null },
+        tokens: S.tk ? S.tk.n : null, look: savedLk(), pet: on.pe || "",
+    };
+}
+/** Open one of them from the hall. The Store and Make it yours lie over this page, and the hall comes back when they close; a page view shuts the hall, with a way back (hallBack). */
+function hallOpen([k, v]) {
+    if (k === "studio") { openStudio("char"); if (S.studio) draw(); return ""; }
+    if (k === "store") { openStore(); if (S.store) draw(); return ""; }
+    const it = k === "item" ? S.items.find((x) => x.code === v && x.st !== "done") : k === "step" && v ? ((S.path && S.path.steps) || []).find((x) => x.c === v) : null;
+    if (it && !DEMO) { if (k === "item") openIt(it); else openStep(it); return "leaving"; }
+    S.view = k === "view" ? v : k === "step" ? "path" : "work"; S.hallAt = S.view; if (S.view === "work") S.tab = "todo"; S.arcade.leave(); draw(); window.scrollTo(0, 0); if (S.view === "stats" && S.heroEl) Me.cheer(S.heroEl);
+    const b = document.querySelector(".hb-hallback"); if (b) b.focus({ preventScroll: true }); return "";
+}
+/** On My work, My path or My stats after coming from the hall: back to where they stood. */
+function hallBack() {
+    if (!S.hallAt || S.view === "arcade" || !S.arc || S.teach || !extrasOpen() || !arcade().canWalk()) return null;
+    const b = btn("hb-hallback", null, () => { const at = S.hallAt; S.hallAt = ""; S.view = "arcade"; draw(); arcade().walk(at); }); b.append(svg("walk"), el("span", null, "Back to the hall")); return b;
+}
 /* ---------- the Arcade and level-up moments ---------- */
 const seenKey = () => "anchorboard-hub-seen:" + (DEMO ? "demo" : link) + ":" + S.nm;
 function arcade() {
@@ -521,6 +547,7 @@ function arcade() {
             return call(Object.assign({}, d, { op, s: sv.s }));
         },
         redraw: () => { if (S.step === "home") draw(); },
+        mine: { you: hallYou, open: hallOpen, over: () => !!(S.studio || S.store) },   // Dec 22: their own things in the 3D hall
         news: () => celebrate("Nice playing"),   // Dec 22: back from the 3D hall, where a level-up card waits
         signedOut() { S.arcade = null; S.arcadeFor = ""; loadWork(); },   // Dec 22: their code was reset: the server says so again and the page goes back to the names
     });
@@ -652,7 +679,7 @@ async function signOut() {
     const sv = saved.get(); saved.drop();
     if (S.studio) S.studio.close(false, true);
     C3.closeRoom(); if (S.heroEl && S.heroEl._c3) S.heroEl._c3.stop();
-    Object.assign(S, { step: "load", teach: false, mode: "code", nm: "", items: [], msg: "", made: false, me: null, view: "work", heroEl: null, heroLk: null, pvLk: "", pvBack: false, arcade: null, arcadeFor: "", tk: null }); if (S.store) S.store.close(); setStyle(null); draw();
+    Object.assign(S, { step: "load", teach: false, mode: "code", nm: "", items: [], msg: "", made: false, me: null, view: "work", hallAt: "", heroEl: null, heroLk: null, pvLk: "", pvBack: false, arcade: null, arcadeFor: "", tk: null }); if (S.store) S.store.close(); setStyle(null); draw();
     if (sv) call({ op: "out", s: sv.s }).catch(() => {});
     try { await loadNames(); S.step = "names"; } catch (e) { S.step = "err"; S.err = e.message; }
     draw();

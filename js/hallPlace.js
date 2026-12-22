@@ -5,8 +5,8 @@
    walls meet, and a warm wash round every lamp, sign and light strip. Nothing here is worked out again while you walk. */
 import * as G from "./shape3d.js?v=2";
 import { geo } from "./kid3d.js?v=4";
-import { flat, halos } from "./hallKit.js?v=1";
-import { STOPS, isCab, midRow, X, Z, TOP, EYE } from "./hallStops.js?v=1";
+import { flat, halos } from "./hallKit.js?v=2";
+import { STOPS, POSTERS, isCab, midRow, X, Z, TOP, EYE } from "./hallStops.js?v=2";
 const { rgb, tint, light, dark, tube, lathe, ring, place, turned, WORLD, mul, merge, D2R, TAU, mixN, clamp, smooth, sub, dot, cross } = G;
 
 /* ---------- small helpers ---------- */
@@ -176,7 +176,7 @@ export function makePlaces(T, o) {
         for (const [k, c, v] of [[-1, C.am, 3.4], [1, rgb("#7FC4FF"), 3]]) { const x = k * (X - 15), z = midRow(k); lamps.push({ a: [x, 234, z - 80], b: [x, 234, z + 80], c, r: 30, k: v }); } lamps.push({ o: [0, 224, Z - 10], R: 0.01, c: tint(C.lt, C.am, 0.3), r: 34, k: 0.9 });
         for (const s of CABS) lamps.push({ a: [Math.sign(s.x) * (X - 26), 70, s.z], c: rgb(s.c), r: 34, k: 0.55 });
         // posters in frames, each with its own little lamp
-        [[90, 3.4 - X, -44], [90, 3.4 - X, -180], [-90, X - 3.4, -44], [-90, X - 3.4, -180], [90, 3.4 - X, 92], [-90, X - 3.4, 228], [180, 162, Z - 3.4], [180, -162, Z - 3.4], [90, 3.4 - X, 228]].forEach(([yaw, px, pz], i) => {
+        POSTERS.forEach(([yaw, px, pz, behind], i) => { if (behind && STOPS.some((q) => q.id === behind)) return;
             const F = turned(WORLD, [0, yaw, 0]), O = [px, 0, pz], w = 27, y0 = 104, y1 = 179, q = flat(), p = flat(), wood = tint(C.am, C.nv, 0.35), at = (k, g) => put(k, place(g, O, F));
             q.box(-w - 4, y0 - 4, 0, w + 4, y0, 3.4, wood); q.box(-w - 4, y1, 0, w + 4, y1 + 4, 3.4, wood); q.box(-w - 4, y0, 0, -w, y1, 3.4, wood); q.box(w, y0, 0, w + 4, y1, 3.4, wood); at("cloth", q.done());
             const R = posterRects[i], ym = 146, vm = mixN(R.v0, R.v1, (ym - y0) / (y1 - y0)); p.quad([-w, y0, 1.2], [w, y0, 1.2], [w, ym, 1.2], [-w, ym, 1.2], [[0.5, 0.52, 0.6], [0.5, 0.52, 0.6], [0.86, 0.84, 0.82], [0.86, 0.84, 0.82]], { uv: { u0: R.u0, u1: R.u1, v0: R.v0, v1: vm } }); p.quad([-w, ym, 1.2], [w, ym, 1.2], [w, y1, 1.2], [-w, y1, 1.2], [[0.86, 0.84, 0.82], [0.86, 0.84, 0.82], [1.12, 1.06, 0.95], [1.12, 1.06, 0.95]], { uv: { u0: R.u0, u1: R.u1, v0: vm, v1: R.v1 } }); art.push(place(p.done(), O, F));

@@ -1,8 +1,9 @@
 /* The Arcade Hall's painted parts, all on one picture sheet: each machine's side art, lit sign, control deck, front, how-to-play strip,
    FREE PLAY slots and ticket label, and what they share: the speaker holes and the button tops.
    cabArts(sh, list) -> { [stop id]: { side, top, deck, front, strip, holes, free, play, tick, caps: { [mark]: place } } }, each a place on the
-   sheet. controls(s) -> { stick, buttons, start (or null) }: where each one sits on the deck, so the paint and the parts always line up.
-   DECK: the deck's slope. */
+   sheet. A wide machine's front is only its left half: the right half is the same one turned over.
+   controls(s) -> { sticks, buttons, starts }: where each one sits on the deck, so the paint and the parts always line up. A machine for two (s.wide)
+   has two of everything, player one's first. DECK: the deck's slope. */
 const FT = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif', FB = '"Instrument Sans", system-ui, sans-serif', PX = '"Press Start 2P", ui-monospace, monospace';
 const INK = "#050B1F", NAVY = "#081B45", CREAM = "#FFF6DF", AMBER = "#F2B33D", SKY = "#7FC4FF", PALE = "#DCEBFF", TAU = Math.PI * 2;
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
@@ -19,9 +20,16 @@ const SETS = {   // [x, z, size, mark on the button, its color: 0 cream, 1 the m
     drop: [[-1.6, 21.7, 1, "left", 0], [6.2, 21.7, 1, "right", 0], [14.6, 17.9, 1, "turn", 1], [14.6, 25.6, 1, "down", 1]],
     merge: [[9, 16.9, 1, "up", 1], [9, 25.5, 1, "down", 1], [1.4, 21.2, 1, "left", 0], [16.6, 21.2, 1, "right", 0]],
     grid: [[2, 19.6, 1.12, "dig", 0], [11.4, 21, 1.3, "flag", 1]],
+    duel: [[0, 18, 1, "x\u00B2", 0], [7.4, 18, 1, "\u221A", 0], [2.6, 25.4, 1, "\u00D7", 1], [10, 25.4, 1, "\u00F7", 1]],   // from the middle of each player's own half
 };
 const NOSTART = ["climb", "blitz", "golf"];   // their buttons fill the corner where the start button goes
-export const controls = (s) => ({ stick: { x: -16.5, z: 21, c: s.c }, buttons: SETS[s.id].map(([x, z, r, m, k]) => ({ x, z, r, m, c: ["#F8F6F0", s.c, AMBER][k] })), start: NOSTART.includes(s.id) ? null : { x: 24.4, z: 13.4, m: "1P" } });
+/** Whose half is whose on a wide machine: [its middle, their color, their start button]. Player one is the blue one on the left, player two has the machine's own color. */
+const HALVES = (s) => [[-25, SKY, "1P"], [25, s.c, "2P"]];
+export function controls(s) {
+    const set = (dx, c) => SETS[s.id].map(([x, z, r, m, k]) => ({ x: dx + x, z, r, m, c: ["#F8F6F0", c, AMBER][k] }));
+    if (!s.wide) return { sticks: [{ x: -16.5, z: 21, c: s.c }], buttons: set(0, s.c), starts: NOSTART.includes(s.id) ? [] : [{ x: 24.4, z: 13.4, m: "1P", c: AMBER }] };
+    return { sticks: HALVES(s).map(([m, c]) => ({ x: m - 13.4, z: 20.6, c })), buttons: HALVES(s).flatMap(([m, c]) => set(m, c)), starts: HALVES(s).map(([m, c, p]) => ({ x: m + 17.6, z: 13.6, m: p, c })) };
+}
 
 /* ---------- small drawing helpers ---------- */
 const rr = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
@@ -41,6 +49,13 @@ const mount = (g, x, y, a, h, rock, line = 0) => {
     if (line) { poly(g, at([...L, ...R.slice(1).reverse()]), INK); g.strokeStyle = INK; g.lineWidth = line; g.lineJoin = "round"; g.stroke(); }
     poly(g, at([...L, ...M]), rock); poly(g, at([...R, ...M]), S); poly(g, at([[-0.33, 0.33], [-0.52, 0.6], [-0.7, 0.71], [-0.42, 0.7], [-0.3, 0.52]]), mix(rock, "#FFFFFF", 0.14)); poly(g, at([[-0.06, 0.74], [-0.3, 1], [0.1, 1]]), mix(rock, INK, 0.2)); poly(g, at([[0.34, 0.29], [0.5, 0.52], [0.36, 0.72], [0.28, 0.5]]), mix(S, rock, 0.45));
     poly(g, at([[0, 0], [-0.2, 0.24], [-0.33, 0.33], [-0.27, 0.47], [-0.19, 0.37], [-0.12, 0.52], [-0.05, 0.31], [0.05, 0.14]]), "#FFFFFF"); poly(g, at([[0, 0], [0.17, 0.2], [0.34, 0.29], [0.29, 0.43], [0.2, 0.34], [0.13, 0.5], [0.06, 0.38], [0, 0.45], [-0.05, 0.31], [0.05, 0.14]]), "#B4C9EC");
+};
+/** A player from the front, their face in the middle at (x, y). Two shapes as well as two colors: player one wears a cap, player two has a bun and a hair band. */
+const kid = (g, x, y, k, c, two) => {
+    const body = (a, b, t) => { g.fillStyle = t; g.beginPath(); g.moveTo(x - a * k, y + 62 * k); g.quadraticCurveTo(x - a * k, y + b * k, x, y + b * k); g.quadraticCurveTo(x + a * k, y + b * k, x + a * k, y + 62 * k); g.fill(); }, edge = mix(c, INK, 0.35), face = mix(c, "#FFFFFF", 0.25);
+    body(27, 22, edge); body(23, 27, c); if (two) { dot(g, x, y - 23 * k, 10.5 * k, edge); dot(g, x, y - 24 * k, 7.8 * k, c); } dot(g, x, y, 20 * k, edge); dot(g, x, y - k, 17 * k, face); dot(g, x - 6 * k, y, 2.6 * k, INK); dot(g, x + 6 * k, y, 2.6 * k, INK); g.strokeStyle = INK; g.lineWidth = 2.4 * k; g.lineCap = "round"; g.beginPath(); g.arc(x, y + 3 * k, 6 * k, 0.5, Math.PI - 0.5); g.stroke();
+    if (two) { g.strokeStyle = CREAM; g.lineWidth = 5 * k; g.lineCap = "butt"; g.beginPath(); g.ellipse(x, y - 5 * k, 17.6 * k, 8.4 * k, 0, Math.PI * 1.02, Math.PI * 1.98); g.stroke(); dot(g, x + 11 * k, y - 12.6 * k, 5 * k, edge); dot(g, x + 11 * k, y - 12.6 * k, 3.8 * k, AMBER); return; }
+    g.fillStyle = CREAM; g.beginPath(); g.arc(x, y - 3 * k, 20.5 * k, Math.PI * 1.06, Math.PI * 1.94); g.fill(); rr(g, x - 21 * k, y - 11.5 * k, 47 * k, 5.6 * k, 2.8 * k, AMBER); dot(g, x, y - 23 * k, 2.6 * k, AMBER);
 };
 /** Lettering drawn a letter at a time, so each game can move its own: a thick edge, a dark outline, then a face lit from above. move(i, n) -> [dy, turn]. */
 function word(g, t, x, y, size, c, move = () => [0, 0], deep = 0.1) {
@@ -72,16 +87,17 @@ const PIC = {
     grid(g, c) {   // one flagged square, so every square that touches it says 1
         const s = 33; [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]].forEach(([i, j]) => { const x = i * s + 1, y = j * s + 1; if (i === 2 && j === 1) { block(g, x, y, s - 3, c); flag(g, x + 11, y + 25, 21, AMBER, INK); } else { rr(g, x, y, s - 3, s - 3, 4, mix(c, INK, 0.7)); rr(g, x + 1.6, y + 2.6, s - 6.2, s - 6.2, 3, mix(c, INK, 0.82)); if (i) put(g, "1", x + (s - 3) / 2, y + (s - 3) / 2, 19, CREAM); } });
     },
+    duel(g, c) { kid(g, 18, 36, 0.96, SKY); kid(g, 82, 36, 0.96, c, 1); const p = Array.from({ length: 20 }, (_, i) => { const r = i % 2 ? 15 : 23, a = (i / 20) * TAU; return [50 + r * Math.sin(a), 38 - r * Math.cos(a)]; }); poly(g, p.map(([x, y]) => [x + 1.5, y + 2.5]), INK); poly(g, p, AMBER); put(g, "VS", 50, 38, 17, INK); },
 };
 function side(g, w, h, s) {
     const c = s.c, X = w / 2, Y = h * 0.63; const B = s.id === "climb" ? ["#A9BCDF", "#DCE6F6", "#7C96C8"] : [mix(c, NAVY, 0.52), mix(c, "#0A1638", 0.62), mix(c, INK, 0.86)];   // The Climb is the white one: snow all round
      g.fillStyle = down(g, h, [0, B[0]], [0.5, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h);
-    if (s.id === "blitz" || s.id === "drop") for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + 0.08, b = a + TAU / 36, R = h; poly(g, [[X, Y], [X + R * Math.sin(a), Y - R * Math.cos(a)], [X + R * Math.sin(b), Y - R * Math.cos(b)]], fade(c, 0.3)); }
+    if (s.id === "blitz" || s.id === "drop" || s.wide) for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + 0.08, b = a + TAU / 36, R = h; poly(g, [[X, Y], [X + R * Math.sin(a), Y - R * Math.cos(a)], [X + R * Math.sin(b), Y - R * Math.cos(b)]], fade(s.wide && i > 8 ? SKY : c, 0.3)); }   // a machine for two: each player's side in their own color
     else [470, 390, 312, 236, 162].forEach((r, i) => { g.strokeStyle = s.id === "climb" ? fade("#8AA5D8", 0.42) : fade(i % 2 ? mix(c, "#FFFFFF", 0.15) : c, 0.36 - i * 0.02); g.lineWidth = 30; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.stroke(); });
     const a = g.createRadialGradient(X, Y - 10, 10, X, Y - 10, w * 0.62); a.addColorStop(0, fade(mix(c, "#FFFFFF", 0.35), 0.5)); a.addColorStop(1, fade(c, 0)); g.fillStyle = a; g.fillRect(0, 0, w, h);   // a glow behind the picture
     g.save(); g.globalAlpha = 1; for (let i = 0; i < 3; i++) poly(g, [[-5, h - 86 + i * 26], [w + 5, h - 176 + i * 26], [w + 5, h - 176 + i * 26 + 13 - i * 3], [-5, h - 86 + i * 26 + 13 - i * 3]], [fade(mix(c, INK, 0.72), 0.9), fade(c, 0.8), fade(c, 0.35)][i]); g.restore();
     g.save(); g.translate(X - w * 0.31, Y - w * 0.36); g.scale(w * 0.0062, w * 0.0062); PIC[s.id](g, c); g.restore();
-    const L = s.t.toUpperCase().split(" "); g.save(); g.translate(X, h - 86); g.rotate(-0.13); L.forEach((t, i) => { const z = Math.min(56, fitText(g, t, w - 78, 56, FT)); word(g, t, 0, i ? 26 : -26, z, mix(c, INK, 0.25)); }); g.restore();
+    const L = (s.wide ? "Play a|classmate" : s.t.replace(" ", "|")).toUpperCase().split("|"); g.save(); g.translate(X, h - 86); g.rotate(-0.13); L.forEach((t, i) => { const z = Math.min(56, fitText(g, t, w - 78, 56, FT)); word(g, t, 0, i ? 26 : -26, z, mix(c, INK, 0.25)); }); g.restore();
     g.fillStyle = down(g, h, [0, "rgba(3,7,22,0)"], [0.86, "rgba(3,7,22,0)"], [1, "rgba(3,7,22,.72)"]); g.fillRect(0, 0, w, h);
 }
 
@@ -94,44 +110,54 @@ const SCENE = {
     drop(g, w, h, c) { const s = 32; [[0, 4, SKY], [1, 4, AMBER], [0, 3, "#46D08A"], [0, 2, SKY], [2, 4, "#46D08A"], [13.9, 4, SKY], [14.9, 4, "#46D08A"], [15.9, 4, AMBER], [15.9, 3, SKY], [14.9, 3, AMBER], [15.9, 2, "#46D08A"]].forEach(([x, y, k]) => block(g, x * (s + 1) + 2, h - (5 - y) * (s + 1) + 1, s, mix(k, NAVY, 0.12))); for (let i = 0; i < 18; i++) seg(g, [[16 + i * 31, 6], [16 + i * 31, 20 + ((i * 37) % 46)]], fade(c, 0.45), 6); },
     merge(g, w, h, c) { for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) rr(g, i * 62 - 6, j * 62 - 8, 56, 56, 9, fade((i + j) % 2 ? c : SKY, 0.2)); poly(g, [[6, h / 2 - 26], [30, h / 2], [6, h / 2 + 26]], CREAM); poly(g, [[w - 6, h / 2 - 26], [w - 30, h / 2], [w - 6, h / 2 + 26]], CREAM); },
     grid(g, w, h, c) { for (let i = -10; i <= 10; i++) seg(g, [[w / 2 + i * 20, h * 0.3], [w / 2 + i * 72, h]], fade(c, 0.5), 3); for (const y of [0.3, 0.37, 0.47, 0.61, 0.8]) seg(g, [[0, h * y], [w, h * y]], fade(c, 0.5), 3); block(g, 14, h - 62, 44, c); flag(g, 32, h - 26, 32, AMBER, INK); block(g, w - 60, h - 62, 44, mix(c, INK, 0.62), ""); put(g, "1", w - 38, h - 41, 28, CREAM); },
+    duel(g, w, h, c) {   // a side each, player one's blue and player two's pink
+        poly(g, [[0, 0], [w * 0.54, 0], [w * 0.46, h], [0, h]], mix(SKY, NAVY, 0.45)); poly(g, [[w * 0.54, 0], [w, 0], [w, h], [w * 0.46, h]], mix(c, "#2A0B2E", 0.4)); for (let i = 0; i < 7; i++) { seg(g, [[i * 34 - 20, h], [i * 34 + 40, 0]], fade(SKY, 0.35), 9); seg(g, [[w - i * 34 + 20, 0], [w - i * 34 - 40, h]], fade(c, 0.4), 9); }
+        seg(g, [[w * 0.54, -4], [w * 0.46, h + 4]], CREAM, 5); kid(g, 66, 66, 1.5, SKY); kid(g, w - 66, 66, 1.5, c, 1);
+    },
 };
 const STAND = {   // how the letters stand: [how far down, how far turned]
-    climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], blitz: (i) => [i % 2 ? 4 : -4, i % 2 ? 0.03 : -0.03], golf: (i, n) => [10 - 22 * (i / (n - 1)), -0.045], bridge: (i, n) => [-11 * Math.sin((i / (n - 1)) * Math.PI) + 2, (i / (n - 1) - 0.5) * 0.1], drop: (i) => [i > 5 ? (i - 7.5) * 9 : -3, i > 5 ? (i % 2 ? 0.06 : -0.05) : 0], grid: () => [-4, 0], merge: (i, n) => [-3, 0],
+    climb: (i, n) => [23 - 34 * (i / (n - 1)), 0], blitz: (i) => [i % 2 ? 4 : -4, i % 2 ? 0.03 : -0.03], golf: (i, n) => [10 - 22 * (i / (n - 1)), -0.045], bridge: (i, n) => [-11 * Math.sin((i / (n - 1)) * Math.PI) + 2, (i / (n - 1) - 0.5) * 0.1], drop: (i) => [i > 5 ? (i - 7.5) * 9 : -3, i > 5 ? (i % 2 ? 0.06 : -0.05) : 0], grid: () => [-4, 0], merge: (i, n) => [-3, 0], duel: () => [0, 0],
 };
 function sign(g, w, h, s) {
-    const c = s.c, t = s.t.toUpperCase(); const B = s.id === "climb" ? ["#122B66", "#2F5CAC", "#0B1C48"] : [mix(c, NAVY, 0.3), mix(c, NAVY, 0.55), mix(c, INK, 0.78)]; g.fillStyle = down(g, h, [0, B[0]], [0.55, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h); g.save(); SCENE[s.id](g, w, h, c); g.restore();
+    const c = s.c, t = s.t.toUpperCase().replace(/ /g, s.wide ? "  " : " "); const B = s.id === "climb" ? ["#122B66", "#2F5CAC", "#0B1C48"] : [mix(c, NAVY, 0.3), mix(c, NAVY, 0.55), mix(c, INK, 0.78)]; g.fillStyle = down(g, h, [0, B[0]], [0.55, B[1]], [1, B[2]]); g.fillRect(0, 0, w, h); g.save(); SCENE[s.id](g, w, h, c); g.restore();
     const a = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.55); a.addColorStop(0, fade(mix(c, "#FFFFFF", 0.4), 0.42)); a.addColorStop(0.6, fade(c, 0.1)); a.addColorStop(1, "rgba(3,7,22,.42)"); g.fillStyle = a; g.fillRect(0, 0, w, h);   // brighter in the middle, where the lamp is
-    const room = w - ({ climb: 132, drop: 96, merge: 92, blitz: 150, golf: 126, grid: 150 }[s.id] || 62), z = fitText(g, t, room / 1.075, 92, FT); word(g, t, w / 2, h / 2 + 1, z, mix(c, INK, 0.12), STAND[s.id], 0.12);
+    const room = w - ({ climb: 132, drop: 96, merge: 92, blitz: 150, golf: 126, grid: 150, duel: 244 }[s.id] || 62), z = fitText(g, t, room / 1.075, 92, FT); word(g, t, w / 2, h / 2 + 1, z, mix(c, INK, 0.12), STAND[s.id], 0.12);
 }
 
 /* ---------- the control deck: rings round the stick, soft shadows under the buttons, the screen's light along the back ---------- */
 function deck(g, w, h, s) {
-    const c = s.c, X = (x) => w / 2 + (x * w) / 57.6, Y = (z) => ((z - DECK.z0) / (DECK.z1 - DECK.z0)) * h, k = h / 21.5, { stick: q, buttons, start } = controls(s);
-    g.fillStyle = mix(c, "#081230", 0.84); g.fillRect(0, 0, w, h); for (let r = 9; r > 0; r--) { g.strokeStyle = fade(c, 0.5 - r * 0.035); g.lineWidth = 2.1 * k; g.beginPath(); g.arc(X(q.x), Y(q.z), (3.4 + r * 5) * k, 0, TAU); g.stroke(); }
-    // a plate under the buttons, outlined
-    const x0 = Math.min(...buttons.map((b) => b.x - 4.4 * b.r)), x1 = Math.max(...buttons.map((b) => b.x + 4.4 * b.r)), z0 = Math.min(...buttons.map((b) => b.z - 4.2 * b.r)), z1 = Math.max(...buttons.map((b) => b.z + 4.2 * b.r)); rr(g, X(x0), Y(z0), X(x1) - X(x0), Y(z1) - Y(z0), 14, fade("#050B1F", 0.72)); g.strokeStyle = fade(c, 0.95); g.lineWidth = 2.4; g.stroke();
+    const c = s.c, X = (x) => w / 2 + (x * w) / (s.wide ? 97.6 : 57.6), Y = (z) => ((z - DECK.z0) / (DECK.z1 - DECK.z0)) * h, k = h / 21.5, L = controls(s), n = L.buttons.length / L.sticks.length;
+    g.fillStyle = mix(c, "#081230", 0.84); g.fillRect(0, 0, w, h);
+    L.sticks.forEach((q, i) => {   // each player's half: rings round the stick, then a plate under the buttons, outlined
+        const half = w / L.sticks.length; g.save(); g.beginPath(); g.rect(half * i, 0, half, h); g.clip(); for (let r = 9; r > 0; r--) { g.strokeStyle = fade(q.c, 0.5 - r * 0.035); g.lineWidth = 2.1 * k; g.beginPath(); g.arc(X(q.x), Y(q.z), (3.4 + r * 5) * k, 0, TAU); g.stroke(); } g.restore();
+        const own = L.buttons.slice(i * n, i * n + n), x0 = Math.min(...own.map((b) => b.x - 4.4 * b.r)), x1 = Math.max(...own.map((b) => b.x + 4.4 * b.r)), z0 = Math.min(...own.map((b) => b.z - 4.2 * b.r)), z1 = Math.max(...own.map((b) => b.z + 4.2 * b.r)); rr(g, X(x0), Y(z0), X(x1) - X(x0), Y(z1) - Y(z0), 14, fade("#050B1F", 0.72)); g.strokeStyle = fade(q.c, 0.95); g.lineWidth = 2.4; g.stroke();
+    });
+    if (s.wide) seg(g, [[w / 2, 0], [w / 2, h]], fade(CREAM, 0.8), 3);
     const soft = (x, z, r, a) => { const G0 = g.createRadialGradient(X(x) + 2, Y(z) + 4, r * k * 0.55, X(x) + 2, Y(z) + 4, r * k * 1.28); G0.addColorStop(0, `rgba(2,5,16,${a})`); G0.addColorStop(1, "rgba(2,5,16,0)"); g.fillStyle = G0; g.beginPath(); g.arc(X(x) + 2, Y(z) + 4, r * k * 1.3, 0, TAU); g.fill(); };
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU, r = 6.9 * k; g.save(); g.translate(X(q.x) + r * Math.sin(a), Y(q.z) - r * Math.cos(a)); g.rotate(a); poly(g, [[-5, 3], [5, 3], [0, -5]], CREAM); g.restore(); } soft(q.x, q.z, 5, 0.95); buttons.forEach((b) => soft(b.x, b.z, 3.5 * b.r, 0.95)); if (start) soft(start.x, start.z, 2.4, 0.9);
+    for (const q of L.sticks) { for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU, r = 6.9 * k; g.save(); g.translate(X(q.x) + r * Math.sin(a), Y(q.z) - r * Math.cos(a)); g.rotate(a); poly(g, [[-5, 3], [5, 3], [0, -5]], CREAM); g.restore(); } soft(q.x, q.z, 5, 0.95); } L.buttons.forEach((b) => soft(b.x, b.z, 3.5 * b.r, 0.95)); L.starts.forEach((b) => soft(b.x, b.z, 2.4, 0.9));
     let a = g.createLinearGradient(0, 0, 0, h); a.addColorStop(0, fade(mix(c, "#FFFFFF", 0.25), 0.62)); a.addColorStop(0.1, fade(c, 0.34)); a.addColorStop(0.5, fade(c, 0.07)); a.addColorStop(1, "rgba(3,7,22,.16)"); g.fillStyle = a; g.fillRect(0, 0, w, h);
-    a = g.createLinearGradient(0, 0, w, 0); a.addColorStop(0, "rgba(3,7,22,.7)"); a.addColorStop(0.06, "rgba(3,7,22,0)"); a.addColorStop(0.94, "rgba(3,7,22,0)"); a.addColorStop(1, "rgba(3,7,22,.7)"); g.fillStyle = a; g.fillRect(0, 0, w, h);
+    a = g.createLinearGradient(0, 0, w, 0); const e = s.wide ? 0.035 : 0.06; a.addColorStop(0, "rgba(3,7,22,.7)"); a.addColorStop(e, "rgba(3,7,22,0)"); a.addColorStop(1 - e, "rgba(3,7,22,0)"); a.addColorStop(1, "rgba(3,7,22,.7)"); g.fillStyle = a; g.fillRect(0, 0, w, h);
 }
 
 /* ---------- the front under the deck: rings from the logo round the ticket slot, dark up under the deck and down by the floor ---------- */
 function front(g, w, h, s) {
     const c = s.c, k = h / 52, Y = (y) => h - (y - 8) * k; g.fillStyle = down(g, h, [0, mix(c, INK, 0.88)], [0.3, mix(c, NAVY, 0.8)], [1, mix(c, INK, 0.9)]); g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4; i++) { g.strokeStyle = fade(i % 2 ? CREAM : c, i % 2 ? 0.1 : 0.42 - i * 0.03); g.lineWidth = 3.1 * k; g.beginPath(); g.arc(w / 2, Y(33), (15.5 + i * 7) * k, 0, TAU); g.stroke(); }
+    for (let i = 0; i < (s.wide ? 7 : 4); i++) { g.strokeStyle = fade(i % 2 ? CREAM : c, i % 2 ? 0.1 : 0.42 - i * 0.03); g.lineWidth = 3.1 * k; g.beginPath(); g.arc(w / 2, Y(33), (15.5 + i * 7) * k, 0, TAU); g.stroke(); }
     g.strokeStyle = fade(c, 0.85); g.lineWidth = 2; g.beginPath(); g.roundRect(8, 9, w - 16, h - 18, 10); g.stroke();
     const soft = (x, y, a, b, q) => { g.save(); g.shadowColor = `rgba(2,5,16,${q})`; g.shadowBlur = 16; g.shadowOffsetY = 5; rr(g, w / 2 + x * k, Y(y), a * k, b * k, 6, "#040916"); g.restore(); }; soft(-15, 58, 30, 18.6, 1); soft(-11, 38, 22, 8.6, 1); soft(-16, 27, 32, 9, 0.9);
     g.fillStyle = down(g, h, [0, "rgba(2,5,16,.9)"], [0.13, "rgba(2,5,16,.42)"], [0.34, "rgba(2,5,16,0)"], [0.7, "rgba(2,5,16,0)"], [1, "rgba(2,5,16,.7)"]); g.fillRect(0, 0, w, h);
-    const a = g.createLinearGradient(0, 0, w, 0); a.addColorStop(0, "rgba(2,5,16,.75)"); a.addColorStop(0.1, "rgba(2,5,16,0)"); a.addColorStop(0.9, "rgba(2,5,16,0)"); a.addColorStop(1, "rgba(2,5,16,.75)"); g.fillStyle = a; g.fillRect(0, 0, w, h);
+    const a = g.createLinearGradient(0, 0, w, 0), e = s.wide ? 0.06 : 0.1; a.addColorStop(0, "rgba(2,5,16,.75)"); a.addColorStop(e, "rgba(2,5,16,0)"); a.addColorStop(1 - e, "rgba(2,5,16,0)"); a.addColorStop(1, "rgba(2,5,16,.75)"); g.fillStyle = a; g.fillRect(0, 0, w, h);
 }
 
 /* ---------- the small print ---------- */
-const HOW = { climb: "Every right answer takes you up a camp.", blitz: "One minute. How many facts can you get right?", golf: "Type the slope that sends the ball to the flag.", bridge: "Find the x that keeps both sides even.", drop: "Right answers bring in pieces. Clear the rows.", merge: "Right answers earn slides. Join matching tiles.", grid: "Right answers open squares. Read the numbers." };
-/** How to play, printed where the stick doesn't hide it. */
+const HOW = { climb: ["Every right answer takes you up a camp."], blitz: ["One minute. How many facts can you get right?"], golf: ["Type the slope that sends the ball to the flag."], bridge: ["Find the x that keeps both sides even."], drop: ["Right answers bring in pieces. Clear the rows."], merge: ["Right answers earn slides. Join matching tiles."], grid: ["Right answers open squares. Read the numbers."], duel: ["Start a room and share your code.", "Most facts right wins."] };
+/** How to play, printed where the sticks don't hide it. */
 function strip(g, w, h, s) {
-    g.fillStyle = "#060C1E"; g.fillRect(0, 0, w, h); g.fillStyle = fade(s.c, 0.9); g.fillRect(0, h - 2.5, w, 2.5); const k = w / 52.4, t = HOW[s.id], z = fitText(g, t, 34 * k, h * 0.6, FB, 700), x = w / 2 - 12 * k + (34 * k - g.measureText(t).width) / 2 + 3 * k;
-    poly(g, [[x - 2.4 * k, h * 0.26], [x - 0.9 * k, h * 0.48], [x - 2.4 * k, h * 0.7]], s.c); g.font = "700 " + z + "px " + FB; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = CREAM; g.fillText(t, x, h * 0.5);
+    g.fillStyle = "#060C1E"; g.fillRect(0, 0, w, h); g.fillStyle = fade(s.c, 0.9); g.fillRect(0, h - 2.5, w, 2.5); const k = w / (s.wide ? 92.4 : 52.4), at = s.wide ? [-31, 18] : [-12];   // at: where each line starts
+    HOW[s.id].forEach((t, i) => {
+        const room = (i ? 24 : 34) * k, z = fitText(g, t, room, h * 0.6, FB, 700), x = w / 2 + at[i] * k + (room - g.measureText(t).width) / 2 + 3 * k;
+        poly(g, [[x - 2.4 * k, h * 0.26], [x - 0.9 * k, h * 0.48], [x - 2.4 * k, h * 0.7]], s.c); g.font = "700 " + z + "px " + FB; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = CREAM; g.fillText(t, x, h * 0.5);
+    });
 }
 /** Speaker holes, painted light so each machine can tint them. The bottom edge is the one by the screen. */
 function holes(g, w, h) { g.fillStyle = down(g, h, [0, "#6B7488"], [0.35, "#3A4156"], [1, "#171B28"]); g.fillRect(0, 0, w, h); const R = 68; for (let q = 0; q < 2; q++) { const x0 = (w * (q + 0.5)) / 2; g.save(); g.translate(x0, h * 0.52); g.scale(1, 0.56); g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.roundRect(-R * 1.62, -R * 0.94, R * 3.24, R * 1.88, 34); g.fill(); g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 3; g.stroke(); for (let j = -3; j <= 3; j++) for (let i = -7; i <= 7; i++) { const x = (i + (j % 2 ? 0.5 : 0)) * 13.6, y = j * 16.6; if (Math.abs(x) > 98) continue; dot(g, x, y + 1.8, 5, "rgba(255,255,255,.4)"); dot(g, x, y, 5, "#000000"); } g.restore(); } }
@@ -146,10 +172,24 @@ function cap(g, w, h, m) {
     else if (m === "check") seg(g, [[R - 15, R + 1], [R - 4, R + 12], [R + 15, R - 12]], I, 8.5); else if (m === "flag") flag(g, R - 8, R + 18, 35, I, I); else if (m === "dig") { g.strokeStyle = I; g.lineWidth = 6; g.strokeRect(R - 14, R - 14, 28, 28); dot(g, R, R, 5, I); } else put(g, m, R, R, m.length > 1 ? 32 : 46, I);
 }
 
-/** All the machines' art, in rows that fill a 2048 sheet from the top down. Seven machines only fit in this order. */
+/* ---------- where every picture goes on the 2048 sheet: [x, y] of its corner, 8 dots from the next one. Eight machines fill it right up, so each has a place
+   of its own here, by its number in SETS, and one that isn't in the hall leaves its places empty. Move a machine's art by eights (8, 16, 24 ...) and
+   its smaller copies stay dot for dot the same ---------- */
+const run = (n, x, y, dx) => Array.from({ length: n }, (_, k) => [x + dx * k, y]);
+const PLACE = {
+    side: [...run(7, 4, 4, 292), [1648, 593]], top: [...run(3, 4, 593, 548), ...run(3, 4, 767, 548), [4, 941], [1092, 1663]], holes: [[552, 941]],
+    deck: [[1120, 941], ...run(4, 4, 1131, 508), ...run(2, 4, 1321, 508), [1092, 1837]], front: [...run(3, 1020, 1321, 272), ...run(4, 4, 1565, 272), [1836, 1321]],
+    free: [...run(7, 1092, 1565, 80), [1880, 1837]], play: [...run(5, 1652, 1565, 80), ...run(2, 4, 1809, 80), [1960, 1837]],
+    strip: [...run(2, 4, 1907, 508), ...run(2, 4, 1949, 508), ...run(2, 4, 1517, 508), [4, 1991], [1092, 2009]], tick: [[1908, 881], [1908, 921], ...run(4, 516, 1995, 128), [1908, 963], [1908, 1003]],
+    cap: [...run(12, 164, 1809, 72), [1020, 1913], ...run(2, 1884, 1937, 72), ...[593, 665, 737, 809].flatMap((y) => run(2, 1908, y, 72))],
+};
+/** How big each one is: [across, down]. The wide machine's own come second. */
+const SIZE = { side: [[284, 581], [252, 530]], top: [[540, 166], [944, 166]], holes: [[560, 90]], deck: [[500, 182], [780, 164]], front: [[264, 236], [208, 236]], free: [[72, 90]], play: [[72, 90]], strip: [[500, 34], [900, 34]], tick: [[120, 30]], cap: [[64, 64]] };
+/** All the machines' art. */
 export function cabArts(sh, list) {
-    const out = {}, one = (w, h, f) => { const r = sh.put(w, h, f), e = 0.7 / sh.canvas.width; return { u0: r.u0 + e, u1: r.u1 - e, v0: r.v0 + e, v1: r.v1 - e }; }, row = (k, w, h, f) => list.forEach((s) => { (out[s.id] = out[s.id] || {})[k] = one(w, h, (g) => f(g, w, h, s)); });
-    row("side", 284, 581, side); row("top", 540, 166, sign); const speaker = one(560, 90, holes), caps = {}; row("deck", 500, 182, deck); row("front", 264, 236, front); row("free", 72, 90, (g, w, h, s) => slot(g, w, h, s, "FREE")); row("play", 72, 90, (g, w, h, s) => slot(g, w, h, s, "PLAY"));
-    list.forEach((s) => { const L = controls(s); [...L.buttons, L.start].forEach((b) => { if (b && !caps[b.m]) caps[b.m] = one(64, 64, (g, w, h) => cap(g, w, h, b.m)); }); out[s.id].caps = caps; out[s.id].holes = speaker; });
-    row("tick", 120, 30, tick); row("strip", 500, 34, strip); return out;
+    const S = sh.canvas.width, e = 0.7 / S, caps = {}, out = {}, order = Object.keys(SETS), one = (k, n, wide, f) => { const [x, y] = PLACE[k][n], [w, h] = SIZE[k][wide ? 1 : 0] || SIZE[k][0]; sh.again({ box: [x, y, w, h] }, (g) => f(g, w, h)); return { u0: x / S + e, u1: (x + w) / S - e, v0: 1 - (y + h) / S + e, v1: 1 - y / S - e }; };
+    const each = (k, f) => list.forEach((s) => { (out[s.id] = out[s.id] || {})[k] = one(k, order.indexOf(s.id), s.wide, (g, w, h) => f(g, w, h, s)); });
+    each("side", side); each("top", sign); const speaker = one("holes", 0, 0, holes); each("deck", deck); each("front", (g, w, h, s) => front(g, s.wide ? w * 2 : w, h, s)); each("free", (g, w, h, s) => slot(g, w, h, s, "FREE")); each("play", (g, w, h, s) => slot(g, w, h, s, "PLAY"));
+    let n = 0; list.forEach((s) => { const L = controls(s); [...L.buttons, ...L.starts].forEach((b) => { if (!caps[b.m]) caps[b.m] = one("cap", n++, 0, (g, w, h) => cap(g, w, h, b.m)); }); out[s.id].caps = caps; out[s.id].holes = speaker; });
+    each("tick", tick); each("strip", strip); return out;
 }

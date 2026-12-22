@@ -6,13 +6,18 @@
    stays underneath and works as always, so the leaderboard, the class game and the saves are the page's own. Nothing in here saves
    or fetches: where you walk, what you look at, which board you pick and the Comfort settings are forgotten when the page closes.
 
+   Phase 2 (Dec 22): the class game's gate, Play a classmate, and the student's own places. Their words are js/hallWords.js; opening one is the
+   page's own Store, room, work or view. A pet (or a small light) leads to what is due next.
+
    makeHall(o) -> { sync(playing, xp), close() }
-   o: { nm, per, ready() (the scores have loaded, or won't), facts(id) -> { tag, d, facts: [[name, words]], go: [[button, fn]] },
+   o: { nm, per, at (a stop to begin at, or ""), ready() (the scores have loaded, or won't), facts(id) (a game) -> { tag, d, facts: [[name, words]], go: [[button, fn]] },
         climb() (does this class have The Climb?), pick() (today's machine), board() -> { d, err }, waiting() -> words about XP still to save, or "",
-        tg() -> { open, t, n, msg, busy }, join(), left(why) } why: "" they left, "lost" or "slow" the 3D stopped, "load" it never started
+        tg() -> { open, t, n, kids, msg, busy, joined, soon (counting down) }, join(), gate, duel (are those here at all), roomNote() (why a room ended),
+        you() (js/hallWords.js; null for the teacher), open(what) (js/hallWords.js's [what, which]) -> "leaving" when the page is going somewhere else, left(why) } why: "" they left, "lost" or "slow" the 3D stopped, "load" it never started
    sync: hubArcade calls it each time the page draws. playing: a game (or the class game's waiting room) has the page. xp: earned since the hall was last up.
 ========================================== */
-import { layout, stop, STOPS, isCab } from "./hallStops.js?v=1";
+import { layout, stop, STOPS, isCab, isGame } from "./hallStops.js?v=2";
+import { PLACES, place, brief, nextUp, paintOf, guide } from "./hallWords.js?v=2";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
@@ -42,7 +47,11 @@ export function makeHall(o) {
 
     /* ---------- what is going on. going: the game a push is on its way to. won: XP just earned here. later: something picked while the view
        was still backing out, done as soon as it lands ---------- */
-    let going = null, won = null, later = null, began = -1e9, last = null;
+    let going = null, won = null, later = null, began = -1e9, last = null, passing = false, you = o.you(), youWas = JSON.stringify(paintOf(you)), playingNow = false;
+    /** A stop's words and what its buttons do: a game's are the page's own, a place's are js/hallWords.js. */
+    const about = (id) => { if (isGame(stop(id))) return o.facts(id); const p = place(id, you, o.tg()), n = id === "duel" ? o.roomNote() : ""; return n ? Object.assign(p, { d: n }) : p; };
+    /** Do what a button says. k: which button, or what to open (js/hallWords.js). "leaving": the page is on its way somewhere else. */
+    const run = (id, k) => { const g = about(id).go, q = Array.isArray(k) ? k : (g[k] || g[0] || [])[1]; return typeof q === "function" ? (q(), "") : q ? o.open(q) : ""; };
     const now = () => performance.now(), backing = () => !!hall && hall.inside === "out", after = (fn) => { later = fn; };
 
     /* ---------- the panel beside whatever you walked up to ---------- */
@@ -65,43 +74,57 @@ export function makeHall(o) {
     /** Keep a button in the part of the panel you can see, above the row that stays at the bottom. */
     function inView(b) { const r = b.getBoundingClientRect(), p = panel.getBoundingClientRect(), y = Math.min(p.bottom, panel.lastChild.getBoundingClientRect().top); if (r.bottom > y - 6) panel.scrollTop += r.bottom - y + 10; else if (r.top < p.top + 12) panel.scrollTop -= p.top + 16 - r.top; }
     function changed() { hall.flip(); panel.sync && panel.sync(); say(board.words()); }
-    /** Every game, as buttons. In the drawer, and in the panel at the Game list stand. */
+    /** Everything in the hall, as buttons: what is due next, every game, and the places. In the drawer, and in the panel at the Game list stand. */
     function gameList(into, close) {
-        for (const name of ["Skill games", "Board games"]) {
-            const ul = el("ul", "hl-list"); STOPS.filter((s) => isCab(s) && WHERE[s.id] === name).forEach((s) => {
-                const i = o.facts(s.id), li = el("li"), n = el("b", null, s.t), r = el("span", "hl-acts"); li.style.setProperty("--c", s.c); n.append(el("small", null, i.tag + (s.id === o.pick() ? ", today's pick" : "")));
-                r.append(btn("hl-walk", "Walk there", () => { close(); walkTo(s.id); }), btn("hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0))); r.querySelectorAll("button").forEach((b) => b.setAttribute("aria-label", b.textContent + ": " + s.t)); li.append(n, r); ul.append(li); });
-            if (ul.firstChild) into.append(el("h3", null, name), ul);
-        }
+        const row = (s, small, buttons) => { const li = el("li"), n = el("b", null, s.t), r = el("span", "hl-acts"); li.style.setProperty("--c", s.c); if (small) n.append(el("small", null, small)); buttons.forEach(([cls, words, fn]) => { const b = btn(cls, words, fn); b.setAttribute("aria-label", words + ": " + s.t); r.append(b); }); li.append(n, r); return li; }, walk = (id) => ["hl-walk", "Walk there", () => { close(); walkTo(id); }];
+        const part = (name, rows) => { if (!rows.length) return; const ul = el("ul", "hl-list"); ul.append(...rows); into.append(el("h3", null, name), ul); return ul; };
+        const n = nextUp(you); if (n) part("Next due", [row({ t: n.t, c: "#F2B33D" }, n.when, [["hl-walk", "Follow " + guide(you), () => { close(); follow(); }], ["hl-play go", n.go, () => openGame(n.id, n.open)]])]).classList.add("next");
+        for (const name of ["Skill games", "Board games"]) part(name, STOPS.filter((s) => isGame(s) && WHERE[s.id] === name).map((s) => { const i = o.facts(s.id); return row(s, i.tag + (s.id === o.pick() ? ", today's pick" : ""), [walk(s.id), ["hl-play", "Play", () => openGame(s.id, s.id === "blitz" ? i.go.length - 1 : 0)]]); }));
+        const OPEN = { work: ["view", "work"], path: ["view", "path"], stats: ["view", "stats"], store: ["store"], me: ["studio"] };
+        for (const [name, ids] of PLACES) part(name, STOPS.filter((s) => ids.includes(s.id)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map((s) => row(s, brief(s.id, you, o.tg()), [walk(s.id)].concat(
+            s.id === "class" ? (o.tg().open ? [["hl-play", "Join", () => { close(); o.join(); }]] : []) : s.id === "duel" ? [["hl-play", "Start", () => openGame("duel", ["room", "make"])], ["hl-play", "Join", () => openGame("duel", ["room", "join"])]] : [["hl-play", "Open", () => openGame(s.id, OPEN[s.id])]]))));
     }
     /** Put a stop's words in the panel (or, right after a game, what it earned). */
     function fill(id) {
         const key = id + (won ? " won " + won.xp : ""); if (panel.dataset.key === key) return; panel.dataset.key = key; const s = stop(id); let t; panel.style.setProperty("--c", s.c); panel.className = panel.className.replace(/ (is|won)\S*/g, "") + " is-" + id + (won ? " won" : ""); panel.sync = null; panel.replaceChildren();
         if (won) { t = el("h2", null, "+" + won.xp + " XP"); const k = won.k; panel.append(el("p", "hl-tag", s.t), t, el("p", "hl-d", (won.xp > 60 ? "More XP than this machine has tickets for. " : "One ticket for every XP you earned. ") + (o.waiting() || "It's in your total.")), acts([["hl-main", "Play again", () => openGame(id, k)]])); }
         else if (id === "board") t = boardParts();
-        else if (id === "list") { t = el("h2", null, "Game list"); panel.append(el("p", "hl-tag", "Every machine"), t); gameList(panel, () => {}); panel.append(acts([])); }
+        else if (id === "list") { t = el("h2", null, "Game list"); panel.append(el("p", "hl-tag", "Everything in the hall"), t); gameList(panel, () => {}); panel.append(acts([])); }
         else {
-            const i = o.facts(id); t = el("h2", null, s.t); panel.append(el("p", "hl-tag", i.tag), t, el("p", "hl-d", i.d)); if (i.facts.length) { const dl = el("dl"); i.facts.forEach(([a, b]) => { const r = el("div"); r.append(el("dt", null, a), el("dd", null, b)); dl.append(r); }); panel.append(dl); }
-            panel.append(acts(i.go.map(([words], k) => [k ? "hl-ghost" : "hl-main", words, () => openGame(id, k)])));
+            const i = about(id), d = el("p", "hl-d"), dl = el("dl"); t = el("h2", null, s.t); panel.append(el("p", "hl-tag", i.tag), t, d, dl); let row = null, was = "", goWas = null;
+            const put = (i) => {   // the same panel, with the words as they are now
+                const k = JSON.stringify([i.d, i.facts]), g = i.go.map(([w]) => w).join("|"); if (k !== was) { was = k; d.textContent = i.d; dl.hidden = !i.facts.length; dl.replaceChildren(...i.facts.map(([a, b]) => { const r = el("div"); r.append(el("dt", null, a), el("dd", null, b)); return r; })); }
+                if (g === goWas) return; const held = !!row && row.contains(document.activeElement), next = acts(i.go.map(([words, what], k) => [k ? "hl-ghost" : "hl-main", words, () => (id === "class" ? o.tg().busy || o.join() : openGame(id, isGame(s) ? k : what))])); goWas = g; if (row) row.replaceWith(next); else panel.append(next); row = next; if (held) aim();
+            };
+            put(i); if (!isGame(s)) panel.sync = () => put(about(id));
         }
         t.id = "hl-ptitle"; panel.scrollTop = 0;
     }
     const aim = () => { const b = panel.querySelector(".hl-main, .hl-chip.on, .hl-play, .hl-ghost"); if (!b) return; b.focus({ preventScroll: true }); if (b.closest(".hl-list")) return; const r = b.getBoundingClientRect(), p = panel.getBoundingClientRect(); if (r.bottom > p.bottom - 6) panel.scrollTop += r.bottom - p.bottom + 12; };
     /** Words about a game can change while you play it (a new best, a try used), so they are read again each time you step up. */
     const stale = () => { panel.dataset.key = ""; };
-    function showPanel(id) { fill(id); if (panel.sync) panel.sync(); show(panel, true); if (!open) aim(); say(won ? "You earned " + won.xp + " XP." : stop(id).t + ". " + (id === "board" ? board.words() : id === "list" ? "" : o.facts(id).d)); }
+    function showPanel(id) { fill(id); if (panel.sync) panel.sync(); show(panel, true); if (!open) aim(); say(won ? "You earned " + won.xp + " XP." : stop(id).t + ". " + (id === "board" ? board.words() : id === "list" ? "" : about(id).d)); }
 
     /* ---------- into a game and back ---------- */
     let tvEnd = 0; const tvStop = () => { clearTimeout(tvEnd); for (const e of [root, body]) e.classList.remove("hl-tvin", "hl-tvout"); void root.offsetWidth; }, tv = (name) => { tvStop(); if (root.classList.contains("calm")) return; for (const e of [root, body]) e.classList.add(name); tvEnd = setTimeout(tvStop, OPENING + 60); };
-    /** Go to a machine: walk up if need be, move into its screen, open its game. Safe to ask twice, from anywhere, at any moment. */
+    /** Go to a stop: walk up if need be, move into its screen, open what it is for. k: which of its buttons, or what to open. Safe to ask twice, from anywhere, at any moment. */
     function openGame(id, k) {
         if (dead || away || !hall || hall.inside === "in") return; closeSheet(); if (backing()) { after(() => openGame(id, k)); return; }
         won = null; stale(); show(panel, false); show(prompt, false); rest(); going = { id, k }; say((hall.dock === id ? "Opening " : "Walking to ") + stop(id).t + "."); hall.dive(id, () => start(id, k));
     }
     /** The screen fills the view: the real game takes over. It draws the page, and the page calls sync(true). */
     function start(id, k) {
-        going = null; last = { id, k }; const go = o.facts(id).go; (go[k] || go[0])[1](); if (dead || away || !hall) return;
-        hall.surface(0, () => landed(id));   // nothing opened: back out again
+        going = null; last = { id, k }; const r = run(id, k), out = () => { if (!dead && !away && hall && hall.inside === "on") hall.surface(0, () => landed(id)); }; if (dead || away || !hall) return;
+        if (r === "leaving") { root.classList.add("leaving"); skip.textContent = "Opening it now\u2026"; say("Opening it now."); setTimeout(() => { skipWords(); out(); }, 5000); return; }   // the page is on its way to the assignment. If it never gets there, back out
+        out();   // nothing opened: back out again
+    }
+    const skipWords = () => { root.classList.remove("leaving"); skip.textContent = touch() ? "Tap to skip" : "Press any key to skip"; };
+    /** Joined at the gate: through the light, then the waiting room. */
+    function pass() { passing = true; show(panel, false); rest(); hall.dive("class", () => { passing = false; if (dead || away) return; if (playingNow) hide(); else hall.surface(0, () => landed("class")); }); }
+    /** Their pet (or the small light) runs ahead to what is due next, and they walk after it. */
+    function follow() {
+        const n = nextUp(you); if (!hall || (n && !STOPS.some((s) => s.id === n.id))) return; if (!n) { toast("You're all caught up."); return; }
+        if (backing()) { after(follow); return; } if (hall.dock === n.id) { walkTo(n.id); return; } won = null; stale(); rest(); const g = guide(you); say(g[0].toUpperCase() + g.slice(1) + " is leading you to " + stop(n.id).t + "."); hall.visit(n.id, { lead: true });
     }
     function landed(id) { if (dead || !hall) return; const go = later; later = null; if (go) { setTimeout(go, 0); return; } hall.refit(); showPanel(id); }
     /** A game has the page: out of its way, with the clock stopped. */
@@ -111,22 +134,29 @@ export function makeHall(o) {
     }
     /** The game is over, or they left it: the hall comes back where it was. xp: paid out in tickets. */
     function back(xp) {
-        began = now(); away = false; body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; tv("hl-tvout"); fresh(); if (!hall) return;
-        hall.sleep(false); const id = hall.dock, cab = id && isCab(stop(id)) && hall.inside === "on"; stale(); hall.frame(0, 0.001, true);   // the window may have changed while the hall slept: measure again before the view pulls out
+        began = now(); away = passing = false; skipWords(); body.classList.add("hl-on"); root.classList.remove("away"); root.inert = false; tv("hl-tvout"); fresh(); if (!hall) return;
+        hall.sleep(false); const id = hall.dock, on = id && hall.inside === "on", cab = on && isCab(stop(id)); stale(); hall.frame(0, 0.001, true);   // the window may have changed while the hall slept: measure again before the view pulls out
         won = xp > 0 && cab ? { id, k: last && last.id === id ? last.k : 0, xp } : null; rest();
-        if (cab) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
-        if (xp > 0) toast("+" + xp + " XP"); if (id && !hall.busy) landed(id);
+        if (xp > 0 && !cab) toast("+" + xp + " XP"); if (on) { hall.surface(won ? xp : 0, () => landed(id)); hall.frame(0, 0.001); return; }   // the machine's own screen shows before the page folds away
+        if (id && !hall.busy) landed(id);
     }
     /** The page has drawn itself again. */
-    function sync(playing, xp) { if (dead) return; if (playing && !away) hide(); else if (!playing && away) back(xp); else if (!playing) fresh(); }
+    function sync(playing, xp) {
+        if (dead) return; playingNow = playing; const g = playing && !away && hall && !hall.busy && !hall.inside && hall.dock === "class" ? o.tg() : null;
+        if (g && g.joined && !g.soon) { pass(); return; } if (playing && !away) { if (!passing || o.tg().soon) hide(); } else if (!playing && away) back(xp); else if (!playing) fresh();   // counting down already: no time for a walk through the light
+    }
     /** New scores, or a class game that opened or closed. */
     function fresh() {
         const { d, err } = o.board(); if (board) { const k = JSON.stringify(d || null) + err; if (k !== seenBoard) { seenBoard = k; board.take(d, err); if (hall) hall.flip(true); if (panel.sync && hall && hall.dock === "board") panel.sync(); } }
-        const g = o.tg(); if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open) toast(g.msg); }   // "Your teacher closed the class game", once
-        if (toasting) return; const k = g.open ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; noteWas = k; if (!k) { show(note, false); return; }
+        you = o.you(); const y = paintOf(you), yk = JSON.stringify(y); if (yk !== youWas) { youWas = yk; if (hall) hall.mine(y); }
+        const g = o.tg(), at = hall && hall.dock, gate = at === "class" && !hall.inside; if (hall && g.open !== lit) { lit = g.open; hall.gate(lit); if (gate && !panel.inert) say(lit ? "The gate is open. " + about("class").d : "The class game closed."); }
+        if (hall && hall.near && hall.near.id === "class") pverb.textContent = brief("class", you, g);
+        if (hall && at && at !== "board" && !panel.inert && panel.sync) panel.sync();
+        if (g.msg !== msgWas) { msgWas = g.msg; if (g.msg && !g.open && !gate) toast(g.msg); }   // "Your teacher closed the class game", once
+        if (toasting) return; const k = g.open && !gate ? g.t + "|" + g.n + "|" + g.msg + "|" + g.busy : ""; if (k === noteWas) return; noteWas = k; if (!k) { show(note, false); return; }
         const p = el("p"), b = btn("hl-main sm", g.busy ? "Joining\u2026" : "Join", () => o.join()), held = note.contains(document.activeElement); p.append(el("b", null, g.t), el("span", g.msg ? "" : "n", g.msg || g.n)); b.disabled = g.busy; note.replaceChildren(p, b); show(note, true); if (held) joining = true; if (joining && !g.busy) { joining = false; if (held || document.activeElement === body) b.focus({ preventScroll: true }); }   // a greyed-out Join can't keep the keyboard: it gets it back
     }
-    let toasting = 0, joining = false, noteWas = "", msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
+    let toasting = 0, joining = false, lit = false, noteWas = "", msgWas = o.tg().msg; const toast = (t) => { clearTimeout(toasting); const p = el("p"); p.append(el("b", null, t)); note.replaceChildren(p); noteWas = "toast"; show(note, true); say(t); toasting = setTimeout(() => { toasting = 0; if (!dead) fresh(); }, 4200); };
 
     /* ---------- the drawer: every game without walking, and Comfort ---------- */
     let open = "", from = null; const opener = (k) => tools.querySelector('[data-sheet="' + k + '"]');
@@ -134,7 +164,7 @@ export function makeHall(o) {
     function sheet(k, b) {
         if (!hall) return; if (open === k) { closeSheet(true); return; } open = k; from = b || opener(k); tools.querySelectorAll("[data-sheet]").forEach((x) => x.setAttribute("aria-expanded", String(x === from))); sheetEl.replaceChildren();
         const h = el("div", "hl-shead"), t = el("h2", null, k === "list" ? "Game list" : "Comfort"); t.id = "hl-stitle"; h.append(t, btn("hl-x", "Close", () => closeSheet(true))); sheetEl.append(h);
-        if (k === "list") { sheetEl.append(el("p", "hl-d", "No walking needed. Play any game from here, or have the hall walk you there.")); gameList(sheetEl, () => closeSheet()); const s = stop("board"), li = el("li"), n = el("b", null, board.name()), r = el("span", "hl-acts"), ul = el("ul", "hl-list"); li.style.setProperty("--c", s.c); r.append(btn("hl-walk", "Walk there", () => { closeSheet(); walkTo("board"); })); r.firstChild.setAttribute("aria-label", "Walk there: " + board.name()); li.append(n, r); ul.append(li); sheetEl.append(el("h3", null, "Scores"), ul); }
+        if (k === "list") { sheetEl.append(el("p", "hl-d", "No walking needed. Open anything from here, or have the hall walk you there.")); gameList(sheetEl, () => closeSheet()); const s = stop("board"), li = el("li"), n = el("b", null, board.name()), r = el("span", "hl-acts"), ul = el("ul", "hl-list"); li.style.setProperty("--c", s.c); r.append(btn("hl-walk", "Walk there", () => { closeSheet(); walkTo("board"); })); r.firstChild.setAttribute("aria-label", "Walk there: " + board.name()); li.append(n, r); ul.append(li); sheetEl.append(el("h3", null, "Scores"), ul); }
         else comfortParts();
         root.classList.add("sheeted"); show(sheetEl, true); sheetEl.scrollTop = 0; h.lastChild.focus({ preventScroll: true });
     }
@@ -150,8 +180,9 @@ export function makeHall(o) {
     /* ---------- Escape goes back one step, wherever you are. The second half of a double tap or a held key never counts ---------- */
     /** How long after t this click or key happened: by its own time, since a slow computer can get round to it late. */
     const gone = (e, t) => { const d = e.timeStamp - t; return d < -3e3 ? now() - t : d; }, soon = (e) => gone(e, began) < 420;
+    let used = null;   // the Escape that closes the Store wakes the hall before it gets here: it has done its job
     on(window, "keydown", (e) => {
-        if (away || dead) return; if (e.repeat && (e.code === "Enter" || e.code === "Space") && e.target.closest && e.target.closest("button")) { e.preventDefault(); return; }
+        if (away || dead) { used = e; return; } if (e.repeat && (e.code === "Enter" || e.code === "Space") && e.target.closest && e.target.closest("button")) { e.preventDefault(); return; }
         if (!hall) { if (e.code === "Escape") leave(""); return; }
         if (hall.inside === "in") { if (e.code !== "Tab" && soon(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
         if (e.code === "Escape" && open) { e.stopImmediatePropagation(); closeSheet(true); }
@@ -171,8 +202,8 @@ export function makeHall(o) {
     pad.addEventListener("pointerdown", (e) => { if (pid !== null) return; pid = e.pointerId; try { pad.setPointerCapture(pid); } catch { /* fine */ } padMove(e); moved(); }); pad.addEventListener("pointermove", (e) => { if (e.pointerId === pid) padMove(e); }); ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => pad.addEventListener(n, (e) => { if (e.pointerId === pid) letGo(); })); on(window, "blur", letGo);
     let started = false; const moved = () => { if (started || !hall) return; started = true; setTimeout(() => show(tip, false), 2600); };
     function hands(t) {
-        root.classList.toggle("touch", t); skip.textContent = t ? "Tap to skip" : "Press any key to skip";
-        tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); tip.inert = false;
+        root.classList.toggle("touch", t); skipWords();
+        tip.replaceChildren(...(t ? [["Pad", "Walk"], ["Drag", "Look"], ["Tap", "Go there"]] : [["Arrow keys", "Walk"], ["Drag", "Look"], ["Click", "Go there"], ["E", "Step up"]]).concat(nextUp(you) ? [[you.pet ? "Your pet" : "The light", "Leads to what's due"]] : []).map(([a, b]) => { const li = el("li"); li.append(el("kbd", null, a), el("span", null, b)); return li; })); tip.inert = false;
     }
     hands(matchMedia("(pointer: coarse)").matches); on(window, "pointerdown", (e) => { if (e.pointerType === "touch" && !touch()) hands(true); }, true);   // a Chromebook with a touch screen gets the pad at the first touch
     on(window, "keydown", (e) => { if (away) return; moved(); if (touch() && !matchMedia("(pointer: coarse)").matches && /^(Arrow|Key[WASDE]$)/.test(e.code)) hands(false); });   // back on the keys: their hints come back too
@@ -192,24 +223,24 @@ export function makeHall(o) {
     const VERB = { board: "Change the board", list: "See every game" };
     async function openDoors() {
         step(0.04); const f = el("link"); f.rel = "stylesheet"; f.href = FONTS; if (!document.querySelector('link[href="' + FONTS + '"]')) document.head.append(f);
-        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=1"), import("./hallBoard.js?v=1"), o.ready()]); if (dead) return; step(0.2);
+        const [{ openHall }, { makeBoard }] = await Promise.all([import("./hall3d.js?v=2"), import("./hallBoard.js?v=2"), o.ready()]); if (dead) return; step(0.2);
         const faces = ['800 40px "Bricolage Grotesque"', '700 30px "Instrument Sans"', '500 30px "Instrument Sans"', '8px "Press Start 2P"'].map((x) => document.fonts.load(x, "A\u00D7\u00F7").catch(() => {}));
         await Promise.race([Promise.all(faces), new Promise((r) => setTimeout(r, 2500))]); if (dead) return;   // the machines' signs are painted once, so their letters come first
-        layout({ climb: !!o.climb() }); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const games = STOPS.filter(isCab).map((s) => ({ id: s.id, t: s.t, c: s.c }));
-        const h = await openHall(stage, { data: { pick: o.pick(), games }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL,
-            near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || "Step up and play"; show(prompt, true); say(pname.textContent + " is in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
+        you = o.you(); lit = o.tg().open; layout({ climb: !!o.climb(), class: o.gate, duel: o.duel, work: !!you, path: !!(you && you.path), stats: !!you, me: !!you, store: !!you && you.tokens != null }); hands(touch()); const { d, err } = o.board(); seenBoard = JSON.stringify(d || null) + err; board = makeBoard(d, err); const mine = paintOf(you), games = STOPS.filter(isGame).map((s) => ({ id: s.id, t: s.t, c: s.c }));
+        const h = await openHall(stage, { data: { pick: o.pick(), games, open: lit, you: mine }, board, free, tier: comfort.tier, quit: () => dead, progress: (k) => step(0.25 + 0.75 * k), force: !!window.HALL_FORCE, manual: !!window.HALL_MANUAL,
+            near(s) { root.classList.toggle("near", !!s); if (!s) { if (prompt.contains(document.activeElement)) rest(); show(prompt, false); return; } prompt.style.setProperty("--c", s.c); pname.textContent = s.id === "board" ? board.name() : s.t; pverb.textContent = s.id === "board" && !board.open ? "Take a look" : VERB[s.id] || brief(s.id, you, o.tg()) || "Step up and play"; show(prompt, true); say(pname.textContent + " is in front of you. " + (touch() ? "Tap" : "Press E") + " to step up."); },
             diving(yes) { root.classList.toggle("diving", yes); if (yes) { began = now(); show(panel, false); rest(); say("Opening " + stop(hall.dock).t + ". " + (touch() ? "Tap" : "Press any key") + " to skip ahead."); } },
             leaving() { stale(); root.classList.add("docked"); show(tip, false); show(prompt, false); started = true; letGo(); shifted = now(); if (!hall.busy) { poked = shifted; return; } if (ui.contains(document.activeElement) && !open) rest(); show(panel, false); },   // jumping: you are already there, and the panel is up
-            docked(id) { began = now(); if (won && won.id !== id) won = null; hall.refit(); showPanel(id); }, undocked() { began = now(); going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); },
+            docked(id) { began = now(); if (won && won.id !== id) won = null; if (id === "class") fresh(); hall.refit(); showPanel(id); }, undocked() { began = now(); going = null; won = null; root.classList.remove("docked"); show(panel, false); if (!open) rest(); fresh(); }, petted: follow, used: (e) => e === used,
             dockKey(e, id) { if (id !== "board" || panel.inert || open || !board.open) return false; const m = { ArrowLeft: () => board.turn(-1), ArrowRight: () => board.turn(1), ArrowUp: () => board.people(-1), ArrowDown: () => board.people(1) }[e.code]; if (!m) return false; m(); changed(); return true; },
             pressed(id, k) {   // the machine's own GO, and the desk's four buttons
                 if (panel.inert || open || won) return; if (id === "board") { if (board.open) { [() => board.turn(-1), () => board.turn(1), () => board.people(-1), () => board.people(1)][k](); changed(); } return; } const b = panel.querySelector(".hl-main"); if (b) b.click(); },
             soon, blink() { blinkEl.classList.remove("go"); void blinkEl.offsetWidth; blinkEl.classList.add("go"); }, gone: (why) => fall(why) });
         if (dead) { h.stop(); return; } hall = h; if (window.HALL_FORCE) window.__hall = h; if (comfort.jump !== null) h.set.jump = comfort.jump; h.set.look = comfort.look; h.set.wide = comfort.wide;
-        calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
+        youWas = JSON.stringify(mine); calm(); head(); root.classList.add("ready"); wait.inert = true; ui.inert = false; if (away) { h.sleep(true); return; } fresh(); if (o.at && STOPS.some((s) => s.id === o.at)) { hall.visit(o.at, { fast: true }); return; } if (!started) show(tip, true); rest(); say("You're in the Arcade hall. " + (touch() ? "Use the pad to walk." : "Walk with the arrow keys.") + " The Game list button opens every game without walking.");
     }
     /** The 3D stopped (taken away, or too slow here). Whatever was being opened still opens, on the normal page. */
-    function fall(why) { const g = going, was = away; leave(why); if (g && !was) { const go = o.facts(g.id).go; (go[g.k] || go[0])[1](); } }
+    function fall(why) { const g = going, was = away; leave(why); if (g && !was) run(g.id, g.k); }
     function close() {
         if (dead) return; dead = true; tvStop(); clearTimeout(toasting); ends.forEach((f) => f()); if (hall) { comfort.tier = hall.info().tier; hall.stop(); } hall = null; root.remove(); body.classList.remove("hl-on");
     }

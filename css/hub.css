@@ -77,6 +77,10 @@ html[data-sky="sky-galaxy"]{--sky-s:url(../site/img/bg/sky-galaxy-s.jpg);--sky-l
 .hb-views{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px;border-radius:18px;background:rgba(4,14,38,.45);border:1px solid rgba(185,211,238,.3)}
 .hb-view{min-height:50px;border-radius:14px;border:0;background:transparent;color:var(--light);font-family:var(--display);font-weight:700;font-size:1.12rem;transition:background .2s,color .2s}
 .hb-view:hover{color:#fff}
+/* Dec 22: on My work, My path or My stats after coming from the 3D hall */
+.hb-hallback{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 18px 4px 14px;border-radius:99px;border:1px solid rgba(185,211,238,.5);background:rgba(255,255,255,.1);color:#fff;font-weight:800;font-size:.95rem;cursor:pointer}
+.hb-hallback svg{width:20px;height:20px;flex:none;color:var(--amber);fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media(hover:hover){.hb-hallback:hover{background:rgba(255,255,255,.18);border-color:#fff}}
 .hb-view[aria-selected="true"]{background:linear-gradient(180deg,#FFD27A,#F2B33D);color:var(--amber-ink);box-shadow:0 6px 18px rgba(242,179,61,.35)}
 .hb-hero .hb-kick{color:var(--amber)}
 .hb-hero h1{font-family:var(--display);font-size:2.6rem;line-height:1.05;color:#fff;margin-top:2px}

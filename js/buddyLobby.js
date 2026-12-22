@@ -186,7 +186,7 @@ export function mountBuddyLobby(opts = {}) {
     const clear = () => { spots.forEach((s) => { if (s.node) { s.node.remove(); s.tag.remove(); s.node = null; } }); };
     async function go3d() {
         if (stopped || R3 || Date.now() - mem.get() < REST_MS || !can3d()) return;
-        let m; try { m = await import("./lobby3d.js?v=3"); } catch (e) { console.warn("3D room not loaded:", e); return; }   // offline or an old browser: the drawing stays
+        let m; try { m = await import("./lobby3d.js?v=4"); } catch (e) { console.warn("3D room not loaded:", e); return; }   // offline or an old browser: the drawing stays
         if (stopped || R3 || !stage.isConnected) return;
         try {
             const r = m.open3d(stage, { colors: colors(), meId, step,
