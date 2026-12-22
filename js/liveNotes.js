@@ -34,6 +34,7 @@ import { search as bankSearch, courseFor, topicOf, COURSES } from "./findCore.js
 import * as FSC from "./fsCount.js?v=1";   // Dec 15: times out of full screen (teacher screens only)
 import * as CM from "./classMapCore.js?v=2";   // Dec 16: the class map (Plane explorer / Number line zoom point check-ins)
 import { classMapBox } from "./classMap.js?v=2";
+import { liveEntry } from "./captureCore.js?v=2";   // Dec 21: a closed session leaves its check-ins as counts (STEM Evidence)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; if (fn) b.onclick = fn; return b; };
@@ -409,9 +410,17 @@ async function openRoom() {
     } catch (e) { note = (e && e.message && !e.code ? e.message : "Could not start live notes (" + ((e && e.code) || "connection") + ")."); H = null; hosting = false; }
     busy = ""; panelSig = ""; rev++; redraw();
 }
+/** Dec 21 (STEM Evidence): before a session's names and answers are deleted, its check-ins are saved as counts in
+    teacher/{uid}/evidence/{day}. Never waited for: a save that fails can't keep the session from closing. */
+function keepCounts() {
+    try {
+        const e = A.calera ? liveEntry(H, counts) : null; if (!e) return; const R = A.store().rooms;
+        R.save("teacher/" + R.uid() + "/evidence/" + e.day, clean({ day: e.day, v: 1, ev: { [e.id]: e.entry } }), true).catch(() => {});
+    } catch (x) { /* the session still closes */ }
+}
 async function closeRoom() {
     if (!H || busy) return; busy = "close"; panelSig = ""; drawNotesPanel(true);
-    const code = H.code;
+    const code = H.code; keepCounts();
     try {
         stopPlayers();
         await A.store().rooms.clear("rooms/" + code + "/s"); await A.store().rooms.clear("rooms/" + code + "/p"); await A.store().rooms.del("rooms/" + code);
