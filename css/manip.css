@@ -1026,6 +1026,7 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
    The picture leads: it takes the wide column, on its own firm glass so the lesson behind never shows through the solid.
    Size labels are real text over it, big enough for the back row. */
 .float.tool-sol{width:42em}
+.float.tool-sol.psty{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}   /* so the lesson behind never reads through the steps */
 .mt.mt-sol{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:.45em 1em}
 .sl-q{font-size:1em;line-height:1.25;text-align:left;padding:.1em 0 0}
 .sl-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:.8em;overflow:hidden;border:.06em solid var(--mt-line);
@@ -1039,7 +1040,7 @@ body.board.idle .gc-top,body.board.idle .gc-zoom{opacity:.35;transition:opacity 
 .sl-l.area{fill:#fff;font-weight:800;stroke:none}
 .sl-pill{fill:rgba(9,21,52,.78);stroke:rgba(255,255,255,.35);stroke-width:1}
 .sl-l.ask{fill:var(--mt-amber)}
-.card.psty.plight .sl-l{stroke:rgba(255,255,255,.92)}
+.card.psty.plight .sl-l:not(.area){stroke:rgba(255,255,255,.92)}
 
 .sl-tip{position:absolute;left:.9em;bottom:.7em;font-size:.56em;font-weight:650;opacity:.7;pointer-events:none;transition:opacity .4s}
 .sl-tip.off{opacity:0}

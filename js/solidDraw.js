@@ -116,7 +116,7 @@ export function makeFlat(cv) {
                 ob.polys.forEach((P) => {
                     const pts = P.p.map((q) => cm.put(i, q)); let a = 0; pts.forEach((q, k) => { const r = pts[(k + 1) % pts.length]; a += q[0] * r[1] - r[0] * q[1]; }); const front = a < 0;   // the screen's y runs down
                     const n = cm.rot(P.n ? P.n.reduce((s, v) => [s[0] + v[0], s[1] + v[1], s[2] + v[2]], [0, 0, 0]) : flatN(P.p)), l = Math.hypot(n[0], n[1], n[2]) || 1, d = ((n[0] * sun[0] + n[1] * sun[1] + n[2] * sun[2]) / l) * (front ? 1 : -1), lit = P.cap ? 1 : 0.62 + 0.42 * Math.max(0, d);
-                    list.push({ z: pts.reduce((s, q) => s + q[2], 0) / pts.length - (P.o < 1 ? 0 : 1e-3), go() { path(pts, true); const col = css(colOf(C, P).map((v) => v * lit + (lit > 1 ? lit - 1 : 0)), P.o < 1 ? P.o * 0.8 : 1); g.fillStyle = col; g.fill(); if (P.o === 1) { g.strokeStyle = col; g.lineWidth = 0.8; g.stroke(); } } });
+                    list.push({ z: pts.reduce((s, q) => s + q[2], 0) / pts.length - (P.o < 1 ? 0 : 1e-3), go() { path(pts, true); const col = css(colOf(C, P).map((v) => v * lit + (lit > 1 ? lit - 1 : 0)), P.o < 1 ? P.o * 0.8 : 1); g.fillStyle = col; g.fill(); if (P.o === 1) { g.strokeStyle = col; g.lineWidth = 1.4; g.stroke(); } } });
                 });
                 ob.lines.forEach((L) => { for (let k = 0; k < L.p.length - 1; k++) { const a = cm.put(i, L.p[k]), b = cm.put(i, L.p[k + 1]); list.push({ z: (a[2] + b[2]) / 2 + (L.over ? 1e6 : sc.fit.R * 0.02), go() { path([a, b]); g.strokeStyle = css(C[L.c] || C.ink, L.o); g.lineWidth = px * (L.w || 1); g.stroke(); } }); } });
                 list.sort((a, b) => a.z - b.z).forEach((x) => x.go());
